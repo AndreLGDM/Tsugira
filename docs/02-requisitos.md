@@ -355,8 +355,10 @@ ver P-7).
   definir o status como `APROVADA`, então o status continua `PENDENTE`.
 - **CA-6:** dada a organização `APROVADA` "Coletivo Travessia", quando o responsável envia uma
   edição com o nome "Associação Nova Aurora" e uma descrição nova válida, então a API responde
-  200, a descrição é atualizada e o nome continua "Coletivo Travessia"; na tela, o campo do nome é
-  somente leitura enquanto a organização está `APROVADA`.
+  400 com "O nome não pode ser alterado depois da aprovação." no campo `nome` e nada muda (nem o
+  nome, nem a descrição); enviar o próprio nome "Coletivo Travessia" não é alteração e segue
+  CA-2. Na tela, enquanto a organização está `APROVADA`, o campo do nome aparece bloqueado, com a
+  explicação "O nome não pode ser alterado depois da aprovação." junto dele.
 
 #### RF-08
 

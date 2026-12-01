@@ -637,23 +637,27 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
 [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada).
 
 - Com a organização `APROVADA`, a edição do perfil (RF-07) não altera o `nome`. Se o corpo trouxer
-  outro nome, o valor é ignorado ou a requisição é recusada, como o critério de aceitação de RF-07
-  definir; em qualquer caso, o nome gravado continua sendo o que o `ADMIN` aprovou. Descrição,
+  um nome diferente do gravado, a requisição inteira é recusada com 400 e "O nome não pode ser
+  alterado depois da aprovação." no campo `nome`, e nada é gravado (RF-07 / CA-6). O mesmo nome
+  não é alteração. A regra fica no service, que compara com o nome lido do banco. Descrição,
   cidade, UF e link continuam editáveis sem nova análise (P-7).
 - Com a organização `PENDENTE` ou `REJEITADA`, o nome é editável: ela ainda vai passar pela
   análise, e a edição da rejeitada a devolve para `PENDENTE` (RF-07 / CA-3).
-- Na tela, o campo do nome fica somente leitura quando a organização está aprovada.
+- Na tela, o campo do nome aparece bloqueado quando a organização está aprovada, com a explicação
+  "O nome não pode ser alterado depois da aprovação." junto dele.
 
 **Protege:** RF-07, RF-08, RF-16.
 
 **Verificação:**
 
-  - Service — "RS-35: organização aprovada não altera o nome": depois de uma edição com outro
-    nome, o nome gravado é o aprovado, a descrição enviada é gravada e o status continua
-    `APROVADA`.
+  - Service — "RS-35: organização aprovada não altera o nome": uma edição com outro nome é
+    recusada, e nome, descrição e status gravados continuam os mesmos.
+  - Service — "RS-35: organização aprovada edita a descrição enviando o mesmo nome".
   - Service — "RS-35: organização pendente ou rejeitada altera o nome".
-  - Controller — "RS-35: a edição do perfil de organização aprovada mantém o nome".
-  - Componente — "RS-35: o campo do nome fica somente leitura para organização aprovada".
+  - Controller — "RS-35: outro nome em organização aprovada responde 400 com a mensagem no
+    campo nome".
+  - Componente — "RS-35: o campo do nome aparece bloqueado, com a explicação, para organização
+    aprovada".
 
 ### Entrada de dados e banco
 
@@ -1191,8 +1195,8 @@ livre acrescenta de risco é a **identidade**, e a identidade é o nome.
 **Decisão do usuário (PA-2, 2026-12-01).** Depois de aprovada, o `nome` da organização não muda
 ([RS-35](#rs-35)); os demais campos continuam editáveis sem nova análise, como P-7 decidiu.
 Enquanto a organização está `PENDENTE` ou `REJEITADA`, o nome continua editável, porque ainda vai
-passar pela análise. Custa pouco: uma regra, um critério de aceitação em RF-07 e um campo somente
-leitura na tela. O preço é que uma organização que mude de nome de verdade precisa de um novo
+passar pela análise. Custa pouco: uma regra (outro nome responde 400 com mensagem clara), um critério
+de aceitação em RF-07 e um campo bloqueado na tela, com a explicação. O preço é que uma organização que mude de nome de verdade precisa de um novo
 cadastro.
 
 **O que sobra.** A identidade que o público vê passa a ser sempre a que o `ADMIN` analisou. Resta
@@ -1264,7 +1268,8 @@ exige, no mínimo:
   desse histórico quando a organização exclui a conta (RF-27); ele não guarda dado pessoal do
   responsável.
 - A edição do perfil da organização trata o `nome` conforme o status: editável enquanto `PENDENTE`
-  ou `REJEITADA`, fixo e somente leitura na tela depois de `APROVADA` (RS-35).
+  ou `REJEITADA`; depois de `APROVADA`, outro nome responde 400 e o campo aparece bloqueado na
+  tela, com a explicação (RS-35).
 - Os DTOs de cadastro têm o campo de aceite (RS-31) e os limites novos do RS-16.
 - Os diagramas de sequência mostram: o login gravando o cookie e a recuperação da sessão ao
   recarregar a página (RS-07); a obtenção do token CSRF antes do primeiro `POST` (RS-08); os
