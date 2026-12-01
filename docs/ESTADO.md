@@ -6,64 +6,90 @@
 
 ## Onde estamos
 
-- **Fase atual:** 0 — Bootstrap, com o PR #1 aberto, aguardando o usuário mesclar.
+- **Fase atual:** 1 — Descoberta, entregue e ajustada conforme a revisão do usuário;
+  **aguardando o merge do PR #7** (`docs/fase-1-descoberta`).
 - **Fatia atual:** nenhuma (a construção só começa na Fase 5).
-- **Branch:** `chore/fase-0-bootstrap`.
 - **Repositório:** `AndreLGDM/ponte-transforma-futuros` (privado) no GitHub.
+- **Fase 0:** concluída; PRs #1 (bootstrap) e #6 (grafo) mesclados em `main`.
 
-## Concluído na Fase 0
+## Calendário (entrega em 2026-12-14)
 
-- Ferramentas conferidas: Java 23.0.1, Maven 3.9.9, Node 24.15, npm 11.12, Python 3.12, Git 2.45,
-  GitHub CLI 2.106 (autenticado), graphify 0.9.124.
-- Repositório git e GitHub; hooks do graphify instalados; CI verde no PR #1.
-- `CLAUDE.md` (regras permanentes), 11 agents, 8 skills de conhecimento e 6 orquestradores.
-- Esqueleto de `docs/`, README provisório, CI mínimo, Dependabot e template de PR.
-- Grafo de conhecimento em `graphify-out/` (cerca de 420 nós; o hook de commit o mantém atualizado).
-- `db/criar-banco.sql` (schemas `ponte_dev` e `ponte_test`, usuário `ponte_app`).
+| Fases | Prazo | Situação |
+|---|---|---|
+| 1 — Descoberta | — | entregue em 1/12 |
+| 2 a 4 — Segurança, UML e Arquitetura | até 3/12 | a fazer |
+| 5 — Construção | 4 a 9/12 | a fazer |
+| 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
+| 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
-## Decisões do usuário no portão da Fase 0
+**Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
+Situação em 1/12: dentro do prazo.
 
-- A proposta "Ponte" (seção 1 de `PROMPT_CLAUDE_CODE.md`) está **mantida**.
-- O curso usou Spring Boot: a stack fica como está.
-- ADR-001: domínio em português, sufixos técnicos em inglês.
-- ADR-002: MySQL 8 instalado no Windows, sem Docker nem Testcontainers.
-- ADR-003: nível de linguagem Java 21 (JDK 23 local, JDK 21 no CI).
-- Nenhum commit ou PR leva atribuição a IA (`attribution` vazio em `.claude/settings.json`).
-- Plugins `feature-dev` e `pr-review-toolkit` desativados neste projeto.
-- Hooks do graphify em `.claude/settings.json` usam o comando `graphify` (sem caminho absoluto);
-  testado em sessão nova: o hook dispara.
+## Concluído na Fase 1
+
+- [`01-visao.md`](01-visao.md): problema, solução, ODS 10 (metas 10.2 e 10.3) e ODS 5 (metas 5.b
+  e 5.a), público-alvo, impacto esperado, fora de escopo e checklist do edital com 9 itens.
+- [`02-requisitos.md`](02-requisitos.md): 27 RF, 8 RNF, uma história por RF e 140 critérios de
+  aceitação. Prioridades: 20 RF essenciais (110 critérios), 6 importantes (28) e 1 desejável (2).
+- Os três CRUDs do edital: `Categoria` (`ADMIN`), `Oportunidade` (`ORGANIZACAO` aprovada) e
+  `Inscricao` (`CIDADAO`; a `ORGANIZACAO` altera o status).
+- ADR-004 (catálogo sem mapa geográfico), ADR-005 (cancelar inscrição remove o registro),
+  ADR-006 (quebras de linha em LF) e ADR-007 (exclusão da própria conta).
+
+## Decisões do usuário
+
+- Portão da Fase 0: proposta "Ponte" mantida; stack mantida; ADR-001, ADR-002 e ADR-003; nenhum
+  commit ou PR leva atribuição a IA; plugins `feature-dev` e `pr-review-toolkit` desativados.
+- Fase 1: ADR-004 e ADR-005 aprovados; P-2 (moderação depois da publicação) e P-5 (`vagas`
+  limita as inscrições aceitas) aceitas como adotadas; P-3: a pessoa pode excluir a própria
+  conta (RF-27, ADR-007).
+- **Ordem de construção da Fase 5:** requisitos essenciais primeiro, depois os importantes e por
+  último o desejável (tabela em [`02-requisitos.md`](02-requisitos.md#prioridades)). Nenhum RF
+  nem critério é cortado.
+- As hipóteses H1 a H3 da visão continuam "a validar"; o usuário traz os números. Não inventar
+  estatísticas.
+- Nas Fases 1 a 4, o grafo é atualizado **uma única vez ao fim de cada fase**, só com os
+  documentos alterados e sem editar nós à mão. Se o graphify recusar a gravação, vale a regra da
+  trava no `CLAUDE.md`.
+- ADR-006: quebras de linha em LF pelo `.gitattributes`.
 
 ## Próximo passo exato
 
-1. Usuário mescla o PR #1.
-2. Sessão nova (para carregar agents e orquestradores), `/retomar` e então `/planejar 1`
-   (Descoberta: `docs/01-visao.md` e `docs/02-requisitos.md`).
+1. Usuário mescla o PR #7.
+2. `/retomar` e então `/planejar 2` (Segurança: `docs/03-seguranca.md`).
 
 ## Bloqueios
 
-- **MySQL 8 não está instalado** (`mysql --version` não existe, nenhum serviço, porta 3306
-  livre). Não bloqueia as Fases 1 a 3. Antes da Fase 4, o usuário instala o MySQL 8 e executa
-  `mysql -u root -p -e "source db/criar-banco.sql"`, copiando a senha gerada de `ponte_app` para
-  o `.env`.
+- **MySQL 8 não está instalado.** Não bloqueia as Fases 2 e 3. Antes da Fase 4 (prazo: 3/12), o
+  usuário instala o MySQL 8 e executa `mysql -u root -p -e "source db/criar-banco.sql"`,
+  copiando a senha gerada de `ponte_app` para o `.env`.
 
 ## Perguntas em aberto para o usuário
 
-Nenhuma.
+- P-1, P-4, P-6, P-7 e P-8 em [`02-requisitos.md`](02-requisitos.md#perguntas-em-aberto): cada
+  uma traz a opção que o texto adota até a decisão.
+- ADR-007: confirmar os efeitos da exclusão de conta (inscrições do cidadão removidas;
+  oportunidades da organização fora do ar; `ADMIN` não se exclui).
+- Conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU Brasil citados em
+  `01-visao.md`: a conferência automática comparou os textos, mas não exibiu a página.
 
 ## Pendências técnicas conhecidas
 
 - `db/criar-banco.sql` nunca foi executado (não há MySQL nesta máquina): validar na instalação.
   Se o Flyway pedir um privilégio que `ponte_app` não tem, ajustar o script, nunca usar `root`.
 - Os jobs de backend e frontend do CI só fazem algo quando `backend/pom.xml` e
-  `frontend/package-lock.json` existirem; precisam ser validados na primeira fatia.
-- Verificação de vulnerabilidades das dependências do backend no CI: ferramenta a decidir na Fase 2.
-- O requisito "usuário de banco de privilégio mínimo, nunca root" precisa virar um RS-xx
-  numerado na Fase 2.
+  `frontend/package-lock.json` existirem; precisam ser validados na primeira fatia. Os PRs #2 a
+  #5 do Dependabot (versões das actions) foram mesclados em 1/12.
+- Fase 2: escolher a ferramenta de verificação de vulnerabilidades do backend no CI; numerar como
+  RS-xx o usuário de banco de privilégio mínimo; definir regras de senha, sessão e a criação
+  segura da conta `ADMIN` (RF-01, RF-04, RNF-08); avaliar o risco da pergunta P-7 e a
+  confirmação por senha da exclusão de conta (RF-27).
 - `.env.example`, `backend/` e `frontend/` nascem nas Fases 4 e 5.
 - Não foi confirmado se `ponytail:ponytail` e `frontend-design:frontend-design` são de fato
-  pré-carregadas pelo campo `skills` dos agents; os prompts dos dois devs repetem as regras
-  essenciais do ponytail por garantia. Testar com um agent na Fase 1.
+  pré-carregadas pelo campo `skills` dos agents de código; testar na primeira fatia.
 - O Context7 está instalado, mas ainda pede autenticação (`/mcp`).
-- Grafo: vários documentos mudaram depois da extração; rodar `/graphify . --update` ao fim da
-  Fase 1. Onze das 22 comunidades estão com nome provisório (`with`, `steps`…), que o `--update`
-  corrige. O graphify não lê `.sql` sem o extra `graphifyy[sql]`.
+- Grafo: os ajustes feitos depois da atualização da Fase 1 (RF-27, prioridades, ADR-007, este
+  arquivo e o `CLAUDE.md`) entram na extração semântica do fim da Fase 2. As 45 arestas de
+  `.claude/agents/` perdidas no PR #6 não foram reextraídas, por decisão do usuário. O hook de
+  checkout do graphify regrava `graph.html` ao trocar de branch: regenerar com
+  `graphify export html`. O graphify não lê `.sql` sem o extra `graphifyy[sql]`.

@@ -75,6 +75,9 @@ pelo usuário. Credenciais da aplicação só no `.env`.
 
 - **Grafo (graphify):** regras na seção `## graphify` abaixo. Depois de mexer em código:
   `graphify update .`; depois de mexer em documentos: `/graphify . --update`.
+- **Trava de gravação do graphify:** se ele recusar gravar o `graph.json`, o `--force` só é
+  usado sem perguntar quando **todos** os nós que somem vêm de arquivos reescritos na fase atual
+  e nenhum nó de arquivo intacto é afetado. Em qualquer outro caso, pare e pergunte ao usuário.
 - **`docs/ESTADO.md`:** curto e sempre reescrito (não é diário): fase, fatia, concluído, próximo
   passo exato, bloqueios, perguntas em aberto.
 - **ADRs:** toda decisão questionável vira `docs/decisoes/ADR-NNN-titulo.md` com até 15 linhas
