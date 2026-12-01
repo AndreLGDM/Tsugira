@@ -8,7 +8,9 @@ para os diagramas (Fase 3), a arquitetura (Fase 4) e a construção (Fase 5).
 
 **Situação:** escrito na Fase 2 (2026-12-01). As cinco perguntas que dependiam do usuário foram
 decididas por ele no mesmo dia e estão registradas na
-[seção 8](#8-perguntas-decididas-pelo-usuário); o documento já segue as respostas.
+[seção 8](#8-perguntas-decididas-pelo-usuário); o documento já segue as respostas. Revisto na
+Fase 3 (2026-12-01) com as respostas Q-1 a Q-9, registradas na mesma seção: mudaram RS-10, RS-12,
+RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 
 ## Como ler
 
@@ -196,7 +198,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | Organização rejeitada por golpe continua lendo nome e e-mail de quem se inscreveu | Alto | RS-13 |
 | I | A resposta traz mais do que o permitido (data de nascimento, hash) ou a lista inteira de uma vez | Alto | RS-22, RS-26 |
 | T | A organização altera o status de inscrição de oportunidade alheia | Alto | RS-11 |
-| T | Status inválido, volta para `PENDENTE` ou aceite além das vagas | Médio | RS-16; RF-24 / CA-3 e CA-5 |
+| T | Status inválido, volta para `PENDENTE` ou aceite além das vagas | Médio | RS-16; RF-24 / CA-3 e CA-5; a corrida entre duas aceitações simultâneas é aceita: RR-14 |
 | T | CSRF faz a organização logada aceitar ou recusar inscrições | Médio | RS-08 |
 | E | `CIDADAO` ou `ADMIN` chama a alteração de status | Médio | RS-10 |
 | D | Lista de inscrições enorme pedida de uma vez; alterações de status em massa | Baixo | RS-26; o restante é aceito: RR-3 |
@@ -211,8 +213,8 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | E | Quem não é `ADMIN` cria, edita ou remove categoria, ou desativa usuário | Alto | RS-10 |
 | E | Usuário desativado continua usando o token que já tinha | Alto | RS-06 |
 | T | Nome de categoria com HTML ou script aparece em toda página pública | Alto | RS-20, RS-16 |
-| I | A lista de usuários expõe hash de senha ou data de nascimento, ou sai inteira de uma vez | Alto | RS-22, RS-26 |
-| D | O `ADMIN` desativa ou exclui a própria conta e ninguém mais administra | Médio | RF-25 / CA-4 e RF-27 / CA-7 |
+| I | A lista de usuários expõe hash de senha ou data de nascimento, sai inteira de uma vez, ou é ordenada por coluna que a resposta não mostra (o hash), o que revela o valor aos poucos | Alto | RS-22, RS-26 |
+| D | O `ADMIN` desativa ou exclui a própria conta e ninguém mais administra | Médio | RF-25 / CA-4; RS-10 e RF-27 / CA-7 |
 | R | O `ADMIN` nega ter desativado alguém ou removido conteúdo | Baixo | Aceito: RR-10 |
 
 ### F8 — Própria conta: dados, senha e exclusão
@@ -508,13 +510,19 @@ tabela de [RF-06](02-requisitos.md#rf-06) permite. Outro perfil recebe 403 e nad
 vive no backend, em um único lugar da configuração de segurança. Esconder menu ou rota no
 frontend (RF-06 / CA-6) é conforto para a pessoa, não controle de acesso.
 
+A regra não tem exceção. A exclusão da própria conta (`POST /api/usuarios/eu/exclusao`) só é
+permitida a `CIDADAO` e `ORGANIZACAO`: o `ADMIN` que a tenta recebe 403 por esta mesma regra de
+perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
+
 **Protege:** RF-06 (CA-2, CA-3), RF-08 (CA-6), RF-09 (CA-9), RF-12 (CA-4), RF-18 (CA-2), RF-19
-  (CA-6), RF-25 (CA-5).
+  (CA-6), RF-25 (CA-5), RF-27 (CA-7).
 
 **Verificação:**
 
   - Controller — "RS-10: responde 403 para perfil sem permissão", parametrizado: para cada
-    operação protegida, um caso para cada perfil que a tabela de RF-06 marca como "não".
+    operação protegida, um caso para cada perfil que a tabela de RF-06 marca como "não". O caso
+    do `ADMIN` em `POST /api/usuarios/eu/exclusao` faz parte da lista, leva também "RF-27 / CA-7"
+    no nome e confere que a conta continua existindo.
 
 #### RS-11
 
@@ -545,22 +553,36 @@ de dono vindo do cliente nunca é usado. Quem não é dono recebe 403 e nada mud
 
 **Campos de controle nunca vêm do cliente.** O servidor é quem define `perfil`, situação (ativo ou
 inativo), `status` da organização, data, autor e motivo da decisão, dono da oportunidade, dono e
-`status` inicial da inscrição, identificadores e datas de criação. Os DTOs de entrada não têm
-esses campos. Se o corpo os trouxer, o valor é ignorado ou a requisição é recusada, como o
-critério de aceitação de cada caso define. Nenhuma entidade é preenchida direto do corpo da
-requisição. O cadastro público nunca cria `ADMIN`.
+`status` inicial da inscrição, identificadores e datas de criação. Nenhuma entidade é preenchida
+direto do corpo da requisição. O cadastro público nunca cria `ADMIN`.
 
-**Protege:** RF-01 (CA-4), RF-03, RF-05 (CA-5), RF-07 (CA-5), RF-11 (CA-6), RF-19.
+Os DTOs de entrada não têm esses campos, com uma única exceção
+([ADR-015](decisoes/ADR-015-campo-perfil-recusado-no-cadastro.md)):
+
+- **`perfil` no cadastro é recusado.** O campo `perfil` existe só nos DTOs de cadastro, anotado
+  com `@Null`: existe para ser recusado, e o service nunca o lê. Qualquer valor responde 400 e
+  nada é criado, em qualquer nível do corpo: no cadastro de cidadão e, no cadastro de
+  organização, tanto no topo do corpo quanto dentro de `responsavel`.
+- **Nos demais casos, o campo é ignorado.** Os outros DTOs não têm `perfil` nem nenhum outro
+  campo de controle. Se o corpo trouxer um deles, o valor é ignorado e o do servidor prevalece.
+  Não há regra global que recuse campo desconhecido.
+
+**Protege:** RF-01 (CA-4), RF-03 (CA-6), RF-05 (CA-5), RF-07 (CA-5), RF-11 (CA-6), RF-19.
 
 **Verificação:**
 
-  - Controller — os testes de RF-01 / CA-4, RF-05 / CA-5, RF-07 / CA-5 e RF-11 / CA-6 levam também
-    "RS-12" no nome.
+  - Controller — os testes de RF-01 / CA-4, RF-03 / CA-6, RF-05 / CA-5, RF-07 / CA-5 e RF-11 /
+    CA-6 levam também "RS-12" no nome.
+  - Controller — "RS-12: perfil no corpo do cadastro responde 400 e nada é criado", parametrizado
+    em três casos: cadastro de cidadão (RF-01 / CA-4); cadastro de organização com `perfil` no
+    topo do corpo; cadastro de organização com `perfil` dentro de `responsavel` (RF-03 / CA-6).
+    Nos dois últimos, não são criados nem o usuário nem a organização.
+  - Controller — "RS-12: perfil no corpo é ignorado fora do cadastro": a edição dos próprios dados
+    com `perfil` no corpo responde 200 e o perfil do usuário continua o mesmo.
   - Controller — "RS-12: a inscrição pertence a quem está na sessão, mesmo com outro dono no
     corpo"; "RS-12: a inscrição nasce PENDENTE, mesmo com outro status no corpo".
-  - Controller — "RS-12: o cadastro de organização nasce PENDENTE mesmo com status ou perfil no
-    corpo": a organização nunca nasce `APROVADA` e o usuário nunca tem perfil diferente de
-    `ORGANIZACAO`; se a requisição for recusada, nem o usuário nem a organização são criados.
+  - Controller — "RS-12: o cadastro de organização nasce PENDENTE mesmo com status no corpo": a
+    resposta é 201, a organização nasce `PENDENTE` e o usuário tem perfil `ORGANIZACAO`.
 
 ### Verificação de organizações
 
@@ -808,7 +830,9 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
   - a organização vê de cada pessoa inscrita nome, e-mail, mensagem, data e status (RF-23);
   - o `ADMIN` vê dos usuários nome, e-mail, perfil e situação, sem data de nascimento (RF-25), e
     das organizações só os dados da organização (RF-08 / CA-1);
-  - a data de nascimento só volta para a própria pessoa, em "Meus dados" (RF-05 / CA-1);
+  - a data de nascimento só volta para a própria pessoa, em "Meus dados" (`GET /api/usuarios/eu`;
+    RF-05 / CA-1). As respostas de login e de cadastro, de cidadão e de organização, não a trazem
+    (RF-03 / CA-1);
   - respostas públicas (busca, detalhe, categorias, indicadores) não trazem dado de nenhum
     `Usuario`: da organização, só nome e descrição (RF-16).
 
@@ -820,6 +844,9 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
     lista de usuários.
   - Controller — "RS-22: as inscrições da oportunidade não trazem data de nascimento"; "RS-22: a
     lista de usuários não traz data de nascimento".
+  - Controller — "RS-22: as respostas de login e de cadastro não trazem data de nascimento": o
+    corpo da resposta do login, do cadastro de cidadão e do cadastro de organização não tem o
+    campo da data de nascimento, em nenhum nível.
   - Controller — "RS-22: busca, detalhe e indicadores não trazem dados de usuário".
   - Revisão — nenhum controller devolve entidade.
 
@@ -894,13 +921,22 @@ minhas oportunidades, minhas inscrições, inscrições de uma oportunidade, org
 O tamanho de página padrão é 20 e o máximo é 50; um pedido acima disso é atendido com 50.
 Categorias e indicadores são listas pequenas, mantidas pelo `ADMIN`, e não são paginadas.
 
-**Protege:** RF-08, RF-12, RF-15, RF-20, RF-23, RF-25, RNF-05.
+**A ordenação é fixa no servidor.** O parâmetro `sort` enviado pelo cliente é ignorado em toda
+listagem paginada e nunca chega à consulta. Sem isso, quem lista poderia ordenar por coluna que a
+resposta não mostra, como o hash da senha ou a data de nascimento, e deduzir o valor pela ordem
+dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-uml/classes.md).
+
+**Protege:** RF-08, RF-12, RF-15, RF-20, RF-23, RF-25, RNF-04, RNF-05.
 
 **Verificação:**
 
   - Controller — "RS-26: tamanho de página acima do máximo é limitado a 50": com `size=1000`, a
     resposta traz no máximo 50 itens e informa tamanho 50. Um teste por listagem.
   - Controller — "RS-26: sem parâmetros, a página tem 20 itens".
+  - Controller — "RS-26: sort do cliente é ignorado": com `sort` apontando para um campo que a
+    resposta não mostra (na lista de usuários, o do hash da senha) e, em outro caso, para um campo
+    que não existe, a resposta é 200 e traz os itens na mesma ordem de quando o parâmetro não é
+    enviado. Um teste por listagem paginada.
 
 ### Segredos e dependências
 
@@ -1015,7 +1051,8 @@ telefone, e não há envio de arquivos. Campo pessoal novo exige alterar este re
   data do consentimento.
 
 O formulário de inscrição repete, na hora em que isso acontece, que a organização verá nome,
-e-mail e mensagem: é o aviso de RF-19 decidido na PA-4, que completa este requisito.
+e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceitação de RF-19
+(RF-19, novo CA do aviso) e é verificado pelo teste desse critério; ele completa este requisito.
 
 **Protege:** RNF-04, RF-01, RF-03.
 
@@ -1040,7 +1077,7 @@ e-mail e mensagem: é o aviso de RF-19 decidido na PA-4, que completa este requi
   para um novo cadastro. Se algo falhar, nada é apagado.
 - A exclusão encerra a sessão: o cookie é apagado (RS-07) e o token antigo passa a receber 401
   (RS-06).
-- O `ADMIN` não exclui a própria conta (RF-27 / CA-7).
+- O `ADMIN` não exclui a própria conta: recebe 403 pela regra de perfil do RS-10 (RF-27 / CA-7).
 
 **Protege:** RF-05, RF-27, RNF-04.
 
@@ -1243,6 +1280,7 @@ esquecimento.
 | RR-11 | O usuário `ponte_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
+| RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24) | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)) | Se uma organização passar a ter mais de um usuário |
 
 ### Condições para uma implantação pública
 
@@ -1373,3 +1411,20 @@ risco aceito.
 
 **Decidida pelo usuário em 2026-12-01:** opção (a), histórico de decisões. O RS-15 fica como está,
 e o RR-10 deixou de ter parte condicionada.
+
+### Respostas da Fase 3 (Q-1 a Q-9)
+
+Perguntas que saíram dos diagramas e da revisão do `security-reviewer` na Fase 3. Todas foram
+respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
+
+| # | Pergunta | Resposta do usuário | Onde ficou |
+|---|---|---|---|
+| Q-1 | Aprovar ou ajustar os ADR-014 a ADR-019 | Aprovados os seis | `decisoes/`. O ADR-016 e o ADR-017 respondem aos dois pontos que a seção 7 deixava para a Fase 3: cookie de sessão inválido em operação pública e data de nascimento do `ADMIN` |
+| Q-2 | `ADMIN` que tenta excluir a própria conta: 409 no service, com exceção no RS-10, ou 403 pela regra de perfil | 403: `POST /api/usuarios/eu/exclusao` só aceita `CIDADAO` e `ORGANIZACAO` | RS-10, sem exceção; RS-32; RF-27 / CA-7 |
+| Q-3 | Exceção do ADR-015 no RS-12; no cadastro de organização, recusar também o `perfil` do topo do corpo ou só ignorá-lo | 400 em qualquer nível do corpo; fora do cadastro o campo é ignorado, sem regra global | RS-12; RF-01 / CA-4 e RF-03 / CA-6 |
+| Q-4 | A data de nascimento voltava também no login e no cadastro: mudar o texto do RS-22 ou tirar o campo dessas respostas | Tirar o campo: só "Meus dados" (`GET /api/usuarios/eu`) traz a data | RS-22 |
+| Q-5 | Registrar o `sort` do cliente ignorado e a corrida no limite de vagas do ADR-019 | Registrar os dois | RS-26; RR-14 |
+| Q-6 | O aviso "A organização verá seu nome, seu e-mail e esta mensagem." (PA-4, item b) vira critério de aceitação de RF-19? | Sim | RF-19, novo CA do aviso; RS-31 |
+| Q-7 | Quatro respostas 404 sem critério escrito, definidas por analogia: UC-19 e UC-20 (oportunidade removida), UC-23 (inscrição inexistente) e UC-32 (usuário inexistente) | Aceitas | Diagramas de sequência. Nenhum RS muda: a diferença entre 403 e 404 já é o RR-12 |
+| Q-8 | RF-18 / CA-2: no detalhe, "Remover oportunidade" aparece só para o `ADMIN`; a organização dona remove em "Minhas oportunidades" | Confirmado | Só a tela muda. Na API, RS-10 e RS-11 continuam valendo para os dois perfis |
+| Q-9 | Cabeçalho `Location` só em `POST /api/oportunidades`, porque os outros recursos não têm leitura por identificador | Confirmado | Skill `api-conventions`. Nenhum RS muda |
