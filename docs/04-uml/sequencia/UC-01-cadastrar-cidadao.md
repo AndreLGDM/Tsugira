@@ -1,0 +1,74 @@
+# UC-01 — Cadastrar-se como cidadão
+
+| | |
+|---|---|
+| Ator | Visitante |
+| Requisitos | RF-01 (CA-1 a CA-8), RF-02 (CA-1 a CA-4, CA-6) |
+| Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34 |
+| Endpoint | `POST /api/usuarios` |
+| Perfil | público |
+| Página | `CadastroCidadaoPage` |
+
+O visitante informa nome, e-mail, senha e data de nascimento e marca o aceite do aviso de
+privacidade. A tela espelha as regras e não chama a API enquanto houver erro ou o aceite estiver
+desmarcado (RF-01 / CA-6, RF-02 / CA-6), mas quem decide é o backend. O DTO recusa o campo
+`perfil` (RF-01 / CA-4): o perfil gravado é sempre `CIDADAO`, definido pelo servidor. A idade é
+conferida em `UsuarioService.criarUsuario`, com o relógio injetado. A senha só é gravada depois de
+passar pelo `PasswordEncoder` (BCrypt, RS-01). A resposta não leva a senha.
+
+```mermaid
+sequenceDiagram
+    actor U as Visitante
+    participant P as CadastroCidadaoPage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as UsuarioController
+    participant S as UsuarioService
+    participant PE as PasswordEncoder
+    participant RU as UsuarioRepository
+    participant DB as MySQL
+    U->>P: preenche os dados, marca o aceite e envia
+    alt formulário com erro, menor de 18 anos ou aceite desmarcado (RS-17, RS-31)
+        P-->>U: mensagem junto ao campo, sem chamar a API
+    else formulário válido na tela
+        P->>A: post("/api/usuarios", dados)
+        A->>SEG: POST /api/usuarios
+        SEG->>C: cadastrarCidadao(request)
+        alt DTO inválido, sem aceite ou com o campo perfil (RS-02, RS-12, RS-16, RS-31)
+            C-->>A: 400 com campos
+        else DTO válido
+            C->>S: cadastrarCidadao(request)
+            S->>S: criarUsuario(request, Perfil.CIDADAO)
+            alt menos de 18 anos na data do servidor, ou data futura (RS-34)
+                S-->>C: CampoInvalidoException("dataNascimento")
+                C-->>A: 400 com campos
+            else e-mail normalizado já cadastrado
+                S->>RU: existsByEmail(email)
+                RU->>DB: SELECT usuario WHERE email = ?
+                S-->>C: ConflitoException
+                C-->>A: 409
+            else sucesso
+                S->>RU: existsByEmail(email)
+                RU->>DB: SELECT usuario WHERE email = ?
+                S->>PE: encode(senha)
+                PE-->>S: hash BCrypt
+                S->>RU: saveAndFlush(usuario)
+                RU->>DB: INSERT usuario
+                S-->>C: UsuarioResponse
+                C-->>A: 201 UsuarioResponse
+                A-->>P: conta criada
+                P-->>U: "Conta criada. Entre para continuar."
+            end
+        end
+    end
+```
+
+| Resposta | Quando | Critério |
+|---|---|---|
+| 201 | conta criada com perfil `CIDADAO`, senha em BCrypt e `criadoEm` do relógio do servidor | RF-01 / CA-1, RF-02 / CA-1, RS-01, RS-31 |
+| 400 `campos` | nome, e-mail ou senha fora das regras | RF-01 / CA-3, CA-7, CA-8, RS-02, RS-16 |
+| 400 `campos.perfil` | o corpo traz `perfil` | RF-01 / CA-4, RS-12 |
+| 400 `campos.aceitePrivacidade` | sem o aceite: "Para criar a conta, marque que você leu o aviso de privacidade." | RF-01 / CA-5, RS-31 |
+| 400 `campos.dataNascimento` | data ausente: "Informe a data de nascimento."; menor de 18 ou data futura: "É preciso ter 18 anos ou mais para se cadastrar." | RF-02 / CA-2 a CA-4, RS-34 |
+| 403 | sem o token CSRF | RS-08 |
+| 409 | "Este e-mail já está cadastrado.", também quando a unicidade falha no banco | RF-01 / CA-2, RS-23 |
