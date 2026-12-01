@@ -29,7 +29,8 @@
 - Portão da Fase 0: proposta "Ponte" mantida; stack mantida; ADR-001, ADR-002 e ADR-003; nenhum
   commit ou PR leva atribuição a IA; plugins `feature-dev` e `pr-review-toolkit` desativados.
 - Nas Fases 1 a 4, o grafo é atualizado **uma única vez ao fim de cada fase**, sem editar nós à
-  mão. Se o graphify recusar a gravação, perguntar ao usuário antes de forçar.
+  mão. Se o graphify recusar a gravação, vale a regra da trava no `CLAUDE.md`: forçar só quando
+  os nós que somem vêm de arquivos reescritos na fase; senão, perguntar.
 - ADR-006: quebras de linha em LF pelo `.gitattributes`, para o cache do graphify não tratar
   documentos intactos como alterados. Na atualização do grafo, extrair só o que mudou na fase.
 
