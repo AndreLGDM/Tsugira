@@ -107,9 +107,9 @@ O shell é PowerShell 5.1: encadeie com `;`, não com `&&`. `backend/` e `fronte
   `contract-guardian`, `security-reviewer`, `docs-release`, `graphify-extractor`. Os três revisores não editam arquivos.
 - **Modelo por agent (economia de cota):** cada agent declara `model` no frontmatter. `fable`:
   `security-architect` e `uml-architect` (com `effort: xhigh`). `opus`: `product-analyst`,
-  `code-reviewer`, `contract-guardian` e `security-reviewer`. `sonnet`: `test-writer`,
-  `backend-dev`, `frontend-dev`, `db-engineer`, `docs-release` e `graphify-extractor`. Os
-  orquestradores não declaram `model`: em skill ele só vale no turno da invocação.
+  `test-writer` (no TDD os testes definem o correto), `code-reviewer`, `contract-guardian` e
+  `security-reviewer`. `sonnet`: `backend-dev`, `frontend-dev`, `db-engineer`, `docs-release` e
+  `graphify-extractor`. Os orquestradores não declaram `model`: em skill ele só vale no turno da invocação.
 - **Nunca usar subagent `general-purpose`** (nem `Explore`/`Plan`, que herdam o modelo da sessão).
   Todo trabalho delegado vai para um agent deste projeto. A extração semântica do `/graphify` usa
   `subagent_type: "graphify-extractor"`, mesmo onde a skill do graphify manda `general-purpose`.
