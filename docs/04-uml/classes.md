@@ -1,5 +1,1017 @@
 # Diagrama de classes
 
-> **Situação:** esqueleto. Este documento é escrito na Fase 3 por `uml-architect` (`/planejar 3`).
+> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
+> aprovado, só muda junto com o código, no mesmo PR.
 
-Vai conter: entidades, DTOs, services, controllers e repositories com atributos, assinaturas completas dos métodos públicos e relacionamentos. Junto com os diagramas de sequência, é o contrato do código.
+Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
+nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
+existe sem estar aqui. Os nomes seguem o [ADR-001](../decisoes/ADR-001-idioma-do-codigo.md):
+domínio em português sem acento, sufixos técnicos em inglês. Os limites de tamanho vêm do
+vocabulário de [`02-requisitos.md`](../02-requisitos.md#vocabulário-do-domínio) e do
+[RS-16](../03-seguranca.md#rs-16).
+
+O que **não** está aqui, de propósito: getters, setters, construtores, `equals`, `hashCode`, métodos
+privados e os métodos de configuração (beans). Versões, pacotes e camadas são da Fase 4.
+
+## Regras que valem para todas as classes
+
+- **Usuário da sessão.** Todo parâmetro `Long usuarioId` de controller é o id do usuário
+  autenticado, entregue pela cadeia de segurança ([RS-06](../03-seguranca.md#rs-06)). Nunca vem
+  do corpo, da rota nem da consulta ([RS-11](../03-seguranca.md#rs-11),
+  [RS-12](../03-seguranca.md#rs-12)).
+- **Mesmo nome, mesma ordem.** O método do controller tem o nome do método do service que ele
+  chama. Ordem dos parâmetros: id do recurso, DTO de entrada, `usuarioId`, `pageable`.
+- **Ordem das respostas de erro.** 403 de CSRF, 401, 403 de perfil, 400 do DTO, 404, 403 de dono
+  ou de organização não aprovada, 400 de regra do service, 409. Onde há conferência de senha, o
+  429 de bloqueio vem antes dela. O diagrama de sequência de cada caso de uso é quem fixa a ordem
+  exata dos ramos.
+- **Paginação ([RS-26](../03-seguranca.md#rs-26)).** Parâmetros `page` (padrão 0) e `size` (padrão
+  20, máximo 50). A ordenação é sempre a do servidor: o parâmetro `sort` do cliente não é
+  aplicado, para ninguém ordenar por coluna que a resposta não mostra (por exemplo, o hash da
+  senha). Busca pública: `prazo` crescente e, no empate, `id` crescente (RF-15). Demais
+  listagens: `id` crescente.
+- **Datas.** `LocalDate` para datas e `LocalDateTime` para data e hora, lidas do relógio injetado
+  (`java.time.Clock`, fuso `America/Sao_Paulo`), nunca do relógio do sistema direto
+  ([RS-34](../03-seguranca.md#rs-34)).
+- **Erros ([RS-23](../03-seguranca.md#rs-23)).** `application/problem+json`. Erro de campo traz
+  `campos`, com o caminho do campo como chave: `nome`, `dataNascimento`, e, no cadastro de
+  organização, `responsavel.email` e `organizacao.uf`.
+
+## Enumerações e entidades
+
+As seis entidades e as listas de valores do domínio. `DecisaoOrganizacao` é o histórico de
+aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções.
+`Oportunidade.removida` e `Organizacao.usuario` nulo são as duas marcas de remoção lógica
+([ADR-014](../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)). `Usuario.senha` guarda
+só o hash BCrypt ([RS-01](../03-seguranca.md#rs-01)). `Usuario.dataNascimento` é nula apenas na
+conta `ADMIN` ([ADR-017](../decisoes/ADR-017-admin-sem-data-de-nascimento.md)).
+
+```mermaid
+classDiagram
+    class Perfil {
+        <<enumeration>>
+        CIDADAO
+        ORGANIZACAO
+        ADMIN
+    }
+    class StatusOrganizacao {
+        <<enumeration>>
+        PENDENTE
+        APROVADA
+        REJEITADA
+    }
+    class StatusInscricao {
+        <<enumeration>>
+        PENDENTE
+        ACEITA
+        RECUSADA
+    }
+    class Modalidade {
+        <<enumeration>>
+        PRESENCIAL
+        ONLINE
+        HIBRIDA
+    }
+    class PublicoPrioritario {
+        <<enumeration>>
+        GERAL
+        MULHERES
+        PESSOAS_50_MAIS
+        MIGRANTES
+        DESEMPREGADOS
+        BAIXA_RENDA
+        MORADORES_DE_PERIFERIA
+    }
+    class Uf {
+        <<enumeration>>
+        AC
+        AL
+        AP
+        AM
+        BA
+        CE
+        DF
+        ES
+        GO
+        MA
+        MT
+        MS
+        MG
+        PA
+        PB
+        PR
+        PE
+        PI
+        RJ
+        RN
+        RS
+        RO
+        RR
+        SC
+        SP
+        SE
+        TO
+    }
+    class Usuario {
+        <<entity>>
+        -Long id
+        -String nome
+        -String email
+        -String senha
+        -LocalDate dataNascimento
+        -Perfil perfil
+        -boolean ativo
+        -LocalDateTime criadoEm
+        +normalizarEmail(String email) String$
+    }
+    class Organizacao {
+        <<entity>>
+        -Long id
+        -Usuario usuario
+        -String nome
+        -String descricao
+        -String cidade
+        -Uf uf
+        -String link
+        -StatusOrganizacao status
+        -String motivoRejeicao
+        -LocalDateTime criadoEm
+    }
+    class DecisaoOrganizacao {
+        <<entity>>
+        -Long id
+        -Organizacao organizacao
+        -StatusOrganizacao decisao
+        -String motivo
+        -Long autorId
+        -LocalDateTime decididoEm
+    }
+    class Categoria {
+        <<entity>>
+        -Long id
+        -String nome
+    }
+    class Oportunidade {
+        <<entity>>
+        -Long id
+        -Organizacao organizacao
+        -Categoria categoria
+        -String titulo
+        -String descricao
+        -PublicoPrioritario publicoPrioritario
+        -Modalidade modalidade
+        -String cidade
+        -Uf uf
+        -LocalDate prazo
+        -int vagas
+        -String link
+        -boolean removida
+        +estaDisponivel() boolean
+        +estaAberta(LocalDate hoje) boolean
+        +pertenceA(Long usuarioId) boolean
+    }
+    class Inscricao {
+        <<entity>>
+        -Long id
+        -Usuario usuario
+        -Oportunidade oportunidade
+        -String mensagem
+        -StatusInscricao status
+        -LocalDateTime criadoEm
+    }
+    Organizacao "0..1" --> "0..1" Usuario : usuario
+    DecisaoOrganizacao "0..*" --> "1" Organizacao : organizacao
+    Oportunidade "0..*" --> "1" Organizacao : organizacao
+    Oportunidade "0..*" --> "1" Categoria : categoria
+    Inscricao "0..*" --> "1" Usuario : usuario
+    Inscricao "0..*" --> "1" Oportunidade : oportunidade
+    Usuario --> Perfil
+    Organizacao --> StatusOrganizacao
+    Organizacao --> Uf
+    DecisaoOrganizacao --> StatusOrganizacao
+    Oportunidade --> PublicoPrioritario
+    Oportunidade --> Modalidade
+    Oportunidade --> Uf
+    Inscricao --> StatusInscricao
+```
+
+Métodos das entidades (os únicos além de getters e setters):
+
+| Método | Regra |
+|---|---|
+| `Usuario.normalizarEmail(String email) String` | estático; apara os espaços das pontas e passa a minúsculas, sem remover acentos (RS-16). É o único lugar onde a regra existe: cadastro, login, contador de tentativas e criação do `ADMIN` chamam este método |
+| `Oportunidade.estaDisponivel() boolean` | `removida` é falso **e** a organização tem status `APROVADA` |
+| `Oportunidade.estaAberta(LocalDate hoje) boolean` | `prazo` é igual ou posterior a `hoje` |
+| `Oportunidade.pertenceA(Long usuarioId) boolean` | a organização tem responsável e o id dele é `usuarioId`; é a conferência de dono do RS-11 |
+
+`DecisaoOrganizacao.decisao` só recebe `APROVADA` ou `REJEITADA`; `autorId` é o id do `ADMIN` da
+sessão e `motivo` só existe na rejeição.
+
+## DTOs de entrada
+
+Um `record` por corpo de requisição. Nenhum tem id, dono, `status`, situação nem datas de
+controle: quem define esses valores é o servidor (RS-12). A única exceção é o campo `perfil` de
+`CadastroUsuarioRequest`, que existe **para ser recusado**
+([ADR-015](../decisoes/ADR-015-campo-perfil-recusado-no-cadastro.md)). Campos que são listas de
+valores (`uf`, `publicoPrioritario`, `modalidade`, `status`) chegam como texto e são validados
+por anotação: assim um valor inválido entra na mesma resposta 400, com `campos`, que os demais
+erros do formulário (RF-03 / CA-2).
+
+```mermaid
+classDiagram
+    class CadastroUsuarioRequest {
+        <<record>>
+        +String nome
+        +String email
+        +String senha
+        +LocalDate dataNascimento
+        +Boolean aceitePrivacidade
+        +String perfil
+    }
+    class CadastroOrganizacaoRequest {
+        <<record>>
+        +CadastroUsuarioRequest responsavel
+        +OrganizacaoRequest organizacao
+    }
+    class LoginRequest {
+        <<record>>
+        +String email
+        +String senha
+    }
+    class UsuarioRequest {
+        <<record>>
+        +String nome
+    }
+    class SenhaRequest {
+        <<record>>
+        +String senhaAtual
+        +String novaSenha
+    }
+    class ExclusaoContaRequest {
+        <<record>>
+        +String senhaAtual
+    }
+    class SituacaoUsuarioRequest {
+        <<record>>
+        +Boolean ativo
+    }
+    class OrganizacaoRequest {
+        <<record>>
+        +String nome
+        +String descricao
+        +String cidade
+        +String uf
+        +String link
+    }
+    class RejeicaoRequest {
+        <<record>>
+        +String motivo
+    }
+    class CategoriaRequest {
+        <<record>>
+        +String nome
+    }
+    class OportunidadeRequest {
+        <<record>>
+        +String titulo
+        +String descricao
+        +Long categoriaId
+        +String publicoPrioritario
+        +String modalidade
+        +String cidade
+        +String uf
+        +LocalDate prazo
+        +Integer vagas
+        +String link
+    }
+    class InscricaoRequest {
+        <<record>>
+        +Long oportunidadeId
+        +String mensagem
+    }
+    class InscricaoMensagemRequest {
+        <<record>>
+        +String mensagem
+    }
+    class StatusInscricaoRequest {
+        <<record>>
+        +String status
+    }
+    CadastroOrganizacaoRequest --> CadastroUsuarioRequest : responsavel
+    CadastroOrganizacaoRequest --> OrganizacaoRequest : organizacao
+```
+
+Validação (Bean Validation; o controller recebe com `@Valid`). Mensagem entre aspas é texto fixado
+por requisito; as demais são escritas na Fase 5, em português.
+
+| DTO | Campo | Regra |
+|---|---|---|
+| `CadastroUsuarioRequest` | `nome` | obrigatório, 2 a 120 caracteres |
+| | `email` | obrigatório, formato de e-mail, até 254 caracteres, só ASCII (RF-01 / CA-8) |
+| | `senha` | `@SenhaValida`: de 8 caracteres a 72 bytes em UTF-8, com uma letra e um número. Mensagens do RS-02: "A senha deve ter pelo menos 8 caracteres.", "A senha deve ter pelo menos uma letra e um número.", "A senha é longa demais. Use uma senha menor." |
+| | `dataNascimento` | obrigatória: "Informe a data de nascimento." A idade é conferida no service (RS-34) |
+| | `aceitePrivacidade` | obrigatório e verdadeiro: "Para criar a conta, marque que você leu o aviso de privacidade." (RS-31) |
+| | `perfil` | `@Null`: qualquer valor responde 400 (RF-01 / CA-4); o service nunca lê o campo |
+| `CadastroOrganizacaoRequest` | `responsavel`, `organizacao` | obrigatórios, validados em cascata (`@Valid`) |
+| `LoginRequest` | `email`, `senha` | **sem validação**: vazio, malformado ou ausente recebe o 401 genérico (RS-03, RS-16) |
+| `UsuarioRequest` | `nome` | obrigatório, 2 a 120 |
+| `SenhaRequest` | `senhaAtual` | obrigatória |
+| | `novaSenha` | `@SenhaValida` |
+| `ExclusaoContaRequest` | `senhaAtual` | obrigatória |
+| `SituacaoUsuarioRequest` | `ativo` | obrigatório |
+| `OrganizacaoRequest` | `nome` | obrigatório, 2 a 120 |
+| | `descricao` | obrigatória, 20 a 1000 |
+| | `cidade` | obrigatória, 2 a 80 |
+| | `uf` | obrigatória, `@ValorDeEnum(Uf.class)` |
+| | `link` | opcional; começa com `https://`, tem nome de servidor e até 255 caracteres: "O link deve começar com https://." (RS-21) |
+| `RejeicaoRequest` | `motivo` | obrigatório: "Informe o motivo da rejeição."; 10 a 500 |
+| `CategoriaRequest` | `nome` | obrigatório, 3 a 60 |
+| `OportunidadeRequest` | `titulo` | obrigatório, 5 a 120 |
+| | `descricao` | obrigatória, 20 a 2000 |
+| | `categoriaId` | obrigatório; a existência é conferida no service |
+| | `publicoPrioritario` | obrigatório, `@ValorDeEnum(PublicoPrioritario.class)` |
+| | `modalidade` | obrigatória, `@ValorDeEnum(Modalidade.class)` |
+| | `cidade` | obrigatória, 2 a 80 |
+| | `uf` | obrigatória, `@ValorDeEnum(Uf.class)` |
+| | `prazo` | obrigatório; "O prazo deve ser hoje ou uma data futura." é conferido no service, com o relógio injetado |
+| | `vagas` | obrigatório, de 1 a 9999 |
+| | `link` | igual ao de `OrganizacaoRequest` |
+| `InscricaoRequest` | `oportunidadeId` | obrigatório |
+| | `mensagem` | opcional, até 500: "A mensagem pode ter no máximo 500 caracteres." |
+| `InscricaoMensagemRequest` | `mensagem` | opcional, até 500, mesma mensagem |
+| `StatusInscricaoRequest` | `status` | obrigatório, só `ACEITA` ou `RECUSADA` (RF-24 / CA-5) |
+
+Campo que o DTO não declara é **ignorado**, pelo comportamento padrão do Jackson no Spring Boot,
+que o projeto não altera. É assim que `email` e `dataNascimento` (RF-05 / CA-5), `status`
+(RF-07 / CA-5), o dono da oportunidade (RF-11 / CA-6) e o dono e o `status` da inscrição (RS-12)
+não têm efeito. Não existe regra global que recuse campos desconhecidos.
+
+## DTOs de saída
+
+Um `record` por resposta, sempre separado da entidade (RS-22). Nenhum leva senha, hash nem token.
+`UsuarioResumoResponse` (lista do `ADMIN`) não tem data de nascimento (RF-25 / CA-1);
+`InscritoResponse` (o que a organização vê) só tem nome, e-mail, mensagem, data e status
+(RF-23 / CA-1); as respostas de oportunidade só levam nome e descrição da organização (RF-16).
+Cada um se constrói pelo método estático `de`.
+
+```mermaid
+classDiagram
+    class UsuarioResponse {
+        <<record>>
+        +Long id
+        +String nome
+        +String email
+        +LocalDate dataNascimento
+        +Perfil perfil
+        +de(Usuario usuario) UsuarioResponse$
+    }
+    class UsuarioResumoResponse {
+        <<record>>
+        +Long id
+        +String nome
+        +String email
+        +Perfil perfil
+        +boolean ativo
+        +de(Usuario usuario) UsuarioResumoResponse$
+    }
+    class OrganizacaoResponse {
+        <<record>>
+        +Long id
+        +String nome
+        +String descricao
+        +String cidade
+        +Uf uf
+        +String link
+        +StatusOrganizacao status
+        +String motivoRejeicao
+        +LocalDateTime criadoEm
+        +de(Organizacao organizacao) OrganizacaoResponse$
+    }
+    class CategoriaResponse {
+        <<record>>
+        +Long id
+        +String nome
+        +de(Categoria categoria) CategoriaResponse$
+    }
+    class OportunidadeResponse {
+        <<record>>
+        +Long id
+        +String titulo
+        +String organizacaoNome
+        +String categoriaNome
+        +PublicoPrioritario publicoPrioritario
+        +Modalidade modalidade
+        +String cidade
+        +Uf uf
+        +LocalDate prazo
+        +int vagas
+        +boolean aberta
+        +de(Oportunidade oportunidade, LocalDate hoje) OportunidadeResponse$
+    }
+    class OportunidadeDetalheResponse {
+        <<record>>
+        +Long id
+        +String titulo
+        +String descricao
+        +String link
+        +String organizacaoNome
+        +String organizacaoDescricao
+        +Long categoriaId
+        +String categoriaNome
+        +PublicoPrioritario publicoPrioritario
+        +Modalidade modalidade
+        +String cidade
+        +Uf uf
+        +LocalDate prazo
+        +int vagas
+        +boolean aberta
+        +de(Oportunidade oportunidade, LocalDate hoje) OportunidadeDetalheResponse$
+    }
+    class InscricaoResponse {
+        <<record>>
+        +Long id
+        +Long oportunidadeId
+        +String oportunidadeTitulo
+        +String organizacaoNome
+        +String mensagem
+        +StatusInscricao status
+        +LocalDateTime criadoEm
+        +boolean oportunidadeDisponivel
+        +de(Inscricao inscricao) InscricaoResponse$
+    }
+    class InscritoResponse {
+        <<record>>
+        +Long id
+        +String nome
+        +String email
+        +String mensagem
+        +StatusInscricao status
+        +LocalDateTime criadoEm
+        +de(Inscricao inscricao) InscritoResponse$
+    }
+    class ContagemResponse {
+        <<record>>
+        +String nome
+        +long total
+    }
+    class IndicadoresResponse {
+        <<record>>
+        +List~ContagemResponse~ porCategoria
+        +List~ContagemResponse~ porPublicoPrioritario
+    }
+    class PaginaResponse~T~ {
+        <<record>>
+        +List~T~ conteudo
+        +int pagina
+        +int tamanho
+        +long totalElementos
+        +int totalPaginas
+        +de(Page~T~ page) PaginaResponse~T~$
+    }
+    IndicadoresResponse --> ContagemResponse
+```
+
+`PaginaResponse` é o formato único das listagens paginadas (conteúdo e metadados, como pede a
+skill `api-conventions`); existe para a resposta não depender da forma como o Spring serializa
+`Page`. `OportunidadeResponse.aberta` vem de `Oportunidade.estaAberta(hoje)` e
+`InscricaoResponse.oportunidadeDisponivel`, de `Oportunidade.estaDisponivel()`.
+
+## Controllers
+
+Um controller por recurso. Todo método devolve `ResponseEntity` com o DTO de saída; nenhum
+devolve entidade (RS-22). O perfil exigido não fica no controller: fica em um único lugar, o
+`SecurityConfig` (RS-10).
+
+```mermaid
+classDiagram
+    class AuthController {
+        +login(LoginRequest request) ResponseEntity~UsuarioResponse~
+        +logout() ResponseEntity~Void~
+    }
+    class UsuarioController {
+        +cadastrarCidadao(CadastroUsuarioRequest request) ResponseEntity~UsuarioResponse~
+        +buscarEu(Long usuarioId) ResponseEntity~UsuarioResponse~
+        +atualizarEu(UsuarioRequest request, Long usuarioId) ResponseEntity~UsuarioResponse~
+        +alterarSenha(SenhaRequest request, Long usuarioId) ResponseEntity~Void~
+        +excluirConta(ExclusaoContaRequest request, Long usuarioId) ResponseEntity~Void~
+        +listar(Pageable pageable) ResponseEntity~PaginaResponse~UsuarioResumoResponse~~
+        +alterarSituacao(Long id, SituacaoUsuarioRequest request, Long usuarioId) ResponseEntity~UsuarioResumoResponse~
+    }
+    class OrganizacaoController {
+        +cadastrar(CadastroOrganizacaoRequest request) ResponseEntity~OrganizacaoResponse~
+        +buscarMinha(Long usuarioId) ResponseEntity~OrganizacaoResponse~
+        +atualizarMinha(OrganizacaoRequest request, Long usuarioId) ResponseEntity~OrganizacaoResponse~
+        +listarMinhasOportunidades(Long usuarioId, Pageable pageable) ResponseEntity~PaginaResponse~OportunidadeResponse~~
+        +listar(StatusOrganizacao status, Pageable pageable) ResponseEntity~PaginaResponse~OrganizacaoResponse~~
+        +aprovar(Long id, Long usuarioId) ResponseEntity~OrganizacaoResponse~
+        +rejeitar(Long id, RejeicaoRequest request, Long usuarioId) ResponseEntity~OrganizacaoResponse~
+    }
+    class CategoriaController {
+        +listar() ResponseEntity~List~CategoriaResponse~~
+        +criar(CategoriaRequest request) ResponseEntity~CategoriaResponse~
+        +atualizar(Long id, CategoriaRequest request) ResponseEntity~CategoriaResponse~
+        +remover(Long id) ResponseEntity~Void~
+    }
+    class OportunidadeController {
+        +buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, Pageable pageable) ResponseEntity~PaginaResponse~OportunidadeResponse~~
+        +detalhar(Long id) ResponseEntity~OportunidadeDetalheResponse~
+        +criar(OportunidadeRequest request, Long usuarioId) ResponseEntity~OportunidadeResponse~
+        +atualizar(Long id, OportunidadeRequest request, Long usuarioId) ResponseEntity~OportunidadeResponse~
+        +remover(Long id, Long usuarioId) ResponseEntity~Void~
+    }
+    class InscricaoController {
+        +criar(InscricaoRequest request, Long usuarioId) ResponseEntity~InscricaoResponse~
+        +listarMinhas(Long oportunidadeId, Long usuarioId, Pageable pageable) ResponseEntity~PaginaResponse~InscricaoResponse~~
+        +atualizarMensagem(Long id, InscricaoMensagemRequest request, Long usuarioId) ResponseEntity~InscricaoResponse~
+        +cancelar(Long id, Long usuarioId) ResponseEntity~Void~
+        +listarPorOportunidade(Long oportunidadeId, Long usuarioId, Pageable pageable) ResponseEntity~PaginaResponse~InscritoResponse~~
+        +alterarStatus(Long id, StatusInscricaoRequest request, Long usuarioId) ResponseEntity~InscritoResponse~
+    }
+    class IndicadorController {
+        +consultar() ResponseEntity~IndicadoresResponse~
+    }
+    AuthController --> AuthService
+    AuthController --> TokenService
+    UsuarioController --> UsuarioService
+    UsuarioController --> TokenService
+    OrganizacaoController --> OrganizacaoService
+    OrganizacaoController --> OportunidadeService
+    CategoriaController --> CategoriaService
+    OportunidadeController --> OportunidadeService
+    InscricaoController --> InscricaoService
+    IndicadorController --> OportunidadeService
+```
+
+Rota de cada método. "Público" são as operações da lista fechada do
+[RS-09](../03-seguranca.md#rs-09); as demais exigem sessão. O desenho das rotas está no
+[ADR-018](../decisoes/ADR-018-desenho-das-rotas.md).
+
+**Uma operação pública é um par (verbo, padrão de caminho), nunca só um caminho.** Vários
+caminhos atendem uma operação pública em um verbo e uma protegida em outro: `/api/usuarios`
+(`POST` público, `GET` do `ADMIN`), `/api/organizacoes` (`POST` público, `GET` do `ADMIN`),
+`/api/categorias` (`GET` público, `POST` do `ADMIN`), `/api/oportunidades` (`GET` público,
+`POST` da `ORGANIZACAO`) e `/api/oportunidades/{id}` (`GET` público, `PUT` e `DELETE`
+protegidos). Por isso a lista de
+operações públicas é uma única lista de pares, declarada uma vez no `SecurityConfig` e usada,
+a mesma, pelo `permitAll` e pelo `CookieTokenResolver`. **Comparar só pelo caminho é proibido**,
+nos dois lugares: liberaria ou deixaria sem sessão uma operação protegida. O que o ADR-018
+garante é que nenhuma operação protegida casa com o **par** de uma pública.
+
+| Método | Verbo e rota | Perfil | Sucesso | UC |
+|---|---|---|---|---|
+| `AuthController.login` | `POST /api/auth/login` | público | 200 `UsuarioResponse` e o cookie de sessão | UC-03 |
+| `AuthController.logout` | `POST /api/auth/logout` | público | 204 e o cookie apagado | UC-04 |
+| `UsuarioController.cadastrarCidadao` | `POST /api/usuarios` | público | 201 `UsuarioResponse` | UC-01 |
+| `UsuarioController.buscarEu` | `GET /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse` | UC-05 |
+| `UsuarioController.atualizarEu` | `PUT /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse` | UC-06 |
+| `UsuarioController.alterarSenha` | `PUT /api/usuarios/eu/senha` | qualquer perfil | 204 | UC-07 |
+| `UsuarioController.excluirConta` | `POST /api/usuarios/eu/exclusao` | qualquer perfil (o `ADMIN` recebe 409 do service) | 204 e o cookie apagado | UC-08 |
+| `UsuarioController.listar` | `GET /api/usuarios` | `ADMIN` | 200 página de `UsuarioResumoResponse` | UC-31 |
+| `UsuarioController.alterarSituacao` | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | 200 `UsuarioResumoResponse` | UC-32 |
+| `OrganizacaoController.cadastrar` | `POST /api/organizacoes` | público | 201 `OrganizacaoResponse` | UC-02 |
+| `OrganizacaoController.buscarMinha` | `GET /api/organizacoes/minha` | `ORGANIZACAO` | 200 `OrganizacaoResponse` | UC-13 |
+| `OrganizacaoController.atualizarMinha` | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | 200 `OrganizacaoResponse` | UC-14 |
+| `OrganizacaoController.listarMinhasOportunidades` | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | 200 página de `OportunidadeResponse` | UC-16 |
+| `OrganizacaoController.listar` | `GET /api/organizacoes?status=` | `ADMIN` | 200 página de `OrganizacaoResponse` | UC-25 |
+| `OrganizacaoController.aprovar` | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | 200 `OrganizacaoResponse` | UC-26 |
+| `OrganizacaoController.rejeitar` | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | 200 `OrganizacaoResponse` | UC-27 |
+| `CategoriaController.listar` | `GET /api/categorias` | público | 200 lista de `CategoriaResponse` | UC-09 |
+| `CategoriaController.criar` | `POST /api/categorias` | `ADMIN` | 201 `CategoriaResponse` | UC-28 |
+| `CategoriaController.atualizar` | `PUT /api/categorias/{id}` | `ADMIN` | 200 `CategoriaResponse` | UC-29 |
+| `CategoriaController.remover` | `DELETE /api/categorias/{id}` | `ADMIN` | 204 | UC-30 |
+| `OportunidadeController.buscar` | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | 200 página de `OportunidadeResponse` | UC-10 |
+| `OportunidadeController.detalhar` | `GET /api/oportunidades/{id}` | público | 200 `OportunidadeDetalheResponse` | UC-11 |
+| `OportunidadeController.criar` | `POST /api/oportunidades` | `ORGANIZACAO` | 201 `OportunidadeResponse`, com `Location: /api/oportunidades/{id}` | UC-15 |
+| `OportunidadeController.atualizar` | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | 200 `OportunidadeResponse` | UC-17 |
+| `OportunidadeController.remover` | `DELETE /api/oportunidades/{id}` | `ORGANIZACAO`, `ADMIN` | 204 | UC-18 |
+| `InscricaoController.criar` | `POST /api/inscricoes` | `CIDADAO` | 201 `InscricaoResponse` | UC-21 |
+| `InscricaoController.listarMinhas` | `GET /api/inscricoes/minhas?oportunidadeId=` | `CIDADAO` | 200 página de `InscricaoResponse` | UC-22 |
+| `InscricaoController.atualizarMensagem` | `PUT /api/inscricoes/{id}` | `CIDADAO` | 200 `InscricaoResponse` | UC-23 |
+| `InscricaoController.cancelar` | `DELETE /api/inscricoes/{id}` | `CIDADAO` | 204 | UC-24 |
+| `InscricaoController.listarPorOportunidade` | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` | 200 página de `InscritoResponse` | UC-19 |
+| `InscricaoController.alterarStatus` | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | 200 `InscritoResponse` | UC-20 |
+| `IndicadorController.consultar` | `GET /api/indicadores` | público | 200 `IndicadoresResponse` | UC-12 |
+| springdoc (sem controller próprio) | `GET` do contrato OpenAPI; **caminho exato a fixar na Fase 4** | público | 200 documento OpenAPI | — |
+
+São 32 endpoints próprios e a rota do contrato OpenAPI, que é a nona operação pública do RS-09.
+Ela entra na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato: a
+interface do Swagger e qualquer outra rota do springdoc não são públicas enquanto o RS-09 não
+mudar.
+
+Parâmetros de consulta: `status` (UC-25) e `publicoPrioritario` (UC-10) são convertidos para a
+enumeração, e valor inválido responde 400 (RF-15 / CA-7); `cidade` tem de 2 a 80 caracteres
+(RS-16); `oportunidadeId` é obrigatório em UC-19 e opcional em UC-22. Todas as listagens
+paginadas aceitam `page` e `size`.
+
+## Services
+
+Os services de domínio guardam as regras de negócio, a conferência de dono (RS-11) e a de
+organização aprovada (RS-13). Operações de escrita são transacionais; a exclusão de conta
+acontece em uma única transação (RS-32).
+
+```mermaid
+classDiagram
+    class UsuarioService {
+        +cadastrarCidadao(CadastroUsuarioRequest request) UsuarioResponse
+        +criarUsuario(CadastroUsuarioRequest request, Perfil perfil) Usuario
+        +buscarEu(Long usuarioId) UsuarioResponse
+        +atualizarEu(UsuarioRequest request, Long usuarioId) UsuarioResponse
+        +alterarSenha(SenhaRequest request, Long usuarioId) void
+        +excluirConta(ExclusaoContaRequest request, Long usuarioId) void
+        +listar(Pageable pageable) Page~UsuarioResumoResponse~
+        +alterarSituacao(Long id, SituacaoUsuarioRequest request, Long usuarioId) UsuarioResumoResponse
+    }
+    class OrganizacaoService {
+        +cadastrar(CadastroOrganizacaoRequest request) OrganizacaoResponse
+        +buscarMinha(Long usuarioId) OrganizacaoResponse
+        +atualizarMinha(OrganizacaoRequest request, Long usuarioId) OrganizacaoResponse
+        +listar(StatusOrganizacao status, Pageable pageable) Page~OrganizacaoResponse~
+        +aprovar(Long id, Long usuarioId) OrganizacaoResponse
+        +rejeitar(Long id, RejeicaoRequest request, Long usuarioId) OrganizacaoResponse
+    }
+    class CategoriaService {
+        +listar() List~CategoriaResponse~
+        +criar(CategoriaRequest request) CategoriaResponse
+        +atualizar(Long id, CategoriaRequest request) CategoriaResponse
+        +remover(Long id) void
+    }
+    class OportunidadeService {
+        +buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, Pageable pageable) Page~OportunidadeResponse~
+        +detalhar(Long id) OportunidadeDetalheResponse
+        +criar(OportunidadeRequest request, Long usuarioId) OportunidadeResponse
+        +listarMinhas(Long usuarioId, Pageable pageable) Page~OportunidadeResponse~
+        +atualizar(Long id, OportunidadeRequest request, Long usuarioId) OportunidadeResponse
+        +remover(Long id, Long usuarioId) void
+        +calcularIndicadores() IndicadoresResponse
+    }
+    class InscricaoService {
+        +criar(InscricaoRequest request, Long usuarioId) InscricaoResponse
+        +listarMinhas(Long oportunidadeId, Long usuarioId, Pageable pageable) Page~InscricaoResponse~
+        +atualizarMensagem(Long id, InscricaoMensagemRequest request, Long usuarioId) InscricaoResponse
+        +cancelar(Long id, Long usuarioId) void
+        +listarPorOportunidade(Long oportunidadeId, Long usuarioId, Pageable pageable) Page~InscritoResponse~
+        +alterarStatus(Long id, StatusInscricaoRequest request, Long usuarioId) InscritoResponse
+    }
+    UsuarioService --> UsuarioRepository
+    UsuarioService --> OrganizacaoRepository
+    UsuarioService --> OportunidadeRepository
+    UsuarioService --> InscricaoRepository
+    UsuarioService --> TentativaLoginService
+    UsuarioService --> PasswordEncoder
+    OrganizacaoService --> OrganizacaoRepository
+    OrganizacaoService --> DecisaoOrganizacaoRepository
+    OrganizacaoService --> UsuarioService
+    CategoriaService --> CategoriaRepository
+    CategoriaService --> OportunidadeRepository
+    OportunidadeService --> OportunidadeRepository
+    OportunidadeService --> OrganizacaoRepository
+    OportunidadeService --> CategoriaRepository
+    OportunidadeService --> InscricaoRepository
+    OportunidadeService --> UsuarioRepository
+    InscricaoService --> InscricaoRepository
+    InscricaoService --> OportunidadeRepository
+    InscricaoService --> UsuarioRepository
+```
+
+`UsuarioService.criarUsuario` é o único caminho de criação de conta pelo cadastro público: confere
+a idade (RS-34), normaliza o e-mail, recusa e-mail repetido (409), gera o hash BCrypt (RS-01),
+define `perfil`, `ativo` e `criadoEm` (RS-12, RS-31) e grava. `cadastrarCidadao` o chama com
+`Perfil.CIDADAO`; `OrganizacaoService.cadastrar`, com `Perfil.ORGANIZACAO`, na mesma transação
+em que grava a organização. Devolve a entidade porque só é usado por outros services. Quando ele
+recusa a idade, `OrganizacaoService.cadastrar` repassa o erro com a chave
+`responsavel.dataNascimento`, para as chaves de `campos` seguirem o corpo enviado.
+
+`PasswordEncoder` é o codificador BCrypt do Spring Security, com custo 10 ou maior (RS-01); o
+bean é do `SecurityConfig`. Os únicos pontos que o chamam:
+
+| Quem chama | Método do `PasswordEncoder` | UC |
+|---|---|---|
+| `UsuarioService.criarUsuario` | `encode(senha)` | UC-01, UC-02, UC-34 |
+| `UsuarioService.alterarSenha` | `matches(senhaAtual, hash)` e depois `encode(novaSenha)` | UC-07 |
+| `UsuarioService.excluirConta` | `matches(senhaAtual, hash)` | UC-08 |
+| provedor padrão do Spring Security, por trás do `AuthenticationManager` | `matches(senha, hash)` | UC-03 |
+| `AdminInicializador.run` | `encode(senha)` | UC-33 |
+
+Senha com mais de 72 bytes nunca chega ao `matches`: é tratada como incorreta antes (RS-03,
+RS-32). Nenhuma classe do projeto compara senha de outro jeito.
+
+Os services de autenticação cuidam do login, do token e do limite de tentativas. O contador do
+[RS-04](../03-seguranca.md#rs-04) fica na memória de `TentativaLoginService`
+([ADR-010](../decisoes/ADR-010-limite-de-tentativas-de-login.md)); os três métodos dele
+normalizam o e-mail recebido e são sincronizados.
+
+```mermaid
+classDiagram
+    class AuthService {
+        +login(LoginRequest request) UsuarioResponse
+    }
+    class TokenService {
+        +emitirCookie(Long usuarioId) ResponseCookie
+        +cookieDeEncerramento() ResponseCookie
+    }
+    class TentativaLoginService {
+        -int MAXIMO_DE_FALHAS
+        -Duration JANELA
+        -Duration BLOQUEIO
+        -int TETO_DE_EMAILS
+        +estaBloqueado(String email) boolean
+        +registrarFalha(String email) void
+        +registrarSucesso(String email) void
+    }
+    class UsuarioDetailsService {
+        +loadUserByUsername(String username) UserDetails
+    }
+    AuthService --> TentativaLoginService
+    AuthService --> UsuarioRepository
+    AuthService --> AuthenticationManager
+    AuthenticationManager ..> PasswordEncoder : matches
+    AuthService ..> UsuarioDetailsService : pelo AuthenticationManager
+    UsuarioDetailsService --> UsuarioRepository
+```
+
+| Método | Regra |
+|---|---|
+| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; e-mail bloqueado recebe 429 sem conferir a senha; senha com mais de 72 bytes conta como falha; a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03); falha registra no contador e responde 401; sucesso zera o contador |
+| `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `ponte_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07) |
+| `TokenService.cookieDeEncerramento` | o mesmo cookie, vazio e com `Max-Age=0`; usado em sair, na exclusão da conta e no 401 de sessão inválida |
+| `TentativaLoginService.estaBloqueado` | verdadeiro enquanto durar o bloqueio de 15 minutos |
+| `TentativaLoginService.registrarFalha` | abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos; janela vencida recomeça a contagem; descarta entradas vencidas e, com 10 000 e-mails, a mais antiga |
+| `TentativaLoginService.registrarSucesso` | apaga a entrada do e-mail |
+| `UsuarioDetailsService.loadUserByUsername` | busca por e-mail e devolve o hash e a situação: conta inativa é recusada pelo provedor com a mesma resposta (RS-03) |
+
+## Repositories
+
+Interfaces do Spring Data JPA (`JpaRepository` da entidade, com id `Long`). Só consultas
+derivadas ou JPQL com parâmetros nomeados ([RS-18](../03-seguranca.md#rs-18)). Métodos com nome em
+português são consultas JPQL escritas à mão; os demais são derivados do nome.
+
+```mermaid
+classDiagram
+    class UsuarioRepository {
+        <<interface>>
+        +findByEmail(String email) Optional~Usuario~
+        +existsByEmail(String email) boolean
+    }
+    class OrganizacaoRepository {
+        <<interface>>
+        +findByUsuarioId(Long usuarioId) Optional~Organizacao~
+        +findByIdAndUsuarioIsNotNull(Long id) Optional~Organizacao~
+        +findByUsuarioIsNotNull(Pageable pageable) Page~Organizacao~
+        +findByStatusAndUsuarioIsNotNull(StatusOrganizacao status, Pageable pageable) Page~Organizacao~
+    }
+    class DecisaoOrganizacaoRepository {
+        <<interface>>
+    }
+    class CategoriaRepository {
+        <<interface>>
+        +findAllByOrderByNomeAsc() List~Categoria~
+        +existsByNomeIgnoreCase(String nome) boolean
+        +existsByNomeIgnoreCaseAndIdNot(String nome, Long id) boolean
+    }
+    class OportunidadeRepository {
+        <<interface>>
+        +buscarDisponiveisAbertas(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, LocalDate hoje, Pageable pageable) Page~Oportunidade~
+        +findByIdAndRemovidaFalseAndOrganizacaoStatus(Long id, StatusOrganizacao status) Optional~Oportunidade~
+        +findByIdAndRemovidaFalse(Long id) Optional~Oportunidade~
+        +findByOrganizacaoIdAndRemovidaFalse(Long organizacaoId, Pageable pageable) Page~Oportunidade~
+        +existsByCategoriaId(Long categoriaId) boolean
+        +marcarRemovidasPorOrganizacaoId(Long organizacaoId) int
+        +contarDisponiveisAbertasPorCategoria(Long categoriaId, LocalDate hoje) long
+        +contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario publicoPrioritario, LocalDate hoje) long
+    }
+    class InscricaoRepository {
+        <<interface>>
+        +existsByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId) boolean
+        +findByUsuarioId(Long usuarioId, Pageable pageable) Page~Inscricao~
+        +findByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId, Pageable pageable) Page~Inscricao~
+        +findByOportunidadeId(Long oportunidadeId, Pageable pageable) Page~Inscricao~
+        +countByOportunidadeIdAndStatus(Long oportunidadeId, StatusInscricao status) long
+        +deleteByUsuarioId(Long usuarioId) long
+    }
+    UsuarioRepository ..> Usuario
+    OrganizacaoRepository ..> Organizacao
+    DecisaoOrganizacaoRepository ..> DecisaoOrganizacao
+    CategoriaRepository ..> Categoria
+    OportunidadeRepository ..> Oportunidade
+    InscricaoRepository ..> Inscricao
+```
+
+| Consulta JPQL | O que faz |
+|---|---|
+| `OportunidadeRepository.buscarDisponiveisAbertas` | oportunidades com `removida` falso, organização `APROVADA` e `prazo` igual ou posterior a `hoje`; cada filtro nulo é ignorado; `cidade` compara o nome inteiro; ordem `prazo`, `id`. O filtro de disponibilidade é feito aqui, na consulta (RS-14) |
+| `OportunidadeRepository.marcarRemovidasPorOrganizacaoId` | atualização em lote: `removida` passa a verdadeiro em todas as oportunidades da organização; devolve quantas mudou (UC-08) |
+| `OportunidadeRepository.contarDisponiveisAbertasPorCategoria` | conta as disponíveis e abertas de uma categoria (UC-12) |
+| `OportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario` | conta as disponíveis e abertas de um público prioritário (UC-12) |
+
+Métodos herdados de `JpaRepository` que os diagramas de sequência usam, sem redeclarar: `save`,
+`saveAndFlush`, `findById`, `findAll(Pageable)`, `getReferenceById` e `delete`.
+`DecisaoOrganizacaoRepository` não declara método: só usa `save`.
+
+`findByIdAndRemovidaFalseAndOrganizacaoStatus` é sempre chamado com `StatusOrganizacao.APROVADA`:
+é a leitura de uma oportunidade **disponível**. Organização com `usuario` nulo é a que o
+responsável excluiu (ADR-014): por isso as consultas do `ADMIN` terminam em `UsuarioIsNotNull`.
+
+## Segurança, inicialização e erros
+
+As peças que ficam em volta dos controllers. `SecurityConfig` é classe de configuração: os
+métodos de bean dela não fazem parte do contrato, mas as responsabilidades, sim. O percurso de
+uma requisição por estas classes está em
+[`sequencia/transversal-cadeia-de-seguranca.md`](sequencia/transversal-cadeia-de-seguranca.md).
+
+```mermaid
+classDiagram
+    class SecurityConfig {
+        <<configuration>>
+    }
+    class CookieTokenResolver {
+        +resolve(HttpServletRequest request) String
+    }
+    class UsuarioJwtConverter {
+        +convert(Jwt jwt) AbstractAuthenticationToken
+    }
+    class AdminInicializador {
+        +run(ApplicationArguments args) void
+    }
+    class DemoInicializador {
+        +run(ApplicationArguments args) void
+    }
+    class ApiExceptionHandler {
+        +tratarCampoInvalido(CampoInvalidoException ex) ProblemDetail
+        +tratarNaoEncontrado(NaoEncontradoException ex) ProblemDetail
+        +tratarConflito(ConflitoException ex) ProblemDetail
+        +tratarAcessoNegado(AcessoNegadoException ex) ProblemDetail
+        +tratarMuitasTentativas(MuitasTentativasException ex) ProblemDetail
+        +tratarCredenciaisInvalidas(AuthenticationException ex) ProblemDetail
+        +tratarErroInesperado(Exception ex) ProblemDetail
+    }
+    class CampoInvalidoException {
+        -String campo
+        +CampoInvalidoException(String campo, String mensagem)
+    }
+    class NaoEncontradoException {
+        +NaoEncontradoException(String mensagem)
+    }
+    class ConflitoException {
+        +ConflitoException(String mensagem)
+    }
+    class AcessoNegadoException {
+        +AcessoNegadoException(String mensagem)
+    }
+    class MuitasTentativasException {
+        +MuitasTentativasException()
+    }
+    class SenhaValidaValidator {
+        +isValid(String senha, ConstraintValidatorContext context) boolean
+    }
+    class ValorDeEnumValidator {
+        +initialize(ValorDeEnum anotacao) void
+        +isValid(String valor, ConstraintValidatorContext context) boolean
+    }
+    SecurityConfig --> CookieTokenResolver
+    SecurityConfig --> UsuarioJwtConverter
+    SecurityConfig --> TokenService
+    UsuarioJwtConverter --> UsuarioRepository
+    AdminInicializador --> UsuarioRepository
+    AdminInicializador --> PasswordEncoder
+    AdminInicializador --> Validator
+    DemoInicializador --> Validator
+    DemoInicializador --> UsuarioRepository
+    DemoInicializador --> UsuarioService
+    DemoInicializador --> OrganizacaoService
+    DemoInicializador --> OportunidadeService
+    DemoInicializador --> InscricaoService
+    ApiExceptionHandler ..> CampoInvalidoException
+    ApiExceptionHandler ..> NaoEncontradoException
+    ApiExceptionHandler ..> ConflitoException
+    ApiExceptionHandler ..> AcessoNegadoException
+    ApiExceptionHandler ..> MuitasTentativasException
+```
+
+| Classe | Responsabilidade | Requisitos |
+|---|---|---|
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única; a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho; o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `ponte_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
+| `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401); o principal é o id e a autoridade é o perfil **lido do banco** | RS-06, RS-10 |
+| `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33) | RS-29, ADR-012 |
+| `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha | RS-02, RS-27, RS-29, RNF-08 |
+| `ApiExceptionHandler` | `@RestControllerAdvice`: transforma exceções em `problem+json`, sem rastro, nome de classe, de tabela nem SQL | RS-23 |
+| `SenhaValidaValidator` | validador da anotação `@SenhaValida`: aplica a política do RS-02 e escolhe uma das três mensagens | RS-02 |
+| `ValorDeEnumValidator` | validador da anotação `@ValorDeEnum(enumClass)`: o texto precisa ser o nome de um valor da enumeração | RS-16 |
+
+Exceção e resposta:
+
+| Exceção | Status | Corpo |
+|---|---|---|
+| falha do Bean Validation no corpo | 400 | `campos` com cada campo inválido |
+| `CampoInvalidoException` | 400 | `campos` com o campo e a mensagem da regra do service |
+| corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 | formato padrão, sem `campos` |
+| `AuthenticationException` vinda do login | 401 | "E-mail ou senha inválidos.", sempre igual (RS-03) |
+| `AcessoNegadoException` | 403 | a mensagem da regra |
+| `NaoEncontradoException` | 404 | a mensagem da regra |
+| `ConflitoException` | 409 | a mensagem da regra |
+| `MuitasTentativasException` | 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." |
+| qualquer outra | 500 | "Ocorreu um erro inesperado. Tente de novo mais tarde." |
+
+Violação de unicidade no banco (e-mail repetido, inscrição repetida) não chega ao tratador como
+erro 500: `UsuarioService.criarUsuario` e `InscricaoService.criar` gravam com `saveAndFlush` e
+convertem a falha em `ConflitoException` (RS-23).
+
+## Frontend: páginas, serviços e chamadas
+
+Só `services/apiClient.js` fala com a rede. Cada página chama a função do serviço do recurso, e
+essa função faz **uma** chamada ao `apiClient`. Nos diagramas de sequência a função do serviço
+não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabela abaixo.
+
+| `apiClient` | Comportamento |
+|---|---|
+| `get(caminho, parametros)`, `post(caminho, corpo)`, `put(caminho, corpo)`, `delete(caminho)` | caminho relativo (`/api/...`), nunca endereço absoluto (RS-24); envia as credenciais (o cookie); em `post`, `put` e `delete`, copia o cookie `XSRF-TOKEN` para o cabeçalho `X-XSRF-TOKEN` (RS-08); não grava nada no armazenamento do navegador (RS-07); em erro, rejeita com `status`, a mensagem e `campos` |
+
+| Serviço | Função | Chamada | UC |
+|---|---|---|---|
+| `authService` | `entrar(credenciais)` | `post("/api/auth/login", credenciais)` | UC-03 |
+| | `sair()` | `post("/api/auth/logout")` | UC-04 |
+| `usuarioService` | `cadastrarCidadao(dados)` | `post("/api/usuarios", dados)` | UC-01 |
+| | `buscarEu()` | `get("/api/usuarios/eu")` | UC-05 |
+| | `atualizarEu(dados)` | `put("/api/usuarios/eu", dados)` | UC-06 |
+| | `alterarSenha(dados)` | `put("/api/usuarios/eu/senha", dados)` | UC-07 |
+| | `excluirConta(dados)` | `post("/api/usuarios/eu/exclusao", dados)` | UC-08 |
+| | `listar(parametros)` | `get("/api/usuarios", parametros)` | UC-31 |
+| | `alterarSituacao(id, dados)` | `put("/api/usuarios/{id}/situacao", dados)` | UC-32 |
+| `organizacaoService` | `cadastrar(dados)` | `post("/api/organizacoes", dados)` | UC-02 |
+| | `buscarMinha()` | `get("/api/organizacoes/minha")` | UC-13 |
+| | `atualizarMinha(dados)` | `put("/api/organizacoes/minha", dados)` | UC-14 |
+| | `listarMinhasOportunidades(parametros)` | `get("/api/organizacoes/minha/oportunidades", parametros)` | UC-16 |
+| | `listar(parametros)` | `get("/api/organizacoes", parametros)` | UC-25 |
+| | `aprovar(id)` | `post("/api/organizacoes/{id}/aprovacao")` | UC-26 |
+| | `rejeitar(id, dados)` | `post("/api/organizacoes/{id}/rejeicao", dados)` | UC-27 |
+| `categoriaService` | `listar()` | `get("/api/categorias")` | UC-09 |
+| | `criar(dados)` | `post("/api/categorias", dados)` | UC-28 |
+| | `atualizar(id, dados)` | `put("/api/categorias/{id}", dados)` | UC-29 |
+| | `remover(id)` | `delete("/api/categorias/{id}")` | UC-30 |
+| `oportunidadeService` | `buscar(parametros)` | `get("/api/oportunidades", parametros)` | UC-10 |
+| | `detalhar(id)` | `get("/api/oportunidades/{id}")` | UC-11 |
+| | `criar(dados)` | `post("/api/oportunidades", dados)` | UC-15 |
+| | `atualizar(id, dados)` | `put("/api/oportunidades/{id}", dados)` | UC-17 |
+| | `remover(id)` | `delete("/api/oportunidades/{id}")` | UC-18 |
+| `inscricaoService` | `criar(dados)` | `post("/api/inscricoes", dados)` | UC-21 |
+| | `listarMinhas(parametros)` | `get("/api/inscricoes/minhas", parametros)` | UC-22 |
+| | `atualizarMensagem(id, dados)` | `put("/api/inscricoes/{id}", dados)` | UC-23 |
+| | `cancelar(id)` | `delete("/api/inscricoes/{id}")` | UC-24 |
+| | `listarPorOportunidade(parametros)` | `get("/api/inscricoes", parametros)` | UC-19 |
+| | `alterarStatus(id, dados)` | `put("/api/inscricoes/{id}/status", dados)` | UC-20 |
+| `indicadorService` | `consultar()` | `get("/api/indicadores")` | UC-12 |
+
+Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
+`Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
+`ProtectedRoute`) estão na skill `react-components` e não chamam a API. Os caminhos do React
+Router são fixados na Fase 4.
+
+| Página ou provedor | Quem acessa | UC |
+|---|---|---|
+| `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair` | UC-03, UC-04, UC-05 |
+| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2) | — |
+| `CadastroCidadaoPage` | visitante | UC-01 |
+| `CadastroOrganizacaoPage` | visitante | UC-02 |
+| `LoginPage` | visitante | UC-03 |
+| `MeusDadosPage` | qualquer perfil | UC-05, UC-06, UC-07, UC-08 |
+| `BuscaPage` | todos | UC-09, UC-10 |
+| `OportunidadeDetalhePage` | todos | UC-11, UC-21, UC-22 (consulta "já inscrito"), UC-18 (`ADMIN`) |
+| `IndicadoresPage` | todos | UC-12 |
+| `MinhaOrganizacaoPage` | `ORGANIZACAO` | UC-13, UC-14 |
+| `MinhasOportunidadesPage` | `ORGANIZACAO` | UC-16, UC-18 |
+| `OportunidadeFormPage` | `ORGANIZACAO` | UC-09, UC-11 (carrega a edição), UC-15, UC-17 |
+| `InscricoesOportunidadePage` | `ORGANIZACAO` | UC-19, UC-20 |
+| `MinhasInscricoesPage` | `CIDADAO` | UC-22, UC-23, UC-24 |
+| `AdminOrganizacoesPage` | `ADMIN` | UC-25, UC-26, UC-27 |
+| `AdminCategoriasPage` | `ADMIN` | UC-09, UC-28, UC-29, UC-30 |
+| `AdminUsuariosPage` | `ADMIN` | UC-31, UC-32 |
+
+## Mecanismos do Spring a confirmar no Context7 na Fase 4
+
+O contrato acima fixa nomes, assinaturas e comportamento. A forma de obter cada comportamento
+com o Spring ainda **não foi conferida na documentação atual** e precisa ser confirmada antes de
+a primeira fatia começar:
+
+1. `BearerTokenResolver` próprio lendo o token de um cookie e devolvendo nulo nas operações
+   públicas (`CookieTokenResolver`).
+2. Conversor de `Jwt` que carrega o usuário do banco e a exceção certa para virar 401
+   (`UsuarioJwtConverter`).
+3. Principal igual ao id (`Long`) e a injeção dele no controller (`@AuthenticationPrincipal`).
+4. Emissão e validação de JWT HS256 com chave do ambiente e a tolerância de relógio de 60
+   segundos (RS-05).
+5. Arranjo de CSRF para página única, e se o cookie `XSRF-TOKEN` já vem na primeira resposta,
+   inclusive em uma resposta 401.
+6. `AuthenticationManager` com o provedor padrão fora de um filtro de login, e o comportamento
+   do codificador BCrypt com senha acima de 72 bytes.
+7. `ResponseCookie` com `SameSite=Strict`.
+8. `ProblemDetail` com a propriedade `campos`, e 401 e 403 da cadeia de segurança no mesmo
+   formato.
+9. Tamanho de página padrão 20 e máximo 50 pela configuração do Spring Data, e como ignorar o
+   `sort` do cliente.
+10. Validação de parâmetro de consulta (`cidade` de 2 a 80 caracteres).
+11. Padrão do Jackson para campo desconhecido na versão do Spring Boot que a Fase 4 fixar
+    (ADR-015).
+12. Exclusão derivada (`deleteByUsuarioId`), atualização em lote por JPQL e `getReferenceById`.
+13. Ordem de execução e ativação condicional dos dois `ApplicationRunner`.
+14. `Validator.validateValue` do Bean Validation para conferir a senha do `ADMIN` na
+    inicialização (UC-33).

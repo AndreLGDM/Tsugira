@@ -1,5 +1,239 @@
 # Casos de uso
 
-> **Situação:** esqueleto. Este documento é escrito na Fase 3 por `uml-architect` (`/planejar 3`).
+> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
+> aprovado, só muda junto com o código, no mesmo PR.
 
-Vai conter: um diagrama por ator, com os casos numerados (UC-01, UC-02…) e ligados aos requisitos funcionais.
+São 34 casos de uso, numerados de UC-01 a UC-34. Cada um tem um arquivo próprio em
+[`sequencia/`](sequencia/README.md) e está ligado aos requisitos funcionais de
+[`02-requisitos.md`](../02-requisitos.md). O Mermaid não tem diagrama de casos de uso: cada
+diagrama abaixo é um `flowchart` em que o ator aparece à esquerda e os casos, em elipses, dentro
+do sistema.
+
+Os atores são os perfis de `02-requisitos.md`, mais o **Sistema**, que age sozinho na
+inicialização. RF-06 (acesso por perfil e por dono) não é um caso de uso: é a regra que decide
+qual ator alcança qual caso, e aparece como fluxo 401 ou 403 em cada diagrama de sequência.
+
+## Visitante
+
+Quem não tem sessão: cadastra-se, entra e consulta o que é público. Os casos UC-09 a UC-12 são as
+consultas públicas do [RS-09](../03-seguranca.md#rs-09) e valem também para os três perfis
+autenticados; por isso não são repetidos nos diagramas seguintes.
+
+```mermaid
+flowchart LR
+    visitante["Visitante"]
+    subgraph Sistema
+        UC01(["UC-01 Cadastrar-se como cidadão"])
+        UC02(["UC-02 Cadastrar organização"])
+        UC03(["UC-03 Entrar"])
+        UC09(["UC-09 Listar categorias"])
+        UC10(["UC-10 Buscar oportunidades"])
+        UC11(["UC-11 Ver detalhe da oportunidade"])
+        UC12(["UC-12 Ver indicadores"])
+    end
+    visitante --> UC01
+    visitante --> UC02
+    visitante --> UC03
+    visitante --> UC09
+    visitante --> UC10
+    visitante --> UC11
+    visitante --> UC12
+```
+
+## Cidadão
+
+Pessoa com 18 anos ou mais que se inscreve em oportunidades e cuida das próprias inscrições e da
+própria conta. Só alcança inscrições que são dela ([RS-11](../03-seguranca.md#rs-11)).
+
+```mermaid
+flowchart LR
+    cidadao["Cidadão (CIDADAO)"]
+    subgraph Sistema
+        UC04(["UC-04 Sair"])
+        UC05(["UC-05 Consultar os próprios dados"])
+        UC06(["UC-06 Editar os próprios dados"])
+        UC07(["UC-07 Trocar a senha"])
+        UC08(["UC-08 Excluir a própria conta"])
+        UC21(["UC-21 Inscrever-se em oportunidade"])
+        UC22(["UC-22 Listar as próprias inscrições"])
+        UC23(["UC-23 Editar a mensagem da inscrição"])
+        UC24(["UC-24 Cancelar inscrição"])
+    end
+    cidadao --> UC04
+    cidadao --> UC05
+    cidadao --> UC06
+    cidadao --> UC07
+    cidadao --> UC08
+    cidadao --> UC21
+    cidadao --> UC22
+    cidadao --> UC23
+    cidadao --> UC24
+```
+
+## Organização
+
+Responsável por uma organização. Vê e edita o perfil dela, lista e remove as próprias
+oportunidades em qualquer status; criar e editar oportunidade, listar inscrições e alterar o
+status delas exigem a organização `APROVADA` ([RS-13](../03-seguranca.md#rs-13)).
+
+```mermaid
+flowchart LR
+    organizacao["Organização (ORGANIZACAO)"]
+    subgraph Sistema
+        UC04(["UC-04 Sair"])
+        UC05(["UC-05 Consultar os próprios dados"])
+        UC06(["UC-06 Editar os próprios dados"])
+        UC07(["UC-07 Trocar a senha"])
+        UC08(["UC-08 Excluir a própria conta"])
+        UC13(["UC-13 Consultar o perfil da organização"])
+        UC14(["UC-14 Editar o perfil da organização"])
+        UC15(["UC-15 Criar oportunidade"])
+        UC16(["UC-16 Listar as próprias oportunidades"])
+        UC17(["UC-17 Editar oportunidade"])
+        UC18(["UC-18 Remover oportunidade"])
+        UC19(["UC-19 Listar as inscrições de uma oportunidade"])
+        UC20(["UC-20 Alterar o status de uma inscrição"])
+    end
+    organizacao --> UC04
+    organizacao --> UC05
+    organizacao --> UC06
+    organizacao --> UC07
+    organizacao --> UC08
+    organizacao --> UC13
+    organizacao --> UC14
+    organizacao --> UC15
+    organizacao --> UC16
+    organizacao --> UC17
+    organizacao --> UC18
+    organizacao --> UC19
+    organizacao --> UC20
+```
+
+## Admin
+
+Equipe da plataforma: analisa organizações, mantém as categorias, remove oportunidade que foge às
+regras do edital e desativa usuários. Não exclui a própria conta (RF-27 / CA-7): por isso UC-08
+não está no diagrama.
+
+```mermaid
+flowchart LR
+    admin["Admin (ADMIN)"]
+    subgraph Sistema
+        UC04(["UC-04 Sair"])
+        UC05(["UC-05 Consultar os próprios dados"])
+        UC06(["UC-06 Editar os próprios dados"])
+        UC07(["UC-07 Trocar a senha"])
+        UC18(["UC-18 Remover oportunidade"])
+        UC25(["UC-25 Listar organizações"])
+        UC26(["UC-26 Aprovar organização"])
+        UC27(["UC-27 Rejeitar organização"])
+        UC28(["UC-28 Criar categoria"])
+        UC29(["UC-29 Editar categoria"])
+        UC30(["UC-30 Remover categoria"])
+        UC31(["UC-31 Listar usuários"])
+        UC32(["UC-32 Desativar ou reativar usuário"])
+    end
+    admin --> UC04
+    admin --> UC05
+    admin --> UC06
+    admin --> UC07
+    admin --> UC18
+    admin --> UC25
+    admin --> UC26
+    admin --> UC27
+    admin --> UC28
+    admin --> UC29
+    admin --> UC30
+    admin --> UC31
+    admin --> UC32
+```
+
+## Sistema
+
+O próprio backend, ao iniciar. Não há tela nem endpoint: os dois casos são código de produção e
+por isso têm diagrama de sequência, como pede a seção 7 de
+[`03-seguranca.md`](../03-seguranca.md#7-o-que-estes-requisitos-pedem-às-próximas-fases).
+
+```mermaid
+flowchart LR
+    backend["Sistema (inicialização do backend)"]
+    subgraph Sistema
+        UC33(["UC-33 Criar a conta ADMIN na inicialização"])
+        UC34(["UC-34 Carregar os dados de demonstração"])
+    end
+    backend --> UC33
+    backend --> UC34
+```
+
+## Casos de uso e requisitos
+
+| UC | Nome | Ator | Requisitos | Sequência |
+|---|---|---|---|---|
+| UC-01 | Cadastrar-se como cidadão | Visitante | RF-01, RF-02 | [`UC-01`](sequencia/UC-01-cadastrar-cidadao.md) |
+| UC-02 | Cadastrar organização | Visitante | RF-03, RF-02 | [`UC-02`](sequencia/UC-02-cadastrar-organizacao.md) |
+| UC-03 | Entrar | Visitante | RF-04 | [`UC-03`](sequencia/UC-03-entrar.md) |
+| UC-04 | Sair | Cidadão, Organização, Admin | RF-04 | [`UC-04`](sequencia/UC-04-sair.md) |
+| UC-05 | Consultar os próprios dados (e recuperar a sessão) | Cidadão, Organização, Admin | RF-05, RF-04 | [`UC-05`](sequencia/UC-05-consultar-proprios-dados.md) |
+| UC-06 | Editar os próprios dados | Cidadão, Organização, Admin | RF-05 | [`UC-06`](sequencia/UC-06-editar-proprios-dados.md) |
+| UC-07 | Trocar a senha | Cidadão, Organização, Admin | RF-05 | [`UC-07`](sequencia/UC-07-trocar-senha.md) |
+| UC-08 | Excluir a própria conta | Cidadão, Organização | RF-27 | [`UC-08`](sequencia/UC-08-excluir-conta.md) |
+| UC-09 | Listar categorias | Visitante e todos os perfis | RF-09, RF-10 | [`UC-09`](sequencia/UC-09-listar-categorias.md) |
+| UC-10 | Buscar oportunidades | Visitante e todos os perfis | RF-15, RF-17 | [`UC-10`](sequencia/UC-10-buscar-oportunidades.md) |
+| UC-11 | Ver detalhe da oportunidade | Visitante e todos os perfis | RF-16, RF-17 | [`UC-11`](sequencia/UC-11-ver-detalhe-da-oportunidade.md) |
+| UC-12 | Ver indicadores | Visitante e todos os perfis | RF-26 | [`UC-12`](sequencia/UC-12-ver-indicadores.md) |
+| UC-13 | Consultar o perfil da organização | Organização | RF-07 | [`UC-13`](sequencia/UC-13-consultar-perfil-da-organizacao.md) |
+| UC-14 | Editar o perfil da organização | Organização | RF-07 | [`UC-14`](sequencia/UC-14-editar-perfil-da-organizacao.md) |
+| UC-15 | Criar oportunidade | Organização | RF-11, RF-10 | [`UC-15`](sequencia/UC-15-criar-oportunidade.md) |
+| UC-16 | Listar as próprias oportunidades | Organização | RF-12 | [`UC-16`](sequencia/UC-16-listar-minhas-oportunidades.md) |
+| UC-17 | Editar oportunidade | Organização | RF-13, RF-10 | [`UC-17`](sequencia/UC-17-editar-oportunidade.md) |
+| UC-18 | Remover oportunidade | Organização, Admin | RF-14, RF-18, RF-10 | [`UC-18`](sequencia/UC-18-remover-oportunidade.md) |
+| UC-19 | Listar as inscrições de uma oportunidade | Organização | RF-23 | [`UC-19`](sequencia/UC-19-listar-inscricoes-da-oportunidade.md) |
+| UC-20 | Alterar o status de uma inscrição | Organização | RF-24 | [`UC-20`](sequencia/UC-20-alterar-status-da-inscricao.md) |
+| UC-21 | Inscrever-se em oportunidade | Cidadão | RF-19 | [`UC-21`](sequencia/UC-21-inscrever-se.md) |
+| UC-22 | Listar as próprias inscrições | Cidadão | RF-20, RF-16 | [`UC-22`](sequencia/UC-22-listar-minhas-inscricoes.md) |
+| UC-23 | Editar a mensagem da inscrição | Cidadão | RF-21 | [`UC-23`](sequencia/UC-23-editar-mensagem-da-inscricao.md) |
+| UC-24 | Cancelar inscrição | Cidadão | RF-22 | [`UC-24`](sequencia/UC-24-cancelar-inscricao.md) |
+| UC-25 | Listar organizações | Admin | RF-08 | [`UC-25`](sequencia/UC-25-listar-organizacoes.md) |
+| UC-26 | Aprovar organização | Admin | RF-08, RF-10 | [`UC-26`](sequencia/UC-26-aprovar-organizacao.md) |
+| UC-27 | Rejeitar organização | Admin | RF-08, RF-10 | [`UC-27`](sequencia/UC-27-rejeitar-organizacao.md) |
+| UC-28 | Criar categoria | Admin | RF-09, RF-10 | [`UC-28`](sequencia/UC-28-criar-categoria.md) |
+| UC-29 | Editar categoria | Admin | RF-09, RF-10 | [`UC-29`](sequencia/UC-29-editar-categoria.md) |
+| UC-30 | Remover categoria | Admin | RF-09 | [`UC-30`](sequencia/UC-30-remover-categoria.md) |
+| UC-31 | Listar usuários | Admin | RF-25 | [`UC-31`](sequencia/UC-31-listar-usuarios.md) |
+| UC-32 | Desativar ou reativar usuário | Admin | RF-25 | [`UC-32`](sequencia/UC-32-desativar-ou-reativar-usuario.md) |
+| UC-33 | Criar a conta `ADMIN` na inicialização | Sistema | RNF-08 (RS-29) | [`UC-33`](sequencia/UC-33-criar-admin-na-inicializacao.md) |
+| UC-34 | Carregar os dados de demonstração | Sistema | RNF-08, RF-10 (RS-29) | [`UC-34`](sequencia/UC-34-carregar-dados-de-demonstracao.md) |
+
+## Cobertura dos requisitos funcionais
+
+Todo RF tem pelo menos um caso de uso.
+
+| RF | Casos de uso |
+|---|---|
+| RF-01 | UC-01 |
+| RF-02 | UC-01, UC-02 |
+| RF-03 | UC-02 |
+| RF-04 | UC-03, UC-04, UC-05 |
+| RF-05 | UC-05, UC-06, UC-07 |
+| RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança |
+| RF-07 | UC-13, UC-14 |
+| RF-08 | UC-25, UC-26, UC-27 |
+| RF-09 | UC-09, UC-28, UC-29, UC-30 |
+| RF-10 | UC-09 (categorias iniciais), UC-15 e UC-17 (aviso e lista de públicos), UC-28 e UC-29 (aviso), UC-18, UC-26 e UC-27 (moderação), UC-34 (dados de demonstração) |
+| RF-11 | UC-15 |
+| RF-12 | UC-16 |
+| RF-13 | UC-17 |
+| RF-14 | UC-18 |
+| RF-15 | UC-10 |
+| RF-16 | UC-11, UC-22 |
+| RF-17 | UC-10, UC-11 |
+| RF-18 | UC-18 |
+| RF-19 | UC-21 |
+| RF-20 | UC-22 |
+| RF-21 | UC-23 |
+| RF-22 | UC-24 |
+| RF-23 | UC-19 |
+| RF-24 | UC-20 |
+| RF-25 | UC-31, UC-32 |
+| RF-26 | UC-12 |
+| RF-27 | UC-08 |
