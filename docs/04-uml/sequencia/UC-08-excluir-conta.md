@@ -1,0 +1,118 @@
+# UC-08 — Excluir a própria conta
+
+| | |
+|---|---|
+| Ator | Cidadão, Organização |
+| Requisitos | RF-27 (CA-1 a CA-7), RF-06 |
+| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33 |
+| Endpoint | `POST /api/usuarios/eu/exclusao` |
+| Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
+| Página | `MeusDadosPage` |
+
+A exclusão é definitiva e pede a senha atual, enviada no corpo; por isso a rota é um `POST` em
+sub-recurso, e não um `DELETE` com corpo
+([ADR-018](../../decisoes/ADR-018-desenho-das-rotas.md), RS-33). A tela confirma antes em uma
+janela; "Cancelar" não chama a API (RF-27 / CA-5). Tudo acontece em **uma transação**: se algo
+falhar, nada é apagado (RS-32). O que é apagado e o que é só marcado segue o
+[ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md). A resposta apaga o
+cookie, e o token antigo passa a receber 401 porque o usuário não existe mais (RS-06, RS-07).
+
+```mermaid
+sequenceDiagram
+    actor U as Cidadão ou Organização
+    participant P as MeusDadosPage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as UsuarioController
+    participant S as UsuarioService
+    participant T as TentativaLoginService
+    participant PE as PasswordEncoder
+    participant RU as UsuarioRepository
+    participant RI as InscricaoRepository
+    participant RO as OrganizacaoRepository
+    participant ROP as OportunidadeRepository
+    participant DB as MySQL
+    participant TK as TokenService
+    U->>P: escolhe Excluir minha conta e informa a senha atual
+    P-->>U: janela "Excluir a conta e todos os seus dados? Esta ação não pode ser desfeita."
+    alt escolhe Cancelar
+        P-->>U: fecha a janela, sem chamar a API
+    else confirma
+        P->>A: post("/api/usuarios/eu/exclusao", dados)
+        A->>SEG: POST /api/usuarios/eu/exclusao
+        alt sem sessão ou sessão inválida (RS-06, RS-09)
+            SEG-->>A: 401
+        else perfil ADMIN (RS-10)
+            SEG-->>A: 403
+        else perfil CIDADAO ou ORGANIZACAO
+            SEG->>C: excluirConta(request, usuarioId)
+            alt senha atual ausente (RS-16)
+                C-->>A: 400 com campos
+            else DTO válido
+                C->>S: excluirConta(request, usuarioId)
+                S->>RU: findById(usuarioId)
+                RU->>DB: SELECT usuario WHERE id = ?
+                alt e-mail bloqueado por excesso de tentativas (RS-04)
+                    S->>T: estaBloqueado(usuario.email)
+                    S-->>C: MuitasTentativasException
+                    C-->>A: 429
+                else senha atual errada ou com mais de 72 bytes (RS-32)
+                    S->>T: estaBloqueado(usuario.email)
+                    S->>PE: matches(senhaAtual, usuario.senha)
+                    PE-->>S: falso
+                    S->>T: registrarFalha(usuario.email)
+                    S-->>C: CampoInvalidoException("senhaAtual")
+                    C-->>A: 400 com campos
+                else sucesso, perfil CIDADAO
+                    S->>T: estaBloqueado(usuario.email)
+                    S->>PE: matches(senhaAtual, usuario.senha)
+                    PE-->>S: verdadeiro
+                    S->>RI: deleteByUsuarioId(usuarioId)
+                    RI->>DB: DELETE inscricao WHERE usuario_id = ?
+                    S->>RU: delete(usuario)
+                    RU->>DB: DELETE usuario WHERE id = ?
+                    S-->>C: concluído
+                    C->>TK: cookieDeEncerramento()
+                    C-->>A: 204 e Set-Cookie ponte_sessao com Max-Age=0
+                    A-->>P: conta excluída
+                    P-->>U: página inicial, sem o menu, com "Sua conta foi excluída."
+                else sucesso, perfil ORGANIZACAO
+                    S->>T: estaBloqueado(usuario.email)
+                    S->>PE: matches(senhaAtual, usuario.senha)
+                    PE-->>S: verdadeiro
+                    S->>RO: findByUsuarioId(usuarioId)
+                    RO->>DB: SELECT organizacao WHERE usuario_id = ?
+                    S->>ROP: marcarRemovidasPorOrganizacaoId(organizacaoId)
+                    ROP->>DB: UPDATE oportunidade SET removida = true WHERE organizacao_id = ?
+                    S->>RO: save(organizacao)
+                    RO->>DB: UPDATE organizacao SET usuario_id = NULL
+                    S->>RU: delete(usuario)
+                    RU->>DB: DELETE usuario WHERE id = ?
+                    S-->>C: concluído
+                    C->>TK: cookieDeEncerramento()
+                    C-->>A: 204 e Set-Cookie ponte_sessao com Max-Age=0
+                    A-->>P: conta excluída
+                    P-->>U: página inicial, sem o menu, com "Sua conta foi excluída."
+                end
+            end
+        end
+    end
+```
+
+| Resposta | Quando | Critério |
+|---|---|---|
+| 204 | conta de `CIDADAO` excluída: as inscrições e a linha do usuário são apagadas; o e-mail fica livre e as vagas aceitas são liberadas | RF-27 / CA-1 a CA-3, RS-32 |
+| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, linha do usuário apagada; quem estava inscrito vê "Oportunidade indisponível" | RF-27 / CA-6, RS-32 |
+| 400 `campos.senhaAtual` | "Senha atual incorreta."; a conta e as inscrições continuam | RF-27 / CA-4, RS-32 |
+| 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
+| 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |
+| 403 | sem o token CSRF | RS-08 |
+| 429 | cinco senhas atuais erradas em 15 minutos bloquearam o e-mail | RS-04 |
+
+A senha atual é conferida por `PasswordEncoder.matches` contra o hash gravado; com mais de 72
+bytes, é dada como incorreta sem chamar o codificador (RS-32).
+
+O `ADMIN` é barrado com **403** pela configuração de segurança, antes de o controller ser
+chamado, como qualquer outro "não" da tabela de RF-06 (decisão do usuário na Fase 3). O
+`UsuarioService.excluirConta` não tem regra de perfil própria: só é alcançado por `CIDADAO` e
+`ORGANIZACAO`. A `MeusDadosPage` não mostra "Excluir minha conta" ao `ADMIN`.

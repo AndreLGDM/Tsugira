@@ -1,0 +1,60 @@
+# UC-12 — Ver indicadores
+
+| | |
+|---|---|
+| Ator | Visitante e todos os perfis |
+| Requisitos | RF-26 (CA-1, CA-2) |
+| Segurança | RS-09, RS-14, RS-18, RS-22, RS-26 |
+| Endpoint | `GET /api/indicadores` |
+| Perfil | público |
+| Página | `IndicadoresPage` |
+
+A página mostra quantas oportunidades existem por categoria e por público prioritário. A contagem
+considera as mesmas oportunidades da busca pública: disponíveis e abertas (RS-14). Toda categoria
+e todo público aparecem, mesmo com contagem zero; por isso o service parte da lista de categorias
+e dos sete valores de `PublicoPrioritario` e conta cada um. Não há dado de pessoa: são contagens
+de oportunidades (RNF-04, RS-22).
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant P as IndicadoresPage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as IndicadorController
+    participant S as OportunidadeService
+    participant RC as CategoriaRepository
+    participant ROP as OportunidadeRepository
+    participant DB as MySQL
+    U->>P: abre a página de indicadores
+    P->>A: get("/api/indicadores")
+    A->>SEG: GET /api/indicadores
+    SEG->>C: consultar()
+    C->>S: calcularIndicadores()
+    S->>RC: findAllByOrderByNomeAsc()
+    RC->>DB: SELECT categoria ORDER BY nome
+    loop para cada categoria
+        S->>ROP: contarDisponiveisAbertasPorCategoria(categoriaId, hoje)
+        ROP->>DB: SELECT COUNT de oportunidade disponível e aberta da categoria
+    end
+    loop para cada valor de PublicoPrioritario
+        S->>ROP: contarDisponiveisAbertasPorPublicoPrioritario(publicoPrioritario, hoje)
+        ROP->>DB: SELECT COUNT de oportunidade disponível e aberta do público
+    end
+    S-->>C: IndicadoresResponse
+    C-->>A: 200 IndicadoresResponse
+    A-->>P: contagens
+    alt todas as contagens são zero
+        P-->>U: "Ainda não há oportunidades publicadas."
+    else há oportunidades
+        P-->>U: contagem por categoria e por público prioritário
+    end
+```
+
+| Resposta | Quando | Critério |
+|---|---|---|
+| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade | RF-26 / CA-1, CA-2 |
+
+Não há fluxo 400, 401, 403, 404 nem 409: a operação é pública, só de leitura e sem parâmetros.
+Uma contagem por categoria e uma por público são 13 consultas pequenas com os dados iniciais.
+Atalho assumido: se o número de categorias crescer muito, trocar por duas consultas agrupadas.

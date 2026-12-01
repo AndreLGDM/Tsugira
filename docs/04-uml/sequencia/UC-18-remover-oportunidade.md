@@ -1,0 +1,83 @@
+# UC-18 — Remover oportunidade
+
+| | |
+|---|---|
+| Ator | Organização (dona) e Admin |
+| Requisitos | RF-14 (CA-1 a CA-5), RF-18 (CA-1, CA-2), RF-10, RF-06 (CA-4) |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-14 |
+| Endpoint | `DELETE /api/oportunidades/{id}` |
+| Perfil | `ORGANIZACAO` dona do registro, em qualquer status; `ADMIN` |
+| Página | `MinhasOportunidadesPage` (organização) e `OportunidadeDetalhePage` (`ADMIN`) |
+
+CRUD 2, remover. O mesmo endpoint atende a organização que retira a própria oportunidade (RF-14)
+e o `ADMIN` que remove a que foge às regras do edital (RF-18): o efeito é o mesmo. A remoção é
+**lógica**: `removida` passa a verdadeiro e as inscrições ficam, para cada pessoa inscrita ver
+"Oportunidade indisponível"
+([ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)). É sempre permitida à
+dona, mesmo com inscrições e mesmo sem estar aprovada (P-8, RS-13). O service lê o perfil do
+usuário da sessão no banco: se não é `ADMIN`, confere o dono (RS-11, caso a). A tela confirma
+antes em uma janela; "Cancelar" não chama a API (RF-14 / CA-4).
+
+```mermaid
+sequenceDiagram
+    actor U as Organização ou Admin
+    participant P as MinhasOportunidadesPage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as OportunidadeController
+    participant S as OportunidadeService
+    participant ROP as OportunidadeRepository
+    participant RU as UsuarioRepository
+    participant DB as MySQL
+    U->>P: escolhe remover uma oportunidade
+    P-->>U: janela "Remover a oportunidade 'título'?"
+    alt escolhe Cancelar
+        P-->>U: fecha a janela, sem chamar a API
+    else confirma
+        P->>A: delete("/api/oportunidades/{id}")
+        A->>SEG: DELETE /api/oportunidades/{id}
+        alt sem sessão ou sessão inválida (RS-06, RS-09)
+            SEG-->>A: 401
+        else perfil CIDADAO (RS-10)
+            SEG-->>A: 403
+        else autorizado
+            SEG->>C: remover(id, usuarioId)
+            C->>S: remover(id, usuarioId)
+            S->>ROP: findByIdAndRemovidaFalse(id)
+            ROP->>DB: SELECT oportunidade WHERE id = ? AND removida = false
+            alt não existe ou já foi removida
+                S-->>C: NaoEncontradoException
+                C-->>A: 404
+            else quem pede não é ADMIN nem a organização dona (RS-11)
+                S->>RU: findById(usuarioId)
+                RU->>DB: SELECT usuario WHERE id = ?
+                S-->>C: AcessoNegadoException
+                C-->>A: 403
+            else sucesso
+                S->>RU: findById(usuarioId)
+                RU->>DB: SELECT usuario WHERE id = ?
+                S->>ROP: save(oportunidade)
+                ROP->>DB: UPDATE oportunidade SET removida = true
+                S-->>C: concluído
+                C-->>A: 204
+                A-->>P: removida
+                P-->>U: a oportunidade some da lista
+            end
+        end
+    end
+```
+
+| Resposta | Quando | Critério |
+|---|---|---|
+| 204 | a dona remove a própria oportunidade, com ou sem inscrições | RF-14 / CA-1, CA-2 |
+| 204 | o `ADMIN` remove qualquer oportunidade | RF-18 / CA-1 |
+| 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
+| 403 | perfil `CIDADAO` | RF-18 / CA-2, RS-10 |
+| 403 | organização que não é a dona; a oportunidade continua disponível | RF-14 / CA-3, RF-18 / CA-2, RF-06 / CA-4, RS-11 |
+| 404 | oportunidade já removida ou identificador que não existe | RF-14 / CA-5 |
+
+Depois da remoção, a oportunidade some de "Minhas oportunidades" (UC-16) e da busca pública
+(UC-10), o detalhe responde 404 (UC-11) e as inscrições passam a vir com
+`oportunidadeDisponivel` falso (UC-22). Na `OportunidadeDetalhePage`, a ação "Remover
+oportunidade" só aparece para o `ADMIN` (RF-18 / CA-2); a organização dona remove pela
+`MinhasOportunidadesPage`.

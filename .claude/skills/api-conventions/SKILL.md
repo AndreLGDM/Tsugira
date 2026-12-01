@@ -49,7 +49,7 @@ Confirme no Context7 a API atual do Spring para isso antes de implementar.
 | Código | Quando |
 |---|---|
 | 200 | leitura ou atualização com corpo |
-| 201 | criação (com `Location`) |
+| 201 | criação; `Location` só quando o recurso criado tem rota de leitura por id (hoje, só `POST /api/oportunidades`) |
 | 204 | remoção ou ação sem corpo |
 | 400 | validação falhou |
 | 401 | sem token, token inválido ou login falhou (mensagem genérica, RS-03) |
