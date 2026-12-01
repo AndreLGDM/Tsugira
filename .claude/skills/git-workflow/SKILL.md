@@ -61,6 +61,9 @@ commit** (regra 3).
 - `git push --force` (em `main`, nunca).
 - Reescrever histórico já publicado (`rebase`, `commit --amend` depois do push).
 - Apagar branch ou tag remota; fazer merge do PR.
+- `git reset --hard`, `git checkout -- <arquivo>`, `git restore` sem `--staged` ou `git clean`
+  com alterações não commitadas: descartam trabalho sem volta. Para reposicionar uma branch,
+  rode `git stash` primeiro (ou pergunte).
 
 ## Tags e release (Fase 8)
 

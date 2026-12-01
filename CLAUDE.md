@@ -125,6 +125,8 @@ O shell é PowerShell 5.1: encadeie com `;`, não com `&&`. `backend/` e `fronte
 
 Uma branch por fase ou fatia; nunca commitar em `main` nem `.env`; nunca `push --force` em `main`;
 todo trabalho entra por PR com `/gate` verde. Detalhes na skill `git-workflow`.
+Nunca rodar `git reset --hard`, `git checkout --` nem `git clean` com alterações não commitadas
+sem perguntar ao usuário antes; para reposicionar uma branch, faça `git stash` primeiro.
 
 **Sem atribuição a IA.** Nenhum commit, PR, tag ou release deste projeto leva `Co-Authored-By`
 nem a linha "Generated with Claude Code" (ou equivalente). O autor é sempre o usuário, com o
