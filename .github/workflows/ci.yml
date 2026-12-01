@@ -37,7 +37,7 @@ jobs:
       DB_USER: ponte_app
       DB_PASSWORD: senha-descartavel-so-do-ci
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # backend/ só passa a existir na Fase 5; até lá os passos abaixo são pulados.
       - if: hashFiles('backend/pom.xml') != ''
         uses: actions/setup-java@v6
@@ -65,7 +65,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # frontend/ só passa a existir na Fase 5; até lá os passos abaixo são pulados.
       - if: hashFiles('frontend/package-lock.json') != ''
         uses: actions/setup-node@v5
@@ -93,7 +93,7 @@ jobs:
     name: Segurança (segredos + dependências)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Varredura de segredos (gitleaks, histórico completo)
