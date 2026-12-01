@@ -4,7 +4,7 @@ description: Escreve os testes que falham (backend e frontend) a partir dos diag
 disallowedTools: Agent
 skills:
   - tdd-cycle
-model: sonnet
+model: opus
 effort: high
 ---
 

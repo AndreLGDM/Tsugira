@@ -17,6 +17,9 @@ description: Fluxo de Git e GitHub do projeto - branches por fase ou fatia, Conv
 | Correção | `fix/<assunto>` | `fix/validacao-idade` |
 | Infraestrutura | `chore/<assunto>` | `chore/fase-0-bootstrap` |
 
+- **Depois de cada merge**, o `/retomar` apaga a branch local já mesclada: `git checkout main;
+  git pull; git branch -d <branch>; git fetch --prune`. Só `-d` (nunca `-D`) e nunca a `main`.
+
 ## Commits — Conventional Commits em português
 
 `<tipo>: <resumo no imperativo, minúsculo, sem ponto final>` e, quando couber, o identificador do
