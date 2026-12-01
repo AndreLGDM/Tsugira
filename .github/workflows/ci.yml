@@ -104,4 +104,10 @@ jobs:
         name: Dependências do frontend
         working-directory: frontend
         run: npm audit --audit-level=high
-      # Dependências do backend: a ferramenta é decidida na Fase 2 (requisito RS de dependências).
+      # backend/ só passa a existir na Fase 5. O OSV-Scanner resolve as dependências transitivas do
+      # pom.xml (consulta deps.dev) e lê exceções de backend/osv-scanner.toml (RS-28, ADR-011).
+      - if: hashFiles('backend/pom.xml') != ''
+        name: Dependências do backend (OSV-Scanner)
+        run: |
+          docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.7.1 \
+            scan source -L /src/backend/pom.xml

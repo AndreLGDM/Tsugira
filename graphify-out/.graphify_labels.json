@@ -1,13 +1,1 @@
-{
-  "0": "Especificação, agents e orquestradores",
-  "1": "Requisitos funcionais e CRUDs",
-  "6": "Fatia, portão e contrato",
-  "8": "CI: serviço MySQL",
-  "9": "CI: parâmetros das actions",
-  "10": "CI: jobs e permissões",
-  "11": "CI: passos",
-  "12": "Dependabot",
-  "13": "CI: job frontend",
-  "14": "CI: job backend",
-  "15": "CI: gatilhos"
-}
+{"0": "Contrato, docs e entregas", "1": "Agents de código e revisão", "2": "PR, gate e estado", "3": "Skill security-baseline", "4": "CI: jobs e passos", "5": "Visão e checklist do edital", "6": "Domínio e ameaças", "7": "Entrega e documentação", "8": "Convenções da API e banco", "9": "Requisitos de perfil e moderação", "10": "test-writer e TDD", "11": "/bootstrap (orquestrador)", "12": "STRIDE, riscos e perguntas da Fase 2", "13": "Cadastro, idade e LGPD", "14": "CI: serviço MySQL", "15": "Dependabot", "16": "ADR-006 — LF", "17": "RS de dados sensíveis", "18": "Perfis e acesso", "19": "PA-5 e RS-15", "20": "Agent graphify-extractor", "21": "Prioridades", "22": "RNF-01 Responsividade", "23": "RNF-03 Linguagem simples", "24": "RNF-06 Tecnologias do edital", "25": "RNF-07 Qualidade", "26": "RS-09 Login obrigatório", "27": "RS-12 Campos de controle", "28": "RS-18 Consultas parametrizadas", "29": "RS-23 Erros sem detalhe", "30": "RS-25 Cabeçalhos", "31": "RS-26 Paginação", "32": "RS-30 Coleta mínima", "33": "RS-31 Consentimento"}

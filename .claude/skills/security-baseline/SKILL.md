@@ -5,48 +5,66 @@ description: Requisitos de segurança do projeto e como cumprir cada um em Sprin
 
 # Linha de base de segurança
 
-**Fonte de verdade:** `docs/03-seguranca.md` (modelo de ameaças STRIDE e requisitos numerados
-RS-xx, cada um com sua forma de verificação). Esta skill lista o mínimo exigido por tema e como
-cumprir. Depois que a Fase 2 for aprovada, use sempre os números RS-xx daquele documento; se esta
-skill e o documento divergirem, vale o documento — e corrija a skill.
+**Fonte de verdade:** `docs/03-seguranca.md` — ameaças STRIDE por fluxo e os requisitos `RS-01` a
+`RS-35`, cada um com o enunciado completo e os testes que o comprovam — e os ADR-008 a ADR-013 em
+`docs/decisoes/`. Esta skill só resume **como cumprir** cada RS; antes de implementar ou revisar,
+leia o RS no documento. Se a skill e o documento divergirem, vale o documento — e corrija a skill.
 
 O público é vulnerável e o sistema guarda dados pessoais: nenhuma funcionalidade está pronta sem
-atender os requisitos que se aplicam a ela, cada um com teste.
+atender os requisitos que se aplicam a ela, cada um com teste que leva o identificador no nome
+(`"RS-11: responde 403 quando o registro é de outro dono"`).
 
-## Requisitos mínimos por tema
+## Como cumprir cada RS
 
-| Tema | Requisito | Como cumprir | Verificação |
+| Tema | RS | No backend (Spring) | No frontend (React) |
 |---|---|---|---|
-| Autenticação | senha com BCrypt; política mínima de senha; JWT de curta duração; erro de login genérico | encoder BCrypt do Spring Security; validação no DTO de cadastro; mesma mensagem para e-mail inexistente e senha errada | teste de service e de controller |
-| Sessão | local do token no navegador decidido em ADR, com riscos de XSS e CSRF de cada opção | seguir o ADR; nenhum outro lugar guarda o token | revisão + teste do cliente HTTP |
-| Autorização | perfil em cada endpoint **e** dono do recurso | regra de perfil na configuração de segurança; checagem de dono no service (organização só mexe nas próprias oportunidades e só vê inscrições delas; cidadão só vê as próprias inscrições) | teste de **403** para cada caso |
-| Verificação | organização `PENDENTE` ou `REJEITADA` não publica nem aparece na busca; só ADMIN muda o status; aprovação registrada com data e autor | checagem no service; consulta pública filtra por organização aprovada | testes de service e de repository |
-| Validação | Bean Validation em todo DTO de entrada; espelhada no formulário; limites de tamanho | `@Valid` no controller; mesmas regras no componente de formulário | teste de **400** + teste do formulário |
-| Injeção | só consultas parametrizadas via JPA | métodos derivados ou parâmetros nomeados; nenhuma concatenação de SQL/JPQL | busca por concatenação no diff |
-| Banco | a aplicação conecta com usuário próprio de privilégio mínimo, nunca `root`; a senha de `root` nunca é pedida nem gravada | usuário `ponte_app` criado por `db/criar-banco.sql`, com permissão só em `ponte_dev` e `ponte_test`; credenciais só no `.env` | revisão de `db/criar-banco.sql`, do `.env.example` e da configuração de conexão; busca por `root` no diff |
-| XSS | sem `dangerouslySetInnerHTML`; link externo de oportunidade só `https`, com `rel="noopener noreferrer"` | validar o esquema no backend e renderizar com o atributo no frontend | teste de validação + teste do componente |
-| Exposição de dados | DTO de saída nunca tem hash de senha nem campo interno; erro sem stack trace | DTOs de saída separados das entidades; tratador global de erros | teste de controller confere o corpo |
-| CORS e cabeçalhos | origem do frontend explícita; cabeçalhos padrão do Spring Security mantidos | origem por variável de ambiente; não desabilitar os cabeçalhos padrão | teste de controller |
-| Abuso | limite de tentativas de login; paginação com tamanho máximo | conforme o ADR da Fase 2; teto de `size` no backend | teste de bloqueio + teste de paginação |
-| Segredos | tudo por variável de ambiente; `.env` no `.gitignore`; `.env.example` commitado; varredura no CI | nenhum valor real em código, YAML ou teste | job `seguranca` do CI (gitleaks) |
-| Dependências | Dependabot ativo; verificação de vulnerabilidades no CI | `.github/dependabot.yml` + passo do CI | job `seguranca` do CI |
-| LGPD | coleta mínima; consentimento no cadastro; usuário edita e exclui a própria conta; nenhum dado pessoal em log | sem campos sensíveis (raça, gênero, deficiência, orientação, renda); aviso no campo de mensagem da inscrição | testes + busca por dados pessoais em chamadas de log |
-| Regra do edital | data de nascimento obrigatória; menor de 18 não se cadastra | validação **no backend** (o frontend só espelha) | teste de service e de controller |
+| Senha | RS-01, RS-02 | codificador BCrypt do Spring Security, custo padrão ou maior; política no DTO de cadastro e no de troca de senha: de 8 caracteres a 72 bytes em UTF-8, uma letra e um número | mesma regra no formulário (bytes com `TextEncoder`); mensagens do RS-02 |
+| Login | RS-03, RS-04 | provedor de autenticação padrão: toda falha vira o mesmo 401 "E-mail ou senha inválidos.", inclusive e-mail malformado e senha acima de 72 bytes (o DTO de login não valida formato); contador por e-mail normalizado, com relógio injetado e teto de 10 000 e-mails, consultado **antes** de conferir a senha; bloqueado responde 429; "senha atual" usa o mesmo contador | mostra a mensagem do 401 e a do 429 |
+| Token | RS-05, RS-06 | suporte a JWT do Spring Security (servidor de recursos), HS256, chave do ambiente; só `sub`, `iat` e `exp`; 30 minutos, sem renovação; ao autenticar, carrega o usuário pelo `sub`: inexistente ou inativo é 401, e o perfil vem do banco | nunca lê nem decodifica o token |
+| Sessão | RS-07 | token só em cookie `HttpOnly`, sempre `Secure` (sem chave para desligar), `SameSite=Strict`, `Path=/api`, `Max-Age` igual à duração; lido só do cookie; sair, exclusão da conta e 401 de sessão inválida apagam o cookie | só o `apiClient` fala com a API, enviando `credentials`; nada em `localStorage` nem `sessionStorage`; a sessão é recuperada consultando os próprios dados |
+| CSRF | RS-08 | proteção CSRF **ligada**, no arranjo de página única do Spring Security (cookie `XSRF-TOKEN`, cabeçalho `X-XSRF-TOKEN`); nenhum `GET` altera dados; em teste MockMvc de escrita, o pós-processador `csrf()` | o `apiClient` copia o cookie `XSRF-TOKEN` para o cabeçalho em `POST`, `PUT` e `DELETE` |
+| Autorização | RS-09 a RS-12 | negar por padrão, com a lista fechada de operações públicas do RS-09; perfil por operação na configuração de segurança; dono conferido **no service**, com o usuário da sessão; DTO de entrada sem `perfil`, `status`, dono nem ids | menu e rota por perfil são conforto, não controle: 401 leva ao login, 403 mostra a mensagem de RF-06 |
+| Verificação | RS-13 a RS-15, RS-35 | status da organização lido do banco em cada operação; `APROVADA` para criar e editar oportunidade, listar inscrições e alterar status; a consulta pública filtra organização aprovada **na consulta**; cada decisão do `ADMIN` acrescenta um registro ao histórico, com data, autor e motivo, nunca sobrescrito; com a organização `APROVADA`, um `nome` diferente do gravado na edição do perfil responde 400 com "O nome não pode ser alterado depois da aprovação." no campo `nome` e nada é gravado (o mesmo nome passa) | mostra "Sua organização ainda não foi aprovada para publicar."; com a organização aprovada, o campo do nome aparece bloqueado, com a explicação "O nome não pode ser alterado depois da aprovação." |
+| Validação | RS-16, RS-17 | `@Valid` em todo DTO e em parâmetro de busca; tamanho máximo em todo texto; e-mail sempre **normalizado** antes de gravar e comparar (aparar espaços e passar a minúsculas, sem remover acentos); e-mail **validado** (formato, até 254 caracteres, só ASCII) apenas onde é definido, no cadastro; o DTO de login não valida o formato | mesmas regras no formulário, mensagem junto ao campo, sem chamar a API quando inválido |
+| Injeção | RS-18 | métodos derivados ou consulta com parâmetros nomeados; nenhuma concatenação em JPQL ou SQL | — |
+| Banco | RS-19 | conexão por `DB_URL`, `DB_TEST_URL` (testes), `DB_USER` e `DB_PASSWORD`, sem valor padrão; usuário `ponte_app`; nunca `root` | — |
+| XSS | RS-20, RS-21 | `link` só `https://` com nome de servidor, até 255 caracteres; texto guardado como veio | sem `dangerouslySetInnerHTML`, `innerHTML` nem `eval`; link só é renderizado se começar com `https://`, com `target="_blank"` e `rel="noopener noreferrer"`; nenhum script de outro site |
+| Exposição de dados | RS-22, RS-23 | `Response` separado da entidade, sem senha, hash nem token; cada perfil recebe só o que RF-23 e RF-25 permitem; tratador global em `application/problem+json`, sem rastro, classe, tabela nem SQL; 401, 403 e 500 no mesmo formato | mostra a mensagem da API, nunca o erro bruto |
+| CORS e cabeçalhos | RS-24, RS-25 | frontend e API no mesmo host; CORS com uma origem, vinda do ambiente, com credenciais; nunca `*`; cabeçalhos padrão do Spring Security intactos | o `apiClient` chama a API por caminho relativo (`/api`), pelo proxy do Vite; nenhum endereço absoluto da API |
+| Abuso | RS-04, RS-26 | página padrão de 20 e máxima de 50, pela configuração de paginação do Spring Data | paginação na tela |
+| Segredos | RS-27, RS-29 | tudo por variável de ambiente, sem valor padrão; sem chave de 32 bytes o backend não inicia; `ADMIN` criado na inicialização a partir do ambiente; dados de demonstração só quando ativados, com senha do ambiente; nenhum hash no repositório | nenhum segredo em variável `VITE_` |
+| Dependências | RS-28 | Dependabot (`maven`) e OSV-Scanner no job `seguranca`, com as dependências transitivas | Dependabot (`npm`) e `npm audit --audit-level=high` |
+| LGPD | RS-30 a RS-33 | só nome, e-mail, senha e data de nascimento; aceite obrigatório no cadastro; troca de senha e exclusão pedem a senha atual, no corpo; exclusão em uma transação, sem sobra de dado pessoal; log só com ids | caixa de aceite desmarcada, junto do aviso de privacidade; sem `console` |
+| Regra do edital | RS-34 | idade de 18 anos conferida no service, com relógio injetado no fuso de Brasília, para cidadão e para organização | espelha a regra; quem decide é a API |
 
 ## Regras para quem implementa
 
 - Antes de usar classe, anotação ou função de Spring Security, JPA ou React ainda não confirmada,
-  consulte a documentação atual no Context7. Não invente API.
+  consulte a documentação atual no Context7. Não invente API. Isso vale em dobro para o suporte a
+  JWT, o arranjo de CSRF para página única e a captura de log em teste.
 - Mensagens de erro para o usuário em português, sem detalhe interno (nome de tabela, classe, SQL).
-- Nunca registre em log: senha, token, e-mail, data de nascimento, mensagem de inscrição.
+- Nunca registre em log: senha, token, cookie, e-mail, nome, data de nascimento, mensagem de
+  inscrição, corpo de requisição. No log, a pessoa é só o id.
 - Nenhum segredo com valor padrão no código ("fallback" de chave JWT é reprovação).
+- Um 403 inesperado em `POST`, `PUT` ou `DELETE` quase sempre é o token CSRF faltando: envie o
+  cabeçalho (ou use `csrf()` no teste). **Nunca** desligue a proteção para "fazer funcionar".
+- Operação pública nova, campo pessoal novo ou biblioteca nova: pare. Primeiro muda
+  `docs/03-seguranca.md` (e, para biblioteca, um ADR).
 
 ## Regras para quem revisa
 
 Para cada RS-xx aplicável ao diff, responda **atendido** ou **não atendido**, com arquivo, linha e
-o teste que comprova. RS sem teste é "não atendido". Procure também:
+o teste que comprova. RS sem teste é "não atendido", salvo os que o documento marca como
+verificados por CI ou revisão. Procure também:
 
-- segredos: `git diff main...HEAD` por chaves, senhas, tokens, URLs com credenciais;
-- `dangerouslySetInnerHTML`, `innerHTML`, concatenação em consultas, `permitAll` novo;
-- endpoint novo sem regra de perfil ou sem teste de 401/403;
-- dependência nova: confirme necessidade e vulnerabilidades conhecidas (`npm audit` no frontend).
+- segredos: `git diff main...HEAD` por chaves, senhas, tokens, URLs com credenciais; propriedade
+  de segredo com valor padrão; hash `$2a$`, `$2b$` ou `$2y$` fora da pasta de testes;
+- `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `localStorage`, `sessionStorage`, `console`;
+- concatenação em consultas; liberação de acesso fora da lista do RS-09; `csrf` desabilitado ou
+  com rota ignorada; cabeçalho de segurança desabilitado; CORS com `*`;
+- endpoint novo sem regra de perfil ou sem teste de 401 e 403; operação com id sem conferência de
+  dono no service; entidade JPA devolvida por controller;
+- dado pessoal ou senha em URL ou em chamada de log; redirecionamento com destino vindo da URL
+  (só caminho interno);
+- dependência nova: confirme necessidade e vulnerabilidades conhecidas (`npm audit` no frontend,
+  OSV-Scanner no backend).

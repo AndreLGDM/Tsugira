@@ -1,199 +1,171 @@
 # Graph Report - RecodeTalentos  (2026-12-01)
 
 ## Corpus Check
-- 54 files · ~30,800 words
+- 32 files · ~46,259 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 502 nodes · 1180 edges · 24 communities (23 shown, 1 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 112 edges (avg confidence: 0.9)
-- Token cost: 437,713 input · 0 output
-
-## Graph Freshness
-- Built from commit: `2f2bb4dc`
-- Run `git rev-parse HEAD` and compare to check if the graph is stale.
-- Run `graphify update .` after code changes (no API cost).
+- 485 nodes · 818 edges · 34 communities (17 shown, 17 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 74 edges (avg confidence: 0.88)
+- Token cost: 188,445 input · 0 output
 
 ## Community Hubs (Navigation)
-- Especificação, agents e orquestradores
-- Requisitos funcionais e CRUDs
-- 03 — Segurança
-- docs/ESTADO.md — estado do projeto
-- ADR-002 — MySQL instalado no Windows, sem Docker
-- product-analyst (agent)
-- Fatia, portão e contrato
-- Checklist do edital
-- CI: serviço MySQL
-- CI: parâmetros das actions
-- CI: jobs e permissões
-- CI: passos
-- Dependabot
-- CI: job frontend
-- CI: job backend
-- CI: gatilhos
-- Stack (fixa)
+- Contrato, docs e entregas
+- Agents de código e revisão
+- PR, gate e estado
+- Skill security-baseline
+- CI: jobs e passos
+- Visão e checklist do edital
+- Domínio e ameaças
+- Entrega e documentação
+- Convenções da API e banco
+- Requisitos de perfil e moderação
+- test-writer e TDD
 - /bootstrap (orquestrador)
-- README provisório — Ponte
-- 06 — Matriz de rastreabilidade
-- uml-architect
-- Diagrama de classes
-- Checklist do pull request
-- ADR-007-exclusao-da-propria-conta.md
+- STRIDE, riscos e perguntas da Fase 2
+- Cadastro, idade e LGPD
+- CI: serviço MySQL
+- Dependabot
+- ADR-006 — LF
+- Perfis e acesso
+- PA-5 e RS-15
+- Prioridades
+- RNF-01 Responsividade
+- RNF-03 Linguagem simples
+- RNF-06 Tecnologias do edital
+- RNF-07 Qualidade
 
 ## God Nodes (most connected - your core abstractions)
-1. `Requisitos funcionais (RF-xx)` - 32 edges
-2. `PROMPT_CLAUDE_CODE.md — especificação do projeto` - 31 edges
-3. `Agents e orquestradores` - 26 edges
-4. `Oportunidade (entidade)` - 24 edges
-5. `security-baseline (skill)` - 24 edges
-6. `README provisório — Ponte` - 23 edges
-7. `docs/ESTADO.md — estado do projeto` - 22 edges
-8. `Os três CRUDs exigidos pelo edital (Categoria, Oportunidade, Inscricao)` - 20 edges
-9. `Stack (fixa)` - 20 edges
-10. `RF-15 Busca pública com filtros` - 19 edges
+1. `PROMPT_CLAUDE_CODE.md — especificação do projeto` - 29 edges
+2. `README provisório — Ponte` - 23 edges
+3. `Estado do projeto (ESTADO.md)` - 23 edges
+4. `Ponte (mapa único de oportunidades gratuitas)` - 19 edges
+5. `docs-delivery (skill)` - 16 edges
+6. `Skill feature: fatia vertical com TDD, do diagrama ao PR` - 16 edges
+7. `/bootstrap (orquestrador)` - 15 edges
+8. `frontend-dev (agent)` - 15 edges
+9. `Requisitos numerados RS-xx` - 14 edges
+10. `tdd-cycle (skill)` - 14 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Contrato do código (diagramas de classes e de sequência)` --semantically_similar_to--> `Regra 3: diagrama antes do método`  [INFERRED] [semantically similar]
+- `Contrato do código (diagramas de classes e de sequência)` --semantically_similar_to--> `Diagrama antes do método`  [INFERRED] [semantically similar]
   .claude/agents/uml-architect.md → CLAUDE.md
-- `README de entrega (Fase 8)` --semantically_similar_to--> `Definição de pronto da entrega`  [INFERRED] [semantically similar]
-  .claude/skills/docs-delivery/SKILL.md → PROMPT_CLAUDE_CODE.md
 - `security-reviewer (agent)` --semantically_similar_to--> `/security-review (comando nativo)`  [INFERRED] [semantically similar]
   .claude/agents/security-reviewer.md → PROMPT_CLAUDE_CODE.md
 - `Integridade garantida no banco (NOT NULL, FK, unicidade)` --conceptually_related_to--> `Inscrição (entidade)`  [INFERRED]
   .claude/agents/db-engineer.md → PROMPT_CLAUDE_CODE.md
-- `Pendências técnicas conhecidas` --conceptually_related_to--> `graphify (grafo de conhecimento)`  [INFERRED]
-  docs/ESTADO.md → CLAUDE.md
+- `README de entrega (Fase 8)` --semantically_similar_to--> `Definição de pronto da entrega`  [INFERRED] [semantically similar]
+  .claude/skills/docs-delivery/SKILL.md → PROMPT_CLAUDE_CODE.md
+- `Falha de conexão tem de ser óbvia` --conceptually_related_to--> `ADR-002 — MySQL instalado no Windows, sem Docker`  [INFERRED]
+  .claude/skills/tdd-cycle/SKILL.md → docs/decisoes/ADR-002-mysql-local-sem-docker.md
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Alinhamento do Ponte às ODS 10 e 5 pelas metas e requisitos** — prompt_claude_code_ods_10, docs_01_visao_meta_10_2, docs_01_visao_meta_10_3, prompt_claude_code_ods_5, docs_01_visao_meta_5_b, docs_01_visao_meta_5_a, docs_02_requisitos_rf_15, docs_02_requisitos_rf_17, docs_02_requisitos_rf_26 [EXTRACTED 1.00]
-- **Cadeia de rastreabilidade: RF/RS → caso de uso → diagrama de sequência → endpoint → testes** — docs_02_requisitos_rf, docs_03_seguranca_rs, docs_04_uml_casos_de_uso_uc, docs_04_uml_sequencia_readme, docs_05_arquitetura_lista_de_endpoints, docs_07_testes [EXTRACTED 1.00]
+- **Cadeia de rastreabilidade: RF/RS → caso de uso → diagrama de sequência → endpoint → testes** — docs_04_uml_casos_de_uso_uc, docs_04_uml_sequencia_readme, docs_05_arquitetura_lista_de_endpoints, docs_07_testes [EXTRACTED 1.00]
 - **Diagrama de classes e diagramas de sequência formam o contrato do código** — docs_04_uml_classes, docs_04_uml_sequencia_readme, docs_04_uml_classes_contrato_do_codigo, docs_04_uml_sequencia_readme_diagrama_antes_da_implementacao [EXTRACTED 1.00]
 - **Documentos UML escritos na Fase 3 pelo uml-architect** — docs_04_uml_atividades, docs_04_uml_casos_de_uso, docs_04_uml_classes, docs_04_uml_er, docs_04_uml_sequencia_readme, docs_04_uml_atividades_uml_architect [EXTRACTED 1.00]
 - **Fases de planejamento 1 a 4 aprovadas antes de qualquer código** — _claude_skills_planejar_skill_fase_1_descoberta, _claude_skills_planejar_skill_fase_2_segurança, _claude_skills_planejar_skill_fase_3_uml, _claude_skills_planejar_skill_fase_4_arquitetura, _claude_skills_planejar_skill_aprovação_do_usuário, prompt_claude_code_fase_5_construcao [EXTRACTED 1.00]
 - **Revisores acionados em paralelo pelo /gate** — _claude_skills_gate_skill_contract_guardian, _claude_skills_gate_skill_code_reviewer, _claude_skills_gate_skill_security_reviewer [EXTRACTED 1.00]
 - **Separação entre test-writer e devs garante o TDD** — _claude_agents_test_writer, prompt_claude_code_backend_dev, prompt_claude_code_frontend_dev, _claude_agents_test_writer_somente_testes, _claude_skills_tdd_cycle_skill_vermelho_verde_refatorar, _claude_skills_tdd_cycle_skill_proibido_alterar_teste, claude_tdd_estrito [EXTRACTED 1.00]
-- **Os três CRUDs completos exigidos pelo edital** — docs_02_requisitos_cruds_do_edital, prompt_claude_code_categoria, prompt_claude_code_oportunidade, docs_02_requisitos_inscricao, docs_01_visao_edital_requisito_6 [EXTRACTED 1.00]
-- **Banco MySQL local sem Docker com usuário de privilégio mínimo** — docs_decisoes_adr_002_mysql_local_sem_docker, db_criar_banco, docs_decisoes_adr_002_mysql_local_sem_docker_schemas, _claude_agents_db_engineer_usuario_ponte_app, _claude_skills_tdd_cycle_skill_banco_nos_testes, _claude_skills_security_baseline_skill_banco, _claude_skills_api_conventions_skill_flyway [INFERRED 0.85]
-- **Moderação humana que mantém a plataforma nas regras do edital** — docs_02_requisitos_rf_08, docs_02_requisitos_rf_10, docs_02_requisitos_rf_18, docs_01_visao_organizacoes_verificadas, docs_01_visao_edital_requisito_3 [INFERRED 0.85]
-- **Orquestradores do fluxo de fases (bootstrap, retomar, planejar, feature, gate, entrega)** — _claude_skills_bootstrap_skill, _claude_skills_retomar_skill, _claude_skills_planejar_skill, _claude_skills_feature_skill, _claude_skills_gate_skill, _claude_skills_entrega_skill [INFERRED 0.85]
+- **Arranjo de sessao: cookie HttpOnly, CSRF e mesmo host** — docs_03_seguranca_rs_07, docs_03_seguranca_rs_08, docs_03_seguranca_rs_24, docs_03_seguranca_rs_05 [EXTRACTED 1.00]
+- **Autorizacao em camadas: login, perfil, dono, campos de controle, verificacao** — docs_03_seguranca_rs_09, docs_03_seguranca_rs_10, docs_03_seguranca_rs_11, docs_03_seguranca_rs_12, docs_03_seguranca_rs_13 [EXTRACTED 1.00]
+- **Requisitos LGPD** — docs_03_seguranca_rs_30, docs_03_seguranca_rs_31, docs_03_seguranca_rs_32, docs_03_seguranca_rs_33 [EXTRACTED 1.00]
+- **Três CRUDs do edital (Categoria, Oportunidade, Inscricao)** — docs_02_requisitos_rf_09, docs_02_requisitos_rf_11, docs_02_requisitos_rf_19, docs_02_requisitos_tres_cruds [EXTRACTED 1.00]
+- **Fluxo de inscrição (RF-19 a RF-24)** — docs_02_requisitos_rf_19, docs_02_requisitos_rf_20, docs_02_requisitos_rf_21, docs_02_requisitos_rf_22, docs_02_requisitos_rf_23, docs_02_requisitos_rf_24 [EXTRACTED 1.00]
+- **Decisões de autenticação e sessão da Fase 2 (ADR-008, 009, 010, 013)** — docs_decisoes_adr_008_autenticacao_jwt, docs_decisoes_adr_009_token_em_cookie_httponly, docs_decisoes_adr_010_limite_de_tentativas_de_login, docs_decisoes_adr_013_politica_de_senha [INFERRED 0.85]
+- **Decisões sobre remoção de registros e dados pessoais (ADR-005, ADR-007)** — docs_decisoes_adr_005_cancelar_inscricao_remove_registro, docs_decisoes_adr_007_exclusao_da_propria_conta, docs_01_visao_fora_de_escopo [INFERRED 0.75]
 
-## Communities (24 total, 1 thin omitted)
+## Communities (34 total, 17 thin omitted)
 
-### Community 0 - "Especificação, agents e orquestradores"
+### Community 0 - "Contrato, docs e entregas"
 Cohesion: 0.06
-Nodes (72): backend-dev (agent), code-reviewer (agent), Veredito APROVADO ou REPROVADO, contract-guardian (agent), frontend-dev (agent), Acessibilidade e responsividade (mobile-first 360/768/1280 px), services/apiClient.js (cliente HTTP único), security-architect (agent) (+64 more)
+Nodes (52): Skill contract-check: Conferência de contrato código × diagramas, Itens que não precisam de diagrama (construtores, getters/setters, métodos privados, configuração, herdados), Veredito APROVADO / REPROVADO, docs-delivery (skill), docs/01-visao.md, docs/02-requisitos.md, docs/03-seguranca.md, docs/04-uml/ (+44 more)
 
-### Community 1 - "Requisitos funcionais e CRUDs"
-Cohesion: 0.09
-Nodes (77): Edital 1: alinhado a pelo menos uma das ODS 4, 5, 8 ou 10, Edital 2: não voltado a menores de 18 anos (cadastro valida idade mínima de 18), Edital 3: não trata de esporte, saúde ou religião, Edital 6: pelo menos 3 CRUDs completos operáveis pela interface, Fora de escopo (edital, privacidade e primeira entrega), Meta 10.2: inclusão social, econômica e política de todos, Meta 10.3: igualdade de oportunidades, Meta 5.a: direitos iguais das mulheres aos recursos econômicos (contribuição indireta) (+69 more)
-
-### Community 2 - "03 — Segurança"
-Cohesion: 0.18
-Nodes (13): Template de pull request, Capturas de tela (360 px, 768 px e 1280 px), Evidência de testes e cobertura, /gate, ponytail-review, 03 — Segurança, Ativos, atores e fluxos, Fase 2 (+5 more)
-
-### Community 3 - "docs/ESTADO.md — estado do projeto"
-Cohesion: 0.06
-Nodes (34): git-workflow (skill), Pull request com o template, /planejar (orquestrador), CLAUDE.md — regras permanentes do projeto Ponte, Comandos (PowerShell 5.1), graphify (grafo de conhecimento), 01 — Visão do produto, Edital 8: proposta deixa claro problema, ODS, público-alvo e impacto esperado (+26 more)
-
-### Community 4 - "ADR-002 — MySQL instalado no Windows, sem Docker"
+### Community 1 - "Agents de código e revisão"
 Cohesion: 0.08
-Nodes (28): db-engineer (agent), Seed de demonstração, Usuário ponte_app de privilégio mínimo (nunca root), api-conventions (skill), Bean Validation em todo Request (@Valid), Códigos HTTP (200, 201, 204, 400, 401, 403, 404, 409), DTOs Request/Response separados das entidades, Banco e Flyway (convenções de migração) (+20 more)
+Nodes (45): backend-dev (agent), code-reviewer (agent), Veredito APROVADO ou REPROVADO, contract-guardian (agent), db-engineer (agent), Usuário ponte_app de privilégio mínimo (nunca root), frontend-dev (agent), Acessibilidade e responsividade (mobile-first 360/768/1280 px) (+37 more)
 
-### Community 5 - "product-analyst (agent)"
-Cohesion: 0.22
-Nodes (12): product-analyst (agent), LGPD (coleta mínima, consentimento, sem dado pessoal em log), Regra do edital (menor de 18 não se cadastra, validado no backend), Requisitos do edital (inegociáveis), Componentes genéricos mantêm os nomes do edital (Navbar, Card, Modal, Footer), H2 em memória (alternativa descartada), docs/01-visao.md, docs/02-requisitos.md (+4 more)
-
-### Community 6 - "Fatia, portão e contrato"
+### Community 2 - "PR, gate e estado"
 Cohesion: 0.06
-Nodes (54): graphify (obrigatório), ponytail (obrigatório), Skill contract-check: Conferência de contrato código × diagramas, Itens que não precisam de diagrama (construtores, getters/setters, métodos privados, configuração, herdados), Veredito APROVADO / REPROVADO, docs-delivery (skill), docs/01-visao.md, docs/02-requisitos.md (+46 more)
+Nodes (43): Template de pull request, Capturas de tela (360 px, 768 px e 1280 px), Checklist do pull request, docs/ESTADO.md, Evidência de testes e cobertura, /gate, graphify update ., ponytail-review (+35 more)
 
-### Community 7 - "Checklist do edital"
-Cohesion: 0.18
-Nodes (14): Checklist do edital, Edital 4: banco de dados MySQL estruturado, com tabelas relacionadas, Edital 5: backend com API em Java, funcional, Edital 7: frontend em ReactJS componentizado (nenhuma página monolítica), Edital 9: site responsivo, Fase 7 (portão final), Critérios de aceitação (dado / quando / então) verificáveis por teste, Requisitos não funcionais (RNF-xx) (+6 more)
+### Community 3 - "Skill security-baseline"
+Cohesion: 0.06
+Nodes (30): Agent graphify-extractor, Skill retomar, Skill security-baseline, Regras para quem revisa (atendido ou não atendido por RS), Tabela de como cumprir cada RS (Spring e React), CLAUDE.md do projeto Ponte, Agents e modelo por agent (economia de cota), Regras de uso do graphify (+22 more)
 
-### Community 8 - "CI: serviço MySQL"
+### Community 4 - "CI: jobs e passos"
+Cohesion: 0.06
+Nodes (42): defaults, env, name, runs-on, steps, run, DB_PASSWORD, DB_TEST_URL (+34 more)
+
+### Community 5 - "Visão e checklist do edital"
+Cohesion: 0.07
+Nodes (21): Requisitos do edital (inegociáveis), 01 — Visão (docs/01-visao.md), Checklist do edital (9 itens com evidência), Fora de escopo, Hipóteses H1 a H3 (a validar), Impacto esperado, ODS 10 (principal): metas 10.2 e 10.3, ODS 5 (secundária): metas 5.b e 5.a (+13 more)
+
+### Community 6 - "Domínio e ameaças"
+Cohesion: 0.13
+Nodes (23): Organização falsa tentando aplicar golpe (ator de ameaça), Entidade Categoria, Entidade Inscricao, Entidade Oportunidade, Entidade Organizacao, Público prioritário (lista fixa, da oportunidade), Entidade Usuario, ADR-005 — Cancelar inscrição remove o registro (+15 more)
+
+### Community 7 - "Entrega e documentação"
+Cohesion: 0.16
+Nodes (22): Seed de demonstração, docs-release (agent), product-analyst (agent), docs/08-entrega.md, README de entrega (Fase 8), /entrega (orquestrador), docs-release (agent), Fase 8 — Entrega (+14 more)
+
+### Community 8 - "Convenções da API e banco"
+Cohesion: 0.10
+Nodes (21): api-conventions (skill), Bean Validation em todo Request (@Valid), Códigos HTTP (200, 201, 204, 400, 401, 403, 404, 409), DTOs Request/Response separados das entidades, Banco e Flyway (convenções de migração), Formato único de erro (application/problem+json, RFC 9457), Paginação com teto de size, Rotas REST (/api, substantivos no plural em português) (+13 more)
+
+### Community 9 - "Requisitos de perfil e moderação"
+Cohesion: 0.10
+Nodes (21): Oportunidade disponível, aberta e encerrada, Pontos decididos pelo usuário (P-1 a P-8), RF-04 Entrar e sair, RF-07 Consultar e editar o perfil da própria organização, RF-08 Aprovar ou rejeitar organizações, RF-09 Gerenciar categorias (CRUD 1), RF-10 Restrições de tema e de idade do edital, RF-11 Criar oportunidade (CRUD 2) (+13 more)
+
+### Community 10 - "test-writer e TDD"
+Cohesion: 0.14
+Nodes (13): test-writer (agent), Identificadores rastreáveis (RF-xx, RNF-xx, RS-xx, UC-xx, ADR-NNN), tdd-cycle (skill), Banco nos testes (ponte_test recriado pelo Flyway), Nomes de teste com identificador do requisito, Teste de componente React (Testing Library), Teste de controller (MockMvc com segurança ativa), Teste de repository (MySQL real, ponte_test) (+5 more)
+
+### Community 11 - "/bootstrap (orquestrador)"
+Cohesion: 0.11
+Nodes (18): /bootstrap (orquestrador), CI, Dependabot e template de PR, context7 (recomendado), Fase 0 — Bootstrap, frontend-design (recomendado), Playwright MCP (recomendado), ponytail (obrigatório), Portão da Fase 0 (manter ou trocar a proposta) (+10 more)
+
+### Community 12 - "STRIDE, riscos e perguntas da Fase 2"
+Cohesion: 0.12
+Nodes (9): Condicoes para uma implantacao publica, Confirmacao por senha na exclusao da conta (RF-27), Modelo de ameacas STRIDE por fluxo (F1 a F10), PA-1 Onde o token fica no navegador, PA-4 Avisos contra golpe na tela, Riscos residuais aceitos RR-1 a RR-13, RR-3 Sem limite de taxa geral nem CAPTCHA, RR-4 Organizacao aprovada pode publicar golpe ate o ADMIN agir (+1 more)
+
+### Community 13 - "Cadastro, idade e LGPD"
+Cohesion: 0.19
+Nodes (12): RF-01 Cadastro de cidadão, RF-02 Idade mínima de 18 anos validada no backend, RF-03 Cadastro de organização, RF-05 Consultar e editar os próprios dados, RF-14 Remover oportunidade (CRUD 2), RF-20 Listar as próprias inscrições (CRUD 3), RF-21 Editar a mensagem da inscrição (CRUD 3), RF-22 Cancelar inscrição (CRUD 3) (+4 more)
+
+### Community 14 - "CI: serviço MySQL"
 Cohesion: 0.20
 Nodes (10): services, MYSQL_DATABASE, MYSQL_PASSWORD, MYSQL_RANDOM_ROOT_PASSWORD, MYSQL_USER, env, image, options (+2 more)
 
-### Community 9 - "CI: parâmetros das actions"
-Cohesion: 0.22
-Nodes (9): with, cache, cache-dependency-path, distribution, fetch-depth, java-version, name, node-version (+1 more)
-
-### Community 10 - "CI: jobs e permissões"
-Cohesion: 0.25
-Nodes (7): jobs, seguranca, name, permissions, contents, name, runs-on
-
-### Community 11 - "CI: passos"
-Cohesion: 0.46
-Nodes (8): steps, steps, steps, if, name, run, uses, working-directory
-
-### Community 12 - "Dependabot"
+### Community 15 - "Dependabot"
 Cohesion: 0.29
 Nodes (6): interval, updates, directory, package-ecosystem, schedule, version
 
-### Community 13 - "CI: job frontend"
-Cohesion: 0.29
-Nodes (7): defaults, run, defaults, name, runs-on, frontend, working-directory
-
-### Community 14 - "CI: job backend"
-Cohesion: 0.29
-Nodes (7): env, name, runs-on, DB_PASSWORD, DB_TEST_URL, DB_USER, backend
-
-### Community 15 - "CI: gatilhos"
+### Community 16 - "ADR-006 — LF"
 Cohesion: 0.50
-Nodes (4): on, pull_request, push, branches
-
-### Community 16 - "Stack (fixa)"
-Cohesion: 0.09
-Nodes (22): ADR (até 15 linhas: contexto, decisão, alternativas, consequência), Dependências (Dependabot, verificação no CI), Segredos (variáveis de ambiente, gitleaks no CI), Limites de cobertura (JaCoCo ≥ 80%, v8 ≥ 70%), BCrypt, Bean Validation, GitHub Actions (CI), JaCoCo (≥ 80% em service e controller) (+14 more)
-
-### Community 17 - "/bootstrap (orquestrador)"
-Cohesion: 0.12
-Nodes (17): /bootstrap (orquestrador), CI, Dependabot e template de PR, context7 (recomendado), Fase 0 — Bootstrap, frontend-design (recomendado), Playwright MCP (recomendado), Portão da Fase 0 (manter ou trocar a proposta), Skill react-components: Componentes React (+9 more)
-
-### Community 18 - "README provisório — Ponte"
-Cohesion: 0.17
-Nodes (16): docs-release (agent), docs/08-entrega.md, README de entrega (Fase 8), docs-release (agent), Fase 8 — Entrega, Tag v1.0.0 e release, docs-release, 08 — Entrega (+8 more)
-
-### Community 19 - "06 — Matriz de rastreabilidade"
-Cohesion: 0.22
-Nodes (11): 05 — Arquitetura, Backlog ordenado de fatias verticais, db-engineer, Fase 4, Lista de endpoints, Versões fixadas das tecnologias, Visão em camadas, 06 — Matriz de rastreabilidade (+3 more)
-
-### Community 20 - "uml-architect"
-Cohesion: 0.24
-Nodes (10): Diagramas de atividades, Aprovação de organização, Cadastro com validação de idade, Ciclo de vida da inscrição, Fase 3, Publicação de oportunidade, uml-architect, Casos de uso (+2 more)
-
-### Community 21 - "Diagrama de classes"
-Cohesion: 0.28
-Nodes (7): Diagrama de classes, Controllers, DTOs, Repositories, Services, Diagramas de sequência, Fluxos alternativos (400, 401, 403, 404, 409)
-
-### Community 22 - "Checklist do pull request"
-Cohesion: 0.40
-Nodes (4): Checklist do pull request, docs/ESTADO.md, graphify update ., test-writer
+Nodes (4): ADR-006 — Quebras de linha em LF, fixadas no `.gitattributes`, Cache semântico do graphify usa os bytes do arquivo como chave, core.autocrlf=true no Windows regrava os arquivos em CRLF a cada troca de branch, .gitattributes: * text=auto eol=lf (exceções *.bat e *.cmd em CRLF)
 
 ## Knowledge Gaps
-- **64 isolated node(s):** `services/apiClient.js (cliente HTTP único)`, `Padrões proibidos (dangerouslySetInnerHTML, concatenação em consulta, permitAll, stack trace, dado pessoal em log)`, `Teste de componente React (Testing Library)`, `Teste de service (JUnit 5 + Mockito)`, `.claude/CLAUDE.md (instrução graphify)` (+59 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 119 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **91 isolated node(s):** `security-architect (agent)`, `Quem cancela pode se inscrever de novo e a vaga aceita é liberada`, `Status CANCELADA (alternativa descartada)`, `JDK 21 (Temurin) no CI`, `JDK 23 local compilando para o nível 21` (+86 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 173 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `README provisório — Ponte` connect `README provisório — Ponte` to `Especificação, agents e orquestradores`, `Requisitos funcionais e CRUDs`, `03 — Segurança`, `docs/ESTADO.md — estado do projeto`, `product-analyst (agent)`, `Stack (fixa)`, `06 — Matriz de rastreabilidade`?**
-  _High betweenness centrality (0.165) - this node is a cross-community bridge._
-- **What connects `services/apiClient.js (cliente HTTP único)`, `Padrões proibidos (dangerouslySetInnerHTML, concatenação em consulta, permitAll, stack trace, dado pessoal em log)`, `Teste de componente React (Testing Library)` to the rest of the system?**
-  _64 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Especificação, agents e orquestradores` be split into smaller, more focused modules?**
-  _Cohesion score 0.055600106923282544 - nodes in this community are weakly interconnected._
-- **Why does `PROMPT_CLAUDE_CODE.md — especificação do projeto` connect `Especificação, agents e orquestradores` to `Requisitos funcionais e CRUDs`, `docs/ESTADO.md — estado do projeto`, `ADR-002 — MySQL instalado no Windows, sem Docker`, `product-analyst (agent)`, `Fatia, portão e contrato`, `Stack (fixa)`, `/bootstrap (orquestrador)`, `README provisório — Ponte`?**
-  _High betweenness centrality (0.127) - this node is a cross-community bridge._
-- **Should `Requisitos funcionais e CRUDs` be split into smaller, more focused modules?**
-  _Cohesion score 0.08925673482635509 - nodes in this community are weakly interconnected._
-- **Why does `docs/ESTADO.md — estado do projeto` connect `docs/ESTADO.md — estado do projeto` to `Especificação, agents e orquestradores`, `Requisitos funcionais e CRUDs`, `ADR-002 — MySQL instalado no Windows, sem Docker`, `Fatia, portão e contrato`, `/bootstrap (orquestrador)`, `README provisório — Ponte`?**
-  _High betweenness centrality (0.110) - this node is a cross-community bridge._
-- **Should `docs/ESTADO.md — estado do projeto` be split into smaller, more focused modules?**
-  _Cohesion score 0.06377551020408163 - nodes in this community are weakly interconnected._
+- **Why does `README provisório — Ponte` connect `Entrega e documentação` to `Agents de código e revisão`, `PR, gate e estado`, `Skill security-baseline`, `Visão e checklist do edital`, `Domínio e ameaças`, `test-writer e TDD`?**
+  _High betweenness centrality (0.247) - this node is a cross-community bridge._
+- **What connects `security-architect (agent)`, `Quem cancela pode se inscrever de novo e a vaga aceita é liberada`, `Status CANCELADA (alternativa descartada)` to the rest of the system?**
+  _91 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Contrato, docs e entregas` be split into smaller, more focused modules?**
+  _Cohesion score 0.05764411027568922 - nodes in this community are weakly interconnected._
+- **Why does `Estado do projeto (ESTADO.md)` connect `Skill security-baseline` to `Contrato, docs e entregas`, `Agents de código e revisão`, `Visão e checklist do edital`, `Domínio e ameaças`, `Entrega e documentação`, `/bootstrap (orquestrador)`?**
+  _High betweenness centrality (0.222) - this node is a cross-community bridge._
+- **Should `Agents de código e revisão` be split into smaller, more focused modules?**
+  _Cohesion score 0.07896575821104122 - nodes in this community are weakly interconnected._
+- **Why does `PROMPT_CLAUDE_CODE.md — especificação do projeto` connect `Entrega e documentação` to `Contrato, docs e entregas`, `Agents de código e revisão`, `Skill security-baseline`, `Domínio e ameaças`, `Convenções da API e banco`, `/bootstrap (orquestrador)`?**
+  _High betweenness centrality (0.123) - this node is a cross-community bridge._
+- **Should `PR, gate e estado` be split into smaller, more focused modules?**
+  _Cohesion score 0.06280193236714976 - nodes in this community are weakly interconnected._

@@ -28,7 +28,11 @@ confira se um destes resolve. Elemento que se repete em duas telas vira componen
 
 - **Cliente HTTP único:** só `services/apiClient.js` fala com a rede. Página e componente nunca
   chamam `fetch` direto. Toda chamada de API existe em um diagrama de sequência (regra 3).
-- **Token:** guardado apenas onde o ADR de sessão da Fase 2 definir; só o `apiClient` o lê.
+- **Sessão (ADR-009):** o token fica em cookie `HttpOnly`; **ninguém no frontend lê o token**.
+  O `apiClient` chama a API por caminho relativo (`/api/...`, proxy do Vite no desenvolvimento),
+  envia `credentials` e copia o cookie `XSRF-TOKEN` para o cabeçalho `X-XSRF-TOKEN` em `POST`,
+  `PUT` e `DELETE`. Nada em `localStorage` nem `sessionStorage`; quem está logado é descoberto
+  consultando os próprios dados.
 - **Rotas protegidas:** por `ProtectedRoute`, por perfil. A interface esconde o que o perfil não
   pode fazer, mas quem garante é o backend.
 - **Sem `dangerouslySetInnerHTML`.** Link externo: só `https`, com `target="_blank"` e

@@ -25,8 +25,8 @@ dá a forma; ela não autoriza criar nada que não esteja nos diagramas.
 
 ## Paginação
 
-- Toda listagem é paginada: `?page=0&size=20`. `size` tem teto no backend (valor fixado no RS de
-  abuso); acima do teto, o backend limita.
+- Toda listagem é paginada: `?page=0&size=20`. `size` tem teto de 50 no backend (RS-26); acima
+  do teto, o backend devolve 50.
 - A resposta devolve o conteúdo e os metadados de página (total de elementos e de páginas).
 
 ## Erros — um formato único
@@ -52,10 +52,11 @@ Confirme no Context7 a API atual do Spring para isso antes de implementar.
 | 201 | criação (com `Location`) |
 | 204 | remoção ou ação sem corpo |
 | 400 | validação falhou |
-| 401 | sem token ou token inválido |
-| 403 | perfil sem permissão **ou** não é dono do recurso |
+| 401 | sem token, token inválido ou login falhou (mensagem genérica, RS-03) |
+| 403 | perfil sem permissão **ou** não é dono do recurso (inclui CSRF ausente, RS-08) |
 | 404 | recurso não existe |
 | 409 | conflito (e-mail já cadastrado, inscrição duplicada) |
+| 429 | login bloqueado por excesso de tentativas (RS-04, ADR-010) |
 
 ## Banco e Flyway
 
