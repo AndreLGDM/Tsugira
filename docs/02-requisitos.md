@@ -131,10 +131,10 @@ desejável, para que o que o edital exige esteja pronto e testado antes do resto
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 121 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 | 6 | 29 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 126 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 | 6 | 30 |
 | Desejável | RF-26 | 1 | 2 |
-| **Total** | | **27** | **152** |
+| **Total** | | **27** | **158** |
 
 ### Conta e acesso
 
@@ -153,7 +153,8 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
 - **CA-1:** dado um visitante que informa nome "Maria Souza", e-mail `maria@exemplo.com`, senha
   `Ponte#2026a` e data de nascimento 1990-05-10 e marca o aceite do aviso de privacidade, quando
   envia o cadastro de cidadão, então a API responde 201, o usuário é criado com perfil `CIDADAO`,
-  a resposta não contém a senha e a tela mostra "Conta criada. Entre para continuar."
+  a resposta não contém a senha nem a data de nascimento (ela só volta em "Meus dados", RF-05 /
+  CA-1) e a tela mostra "Conta criada. Entre para continuar."
 - **CA-2:** dado que já existe um usuário com o e-mail `maria@exemplo.com`, quando outro cadastro
   usa esse e-mail, então a API responde 409 e a tela mostra "Este e-mail já está cadastrado."
 - **CA-3:** dado um cadastro com nome vazio, e-mail `maria@` e senha `1234567` (7 caracteres),
@@ -218,8 +219,9 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-1:** dados válidos do responsável, com o aceite do aviso de privacidade, e da organização
   "Coletivo Travessia", com descrição de 40 caracteres, cidade "Recife" e UF `PE`, quando o
   cadastro é enviado, então a API responde
-  201, o usuário tem perfil `ORGANIZACAO`, a organização tem status `PENDENTE` e a tela mostra
-  "Cadastro recebido. Sua organização será analisada antes de poder publicar."
+  201, o usuário tem perfil `ORGANIZACAO`, a organização tem status `PENDENTE`, a resposta não
+  contém a senha nem a data de nascimento do responsável e a tela mostra "Cadastro recebido. Sua
+  organização será analisada antes de poder publicar."
 - **CA-2:** dado um cadastro com descrição da organização de 10 caracteres e UF `XX`, quando é
   enviado, então a API responde 400 indicando os dois campos e não são criados nem o usuário nem
   a organização.
@@ -231,6 +233,10 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-5:** dado um cadastro de organização com dados válidos sem o aceite do aviso de
   privacidade, quando é enviado, então a API responde 400 com "Para criar a conta, marque que você
   leu o aviso de privacidade." e não são criados nem o usuário nem a organização.
+- **CA-6:** dado um cadastro de organização com dados válidos cujo corpo traz o campo `perfil`
+  (no teste, com o valor `ADMIN`), um de cada vez no topo do corpo e dentro de `responsavel`,
+  quando é enviado, então a API responde 400 nos dois casos e não são criados nem o usuário nem a
+  organização, como em RF-01 / CA-4.
 
 #### RF-04
 
@@ -245,7 +251,8 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
 [RS-04](03-seguranca.md#rs-04)).
 
 - **CA-1:** dado um usuário ativo com e-mail `maria@exemplo.com` e senha `Ponte#2026a`, quando
-  entra com esses dados, então a API responde 200 e a tela mostra o menu do perfil: "Minhas
+  entra com esses dados, então a API responde 200, a resposta não contém a senha nem a data de
+  nascimento, e a tela mostra o menu do perfil: "Minhas
   inscrições" para `CIDADAO`, "Minhas oportunidades" para `ORGANIZACAO`, "Administração" para
   `ADMIN`.
 - **CA-2:** dado o mesmo usuário, quando tenta entrar com a senha `errada123`, então a API
@@ -687,6 +694,9 @@ mensagem é opcional.
   completo."
 - **CA-8:** dado o formulário de inscrição, quando é exibido, então mostra o aviso contra golpe
   "A inscrição e a oportunidade são gratuitas. Não pague nada a ninguém para participar."
+- **CA-9:** dado o formulário de inscrição, quando é exibido, então mostra, antes do botão de
+  enviar, o aviso "A organização verá seu nome, seu e-mail e esta mensagem."
+  ([RS-31](03-seguranca.md#rs-31)).
 
 #### RF-20
 
@@ -725,6 +735,8 @@ essencial.
 - **CA-4:** dada uma inscrição `PENDENTE` em uma oportunidade indisponível, quando Maria tenta
   editar a mensagem, então a API responde 409 com "Esta oportunidade não está mais disponível."
 - **CA-5:** dada uma inscrição de João, quando Maria tenta editá-la, então a API responde 403.
+- **CA-6:** dado um identificador de inscrição que não existe, quando Maria tenta editar a
+  mensagem, então a API responde 404 e nenhuma inscrição muda.
 
 #### RF-22
 
@@ -774,6 +786,9 @@ não vê os inscritos, nem os das oportunidades que publicou antes
 - **CA-4:** dada a oportunidade O3 com as inscrições de Maria e de João e a organização dona
   rejeitada pelo `ADMIN` depois de publicá-la (RF-08 / CA-5), quando a organização tenta listar as
   inscrições de O3, então a API responde 403 e a resposta não contém nome nem e-mail de ninguém.
+- **CA-5:** dada uma oportunidade própria com a inscrição de Maria, removida pela organização
+  (RF-14) ou pelo `ADMIN` (RF-18), quando a organização tenta listar as inscrições dela, então a
+  API responde 404 e a resposta não contém nome nem e-mail de ninguém.
 
 #### RF-24
 
@@ -805,6 +820,9 @@ do número de `vagas`. Como em RF-23, a organização precisa estar `APROVADA`
 - **CA-7:** dada uma inscrição `PENDENTE` em uma oportunidade própria e a organização `PENDENTE`
   ou `REJEITADA`, quando ela tenta aceitar ou recusar a inscrição, então a API responde 403 e o
   status continua `PENDENTE`.
+- **CA-8:** dada uma inscrição `PENDENTE` em uma oportunidade própria que foi removida (RF-14 ou
+  RF-18), quando a organização tenta aceitá-la ou recusá-la, então a API responde 404 e o status
+  continua `PENDENTE`.
 
 ### Administração e indicadores
 
@@ -828,6 +846,8 @@ organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desa
   "Você não pode desativar a própria conta."
 - **CA-5:** dado um usuário que não é `ADMIN`, quando tenta listar, desativar ou reativar
   usuários, então a API responde 403.
+- **CA-6:** dado um identificador de usuário que não existe, quando o `ADMIN` tenta desativá-lo ou
+  reativá-lo, então a API responde 404 e nenhum usuário muda.
 
 #### RF-26
 
@@ -886,9 +906,10 @@ conta vale o seguinte (a razão está no
   inscrito, quando o responsável exclui a conta, então a API responde 204, O3 some da busca
   pública e o detalhe dela responde 404, a organização deixa de aparecer na lista do `ADMIN`
   (RF-08) e João vê a inscrição com o aviso "Oportunidade indisponível" (RF-20 / CA-3).
-- **CA-7:** dado o `ADMIN`, quando tenta excluir a própria conta, então a API responde 409 com
-  "A conta de administração não pode ser excluída por aqui."; dado um visitante sem login, então
-  a API responde 401.
+- **CA-7:** dado o `ADMIN`, quando tenta excluir a própria conta, então a API responde 403 (a
+  rota de exclusão só aceita os perfis `CIDADAO` e `ORGANIZACAO`, RF-06) e nada muda: a conta
+  continua existindo e o login dela com a senha correta responde 200; dado um visitante sem login,
+  então a API responde 401.
 
 ## Requisitos não funcionais
 
