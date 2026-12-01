@@ -69,7 +69,7 @@ Situação em 1/12: dentro do prazo.
 
 - Fases 0 a 2: registradas em `01-visao.md`, `02-requisitos.md` (P-1 a P-8) e na seção 8 de
   `03-seguranca.md` (PA-1 a PA-5); ADR-001 a ADR-013 aceitos.
-- **Trava do graphify:** `--force` só nas condições do `CLAUDE.md`.
+- **Trava do graphify:** `--force` sem perguntar se o total de nós não cai mais de 10% e nenhum arquivo some (regra no `CLAUDE.md`, revista em 1/12).
 - **Economia de cota:** cada agent tem `model` no frontmatter (lista no `CLAUDE.md`).
 - **Ordem de construção da Fase 5:** essenciais, depois importantes, por último o desejável.
   Nenhum RF nem critério é cortado.
@@ -106,7 +106,7 @@ Nenhum. MySQL 8.4.9 instalado (serviço `MySQL84`, porta 3306).
   `skills` dos agents.
 - Dependabot pode registrar erro de arquivo não encontrado em `maven` e `npm` até a Fase 5.
 - O Context7 ainda pede autenticação (`/mcp`).
-- Grafo: os hooks de checkout e de commit disparam uma reconstrução em segundo plano que regrava
+- Grafo atualizado ao fim da Fase 3 (485 → 748 nós; 66 saíram, 329 entraram, gravado com `--force`). Os hooks de checkout e de commit disparam uma reconstrução em segundo plano que regrava
   `graphify-out/`. O graphify não lê `.sql` sem o extra `graphifyy[sql]`.
 - O PATH de uma sessão antiga pode não enxergar `gh` e `mysql`; usar o caminho completo ou
   reabrir o terminal.
