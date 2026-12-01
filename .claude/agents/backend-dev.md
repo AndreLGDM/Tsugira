@@ -7,6 +7,7 @@ skills:
   - api-conventions
   - security-baseline
   - ponytail:ponytail
+model: sonnet
 effort: high
 ---
 

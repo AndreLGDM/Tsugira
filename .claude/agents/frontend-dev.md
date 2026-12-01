@@ -8,6 +8,7 @@ skills:
   - security-baseline
   - ponytail:ponytail
   - frontend-design:frontend-design
+model: sonnet
 effort: high
 ---
 

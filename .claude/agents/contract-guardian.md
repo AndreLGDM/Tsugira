@@ -4,6 +4,7 @@ description: Verifica se todo método público e endpoint existe nos diagramas d
 tools: Read, Grep, Glob, Bash
 skills:
   - contract-check
+model: opus
 effort: high
 ---
 

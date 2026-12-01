@@ -4,6 +4,7 @@ description: Desenha todos os diagramas UML em Mermaid (casos de uso, atividades
 tools: Read, Grep, Glob, Write, Edit
 skills:
   - uml-mermaid
+model: fable
 effort: xhigh
 ---
 

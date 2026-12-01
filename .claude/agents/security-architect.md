@@ -4,6 +4,7 @@ description: Produz o modelo de ameaças STRIDE, os requisitos de segurança RS-
 tools: Read, Grep, Glob, Write, Edit
 skills:
   - security-baseline
+model: fable
 effort: xhigh
 ---
 

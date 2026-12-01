@@ -104,6 +104,12 @@ O shell é PowerShell 5.1: encadeie com `;`, não com `&&`. `backend/` e `fronte
 - Agents em `.claude/agents/`: `product-analyst`, `security-architect`, `uml-architect`,
   `db-engineer`, `test-writer`, `backend-dev`, `frontend-dev`, `code-reviewer`,
   `contract-guardian`, `security-reviewer`, `docs-release`. Os três revisores não editam arquivos.
+- **Modelo por agent (economia de cota):** cada agent declara `model` no frontmatter. `fable`:
+  `security-architect` e `uml-architect` (com `effort: xhigh`). `opus`: `product-analyst`,
+  `code-reviewer`, `contract-guardian` e `security-reviewer`. `sonnet`: `test-writer`,
+  `backend-dev`, `frontend-dev`, `db-engineer` e `docs-release`. A extração semântica do graphify
+  roda em subagent com `model: sonnet`. Os orquestradores não declaram `model`: em skill ele só
+  vale no turno da invocação, então eles rodam no modelo da sessão.
 - Orquestradores (só o usuário invoca): `/bootstrap`, `/planejar [fase]`, `/feature [fatia]`,
   `/gate`, `/retomar`, `/entrega`.
 - Skills de conhecimento em `.claude/skills/`: `tdd-cycle`, `uml-mermaid`, `security-baseline`,
