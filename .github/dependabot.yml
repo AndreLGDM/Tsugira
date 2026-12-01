@@ -4,4 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
-  # maven (/backend) e npm (/frontend) entram aqui no PR que criar cada projeto (Fase 5).
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
