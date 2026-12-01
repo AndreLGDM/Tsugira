@@ -18,7 +18,8 @@ serviços não alcançam quem mais precisa deles.
 **Natureza destas afirmações.** O problema está descrito de forma qualitativa, como foi aprovado
 na proposta. São hipóteses a validar, não medições: este documento não traz estatísticas, porque
 as páginas do IBGE consultadas para isso não puderam ser abertas na Fase 1 (o servidor recusou o
-acesso). Nenhum número entra aqui sem fonte oficial conferida.
+acesso). Nenhum número entra aqui sem fonte oficial conferida: o autor do projeto trará os dados
+e, até lá, as três hipóteses continuam "a validar".
 
 | Hipótese | Situação |
 |---|---|
@@ -114,7 +115,8 @@ funcionando com dados de demonstração e a página de indicadores.
 **Por decisão de privacidade**
 
 - Coleta de dados sensíveis da pessoa (raça, gênero, deficiência, orientação sexual, renda) e de
-  documentos, endereço ou telefone (RNF-04).
+  documentos, endereço ou telefone (RNF-04). A pessoa pode excluir a própria conta e os dados
+  dela quando quiser (RF-27).
 
 **Fora da primeira entrega**
 
@@ -125,8 +127,6 @@ funcionando com dados de demonstração e a página de indicadores.
 - Aprovação prévia de cada oportunidade: a moderação é feita depois da publicação (RF-18).
 - Bloqueio automático de temas por palavra-chave: a moderação é humana.
 - Mais de um usuário por organização.
-- Exclusão definitiva da própria conta pelo usuário (pergunta P-3 em
-  [`02-requisitos.md`](02-requisitos.md#perguntas-em-aberto)).
 - Tratamento especial de oportunidades `ONLINE` na busca por cidade: elas aparecem na cidade
   informada pela organização.
 - Avaliações, comentários, conversa entre pessoa e organização, pagamentos e doações.

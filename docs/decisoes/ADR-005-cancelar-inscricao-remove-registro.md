@@ -1,10 +1,10 @@
 # ADR-005 — Cancelar inscrição remove o registro
 
-**Situação:** proposta na Fase 1 (2026-12-01); aguarda a aprovação do usuário no portão da fase.
+**Situação:** aprovada pelo usuário na Fase 1 (2026-12-01).
 
 **Contexto.** O edital exige três CRUDs completos (criar, listar, atualizar, remover). A proposta
 diz que o `CIDADAO` "cancela" a inscrição, sem dizer se isso apaga o registro ou muda o status.
-`Usuario` e `Organizacao` não têm remoção definitiva, então não contam como CRUD completo.
+`Usuario` e `Organizacao` só são removidos na exclusão da conta (ADR-007), que não é essencial.
 
 **Decisão.** Cancelar remove a `Inscricao` (RF-22). Os três CRUDs do edital são `Categoria`,
 `Oportunidade` e `Inscricao`. Os status da inscrição são só `PENDENTE`, `ACEITA` e `RECUSADA`.

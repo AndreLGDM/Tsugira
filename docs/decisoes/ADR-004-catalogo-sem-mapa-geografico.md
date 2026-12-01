@@ -1,6 +1,6 @@
 # ADR-004 — "Mapa" é um catálogo pesquisável, sem mapa geográfico
 
-**Situação:** proposta na Fase 1 (2026-12-01); aguarda a aprovação do usuário no portão da fase.
+**Situação:** aprovada pelo usuário na Fase 1 (2026-12-01).
 
 **Contexto.** A proposta descreve o Ponte como "um mapa único de oportunidades gratuitas" em que a
 pessoa "busca por cidade, categoria e público prioritário". O edital não pede cartografia.

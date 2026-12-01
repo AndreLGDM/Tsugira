@@ -10,7 +10,10 @@ os diagramas UML (Fase 3) e a arquitetura (Fase 4).
 
 - **Identificadores estáveis.** Um `RF-xx` ou `RNF-xx` publicado não é renumerado. Requisito
   retirado continua na lista, marcado como "removido".
-- **Prioridade.** *Essencial*: faz parte da entrega. *Desejável*: entra se o prazo permitir.
+- **Prioridade.** *Essencial*: exigido pelo edital ou necessário para os três CRUDs funcionarem
+  de ponta a ponta. *Importante*: faz parte da entrega, mas os CRUDs funcionam sem ele.
+  *Desejável*: entra se o prazo permitir. A Fase 5 constrói nessa ordem (ver
+  [Prioridades](#prioridades)).
 - **Critérios de aceitação (CA).** Seguem a forma "dado / quando / então", com valores concretos.
   São citados como `RF-19 / CA-2`. Texto entre aspas é a mensagem exata esperada na tela.
 - **Data atual.** Nos critérios que dependem de data, a data atual é **2026-12-01**; os testes
@@ -74,7 +77,9 @@ O edital pede pelo menos três CRUDs completos, operáveis pela interface. São 
 | 3 | `Inscricao` | RF-19 | RF-20 (as próprias), RF-23 (da oportunidade) | RF-21 (mensagem), RF-24 (status) | RF-22 | `CIDADAO` cria, lista, edita a mensagem e cancela; `ORGANIZACAO` lista e altera o status |
 
 `Usuario` e `Organizacao` têm criação, consulta e atualização (RF-01, RF-03, RF-05, RF-07, RF-08,
-RF-25), mas não remoção definitiva. Por isso **não** são contados entre os três CRUDs completos.
+RF-25) e são removidos quando a pessoa exclui a própria conta (RF-27). Como essa remoção é um
+requisito *importante*, e não *essencial*, eles **não** são contados entre os três CRUDs que
+atendem ao edital.
 
 ## Requisitos funcionais
 
@@ -84,9 +89,9 @@ RF-25), mas não remoção definitiva. Por isso **não** são contados entre os 
 | [RF-02](#rf-02) | Idade mínima de 18 anos validada no backend | Visitante | Essencial |
 | [RF-03](#rf-03) | Cadastro de organização | Visitante | Essencial |
 | [RF-04](#rf-04) | Entrar e sair | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Essencial |
-| [RF-05](#rf-05) | Consultar e editar os próprios dados | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Essencial |
+| [RF-05](#rf-05) | Consultar e editar os próprios dados | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Importante |
 | [RF-06](#rf-06) | Acesso por perfil e por dono do registro | todos | Essencial |
-| [RF-07](#rf-07) | Consultar e editar o perfil da própria organização | `ORGANIZACAO` | Essencial |
+| [RF-07](#rf-07) | Consultar e editar o perfil da própria organização | `ORGANIZACAO` | Importante |
 | [RF-08](#rf-08) | Aprovar ou rejeitar organizações | `ADMIN` | Essencial |
 | [RF-09](#rf-09) | Gerenciar categorias (CRUD 1) | `ADMIN` | Essencial |
 | [RF-10](#rf-10) | Restrições de tema e de idade do edital | `ADMIN`, `ORGANIZACAO` | Essencial |
@@ -96,16 +101,29 @@ RF-25), mas não remoção definitiva. Por isso **não** são contados entre os 
 | [RF-14](#rf-14) | Remover oportunidade (CRUD 2) | `ORGANIZACAO` | Essencial |
 | [RF-15](#rf-15) | Busca pública com filtros | Visitante e todos os perfis | Essencial |
 | [RF-16](#rf-16) | Detalhe da oportunidade | Visitante e todos os perfis | Essencial |
-| [RF-17](#rf-17) | Destaque para oportunidades voltadas a mulheres | Visitante e todos os perfis | Essencial |
-| [RF-18](#rf-18) | Remover oportunidade que foge às regras | `ADMIN` | Essencial |
+| [RF-17](#rf-17) | Destaque para oportunidades voltadas a mulheres | Visitante e todos os perfis | Importante |
+| [RF-18](#rf-18) | Remover oportunidade que foge às regras | `ADMIN` | Importante |
 | [RF-19](#rf-19) | Inscrever-se em oportunidade (CRUD 3) | `CIDADAO` | Essencial |
 | [RF-20](#rf-20) | Listar as próprias inscrições (CRUD 3) | `CIDADAO` | Essencial |
 | [RF-21](#rf-21) | Editar a mensagem da inscrição (CRUD 3) | `CIDADAO` | Essencial |
 | [RF-22](#rf-22) | Cancelar inscrição (CRUD 3) | `CIDADAO` | Essencial |
 | [RF-23](#rf-23) | Listar as inscrições de uma oportunidade (CRUD 3) | `ORGANIZACAO` | Essencial |
 | [RF-24](#rf-24) | Alterar o status de uma inscrição (CRUD 3) | `ORGANIZACAO` | Essencial |
-| [RF-25](#rf-25) | Listar, desativar e reativar usuários | `ADMIN` | Essencial |
+| [RF-25](#rf-25) | Listar, desativar e reativar usuários | `ADMIN` | Importante |
 | [RF-26](#rf-26) | Indicadores públicos | Visitante e todos os perfis | Desejável |
+| [RF-27](#rf-27) | Excluir a própria conta | `CIDADAO`, `ORGANIZACAO` | Importante |
+
+### Prioridades
+
+A Fase 5 constrói primeiro os requisitos essenciais, depois os importantes e por último o
+desejável, para que o que o edital exige esteja pronto e testado antes do resto.
+
+| Prioridade | Requisitos | Quantidade | Critérios de aceitação |
+|---|---|---|---|
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 110 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 | 6 | 28 |
+| Desejável | RF-26 | 1 | 2 |
+| **Total** | | **27** | **140** |
 
 ### Conta e acesso
 
@@ -204,12 +222,13 @@ O mecanismo de sessão é definido na Fase 2.
 #### RF-05
 
 **Consultar e editar os próprios dados.** Atores: `CIDADAO`, `ORGANIZACAO`, `ADMIN`. Prioridade:
-essencial.
+importante.
 
 > Como pessoa cadastrada, quero ver e corrigir meus dados e trocar minha senha, para manter a
 > conta correta e segura.
 
 São editáveis o `nome` e a `senha`. O `email` e a `dataNascimento` não mudam depois do cadastro.
+A exclusão da conta é o [RF-27](#rf-27).
 
 - **CA-1:** dado um usuário que entrou, quando abre "Meus dados", então a API responde 200 com
   nome, e-mail, data de nascimento e perfil, sem a senha.
@@ -240,6 +259,7 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 | Buscar e ver oportunidades, categorias e indicadores | sim | sim | sim | sim |
 | Cadastrar-se | sim | — | — | — |
 | Ver e editar os próprios dados | não | sim | sim | sim |
+| Excluir a própria conta (RF-27) | não | sim | sim | não |
 | Criar, editar e remover `Categoria` | não | não | não | sim |
 | Ver e editar o perfil da `Organizacao` | não | não | dona | não |
 | Listar, aprovar e rejeitar `Organizacao` | não | não | não | sim |
@@ -268,7 +288,7 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 #### RF-07
 
 **Consultar e editar o perfil da própria organização.** Ator: `ORGANIZACAO`. Prioridade:
-essencial.
+importante.
 
 > Como responsável por uma organização, quero ver a situação do meu cadastro e corrigir os dados
 > da organização, para conseguir a aprovação e manter as informações atualizadas.
@@ -536,7 +556,7 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 #### RF-17
 
 **Destaque para oportunidades voltadas a mulheres.** Atores: visitante e todos os perfis.
-Prioridade: essencial.
+Prioridade: importante.
 
 > Como mulher que procura qualificação, apoio para empreender ou orientação sobre direitos, quero
 > encontrar com facilidade as oportunidades voltadas a mulheres, para não ter de procurar uma a
@@ -555,7 +575,7 @@ filtro em si é o de público prioritário de RF-15.
 
 #### RF-18
 
-**Remover oportunidade que foge às regras.** Ator: `ADMIN`. Prioridade: essencial.
+**Remover oportunidade que foge às regras.** Ator: `ADMIN`. Prioridade: importante.
 
 > Como administrador, quero remover uma oportunidade que trate de saúde, esporte ou religião, que
 > se dirija a menores ou que não seja gratuita, para manter a plataforma dentro das regras.
@@ -711,7 +731,7 @@ do número de `vagas`.
 
 #### RF-25
 
-**Listar, desativar e reativar usuários.** Ator: `ADMIN`. Prioridade: essencial.
+**Listar, desativar e reativar usuários.** Ator: `ADMIN`. Prioridade: importante.
 
 > Como administrador, quero ver os usuários e desativar quem usa a plataforma de forma indevida,
 > para proteger as outras pessoas.
@@ -746,6 +766,50 @@ A contagem considera as mesmas oportunidades da busca pública: disponíveis e a
   `PESSOAS_50_MAIS` 1 e 0 para os demais.
 - **CA-2:** dado um banco sem oportunidades, quando a página é aberta, então todas as contagens
   são 0 e a tela mostra "Ainda não há oportunidades publicadas."
+
+### Exclusão de conta
+
+#### RF-27
+
+**Excluir a própria conta.** Atores: `CIDADAO`, `ORGANIZACAO`. Prioridade: importante.
+
+> Como pessoa cadastrada, quero excluir a minha conta e os meus dados, para exercer o direito de
+> exclusão que a LGPD me garante.
+
+A exclusão é definitiva: pede a senha atual e uma confirmação. Os dados pessoais (`nome`,
+`email`, `senha` e `dataNascimento`) deixam de existir no sistema. Para os registros ligados à
+conta vale o seguinte (a razão está no
+[ADR-007](decisoes/ADR-007-exclusao-da-propria-conta.md)):
+
+- **`CIDADAO`:** todas as inscrições da pessoa são removidas, como em RF-22, e as vagas que ela
+  ocupava são liberadas.
+- **`ORGANIZACAO`:** a `Organizacao` e as oportunidades dela são removidas, com o mesmo efeito de
+  RF-14: quem estava inscrito continua vendo a inscrição, com o aviso "Oportunidade
+  indisponível".
+- **`ADMIN`:** não exclui a própria conta pela interface; a conta vem da implantação (RNF-08).
+
+- **CA-1:** dada a cidadã Maria, com a senha `Ponte#2026a`, uma inscrição `PENDENTE` em O3 e uma
+  `ACEITA` em O2, quando ela escolhe "Excluir minha conta" em "Meus dados", informa a senha atual
+  e confirma na janela "Excluir a conta e todos os seus dados? Esta ação não pode ser desfeita.",
+  então a API responde 204 e a tela volta à página inicial, sem o menu do perfil, com a mensagem
+  "Sua conta foi excluída."
+- **CA-2:** dada a exclusão de CA-1, quando alguém tenta entrar com `maria@exemplo.com` e a senha
+  antiga, então a API responde 401; quando o `ADMIN` lista os usuários (RF-25), Maria não
+  aparece; e, quando um novo cadastro usa `maria@exemplo.com`, então a API responde 201.
+- **CA-3:** dada a exclusão de CA-1, quando as organizações donas de O3 e de O2 abrem as
+  inscrições (RF-23), então as de Maria não aparecem e a vaga que ela ocupava em O2 pode ser
+  dada a outra pessoa (RF-24 / CA-1).
+- **CA-4:** dada uma exclusão com a senha atual errada, quando é enviada, então a API responde
+  400 com "Senha atual incorreta." e a conta, com as inscrições, continua existindo.
+- **CA-5:** dada a janela de confirmação aberta, quando a pessoa escolhe "Cancelar", então
+  nenhuma requisição de exclusão é feita.
+- **CA-6:** dada uma `ORGANIZACAO` aprovada, dona da oportunidade aberta O3 em que João está
+  inscrito, quando o responsável exclui a conta, então a API responde 204, O3 some da busca
+  pública e o detalhe dela responde 404, a organização deixa de aparecer na lista do `ADMIN`
+  (RF-08) e João vê a inscrição com o aviso "Oportunidade indisponível" (RF-20 / CA-3).
+- **CA-7:** dado o `ADMIN`, quando tenta excluir a própria conta, então a API responde 409 com
+  "A conta de administração não pode ser excluída por aqui."; dado um visitante sem login, então
+  a API responde 401.
 
 ## Requisitos não funcionais
 
@@ -803,6 +867,8 @@ nomes de tabelas).
   oportunidades.
 - O campo de mensagem da inscrição tem limite de 500 caracteres e aviso para não incluir dados
   sensíveis (RF-19 / CA-7).
+- A pessoa pode excluir a própria conta e os dados pessoais a qualquer momento (RF-27), como
+  prevê a LGPD.
 
 O tratamento desses dados (armazenamento, registros de log, retenção) é detalhado na Fase 2.
 
@@ -849,16 +915,16 @@ A lista do que não faz parte da entrega está em
 
 ## Perguntas em aberto
 
-Pontos em que a proposta aprovada não é explícita. O texto acima adota a opção da coluna "Adotado
-neste documento" até o usuário decidir.
+Pontos em que a proposta aprovada não é explícita. Nas perguntas ainda em aberto, o texto acima
+adota a opção da coluna "Adotado neste documento" até o usuário decidir.
 
-| # | Pergunta | Adotado neste documento | Requisitos afetados |
-|---|---|---|---|
-| P-1 | Quais são os valores de público prioritário, e uma oportunidade pode ter mais de um? | Lista fixa de sete valores, tirada do texto da proposta; um valor por oportunidade | RF-10, RF-11, RF-15, RF-26 |
-| P-2 | A moderação de oportunidades é antes ou depois da publicação? | Depois: a organização aprovada publica direto e o `ADMIN` remove o que foge às regras | RF-18 |
-| P-3 | A pessoa pode excluir definitivamente a própria conta? | Não nesta entrega; o `ADMIN` desativa | RF-05, RF-25 |
-| P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 |
-| P-5 | Como o número de `vagas` limita as inscrições? | A inscrição é sempre aceita enquanto o prazo estiver aberto; o limite vale para as inscrições `ACEITA` | RF-13, RF-19, RF-24 |
-| P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20 |
-| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não; o `ADMIN` pode rejeitá-la a qualquer momento. A Fase 2 avalia o risco | RF-07, RF-08 |
-| P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 |
+| # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
+|---|---|---|---|---|
+| P-1 | Quais são os valores de público prioritário, e uma oportunidade pode ter mais de um? | Lista fixa de sete valores, tirada do texto da proposta; um valor por oportunidade | RF-10, RF-11, RF-15, RF-26 | Em aberto |
+| P-2 | A moderação de oportunidades é antes ou depois da publicação? | Depois: a organização aprovada publica direto e o `ADMIN` remove o que foge às regras | RF-18 | Decidida pelo usuário em 2026-12-01 |
+| P-3 | A pessoa pode excluir definitivamente a própria conta? | Sim, pelo direito de exclusão da LGPD: RF-27 e ADR-007 | RF-05, RF-06, RF-27 | Decidida pelo usuário em 2026-12-01 |
+| P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 | Em aberto |
+| P-5 | Como o número de `vagas` limita as inscrições? | A inscrição é sempre aceita enquanto o prazo estiver aberto; o limite vale para as inscrições `ACEITA` | RF-13, RF-19, RF-24 | Decidida pelo usuário em 2026-12-01 |
+| P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20, RF-27 | Em aberto |
+| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não; o `ADMIN` pode rejeitá-la a qualquer momento. A Fase 2 avalia o risco | RF-07, RF-08 | Em aberto |
+| P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Em aberto |
