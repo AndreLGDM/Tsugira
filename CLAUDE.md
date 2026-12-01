@@ -76,10 +76,9 @@ pelo usuário. Credenciais da aplicação só no `.env`.
 
 - **Grafo (graphify):** regras na seção `## graphify` abaixo. Depois de mexer em código:
   `graphify update .`; depois de mexer em documentos: `/graphify . --update`.
-- **Trava de gravação do graphify:** se ele recusar gravar o `graph.json`, compare os nós que
-  somem com os arquivos. Se forem só reagrupamento de conteúdo que continua nos arquivos (não
-  conteúdo apagado), grave com `--force` sem perguntar e registre no PR quantos nós saíram e
-  entraram. Pare e pergunte só se algum conteúdo que ainda existe nos arquivos sumir do grafo.
+- **Trava de gravação do graphify:** se ele recusar gravar o `graph.json`, grave com `--force`
+  sem perguntar sempre que o total de nós não cair mais de 10% e nenhum arquivo inteiro sumir do
+  grafo. Registre no PR quantos nós saíram e entraram. Fora disso, pare e pergunte ao usuário.
 - **`docs/ESTADO.md`:** curto e sempre reescrito (não é diário): fase, fatia, concluído, próximo
   passo exato, bloqueios, perguntas em aberto.
 - **ADRs:** toda decisão questionável vira `docs/decisoes/ADR-NNN-titulo.md` com até 15 linhas
