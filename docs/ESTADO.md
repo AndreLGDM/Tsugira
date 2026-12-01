@@ -18,7 +18,7 @@
 - Repositório git e GitHub; hooks do graphify instalados; CI verde no PR #1.
 - `CLAUDE.md` (regras permanentes), 11 agents, 8 skills de conhecimento e 6 orquestradores.
 - Esqueleto de `docs/`, README provisório, CI mínimo, Dependabot e template de PR.
-- Grafo de conhecimento em `graphify-out/`: 416 nós, 885 arestas, 22 comunidades.
+- Grafo de conhecimento em `graphify-out/` (cerca de 420 nós; o hook de commit o mantém atualizado).
 - `db/criar-banco.sql` (schemas `ponte_dev` e `ponte_test`, usuário `ponte_app`).
 
 ## Decisões do usuário no portão da Fase 0
