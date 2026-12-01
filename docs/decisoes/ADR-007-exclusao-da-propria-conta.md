@@ -1,6 +1,6 @@
 # ADR-007 — A pessoa exclui a própria conta, e as inscrições dela são removidas
 
-**Situação:** decidida pelo usuário na Fase 1 (2026-12-01); os efeitos abaixo aguardam o aval dele.
+**Situação:** aprovada pelo usuário na Fase 1 (2026-12-01).
 
 **Contexto.** A LGPD dá ao titular o direito de pedir a exclusão dos dados. A primeira versão dos
 requisitos só permitia ao `ADMIN` desativar contas, o que não apaga nada.

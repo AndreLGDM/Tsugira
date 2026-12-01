@@ -54,7 +54,7 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | Status da `Organizacao` | `PENDENTE` (inicial), `APROVADA`, `REJEITADA` |
 | Status da `Inscricao` | `PENDENTE` (inicial), `ACEITA`, `RECUSADA` |
 | Modalidade | `PRESENCIAL`, `ONLINE`, `HIBRIDA` |
-| Público prioritário | `GERAL`, `MULHERES`, `PESSOAS_50_MAIS`, `MIGRANTES`, `DESEMPREGADOS`, `BAIXA_RENDA`, `MORADORES_DE_PERIFERIA` (lista fixa; ver pergunta P-1) |
+| Público prioritário | `GERAL`, `MULHERES`, `PESSOAS_50_MAIS`, `MIGRANTES`, `DESEMPREGADOS`, `BAIXA_RENDA`, `MORADORES_DE_PERIFERIA` (lista fixa; ver P-1) |
 | UF | as 27 siglas das unidades da federação |
 
 Regras que valem em vários requisitos:
@@ -913,18 +913,18 @@ e todos respeitam RF-10. A forma segura de criar a conta `ADMIN` é definida na 
 A lista do que não faz parte da entrega está em
 [`01-visao.md`](01-visao.md#fora-de-escopo).
 
-## Perguntas em aberto
+## Pontos decididos pelo usuário
 
-Pontos em que a proposta aprovada não é explícita. Nas perguntas ainda em aberto, o texto acima
-adota a opção da coluna "Adotado neste documento" até o usuário decidir.
+Pontos em que a proposta aprovada não era explícita. Todos foram decididos pelo usuário na
+Fase 1: a coluna "Adotado neste documento" é a decisão que vale. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
-| P-1 | Quais são os valores de público prioritário, e uma oportunidade pode ter mais de um? | Lista fixa de sete valores, tirada do texto da proposta; um valor por oportunidade | RF-10, RF-11, RF-15, RF-26 | Em aberto |
+| P-1 | Quais são os valores de público prioritário, e uma oportunidade pode ter mais de um? | Lista fixa de sete valores, tirada do texto da proposta; um valor por oportunidade | RF-10, RF-11, RF-15, RF-26 | Decidida pelo usuário em 2026-12-01 |
 | P-2 | A moderação de oportunidades é antes ou depois da publicação? | Depois: a organização aprovada publica direto e o `ADMIN` remove o que foge às regras | RF-18 | Decidida pelo usuário em 2026-12-01 |
 | P-3 | A pessoa pode excluir definitivamente a própria conta? | Sim, pelo direito de exclusão da LGPD: RF-27 e ADR-007 | RF-05, RF-06, RF-27 | Decidida pelo usuário em 2026-12-01 |
-| P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 | Em aberto |
+| P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 | Decidida pelo usuário em 2026-12-01 |
 | P-5 | Como o número de `vagas` limita as inscrições? | A inscrição é sempre aceita enquanto o prazo estiver aberto; o limite vale para as inscrições `ACEITA` | RF-13, RF-19, RF-24 | Decidida pelo usuário em 2026-12-01 |
-| P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20, RF-27 | Em aberto |
-| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não; o `ADMIN` pode rejeitá-la a qualquer momento. A Fase 2 avalia o risco | RF-07, RF-08 | Em aberto |
-| P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Em aberto |
+| P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20, RF-27 | Decidida pelo usuário em 2026-12-01 |
+| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não; o `ADMIN` pode rejeitá-la a qualquer momento. A Fase 2 avalia o risco | RF-07, RF-08 | Decidida pelo usuário em 2026-12-01 |
+| P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Decidida pelo usuário em 2026-12-01 |
