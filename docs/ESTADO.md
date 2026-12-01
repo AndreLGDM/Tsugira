@@ -22,6 +22,7 @@
 - Os três CRUDs do edital: `Categoria` (`ADMIN`), `Oportunidade` (`ORGANIZACAO` aprovada) e
   `Inscricao` (`CIDADAO`; a `ORGANIZACAO` altera o status).
 - ADR-004 (catálogo sem mapa geográfico) e ADR-005 (cancelar inscrição remove o registro).
+- `.gitattributes` com quebras de linha em LF (ADR-006).
 
 ## Decisões do usuário
 
@@ -29,6 +30,8 @@
   commit ou PR leva atribuição a IA; plugins `feature-dev` e `pr-review-toolkit` desativados.
 - Nas Fases 1 a 4, o grafo é atualizado **uma única vez ao fim de cada fase**, sem editar nós à
   mão. Se o graphify recusar a gravação, perguntar ao usuário antes de forçar.
+- ADR-006: quebras de linha em LF pelo `.gitattributes`, para o cache do graphify não tratar
+  documentos intactos como alterados. Na atualização do grafo, extrair só o que mudou na fase.
 
 ## Próximo passo exato
 
@@ -68,5 +71,5 @@
 - O Context7 está instalado, mas ainda pede autenticação (`/mcp`).
 - Grafo: 45 arestas de documentos de `.claude/agents/` ficaram sem destino na reconstrução do
   PR #6 e não foram reextraídas, por decisão do usuário. O hook de checkout do graphify regrava
-  `graph.html` e o manifesto local ao trocar de branch: regenerar o HTML com
-  `graphify export html`. O graphify não lê `.sql` sem o extra `graphifyy[sql]`.
+  `graph.html` ao trocar de branch: regenerar com `graphify export html`. O graphify não lê
+  `.sql` sem o extra `graphifyy[sql]`.
