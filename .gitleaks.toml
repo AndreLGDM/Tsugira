@@ -1,9 +1,11 @@
-# Regras padrão do gitleaks, com uma exceção: graphify-out/ é gerado a partir dos arquivos do
-# repositório (que continuam varridos) e ids de nó como "..._cookietokenresolver" disparam a
-# regra generic-api-key em todo build do grafo.
+# Regras padrão do gitleaks, com uma exceção estreita: no grafo gerado pelo graphify, o id de nó
+# "..._cookietokenresolver" dispara a regra generic-api-key. Só esse achado é ignorado; nenhum
+# arquivo sai da varredura (filtro por caminho faria o gitleaks pular o arquivo inteiro).
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Grafo gerado pelo graphify"
-paths = ['''^graphify-out/''']
+[[allowlists]]
+description = "Id de nó CookieTokenResolver no grafo do graphify"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''cookietokenresolver''']
