@@ -6,6 +6,7 @@ verificadas, para adultos em situação de vulnerabilidade. ODS 10 (principal) e
 
 - Especificação completa do projeto: `PROMPT_CLAUDE_CODE.md` (fases, agents, segurança, UML, entrega).
 - Onde paramos e o próximo passo: `docs/ESTADO.md`. **Toda sessão nova começa com `/retomar`.**
+- **Ciclo entre fases:** fase termina → PR → merge → o usuário roda `/clear` e depois `/retomar`.
 - Quem lê o repositório é um avaliador humano: toda decisão fica documentada em `docs/`.
 
 ## Requisitos do edital (inegociáveis)
@@ -103,13 +104,15 @@ O shell é PowerShell 5.1: encadeie com `;`, não com `&&`. `backend/` e `fronte
 
 - Agents em `.claude/agents/`: `product-analyst`, `security-architect`, `uml-architect`,
   `db-engineer`, `test-writer`, `backend-dev`, `frontend-dev`, `code-reviewer`,
-  `contract-guardian`, `security-reviewer`, `docs-release`. Os três revisores não editam arquivos.
+  `contract-guardian`, `security-reviewer`, `docs-release`, `graphify-extractor`. Os três revisores não editam arquivos.
 - **Modelo por agent (economia de cota):** cada agent declara `model` no frontmatter. `fable`:
   `security-architect` e `uml-architect` (com `effort: xhigh`). `opus`: `product-analyst`,
   `code-reviewer`, `contract-guardian` e `security-reviewer`. `sonnet`: `test-writer`,
-  `backend-dev`, `frontend-dev`, `db-engineer` e `docs-release`. A extração semântica do graphify
-  roda em subagent com `model: sonnet`. Os orquestradores não declaram `model`: em skill ele só
-  vale no turno da invocação, então eles rodam no modelo da sessão.
+  `backend-dev`, `frontend-dev`, `db-engineer`, `docs-release` e `graphify-extractor`. Os
+  orquestradores não declaram `model`: em skill ele só vale no turno da invocação.
+- **Nunca usar subagent `general-purpose`** (nem `Explore`/`Plan`, que herdam o modelo da sessão).
+  Todo trabalho delegado vai para um agent deste projeto. A extração semântica do `/graphify` usa
+  `subagent_type: "graphify-extractor"`, mesmo onde a skill do graphify manda `general-purpose`.
 - Orquestradores (só o usuário invoca): `/bootstrap`, `/planejar [fase]`, `/feature [fatia]`,
   `/gate`, `/retomar`, `/entrega`.
 - Skills de conhecimento em `.claude/skills/`: `tdd-cycle`, `uml-mermaid`, `security-baseline`,
