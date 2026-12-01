@@ -1,0 +1,36 @@
+# Segredos — nunca commitar
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+
+# Node / Vite / Vitest
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# IDEs e sistema operacional
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Claude Code e MCPs — arquivos locais da máquina
+.claude/settings.local.json
+.claude/*.graphify-bak
+.playwright-mcp/
