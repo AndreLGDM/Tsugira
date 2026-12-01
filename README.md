@@ -1,0 +1,41 @@
+# Ponte (nome provisório) — projeto final "Transforma Futuros"
+
+Mapa único de oportunidades gratuitas — emissão de documentos, orientação jurídica, qualificação
+profissional, inclusão digital, apoio para empreender — publicadas por organizações verificadas,
+para adultos em situação de vulnerabilidade social ou econômica. Alinhado à **ODS 10 (Redução das
+Desigualdades)** e, de forma secundária, à **ODS 5 (Igualdade de Gênero)**.
+
+> **Situação:** em planejamento. Ainda não há código: o projeto é construído em fases, e nenhuma
+> linha de código de produção é escrita antes de requisitos, segurança, UML e arquitetura estarem
+> aprovados. O andamento está em [`docs/ESTADO.md`](docs/ESTADO.md). Este README é substituído
+> pela versão de entrega na Fase 8.
+
+## Como o projeto é construído
+
+1. **Segurança antes do código:** modelo de ameaças e requisitos de segurança viram testes.
+2. **UML como contrato:** todo método público e toda chamada de API existe em um diagrama de
+   sequência antes de ser implementado.
+3. **TDD estrito:** o teste é escrito e visto falhar antes do código de produção.
+4. **Menos código:** só o que o requisito pede, sem cortar validação, segurança ou acessibilidade.
+
+## Tecnologias previstas
+
+Java + Spring Boot, Spring Data JPA, Flyway, MySQL 8, Spring Security com JWT · React + Vite,
+React Router, CSS Modules · JUnit 5, Mockito, Vitest, Testing Library ·
+GitHub Actions.
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [`docs/ESTADO.md`](docs/ESTADO.md) | onde o projeto está e o próximo passo |
+| [`docs/01-visao.md`](docs/01-visao.md) | problema, ODS, público-alvo, impacto e checklist do edital |
+| [`docs/02-requisitos.md`](docs/02-requisitos.md) | requisitos, histórias e critérios de aceitação |
+| [`docs/03-seguranca.md`](docs/03-seguranca.md) | modelo de ameaças e requisitos de segurança |
+| [`docs/04-uml/`](docs/04-uml/) | casos de uso, atividades, classes, sequência e ER |
+| [`docs/05-arquitetura.md`](docs/05-arquitetura.md) | arquitetura, endpoints e backlog |
+| [`docs/06-rastreabilidade.md`](docs/06-rastreabilidade.md) | requisito → caso de uso → endpoint → testes |
+| [`docs/07-testes.md`](docs/07-testes.md) | estratégia de testes e cobertura |
+| [`docs/08-entrega.md`](docs/08-entrega.md) | roteiro de demonstração |
+| [`docs/decisoes/`](docs/decisoes/) | registros de decisão (ADRs) |
+| [`PROMPT_CLAUDE_CODE.md`](PROMPT_CLAUDE_CODE.md) | especificação que orienta a construção com o Claude Code |
