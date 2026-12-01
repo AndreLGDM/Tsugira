@@ -1,6 +1,6 @@
 # ADR-014 — Oportunidade removida é só marcada; excluir a conta apaga o que é da pessoa
 
-- **Situação:** Proposto (Fase 3, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 3, 2026-12-01); aprovado pelo usuário.
 - **Contexto.** RF-14 e RF-18 mantêm a inscrição visível com "Oportunidade indisponível"; o RS-32
   exige que não reste dado pessoal de quem exclui a conta. O ADR-007 e a seção 7 de
   `03-seguranca.md` deixaram para a Fase 3 o que é apagado e o destino do histórico de decisões.

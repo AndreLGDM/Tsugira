@@ -1,6 +1,6 @@
 # ADR-016 — Operação pública ignora o cookie de sessão
 
-- **Situação:** Proposto (Fase 3, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 3, 2026-12-01); aprovado pelo usuário.
 - **Contexto.** A seção 7 de `03-seguranca.md` pede a decisão: com um cookie de sessão inválido, a
   navegação pública não pode travar. As opções eram ignorar o cookie nas operações públicas ou
   responder 401, apagar o cookie e o `apiClient` repetir a chamada.

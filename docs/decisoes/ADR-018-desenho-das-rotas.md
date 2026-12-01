@@ -1,6 +1,6 @@
 # ADR-018 — Rotas: recurso próprio sem id, ações em sub-recurso, sem sobreposição pública
 
-- **Situação:** Proposto (Fase 3, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 3, 2026-12-01); aprovado pelo usuário.
 - **Contexto.** O RS-09 fecha a lista de operações públicas, o RS-11 proíbe id de dono vindo do
   cliente e o RS-33 exige a senha da exclusão de conta no corpo.
 - **Decisão.** (1) Recurso próprio usa nome fixo: `/api/usuarios/eu`, `/api/organizacoes/minha`,

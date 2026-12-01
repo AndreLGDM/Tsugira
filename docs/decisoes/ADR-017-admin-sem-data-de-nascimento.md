@@ -1,6 +1,6 @@
 # ADR-017 — A conta `ADMIN` não tem data de nascimento
 
-- **Situação:** Proposto (Fase 3, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 3, 2026-12-01); aprovado pelo usuário.
 - **Contexto.** O `ADMIN` é criado na inicialização (ADR-012), fora do cadastro público. A seção 7
   de `03-seguranca.md` pede a decisão: a data de nascimento vem do ambiente ou fica vazia.
 - **Decisão.** Fica vazia: `usuario.data_nascimento` aceita nulo, e só a conta criada pelo
