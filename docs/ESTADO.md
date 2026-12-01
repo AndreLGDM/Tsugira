@@ -57,14 +57,17 @@ Situação em 1/12: dentro do prazo.
 
 ## Próximo passo exato
 
-1. Usuário mescla o PR da branch `chore/modelos-por-agent`.
+1. Usuário mescla o PR da branch `chore/mysql-instalado`.
 2. `/retomar` e então `/planejar 2` (Segurança: `docs/03-seguranca.md`).
 
 ## Bloqueios
 
-- **MySQL 8 não está instalado.** Não bloqueia as Fases 2 e 3. Antes da Fase 4 (prazo: 3/12), o
-  usuário instala o MySQL 8 e executa `mysql -u root -p -e "source db/criar-banco.sql"`,
-  copiando a senha gerada de `ponte_app` para o `.env`.
+Nenhum. O **MySQL 8.4.9** está instalado e rodando no Windows desde 1/12 (serviço `MySQL84`,
+início automático, porta 3306, `bin` no PATH).
+
+- Na Fase 4 (prazo: 3/12), **o próprio usuário** executa
+  `mysql -u root -p -e "source db/criar-banco.sql"` e copia a senha gerada de `ponte_app` para o
+  `.env`. O script não é executado antes disso nem por agent: a senha de `root` nunca é pedida.
 
 ## Perguntas em aberto para o usuário
 
@@ -73,8 +76,10 @@ Situação em 1/12: dentro do prazo.
 
 ## Pendências técnicas conhecidas
 
-- `db/criar-banco.sql` nunca foi executado (não há MySQL nesta máquina): validar na instalação.
-  Se o Flyway pedir um privilégio que `ponte_app` não tem, ajustar o script, nunca usar `root`.
+- `db/criar-banco.sql` nunca foi executado: validar na Fase 4, contra o MySQL 8.4.9. Se o Flyway
+  pedir um privilégio que `ponte_app` não tem, ajustar o script, nunca usar `root`.
+- O CI usa a imagem `mysql:8`, sem a versão menor: fixar em `mysql:8.4` na Fase 4, quando as
+  versões exatas são registradas, para o CI rodar a mesma série da máquina local.
 - Os jobs de backend e frontend do CI só fazem algo quando `backend/pom.xml` e
   `frontend/package-lock.json` existirem; precisam ser validados na primeira fatia. Os PRs #2 a
   #5 do Dependabot (versões das actions) foram mesclados em 1/12.
