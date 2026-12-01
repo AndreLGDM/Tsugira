@@ -1,0 +1,9 @@
+# Regras padrão do gitleaks, com uma exceção: graphify-out/ é gerado a partir dos arquivos do
+# repositório (que continuam varridos) e ids de nó como "..._cookietokenresolver" disparam a
+# regra generic-api-key em todo build do grafo.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Grafo gerado pelo graphify"
+paths = ['''^graphify-out/''']
