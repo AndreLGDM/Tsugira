@@ -19,7 +19,8 @@ os diagramas UML (Fase 3) e a arquitetura (Fase 4).
 - **Data atual.** Nos critérios que dependem de data, a data atual é **2026-12-01**; os testes
   fixam o relógio nesse dia.
 - **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 204 remoção, 400 validação, 401 sem
-  autenticação, 403 sem permissão ou não é dono do registro, 404 não existe, 409 conflito.
+  autenticação, 403 sem permissão ou não é dono do registro, 404 não existe, 409 conflito, 429
+  excesso de tentativas de senha (RF-04 / CA-6).
 - **O que não está aqui.** Requisitos de segurança numerados (`RS-xx`) e modelo de ameaças são da
   Fase 2; casos de uso e diagramas, da Fase 3; endpoints, tabelas e paginação, da Fase 4.
 
@@ -42,10 +43,10 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 
 | Entidade | Dados | Relações |
 |---|---|---|
-| `Usuario` | `nome` (2 a 120 caracteres), `email` (único), `senha` (mínimo de 8 caracteres), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
-| `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade`, `uf`, `link` (opcional), `status`, motivo da rejeição | pertence a um `Usuario`; tem várias `Oportunidade` |
+| `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
+| `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição | pertence a um `Usuario`; tem várias `Oportunidade` |
 | `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
-| `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade`, `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
+| `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80), `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link") | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
 | `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
 
 | Lista de valores | Valores |
@@ -59,7 +60,17 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 
 Regras que valem em vários requisitos:
 
-- **Link.** Quando informado, começa com `http://` ou `https://`.
+- **Link.** Quando informado, é um endereço completo que começa com `https://`, tem nome de
+  servidor e até 255 caracteres. Qualquer outro valor, inclusive `http://`, responde 400 com "O
+  link deve começar com https://." ([RS-21](03-seguranca.md#rs-21)).
+- **Senha.** De 8 caracteres a 72 bytes em UTF-8, com pelo menos uma letra e pelo menos um
+  número; não se exige maiúscula nem símbolo. Vale em todo ponto que define senha: cadastro de
+  cidadão e de organização e troca de senha ([RS-02](03-seguranca.md#rs-02),
+  [ADR-013](decisoes/ADR-013-politica-de-senha.md)).
+- **E-mail.** No cadastro, tem até 254 caracteres e só caracteres ASCII; é gravado e comparado
+  sem espaços nas pontas e em minúsculas. O login não valida o formato do e-mail
+  ([RS-16](03-seguranca.md#rs-16)).
+- **Cidade.** De 2 a 80 caracteres, no cadastro e no filtro da busca ([RS-16](03-seguranca.md#rs-16)).
 - **Oportunidade disponível.** É a que aparece para o público: pertence a uma `Organizacao` com
   status `APROVADA` e não foi removida. Uma oportunidade disponível está **aberta** enquanto o
   `prazo` for igual ou posterior à data atual; depois disso está **encerrada**.
@@ -74,7 +85,7 @@ O edital pede pelo menos três CRUDs completos, operáveis pela interface. São 
 |---|---|---|---|---|---|---|
 | 1 | `Categoria` | RF-09 | RF-09 | RF-09 | RF-09 | `ADMIN` |
 | 2 | `Oportunidade` | RF-11 | RF-12 (as próprias), RF-15 e RF-16 (público) | RF-13 | RF-14 | `ORGANIZACAO` aprovada, dona do registro |
-| 3 | `Inscricao` | RF-19 | RF-20 (as próprias), RF-23 (da oportunidade) | RF-21 (mensagem), RF-24 (status) | RF-22 | `CIDADAO` cria, lista, edita a mensagem e cancela; `ORGANIZACAO` lista e altera o status |
+| 3 | `Inscricao` | RF-19 | RF-20 (as próprias), RF-23 (da oportunidade) | RF-21 (mensagem), RF-24 (status) | RF-22 | `CIDADAO` cria, lista, edita a mensagem e cancela; `ORGANIZACAO` aprovada, dona da oportunidade, lista e altera o status |
 
 `Usuario` e `Organizacao` têm criação, consulta e atualização (RF-01, RF-03, RF-05, RF-07, RF-08,
 RF-25) e são removidos quando a pessoa exclui a própria conta (RF-27). Como essa remoção é um
@@ -120,10 +131,10 @@ desejável, para que o que o edital exige esteja pronto e testado antes do resto
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 110 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 | 6 | 28 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 121 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 | 6 | 29 |
 | Desejável | RF-26 | 1 | 2 |
-| **Total** | | **27** | **140** |
+| **Total** | | **27** | **152** |
 
 ### Conta e acesso
 
@@ -134,20 +145,38 @@ desejável, para que o que o edital exige esteja pronto e testado antes do resto
 > Como pessoa adulta que procura serviços gratuitos, quero criar uma conta informando poucos
 > dados, para poder me inscrever em oportunidades.
 
-O cadastro pede apenas `nome`, `email`, `senha` e `dataNascimento`. As regras completas de senha
-são definidas na Fase 2.
+O cadastro pede apenas `nome`, `email`, `senha` e `dataNascimento`, com as regras "Senha" e
+"E-mail" do [vocabulário](#vocabulário-do-domínio), e só é aceito com o aceite explícito do aviso
+de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
+([RS-31](03-seguranca.md#rs-31)).
 
 - **CA-1:** dado um visitante que informa nome "Maria Souza", e-mail `maria@exemplo.com`, senha
-  `Ponte#2026a` e data de nascimento 1990-05-10, quando envia o cadastro de cidadão, então a API
-  responde 201, o usuário é criado com perfil `CIDADAO`, a resposta não contém a senha e a tela
-  mostra "Conta criada. Entre para continuar."
+  `Ponte#2026a` e data de nascimento 1990-05-10 e marca o aceite do aviso de privacidade, quando
+  envia o cadastro de cidadão, então a API responde 201, o usuário é criado com perfil `CIDADAO`,
+  a resposta não contém a senha e a tela mostra "Conta criada. Entre para continuar."
 - **CA-2:** dado que já existe um usuário com o e-mail `maria@exemplo.com`, quando outro cadastro
   usa esse e-mail, então a API responde 409 e a tela mostra "Este e-mail já está cadastrado."
 - **CA-3:** dado um cadastro com nome vazio, e-mail `maria@` e senha `1234567` (7 caracteres),
   quando é enviado, então a API responde 400 indicando os três campos, a tela mostra a mensagem
   ao lado de cada campo e nenhum usuário é criado.
-- **CA-4:** dado um cadastro público que informa o perfil `ADMIN`, quando é enviado, então a API
-  responde 400 e nenhum usuário é criado.
+- **CA-4:** dado um cadastro público cujo corpo traz o campo `perfil` (no teste, com o valor
+  `ADMIN`), quando é enviado, então a API responde 400 e nenhum usuário é criado. Recusar o campo
+  é o comportamento deste caso, não uma regra global: em outros pontos, um campo que o cliente não
+  define é ignorado, como o dono da oportunidade em RF-11 / CA-6 ([RS-12](03-seguranca.md#rs-12)).
+- **CA-5:** dado um cadastro com dados válidos sem o aceite do aviso de privacidade, quando é
+  enviado, então a API responde 400 com "Para criar a conta, marque que você leu o aviso de
+  privacidade." e nenhum usuário é criado.
+- **CA-6:** dado o formulário de cadastro na tela, quando é exibido, então mostra o aviso de
+  privacidade e, junto dele, a caixa "Li o aviso de privacidade e concordo com o uso dos meus
+  dados." desmarcada; e, enquanto ela está desmarcada, enviar o formulário não chama a API.
+- **CA-7:** dadas, uma de cada vez, as senhas `12345678` (sem letra), `abcdefgh` (sem número) e
+  uma de 73 caracteres sem acento, quando o cadastro é enviado, então a API responde 400 indicando
+  o campo `senha`, com "A senha deve ter pelo menos uma letra e um número." nos dois primeiros
+  casos e "A senha é longa demais. Use uma senha menor." no terceiro, e nenhum usuário é criado;
+  dada a senha `abcdefg1`, então a API responde 201.
+- **CA-8:** dados, um de cada vez, o e-mail `mária@exemplo.com` (com acento) e um e-mail de 255
+  caracteres, quando o cadastro é enviado, então a API responde 400 indicando o campo `email` e
+  nenhum usuário é criado.
 
 #### RF-02
 
@@ -182,20 +211,26 @@ API diretamente, sem passar pela interface.
 > organização, para divulgar as oportunidades dela depois de verificada.
 
 Em um único passo, o cadastro cria o usuário responsável (mesmos dados de RF-01) e a
-`Organizacao` (`nome`, `descricao`, `cidade`, `uf` e `link` opcional). Toda organização nasce
-`PENDENTE`.
+`Organizacao` (`nome`, `descricao`, `cidade`, `uf` e `link` opcional). Valem para o responsável
+as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
+([RS-31](03-seguranca.md#rs-31)). Toda organização nasce `PENDENTE`.
 
-- **CA-1:** dados válidos do responsável e da organização "Coletivo Travessia", com descrição de
-  40 caracteres, cidade "Recife" e UF `PE`, quando o cadastro é enviado, então a API responde
+- **CA-1:** dados válidos do responsável, com o aceite do aviso de privacidade, e da organização
+  "Coletivo Travessia", com descrição de 40 caracteres, cidade "Recife" e UF `PE`, quando o
+  cadastro é enviado, então a API responde
   201, o usuário tem perfil `ORGANIZACAO`, a organização tem status `PENDENTE` e a tela mostra
   "Cadastro recebido. Sua organização será analisada antes de poder publicar."
 - **CA-2:** dado um cadastro com descrição da organização de 10 caracteres e UF `XX`, quando é
   enviado, então a API responde 400 indicando os dois campos e não são criados nem o usuário nem
   a organização.
-- **CA-3:** dado um cadastro com o link `javascript:alert(1)`, quando é enviado, então a API
-  responde 400 com a mensagem "O link deve começar com http:// ou https://."
+- **CA-3:** dados, um de cada vez, os links `javascript:alert(1)` e `http://exemplo.org`,
+  quando o cadastro é enviado, então a API responde 400 com a mensagem "O link deve começar com
+  https://." e não são criados nem o usuário nem a organização.
 - **CA-4:** dado um e-mail já cadastrado, quando o cadastro é enviado, então a API responde 409 e
   nenhuma organização é criada.
+- **CA-5:** dado um cadastro de organização com dados válidos sem o aceite do aviso de
+  privacidade, quando é enviado, então a API responde 400 com "Para criar a conta, marque que você
+  leu o aviso de privacidade." e não são criados nem o usuário nem a organização.
 
 #### RF-04
 
@@ -204,7 +239,10 @@ Em um único passo, o cadastro cria o usuário responsável (mesmos dados de RF-
 > Como pessoa cadastrada, quero entrar com e-mail e senha e sair quando terminar, para que só eu
 > use a minha conta.
 
-O mecanismo de sessão é definido na Fase 2.
+O mecanismo de sessão é definido na Fase 2. Para dificultar a adivinhação de senha, cinco falhas
+com o mesmo e-mail em 15 minutos bloqueiam o login desse e-mail por 15 minutos, contados da quinta
+falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
+[RS-04](03-seguranca.md#rs-04)).
 
 - **CA-1:** dado um usuário ativo com e-mail `maria@exemplo.com` e senha `Ponte#2026a`, quando
   entra com esses dados, então a API responde 200 e a tela mostra o menu do perfil: "Minhas
@@ -218,6 +256,10 @@ O mecanismo de sessão é definido na Fase 2.
   correta, então a API responde 401 e ele não entra.
 - **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então a tela volta à página
   inicial sem o menu do perfil, e abrir "Minhas inscrições" leva à tela de login.
+- **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
+  minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
+  `Ponte#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
+  tente de novo."; e, 15 minutos depois da quinta falha, entrar com a senha correta responde 200.
 
 #### RF-05
 
@@ -266,7 +308,7 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 | Criar `Oportunidade` | não | não | aprovada | não |
 | Listar as próprias, editar e remover `Oportunidade` | não | não | dona | só remover (RF-18) |
 | Criar, listar as próprias, editar a mensagem e cancelar `Inscricao` | não | dono | não | não |
-| Listar as inscrições de uma oportunidade e alterar o status | não | não | dona da oportunidade | não |
+| Listar as inscrições de uma oportunidade e alterar o status | não | não | dona da oportunidade, aprovada | não |
 | Listar, desativar e reativar `Usuario` | não | não | não | sim |
 
 - **CA-1:** dado um visitante sem login, quando chama uma operação protegida (por exemplo, criar
@@ -293,6 +335,12 @@ importante.
 > Como responsável por uma organização, quero ver a situação do meu cadastro e corrigir os dados
 > da organização, para conseguir a aprovação e manter as informações atualizadas.
 
+Depois que a organização é aprovada, o `nome` não muda; os demais campos continuam editáveis sem
+nova análise. Enquanto ela está `PENDENTE` ou `REJEITADA`, o nome é editável, porque ainda vai
+passar pela análise. A razão é o risco de uma organização aprovada passar a se apresentar com o
+nome de outra ([seção 5.1 de `03-seguranca.md`](03-seguranca.md#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada);
+ver P-7).
+
 - **CA-1:** dada uma organização `REJEITADA` com o motivo "Descrição insuficiente para a
   análise.", quando o responsável abre o perfil da organização, então vê nome, descrição, cidade,
   UF, link, o status "Rejeitada" e o motivo.
@@ -305,6 +353,10 @@ importante.
   muda.
 - **CA-5:** dada uma organização `PENDENTE`, quando o responsável envia uma edição que tenta
   definir o status como `APROVADA`, então o status continua `PENDENTE`.
+- **CA-6:** dada a organização `APROVADA` "Coletivo Travessia", quando o responsável envia uma
+  edição com o nome "Associação Nova Aurora" e uma descrição nova válida, então a API responde
+  200, a descrição é atualizada e o nome continua "Coletivo Travessia"; na tela, o campo do nome é
+  somente leitura enquanto a organização está `APROVADA`.
 
 #### RF-08
 
@@ -314,7 +366,9 @@ importante.
 > público vulnerável contra golpes e contra conteúdo fora das regras do edital.
 
 O `ADMIN` pode aprovar ou rejeitar uma organização em qualquer status, inclusive rejeitar uma que
-já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres.
+já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres. Toda aprovação e toda
+rejeição acrescenta um registro a um histórico de decisões da organização, com data e autor, que
+nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-seguranca.md#rs-15)).
 
 - **CA-1:** dadas duas organizações `PENDENTE` e uma `APROVADA`, quando o `ADMIN` lista as
   organizações com o filtro de status `PENDENTE`, então recebe exatamente as duas pendentes, com
@@ -333,6 +387,11 @@ já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres.
   organizações, então a API responde 403.
 - **CA-7:** dado um identificador de organização que não existe, quando o `ADMIN` tenta aprová-la,
   então a API responde 404.
+- **CA-8:** dada uma organização `PENDENTE` e o relógio fixo em 2026-12-01, quando o `ADMIN` a
+  aprova, depois a rejeita com o motivo "Atuação fora do escopo da plataforma." e depois a aprova
+  de novo, então o histórico gravado tem três registros, em ordem, cada um com a decisão, a data e
+  a hora e o identificador do `ADMIN` que decidiu, o da rejeição também com o motivo; e os dois
+  primeiros registros continuam iguais depois da terceira decisão.
 
 ### Categorias
 
@@ -423,10 +482,14 @@ A oportunidade pertence sempre à organização do usuário que a criou.
 - **CA-4:** dados, um de cada vez, título com 4 caracteres, 0 vagas, uma categoria que não
   existe, o público prioritário `CRIANCAS` e a UF `XX`, quando a oportunidade é enviada, então a
   API responde 400 indicando o campo inválido e nada é criado.
-- **CA-5:** dado o link `javascript:alert(1)`, quando a oportunidade é enviada, então a API
-  responde 400; dado o link `https://exemplo.org/curso`, então a oportunidade é criada.
+- **CA-5:** dados, um de cada vez, os links `javascript:alert(1)` e `http://exemplo.org/curso`,
+  quando a oportunidade é enviada, então a API responde 400 com "O link deve começar com
+  https://." e nada é criado; dado o link `https://exemplo.org/curso`, então a oportunidade é
+  criada.
 - **CA-6:** dadas as organizações aprovadas A e B, quando A envia a criação informando o
-  identificador de B como dona, então a oportunidade criada pertence a A.
+  identificador de B como dona, então a oportunidade criada pertence a A. Ignorar o dono informado
+  é o comportamento deste caso, não uma regra global: no cadastro, o campo `perfil` no corpo faz a
+  API responder 400, como em RF-01 / CA-4 ([RS-12](03-seguranca.md#rs-12)).
 
 #### RF-12
 
@@ -552,6 +615,9 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 - **CA-5:** dada uma oportunidade removida, a oportunidade O5 ou um identificador que não existe,
   quando alguém abre o detalhe, então a API responde 404 e a tela mostra "Oportunidade não
   encontrada."
+- **CA-6:** dada qualquer pessoa, com ou sem login, quando abre o detalhe de O2, então a tela
+  mostra o aviso contra golpe "As oportunidades do Ponte são gratuitas: você não precisa pagar
+  nada. Desconfie de quem pedir pagamento, senha ou foto de documento."
 
 #### RF-17
 
@@ -617,6 +683,8 @@ mensagem é opcional.
 - **CA-7:** dado o formulário de inscrição, quando é exibido, então mostra junto ao campo de
   mensagem o aviso "Não inclua dados sensíveis, como números de documentos, renda ou endereço
   completo."
+- **CA-8:** dado o formulário de inscrição, quando é exibido, então mostra o aviso contra golpe
+  "A inscrição e a oportunidade são gratuitas. Não pague nada a ninguém para participar."
 
 #### RF-20
 
@@ -683,14 +751,16 @@ permitido em qualquer status e mesmo com a oportunidade indisponível. A razão 
 
 #### RF-23
 
-**Listar as inscrições de uma oportunidade (CRUD 3).** Ator: `ORGANIZACAO`, dona da
-oportunidade. Prioridade: essencial.
+**Listar as inscrições de uma oportunidade (CRUD 3).** Ator: `ORGANIZACAO` com status
+`APROVADA`, dona da oportunidade. Prioridade: essencial.
 
 > Como organização, quero ver quem se inscreveu em cada oportunidade, para entrar em contato e
 > responder.
 
 A organização vê de cada pessoa inscrita somente o nome, o e-mail, a mensagem, a data da
-inscrição e o status (RNF-04).
+inscrição e o status (RNF-04). Ela precisa estar `APROVADA`: a que está `PENDENTE` ou `REJEITADA`
+não vê os inscritos, nem os das oportunidades que publicou antes
+([RS-13](03-seguranca.md#rs-13)).
 
 - **CA-1:** dada a oportunidade O3 com as inscrições de Maria e de João, quando a organização
   dona abre as inscrições de O3, então vê as duas, com nome, e-mail, mensagem, data e status; a
@@ -699,18 +769,22 @@ inscrição e o status (RNF-04).
   inscrições dela, então a API responde 403.
 - **CA-3:** dada uma oportunidade própria sem inscrições, quando a organização abre as
   inscrições, então a tela mostra "Ainda não há inscrições nesta oportunidade."
+- **CA-4:** dada a oportunidade O3 com as inscrições de Maria e de João e a organização dona
+  rejeitada pelo `ADMIN` depois de publicá-la (RF-08 / CA-5), quando a organização tenta listar as
+  inscrições de O3, então a API responde 403 e a resposta não contém nome nem e-mail de ninguém.
 
 #### RF-24
 
-**Alterar o status de uma inscrição (CRUD 3).** Ator: `ORGANIZACAO`, dona da oportunidade.
-Prioridade: essencial.
+**Alterar o status de uma inscrição (CRUD 3).** Ator: `ORGANIZACAO` com status `APROVADA`, dona
+da oportunidade. Prioridade: essencial.
 
 > Como organização, quero aceitar ou recusar cada inscrição, para que a pessoa saiba se foi
 > atendida.
 
 A organização pode definir `ACEITA` ou `RECUSADA`, e pode trocar uma pela outra para corrigir um
 engano. Não pode voltar a inscrição para `PENDENTE`. O número de inscrições `ACEITA` nunca passa
-do número de `vagas`.
+do número de `vagas`. Como em RF-23, a organização precisa estar `APROVADA`
+([RS-13](03-seguranca.md#rs-13)).
 
 - **CA-1:** dada uma inscrição `PENDENTE` em uma oportunidade própria com vaga livre, quando a
   organização a aceita, então a API responde 200, o status passa a `ACEITA` e a pessoa vê
@@ -726,6 +800,9 @@ do número de `vagas`.
   então a API responde 400 e o status não muda.
 - **CA-6:** dada uma inscrição em oportunidade de outra organização, quando a organização tenta
   alterar o status, então a API responde 403.
+- **CA-7:** dada uma inscrição `PENDENTE` em uma oportunidade própria e a organização `PENDENTE`
+  ou `REJEITADA`, quando ela tenta aceitar ou recusar a inscrição, então a API responde 403 e o
+  status continua `PENDENTE`.
 
 ### Administração e indicadores
 
@@ -916,7 +993,9 @@ A lista do que não faz parte da entrega está em
 ## Pontos decididos pelo usuário
 
 Pontos em que a proposta aprovada não era explícita. Todos foram decididos pelo usuário na
-Fase 1: a coluna "Adotado neste documento" é a decisão que vale. Não há pergunta em aberto.
+Fase 1, e a P-7 foi restringida pelo usuário na Fase 2 (pergunta PA-2 de
+[`03-seguranca.md`](03-seguranca.md)): a coluna "Adotado neste documento" é a decisão que vale.
+Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -926,5 +1005,5 @@ Fase 1: a coluna "Adotado neste documento" é a decisão que vale. Não há perg
 | P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 | Decidida pelo usuário em 2026-12-01 |
 | P-5 | Como o número de `vagas` limita as inscrições? | A inscrição é sempre aceita enquanto o prazo estiver aberto; o limite vale para as inscrições `ACEITA` | RF-13, RF-19, RF-24 | Decidida pelo usuário em 2026-12-01 |
 | P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20, RF-27 | Decidida pelo usuário em 2026-12-01 |
-| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não; o `ADMIN` pode rejeitá-la a qualquer momento. A Fase 2 avalia o risco | RF-07, RF-08 | Decidida pelo usuário em 2026-12-01 |
+| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não, com uma restrição: depois da aprovação, o `nome` não muda (RF-07 / CA-6); os demais campos são editados sem nova análise, e o `ADMIN` pode rejeitá-la a qualquer momento | RF-07, RF-08 | Decidida pelo usuário em 2026-12-01; restringida pelo usuário em 2026-12-01 na PA-2 da Fase 2, depois da avaliação de risco da [seção 5.1 de `03-seguranca.md`](03-seguranca.md#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada) |
 | P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Decidida pelo usuário em 2026-12-01 |
