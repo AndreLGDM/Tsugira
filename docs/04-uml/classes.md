@@ -26,10 +26,13 @@ privados e os métodos de configuração (beans). Versões, pacotes e camadas s�
   429 de bloqueio vem antes dela. O diagrama de sequência de cada caso de uso é quem fixa a ordem
   exata dos ramos.
 - **Paginação ([RS-26](../03-seguranca.md#rs-26)).** Parâmetros `page` (padrão 0) e `size` (padrão
-  20, máximo 50). A ordenação é sempre a do servidor: o parâmetro `sort` do cliente não é
-  aplicado, para ninguém ordenar por coluna que a resposta não mostra (por exemplo, o hash da
-  senha). Busca pública: `prazo` crescente e, no empate, `id` crescente (RF-15). Demais
-  listagens: `id` crescente.
+  20, máximo 50). A ordenação é sempre a do servidor: o parâmetro `sort` do cliente é ignorado,
+  como o RS-26 passou a exigir, para ninguém ordenar por coluna que a resposta não mostra (por
+  exemplo, o hash da senha). Busca pública: `prazo` crescente e, no empate, `id` crescente
+  (RF-15). Demais listagens: `id` crescente.
+- **`Location`.** Só `POST /api/oportunidades` devolve o cabeçalho `Location`, porque é o único
+  recurso criado que tem rota de leitura por id; os demais 201 não o levam (decisão do usuário
+  na Fase 3).
 - **Datas.** `LocalDate` para datas e `LocalDateTime` para data e hora, lidas do relógio injetado
   (`java.time.Clock`, fuso `America/Sao_Paulo`), nunca do relógio do sistema direto
   ([RS-34](../03-seguranca.md#rs-34)).
@@ -210,9 +213,11 @@ sessão e `motivo` só existe na rejeição.
 ## DTOs de entrada
 
 Um `record` por corpo de requisição. Nenhum tem id, dono, `status`, situação nem datas de
-controle: quem define esses valores é o servidor (RS-12). A única exceção é o campo `perfil` de
-`CadastroUsuarioRequest`, que existe **para ser recusado**
-([ADR-015](../decisoes/ADR-015-campo-perfil-recusado-no-cadastro.md)). Campos que são listas de
+controle: quem define esses valores é o servidor (RS-12). A única exceção é o campo `perfil` dos
+dois DTOs de cadastro, `CadastroUsuarioRequest` e `CadastroOrganizacaoRequest`, que existe **para
+ser recusado** ([ADR-015](../decisoes/ADR-015-campo-perfil-recusado-no-cadastro.md)): no
+cadastro de organização, tanto no nível de cima do corpo quanto dentro de `responsavel`
+(RF-03 / CA-6). Campos que são listas de
 valores (`uf`, `publicoPrioritario`, `modalidade`, `status`) chegam como texto e são validados
 por anotação: assim um valor inválido entra na mesma resposta 400, com `campos`, que os demais
 erros do formulário (RF-03 / CA-2).
@@ -232,6 +237,7 @@ classDiagram
         <<record>>
         +CadastroUsuarioRequest responsavel
         +OrganizacaoRequest organizacao
+        +String perfil
     }
     class LoginRequest {
         <<record>>
@@ -313,6 +319,7 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `aceitePrivacidade` | obrigatório e verdadeiro: "Para criar a conta, marque que você leu o aviso de privacidade." (RS-31) |
 | | `perfil` | `@Null`: qualquer valor responde 400 (RF-01 / CA-4); o service nunca lê o campo |
 | `CadastroOrganizacaoRequest` | `responsavel`, `organizacao` | obrigatórios, validados em cascata (`@Valid`) |
+| | `perfil` | `@Null`: qualquer valor no nível de cima do corpo responde 400 (RF-03 / CA-6); `responsavel.perfil` já é recusado pelo DTO aninhado; o service nunca lê o campo |
 | `LoginRequest` | `email`, `senha` | **sem validação**: vazio, malformado ou ausente recebe o 401 genérico (RS-03, RS-16) |
 | `UsuarioRequest` | `nome` | obrigatório, 2 a 120 |
 | `SenhaRequest` | `senhaAtual` | obrigatória |
@@ -349,7 +356,12 @@ não têm efeito. Não existe regra global que recuse campos desconhecidos.
 ## DTOs de saída
 
 Um `record` por resposta, sempre separado da entidade (RS-22). Nenhum leva senha, hash nem token.
-`UsuarioResumoResponse` (lista do `ADMIN`) não tem data de nascimento (RF-25 / CA-1);
+A **data de nascimento só volta em "Meus dados"**, para a própria pessoa: o `UsuarioResponse` é
+usado só em `GET /api/usuarios/eu` e em `PUT /api/usuarios/eu` (RF-05 / CA-1, RS-22). O cadastro
+de cidadão e o login respondem com `UsuarioResumoResponse`, que não tem a data (RF-01 / CA-1,
+RF-04 / CA-1); é o mesmo DTO da lista do `ADMIN` (RF-25 / CA-1), reaproveitado para não criar um
+terceiro. O cadastro de organização responde com `OrganizacaoResponse`, sem dado do responsável
+(RF-03 / CA-1).
 `InscritoResponse` (o que a organização vê) só tem nome, e-mail, mensagem, data e status
 (RF-23 / CA-1); as respostas de oportunidade só levam nome e descrição da organização (RF-16).
 Cada um se constrói pelo método estático `de`.
@@ -485,11 +497,11 @@ devolve entidade (RS-22). O perfil exigido não fica no controller: fica em um �
 ```mermaid
 classDiagram
     class AuthController {
-        +login(LoginRequest request) ResponseEntity~UsuarioResponse~
+        +login(LoginRequest request) ResponseEntity~UsuarioResumoResponse~
         +logout() ResponseEntity~Void~
     }
     class UsuarioController {
-        +cadastrarCidadao(CadastroUsuarioRequest request) ResponseEntity~UsuarioResponse~
+        +cadastrarCidadao(CadastroUsuarioRequest request) ResponseEntity~UsuarioResumoResponse~
         +buscarEu(Long usuarioId) ResponseEntity~UsuarioResponse~
         +atualizarEu(UsuarioRequest request, Long usuarioId) ResponseEntity~UsuarioResponse~
         +alterarSenha(SenhaRequest request, Long usuarioId) ResponseEntity~Void~
@@ -559,13 +571,13 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 
 | Método | Verbo e rota | Perfil | Sucesso | UC |
 |---|---|---|---|---|
-| `AuthController.login` | `POST /api/auth/login` | público | 200 `UsuarioResponse` e o cookie de sessão | UC-03 |
+| `AuthController.login` | `POST /api/auth/login` | público | 200 `UsuarioResumoResponse` e o cookie de sessão | UC-03 |
 | `AuthController.logout` | `POST /api/auth/logout` | público | 204 e o cookie apagado | UC-04 |
-| `UsuarioController.cadastrarCidadao` | `POST /api/usuarios` | público | 201 `UsuarioResponse` | UC-01 |
-| `UsuarioController.buscarEu` | `GET /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse` | UC-05 |
-| `UsuarioController.atualizarEu` | `PUT /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse` | UC-06 |
+| `UsuarioController.cadastrarCidadao` | `POST /api/usuarios` | público | 201 `UsuarioResumoResponse` | UC-01 |
+| `UsuarioController.buscarEu` | `GET /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse`, com a data de nascimento | UC-05 |
+| `UsuarioController.atualizarEu` | `PUT /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse`, com a data de nascimento | UC-06 |
 | `UsuarioController.alterarSenha` | `PUT /api/usuarios/eu/senha` | qualquer perfil | 204 | UC-07 |
-| `UsuarioController.excluirConta` | `POST /api/usuarios/eu/exclusao` | qualquer perfil (o `ADMIN` recebe 409 do service) | 204 e o cookie apagado | UC-08 |
+| `UsuarioController.excluirConta` | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` (o `ADMIN` recebe 403) | 204 e o cookie apagado | UC-08 |
 | `UsuarioController.listar` | `GET /api/usuarios` | `ADMIN` | 200 página de `UsuarioResumoResponse` | UC-31 |
 | `UsuarioController.alterarSituacao` | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | 200 `UsuarioResumoResponse` | UC-32 |
 | `OrganizacaoController.cadastrar` | `POST /api/organizacoes` | público | 201 `OrganizacaoResponse` | UC-02 |
@@ -612,7 +624,7 @@ acontece em uma única transação (RS-32).
 ```mermaid
 classDiagram
     class UsuarioService {
-        +cadastrarCidadao(CadastroUsuarioRequest request) UsuarioResponse
+        +cadastrarCidadao(CadastroUsuarioRequest request) UsuarioResumoResponse
         +criarUsuario(CadastroUsuarioRequest request, Perfil perfil) Usuario
         +buscarEu(Long usuarioId) UsuarioResponse
         +atualizarEu(UsuarioRequest request, Long usuarioId) UsuarioResponse
@@ -681,6 +693,11 @@ em que grava a organização. Devolve a entidade porque só é usado por outros 
 recusa a idade, `OrganizacaoService.cadastrar` repassa o erro com a chave
 `responsavel.dataNascimento`, para as chaves de `campos` seguirem o corpo enviado.
 
+`UsuarioService.excluirConta` não tem regra de perfil: a rota só aceita `CIDADAO` e
+`ORGANIZACAO`, e o `ADMIN` é barrado com 403 no `SecurityConfig`, antes do controller
+(RF-27 / CA-7, RS-10). O service trata os dois perfis que chegam: apaga as inscrições do cidadão,
+ou marca as oportunidades e deixa a organização sem responsável (ADR-014).
+
 `PasswordEncoder` é o codificador BCrypt do Spring Security, com custo 10 ou maior (RS-01); o
 bean é do `SecurityConfig`. Os únicos pontos que o chamam:
 
@@ -703,7 +720,7 @@ normalizam o e-mail recebido e são sincronizados.
 ```mermaid
 classDiagram
     class AuthService {
-        +login(LoginRequest request) UsuarioResponse
+        +login(LoginRequest request) UsuarioResumoResponse
     }
     class TokenService {
         +emitirCookie(Long usuarioId) ResponseCookie
@@ -973,7 +990,7 @@ Router são fixados na Fase 4.
 | `CadastroCidadaoPage` | visitante | UC-01 |
 | `CadastroOrganizacaoPage` | visitante | UC-02 |
 | `LoginPage` | visitante | UC-03 |
-| `MeusDadosPage` | qualquer perfil | UC-05, UC-06, UC-07, UC-08 |
+| `MeusDadosPage` | qualquer perfil | UC-05, UC-06, UC-07; UC-08 só para `CIDADAO` e `ORGANIZACAO` |
 | `BuscaPage` | todos | UC-09, UC-10 |
 | `OportunidadeDetalhePage` | todos | UC-11, UC-21, UC-22 (consulta "já inscrito"), UC-18 (`ADMIN`) |
 | `IndicadoresPage` | todos | UC-12 |
@@ -1007,7 +1024,7 @@ a primeira fatia começar:
 8. `ProblemDetail` com a propriedade `campos`, e 401 e 403 da cadeia de segurança no mesmo
    formato.
 9. Tamanho de página padrão 20 e máximo 50 pela configuração do Spring Data, e como ignorar o
-   `sort` do cliente.
+   `sort` do cliente (RS-26).
 10. Validação de parâmetro de consulta (`cidade` de 2 a 80 caracteres).
 11. Padrão do Jackson para campo desconhecido na versão do Spring Boot que a Fase 4 fixar
     (ADR-015).

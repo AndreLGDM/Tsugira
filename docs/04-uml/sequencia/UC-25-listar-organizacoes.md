@@ -60,5 +60,6 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-08 / CA-6, RS-10 |
 
-`size` acima de 50 é atendido com 50 (RS-26). Nome, descrição e link são exibidos como texto; o
+`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). Nome, descrição e
+link são exibidos como texto; o
 link só vira link se começar com `https://` (RS-20, RS-21).

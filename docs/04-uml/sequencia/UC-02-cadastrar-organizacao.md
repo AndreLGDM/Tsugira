@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-5), RF-02 (CA-5) |
+| Requisitos | RF-03 (CA-1 a CA-6), RF-02 (CA-5) |
 | Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 |
 | Endpoint | `POST /api/organizacoes` |
 | Perfil | público |
@@ -14,7 +14,12 @@ partes: `responsavel`, com os mesmos campos e as mesmas regras do UC-01, e `orga
 `OrganizacaoService` cria o usuário pelo mesmo `UsuarioService.criarUsuario` do UC-01, agora com
 `Perfil.ORGANIZACAO`, e grava a organização na **mesma transação**: se a idade, o e-mail ou
 qualquer gravação falhar, não fica nem usuário nem organização (RF-02 / CA-5). A organização
-nasce sempre `PENDENTE`; `status` no corpo é ignorado e `responsavel.perfil` é recusado (RS-12).
+nasce sempre `PENDENTE`: `status` no corpo é ignorado. O campo `perfil` é **recusado com 400 nos
+dois lugares** em que pode vir, no nível de cima do corpo e dentro de `responsavel`
+(RF-03 / CA-6, RS-12,
+[ADR-015](../../decisoes/ADR-015-campo-perfil-recusado-no-cadastro.md)). A resposta é o
+`OrganizacaoResponse`: só dados da organização, sem a senha e sem a data de nascimento do
+responsável (RF-03 / CA-1, RS-22).
 
 ```mermaid
 sequenceDiagram
@@ -33,7 +38,7 @@ sequenceDiagram
     P->>A: post("/api/organizacoes", dados)
     A->>SEG: POST /api/organizacoes
     SEG->>C: cadastrar(request)
-    alt DTO inválido, sem aceite, link que não é https ou com responsavel.perfil (RS-16, RS-21, RS-31)
+    alt DTO inválido, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-12, RS-16, RS-21, RS-31)
         C-->>A: 400 com campos
     else DTO válido
         C->>S: cadastrar(request)
@@ -68,11 +73,12 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 201 | usuário com perfil `ORGANIZACAO` e organização `PENDENTE` | RF-03 / CA-1 |
+| 201 | usuário com perfil `ORGANIZACAO` e organização `PENDENTE`; a resposta só tem dados da organização, sem a senha e sem a data de nascimento | RF-03 / CA-1, RS-22 |
 | 400 `campos` | campos fora das regras, com o caminho completo: `organizacao.descricao`, `organizacao.uf` | RF-03 / CA-2, RS-16 |
 | 400 `campos.organizacao.link` | "O link deve começar com https://." | RF-03 / CA-3, RS-21 |
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
-| 400 `campos.responsavel.perfil` | o corpo traz `perfil` no responsável | RS-12 |
+| 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
+| 400 `campos.responsavel.perfil` | o corpo traz `perfil` dentro de `responsavel`; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
 | 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos; nem usuário nem organização são criados | RF-02 / CA-5, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | e-mail já cadastrado, também quando a unicidade falha no banco; nenhuma organização é criada | RF-03 / CA-4, RS-23 |

@@ -75,7 +75,7 @@ Os três CRUDs do edital, operáveis pela interface:
 | RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-08 | UC-03, UC-04, UC-05, UC-08; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao` | a preencher |
 | RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | a preencher |
 | RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12 e o `GET` do contrato OpenAPI (caminho a fixar na Fase 4) | a preencher |
-| RS-10 Perfil conferido em cada operação | UC-13 a UC-32 | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil | a preencher |
+| RS-10 Perfil conferido em cada operação | UC-08, UC-13 a UC-32 | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil, inclusive `POST /api/usuarios/eu/exclusao` (só `CIDADAO` e `ORGANIZACAO`) | a preencher |
 | RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | a preencher |
 | RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}` | a preencher |
 | RS-13 Só organização aprovada publica e acessa inscrições | UC-15, UC-17, UC-19, UC-20 | os mesmos | `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `GET /api/inscricoes?oportunidadeId=`, `PUT /api/inscricoes/{id}/status` | a preencher |
@@ -87,16 +87,16 @@ Os três CRUDs do edital, operáveis pela interface:
 | RS-19 Banco com usuário de privilégio mínimo | — | — | nenhum (conexão do backend; `db/criar-banco.sql`) | a preencher |
 | RS-20 Nenhum HTML vindo de dados | UC-09, UC-10, UC-11, UC-19, UC-22, UC-25, UC-27, UC-28 | os mesmos | nenhum próprio: é regra de exibição no frontend | a preencher |
 | RS-21 Links externos só `https` | UC-02, UC-11, UC-14, UC-15, UC-17, UC-25 | os mesmos | `POST /api/organizacoes`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}` | a preencher |
-| RS-22 Respostas só com o necessário | UC-01, UC-03, UC-05, UC-10, UC-11, UC-12, UC-13, UC-19, UC-25, UC-31 | os mesmos; seção DTOs de saída de `classes.md` | todos | a preencher |
+| RS-22 Respostas só com o necessário | UC-01, UC-02, UC-03, UC-05, UC-06, UC-10, UC-11, UC-12, UC-13, UC-19, UC-25, UC-31 | os mesmos; seção DTOs de saída de `classes.md` | todos; a data de nascimento só volta em `GET` e `PUT /api/usuarios/eu` | a preencher |
 | RS-23 Erros sem detalhe interno | todos | trecho comum; UC-01, UC-02 e UC-21 (unicidade vira 409) | todos | a preencher |
 | RS-24 Mesmo host; CORS com uma origem | todos | trecho comum | todos | a preencher |
 | RS-25 Cabeçalhos de segurança padrão | todos | trecho comum | todos | a preencher |
-| RS-26 Paginação com tamanho máximo | UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 | os mesmos | `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/inscricoes/minhas`, `GET /api/organizacoes`, `GET /api/usuarios` | a preencher |
+| RS-26 Paginação com tamanho máximo e `sort` do cliente ignorado | UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 | os mesmos; regra de paginação de `classes.md` | `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/inscricoes/minhas`, `GET /api/organizacoes`, `GET /api/usuarios` | a preencher |
 | RS-27 Segredos só por variável de ambiente | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização e CI) | a preencher |
 | RS-28 Dependências vigiadas no CI | — | — | nenhum (CI; sem teste de código) | CI e revisão |
 | RS-29 `ADMIN` e demonstração sem senha no repositório | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | a preencher |
 | RS-30 Coleta mínima de dados pessoais | UC-01, UC-02, UC-21 | os mesmos; `er.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/inscricoes` | a preencher |
-| RS-31 Consentimento no cadastro | UC-01, UC-02 | UC-01, UC-02 | `POST /api/usuarios`, `POST /api/organizacoes` | a preencher |
+| RS-31 Consentimento no cadastro | UC-01, UC-02, UC-21 | UC-01, UC-02; UC-21 (aviso do formulário, RF-19 / CA-9) | `POST /api/usuarios`, `POST /api/organizacoes`; o aviso do UC-21 é só de tela | a preencher |
 | RS-32 A pessoa corrige e exclui os próprios dados | UC-06, UC-07, UC-08 | UC-06, UC-07, UC-08 | `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | a preencher |
 | RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21 | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | a preencher |
 | RS-34 Idade mínima validada no backend | UC-01, UC-02, UC-06 | UC-01, UC-02, UC-06; diagrama 1 de `atividades.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu` | a preencher |
@@ -111,6 +111,23 @@ Os três CRUDs do edital, operáveis pela interface:
 Os demais RNF não têm caso de uso próprio: RNF-01 a RNF-03 são verificados nas telas (Fases 5 e
 6), RNF-04 e RNF-05 pelos RS acima, RNF-06 por este conjunto de diagramas e pela Fase 4, e
 RNF-07 pela integração contínua.
+
+## Critérios acrescentados ou alterados na Fase 3
+
+Decisões do usuário sobre as perguntas da Fase 3, já refletidas nos diagramas:
+
+| Critério | O que diz | Onde está nos diagramas |
+|---|---|---|
+| RF-27 / CA-7 | o `ADMIN` que tenta excluir a própria conta recebe 403 | UC-08: a rota só aceita `CIDADAO` e `ORGANIZACAO` (RS-10) |
+| RF-03 / CA-6 | `perfil` no topo do corpo ou em `responsavel` responde 400 | UC-02; `CadastroOrganizacaoRequest` em `classes.md`; ADR-015 |
+| RF-01 / CA-1, RF-03 / CA-1, RF-04 / CA-1 | as respostas de cadastro e de login não trazem a data de nascimento | UC-01, UC-02, UC-03; `UsuarioResumoResponse` em `classes.md` (RS-22) |
+| RF-19 / CA-9 | aviso "A organização verá seu nome, seu e-mail e esta mensagem." | UC-21 (RS-31) |
+| RF-23 / CA-5 | listar inscrições de oportunidade removida responde 404 | UC-19 |
+| RF-24 / CA-8 | alterar o status de inscrição de oportunidade removida responde 404 | UC-20 |
+| RF-21 / CA-6 | editar a mensagem de inscrição inexistente responde 404 | UC-23 |
+| RF-25 / CA-6 | desativar ou reativar usuário inexistente responde 404 | UC-32 |
+| RS-26 | o `sort` do cliente é ignorado | regra de paginação de `classes.md`; UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 |
+| RR-14 (risco aceito) | corrida entre duas aceitações no limite de vagas | ADR-019; UC-17, UC-20 |
 
 ## Conferência de consistência da Fase 3
 

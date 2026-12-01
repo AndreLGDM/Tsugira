@@ -59,6 +59,7 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RF-12 / CA-4, RS-10 |
 
-`size` acima de 50 é atendido com 50 (RS-26). Desta página saem editar
+`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). Desta página saem
+editar
 ([UC-17](UC-17-editar-oportunidade.md)), remover ([UC-18](UC-18-remover-oportunidade.md)) e ver
 as inscrições ([UC-19](UC-19-listar-inscricoes-da-oportunidade.md)).

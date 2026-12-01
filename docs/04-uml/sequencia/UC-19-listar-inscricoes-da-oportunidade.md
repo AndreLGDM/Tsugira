@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-23 (CA-1 a CA-4) |
+| Requisitos | RF-23 (CA-1 a CA-5) |
 | Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26 |
 | Endpoint | `GET /api/inscricoes?oportunidadeId=&page=&size=` |
 | Perfil | `ORGANIZACAO`, dona da oportunidade e com a organização `APROVADA` |
@@ -75,8 +75,8 @@ sequenceDiagram
 | 403 | perfil `CIDADAO` ou `ADMIN` | RS-10 |
 | 403 | a oportunidade é de outra organização | RF-23 / CA-2, RS-11 |
 | 403 | a organização dona está `PENDENTE` ou `REJEITADA` | RF-23 / CA-4, RS-13 |
-| 404 | oportunidade removida ou inexistente | — |
+| 404 | oportunidade removida, pela organização ou pelo `ADMIN`, ou inexistente | RF-23 / CA-5 |
 
-`size` acima de 50 é atendido com 50 (RS-26). A mensagem de cada inscrição é exibida como texto,
-nunca como HTML (RS-20). O 404 não tem critério de aceitação próprio: segue a regra de RF-13 /
-CA-5, em que a oportunidade removida deixa de existir para a organização.
+`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). A mensagem de cada
+inscrição é exibida como texto, nunca como HTML (RS-20). Para a organização, a oportunidade
+removida deixa de existir: o 404 não traz nome nem e-mail de ninguém (RF-23 / CA-5).

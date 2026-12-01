@@ -97,4 +97,5 @@ sequenceDiagram
 | 409 | "O número de vagas não pode ser menor que o de inscrições aceitas." | RF-13 / CA-4 |
 
 A contagem das aceitas é feita sem trava de concorrência
-([ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md)).
+([ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md)); a corrida entre reduzir as vagas
+e aceitar uma inscrição ao mesmo tempo é o risco aceito RR-14.

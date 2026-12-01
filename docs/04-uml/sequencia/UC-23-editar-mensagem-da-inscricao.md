@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão |
-| Requisitos | RF-21 (CA-1 a CA-5), RF-06 (CA-5) |
+| Requisitos | RF-21 (CA-1 a CA-6), RF-06 (CA-5) |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-16 |
 | Endpoint | `PUT /api/inscricoes/{id}` |
 | Perfil | `CIDADAO`, dono da inscrição |
@@ -75,11 +75,10 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `ORGANIZACAO` ou `ADMIN` | RS-10 |
 | 403 | a inscrição é de outra pessoa; nada muda | RF-21 / CA-5, RF-06 / CA-5, RS-11 |
-| 404 | inscrição inexistente | — |
+| 404 | identificador de inscrição que não existe; nenhuma inscrição muda | RF-21 / CA-6 |
 | 409 | "A mensagem só pode ser alterada enquanto a inscrição está pendente." | RF-21 / CA-2 |
 | 409 | "Esta oportunidade não está mais disponível." | RF-21 / CA-4 |
 
 O status é conferido antes da disponibilidade: uma inscrição `ACEITA` em oportunidade
 indisponível recebe a primeira mensagem. A disponibilidade vem de
-`Oportunidade.estaDisponivel()`. O 404 não tem critério de aceitação próprio: é o mesmo
-comportamento de RF-22 / CA-5.
+`Oportunidade.estaDisponivel()`.

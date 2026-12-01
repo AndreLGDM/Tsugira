@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-25 (CA-2 a CA-5), RF-04 (CA-4) |
+| Requisitos | RF-25 (CA-2 a CA-6), RF-04 (CA-4) |
 | Segurança | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22 |
 | Endpoint | `PUT /api/usuarios/{id}/situacao` |
 | Perfil | `ADMIN` |
@@ -67,9 +67,8 @@ sequenceDiagram
 | 400 `campos.ativo` | corpo sem `ativo` | RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-25 / CA-5, RS-10 |
-| 404 | identificador de usuário que não existe | — |
+| 404 | identificador de usuário que não existe; nenhum usuário muda | RF-25 / CA-6 |
 | 409 | "Você não pode desativar a própria conta." | RF-25 / CA-4 |
 
 Desativar um usuário de perfil `ORGANIZACAO` não tira as oportunidades dele do ar: para isso o
-`ADMIN` rejeita a organização ([UC-27](UC-27-rejeitar-organizacao.md)). O 404 não tem critério
-de aceitação próprio: segue o comportamento de RF-08 / CA-7.
+`ADMIN` rejeita a organização ([UC-27](UC-27-rejeitar-organizacao.md)).

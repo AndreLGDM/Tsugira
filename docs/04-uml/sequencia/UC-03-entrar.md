@@ -15,8 +15,10 @@ RS-16). O bloqueio do [RS-04](../../03-seguranca.md#rs-04) é conferido **antes*
 conferência é do provedor padrão do Spring Security (`AuthenticationManager`), que chama
 `UsuarioDetailsService`; não existe comparação de senha própria. No sucesso, o controller grava o
 token no cookie `ponte_sessao` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`,
-`Max-Age=1800`); o corpo traz só os dados do usuário, sem token e sem senha (RS-07, RS-22). O
-`SessaoProvider` guarda esses dados em memória para montar o menu do perfil.
+`Max-Age=1800`); o corpo é um `UsuarioResumoResponse` (`id`, `nome`, `email`, `perfil` e `ativo`),
+sem token, sem senha e sem a data de nascimento, que só volta em "Meus dados"
+(RF-04 / CA-1, RS-07, RS-22). O `SessaoProvider` guarda esses dados em memória para montar o menu
+do perfil.
 
 ```mermaid
 sequenceDiagram
@@ -82,10 +84,10 @@ sequenceDiagram
             S->>T: registrarSucesso(email)
             S->>RU: findByEmail(email)
             RU->>DB: SELECT usuario WHERE email = ?
-            S-->>C: UsuarioResponse
+            S-->>C: UsuarioResumoResponse
             C->>TK: emitirCookie(usuarioId)
             TK-->>C: cookie ponte_sessao com o JWT de 30 minutos
-            C-->>A: 200 UsuarioResponse e Set-Cookie ponte_sessao
+            C-->>A: 200 UsuarioResumoResponse e Set-Cookie ponte_sessao
             A-->>P: usuário
             P-->>U: menu do perfil
         end
@@ -94,7 +96,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | credenciais corretas de conta ativa; o cookie é gravado e o contador do e-mail é zerado | RF-04 / CA-1, RS-05, RS-07 |
+| 200 | credenciais corretas de conta ativa; o cookie é gravado e o contador do e-mail é zerado; a resposta não contém a senha nem a data de nascimento | RF-04 / CA-1, RS-05, RS-07, RS-22 |
 | 401 | e-mail sem conta, senha errada, conta desativada, e-mail vazio ou malformado, senha acima de 72 bytes: mesmo status, mesmo corpo, "E-mail ou senha inválidos." | RF-04 / CA-2 a CA-4, RS-03, RS-16 |
 | 401 | e-mail com mais de 254 caracteres: não consulta o banco nem entra no contador | RS-04 |
 | 403 | sem o token CSRF | RS-08 |

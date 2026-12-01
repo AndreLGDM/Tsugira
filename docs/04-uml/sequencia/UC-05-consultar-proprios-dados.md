@@ -10,8 +10,10 @@
 | Página | `SessaoProvider` (recuperação da sessão) e `MeusDadosPage` |
 
 A mesma chamada serve a dois momentos. A rota não recebe id: o usuário é sempre o da sessão
-(RS-11, caso e). A resposta traz nome, e-mail, data de nascimento e perfil, sem senha (RS-22); a
-data de nascimento só volta aqui, para a própria pessoa.
+(RS-11, caso e). A resposta é o `UsuarioResponse`: nome, e-mail, data de nascimento e perfil,
+sem senha (RS-22). **A data de nascimento só volta em "Meus dados"**, para a própria pessoa:
+aqui e na edição dos dados (UC-06), que devolve o mesmo DTO. Cadastro (UC-01, UC-02) e login
+(UC-03) respondem sem ela.
 
 ## 1. Recuperar a sessão ao abrir ou recarregar a página
 
@@ -84,7 +86,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | sessão válida: `id`, `nome`, `email`, `dataNascimento` e `perfil` | RF-05 / CA-1, RS-22 |
+| 200 | sessão válida: `id`, `nome`, `email`, `dataNascimento` e `perfil`; fora de `/api/usuarios/eu`, nenhuma rota devolve `dataNascimento` | RF-05 / CA-1, RS-22 |
 | 401 | visitante, token inválido ou vencido, usuário desativado ou excluído | RF-05 / CA-6, RS-06, RS-09 |
 
 Para a conta `ADMIN`, `dataNascimento` vem nula

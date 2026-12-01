@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Cidadão |
-| Requisitos | RF-19 (CA-1 a CA-8), RF-22 (CA-2), RF-06 (CA-1) |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-23, RS-30, RS-33 |
+| Requisitos | RF-19 (CA-1 a CA-9), RF-22 (CA-2), RF-06 (CA-1) |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-23, RS-30, RS-31, RS-33 |
 | Endpoint | `POST /api/inscricoes` |
 | Perfil | `CIDADAO` |
 | Página | `OportunidadeDetalhePage` (formulário de inscrição) |
@@ -29,6 +29,9 @@ sequenceDiagram
     participant RI as InscricaoRepository
     participant RU as UsuarioRepository
     participant DB as MySQL
+    U->>P: escolhe Inscrever-se
+    P-->>U: formulário com o campo de mensagem, o aviso de dados sensíveis e o aviso contra golpe
+    P-->>U: antes do botão de enviar, "A organização verá seu nome, seu e-mail e esta mensagem."
     U->>P: escreve a mensagem, que é opcional, e envia a inscrição
     P->>A: post("/api/inscricoes", dados)
     A->>SEG: POST /api/inscricoes
@@ -86,7 +89,13 @@ sequenceDiagram
 | 409 | "As inscrições desta oportunidade estão encerradas." | RF-19 / CA-4 |
 | 409 | "Você já está inscrito nesta oportunidade.", também quando a unicidade falha no banco | RF-19 / CA-2, RS-23 |
 
-O formulário mostra, junto ao campo de mensagem, "Não inclua dados sensíveis, como números de
-documentos, renda ou endereço completo." (RF-19 / CA-7) e o aviso contra golpe "A inscrição e a
-oportunidade são gratuitas. Não pague nada a ninguém para participar." (RF-19 / CA-8). A mensagem
-nunca vai para o log (RS-33).
+O formulário mostra três avisos, todos como texto na tela, antes de a pessoa enviar:
+
+| Aviso | Onde | Critério |
+|---|---|---|
+| "Não inclua dados sensíveis, como números de documentos, renda ou endereço completo." | junto ao campo de mensagem | RF-19 / CA-7 |
+| "A inscrição e a oportunidade são gratuitas. Não pague nada a ninguém para participar." | no formulário | RF-19 / CA-8 |
+| "A organização verá seu nome, seu e-mail e esta mensagem." | antes do botão de enviar | RF-19 / CA-9, RS-31 |
+
+O terceiro repete, na hora em que acontece, o que o aviso de privacidade do cadastro já dizia
+(RS-31). A mensagem nunca vai para o log (RS-33).

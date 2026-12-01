@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização |
-| Requisitos | RF-27 (CA-1 a CA-7) |
-| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-11, RS-32, RS-33 |
+| Requisitos | RF-27 (CA-1 a CA-7), RF-06 |
+| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33 |
 | Endpoint | `POST /api/usuarios/eu/exclusao` |
-| Perfil | qualquer perfil autenticado; o `ADMIN` recebe 409 do service |
+| Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
 | Página | `MeusDadosPage` |
 
 A exclusão é definitiva e pede a senha atual, enviada no corpo; por isso a rota é um `POST` em
@@ -42,7 +42,9 @@ sequenceDiagram
         A->>SEG: POST /api/usuarios/eu/exclusao
         alt sem sessão ou sessão inválida (RS-06, RS-09)
             SEG-->>A: 401
-        else sessão válida
+        else perfil ADMIN (RS-10)
+            SEG-->>A: 403
+        else perfil CIDADAO ou ORGANIZACAO
             SEG->>C: excluirConta(request, usuarioId)
             alt senha atual ausente (RS-16)
                 C-->>A: 400 com campos
@@ -50,10 +52,7 @@ sequenceDiagram
                 C->>S: excluirConta(request, usuarioId)
                 S->>RU: findById(usuarioId)
                 RU->>DB: SELECT usuario WHERE id = ?
-                alt perfil ADMIN
-                    S-->>C: ConflitoException
-                    C-->>A: 409
-                else e-mail bloqueado por excesso de tentativas (RS-04)
+                alt e-mail bloqueado por excesso de tentativas (RS-04)
                     S->>T: estaBloqueado(usuario.email)
                     S-->>C: MuitasTentativasException
                     C-->>A: 429
@@ -106,13 +105,14 @@ sequenceDiagram
 | 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, linha do usuário apagada; quem estava inscrito vê "Oportunidade indisponível" | RF-27 / CA-6, RS-32 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta."; a conta e as inscrições continuam | RF-27 / CA-4, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
+| 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |
 | 403 | sem o token CSRF | RS-08 |
-| 409 | perfil `ADMIN`: "A conta de administração não pode ser excluída por aqui." | RF-27 / CA-7 |
 | 429 | cinco senhas atuais erradas em 15 minutos bloquearam o e-mail | RS-04 |
 
 A senha atual é conferida por `PasswordEncoder.matches` contra o hash gravado; com mais de 72
 bytes, é dada como incorreta sem chamar o codificador (RS-32).
 
-O `ADMIN` recebe **409**, e não 403: RF-27 / CA-7 fixa o código e a mensagem. Por isso a rota
-aceita qualquer perfil autenticado na configuração de segurança e a recusa é do service. O teste
-parametrizado do RS-10 não inclui este par (perfil `ADMIN`, excluir conta).
+O `ADMIN` é barrado com **403** pela configuração de segurança, antes de o controller ser
+chamado, como qualquer outro "não" da tabela de RF-06 (decisão do usuário na Fase 3). O
+`UsuarioService.excluirConta` não tem regra de perfil própria: só é alcançado por `CIDADAO` e
+`ORGANIZACAO`. A `MeusDadosPage` não mostra "Excluir minha conta" ao `ADMIN`.

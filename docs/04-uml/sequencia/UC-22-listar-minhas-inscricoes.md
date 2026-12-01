@@ -67,4 +67,4 @@ sequenceDiagram
 Com `oportunidadeDisponivel` falso, a página mostra "Oportunidade indisponível" e esconde a ação
 de editar a mensagem; cancelar continua possível (RF-20 / CA-3, RF-14 / CA-2, RF-18 / CA-1). O
 status aparece por extenso: "Pendente", "Aceita" ou "Recusada" (RF-20 / CA-4). `size` acima de
-50 é atendido com 50 (RS-26).
+50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26).

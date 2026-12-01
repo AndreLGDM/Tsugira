@@ -14,7 +14,8 @@ privacidade. A tela espelha as regras e não chama a API enquanto houver erro ou
 desmarcado (RF-01 / CA-6, RF-02 / CA-6), mas quem decide é o backend. O DTO recusa o campo
 `perfil` (RF-01 / CA-4): o perfil gravado é sempre `CIDADAO`, definido pelo servidor. A idade é
 conferida em `UsuarioService.criarUsuario`, com o relógio injetado. A senha só é gravada depois de
-passar pelo `PasswordEncoder` (BCrypt, RS-01). A resposta não leva a senha.
+passar pelo `PasswordEncoder` (BCrypt, RS-01). A resposta é um `UsuarioResumoResponse`: não leva a
+senha nem a data de nascimento, que só volta em "Meus dados" (RF-01 / CA-1, RS-22).
 
 ```mermaid
 sequenceDiagram
@@ -54,8 +55,8 @@ sequenceDiagram
                 PE-->>S: hash BCrypt
                 S->>RU: saveAndFlush(usuario)
                 RU->>DB: INSERT usuario
-                S-->>C: UsuarioResponse
-                C-->>A: 201 UsuarioResponse
+                S-->>C: UsuarioResumoResponse
+                C-->>A: 201 UsuarioResumoResponse
                 A-->>P: conta criada
                 P-->>U: "Conta criada. Entre para continuar."
             end
@@ -65,7 +66,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 201 | conta criada com perfil `CIDADAO`, senha em BCrypt e `criadoEm` do relógio do servidor | RF-01 / CA-1, RF-02 / CA-1, RS-01, RS-31 |
+| 201 | conta criada com perfil `CIDADAO`, senha em BCrypt e `criadoEm` do relógio do servidor; a resposta traz `id`, `nome`, `email`, `perfil` e `ativo`, sem a senha e sem a data de nascimento | RF-01 / CA-1, RF-02 / CA-1, RS-01, RS-22, RS-31 |
 | 400 `campos` | nome, e-mail ou senha fora das regras | RF-01 / CA-3, CA-7, CA-8, RS-02, RS-16 |
 | 400 `campos.perfil` | o corpo traz `perfil` | RF-01 / CA-4, RS-12 |
 | 400 `campos.aceitePrivacidade` | sem o aceite: "Para criar a conta, marque que você leu o aviso de privacidade." | RF-01 / CA-5, RS-31 |

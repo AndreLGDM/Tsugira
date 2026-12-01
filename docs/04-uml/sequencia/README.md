@@ -55,7 +55,7 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-05 | [`UC-05-consultar-proprios-dados.md`](UC-05-consultar-proprios-dados.md) | `GET /api/usuarios/eu` | qualquer perfil |
 | UC-06 | [`UC-06-editar-proprios-dados.md`](UC-06-editar-proprios-dados.md) | `PUT /api/usuarios/eu` | qualquer perfil |
 | UC-07 | [`UC-07-trocar-senha.md`](UC-07-trocar-senha.md) | `PUT /api/usuarios/eu/senha` | qualquer perfil |
-| UC-08 | [`UC-08-excluir-conta.md`](UC-08-excluir-conta.md) | `POST /api/usuarios/eu/exclusao` | qualquer perfil (o `ADMIN` recebe 409) |
+| UC-08 | [`UC-08-excluir-conta.md`](UC-08-excluir-conta.md) | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` |
 | UC-09 | [`UC-09-listar-categorias.md`](UC-09-listar-categorias.md) | `GET /api/categorias` | público |
 | UC-10 | [`UC-10-buscar-oportunidades.md`](UC-10-buscar-oportunidades.md) | `GET /api/oportunidades` | público |
 | UC-11 | [`UC-11-ver-detalhe-da-oportunidade.md`](UC-11-ver-detalhe-da-oportunidade.md) | `GET /api/oportunidades/{id}` | público |

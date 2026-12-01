@@ -11,8 +11,8 @@
 
 O `ADMIN` vê de cada usuário só nome, e-mail, perfil e situação. O `UsuarioResumoResponse` não tem
 senha, hash nem data de nascimento (RS-22, RNF-04). A lista é paginada e a ordem é a do servidor:
-o parâmetro `sort` do cliente não é aplicado, para que ninguém ordene a lista pela coluna da
-senha. Quem excluiu a própria conta não aparece, porque a linha foi apagada (RF-27 / CA-2).
+o parâmetro `sort` do cliente é ignorado, como exige o RS-26, para que ninguém ordene a lista
+pela coluna da senha. Quem excluiu a própria conta não aparece, porque a linha foi apagada (RF-27 / CA-2).
 
 ```mermaid
 sequenceDiagram
@@ -49,4 +49,4 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-25 / CA-5, RS-10 |
 
-`size` acima de 50 é atendido com 50 (RS-26).
+`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26).

@@ -54,7 +54,8 @@ sequenceDiagram
 | 200 | sempre que os filtros são válidos, inclusive com lista vazia | RF-15 / CA-1 a CA-5 |
 | 400 | filtro inválido, como `publicoPrioritario=XYZ` | RF-15 / CA-7, RS-16 |
 
-`size` acima de 50 é atendido com 50; sem parâmetros, a página tem 20 itens (RS-26). Texto com
+`size` acima de 50 é atendido com 50; sem parâmetros, a página tem 20 itens; o `sort` do cliente
+é ignorado, e a ordem é sempre a do prazo (RS-26). Texto com
 aspas ou comandos SQL no filtro de cidade é tratado como texto e devolve lista vazia (RS-18). O
 cartão mostra título, nome da organização, categoria, público prioritário, modalidade, cidade e
 UF, prazo e vagas (RF-15 / CA-6); o selo "Para mulheres" é texto, não só cor (RF-17 / CA-3).

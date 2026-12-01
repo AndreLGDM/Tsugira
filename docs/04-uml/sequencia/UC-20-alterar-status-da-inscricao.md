@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-24 (CA-1 a CA-7), RF-22 (CA-3) |
+| Requisitos | RF-24 (CA-1 a CA-8), RF-22 (CA-3) |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-16, RS-22 |
 | Endpoint | `PUT /api/inscricoes/{id}/status` |
 | Perfil | `ORGANIZACAO`, dona da oportunidade e com a organização `APROVADA` |
@@ -82,11 +82,12 @@ sequenceDiagram
 | 403 | perfil `CIDADAO` ou `ADMIN` | RS-10 |
 | 403 | a inscrição é de oportunidade de outra organização | RF-24 / CA-6, RS-11 |
 | 403 | a organização dona está `PENDENTE` ou `REJEITADA`; o status continua `PENDENTE` | RF-24 / CA-7, RS-13 |
-| 404 | inscrição inexistente ou de oportunidade removida | — |
+| 404 | inscrição de oportunidade removida, ou inexistente; o status continua como estava | RF-24 / CA-8 |
 | 409 | "Todas as vagas desta oportunidade já foram preenchidas."; a inscrição continua como estava | RF-24 / CA-3 |
 
 Quando uma pessoa aceita cancela a inscrição (UC-24) ou exclui a conta (UC-08), a linha deixa de
 existir e a vaga volta a estar livre nesta contagem (RF-22 / CA-3, RF-27 / CA-3). A contagem é
 feita sem trava de concorrência
-([ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md)). O 404 não tem critério de
-aceitação próprio: segue a regra de RF-13 / CA-5 para oportunidade removida.
+([ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md)): duas aceitações simultâneas da
+mesma organização são o risco aceito RR-14. Para a organização, a inscrição de uma oportunidade
+removida deixa de existir: por isso o 404, com o status inalterado (RF-24 / CA-8).
