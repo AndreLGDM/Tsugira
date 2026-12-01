@@ -1,6 +1,6 @@
 # ADR-010 — Limite de tentativas de login por e-mail, com estado em memória
 
-- **Situação:** proposta na Fase 2 (2026-12-01); aguarda aprovação do usuário.
+- **Situação:** Aceito (Fase 2, 2026-12-01).
 - **Contexto.** Sem limite, a senha de qualquer conta pode ser adivinhada por tentativa. O Spring
   Security não traz esse limite pronto. O sistema roda em uma única instância.
 - **Decisão.** Contador próprio, por e-mail normalizado, exista a conta ou não: 5 falhas em 15

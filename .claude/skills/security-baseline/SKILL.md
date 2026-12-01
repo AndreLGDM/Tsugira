@@ -6,7 +6,7 @@ description: Requisitos de segurança do projeto e como cumprir cada um em Sprin
 # Linha de base de segurança
 
 **Fonte de verdade:** `docs/03-seguranca.md` — ameaças STRIDE por fluxo e os requisitos `RS-01` a
-`RS-34`, cada um com o enunciado completo e os testes que o comprovam — e os ADR-008 a ADR-013 em
+`RS-35`, cada um com o enunciado completo e os testes que o comprovam — e os ADR-008 a ADR-013 em
 `docs/decisoes/`. Esta skill só resume **como cumprir** cada RS; antes de implementar ou revisar,
 leia o RS no documento. Se a skill e o documento divergirem, vale o documento — e corrija a skill.
 
@@ -24,7 +24,7 @@ atender os requisitos que se aplicam a ela, cada um com teste que leva o identif
 | Sessão | RS-07 | token só em cookie `HttpOnly`, sempre `Secure` (sem chave para desligar), `SameSite=Strict`, `Path=/api`, `Max-Age` igual à duração; lido só do cookie; sair, exclusão da conta e 401 de sessão inválida apagam o cookie | só o `apiClient` fala com a API, enviando `credentials`; nada em `localStorage` nem `sessionStorage`; a sessão é recuperada consultando os próprios dados |
 | CSRF | RS-08 | proteção CSRF **ligada**, no arranjo de página única do Spring Security (cookie `XSRF-TOKEN`, cabeçalho `X-XSRF-TOKEN`); nenhum `GET` altera dados; em teste MockMvc de escrita, o pós-processador `csrf()` | o `apiClient` copia o cookie `XSRF-TOKEN` para o cabeçalho em `POST`, `PUT` e `DELETE` |
 | Autorização | RS-09 a RS-12 | negar por padrão, com a lista fechada de operações públicas do RS-09; perfil por operação na configuração de segurança; dono conferido **no service**, com o usuário da sessão; DTO de entrada sem `perfil`, `status`, dono nem ids | menu e rota por perfil são conforto, não controle: 401 leva ao login, 403 mostra a mensagem de RF-06 |
-| Verificação | RS-13 a RS-15 | status da organização lido do banco em cada operação; `APROVADA` para criar e editar oportunidade, listar inscrições e alterar status; a consulta pública filtra organização aprovada **na consulta**; cada decisão do `ADMIN` acrescenta um registro ao histórico, com data, autor e motivo, nunca sobrescrito (PA-5) | mostra "Sua organização ainda não foi aprovada para publicar." |
+| Verificação | RS-13 a RS-15, RS-35 | status da organização lido do banco em cada operação; `APROVADA` para criar e editar oportunidade, listar inscrições e alterar status; a consulta pública filtra organização aprovada **na consulta**; cada decisão do `ADMIN` acrescenta um registro ao histórico, com data, autor e motivo, nunca sobrescrito; com a organização `APROVADA`, a edição do perfil não altera o `nome` | mostra "Sua organização ainda não foi aprovada para publicar."; campo do nome somente leitura quando a organização está aprovada |
 | Validação | RS-16, RS-17 | `@Valid` em todo DTO e em parâmetro de busca; tamanho máximo em todo texto; e-mail sempre **normalizado** antes de gravar e comparar (aparar espaços e passar a minúsculas, sem remover acentos); e-mail **validado** (formato, até 254 caracteres, só ASCII) apenas onde é definido, no cadastro; o DTO de login não valida o formato | mesmas regras no formulário, mensagem junto ao campo, sem chamar a API quando inválido |
 | Injeção | RS-18 | métodos derivados ou consulta com parâmetros nomeados; nenhuma concatenação em JPQL ou SQL | — |
 | Banco | RS-19 | conexão por `DB_URL`, `DB_TEST_URL` (testes), `DB_USER` e `DB_PASSWORD`, sem valor padrão; usuário `ponte_app`; nunca `root` | — |

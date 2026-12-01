@@ -1,6 +1,6 @@
 # ADR-013 — Política de senha: tamanho, uma letra e um número
 
-- **Situação:** proposta na Fase 2 (2026-12-01); aguarda aprovação do usuário.
+- **Situação:** Aceito (Fase 2, 2026-12-01).
 - **Contexto.** RF-01 fixou o mínimo de 8 caracteres e deixou o resto para a Fase 2. O público tem
   pouca familiaridade digital: regra demais vira senha anotada ou conta abandonada. Não há
   recuperação de senha por e-mail nesta entrega.

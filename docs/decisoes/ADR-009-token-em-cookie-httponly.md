@@ -1,6 +1,6 @@
 # ADR-009 — O token fica em cookie `HttpOnly`, fora do alcance do JavaScript
 
-- **Situação:** proposta na Fase 2 (2026-12-01); aguarda aprovação do usuário (pergunta PA-1).
+- **Situação:** Aceito (Fase 2, 2026-12-01); o usuário escolheu esta opção na pergunta PA-1.
 - **Contexto.** XSS é script de terceiro rodando na página; CSRF é outro site disparando
   requisição com a credencial que o navegador anexa sozinho. Cada opção expõe a um deles.
 - **Decisão.** Cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, com a duração do token

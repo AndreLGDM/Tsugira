@@ -1,6 +1,6 @@
 # ADR-011 — Dependências do backend verificadas no CI com OSV-Scanner
 
-- **Situação:** proposta na Fase 2 (2026-12-01); aguarda aprovação do usuário.
+- **Situação:** Aceito (Fase 2, 2026-12-01).
 - **Contexto.** O job `seguranca` do CI já varre segredos (gitleaks) e as dependências do frontend
   (`npm audit`); faltava o backend. O repositório é privado e não pode haver ferramenta paga.
 - **Decisão.** OSV-Scanner (código aberto, mantido pelo Google, com a base pública OSV.dev) no job

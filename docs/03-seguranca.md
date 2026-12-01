@@ -6,8 +6,9 @@ nenhuma funcionalidade está pronta sem atender os que se aplicam a ela, cada um
 de [`01-visao.md`](01-visao.md) e de [`02-requisitos.md`](02-requisitos.md) e serve de entrada
 para os diagramas (Fase 3), a arquitetura (Fase 4) e a construção (Fase 5).
 
-**Situação:** escrito na Fase 2 (2026-12-01); aguarda aprovação do usuário. As decisões que
-dependem de escolha dele estão em [Perguntas em aberto](#8-perguntas-em-aberto).
+**Situação:** escrito na Fase 2 (2026-12-01). As cinco perguntas que dependiam do usuário foram
+decididas por ele no mesmo dia e estão registradas na
+[seção 8](#8-perguntas-decididas-pelo-usuário); o documento já segue as respostas.
 
 ## Como ler
 
@@ -35,16 +36,17 @@ dependem de escolha dele estão em [Perguntas em aberto](#8-perguntas-em-aberto)
 | Assunto | Decisão | Registro |
 |---|---|---|
 | Autenticação | JWT de 30 minutos, sem renovação, só com `sub`, `iat` e `exp`; o usuário é conferido no banco a cada requisição | [ADR-008](decisoes/ADR-008-autenticacao-jwt.md); RS-05, RS-06 |
-| Onde o token fica | cookie `HttpOnly`, sempre `Secure`, `SameSite=Strict`; proteção CSRF do Spring Security ligada; frontend e API no mesmo host | [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md); RS-07, RS-08, RS-24; PA-1 |
+| Onde o token fica | cookie `HttpOnly`, sempre `Secure`, `SameSite=Strict`; proteção CSRF do Spring Security ligada; frontend e API no mesmo host | [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md); RS-07, RS-08, RS-24 |
 | Limite de tentativas | 5 falhas em 15 minutos bloqueiam o e-mail por 15 minutos (429); estado em memória, com teto de 10 000 e-mails | [ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md); RS-04 |
-| Registro das aprovações | histórico: cada aprovação e cada rejeição vira um registro com data e autor, nunca sobrescrito | RS-15; PA-5 |
+| Registro das aprovações | histórico: cada aprovação e cada rejeição vira um registro com data e autor, nunca sobrescrito | RS-15 |
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
 | Senha | de 8 caracteres a 72 bytes, com uma letra e um número; guardada com BCrypt | [ADR-013](decisoes/ADR-013-politica-de-senha.md); RS-01, RS-02 |
 | Banco | usuário `ponte_app`, de privilégio mínimo; nunca `root` | [ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md); RS-19 |
 | Idade mínima | 18 anos, validada no backend, com o relógio do servidor | RS-34 |
-| Links externos | só `https` | RS-21; PA-3 |
-| Risco de P-7 | alto; recomendação: o nome da organização não muda depois da aprovação | [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); PA-2 |
+| Links externos | só `https` | RS-21 |
+| Risco de P-7 | alto; por decisão do usuário, o nome da organização não muda depois da aprovação | [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); RS-35 |
+| Avisos contra golpe | um no detalhe da oportunidade e outro no formulário de inscrição, como critérios de RF-16 e RF-19 | RR-4; seção 8, PA-4 |
 | Exclusão da conta | a confirmação por senha é adequada, com limite de tentativas e senha fora da URL | [seção 5.2](#52-confirmação-por-senha-na-exclusão-da-conta-rf-27); RS-32 |
 
 ## 1. Ativos e atores
@@ -148,7 +150,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | STRIDE | O que pode dar errado | Impacto | Mitigação |
 |---|---|---|---|
 | S | Organização falsa se cadastra com nome de entidade conhecida para aplicar golpe | Alto: fraude contra pessoas vulneráveis | RS-13, RS-14, RS-15 (análise humana antes de qualquer publicação) |
-| S | Depois de aprovada, a organização troca o nome e passa a se apresentar como outra | Alto: o selo de verificada cobre o que ninguém verificou | [Seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); PA-2 |
+| S | Depois de aprovada, a organização troca o nome e passa a se apresentar como outra | Alto: o selo de verificada cobre o que ninguém verificou | RS-35 (o nome não muda depois da aprovação); análise na [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada) |
 | S | Script no nome, na descrição ou no link roda no navegador do `ADMIN` que analisa e usa a sessão dele para aprovar | Alto | RS-20, RS-21, RS-07, RS-08 |
 | T | A organização envia `status: APROVADA` ao editar o perfil | Alto | RS-12, RS-15 |
 | E | O cadastro de organização envia `status: APROVADA` ou outro `perfil` no corpo, e a conta já nasce aprovada ou com outro perfil | Alto: publica sem análise, ou vira `ADMIN` | RS-12 |
@@ -165,7 +167,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | A organização edita ou remove oportunidade alheia trocando o id na URL | Alto | RS-11 |
 | E | Organização `PENDENTE` ou `REJEITADA` publica ou edita chamando a API | Alto: conteúdo sem verificação chega ao público | RS-13, RS-14 |
 | T | Link malicioso (`javascript:`, `http://`) ou texto com HTML e script | Alto | RS-21, RS-20 |
-| T | Organização já aprovada publica um golpe: taxa de inscrição, pedido de documentos | Alto | Remoção e rejeição com efeito imediato (RF-18, RF-08, RS-14); a janela até o `ADMIN` agir é aceita: RR-4 |
+| T | Organização já aprovada publica um golpe: taxa de inscrição, pedido de documentos | Alto | Remoção e rejeição com efeito imediato (RF-18, RF-08, RS-14); aviso contra golpe no detalhe da oportunidade (RF-16); a janela até o `ADMIN` agir é aceita: RR-4 |
 | E | `CIDADAO` cria oportunidade; quem não é dona nem `ADMIN` remove | Alto | RS-10, RS-11 |
 | R | A organização nega ter publicado | Baixo | RS-12 (a dona é sempre a organização da sessão) |
 | I | Erro de validação ou de banco devolve detalhe interno | Baixo | RS-23 |
@@ -178,7 +180,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Inscrição criada em nome de outra pessoa, com o id dela no corpo | Alto | RS-12 |
 | T | Editar ou cancelar a inscrição de outra pessoa trocando o id | Alto | RS-11 |
 | I | Ler a inscrição e a mensagem de outra pessoa | Alto: dado pessoal | RS-11, RS-22 |
-| I | A pessoa escreve dados sensíveis na mensagem, ou não sabe que nome e e-mail vão para a organização | Médio | Aviso de RF-19 / CA-7; RS-31 (aviso de privacidade); RS-33 |
+| I | A pessoa escreve dados sensíveis na mensagem, ou não sabe que nome e e-mail vão para a organização | Médio | Avisos do formulário de inscrição (RF-19): o de dados sensíveis (CA-7) e o de que a organização verá nome, e-mail e mensagem; RS-31 (aviso de privacidade); RS-33 |
 | T | Script na mensagem roda no navegador da organização que lê as inscrições | Alto | RS-20 |
 | T | Inscrição em oportunidade indisponível, chamando a API direto | Médio: dados entregues a organização não aprovada | RS-14 |
 | E | `ORGANIZACAO` ou `ADMIN` cria inscrição | Baixo | RS-10 |
@@ -234,7 +236,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | Injeção de SQL pelos filtros da busca | Alto: leitura ou destruição do banco | RS-18, RS-16 |
 | I | Oportunidade de organização não aprovada ou removida aparece | Alto | RS-14 |
 | I | Resposta pública traz dado de pessoa (responsável, inscritos) | Alto | RS-22 |
-| S | Link de oportunidade leva a site falso; texto com script roda no navegador de todo visitante | Alto | RS-21, RS-20; o restante é aceito: RR-4 |
+| S | Link de oportunidade leva a site falso; texto com script roda no navegador de todo visitante | Alto | RS-21, RS-20; aviso contra golpe no detalhe da oportunidade (RF-16); o restante é aceito: RR-4 |
 | I | Erro devolve rastro, nome de tabela ou SQL | Baixo | RS-23 |
 | D | `size` enorme ou varredura do catálogo | Médio | RS-26; o restante é aceito: RR-3 |
 | T | A página é exibida dentro de outro site para enganar o clique | Baixo | RS-25; RS-07 (`SameSite=Strict`: dentro de outro site não há sessão) |
@@ -292,6 +294,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | [RS-32](#rs-32) | A pessoa corrige e exclui os próprios dados | LGPD | F8 |
 | [RS-33](#rs-33) | Nenhum dado pessoal em log nem em URL | LGPD | todos |
 | [RS-34](#rs-34) | Idade mínima de 18 anos validada no backend | Regra do edital | F1, F3, F8 |
+| [RS-35](#rs-35) | O nome da organização não muda depois da aprovação | Verificação | F3 |
 
 ### Autenticação e sessão
 
@@ -432,7 +435,7 @@ usado na autorização é o que está no banco, não um valor guardado no token.
 #### RS-07
 
 **O token só existe em cookie `HttpOnly`.** A razão e os riscos de XSS e de CSRF de cada opção
-estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md) (pergunta PA-1).
+estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo usuário (PA-1).
 
 - O login devolve o token apenas em um cookie com `HttpOnly`, `Secure`, `SameSite=Strict`,
   `Path=/api` e `Max-Age` igual à duração do token. O corpo da resposta não traz o token.
@@ -569,8 +572,9 @@ alterar o status delas (RF-23, RF-24). O status é lido do banco na hora da oper
 token. `PENDENTE` ou `REJEITADA` recebe 403. Continuam permitidos a ela ver e editar o próprio
 perfil (RF-07) e listar e remover as próprias oportunidades (P-8).
 
-A restrição sobre as inscrições não está escrita em RF-23 nem em RF-24: é acrescentada aqui para
-que uma organização rejeitada por golpe pare de ler nome e e-mail de quem se inscreveu (ver PA-3).
+A restrição sobre as inscrições existe para que uma organização rejeitada por golpe pare de ler
+nome e e-mail de quem se inscreveu. O usuário a confirmou (PA-3, item 5), e RF-06, RF-23 e RF-24
+passam a dizer o mesmo.
 
 **Protege:** RF-08, RF-11 (CA-2), RF-13 (CA-6), RF-23, RF-24, RNF-04.
 
@@ -613,8 +617,7 @@ oportunidade indisponível responde 404, igual ao de uma que não existe, e a in
   não tem tela nem endpoint: existe para responder quem aprovou o quê, e quando.
 
 Guardar o histórico inteiro, e não só a última decisão, é o que a especificação pede ("toda
-aprovação fica registrada com data e autor") e é a opção recomendada da PA-5, que o usuário ainda
-precisa confirmar.
+aprovação fica registrada com data e autor") e foi a opção escolhida pelo usuário na PA-5.
 
 **Protege:** RF-07 (CA-3, CA-5), RF-08, RNF-05.
 
@@ -627,6 +630,31 @@ precisa confirmar.
   - Service — "RS-15: editar o perfil nunca resulta em APROVADA".
   - Controller — "RS-15: aprovar e rejeitar respondem 403 a quem não é ADMIN" (RF-08 / CA-6).
 
+#### RS-35
+
+**O nome da organização não muda depois da aprovação.** Acrescentado pela decisão do usuário na
+PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análise do risco está na
+[seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada).
+
+- Com a organização `APROVADA`, a edição do perfil (RF-07) não altera o `nome`. Se o corpo trouxer
+  outro nome, o valor é ignorado ou a requisição é recusada, como o critério de aceitação de RF-07
+  definir; em qualquer caso, o nome gravado continua sendo o que o `ADMIN` aprovou. Descrição,
+  cidade, UF e link continuam editáveis sem nova análise (P-7).
+- Com a organização `PENDENTE` ou `REJEITADA`, o nome é editável: ela ainda vai passar pela
+  análise, e a edição da rejeitada a devolve para `PENDENTE` (RF-07 / CA-3).
+- Na tela, o campo do nome fica somente leitura quando a organização está aprovada.
+
+**Protege:** RF-07, RF-08, RF-16.
+
+**Verificação:**
+
+  - Service — "RS-35: organização aprovada não altera o nome": depois de uma edição com outro
+    nome, o nome gravado é o aprovado, a descrição enviada é gravada e o status continua
+    `APROVADA`.
+  - Service — "RS-35: organização pendente ou rejeitada altera o nome".
+  - Controller — "RS-35: a edição do perfil de organização aprovada mantém o nome".
+  - Componente — "RS-35: o campo do nome fica somente leitura para organização aprovada".
+
 ### Entrada de dados e banco
 
 #### RS-16
@@ -636,9 +664,9 @@ precisa confirmar.
 - Todo DTO de entrada tem Bean Validation e é recebido com `@Valid`. Parâmetros de busca e de
   paginação também são validados.
 - Todo texto tem tamanho máximo; números, datas e listas de valores têm faixa. Valem os limites do
-  [vocabulário](02-requisitos.md#vocabulário-do-domínio) e estes, que faltavam lá: `email` com até
-  254 caracteres, só ASCII; `cidade` de 2 a 80 caracteres, no cadastro e no filtro da busca;
-  `link` com até 255 caracteres; `senha` conforme o RS-02.
+  [vocabulário](02-requisitos.md#vocabulário-do-domínio), incluídos os que esta fase definiu e a
+  PA-3 levou para lá: `email` com até 254 caracteres, só ASCII; `cidade` de 2 a 80 caracteres, no
+  cadastro e no filtro da busca; `link` com até 255 caracteres; `senha` conforme o RS-02.
 - O e-mail é sempre **normalizado** antes de ser gravado e comparado: sem espaços nas pontas e em
   minúsculas. Normalizar não remove acentos nem troca caracteres.
 - O e-mail só é **validado** (formato, até 254 caracteres, só ASCII) onde ele é definido: no
@@ -753,8 +781,8 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
   exibe link. O link abre em nova aba (RF-16 / CA-1), com `target="_blank"` e
   `rel="noopener noreferrer"`.
 
-O vocabulário de `02-requisitos.md` ainda diz "`http://` ou `https://`". A especificação da Fase 2
-exige só `https`, e é isso que vale aqui (ver PA-3).
+A especificação da Fase 2 exige só `https`, e o usuário confirmou (PA-3, item 1): a regra "Link"
+do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
 
 **Protege:** RF-03 (CA-3), RF-07, RF-11 (CA-5), RF-13, RF-16 (CA-1).
 
@@ -982,6 +1010,9 @@ telefone, e não há envio de arquivos. Campo pessoal novo exige alterar este re
 - A conta guarda a data e a hora em que foi criada. Como não existe conta sem aceite, essa é a
   data do consentimento.
 
+O formulário de inscrição repete, na hora em que isso acontece, que a organização verá nome,
+e-mail e mensagem: é o aviso de RF-19 decidido na PA-4, que completa este requisito.
+
 **Protege:** RNF-04, RF-01, RF-03.
 
 **Verificação:**
@@ -1080,7 +1111,7 @@ Cobertura dos temas mínimos da especificação (seção 11 de `PROMPT_CLAUDE_CO
 | Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06 |
 | Sessão | RS-07, RS-08; ADR-009 |
 | Autorização | RS-09, RS-10, RS-11, RS-12 |
-| Verificação | RS-13, RS-14, RS-15 |
+| Verificação | RS-13, RS-14, RS-15, RS-35 |
 | Validação | RS-16, RS-17 |
 | Injeção | RS-18 |
 | Banco | RS-19 |
@@ -1131,6 +1162,7 @@ Onde cada requisito é comprovado:
 | RS-32 | Service, Repository, Controller |
 | RS-33 | Controller, Lint, Revisão |
 | RS-34 | Service, Controller |
+| RS-35 | Service, Controller, Componente |
 
 ## 5. Avaliações pedidas pela Fase 1
 
@@ -1154,14 +1186,17 @@ cidade e UF pesam menos: uma organização aprovada já pode escrever o que quis
 cada oportunidade (RR-4). O link do perfil não aparece em página pública (RF-16). O que a edição
 livre acrescenta de risco é a **identidade**, e a identidade é o nome.
 
-**Avaliação.** Probabilidade média, impacto alto. Não recomendo aceitar sem controle.
+**Avaliação.** Probabilidade média, impacto alto: não era um risco para aceitar sem controle.
 
-**Recomendação (PA-2).** Depois de aprovada, o `nome` da organização não muda; os demais campos
-continuam editáveis sem nova análise, como P-7 decidiu. Enquanto a organização está `PENDENTE` ou
-`REJEITADA`, o nome continua editável, porque ainda vai passar pela análise. Custa pouco: uma
-regra, um critério de aceitação em RF-07 e um campo somente leitura na tela. O preço é que uma
-organização que mude de nome de verdade precisa de um novo cadastro. A decisão é do usuário,
-porque altera um requisito aprovado; até lá vale P-7 como está.
+**Decisão do usuário (PA-2, 2026-12-01).** Depois de aprovada, o `nome` da organização não muda
+([RS-35](#rs-35)); os demais campos continuam editáveis sem nova análise, como P-7 decidiu.
+Enquanto a organização está `PENDENTE` ou `REJEITADA`, o nome continua editável, porque ainda vai
+passar pela análise. Custa pouco: uma regra, um critério de aceitação em RF-07 e um campo somente
+leitura na tela. O preço é que uma organização que mude de nome de verdade precisa de um novo
+cadastro.
+
+**O que sobra.** A identidade que o público vê passa a ser sempre a que o `ADMIN` analisou. Resta
+o conteúdo que uma organização já aprovada publica, que continua sendo moderado depois (RR-4).
 
 ### 5.2 Confirmação por senha na exclusão da conta (RF-27)
 
@@ -1194,13 +1229,13 @@ esquecimento.
 | RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa | Envio de e-mail está fora da primeira entrega; a conta não dá acesso a nada da dona do e-mail | Quando houver envio de e-mail |
 | RR-2 | O cadastro responde 409 para e-mail já usado (RF-01 / CA-2) e assim revela quem tem conta | Sem e-mail não há outro jeito de avisar a pessoa; o login não revela (RS-03) | Junto com RR-1 |
 | RR-3 | Não há limite de taxa geral nem CAPTCHA: cadastros, publicações e inscrições podem ser feitos em massa | O limite existe onde o dano é maior (RS-04); organizações passam por análise; o `ADMIN` desativa contas; CAPTCHA traria serviço externo e barreira de acessibilidade | Antes de uma implantação pública |
-| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14) | Se houver denúncia por usuários ou moderação prévia; ver PA-4 |
+| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4) | Se houver denúncia por usuários ou moderação prévia |
 | RR-5 | O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta | Dura 30 minutos e fica em cookie `HttpOnly`; trocar senha e excluir conta pedem a senha atual; desativar e excluir valem na hora (RS-06) | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
 | RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem de uma vítima e ganha novas tentativas | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
 | RR-8 | A política de senha não consulta lista de senhas comuns: `senha123` passa | Pediria lista mantida ou serviço externo (ADR-013); o limite de tentativas cobre a adivinhação | Se houver fonte simples e confiável |
 | RR-9 | Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha | Recuperação por e-mail está fora da entrega; outro caminho (pergunta secreta, redefinição pelo `ADMIN`) abriria uma via de tomada de conta. O pedido de exclusão de conta desativada é atendido fora do sistema | Junto com RR-1 |
-| RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor. **Depende da PA-5:** se a resposta for a opção (b), este risco passa a incluir o histórico de decisões, do qual só restaria a última | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada. A parte que depende da PA-5 **não está aceita**: só passa a valer se o usuário escolher a opção (b) | Se houver mais de um `ADMIN` |
+| RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada | Se houver mais de um `ADMIN` |
 | RR-11 | O usuário `ponte_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
@@ -1225,9 +1260,11 @@ exige, no mínimo:
 **Fase 3 (UML).**
 
 - `Usuario` guarda a data de criação da conta (RS-31). Cada decisão de aprovar ou rejeitar vira um
-  registro do histórico de decisões, com data, autor e motivo (RS-15, PA-5). A Fase 3 define o
-  destino desse histórico quando a organização exclui a conta (RF-27); ele não guarda dado pessoal
-  do responsável.
+  registro do histórico de decisões, com data, autor e motivo (RS-15). A Fase 3 define o destino
+  desse histórico quando a organização exclui a conta (RF-27); ele não guarda dado pessoal do
+  responsável.
+- A edição do perfil da organização trata o `nome` conforme o status: editável enquanto `PENDENTE`
+  ou `REJEITADA`, fixo e somente leitura na tela depois de `APROVADA` (RS-35).
 - Os DTOs de cadastro têm o campo de aceite (RS-31) e os limites novos do RS-16.
 - Os diagramas de sequência mostram: o login gravando o cookie e a recuperação da sessão ao
   recarregar a página (RS-07); a obtenção do token CSRF antes do primeiro `POST` (RS-08); os
@@ -1272,54 +1309,62 @@ exige, no mínimo:
 - Os dados de demonstração não podem ser SQL puro com hash fixo: o hash é calculado ao carregar,
   com a senha do ambiente (RS-29).
 
-## 8. Perguntas em aberto
+## 8. Perguntas decididas pelo usuário
 
-Decisões que dependem do usuário. O documento está escrito conforme a recomendação de cada uma,
-salvo a PA-2, em que continua valendo o que a Fase 1 aprovou.
+Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
+já está escrito conforme as respostas. O registro fica para mostrar o que foi perguntado, o que
+foi recomendado e o que foi escolhido. Não há pergunta em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
 protege: um script injetado não consegue copiar o token. O custo é ter mais peças: cookie,
 proteção CSRF, token CSRF em todo teste de escrita, e frontend e API no mesmo host (RS-24).
-Alternativa: `sessionStorage` com cabeçalho
-`Authorization`. É mais simples e não tem CSRF, mas qualquer XSS copia o token e o usa de outra
-máquina por até 30 minutos. Se a escolha for a alternativa, reescrevo o RS-07 e o RS-08 e ajusto o
-RS-24; os outros 31 requisitos não mudam.
+Alternativa: `sessionStorage` com cabeçalho `Authorization`, mais simples e sem CSRF, mas em que
+qualquer XSS copia o token e o usa de outra máquina por até 30 minutos.
+
+**Decidida pelo usuário em 2026-12-01:** cookie `HttpOnly` com proteção CSRF e proxy do Vite, como
+no ADR-009.
 
 **PA-2 — Nome da organização depois da aprovação (risco de P-7).**
 Análise na [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada). Opções:
-(a) o nome não muda depois de aprovada — **recomendada**; (b) mudar o nome devolve a organização
+(a) o nome não muda depois de aprovada, a recomendada; (b) mudar o nome devolve a organização
 para `PENDENTE`, e as oportunidades saem do ar até a nova análise; (c) manter P-7 como está e
-aceitar o risco. Com (a) ou (b), o `product-analyst` acrescenta o critério a RF-07 e entra um
-requisito novo, RS-35.
+aceitar o risco.
+
+**Decidida pelo usuário em 2026-12-01:** opção (a), o nome não muda depois de aprovado. Virou o
+[RS-35](#rs-35), e o critério correspondente entra em RF-07.
 
 **PA-3 — Ajustes em `02-requisitos.md` pedidos por estes requisitos.**
-Não edito aquele documento. **Esta pergunta precisa estar fechada antes de a Fase 3 começar:**
-enquanto ela fica aberta, o RS-21 e o RS-13 dizem uma coisa e `02-requisitos.md` diz outra, e os
-diagramas nasceriam sobre a contradição. Recomendo autorizar o `product-analyst` a aplicar:
+Este documento não edita aquele. Cinco pontos precisavam ficar iguais nos dois antes da Fase 3:
 
 1. Regra "Link" do vocabulário e mensagem de RF-03 / CA-3: só `https://`, com a mensagem "O link
-   deve começar com https://." (RS-21; a especificação da Fase 2 exige só `https`).
-2. RF-01 e RF-03: o aceite do aviso de privacidade, com o critério de 400 sem o aceite (RS-31; a
-   especificação exige consentimento no cadastro).
+   deve começar com https://." (RS-21).
+2. RF-01 e RF-03: o aceite do aviso de privacidade, com o critério de 400 sem o aceite (RS-31).
 3. Vocabulário e RF-01: a regra completa de senha (RS-02) e os limites novos de e-mail, cidade e
    link (RS-16).
 4. RF-04 e a lista de códigos HTTP: o bloqueio por tentativas, com 429 (RS-04).
 5. RF-06, RF-23 e RF-24: listar inscrições e alterar status exigem organização `APROVADA` (RS-13).
-   Este item restringe uma permissão que a Fase 1 deixou em aberto. Se a preferência for manter o
-   acesso da organização rejeitada aos inscritos, o RS-13 volta a cobrir só criar e editar.
 
-**PA-4 — Dois avisos contra golpe na tela (opcional).**
-Recomendação: incluir. (a) No detalhe da oportunidade: "As oportunidades do Ponte são gratuitas.
-Desconfie de quem pedir pagamento, senha ou foto de documento." (b) No formulário de inscrição: "A
-organização verá seu nome, seu e-mail e esta mensagem." Reduzem o RR-4 e custam um critério de
-aceitação em RF-16 e outro em RF-19. Não são requisito de segurança enquanto não forem aprovados.
+**Decidida pelo usuário em 2026-12-01:** os cinco ajustes foram aceitos, e o `product-analyst` os
+aplica em `02-requisitos.md`. RS-02, RS-04, RS-13, RS-16, RS-21 e RS-31 valem como estão escritos
+aqui.
+
+**PA-4 — Dois avisos contra golpe na tela.**
+Recomendação: incluir. Texto proposto: (a) no detalhe da oportunidade, "As oportunidades do Ponte
+são gratuitas. Desconfie de quem pedir pagamento, senha ou foto de documento."; (b) no formulário
+de inscrição, "A organização verá seu nome, seu e-mail e esta mensagem."
+
+**Decidida pelo usuário em 2026-12-01:** incluir os dois avisos, como critérios de aceitação de
+RF-16 e de RF-19. Eles não viram um RS: são texto de tela, verificado pelos testes desses dois
+requisitos. Neste documento, reduzem o RR-4, aparecem como mitigação em F4, F5 e F9, e o de RF-19
+completa o aviso de privacidade do RS-31.
 
 **PA-5 — Registro das decisões de aprovar e rejeitar.**
 A especificação pede que toda aprovação fique registrada com data e autor. Opções: (a) histórico
-de decisões, em que cada aprovação e cada rejeição acrescenta um registro que nunca é sobrescrito
-— **recomendada**, e é como o RS-15 está escrito. Custa uma tabela e uma gravação por decisão, sem
-tela nem endpoint. (b) Guardar na organização só a última decisão. Nessa opção, uma organização
-aprovada, rejeitada e aprovada de novo perde o registro das duas primeiras decisões: a exigência
-da especificação deixa de ser cumprida, o RS-15 é reescrito e o RR-10 passa a registrar o desvio
-como risco aceito pelo usuário.
+de decisões, em que cada aprovação e cada rejeição acrescenta um registro que nunca é
+sobrescrito, a recomendada: custa uma tabela e uma gravação por decisão, sem tela nem endpoint;
+(b) guardar na organização só a última decisão, o que descumpriria a especificação e viraria
+risco aceito.
+
+**Decidida pelo usuário em 2026-12-01:** opção (a), histórico de decisões. O RS-15 fica como está,
+e o RR-10 deixou de ter parte condicionada.

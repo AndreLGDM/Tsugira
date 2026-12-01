@@ -1,6 +1,6 @@
 # ADR-008 — Autenticação por JWT de 30 minutos, sem renovação
 
-- **Situação:** proposta na Fase 2 (2026-12-01); aguarda aprovação do usuário.
+- **Situação:** Aceito (Fase 2, 2026-12-01).
 - **Contexto.** A stack fixa Spring Security, JWT e BCrypt. O público é vulnerável e muitas vezes
   usa aparelho compartilhado; o `ADMIN` precisa barrar na hora uma conta usada para golpe.
 - **Decisão.** O login usa o provedor padrão do Spring Security com BCrypt (RS-01, RS-03) e emite

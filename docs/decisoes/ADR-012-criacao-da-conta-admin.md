@@ -1,6 +1,6 @@
 # ADR-012 — Conta `ADMIN` e contas de demonstração criadas a partir do ambiente
 
-- **Situação:** proposta na Fase 2 (2026-12-01); aguarda aprovação do usuário.
+- **Situação:** Aceito (Fase 2, 2026-12-01).
 - **Contexto.** Não existe cadastro público de `ADMIN` (RF-01 / CA-4), e o avaliador precisa de
   um usuário de cada perfil sem cadastrar nada (RNF-08). Senha conhecida no repositório seria um
   acesso de administração aberto a quem lesse o README.
