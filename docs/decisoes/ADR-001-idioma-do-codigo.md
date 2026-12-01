@@ -1,6 +1,6 @@
 # ADR-001 — Idioma dos identificadores no código
 
-**Situação:** proposta na Fase 0; aguarda confirmação do usuário.
+**Situação:** confirmada pelo usuário na Fase 0 (2026-12-01).
 
 **Contexto.** A especificação permite código em inglês ou em português, desde que se escolha um e
 se mantenha. As entidades, os perfis e os estados do domínio já foram definidos em português

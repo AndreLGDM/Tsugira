@@ -19,11 +19,11 @@ Trabalhe em fases, com um portão de aprovação humana ao fim de cada fase de p
 
 ---
 
-## 1. O projeto (proposta inicial — o usuário pode trocar)
+## 1. O projeto (proposta confirmada pelo usuário na Fase 0, em 2026-12-01)
 
-> O usuário pediu foco em ODS 10 (prioridade) ou ODS 5. Se ele quiser outra ideia, substitua
-> esta seção inteira e ajuste os nomes de entidades nas seções 6, 11 e 12. Na Fase 1, confirme
-> com ele antes de seguir.
+> O usuário pediu foco em ODS 10 (prioridade) ou ODS 5 e confirmou esta proposta no portão da
+> Fase 0. Mudança de ideia a partir daqui exige substituir esta seção inteira e ajustar os nomes
+> de entidades nas seções 6, 11 e 12.
 
 **Nome provisório:** Ponte
 
@@ -96,7 +96,7 @@ Mantenha esta lista como checklist em `docs/01-visao.md` e confira cada item no 
 
 | Camada | Escolha | Motivo |
 |---|---|---|
-| Backend | Java LTS instalado (mínimo 17, preferir 21) + Spring Boot estável atual (gerar pelo Spring Initializr), Maven | padrão de mercado para API Java |
+| Backend | Java no nível de linguagem 21 (JDK 23 local, JDK 21 no CI; ADR-003) + Spring Boot estável atual (gerar pelo Spring Initializr), Maven | padrão de mercado para API Java; o curso usou Spring Boot |
 | Persistência | Spring Data JPA + **Flyway** para migrações | schema versionado e reproduzível |
 | Banco | MySQL 8 instalado direto no Windows, com os schemas `ponte_dev` e `ponte_test` criados por `db/criar-banco.sql`. Sem Docker (ADR-002) | exigência do edital |
 | Segurança | Spring Security, JWT, BCrypt, Bean Validation | ver seção 11 |

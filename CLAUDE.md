@@ -26,7 +26,7 @@ Checklist com evidências em `docs/01-visao.md`.
 
 | Camada | Escolha |
 |---|---|
-| Backend | Java (nível de linguagem 21) + Spring Boot estável atual, Maven |
+| Backend | Java no nível de linguagem 21 (JDK 23 local, JDK 21 no CI; ADR-003) + Spring Boot estável atual, Maven |
 | Persistência | Spring Data JPA + Flyway |
 | Banco | MySQL 8 instalado direto no Windows; schemas `ponte_dev` e `ponte_test`. Sem Docker (ADR-002) |
 | Segurança | Spring Security, JWT, BCrypt, Bean Validation |
@@ -106,7 +106,8 @@ O shell é PowerShell 5.1: encadeie com `;`, não com `&&`. `backend/` e `fronte
 - Skills de conhecimento em `.claude/skills/`: `tdd-cycle`, `uml-mermaid`, `security-baseline`,
   `api-conventions`, `react-components`, `git-workflow`, `contract-check`, `docs-delivery`.
 - Não instalar plugin ou skill que traga metodologia própria de planejamento, TDD ou execução
-  por subagents: concorre com as fases e os orquestradores deste projeto.
+  por subagents: concorre com as fases e os orquestradores deste projeto. Por isso `feature-dev`
+  e `pr-review-toolkit` ficam desativados em `.claude/settings.json`; não os reative.
 
 ## Git
 
