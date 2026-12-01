@@ -4,6 +4,7 @@ description: Verifica um diff contra cada requisito de segurança RS-xx aplicáv
 tools: Read, Grep, Glob, Bash
 skills:
   - security-baseline
+model: opus
 effort: high
 ---
 

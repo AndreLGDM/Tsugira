@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash, Skill
 skills:
   - git-workflow
   - ponytail:ponytail-review
+model: opus
 effort: high
 ---
 

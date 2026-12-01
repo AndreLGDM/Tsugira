@@ -6,8 +6,8 @@
 
 ## Onde estamos
 
-- **Fase atual:** 1 — Descoberta, entregue e ajustada conforme a revisão do usuário;
-  **aguardando o merge do PR #7** (`docs/fase-1-descoberta`).
+- **Fase atual:** 1 — Descoberta, **concluída e aprovada** (PR #7 mesclado em 1/12). A próxima é
+  a Fase 2 — Segurança.
 - **Fatia atual:** nenhuma (a construção só começa na Fase 5).
 - **Repositório:** `AndreLGDM/ponte-transforma-futuros` (privado) no GitHub.
 - **Fase 0:** concluída; PRs #1 (bootstrap) e #6 (grafo) mesclados em `main`.
@@ -40,9 +40,11 @@ Situação em 1/12: dentro do prazo.
 
 - Portão da Fase 0: proposta "Ponte" mantida; stack mantida; ADR-001, ADR-002 e ADR-003; nenhum
   commit ou PR leva atribuição a IA; plugins `feature-dev` e `pr-review-toolkit` desativados.
-- Fase 1: ADR-004 e ADR-005 aprovados; P-2 (moderação depois da publicação) e P-5 (`vagas`
-  limita as inscrições aceitas) aceitas como adotadas; P-3: a pessoa pode excluir a própria
-  conta (RF-27, ADR-007).
+- Fase 1: ADR-004, ADR-005 e ADR-007 aprovados. P-1 a P-8 decididas: valem as opções da tabela
+  em [`02-requisitos.md`](02-requisitos.md#pontos-decididos-pelo-usuário); em P-3, a pessoa
+  pode excluir a própria conta (RF-27).
+- **Economia de cota:** cada agent tem `model` no frontmatter e a extração semântica do graphify
+  roda em subagent `sonnet` (lista no `CLAUDE.md`). Os orquestradores rodam no modelo da sessão.
 - **Ordem de construção da Fase 5:** requisitos essenciais primeiro, depois os importantes e por
   último o desejável (tabela em [`02-requisitos.md`](02-requisitos.md#prioridades)). Nenhum RF
   nem critério é cortado.
@@ -55,7 +57,7 @@ Situação em 1/12: dentro do prazo.
 
 ## Próximo passo exato
 
-1. Usuário mescla o PR #7.
+1. Usuário mescla o PR da branch `chore/modelos-por-agent`.
 2. `/retomar` e então `/planejar 2` (Segurança: `docs/03-seguranca.md`).
 
 ## Bloqueios
@@ -66,10 +68,6 @@ Situação em 1/12: dentro do prazo.
 
 ## Perguntas em aberto para o usuário
 
-- P-1, P-4, P-6, P-7 e P-8 em [`02-requisitos.md`](02-requisitos.md#perguntas-em-aberto): cada
-  uma traz a opção que o texto adota até a decisão.
-- ADR-007: confirmar os efeitos da exclusão de conta (inscrições do cidadão removidas;
-  oportunidades da organização fora do ar; `ADMIN` não se exclui).
 - Conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU Brasil citados em
   `01-visao.md`: a conferência automática comparou os textos, mas não exibiu a página.
 

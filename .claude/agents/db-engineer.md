@@ -4,6 +4,7 @@ description: Cuida do modelo relacional MySQL, das migrações Flyway, dos índi
 disallowedTools: Agent
 skills:
   - api-conventions
+model: sonnet
 effort: high
 ---
 

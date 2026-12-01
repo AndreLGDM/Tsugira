@@ -4,6 +4,7 @@ description: Escreve a visão do produto, os requisitos funcionais e não funcio
 tools: Read, Grep, Glob, Write, Edit, WebSearch, WebFetch
 skills:
   - docs-delivery
+model: opus
 effort: high
 ---
 

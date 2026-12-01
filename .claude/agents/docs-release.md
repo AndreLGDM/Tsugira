@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash, mcp__playwright__*
 skills:
   - git-workflow
   - docs-delivery
+model: sonnet
 effort: medium
 ---
 
