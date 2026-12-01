@@ -98,9 +98,9 @@ Mantenha esta lista como checklist em `docs/01-visao.md` e confira cada item no 
 |---|---|---|
 | Backend | Java LTS instalado (mínimo 17, preferir 21) + Spring Boot estável atual (gerar pelo Spring Initializr), Maven | padrão de mercado para API Java |
 | Persistência | Spring Data JPA + **Flyway** para migrações | schema versionado e reproduzível |
-| Banco | MySQL 8, via Docker Compose em desenvolvimento | exigência do edital |
+| Banco | MySQL 8 instalado direto no Windows, com os schemas `ponte_dev` e `ponte_test` criados por `db/criar-banco.sql`. Sem Docker (ADR-002) | exigência do edital |
 | Segurança | Spring Security, JWT, BCrypt, Bean Validation | ver seção 11 |
-| Testes backend | JUnit 5, Mockito, MockMvc; Testcontainers (MySQL) para repositórios se houver Docker | TDD |
+| Testes backend | JUnit 5, Mockito, MockMvc; testes de repositório contra o schema `ponte_test` do MySQL local, que o Flyway recria antes da suíte (sem Testcontainers). Se a conexão falhar, o erro diz isso com clareza | TDD |
 | Cobertura backend | JaCoCo, build falha abaixo de 80% de linhas em `service` e `controller` | |
 | Contrato da API | OpenAPI gerado por springdoc | documentação viva |
 | Frontend | React + Vite, JavaScript, React Router | exigência do edital |
@@ -111,9 +111,13 @@ Mantenha esta lista como checklist em `docs/01-visao.md` e confira cada item no 
 | Diagramas | Mermaid dentro de arquivos `.md` | renderiza direto no GitHub |
 
 Antes de fixar versões, confira o que está instalado na máquina (`java -version`, `mvn -v`,
-`node -v`, `docker -v`, `gh --version`, `python --version`). Se o curso do usuário usou algo
-diferente de Spring Boot, pergunte antes de trocar. Se não houver Docker, pare e pergunte como o
-MySQL está instalado localmente.
+`node -v`, `mysql --version`, `gh --version`, `python --version`). Se o curso do usuário usou algo
+diferente de Spring Boot, pergunte antes de trocar. O projeto não usa Docker (ADR-002): se o
+MySQL 8 não estiver instalado, oriente o usuário a instalar; não instale por conta própria.
+
+**Banco sem Docker.** O usuário executa `db/criar-banco.sql` uma vez, como administrador do
+MySQL; o script cria os dois schemas e o usuário da aplicação, com permissão só neles. Nunca peça
+nem grave a senha de `root`. As credenciais da aplicação ficam só no `.env`.
 
 ---
 
@@ -153,7 +157,8 @@ improvisar um caminho alternativo.
 /
 ├── CLAUDE.md                  # regras permanentes (gerado na Fase 0 a partir deste arquivo)
 ├── README.md                  # vitrine da entrega
-├── docker-compose.yml         # MySQL de desenvolvimento
+├── db/
+│   └── criar-banco.sql        # cria os schemas ponte_dev e ponte_test e o usuário da aplicação
 ├── .env.example               # variáveis sem valores reais
 ├── .github/
 │   ├── workflows/ci.yml
@@ -361,6 +366,7 @@ O `security-architect` produz `docs/03-seguranca.md` antes de qualquer código, 
 | Verificação | organização `PENDENTE` ou `REJEITADA` não publica nem aparece na busca; só ADMIN muda esse status; toda aprovação fica registrada com data e autor |
 | Validação | Bean Validation em todo DTO de entrada; validação espelhada no formulário; limites de tamanho |
 | Injeção | somente consultas parametrizadas via JPA; nenhuma concatenação de SQL |
+| Banco | a aplicação conecta ao MySQL com usuário próprio de privilégio mínimo (permissão só nos schemas do projeto), nunca com `root`; a senha de `root` nunca é pedida nem gravada |
 | XSS | sem `dangerouslySetInnerHTML`; links externos de oportunidades validados (apenas `https`) e com `rel="noopener noreferrer"` |
 | Exposição de dados | DTOs de saída nunca contêm hash de senha nem campos internos; erros sem stack trace |
 | CORS e cabeçalhos | origem do frontend explícita; cabeçalhos de segurança padrão do Spring Security mantidos |
@@ -417,7 +423,7 @@ Depois de aprovados, os diagramas só mudam junto com o código no mesmo PR, e o
 3. Um PR por fase de planejamento e um por fatia vertical. O corpo do PR segue o template:
    o que foi feito, RF/UC/RS cobertos, evidência de testes e cobertura, capturas de tela quando
    houver interface.
-4. `ci.yml` com três jobs: backend (testes + JaCoCo), frontend (lint + testes + cobertura),
+4. `ci.yml` com três jobs: backend (testes + JaCoCo, com MySQL 8 em `services:`), frontend (lint + testes + cobertura),
    segurança (varredura de segredos e de dependências).
 5. Nunca faça `push --force` em `main`, nunca commite segredos, nunca reescreva histórico já
    publicado sem pedir.
@@ -427,8 +433,8 @@ Depois de aprovados, os diagramas só mudam junto com o código no mesmo PR, e o
 ## 15. Definição de pronto da entrega
 
 - Checklist da seção 2 inteiro marcado, com link para a evidência de cada item.
-- `docker compose up` + dois comandos sobem o sistema do zero; o README explica em menos de
-  dez linhas, incluindo usuários de demonstração.
+- Três passos sobem o sistema do zero: executar `db/criar-banco.sql`, subir o backend, subir o
+  frontend. O README explica em menos de dez linhas, incluindo usuários de demonstração.
 - Pelo menos 3 CRUDs completos operáveis pela interface, em celular e em desktop.
 - Cobertura acima dos limites; CI verde em `main`.
 - Nenhum método público fora dos diagramas; nenhum RS-xx sem verificação.
