@@ -1,12 +1,1 @@
-{
-  "0": "Regras do projeto e agents",
-  "3": "Convenções de API, React e segurança",
-  "4": "Visão e checklist do edital",
-  "6": "Rastreabilidade e template de PR",
-  "8": "Diagramas UML (Fase 3)",
-  "9": "ADR-001 idioma do código",
-  "15": "Arquitetura (Fase 4)",
-  "16": "Dependabot",
-  "17": "Modelo de ameaças (Fase 2)",
-  "19": "Entrega (Fase 8)"
-}
+{"0": "Diagramas UML e rastreabilidade", "1": "git-workflow (skill)", "2": "Especificação, README e entrega", "3": "frontend-dev (agent)", "4": "Fatia, portão e contrato", "5": "Agents, orquestradores e convenções", "6": "CLAUDE.md, estado e ADR-002", "7": "Produto Ponte e descoberta", "8": "Visão e checklist do edital", "9": "security-baseline (skill)", "10": "CI: serviço MySQL", "11": "CI: parâmetros das actions", "12": "CI: jobs e permissões", "13": "CI: passos", "15": "Dependabot", "16": "CI: job frontend", "17": "CI: job backend", "18": "CI: gatilhos"}
