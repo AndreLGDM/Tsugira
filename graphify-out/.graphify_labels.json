@@ -1,1 +1,13 @@
-{"0": "Especificação, agents e orquestradores", "1": "Requisitos funcionais e CRUDs", "2": "README, UML e rastreabilidade", "3": "Estado, CLAUDE.md e stack", "4": "Segurança, banco e convenções", "5": "Entrega, edital e fases", "6": "Fatia, portão e contrato", "7": "Visão, checklist e RNF", "8": "CI: serviço MySQL", "9": "CI: parâmetros das actions", "10": "CI: jobs e permissões", "11": "CI: passos", "12": "Dependabot", "13": "CI: job frontend", "14": "CI: job backend", "15": "CI: gatilhos"}
+{
+  "0": "Especificação, agents e orquestradores",
+  "1": "Requisitos funcionais e CRUDs",
+  "6": "Fatia, portão e contrato",
+  "8": "CI: serviço MySQL",
+  "9": "CI: parâmetros das actions",
+  "10": "CI: jobs e permissões",
+  "11": "CI: passos",
+  "12": "Dependabot",
+  "13": "CI: job frontend",
+  "14": "CI: job backend",
+  "15": "CI: gatilhos"
+}
