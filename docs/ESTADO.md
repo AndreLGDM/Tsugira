@@ -20,7 +20,7 @@
 - `CLAUDE.md` (regras permanentes), 11 agents, 8 skills de conhecimento e 6 orquestradores.
 - Esqueleto de `docs/`, README provisório, ADR-001 (idioma do código).
 - CI mínimo (`.github/workflows/ci.yml`, três jobs), Dependabot e template de PR.
-- Grafo de conhecimento em `graphify-out/`: 393 nós, 863 arestas, 21 comunidades.
+- Grafo de conhecimento em `graphify-out/`: 416 nós, 885 arestas, 22 comunidades.
 - Regra registrada: nenhum commit ou PR leva atribuição a IA (`attribution` vazio em
   `.claude/settings.json`).
 - **Projeto sem Docker (ADR-002):** especificação, regras, skills, agents e CI atualizados;
@@ -67,5 +67,7 @@
   essenciais do ponytail por garantia. Testar com um agent na Fase 1.
 - O Context7 está instalado, mas ainda pede autenticação (`/mcp`).
 - Grafo: vários documentos mudaram depois da extração (plano sem Docker, este arquivo, ADR-002);
-  rodar `/graphify . --update` ao fim da Fase 1. O diagnóstico do grafo apontou 33 arestas
-  duplicadas entre os mesmos nós, fundidas em uma só (não afeta as consultas).
+  rodar `/graphify . --update` ao fim da Fase 1. O hook de commit reagrupou o grafo e deixou 11
+  das 22 comunidades com nome provisório (`with`, `steps`…); o `--update` renomeia. O diagnóstico
+  apontou 33 arestas duplicadas entre os mesmos nós, fundidas em uma só (não afeta as consultas).
+- O graphify não lê `.sql` sem o extra `graphifyy[sql]`: `db/criar-banco.sql` está fora do grafo.

@@ -35,10 +35,9 @@ Thumbs.db
 .claude/*.graphify-bak
 .playwright-mcp/
 
-# graphify — só o grafo, o relatório, os rótulos e o manifesto vão para o repositório
-graphify-out/cache/
-graphify-out/cost.json
-graphify-out/graph.html
-graphify-out/.graphify_python
-graphify-out/.graphify_root
-graphify-out/.needs_update
+# graphify — só o grafo, o relatório e os rótulos vão para o repositório
+# (cache, cópias datadas, graph.html, manifesto e arquivos de estado são locais e se regeneram)
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
+!graphify-out/.graphify_labels.json
