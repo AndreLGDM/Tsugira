@@ -1,5 +1,864 @@
 # 02 — Requisitos
 
-> **Situação:** esqueleto. Este documento é escrito na Fase 1 por `product-analyst` (`/planejar 1`).
+Este documento lista o que o Ponte precisa fazer (requisitos funcionais, `RF-xx`) e as qualidades
+que precisa ter (requisitos não funcionais, `RNF-xx`). Cada requisito funcional traz uma história
+de usuário e critérios de aceitação que um teste automatizado consegue verificar. Ele parte da
+proposta descrita em [`01-visao.md`](01-visao.md) e serve de entrada para a segurança (Fase 2),
+os diagramas UML (Fase 3) e a arquitetura (Fase 4).
 
-Vai conter: requisitos funcionais (RF-xx) e não funcionais (RNF-xx) numerados, histórias de usuário e critérios de aceitação verificáveis por teste.
+## Como ler
+
+- **Identificadores estáveis.** Um `RF-xx` ou `RNF-xx` publicado não é renumerado. Requisito
+  retirado continua na lista, marcado como "removido".
+- **Prioridade.** *Essencial*: faz parte da entrega. *Desejável*: entra se o prazo permitir.
+- **Critérios de aceitação (CA).** Seguem a forma "dado / quando / então", com valores concretos.
+  São citados como `RF-19 / CA-2`. Texto entre aspas é a mensagem exata esperada na tela.
+- **Data atual.** Nos critérios que dependem de data, a data atual é **2026-12-01**; os testes
+  fixam o relógio nesse dia.
+- **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 204 remoção, 400 validação, 401 sem
+  autenticação, 403 sem permissão ou não é dono do registro, 404 não existe, 409 conflito.
+- **O que não está aqui.** Requisitos de segurança numerados (`RS-xx`) e modelo de ameaças são da
+  Fase 2; casos de uso e diagramas, da Fase 3; endpoints, tabelas e paginação, da Fase 4.
+
+## Perfis
+
+| Perfil | Quem é | Como obtém acesso |
+|---|---|---|
+| Visitante | Qualquer pessoa sem login | Não precisa de conta |
+| `CIDADAO` | Pessoa com 18 anos ou mais que busca oportunidades | Cadastro público (RF-01) |
+| `ORGANIZACAO` | Pessoa responsável por uma organização que oferece serviços gratuitos | Cadastro público (RF-03); publica só depois de aprovada |
+| `ADMIN` | Equipe da plataforma | Conta criada na implantação (RNF-08); não existe cadastro público de `ADMIN` |
+
+Cada usuário `ORGANIZACAO` representa exatamente uma `Organizacao`.
+
+## Vocabulário do domínio
+
+Os nomes abaixo são os mesmos que o código e o banco vão usar
+([ADR-001](decisoes/ADR-001-idioma-do-codigo.md)). A Fase 3 detalha as classes; aqui ficam só os
+dados que o produto precisa e os limites usados nos critérios de aceitação.
+
+| Entidade | Dados | Relações |
+|---|---|---|
+| `Usuario` | `nome` (2 a 120 caracteres), `email` (único), `senha` (mínimo de 8 caracteres), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
+| `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade`, `uf`, `link` (opcional), `status`, motivo da rejeição | pertence a um `Usuario`; tem várias `Oportunidade` |
+| `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
+| `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade`, `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
+| `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
+
+| Lista de valores | Valores |
+|---|---|
+| Perfil | `CIDADAO`, `ORGANIZACAO`, `ADMIN` |
+| Status da `Organizacao` | `PENDENTE` (inicial), `APROVADA`, `REJEITADA` |
+| Status da `Inscricao` | `PENDENTE` (inicial), `ACEITA`, `RECUSADA` |
+| Modalidade | `PRESENCIAL`, `ONLINE`, `HIBRIDA` |
+| Público prioritário | `GERAL`, `MULHERES`, `PESSOAS_50_MAIS`, `MIGRANTES`, `DESEMPREGADOS`, `BAIXA_RENDA`, `MORADORES_DE_PERIFERIA` (lista fixa; ver pergunta P-1) |
+| UF | as 27 siglas das unidades da federação |
+
+Regras que valem em vários requisitos:
+
+- **Link.** Quando informado, começa com `http://` ou `https://`.
+- **Oportunidade disponível.** É a que aparece para o público: pertence a uma `Organizacao` com
+  status `APROVADA` e não foi removida. Uma oportunidade disponível está **aberta** enquanto o
+  `prazo` for igual ou posterior à data atual; depois disso está **encerrada**.
+- **Público prioritário é da oportunidade**, nunca da pessoa. O sistema não pergunta a ninguém
+  se pertence a algum desses grupos.
+
+## Os CRUDs exigidos pelo edital
+
+O edital pede pelo menos três CRUDs completos, operáveis pela interface. São estes:
+
+| # | Entidade | Criar | Listar | Atualizar | Remover | Quem opera pela interface |
+|---|---|---|---|---|---|---|
+| 1 | `Categoria` | RF-09 | RF-09 | RF-09 | RF-09 | `ADMIN` |
+| 2 | `Oportunidade` | RF-11 | RF-12 (as próprias), RF-15 e RF-16 (público) | RF-13 | RF-14 | `ORGANIZACAO` aprovada, dona do registro |
+| 3 | `Inscricao` | RF-19 | RF-20 (as próprias), RF-23 (da oportunidade) | RF-21 (mensagem), RF-24 (status) | RF-22 | `CIDADAO` cria, lista, edita a mensagem e cancela; `ORGANIZACAO` lista e altera o status |
+
+`Usuario` e `Organizacao` têm criação, consulta e atualização (RF-01, RF-03, RF-05, RF-07, RF-08,
+RF-25), mas não remoção definitiva. Por isso **não** são contados entre os três CRUDs completos.
+
+## Requisitos funcionais
+
+| ID | Requisito | Ator | Prioridade |
+|---|---|---|---|
+| [RF-01](#rf-01) | Cadastro de cidadão | Visitante | Essencial |
+| [RF-02](#rf-02) | Idade mínima de 18 anos validada no backend | Visitante | Essencial |
+| [RF-03](#rf-03) | Cadastro de organização | Visitante | Essencial |
+| [RF-04](#rf-04) | Entrar e sair | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Essencial |
+| [RF-05](#rf-05) | Consultar e editar os próprios dados | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Essencial |
+| [RF-06](#rf-06) | Acesso por perfil e por dono do registro | todos | Essencial |
+| [RF-07](#rf-07) | Consultar e editar o perfil da própria organização | `ORGANIZACAO` | Essencial |
+| [RF-08](#rf-08) | Aprovar ou rejeitar organizações | `ADMIN` | Essencial |
+| [RF-09](#rf-09) | Gerenciar categorias (CRUD 1) | `ADMIN` | Essencial |
+| [RF-10](#rf-10) | Restrições de tema e de idade do edital | `ADMIN`, `ORGANIZACAO` | Essencial |
+| [RF-11](#rf-11) | Criar oportunidade (CRUD 2) | `ORGANIZACAO` | Essencial |
+| [RF-12](#rf-12) | Listar as próprias oportunidades (CRUD 2) | `ORGANIZACAO` | Essencial |
+| [RF-13](#rf-13) | Editar oportunidade (CRUD 2) | `ORGANIZACAO` | Essencial |
+| [RF-14](#rf-14) | Remover oportunidade (CRUD 2) | `ORGANIZACAO` | Essencial |
+| [RF-15](#rf-15) | Busca pública com filtros | Visitante e todos os perfis | Essencial |
+| [RF-16](#rf-16) | Detalhe da oportunidade | Visitante e todos os perfis | Essencial |
+| [RF-17](#rf-17) | Destaque para oportunidades voltadas a mulheres | Visitante e todos os perfis | Essencial |
+| [RF-18](#rf-18) | Remover oportunidade que foge às regras | `ADMIN` | Essencial |
+| [RF-19](#rf-19) | Inscrever-se em oportunidade (CRUD 3) | `CIDADAO` | Essencial |
+| [RF-20](#rf-20) | Listar as próprias inscrições (CRUD 3) | `CIDADAO` | Essencial |
+| [RF-21](#rf-21) | Editar a mensagem da inscrição (CRUD 3) | `CIDADAO` | Essencial |
+| [RF-22](#rf-22) | Cancelar inscrição (CRUD 3) | `CIDADAO` | Essencial |
+| [RF-23](#rf-23) | Listar as inscrições de uma oportunidade (CRUD 3) | `ORGANIZACAO` | Essencial |
+| [RF-24](#rf-24) | Alterar o status de uma inscrição (CRUD 3) | `ORGANIZACAO` | Essencial |
+| [RF-25](#rf-25) | Listar, desativar e reativar usuários | `ADMIN` | Essencial |
+| [RF-26](#rf-26) | Indicadores públicos | Visitante e todos os perfis | Desejável |
+
+### Conta e acesso
+
+#### RF-01
+
+**Cadastro de cidadão.** Ator: visitante. Prioridade: essencial.
+
+> Como pessoa adulta que procura serviços gratuitos, quero criar uma conta informando poucos
+> dados, para poder me inscrever em oportunidades.
+
+O cadastro pede apenas `nome`, `email`, `senha` e `dataNascimento`. As regras completas de senha
+são definidas na Fase 2.
+
+- **CA-1:** dado um visitante que informa nome "Maria Souza", e-mail `maria@exemplo.com`, senha
+  `Ponte#2026a` e data de nascimento 1990-05-10, quando envia o cadastro de cidadão, então a API
+  responde 201, o usuário é criado com perfil `CIDADAO`, a resposta não contém a senha e a tela
+  mostra "Conta criada. Entre para continuar."
+- **CA-2:** dado que já existe um usuário com o e-mail `maria@exemplo.com`, quando outro cadastro
+  usa esse e-mail, então a API responde 409 e a tela mostra "Este e-mail já está cadastrado."
+- **CA-3:** dado um cadastro com nome vazio, e-mail `maria@` e senha `1234567` (7 caracteres),
+  quando é enviado, então a API responde 400 indicando os três campos, a tela mostra a mensagem
+  ao lado de cada campo e nenhum usuário é criado.
+- **CA-4:** dado um cadastro público que informa o perfil `ADMIN`, quando é enviado, então a API
+  responde 400 e nenhum usuário é criado.
+
+#### RF-02
+
+**Idade mínima de 18 anos validada no backend.** Ator: visitante. Prioridade: essencial.
+
+> Como responsável pela plataforma, quero que só pessoas com 18 anos ou mais consigam criar
+> conta, para que o serviço não seja usado por menores, como exige o edital.
+
+Vale para **todo** cadastro: de cidadão (RF-01) e de organização (RF-03). A regra é verificada
+pela API; a validação na tela é só uma ajuda. Os critérios CA-1 a CA-5 são testados chamando a
+API diretamente, sem passar pela interface.
+
+- **CA-1:** dada a data atual 2026-12-01 e a data de nascimento 2008-12-01 (a pessoa completa 18
+  anos hoje), quando o cadastro é enviado com os demais dados válidos, então a API responde 201.
+- **CA-2:** dada a data de nascimento 2008-12-02 (a pessoa tem 17 anos e completa 18 amanhã),
+  quando o cadastro é enviado, então a API responde 400 indicando o campo `dataNascimento` com a
+  mensagem "É preciso ter 18 anos ou mais para se cadastrar." e nenhum usuário é criado.
+- **CA-3:** dado um cadastro sem data de nascimento, quando é enviado, então a API responde 400
+  com a mensagem "Informe a data de nascimento." e nenhum usuário é criado.
+- **CA-4:** dada a data de nascimento 2027-01-01 (futura), quando o cadastro é enviado, então a
+  API responde 400 e nenhum usuário é criado.
+- **CA-5:** dado um cadastro de organização cujo responsável nasceu em 2008-12-02, quando é
+  enviado, então a API responde 400 e não são criados nem o usuário nem a organização.
+- **CA-6:** dado o formulário de cadastro na tela com a data de nascimento 2008-12-02, quando a
+  pessoa tenta enviar, então a tela mostra "É preciso ter 18 anos ou mais para se cadastrar."
+
+#### RF-03
+
+**Cadastro de organização.** Ator: visitante. Prioridade: essencial.
+
+> Como responsável por uma organização que oferece serviços gratuitos, quero cadastrar a
+> organização, para divulgar as oportunidades dela depois de verificada.
+
+Em um único passo, o cadastro cria o usuário responsável (mesmos dados de RF-01) e a
+`Organizacao` (`nome`, `descricao`, `cidade`, `uf` e `link` opcional). Toda organização nasce
+`PENDENTE`.
+
+- **CA-1:** dados válidos do responsável e da organização "Coletivo Travessia", com descrição de
+  40 caracteres, cidade "Recife" e UF `PE`, quando o cadastro é enviado, então a API responde
+  201, o usuário tem perfil `ORGANIZACAO`, a organização tem status `PENDENTE` e a tela mostra
+  "Cadastro recebido. Sua organização será analisada antes de poder publicar."
+- **CA-2:** dado um cadastro com descrição da organização de 10 caracteres e UF `XX`, quando é
+  enviado, então a API responde 400 indicando os dois campos e não são criados nem o usuário nem
+  a organização.
+- **CA-3:** dado um cadastro com o link `javascript:alert(1)`, quando é enviado, então a API
+  responde 400 com a mensagem "O link deve começar com http:// ou https://."
+- **CA-4:** dado um e-mail já cadastrado, quando o cadastro é enviado, então a API responde 409 e
+  nenhuma organização é criada.
+
+#### RF-04
+
+**Entrar e sair.** Atores: `CIDADAO`, `ORGANIZACAO`, `ADMIN`. Prioridade: essencial.
+
+> Como pessoa cadastrada, quero entrar com e-mail e senha e sair quando terminar, para que só eu
+> use a minha conta.
+
+O mecanismo de sessão é definido na Fase 2.
+
+- **CA-1:** dado um usuário ativo com e-mail `maria@exemplo.com` e senha `Ponte#2026a`, quando
+  entra com esses dados, então a API responde 200 e a tela mostra o menu do perfil: "Minhas
+  inscrições" para `CIDADAO`, "Minhas oportunidades" para `ORGANIZACAO`, "Administração" para
+  `ADMIN`.
+- **CA-2:** dado o mesmo usuário, quando tenta entrar com a senha `errada123`, então a API
+  responde 401 e a tela mostra "E-mail ou senha inválidos."
+- **CA-3:** dado um e-mail que não está cadastrado, quando alguém tenta entrar com ele, então a
+  API responde 401 com a mesma mensagem de CA-2 (a resposta não revela se o e-mail existe).
+- **CA-4:** dado um usuário desativado pelo `ADMIN` (RF-25), quando tenta entrar com a senha
+  correta, então a API responde 401 e ele não entra.
+- **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então a tela volta à página
+  inicial sem o menu do perfil, e abrir "Minhas inscrições" leva à tela de login.
+
+#### RF-05
+
+**Consultar e editar os próprios dados.** Atores: `CIDADAO`, `ORGANIZACAO`, `ADMIN`. Prioridade:
+essencial.
+
+> Como pessoa cadastrada, quero ver e corrigir meus dados e trocar minha senha, para manter a
+> conta correta e segura.
+
+São editáveis o `nome` e a `senha`. O `email` e a `dataNascimento` não mudam depois do cadastro.
+
+- **CA-1:** dado um usuário que entrou, quando abre "Meus dados", então a API responde 200 com
+  nome, e-mail, data de nascimento e perfil, sem a senha.
+- **CA-2:** dado o nome "Maria Souza", quando a pessoa o altera para "Maria Souza Lima", então a
+  API responde 200 e a tela mostra "Dados atualizados."
+- **CA-3:** dada a senha atual `Ponte#2026a`, quando a pessoa informa a senha atual correta e a
+  nova senha `Travessia#2027`, então a troca é aceita, entrar com a nova senha responde 200 e
+  entrar com a antiga responde 401.
+- **CA-4:** dada uma troca de senha com a senha atual errada, quando é enviada, então a API
+  responde 400 com "Senha atual incorreta." e a senha não muda.
+- **CA-5:** dada uma requisição de edição que tenta alterar `email` ou `dataNascimento`, quando é
+  enviada, então esses dois valores continuam iguais; na tela, os dois campos são somente
+  leitura.
+- **CA-6:** dado um visitante sem login, quando pede os próprios dados, então a API responde 401.
+
+#### RF-06
+
+**Acesso por perfil e por dono do registro.** Atores: todos. Prioridade: essencial.
+
+> Como pessoa que usa a plataforma, quero que cada um só consiga ver e alterar o que é seu, para
+> que meus dados e meus registros fiquem protegidos.
+
+A tabela diz quem pode fazer o quê. "Dona" e "dono" significam que a operação só vale para os
+registros do próprio usuário. O detalhamento técnico é da Fase 2.
+
+| Operação | Visitante | `CIDADAO` | `ORGANIZACAO` | `ADMIN` |
+|---|---|---|---|---|
+| Buscar e ver oportunidades, categorias e indicadores | sim | sim | sim | sim |
+| Cadastrar-se | sim | — | — | — |
+| Ver e editar os próprios dados | não | sim | sim | sim |
+| Criar, editar e remover `Categoria` | não | não | não | sim |
+| Ver e editar o perfil da `Organizacao` | não | não | dona | não |
+| Listar, aprovar e rejeitar `Organizacao` | não | não | não | sim |
+| Criar `Oportunidade` | não | não | aprovada | não |
+| Listar as próprias, editar e remover `Oportunidade` | não | não | dona | só remover (RF-18) |
+| Criar, listar as próprias, editar a mensagem e cancelar `Inscricao` | não | dono | não | não |
+| Listar as inscrições de uma oportunidade e alterar o status | não | não | dona da oportunidade | não |
+| Listar, desativar e reativar `Usuario` | não | não | não | sim |
+
+- **CA-1:** dado um visitante sem login, quando chama uma operação protegida (por exemplo, criar
+  uma inscrição), então a API responde 401 e a tela leva ao login.
+- **CA-2:** dado um `CIDADAO` que entrou, quando tenta criar uma oportunidade, então a API
+  responde 403 e nada é criado.
+- **CA-3:** dada uma `ORGANIZACAO` aprovada, quando tenta criar uma categoria, então a API
+  responde 403 e nada é criado.
+- **CA-4:** dadas as organizações aprovadas A e B, quando A tenta editar ou remover uma
+  oportunidade de B, então a API responde 403 e a oportunidade não muda.
+- **CA-5:** dados os cidadãos Maria e João, quando Maria tenta editar ou cancelar uma inscrição
+  de João, então a API responde 403 e a inscrição não muda.
+- **CA-6:** dado um `CIDADAO` que entrou, quando olha o menu, então não vê "Minhas oportunidades"
+  nem "Administração"; e, quando abre diretamente o endereço de uma página de administração,
+  então a tela mostra "Você não tem permissão para acessar esta página."
+
+### Organizações
+
+#### RF-07
+
+**Consultar e editar o perfil da própria organização.** Ator: `ORGANIZACAO`. Prioridade:
+essencial.
+
+> Como responsável por uma organização, quero ver a situação do meu cadastro e corrigir os dados
+> da organização, para conseguir a aprovação e manter as informações atualizadas.
+
+- **CA-1:** dada uma organização `REJEITADA` com o motivo "Descrição insuficiente para a
+  análise.", quando o responsável abre o perfil da organização, então vê nome, descrição, cidade,
+  UF, link, o status "Rejeitada" e o motivo.
+- **CA-2:** dada uma organização `APROVADA`, quando o responsável altera a descrição para um
+  texto válido, então a API responde 200 e o status continua `APROVADA`.
+- **CA-3:** dada uma organização `REJEITADA`, quando o responsável corrige os dados e salva,
+  então a API responde 200, o status volta para `PENDENTE` e a tela mostra "Dados enviados para
+  nova análise."
+- **CA-4:** dada uma edição com o nome vazio, quando é enviada, então a API responde 400 e nada
+  muda.
+- **CA-5:** dada uma organização `PENDENTE`, quando o responsável envia uma edição que tenta
+  definir o status como `APROVADA`, então o status continua `PENDENTE`.
+
+#### RF-08
+
+**Aprovar ou rejeitar organizações.** Ator: `ADMIN`. Prioridade: essencial.
+
+> Como administrador, quero analisar cada organização antes de ela publicar, para proteger um
+> público vulnerável contra golpes e contra conteúdo fora das regras do edital.
+
+O `ADMIN` pode aprovar ou rejeitar uma organização em qualquer status, inclusive rejeitar uma que
+já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres.
+
+- **CA-1:** dadas duas organizações `PENDENTE` e uma `APROVADA`, quando o `ADMIN` lista as
+  organizações com o filtro de status `PENDENTE`, então recebe exatamente as duas pendentes, com
+  nome, descrição, cidade, UF, link e data de cadastro.
+- **CA-2:** dada uma organização `PENDENTE`, quando o `ADMIN` a aprova, então a API responde 200,
+  o status passa a `APROVADA` e a organização consegue criar oportunidades (RF-11 / CA-1).
+- **CA-3:** dada uma organização `PENDENTE`, quando o `ADMIN` a rejeita sem informar o motivo,
+  então a API responde 400 com "Informe o motivo da rejeição." e o status não muda.
+- **CA-4:** dada uma organização `PENDENTE`, quando o `ADMIN` a rejeita com o motivo "Atuação
+  fora do escopo da plataforma.", então o status passa a `REJEITADA` e o responsável vê esse
+  motivo no perfil (RF-07 / CA-1).
+- **CA-5:** dada uma organização `APROVADA` com uma oportunidade aberta, quando o `ADMIN` a
+  rejeita, então a oportunidade deixa de aparecer na busca pública (RF-15) e o detalhe dela
+  responde 404.
+- **CA-6:** dado um usuário que não é `ADMIN`, quando tenta listar, aprovar ou rejeitar
+  organizações, então a API responde 403.
+- **CA-7:** dado um identificador de organização que não existe, quando o `ADMIN` tenta aprová-la,
+  então a API responde 404.
+
+### Categorias
+
+#### RF-09
+
+**Gerenciar categorias (CRUD 1).** Ator: `ADMIN`. Prioridade: essencial.
+
+> Como administrador, quero criar, listar, editar e remover categorias, para organizar as
+> oportunidades dentro dos temas permitidos.
+
+A lista de categorias é pública, porque alimenta o filtro da busca. Criar, editar e remover são
+exclusivos do `ADMIN`.
+
+- **CA-1 (criar):** dado o `ADMIN`, quando cria a categoria "Educação financeira", então a API
+  responde 201 e a categoria aparece na tabela de categorias e no filtro da busca pública.
+- **CA-2 (criar, duplicada):** dado que existe a categoria "Inclusão digital", quando o `ADMIN`
+  tenta criar "inclusão digital", então a API responde 409 e a tela mostra "Já existe uma
+  categoria com este nome."
+- **CA-3 (criar, inválida):** dado um nome com 2 caracteres ou com 61 caracteres, quando o
+  `ADMIN` tenta criar a categoria, então a API responde 400 e nada é criado.
+- **CA-4 (listar):** dadas as categorias "Orientação jurídica", "Empreendedorismo" e "Inclusão
+  digital", quando qualquer pessoa, mesmo sem login, lista as categorias, então a API responde
+  200 com as três em ordem alfabética.
+- **CA-5 (atualizar):** dada a categoria "Emprego e renda" com uma oportunidade vinculada, quando
+  o `ADMIN` muda o nome para "Trabalho e renda", então a API responde 200 e a oportunidade passa
+  a exibir "Trabalho e renda".
+- **CA-6 (remover):** dada uma categoria sem oportunidades, quando o `ADMIN` confirma a remoção
+  na janela "Remover a categoria 'Educação financeira'?", então a API responde 204 e a categoria
+  some da tabela e do filtro.
+- **CA-7 (remover, em uso):** dada uma categoria com pelo menos uma oportunidade vinculada,
+  quando o `ADMIN` tenta removê-la, então a API responde 409, a tela mostra "Esta categoria tem
+  oportunidades vinculadas e não pode ser removida." e a categoria continua existindo.
+- **CA-8 (remover, desistência):** dada a janela de confirmação aberta, quando o `ADMIN` escolhe
+  "Cancelar", então nenhuma requisição de remoção é feita.
+- **CA-9 (permissão e inexistente):** dado um usuário que não é `ADMIN`, quando tenta criar,
+  editar ou remover uma categoria, então a API responde 403; e, dado um identificador que não
+  existe, quando o `ADMIN` tenta editar ou remover, então a API responde 404.
+
+#### RF-10
+
+**Restrições de tema e de idade do edital.** Atores: `ADMIN`, `ORGANIZACAO`. Prioridade:
+essencial.
+
+> Como responsável pela plataforma, quero que o sistema não tenha conteúdo de saúde, esporte ou
+> religião nem oportunidades para menores de 18 anos, para cumprir o edital.
+
+A moderação é humana: o `ADMIN` rejeita a organização que atua fora das regras (RF-08) e remove
+a oportunidade que foge a elas (RF-18). O sistema avisa quem publica.
+
+- **CA-1:** dado um banco vazio, quando as migrações e os dados iniciais são aplicados, então a
+  lista de categorias contém exatamente: "Documentação e cidadania", "Orientação jurídica",
+  "Qualificação profissional", "Inclusão digital", "Empreendedorismo" e "Emprego e renda".
+- **CA-2:** dada uma `ORGANIZACAO` aprovada, quando abre o formulário de criar ou editar
+  oportunidade, então a tela mostra o aviso "Publique apenas oportunidades gratuitas, para
+  pessoas com 18 anos ou mais. Oportunidades de saúde, esporte ou religião não são aceitas e
+  serão removidas."
+- **CA-3:** dado o `ADMIN`, quando abre o formulário de criar ou editar categoria, então a tela
+  mostra o aviso "Não crie categorias de saúde, esporte ou religião: o edital não permite."
+- **CA-4:** dada a lista fixa de públicos prioritários, quando ela é exibida no formulário e no
+  filtro, então contém apenas os sete valores do [vocabulário](#vocabulário-do-domínio); nenhum
+  se refere a crianças ou adolescentes.
+- **CA-5:** dados os dados de demonstração (RNF-08), quando são conferidos na Fase 7, então
+  nenhuma categoria, organização ou oportunidade trata de saúde, esporte ou religião nem se
+  dirige a menores de 18 anos.
+
+### Oportunidades
+
+#### RF-11
+
+**Criar oportunidade (CRUD 2).** Ator: `ORGANIZACAO` com status `APROVADA`. Prioridade:
+essencial.
+
+> Como organização aprovada, quero publicar uma oportunidade gratuita, para que as pessoas que
+> precisam dela a encontrem.
+
+A oportunidade pertence sempre à organização do usuário que a criou.
+
+- **CA-1:** dada uma organização `APROVADA`, quando cria a oportunidade com título "Curso
+  gratuito de informática básica", descrição de 60 caracteres, categoria "Inclusão digital",
+  público prioritário `PESSOAS_50_MAIS`, modalidade `PRESENCIAL`, cidade "Recife", UF `PE`, prazo
+  2026-12-31, 30 vagas e sem link, então a API responde 201 e a oportunidade aparece em "Minhas
+  oportunidades" (RF-12) e na busca pública (RF-15).
+- **CA-2:** dada uma organização `PENDENTE` ou `REJEITADA`, quando tenta criar uma oportunidade,
+  então a API responde 403 e a tela mostra "Sua organização ainda não foi aprovada para
+  publicar."
+- **CA-3:** dado o prazo 2026-11-30 (ontem), quando a oportunidade é enviada, então a API
+  responde 400 com "O prazo deve ser hoje ou uma data futura."
+- **CA-4:** dados, um de cada vez, título com 4 caracteres, 0 vagas, uma categoria que não
+  existe, o público prioritário `CRIANCAS` e a UF `XX`, quando a oportunidade é enviada, então a
+  API responde 400 indicando o campo inválido e nada é criado.
+- **CA-5:** dado o link `javascript:alert(1)`, quando a oportunidade é enviada, então a API
+  responde 400; dado o link `https://exemplo.org/curso`, então a oportunidade é criada.
+- **CA-6:** dadas as organizações aprovadas A e B, quando A envia a criação informando o
+  identificador de B como dona, então a oportunidade criada pertence a A.
+
+#### RF-12
+
+**Listar as próprias oportunidades (CRUD 2).** Ator: `ORGANIZACAO`. Prioridade: essencial.
+
+> Como organização, quero ver tudo o que publiquei, para acompanhar e manter minhas
+> oportunidades.
+
+- **CA-1:** dada a organização A com duas oportunidades (uma com prazo 2026-12-31 e outra com
+  prazo 2026-11-30) e a organização B com uma, quando A abre "Minhas oportunidades", então vê
+  exatamente as duas dela, com título, categoria, prazo, vagas e a situação "Aberta" e
+  "Encerrada", respectivamente.
+- **CA-2:** dada uma organização sem oportunidades, quando abre "Minhas oportunidades", então a
+  tela mostra "Você ainda não publicou oportunidades."
+- **CA-3:** dada uma oportunidade removida (RF-14 ou RF-18), quando a organização abre "Minhas
+  oportunidades", então ela não aparece.
+- **CA-4:** dado um `CIDADAO`, quando pede a lista de oportunidades próprias, então a API
+  responde 403.
+
+#### RF-13
+
+**Editar oportunidade (CRUD 2).** Ator: `ORGANIZACAO` aprovada, dona do registro. Prioridade:
+essencial.
+
+> Como organização, quero corrigir uma oportunidade publicada, para que a informação esteja
+> sempre certa.
+
+Valem as mesmas validações de RF-11.
+
+- **CA-1:** dada uma oportunidade própria com 30 vagas e prazo 2026-12-31, quando a organização
+  muda para 40 vagas e prazo 2027-01-15, então a API responde 200 e a busca pública mostra os
+  novos valores.
+- **CA-2:** dada uma oportunidade de outra organização, quando a organização tenta editá-la,
+  então a API responde 403 e nada muda.
+- **CA-3:** dada uma edição com 0 vagas ou com o prazo 2026-11-30, quando é enviada, então a API
+  responde 400 e nada muda.
+- **CA-4:** dada uma oportunidade com 3 inscrições `ACEITA`, quando a organização tenta reduzir
+  as vagas para 2, então a API responde 409 com "O número de vagas não pode ser menor que o de
+  inscrições aceitas." e nada muda.
+- **CA-5:** dada uma oportunidade removida ou um identificador que não existe, quando a
+  organização tenta editar, então a API responde 404.
+- **CA-6:** dada uma organização que foi rejeitada depois de publicar, quando tenta editar uma
+  oportunidade própria, então a API responde 403.
+
+#### RF-14
+
+**Remover oportunidade (CRUD 2).** Ator: `ORGANIZACAO`, dona do registro. Prioridade: essencial.
+
+> Como organização, quero retirar uma oportunidade que não vou mais oferecer, para não gerar
+> expectativa em quem procura.
+
+A remoção sempre é permitida, mesmo com inscrições. As pessoas inscritas não perdem o registro:
+a inscrição continua na lista delas, marcada como indisponível.
+
+- **CA-1:** dada uma oportunidade própria sem inscrições, quando a organização confirma a
+  remoção na janela "Remover a oportunidade 'Curso gratuito de informática básica'?", então a
+  API responde 204, a oportunidade some de "Minhas oportunidades" e da busca pública, e o
+  detalhe dela responde 404.
+- **CA-2:** dada uma oportunidade própria com duas inscrições, quando a organização a remove,
+  então a API responde 204 e cada pessoa inscrita vê a inscrição em "Minhas inscrições" com o
+  aviso "Oportunidade indisponível" (RF-20 / CA-3).
+- **CA-3:** dada uma oportunidade de outra organização, quando a organização tenta removê-la,
+  então a API responde 403 e a oportunidade continua disponível.
+- **CA-4:** dada a janela de confirmação aberta, quando a organização escolhe "Cancelar", então
+  nenhuma requisição de remoção é feita.
+- **CA-5:** dada uma oportunidade já removida, quando a organização tenta removê-la de novo,
+  então a API responde 404.
+
+#### RF-15
+
+**Busca pública com filtros.** Atores: visitante e todos os perfis. Prioridade: essencial.
+
+> Como pessoa que procura um serviço gratuito, quero buscar oportunidades por cidade, categoria e
+> público prioritário, sem precisar de conta, para achar rápido o que serve para mim.
+
+A busca mostra apenas oportunidades **disponíveis e abertas** (ver
+[vocabulário](#vocabulário-do-domínio)), da que tem o prazo mais próximo para a que tem o prazo
+mais distante. Os três filtros são opcionais e se combinam. O filtro de cidade compara o nome
+inteiro, sem diferenciar maiúsculas, minúsculas nem acentos.
+
+Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
+
+| | Título | Categoria | Público | Cidade/UF | Prazo |
+|---|---|---|---|---|---|
+| O1 | Mutirão de emissão de documentos | Documentação e cidadania | `GERAL` | São Paulo/SP | 2026-12-10 |
+| O2 | Oficina de empreendedorismo para mulheres | Empreendedorismo | `MULHERES` | Recife/PE | 2026-12-20 |
+| O3 | Curso gratuito de informática básica | Inclusão digital | `PESSOAS_50_MAIS` | Recife/PE | 2026-12-15 |
+| O4 | Oficina de currículo | Emprego e renda | `DESEMPREGADOS` | Recife/PE | 2026-11-30 (encerrada) |
+| O5 | Plantão de orientação jurídica | Orientação jurídica | `GERAL` | Recife/PE | 2026-12-18 (organização `REJEITADA`) |
+
+- **CA-1:** dado um visitante sem login, quando abre a busca sem filtros, então a API responde
+  200 com O1, O3 e O2, nessa ordem; O4 e O5 não aparecem.
+- **CA-2:** dado o filtro de cidade "recife", quando a busca é feita, então o resultado é O3 e
+  O2.
+- **CA-3:** dado o filtro de cidade "sao paulo" (sem acento), quando a busca é feita, então o
+  resultado é O1.
+- **CA-4:** dados os filtros cidade "Recife", categoria "Empreendedorismo" e público prioritário
+  `MULHERES`, quando a busca é feita, então o resultado é apenas O2.
+- **CA-5:** dado o filtro de cidade "Manaus", quando a busca é feita, então a API responde 200
+  com lista vazia e a tela mostra "Nenhuma oportunidade encontrada. Tente mudar os filtros."
+- **CA-6:** dado o resultado de CA-1, quando a tela é exibida, então cada oportunidade aparece em
+  um cartão com título, nome da organização, categoria, público prioritário, modalidade, cidade e
+  UF, prazo e vagas.
+- **CA-7:** dado o filtro de público prioritário com o valor `XYZ`, quando a busca é feita, então
+  a API responde 400.
+
+#### RF-16
+
+**Detalhe da oportunidade.** Atores: visitante e todos os perfis. Prioridade: essencial.
+
+> Como pessoa interessada, quero ver todas as informações de uma oportunidade e de quem a
+> oferece, para decidir se me inscrevo.
+
+- **CA-1:** dado um visitante sem login, quando abre o detalhe de O2, então vê todos os dados do
+  cartão, a descrição completa, o link (se houver, abrindo em nova aba) e o nome e a descrição
+  da organização; o botão "Inscrever-se" leva à tela de login.
+- **CA-2:** dado um `CIDADAO` que entrou e ainda não se inscreveu em O2, quando abre o detalhe,
+  então o botão "Inscrever-se" abre o formulário de inscrição (RF-19).
+- **CA-3:** dado um `CIDADAO` já inscrito em O2, quando abre o detalhe, então vê "Você já está
+  inscrito nesta oportunidade." no lugar do botão.
+- **CA-4:** dada a oportunidade encerrada O4, quando qualquer pessoa abre o detalhe, então vê
+  "Inscrições encerradas" e não há botão "Inscrever-se".
+- **CA-5:** dada uma oportunidade removida, a oportunidade O5 ou um identificador que não existe,
+  quando alguém abre o detalhe, então a API responde 404 e a tela mostra "Oportunidade não
+  encontrada."
+
+#### RF-17
+
+**Destaque para oportunidades voltadas a mulheres.** Atores: visitante e todos os perfis.
+Prioridade: essencial.
+
+> Como mulher que procura qualificação, apoio para empreender ou orientação sobre direitos, quero
+> encontrar com facilidade as oportunidades voltadas a mulheres, para não ter de procurar uma a
+> uma.
+
+Este requisito é o que liga o sistema à ODS 5 ([`01-visao.md`](01-visao.md#ods-e-metas)). O
+filtro em si é o de público prioritário de RF-15.
+
+- **CA-1:** dadas O1 e O2, quando aparecem na busca e no detalhe, então O2 exibe o selo com o
+  texto "Para mulheres" e O1 não exibe.
+- **CA-2:** dado um visitante na página inicial, quando escolhe o atalho "Oportunidades para
+  mulheres", então é levado à busca com o filtro de público prioritário `MULHERES` aplicado e o
+  resultado é apenas O2.
+- **CA-3:** dado o selo de CA-1, quando é lido por um leitor de tela ou visto sem cores, então a
+  informação continua disponível como texto (RNF-02).
+
+#### RF-18
+
+**Remover oportunidade que foge às regras.** Ator: `ADMIN`. Prioridade: essencial.
+
+> Como administrador, quero remover uma oportunidade que trate de saúde, esporte ou religião, que
+> se dirija a menores ou que não seja gratuita, para manter a plataforma dentro das regras.
+
+O `ADMIN` remove, mas não cria nem edita oportunidades. O efeito é o mesmo de RF-14.
+
+- **CA-1:** dado o `ADMIN` no detalhe de O3, quando escolhe "Remover oportunidade" e confirma na
+  janela, então a API responde 204, O3 some da busca pública e de "Minhas oportunidades" da
+  organização dona, e as inscrições existentes passam a mostrar "Oportunidade indisponível".
+- **CA-2:** dado um `CIDADAO` ou uma `ORGANIZACAO` que não é a dona, quando abre o detalhe de O3,
+  então não vê "Remover oportunidade"; e, quando tenta remover pela API, então recebe 403.
+
+### Inscrições
+
+#### RF-19
+
+**Inscrever-se em oportunidade (CRUD 3).** Ator: `CIDADAO`. Prioridade: essencial.
+
+> Como pessoa interessada em uma oportunidade, quero me inscrever em poucos passos, para garantir
+> meu lugar na análise da organização.
+
+A inscrição nasce `PENDENTE`. Cada pessoa tem no máximo uma inscrição por oportunidade. A
+mensagem é opcional.
+
+- **CA-1:** dada a cidadã Maria e a oportunidade aberta O3, quando ela se inscreve com a mensagem
+  "Tenho interesse no turno da manhã.", então a API responde 201, a inscrição tem status
+  `PENDENTE` e a tela mostra "Inscrição enviada."
+- **CA-2:** dada Maria já inscrita em O3, quando tenta se inscrever de novo, então a API responde
+  409 e a tela mostra "Você já está inscrito nesta oportunidade."
+- **CA-3:** dada uma mensagem de 501 caracteres, quando a inscrição é enviada, então a API
+  responde 400 com "A mensagem pode ter no máximo 500 caracteres."; dada uma inscrição sem
+  mensagem, então a API responde 201.
+- **CA-4:** dada a oportunidade encerrada O4, quando Maria tenta se inscrever, então a API
+  responde 409 com "As inscrições desta oportunidade estão encerradas."
+- **CA-5:** dada uma oportunidade removida, a oportunidade O5 ou um identificador que não existe,
+  quando Maria tenta se inscrever, então a API responde 404.
+- **CA-6:** dado um usuário `ORGANIZACAO` ou `ADMIN`, quando tenta se inscrever, então a API
+  responde 403; dado um visitante sem login, então a API responde 401.
+- **CA-7:** dado o formulário de inscrição, quando é exibido, então mostra junto ao campo de
+  mensagem o aviso "Não inclua dados sensíveis, como números de documentos, renda ou endereço
+  completo."
+
+#### RF-20
+
+**Listar as próprias inscrições (CRUD 3).** Ator: `CIDADAO`. Prioridade: essencial.
+
+> Como pessoa inscrita, quero acompanhar minhas inscrições e a resposta de cada organização, para
+> saber o que fazer em seguida.
+
+- **CA-1:** dadas duas inscrições de Maria e uma de João, quando Maria abre "Minhas inscrições",
+  então vê exatamente as duas dela, cada uma com título da oportunidade, nome da organização,
+  data da inscrição, status e mensagem.
+- **CA-2:** dada uma pessoa sem inscrições, quando abre "Minhas inscrições", então a tela mostra
+  "Você ainda não se inscreveu em nenhuma oportunidade." e um atalho para a busca.
+- **CA-3:** dada uma inscrição de Maria em uma oportunidade que foi removida ou cuja organização
+  deixou de estar aprovada, quando Maria abre "Minhas inscrições", então a inscrição aparece com
+  o aviso "Oportunidade indisponível" e sem a ação de editar a mensagem.
+- **CA-4:** dada uma inscrição de Maria que a organização mudou para `ACEITA` (RF-24), quando
+  Maria abre "Minhas inscrições", então o status exibido é "Aceita".
+
+#### RF-21
+
+**Editar a mensagem da inscrição (CRUD 3).** Ator: `CIDADAO`, dono da inscrição. Prioridade:
+essencial.
+
+> Como pessoa inscrita, quero corrigir a mensagem que enviei, para explicar melhor o meu
+> interesse antes de a organização responder.
+
+- **CA-1:** dada uma inscrição `PENDENTE` de Maria em uma oportunidade disponível, quando ela
+  troca a mensagem para "Posso participar à tarde.", então a API responde 200 e a organização vê
+  a nova mensagem (RF-23).
+- **CA-2:** dada uma inscrição `ACEITA` ou `RECUSADA`, quando Maria tenta editar a mensagem,
+  então a API responde 409 com "A mensagem só pode ser alterada enquanto a inscrição está
+  pendente."
+- **CA-3:** dada uma mensagem de 501 caracteres, quando a edição é enviada, então a API responde
+  400 e a mensagem anterior permanece.
+- **CA-4:** dada uma inscrição `PENDENTE` em uma oportunidade indisponível, quando Maria tenta
+  editar a mensagem, então a API responde 409 com "Esta oportunidade não está mais disponível."
+- **CA-5:** dada uma inscrição de João, quando Maria tenta editá-la, então a API responde 403.
+
+#### RF-22
+
+**Cancelar inscrição (CRUD 3).** Ator: `CIDADAO`, dono da inscrição. Prioridade: essencial.
+
+> Como pessoa inscrita, quero cancelar uma inscrição quando eu desistir, para liberar a vaga e
+> não deixar meus dados com a organização sem necessidade.
+
+Cancelar **remove** a inscrição: ela deixa de existir para a pessoa e para a organização. É
+permitido em qualquer status e mesmo com a oportunidade indisponível. A razão está no
+[ADR-005](decisoes/ADR-005-cancelar-inscricao-remove-registro.md).
+
+- **CA-1:** dada uma inscrição `PENDENTE` de Maria em O3, quando ela confirma na janela "Cancelar
+  a inscrição em 'Curso gratuito de informática básica'?", então a API responde 204, a inscrição
+  some de "Minhas inscrições" e deixa de aparecer para a organização (RF-23).
+- **CA-2:** dada a inscrição cancelada em CA-1 e O3 ainda aberta, quando Maria se inscreve de
+  novo, então a API responde 201.
+- **CA-3:** dada uma oportunidade com 1 vaga e a inscrição `ACEITA` de Maria, quando Maria
+  cancela, então a organização consegue aceitar a inscrição de João (RF-24 / CA-1).
+- **CA-4:** dada uma inscrição de João, quando Maria tenta cancelá-la, então a API responde 403 e
+  a inscrição continua existindo.
+- **CA-5:** dado um identificador de inscrição que não existe, quando Maria tenta cancelar, então
+  a API responde 404.
+- **CA-6:** dada a janela de confirmação aberta, quando Maria escolhe "Voltar", então nenhuma
+  requisição de cancelamento é feita.
+
+#### RF-23
+
+**Listar as inscrições de uma oportunidade (CRUD 3).** Ator: `ORGANIZACAO`, dona da
+oportunidade. Prioridade: essencial.
+
+> Como organização, quero ver quem se inscreveu em cada oportunidade, para entrar em contato e
+> responder.
+
+A organização vê de cada pessoa inscrita somente o nome, o e-mail, a mensagem, a data da
+inscrição e o status (RNF-04).
+
+- **CA-1:** dada a oportunidade O3 com as inscrições de Maria e de João, quando a organização
+  dona abre as inscrições de O3, então vê as duas, com nome, e-mail, mensagem, data e status; a
+  resposta da API não contém data de nascimento nem senha.
+- **CA-2:** dada uma oportunidade de outra organização, quando a organização tenta listar as
+  inscrições dela, então a API responde 403.
+- **CA-3:** dada uma oportunidade própria sem inscrições, quando a organização abre as
+  inscrições, então a tela mostra "Ainda não há inscrições nesta oportunidade."
+
+#### RF-24
+
+**Alterar o status de uma inscrição (CRUD 3).** Ator: `ORGANIZACAO`, dona da oportunidade.
+Prioridade: essencial.
+
+> Como organização, quero aceitar ou recusar cada inscrição, para que a pessoa saiba se foi
+> atendida.
+
+A organização pode definir `ACEITA` ou `RECUSADA`, e pode trocar uma pela outra para corrigir um
+engano. Não pode voltar a inscrição para `PENDENTE`. O número de inscrições `ACEITA` nunca passa
+do número de `vagas`.
+
+- **CA-1:** dada uma inscrição `PENDENTE` em uma oportunidade própria com vaga livre, quando a
+  organização a aceita, então a API responde 200, o status passa a `ACEITA` e a pessoa vê
+  "Aceita" em "Minhas inscrições".
+- **CA-2:** dada uma inscrição `PENDENTE`, quando a organização a recusa, então a API responde
+  200 e o status passa a `RECUSADA`.
+- **CA-3:** dada uma oportunidade com 1 vaga e uma inscrição já `ACEITA`, quando a organização
+  tenta aceitar outra, então a API responde 409, a tela mostra "Todas as vagas desta oportunidade
+  já foram preenchidas." e a segunda inscrição continua `PENDENTE`.
+- **CA-4:** dada a situação de CA-3, quando a organização muda a primeira inscrição para
+  `RECUSADA` e depois aceita a segunda, então as duas alterações respondem 200.
+- **CA-5:** dado o status `PENDENTE` ou o valor `XYZ`, quando a organização tenta defini-lo,
+  então a API responde 400 e o status não muda.
+- **CA-6:** dada uma inscrição em oportunidade de outra organização, quando a organização tenta
+  alterar o status, então a API responde 403.
+
+### Administração e indicadores
+
+#### RF-25
+
+**Listar, desativar e reativar usuários.** Ator: `ADMIN`. Prioridade: essencial.
+
+> Como administrador, quero ver os usuários e desativar quem usa a plataforma de forma indevida,
+> para proteger as outras pessoas.
+
+Desativar impede o login, mas não apaga dados. Para tirar do ar as oportunidades de uma
+organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desativação.
+
+- **CA-1:** dado o `ADMIN`, quando lista os usuários, então a API responde 200 com nome, e-mail,
+  perfil e situação (ativo ou inativo) de cada um, sem senha e sem data de nascimento.
+- **CA-2:** dada a usuária ativa Maria, quando o `ADMIN` a desativa, então a situação passa a
+  inativo e a tentativa de login de Maria com a senha correta responde 401 (RF-04 / CA-4).
+- **CA-3:** dada a usuária inativa Maria, quando o `ADMIN` a reativa, então o login dela com a
+  senha correta responde 200.
+- **CA-4:** dado o `ADMIN`, quando tenta desativar a própria conta, então a API responde 409 com
+  "Você não pode desativar a própria conta."
+- **CA-5:** dado um usuário que não é `ADMIN`, quando tenta listar, desativar ou reativar
+  usuários, então a API responde 403.
+
+#### RF-26
+
+**Indicadores públicos.** Atores: visitante e todos os perfis. Prioridade: desejável.
+
+> Como pessoa que avalia o projeto, quero ver quantas oportunidades existem por categoria e por
+> público prioritário, para entender o alcance da plataforma.
+
+A contagem considera as mesmas oportunidades da busca pública: disponíveis e abertas.
+
+- **CA-1:** dadas as oportunidades O1 a O5 de RF-15, quando um visitante sem login abre a página
+  de indicadores, então a contagem por categoria é "Documentação e cidadania" 1,
+  "Empreendedorismo" 1, "Inclusão digital" 1, e 0 para "Emprego e renda", "Orientação jurídica" e
+  "Qualificação profissional"; e a contagem por público prioritário é `GERAL` 1, `MULHERES` 1,
+  `PESSOAS_50_MAIS` 1 e 0 para os demais.
+- **CA-2:** dado um banco sem oportunidades, quando a página é aberta, então todas as contagens
+  são 0 e a tela mostra "Ainda não há oportunidades publicadas."
+
+## Requisitos não funcionais
+
+| ID | Requisito | Como se verifica |
+|---|---|---|
+| [RNF-01](#rnf-01) | Responsividade | Capturas de tela em 360, 768 e 1280 px (Fase 6) |
+| [RNF-02](#rnf-02) | Acessibilidade básica | Testes de componente e conferência manual (Fase 6) |
+| [RNF-03](#rnf-03) | Linguagem simples e mensagens de erro úteis | Testes de componente e de API |
+| [RNF-04](#rnf-04) | Privacidade e coleta mínima de dados | Testes de API; detalhamento na Fase 2 |
+| [RNF-05](#rnf-05) | Segurança | `RS-xx` da Fase 2 |
+| [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
+| [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
+| [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
+
+### RNF-01
+
+**Responsividade.** O site é construído primeiro para celular e funciona em 360, 768 e 1280 px
+de largura.
+
+- Em cada uma das três larguras, nenhuma página tem rolagem horizontal.
+- Em 360 px, todas as operações dos três CRUDs são possíveis: o menu vira um menu recolhível e
+  as tabelas viram cartões ou rolam dentro do próprio contêiner.
+- Botões e links de ação têm área de toque de pelo menos 44 por 44 px.
+
+### RNF-02
+
+**Acessibilidade básica.**
+
+- Todo campo de formulário tem rótulo associado; toda mensagem de erro aparece como texto ligado
+  ao campo, nunca só por cor.
+- Tudo é operável por teclado, com foco visível; as janelas de confirmação prendem o foco e
+  fecham com `Esc`.
+- Texto e fundo têm contraste mínimo de 4,5:1.
+- As páginas usam marcação semântica (cabeçalho, navegação, conteúdo principal, rodapé) e uma
+  hierarquia de títulos coerente.
+
+### RNF-03
+
+**Linguagem simples e mensagens de erro úteis.** A interface é em português do Brasil, com frases
+curtas e sem jargão técnico. Toda mensagem de erro diz o que aconteceu e o que a pessoa pode
+fazer. A API devolve mensagens em português e nunca expõe detalhes internos (rastro de erro,
+nomes de tabelas).
+
+### RNF-04
+
+**Privacidade e coleta mínima de dados.**
+
+- Os únicos dados pessoais coletados são `nome`, `email`, `senha` e `dataNascimento`. A data de
+  nascimento existe só para validar a idade mínima (RF-02).
+- O sistema **não** coleta raça, gênero, deficiência, orientação sexual, renda, documentos,
+  endereço nem telefone. Nenhum formulário tem campo para isso.
+- A organização vê das pessoas inscritas apenas nome, e-mail, mensagem, data e status (RF-23). O
+  `ADMIN` não vê a data de nascimento na lista de usuários (RF-25).
+- Nenhuma página pública mostra dados de pessoas: os indicadores (RF-26) são contagens de
+  oportunidades.
+- O campo de mensagem da inscrição tem limite de 500 caracteres e aviso para não incluir dados
+  sensíveis (RF-19 / CA-7).
+
+O tratamento desses dados (armazenamento, registros de log, retenção) é detalhado na Fase 2.
+
+### RNF-05
+
+**Segurança.** Em nível de produto: toda operação que não é pública exige login; cada perfil faz
+apenas o que a tabela de RF-06 permite; a senha nunca é guardada nem devolvida em texto legível.
+O modelo de ameaças e os requisitos numerados `RS-xx`, com a forma de verificação de cada um,
+são escritos na Fase 2 em `03-seguranca.md` e passam a valer como critérios de aceitação.
+
+### RNF-06
+
+**Tecnologias exigidas pelo edital.**
+
+- **Banco:** MySQL, com as cinco entidades do [vocabulário](#vocabulário-do-domínio) em tabelas
+  relacionadas por chave estrangeira.
+- **Backend:** API em Java, que atende a todos os requisitos funcionais deste documento.
+- **Frontend:** ReactJS componentizado. Barra de navegação, rodapé, cartão, campos de formulário,
+  botão, tabela e janela de confirmação são componentes reutilizados em mais de uma página;
+  nenhuma página concentra tudo em um único componente.
+
+As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) e serão fixadas em
+`05-arquitetura.md` (Fase 4).
+
+### RNF-07
+
+**Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
+automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
+na Fase 7. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+de cobertura definidos na tabela de stack do [`CLAUDE.md`](../CLAUDE.md).
+
+### RNF-08
+
+**Dados de demonstração.** O avaliador consegue percorrer os três CRUDs sem cadastrar nada: o
+sistema acompanha dados fictícios com ao menos um usuário de cada perfil (`CIDADAO`,
+`ORGANIZACAO` aprovada e `ADMIN`), as seis categorias iniciais, organizações nos três status e
+oportunidades em mais de uma cidade, incluindo voltadas a mulheres. Nenhum dado é de pessoa real
+e todos respeitam RF-10. A forma segura de criar a conta `ADMIN` é definida na Fase 2.
+
+## Fora do escopo
+
+A lista do que não faz parte da entrega está em
+[`01-visao.md`](01-visao.md#fora-de-escopo).
+
+## Perguntas em aberto
+
+Pontos em que a proposta aprovada não é explícita. O texto acima adota a opção da coluna "Adotado
+neste documento" até o usuário decidir.
+
+| # | Pergunta | Adotado neste documento | Requisitos afetados |
+|---|---|---|---|
+| P-1 | Quais são os valores de público prioritário, e uma oportunidade pode ter mais de um? | Lista fixa de sete valores, tirada do texto da proposta; um valor por oportunidade | RF-10, RF-11, RF-15, RF-26 |
+| P-2 | A moderação de oportunidades é antes ou depois da publicação? | Depois: a organização aprovada publica direto e o `ADMIN` remove o que foge às regras | RF-18 |
+| P-3 | A pessoa pode excluir definitivamente a própria conta? | Não nesta entrega; o `ADMIN` desativa | RF-05, RF-25 |
+| P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 |
+| P-5 | Como o número de `vagas` limita as inscrições? | A inscrição é sempre aceita enquanto o prazo estiver aberto; o limite vale para as inscrições `ACEITA` | RF-13, RF-19, RF-24 |
+| P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20 |
+| P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não; o `ADMIN` pode rejeitá-la a qualquer momento. A Fase 2 avalia o risco | RF-07, RF-08 |
+| P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 |

@@ -1,25 +1,151 @@
 # 01 — Visão do produto
 
-> **Situação:** esqueleto. Este documento é escrito na Fase 1 pelo `product-analyst`
-> (`/planejar 1`), depois de o usuário confirmar a proposta da seção 1 de
-> [`PROMPT_CLAUDE_CODE.md`](../PROMPT_CLAUDE_CODE.md).
+Este documento diz qual problema o Ponte resolve, para quem, com qual solução, a quais metas dos
+Objetivos de Desenvolvimento Sustentável (ODS) ele se alinha e o que fica de fora. Ele também
+guarda o checklist do edital, com a evidência de cada item. É a base dos requisitos em
+[`02-requisitos.md`](02-requisitos.md). "Ponte" é um nome provisório.
 
-Vai conter: problema, solução, ODS e metas citadas (conferidas na fonte oficial da ONU),
-público-alvo, impacto esperado e o que fica fora de escopo.
+## Problema
+
+Adultos em situação de vulnerabilidade (baixa renda, desemprego, moradia em periferia, migração,
+50 anos ou mais) não sabem onde encontrar os serviços e as oportunidades gratuitas a que têm
+direito: emissão de documentos, orientação jurídica, qualificação profissional, inclusão digital
+e apoio para empreender. A informação está espalhada em redes sociais, sites e boca a boca.
+
+Do outro lado, organizações da sociedade civil, coletivos e órgãos públicos que oferecem esses
+serviços não alcançam quem mais precisa deles.
+
+**Natureza destas afirmações.** O problema está descrito de forma qualitativa, como foi aprovado
+na proposta. São hipóteses a validar, não medições: este documento não traz estatísticas, porque
+as páginas do IBGE consultadas para isso não puderam ser abertas na Fase 1 (o servidor recusou o
+acesso). Nenhum número entra aqui sem fonte oficial conferida.
+
+| Hipótese | Situação |
+|---|---|
+| H1. A informação sobre serviços gratuitos está dispersa e é difícil de encontrar | a validar |
+| H2. Organizações pequenas têm pouco alcance junto ao público que atendem | a validar |
+| H3. Reunir as oportunidades em um só lugar, com busca simples, aumenta o acesso | a validar |
+
+## Solução
+
+Um site responsivo com um **catálogo único de oportunidades gratuitas**, publicadas por
+**organizações verificadas**. A pessoa busca por cidade, categoria e público prioritário e se
+inscreve em poucos passos.
+
+- A busca e o detalhe das oportunidades são públicos: não é preciso ter conta para consultar.
+- Para se inscrever, a pessoa cria uma conta com poucos dados e precisa ter 18 anos ou mais.
+- Toda organização passa por aprovação de um administrador antes de publicar. O público é
+  vulnerável, e essa verificação é uma proteção contra golpes.
+- "Público prioritário" é uma característica da oportunidade (por exemplo, "para mulheres"),
+  nunca um dado coletado da pessoa.
+
+A palavra "mapa", usada na proposta, tem sentido figurado: o sistema é uma lista pesquisável,
+sem cartografia nem geolocalização (ver [Fora de escopo](#fora-de-escopo) e
+[ADR-004](decisoes/ADR-004-catalogo-sem-mapa-geografico.md)).
+
+## ODS e metas
+
+O edital exige alinhamento a pelo menos uma das ODS 4, 5, 8 ou 10. O Ponte tem a **ODS 10 como
+principal** e a **ODS 5 como secundária**.
+
+O texto das metas abaixo é o da tradução oficial publicada pela ONU Brasil, conferido em
+2026-12-01 nas páginas indicadas. A versão em inglês, do Departamento de Assuntos Econômicos e
+Sociais da ONU, foi consultada no mesmo dia para confirmar a numeração e o sentido.
+
+### ODS 10 — Redução das desigualdades (principal)
+
+Objetivo: "Reduzir a desigualdade dentro dos países e entre eles".
+Fontes: <https://brasil.un.org/pt-br/sdgs/10> e <https://sdgs.un.org/goals/goal10>.
+
+| Meta | Texto oficial | Como o Ponte contribui | Requisitos |
+|---|---|---|---|
+| **10.2** | "Até 2030, empoderar e promover a inclusão social, econômica e política de todos, independentemente da idade, gênero, deficiência, raça, etnia, origem, religião, condição econômica ou outra" | Contribuição direta: reúne em um só lugar oportunidades gratuitas de documentação, orientação jurídica, qualificação, inclusão digital, empreendedorismo e emprego e renda, com busca por público prioritário | RF-15, RF-16, RF-19 |
+| **10.3** | "Garantir a igualdade de oportunidades e reduzir as desigualdades de resultados, inclusive por meio da eliminação de leis, políticas e práticas discriminatórias e da promoção de legislação, políticas e ações adequadas a este respeito" | Contribuição direta na parte de "ações adequadas": dá a organizações pequenas o mesmo espaço de divulgação das grandes e torna pública a contagem de oportunidades por categoria e por público | RF-11, RF-15, RF-26 |
+
+A meta 10.2 cita religião como um dos critérios de não discriminação. Isso é o texto da ONU: o
+sistema não tem categoria nem oportunidade de tema religioso (RF-10).
+
+### ODS 5 — Igualdade de gênero (secundária)
+
+Objetivo: "Alcançar a igualdade de gênero e empoderar todas as mulheres e meninas".
+Fontes: <https://brasil.un.org/pt-br/sdgs/5> e <https://sdgs.un.org/goals/goal5>.
+
+| Meta | Texto oficial | Como o Ponte contribui | Requisitos |
+|---|---|---|---|
+| **5.b** | "Aumentar o uso de tecnologias de base, em particular as tecnologias de informação e comunicação, para promover o empoderamento das mulheres" | Contribuição direta: filtro e destaque para oportunidades voltadas a mulheres (qualificação, empreendedorismo, orientação sobre direitos) | RF-15, RF-17 |
+| **5.a** | "Realizar reformas para dar às mulheres direitos iguais aos recursos econômicos, bem como o acesso a propriedade e controle sobre a terra e outras formas de propriedade, serviços financeiros, herança e os recursos naturais, de acordo com as leis nacionais" | Contribuição indireta: o sistema não faz reforma legal; ele dá visibilidade a oportunidades de empreendedorismo e de emprego e renda voltadas a mulheres | RF-17, RF-26 |
+
+O objetivo 5 fala em "mulheres e meninas". O Ponte atende apenas mulheres adultas: o cadastro
+exige 18 anos ou mais (RF-02) e nenhuma oportunidade é voltada a menores.
+
+## Público-alvo
+
+| Público | Quem é | O que faz no sistema | Perfil |
+|---|---|---|---|
+| Pessoas atendidas | Pessoas com 18 anos ou mais em situação de vulnerabilidade social ou econômica | Buscam oportunidades e se inscrevem | `CIDADAO` |
+| Organizações | Organizações da sociedade civil, coletivos e órgãos públicos que oferecem serviços gratuitos | Publicam oportunidades e respondem às inscrições | `ORGANIZACAO` |
+| Administração | Equipe responsável pela plataforma | Verifica organizações, mantém as categorias e remove o que foge às regras | `ADMIN` |
+
+Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades e os
+indicadores.
+
+## Impacto esperado
+
+- **Mais pessoas acessando serviços que já existem e são gratuitos**, porque a informação passa a
+  estar em um só lugar, com busca por cidade, categoria e público prioritário.
+- **Mais alcance para organizações pequenas**, que publicam sem custo e sem depender de alcance
+  em rede social.
+- **Mais segurança para um público vulnerável**, porque só organizações aprovadas publicam.
+- **Transparência**: uma página pública mostra quantas oportunidades existem por categoria e por
+  público prioritário (RF-26), incluindo as voltadas a mulheres.
+
+O impacto é uma expectativa, não um resultado medido. Na entrega, o que se demonstra é o sistema
+funcionando com dados de demonstração e a página de indicadores.
+
+## Fora de escopo
+
+**Por exigência do edital**
+
+- Qualquer conteúdo de **saúde, esporte ou religião**: não existe como categoria nem como
+  oportunidade (RF-10).
+- Qualquer serviço **voltado a menores de 18 anos**: ninguém com menos de 18 se cadastra (RF-02)
+  e nenhum público prioritário é de crianças ou adolescentes.
+
+**Por decisão de privacidade**
+
+- Coleta de dados sensíveis da pessoa (raça, gênero, deficiência, orientação sexual, renda) e de
+  documentos, endereço ou telefone (RNF-04).
+
+**Fora da primeira entrega**
+
+- Mapa geográfico, geolocalização e busca por distância.
+- Notificações por e-mail, SMS ou aplicativo de mensagens; recuperação de senha por e-mail.
+- Login por telefone ou por rede social.
+- Envio de arquivos (imagens, comprovantes, documentos).
+- Aprovação prévia de cada oportunidade: a moderação é feita depois da publicação (RF-18).
+- Bloqueio automático de temas por palavra-chave: a moderação é humana.
+- Mais de um usuário por organização.
+- Exclusão definitiva da própria conta pelo usuário (pergunta P-3 em
+  [`02-requisitos.md`](02-requisitos.md#perguntas-em-aberto)).
+- Tratamento especial de oportunidades `ONLINE` na busca por cidade: elas aparecem na cidade
+  informada pela organização.
+- Avaliações, comentários, conversa entre pessoa e organização, pagamentos e doações.
+- Aplicativo nativo e outros idiomas além do português do Brasil.
 
 ## Checklist do edital
 
-Requisitos inegociáveis. A coluna de evidência é preenchida ao longo do projeto e conferida no
-portão final (Fase 7).
+Requisitos inegociáveis. Nesta fase ainda não existe código: a evidência de cada item é o
+requisito que o cobre. A coluna "Atendido" só é marcada no portão final (Fase 7), quando a
+evidência passa a ser o código, os testes e as capturas de tela.
 
-| # | Requisito | Atendido | Evidência |
-|---|---|---|---|
-| 1 | Alinhado a pelo menos uma destas ODS: 4, 5, 8 ou 10 | ☐ | |
-| 2 | **Não** é voltado a menores de 18 anos (o cadastro valida idade mínima de 18) | ☐ | |
-| 3 | **Não** trata de esporte, saúde ou religião | ☐ | |
-| 4 | Banco de dados **MySQL** estruturado, com tabelas relacionadas | ☐ | |
-| 5 | Backend: **API em Java**, funcional | ☐ | |
-| 6 | Pelo menos **3 CRUDs completos** (criar, listar, atualizar, remover), todos operáveis pela interface | ☐ | |
-| 7 | Frontend em **ReactJS**, **componentizado** (nenhuma página monolítica) | ☐ | |
-| 8 | A proposta deixa claro: problema, ODS, público-alvo e impacto esperado | ☐ | |
-| 9 | Site **responsivo** | ☐ | |
+| # | Requisito | Atendido | Evidência nesta fase | Evidência final |
+|---|---|---|---|---|
+| 1 | Alinhado a pelo menos uma destas ODS: 4, 5, 8 ou 10 | ☐ | Seção [ODS e metas](#ods-e-metas): ODS 10 (metas 10.2 e 10.3) e ODS 5 (metas 5.b e 5.a); [RF-15](02-requisitos.md#rf-15), [RF-17](02-requisitos.md#rf-17), [RF-26](02-requisitos.md#rf-26) | README e demonstração |
+| 2 | **Não** é voltado a menores de 18 anos (o cadastro valida idade mínima de 18) | ☐ | [RF-02](02-requisitos.md#rf-02) (validação no backend, em todo cadastro); [RF-10](02-requisitos.md#rf-10) (nenhum público prioritário de menores) | Testes de RF-02 na API |
+| 3 | **Não** trata de esporte, saúde ou religião | ☐ | [RF-10](02-requisitos.md#rf-10) (categorias iniciais e avisos); [RF-08](02-requisitos.md#rf-08) e [RF-18](02-requisitos.md#rf-18) (moderação) | Dados de demonstração conferidos na Fase 7 |
+| 4 | Banco de dados **MySQL** estruturado, com tabelas relacionadas | ☐ | [RNF-06](02-requisitos.md#rnf-06); entidades relacionadas em [Vocabulário](02-requisitos.md#vocabulário-do-domínio) | Diagrama ER (Fase 3) e migrações Flyway |
+| 5 | Backend: **API em Java**, funcional | ☐ | [RNF-06](02-requisitos.md#rnf-06) | Código, testes e contrato OpenAPI |
+| 6 | Pelo menos **3 CRUDs completos** (criar, listar, atualizar, remover), todos operáveis pela interface | ☐ | [Os CRUDs exigidos pelo edital](02-requisitos.md#os-cruds-exigidos-pelo-edital): `Categoria` (RF-09), `Oportunidade` (RF-11 a RF-14) e `Inscricao` (RF-19 a RF-24) | Roteiro de demonstração (Fase 8) |
+| 7 | Frontend em **ReactJS**, **componentizado** (nenhuma página monolítica) | ☐ | [RNF-06](02-requisitos.md#rnf-06) | Código do frontend e revisão |
+| 8 | A proposta deixa claro: problema, ODS, público-alvo e impacto esperado | ☐ | Seções [Problema](#problema), [ODS e metas](#ods-e-metas), [Público-alvo](#público-alvo) e [Impacto esperado](#impacto-esperado) deste documento | README de entrega |
+| 9 | Site **responsivo** | ☐ | [RNF-01](02-requisitos.md#rnf-01) (360, 768 e 1280 px) | Capturas de tela nas três larguras (Fase 6) |
