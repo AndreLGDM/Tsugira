@@ -1,0 +1,7 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  # maven (/backend) e npm (/frontend) entram aqui no PR que criar cada projeto (Fase 5).
