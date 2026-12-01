@@ -830,8 +830,8 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
   - a organização vê de cada pessoa inscrita nome, e-mail, mensagem, data e status (RF-23);
   - o `ADMIN` vê dos usuários nome, e-mail, perfil e situação, sem data de nascimento (RF-25), e
     das organizações só os dados da organização (RF-08 / CA-1);
-  - a data de nascimento só volta para a própria pessoa, em "Meus dados" (`GET /api/usuarios/eu`;
-    RF-05 / CA-1). As respostas de login e de cadastro, de cidadão e de organização, não a trazem
+  - a data de nascimento só volta para a própria pessoa, em "Meus dados" (`GET` e `PUT
+    /api/usuarios/eu`; RF-05 / CA-1). As respostas de login e de cadastro, de cidadão e de organização, não a trazem
     (RF-03 / CA-1);
   - respostas públicas (busca, detalhe, categorias, indicadores) não trazem dado de nenhum
     `Usuario`: da organização, só nome e descrição (RF-16).
