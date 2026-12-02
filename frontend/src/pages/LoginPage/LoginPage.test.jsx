@@ -188,6 +188,16 @@ describe('LoginPage', () => {
     expect(authService.entrar).not.toHaveBeenCalled();
   });
 
+  it('RF-01 / CA-11, RNF-10 / CA-4: o foco em "Senha" não rola a tela, para "Conta criada." continuar visível em 360 px', async () => {
+    const focar = vi.spyOn(HTMLElement.prototype, 'focus');
+    renderizar({ pathname: '/entrar', state: { mensagem: CONTA_CRIADA, email: 'maria@exemplo.com' } });
+
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveFocus());
+    const chamada = focar.mock.contexts.findIndex((elemento) => elemento === screen.getByLabelText(/^Senha/));
+    expect(focar.mock.calls[chamada]).toEqual([{ preventScroll: true }]);
+    focar.mockRestore();
+  });
+
   it('RF-01 / CA-14: vindo do cadastro, mostra o e-mail cadastrado e a frase exata, com "Ajuda" como link para /ajuda', async () => {
     const user = userEvent.setup();
     renderizar({ pathname: '/entrar', state: { mensagem: CONTA_CRIADA, email: 'maria@exemplo.com' } });
