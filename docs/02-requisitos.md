@@ -144,10 +144,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 145 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 49 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 147 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 50 |
 | Desejável | RF-26, RF-31 | 2 | 8 |
-| **Total** | | **31** | **202** |
+| **Total** | | **31** | **205** |
 
 ### Conta e acesso
 
@@ -182,7 +182,10 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   privacidade." e nenhum usuário é criado.
 - **CA-6:** dado o formulário de cadastro na tela, quando é exibido, então mostra o aviso de
   privacidade e, junto dele, a caixa "Li o aviso de privacidade e concordo com o uso dos meus
-  dados." desmarcada; e, enquanto ela está desmarcada, enviar o formulário não chama a API.
+  dados." desmarcada; e, enquanto ela está desmarcada, enviar o formulário não chama a API. O
+  aviso contém a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de
+  criar uma nova senha." ([RS-31](03-seguranca.md#rs-31), PL-7; frase acrescentada na fatia 6,
+  junto com o RF-29, porque promete o link de redefinição; até lá, o aviso fica como está).
 - **CA-7:** dadas, uma de cada vez, as senhas `12345678` (sem letra), `abcdefgh` (sem número) e
   uma de 73 caracteres sem acento, quando o cadastro é enviado, então a API responde 400 indicando
   o campo `senha`, com "A senha deve ter pelo menos uma letra e um número." nos dois primeiros
@@ -216,6 +219,10 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   calendário nativo; com dia 10, mês 5 e ano 1990, a API recebe a data 1990-05-10; com dia 31, mês
   2 e ano 1990, ou com o ano "90", a tela mostra "Informe uma data válida." junto à data e a API
   não é chamada.
+- **CA-14 (fatia 6, junto com o RF-29):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
+  então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
+  `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
+  link se você esquecer a senha." (PL-8 de [`03-seguranca.md`](03-seguranca.md)).
 
 #### RF-02
 
@@ -285,6 +292,10 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-9 (fatia 2):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem de CA-1, o e-mail do responsável preenchido, o campo "Senha" vazio e com o
   foco, e nenhuma sessão é aberta, como em RF-01 / CA-11.
+- **CA-10 (fatia 6, junto com o RF-29):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-9),
+  então, junto da mensagem de CA-1, mostra o e-mail cadastrado do responsável e a frase exata
+  "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha.",
+  como em RF-01 / CA-14.
 
 #### RF-04
 
@@ -355,6 +366,13 @@ A exclusão da conta é o [RF-27](#rf-27).
   "Senha atual", "Nova senha" e "Confirmar nova senha"; com `Travessia#2027` em "Nova senha" e
   `Travessia#2028` em "Confirmar nova senha", a tela mostra "As senhas não são iguais." enquanto a
   pessoa digita e, ao enviar, a API não é chamada e a senha não muda, como em RF-01 / CA-12.
+- **CA-8 (fatia 6):** dada Maria com sessões abertas em dois navegadores, A e B, quando troca a
+  senha em "Meus dados" no navegador A (CA-3), então a API responde 200 e as **outras** sessões
+  são encerradas ([RS-40](03-seguranca.md#rs-40), PL-2): no navegador A, a pessoa continua logada
+  (a própria resposta da troca traz a sessão nova) e a tela mostra "Senha alterada."; no navegador
+  B, a próxima ação responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." (RF-06 /
+  CA-7). A redefinição pelo "Esqueci minha senha" continua sem abrir sessão (RF-29 / CA-4,
+  [RS-39](03-seguranca.md#rs-39)).
 
 #### RF-06
 
@@ -1238,7 +1256,7 @@ removidas (P-16).
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 202 dos requisitos funcionais, o documento tem 218 critérios de aceitação.
+16 ao todo; somados aos 205 dos requisitos funcionais, o documento tem 221 critérios de aceitação.
 
 ### RNF-01
 
