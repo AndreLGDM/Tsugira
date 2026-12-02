@@ -62,6 +62,18 @@ mostra o motivo (prop nova `vazada`, RF-01 / CA-20). A página deixa de ter o es
 a referência `senhaDoCampo` e a região própria do aviso. Backend e rota não mudam: no diagrama 3,
 muda só o lado da tela.
 
+Falha da consulta (2026-12-02, decisão do usuário no mesmo PR; PS-17 de
+[`03-seguranca.md`](../../03-seguranca.md#rs-47)). A consulta que falha não conta como feita: o
+hook guarda só os resultados que vieram da operação e conta as consultas enviadas de cada senha, e
+a mesma senha pode ser consultada de novo uma única vez, na próxima pausa de 500 ms ou ao sair do
+campo, nunca enquanto outra consulta dela espera resposta (RF-01 / CA-19, RS-47). No mesmo dia, o
+usuário decidiu também que, com o Pwned Passwords fora do ar, a operação responde **503**, e não
+mais 200 com `vazada` falso, para a tela distinguir a falha de uma senha não encontrada (RF-01 /
+CA-19): `VazamentoSenhaService.consultarVazamento` lança a exceção nova
+`ConsultaDeVazamentoIndisponivelException`, e o `ApiExceptionHandler` a transforma em 503 com
+detalhe fixo. Para a tela, o 503 é falha como as demais. A rota, a assinatura do controller e a
+chamada não mudam.
+
 ## Diagrama 1 — envio
 
 O envio não espera a consulta de senha vazada nem depende dela: com o aviso na tela, a chamada e
@@ -228,7 +240,11 @@ pelo `@SenhaValida` **antes** de qualquer consulta. O `VazamentoSenhaService` ca
 hexadecimal maiúsculo e manda ao Pwned Passwords só os 5 primeiros caracteres, com
 `Add-Padding: true`, pelo `RestClient` do Spring, com 2 segundos para conectar e para ler; o
 endereço base vem da propriedade `tsugira.pwned-passwords.url`, que os testes apontam para um
-servidor local. Qualquer falha vira `vazada` falso, sem mudar o status nem o corpo (RS-47).
+servidor local. Qualquer falha do serviço (sem resposta em 2 segundos, conexão recusada, status
+diferente de 200 ou linha fora do formato) faz o service lançar
+`ConsultaDeVazamentoIndisponivelException`, que o `ApiExceptionHandler` transforma em 503
+`problem+json` com o detalhe fixo "A consulta de senha vazada está indisponível agora.", sem o
+motivo (RF-01 / CA-19, RS-47; antes, 200 com `vazada` falso).
 
 Na tela (revisto pelo usuário no mesmo PR, PS-16, [ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)),
 quem pede a consulta é o hook `useConsultaDeVazamento(senha)`, de `src/useConsultaDeVazamento.js`,
@@ -236,18 +252,27 @@ que a página chama a cada desenho com a senha do campo e que devolve `{ vazada,
 Ele pede a consulta em dois momentos: 500 ms depois da última alteração de "Senha" (`setTimeout`
 num efeito que depende só da senha: cada alteração faz `clearTimeout` e recomeça a contagem, e
 alterar outro campo não a recomeça) e, na hora, quando a pessoa sai do campo (`consultarAoSair()`,
-no `onBlur`). Cada senha é consultada no máximo uma vez enquanto a tela está montada: o hook guarda
-um mapa senha → vazada (`useRef(new Map())`, novo a cada montagem), e a senha entra nele como não
-vazada no momento em que a chamada sai, de modo que a consulta pendente e a que falhou contam como
-feitas. `vazada` é sempre o valor do mapa para a senha que está no campo: a resposta de uma senha
-antiga vai para o mapa sem mudar a tela, voltar a uma senha já consultada mostra o resultado
-guardado sem nova chamada, e a resposta que chega com a tela desmontada é ignorada. Com `vazada`
-verdadeiro, a página passa o texto `AVISO_DE_SENHA_VAZADA`, de `src/regraDaSenha.js`, à prop `balao`
-do `FormField` "Senha" e `vazada` ao `RegrasDaSenha`, que deixa de mostrar o motivo (RF-01 / CA-20).
-Erro da própria operação não mostra nada. O mapa fica só na memória da tela: nunca em
-`localStorage`, `sessionStorage`, endereço, contexto, variável de módulo, log nem `console` (RS-46,
-RS-47). Os dados são só os do formulário: nada é lido ou gravado no banco, por isso não há
-repository nem MySQL neste diagrama.
+no `onBlur`). O hook guarda, criados dentro dele a cada montagem, `resultados`
+(`useRef(new Map())`, senha → vazada, só com as respostas 200 da operação), `tentativas`
+(`useRef(new Map())`, senha → número de consultas enviadas) e `pendentes` (`useRef(new Set())`, as
+senhas com consulta esperando resposta). Consulta uma senha só se ela está dentro da regra, não tem
+resultado, não está em `pendentes` e tem menos de 2 tentativas; ao enviar, põe a senha em
+`pendentes` e soma 1 em `tentativas`. A resposta tira a senha de `pendentes` e grava o resultado.
+A falha (a chamada rejeitada: 400, 403, 500, 503 ou falha de rede) só tira a senha de `pendentes`, sem
+resultado: a mesma senha pode ser consultada de novo uma única vez, na próxima saída do campo ou na
+próxima pausa de 500 ms com ela no campo (o temporizador recomeça só quando a senha muda), e depois
+da segunda falha não é mais consultada enquanto a tela está montada (decisão do usuário, PS-17;
+antes, a falha contava como consultada). O Pwned Passwords fora do ar chega à tela como 503 e é
+falha como as outras: nenhum balão, nenhum resultado e uma única nova tentativa.
+`vazada` é verdadeiro só quando `resultados` tem verdadeiro para a senha que está no campo: a
+resposta de uma senha antiga vai para `resultados` sem mudar a tela, voltar a uma senha com
+resultado mostra o resultado guardado sem nova chamada, e a resposta ou a falha que chega com a
+tela desmontada é ignorada. Com `vazada` verdadeiro, a página passa o texto `AVISO_DE_SENHA_VAZADA`,
+de `src/regraDaSenha.js`, à prop `balao` do `FormField` "Senha" e `vazada` ao `RegrasDaSenha`, que
+deixa de mostrar o motivo (RF-01 / CA-20). Falha da própria operação não mostra nada. Os dois mapas
+e o conjunto ficam só na memória da tela: nunca em `localStorage`, `sessionStorage`, endereço,
+contexto, variável de módulo, log nem `console` (RS-46, RS-47). Os dados são só os do formulário:
+nada é lido ou gravado no banco, por isso não há repository nem MySQL neste diagrama.
 
 ```mermaid
 sequenceDiagram
@@ -262,16 +287,16 @@ sequenceDiagram
     participant S as VazamentoSenhaService
     participant PP as Pwned Passwords
     U->>P: abre /cadastro
-    P->>H: useConsultaDeVazamento(senha), com a senha vazia e um mapa vazio, criado nesta montagem
+    P->>H: useConsultaDeVazamento(senha), com a senha vazia e resultados, tentativas e pendentes vazios, criados nesta montagem
     loop a cada alteração de "Senha", digitada, colada ou apagada (diagrama 2)
         U->>P: altera "Senha"
         P->>H: useConsultaDeVazamento(senha), com a senha nova
         H->>H: clearTimeout do temporizador anterior e setTimeout de 500 ms para a senha nova
-        alt a senha nova está no mapa como vazada (já consultada nesta tela)
+        alt a senha nova tem vazada verdadeiro em resultados (já respondida nesta tela)
             H-->>P: vazada verdadeiro, sem chamada
             P->>F: balao com AVISO_DE_SENHA_VAZADA
             P->>R: vazada verdadeiro
-        else fora do mapa, ou no mapa como não vazada (resposta falsa, pendente ou falha)
+        else sem resultado (nunca consultada, pendente ou só com falha) ou com vazada falso em resultados
             H-->>P: vazada falso
             P->>F: sem balao
             P->>R: vazada falso
@@ -283,15 +308,19 @@ sequenceDiagram
     else a pessoa sai de "Senha" antes da pausa (onBlur)
         U->>P: sai do campo "Senha"
         P->>H: consultarAoSair()
-        Note over H: o temporizador segue e, ao disparar, encontra a senha no mapa, sem segunda chamada
+        Note over H: o temporizador segue e, ao disparar, não chama se a consulta da saída espera resposta ou já respondeu, e, se ela já falhou, é a nova tentativa
     end
-    H->>H: validarSenha(senha) e o mapa
+    H->>H: validarSenha(senha), resultados, pendentes e tentativas
     alt senha fora da regra, com algum item pendente, caractere fora do conjunto ou mais de 72 caracteres (RF-01 / CA-19)
         Note over H: nenhuma chamada, e nenhum balão
-    else senha já no mapa, consultada antes, com a resposta, ainda pendente ou com falha (RS-47)
+    else senha com resultado guardado, verdadeiro ou falso (RS-47)
         Note over H: nenhuma chamada, e vazada continua o resultado guardado
-    else senha dentro da regra e fora do mapa
-        H->>H: guarda a senha no mapa como não vazada, antes de enviar
+    else senha em pendentes, com uma consulta esperando resposta (RS-47)
+        Note over H: nenhuma chamada, nem em paralelo
+    else senha sem resultado e com 2 tentativas, as duas com falha (RF-01 / CA-19, RS-47)
+        Note over H: nenhuma chamada nesta tela, vazada falso e nenhum balão
+    else senha dentro da regra, sem resultado, fora de pendentes e com 0 ou 1 tentativa
+        H->>H: põe a senha em pendentes e soma 1 em tentativas, antes de enviar
         H->>A: post("/api/auth/senha/vazamento", dados), com só a senha em dados
         A->>SEG: POST /api/auth/senha/vazamento
         alt sem o token CSRF (RS-08)
@@ -307,22 +336,24 @@ sequenceDiagram
                 alt 200 com o sufixo de 35 caracteres numa linha de contagem maior que 0
                     PP-->>S: linhas SUFIXO:CONTAGEM
                     S-->>C: VazamentoSenhaResponse(true)
+                    C-->>A: 200 VazamentoSenhaResponse, só com vazada
                 else 200 sem o sufixo, ou com ele só em linha de contagem 0 (preenchimento)
                     PP-->>S: linhas SUFIXO:CONTAGEM
                     S-->>C: VazamentoSenhaResponse(false)
-                else sem resposta em 2 s, erro de rede, status diferente de 200 ou alguma linha fora do formato
+                    C-->>A: 200 VazamentoSenhaResponse, só com vazada
+                else sem resposta em 2 s, conexão recusada, status diferente de 200 ou alguma linha fora do formato
                     PP-->>S: falha
                     S->>S: registra só uma frase fixa com o status ou o nome da classe da exceção, nunca a mensagem, a senha, o hash nem o prefixo (RS-33)
-                    S-->>C: VazamentoSenhaResponse(false)
+                    S-->>C: lança ConsultaDeVazamentoIndisponivelException, sem mensagem com dados nem causa
+                    C-->>A: 503 problem+json pelo ApiExceptionHandler, com o detalhe fixo "A consulta de senha vazada está indisponível agora.", sem o motivo
                 end
-                C-->>A: 200 VazamentoSenhaResponse, só com vazada
             end
         end
-        A-->>H: a resposta, ou o erro (400, 403, 500, falha de rede)
+        A-->>H: a resposta, ou o erro (400, 403, 500, 503, falha de rede)
         alt a tela foi desmontada antes da resposta (RS-47)
-            Note over H: a resposta é ignorada, porque o mapa morreu com a tela, e nada é redesenhado nem dá erro
+            Note over H: a resposta ou a falha é ignorada, porque os mapas morreram com a tela, e nada é redesenhado nem dá erro
         else vazada verdadeiro
-            H->>H: grava vazada verdadeiro no mapa para a senha consultada e redesenha a página
+            H->>H: tira a senha de pendentes, grava vazada verdadeiro em resultados e redesenha a página
             alt o campo ainda tem a senha consultada
                 H-->>P: vazada verdadeiro
                 P->>F: balao com AVISO_DE_SENHA_VAZADA
@@ -330,10 +361,14 @@ sequenceDiagram
                 P->>R: vazada verdadeiro
                 R-->>U: a barra e o texto da força continuam, sem o motivo (RF-01 / CA-20)
             else o campo já tem outra senha (resposta antiga)
-                Note over P,H: vazada continua o da senha do campo, e nada muda na tela<br/>voltar à senha consultada mostra o balão do mapa, sem nova chamada
+                Note over P,H: vazada continua o da senha do campo, e nada muda na tela<br/>voltar à senha consultada mostra o balão guardado em resultados, sem nova chamada
             end
-        else vazada falso, ou erro da consulta
-            Note over H: a senha fica no mapa como não vazada e não é consultada de novo nesta tela<br/>nenhum balão e nenhuma mensagem de erro
+        else vazada falso
+            H->>H: tira a senha de pendentes e grava vazada falso em resultados
+            Note over H: a senha não é consultada de novo nesta tela<br/>nenhum balão e nenhuma mensagem de erro
+        else falha da consulta, a chamada rejeitada (400, 403, 500, 503 do serviço fora do ar, falha de rede)
+            H->>H: tira a senha de pendentes, sem gravar em resultados
+            Note over H: nenhum balão e nenhuma mensagem de erro<br/>com 1 tentativa, a mesma senha pode ser consultada mais uma vez, na próxima saída do campo ou pausa de 500 ms<br/>com 2, não é mais consultada nesta tela (RF-01 / CA-19, RS-47)
         end
     end
 ```
@@ -341,9 +376,10 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 `{"vazada": true}` | o serviço traz o sufixo do SHA-1 numa linha de contagem maior que 0; a tela mostra o balão enquanto o campo tem essa senha, e o cadastro segue com a mesma senha (201 no diagrama 1) | RF-01 / CA-19, RS-47 |
-| 200 `{"vazada": false}` | o serviço não traz o sufixo, ou só numa linha de contagem 0; também sem resposta em 2 segundos, com erro de rede, status diferente de 200 ou corpo fora do formato | RF-01 / CA-19, RS-47 |
+| 200 `{"vazada": false}` | o serviço não traz o sufixo, ou só numa linha de contagem 0. Para o hook é resposta, guardada em `resultados`: a senha não é consultada de novo nesta tela | RF-01 / CA-19, RS-47 |
 | 400 `campos.senha` | senha fora da regra do RS-02 (no teste, `abcdefg1` e 73 caracteres), com a mensagem do RS-02; o serviço externo não é chamado. Pela tela isso não acontece: fora da regra, o hook não chama | RS-02, RS-47 |
-| 403 | sem o token CSRF; o serviço externo não recebe pedido | RS-08 |
+| 403 | sem o token CSRF; o serviço externo não recebe pedido. Para o hook, como o 500, o 503 e a falha de rede, é falha da consulta: nenhum balão, e a senha pode ser consultada mais uma vez | RS-08, RS-47 |
+| 503 `problem+json` | o serviço não responde em 2 segundos, recusa a conexão, responde com status diferente de 200 ou traz alguma linha fora do formato (mesmo com o sufixo no corpo): o service lança `ConsultaDeVazamentoIndisponivelException`, e o `ApiExceptionHandler` responde com o detalhe fixo "A consulta de senha vazada está indisponível agora.", sem o motivo nem dado da requisição. Para o hook, falha da consulta: nenhum balão, nada em `resultados`, e a senha pode ser consultada mais uma vez. Antes desta decisão do usuário, 200 com `vazada` falso | RF-01 / CA-19, RS-33, RS-47 |
 
 Não há 401: a operação é pública (RS-09), e uma sessão vencida no cookie não a afeta (ADR-016).
 Não há 404 nem 409: nada é procurado nem gravado.
@@ -387,6 +423,7 @@ cadastro de organização (fatia 2), na troca de senha e em "Criar nova senha" (
 | Copiar, recortar e colar | o `Input` com `type="password"` cancela copiar e recortar, com a senha oculta ou à mostra, em "Senha" e em "Confirmar senha". Colar continua permitido em "Senha"; em "Confirmar senha", que recebe `confirmacao`, colar é cancelado, o valor não muda e o próprio `Input` mostra "Digite a senha de novo para confirmar." com ícone e cor de alerta e `aria-live="polite"`, até a pessoa digitar no campo | RNF-09 / CA-5, RF-01 / CA-12, RS-46 | PR de senhas |
 | Validação da senha ao enviar | `validarCadastro` chama `validarSenha(senha)`, de `src/regraDaSenha.js`, e mostra a primeira regra que falha, com o mesmo texto do backend | RF-01 / CA-7, CA-9, CA-15, CA-16, RS-17 | PR de senhas |
 | Senha vazada: quando consulta | a página chama `const { vazada, consultarAoSair } = useConsultaDeVazamento(valores.senha)` e passa `onBlur={consultarAoSair}` ao `FormField` "Senha". O hook chama `authService.consultarVazamento({ senha })` (diagrama 3) só com `validarSenha(senha)` sem mensagem, 500 ms depois da última alteração de "Senha" ou, na hora, ao sair dele. No teste, com o relógio simulado: `Senha123@x` digitada e parada, 1 consulta depois de 500 ms, com `Senha123@x`; digitada com 200 ms entre as teclas, nenhuma consulta enquanto se digita (nem de `Senha123@`, que já cumpre a regra) e 1 depois de 500 ms; saindo do campo 100 ms depois da última tecla, 1 na hora e continua 1 depois de mais 500 ms; com `abcdefg1` ou 73 caracteres, nenhuma, nem na pausa nem ao sair. O envio não espera a consulta | RF-01 / CA-19, RS-46, RS-47, ADR-033 | PR de senhas (PS-16; antes, só ao sair do campo) |
-| Senha vazada: uma por senha | cada senha (o texto exato) é consultada no máximo uma vez enquanto a tela está montada: o mapa do hook a guarda como não vazada quando a chamada sai, e a pausa ou a saída do campo com ela não chamam de novo, com a resposta já recebida, ainda pendente ou com falha. Voltar a uma senha já consultada mostra o resultado guardado: com `Senha123@x` vazada, apagar o `x` e digitá-lo de novo em menos de 500 ms não chama e o balão volta na hora; esperando 500 ms com `Senha123@`, essa senha é consultada uma vez. A resposta de uma senha que já saiu do campo vai para o mapa e não muda a tela; a que chega com a tela desmontada é ignorada. O mapa vive só no hook e some ao desmontar a tela | RF-01 / CA-19, RS-46, RS-47 | PR de senhas (PS-16) |
-| Senha vazada: o balão | com `vazada` verdadeiro, a página passa `balao={AVISO_DE_SENHA_VAZADA}` ao `FormField` "Senha" (texto "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.", de `src/regraDaSenha.js`). O `FormField` o mostra logo abaixo do campo e acima do `RegrasDaSenha`, abaixo do `aviso` e do `erro` do campo (que não aparecem junto, porque o balão só existe com a senha dentro da regra), com a seta para o campo, o `IconeDoAviso` e a cor de alerta, sempre visível enquanto o campo tem essa senha, no fluxo da página (sem posição absoluta ou fixa, sem se sobrepor a nada em 360, 768 e 1280 px), numa região `aria-live="polite"` sempre presente e com o id dela no `aria-describedby` do campo. Mudar para uma senha não consultada, não vazada ou com falha tira o balão. Erro da consulta: nada. O balão não impede o envio (201) | RF-01 / CA-19, RS-47, ADR-033 | PR de senhas (PS-16; antes, um aviso abaixo do medidor) |
+| Senha vazada: uma resposta por senha | cada senha (o texto exato) tem no máximo uma resposta enquanto a tela está montada: com resultado em `resultados`, a pausa ou a saída do campo com ela não chamam de novo, e com a consulta em `pendentes`, também não. Voltar a uma senha com resultado mostra o resultado guardado: com `Senha123@x` vazada, apagar o `x` e digitá-lo de novo em menos de 500 ms não chama e o balão volta na hora; esperando 500 ms com `Senha123@`, essa senha é consultada uma vez. A resposta de uma senha que já saiu do campo vai para `resultados` e não muda a tela; a que chega com a tela desmontada é ignorada. Os mapas vivem só no hook e somem ao desmontar a tela | RF-01 / CA-19, RS-46, RS-47 | PR de senhas (PS-16) |
+| Senha vazada: nova tentativa depois de falha | a consulta rejeitada (400, 403, 500, 503, falha de rede) não guarda resultado nem mostra nada; a mesma senha pode ser consultada mais uma vez, na próxima saída do campo ou na próxima pausa de 500 ms com ela no campo, no máximo 2 consultas por senha (`tentativas`). No teste, com a primeira consulta de `Senha123@x`, feita na pausa, rejeitada: sair do campo faz a 2ª, na hora; com a 2ª também rejeitada, nem nova saída nem nova pausa com ela (apagar e redigitar o `x` em menos de 500 ms e parar) fazem a 3ª, e outra senha chama; o mesmo com a 2ª vinda da pausa; com a 2ª respondendo vazada, o balão aparece e nada mais é chamado. O Pwned Passwords fora do ar chega como 503 e é falha como as outras, com a mesma nova tentativa | RF-01 / CA-19, RS-47 | PR de senhas (PS-17; antes, a falha contava como consultada e o serviço fora do ar dava 200 com `vazada` falso) |
+| Senha vazada: o balão | com `vazada` verdadeiro, a página passa `balao={AVISO_DE_SENHA_VAZADA}` ao `FormField` "Senha" (texto "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.", de `src/regraDaSenha.js`). O `FormField` o mostra logo abaixo do campo e acima do `RegrasDaSenha`, abaixo do `aviso` e do `erro` do campo (que não aparecem junto, porque o balão só existe com a senha dentro da regra), com a seta para o campo, o `IconeDoAviso` e a cor de alerta, sempre visível enquanto o campo tem essa senha, no fluxo da página (sem posição absoluta ou fixa, sem se sobrepor a nada em 360, 768 e 1280 px), numa região `aria-live="polite"` sempre presente e com o id dela no `aria-describedby` do campo. Mudar para uma senha não consultada, não vazada ou cuja consulta falhou tira o balão. Erro da consulta: nada. O balão não impede o envio (201) | RF-01 / CA-19, RS-47, ADR-033 | PR de senhas (PS-16; antes, um aviso abaixo do medidor) |
 | Senha vazada: sem motivo | a página passa `vazada` ao `RegrasDaSenha`; com ele verdadeiro, o motivo de `motivoDaForca` não aparece, e a barra e o texto da força continuam. No teste, com a biblioteca real e `Senha123@` informada como vazada: antes da resposta, "Força da senha: fraca" e "Essa senha está entre as mais usadas e é fácil de adivinhar."; com o balão, "Força da senha: fraca" e nenhum motivo; numa senha sem balão, o motivo volta | RF-01 / CA-20 | PR de senhas (PS-16) |

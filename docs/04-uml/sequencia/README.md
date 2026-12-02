@@ -237,3 +237,12 @@ Nenhum endpoint entrou ou saiu, e o backend não mudou.
 | [`UC-02`](UC-02-cadastrar-organizacao.md) | o mesmo hook e o mesmo balão; digitar a senha só faz a consulta depois da pausa | RF-03 (RF-01 / CA-19, CA-20); RS-46, RS-47 | fatia 2 |
 | [`UC-07`](UC-07-trocar-senha.md) | o hook em "Nova senha", com o participante novo no diagrama; o balão abaixo de "Nova senha", abaixo do aviso de senha igual à atual quando os dois aparecem | RF-05 / CA-10; RS-46, RS-47 | fatia 6 |
 | [`UC-37`](UC-37-redefinir-senha.md) | o hook em "Nova senha", com o participante novo no diagrama, sem o token; o balão | RF-29 / CA-12; RS-46, RS-47 | fatia 6 |
+
+Falha da consulta, 2026-12-02, decisão do usuário no mesmo PR (RF-01 / CA-19, RF-05 / CA-10, RF-29
+/ CA-12; RS-47 revisto; PS-17). Nenhum endpoint entrou ou saiu; o 40 ganhou a resposta 503 com o
+serviço externo fora do ar, no lugar de 200 com `vazada` falso.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 3: com o Pwned Passwords fora do ar, `VazamentoSenhaService.consultarVazamento` lança `ConsultaDeVazamentoIndisponivelException` e a resposta é 503 pelo `ApiExceptionHandler`, com detalhe fixo; o 200 sai de cada ramo de sucesso; o mapa único dá lugar a `resultados` (só respostas 200), `tentativas` e `pendentes`; ramos novos "consulta pendente da mesma senha" (sem chamada), "duas tentativas com falha" (sem chamada) e, na volta, "falha da consulta" (sem resultado, uma nova tentativa permitida); saem os ramos em que a falha ficava no mapa como não vazada; tabela de respostas com o 503; tabela "Na tela" com a linha "nova tentativa depois de falha" | RF-01 / CA-19; RS-33, RS-47 | PR de senhas |
+| [`UC-02`](UC-02-cadastrar-organizacao.md), [`UC-07`](UC-07-trocar-senha.md), [`UC-37`](UC-37-redefinir-senha.md) | o mesmo hook, com a condição de consulta nova e a nova tentativa depois de falha, inclusive o 503 | RF-03, RF-05 / CA-10, RF-29 / CA-12; RS-47 | fatia 2; fatia 6 |

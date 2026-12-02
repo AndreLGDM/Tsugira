@@ -853,7 +853,7 @@ O que os métodos novos do `AuthController` fazem além de chamar o service:
 |---|---|---|
 | `pedirRedefinicao` | lê o IP com `httpRequest.getRemoteAddr()`, o endereço da conexão, e nunca `X-Forwarded-For` nem outro cabeçalho; chama `RedefinicaoSenhaService.pedirRedefinicao(request, ip)` e responde 202 sem corpo | RS-36, RS-38 |
 | `redefinirSenha` | lê o IP do mesmo jeito; chama `RedefinicaoSenhaService.redefinirSenha(request, ip)` e responde 200 com o `RedefinicaoSenhaResponse` devolvido, com `TokenService.cookieDeEncerramento()` no `Set-Cookie`. Não chama `emitirCookie` | RS-38, RS-39, RS-40, RS-47 |
-| `consultarVazamento` | recebe o corpo com `@Valid`: senha fora do `@SenhaValida` responde 400 com `campos.senha`, sem chamar o service; válida, chama `VazamentoSenhaService.consultarVazamento(request)` e responde 200 com o `VazamentoSenhaResponse` devolvido. Não lê sessão, IP nem cookie, não grava nada e não muda o status quando o serviço externo falha | RS-02, RS-09, RS-47 |
+| `consultarVazamento` | recebe o corpo com `@Valid`: senha fora do `@SenhaValida` responde 400 com `campos.senha`, sem chamar o service; válida, chama `VazamentoSenhaService.consultarVazamento(request)` e responde 200 com o `VazamentoSenhaResponse` devolvido. Não lê sessão, IP nem cookie e não grava nada. Com o serviço externo fora do ar, não trata a `ConsultaDeVazamentoIndisponivelException` lançada pelo service: o `ApiExceptionHandler` responde 503 | RS-02, RS-09, RS-47 |
 
 `HttpServletRequest` é o segundo parâmetro desses dois métodos, e só deles: é de onde vem o IP da
 conexão. A ordem "DTO de entrada, depois o resto" é a mesma dos demais controllers.
@@ -1151,11 +1151,12 @@ classDiagram
         +consultarVazamento(VazamentoSenhaRequest request) VazamentoSenhaResponse
     }
     VazamentoSenhaService --> RestClient
+    VazamentoSenhaService ..> ConsultaDeVazamentoIndisponivelException
 ```
 
 | Método | Regra |
 |---|---|
-| `VazamentoSenhaService.consultarVazamento` | recebe a senha já validada pelo `@SenhaValida` (só `!` a `~`, então um byte por caractere). Calcula o SHA-1 dos bytes da senha com o `MessageDigest` da plataforma, em hexadecimal maiúsculo (40 caracteres); envia `GET {base}/range/{prefixo}`, com os 5 primeiros caracteres no caminho e o cabeçalho `Add-Padding: true`, por HTTPS com a verificação de certificado padrão; compara os 35 caracteres restantes com as linhas da resposta, no formato `SUFIXO:CONTAGEM`. Devolve `VazamentoSenhaResponse(true)` só se o sufixo está numa linha de contagem maior que 0 (linha de contagem 0 é preenchimento). Devolve `VazamentoSenhaResponse(false)` quando o sufixo não está, e também sem resposta em 2 segundos, com erro de rede, status diferente de 200 ou alguma linha fora do formato (35 caracteres hexadecimais, dois-pontos e um número): nenhuma exceção sai do método por causa do serviço externo. Na falha, o log recebe só uma frase fixa com o status HTTP ou o nome simples da classe da exceção, nunca a mensagem nem o rastro, que trazem o endereço com o prefixo; a senha, o hash, o prefixo e o corpo da resposta nunca vão para o log (RS-33). O endereço nunca vem da requisição, e o caminho leva só o prefixo calculado aqui. Não tem limite de uso próprio (PS-11, RR-20) | 
+| `VazamentoSenhaService.consultarVazamento` | recebe a senha já validada pelo `@SenhaValida` (só `!` a `~`, então um byte por caractere). Calcula o SHA-1 dos bytes da senha com o `MessageDigest` da plataforma, em hexadecimal maiúsculo (40 caracteres); envia `GET {base}/range/{prefixo}`, com os 5 primeiros caracteres no caminho e o cabeçalho `Add-Padding: true`, por HTTPS com a verificação de certificado padrão; compara os 35 caracteres restantes com as linhas da resposta, no formato `SUFIXO:CONTAGEM`. Devolve `VazamentoSenhaResponse(true)` só se o sufixo está numa linha de contagem maior que 0 (linha de contagem 0 é preenchimento). Devolve `VazamentoSenhaResponse(false)` quando o sufixo não está. Sem resposta em 2 segundos, com erro de rede (conexão recusada), status diferente de 200 ou alguma linha fora do formato (35 caracteres hexadecimais, dois-pontos e um número), mesmo com o sufixo no corpo, lança `ConsultaDeVazamentoIndisponivelException()`, sem mensagem com dados e sem a exceção de origem como causa (decisão do usuário em 2026-12-02, RF-01 / CA-19; antes, devolvia `VazamentoSenhaResponse(false)`); nenhuma outra exceção sai do método por causa do serviço externo. Na falha, antes de lançar, o log recebe só uma frase fixa com o status HTTP ou o nome simples da classe da exceção, nunca a mensagem nem o rastro, que trazem o endereço com o prefixo; a senha, o hash, o prefixo e o corpo da resposta nunca vão para o log (RS-33). O endereço nunca vem da requisição, e o caminho leva só o prefixo calculado aqui. Não tem limite de uso próprio (PS-11, RR-20) | 
 
 Conferido antes do código: os tempos saem de `SimpleClientHttpRequestFactory`
 (`setConnectTimeout` e `setReadTimeout` com `Duration`), passada a `requestFactory(...)`; o
@@ -1298,6 +1299,7 @@ classDiagram
         +tratarConflito(ConflitoException ex) ProblemDetail
         +tratarAcessoNegado(AcessoNegadoException ex) ProblemDetail
         +tratarMuitasTentativas(MuitasTentativasException ex) ProblemDetail
+        +tratarConsultaDeVazamentoIndisponivel(ConsultaDeVazamentoIndisponivelException ex) ProblemDetail
         +tratarCredenciaisInvalidas(AuthenticationException ex) ProblemDetail
         +tratarErroInesperado(Exception ex) ProblemDetail
     }
@@ -1317,6 +1319,9 @@ classDiagram
     class MuitasTentativasException {
         +MuitasTentativasException()
         +MuitasTentativasException(String mensagem)
+    }
+    class ConsultaDeVazamentoIndisponivelException {
+        +ConsultaDeVazamentoIndisponivelException()
     }
     class SenhaValidaValidator {
         +isValid(String senha, ConstraintValidatorContext context) boolean
@@ -1345,6 +1350,7 @@ classDiagram
     ApiExceptionHandler ..> ConflitoException
     ApiExceptionHandler ..> AcessoNegadoException
     ApiExceptionHandler ..> MuitasTentativasException
+    ApiExceptionHandler ..> ConsultaDeVazamentoIndisponivelException
 ```
 
 | Classe | Responsabilidade | Requisitos |
@@ -1372,6 +1378,7 @@ Exceção e resposta:
 | `NaoEncontradoException` | 404 | a mensagem da regra |
 | `ConflitoException` | 409 | a mensagem da regra |
 | `MuitasTentativasException` | 429 | a mensagem da exceção: "Muitas tentativas. Aguarde 15 minutos e tente de novo." no construtor sem parâmetro (RS-04 e as tentativas inválidas do RS-38) ou "Muitos pedidos. Aguarde até 1 hora e tente de novo." nos pedidos de redefinição (RS-38; fatia 6) |
+| `ConsultaDeVazamentoIndisponivelException` | 503 | "A consulta de senha vazada está indisponível agora.", fixo, escrito pelo tratador; a exceção não tem mensagem com dados nem causa, e o tratador não escreve log (a frase fixa do RS-33 já foi registrada pelo `VazamentoSenhaService`). Só `VazamentoSenhaService.consultarVazamento` a lança (RF-01 / CA-19, RS-47; PR de senhas, decisão do usuário em 2026-12-02) |
 | qualquer outra | 500 | "Ocorreu um erro inesperado. Tente de novo mais tarde." |
 
 Violação de unicidade no banco (e-mail repetido, inscrição repetida) não chega ao tratador como
@@ -1595,9 +1602,9 @@ e os testes comprovam o hook pela tela, sem teste próprio (RS-47, testes (a) a 
 
 | Peça | Contrato | Quem usa | Requisito |
 |---|---|---|---|
-| `useConsultaDeVazamento(senha)` | exportado por padrão. Recebe a senha do campo a cada desenho e devolve `{ vazada, consultarAoSair }`. **Mapa:** `useRef(new Map())`, senha → vazada (booleano), criado dentro do hook a cada montagem, nunca em variável de módulo, contexto, `localStorage`, `sessionStorage`, endereço, log nem `console`; some quando a tela é desmontada; sem limite de tamanho. **Consultar uma senha:** só se `validarSenha(senha)` não dá mensagem e a senha não está no mapa; então a guarda no mapa como `false` **antes** de chamar `authService.consultarVazamento({ senha })`, de modo que a consulta pendente e a que falha contam como feitas e nunca se repetem enquanto a tela está montada. **Resposta:** `{ vazada: true }` grava `true` no mapa para a senha consultada e atualiza um estado interno, só para a página redesenhar; `{ vazada: false }` e o erro (400, 403, 500, falha de rede) deixam `false`, sem mensagem. A resposta que chega com a tela desmontada é ignorada (nada é redesenhado nem dá erro). **Temporizador:** um efeito que depende só de `senha` faz `setTimeout` de 500 ms para consultar a senha e, na limpeza, `clearTimeout`: cada alteração da senha recomeça a contagem, alterar outro campo não a recomeça, e desmontar a tela cancela a contagem pendente | `CadastroCidadaoPage` (PR de senhas), `CadastroOrganizacaoPage` (fatia 2), `MeusDadosPage` ("Nova senha") e `NovaSenhaPage` (fatia 6), com a senha nova; nunca a "Senha atual" nem o login | RF-01 / CA-19, RF-03, RF-05 / CA-10, RF-29 / CA-12, RS-46, RS-47 |
-| `vazada` (retorno) | booleano: `true` só se o mapa tem `true` para a `senha` recebida neste desenho. Por isso a resposta de uma senha que já saiu do campo vai para o mapa e não muda a tela, e voltar a uma senha já consultada mostra o resultado guardado, sem nova chamada | a página: `balao={vazada ? AVISO_DE_SENHA_VAZADA : undefined}` no `FormField` e `vazada` no `RegrasDaSenha` | RF-01 / CA-19, CA-20, RS-47 |
-| `consultarAoSair()` (retorno) | sem parâmetro e sem retorno: consulta, na hora, a senha recebida neste desenho, com as mesmas condições (dentro da regra e fora do mapa); o temporizador continua e, ao disparar, encontra a senha no mapa | a página, no `onBlur` do campo da senha nova | RF-01 / CA-19, RS-47 |
+| `useConsultaDeVazamento(senha)` | exportado por padrão. Recebe a senha do campo a cada desenho e devolve `{ vazada, consultarAoSair }`. **Memória** (PS-17): `resultados` = `useRef(new Map())`, senha → vazada (booleano), só com as respostas 200 da operação; `tentativas` = `useRef(new Map())`, senha → número de consultas enviadas; `pendentes` = `useRef(new Set())`, as senhas com consulta esperando resposta. Os três são criados dentro do hook a cada montagem, nunca em variável de módulo, contexto, `localStorage`, `sessionStorage`, endereço, log nem `console`; somem quando a tela é desmontada; sem limite de tamanho. **Consultar uma senha:** só se `validarSenha(senha)` não dá mensagem, a senha não tem entrada em `resultados`, não está em `pendentes` e tem menos de 2 em `tentativas`; então a põe em `pendentes` e soma 1 em `tentativas` **antes** de chamar `authService.consultarVazamento({ senha })`, de modo que a consulta pendente nunca é repetida em paralelo. **Resposta:** tira a senha de `pendentes` e grava o `vazada` recebido em `resultados`; com `{ vazada: true }`, atualiza também um estado interno, só para a página redesenhar. **Falha** (a promessa rejeitada: 400, 403, 500, falha de rede e o 503 do Pwned Passwords fora do ar, RS-47): tira a senha de `pendentes`, sem gravar em `resultados` e sem mensagem; com 1 tentativa, a mesma senha pode ser consultada mais uma vez, na próxima chamada de `consultarAoSair` ou no próximo disparo do temporizador com ela no campo; com 2, não é mais consultada enquanto a tela está montada (antes da PS-17, a falha contava como consultada). A resposta ou a falha que chega com a tela desmontada é ignorada (nada é redesenhado nem dá erro). **Temporizador:** um efeito que depende só de `senha` faz `setTimeout` de 500 ms para consultar a senha e, na limpeza, `clearTimeout`: cada alteração da senha recomeça a contagem, alterar outro campo não a recomeça, e desmontar a tela cancela a contagem pendente | `CadastroCidadaoPage` (PR de senhas), `CadastroOrganizacaoPage` (fatia 2), `MeusDadosPage` ("Nova senha") e `NovaSenhaPage` (fatia 6), com a senha nova; nunca a "Senha atual" nem o login | RF-01 / CA-19, RF-03, RF-05 / CA-10, RF-29 / CA-12, RS-46, RS-47 |
+| `vazada` (retorno) | booleano: `true` só se `resultados` tem `true` para a `senha` recebida neste desenho. Por isso a resposta de uma senha que já saiu do campo vai para `resultados` e não muda a tela, e voltar a uma senha com resultado mostra o resultado guardado, sem nova chamada | a página: `balao={vazada ? AVISO_DE_SENHA_VAZADA : undefined}` no `FormField` e `vazada` no `RegrasDaSenha` | RF-01 / CA-19, CA-20, RS-47 |
+| `consultarAoSair()` (retorno) | sem parâmetro e sem retorno: consulta, na hora, a senha recebida neste desenho, com as mesmas condições (dentro da regra, sem resultado, fora de `pendentes` e com menos de 2 tentativas); o temporizador continua e, ao disparar, não chama se a consulta da saída espera resposta ou já respondeu, e, se ela já falhou, faz a nova tentativa | a página, no `onBlur` do campo da senha nova | RF-01 / CA-19, RS-47 |
 
 ## O que o planejamento das lacunas acrescentou
 
@@ -1719,6 +1726,25 @@ com `consultarAoSair()` sem parâmetro; a prop `balao` do `FormField`; a prop `v
 `senhaVazada`, a referência `senhaDoCampo` e a função interna `consultarVazamento`.
 `authService.consultarVazamento(dados)` não muda de assinatura nem de chamada: passa a ser chamada
 só pelo hook.
+
+### Falha da consulta (PS-17)
+
+Em 2026-12-02, ainda no PR de senhas, o usuário decidiu que a falha da consulta de senha vazada não
+conta como consultada: a mesma senha pode ser consultada de novo uma única vez, na próxima pausa de
+500 ms ou ao sair do campo (RF-01 / CA-19, RF-05 / CA-10, RF-29 / CA-12; RS-47 revisto; PS-17). No
+mesmo dia, decidiu que o Pwned Passwords fora do ar dá 503, e não mais 200 com `vazada` falso, para
+a tela distinguir a falha de uma senha não encontrada (RF-01 / CA-19). A assinatura
+`useConsultaDeVazamento(senha)` → `{ vazada, consultarAoSair }`, as páginas, a assinatura de
+`AuthController.consultarVazamento` e de `VazamentoSenhaService.consultarVazamento`, as rotas e o
+banco ficam iguais.
+
+| O que | Antes | Agora | Requisito |
+|---|---|---|---|
+| `VazamentoSenhaService.consultarVazamento` com o serviço externo fora do ar | devolvia `VazamentoSenhaResponse(false)` | lança `ConsultaDeVazamentoIndisponivelException()` (classe nova no pacote `exception`, só com o construtor sem parâmetro, sem mensagem com dados nem causa) | RF-01 / CA-19, RS-33, RS-47 |
+| `ApiExceptionHandler` | sem tratador próprio | método novo `tratarConsultaDeVazamentoIndisponivel(ConsultaDeVazamentoIndisponivelException ex) ProblemDetail`: 503, detalhe fixo "A consulta de senha vazada está indisponível agora." | RF-01 / CA-19, RS-23, RS-47 |
+| Memória do hook | um mapa senha → vazada, com a senha gravada como `false` ao enviar | `resultados` (`useRef(new Map())`, só respostas 200), `tentativas` (`useRef(new Map())`, consultas enviadas por senha) e `pendentes` (`useRef(new Set())`) ([contrato](#consulta-de-senha-vazada-no-frontend)) | RF-01 / CA-19, RS-47 |
+| Quando consulta | dentro da regra e fora do mapa | dentro da regra, sem resultado, fora de `pendentes` e com menos de 2 tentativas | RF-01 / CA-19, RS-47 |
+| Falha (promessa rejeitada) | a senha ficava no mapa como não vazada e nunca mais era consultada | a senha sai de `pendentes` sem resultado e pode ser consultada mais uma vez; depois da segunda falha, não | RF-01 / CA-19, RS-47 |
 
 ## Mecanismos do Spring confirmados na Fase 4
 

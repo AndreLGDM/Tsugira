@@ -200,6 +200,11 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
 - **CA-6:** dado o formulário de cadastro na tela, quando é exibido, então mostra o aviso de
   privacidade e, junto dele, a caixa "Li o aviso de privacidade e concordo com o uso dos meus
   dados." desmarcada; e, enquanto ela está desmarcada, enviar o formulário não chama a API. O
+  aviso lista só os dados que a conta guarda da pessoa: nome, e-mail e data de nascimento (só
+  para confirmar que ela tem 18 anos ou mais); não menciona a senha nem a consulta de senha
+  vazada de CA-19 (no teste, o texto do aviso não contém "sua senha", "protegida" nem "vazamento"; a
+  frase da fatia 6 sobre o link de criar uma nova senha fala do e-mail, não guarda dado; decisão
+  do usuário em 2026-12-02). Vale igual para o responsável no cadastro de organização (RF-03). O
   aviso contém a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de
   criar uma nova senha." ([RS-31](03-seguranca.md#rs-31), PL-7; frase acrescentada na fatia 6,
   junto com o RF-29, porque promete o link de redefinição; até lá, o aviso fica como está).
@@ -338,10 +343,12 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   CA-15 atendidos e até 72 caracteres), em dois momentos: 500 ms depois da última alteração do
   campo "Senha" (cada caractere digitado, colado ou apagado recomeça a contagem) e, na hora, quando
   a pessoa sai do campo. Cada senha (o texto exato) é consultada no máximo uma vez enquanto a tela
-  está aberta: uma consulta já pedida conta como feita, mesmo antes da resposta, e uma consulta que
-  falhou também não é repetida. O resultado de cada senha consultada fica guardado na tela; quando
-  o campo volta a ter uma senha já consultada, a tela mostra o resultado guardado sem nova
-  consulta. No teste, com o relógio simulado e a API contando as chamadas:
+  está aberta: uma consulta já pedida conta como feita enquanto espera a resposta. Só o resultado
+  que veio do serviço fica guardado na tela; quando o campo volta a ter uma senha com resultado
+  guardado, a tela mostra esse resultado sem nova consulta. Uma consulta que falhou não guarda
+  resultado: a mesma senha pode ser consultada de novo na próxima pausa de 500 ms ou ao sair do
+  campo, no máximo uma nova tentativa por senha, para não insistir com o serviço fora do ar
+  (decisão do usuário em 2026-12-02; antes, a falha contava como consultada). No teste, com o relógio simulado e a API contando as chamadas:
   - digitando `Senha123@x` e parando, depois de 500 ms há 1 consulta, com `Senha123@x`;
   - digitando `Senha123@x` com 200 ms entre os caracteres, nenhuma consulta é feita enquanto a
     pessoa digita (nem de `Senha123@`, que já cumpre a regra); 500 ms depois do último caractere,
@@ -369,8 +376,13 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   medidor (CA-20) não aparece; a barra e o texto da força de CA-18 continuam. O cadastro não é
   bloqueado: enviado com a senha vazada, a API responde 201. Se o serviço não a encontra (no
   teste, `Tsugira#2026a`), nenhum balão aparece. Se o serviço não responde ou a consulta falha (no
-  teste, erro e tempo esgotado), nenhum balão aparece, a senha não é consultada de novo (sair do
-  campo ou esperar 500 ms com ela não gera nova chamada) e o cadastro segue normalmente (201).
+  teste, erro e tempo esgotado), a API responde 503, sem dizer o motivo, e não 200 com "não
+  vazada", para a tela distinguir a falha de uma senha não encontrada (decisão do usuário em
+  2026-12-02); nenhum balão aparece e o cadastro segue normalmente (201); a
+  mesma senha é consultada de novo uma única vez, na próxima pausa de 500 ms ou ao sair do campo
+  (no teste, com a primeira consulta falhando: saindo do campo, há a 2ª chamada; se ela também
+  falha, sair do campo de novo ou esperar 500 ms não gera a 3ª; se ela responde "vazada", o balão
+  aparece).
   Mudar a senha para uma que ainda não foi consultada, que o serviço não encontrou ou cuja
   consulta falhou tira o balão. A resposta que chega para uma senha que já não está no campo não
   muda a tela, mas fica guardada (no teste, as respostas de duas senhas vazadas chegam fora de
@@ -661,13 +673,14 @@ A exclusão da conta é o [RF-27](#rf-27).
   bloqueio.": dada uma nova senha que o serviço Pwned Passwords (simulado no teste) informa como
   vazada, quando a pessoa a digita em "Nova senha", então a consulta segue o momento e as regras
   de RF-01 / CA-19 (só com a regra "Senha" cumprida; 500 ms depois da última alteração ou, na
-  hora, ao sair do campo; cada senha no máximo uma vez enquanto a tela está aberta, inclusive se a
-  consulta falhou; resultado guardado e mostrado de novo sem nova consulta), e a tela mostra o
+  hora, ao sair do campo; cada senha no máximo uma vez com resposta do serviço, e no máximo uma nova
+  tentativa depois de falha; resultado guardado e mostrado de novo sem nova consulta), e a tela mostra o
   balão de RF-01 / CA-19 logo abaixo de "Nova senha" e acima da lista de regras, com a seta, o
   ícone, o texto "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.",
   `aria-describedby` e `aria-live="polite"`, sem o motivo do medidor de RF-01 / CA-20; a troca não
-  é bloqueada (200); sem resposta do serviço, nenhum balão aparece, a senha não é consultada de
-  novo e a troca segue (200). No teste, digitando `Senha123@x` em "Nova senha" e parando, depois de
+  é bloqueada (200); sem resposta do serviço (503) ou com falha da consulta, nenhum balão
+  aparece, a senha é consultada de novo no máximo uma vez, como em RF-01 / CA-19, e a troca segue
+  (200). No teste, digitando `Senha123@x` em "Nova senha" e parando, depois de
   500 ms há 1 consulta e o balão; saindo do campo em seguida, continua 1. "Senha atual" não é
   consultada. (Momento da consulta e balão revistos pelo usuário em 2026-12-02, no PR de senhas.) Dada
   a senha atual `Tsugira#2026a`, quando a pessoa informa a mesma `Tsugira#2026a` como nova senha,
@@ -1589,13 +1602,13 @@ link é escrito no console do backend).
   informa como vazada, quando a pessoa a digita em "Nova senha", com o link válido de CA-2, então a
   consulta segue o momento e as regras de RF-01 / CA-19 (só com a regra "Senha" cumprida; 500 ms
   depois da última alteração ou, na hora, ao sair do campo; cada senha no máximo uma vez enquanto
-  a tela está aberta, inclusive se a consulta falhou; resultado guardado e mostrado de novo sem
+  a tela está aberta, com no máximo uma nova tentativa depois de falha; resultado guardado e mostrado de novo sem
   nova consulta), e a tela mostra o balão de RF-01 / CA-19 logo abaixo de "Nova senha" e acima da
   lista de regras, com a seta, o ícone, o texto "Esta senha já apareceu em vazamentos de dados.
   Recomendamos escolher outra.", `aria-describedby` e `aria-live="polite"`, sem o motivo do
   medidor de RF-01 / CA-20; enviada com o link válido, a redefinição não é bloqueada (200); sem
-  resposta do serviço, nenhum balão aparece, a senha não é consultada de novo e a redefinição
-  segue (200). No teste, digitando `Senha123@x` em "Nova senha" e parando, depois de 500 ms há 1
+  resposta do serviço (503) ou com falha da consulta, nenhum balão aparece, a senha é consultada de
+  novo no máximo uma vez, como em RF-01 / CA-19, e a redefinição segue (200). No teste, digitando `Senha123@x` em "Nova senha" e parando, depois de 500 ms há 1
   consulta e o balão; apagando o `x` e digitando-o de novo em menos de 500 ms, continua 1 e o
   balão volta. (Momento da consulta e balão revistos pelo usuário em
   2026-12-02, no PR de senhas.) Dada Maria com a senha `Tsugira#2026a` e o link válido

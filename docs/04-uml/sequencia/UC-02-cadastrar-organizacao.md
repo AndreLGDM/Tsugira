@@ -40,8 +40,9 @@ regras, o medidor e o motivo (`RegrasDaSenha`, com o `import()` dinâmico e
 responsável). Desde o teste do PR de senhas (PS-9), a consulta de senha vazada também vale aqui,
 na fatia 2, pelo mesmo hook `useConsultaDeVazamento(senha)` do UC-01 (diagrama 3; PS-16): só com a
 senha dentro da regra, 500 ms depois da última alteração de "Senha" ou, na hora, ao sair dele
-(`consultarAoSair` no `onBlur`), uma vez por senha enquanto a tela está aberta, com as mesmas
-respostas, o mesmo mapa e o mesmo balão (`balao` do `FormField` "Senha", com
+(`consultarAoSair` no `onBlur`), uma resposta por senha enquanto a tela está aberta e uma única
+nova tentativa depois de falha (PS-17), com as mesmas
+respostas, os mesmos mapas e o mesmo balão (`balao` do `FormField` "Senha", com
 `AVISO_DE_SENHA_VAZADA`, e `vazada` do `RegrasDaSenha`, que oculta o motivo); o envio não espera
 por ela.
 
@@ -143,7 +144,7 @@ mesmos componentes:
 | Lista de regras, medidor e motivo | o `RegrasDaSenha` logo abaixo de "Senha", com `dadosPessoais(nome, email)` do responsável e os mesmos itens, barra, textos de força e motivos do UC-01; o `import()` dos pacotes do medidor só acontece quando esta página abre | RF-03 / CA-8, RF-01 / CA-15, CA-18, CA-20, RS-46 | fatia 2 |
 | Aviso imediato | `aviso={avisoDaSenha(senha)}` no `FormField` "Senha", com as mesmas mensagens do UC-01, com ícone e cor de alerta, sem apagar nem cortar; ao enviar com ele, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-9, CA-16, RS-02 | fatia 2 |
 | Copiar, recortar e colar | o `Input` de "Senha" e de "Confirmar senha" cancela copiar e recortar; colar continua permitido em "Senha" e é bloqueado em "Confirmar senha" (`confirmacao`), com "Digite a senha de novo para confirmar.". Digitar a senha só faz a consulta de senha vazada, depois da pausa de 500 ms ou ao sair do campo (linha abaixo) | RNF-09 / CA-5, RS-46 | fatia 2 |
-| Senha vazada | como no UC-01 (diagrama 3 e as quatro linhas "Senha vazada" da tabela "Na tela"): `useConsultaDeVazamento(senha)` chama `authService.consultarVazamento({ senha })` só com `validarSenha` sem mensagem, 500 ms depois da última alteração de "Senha" ou ao sair dele (`onBlur={consultarAoSair}`), uma vez por senha; com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear o cadastro; erro da consulta, nada | RF-03 (RF-01 / CA-19, CA-20), RS-46, RS-47 | fatia 2 (desde o teste do PR de senhas; antes, fatia 6) |
+| Senha vazada | como no UC-01 (diagrama 3 e as linhas "Senha vazada" da tabela "Na tela"): `useConsultaDeVazamento(senha)` chama `authService.consultarVazamento({ senha })` só com `validarSenha` sem mensagem, 500 ms depois da última alteração de "Senha" ou ao sair dele (`onBlur={consultarAoSair}`), uma resposta por senha e uma única nova tentativa depois de falha (PS-17); com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear o cadastro; erro da consulta, nada | RF-03 (RF-01 / CA-19, CA-20), RS-46, RS-47 | fatia 2 (desde o teste do PR de senhas; antes, fatia 6) |
 | Links | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-03 / CA-7 | fatia 2 |
 | Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar." e `state.email` com o e-mail do responsável; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta | RF-03 / CA-9, RS-33 | fatia 2 |
 | Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |
