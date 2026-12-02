@@ -114,6 +114,18 @@ describe('Input', () => {
     expect(screen.getByLabelText('Senha')).toHaveValue('Tsugira#2026a');
   });
 
+  it('RS-46: onCopy e onCut passados ao campo de senha não desligam o bloqueio de copiar e recortar', () => {
+    render(
+      <>
+        <label htmlFor="senha">Senha</label>
+        <Input id="senha" type="password" defaultValue="Tsugira#2026a" onCopy={vi.fn()} onCut={vi.fn()} />
+      </>,
+    );
+
+    expect(fireEvent.copy(screen.getByLabelText('Senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Senha'))).toBe(false);
+  });
+
   it('RS-46, RNF-09 / CA-5: permite colar no campo de senha', async () => {
     const user = userEvent.setup();
     render(

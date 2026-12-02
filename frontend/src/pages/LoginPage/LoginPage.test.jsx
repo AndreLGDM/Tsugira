@@ -6,20 +6,6 @@ const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: 
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
-// se algum dos pacotes do medidor for carregado, a fábrica do mock roda e marca (RF-01 / CA-18)
-const medidor = vi.hoisted(() => ({ carregados: [] }));
-vi.mock('@zxcvbn-ts/core', () => {
-  medidor.carregados.push('core');
-  return { ZxcvbnFactory: class { check() { return { score: 0 }; } } };
-});
-vi.mock('@zxcvbn-ts/language-common', () => {
-  medidor.carregados.push('language-common');
-  return { adjacencyGraphs: {}, dictionary: {} };
-});
-vi.mock('@zxcvbn-ts/language-pt-br', () => {
-  medidor.carregados.push('language-pt-br');
-  return { dictionary: {}, translations: {} };
-});
 
 import SessaoProvider from '../../SessaoProvider';
 import LoginPage from './LoginPage';
@@ -236,7 +222,8 @@ describe('LoginPage', () => {
     expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'abcdefg1' });
   });
 
-  it('RF-04 / CA-9, RF-01 / CA-18: o login não tem a lista de regras nem o medidor, e não carrega os pacotes do medidor', async () => {
+  // o login não baixar os pacotes do medidor é conferido em App.test.jsx, pela cadeia real de importação
+  it('RF-04 / CA-9, RF-01 / CA-18: o login não tem a lista de regras nem o medidor', async () => {
     const user = userEvent.setup();
     renderizar();
 
@@ -245,7 +232,6 @@ describe('LoginPage', () => {
     expect(screen.queryByText('Pelo menos 8 caracteres')).not.toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     expect(screen.queryByText(/Força da senha/)).not.toBeInTheDocument();
-    expect(medidor.carregados).toEqual([]);
   });
 
   it('RNF-09 / CA-5, RS-46: no login, a senha não pode ser copiada nem recortada, oculta ou à mostra, e pode ser colada', async () => {

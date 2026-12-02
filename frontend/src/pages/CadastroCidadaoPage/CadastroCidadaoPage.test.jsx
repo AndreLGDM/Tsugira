@@ -423,6 +423,23 @@ describe('CadastroCidadaoPage', () => {
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
   });
 
+  it('RF-01 / CA-12: depois do erro do envio, alterar "Senha" até ficar igual à confirmação tira o erro e mostra "As senhas são iguais."', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { senha: 'Tsugira#2026', confirmacao: 'Tsugira#2026a' });
+    await waitFor(() => expect(campo.confirmacao()).toHaveAttribute('aria-invalid', 'true'));
+    expect(campo.confirmacao()).toHaveAccessibleDescription(contem(AINDA_DIFERENTES));
+
+    await user.type(campo.senha(), 'a');
+
+    expect(campo.senha()).toHaveValue('Tsugira#2026a');
+    expect(await screen.findByText(IGUAIS)).toBeInTheDocument();
+    expect(campo.confirmacao()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.confirmacao()).toHaveAccessibleDescription(contem(IGUAIS));
+    expect(screen.queryByText(AINDA_DIFERENTES)).not.toBeInTheDocument();
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
   it('RF-01 / CA-12, RS-17: com "Confirmar senha" vazio, mostra "Confirme a senha." e a API não é chamada', async () => {
     const user = userEvent.setup();
     renderizar();

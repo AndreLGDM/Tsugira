@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 
 // o medidor (zxcvbn-ts) é simulado: a nota de cada senha vem desta tabela (RF-01 / CA-18)
 const medidor = vi.hoisted(() => ({ notas: {}, opcoes: [] }));
@@ -107,6 +107,35 @@ describe('RegrasDaSenha', () => {
     render(<RegrasDaSenha senha="Tsugira#2026a" />);
 
     expect(await screen.findByText(texto)).toBeInTheDocument();
+  });
+
+  it.each([
+    [4, 'cavalocorretobateriagrampo', 'Força da senha: fraca'],
+    [2, 'tsugira2026', 'Força da senha: fraca'],
+    [4, 'Tsugira#2026a', 'Força da senha: forte'],
+  ])('RF-01 / CA-18: com a nota %i e a senha "%s", mostra "%s": com item da lista pendente, a força fica em fraca', async (nota, senha, texto) => {
+    medidor.notas = { [senha]: nota };
+
+    render(<RegrasDaSenha senha={senha} />);
+
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.getAllByText(/Força da senha/)).toHaveLength(1);
+  });
+
+  it('RF-01 / CA-18: a região aria-live="polite" do medidor existe vazia já na montagem e é a mesma que depois recebe o texto', async () => {
+    medidor.notas = { 'Tsugira#2026a': 4 };
+    const { container, rerender } = render(<RegrasDaSenha senha="" />);
+
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao).not.toBeNull();
+    expect(regiao).toBeEmptyDOMElement();
+
+    rerender(<RegrasDaSenha senha="Tsugira#2026a" />);
+
+    // o leitor de tela só anuncia mudanças numa região que já estava na página
+    await waitFor(() => expect(regiao).toHaveTextContent('Força da senha: forte'));
+    expect(regiao).toBeInTheDocument();
+    expect(container.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
   });
 
   it('RF-01 / CA-18: o medidor é atualizado a cada alteração da senha', async () => {
