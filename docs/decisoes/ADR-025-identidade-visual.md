@@ -1,6 +1,6 @@
 # ADR-025 — Identidade visual: azul-petróleo, âmbar e fontes do sistema
 
-- **Situação:** Aceito (Fase 5, fatia 1, 2026-12-01).
+- **Situação:** Proposto (Fase 5, fatia 1, 2026-12-01), aguardando o aceite do usuário.
 - **Contexto.** O público são adultos em vulnerabilidade, muitos em celular simples: a leitura tem
   de ser fácil, o tom acolhedor e confiável. A skill `react-components` pede que paleta e
   tipografia sejam escolhidas uma vez e não mudem.
