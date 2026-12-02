@@ -134,8 +134,8 @@ frontend/
                              # global.css (base, foco visível e movimento reduzido) e
                              # global.test.js; efeitos.module.css (classe .sublinhado, que
                              # Navbar e Footer usam por composes) e
-                             # pagina-formulario.module.css (layout comum de LoginPage e
-                             # CadastroCidadaoPage)
+                             # pagina-formulario.module.css (layout comum de LoginPage,
+                             # CadastroCidadaoPage, ProtectedRoute e tela "em breve")
 ```
 
 O contrato dos componentes que um requisito fixa (`Marca`, `FraseDestaque`, `Input`, `Button` e
