@@ -821,7 +821,7 @@ organização, na fatia 2):
     menos de 3 segundos", "RS-47: conexão recusada lança ConsultaDeVazamentoIndisponivelException",
     "RS-47: status diferente de 200 (503) lança ConsultaDeVazamentoIndisponivelException, mesmo com o
     sufixo no corpo" e "RS-47: alguma linha fora do formato lança
-    ConsultaDeVazamentoIndisponivelException, mesmo com o sufixo no corpo" (PS-19; substitui "RS-47: sem resposta em 2
+    ConsultaDeVazamentoIndisponivelException, mesmo com o sufixo no corpo", "RS-47: 200 com corpo vazio lança ConsultaDeVazamentoIndisponivelException", "RS-47: contagem de até 18 dígitos é válida; de 19 ou mais, a linha está fora do formato e lança ConsultaDeVazamentoIndisponivelException" (PS-19; substitui "RS-47: sem resposta em 2
     segundos, com erro ou com corpo fora do formato, responde não vazada"): com um servidor local
     que aceita a conexão e não responde, `ConsultaDeVazamentoIndisponivelException` é lançada em
     menos de 3 segundos; também com conexão recusada, com status 503 do serviço simulado e com uma
@@ -836,7 +836,7 @@ organização, na fatia 2):
   - Controller — "RS-02, RS-47: a consulta recusa senha fora da política com 400 e não chama o
     serviço": `abcdefg1` e 73 caracteres válidos respondem 400 com `campos.senha` e a mensagem do
     RS-02, e o serviço simulado não recebe pedido.
-  - Controller — "RS-47: serviço fora do ar responde 503 com o detalhe fixo, sem dados" (PS-19;
+  - Controller — "RS-47: serviço fora do ar responde 503 com o detalhe fixo, sem dados" (com o serviço simulado em 500 e em 429, o status externo não aparece no corpo) (PS-19;
     substitui "RS-47: com o serviço de senhas vazadas fora do ar, a consulta responde 200 com
     vazada falso", que antes substituíra "RS-47: o cadastro responde 201 com o serviço de senhas
     vazadas fora do ar", porque o cadastro não chama o serviço): com o serviço simulado fora do ar,
