@@ -34,5 +34,6 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 |---|---|---|---|---|---|
 | 1 — Autenticação e cadastro | 139 | 100 % (141/141) | 93,0 % (40/43) | 71 | 99,25 % |
 | PR do nome Tsugira (RF-28) | 139 | 100 % (141/141) | 93,0 % (40/43) | 89 | 99,27 % |
+| PR da identidade visual (RF-28, RNF-02, RNF-09) | 139 | 100 % (141/141) | 93,0 % (40/43) | 119 | 98,42 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
