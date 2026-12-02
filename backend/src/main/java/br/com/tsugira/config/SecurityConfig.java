@@ -49,7 +49,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(); // custo 10 (RS-01)
+        return new BCryptPasswordEncoder(12); // custo 12; o hash antigo (custo 10) continua válido, sem regravar (ADR-031)
     }
 
     /** RS-27: a chave vem só do ambiente, com 32 bytes ou mais; a mensagem cita a variável, nunca o valor. */
