@@ -140,7 +140,7 @@ erDiagram
 ## Chaves, unicidade e índices
 
 Toda tabela tem `id BIGINT AUTO_INCREMENT PRIMARY KEY`. Chaves estrangeiras e restrições de
-unicidade são nomeadas, como pede a as convenções da API em `05-arquitetura.md`. Todas as colunas são `NOT NULL`,
+unicidade são nomeadas. Todas as colunas são `NOT NULL`,
 salvo as marcadas como opcionais ou nulas no diagrama.
 
 | Restrição | Tabela e colunas | Motivo |

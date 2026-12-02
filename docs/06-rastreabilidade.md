@@ -16,7 +16,7 @@
 > **correções do portão de qualidade** do mesmo PR entraram o RF-32 (página "Ajuda", UC-42), o RS-45
 > (denúncia pendente só sai pela decisão do `ADMIN`) e 10 critérios (RF-06 / CA-8, RF-15 / CA-10,
 > RF-20 / CA-6, RF-29 / CA-9 e CA-10, RF-30 / CA-4, RF-31 / CA-14 e RF-32 / CA-1 a CA-3); na 2ª
-> rodada do gate entrou o RF-15 / CA-11: são **238 critérios, 45 RS e 42 casos de uso**; o resumo
+> rodada do portão de qualidade entrou o RF-15 / CA-11: são **238 critérios, 45 RS e 42 casos de uso**; o resumo
 > está em [Correções do portão de qualidade](#correções-do-portão-de-qualidade).
 
 Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
@@ -125,7 +125,7 @@ texto de 9 (RF-01 / CA-6, CA-7 e CA-9, RF-04 / CA-2 e CA-5, RF-11 / CA-1, RF-15 
 CA-1 e RNF-09 / CA-1); dos 59, os 3 últimos são RF-08 / CA-10 e CA-11 e RF-31 / CA-13. As
 correções do portão de qualidade acrescentaram 10 (RF-06 / CA-8, RF-15 / CA-10, RF-20 / CA-6, RF-29 / CA-9
 e CA-10, RF-30 / CA-4, RF-31 / CA-14, RF-32 / CA-1 a CA-3) e mudaram o texto de outros, listados
-em [Correções do portão de qualidade](#correções-do-portão-de-qualidade); a 2ª rodada do gate acrescentou 1 (RF-15 / CA-11). As linhas de RF-31 / CA-4 a CA-6, marcados
+em [Correções do portão de qualidade](#correções-do-portão-de-qualidade); a 2ª rodada do portão de qualidade acrescentou 1 (RF-15 / CA-11). As linhas de RF-31 / CA-4 a CA-6, marcados
 "substituído" nos requisitos, ficam como registro, sem teste e fora da contagem. O teste leva
 o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
 tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
@@ -753,7 +753,7 @@ PL-11 a PL-13. Só documentos: nada disto existe no código.
 | RS-45: a organização não grava em denúncia. Sai `DenunciaRepository.arquivarPendentesDaOrganizacao`; o UC-08 (organização) e o UC-18 (organização dona) passam a ter a nota "nenhuma escrita em denúncia"; só a remoção pelo `ADMIN` chama `decidirPendentesDaOportunidade`, com `RETIRADA`; `listarParaAnalise` não filtra oportunidade removida; `DenunciaResponse` ganha `oportunidadeRemovida` e `organizacaoExcluiuConta`, derivados, para a observação; `denuncia.decisor_id` é nulo só enquanto pendente | UC-08, UC-18, UC-40, UC-41; `classes.md` (`DenunciaResponse`, `DenunciaRepository`, regras de `OportunidadeService.remover` e de `DenunciaService.listar`); `er.md` | RS-45, RF-31 / CA-7, CA-14 | depois da 6 | linhas de RS-45 e de RF-31 / CA-7 e CA-14 |
 | UC-41, opção (a): o instante único vale só para as denúncias, e a oportunidade não guarda data de remoção. CA-14: arquivar denúncia de oportunidade já removida responde 200; retirar responde 409 "Esta oportunidade já saiu do ar. Arquive a denúncia." (o `remover` lança `NaoEncontradoException`, o `decidir` a troca por `ConflitoException` e a transação é desfeita; nunca 404); janela de confirmação com o título | UC-41; regra de `DenunciaService.decidir` em `classes.md`; `er.md` | RF-31 / CA-10, CA-14, RS-44, RS-45 | depois da 6 | linhas de RF-31 / CA-10 e CA-14 |
 | Consulta "já denunciou": `GET /api/denuncias/minha?oportunidadeId=` (endpoint 39, protegido, só `CIDADAO`), com `DenunciaController.buscarMinha(Long oportunidadeId, Long usuarioId) ResponseEntity<MinhaDenunciaResponse>`, `DenunciaService.buscarMinha(Long oportunidadeId, Long usuarioId) MinhaDenunciaResponse`, `MinhaDenunciaResponse(boolean denunciou)` e `denunciaService.buscarMinha(oportunidadeId)`; reusa `existsByUsuarioIdAndOportunidadeId` | UC-39 (diagrama 2), UC-11 (`opt`); `classes.md` (classes, rotas, chamadas do frontend); `05-arquitetura.md` (endpoint 39) | RF-31 / CA-2, RS-10, RS-11, RS-22 | depois da 6 | linhas de RF-31 / CA-2, RS-10, RS-11 e RS-22 |
-| Rascunho na sessão vencida: `SessaoProvider.guardarRascunho(caminho, valores)` e `retomarRascunho(caminho)`, só em memória e sem senha, e `temRascunho` (a mensagem do login com rascunho, RF-06 / CA-7); `SessaoProvider.entrar` descarta o rascunho de outra conta (3ª rodada do gate); `state.sessaoExpirada` deixa a ida forçada ao login passar pela janela "Sair sem salvar?" | seção 3 do trecho comum; UC-03, UC-06, UC-07, UC-15; tabela "Sessão expirada e volta à tela de origem" e `Modal` em `classes.md` | RF-06 / CA-8, RS-07, RNF-10 / CA-7 | PR 4; cada formulário na sua fatia | linhas de RF-06 / CA-8 e de RS-07 |
+| Rascunho na sessão vencida: `SessaoProvider.guardarRascunho(caminho, valores)` e `retomarRascunho(caminho)`, só em memória e sem senha, e `temRascunho` (a mensagem do login com rascunho, RF-06 / CA-7); `SessaoProvider.entrar` descarta o rascunho de outra conta (3ª rodada do portão de qualidade); `state.sessaoExpirada` deixa a ida forçada ao login passar pela janela "Sair sem salvar?" | seção 3 do trecho comum; UC-03, UC-06, UC-07, UC-15; tabela "Sessão expirada e volta à tela de origem" e `Modal` em `classes.md` | RF-06 / CA-8, RS-07, RNF-10 / CA-7 | PR 4; cada formulário na sua fatia | linhas de RF-06 / CA-8 e de RS-07 |
 | Filtros e página no endereço (`?pagina=`, contada a partir de 1; `page = pagina - 1`); mudar filtro volta à página 1 | UC-10 (diagrama 1); tabelas "Na tela" de UC-16, UC-19, UC-22, UC-25, UC-31 e UC-40; `Pagination` e `BuscaPage` em `classes.md`; rotas de `05-arquitetura.md` | RF-15 / CA-10, RNF-10 / CA-12 | 4; as listas das fatias 5 e 6 e do RF-31 já nascem assim; o filtro de status do UC-25, na 2 | linhas de RF-15 / CA-10 e de RNF-10 / CA-12 |
 | RS-43: a `LoginPage` ignora o parâmetro do endereço; o link "Esqueci minha senha" leva o e-mail digitado em `state.email`; o link junto do bloqueio por tentativas | UC-03, UC-36; tabela "Sessão expirada e volta à tela de origem" de `classes.md` | RS-43, RF-29 / CA-9, RF-04 / CA-6 | PR 4; 6 | linhas de RS-43, RF-29 / CA-9 e RF-04 / CA-6 |
 | RS-36: o envio do link roda fora da requisição, em executor de 2 threads e fila de 100, com descarte silencioso da fila cheia | UC-36; `classes.md` (services da redefinição); `05-arquitetura.md` (configuração) | RS-36, RF-29 / CA-2 | 6 | linha do RS-36 |
@@ -861,8 +861,6 @@ PR da identidade visual, em 2026-12-02:
   `frontend/src/styles/global.css`, que hoje só alcança `*`.
 - Os blocos Mermaid alterados (UC-01, UC-03, UC-35 e o de camadas, em `05-arquitetura.md`) foram
   conferidos só pela leitura da sintaxe; a renderização é conferida no GitHub, no PR.
-- Falta a descrição das convenções de componentes acompanhar: a lista de componentes previstos ainda não tem
-  `Marca` nem `FraseDestaque`. O arquivo não é deste documento.
 - A linha do RNF-02 citava `FormField.test.jsx` para rótulo e erro ligados ao campo, mas esses
   testes estão em `Input.test.jsx`; `FormField.test.jsx` nasce neste PR. A linha cita os dois.
 - Depois do portão de qualidade, o contrato passou a registrar três itens que o código já tinha: o revelar ao
@@ -955,8 +953,7 @@ PR de planejamento das lacunas, em 2026-12-02:
   UC-41 e o trecho comum) foram conferidos só pela leitura da sintaxe; a renderização é conferida
   no GitHub, no PR.
 - Falta fora deste documento: o RS-09 acompanhar o endpoint das sugestões de cidade
-  (arquitetura de segurança; resolvido no alinhamento abaixo); `01-visao.md` ainda lista a recuperação de senha como fora de escopo, e
-  a lista resumida de regras de segurança não tem os RS novos.
+  (arquitetura de segurança; resolvido no alinhamento abaixo); `01-visao.md` ainda lista a recuperação de senha como fora de escopo.
 
 Alinhamento às decisões de 2026-12-02 (anonimização, PL-10, RF-08 / CA-10 e CA-11), no mesmo PR:
 
@@ -1040,7 +1037,7 @@ Correções do portão de qualidade, no mesmo PR:
   o `replace` do `setSearchParams` (RNF-10 / CA-12, página além da última). Já conferido: o `useBlocker` exige roteador de dados, e por isso o PR 4 migra o `App` de
   `<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`; `useSearchParams` funciona nos
   dois modos (RF-15 / CA-10, RF-06 / CA-8).
-- 2ª rodada do gate: entrou o RF-15 / CA-11 (cidade aplicada só por "Buscar", `Enter` ou
+- 2ª rodada do portão de qualidade: entrou o RF-15 / CA-11 (cidade aplicada só por "Buscar", `Enter` ou
   sugestão), com linha nesta matriz. São 238 critérios: os 222 dos RF (153 essenciais, 56
   importantes e 13 desejáveis) e os 16 dos RNF; a distribuição por fatia soma 238, com a fatia 4
   em 51. Mudaram os textos de RF-06 / CA-7 (mensagem com rascunho), RF-29 / CA-2 (link "Ajuda"),
@@ -1049,7 +1046,7 @@ Correções do portão de qualidade, no mesmo PR:
   aprovar); nenhum endpoint nem método do backend mudou. `casos-de-uso.md` e esta matriz têm o
   mesmo mapeamento RF↔UC: UC-03 cobre RF-01 e RF-03 (login depois do cadastro) e UC-08 e UC-18
   entram em RF-31.
-- 3ª rodada do gate: o UC-42 fica mapeado **só ao RF-32** (decisão do usuário). Os links "Ajuda"
+- 3ª rodada do portão de qualidade: o UC-42 fica mapeado **só ao RF-32** (decisão do usuário). Os links "Ajuda"
   de outras telas (login depois do cadastro, "Minha organização", mensagem depois do pedido de
   redefinição) são links de entrada da página, sem RF próprio no UC-42: RF-01 / CA-14 e RF-03 /
   CA-10 citam UC-03, e RF-29 / CA-2 cita UC-36; UC-01, UC-02, UC-03, UC-13 e UC-36 não listam o

@@ -633,8 +633,7 @@ classDiagram
     IndicadoresResponse --> ContagemResponse
 ```
 
-`PaginaResponse` é o formato único das listagens paginadas (conteúdo e metadados, como pede a
-as convenções da API em `05-arquitetura.md`); existe para a resposta não depender da forma como o Spring serializa
+`PaginaResponse` é o formato único das listagens paginadas (conteúdo e metadados); existe para a resposta não depender da forma como o Spring serializa
 `Page`. `OportunidadeResponse.aberta` vem de `Oportunidade.estaAberta(hoje)` e
 `InscricaoResponse.oportunidadeDisponivel`, de `Oportunidade.estaDisponivel()`.
 

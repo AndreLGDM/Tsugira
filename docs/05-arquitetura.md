@@ -130,7 +130,7 @@ exigida do pacote `service`.
 
 ### Frontend
 
-A árvore segue as convenções de componentes React do projeto. `SessaoProvider.jsx` fica ao lado de `App.jsx` porque
+`SessaoProvider.jsx` fica ao lado de `App.jsx` porque
 não é componente reutilizável (ele chama os serviços) nem tela. O `apiClient` usa o `fetch` do
 navegador: não há biblioteca de HTTP.
 

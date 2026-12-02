@@ -2023,7 +2023,7 @@ de testes dessa linha é preenchida na Fase 5 com os testes que levam o identifi
 Um RS sem teste nessa coluna está **não atendido**, salvo os que a tabela abaixo marca como
 verificados só por CI ou revisão.
 
-Cobertura dos temas mínimos de segurança exigidos pela especificação do projeto:
+Cobertura dos temas mínimos de segurança definidos no início do planejamento:
 
 | Tema | Requisitos |
 |---|---|
@@ -2325,8 +2325,6 @@ recuperação de senha no escopo. Fica para a construção:
   (RS-27); o executor com 2 threads, fila de 100 e política de descarte (RS-36), fixado pela
   modelagem UML; a trava da PL-13 (RS-29).
 - `06-rastreabilidade.md`: a linha do RS-45.
-- A lista resumida de regras de segurança usada na implementação (hoje RS-01 a RS-35, com a mensagem antiga do login e a regra
-  antiga do `VITE_`) é alinhada depois de os RS-36 a RS-45 serem aprovados.
 
 ## 8. Perguntas decididas pelo usuário
 
@@ -2406,7 +2404,7 @@ respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
 | Q-6 | O aviso "A organização verá seu nome, seu e-mail e esta mensagem." (PA-4, item b) vira critério de aceitação de RF-19? | Sim | RF-19, novo CA do aviso; RS-31 |
 | Q-7 | Quatro respostas 404 sem critério escrito, definidas por analogia: UC-19 e UC-20 (oportunidade removida), UC-23 (inscrição inexistente) e UC-32 (usuário inexistente) | Aceitas | Diagramas de sequência. Nenhum RS muda: a diferença entre 403 e 404 já é o RR-12 |
 | Q-8 | RF-18 / CA-2: no detalhe, "Remover oportunidade" aparece só para o `ADMIN`; a organização dona remove em "Minhas oportunidades" | Confirmado | Só a tela muda. Na API, RS-10 e RS-11 continuam valendo para os dois perfis |
-| Q-9 | Cabeçalho `Location` só em `POST /api/oportunidades`, porque os outros recursos não têm leitura por identificador | Confirmado | Convenções da API em `05-arquitetura.md`. Nenhum RS muda |
+| Q-9 | Cabeçalho `Location` só em `POST /api/oportunidades`, porque os outros recursos não têm leitura por identificador | Confirmado | `04-uml/classes.md` (parágrafo sobre `Location`). Nenhum RS muda |
 
 ### Planejamento das lacunas (2026-12-02)
 
