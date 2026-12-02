@@ -53,9 +53,6 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
 - Fatia 6 (adiado pelo usuário): onde roda a consulta de senha vazada do RS-47 (backend, com um
   13º par no RS-09, ou navegador, mudando o aviso de privacidade do RS-31).
-- Conferir no `.env` local: `ADMIN_SENHA` e `DEMO_SENHA` precisam de maiúscula, minúscula, número
-  e símbolo, só com caracteres do teclado sem acento, senão o backend não inicia depois do PR de
-  senhas (RS-29).
 
 ## Decisões do usuário
 
