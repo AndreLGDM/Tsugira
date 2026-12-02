@@ -76,3 +76,88 @@ describe('SobreONomePage', () => {
     Object.values(apiClient).forEach((fn) => expect(fn).not.toHaveBeenCalled());
   });
 });
+
+// jsdom não tem IntersectionObserver: o simulado guarda o callback, as opções e a instância criada.
+describe('SobreONomePage: revelar ao rolar', () => {
+  const tinhaObserver = 'IntersectionObserver' in window;
+  const original = window.IntersectionObserver;
+  let observador;
+  let IntersectionObserverSimulado;
+
+  beforeEach(() => {
+    observador = undefined;
+    IntersectionObserverSimulado = vi.fn(function (callback, opcoes) {
+      this.callback = callback;
+      this.opcoes = opcoes;
+      this.observe = vi.fn();
+      this.unobserve = vi.fn();
+      this.disconnect = vi.fn();
+      observador = this;
+    });
+    window.IntersectionObserver = IntersectionObserverSimulado;
+  });
+
+  afterEach(() => {
+    if (tinhaObserver) window.IntersectionObserver = original;
+    else delete window.IntersectionObserver;
+  });
+
+  // painéis que se revelam: as seções do nome e o fechamento com a marca e o slogan
+  const paineis = (container) => [...container.querySelectorAll('section'), screen.getByText(SLOGAN).parentElement];
+
+  it('RNF-02: com o observer disponível, a raiz recebe data-pronto e cada seção é observada', () => {
+    const { container } = renderizar();
+
+    expect(container.firstChild).toHaveAttribute('data-pronto', 'true');
+    const alvos = paineis(container);
+    expect(alvos).toHaveLength(Object.keys(SECOES).length + 1);
+    alvos.forEach((alvo) => expect(observador.observe).toHaveBeenCalledWith(alvo));
+  });
+
+  it('RNF-02: a seção que entra na tela recebe data-visivel="true" e sai da observação', () => {
+    const { container } = renderizar();
+    const [entrou, foraDaTela] = paineis(container);
+
+    observador.callback(
+      [
+        { target: entrou, isIntersecting: true },
+        { target: foraDaTela, isIntersecting: false },
+      ],
+      observador,
+    );
+
+    expect(entrou).toHaveAttribute('data-visivel', 'true');
+    expect(observador.unobserve).toHaveBeenCalledWith(entrou);
+    expect(foraDaTela).not.toHaveAttribute('data-visivel');
+    expect(observador.unobserve).not.toHaveBeenCalledWith(foraDaTela);
+  });
+
+  it('RNF-02: desconecta o observer ao sair da página', () => {
+    const { unmount } = renderizar();
+
+    unmount();
+
+    expect(observador.disconnect).toHaveBeenCalled();
+  });
+
+  it('RF-28 / CA-5: sem IntersectionObserver, nada fica escondido e todo o texto está no documento', () => {
+    delete window.IntersectionObserver;
+
+    const { container } = renderizar();
+
+    expect(container.firstChild).not.toHaveAttribute('data-pronto');
+    expect(screen.getByText(FRASE)).toBeInTheDocument();
+    Object.entries(SECOES).forEach(([titulo, texto]) => {
+      expect(screen.getByRole('heading', { level: 2, name: titulo })).toBeInTheDocument();
+      expect(screen.getByText(texto)).toBeInTheDocument();
+    });
+    expect(screen.getByText(SLOGAN)).toBeInTheDocument();
+  });
+
+  it('RF-28 / CA-5, RNF-02: revela com limiar 0, para uma seção mais alta que a janela (zoom alto) não ficar apagada', () => {
+    renderizar();
+
+    expect(IntersectionObserverSimulado).toHaveBeenCalledTimes(1);
+    expect(observador.opcoes).toEqual({ threshold: 0, rootMargin: '0px 0px -15% 0px' });
+  });
+});
