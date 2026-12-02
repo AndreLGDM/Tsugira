@@ -358,49 +358,50 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   (nota 3) nunca tem motivo, e a força "fraca" que vem de item pendente da lista com nota 3 ou 4
   também não (os itens pendentes da lista de CA-15 já dizem o que falta).
   Com força "forte", com o campo vazio e enquanto o medidor carrega, nenhum motivo aparece. Os
-  textos são próprios, não os da tradução da biblioteca. No teste, com retorno simulado: aviso
-  `topTen` e nota 0 → "Essa senha é muito comum."; aviso `userInputs` e nota 1 → "Não use seu
-  nome nem seu e-mail na senha."; sem aviso, sugestões `capitalization` e `anotherWord` e nota 2
-  → "Use letras maiúsculas também fora do começo."; sem aviso nem sugestão e nota 3 → força
+  textos são próprios, não os da tradução da biblioteca, e dizem o que está errado na senha,
+  em linguagem simples, sem mandar fazer nada (a lista de CA-15 já diz o que falta; revisto após
+  o segundo teste do usuário, em 2026-12-02). No teste, com retorno simulado: aviso
+  `topTen` e nota 0 → "Essa senha está entre as mais usadas e é fácil de adivinhar."; aviso `userInputs` e nota 1 →
+  "Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber."; sem aviso, sugestões `capitalization` e `anotherWord` e nota 2
+  → "Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar."; sem aviso nem sugestão e nota 3 → força
   "média" e nenhum motivo; aviso `common` e nota 4 com todos os itens da lista atendidos → força
   "forte" e nenhum motivo. As chaves `pwned` da biblioteca não são usadas: a consulta de senha
   vazada é a de CA-19. Antes do retorno da biblioteca, quando a senha contém, sem diferenciar
   maiúsculas de minúsculas, um dos dados pessoais de CA-18 com 3 caracteres ou mais (o nome
-  inteiro, uma parte do nome, o e-mail ou a parte antes do `@`), o motivo é "Não use seu nome nem
-  seu e-mail na senha.", porque a biblioteca pode reconhecer o mesmo trecho primeiro como nome
+  inteiro, uma parte do nome, o e-mail ou a parte antes do `@`), o motivo é "Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.", porque a biblioteca pode reconhecer o mesmo trecho primeiro como nome
   comum (no teste, com a biblioteca real, nome "Maria Silva" e senha `Maria#2026` → esse motivo;
   com o nome "Ana Lu" e a senha `Lu#Tsugira2026`, a parte `Lu`, de 2 caracteres, não conta).
 
   | Tipo | Chave | Texto de tela |
   |---|---|---|
-  | Aviso | `straightRow` | "Evite letras seguidas no teclado, como qwerty." |
-  | Aviso | `keyPattern` | "Evite padrões do teclado." |
-  | Aviso | `simpleRepeat` | "Evite repetir o mesmo caractere, como aaa." |
-  | Aviso | `extendedRepeat` | "Evite repetir grupos de caracteres, como abcabc." |
-  | Aviso | `sequences` | "Evite sequências e datas." |
-  | Aviso | `recentYears` | "Evite sequências e datas." |
-  | Aviso | `dates` | "Evite sequências e datas." |
-  | Aviso | `topTen` | "Essa senha é muito comum." |
-  | Aviso | `topHundred` | "Essa senha é muito comum." |
-  | Aviso | `common` | "Essa senha é muito comum." |
-  | Aviso | `similarToCommon` | "Essa senha é parecida com uma senha muito comum." |
-  | Aviso | `wordByItself` | "Uma palavra sozinha é fácil de adivinhar." |
-  | Aviso | `namesByThemselves` | "Nomes e sobrenomes sozinhos são fáceis de adivinhar." |
-  | Aviso | `commonNames` | "Nomes e sobrenomes comuns são fáceis de adivinhar." |
-  | Aviso | `userInputs` | "Não use seu nome nem seu e-mail na senha." |
-  | Sugestão | `l33t` | "Evite trocas previsíveis, como @ no lugar de a." |
-  | Sugestão | `reverseWords` | "Evite palavras comuns escritas de trás para frente." |
-  | Sugestão | `allUppercase` | "Use só algumas letras maiúsculas, não todas." |
-  | Sugestão | `capitalization` | "Use letras maiúsculas também fora do começo." |
-  | Sugestão | `dates` | "Evite datas e anos ligados a você." |
-  | Sugestão | `recentYears` | "Evite anos recentes." |
-  | Sugestão | `associatedYears` | "Evite anos ligados a você." |
-  | Sugestão | `sequences` | "Evite sequências, como abc ou 123." |
-  | Sugestão | `repeated` | "Evite repetir palavras e caracteres." |
-  | Sugestão | `longerKeyboardPattern` | "Evite padrões do teclado." |
-  | Sugestão | `anotherWord` | "Acrescente mais palavras pouco comuns." |
-  | Sugestão | `useWords` | "Use várias palavras, sem formar uma frase conhecida." |
-  | Sugestão | `noNeed` | "Uma senha mais longa fica mais forte." |
+  | Aviso | `straightRow` | "Essa senha usa letras seguidas do teclado, como qwerty, fáceis de adivinhar." |
+  | Aviso | `keyPattern` | "Essa senha segue um desenho no teclado, fácil de adivinhar." |
+  | Aviso | `simpleRepeat` | "Essa senha repete o mesmo caractere, como aaa, e fica fácil de adivinhar." |
+  | Aviso | `extendedRepeat` | "Essa senha repete um grupo de caracteres, como abcabc, e fica fácil de adivinhar." |
+  | Aviso | `sequences` | "Essa senha tem uma sequência, como abc ou 123, fácil de adivinhar." |
+  | Aviso | `recentYears` | "Essa senha tem um ano recente, fácil de adivinhar." |
+  | Aviso | `dates` | "Essa senha tem uma data, fácil de adivinhar." |
+  | Aviso | `topTen` | "Essa senha está entre as mais usadas e é fácil de adivinhar." |
+  | Aviso | `topHundred` | "Essa senha está entre as mais usadas e é fácil de adivinhar." |
+  | Aviso | `common` | "Essa senha está entre as mais usadas e é fácil de adivinhar." |
+  | Aviso | `similarToCommon` | "Essa senha é muito parecida com uma das senhas mais usadas." |
+  | Aviso | `wordByItself` | "Essa senha é quase só uma palavra, fácil de adivinhar." |
+  | Aviso | `namesByThemselves` | "Essa senha é quase só um nome ou sobrenome, fácil de adivinhar." |
+  | Aviso | `commonNames` | "Essa senha usa um nome ou sobrenome comum, fácil de adivinhar." |
+  | Aviso | `userInputs` | "Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber." |
+  | Sugestão | `l33t` | "Essa senha troca letras por símbolos de um jeito previsível, como @ no lugar de a." |
+  | Sugestão | `reverseWords` | "Essa senha usa uma palavra comum escrita de trás para frente, fácil de adivinhar." |
+  | Sugestão | `allUppercase` | "Essa senha está toda em maiúsculas, o que não a deixa mais difícil de adivinhar." |
+  | Sugestão | `capitalization` | "Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar." |
+  | Sugestão | `dates` | "Essa senha tem uma data, fácil de adivinhar." |
+  | Sugestão | `recentYears` | "Essa senha tem um ano recente, fácil de adivinhar." |
+  | Sugestão | `associatedYears` | "Essa senha tem um ano que pode estar ligado a você." |
+  | Sugestão | `sequences` | "Essa senha tem uma sequência, como abc ou 123, fácil de adivinhar." |
+  | Sugestão | `repeated` | "Essa senha repete palavras ou caracteres e fica fácil de adivinhar." |
+  | Sugestão | `longerKeyboardPattern` | "Essa senha segue um desenho no teclado, fácil de adivinhar." |
+  | Sugestão | `anotherWord` | "Essa senha usa uma palavra comum e um padrão fácil de adivinhar." |
+  | Sugestão | `useWords` | "Essa senha é previsível e fácil de adivinhar." |
+  | Sugestão | `noNeed` | "Essa senha é previsível e fácil de adivinhar." |
 
 #### RF-02
 
