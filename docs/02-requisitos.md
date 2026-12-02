@@ -290,7 +290,10 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   o medidor de força não aparece; quando a pessoa digita, então abaixo da lista de CA-15 aparece,
   em texto e não só por cor, "Força da senha: fraca" para a nota 0 ou 1 do medidor, "Força da
   senha: média" para a nota 2 e "Força da senha: forte" para a nota 3 ou 4 (notas de 0 a 4 do
-  `zxcvbn-ts`, simuladas no teste), atualizado a cada alteração; o medidor usa o dicionário em
+  `zxcvbn-ts`, simuladas no teste), atualizado a cada alteração; enquanto algum item da lista de
+  CA-15 estiver pendente, o texto fica em "Força da senha: fraca", qualquer que seja a nota (no
+  teste, `cavalocorretobateriagrampo` com nota 4 simulada mostra "fraca"), para o medidor não
+  contradizer a lista (revisão de experiência do PR de senhas); o medidor usa o dicionário em
   português do Brasil e não impede o envio: uma senha que cumpre a regra "Senha" com força
   "fraca" é aceita (201). O medidor e o dicionário só são baixados quando abre uma tela que define
   senha (cadastro e, na fatia 6, a troca de senha de RF-05 / CA-9 e "Criar nova senha" de RF-29 /
