@@ -92,6 +92,7 @@ public class SecurityConfig {
         List<RequestMatcher> publicas = new ArrayList<>(List.of(
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/senha/vazamento"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/usuarios"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs")));
         if (swaggerLigado) { // perfil dev (ADR-023)

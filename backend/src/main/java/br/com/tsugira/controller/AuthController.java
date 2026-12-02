@@ -9,8 +9,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.tsugira.dto.LoginRequest;
 import br.com.tsugira.dto.UsuarioResumoResponse;
+import br.com.tsugira.dto.VazamentoSenhaRequest;
+import br.com.tsugira.dto.VazamentoSenhaResponse;
 import br.com.tsugira.service.AuthService;
 import br.com.tsugira.service.TokenService;
+import br.com.tsugira.service.VazamentoSenhaService;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -18,10 +22,13 @@ public class AuthController {
 
     private final AuthService authService;
     private final TokenService tokenService;
+    private final VazamentoSenhaService vazamentoSenhaService;
 
-    public AuthController(AuthService authService, TokenService tokenService) {
+    public AuthController(AuthService authService, TokenService tokenService,
+            VazamentoSenhaService vazamentoSenhaService) {
         this.authService = authService;
         this.tokenService = tokenService;
+        this.vazamentoSenhaService = vazamentoSenhaService;
     }
 
     @PostMapping("/login")
@@ -37,5 +44,10 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, tokenService.cookieDeEncerramento().toString())
                 .build();
+    }
+
+    @PostMapping("/senha/vazamento")
+    public ResponseEntity<VazamentoSenhaResponse> consultarVazamento(@Valid @RequestBody VazamentoSenhaRequest request) {
+        return ResponseEntity.ok(vazamentoSenhaService.consultarVazamento(request));
     }
 }
