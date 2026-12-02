@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-31 (CA-7, CA-8, CA-12), RF-06 (CA-6); RNF-10 (CA-1, CA-5, CA-6, CA-8, CA-12), só na tela |
+| Requisitos | RF-31 (CA-7, CA-8, CA-12, CA-13), RF-06 (CA-6); RNF-10 (CA-1, CA-5, CA-6, CA-8, CA-12), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 |
 | Endpoint | `GET /api/denuncias?page=&size=` |
 | Perfil | `ADMIN` |
@@ -23,6 +23,10 @@ Uma denúncia `ARQUIVADA` sem quem decidiu (`decisorNome` nulo) é a que foi fec
 organização removeu a oportunidade (RF-14) ou excluiu a conta (RF-27): a remoção arquiva as
 pendentes, com a data dela e sem `ADMIN` ([UC-18](UC-18-remover-oportunidade.md),
 [UC-08](UC-08-excluir-conta.md)). Não há campo a mais para isso (RF-31 / CA-7).
+
+A denúncia de quem excluiu a conta continua na lista, no lugar que a situação dela manda, sem
+comentário: o UC-08 apagou o comentário e o vínculo com a pessoa (RF-31 / CA-13, RS-32). Como a
+resposta nunca traz quem denunciou, a linha aparece como as demais.
 
 ```mermaid
 sequenceDiagram

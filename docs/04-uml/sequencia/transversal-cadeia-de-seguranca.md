@@ -116,7 +116,7 @@ pares está na [seção Controllers de `classes.md`](../classes.md#controllers);
 Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). O planejamento
 das lacunas acrescenta três pares, e a lista passa a ter **12**: `POST /api/auth/senha/pedido` e
 `POST /api/auth/senha/redefinicao` (fatia 6; o RS-09 já os lista) e
-`GET /api/oportunidades/cidades` (fatia 4), que **ainda precisa entrar no RS-09** antes do código.
+`GET /api/oportunidades/cidades` (fatia 4), acrescentado ao RS-09 com os diagramas das lacunas.
 Como são públicas, as duas operações da redefinição ignoram o cookie de sessão: uma sessão
 vencida ou cortada não impede ninguém de pedir nem de usar o link.
 

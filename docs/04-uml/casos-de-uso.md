@@ -239,8 +239,8 @@ UC-41 se chamava "Descartar denúncia", que apagava a denúncia; a decisão do u
 Casos de uso que o planejamento das lacunas **alterou**, sem mudar de nome nem de ator: UC-01 e
 UC-02 (confirmar senha só na tela e login com o e-mail preenchido), UC-03 (mensagem nova e volta à
 tela de origem), UC-04 ("Você saiu da sua conta."), UC-07 (corte de sessões e cookie novo), UC-08
-(apaga o pedido de redefinição; com o RF-31, apaga as denúncias do cidadão e arquiva as pendentes
-da organização), UC-10 (paginação, sugestões de cidade e "Limpar filtros"), UC-11, UC-15 e UC-17
+(apaga o pedido de redefinição; com o RF-31, anonimiza as denúncias do cidadão, sem apagá-las, e
+arquiva as pendentes da organização), UC-10 (paginação, sugestões de cidade e "Limpar filtros"), UC-11, UC-15 e UC-17
 (local e início), UC-13 (aviso de organização pendente ou rejeitada), UC-16 e UC-25 (paginação de
 20), UC-18 (com o RF-31, fecha as denúncias pendentes), UC-22 (próximo passo da inscrição aceita),
 UC-27 (confirmação antes de rejeitar organização aprovada) e UC-32 (confirmação antes de
@@ -282,7 +282,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-28 | UC-35 |
 | RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha" e mensagem depois da redefinição) |
 | RF-30 | UC-38 |
-| RF-31 (desejável) | UC-39, UC-40, UC-41; UC-08 (apaga as denúncias do cidadão que exclui a conta e arquiva as pendentes da organização que exclui a conta); UC-18 (a remoção fecha as denúncias pendentes: `RETIRADA` pelo `ADMIN`, `ARQUIVADA` pela organização) |
+| RF-31 (desejável) | UC-39, UC-40, UC-41; UC-08 (anonimiza as denúncias do cidadão que exclui a conta, sem vínculo e sem comentário, CA-13, e arquiva as pendentes da organização que exclui a conta); UC-18 (a remoção fecha as denúncias pendentes: `RETIRADA` pelo `ADMIN`, `ARQUIVADA` pela organização) |
 
 O RNF-10 (base de usabilidade) não é caso de uso: são regras de tela que valem para todos. As que
 mudam uma chamada ou o percurso de uma tela estão nos casos de uso alterados acima e no

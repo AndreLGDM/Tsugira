@@ -6,8 +6,8 @@
 | | |
 |---|---|
 | Ator | Cidadão |
-| Requisitos | RF-31 (CA-1 a CA-3), RF-06; RNF-10 (CA-6, CA-7), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-23, RS-30 |
+| Requisitos | RF-31 (CA-1 a CA-3; CA-13, a conta nova com o mesmo e-mail), RF-06; RNF-10 (CA-6, CA-7), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-22, RS-23, RS-30, RS-33, RS-44 |
 | Endpoint | `POST /api/denuncias` |
 | Perfil | `CIDADAO` |
 | Página | `OportunidadeDetalhePage` |
@@ -20,6 +20,11 @@ vez**. Quem denunciou não aparece para a organização nem na lista do `ADMIN`
 público ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)); a encerrada pode ser denunciada, porque
 continua visível. A denúncia nasce com a situação `PENDENTE` e com `decisor` e `decididoEm`
 nulos, e assim entra na lista do `ADMIN`, que a decide no [UC-41](UC-41-decidir-denuncia.md).
+Denunciar não muda a oportunidade nem a organização, com qualquer número de denúncias (RS-44); a
+resposta 201 não tem corpo (RS-22), e o comentário nunca vai para o log (RS-33). A denúncia
+anonimizada pela exclusão da conta ([UC-08](UC-08-excluir-conta.md)) tem `usuario_id` nulo e não
+conta em `existsByUsuarioIdAndOportunidadeId` nem na unicidade: a conta nova criada com o mesmo
+e-mail denuncia de novo e recebe 201 (RF-31 / CA-13).
 
 ```mermaid
 sequenceDiagram
@@ -79,14 +84,14 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 201, sem corpo | denúncia gravada para o usuário da sessão, com ou sem comentário, com a situação `PENDENTE` | RF-31 / CA-1, RS-12 |
+| 201, sem corpo | denúncia gravada para o usuário da sessão, com ou sem comentário, com a situação `PENDENTE`; a oportunidade não muda. Vale também para a conta nova com o e-mail de quem excluiu a conta e tinha denunciado a mesma oportunidade | RF-31 / CA-1, CA-13, RS-12, RS-22, RS-44 |
 | 400 `campos.motivo` | sem motivo, ou motivo fora da lista (`XYZ`) | RF-31 / CA-2, RS-16 |
 | 400 `campos.comentario` | "O comentário pode ter no máximo 500 caracteres." | RF-31 / CA-2, RS-16 |
 | 401 | sem sessão ou sessão inválida | RF-31 / CA-3, RS-09 |
 | 403 | perfil `ORGANIZACAO` ou `ADMIN` | RF-31 / CA-3, RF-06, RS-10 |
 | 403 | sem o token CSRF | RS-08 |
 | 404 | oportunidade inexistente, removida ou de organização não aprovada | definido por analogia com RF-19 / CA-5; RS-14 |
-| 409 | "Você já denunciou esta oportunidade.", também quando a unicidade falha no banco | RF-31 / CA-2, RS-23 |
+| 409 | "Você já denunciou esta oportunidade.", também quando a primeira já foi decidida e quando a unicidade falha no banco | RF-31 / CA-2, RS-23, RS-44 |
 
 Na tela (`OportunidadeDetalhePage`):
 

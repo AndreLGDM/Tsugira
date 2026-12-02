@@ -389,7 +389,7 @@ Esta fase fechou as duas pendências que ele trazia.
 ## Contrato OpenAPI
 
 O springdoc gera o contrato a partir dos controllers. `GET /v3/api-docs`, em JSON, é uma das
-operações da lista fechada do RS-09 (a nona na Fase 4; são onze desde o planejamento das
+operações da lista fechada do RS-09 (a nona na Fase 4; são doze desde os diagramas das
 lacunas), em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
 A interface do Swagger fica desligada no perfil padrão. No perfil `dev`
 (`cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"`) ela liga em
@@ -442,15 +442,16 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 32 | `GET /api/indicadores` | público | `IndicadorController.consultar` | UC-12 | RF-26 | RS-09, RS-14, RS-18, RS-22, RS-26 | 6 |
 | 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42 | 6 |
 | 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41 | 6 |
-| 35 | `GET /api/oportunidades/cidades?termo=` | público (pendente no RS-09) | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-26 | 4 |
-| 36 | `POST /api/denuncias` | `CIDADAO` | `DenunciaController.criar` | UC-39 | RF-31, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-23, RS-30 | desejável, depois da 6 |
+| 35 | `GET /api/oportunidades/cidades?termo=` | público | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-26 | 4 |
+| 36 | `POST /api/denuncias` | `CIDADAO` | `DenunciaController.criar` | UC-39 | RF-31, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-22, RS-23, RS-30, RS-33, RS-44 | desejável, depois da 6 |
 | 37 | `GET /api/denuncias` | `ADMIN` | `DenunciaController.listar` | UC-40 | RF-31, RF-06 | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 | desejável, depois da 6 |
-| 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23 | desejável, depois da 6 |
+| 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23, RS-44 | desejável, depois da 6 |
 | — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
 
 São onze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34 e 35) e o contrato
-OpenAPI: doze pares. O RS-09 lista onze: falta nele o 35, `GET /api/oportunidades/cidades`, que
-precisa entrar no requisito antes do código da fatia 4. O RF-31 não acrescenta operação pública.
+OpenAPI: doze pares, os mesmos doze do RS-09 (o 35, `GET /api/oportunidades/cidades`, entrou no
+requisito com os diagramas das lacunas, antes do código da fatia 4). O RF-31 não acrescenta
+operação pública.
 As listagens paginadas (8, 13, 14, 21, 27, 30 e 37) aceitam `page` e `size`, com 20 por página
 sem parâmetro e no máximo 50, e o `sort` do cliente é ignorado (RS-26); as sugestões de cidade
 (35) têm limite fixo de 10, sem `page`, `size` nem `sort`. Nenhuma rota leva dado pessoal no
@@ -462,7 +463,9 @@ Mudou o contrato de um endpoint já desenhado: o 6, a troca de senha, passa de 2
 corpo, com o cookie de sessão novo** no `Set-Cookie`, e encerra as outras sessões da conta
 (RF-05 / CA-8, RS-40); o 34 responde 200 sem corpo e **apaga** o cookie, sem abrir sessão
 (RS-39, RS-40). Se o RF-31 for construído, o 25 (remover oportunidade) passa a fechar as
-denúncias pendentes da oportunidade, sem mudar a resposta (RF-31 / CA-7, CA-10).
+denúncias pendentes da oportunidade, sem mudar a resposta (RF-31 / CA-7, CA-10), e o 7 (excluir a
+conta) passa a arquivar as pendentes da organização e a anonimizar as denúncias do cidadão, que
+ficam sem vínculo e sem comentário, também sem mudar a resposta (RF-31 / CA-7, CA-13, RS-32).
 
 Chamadas do frontend acrescentadas, com a mesma grafia da
 [tabela de chamadas](04-uml/classes.md#frontend-páginas-serviços-e-chamadas):
@@ -492,17 +495,18 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | PR do logo, após o PR da identidade visual | Rachadura da marca entre TSUGI e RA e dica do campo de senha (fora das seis fatias) | UC-35; a tela de UC-01 | nenhum | 1 (RF-01 / CA-9); o RF-28 / CA-1 revisto | 1, PR da identidade visual |
 | PR de senhas, após o planejamento das lacunas | "Confirmar senha" no cadastro de cidadão (fora das seis fatias) | a tela de UC-01 | nenhum | 1 (RF-01 / CA-12); o RNF-09 / CA-1 revisto | 1, PR do logo |
 | PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada e volta à tela de origem (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; seção 3 do trecho comum | nenhum | 17 (RNF-10 / CA-1 a CA-10, RF-01 / CA-10, CA-11 e CA-13, RF-04 / CA-7 e CA-8, RF-06 / CA-7, RF-28 / CA-6); os textos revistos de RF-01 / CA-7 e CA-9 e de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
-| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 24 | 1, PR 4 |
+| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 26 | 1, PR 4 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 49 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 43 | 1, 2, 4 |
 | 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 36 | todas |
-| Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08 e UC-18 | 36, 37, 38 | 9 | todas |
+| Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08 e UC-18 | 36, 37, 38 | 10 | todas |
 
-Os 224 critérios de aceitação somam 22 na fatia 1, 5 no PR do nome, 4 no PR da identidade
-visual, 1 no PR do logo, 1 no PR de senhas, 17 no PR 4, 24 na fatia 2, 12 na 3, 49 na 4, 43 na
-5, 36 na 6 e 9 no item desejável depois dela, mais RF-10 / CA-5, que é conferência manual na
-Fase 7. Cada critério conta na fatia que o conclui; os do RNF-10 que valem para toda tela nova
+Os 227 critérios de aceitação (211 dos RF e 16 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
+no PR da identidade visual, 1 no PR do logo, 1 no PR de senhas, 17 no PR 4, 26 na fatia 2 (com
+RF-08 / CA-10 e CA-11, as mensagens de lista vazia), 12 na 3, 49 na 4, 43 na 5, 36 na 6 e 10 no
+item desejável depois dela (com RF-31 / CA-13, a anonimização), mais RF-10 / CA-5, que é
+conferência manual na Fase 7. Cada critério conta na fatia que o conclui; os do RNF-10 que valem para toda tela nova
 (CA-1, CA-4, CA-5, CA-7, CA-8 e CA-9) contam no PR 4, onde a regra nasce, e cada fatia seguinte
 repete o teste nas suas telas. RF-11 / CA-9 e RNF-10 / CA-12 começam na fatia 2 e contam na 4.
 Os 9 critérios que o planejamento das lacunas reescreveu continuam contados na fatia de origem;
@@ -630,7 +634,7 @@ O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
 | | |
 |---|---|
 | Ordem | essenciais: UC-02, UC-25, UC-26, UC-27; importantes: UC-13, UC-14 |
-| RF | RF-03 (inclusive CA-7 a CA-9: links, "Confirmar senha", data em três campos e login com o e-mail preenchido), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas |
+| RF | RF-03 (inclusive CA-7 a CA-9: links, "Confirmar senha", data em três campos e login com o e-mail preenchido), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada; CA-10 e CA-11: lista vazia sem filtro e com filtro de status), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas |
 | RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-33 a RS-35 |
 | Endpoints | 10, 11, 12, 14, 15, 16 |
 | Sequências | [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md) |
@@ -667,12 +671,12 @@ RF-09 / CA-1 e CA-6) e o nome novo na oportunidade (parte de CA-5) são comprova
 |---|---|
 | Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10 (com as sugestões de cidade), UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
 | RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, e CA-9, "Limpar filtros"), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca e "Minhas oportunidades") |
-| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; RS-09 alterado com o par das sugestões de cidade **antes** do código |
+| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; o RS-09 já tem o par das sugestões de cidade e os testes dele |
 | Endpoints | 13, 21, 22, 23, 24, 25 e 35 |
 | Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md) (diagramas 1 e 2), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md); a chamada do [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md) na `OportunidadeFormPage` |
 | Telas | `BuscaPage` (sugestões de cidade, "Limpar filtros" e paginação), `OportunidadeDetalhePage` (ainda sem o formulário de inscrição), `MinhasOportunidadesPage` (paginação), `OportunidadeFormPage` (local, início e o aviso de organização não aprovada), atalho "Oportunidades para mulheres" na `HomePage`; componente `Card`; `oportunidadeService` |
 | Banco | migração **V3** (`oportunidade.local` e `oportunidade.inicio`); consultas JPQL `buscarDisponiveisAbertas` e `sugerirCidades` |
-| Depende de | fatias 1, 2 (organização aprovada) e 3 (categorias); a alteração do RS-09 |
+| Depende de | fatias 1, 2 (organização aprovada) e 3 (categorias) |
 
 Editar oportunidade (UC-17) não deixa as vagas ficarem abaixo das inscrições aceitas, e para isso
 chama `InscricaoRepository.countByOportunidadeIdAndStatus`. Por isso **esta fatia cria a entidade
@@ -733,19 +737,23 @@ depende dele.
 
 | | |
 |---|---|
-| Ordem | UC-39 (denunciar); UC-40 (listar); UC-41 (decidir: arquivar ou retirar do ar); por último, o fechamento das pendentes na remoção (UC-18) e na exclusão de conta de organização (UC-08) |
-| RF | RF-31 (CA-1 a CA-3 e CA-7 a CA-12); P-16 (a exclusão da conta do cidadão apaga as denúncias dele) |
-| RS | RS-06, RS-08 a RS-10, RS-12, RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30 |
+| Ordem | UC-39 (denunciar); UC-40 (listar); UC-41 (decidir: arquivar ou retirar do ar, gravando só a denúncia ainda pendente); por último, o fechamento das pendentes na remoção (UC-18) e na exclusão de conta de organização (UC-08) e a anonimização na exclusão de conta de cidadão (UC-08) |
+| RF | RF-31 (CA-1 a CA-3 e CA-7 a CA-13); P-16 (a exclusão da conta do cidadão anonimiza as denúncias dele: ficam sem vínculo e sem comentário, com motivo, situação, decisão e datas, CA-13) |
+| RS | RS-06, RS-08 a RS-10, RS-12, RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30, RS-32, RS-33, RS-44 |
 | Endpoints | 36, 37, 38 |
 | Sequências | [`UC-39`](04-uml/sequencia/UC-39-denunciar-oportunidade.md), [`UC-40`](04-uml/sequencia/UC-40-listar-denuncias.md), [`UC-41`](04-uml/sequencia/UC-41-decidir-denuncia.md); os blocos `opt` de [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md) e [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md) |
 | Telas | "Denunciar oportunidade" na `OportunidadeDetalhePage`; `AdminDenunciasPage`; item "Denúncias" em "Administração" no `Navbar`; `denunciaService` |
-| Banco | migração **V5** (`denuncia`); consultas JPQL `listarParaAnalise`, `decidirPendentesDaOportunidade` e `arquivarPendentesDaOrganizacao` |
+| Banco | migração **V5** (`denuncia`, com `usuario_id` e `comentario` anuláveis, para a anonimização, e `uk_denuncia_usuario_oportunidade`, que aceita várias linhas com `usuario_id` nulo); consultas JPQL `listarParaAnalise`, `decidirSePendente`, `decidirPendentesDaOportunidade`, `arquivarPendentesDaOrganizacao` e `anonimizarDoUsuario` |
 | Depende de | todas as fatias |
 
 A retirada do ar não é mecanismo novo: o `DenunciaService` chama o `OportunidadeService.remover`
-do RF-18, que passa a fechar as denúncias pendentes. Conferir no Context7 antes do código: `ORDER
-BY` com `CASE` em consulta JPQL paginada e atualização em lote `@Modifying` com parâmetro de
-entidade nulo.
+do RF-18, que passa a fechar as denúncias pendentes. A decisão é gravada antes, por
+`DenunciaRepository.decidirSePendente`, atualização condicional que só muda a denúncia ainda
+`PENDENTE`: 0 linhas responde 409, e só com 1 linha a retirada chama o `remover` (RS-44, PL-10).
+Conferir no Context7 antes do código: `ORDER BY` com `CASE` em consulta JPQL paginada,
+atualização em lote `@Modifying` com parâmetro de entidade nulo e o retorno `int` das linhas
+afetadas, e o efeito de uma atualização `@Modifying` sobre a entidade já lida no mesmo contexto de
+persistência (`findById` antes de `decidirSePendente`).
 
 ### Regras que valem para todas as fatias
 
@@ -756,7 +764,7 @@ entidade nulo.
   exercitam a aplicação inteira, até o banco (ver
   [`06-rastreabilidade.md`](06-rastreabilidade.md#como-ler)); para as consultas JPQL próprias
   (seis nas fatias 4 e 6: `buscarDisponiveisAbertas`, `sugerirCidades`,
-  `marcarRemovidasPorOrganizacaoId`, as duas contagens dos indicadores e `consumir`; mais três
+  `marcarRemovidasPorOrganizacaoId`, as duas contagens dos indicadores e `consumir`; mais cinco
   do RF-31), o teste de repository é escrito e visto falhar antes do teste de controller que
   depende delas. Para as demais consultas vale a ordem da skill `tdd-cycle`.
 - **Método fora do diagrama: parar.** Diagrama e matriz mudam antes, com aprovação do usuário, e

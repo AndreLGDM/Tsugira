@@ -10,6 +10,9 @@
 > entraram RF-29 a RF-31, o RNF-10, RS-36 a RS-43 e UC-36 a UC-41, com 56 critérios novos (53 e,
 > depois da decisão do usuário sobre a denúncia, mais os 6 de RF-31 / CA-7 a CA-12 no lugar dos 3
 > substituídos, CA-4 a CA-6); o resumo está em [O que o PR de planejamento das lacunas mudou](#o-que-o-pr-de-planejamento-das-lacunas-mudou-nos-diagramas).
+> No mesmo PR entraram RF-08 / CA-10 e CA-11 (lista de organizações vazia), RF-31 / CA-13
+> (anonimização das denúncias na exclusão da conta, P-16) e o RS-44 (decisão única da denúncia,
+> PL-10), e o RS-09 passou a ter o par das sugestões de cidade: são 227 critérios e 44 RS.
 
 Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
 que é construído e aos testes que o comprovam. Tem uma linha por requisito funcional, uma por
@@ -97,7 +100,7 @@ usuário na Fase 4).
 | RF-28 Identidade do Tsugira e página "Sobre o nome" | UC-35 | UC-35 | nenhum: telas `SobreONomePage`, `Navbar`, `Footer`, `HomePage` e `App` e componentes `Marca` e `FraseDestaque`, sem chamada de API nova | PR do nome; a marca TSUGIRA e o texto novo, no PR da identidade visual; os trechos "TSUGI" e "RA", no PR do logo | `SobreONomePage.test.jsx`, `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx`, `Marca.test.jsx`, `FraseDestaque.test.jsx` |
 | RF-29 Recuperar a senha por e-mail | UC-36, UC-37; UC-03 (link e mensagem no login) | UC-36, UC-37; diagrama 6 de `atividades.md`; trecho comum (corte de sessões) | `POST /api/auth/senha/pedido`, `POST /api/auth/senha/redefinicao` | 6 | `RedefinicaoSenhaServiceTest`, `LinkRedefinicaoServiceTest`, `LimiteRedefinicaoServiceTest`, `ConsoleEmailSenderTest`, `SmtpEmailSenderTest`, `AuthControllerTest`, `RedefinicaoSenhaRepositoryTest`, `EmailSenderInicializacaoTest`; `EsqueciSenhaPage.test.jsx`, `NovaSenhaPage.test.jsx`, `LoginPage.test.jsx` |
 | RF-30 Página "Como funciona" | UC-38 | UC-38 | nenhum: tela `ComoFuncionaPage` e link no `Footer`, sem chamada de API | 6 | `ComoFuncionaPage.test.jsx`, `Footer.test.jsx`, `App.test.jsx` |
-| RF-31 Denunciar oportunidade (desejável) | UC-39, UC-40, UC-41; UC-08 e UC-18 (fecham as denúncias pendentes) | UC-39, UC-40, UC-41; blocos `opt` de UC-08 e UC-18 | `POST /api/denuncias`, `GET /api/denuncias`, `PUT /api/denuncias/{id}/situacao` | depois da 6, se houver tempo | `DenunciaServiceTest`, `DenunciaControllerTest`, `DenunciaRepositoryTest`, `OportunidadeServiceTest`, `UsuarioServiceTest`; `OportunidadeDetalhePage.test.jsx`, `AdminDenunciasPage.test.jsx`, `Navbar.test.jsx` |
+| RF-31 Denunciar oportunidade (desejável) | UC-39, UC-40, UC-41; UC-08 e UC-18 (fecham as denúncias pendentes; o UC-08 também anonimiza as do cidadão) | UC-39, UC-40, UC-41; blocos `opt` de UC-08 e UC-18 | `POST /api/denuncias`, `GET /api/denuncias`, `PUT /api/denuncias/{id}/situacao` | depois da 6, se houver tempo | `DenunciaServiceTest`, `DenunciaControllerTest`, `DenunciaRepositoryTest`, `OportunidadeServiceTest`, `UsuarioServiceTest`; `OportunidadeDetalhePage.test.jsx`, `AdminDenunciasPage.test.jsx`, `Navbar.test.jsx` |
 
 Os três CRUDs do edital, operáveis pela interface:
 
@@ -109,10 +112,11 @@ Os três CRUDs do edital, operáveis pela interface:
 
 ## Testes planejados por critério de aceitação
 
-Uma linha para cada um dos 224 critérios de [`02-requisitos.md`](02-requisitos.md): os 208 dos
-requisitos funcionais, os 4 do RNF-09 e os 12 do RNF-10. Eram 168 até o planejamento das lacunas,
-que acrescentou 56 e mudou o texto de 9 (RF-01 / CA-6, CA-7 e CA-9, RF-04 / CA-2 e CA-5, RF-11 /
-CA-1, RF-15 / CA-6, RF-16 / CA-1 e RNF-09 / CA-1). As linhas de RF-31 / CA-4 a CA-6, marcados
+Uma linha para cada um dos 227 critérios de [`02-requisitos.md`](02-requisitos.md): os 211 dos
+requisitos funcionais (149 essenciais, 50 importantes e 12 desejáveis) e os 16 dos RNF (4 do
+RNF-09 e 12 do RNF-10). Eram 168 até o planejamento das lacunas, que acrescentou 59 e mudou o
+texto de 9 (RF-01 / CA-6, CA-7 e CA-9, RF-04 / CA-2 e CA-5, RF-11 / CA-1, RF-15 / CA-6, RF-16 /
+CA-1 e RNF-09 / CA-1); dos 59, os 3 últimos são RF-08 / CA-10 e CA-11 e RF-31 / CA-13. As linhas de RF-31 / CA-4 a CA-6, marcados
 "substituído" nos requisitos, ficam como registro, sem teste e fora da contagem. O teste leva
 o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
 tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
@@ -195,6 +199,8 @@ RF, é comprovada pelos testes do RS-17.
 | RF-08 / CA-7 | organização inexistente: 404 | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
 | RF-08 / CA-8 | três decisões deixam três registros no histórico, sem alterar os anteriores | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
 | RF-08 / CA-9 | rejeitar organização **aprovada** abre a janela "Rejeitar a organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca."; "Cancelar" não chama a API; organização pendente não pede confirmação (UC-27: a janela no diagrama, sem chamada nova) | 2 | — | `AdminOrganizacoesPage.test.jsx` |
+| RF-08 / CA-10 | banco sem organizações: 200 com a página vazia, e a tela mostra "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar." (UC-25, tabela "Na tela", sem chamada nova) | 2 | `OrganizacaoControllerTest` | `AdminOrganizacoesPage.test.jsx` |
+| RF-08 / CA-11 | duas `PENDENTE` e nenhuma `REJEITADA`, filtro "Rejeitada": 200 com a página vazia, e a tela mostra "Nenhuma organização com esse status. Escolha outro status para ver as demais.", não a mensagem de CA-10; filtro "Pendente": as duas organizações (UC-25, tabela "Na tela", sem chamada nova) | 2 | `OrganizacaoControllerTest` | `AdminOrganizacoesPage.test.jsx` |
 
 ### Categorias
 
@@ -349,8 +355,8 @@ passado" e "RF-13: editar exige o local fora da modalidade ONLINE"; em
 
 ### Recuperação de senha, "Como funciona" e denúncia
 
-RF-29 e RF-30 são da fatia 6. O RF-31 é **desejável**: as nove linhas válidas dele (CA-1 a CA-3
-e CA-7 a CA-12) só valem se o requisito for construído, depois da fatia 6; as de CA-4 a CA-6 ficam
+RF-29 e RF-30 são da fatia 6. O RF-31 é **desejável**: as dez linhas válidas dele (CA-1 a CA-3
+e CA-7 a CA-13) só valem se o requisito for construído, depois da fatia 6; as de CA-4 a CA-6 ficam
 como registro do que foi substituído. Nos testes de controller da redefinição, o token é
 lido do link entregue ao remetente simulado, porque o banco só tem o hash (RS-37).
 
@@ -377,13 +383,11 @@ lido do link entregue ao remetente simulado, porque o banco só tem o hash (RS-3
 | RF-31 / CA-8 | sem denúncias: "Nenhuma denúncia por enquanto."; "Carregando..." e "Tentar de novo"; 22 denúncias: as 20 primeiras e "Página 1 de 2" (UC-40) | depois da 6 | `DenunciaControllerTest` ("RS-26: sem parâmetros, a página tem 20 itens") | `AdminDenunciasPage.test.jsx` |
 | RF-31 / CA-9 | "Arquivar", sem confirmação: 200, "Denúncia arquivada. A oportunidade continua no ar.", a denúncia vai para as decididas com "Arquivada" e "Decidida por Ana em 01/12/2026"; O2 continua na busca e no detalhe (UC-41) | depois da 6 | `DenunciaServiceTest`, `DenunciaControllerTest` | `AdminDenunciasPage.test.jsx` |
 | RF-31 / CA-10 | "Retirar do ar" abre a janela "Retirar esta oportunidade do ar? Ela vai sair da busca e quem se inscreveu vai ver que ela está indisponível."; "Cancelar" não chama a API; confirmado: 200, "Oportunidade retirada do ar.", D1 e D2 passam a `RETIRADA` com Ana e o mesmo instante, O3 removida como no RF-18 / CA-1 e o detalhe responde 404. O `ADMIN` remove O2 direto pelo detalhe (RF-18): a pendente de O2 vira `RETIRADA` com Ana (UC-41; UC-18) | depois da 6 | `DenunciaServiceTest`, `OportunidadeServiceTest`, `DenunciaControllerTest`, `OportunidadeControllerTest`, `DenunciaRepositoryTest` | `AdminDenunciasPage.test.jsx`, `MinhasInscricoesPage.test.jsx` |
-| RF-31 / CA-11 | denúncia já decidida: 409 "Esta denúncia já foi analisada." e nada muda (situação, quem decidiu, data e a oportunidade); decidida não mostra "Arquivar" nem "Retirar do ar"; decisão fora de `ARQUIVADA` e `RETIRADA`: 400; denúncia inexistente: 404 (UC-41) | depois da 6 | `DenunciaServiceTest`, `DenunciaControllerTest` | `AdminDenunciasPage.test.jsx` |
+| RF-31 / CA-11 | denúncia já decidida: 409 "Esta denúncia já foi analisada." e nada muda (situação, quem decidiu, data e a oportunidade); a decisão só é gravada por `decidirSePendente`, e 0 linhas é o 409, também na segunda de duas decisões simultâneas; decidida não mostra "Arquivar" nem "Retirar do ar"; decisão fora de `ARQUIVADA` e `RETIRADA`: 400; denúncia inexistente: 404 (UC-41) | depois da 6 | `DenunciaServiceTest` ("RS-44: denúncia decidida não é decidida de novo"), `DenunciaControllerTest` ("RS-44: denúncia já analisada responde 409 com a mensagem"; "RS-44: decidir com situação PENDENTE responde 400 e nada muda"), `DenunciaRepositoryTest` ("RS-44: a atualização condicional só grava denúncia pendente"; e, contra `tsugira_test`, com o `DenunciaService` real e duas threads, "RS-44: duas decisões simultâneas na mesma denúncia: uma é gravada e a outra recebe 409") | `AdminDenunciasPage.test.jsx` |
 | RF-31 / CA-12 | `CIDADAO` e `ORGANIZACAO` listam ou decidem: 403; abrem `/admin/denuncias`: "Você não tem permissão para acessar esta página."; visitante: 401 (UC-40, UC-41) | depois da 6 | `DenunciaControllerTest` | `App.test.jsx`, `ProtectedRoute.test.jsx` |
+| RF-31 / CA-13 | Maria, com uma denúncia pendente de O2 e uma arquivada de O1, ambas com comentário, exclui a conta: 204, e as duas continuam, sem vínculo com usuário e sem comentário (`anonimizarDoUsuario`); na lista do `ADMIN`, a de O2 entre as pendentes, com "Arquivar" e "Retirar do ar", e a de O1 entre as decididas, com "Decidida por Ana em 30/11/2026", nenhuma com comentário nem quem denunciou; o novo cadastro com `maria@exemplo.com` denuncia O2 e recebe 201 (UC-08, UC-40, UC-39) | depois da 6 | `UsuarioServiceTest` (a exclusão do cidadão chama `anonimizarDoUsuario` e não apaga denúncia), `DenunciaRepositoryTest` ("RS-32: depois da exclusão nenhuma denúncia guarda o id nem o comentário da pessoa"), `UsuarioControllerTest`, `DenunciaControllerTest` (a conta nova denuncia de novo) | `AdminDenunciasPage.test.jsx` |
 
-O RF-31 pede ainda que as denúncias de quem exclui a conta sejam apagadas (P-16). Não é critério
-numerado; se o requisito for construído, o teste fica em `UsuarioServiceTest` e em
-`DenunciaRepositoryTest`: "RF-31: a exclusão da conta apaga as denúncias da pessoa" (UC-08). O
-item "Denúncias" em "Administração", só no menu do `ADMIN`, é da tabela do RNF-10 / CA-1 e é
+O item "Denúncias" em "Administração", só no menu do `ADMIN`, é da tabela do RNF-10 / CA-1 e é
 comprovado em `Navbar.test.jsx`.
 
 ### Regras de interface
@@ -434,7 +438,9 @@ RNF-10 / CA-1.
 da seção "Verificação" do requisito em [`03-seguranca.md`](03-seguranca.md). RS-36 a RS-43
 entraram no planejamento das lacunas; as linhas de RS-01, RS-02, RS-04, RS-06, RS-07, RS-09,
 RS-17, RS-26, RS-31, RS-32 e RS-33 ganharam o que a redefinição de senha, o corte de sessões e os
-endpoints novos acrescentam.
+endpoints novos acrescentam. Com os diagramas das lacunas entrou o RS-44 (denúncia, desejável), e
+mudaram as linhas de RS-09 (o par das sugestões de cidade já está no requisito), RS-22, RS-32
+(anonimização das denúncias) e RS-33.
 
 | RS | UC | Sequência | Endpoint | Fatia | Testes planejados |
 |---|---|---|---|---|---|
@@ -446,7 +452,7 @@ endpoints novos acrescentam.
 | RS-06 Usuário conferido no banco a cada requisição | UC-05 a UC-08, UC-13 a UC-32, UC-39 a UC-41 | trecho comum; fluxo 401 de cada caso | todas as rotas protegidas | 1; o corte de sessões do RS-40 usa a mesma leitura, na 6 | `SecurityConfigTest` |
 | RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-07, UC-08, UC-37 | os mesmos; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao`, `PUT /api/usuarios/eu/senha`, `POST /api/auth/senha/redefinicao` | 1; a exclusão, a troca e a redefinição, na 6 | `AuthControllerTest`, `SecurityConfigTest`, `UsuarioControllerTest`; `apiClient.test.js`; lint (`localStorage` e `sessionStorage` proibidos). Na 6, os testes do RS-40 conferem os atributos do cookie novo da troca e o cookie apagado da redefinição |
 | RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | 1 | `SecurityConfigTest`, inclusive "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN" (ADR-021) e "RS-08: PUT sem token CSRF responde 403 e nada muda", enviado com o cookie de sessão (ADR-026); `apiClient.test.js`. Revisão: nenhum `csrf` desabilitado |
-| RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12, `GET /v3/api-docs` e, na 6, UC-36 e UC-37. **Pendente:** `GET /api/oportunidades/cidades` (UC-10, fatia 4) foi desenhado como público e ainda não está na lista do RS-09; o requisito precisa ser alterado antes do código | 1 a 6 | o caso "RS-09: responde 401 sem sessão" de cada `<Classe>ControllerTest`; `SecurityConfigTest` (rota desconhecida; `GET /v3/api-docs` público; `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html` com 401 no perfil padrão; no perfil `dev`, a interface pública e com CSRF); na 6, `AuthControllerTest`: "RS-09: pedir e concluir a redefinição de senha não exigem sessão". Revisão: cada liberação corresponde a um item da lista |
+| RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, os 12 pares (verbo, padrão) do requisito: UC-01 a UC-04, UC-09 a UC-12 (com `GET /api/oportunidades/cidades`, diagrama 2 do UC-10, na 4), `GET /v3/api-docs` e, na 6, UC-36 e UC-37 | 1 a 6 | o caso "RS-09: responde 401 sem sessão" de cada `<Classe>ControllerTest`; `SecurityConfigTest` (rota desconhecida; `GET /v3/api-docs` público; `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html` com 401 no perfil padrão; no perfil `dev`, a interface pública e com CSRF); na 4, `OportunidadeControllerTest`: "RS-09: as sugestões de cidade não exigem sessão", "RS-09: as sugestões de cidade são uma lista de até 10 nomes", "RS-09: termo das sugestões fora de 2 a 80 caracteres responde 400", e `OportunidadeRepositoryTest`: "RS-09: as sugestões só trazem cidade de oportunidade disponível e aberta", "RS-09: o termo das sugestões é tratado como texto"; na 6, `AuthControllerTest`: "RS-09: pedir e concluir a redefinição de senha não exigem sessão". Revisão: cada liberação corresponde a um item da lista |
 | RS-10 Perfil conferido em cada operação | UC-08, UC-13 a UC-32; UC-39 a UC-41 (desejáveis) | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil, inclusive `POST /api/usuarios/eu/exclusao` (só `CIDADAO` e `ORGANIZACAO`) e, com o RF-31, as três de `/api/denuncias` | 2 a 6; depois da 6, o RF-31 | o caso parametrizado "RS-10: responde 403 para perfil sem permissão" de cada `<Classe>ControllerTest`; o do `ADMIN` na exclusão fica em `UsuarioControllerTest`; com o RF-31, `DenunciaControllerTest` |
 | RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | 1 (caso e, em `GET /api/usuarios/eu`), 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `OrganizacaoControllerTest`, `InscricaoControllerTest`, `OportunidadeRepositoryTest`, `InscricaoRepositoryTest`; `UsuarioControllerTest`: "RS-11: a rota não recebe id; usuarioId na consulta é ignorado e volta o usuário da sessão" (fatia 1, além do planejado). Revisão: nos casos d e e, a rota não tem id |
 | RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27; UC-39 e UC-41 (desejáveis: quem denunciou e quem decidiu são os da sessão) | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}`; com o RF-31, `POST /api/denuncias` e `PUT /api/denuncias/{id}/situacao` | 1, 2, 4, 5, 6; depois da 6, o RF-31 | `UsuarioControllerTest`, inclusive "RS-12: campo de controle não declarado no DTO (ativo, id) é ignorado e o servidor define os valores" (fatia 1, além do planejado); `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`; com o RF-31, `DenunciaControllerTest` |
@@ -459,7 +465,7 @@ endpoints novos acrescentam.
 | RS-19 Banco com usuário de privilégio mínimo | — | — | nenhum (conexão do backend; `db/criar-banco.sql`) | 1 | `UsuarioRepositoryTest` ("RS-19: os testes conectam como tsugira_app"; "RS-19: os testes conectam ao schema tsugira_test"). Revisão: `db/criar-banco.sql`, `.env.example` e busca por `root` |
 | RS-20 Nenhum HTML vindo de dados | UC-09, UC-10, UC-11, UC-19, UC-22, UC-25, UC-27, UC-28; UC-40 (desejável) | os mesmos | nenhum próprio: é regra de exibição no frontend | 1 (lint), 2, 4, 5 | lint; `AdminOrganizacoesPage.test.jsx` (2), `BuscaPage.test.jsx` e `OportunidadeDetalhePage.test.jsx` (4), `InscricoesOportunidadePage.test.jsx` (5). Revisão: `index.html` sem script de outro site |
 | RS-21 Links externos só `https` | UC-02, UC-11, UC-14, UC-15, UC-17, UC-25 | os mesmos | `POST /api/organizacoes`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}` | 2, 4 | `OrganizacaoControllerTest`, `OportunidadeControllerTest`; `AdminOrganizacoesPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
-| RS-22 Respostas só com o necessário | UC-01, UC-02, UC-03, UC-05, UC-06, UC-10, UC-11, UC-12, UC-13, UC-19, UC-25, UC-31; UC-40 (desejável: a lista não traz quem denunciou) | os mesmos; seção DTOs de saída de `classes.md` | todos; a data de nascimento só volta em `GET` e `PUT /api/usuarios/eu` | 1 a 6; depois da 6, o RF-31 | `UsuarioControllerTest`, `AuthControllerTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`, `IndicadorControllerTest`; com o RF-31, `DenunciaControllerTest`. Revisão: nenhum controller devolve entidade |
+| RS-22 Respostas só com o necessário | UC-01, UC-02, UC-03, UC-05, UC-06, UC-10, UC-11, UC-12, UC-13, UC-19, UC-25, UC-31; UC-39 e UC-40 (desejáveis: denunciar responde 201 sem corpo, e a lista não traz quem denunciou) | os mesmos; seção DTOs de saída de `classes.md` | todos; a data de nascimento só volta em `GET` e `PUT /api/usuarios/eu` | 1 a 6; depois da 6, o RF-31 | `UsuarioControllerTest`, `AuthControllerTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`, `IndicadorControllerTest`; com o RF-31, `DenunciaControllerTest`: "RS-22: a lista de denúncias não traz quem denunciou" (inclusive o 201 com corpo vazio). Revisão: nenhum controller devolve entidade |
 | RS-23 Erros sem detalhe interno | todos | trecho comum; UC-01, UC-02 e UC-21 (unicidade vira 409) | todos | 1; a inscrição repetida, na 5 | `ApiExceptionHandlerTest`, `SecurityConfigTest`, `UsuarioServiceTest`, `InscricaoServiceTest` |
 | RS-24 Mesmo host; CORS com uma origem | todos | trecho comum | todos | 1 | `SecurityConfigTest`; `apiClient.test.js`. Revisão: proxy do Vite e nenhum endereço absoluto da API |
 | RS-25 Cabeçalhos de segurança padrão | todos | trecho comum | todos | 1 | `SecurityConfigTest`. Revisão: nenhum cabeçalho desabilitado |
@@ -469,8 +475,8 @@ endpoints novos acrescentam.
 | RS-29 `ADMIN` e demonstração sem senha no repositório | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | 1; a demonstração, na 6 | `AdminInicializadorTest`, `DemoInicializadorTest`; CI (gitleaks). Revisão: busca por hash BCrypt fora dos testes |
 | RS-30 Coleta mínima de dados pessoais | UC-01, UC-02, UC-21 | os mesmos; `er.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/inscricoes` | 1, 2 | `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`. Revisão: ER, migrações e DTOs sem os campos proibidos |
 | RS-31 Consentimento no cadastro | UC-01, UC-02, UC-21 | UC-01, UC-02; UC-21 (aviso do formulário, RF-19 / CA-9) | `POST /api/usuarios`, `POST /api/organizacoes`; o aviso do UC-21 é só de tela | 1, 2; o aviso, na 5 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `UsuarioServiceTest`; `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`, `OportunidadeDetalhePage.test.jsx`. Na 6, "RS-31: o aviso de privacidade diz para que o e-mail é usado", nos testes das duas páginas de cadastro (RF-01 / CA-6, PL-7) |
-| RS-32 A pessoa corrige e exclui os próprios dados | UC-06, UC-07, UC-08 | UC-06, UC-07, UC-08 | `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `UsuarioControllerTest`. O caso da senha atual acima de 72 bytes usa a senha de 72 bytes com um caractere a mais (ADR-022), com o mesmo corpo do ramo da senha errada ("Senha atual incorreta."). A exclusão apaga também o pedido de redefinição pendente (UC-08): `RedefinicaoSenhaRepositoryTest`, "RS-37: a exclusão da conta apaga o pedido de redefinição pendente" |
-| RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21, UC-33 | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | 1; a inscrição, na 5 | com o log capturado: `UsuarioControllerTest` (cadastro aceito e recusado), `AuthControllerTest` (login certo e errado), `InscricaoControllerTest` (inscrição com mensagem); `AdminInicializadorTest`: "RS-33: a criação do ADMIN não escreve o e-mail nem a senha no log" (fatia 1, além do planejado); lint (`no-console`). Revisão: lista de endpoints sem dado pessoal em URL. Na 6, o token e o e-mail da redefinição só viajam no corpo e nunca vão para o log: testes do RS-41 e do RS-42. O destino de volta do login e o e-mail a preencher viajam no estado da navegação, nunca no endereço (UC-01, UC-03) |
+| RS-32 A pessoa corrige e exclui os próprios dados | UC-06, UC-07, UC-08 | UC-06, UC-07, UC-08 (com o RF-31, o bloco `opt` da anonimização) | `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 6; a anonimização das denúncias, depois da 6, com o RF-31 | `UsuarioServiceTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `UsuarioControllerTest`. O caso da senha atual acima de 72 bytes usa a senha de 72 bytes com um caractere a mais (ADR-022), com o mesmo corpo do ramo da senha errada ("Senha atual incorreta."). A exclusão apaga também o pedido de redefinição pendente (UC-08): `RedefinicaoSenhaRepositoryTest`, "RS-37: a exclusão da conta apaga o pedido de redefinição pendente". Com o RF-31, as denúncias da pessoa ficam sem o id dela e sem comentário, e não são apagadas (`anonimizarDoUsuario`, P-16, RF-31 / CA-13): `DenunciaRepositoryTest`, "RS-32: depois da exclusão nenhuma denúncia guarda o id nem o comentário da pessoa" (inclusive duas pessoas que denunciaram a mesma oportunidade excluindo a conta) |
+| RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21, UC-33; UC-39 (desejável: o comentário da denúncia) | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | 1; a inscrição, na 5; a denúncia, depois da 6 | com o log capturado: `UsuarioControllerTest` (cadastro aceito e recusado), `AuthControllerTest` (login certo e errado), `InscricaoControllerTest` (inscrição com mensagem), e, com o RF-31, `DenunciaControllerTest` (denúncia com comentário); `AdminInicializadorTest`: "RS-33: a criação do ADMIN não escreve o e-mail nem a senha no log" (fatia 1, além do planejado); lint (`no-console`). Revisão: lista de endpoints sem dado pessoal em URL. Na 6, o token e o e-mail da redefinição só viajam no corpo e nunca vão para o log: testes do RS-41 e do RS-42. O destino de volta do login e o e-mail a preencher viajam no estado da navegação, nunca no endereço (UC-01, UC-03) |
 | RS-34 Idade mínima validada no backend | UC-01, UC-02, UC-06 | UC-01, UC-02, UC-06; diagrama 1 de `atividades.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu` | 1, 2; a data que não muda, na 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OrganizacaoControllerTest`; `CadastroCidadaoPage.test.jsx` (29 de fevereiro igual ao backend) |
 | RS-35 Nome da organização não muda depois da aprovação | UC-13, UC-14 | UC-13, UC-14; diagrama 2 de `atividades.md` | `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `MinhaOrganizacaoPage.test.jsx` |
 | RS-36 Pedido de redefinição de senha com resposta única | UC-36 | UC-36; diagrama 6 de `atividades.md` | `POST /api/auth/senha/pedido` | 6 | Controller, `AuthControllerTest`: "RS-36: o pedido responde igual para e-mail com conta, sem conta e de conta desativada", "RS-36: só conta ativa recebe o link", "RS-36: o pedido responde antes de o envio terminar e igual quando o envio falha", "RS-36: o pedido não muda a senha", "RS-36: a resposta do pedido não traz o link nem o token". Service, `RedefinicaoSenhaServiceTest`: "RS-36: o pedido só confere os limites e agenda", "RS-36: e-mail acima de 254 caracteres não agenda envio"; `LinkRedefinicaoServiceTest`: "RS-36: maiúsculas e espaços no e-mail encontram a mesma conta" |
@@ -481,6 +487,7 @@ endpoints novos acrescentam.
 | RS-41 Link com base fixa e token só no fragmento; e-mail sem dados pessoais | UC-36, UC-37 | UC-36, UC-37 | `POST /api/auth/senha/pedido`; no frontend, a rota `/nova-senha` | 6 | Service, `LinkRedefinicaoServiceTest`: "RS-41: o link começa com a origem configurada e leva o token no fragmento"; `SmtpEmailSenderTest`: "RS-41: o e-mail leva só o texto fixo e o link". Controller, `AuthControllerTest`: "RS-41: os cabeçalhos Host e X-Forwarded-Host não mudam o link". Página, `NovaSenhaPage.test.jsx`: "RS-41: a página de nova senha tira o token da barra de endereço e o envia só no corpo". Revisão: nenhuma rota recebe o token em URL; nenhuma leitura de `Host` nem de cabeçalho encaminhado para montar endereço |
 | RS-42 Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log | UC-36 | UC-36; diagrama dos services da redefinição em `classes.md`; ADR-029 | nenhum próprio: é o envio disparado por `POST /api/auth/senha/pedido` | 6 | Inicialização, `EmailSenderInicializacaoTest`: "RS-42: no perfil padrão, o envio é por SMTP e o remetente do console não existe", "RS-42: no perfil dev, o envio é pelo console", "RS-42: a configuração de SMTP exige TLS e autenticação", "RS-42: sem configuração de SMTP, o backend inicia e não envia". Service, `ConsoleEmailSenderTest`: "RS-42: o remetente do console escreve o link e não escreve o e-mail"; `LinkRedefinicaoServiceTest`: "RS-42: falha no envio registra só o id da conta". Controller, `AuthControllerTest`, com o log capturado: "RS-42: pedir e concluir a redefinição não escrevem token, link nem e-mail no log". CI (gitleaks). Revisão: nenhuma propriedade de depuração de e-mail; `.env.example` só com os nomes; nenhuma resposta com o link |
 | RS-43 A volta à tela de origem depois do login só aceita caminho interno | UC-03; trecho comum | UC-03; trecho comum, seção 3 | nenhum: o destino fica no frontend e não é enviado à API | PR 4 | Página, `LoginPage.test.jsx`: "RS-43: depois do login, destino que não é caminho interno leva à página inicial" (parametrizado), "RS-43: depois do login, caminho interno é respeitado, com consulta e fragmento", "RS-43: sessão expirada volta à tela de origem depois do login". Revisão: nenhum `window.location` nem `href` recebendo valor vindo de URL; nenhum redirecionamento no backend com destino vindo do pedido |
+| RS-44 Denúncia sem efeito até a decisão do `ADMIN`, uma por pessoa e decidida uma única vez (desejável) | UC-39, UC-41; UC-08 (a anonimização não apaga a denúncia) | UC-39, UC-41; `er.md` (`uk_denuncia_usuario_oportunidade`); `DenunciaRepository.decidirSePendente` em `classes.md` | `POST /api/denuncias`, `PUT /api/denuncias/{id}/situacao` | depois da 6, se o RF-31 for construído | Service, `DenunciaServiceTest`: "RS-44: denunciar não altera a oportunidade", "RS-44: denúncia decidida não é decidida de novo" (`decidirSePendente` devolvendo 0, nas decisões `ARQUIVADA` e `RETIRADA`, e `remover` não chamado), "RS-44: a decisão grava o ADMIN da sessão e a data do relógio". Controller, `DenunciaControllerTest`: "RS-44: com denúncias pendentes, a oportunidade continua na busca e no detalhe", "RS-44: a segunda denúncia responde 409 e nada é criado", "RS-44: denúncia já analisada responde 409 com a mensagem", "RS-44: decidir com situação PENDENTE responde 400 e nada muda". Repository, `DenunciaRepositoryTest`: "RS-44: o banco recusa a segunda denúncia da mesma pessoa na mesma oportunidade", "RS-44: a atualização condicional só grava denúncia pendente" e, contra `tsugira_test`, com o `DenunciaService` real, duas threads e um `CountDownLatch`, sem a transação do teste em volta, "RS-44: duas decisões simultâneas na mesma denúncia: uma é gravada e a outra recebe 409" |
 
 ## Requisitos não funcionais
 
@@ -498,7 +505,7 @@ Os demais RNF não têm caso de uso próprio:
 | RNF-02 Acessibilidade básica | `Input.test.jsx` e `FormField.test.jsx` (rótulo associado e erro ligado ao campo), `Modal.test.jsx` (prende o foco e fecha com `Esc`), `Navbar.test.jsx` (menu operável por teclado). Movimento reduzido: `styles/global.test.js` confere, no texto de `styles/global.css`, que `@media (prefers-reduced-motion: reduce)` desliga `animation` e `transition` de `*`, `*::before` e `*::after`; o efeito na tela, com a preferência emulada no navegador, é conferência manual na Fase 6. Revelar ao rolar da `SobreONomePage` (UC-35): `SobreONomePage.test.jsx`, no `describe` "SobreONomePage: revelar ao rolar", confere `data-pronto` na raiz, `data-visivel="true"` e a saída da observação de quem entra na tela, o `disconnect` ao desmontar e as opções do observer; que o estado escondido só existe dentro de `@media (prefers-reduced-motion: no-preference)` é CSS, e entra na conferência manual da Fase 6. Contraste, inclusive o das cores da identidade visual (vinho, coral e dourado), e foco visível, por conferência manual na Fase 6 |
 | RNF-03 Linguagem simples | pelas mensagens exatas dos critérios de aceitação acima e pelo RS-23 |
 | RNF-04 Privacidade | pelos RS-22, RS-30 a RS-33 |
-| RNF-05 Segurança | pelos 43 RS |
+| RNF-05 Segurança | pelos 44 RS (o RS-44 só se o RF-31 for construído) |
 | RNF-06 Tecnologias do edital | por [`05-arquitetura.md`](05-arquitetura.md), pelos diagramas e pela revisão de código |
 | RNF-07 Qualidade verificável | pela integração contínua: `mvn verify` (JaCoCo, 80%) e `npm run coverage` (70%) |
 
@@ -633,7 +640,7 @@ Fase 3, que entram endpoints e métodos novos no contrato.
 | Sessão expirada no frontend e volta à tela de origem: `apiClient.aoReceber401`, `SessaoProvider.sessaoExpirada` e `esquecer`, `destinoSeguro`, `state.destino` | seção 3 do trecho comum; UC-03; tabela "Sessão expirada e volta à tela de origem" de `classes.md` | RF-04 / CA-8; RF-06 / CA-7; RS-43 | PR 4 | linhas de RF-04 / CA-8, RF-06 / CA-7 e RS-43 |
 | Depois do cadastro, login com o e-mail preenchido, sem sessão; "Confirmar senha" só na tela; mensagens novas de login, de senha longa e de saída | UC-01, UC-03, UC-04; diagrama 1 de `atividades.md`; tabelas de DTOs e de exceções de `classes.md` | RF-01 / CA-7, CA-9 a CA-13; RF-04 / CA-2, CA-5, CA-7; P-17 | PR de senhas (CA-12); PR 4 | linhas dos critérios |
 | `local` e `inicio` na oportunidade, no pedido e nas respostas; início no passado recusado só na publicação | UC-15, UC-17, UC-10, UC-11; diagrama 3 de `atividades.md`; `classes.md`; `er.md` (migração V3) | RF-11 / CA-1, CA-7, CA-8; RF-13; RF-15 / CA-6; RF-16 / CA-1; P-15 | 4 | linhas dos critérios |
-| Sugestões de cidade: endpoint novo e **público**, `GET /api/oportunidades/cidades`, com `sugerirCidades` no controller, no service e no repository | UC-10, diagrama 2; `classes.md` | RF-15 / CA-8 | 4, depois de o RS-09 ser alterado | linha de RF-15 / CA-8 |
+| Sugestões de cidade: endpoint novo e **público**, `GET /api/oportunidades/cidades`, com `sugerirCidades` no controller, no service e no repository | UC-10, diagrama 2; `classes.md` | RF-15 / CA-8; RS-09 (o par já está no requisito) | 4 | linhas de RF-15 / CA-8 e de RS-09 |
 | Paginação na tela, "Limpar filtros" e estados de lista | UC-10; índice de `sequencia/`; `Pagination` em `classes.md` | RF-15 / CA-9; RNF-10 / CA-8, CA-12 | 4 | linhas dos critérios |
 | Próximo passo da inscrição: três campos novos em `InscricaoResponse` | UC-21, UC-22, UC-11; `classes.md` | RF-19 / CA-10; RF-20 / CA-5 | 5 | linhas dos critérios |
 | Caso de uso novo UC-38, "Como funciona", só de frontend | `casos-de-uso.md`; UC-38; tabela de páginas de `classes.md` | RF-30 | 6 | linhas de RF-30 |
@@ -642,13 +649,17 @@ Fase 3, que entram endpoints e métodos novos no contrato.
 | Ramos de tela desenhados nos diagramas, sem chamada nova: "Confirmar senha" e login depois do cadastro de organização (UC-02); aviso de organização não aprovada (UC-13, também na `OportunidadeFormPage`); paginação de 20 e estados de lista (UC-16, UC-25); confirmação antes de rejeitar organização aprovada (UC-27) e antes de desativar (UC-32) | UC-02, UC-13, UC-16, UC-25, UC-27, UC-32; estado da navegação e tabela de páginas de `classes.md` | RF-03 / CA-7 a CA-10; RF-11 / CA-9; RNF-10 / CA-8, CA-12; RF-08 / CA-9; RF-25 / CA-7 | 2 (UC-02, UC-13, UC-25, UC-27); 4 (UC-16 e o formulário); 6 (UC-32, RF-03 / CA-10) | linhas dos critérios |
 | Regras do RNF-10 nos componentes (`Navbar`, `Footer`, `Alert`, `FormField`, `Modal`, `Pagination`), a `NaoEncontradaPage` e os módulos `formatarData.js` e `textosDeLista.js` | tabela do RNF-10 em `classes.md`; índice de `sequencia/` | RNF-10 | PR 4; cada tela na sua fatia | linhas de RNF-10 / CA-1 a CA-12 |
 | Confirmações novas antes de ação destrutiva, só na tela | UC-27, UC-32, UC-41; `Modal` em `classes.md` | RF-08 / CA-9; RF-25 / CA-7; RF-31 / CA-10 | 2; 6; depois da 6 | linhas dos critérios |
+| A exclusão da conta do cidadão **anonimiza** as denúncias dele em vez de apagá-las: `DenunciaRepository.deleteByUsuarioId` sai, e entra `anonimizarDoUsuario(Long usuarioId) int` (`@Modifying`: `usuario_id` e `comentario` nulos); `denuncia.usuario_id` e `Denuncia.usuario` passam a aceitar nulo | UC-08 (bloco `opt`), UC-39, UC-40; `Denuncia`, `DenunciaRepository`, `UsuarioService.excluirConta` em `classes.md`; `er.md` (coluna, relação, `uk_denuncia_usuario_oportunidade`, V5) | RF-31 / CA-13, RF-27, P-16 revisto, RS-32 | depois da 6, se houver tempo | linhas de RF-31 / CA-13 e de RS-32 |
+| A decisão da denúncia passa a ser gravada por `DenunciaRepository.decidirSePendente(Long id, SituacaoDenuncia situacao, Usuario decisor, LocalDateTime decididoEm) int` (`@Modifying`, atualização condicional), antes de `OportunidadeService.remover` na retirada; 0 linhas responde 409; o service não grava mais com `save` da entidade lida | UC-41; `DenunciaService.decidir` e `DenunciaRepository` em `classes.md`; `er.md` | RS-44, PL-10; RF-31 / CA-9 a CA-11 | depois da 6, se houver tempo | linhas de RF-31 / CA-11 e de RS-44 |
+| Mensagens de lista vazia da `AdminOrganizacoesPage`, sem filtro e com filtro de status, só na tela | UC-25 (tabela "Na tela") | RF-08 / CA-10, CA-11 | 2 | linhas de RF-08 / CA-10 e CA-11 |
 
 Pontos para o usuário decidir neste PR, antes do código das fatias que eles tocam:
 
 1. **`GET /api/oportunidades/cidades` é operação pública nova.** O RF-15 / CA-8 pede sugestões
    que vêm do banco, e a busca é pública; o endpoint foi desenhado como público, mas a lista
    fechada do RS-09 não o tem. O `security-architect` precisa alterar o RS-09 (e o risco de
-   enumeração de cidades, que já são públicas na busca) antes da fatia 4.
+   enumeração de cidades, que já são públicas na busca) antes da fatia 4. **Resolvido:** o RS-09
+   lista os 12 pares, com as regras e os testes das sugestões de cidade.
 2. **A troca de senha passa de 204 para 200.** O RF-05 / CA-8 diz "a API responde 200", e a
    resposta agora leva o cookie novo. É mudança de contrato de um endpoint já desenhado (ainda
    não implementado: a troca é da fatia 6).
@@ -675,20 +686,25 @@ Pontos para o usuário decidir neste PR, antes do código das fatias que eles to
    RF-01 / CA-12.
 8. **Mensagem do link aberto sem token.** Abrir `/nova-senha` sem fragmento mostra "Este link
    não vale mais. Peça um novo.", sem chamar a API. O RF-29 não descreve esse caso.
-9. **Decisão registrada que some com a exclusão de conta.** Pelo P-16, a exclusão da conta de
-   `CIDADAO` apaga as denúncias da pessoa; com isso some também o registro das decididas (quem
-   decidiu e quando). Se o registro tiver de ficar, a alternativa é apagar só as pendentes e
-   desligar o `usuario_id` das decididas, o que exige mudar o P-16 e deixar `denuncia.usuario_id`
-   nulo. No desenho atual, vale o P-16.
+9. **Decisão registrada que some com a exclusão de conta.** Pelo P-16 da primeira versão, a
+   exclusão da conta de `CIDADAO` apagava as denúncias da pessoa, e com isso sumia também o
+   registro das decididas (quem decidiu e quando). A alternativa apontada era desligar o
+   `usuario_id`, o que exigia mudar o P-16 e deixar `denuncia.usuario_id` nulo. **Resolvido pelo usuário (2026-12-02, P-16 revisto, RF-31 / CA-13, RS-32):** nenhuma
+   denúncia é apagada; as da pessoa, pendentes ou decididas, ficam com `usuario_id` e `comentario`
+   nulos (`DenunciaRepository.anonimizarDoUsuario`).
 10. **Requisito de segurança da decisão da denúncia.** O registro da decisão da organização tem o
     RS-15 (só o `ADMIN` decide; decisões registradas e nunca alteradas). A decisão da denúncia
     segue o mesmo padrão (só `ADMIN`, 409 para a segunda decisão), mas não tem RS próprio; os
     testes dela levam o identificador do RF-31. Cabe ao `security-architect` dizer se quer um RS.
+    **Resolvido:** entrou o RS-44, e, pelo PL-10, a decisão é gravada por atualização condicional
+    (`DenunciaRepository.decidirSePendente`); de duas decisões simultâneas, a segunda recebe 409.
 11. **Verbo e rota da decisão.** A decisão foi desenhada como `PUT /api/denuncias/{id}/situacao`,
     no mesmo padrão de `PUT /api/usuarios/{id}/situacao` (UC-32), com 200 sem corpo. O RF-31 diz
     só "a API responde 200".
 12. **Lista de organizações vazia.** O RF-08 não escreve a mensagem de lista vazia da
     `AdminOrganizacoesPage`, que o RNF-10 / CA-8 manda mostrar "do requisito". Falta o texto.
+    **Resolvido:** RF-08 / CA-10 (sem filtro) e CA-11 (com filtro de status), na tabela "Na tela"
+    do UC-25.
 
 ## Conferência de consistência
 
@@ -872,3 +888,39 @@ PR de planejamento das lacunas, em 2026-12-02:
 - Falta fora deste documento: o RS-09 acompanhar o endpoint das sugestões de cidade
   (`security-architect`); `01-visao.md` ainda lista a recuperação de senha como fora de escopo, e
   a skill `security-baseline` não tem os RS novos.
+
+Alinhamento às decisões de 2026-12-02 (anonimização, PL-10, RF-08 / CA-10 e CA-11), no mesmo PR:
+
+- São 31 RF, 10 RNF, 44 RS e 41 casos de uso. Os critérios de aceitação são 227: os 211 dos RF
+  (149 essenciais, 50 importantes e 12 desejáveis, pela tabela "Prioridades" de
+  `02-requisitos.md`, sem RF-31 / CA-4 a CA-6) e os 16 dos RNF (4 do RNF-09 e 12 do RNF-10).
+  Entraram as linhas de RF-08 / CA-10 e CA-11 e de RF-31 / CA-13, e a do RS-44; todos os 227
+  critérios e os 44 RS têm linha. As contagens das notas acima são as daquelas datas.
+- A distribuição por fatia, em [`05-arquitetura.md`](05-arquitetura.md#backlog-de-fatias-verticais),
+  soma 227: 22 (fatia 1), 5 (PR do nome), 4 (PR da identidade visual), 1 (PR do logo), 1 (PR de
+  senhas), 17 (PR 4), 26 (fatia 2), 12 (3), 49 (4), 43 (5), 36 (6), 10 (desejável) e RF-10 /
+  CA-5, conferência manual.
+- Os endpoints continuam 35 nas fatias e 38 com os do RF-31. As operações públicas são 12 pares,
+  os mesmos do RS-09, que já tem `GET /api/oportunidades/cidades`. As colunas RS da lista de
+  `05-arquitetura.md` seguem o que o `03-seguranca.md` pede: o 36 ganhou RS-22, RS-33 e RS-44; o
+  38, RS-44; o 7 já tinha o RS-32.
+- Métodos novos no contrato, os dois desejáveis e com `@Modifying`:
+  `DenunciaRepository.decidirSePendente(Long id, SituacaoDenuncia situacao, Usuario decisor, LocalDateTime decididoEm) int`
+  (UC-41) e `DenunciaRepository.anonimizarDoUsuario(Long usuarioId) int` (UC-08). Saiu
+  `DenunciaRepository.deleteByUsuarioId`, que nenhum diagrama cita mais; o UC-41 não cita mais
+  `save(denuncia)`. Todo método citado em UC-08 e UC-41 existe em `classes.md` com a mesma grafia
+  e a mesma assinatura (`findById` e `getReferenceById` são herdados).
+- As tabelas de `er.md` continuam 7 nas fatias e 8 com `denuncia`; `denuncia.usuario_id`
+  (anulável) corresponde a `Denuncia.usuario` (`0..1` em `classes.md`).
+- Os blocos Mermaid alterados (`er.md`, o diagrama de entidades e o de repositories de
+  `classes.md`, UC-08 e UC-41) foram conferidos só pela leitura da sintaxe; a renderização é
+  conferida no GitHub, no PR.
+- A conferir no Context7 antes do código do RF-31: o retorno `int` de atualização `@Modifying` e o
+  efeito dela sobre a `Denuncia` já lida por `findById` no mesmo contexto de persistência (o
+  service não altera nem salva essa entidade).
+- Pontos abertos: (a) RF-31 / CA-10 pede D1 e D2 "no mesmo instante"; D1 recebe o `agora` do
+  `DenunciaService` (em `decidirSePendente`) e D2 o do `OportunidadeService.remover`, que não
+  recebe o instante pela assinatura: iguais com o relógio fixo dos testes, podem diferir por uma
+  fração de segundo fora deles (UC-41). (b) O teste de duas decisões simultâneas usa o
+  `DenunciaService` real contra `tsugira_test`; foi posto em `DenunciaRepositoryTest`, a camada
+  que roda contra o banco, porque `DenunciaServiceTest` é de unidade, com Mockito.

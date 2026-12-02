@@ -135,9 +135,9 @@ mudam a consulta, que é JPQL com parâmetros nomeados (RS-18). O limite de 10 �
 como texto, nunca como HTML (RS-20). A lista de sugestões é operável por teclado e anunciada a
 leitores de tela (RNF-02).
 
-**Operação pública nova.** O par `GET /api/oportunidades/cidades` precisa entrar na lista fechada
-do [RS-09](../../03-seguranca.md#rs-09) antes do código da fatia 4: "operação pública nova exige
-alterar este requisito antes". Ele não se sobrepõe a nenhuma operação protegida
+**Operação pública nova.** O par `GET /api/oportunidades/cidades` já está na lista fechada do
+[RS-09](../../03-seguranca.md#rs-09) (acrescentado com os diagramas das lacunas, antes do código
+da fatia 4, como o requisito exige), com as regras de resposta e os testes dele. Ele não se sobrepõe a nenhuma operação protegida
 ([ADR-018](../../decisoes/ADR-018-desenho-das-rotas.md)): o caminho só casa com o padrão de
 `GET /api/oportunidades/{id}`, que também é público. Conferir no Context7 antes do código: a
 cláusula `ESCAPE` do `LIKE` em JPQL e o limite de resultados em consulta com `DISTINCT`.

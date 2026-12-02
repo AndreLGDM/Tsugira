@@ -132,9 +132,9 @@ implementa.
 | [`UC-04`](UC-04-sair.md) | "Você saiu da sua conta." | RF-04 / CA-5 | PR 4 |
 | [`UC-07`](UC-07-trocar-senha.md) | "Confirmar nova senha" só na tela; grava o corte de sessões; 200 com cookie novo no lugar de 204 | RF-05 / CA-7, CA-8; RS-40 | fatia 6 |
 | [`UC-02`](UC-02-cadastrar-organizacao.md) | "Confirmar senha" só na tela; data em três campos; depois do 201, login com a mensagem e o e-mail do responsável, sem sessão; e-mail conferido | RF-03 / CA-7 a CA-10 | fatia 2; fatia 6 |
-| [`UC-08`](UC-08-excluir-conta.md) | apaga o pedido de redefinição pendente; com o RF-31, apaga as denúncias do cidadão e arquiva as pendentes da organização (blocos `opt`) | RS-37, RF-31 / CA-7, P-16 | fatia 6; o RF-31, depois dela |
+| [`UC-08`](UC-08-excluir-conta.md) | apaga o pedido de redefinição pendente; com o RF-31, anonimiza as denúncias do cidadão (`usuario_id` e `comentario` nulos, sem apagar a denúncia) e arquiva as pendentes da organização (blocos `opt`) | RS-37, RS-32, RF-31 / CA-7, CA-13, P-16 | fatia 6; o RF-31, depois dela |
 | [`UC-13`](UC-13-consultar-perfil-da-organizacao.md) | aviso de organização pendente ou rejeitada; a `OportunidadeFormPage` usa a mesma chamada | RF-11 / CA-9 | fatias 2 e 4 |
-| [`UC-16`](UC-16-listar-minhas-oportunidades.md) e [`UC-25`](UC-25-listar-organizacoes.md) | paginação de 20, estados de lista e datas | RNF-10 / CA-5, CA-6, CA-8, CA-12 | UC-25, fatia 2; UC-16, fatia 4 |
+| [`UC-16`](UC-16-listar-minhas-oportunidades.md) e [`UC-25`](UC-25-listar-organizacoes.md) | paginação de 20, estados de lista e datas; no UC-25, as duas mensagens de lista vazia (sem filtro e com filtro de status) | RNF-10 / CA-5, CA-6, CA-8, CA-12; RF-08 / CA-10, CA-11 | UC-25, fatia 2; UC-16, fatia 4 |
 | [`UC-18`](UC-18-remover-oportunidade.md) | com o RF-31, a remoção fecha as denúncias pendentes (bloco `opt`) | RF-31 / CA-7, CA-10 | depois da fatia 6 |
 | [`UC-27`](UC-27-rejeitar-organizacao.md) | confirmação antes de rejeitar organização aprovada | RF-08 / CA-9 | fatia 2 |
 | [`UC-32`](UC-32-desativar-ou-reativar-usuario.md) | confirmação antes de desativar | RF-25 / CA-7 | fatia 6 |
@@ -148,7 +148,12 @@ implementa.
 UC-41 se chamava "Descartar denúncia" (`DELETE /api/denuncias/{id}`, que apagava a linha). A
 decisão do usuário de 2026-12-02 (RF-31 / CA-7 a CA-12) o trocou por "Decidir denúncia": arquivar
 ou retirar a oportunidade do ar, com a decisão registrada, em `PUT /api/denuncias/{id}/situacao`.
-O total de endpoints não muda.
+O total de endpoints não muda. Com o RS-44 (PL-10), a decisão passou a ser gravada por
+`DenunciaRepository.decidirSePendente`, atualização condicional que só muda a denúncia ainda
+`PENDENTE` (0 linhas responde 409), antes do `OportunidadeService.remover` na retirada; o service
+não grava mais a decisão com `save` da entidade lida. Com a anonimização (P-16, RF-31 / CA-13), o
+UC-08 troca `DenunciaRepository.deleteByUsuarioId` por `anonimizarDoUsuario`, e o UC-25 ganhou as
+mensagens de lista vazia de RF-08 / CA-10 e CA-11.
 
 Nos diagramas alterados, a chamada à API e as respostas continuam as de antes, salvo UC-07 (200
 com cookie) e UC-41; o que muda é o percurso da tela (janela de confirmação, mensagem no login) ou,

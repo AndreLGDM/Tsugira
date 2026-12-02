@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-1, CA-6), RF-27 (CA-6); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
+| Requisitos | RF-08 (CA-1, CA-6; CA-10 e CA-11, só na tela), RF-27 (CA-6); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26 |
 | Endpoint | `GET /api/organizacoes?status=&page=&size=` |
 | Perfil | `ADMIN` |
@@ -55,7 +55,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | todas as organizações com responsável, ou só as do status pedido | RF-08 / CA-1 |
+| 200 | todas as organizações com responsável, ou só as do status pedido; sem nenhuma, a página vem vazia, também com 200 | RF-08 / CA-1, CA-10, CA-11 |
 | 400 | `status` fora de `PENDENTE`, `APROVADA` e `REJEITADA` | RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-08 / CA-6, RS-10 |
@@ -72,6 +72,8 @@ Na tela (`AdminOrganizacoesPage`, fatia 2), sem mudar a chamada (planejamento da
 | Paginação | `parametros` leva `status` (se escolhido) e `page`; o `size` fica no padrão da API, 20. O `Pagination` mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas, e não aparece com 20 itens ou menos; trocar de página mantém o filtro de status, e trocar o filtro volta à página 1 | RNF-10 / CA-12, RS-26 |
 | Carregando e erro | "Carregando..."; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RNF-10 / CA-8 |
 | Status e data | status com o texto de tela ("Pendente", "Aprovada", "Rejeitada", de `textosDeLista.js`) e data de cadastro em dd/mm/aaaa | RNF-10 / CA-5, CA-6 |
+| Lista vazia, sem filtro | "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar." | RF-08 / CA-10, RNF-10 / CA-8 |
+| Lista vazia, com filtro de status | "Nenhuma organização com esse status. Escolha outro status para ver as demais.", não a mensagem da lista sem filtro; escolher outro status refaz a chamada com o novo `status` | RF-08 / CA-11, RNF-10 / CA-8 |
 
-O RF-08 não escreve mensagem de lista vazia; a página usa o estado vazio que a skill
-`react-components` fixar, sem texto novo de requisito (ponto aberto na matriz).
+As duas mensagens de lista vazia saem da mesma resposta (200 com a página vazia): a página escolhe
+o texto pelo filtro que ela mesma enviou em `parametros`, sem chamada nova.

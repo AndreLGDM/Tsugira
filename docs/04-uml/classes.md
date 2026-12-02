@@ -20,6 +20,9 @@
 > depois do login e, como **desejável**, a denúncia. O resumo está na seção
 > [O que o planejamento das lacunas acrescentou](#o-que-o-planejamento-das-lacunas-acrescentou);
 > cada parte só é implementada na fatia indicada lá, e o que é do RF-31 vem marcado como desejável.
+> No mesmo PR, com as decisões das denúncias (P-16 revisto, RF-31 / CA-13, RS-44, PL-10), o
+> `DenunciaRepository` trocou `deleteByUsuarioId` por `anonimizarDoUsuario` e ganhou
+> `decidirSePendente`, e `Denuncia.usuario` passou a aceitar nulo.
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -252,7 +255,7 @@ classDiagram
     Inscricao "0..*" --> "1" Usuario : usuario
     Inscricao "0..*" --> "1" Oportunidade : oportunidade
     RedefinicaoSenha "0..1" --> "1" Usuario : usuario
-    Denuncia "0..*" --> "1" Usuario : usuario
+    Denuncia "0..*" --> "0..1" Usuario : usuario
     Denuncia "0..*" --> "1" Oportunidade : oportunidade
     Denuncia "0..*" --> "0..1" Usuario : decisor
     Denuncia --> MotivoDenuncia
@@ -291,6 +294,7 @@ Campos que o planejamento das lacunas acrescentou:
 | `Oportunidade.local` | endereço de 5 a 200 caracteres; obrigatório com `PRESENCIAL` e `HIBRIDA`, nulo com `ONLINE` | RF-11 / CA-7 | fatia 4 |
 | `Oportunidade.inicio` | data e hora de início; obrigatório | RF-11 / CA-8 | fatia 4 |
 | `Denuncia` (desejável) | `usuario` é sempre o da sessão; `motivo` é um dos quatro valores de `MotivoDenuncia`; `comentario` é opcional, com até 500 caracteres; `criadoEm` vem do relógio injetado. Uma denúncia por pessoa e por oportunidade | RF-31 | depois da fatia 6 |
+| `Denuncia.usuario` e `Denuncia.comentario` (desejável) | passam a nulo quando quem denunciou exclui a conta, na mesma transação (`DenunciaRepository.anonimizarDoUsuario`); a denúncia continua, com oportunidade, motivo, situação, `decisor` e datas. Denúncia com `usuario` nulo não pertence a ninguém e não impede a conta nova com o mesmo e-mail de denunciar | RF-31 / CA-13, P-16, RS-32, RS-44 | depois da fatia 6 |
 | `Denuncia.situacao` (desejável) | nasce `PENDENTE`; muda uma única vez, para `ARQUIVADA` ou `RETIRADA`, e nunca volta | RF-31 / CA-7, CA-11 | depois da fatia 6 |
 | `Denuncia.decisor` (desejável) | o `ADMIN` que decidiu: o da sessão no UC-41, ou o que removeu a oportunidade pelo RF-18 (UC-18). Nulo enquanto `PENDENTE` e na `ARQUIVADA` pela remoção feita pela organização (RF-14, RF-27): "arquivada sem `ADMIN`" é esse registro, sem campo a mais | RF-31 / CA-7, CA-10 | depois da fatia 6 |
 | `Denuncia.decididoEm` (desejável) | o instante da decisão ou da remoção, do relógio injetado; nulo só enquanto `PENDENTE` | RF-31 / CA-7, CA-9, CA-10 | depois da fatia 6 |
@@ -757,7 +761,7 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `CategoriaController.atualizar` | `PUT /api/categorias/{id}` | `ADMIN` | 200 `CategoriaResponse` | UC-29 |
 | `CategoriaController.remover` | `DELETE /api/categorias/{id}` | `ADMIN` | 204 | UC-30 |
 | `OportunidadeController.buscar` | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | 200 página de `OportunidadeResponse` | UC-10 |
-| `OportunidadeController.sugerirCidades` | `GET /api/oportunidades/cidades?termo=` | público (**par novo: precisa entrar no RS-09 antes do código**) | 200 lista de nomes de cidade, até 10 | UC-10 |
+| `OportunidadeController.sugerirCidades` | `GET /api/oportunidades/cidades?termo=` | público (par acrescentado ao RS-09 com os diagramas das lacunas) | 200 lista de nomes de cidade, até 10 | UC-10 |
 | `OportunidadeController.detalhar` | `GET /api/oportunidades/{id}` | público | 200 `OportunidadeDetalheResponse` | UC-11 |
 | `OportunidadeController.criar` | `POST /api/oportunidades` | `ORGANIZACAO` | 201 `OportunidadeResponse`, com `Location: /api/oportunidades/{id}` | UC-15 |
 | `OportunidadeController.atualizar` | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | 200 `OportunidadeResponse` | UC-17 |
@@ -902,8 +906,9 @@ recusa a idade, `OrganizacaoService.cadastrar` repassa o erro com a chave
 ou marca as oportunidades e deixa a organização sem responsável (ADR-014). Nos dois perfis, apaga
 antes o pedido de redefinição de senha pendente, com
 `RedefinicaoSenhaRepository.deleteByUsuarioId(usuarioId)` (RS-37; fatia 6). Se o RF-31 for
-construído, apaga também as denúncias do cidadão, com
-`DenunciaRepository.deleteByUsuarioId(usuarioId)` (P-16), e arquiva as denúncias pendentes das
+construído, anonimiza também as denúncias do cidadão, pendentes ou decididas, sem apagá-las:
+`DenunciaRepository.anonimizarDoUsuario(usuarioId)` põe `usuario` e `comentario` em nulo
+(P-16, RF-31 / CA-13, RS-32); e arquiva as denúncias pendentes das
 oportunidades da organização, sem `decisor` e com o instante da exclusão, com
 `DenunciaRepository.arquivarPendentesDaOrganizacao(organizacaoId, agora)` (RF-31 / CA-7). As
 setas `OportunidadeService --> DenunciaRepository` e `UsuarioService --> DenunciaRepository` só
@@ -919,7 +924,7 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `OportunidadeService.sugerirCidades` | chama `OportunidadeRepository.sugerirCidades(termo, hoje, PageRequest.of(0, 10))` e devolve os nomes como vieram; não consulta nada além das oportunidades disponíveis e abertas | RF-15 / CA-8, RS-14, RS-26 | fatia 4 |
 | `DenunciaService.criar` (desejável) | busca a oportunidade com `findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)`: ausente, `NaoEncontradoException`; a pessoa já denunciou (`existsByUsuarioIdAndOportunidadeId`), `ConflitoException` com "Você já denunciou esta oportunidade."; senão grava com `saveAndFlush`, com o usuário da sessão e `criadoEm` do relógio injetado. A violação da unicidade no banco vira o mesmo 409 | RF-31 / CA-1, CA-2, RS-12, RS-14 | depois da fatia 6 |
 | `DenunciaService.listar` (desejável) | chama `DenunciaRepository.listarParaAnalise` com um `PageRequest` só com número e tamanho (o `sort` do cliente é ignorado): todas as denúncias, as `PENDENTE` primeiro, da mais antiga para a mais nova, e depois as decididas, da decisão mais recente para a mais antiga | RF-31 / CA-7, CA-8, RS-22, RS-26 | depois da fatia 6 |
-| `DenunciaService.decidir` (desejável) | `findById`: ausente, `NaoEncontradoException` (404); `situacao` diferente de `PENDENTE`, `ConflitoException` com "Esta denúncia já foi analisada." (409), sem mudar nada. `ARQUIVADA`: grava a situação, o `ADMIN` da sessão (`getReferenceById(usuarioId)`) e o instante do relógio injetado. `RETIRADA`: chama `OportunidadeService.remover(oportunidadeId, usuarioId)`, que remove a oportunidade e passa todas as pendentes dela, esta inclusive, a `RETIRADA`. Uma transação | RF-31 / CA-9 a CA-11, RF-18 / CA-1, RS-12 | depois da fatia 6 |
+| `DenunciaService.decidir` (desejável) | `findById`: ausente, `NaoEncontradoException` (404); a entidade lida só serve para o 404 e para o id da oportunidade, e **não é alterada nem salva**. Depois, `DenunciaRepository.decidirSePendente(id, situacao, decisor, agora)`, com a `situacao` do pedido, o `ADMIN` da sessão (`getReferenceById(usuarioId)`) e o instante do relógio injetado: 0 linhas, `ConflitoException` com "Esta denúncia já foi analisada." (409), e nada muda, nem a oportunidade; 1 linha e `ARQUIVADA`, termina; 1 linha e `RETIRADA`, só então chama `OportunidadeService.remover(oportunidadeId, usuarioId)`, que remove a oportunidade e passa as **demais** pendentes dela a `RETIRADA`. Uma transação: se a remoção falhar, a decisão é desfeita. De duas decisões simultâneas, uma grava e a outra recebe 409 | RF-31 / CA-9 a CA-11, RF-18 / CA-1, RS-12, RS-44 (PL-10) | depois da fatia 6 |
 | `OportunidadeService.remover` (com o RF-31) | depois de marcar `removida`, chama `DenunciaRepository.decidirPendentesDaOportunidade(id, situacao, decisor, agora)`: `RETIRADA` com o `ADMIN` como `decisor` quando quem remove é o `ADMIN`; `ARQUIVADA` com `decisor` nulo quando é a organização dona. Mesma transação | RF-31 / CA-7, CA-10 | depois da fatia 6 |
 
 `PasswordEncoder` é o codificador BCrypt do Spring Security, com custo 10 ou maior (RS-01); o
@@ -1130,9 +1135,10 @@ classDiagram
         <<interface>>
         +existsByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId) boolean
         +listarParaAnalise(Pageable pageable) Page~Denuncia~
+        +decidirSePendente(Long id, SituacaoDenuncia situacao, Usuario decisor, LocalDateTime decididoEm) int
         +decidirPendentesDaOportunidade(Long oportunidadeId, SituacaoDenuncia situacao, Usuario decisor, LocalDateTime decididoEm) int
         +arquivarPendentesDaOrganizacao(Long organizacaoId, LocalDateTime decididoEm) int
-        +deleteByUsuarioId(Long usuarioId) long
+        +anonimizarDoUsuario(Long usuarioId) int
     }
     RedefinicaoSenhaRepository ..> RedefinicaoSenha
     DenunciaRepository ..> Denuncia
@@ -1153,13 +1159,16 @@ classDiagram
 | `OportunidadeRepository.sugerirCidades` | nomes de cidade **distintos** das oportunidades com `removida` falso, organização `APROVADA` e `prazo` igual ou posterior a `hoje`, cuja cidade **começa** com `termo`; ordem alfabética; o `pageable` limita a 10. A comparação usa o agrupamento da coluna, o mesmo do filtro `cidade` da busca (sem diferenciar maiúsculas nem acentos). `%` e `_` do termo são tratados como texto, com `ESCAPE` (UC-10; fatia 4) |
 | `RedefinicaoSenhaRepository.consumir` | remoção `@Modifying`: apaga o registro com aquele `tokenHash` **e** com `venceEm` posterior a `agora`; devolve quantas linhas apagou, 0 ou 1. É o consumo atômico do RS-37: de dois usos ao mesmo tempo, só um recebe 1 (UC-37; fatia 6) |
 | `DenunciaRepository.listarParaAnalise` (desejável) | todas as denúncias, com a oportunidade, a organização e o `decisor` carregados; ordem: `PENDENTE` primeiro, por `criadoEm` crescente; depois as decididas, por `decididoEm` decrescente; `id` desempata. A ordem está na consulta e o `sort` do cliente não chega a ela (UC-40, RF-31 / CA-7, RS-26) |
+| `DenunciaRepository.decidirSePendente` (desejável) | atualização `@Modifying` condicional, com parâmetros nomeados (RS-18): grava `situacao`, `decisor` e `decididoEm` na denúncia com aquele `id` **e** com `situacao` `PENDENTE`, na mesma instrução; devolve as linhas afetadas, 0 ou 1. É a decisão única do RS-44 (PL-10): de duas decisões ao mesmo tempo na mesma denúncia, só uma recebe 1; 0 é a denúncia já decidida, e o service responde 409 (UC-41; RF-31 / CA-9 a CA-11) |
 | `DenunciaRepository.decidirPendentesDaOportunidade` (desejável) | atualização `@Modifying` em lote: nas denúncias da oportunidade com `situacao` `PENDENTE`, grava `situacao`, `decisor` (pode ser nulo) e `decididoEm`; devolve quantas mudou. Só toca linhas pendentes, então nunca reescreve uma decisão (UC-18, UC-41; RF-31 / CA-7, CA-10, CA-11) |
 | `DenunciaRepository.arquivarPendentesDaOrganizacao` (desejável) | atualização `@Modifying` em lote: nas denúncias pendentes de oportunidades da organização, grava `ARQUIVADA`, `decisor` nulo e `decididoEm`; devolve quantas mudou (UC-08, RF-31 / CA-7) |
+| `DenunciaRepository.anonimizarDoUsuario` (desejável) | atualização `@Modifying` em lote: põe `usuario` e `comentario` em nulo em todas as denúncias da pessoa, pendentes ou decididas; não toca motivo, situação, `decisor` nem datas; devolve quantas mudou. Chamada por `UsuarioService.excluirConta`, antes de apagar o usuário (UC-08; RF-31 / CA-13, P-16, RS-32) |
 
 Consultas derivadas novas: `RedefinicaoSenhaRepository.findByTokenHash`, `findByUsuarioId` e
-`deleteByUsuarioId` (fatia 6); `DenunciaRepository.existsByUsuarioIdAndOportunidadeId` e
-`deleteByUsuarioId` (desejável). A decisão de uma denúncia usa os herdados `findById`,
-`getReferenceById` e `save`.
+`deleteByUsuarioId` (fatia 6); `DenunciaRepository.existsByUsuarioIdAndOportunidadeId`
+(desejável). A decisão de uma denúncia usa os herdados `findById` e `getReferenceById` e grava
+só pela atualização condicional `decidirSePendente`: nunca pelo `save` da entidade lida (RS-44).
+A exclusão da conta não apaga denúncia: usa `anonimizarDoUsuario` (P-16).
 
 Métodos herdados de `JpaRepository` que os diagramas de sequência usam, sem redeclarar: `save`,
 `saveAndFlush`, `findById`, `findAll(Pageable)`, `getReferenceById` e `delete`.
@@ -1252,7 +1261,7 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4, depois de o RS-09 ser alterado); as três rotas de `/api/denuncias` (desejável) entram na tabela de perfis | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as três rotas de `/api/denuncias` (desejável) entram na tabela de perfis | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
@@ -1445,7 +1454,7 @@ que implementa cada parte. Nada daqui existe no código ainda.
 | Redefinição de senha | `RedefinicaoSenha`, `RedefinicaoSenhaRepository`, `RedefinicaoSenhaService`, `LinkRedefinicaoService`, `LimiteRedefinicaoService`, `EmailSender`, `ConsoleEmailSender`, `SmtpEmailSender`, `PedidoRedefinicaoRequest`, `RedefinicaoSenhaRequest`, `AuthController.pedirRedefinicao`, `AuthController.redefinirSenha`, o segundo construtor de `MuitasTentativasException`, `EsqueciSenhaPage`, `NovaSenhaPage`; endpoints `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` | RF-29, RS-36 a RS-42 | fatia 6 |
 | Corte de sessões | `Usuario.senhaAlteradaEm`; conferência no `UsuarioJwtConverter`; `UsuarioService.alterarSenha` grava o corte, e `UsuarioController.alterarSenha` responde 200 com cookie novo | RS-40, RF-05 / CA-8 | fatia 6 |
 | Como funciona | `ComoFuncionaPage` | RF-30 | fatia 6 |
-| Denúncia (desejável) | `Denuncia` (com `situacao`, `decisor` e `decididoEm`), `MotivoDenuncia`, `SituacaoDenuncia`, `DenunciaRequest`, `DecisaoDenunciaRequest`, `DenunciaResponse`, `DenunciaController`, `DenunciaService`, `DenunciaRepository`, `denunciaService`, `AdminDenunciasPage`; endpoints `POST /api/denuncias`, `GET /api/denuncias` e `PUT /api/denuncias/{id}/situacao`; a remoção de oportunidade (UC-18) e a exclusão de conta de organização (UC-08) fecham as denúncias pendentes | RF-31 (CA-1 a CA-3, CA-7 a CA-12) | depois da fatia 6 |
+| Denúncia (desejável) | `Denuncia` (com `situacao`, `decisor` e `decididoEm`), `MotivoDenuncia`, `SituacaoDenuncia`, `DenunciaRequest`, `DecisaoDenunciaRequest`, `DenunciaResponse`, `DenunciaController`, `DenunciaService`, `DenunciaRepository` (com `decidirSePendente` e `anonimizarDoUsuario`), `denunciaService`, `AdminDenunciasPage`; endpoints `POST /api/denuncias`, `GET /api/denuncias` e `PUT /api/denuncias/{id}/situacao`; a remoção de oportunidade (UC-18) e a exclusão de conta de organização (UC-08) fecham as denúncias pendentes, e a exclusão de conta de cidadão (UC-08) anonimiza as denúncias da pessoa | RF-31 (CA-1 a CA-3, CA-7 a CA-13), RS-44 | depois da fatia 6 |
 
 Assinaturas que **mudaram** em relação ao contrato da Fase 3: nenhuma. Mudou o comportamento de
 `UsuarioController.alterarSenha` (200 com cookie novo no lugar de 204), de
@@ -1453,8 +1462,8 @@ Assinaturas que **mudaram** em relação ao contrato da Fase 3: nenhuma. Mudou o
 redefinição), de `UsuarioJwtConverter.convert` (confere o corte), de `OportunidadeService.criar` e
 `atualizar` (conferem `local` e `inicio`) e do `apiClient` (resposta sem corpo e aviso de 401).
 Se o RF-31 for construído, mudam também `OportunidadeService.remover` e
-`UsuarioService.excluirConta`, que passam a fechar as denúncias pendentes. Tudo o mais é
-acréscimo.
+`UsuarioService.excluirConta`, que passam a fechar as denúncias pendentes, e o segundo também a
+anonimizar as denúncias do cidadão. Tudo o mais é acréscimo.
 
 ## Mecanismos do Spring confirmados na Fase 4
 
