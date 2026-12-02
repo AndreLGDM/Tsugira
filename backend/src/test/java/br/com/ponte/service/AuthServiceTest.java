@@ -4,18 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,6 +56,18 @@ class AuthServiceTest {
     @InjectMocks
     private AuthService service;
 
+    // resultados devolvidos pela conferência que o AuthService entregou a tentar
+    private final List<Boolean> conferencias = new ArrayList<>();
+
+    // o contador simulado executa a conferência recebida, como o real (ADR-027)
+    private void contadorExecutaConferencia() {
+        when(tentativaLoginService.tentar(anyString(), any())).thenAnswer(invocacao -> {
+            boolean resultado = invocacao.<BooleanSupplier>getArgument(1).getAsBoolean();
+            conferencias.add(resultado);
+            return resultado;
+        });
+    }
+
     private Usuario maria() {
         Usuario usuario = mock(Usuario.class);
         when(usuario.getId()).thenReturn(7L);
@@ -61,8 +79,9 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("RF-04 / CA-1: login certo confere pelo AuthenticationManager, zera o contador e devolve o resumo")
+    @DisplayName("RF-04 / CA-1: login certo confere pelo AuthenticationManager dentro de tentar, zera o contador e devolve o resumo")
     void login_deveDevolverResumo_quandoCredenciaisCorretas() {
+        contadorExecutaConferencia();
         Usuario maria = maria();
         when(authenticationManager.authenticate(any())).thenReturn(mock(Authentication.class));
         when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(maria));
@@ -74,42 +93,49 @@ class AuthServiceTest {
         assertThat(captor.getValue()).isInstanceOf(UsernamePasswordAuthenticationToken.class);
         assertThat(captor.getValue().getPrincipal()).isEqualTo(EMAIL);
         assertThat(captor.getValue().getCredentials()).isEqualTo(SENHA);
-        verify(tentativaLoginService).registrarSucesso(EMAIL);
+        assertThat(conferencias).containsExactly(true);
+        InOrder ordem = inOrder(tentativaLoginService);
+        ordem.verify(tentativaLoginService).tentar(eq(EMAIL), any());
+        ordem.verify(tentativaLoginService).registrarSucesso(EMAIL);
         assertThat(resposta.id()).isEqualTo(7L);
         assertThat(resposta.perfil()).isEqualTo(Perfil.CIDADAO);
     }
 
     @Test
-    @DisplayName("RF-04 / CA-2, RS-03: senha errada registra a falha e lança AuthenticationException")
-    void login_deveRegistrarFalha_quandoSenhaErrada() {
+    @DisplayName("RF-04 / CA-2, RS-03: senha errada é a conferência que devolve falso, e o service lança BadCredentialsException")
+    void login_deveContarFalha_quandoSenhaErrada() {
+        contadorExecutaConferencia();
         when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("senha"));
 
-        assertThrows(AuthenticationException.class, () -> service.login(new LoginRequest(EMAIL, "errada123")));
+        assertThrows(BadCredentialsException.class, () -> service.login(new LoginRequest(EMAIL, "errada123")));
 
-        verify(tentativaLoginService).registrarFalha(EMAIL);
+        verify(tentativaLoginService).tentar(eq(EMAIL), any());
+        assertThat(conferencias).containsExactly(false);
         verify(tentativaLoginService, never()).registrarSucesso(anyString());
     }
 
     @Test
     @DisplayName("RF-04 / CA-6, RS-04: e-mail bloqueado recebe MuitasTentativasException sem conferir a senha")
     void login_deveRecusarSemConferirSenha_quandoEmailBloqueado() {
-        when(tentativaLoginService.estaBloqueado(EMAIL)).thenReturn(true);
+        when(tentativaLoginService.tentar(eq(EMAIL), any())).thenThrow(new MuitasTentativasException());
 
         assertThrows(MuitasTentativasException.class, () -> service.login(new LoginRequest(EMAIL, SENHA)));
 
-        verifyNoInteractions(authenticationManager);
-        verify(tentativaLoginService, never()).registrarFalha(anyString());
+        verifyNoInteractions(authenticationManager, usuarioRepository);
+        verify(tentativaLoginService, never()).registrarSucesso(anyString());
     }
 
     @Test
-    @DisplayName("RS-03: senha acima de 72 bytes conta como falha e nunca chega ao AuthenticationManager (ADR-022)")
+    @DisplayName("RS-03: senha acima de 72 bytes é a conferência que devolve falso e nunca chega ao AuthenticationManager (ADR-022)")
     void login_deveRecusarSemAuthenticationManager_quandoSenhaAcimaDe72Bytes() {
+        contadorExecutaConferencia();
         String senha72Bytes = "a".repeat(71) + "1";
 
         assertThrows(BadCredentialsException.class, () -> service.login(new LoginRequest(EMAIL, senha72Bytes + "x")));
 
-        verify(tentativaLoginService).estaBloqueado(EMAIL);
-        verify(tentativaLoginService).registrarFalha(EMAIL);
+        verify(tentativaLoginService).tentar(eq(EMAIL), any());
+        assertThat(conferencias).containsExactly(false);
+        verify(tentativaLoginService, never()).registrarSucesso(anyString());
         verifyNoInteractions(authenticationManager);
         verifyNoInteractions(usuarioRepository);
     }
@@ -127,14 +153,30 @@ class AuthServiceTest {
     @Test
     @DisplayName("RS-04, RS-16: variação de maiúsculas e espaços é o mesmo e-mail no contador e na conferência")
     void login_deveNormalizarEmail_antesDoContadorEDaConferencia() {
+        contadorExecutaConferencia();
         when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("senha"));
 
         assertThrows(AuthenticationException.class, () -> service.login(new LoginRequest("  MARIA@Exemplo.com ", "errada123")));
 
-        verify(tentativaLoginService).estaBloqueado(EMAIL);
-        verify(tentativaLoginService).registrarFalha(EMAIL);
+        verify(tentativaLoginService).tentar(eq(EMAIL), any());
         ArgumentCaptor<Authentication> captor = ArgumentCaptor.forClass(Authentication.class);
         verify(authenticationManager).authenticate(captor.capture());
         assertThat(captor.getValue().getPrincipal()).isEqualTo(EMAIL);
+    }
+
+    @Test
+    @DisplayName("RS-04: erro inesperado na conferência segue para quem chamou, sem virar 401 nem zerar o contador")
+    void login_devePropagarErro_quandoConferenciaFalhaSemSerCredencial() {
+        contadorExecutaConferencia();
+        IllegalStateException erro = new IllegalStateException("falha inesperada");
+        when(authenticationManager.authenticate(any())).thenThrow(erro);
+
+        IllegalStateException lancada = assertThrows(IllegalStateException.class,
+                () -> service.login(new LoginRequest(EMAIL, SENHA)));
+
+        assertThat(lancada).isSameAs(erro);
+        assertThat(conferencias).isEmpty();
+        verify(tentativaLoginService, never()).registrarSucesso(anyString());
+        verifyNoInteractions(usuarioRepository);
     }
 }
