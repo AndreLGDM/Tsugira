@@ -10,8 +10,9 @@
 
 O avaliador percorre os três CRUDs sem cadastrar nada: os dados de demonstração trazem um usuário
 de cada perfil, organizações nos três status e oportunidades em mais de uma cidade, inclusive
-voltadas a mulheres (RNF-08). A carga **não roda por padrão**: só quando ligada de propósito por
-configuração, e as contas usam a senha vinda do ambiente (`DEMO_SENHA`; nomes fixados na Fase 4).
+voltadas a mulheres (RNF-08). A carga **não roda por padrão**: só quando ligada de propósito, com
+a variável `DEMO_ATIVA` valendo `true`, e as contas usam a senha vinda do ambiente (`DEMO_SENHA`);
+os dois nomes estão fixados em [`05-arquitetura.md`](../../05-arquitetura.md#configuração).
 Nenhuma senha e nenhum hash ficam no repositório (RS-29): por isso a carga não é SQL, é esta
 classe, que chama os **mesmos services** dos casos de uso. Assim as contas passam pela idade
 mínima e pelo BCrypt, as organizações nascem `PENDENTE` e só mudam de status por `aprovar` e
@@ -37,7 +38,7 @@ sequenceDiagram
     participant SI as InscricaoService
     participant DB as MySQL
     SB->>DI: run(args)
-    alt carga de demonstração não ativada, que é o padrão (RS-29)
+    alt DEMO_ATIVA ausente ou diferente de true, que é o padrão (RS-29)
         DI-->>SB: termina sem gravar nada
     else carga ativada sem a variável DEMO_SENHA (RS-27, RS-29)
         DI-->>SB: falha dizendo que a senha de demonstração não foi definida, e o backend não inicia
@@ -87,7 +88,7 @@ sequenceDiagram
 
 | Resultado | Quando | Requisito |
 |---|---|---|
-| nada é gravado | a carga não foi ativada (padrão) | RS-29 |
+| nada é gravado | a carga não foi ativada: `DEMO_ATIVA` ausente ou diferente de `true` (padrão) | RS-29 |
 | o backend não inicia, e a mensagem não mostra a senha | a carga foi ativada sem `DEMO_SENHA`, ou com senha fora da política | RS-27, RS-29, RS-02 |
 | nada é gravado | os dados já foram carregados antes | RNF-08 |
 | a inicialização falha com mensagem clara | a carga foi ativada sem a conta `ADMIN` | RS-29 |

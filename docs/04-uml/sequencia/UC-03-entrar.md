@@ -53,10 +53,10 @@ sequenceDiagram
             C-->>A: 429
             A-->>P: erro 429
             P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo."
-        else senha com mais de 72 bytes (RS-03)
+        else senha com mais de 72 bytes em UTF-8 (RS-03, ADR-022)
             S->>T: estaBloqueado(email)
             S->>T: registrarFalha(email)
-            S-->>C: AuthenticationException, sem conferir a senha
+            S-->>C: AuthenticationException, sem chamar o AuthenticationManager
             C-->>A: 401
         else e-mail sem conta, senha errada ou conta desativada (RS-03)
             S->>T: estaBloqueado(email)
@@ -106,6 +106,15 @@ Quem chama `PasswordEncoder.matches` é o provedor padrão, por trás do `Authen
 nunca o `AuthService`. Para e-mail sem conta, o provedor ainda gasta uma conferência de senha,
 para o tempo de resposta não denunciar a diferença (RS-03); para conta desativada, ele recusa
 antes de conferir a senha (risco aceito RR-13).
+
+A senha com mais de 72 bytes é barrada pelo `AuthService` **antes** do `AuthenticationManager`, e
+isso é obrigatório: o `matches` do BCrypt não recusa senha longa, ele a corta em 72 bytes e
+compara, e aceitaria a senha certa de 72 bytes seguida de qualquer texto
+([ADR-022](../../decisoes/ADR-022-senha-acima-de-72-bytes.md)). A recusa não consulta o banco:
+sai igual para e-mail com conta e sem conta, e por isso não revela se o e-mail existe. Nas duas
+recusas que o próprio `AuthService` faz (e-mail acima de 254 caracteres e senha acima de 72
+bytes), a exceção é `BadCredentialsException`, subclasse de `AuthenticationException`; o
+`ApiExceptionHandler.tratarCredenciaisInvalidas` responde sempre o mesmo corpo.
 
 O e-mail é normalizado por `Usuario.normalizarEmail` antes de qualquer passo: variação de
 maiúsculas é a mesma conta e conta no mesmo contador; variação com acento não encontra conta

@@ -17,9 +17,11 @@ jobs:
         working-directory: backend
     # MySQL 8 descartável, só para os testes de repositório (ADR-002). A senha abaixo não é
     # segredo: vale apenas dentro deste job e some com ele. O root nunca é usado.
+    # A imagem dá ALL em ponte_test ao MYSQL_USER, mais do que o db/criar-banco.sql concede na
+    # máquina local: migração que precise de privilégio além daquele conjunto passa aqui e falha lá.
     services:
       mysql:
-        image: mysql:8
+        image: mysql:8.4
         env:
           MYSQL_DATABASE: ponte_test
           MYSQL_USER: ponte_app
@@ -99,7 +101,7 @@ jobs:
       - name: Varredura de segredos (gitleaks, histórico completo)
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
-            ghcr.io/gitleaks/gitleaks:latest git --redact --no-banner .
+            ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --no-banner .
       - if: hashFiles('frontend/package-lock.json') != ''
         name: Dependências do frontend
         working-directory: frontend

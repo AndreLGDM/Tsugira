@@ -1,7 +1,9 @@
 # Diagramas de sequência
 
-> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
-> aprovado, só muda junto com o código, no mesmo PR.
+> **Situação:** aprovado na Fase 3 (PR #13). Revisto na Fase 4 (2026-12-01): o trecho comum
+> ganhou o `CsrfCookieFilter`, e UC-03, UC-07 e UC-08 separam o ramo da senha acima de 72 bytes
+> (lista em [`../classes.md`](../classes.md#mecanismos-do-spring-confirmados-na-fase-4)). Depois
+> da aprovação da Fase 4, só muda junto com o código, no mesmo PR.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -32,6 +34,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Situação | Resposta | Requisito |
 |---|---|---|
 | `POST`, `PUT` ou `DELETE` sem o cabeçalho `X-XSRF-TOKEN`, ou com valor errado | 403 | RS-08 |
+| Requisição que chega sem o cookie `XSRF-TOKEN` e passa pela proteção CSRF | a resposta, qualquer que seja o status, traz `Set-Cookie XSRF-TOKEN`, gravado pelo `CsrfCookieFilter` | RS-08, [ADR-021](../../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | Operação protegida sem sessão, com token inválido ou vencido, ou de usuário inativo ou excluído | 401; se havia cookie, ele é apagado | RS-05, RS-06, RS-07, RS-09 |
 | 401 em qualquer chamada que não seja a recuperação da sessão (UC-05) | o `SessaoProvider` esquece o usuário e a tela leva ao login | RF-06 / CA-1 |
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
@@ -83,5 +86,6 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-33 | [`UC-33-criar-admin-na-inicializacao.md`](UC-33-criar-admin-na-inicializacao.md) | nenhum (inicialização) | — |
 | UC-34 | [`UC-34-carregar-dados-de-demonstracao.md`](UC-34-carregar-dados-de-demonstracao.md) | nenhum (inicialização) | — |
 
-São 32 endpoints. A lista final, com versões e o contrato OpenAPI, é escrita na Fase 4 em
-[`../../05-arquitetura.md`](../../05-arquitetura.md).
+São 32 endpoints. A lista final, com o requisito, a fatia de construção e a rota do contrato
+OpenAPI (`GET /v3/api-docs`), está em
+[`../../05-arquitetura.md`](../../05-arquitetura.md#endpoints).

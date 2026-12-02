@@ -1,7 +1,7 @@
 # Casos de uso
 
-> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
-> aprovado, só muda junto com o código, no mesmo PR.
+> **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Só muda junto com o código,
+> no mesmo PR.
 
 São 34 casos de uso, numerados de UC-01 a UC-34. Cada um tem um arquivo próprio em
 [`sequencia/`](sequencia/README.md) e está ligado aos requisitos funcionais de

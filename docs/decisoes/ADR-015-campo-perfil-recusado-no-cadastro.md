@@ -12,4 +12,4 @@
 - **Alternativas.** Recusar campos desconhecidos em toda a API: contraria três critérios. Conferir
   o corpo bruto no controller: código próprio para o que uma anotação resolve.
 - **Consequência.** É a única exceção à frase do RS-12 "os DTOs de entrada não têm esses campos":
-  o campo existe para ser recusado. Confirmar o padrão do Jackson no Context7 na Fase 4.
+  o campo existe para ser recusado. Padrão confirmado na Fase 4 para o Jackson 3 (ADR-020).

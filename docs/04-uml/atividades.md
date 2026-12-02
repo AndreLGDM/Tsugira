@@ -1,7 +1,7 @@
 # Diagramas de atividades
 
-> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
-> aprovado, só muda junto com o código, no mesmo PR.
+> **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Só muda junto com o código,
+> no mesmo PR.
 
 Os fluxos de negócio principais, com as decisões e os caminhos de erro. Cada losango é uma
 decisão; cada caixa que termina em um código HTTP é um caminho de erro em que **nada é gravado**.

@@ -1,7 +1,10 @@
 # Diagrama de classes
 
-> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
-> aprovado, só muda junto com o código, no mesmo PR.
+> **Situação:** aprovado na Fase 3 (PR #13). Revisto na Fase 4 (2026-12-01), com os mecanismos
+> do Spring confirmados: entrou o `CsrfCookieFilter`, a rota do contrato OpenAPI foi fixada e a
+> recusa de senha acima de 72 bytes ficou explícita (ver a
+> [última seção](#mecanismos-do-spring-confirmados-na-fase-4)). Essas mudanças aguardam a
+> aprovação da Fase 4; depois dela, o documento só muda junto com o código, no mesmo PR.
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -11,7 +14,8 @@ vocabulário de [`02-requisitos.md`](../02-requisitos.md#vocabulário-do-domíni
 [RS-16](../03-seguranca.md#rs-16).
 
 O que **não** está aqui, de propósito: getters, setters, construtores, `equals`, `hashCode`, métodos
-privados e os métodos de configuração (beans). Versões, pacotes e camadas são da Fase 4.
+privados e os métodos de configuração (beans). Versões, pacotes e camadas estão em
+[`05-arquitetura.md`](../05-arquitetura.md).
 
 ## Regras que valem para todas as classes
 
@@ -29,7 +33,9 @@ privados e os métodos de configuração (beans). Versões, pacotes e camadas s�
   20, máximo 50). A ordenação é sempre a do servidor: o parâmetro `sort` do cliente é ignorado,
   como o RS-26 passou a exigir, para ninguém ordenar por coluna que a resposta não mostra (por
   exemplo, o hash da senha). Busca pública: `prazo` crescente e, no empate, `id` crescente
-  (RF-15). Demais listagens: `id` crescente.
+  (RF-15). Demais listagens: `id` crescente. Quem descarta o `sort` é o **service**: ele não
+  repassa o `Pageable` recebido, monta um `PageRequest` novo só com o número e o tamanho da
+  página e a ordem fixa da listagem.
 - **`Location`.** Só `POST /api/oportunidades` devolve o cabeçalho `Location`, porque é o único
   recurso criado que tem rota de leitura por id; os demais 201 não o levam (decisão do usuário
   na Fase 3).
@@ -202,7 +208,7 @@ Métodos das entidades (os únicos além de getters e setters):
 
 | Método | Regra |
 |---|---|
-| `Usuario.normalizarEmail(String email) String` | estático; apara os espaços das pontas e passa a minúsculas, sem remover acentos (RS-16). É o único lugar onde a regra existe: cadastro, login, contador de tentativas e criação do `ADMIN` chamam este método |
+| `Usuario.normalizarEmail(String email) String` | estático; apara os espaços das pontas e passa a minúsculas com `Locale.ROOT` (nunca a localidade da JVM), sem remover acentos (RS-16). É o único lugar onde a regra existe: cadastro, login, contador de tentativas e criação do `ADMIN` chamam este método |
 | `Oportunidade.estaDisponivel() boolean` | `removida` é falso **e** a organização tem status `APROVADA` |
 | `Oportunidade.estaAberta(LocalDate hoje) boolean` | `prazo` é igual ou posterior a `hoje` |
 | `Oportunidade.pertenceA(Long usuarioId) boolean` | a organização tem responsável e o id dele é `usuarioId`; é a conferência de dono do RS-11 |
@@ -348,10 +354,14 @@ por requisito; as demais são escritas na Fase 5, em português.
 | `InscricaoMensagemRequest` | `mensagem` | opcional, até 500, mesma mensagem |
 | `StatusInscricaoRequest` | `status` | obrigatório, só `ACEITA` ou `RECUSADA` (RF-24 / CA-5) |
 
-Campo que o DTO não declara é **ignorado**, pelo comportamento padrão do Jackson no Spring Boot,
-que o projeto não altera. É assim que `email` e `dataNascimento` (RF-05 / CA-5), `status`
-(RF-07 / CA-5), o dono da oportunidade (RF-11 / CA-6) e o dono e o `status` da inscrição (RS-12)
-não têm efeito. Não existe regra global que recuse campos desconhecidos.
+Campo que o DTO não declara é **ignorado**: é o padrão do Jackson 3, que vem com o Spring Boot
+4.2 (`FAIL_ON_UNKNOWN_PROPERTIES` desligado), e o projeto não o altera nem liga
+`spring.jackson.use-jackson2-defaults`
+([ADR-020](../decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md)). É assim que `email`
+e `dataNascimento` (RF-05 / CA-5), `status` (RF-07 / CA-5), o dono da oportunidade
+(RF-11 / CA-6) e o dono e o `status` da inscrição (RS-12) não têm efeito. Não existe regra
+global que recuse campos desconhecidos; o `perfil` do cadastro é recusado porque é um campo
+**declarado**, com `@Null` (ADR-015).
 
 ## DTOs de saída
 
@@ -603,12 +613,16 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `InscricaoController.listarPorOportunidade` | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` | 200 página de `InscritoResponse` | UC-19 |
 | `InscricaoController.alterarStatus` | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | 200 `InscritoResponse` | UC-20 |
 | `IndicadorController.consultar` | `GET /api/indicadores` | público | 200 `IndicadoresResponse` | UC-12 |
-| springdoc (sem controller próprio) | `GET` do contrato OpenAPI; **caminho exato a fixar na Fase 4** | público | 200 documento OpenAPI | — |
+| springdoc (sem controller próprio) | `GET /v3/api-docs` | público | 200 documento OpenAPI, em JSON | — |
 
-São 32 endpoints próprios e a rota do contrato OpenAPI, que é a nona operação pública do RS-09.
-Ela entra na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato: a
-interface do Swagger e qualquer outra rota do springdoc não são públicas enquanto o RS-09 não
-mudar.
+São 32 endpoints próprios e a rota do contrato OpenAPI, que é a nona operação pública do RS-09:
+o par `GET /v3/api-docs`, caminho padrão do springdoc. Ela entra na mesma lista de pares (verbo,
+padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
+padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
+`/swagger-ui/**`) responde 401, como toda rota fora da lista. Só com
+`springdoc.swagger-ui.enabled=true` (perfil `dev`) o `SecurityConfig` acrescenta à lista os pares
+`GET /swagger-ui.html`, `GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`
+([ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 Parâmetros de consulta: `status` (UC-25) e `publicoPrioritario` (UC-10) são convertidos para a
 enumeração, e valor inválido responde 400 (RF-15 / CA-7); `cidade` tem de 2 a 80 caracteres
@@ -709,8 +723,12 @@ bean é do `SecurityConfig`. Os únicos pontos que o chamam:
 | provedor padrão do Spring Security, por trás do `AuthenticationManager` | `matches(senha, hash)` | UC-03 |
 | `AdminInicializador.run` | `encode(senha)` | UC-33 |
 
-Senha com mais de 72 bytes nunca chega ao `matches`: é tratada como incorreta antes (RS-03,
-RS-32). Nenhuma classe do projeto compara senha de outro jeito.
+Senha com mais de 72 bytes em UTF-8 **nunca chega ao `matches`**: `AuthService.login`,
+`UsuarioService.alterarSenha` e `UsuarioService.excluirConta` conferem o tamanho antes, tratam a
+senha como incorreta e contam a falha (RS-03, RS-04, RS-32). A conferência é obrigatória, não
+um cuidado a mais: o `matches` do BCrypt não recusa senha longa, ele a corta em 72 bytes e
+compara ([ADR-022](../decisoes/ADR-022-senha-acima-de-72-bytes.md)). Nenhuma classe do projeto
+compara senha de outro jeito.
 
 Os services de autenticação cuidam do login, do token e do limite de tentativas. O contador do
 [RS-04](../03-seguranca.md#rs-04) fica na memória de `TentativaLoginService`
@@ -748,7 +766,7 @@ classDiagram
 
 | Método | Regra |
 |---|---|
-| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; e-mail bloqueado recebe 429 sem conferir a senha; senha com mais de 72 bytes conta como falha; a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03); falha registra no contador e responde 401; sucesso zera o contador |
+| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; e-mail bloqueado recebe 429 sem conferir a senha; senha com mais de 72 bytes em UTF-8 conta como falha e recebe 401 **sem chamar o `AuthenticationManager`** (ADR-022); a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03); falha registra no contador e responde 401; sucesso zera o contador. Nas duas recusas que o próprio service faz, a exceção é `BadCredentialsException`, subclasse de `AuthenticationException` |
 | `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `ponte_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07) |
 | `TokenService.cookieDeEncerramento` | o mesmo cookie, vazio e com `Max-Age=0`; usado em sair, na exclusão da conta e no 401 de sessão inválida |
 | `TentativaLoginService.estaBloqueado` | verdadeiro enquanto durar o bloqueio de 15 minutos |
@@ -846,6 +864,9 @@ classDiagram
     class UsuarioJwtConverter {
         +convert(Jwt jwt) AbstractAuthenticationToken
     }
+    class CsrfCookieFilter {
+        #doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) void
+    }
     class AdminInicializador {
         +run(ApplicationArguments args) void
     }
@@ -886,6 +907,7 @@ classDiagram
     }
     SecurityConfig --> CookieTokenResolver
     SecurityConfig --> UsuarioJwtConverter
+    SecurityConfig --> CsrfCookieFilter
     SecurityConfig --> TokenService
     UsuarioJwtConverter --> UsuarioRepository
     AdminInicializador --> UsuarioRepository
@@ -906,9 +928,10 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única; a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho; o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `ponte_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
-| `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401); o principal é o id e a autoridade é o perfil **lido do banco** | RS-06, RS-10 |
+| `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco** | RS-06, RS-10 |
+| `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33) | RS-29, ADR-012 |
 | `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha | RS-02, RS-27, RS-29, RNF-08 |
 | `ApiExceptionHandler` | `@RestControllerAdvice`: transforma exceções em `problem+json`, sem rastro, nome de classe, de tabela nem SQL | RS-23 |
@@ -920,6 +943,7 @@ Exceção e resposta:
 | Exceção | Status | Corpo |
 |---|---|---|
 | falha do Bean Validation no corpo | 400 | `campos` com cada campo inválido |
+| falha de validação em parâmetro de consulta (`cidade` fora de 2 a 80 caracteres) | 400 | `campos` com o nome do parâmetro |
 | `CampoInvalidoException` | 400 | `campos` com o campo e a mensagem da regra do service |
 | corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 | formato padrão, sem `campos` |
 | `AuthenticationException` vinda do login | 401 | "E-mail ou senha inválidos.", sempre igual (RS-03) |
@@ -981,7 +1005,7 @@ não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabe
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
 `Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
 `ProtectedRoute`) estão na skill `react-components` e não chamam a API. Os caminhos do React
-Router são fixados na Fase 4.
+Router de cada página estão em [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend).
 
 | Página ou provedor | Quem acessa | UC |
 |---|---|---|
@@ -1003,32 +1027,41 @@ Router são fixados na Fase 4.
 | `AdminCategoriasPage` | `ADMIN` | UC-09, UC-28, UC-29, UC-30 |
 | `AdminUsuariosPage` | `ADMIN` | UC-31, UC-32 |
 
-## Mecanismos do Spring a confirmar no Context7 na Fase 4
+## Mecanismos do Spring confirmados na Fase 4
 
-O contrato acima fixa nomes, assinaturas e comportamento. A forma de obter cada comportamento
-com o Spring ainda **não foi conferida na documentação atual** e precisa ser confirmada antes de
-a primeira fatia começar:
+O contrato acima fixa nomes, assinaturas e comportamento. A Fase 3 deixou em aberto a forma de
+obter cada comportamento com o Spring. Os 14 pontos foram conferidos em 2026-12-01, no Context7
+e no código-fonte das versões fixadas em [`05-arquitetura.md`](../05-arquitetura.md#versões-fixadas)
+(Spring Boot 4.2.0, Spring Security 7.2.0, Jackson 3.1.8). Três deles mudaram o contrato: os
+itens 5, 6 e 11.
 
-1. `BearerTokenResolver` próprio lendo o token de um cookie e devolvendo nulo nas operações
-   públicas (`CookieTokenResolver`).
-2. Conversor de `Jwt` que carrega o usuário do banco e a exceção certa para virar 401
-   (`UsuarioJwtConverter`).
-3. Principal igual ao id (`Long`) e a injeção dele no controller (`@AuthenticationPrincipal`).
-4. Emissão e validação de JWT HS256 com chave do ambiente e a tolerância de relógio de 60
-   segundos (RS-05).
-5. Arranjo de CSRF para página única, e se o cookie `XSRF-TOKEN` já vem na primeira resposta,
-   inclusive em uma resposta 401.
-6. `AuthenticationManager` com o provedor padrão fora de um filtro de login, e o comportamento
-   do codificador BCrypt com senha acima de 72 bytes.
-7. `ResponseCookie` com `SameSite=Strict`.
-8. `ProblemDetail` com a propriedade `campos`, e 401 e 403 da cadeia de segurança no mesmo
-   formato.
-9. Tamanho de página padrão 20 e máximo 50 pela configuração do Spring Data, e como ignorar o
-   `sort` do cliente (RS-26).
-10. Validação de parâmetro de consulta (`cidade` de 2 a 80 caracteres).
-11. Padrão do Jackson para campo desconhecido na versão do Spring Boot que a Fase 4 fixar
-    (ADR-015).
-12. Exclusão derivada (`deleteByUsuarioId`), atualização em lote por JPQL e `getReferenceById`.
-13. Ordem de execução e ativação condicional dos dois `ApplicationRunner`.
-14. `Validator.validateValue` do Bean Validation para conferir a senha do `ADMIN` na
-    inicialização (UC-33).
+| # | Mecanismo | Resultado | Fonte |
+|---|---|---|---|
+| 1 | `CookieTokenResolver` lendo o token do cookie e devolvendo nulo nas operações públicas | confirmado: `OAuth2ResourceServerConfigurer.bearerTokenResolver(BearerTokenResolver)` existe na série 7 | Context7 |
+| 2 | `UsuarioJwtConverter` carregando o usuário do banco, e a exceção que vira 401 | confirmado: `jwt.jwtAuthenticationConverter(Converter<Jwt, ? extends AbstractAuthenticationToken>)`; uma `AuthenticationException` lançada no conversor sobe pelo `JwtAuthenticationProvider` e vira 401 no ponto de entrada. Usar uma subclasse: `BadCredentialsException` para usuário inexistente, `DisabledException` para inativo | Context7 e código-fonte |
+| 3 | Principal igual ao id (`Long`) e a injeção no controller | confirmado em conceito: funciona se a autenticação devolvida pelo conversor tiver `getPrincipal()` igual ao id; o controller recebe `@AuthenticationPrincipal Long usuarioId`. O primeiro teste de controller protegido da fatia 1 comprova | Context7 |
+| 4 | JWT HS256 com chave do ambiente e tolerância de 60 segundos | confirmado: `NimbusJwtDecoder.withSecretKey(...).macAlgorithm(MacAlgorithm.HS256)` e `NimbusJwtEncoder` com a mesma chave; o `JwtTimestampValidator` padrão já tolera 60 segundos (RS-05) | Context7 |
+| 5 | CSRF de página única e o cookie `XSRF-TOKEN` na primeira resposta | **confirmado com ressalva.** `csrf(c -> c.spa())` existe desde a 7.0: troca o repositório para `CookieCsrfTokenRepository.withHttpOnlyFalse()` e aceita o token cru no cabeçalho. Mas **não força a carga do token**: em um `GET`, o cookie só é gravado se algo ler o token. A premissa da Fase 3 não valia sozinha; entrou o `CsrfCookieFilter` ([ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md)). Como login e logout são controllers próprios, o token não é trocado ao entrar nem ao sair | código-fonte de `CsrfConfigurer.spa()`, 7.0.x |
+| 6 | `AuthenticationManager` com o provedor padrão fora de um filtro de login; BCrypt com senha acima de 72 bytes | `ProviderManager` com `DaoAuthenticationProvider`, chamado pelo `AuthService`: confirmado. **BCrypt, com ressalva:** `encode` lança `IllegalArgumentException` acima de 72 bytes, mas `matches` não lança, corta em 72 bytes e compara. A recusa antes do `matches`, que a Fase 3 já desenhava, passa a ser obrigatória ([ADR-022](../decisoes/ADR-022-senha-acima-de-72-bytes.md)) | Context7 e código-fonte de `BCryptPasswordEncoder`, 7.0.x |
+| 7 | `ResponseCookie` com `SameSite=Strict` | confirmado: `ResponseCookie.from(...).sameSite("Strict")` | Context7 |
+| 8 | `ProblemDetail` com `campos`; 401 e 403 da cadeia no mesmo formato | confirmado: `ProblemDetail.setProperty("campos", ...)`. Os 401 e 403 da cadeia não passam pelo `ApiExceptionHandler`: o `SecurityConfig` registra um `AuthenticationEntryPoint` e um `AccessDeniedHandler` próprios, que escrevem `problem+json` | Context7 |
+| 9 | Página padrão 20, máxima 50, e o `sort` do cliente ignorado | confirmado: `spring.data.web.pageable.default-page-size=20` e `spring.data.web.pageable.max-page-size=50`. Para ignorar o `sort`, o service monta `PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordem fixa)`; em `buscarDisponiveisAbertas`, cuja ordem está na consulta, o `PageRequest` vai sem ordenação | Context7 |
+| 10 | Validação de parâmetro de consulta (`cidade` de 2 a 80 caracteres) | confirmado: `@Size` no `@RequestParam` usa a validação de método nativa do Spring 7 e falha com `HandlerMethodValidationException`. O `ApiExceptionHandler` precisa transformá-la em 400 com `campos` (linha nova na tabela de exceções). Não entra método público novo: como as demais falhas do Spring MVC daquela tabela, ela é tratada por sobrescrita de método protegido de `ResponseEntityExceptionHandler`; o nome exato do método é conferido no Context7 ao implementar | Context7 |
+| 11 | Padrão do Jackson para campo desconhecido | **confirmado, com mudança de versão.** O Spring Boot 4.2 usa o Jackson 3, em que `DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES` é falso por padrão; o Boot só mexe nisso com `spring.jackson.use-jackson2-defaults=true`, que o projeto não liga. Campo desconhecido é ignorado, e o ADR-015 continua válido: `perfil` é recusado por ser campo declarado com `@Null`. Os pacotes do Jackson 3 são `tools.jackson.*` ([ADR-020](../decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md)) | código-fonte do Jackson 3.x |
+| 12 | Exclusão derivada, atualização em lote e `getReferenceById` | confirmado: `deleteByUsuarioId` exige transação, e é chamado dentro de `UsuarioService.excluirConta`, que é transacional; `marcarRemovidasPorOrganizacaoId` é JPQL com `@Modifying`; `getReferenceById` existe | Context7 |
+| 13 | Ordem e ativação dos dois `ApplicationRunner` | confirmado: `@Order` põe o `AdminInicializador` antes do `DemoInicializador`. A ativação é conferida dentro de `DemoInicializador.run`, como no diagrama do UC-34: a variável `DEMO_ATIVA` precisa valer `true` | Context7 |
+| 14 | Conferir a senha do `ADMIN` e a de demonstração na inicialização | confirmado: `jakarta.validation.Validator.validateValue(Class, String, Object)` | Context7 |
+
+O que mudou no contrato por causa desta conferência:
+
+| Onde | Mudança | Item |
+|---|---|---|
+| Seção "Segurança, inicialização e erros" | classe nova `CsrfCookieFilter`, sem método público | 5 |
+| [`sequencia/transversal-cadeia-de-seguranca.md`](sequencia/transversal-cadeia-de-seguranca.md) | o filtro aparece nos diagramas 1 e 2 | 5 |
+| [`sequencia/UC-03-entrar.md`](sequencia/UC-03-entrar.md), [`UC-07`](sequencia/UC-07-trocar-senha.md) e [`UC-08`](sequencia/UC-08-excluir-conta.md) | o ramo da senha acima de 72 bytes ficou separado e não chama `matches` | 6 |
+| Tabela "Exceção e resposta" | linha da validação de parâmetro de consulta | 10 |
+| Seção "DTOs de entrada" | o padrão citado é o do Jackson 3 | 11 |
+| Tabela de rotas | `GET /v3/api-docs` no lugar de "caminho a fixar" ([ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) | — |
+
+Nenhum método público de controller, service ou repository mudou de nome nem de assinatura, e
+nenhum endpoint entrou ou saiu.

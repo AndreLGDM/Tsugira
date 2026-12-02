@@ -56,7 +56,12 @@ sequenceDiagram
                     S->>T: estaBloqueado(usuario.email)
                     S-->>C: MuitasTentativasException
                     C-->>A: 429
-                else senha atual errada ou com mais de 72 bytes (RS-32)
+                else senha atual com mais de 72 bytes em UTF-8 (RS-32, ADR-022)
+                    S->>T: estaBloqueado(usuario.email)
+                    S->>T: registrarFalha(usuario.email)
+                    S-->>C: CampoInvalidoException("senhaAtual"), sem chamar o PasswordEncoder
+                    C-->>A: 400 com campos
+                else senha atual errada (RS-32)
                     S->>T: estaBloqueado(usuario.email)
                     S->>PE: matches(senhaAtual, usuario.senha)
                     PE-->>S: falso
@@ -110,7 +115,9 @@ sequenceDiagram
 | 429 | cinco senhas atuais erradas em 15 minutos bloquearam o e-mail | RS-04 |
 
 A senha atual é conferida por `PasswordEncoder.matches` contra o hash gravado; com mais de 72
-bytes, é dada como incorreta sem chamar o codificador (RS-32).
+bytes, é dada como incorreta sem chamar o codificador (RS-32), porque o `matches` do BCrypt a
+cortaria em 72 bytes em vez de recusá-la
+([ADR-022](../../decisoes/ADR-022-senha-acima-de-72-bytes.md)).
 
 O `ADMIN` é barrado com **403** pela configuração de segurança, antes de o controller ser
 chamado, como qualquer outro "não" da tabela de RF-06 (decisão do usuário na Fase 3). O

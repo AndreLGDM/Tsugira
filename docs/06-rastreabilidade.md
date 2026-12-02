@@ -1,116 +1,351 @@
 # 06 — Matriz de rastreabilidade
 
-> **Situação:** iniciada na Fase 3 (2026-12-01); aguarda a aprovação do usuário. A coluna
-> **Testes** é preenchida na Fase 5, com os testes que levam o identificador no nome. A Fase 4
-> confere os endpoints contra `05-arquitetura.md`.
+> **Situação:** iniciada na Fase 3 e completada na Fase 4 (2026-12-01), com a fatia e os testes
+> planejados de cada linha; aguarda a aprovação do usuário. Na Fase 5, cada fatia confere esta
+> matriz no `/gate`: o arquivo de teste citado precisa existir e conter o identificador.
 
-Uma linha por requisito funcional e uma por requisito de segurança, ligando o requisito ao caso
-de uso, ao diagrama de sequência, ao endpoint e aos testes. Os requisitos estão em
+Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
+que é construído e aos testes que o comprovam. Tem uma linha por requisito funcional, uma por
+critério de aceitação, uma por requisito de segurança e uma para o RNF-08. Os requisitos estão em
 [`02-requisitos.md`](02-requisitos.md) e [`03-seguranca.md`](03-seguranca.md); os casos de uso,
 em [`04-uml/casos-de-uso.md`](04-uml/casos-de-uso.md); as classes e as rotas, em
-[`04-uml/classes.md`](04-uml/classes.md).
+[`04-uml/classes.md`](04-uml/classes.md); as fatias e a lista de endpoints, em
+[`05-arquitetura.md`](05-arquitetura.md).
 
-Como ler:
+## Como ler
 
 - A coluna **Sequência** cita arquivos de [`04-uml/sequencia/`](04-uml/sequencia/README.md) só
   pelo número do caso de uso: `UC-15` é `UC-15-criar-oportunidade.md`. "Trecho comum" é
   [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md).
-- Um requisito sem teste na última coluna está **não atendido**, salvo os de segurança que
-  `03-seguranca.md` marca como verificados só por CI ou revisão.
+- A coluna **Fatia** é a fatia vertical do
+  [backlog](05-arquitetura.md#backlog-de-fatias-verticais) em que o requisito fica pronto. Quando
+  há duas, a primeira constrói e a segunda completa a comprovação.
+- A coluna **Testes** traz os testes **planejados**: o nome da classe ou do arquivo de teste. O
+  identificador do requisito vai no nome do teste, como manda a skill `tdd-cycle`: no backend, no
+  `@DisplayName` (`"RF-19 / CA-2: responde 409 quando a pessoa já está inscrita"`); no frontend,
+  no `it(...)`. Um teste que comprova um critério e um RS leva os dois identificadores. Para os
+  RS, o texto do nome é o da seção "Verificação" de cada requisito em `03-seguranca.md`.
+- Um requisito sem teste está **não atendido**, salvo os que esta matriz marca como verificados
+  só por CI, revisão ou conferência manual, sempre com o motivo.
 - Diagrama alterado: esta matriz muda no mesmo commit.
+
+Onde fica cada teste e o que ele exercita:
+
+| Camada | Classe ou arquivo | O que exercita |
+|---|---|---|
+| Service | `<Classe>ServiceTest`, em `backend/src/test/java/br/com/ponte/service/` | uma classe de service, com JUnit 5 e Mockito; repositories simulados |
+| Controller | `<Classe>ControllerTest`, `SecurityConfigTest` e `ApiExceptionHandlerTest`, em `.../controller/` e `.../config/` | a aplicação inteira pelo MockMvc: cadeia de segurança, controller, service, repository e o schema `ponte_test` |
+| Repository | `<Classe>RepositoryTest`, em `.../repository/` | a consulta no MySQL real, schema `ponte_test` |
+| Inicialização | `AdminInicializadorTest`, `DemoInicializadorTest` e `SecurityConfigInicializacaoTest`, em `.../config/` | o contexto do Spring subindo (ou recusando subir) com cada configuração |
+| Cliente HTTP | `frontend/src/services/apiClient.test.js` | o `apiClient`, com a rede simulada |
+| Componente | `<Componente>.test.jsx`, na pasta do componente | um componente reutilizável, por comportamento |
+| Página | `<Pagina>.test.jsx`, na pasta da página; `App.test.jsx` e `SessaoProvider.test.jsx`, em `frontend/src/` | uma tela, com os serviços simulados: carregando, vazio, erro, sucesso e rota protegida |
+| Lint | `npm run lint` | regras do ESLint que o RS-07, o RS-20 e o RS-33 pedem |
+| CI | job `seguranca` de `.github/workflows/ci.yml` | segredos e dependências |
+| Revisão | `security-reviewer` no `/gate` | só onde não cabe teste |
+
+Os testes de controller exercitam a aplicação inteira, e não o controller isolado, porque os
+critérios de aceitação e os testes que `03-seguranca.md` atribui a essa camada atravessam mais
+de uma requisição: cadastrar e depois entrar, rejeitar a organização e depois buscar. Toda regra
+de negócio dos services continua com teste de unidade em JUnit 5 + Mockito, sem banco (decisão do
+usuário na Fase 4).
 
 ## Requisitos funcionais
 
-| RF | UC | Sequência | Endpoint | Testes |
-|---|---|---|---|---|
-| RF-01 Cadastro de cidadão | UC-01 | UC-01 | `POST /api/usuarios` | a preencher |
-| RF-02 Idade mínima de 18 anos | UC-01, UC-02 | UC-01, UC-02 | `POST /api/usuarios`, `POST /api/organizacoes` | a preencher |
-| RF-03 Cadastro de organização | UC-02 | UC-02 | `POST /api/organizacoes` | a preencher |
-| RF-04 Entrar e sair | UC-03, UC-04, UC-05 | UC-03, UC-04, UC-05 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu` | a preencher |
-| RF-05 Consultar e editar os próprios dados | UC-05, UC-06, UC-07 | UC-05, UC-06, UC-07 | `GET /api/usuarios/eu`, `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha` | a preencher |
-| RF-06 Acesso por perfil e por dono | todos os casos com endpoint | trecho comum; fluxos 401 e 403 de UC-05 a UC-08 e de UC-13 a UC-32 | os 32 endpoints | a preencher |
-| RF-07 Perfil da própria organização | UC-13, UC-14 | UC-13, UC-14 | `GET /api/organizacoes/minha`, `PUT /api/organizacoes/minha` | a preencher |
-| RF-08 Aprovar ou rejeitar organizações | UC-25, UC-26, UC-27 | UC-25, UC-26, UC-27 | `GET /api/organizacoes`, `POST /api/organizacoes/{id}/aprovacao`, `POST /api/organizacoes/{id}/rejeicao` | a preencher |
-| RF-09 Gerenciar categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | UC-09, UC-28, UC-29, UC-30 | `GET /api/categorias`, `POST /api/categorias`, `PUT /api/categorias/{id}`, `DELETE /api/categorias/{id}` | a preencher |
-| RF-10 Restrições de tema e de idade | UC-09, UC-15, UC-17, UC-18, UC-26, UC-27, UC-28, UC-29, UC-34 | os mesmos | CA-1: migração das categorias iniciais, lida por `GET /api/categorias`; CA-2 a CA-4: telas de UC-15, UC-17, UC-28 e UC-29; CA-5: conferência manual na Fase 7 | a preencher |
-| RF-11 Criar oportunidade (CRUD 2) | UC-15 | UC-15 | `POST /api/oportunidades` | a preencher |
-| RF-12 Listar as próprias oportunidades (CRUD 2) | UC-16 | UC-16 | `GET /api/organizacoes/minha/oportunidades` | a preencher |
-| RF-13 Editar oportunidade (CRUD 2) | UC-17 | UC-17 | `PUT /api/oportunidades/{id}` | a preencher |
-| RF-14 Remover oportunidade (CRUD 2) | UC-18 | UC-18 | `DELETE /api/oportunidades/{id}` | a preencher |
-| RF-15 Busca pública com filtros | UC-10 | UC-10 | `GET /api/oportunidades` | a preencher |
-| RF-16 Detalhe da oportunidade | UC-11, UC-22 | UC-11, UC-22 | `GET /api/oportunidades/{id}`, `GET /api/inscricoes/minhas?oportunidadeId=` | a preencher |
-| RF-17 Destaque para mulheres | UC-10, UC-11 | UC-10, UC-11 | `GET /api/oportunidades?publicoPrioritario=MULHERES`, `GET /api/oportunidades/{id}` | a preencher |
-| RF-18 Remover oportunidade fora das regras | UC-18 | UC-18 | `DELETE /api/oportunidades/{id}` | a preencher |
-| RF-19 Inscrever-se (CRUD 3) | UC-21 | UC-21 | `POST /api/inscricoes` | a preencher |
-| RF-20 Listar as próprias inscrições (CRUD 3) | UC-22 | UC-22 | `GET /api/inscricoes/minhas` | a preencher |
-| RF-21 Editar a mensagem da inscrição (CRUD 3) | UC-23 | UC-23 | `PUT /api/inscricoes/{id}` | a preencher |
-| RF-22 Cancelar inscrição (CRUD 3) | UC-24 | UC-24 | `DELETE /api/inscricoes/{id}` | a preencher |
-| RF-23 Listar as inscrições de uma oportunidade (CRUD 3) | UC-19 | UC-19 | `GET /api/inscricoes?oportunidadeId=` | a preencher |
-| RF-24 Alterar o status de uma inscrição (CRUD 3) | UC-20 | UC-20 | `PUT /api/inscricoes/{id}/status` | a preencher |
-| RF-25 Listar, desativar e reativar usuários | UC-31, UC-32 | UC-31, UC-32 | `GET /api/usuarios`, `PUT /api/usuarios/{id}/situacao` | a preencher |
-| RF-26 Indicadores públicos | UC-12 | UC-12 | `GET /api/indicadores` | a preencher |
-| RF-27 Excluir a própria conta | UC-08 | UC-08 | `POST /api/usuarios/eu/exclusao` | a preencher |
+| RF | UC | Sequência | Endpoint | Fatia | Testes planejados |
+|---|---|---|---|---|---|
+| RF-01 Cadastro de cidadão | UC-01 | UC-01 | `POST /api/usuarios` | 1 | `UsuarioServiceTest`, `UsuarioControllerTest`, `UsuarioRepositoryTest`; `CadastroCidadaoPage.test.jsx` |
+| RF-02 Idade mínima de 18 anos | UC-01, UC-02 | UC-01, UC-02 | `POST /api/usuarios`, `POST /api/organizacoes` | 1, 2 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx` |
+| RF-03 Cadastro de organização | UC-02 | UC-02 | `POST /api/organizacoes` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `CadastroOrganizacaoPage.test.jsx` |
+| RF-04 Entrar e sair | UC-03, UC-04, UC-05 | UC-03, UC-04, UC-05 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu` | 1 | `AuthServiceTest`, `TentativaLoginServiceTest`, `AuthControllerTest`; `LoginPage.test.jsx`, `Navbar.test.jsx`, `SessaoProvider.test.jsx`, `App.test.jsx` |
+| RF-05 Consultar e editar os próprios dados | UC-05, UC-06, UC-07 | UC-05, UC-06, UC-07 | `GET /api/usuarios/eu`, `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha` | 1 (a consulta pela API), 6 | `UsuarioServiceTest`, `UsuarioControllerTest`; `MeusDadosPage.test.jsx`, `SessaoProvider.test.jsx` |
+| RF-06 Acesso por perfil e por dono | todos os casos com endpoint | trecho comum; fluxos 401 e 403 de UC-05 a UC-08 e de UC-13 a UC-32 | os 32 endpoints | 1 a 6 | `SecurityConfigTest` e os casos 401 e 403 de cada `<Classe>ControllerTest`; `OportunidadeServiceTest`, `InscricaoServiceTest`; `ProtectedRoute.test.jsx`, `Navbar.test.jsx`, `App.test.jsx` |
+| RF-07 Perfil da própria organização | UC-13, UC-14 | UC-13, UC-14 | `GET /api/organizacoes/minha`, `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `MinhaOrganizacaoPage.test.jsx` |
+| RF-08 Aprovar ou rejeitar organizações | UC-25, UC-26, UC-27 | UC-25, UC-26, UC-27 | `GET /api/organizacoes`, `POST /api/organizacoes/{id}/aprovacao`, `POST /api/organizacoes/{id}/rejeicao` | 2; CA-5 na 4 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`, `OrganizacaoRepositoryTest`, `OportunidadeControllerTest`; `AdminOrganizacoesPage.test.jsx` |
+| RF-09 Gerenciar categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | UC-09, UC-28, UC-29, UC-30 | `GET /api/categorias`, `POST /api/categorias`, `PUT /api/categorias/{id}`, `DELETE /api/categorias/{id}` | 3 | `CategoriaServiceTest`, `CategoriaControllerTest`, `CategoriaRepositoryTest`; `AdminCategoriasPage.test.jsx`, `BuscaPage.test.jsx` |
+| RF-10 Restrições de tema e de idade | UC-09, UC-15, UC-17, UC-18, UC-26, UC-27, UC-28, UC-29, UC-34 | os mesmos | CA-1: migração das categorias iniciais, lida por `GET /api/categorias`; CA-2 a CA-4: telas de UC-15, UC-17, UC-28 e UC-29; CA-5: conferência manual na Fase 7 | 3, 4; CA-5 na Fase 7 | `CategoriaRepositoryTest`; `AdminCategoriasPage.test.jsx`, `OportunidadeFormPage.test.jsx`, `BuscaPage.test.jsx` |
+| RF-11 Criar oportunidade (CRUD 2) | UC-15 | UC-15 | `POST /api/oportunidades` | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest`; `OportunidadeFormPage.test.jsx` |
+| RF-12 Listar as próprias oportunidades (CRUD 2) | UC-16 | UC-16 | `GET /api/organizacoes/minha/oportunidades` | 4 | `OportunidadeServiceTest`, `OrganizacaoControllerTest`, `OportunidadeRepositoryTest`; `MinhasOportunidadesPage.test.jsx` |
+| RF-13 Editar oportunidade (CRUD 2) | UC-17 | UC-17 | `PUT /api/oportunidades/{id}` | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest`; `OportunidadeFormPage.test.jsx` |
+| RF-14 Remover oportunidade (CRUD 2) | UC-18 | UC-18 | `DELETE /api/oportunidades/{id}` | 4; o aviso de CA-2 na 5 | `OportunidadeServiceTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`; `MinhasOportunidadesPage.test.jsx`, `MinhasInscricoesPage.test.jsx` |
+| RF-15 Busca pública com filtros | UC-10 | UC-10 | `GET /api/oportunidades` | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest`, `OportunidadeRepositoryTest`; `BuscaPage.test.jsx` |
+| RF-16 Detalhe da oportunidade | UC-11, UC-22 | UC-11, UC-22 | `GET /api/oportunidades/{id}`, `GET /api/inscricoes/minhas?oportunidadeId=` | 4; CA-2 e CA-3 na 5 | `OportunidadeServiceTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`; `OportunidadeDetalhePage.test.jsx` |
+| RF-17 Destaque para mulheres | UC-10, UC-11 | UC-10, UC-11 | `GET /api/oportunidades?publicoPrioritario=MULHERES`, `GET /api/oportunidades/{id}` | 4 | `OportunidadeControllerTest`; `BuscaPage.test.jsx`, `OportunidadeDetalhePage.test.jsx`, `HomePage.test.jsx` |
+| RF-18 Remover oportunidade fora das regras | UC-18 | UC-18 | `DELETE /api/oportunidades/{id}` | 4; o aviso de CA-1 na 5 | `OportunidadeServiceTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`; `OportunidadeDetalhePage.test.jsx` |
+| RF-19 Inscrever-se (CRUD 3) | UC-21 | UC-21 | `POST /api/inscricoes` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`, `InscricaoRepositoryTest`; `OportunidadeDetalhePage.test.jsx` |
+| RF-20 Listar as próprias inscrições (CRUD 3) | UC-22 | UC-22 | `GET /api/inscricoes/minhas` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`, `InscricaoRepositoryTest`; `MinhasInscricoesPage.test.jsx` |
+| RF-21 Editar a mensagem da inscrição (CRUD 3) | UC-23 | UC-23 | `PUT /api/inscricoes/{id}` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`; `MinhasInscricoesPage.test.jsx` |
+| RF-22 Cancelar inscrição (CRUD 3) | UC-24 | UC-24 | `DELETE /api/inscricoes/{id}` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`; `MinhasInscricoesPage.test.jsx` |
+| RF-23 Listar as inscrições de uma oportunidade (CRUD 3) | UC-19 | UC-19 | `GET /api/inscricoes?oportunidadeId=` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`, `InscricaoRepositoryTest`; `InscricoesOportunidadePage.test.jsx` |
+| RF-24 Alterar o status de uma inscrição (CRUD 3) | UC-20 | UC-20 | `PUT /api/inscricoes/{id}/status` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`; `InscricoesOportunidadePage.test.jsx`, `MinhasInscricoesPage.test.jsx` |
+| RF-25 Listar, desativar e reativar usuários | UC-31, UC-32 | UC-31, UC-32 | `GET /api/usuarios`, `PUT /api/usuarios/{id}/situacao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`; `AdminUsuariosPage.test.jsx` |
+| RF-26 Indicadores públicos | UC-12 | UC-12 | `GET /api/indicadores` | 6 | `OportunidadeServiceTest`, `OportunidadeRepositoryTest`, `IndicadorControllerTest`; `IndicadoresPage.test.jsx` |
+| RF-27 Excluir a própria conta | UC-08 | UC-08 | `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `OportunidadeRepositoryTest`, `OrganizacaoRepositoryTest`; `MeusDadosPage.test.jsx` |
 
 Os três CRUDs do edital, operáveis pela interface:
 
-| CRUD | Criar | Listar | Atualizar | Remover |
+| CRUD | Criar | Listar | Atualizar | Remover | Fatia |
+|---|---|---|---|---|---|
+| 1 — `Categoria` | UC-28 | UC-09 | UC-29 | UC-30 | 3 |
+| 2 — `Oportunidade` | UC-15 | UC-16, UC-10, UC-11 | UC-17 | UC-18 | 4 |
+| 3 — `Inscricao` | UC-21 | UC-22, UC-19 | UC-23, UC-20 | UC-24 | 5 |
+
+## Testes planejados por critério de aceitação
+
+Uma linha para cada um dos 158 critérios de [`02-requisitos.md`](02-requisitos.md). O teste leva
+o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
+tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
+RF, é comprovada pelos testes do RS-17.
+
+### Conta e acesso
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
 |---|---|---|---|---|
-| 1 — `Categoria` | UC-28 | UC-09 | UC-29 | UC-30 |
-| 2 — `Oportunidade` | UC-15 | UC-16, UC-10, UC-11 | UC-17 | UC-18 |
-| 3 — `Inscricao` | UC-21 | UC-22, UC-19 | UC-23, UC-20 | UC-24 |
+| RF-01 / CA-1 | cadastro válido: 201, perfil `CIDADAO`, resposta sem senha nem data de nascimento | 1 | `UsuarioServiceTest`, `UsuarioControllerTest` | `CadastroCidadaoPage.test.jsx` |
+| RF-01 / CA-2 | e-mail já cadastrado: 409 | 1 | `UsuarioServiceTest`, `UsuarioControllerTest`, `UsuarioRepositoryTest` | `CadastroCidadaoPage.test.jsx` |
+| RF-01 / CA-3 | três campos inválidos: 400 com `campos`, mensagem ao lado de cada campo | 1 | `UsuarioControllerTest` | `CadastroCidadaoPage.test.jsx` |
+| RF-01 / CA-4 | `perfil` no corpo: 400, nada criado | 1 | `UsuarioControllerTest` | — |
+| RF-01 / CA-5 | sem o aceite: 400 com a mensagem | 1 | `UsuarioControllerTest` | — |
+| RF-01 / CA-6 | aviso de privacidade e caixa desmarcada; sem o aceite a API não é chamada | 1 | — | `CadastroCidadaoPage.test.jsx` |
+| RF-01 / CA-7 | senhas fora da política: 400; `abcdefg1`: 201 | 1 | `UsuarioControllerTest` | — |
+| RF-01 / CA-8 | e-mail com acento ou com 255 caracteres: 400 | 1 | `UsuarioControllerTest` | — |
+| RF-02 / CA-1 | completa 18 anos hoje: 201 | 1 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
+| RF-02 / CA-2 | completa 18 anos amanhã: 400 com a mensagem | 1 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
+| RF-02 / CA-3 | sem data de nascimento: 400 | 1 | `UsuarioControllerTest` | — |
+| RF-02 / CA-4 | data futura: 400 | 1 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
+| RF-02 / CA-5 | responsável menor de 18: 400, sem usuário nem organização | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
+| RF-02 / CA-6 | a tela mostra a mensagem de idade | 1 | — | `CadastroCidadaoPage.test.jsx`; na fatia 2, `CadastroOrganizacaoPage.test.jsx` |
+| RF-03 / CA-1 | cadastro válido: 201, `ORGANIZACAO`, `PENDENTE`, sem dado do responsável | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | `CadastroOrganizacaoPage.test.jsx` |
+| RF-03 / CA-2 | descrição curta e UF inválida: 400 nos dois campos | 2 | `OrganizacaoControllerTest` | — |
+| RF-03 / CA-3 | link que não é `https`: 400 com a mensagem | 2 | `OrganizacaoControllerTest` | — |
+| RF-03 / CA-4 | e-mail já cadastrado: 409, nenhuma organização | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
+| RF-03 / CA-5 | sem o aceite: 400 | 2 | `OrganizacaoControllerTest` | — |
+| RF-03 / CA-6 | `perfil` no topo do corpo ou em `responsavel`: 400 | 2 | `OrganizacaoControllerTest` | — |
+| RF-04 / CA-1 | login: 200, sem senha nem data; menu do perfil | 1 | `AuthServiceTest`, `AuthControllerTest` | `LoginPage.test.jsx`, `Navbar.test.jsx` |
+| RF-04 / CA-2 | senha errada: 401 e "E-mail ou senha inválidos." | 1 | `AuthServiceTest`, `AuthControllerTest` | `LoginPage.test.jsx` |
+| RF-04 / CA-3 | e-mail sem conta: o mesmo 401 | 1 | `AuthControllerTest` | — |
+| RF-04 / CA-4 | conta desativada: 401 | 1 | `AuthControllerTest` | — |
+| RF-04 / CA-5 | sair: página inicial sem o menu; página protegida leva ao login | 1 | `AuthControllerTest` | `Navbar.test.jsx`, `SessaoProvider.test.jsx`, `App.test.jsx` |
+| RF-04 / CA-6 | sexta tentativa: 429; 15 minutos depois, 200 | 1 | `TentativaLoginServiceTest`, `AuthServiceTest`, `AuthControllerTest` | `LoginPage.test.jsx` |
+| RF-05 / CA-1 | "Meus dados": 200 com nome, e-mail, data e perfil, sem senha | 6 (a API, na 1) | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-05 / CA-2 | alterar o nome: 200 e "Dados atualizados." | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-05 / CA-3 | trocar a senha: a nova entra, a antiga recebe 401 | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-05 / CA-4 | senha atual errada: 400, a senha não muda | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-05 / CA-5 | `email` e `dataNascimento` não mudam; na tela, somente leitura | 6 | `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-05 / CA-6 | visitante pede os próprios dados: 401 | 1 | `UsuarioControllerTest` | `SessaoProvider.test.jsx` |
+| RF-06 / CA-1 | visitante em operação protegida: 401; a tela leva ao login | 1 (o exemplo da inscrição, na 5) | `SecurityConfigTest`, `InscricaoControllerTest` | `ProtectedRoute.test.jsx`, `SessaoProvider.test.jsx` |
+| RF-06 / CA-2 | `CIDADAO` tenta criar oportunidade: 403 | 4 | `OportunidadeControllerTest` | — |
+| RF-06 / CA-3 | `ORGANIZACAO` tenta criar categoria: 403 | 3 | `CategoriaControllerTest` | — |
+| RF-06 / CA-4 | organização A edita ou remove oportunidade de B: 403 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-06 / CA-5 | Maria edita ou cancela inscrição de João: 403 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-06 / CA-6 | menu só com o que o perfil pode; página de administração mostra "sem permissão" | 1 | — | `Navbar.test.jsx`, `ProtectedRoute.test.jsx`, `App.test.jsx` |
+
+### Organizações
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RF-07 / CA-1 | perfil com o status "Rejeitada" e o motivo | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | `MinhaOrganizacaoPage.test.jsx` |
+| RF-07 / CA-2 | aprovada edita a descrição: 200 e continua `APROVADA` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
+| RF-07 / CA-3 | rejeitada corrige os dados: volta para `PENDENTE` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | `MinhaOrganizacaoPage.test.jsx` |
+| RF-07 / CA-4 | nome vazio: 400, nada muda | 2 | `OrganizacaoControllerTest` | — |
+| RF-07 / CA-5 | `status` no corpo é ignorado | 2 | `OrganizacaoControllerTest` | — |
+| RF-07 / CA-6 | outro nome em organização aprovada: 400; campo bloqueado na tela | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | `MinhaOrganizacaoPage.test.jsx` |
+| RF-08 / CA-1 | lista filtrada por `PENDENTE`, com os dados da organização | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`, `OrganizacaoRepositoryTest` | `AdminOrganizacoesPage.test.jsx` |
+| RF-08 / CA-2 | aprovar: 200 e `APROVADA`; a organização passa a publicar | 2 (publicar, na 4) | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest` | `AdminOrganizacoesPage.test.jsx` |
+| RF-08 / CA-3 | rejeitar sem motivo: 400 | 2 | `OrganizacaoControllerTest` | `AdminOrganizacoesPage.test.jsx` |
+| RF-08 / CA-4 | rejeitar com motivo: `REJEITADA`, e o responsável vê o motivo | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | `AdminOrganizacoesPage.test.jsx`, `MinhaOrganizacaoPage.test.jsx` |
+| RF-08 / CA-5 | rejeitar organização aprovada: a oportunidade some da busca e o detalhe responde 404 | 4 | `OportunidadeControllerTest`, `OportunidadeRepositoryTest` | — |
+| RF-08 / CA-6 | quem não é `ADMIN` lista, aprova ou rejeita: 403 | 2 | `OrganizacaoControllerTest` | — |
+| RF-08 / CA-7 | organização inexistente: 404 | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
+| RF-08 / CA-8 | três decisões deixam três registros no histórico, sem alterar os anteriores | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` | — |
+
+### Categorias
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RF-09 / CA-1 | criar: 201; aparece na tabela e no filtro da busca | 3 (o filtro, na 4) | `CategoriaServiceTest`, `CategoriaControllerTest` | `AdminCategoriasPage.test.jsx`, `BuscaPage.test.jsx` |
+| RF-09 / CA-2 | nome repetido, com outra caixa: 409 | 3 | `CategoriaServiceTest`, `CategoriaControllerTest`, `CategoriaRepositoryTest` | `AdminCategoriasPage.test.jsx` |
+| RF-09 / CA-3 | nome com 2 ou com 61 caracteres: 400 | 3 | `CategoriaControllerTest` | — |
+| RF-09 / CA-4 | listar sem login: 200, em ordem alfabética | 3 | `CategoriaControllerTest`, `CategoriaRepositoryTest` | — |
+| RF-09 / CA-5 | renomear: 200, e a oportunidade exibe o nome novo | 3 (a oportunidade, na 4) | `CategoriaServiceTest`, `CategoriaControllerTest`, `OportunidadeControllerTest` | `AdminCategoriasPage.test.jsx` |
+| RF-09 / CA-6 | remover categoria sem uso: 204 | 3 | `CategoriaServiceTest`, `CategoriaControllerTest` | `AdminCategoriasPage.test.jsx` |
+| RF-09 / CA-7 | remover categoria em uso: 409, com a mensagem | 3 | `CategoriaServiceTest`, `CategoriaControllerTest` | `AdminCategoriasPage.test.jsx` |
+| RF-09 / CA-8 | "Cancelar" na janela: nenhuma requisição | 3 | — | `AdminCategoriasPage.test.jsx` |
+| RF-09 / CA-9 | quem não é `ADMIN`: 403; categoria inexistente: 404 | 3 | `CategoriaServiceTest`, `CategoriaControllerTest` | — |
+| RF-10 / CA-1 | depois das migrações, exatamente as seis categorias iniciais | 3 | `CategoriaRepositoryTest` | — |
+| RF-10 / CA-2 | aviso no formulário de oportunidade | 4 | — | `OportunidadeFormPage.test.jsx` |
+| RF-10 / CA-3 | aviso no formulário de categoria | 3 | — | `AdminCategoriasPage.test.jsx` |
+| RF-10 / CA-4 | só os sete públicos prioritários, no formulário e no filtro | 4 | — | `OportunidadeFormPage.test.jsx`, `BuscaPage.test.jsx` |
+| RF-10 / CA-5 | dados de demonstração dentro das regras do edital | Fase 7 | **sem teste automatizado**: é julgamento de conteúdo (se um texto trata de saúde, esporte ou religião), e o RNF-07 já o define como conferência manual | — |
+
+### Oportunidades
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RF-11 / CA-1 | criar: 201; aparece em "Minhas oportunidades" e na busca | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | `OportunidadeFormPage.test.jsx` |
+| RF-11 / CA-2 | organização não aprovada: 403, com a mensagem na tela | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | `OportunidadeFormPage.test.jsx` |
+| RF-11 / CA-3 | prazo de ontem: 400 com a mensagem | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-11 / CA-4 | título curto, 0 vagas, categoria inexistente, público e UF inválidos: 400 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-11 / CA-5 | link que não é `https`: 400; link `https`: criada | 4 | `OportunidadeControllerTest` | — |
+| RF-11 / CA-6 | dono informado no corpo é ignorado | 4 | `OportunidadeControllerTest` | — |
+| RF-12 / CA-1 | só as oportunidades da organização, com "Aberta" e "Encerrada" | 4 | `OportunidadeServiceTest`, `OrganizacaoControllerTest`, `OportunidadeRepositoryTest` | `MinhasOportunidadesPage.test.jsx` |
+| RF-12 / CA-2 | sem oportunidades: mensagem de lista vazia | 4 | — | `MinhasOportunidadesPage.test.jsx` |
+| RF-12 / CA-3 | oportunidade removida não aparece | 4 | `OrganizacaoControllerTest`, `OportunidadeRepositoryTest` | — |
+| RF-12 / CA-4 | `CIDADAO` pede a lista: 403 | 4 | `OrganizacaoControllerTest` | — |
+| RF-13 / CA-1 | editar vagas e prazo: 200, e a busca mostra os valores novos | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | `OportunidadeFormPage.test.jsx` |
+| RF-13 / CA-2 | oportunidade de outra organização: 403 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-13 / CA-3 | 0 vagas ou prazo de ontem: 400 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-13 / CA-4 | vagas abaixo das inscrições aceitas: 409 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-13 / CA-5 | oportunidade removida ou inexistente: 404 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-13 / CA-6 | organização rejeitada depois de publicar: 403 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-14 / CA-1 | remover: 204; some das listas e o detalhe responde 404 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | `MinhasOportunidadesPage.test.jsx` |
+| RF-14 / CA-2 | remover com inscrições: 204, e quem se inscreveu vê "Oportunidade indisponível" | 4 (o aviso, na 5) | `OportunidadeControllerTest`, `InscricaoControllerTest` | `MinhasInscricoesPage.test.jsx` |
+| RF-14 / CA-3 | oportunidade de outra organização: 403 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-14 / CA-4 | "Cancelar" na janela: nenhuma requisição | 4 | — | `MinhasOportunidadesPage.test.jsx` |
+| RF-14 / CA-5 | já removida: 404 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
+| RF-15 / CA-1 | sem filtros: O1, O3 e O2, nessa ordem; O4 e O5 fora | 4 | `OportunidadeRepositoryTest`, `OportunidadeControllerTest` | — |
+| RF-15 / CA-2 | cidade "recife": O3 e O2 | 4 | `OportunidadeRepositoryTest`, `OportunidadeControllerTest` | — |
+| RF-15 / CA-3 | cidade "sao paulo", sem acento: O1 | 4 | `OportunidadeRepositoryTest`, `OportunidadeControllerTest` | — |
+| RF-15 / CA-4 | três filtros combinados: só O2 | 4 | `OportunidadeRepositoryTest`, `OportunidadeControllerTest` | — |
+| RF-15 / CA-5 | cidade sem resultado: 200 com lista vazia e a mensagem | 4 | `OportunidadeControllerTest` | `BuscaPage.test.jsx` |
+| RF-15 / CA-6 | cada cartão mostra os oito dados | 4 | — | `BuscaPage.test.jsx` |
+| RF-15 / CA-7 | público prioritário `XYZ`: 400 | 4 | `OportunidadeControllerTest` | — |
+| RF-16 / CA-1 | detalhe completo; link em nova aba; "Inscrever-se" leva ao login | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-16 / CA-2 | `CIDADAO` ainda não inscrito: o botão abre o formulário | 5 | — | `OportunidadeDetalhePage.test.jsx` |
+| RF-16 / CA-3 | já inscrito: "Você já está inscrito nesta oportunidade." | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-16 / CA-4 | encerrada: "Inscrições encerradas", sem botão | 4 | `OportunidadeControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-16 / CA-5 | removida, de organização rejeitada ou inexistente: 404 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-16 / CA-6 | aviso contra golpe no detalhe | 4 | — | `OportunidadeDetalhePage.test.jsx` |
+| RF-17 / CA-1 | selo "Para mulheres" em O2, e não em O1 | 4 | — | `BuscaPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
+| RF-17 / CA-2 | atalho da página inicial: busca filtrada, só O2 | 4 | `OportunidadeControllerTest` | `HomePage.test.jsx`, `BuscaPage.test.jsx` |
+| RF-17 / CA-3 | o selo é texto, não só cor | 4 | — | `BuscaPage.test.jsx` |
+| RF-18 / CA-1 | `ADMIN` remove pelo detalhe: 204, com o mesmo efeito de RF-14 | 4 (o aviso, na 5) | `OportunidadeServiceTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-18 / CA-2 | quem não é `ADMIN` não vê o botão; pela API, 403 | 4 | `OportunidadeControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+
+### Inscrições
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RF-19 / CA-1 | inscrever-se: 201, `PENDENTE`, "Inscrição enviada." | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-19 / CA-2 | segunda inscrição: 409 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`, `InscricaoRepositoryTest` | `OportunidadeDetalhePage.test.jsx` |
+| RF-19 / CA-3 | mensagem de 501 caracteres: 400; sem mensagem: 201 | 5 | `InscricaoControllerTest` | — |
+| RF-19 / CA-4 | oportunidade encerrada: 409 com a mensagem | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-19 / CA-5 | oportunidade removida, indisponível ou inexistente: 404 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-19 / CA-6 | `ORGANIZACAO` ou `ADMIN`: 403; visitante: 401 | 5 | `InscricaoControllerTest` | — |
+| RF-19 / CA-7 | aviso de dados sensíveis junto ao campo | 5 | — | `OportunidadeDetalhePage.test.jsx` |
+| RF-19 / CA-8 | aviso contra golpe no formulário | 5 | — | `OportunidadeDetalhePage.test.jsx` |
+| RF-19 / CA-9 | aviso "A organização verá seu nome, seu e-mail e esta mensagem." | 5 | — | `OportunidadeDetalhePage.test.jsx` |
+| RF-20 / CA-1 | só as inscrições da pessoa, com os cinco dados | 5 | `InscricaoServiceTest`, `InscricaoControllerTest`, `InscricaoRepositoryTest` | `MinhasInscricoesPage.test.jsx` |
+| RF-20 / CA-2 | sem inscrições: mensagem e atalho para a busca | 5 | — | `MinhasInscricoesPage.test.jsx` |
+| RF-20 / CA-3 | oportunidade indisponível: aviso, e sem a ação de editar | 5 | `InscricaoControllerTest` | `MinhasInscricoesPage.test.jsx` |
+| RF-20 / CA-4 | inscrição aceita aparece como "Aceita" | 5 | `InscricaoControllerTest` | `MinhasInscricoesPage.test.jsx` |
+| RF-21 / CA-1 | editar a mensagem: 200, e a organização vê a nova | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `MinhasInscricoesPage.test.jsx` |
+| RF-21 / CA-2 | inscrição aceita ou recusada: 409 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-21 / CA-3 | mensagem de 501 caracteres: 400 | 5 | `InscricaoControllerTest` | — |
+| RF-21 / CA-4 | oportunidade indisponível: 409 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-21 / CA-5 | inscrição de outra pessoa: 403 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-21 / CA-6 | inscrição inexistente: 404 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-22 / CA-1 | cancelar: 204, e a inscrição some para a pessoa e para a organização | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `MinhasInscricoesPage.test.jsx` |
+| RF-22 / CA-2 | inscrever-se de novo depois de cancelar: 201 | 5 | `InscricaoControllerTest` | — |
+| RF-22 / CA-3 | cancelar uma aceita libera a vaga | 5 | `InscricaoControllerTest` | — |
+| RF-22 / CA-4 | inscrição de outra pessoa: 403 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-22 / CA-5 | inscrição inexistente: 404 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-22 / CA-6 | "Voltar" na janela: nenhuma requisição | 5 | — | `MinhasInscricoesPage.test.jsx` |
+| RF-23 / CA-1 | a organização vê as inscrições, sem data de nascimento nem senha | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `InscricoesOportunidadePage.test.jsx` |
+| RF-23 / CA-2 | oportunidade de outra organização: 403 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-23 / CA-3 | sem inscrições: mensagem de lista vazia | 5 | — | `InscricoesOportunidadePage.test.jsx` |
+| RF-23 / CA-4 | organização rejeitada: 403, sem nome nem e-mail de ninguém | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-23 / CA-5 | oportunidade removida: 404 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-24 / CA-1 | aceitar: 200, e a pessoa vê "Aceita" | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `InscricoesOportunidadePage.test.jsx`, `MinhasInscricoesPage.test.jsx` |
+| RF-24 / CA-2 | recusar: 200 e `RECUSADA` | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-24 / CA-3 | vagas preenchidas: 409, com a mensagem na tela | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | `InscricoesOportunidadePage.test.jsx` |
+| RF-24 / CA-4 | recusar uma e aceitar outra: as duas respondem 200 | 5 | `InscricaoControllerTest` | — |
+| RF-24 / CA-5 | status `PENDENTE` ou `XYZ`: 400 | 5 | `InscricaoControllerTest` | — |
+| RF-24 / CA-6 | inscrição em oportunidade de outra organização: 403 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-24 / CA-7 | organização não aprovada: 403 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+| RF-24 / CA-8 | oportunidade removida: 404 | 5 | `InscricaoServiceTest`, `InscricaoControllerTest` | — |
+
+### Administração, indicadores e exclusão de conta
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RF-25 / CA-1 | lista de usuários, sem senha nem data de nascimento | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `AdminUsuariosPage.test.jsx` |
+| RF-25 / CA-2 | desativar: o login passa a responder 401 | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `AdminUsuariosPage.test.jsx` |
+| RF-25 / CA-3 | reativar: o login volta a responder 200 | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `AdminUsuariosPage.test.jsx` |
+| RF-25 / CA-4 | desativar a própria conta: 409 | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
+| RF-25 / CA-5 | quem não é `ADMIN`: 403 | 6 | `UsuarioControllerTest` | — |
+| RF-25 / CA-6 | usuário inexistente: 404 | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
+| RF-26 / CA-1 | contagens por categoria e por público, com zero onde não há | 6 | `OportunidadeServiceTest`, `OportunidadeRepositoryTest`, `IndicadorControllerTest` | `IndicadoresPage.test.jsx` |
+| RF-26 / CA-2 | sem oportunidades: tudo zero e a mensagem | 6 | `IndicadorControllerTest` | `IndicadoresPage.test.jsx` |
+| RF-27 / CA-1 | excluir a conta: 204; página inicial com "Sua conta foi excluída." | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-27 / CA-2 | depois: login 401, fora da lista do `ADMIN`, e-mail livre para novo cadastro | 6 | `UsuarioControllerTest`, `UsuarioRepositoryTest` | — |
+| RF-27 / CA-3 | as inscrições somem e a vaga é liberada | 6 | `UsuarioControllerTest`, `InscricaoRepositoryTest` | — |
+| RF-27 / CA-4 | senha atual errada: 400, e a conta continua | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
+| RF-27 / CA-5 | "Cancelar" na janela: nenhuma requisição | 6 | — | `MeusDadosPage.test.jsx` |
+| RF-27 / CA-6 | organização exclui a conta: oportunidades saem do ar e ela sai da lista do `ADMIN` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OportunidadeRepositoryTest`, `OrganizacaoRepositoryTest` | — |
+| RF-27 / CA-7 | `ADMIN`: 403 e a conta continua; visitante: 401 | 6 | `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
 
 ## Requisitos de segurança
 
-"Todos" na coluna de endpoint significa os 32 endpoints do
-[índice](04-uml/sequencia/README.md#índice).
+"Todos" na coluna de endpoint significa os 32 endpoints da
+[lista](05-arquitetura.md#endpoints). O nome de cada teste é o da seção "Verificação" do
+requisito em [`03-seguranca.md`](03-seguranca.md).
 
-| RS | UC | Sequência | Endpoint | Testes |
-|---|---|---|---|---|
-| RS-01 Senha só como hash BCrypt | UC-01, UC-02, UC-07, UC-33, UC-34 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu/senha` | a preencher |
-| RS-02 Política de senha | UC-01, UC-02, UC-07, UC-33, UC-34 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu/senha` | a preencher |
-| RS-03 Erro de login genérico | UC-03, UC-32 | UC-03, UC-32 | `POST /api/auth/login` | a preencher |
-| RS-04 Limite de tentativas de senha | UC-03, UC-07, UC-08 | UC-03, UC-07, UC-08; diagrama 5 de `atividades.md` | `POST /api/auth/login`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | a preencher |
-| RS-05 Token curto, assinado e sem dados pessoais | UC-03 | UC-03; trecho comum | `POST /api/auth/login`; validação em todas as rotas protegidas | a preencher |
-| RS-06 Usuário conferido no banco a cada requisição | UC-05 a UC-08, UC-13 a UC-32 | trecho comum; fluxo 401 de cada caso | todas as rotas protegidas | a preencher |
-| RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-08 | UC-03, UC-04, UC-05, UC-08; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao` | a preencher |
-| RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | a preencher |
-| RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12 e o `GET` do contrato OpenAPI (caminho a fixar na Fase 4) | a preencher |
-| RS-10 Perfil conferido em cada operação | UC-08, UC-13 a UC-32 | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil, inclusive `POST /api/usuarios/eu/exclusao` (só `CIDADAO` e `ORGANIZACAO`) | a preencher |
-| RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | a preencher |
-| RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}` | a preencher |
-| RS-13 Só organização aprovada publica e acessa inscrições | UC-15, UC-17, UC-19, UC-20 | os mesmos | `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `GET /api/inscricoes?oportunidadeId=`, `PUT /api/inscricoes/{id}/status` | a preencher |
-| RS-14 Organização não aprovada fora das respostas públicas | UC-10, UC-11, UC-12, UC-21, UC-27 | os mesmos | `GET /api/oportunidades`, `GET /api/oportunidades/{id}`, `GET /api/indicadores`, `POST /api/inscricoes` | a preencher |
-| RS-15 Só o `ADMIN` decide o status; decisões registradas | UC-14, UC-26, UC-27 | os mesmos | `POST /api/organizacoes/{id}/aprovacao`, `POST /api/organizacoes/{id}/rejeicao`, `PUT /api/organizacoes/minha` | a preencher |
-| RS-16 Toda entrada validada no backend | todos os casos com entrada | fluxo 400 de cada caso | todos os que recebem corpo ou parâmetro | a preencher |
-| RS-17 Validação espelhada nos formulários | UC-01, UC-02, UC-03, UC-06, UC-07, UC-08, UC-14, UC-15, UC-17, UC-21, UC-23, UC-27, UC-28, UC-29 | UC-01 (desenhado); `README.md` de `sequencia/` para os demais | nenhum: a tela não chama a API | a preencher |
-| RS-18 Só consultas parametrizadas | todos os casos com banco | UC-10 e a seção Repositories de `classes.md` | todos | a preencher |
-| RS-19 Banco com usuário de privilégio mínimo | — | — | nenhum (conexão do backend; `db/criar-banco.sql`) | a preencher |
-| RS-20 Nenhum HTML vindo de dados | UC-09, UC-10, UC-11, UC-19, UC-22, UC-25, UC-27, UC-28 | os mesmos | nenhum próprio: é regra de exibição no frontend | a preencher |
-| RS-21 Links externos só `https` | UC-02, UC-11, UC-14, UC-15, UC-17, UC-25 | os mesmos | `POST /api/organizacoes`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}` | a preencher |
-| RS-22 Respostas só com o necessário | UC-01, UC-02, UC-03, UC-05, UC-06, UC-10, UC-11, UC-12, UC-13, UC-19, UC-25, UC-31 | os mesmos; seção DTOs de saída de `classes.md` | todos; a data de nascimento só volta em `GET` e `PUT /api/usuarios/eu` | a preencher |
-| RS-23 Erros sem detalhe interno | todos | trecho comum; UC-01, UC-02 e UC-21 (unicidade vira 409) | todos | a preencher |
-| RS-24 Mesmo host; CORS com uma origem | todos | trecho comum | todos | a preencher |
-| RS-25 Cabeçalhos de segurança padrão | todos | trecho comum | todos | a preencher |
-| RS-26 Paginação com tamanho máximo e `sort` do cliente ignorado | UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 | os mesmos; regra de paginação de `classes.md` | `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/inscricoes/minhas`, `GET /api/organizacoes`, `GET /api/usuarios` | a preencher |
-| RS-27 Segredos só por variável de ambiente | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização e CI) | a preencher |
-| RS-28 Dependências vigiadas no CI | — | — | nenhum (CI; sem teste de código) | CI e revisão |
-| RS-29 `ADMIN` e demonstração sem senha no repositório | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | a preencher |
-| RS-30 Coleta mínima de dados pessoais | UC-01, UC-02, UC-21 | os mesmos; `er.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/inscricoes` | a preencher |
-| RS-31 Consentimento no cadastro | UC-01, UC-02, UC-21 | UC-01, UC-02; UC-21 (aviso do formulário, RF-19 / CA-9) | `POST /api/usuarios`, `POST /api/organizacoes`; o aviso do UC-21 é só de tela | a preencher |
-| RS-32 A pessoa corrige e exclui os próprios dados | UC-06, UC-07, UC-08 | UC-06, UC-07, UC-08 | `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | a preencher |
-| RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21 | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | a preencher |
-| RS-34 Idade mínima validada no backend | UC-01, UC-02, UC-06 | UC-01, UC-02, UC-06; diagrama 1 de `atividades.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu` | a preencher |
-| RS-35 Nome da organização não muda depois da aprovação | UC-13, UC-14 | UC-13, UC-14; diagrama 2 de `atividades.md` | `PUT /api/organizacoes/minha` | a preencher |
+| RS | UC | Sequência | Endpoint | Fatia | Testes planejados |
+|---|---|---|---|---|---|
+| RS-01 Senha só como hash BCrypt | UC-01, UC-02, UC-07, UC-33, UC-34 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu/senha` | 1; a troca de senha, na 6 | `UsuarioServiceTest`; `AdminInicializadorTest` |
+| RS-02 Política de senha | UC-01, UC-02, UC-07, UC-33, UC-34 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu/senha` | 1, 2, 6 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `AdminInicializadorTest`, `DemoInicializadorTest`; `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`, `MeusDadosPage.test.jsx` |
+| RS-03 Erro de login genérico | UC-03, UC-32 | UC-03, UC-32 | `POST /api/auth/login` | 1 | `AuthControllerTest`, `AuthServiceTest`. O caso da senha acima de 72 bytes usa uma conta com senha de 72 bytes e tenta essa senha com um caractere a mais (ADR-022). Revisão: o login usa o provedor padrão |
+| RS-04 Limite de tentativas de senha | UC-03, UC-07, UC-08 | UC-03, UC-07, UC-08; diagrama 5 de `atividades.md` | `POST /api/auth/login`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 1; senha atual, na 6 | `TentativaLoginServiceTest`, `AuthServiceTest`, `AuthControllerTest`, `UsuarioControllerTest`; `LoginPage.test.jsx` |
+| RS-05 Token curto, assinado e sem dados pessoais | UC-03 | UC-03; trecho comum | `POST /api/auth/login`; validação em todas as rotas protegidas | 1 | `TokenServiceTest`, `SecurityConfigTest` |
+| RS-06 Usuário conferido no banco a cada requisição | UC-05 a UC-08, UC-13 a UC-32 | trecho comum; fluxo 401 de cada caso | todas as rotas protegidas | 1 | `SecurityConfigTest` |
+| RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-08 | UC-03, UC-04, UC-05, UC-08; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao` | 1; a exclusão, na 6 | `AuthControllerTest`, `SecurityConfigTest`, `UsuarioControllerTest`; `apiClient.test.js`; lint (`localStorage` e `sessionStorage` proibidos) |
+| RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | 1 | `SecurityConfigTest`, inclusive "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN" (ADR-021); `apiClient.test.js`. Revisão: nenhum `csrf` desabilitado |
+| RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12 e `GET /v3/api-docs` | 1 a 6 | o caso "RS-09: responde 401 sem sessão" de cada `<Classe>ControllerTest`; `SecurityConfigTest` (rota desconhecida; `GET /v3/api-docs` público; `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html` com 401 no perfil padrão; no perfil `dev`, a interface pública e com CSRF). Revisão: cada liberação corresponde a um item da lista |
+| RS-10 Perfil conferido em cada operação | UC-08, UC-13 a UC-32 | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil, inclusive `POST /api/usuarios/eu/exclusao` (só `CIDADAO` e `ORGANIZACAO`) | 2 a 6 | o caso parametrizado "RS-10: responde 403 para perfil sem permissão" de cada `<Classe>ControllerTest`; o do `ADMIN` na exclusão fica em `UsuarioControllerTest` |
+| RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `OrganizacaoControllerTest`, `InscricaoControllerTest`, `OportunidadeRepositoryTest`, `InscricaoRepositoryTest`. Revisão: nos casos d e e, a rota não tem id |
+| RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}` | 1, 2, 4, 5, 6 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
+| RS-13 Só organização aprovada publica e acessa inscrições | UC-15, UC-17, UC-19, UC-20 | os mesmos | `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `GET /api/inscricoes?oportunidadeId=`, `PUT /api/inscricoes/{id}/status` | 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
+| RS-14 Organização não aprovada fora das respostas públicas | UC-10, UC-11, UC-12, UC-21, UC-27 | os mesmos | `GET /api/oportunidades`, `GET /api/oportunidades/{id}`, `GET /api/indicadores`, `POST /api/inscricoes` | 4, 5; os indicadores, na 6 | `OportunidadeRepositoryTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
+| RS-15 Só o `ADMIN` decide o status; decisões registradas | UC-14, UC-26, UC-27 | os mesmos | `POST /api/organizacoes/{id}/aprovacao`, `POST /api/organizacoes/{id}/rejeicao`, `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` |
+| RS-16 Toda entrada validada no backend | todos os casos com entrada | fluxo 400 de cada caso | todos os que recebem corpo ou parâmetro | 1 a 6 | o caso "RS-16: responde 400 e nada é gravado" de cada `<Classe>ControllerTest`; `AuthControllerTest` e `UsuarioControllerTest` (maiúsculas, acento e formato do e-mail); `OportunidadeControllerTest` (filtro inválido); `UsuarioRepositoryTest`: "RS-16: o e-mail só encontra a conta na forma gravada (acento e largura cheia não encontram)" e "RS-16: o banco recusa e-mail com maiúscula" (agrupamento e restrição de `er.md`); `AuthControllerTest`: "RS-04: variante Unicode do e-mail não encontra a conta nem abre contador contra ela" |
+| RS-17 Validação espelhada nos formulários | UC-01, UC-02, UC-03, UC-06, UC-07, UC-08, UC-14, UC-15, UC-17, UC-21, UC-23, UC-27, UC-28, UC-29 | UC-01 (desenhado); `README.md` de `sequencia/` para os demais | nenhum: a tela não chama a API | 1 a 6 | um teste por formulário: `CadastroCidadaoPage.test.jsx`, `LoginPage.test.jsx` (1); `CadastroOrganizacaoPage.test.jsx`, `MinhaOrganizacaoPage.test.jsx`, `AdminOrganizacoesPage.test.jsx` (2); `AdminCategoriasPage.test.jsx` (3); `OportunidadeFormPage.test.jsx` (4); `OportunidadeDetalhePage.test.jsx`, `MinhasInscricoesPage.test.jsx` (5); `MeusDadosPage.test.jsx` (6) |
+| RS-18 Só consultas parametrizadas | todos os casos com banco | UC-10 e a seção Repositories de `classes.md` | todos | 4 | `OportunidadeRepositoryTest`. Revisão: busca por texto concatenado em consultas |
+| RS-19 Banco com usuário de privilégio mínimo | — | — | nenhum (conexão do backend; `db/criar-banco.sql`) | 1 | `UsuarioRepositoryTest` ("RS-19: os testes conectam como ponte_app"; "RS-19: os testes conectam ao schema ponte_test"). Revisão: `db/criar-banco.sql`, `.env.example` e busca por `root` |
+| RS-20 Nenhum HTML vindo de dados | UC-09, UC-10, UC-11, UC-19, UC-22, UC-25, UC-27, UC-28 | os mesmos | nenhum próprio: é regra de exibição no frontend | 1 (lint), 2, 4, 5 | lint; `AdminOrganizacoesPage.test.jsx` (2), `BuscaPage.test.jsx` e `OportunidadeDetalhePage.test.jsx` (4), `InscricoesOportunidadePage.test.jsx` (5). Revisão: `index.html` sem script de outro site |
+| RS-21 Links externos só `https` | UC-02, UC-11, UC-14, UC-15, UC-17, UC-25 | os mesmos | `POST /api/organizacoes`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}` | 2, 4 | `OrganizacaoControllerTest`, `OportunidadeControllerTest`; `AdminOrganizacoesPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
+| RS-22 Respostas só com o necessário | UC-01, UC-02, UC-03, UC-05, UC-06, UC-10, UC-11, UC-12, UC-13, UC-19, UC-25, UC-31 | os mesmos; seção DTOs de saída de `classes.md` | todos; a data de nascimento só volta em `GET` e `PUT /api/usuarios/eu` | 1 a 6 | `UsuarioControllerTest`, `AuthControllerTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest`, `IndicadorControllerTest`. Revisão: nenhum controller devolve entidade |
+| RS-23 Erros sem detalhe interno | todos | trecho comum; UC-01, UC-02 e UC-21 (unicidade vira 409) | todos | 1; a inscrição repetida, na 5 | `ApiExceptionHandlerTest`, `SecurityConfigTest`, `UsuarioServiceTest`, `InscricaoServiceTest` |
+| RS-24 Mesmo host; CORS com uma origem | todos | trecho comum | todos | 1 | `SecurityConfigTest`; `apiClient.test.js`. Revisão: proxy do Vite e nenhum endereço absoluto da API |
+| RS-25 Cabeçalhos de segurança padrão | todos | trecho comum | todos | 1 | `SecurityConfigTest`. Revisão: nenhum cabeçalho desabilitado |
+| RS-26 Paginação com tamanho máximo e `sort` do cliente ignorado | UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 | os mesmos; regra de paginação de `classes.md` | `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/inscricoes/minhas`, `GET /api/organizacoes`, `GET /api/usuarios` | 2, 4, 5, 6 | um conjunto por listagem: `OrganizacaoControllerTest` (organizações, na 2; minhas oportunidades, na 4), `OportunidadeControllerTest` (4), `InscricaoControllerTest` (5), `UsuarioControllerTest` (6) |
+| RS-27 Segredos só por variável de ambiente | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização e CI) | 1; a demonstração, na 6 | `SecurityConfigInicializacaoTest`, `DemoInicializadorTest`; CI (gitleaks). Revisão: nenhuma propriedade de segredo com valor padrão |
+| RS-28 Dependências vigiadas no CI | — | — | nenhum (CI) | 1 em diante | **sem teste de código**: o requisito é sobre o processo de build, e quem o comprova é o próprio CI (`npm audit`, OSV-Scanner, Dependabot) e a revisão |
+| RS-29 `ADMIN` e demonstração sem senha no repositório | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | 1; a demonstração, na 6 | `AdminInicializadorTest`, `DemoInicializadorTest`; CI (gitleaks). Revisão: busca por hash BCrypt fora dos testes |
+| RS-30 Coleta mínima de dados pessoais | UC-01, UC-02, UC-21 | os mesmos; `er.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/inscricoes` | 1, 2 | `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`. Revisão: ER, migrações e DTOs sem os campos proibidos |
+| RS-31 Consentimento no cadastro | UC-01, UC-02, UC-21 | UC-01, UC-02; UC-21 (aviso do formulário, RF-19 / CA-9) | `POST /api/usuarios`, `POST /api/organizacoes`; o aviso do UC-21 é só de tela | 1, 2; o aviso, na 5 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `UsuarioServiceTest`; `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
+| RS-32 A pessoa corrige e exclui os próprios dados | UC-06, UC-07, UC-08 | UC-06, UC-07, UC-08 | `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `UsuarioControllerTest`. O caso da senha atual acima de 72 bytes usa a senha de 72 bytes com um caractere a mais (ADR-022), com o mesmo corpo do ramo da senha errada ("Senha atual incorreta.") |
+| RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21 | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | 1; a inscrição, na 5 | com o log capturado: `UsuarioControllerTest` (cadastro aceito e recusado), `AuthControllerTest` (login certo e errado), `InscricaoControllerTest` (inscrição com mensagem); lint (`no-console`). Revisão: lista de endpoints sem dado pessoal em URL |
+| RS-34 Idade mínima validada no backend | UC-01, UC-02, UC-06 | UC-01, UC-02, UC-06; diagrama 1 de `atividades.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu` | 1, 2; a data que não muda, na 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OrganizacaoControllerTest` |
+| RS-35 Nome da organização não muda depois da aprovação | UC-13, UC-14 | UC-13, UC-14; diagrama 2 de `atividades.md` | `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `MinhaOrganizacaoPage.test.jsx` |
 
-## Requisitos não funcionais com caso de uso
+## Requisitos não funcionais
 
-| RNF | UC | Sequência | Endpoint | Testes |
-|---|---|---|---|---|
-| RNF-08 Dados de demonstração | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | a preencher |
+| RNF | UC | Sequência | Endpoint | Fatia | Testes planejados |
+|---|---|---|---|---|---|
+| RNF-08 Dados de demonstração | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | 1 (o `ADMIN`), 6 (a carga) | `AdminInicializadorTest`; `DemoInicializadorTest`: "RNF-08: carrega um usuário de cada perfil, organizações nos três status e oportunidades em mais de uma cidade, ao menos uma para mulheres", "RNF-08: não carrega duas vezes" e "RNF-08: falha com mensagem clara sem a conta ADMIN". O roteiro de demonstração é da Fase 8 |
 
-Os demais RNF não têm caso de uso próprio: RNF-01 a RNF-03 são verificados nas telas (Fases 5 e
-6), RNF-04 e RNF-05 pelos RS acima, RNF-06 por este conjunto de diagramas e pela Fase 4, e
-RNF-07 pela integração contínua.
+Os demais RNF não têm caso de uso próprio:
+
+| RNF | Como é verificado |
+|---|---|
+| RNF-01 Responsividade | capturas de tela em 360, 768 e 1280 px na Fase 6; sem teste automatizado, porque o jsdom não calcula layout |
+| RNF-02 Acessibilidade básica | `FormField.test.jsx` (rótulo associado e erro ligado ao campo), `Modal.test.jsx` (prende o foco e fecha com `Esc`), `Navbar.test.jsx` (menu operável por teclado); contraste e foco visível, por conferência manual na Fase 6 |
+| RNF-03 Linguagem simples | pelas mensagens exatas dos critérios de aceitação acima e pelo RS-23 |
+| RNF-04 Privacidade | pelos RS-22, RS-30 a RS-33 |
+| RNF-05 Segurança | pelos 35 RS |
+| RNF-06 Tecnologias do edital | por [`05-arquitetura.md`](05-arquitetura.md), pelos diagramas e pela revisão de código |
+| RNF-07 Qualidade verificável | pela integração contínua: `mvn verify` (JaCoCo, 80%) e `npm run coverage` (70%) |
 
 ## Critérios acrescentados ou alterados na Fase 3
 
@@ -129,9 +364,23 @@ Decisões do usuário sobre as perguntas da Fase 3, já refletidas nos diagramas
 | RS-26 | o `sort` do cliente é ignorado | regra de paginação de `classes.md`; UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 |
 | RR-14 (risco aceito) | corrida entre duas aceitações no limite de vagas | ADR-019; UC-17, UC-20 |
 
-## Conferência de consistência da Fase 3
+## O que a Fase 4 mudou nos diagramas
 
-Feita em 2026-12-01, antes da entrega:
+A conferência dos mecanismos do Spring mudou o contrato em três pontos. Nenhum método público de
+controller, service ou repository mudou, e nenhum endpoint entrou ou saiu.
+
+| Mudança | Onde | Requisito | Teste que a protege |
+|---|---|---|---|
+| Classe nova `CsrfCookieFilter`: o cookie `XSRF-TOKEN` é garantido na primeira resposta, mesmo em 401 | `classes.md`; diagramas 1 e 2 do trecho comum; UC-05; ADR-021 | RS-08 | `SecurityConfigTest` |
+| O ramo da senha acima de 72 bytes ficou separado e não chama `matches` | UC-03, UC-07, UC-08; `classes.md`; ADR-022 | RS-03, RS-04, RS-32 | `AuthServiceTest`, `AuthControllerTest`, `UsuarioServiceTest` |
+| A rota do contrato OpenAPI é `GET /v3/api-docs`; a interface do Swagger só existe no perfil `dev` | `classes.md`; trecho comum; ADR-023 | RS-09 | `SecurityConfigTest` |
+| Validação de parâmetro de consulta responde 400 com `campos` | tabela de exceções de `classes.md` | RS-16, RS-23 | `OportunidadeControllerTest` |
+| Agrupamentos de `usuario.email` e de `oportunidade.cidade` fixados | `er.md` | RS-16; RF-15 / CA-2, CA-3 | `UsuarioRepositoryTest`, `OportunidadeRepositoryTest` |
+| Nomes das variáveis de ambiente fixados (`DEMO_ATIVA` é nova) | UC-33, UC-34; `05-arquitetura.md` | RS-27, RS-29 | `AdminInicializadorTest`, `DemoInicializadorTest` |
+
+## Conferência de consistência
+
+Fase 3, em 2026-12-01:
 
 - Todo RF (27) tem pelo menos um caso de uso; todo RS (35) tem linha, e só RS-19 e RS-28 não têm
   caso de uso, porque são de banco e de CI.
@@ -139,3 +388,22 @@ Feita em 2026-12-01, antes da entrega:
 - Todo endpoint (32) aparece em um caso de uso, na tabela de rotas de `classes.md` e na tabela de
   chamadas do frontend.
 - Toda tabela de `er.md` (6) corresponde a uma entidade de `classes.md`.
+
+Fase 4, em 2026-12-01:
+
+- Os 32 endpoints de [`05-arquitetura.md`](05-arquitetura.md#endpoints) são os mesmos da tabela
+  de rotas de `classes.md` e do índice de `sequencia/`, com o mesmo verbo, caminho, perfil e caso
+  de uso; as nove operações públicas são as do RS-09.
+- Os 34 casos de uso estão distribuídos nas seis fatias, sem sobra nem repetição, e nenhuma
+  fatia depende de uma posterior.
+- Os 158 critérios de aceitação têm teste planejado, salvo RF-10 / CA-5, que é conferência manual
+  (RNF-07). Os 35 RS têm teste planejado, salvo o RS-28, que é comprovado pelo CI. O RNF-08 tem
+  teste planejado.
+- Todo método citado nos diagramas alterados existe em `classes.md` com a mesma grafia:
+  `CsrfCookieFilter.doFilterInternal`, `TentativaLoginService.estaBloqueado` e `registrarFalha`,
+  `PasswordEncoder.matches`.
+- As seis tabelas de `er.md` continuam correspondendo às seis entidades; a Fase 4 não mudou
+  tabela, coluna nem chave.
+- Os blocos Mermaid alterados na Fase 4 (trecho comum, UC-03, UC-07, UC-08, UC-34, `classes.md`,
+  `er.md` e o diagrama de camadas) foram conferidos só pela leitura da sintaxe; a renderização é
+  conferida no GitHub, no PR da fase.
