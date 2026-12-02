@@ -58,6 +58,26 @@ confira se um destes resolve. Elemento que se repete em duas telas vira componen
 - `Modal` prende o foco, fecha com Esc e devolve o foco a quem o abriu.
 - Imagem com `alt`; ícone decorativo com `aria-hidden="true"`.
 
+## Regras de interface (obrigatórias em todas as fatias)
+
+Valem para toda tela nova e para as existentes. Cada uma tem teste escrito **antes** do código
+(o RNF correspondente está em `docs/02-requisitos.md`).
+
+1. **Senha com mostrar/ocultar:** todo campo de senha tem um botão com ícone de olho que alterna
+   `type="password"`/`"text"`; o rótulo acessível é "Mostrar senha" ou "Ocultar senha", conforme
+   o estado.
+2. **Clicável com retorno:** todo elemento clicável tem `cursor: pointer` e retorno visual em
+   hover, foco e clique (`:hover`, `:focus-visible`, `:active`); o foco pelo teclado é bem visível.
+3. **Envio sem clique duplo:** botão de envio mostra estado de carregando e fica `disabled`
+   (com `aria-busy`) enquanto a requisição não termina; um segundo clique não dispara outra.
+4. **Erro ao lado do campo:** mensagem em linguagem simples logo abaixo do campo, ligada por
+   `aria-describedby`; campo obrigatório indicado visualmente e com `required`/`aria-required`.
+5. **Toque de 44 × 44 px** no celular, no mínimo, para todo alvo clicável.
+6. **Confirmação antes de ação destrutiva** (cancelar inscrição, excluir conta): pede confirmação
+   explícita antes de chamar a API; cancelar não chama nada. "Sair" não pede confirmação.
+
+Animações respeitam `prefers-reduced-motion: reduce` (ficam desligadas ou instantâneas).
+
 ## Estados de toda tela com dados
 
 Toda tela que busca dados trata, e testa, os quatro estados: **carregando**, **vazio** (com

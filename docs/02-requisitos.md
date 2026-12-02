@@ -15,7 +15,7 @@ os diagramas UML (Fase 3) e a arquitetura (Fase 4).
   *Desejável*: entra se o prazo permitir. A Fase 5 constrói nessa ordem (ver
   [Prioridades](#prioridades)).
 - **Critérios de aceitação (CA).** Seguem a forma "dado / quando / então", com valores concretos.
-  São citados como `RF-19 / CA-2`. Texto entre aspas é a mensagem exata esperada na tela.
+  São citados como `RF-19 / CA-2` (ou `RNF-09 / CA-1`). Texto entre aspas é a mensagem exata esperada na tela.
 - **Data atual.** Nos critérios que dependem de data, a data atual é **2026-12-01**; os testes
   fixam o relógio nesse dia.
 - **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 204 remoção, 400 validação, 401 sem
@@ -922,25 +922,40 @@ Prioridade: importante.
 > Como pessoa que visita o site, quero entender o que o nome Tsugira significa, para reconhecer a
 > proposta de reparar rupturas e promover justiça.
 
-O slogan "A reconstrução de uma sociedade mais justa." acompanha o nome no cabeçalho e no título
-da página (aba do navegador); a frase "Não podemos construir uma sociedade justa ignorando as
-rupturas que existem nela." fica em evidência na página inicial e na página "Sobre o nome"
-(`/sobre-o-nome`). A página é pública e estática: conta que *Tsugi*, do Kintsugi, é a união e a
-reparação de fragmentos; que "Ra", de Libra, é o equilíbrio e a justiça (Libra no sentido da
-balança, símbolo da justiça, sem astrologia nem religião, RF-10); e que as rupturas são
-reconhecidas como parte da transformação, como no Kintsugi, ligando as ODS 5 e 10. A razão do
-nome está no [ADR-028](decisoes/ADR-028-nome-tsugira.md). O README leva o mesmo slogan (Fase 8).
+**Marca.** No cabeçalho, na página inicial e no README (Fase 8), o nome aparece como a marca
+**TSUGIRA**: em maiúsculas, com tratamento de logo (fonte própria e um detalhe dourado do
+Kintsugi). No meio de um texto, o nome continua escrito "Tsugira". O slogan "A reconstrução de uma
+sociedade mais justa." acompanha a marca no cabeçalho, e o título da página (aba do navegador) é
+"Tsugira — A reconstrução de uma sociedade mais justa.". A frase "Não podemos construir uma
+sociedade justa ignorando as rupturas que existem nela." fica em evidência na página inicial e na
+página "Sobre o nome". A identidade visual (vinho e coral com dourado de destaque, o Kintsugi,
+animações e microinterações) respeita o contraste e o movimento reduzido de [RNF-02](#rnf-02).
+
+**Página "Sobre o nome"** (`/sobre-o-nome`). É pública e estática, tem exatamente o conteúdo
+abaixo e **não cita ODS** (a ligação do nome com as ODS 5 e 10 fica em
+[`01-visao.md`](01-visao.md) e no [ADR-028](decisoes/ADR-028-nome-tsugira.md)). Libra entra no
+sentido da balança, símbolo da justiça, sem astrologia nem religião (RF-10).
+
+| Parte | Texto exato |
+|---|---|
+| Título | Sobre o nome |
+| Frase de destaque | Não podemos construir uma sociedade justa ignorando as rupturas que existem nela. |
+| Seção "Tsugi" | Vem do Kintsugi, a arte japonesa de reparar cerâmicas quebradas com ouro. Em vez de esconder as rachaduras, o Kintsugi as destaca: a peça reparada carrega a própria história e se torna ainda mais valiosa. |
+| Seção "Ra" | Vem de Libra, a balança, símbolo de equilíbrio e justiça. |
+| Seção "Reconstruir sem esconder" | Toda sociedade tem rupturas: oportunidades que não chegam a todos, direitos que ficam pelo caminho, portas que se fecham para alguns. O Tsugira nasce da ideia de que nada se reconstrói fingindo que elas não existem. É olhando para cada fratura que se descobre onde colocar o ouro. |
+| Fechamento (marca) | TSUGIRA, e abaixo: A reconstrução de uma sociedade mais justa. |
 
 - **CA-1:** dado um visitante sem login, quando abre a página inicial (`/`), então o cabeçalho
-  mostra "Tsugira" e "A reconstrução de uma sociedade mais justa." e o título da aba contém
-  "Tsugira" e "A reconstrução de uma sociedade mais justa."
+  mostra a marca "TSUGIRA", em maiúsculas, e o slogan "A reconstrução de uma sociedade mais
+  justa.", e o título da aba é exatamente "Tsugira — A reconstrução de uma sociedade mais justa."
 - **CA-2:** dado um visitante sem login, quando abre a página inicial, então o conteúdo principal
-  (`main`) mostra a frase "Não podemos construir uma sociedade justa ignorando as rupturas que
-  existem nela."
+  (`main`) mostra a marca "TSUGIRA" e a frase "Não podemos construir uma sociedade justa
+  ignorando as rupturas que existem nela."
 - **CA-3:** dado um visitante sem login na página inicial, quando escolhe o link "Sobre o nome" no
   rodapé, então a rota muda para `/sobre-o-nome` sem pedir login e a página mostra o título
-  "Sobre o nome", a frase "Não podemos construir uma sociedade justa ignorando as rupturas que
-  existem nela." e textos que citam "Kintsugi", "Libra", "ODS 5" e "ODS 10".
+  "Sobre o nome", a frase de destaque, os títulos de seção "Tsugi", "Ra" e "Reconstruir sem
+  esconder", cada um com o texto exato da tabela acima, e o fechamento "TSUGIRA" seguido de "A
+  reconstrução de uma sociedade mais justa."; e nenhum texto da página contém "ODS".
 - **CA-4:** dado um usuário logado como `CIDADAO`, `ORGANIZACAO` ou `ADMIN`, quando abre
   `/sobre-o-nome`, então vê o mesmo conteúdo de CA-3, o cabeçalho com o slogan de CA-1 e o link
   "Sobre o nome" no rodapé.
@@ -960,6 +975,10 @@ nome está no [ADR-028](decisoes/ADR-028-nome-tsugira.md). O README leva o mesmo
 | [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
+| [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3) e conferência manual (CA-4, Fase 6) |
+
+São 9 requisitos não funcionais. Só o RNF-09 tem critérios de aceitação numerados (4); somados
+aos 163 dos requisitos funcionais, o documento tem 167 critérios de aceitação.
 
 ### RNF-01
 
@@ -969,7 +988,8 @@ de largura.
 - Em cada uma das três larguras, nenhuma página tem rolagem horizontal.
 - Em 360 px, todas as operações dos três CRUDs são possíveis: o menu vira um menu recolhível e
   as tabelas viram cartões ou rolam dentro do próprio contêiner.
-- Botões e links de ação têm área de toque de pelo menos 44 por 44 px.
+- No celular (360 px), todo elemento clicável (botões, links, inclusive os do rodapé, e o botão
+  de mostrar senha de RNF-09 / CA-1) tem área de toque de pelo menos 44 por 44 px.
 
 ### RNF-02
 
@@ -979,7 +999,13 @@ de largura.
   ao campo, nunca só por cor.
 - Tudo é operável por teclado, com foco visível; as janelas de confirmação prendem o foco e
   fecham com `Esc`.
-- Texto e fundo têm contraste mínimo de 4,5:1.
+- Texto e fundo têm contraste mínimo de 4,5:1, inclusive nas cores da identidade visual (vinho,
+  coral e dourado, RF-28): cor que não atinge 4,5:1 sobre o fundo em que aparece é usada só como
+  detalhe decorativo, nunca em texto.
+- **Movimento reduzido:** dado o sistema com a preferência `prefers-reduced-motion: reduce`
+  (emulada nas ferramentas do navegador na conferência da Fase 6), quando qualquer página abre ou
+  um elemento recebe hover, foco ou clique, então nenhuma animação nem transição roda e o
+  conteúdo aparece direto no estado final.
 - As páginas usam marcação semântica (cabeçalho, navegação, conteúdo principal, rodapé) e uma
   hierarquia de títulos coerente.
 
@@ -1034,7 +1060,8 @@ As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) 
 
 **Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
-na Fase 7. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+na Fase 7, e de RNF-09 / CA-4, que é aparência e é conferido manualmente nas três larguras na
+Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
 de cobertura definidos na tabela de stack do [`CLAUDE.md`](../CLAUDE.md).
 
 ### RNF-08
@@ -1044,6 +1071,45 @@ sistema acompanha dados fictícios com ao menos um usuário de cada perfil (`CID
 `ORGANIZACAO` aprovada e `ADMIN`), as seis categorias iniciais, organizações nos três status e
 oportunidades em mais de uma cidade, incluindo voltadas a mulheres. Nenhum dado é de pessoa real
 e todos respeitam RF-10. A forma segura de criar a conta `ADMIN` é definida na Fase 2.
+
+### RNF-09
+
+**Regras de interface em todas as telas.** Seis regras valem para toda tela, as que já existem
+(login, cadastro, página inicial, "Sobre o nome", cabeçalho e rodapé) e as que vierem. Onde a
+regra já tinha critério em outro requisito, a tabela aponta para ele; os critérios novos estão
+abaixo dela.
+
+| # | Regra | Onde está o critério |
+|---|---|---|
+| 1 | Campo de senha com botão de mostrar e ocultar | CA-1 |
+| 2 | Todo clicável com cursor de ponteiro e retorno visual em hover, foco e clique; foco pelo teclado bem visível | CA-4; foco visível também em [RNF-02](#rnf-02) |
+| 3 | Botão de envio com estado de carregando, bloqueado contra clique duplo | CA-2 |
+| 4 | Mensagem de erro ao lado do campo, em linguagem simples; campos obrigatórios indicados | Erro ligado ao campo: [RNF-02](#rnf-02), RF-01 / CA-3 e RF-02 / CA-6; linguagem: [RNF-03](#rnf-03); obrigatórios: CA-3 |
+| 5 | Área de toque de pelo menos 44 por 44 px no celular | [RNF-01](#rnf-01) |
+| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4 e RF-18 / CA-1. "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação |
+
+- **CA-1:** dado qualquer campo de senha do site (login, cadastros, troca de senha de RF-05 e
+  exclusão de conta de RF-27) com `Tsugira#2026a` digitada, quando a tela é exibida, então os
+  caracteres ficam ocultos e ao lado do campo há um botão com ícone de olho e rótulo acessível
+  "Mostrar senha"; quando a pessoa aciona o botão, a senha fica legível, o rótulo passa a "Ocultar
+  senha", o valor digitado não muda e o formulário não é enviado; acionando de novo, os caracteres
+  voltam a ficar ocultos e o rótulo volta a "Mostrar senha".
+- **CA-2:** dado o formulário de login com e-mail e senha válidos e a API ainda sem responder,
+  quando a pessoa aciona "Entrar" duas vezes seguidas, então a API recebe uma única requisição e o
+  botão fica desabilitado e indica carregamento (`aria-busy="true"`) até a resposta chegar; quando
+  a resposta chega, de sucesso ou de erro (por exemplo, o 401 de RF-04 / CA-2), o botão volta a
+  ficar disponível. O mesmo vale para todo botão que envia dados à API.
+- **CA-3:** dado o formulário de login, quando é exibido, então os campos "E-mail" e "Senha" têm
+  uma indicação visível de obrigatório no rótulo e são anunciados como obrigatórios a leitores de
+  tela (`aria-required="true"`); quando é enviado com o e-mail vazio, então "Informe o e-mail."
+  aparece ao lado do campo, ligada a ele como descrição acessível, e a API não é chamada. Campo
+  opcional, como o `link` da organização (RF-03), não leva a indicação.
+- **CA-4:** dado cada botão, link e controle clicável do cabeçalho, do rodapé, do login, do
+  cadastro, da página inicial e da página "Sobre o nome", em 360, 768 e 1280 px, quando o ponteiro
+  passa por cima, então o cursor é de ponteiro e a aparência muda; quando recebe foco pelo
+  teclado (`Tab`), mostra um contorno de pelo menos 3 px com contraste de pelo menos 3:1 sobre o
+  fundo; quando é pressionado, a aparência muda de novo; e, desabilitado, não mostra cursor de
+  ponteiro. Conferência manual na Fase 6 (RNF-07).
 
 ## Fora do escopo
 
