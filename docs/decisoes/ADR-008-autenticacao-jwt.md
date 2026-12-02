@@ -12,4 +12,4 @@
   Perfil dentro do token: poupa uma consulta, mas a desativação só valeria no login seguinte.
   Biblioteca JWT de terceiros com filtro próprio: mais código e uma dependência fora do Spring.
 - **Consequência.** Depois de 30 minutos a pessoa entra de novo e pode perder um formulário
-  aberto. Trocar a senha não derruba uma sessão já aberta (risco RR-5, limitado a 30 minutos).
+  aberto. Desde 2026-12-02, trocar ou redefinir a senha encerra as outras sessões (ADR-030).

@@ -17,9 +17,10 @@ e-mail ([RF-29](02-requisitos.md#rf-29), fatia 6) e a volta à tela de origem de
 (RF-04 / CA-8). Entraram o fluxo F11, os requisitos RS-36 a RS-43, o
 [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), o
 [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md) e os riscos RR-16 e RR-17. O
-RR-9 foi reaberto. Mudaram RS-02, RS-03, RS-04, RS-06, RS-08, RS-09, RS-17, RS-27, RS-30, RS-32 e
-RS-33, e os riscos RR-1, RR-2, RR-3, RR-5 e RR-7. O que ainda depende de confirmação do usuário
-está no fim da [seção 8](#planejamento-das-lacunas-2026-12-02).
+RR-9 foi reaberto. Mudaram RS-02, RS-03, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-17, RS-27,
+RS-29, RS-30, RS-31, RS-32 e RS-33, e os riscos RR-1, RR-2, RR-3, RR-5 e RR-7. Os pontos PL-1 a
+PL-8, que a decisão não dizia, foram decididos pelo usuário no mesmo dia e estão no fim da
+[seção 8](#planejamento-das-lacunas-2026-12-02).
 
 ## Como ler
 
@@ -62,7 +63,7 @@ está no fim da [seção 8](#planejamento-das-lacunas-2026-12-02).
 | Exclusão da conta | a confirmação por senha é adequada, com limite de tentativas e senha fora da URL | [seção 5.2](#52-confirmação-por-senha-na-exclusão-da-conta-rf-27); RS-32 |
 | Recuperação de senha (2026-12-02) | link enviado ao e-mail, com resposta única para qualquer e-mail; token de 32 bytes aleatórios, guardado só como hash, de uso único e válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos | RS-36, RS-37, RS-38, RS-39; RR-9 reaberto |
 | Envio de e-mail (2026-12-02) | atrás de uma interface: no perfil `dev`, o link sai no console do backend; nos demais, SMTP com TLS, configurado no `.env`; sem SMTP, nada é enviado nem escrito | [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md); RS-41, RS-42 |
-| Sessões depois da redefinição (2026-12-02) | caem na hora: token emitido antes da redefinição recebe 401 | [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md); RS-40 |
+| Sessões depois de trocar ou redefinir a senha (2026-12-02) | token emitido antes da senha nova recebe 401; na redefinição por e-mail caem todas as sessões, e na troca de "Meus dados" só continua a sessão que fez a troca, com um cookie novo | [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md); RS-40 |
 | Volta à tela de origem (2026-12-02) | depois do login, só caminho interno do próprio site; qualquer outro destino vira a página inicial | RS-43 |
 
 ## 1. Ativos e atores
@@ -251,7 +252,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | "Meus dados" devolve o hash; a senha de confirmação viaja na URL | Alto | RS-22, RS-33 |
 | I | Sobram dados pessoais depois da exclusão | Alto: descumpre a LGPD | RS-32 |
 | D | Exclusão pela metade deixa registros sem dono | Médio | RS-32 (uma transação) |
-| E | Token antigo continua valendo depois da exclusão ou da troca de senha | Médio | RS-06; na troca de senha é aceito: RR-5 |
+| E | Token antigo continua valendo depois da exclusão ou da troca de senha | Médio | RS-06; na troca de senha, RS-40 (as outras sessões caem); o que sobra é aceito: RR-5 |
 | R | A pessoa nega ter excluído a conta | Baixo | Senha atual e confirmação na tela (RF-27) |
 
 ### F9 — Consulta pública: busca, detalhe, categorias e indicadores
@@ -309,7 +310,7 @@ e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na
 | E | Conta desativada pelo `ADMIN` volta a entrar depois de redefinir a senha | Alto: o `ADMIN` perde o meio de barrar um golpe | RS-36 (conta desativada não recebe link), RS-39 (conferido de novo no uso), RS-06 |
 | E | Quem estava dentro da conta, porque sabia a senha antiga ou porque criou a conta com o e-mail de outra pessoa (RR-1), continua agindo depois que a dona redefine a senha | Alto | RS-40 (as sessões abertas caem); [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md) |
 | D | Depois de errar a senha cinco vezes e redefinir, a pessoa continua bloqueada no login | Baixo | RS-39 (a redefinição zera o contador do RS-04) |
-| R | A pessoa nega ter redefinido a senha | Baixo | A conta guarda o instante da última redefinição (RS-40); o restante é aceito: RR-10 |
+| R | A pessoa nega ter redefinido a senha | Baixo | A conta guarda o instante da última troca ou redefinição de senha (RS-40); o restante é aceito: RR-10 |
 
 ## 3. Requisitos de segurança (RS-xx)
 
@@ -354,7 +355,7 @@ e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na
 | [RS-37](#rs-37) | Token de redefinição aleatório, guardado só como hash, de uso único e válido por 30 minutos | Autenticação | F11 |
 | [RS-38](#rs-38) | Limite de pedidos e de tentativas de redefinição | Abuso | F11 |
 | [RS-39](#rs-39) | A nova senha da redefinição segue a política e só vale para conta ativa | Autenticação | F11 |
-| [RS-40](#rs-40) | A redefinição encerra as sessões abertas da conta | Sessão | F2, F11 |
+| [RS-40](#rs-40) | Trocar ou redefinir a senha encerra as outras sessões da conta | Sessão | F2, F8, F11 |
 | [RS-41](#rs-41) | Link com base fixa e token só no fragmento; e-mail sem dados pessoais | Exposição de dados | F11 |
 | [RS-42](#rs-42) | Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log | Segredos | F11 |
 | [RS-43](#rs-43) | A volta à tela de origem depois do login só aceita caminho interno | Sessão | F2 |
@@ -485,7 +486,8 @@ descumpriria este requisito.
 - O token é um JWT assinado com HS256, emitido e validado pelo suporte a JWT do próprio Spring
   Security. A chave vem do ambiente e tem 32 bytes ou mais (RS-27).
 - Vale 30 minutos a partir do login. Não há renovação nem "lembrar de mim": vencido, a pessoa
-  entra de novo.
+  entra de novo. Fora do login, só a troca de senha de "Meus dados" emite token, depois de
+  conferir a senha atual (RS-40).
 - Leva só `sub` (o id do usuário), `iat` e `exp`. Nada de nome, e-mail, data de nascimento ou
   perfil: o conteúdo de um JWT é legível por quem o tiver.
 - Recebem 401: token com assinatura inválida, assinado com outra chave, com algoritmo diferente de
@@ -507,8 +509,8 @@ indicado no token é lido do banco. Se não existe mais ou está inativo, a resp
 usado na autorização é o que está no banco, não um valor guardado no token. Assim, desativar
 (RF-25) e excluir (RF-27) valem na requisição seguinte, e não só no próximo login.
 
-Na mesma leitura, o token emitido antes da última redefinição de senha da conta também recebe 401
-([RS-40](#rs-40)).
+Na mesma leitura, o token emitido antes da última troca ou redefinição de senha da conta também
+recebe 401 ([RS-40](#rs-40)).
 
 **Protege:** RF-06, RF-25 (CA-2), RF-27 (CA-2), RF-29.
 
@@ -516,7 +518,7 @@ Na mesma leitura, o token emitido antes da última redefinição de senha da con
 
   - Controller — "RS-06: token válido de usuário desativado responde 401".
   - Controller — "RS-06: token válido de usuário excluído responde 401".
-  - O corte pela redefinição de senha é conferido pelos testes do RS-40.
+  - O corte pela troca e pela redefinição de senha é conferido pelos testes do RS-40.
 
 #### RS-07
 
@@ -529,8 +531,10 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
   `Secure` em `http://localhost`, e é assim que a execução local funciona.
 - O backend só aceita o token vindo desse cookie: token em cabeçalho `Authorization` ou em URL não
   autentica.
-- "Sair", a exclusão da conta e toda resposta 401 causada por sessão inválida devolvem a instrução
-  de apagar o cookie (`Max-Age=0`).
+- "Sair", a exclusão da conta, a redefinição de senha por e-mail e toda resposta 401 causada por
+  sessão inválida devolvem a instrução de apagar o cookie (`Max-Age=0`).
+- A troca de senha de "Meus dados" devolve um cookie novo, com os mesmos atributos do cookie do
+  login (RS-40).
 - O frontend nunca guarda nem lê o token: não usa `localStorage` nem `sessionStorage`, e só o
   `apiClient` fala com a API, enviando o cookie (`credentials`). Ao recarregar a página, a sessão
   é recuperada consultando os próprios dados (RF-05 / CA-1).
@@ -1121,6 +1125,12 @@ job de testes.
   (`DEMO_ATIVA=true`), nunca por padrão. As contas deles usam uma senha vinda do ambiente.
 - Nenhuma senha e nenhum hash de senha de qualquer conta vai para o repositório: nem em migração,
   nem em arquivo de dados, nem no README, que lista só os e-mails fictícios.
+- **Requisito de implantação (decisão do usuário na PL-3).** Onde o envio de e-mail está
+  configurado (RS-42), `ADMIN_EMAIL` é uma caixa real, controlada pela equipe e com segundo fator
+  no provedor: é para ela que vai o link de redefinição de senha da conta `ADMIN`
+  ([seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha)). Endereço fictício só
+  serve onde não há SMTP: no perfil `dev` ou sem configuração de envio. Pelo mesmo motivo, os
+  dados de demonstração, que têm e-mails fictícios, ficam desligados onde há SMTP.
 
 **Protege:** RF-01 (CA-4), RNF-05, RNF-08.
 
@@ -1131,6 +1141,8 @@ job de testes.
     "RS-29: sem as variáveis, nenhum ADMIN é criado".
   - Inicialização — "RS-29: os dados de demonstração não são carregados por padrão".
   - CI e revisão — gitleaks; busca por `$2a$`, `$2b$` e `$2y$` fora da pasta de testes.
+  - Revisão — o `.env.example` e as instruções de execução dizem que, com SMTP configurado,
+    `ADMIN_EMAIL` tem de ser uma caixa real e os dados de demonstração ficam desligados.
 
 ### LGPD e regra do edital
 
@@ -1174,6 +1186,10 @@ inscrição. Outro envio exige alterar este requisito antes.
   Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e
   a mensagem que você escrever. Não pedimos documentos, endereço, telefone nem renda. Você pode
   corrigir seus dados e excluir sua conta quando quiser, em 'Meus dados'."
+- A partir da fatia 6, quando o "Esqueci minha senha" passa a existir, o aviso diz também para
+  que o e-mail é usado (decisão do usuário na PL-7), com a frase "Usamos seu e-mail para você
+  entrar e, se você pedir, para enviar o link de criar uma nova senha." logo depois da primeira.
+  Antes da fatia 6 a frase não aparece: até lá o sistema não envia e-mail nenhum.
 - A conta guarda a data e a hora em que foi criada. Como não existe conta sem aceite, essa é a
   data do consentimento.
 
@@ -1190,6 +1206,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   - Service — "RS-31: o cadastro grava a data de criação da conta" (relógio fixo).
   - Componente — "RS-31: a caixa de aceite começa desmarcada e o aviso de privacidade aparece";
     "RS-31: sem o aceite, o formulário não chama a API".
+  - Componente — "RS-31: o aviso de privacidade diz para que o e-mail é usado" (fatia 6), no
+    cadastro de cidadão e no de organização.
 
 #### RS-32
 
@@ -1205,6 +1223,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   para um novo cadastro. Se algo falhar, nada é apagado.
 - A exclusão encerra a sessão: o cookie é apagado (RS-07) e o token antigo passa a receber 401
   (RS-06).
+- A troca de senha encerra as outras sessões da conta e mantém a que fez a troca, com um cookie
+  novo (RS-40).
 - O `ADMIN` não exclui a própria conta: recebe 403 pela regra de perfil do RS-10 (RF-27 / CA-7).
 
 **Protege:** RF-05, RF-27, RNF-04.
@@ -1461,39 +1481,58 @@ janela começa no primeiro evento e, acima do limite, a resposta é 429 até a j
 
 #### RS-40
 
-**A redefinição encerra as sessões abertas da conta.** A razão e as alternativas estão no
-[ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md).
+**Trocar ou redefinir a senha encerra as outras sessões da conta.** A razão e as alternativas
+estão no [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md). Vale para a
+redefinição por e-mail (RF-29; decisão do usuário na PL-1) e para a troca de senha de "Meus
+dados" (RF-05; decisão do usuário na PL-2).
 
-- Ao redefinir a senha, a conta guarda o instante da redefinição, pelo relógio injetado, truncado
-  para o segundo (o `iat` do token não tem fração de segundo).
-- Na leitura do usuário que o RS-06 já faz a cada requisição, o token cujo `iat` é anterior a esse
-  instante recebe 401, como toda sessão inválida, e o cookie é apagado (RS-07). Não há consulta
-  nova ao banco nem lista de tokens revogados.
+- **O corte.** Ao gravar a senha nova, a conta guarda o instante em que isso aconteceu, pelo
+  relógio injetado, truncado para o segundo.
+- **A conferência.** Na leitura do usuário que o RS-06 já faz a cada requisição, o token cujo
+  `iat` é anterior ao corte recebe 401, como toda sessão inválida, e o cookie é apagado (RS-07).
+  Vale o token com `iat` igual ou posterior ao corte. Não há consulta nova ao banco nem lista de
+  tokens revogados.
+- **Por que "igual ou posterior", com o corte truncado.** O `iat` é contado em segundos inteiros.
+  O token emitido logo depois da troca quase sempre nasce no mesmo segundo do corte: exigir `iat`
+  maior que o corte recusaria a própria sessão nova, e arredondar o corte para cima recusaria o
+  login feito em seguida. O preço é que um token emitido no mesmo segundo, antes da troca,
+  continua valendo; isso exigiria um login com a senha antiga naquele exato segundo, e está no
+  RR-5.
 - A comparação é entre instantes, não entre horas locais: o `iat` é contado em UTC, e o relógio da
   aplicação está no fuso de Brasília.
-- Token emitido no mesmo segundo da redefinição, ou depois, continua valendo: é o do login feito
-  com a senha nova.
-- A resposta da redefinição apaga o cookie de sessão do navegador que a fez (RS-07).
-- Vale para a redefinição por e-mail. A troca de senha de "Meus dados" (RF-05) não usa este corte
-  e continua no RR-5, até o usuário decidir (PL-2).
+- **Redefinição por e-mail: caem todas.** A resposta apaga o cookie de sessão do navegador que a
+  fez (RS-07) e não abre sessão (RS-39): a pessoa entra com a senha nova.
+- **Troca em "Meus dados": caem as outras, e a sessão que fez a troca continua.** Depois de gravar
+  a senha e o corte, a resposta da troca devolve um cookie de sessão novo, com um token emitido
+  naquele instante, igual ao do login (RS-05, RS-07). É a única emissão de token fora do login, e
+  só acontece depois de a senha atual ser conferida (RS-32, RS-04). Não é a renovação automática
+  que o ADR-008 e a P-11 recusaram: a pessoa acabou de provar a senha, como em um login, e o token
+  novo vale 30 minutos a partir dali. Com a senha atual errada, nada é emitido e nada muda.
+- O cadastro não grava o corte: conta nova não tem sessão a encerrar.
 
 É o que fecha o caso de quem criou a conta com o e-mail de outra pessoa (RR-1): quando a dona do
 e-mail redefine a senha, a senha de quem criou deixa de valer e a sessão dele cai na hora.
 
-**Protege:** RF-29 (CA-4), RF-06, RNF-05.
+**Protege:** RF-29 (CA-4), RF-05 (CA-3), RF-06, RNF-05.
 
 **Verificação:**
 
   - Controller — "RS-40: token emitido antes da redefinição responde 401 e apaga o cookie"
     (relógio ajustável: login, redefinição um segundo depois, e o cookie antigo é recusado).
-  - Controller — "RS-40: login feito depois da redefinição continua valendo". Os dois testes
-    juntos pegam também um erro de fuso: com o instante gravado três horas para um lado ou para o
-    outro, um deles falha.
+  - Controller — "RS-40: login feito depois da redefinição continua valendo", inclusive no mesmo
+    segundo do corte. Os dois testes juntos pegam também um erro de fuso: com o instante gravado
+    três horas para um lado ou para o outro, um deles falha.
   - Controller — "RS-40: a resposta da redefinição apaga o cookie de sessão".
-  - Service — "RS-40: a redefinição grava o instante truncado para o segundo" (relógio fixo com
-    fração de segundo).
+  - Controller — "RS-40: a troca de senha encerra as outras sessões e mantém a que fez a troca"
+    (relógio ajustável): com dois logins da mesma conta e a troca feita por um deles pelo menos um
+    segundo depois, a resposta traz um cookie de sessão novo, com os atributos do RS-07; o cookie
+    novo é aceito em seguida, no mesmo segundo do corte; e os dois tokens antigos recebem 401.
+  - Controller — "RS-40: troca de senha com a senha atual errada não emite cookie nem encerra
+    sessões".
+  - Service — "RS-40: a troca e a redefinição gravam o instante truncado para o segundo" (relógio
+    fixo com fração de segundo).
   - Página — "RS-40: concluída a redefinição, a tela esquece a sessão e vai para o login"
-    (RF-29 / CA-4).
+    (RF-29 / CA-4); "RS-40: depois de trocar a senha, a pessoa continua na sessão".
 
 #### RS-41
 
@@ -1763,7 +1802,7 @@ recebe já está dentro da conta, e a mensagem não revela nada de novo.
 Avaliação pedida pelo planejamento das lacunas (2026-12-02).
 
 **O que foi adotado.** A P-18 de `02-requisitos.md`: a conta `ADMIN` recebe o link de redefinição
-como qualquer conta ativa (RS-36). Aguarda a confirmação do usuário (PL-3).
+como qualquer conta ativa (RS-36). Confirmada pelo usuário em 2026-12-02 (PL-3).
 
 **A ameaça.** A conta `ADMIN` (ativo A4) aprova organizações e desativa usuários. Com a
 redefinição, quem lê a caixa de `ADMIN_EMAIL` cria uma senha nova e fica com a conta: a caixa de
@@ -1786,7 +1825,8 @@ redefinição. O custo dela: esquecida a senha, não há caminho dentro do siste
 altera uma conta que já existe, e a senha teria de ser reposta direto no banco, o que é pior do
 que um fluxo testado.
 
-**Recomendação.** Manter a P-18, com duas condições, que entram nas
+**Decisão do usuário (PL-3, 2026-12-02).** A P-18 fica, com duas condições, que viraram requisito
+de implantação no [RS-29](#rs-29) e entram nas
 [condições de implantação](#condições-para-uma-implantação-pública): com SMTP configurado,
 `ADMIN_EMAIL` é uma caixa real, controlada pela equipe e com segundo fator no provedor; e os dados
 de demonstração ficam desligados. O risco que sobra é o RR-16.
@@ -1798,11 +1838,11 @@ esquecimento.
 
 | # | Risco que fica | Por que é aceito | Quando rever |
 |---|---|---|---|
-| RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa. Quem digita o próprio e-mail errado no cadastro não recupera a senha, e o dono do endereço digitado pode assumir a conta pela redefinição | Revisto em 2026-12-02: o envio de e-mail entrou só para a redefinição de senha (RF-29), e confirmar o e-mail no cadastro continua fora da entrega. A conta não dá acesso a nada da dona do e-mail, e a redefinição passa a devolver a conta a ela: a senha de quem a criou deixa de valer e a sessão dele cai (RS-40) | Se a confirmação do e-mail no cadastro entrar (o envio já existe: ADR-029) |
+| RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa. Quem digita o próprio e-mail errado no cadastro não recupera a senha, e o dono do endereço digitado pode assumir a conta pela redefinição | Revisto em 2026-12-02: o envio de e-mail entrou só para a redefinição de senha (RF-29), e confirmar o e-mail no cadastro continua fora da entrega. A conta não dá acesso a nada da dona do e-mail, e a redefinição passa a devolver a conta a ela: a senha de quem a criou deixa de valer e a sessão dele cai (RS-40). Contra o e-mail digitado errado, a partir da fatia 6 a tela de sucesso do cadastro mostra o e-mail e pede para conferir (acréscimo do usuário à PL-8; o critério fica em RF-01) | Se a confirmação do e-mail no cadastro entrar (o envio já existe: ADR-029) |
 | RR-2 | O cadastro responde 409 para e-mail já usado (RF-01 / CA-2) e assim revela quem tem conta | Revisto em 2026-12-02: trocar o 409 por uma resposta única exigiria confirmar o e-mail no cadastro, que continua fora (RR-1). O login não revela (RS-03) e o pedido de redefinição também não (RS-36): a resposta única deles não esconde, sozinha, quem tem conta, mas não abre outro caminho | Junto com RR-1 |
 | RR-3 | Não há limite de taxa geral nem CAPTCHA: cadastros, publicações e inscrições podem ser feitos em massa | O limite existe onde o dano é maior (RS-04, e RS-38 nos pedidos de redefinição de senha); organizações passam por análise; o `ADMIN` desativa contas; CAPTCHA traria serviço externo e barreira de acessibilidade | Antes de uma implantação pública |
 | RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4) | Se houver denúncia por usuários ou moderação prévia |
-| RR-5 | O token não é revogado antes de vencer: trocar a senha em "Meus dados" (RF-05) não derruba uma sessão já aberta. A redefinição por e-mail derruba (RS-40) | Dura 30 minutos e fica em cookie `HttpOnly`; trocar senha e excluir conta pedem a senha atual; desativar e excluir valem na hora (RS-06) | Se a duração do token aumentar, ou quando o usuário decidir a PL-2 (usar o corte do RS-40 também na troca de senha) |
+| RR-5 | **Revisto em 2026-12-02.** Dizia: "O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta". Trocar e redefinir a senha passaram a encerrar as outras sessões (RS-40, ADR-030). O que fica: (a) o token não é revogado um a um: "Sair" apaga o cookie do navegador, mas um token que já tenha sido copiado vale até vencer; (b) um token emitido no mesmo segundo da troca ou da redefinição, antes dela, não é derrubado, porque o `iat` é contado em segundos inteiros | (a) Dura 30 minutos e fica em cookie `HttpOnly`, que um script não copia; quem desconfia troca a senha, e as outras sessões caem; desativar e excluir valem na hora (RS-06). (b) Exigiria um login com a senha antiga naquele exato segundo; arredondar o corte para cima recusaria o login seguinte e a sessão nova da troca | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
 | RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas. Os três contadores da redefinição de senha (RS-38) também ficam em memória, com o mesmo teto | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
 | RR-8 | A política de senha não consulta lista de senhas comuns: `senha123` passa | Pediria lista mantida ou serviço externo (ADR-013); o limite de tentativas cobre a adivinhação | Se houver fonte simples e confiável |
@@ -1835,9 +1875,9 @@ exige, no mínimo:
 - envio de e-mail (RS-42): credencial de SMTP própria do ambiente; `FRONTEND_ORIGEM` com `https`,
   porque é a base do link (RS-41); SPF e DKIM no domínio do remetente, para a mensagem chegar e
   ser mais difícil de imitar (RR-16);
-- `ADMIN_EMAIL` como caixa real, controlada pela equipe e com segundo fator no provedor (seção
-  5.3). Conta com e-mail fictício em domínio que existe entregaria o link de redefinição a quem
-  administra esse domínio;
+- `ADMIN_EMAIL` como caixa real, controlada pela equipe e com segundo fator no provedor (RS-29,
+  seção 5.3). Conta com e-mail fictício em domínio que existe entregaria o link de redefinição a
+  quem administra esse domínio;
 - atrás de um proxy, a aplicação enxerga só o IP do proxy, e os limites por IP do RS-38 passam a
   valer para todo mundo junto: o IP do cliente tem de vir do proxy de confiança, e só dele
   (RR-17).
@@ -1911,11 +1951,16 @@ Aos diagramas:
   na lista pública (RS-09), usada igual pela liberação de acesso e pelo `CookieTokenResolver`
   ([ADR-016](decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md)).
 - Modelo: um registro de redefinição por conta (conta, hash do token, vencimento), apagado com a
-  conta (RS-37); `Usuario` ganha o instante da última redefinição (RS-40).
+  conta (RS-37); `Usuario` ganha o instante da última troca ou redefinição de senha (RS-40).
+- A troca de senha de "Meus dados" (RF-05) muda: grava o corte e devolve um cookie de sessão novo,
+  pela mesma emissão de token do login (RS-40). O diagrama da troca e o da cadeia de segurança
+  mostram isso.
 - Os contadores do RS-38, a geração e o hash do token e as duas implementações do envio são código
   de produção: precisam de diagrama, como o contador do RS-04.
 - No frontend: a página de nova senha lê o token do fragmento e o tira da barra de endereço
-  (RS-41); concluída a redefinição, a sessão é esquecida (RS-40); a volta ao destino depois do
+  (RS-41); concluída a redefinição, a sessão é esquecida, e depois da troca de senha a pessoa
+  continua na sessão (RS-40); o aviso de privacidade ganha a frase sobre o e-mail, na fatia 6
+  (RS-31); a volta ao destino depois do
   login passa por uma única função de conferência (RS-43).
 
 À arquitetura:
@@ -1948,9 +1993,9 @@ alinhada depois de os RS-36 a RS-43 serem aprovados.
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
 já está escrito conforme as respostas. O registro fica para mostrar o que foi perguntado, o que
-foi recomendado e o que foi escolhido. De PA-1 a PA-5 e de Q-1 a Q-9 não há pergunta em aberto; o
-que o planejamento das lacunas deixou para confirmar está no
-[fim da seção](#planejamento-das-lacunas-2026-12-02).
+foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento das lacunas, foram
+decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02). Não há
+pergunta em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -2037,20 +2082,22 @@ respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
 - Mensagens novas do login e da senha longa, construídas no PR 4: o RS-03 e o RS-02 trazem o texto
   novo, sem mudança de regra.
 
-**A confirmar pelo usuário.** A decisão não dizia estes pontos. O documento adota a opção mais
-protetora, como manda a regra da fase, e registra a alternativa.
+**PL-1 a PL-8: decididos pelo usuário em 2026-12-02.** A primeira decisão não dizia estes pontos.
+O documento propôs a opção mais protetora, como manda a regra da fase, e o usuário respondeu no
+mesmo dia.
 
-| # | Ponto | O que o documento adota | Alternativa |
-|---|---|---|---|
-| PL-1 | Sessões abertas depois da redefinição | Caem na hora (RS-40, ADR-030) | Aceitar até 30 minutos, como no RR-5 |
-| PL-2 | A troca de senha de "Meus dados" (RF-05) derruba as outras sessões? | Não muda: continua no RR-5. Recomendação: usar o mesmo corte do RS-40; o custo é a pessoa entrar de novo depois de trocar a senha | Manter o RR-5 |
-| PL-3 | O `ADMIN` usa "Esqueci minha senha"? (P-18) | Sim, com as condições da [seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha) | Deixar o `ADMIN` fora da redefinição |
-| PL-4 | Números | Link válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos; 10 tentativas de uso por IP a cada 15 minutos (RS-37, RS-38) | Outros valores. Com a janela de 60 minutos, a mensagem de RF-29 / CA-7 ("Aguarde alguns minutos") promete menos espera do que a real |
-| PL-5 | Sem SMTP configurado, fora do perfil `dev` | O backend inicia, avisa e não envia (RS-42) | Não iniciar, como sem `JWT_SECRET` |
-| PL-6 | Não existe "validar o link" antes de digitar a senha (RS-37) | A pessoa só descobre que o link venceu ao enviar a nova senha | Uma consulta a mais, que confere o token sem gastá-lo |
-| PL-7 | O aviso de privacidade do cadastro (RS-31) diz para que o e-mail é usado? | Não muda. Recomendação: acrescentar "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha."; mexe em um texto já entregue na fatia 1 | Manter o texto |
-| PL-8 | RR-1 e RR-2 pediam revisão "quando houver envio de e-mail" | Continuam aceitos: confirmar o e-mail no cadastro fica fora da entrega | Confirmar o e-mail no cadastro |
+| # | Ponto | Alternativa recusada | Decisão do usuário | Onde ficou |
+|---|---|---|---|---|
+| PL-1 | Sessões abertas depois da redefinição por e-mail | Aceitar até 30 minutos, como no RR-5 | Caem todas na hora, e a redefinição não abre sessão | RS-40, RS-39; ADR-030 |
+| PL-2 | A troca de senha de "Meus dados" (RF-05) derruba as outras sessões? | Manter o RR-5; ou encerrar também a sessão que fez a troca | Sim: caem as outras, e a sessão que fez a troca continua, com um cookie de sessão novo | RS-40, RS-05, RS-07, RS-32; ADR-030; RR-5 revisto |
+| PL-3 | O `ADMIN` usa "Esqueci minha senha"? (P-18) | Deixar o `ADMIN` fora da redefinição | Sim, com `ADMIN_EMAIL` real e dados de demonstração desligados onde há SMTP | RS-36; RS-29 (requisito de implantação); seção 5.3 |
+| PL-4 | Números | Outros valores | Link válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos; 10 tentativas de uso por IP a cada 15 minutos | RS-37, RS-38 |
+| PL-5 | Sem SMTP configurado, fora do perfil `dev` | Não iniciar, como sem `JWT_SECRET` | O backend inicia, avisa e não envia | RS-42 |
+| PL-6 | "Validar o link" antes de digitar a senha | Uma consulta a mais, que confere o token sem gastá-lo | Não existe: a pessoa descobre que o link venceu ao enviar a nova senha | RS-37 |
+| PL-7 | O aviso de privacidade do cadastro diz para que o e-mail é usado? | Manter o texto | Sim, com a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha.", que aparece na fatia 6 | RS-31 |
+| PL-8 | RR-1 e RR-2 pediam revisão "quando houver envio de e-mail" | Confirmar o e-mail no cadastro | Continuam aceitos. Acréscimo do usuário: a partir da fatia 6, a tela de sucesso do cadastro mostra o e-mail com "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha." | RR-1, RR-2; o critério fica em RF-01 |
 
-Dois ajustes pedidos a `02-requisitos.md`, que este documento não edita: o texto de RF-29 / CA-7,
-se a janela de 60 minutos ficar (PL-4); e um critério para o 429 da tela de nova senha, que hoje
-só existe no RS-38.
+Ajustes pedidos a `02-requisitos.md`, que este documento não edita: o texto de RF-29 / CA-7
+("Aguarde alguns minutos"), porque a janela confirmada na PL-4 é de 60 minutos; um critério para
+o 429 da tela de nova senha, que hoje só existe no RS-38; e, em RF-05, o critério de que a troca
+de senha mantém a sessão atual e encerra as outras (PL-2).
