@@ -12,4 +12,4 @@
 - **Alternativas.** Medidor próprio: não reconhece palavra comum. `zxcvbn` original: parado desde
   2017. Lista sem acento versionada: refazer a cada versão. Serviço externo: a senha sairia.
 - **Consequência.** Quatro pacotes a vigiar (RS-28). Dicionários grandes, que login e início não
-  baixam: até chegarem, o medidor fica vazio, e o formulário funciona sem ele (RS-46).
+  baixam: até chegarem, o medidor mostra 1 segmento e "fraca", e o formulário funciona sem ele (RS-46).

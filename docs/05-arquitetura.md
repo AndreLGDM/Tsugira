@@ -19,10 +19,15 @@
 > reescrita com o escopo novo (regra revista da senha, BCrypt de custo 12, lista de regras, medidor,
 > avisos, bloqueio de copiar e recortar), entraram o componente `RegrasDaSenha`, o módulo
 > `src/regraDaSenha.js` e a dependência do medidor (`@zxcvbn-ts/*`, ADR-032), as fatias 2 e 6
-> ganharam os critérios novos e a contagem passou a 251 critérios.
+> ganharam os critérios novos e a contagem passou a 251 critérios. Depois do **teste do PR de
+> senhas pelo usuário** (2026-12-02, no mesmo PR), entraram o endpoint
+> `POST /api/auth/senha/vazamento` (o 13º par público), o `VazamentoSenhaService` com o
+> `RestClient` do Spring, a propriedade `tsugira.pwned-passwords.url` e o quarto pacote do
+> medidor (`@zxcvbn-ts/language-en`); a consulta de senha vazada (RS-47) passou da fatia 6 para o
+> PR de senhas, e a contagem, a 252 critérios.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
-exatas de cada tecnologia, as variáveis de configuração, os 35 endpoints das fatias (39 com os
+exatas de cada tecnologia, as variáveis de configuração, os 36 endpoints das fatias (40 com os
 quatro do RF-31, desejável) e a ordem em que o sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
 em [`04-uml/classes.md`](04-uml/classes.md), e o passo a passo de cada operação, em
 [`04-uml/sequencia/`](04-uml/sequencia/README.md). Os requisitos vêm de
@@ -63,10 +68,12 @@ flowchart TB
     banco[("MySQL 8.4: schemas tsugira_dev e tsugira_test, usuário tsugira_app")]
     flyway["Flyway: migrações V1 e V2; V3 e V4 planejadas (V5 com o RF-31)"]
     smtp["Servidor SMTP do ambiente, com TLS (fatia 6; no perfil dev, o console)"]
+    pwned["Serviço Pwned Passwords, por HTTPS (PR de senhas)"]
     cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie tsugira_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
     repository -- "JPA, só consultas parametrizadas" --> banco
     flyway -- "cria e versiona o schema" --> banco
     service -- "SmtpEmailSender: só o link de redefinição" --> smtp
+    service -- "VazamentoSenhaService, pelo RestClient: só os 5 primeiros caracteres do SHA-1 da senha" --> pwned
 ```
 
 O que cada camada faz, e o que ela não faz:
@@ -109,13 +116,14 @@ backend/
     │   │                           # TokenService, TentativaLoginService, UsuarioDetailsService;
     │   │                           # na fatia 6, RedefinicaoSenhaService, LinkRedefinicaoService,
     │   │                           # LimiteRedefinicaoService, EmailSender, ConsoleEmailSender,
-    │   │                           # SmtpEmailSender; DenunciaService (desejável)
+    │   │                           # SmtpEmailSender; no PR de senhas, VazamentoSenhaService;
+    │   │                           # DenunciaService (desejável)
     │   ├── repository/             # UsuarioRepository, OrganizacaoRepository,
     │   │                           # DecisaoOrganizacaoRepository, CategoriaRepository,
     │   │                           # OportunidadeRepository, InscricaoRepository;
     │   │                           # RedefinicaoSenhaRepository (fatia 6); DenunciaRepository (desejável)
     │   ├── model/                  # as 7 entidades e as 6 enumerações (8 e 8 com o RF-31)
-    │   ├── dto/                    # os 16 records de entrada e os 11 de saída (18 e 13 com o RF-31)
+    │   ├── dto/                    # os 17 records de entrada e os 13 de saída (19 e 15 com o RF-31)
     │   ├── validation/             # SenhaValida, SenhaValidaValidator, ValorDeEnum,
     │   │                           # ValorDeEnumValidator
     │   └── exception/              # CampoInvalidoException, NaoEncontradoException,
@@ -153,10 +161,10 @@ frontend/
     ├── destinoSeguro.js     # PR 4: a única regra do destino depois do login (RS-43)
     ├── formatarData.js      # PR 4: datas em dd/mm/aaaa e "às hh:mm" (RNF-10 / CA-5)
     ├── textosDeLista.js     # PR 4: textos de tela das listas fixas (RNF-10 / CA-6)
-    ├── regraDaSenha.js      # PR de senhas: dica, avisos, regra e lista da senha (RS-02, RS-17)
+    ├── regraDaSenha.js      # PR de senhas: avisos, regra, lista, força, motivo e dados pessoais da senha (RS-02, RS-17)
     ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Table, Modal,
     │                        # Alert, Pagination, ProtectedRoute, Marca, FraseDestaque,
-    │                        # RegrasDaSenha (PR de senhas: lista de regras e medidor): uma
+    │                        # RegrasDaSenha (PR de senhas: lista de regras, medidor e motivo): uma
     │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
     │   ├── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
@@ -322,7 +330,16 @@ do que o Boot gerencia.
 | `@testing-library/user-event` | 14.6.13 |
 | `jsdom` | 31.0.1 |
 | `eslint` | 10.16.0 |
-| `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common` e `@zxcvbn-ts/language-pt-br` (PR de senhas; dependências de execução) | a fixar na instalação, no PR de senhas, com a versão estável do registro do npm daquele dia, e registrada aqui no mesmo commit. Medidor de força da senha, carregado só por `import()` dinâmico dentro do `RegrasDaSenha` ([ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md), RS-46); nenhum outro pacote `@zxcvbn-ts/*` (o `matcher-pwned` faz requisição e não entra) |
+| `@zxcvbn-ts/core` (PR de senhas; dependência de execução) | 4.3.0, a do `package.json` |
+| `@zxcvbn-ts/language-common` (idem) | 4.2.0, a do `package.json` |
+| `@zxcvbn-ts/language-pt-br` (idem) | 4.1.2, a do `package.json` |
+| `@zxcvbn-ts/language-en` (idem; entra depois do teste do PR de senhas, PS-14) | a fixar na instalação, com a versão estável do registro do npm daquele dia, e registrada aqui no mesmo commit |
+
+Os quatro pacotes `@zxcvbn-ts/*` são o medidor de força da senha, carregado só por `import()`
+dinâmico dentro do `RegrasDaSenha` ([ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md),
+RS-46), e entram na conferência de dependências do RS-28 (`npm audit`). Nenhum outro pacote
+`@zxcvbn-ts/*`: o `matcher-pwned` faz requisição do navegador e não entra. As palavras do português
+sem acento são derivadas do dicionário pt-br no navegador, sem pacote nem arquivo novo (PS-14).
 
 Biblioteca fora destas listas só entra com necessidade demonstrada e ADR (RS-28).
 
@@ -412,6 +429,8 @@ Propriedades do `application.properties` que um requisito fixa:
 | Jackson | nenhuma propriedade: valem os padrões do Jackson 3 (campo desconhecido é ignorado) | RS-12, ADR-015, ADR-020 |
 | `springdoc.swagger-ui.enabled` | `false` no `application.properties`; `true` só no `application-dev.properties`, junto com `springdoc.swagger-ui.csrf.enabled=true`. `springdoc.swagger-ui.query-config-enabled` nunca é ligado (carregaria configuração vinda da URL, vetor de XSS conhecido). O contrato fica no caminho padrão, `/v3/api-docs` | RS-08, RS-09, ADR-023 |
 | registro de SQL com parâmetros | não é ligado | RS-33 |
+| `tsugira.pwned-passwords.url` (PR de senhas, depois do teste do usuário) | `https://api.pwnedpasswords.com` no `application.properties`; os testes a apontam para um servidor local, e nenhum teste chama o serviço de verdade. Não é segredo nem muda de máquina para máquina, por isso não é variável do `.env`. O `VazamentoSenhaService` acrescenta `/range/{prefixo}` | RS-47 |
+| registro do cliente HTTP do Spring | fica no nível padrão, sem `DEBUG`, em todos os perfis: o endereço da consulta leva o prefixo do hash | RS-33, RS-47 |
 
 ## Banco de dados
 
@@ -445,7 +464,7 @@ Esta fase fechou as duas pendências que ele trazia.
 
 O springdoc gera o contrato a partir dos controllers. `GET /v3/api-docs`, em JSON, é uma das
 operações da lista fechada do RS-09 (a nona na Fase 4; são doze desde os diagramas das
-lacunas), em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
+lacunas e treze desde o teste do PR de senhas), em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
 A interface do Swagger fica desligada no perfil padrão. No perfil `dev`
 (`cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"`) ela liga em
 `http://localhost:8080/swagger-ui.html` e envia o token CSRF; só então os pares
@@ -454,9 +473,10 @@ pública ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 ## Endpoints
 
-Os 35 endpoints das fatias e os 4 do RF-31 (desejável), copiados da tabela de rotas de
+Os 36 endpoints das fatias e os 4 do RF-31 (desejável), copiados da tabela de rotas de
 [`classes.md`](04-uml/classes.md#controllers); nenhum foi acrescentado aqui. Os de número 33 a 39
-entraram no planejamento das lacunas (o 39 nas correções do portão de qualidade). O RF-32 (página "Ajuda") não
+entraram no planejamento das lacunas (o 39 nas correções do portão de qualidade), e o 40, depois
+do teste do PR de senhas pelo usuário; a numeração não foi refeita. O RF-32 (página "Ajuda") não
 tem endpoint. "Público" são as operações da lista fechada do RS-09, sempre como par
 (verbo, caminho). Todo `POST`, `PUT` e `DELETE` exige o cabeçalho CSRF (RS-08), e valem para todos
 RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
@@ -503,16 +523,20 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 37 | `GET /api/denuncias` | `ADMIN` | `DenunciaController.listar` | UC-40 | RF-31, RF-06 | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 | desejável, depois da 6 |
 | 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23, RS-44, RS-45 | desejável, depois da 6 |
 | 39 | `GET /api/denuncias/minha?oportunidadeId=` | `CIDADAO` | `DenunciaController.buscarMinha` | UC-39 (consulta ao abrir o detalhe, UC-11) | RF-31 (CA-2), RF-06 | RS-06, RS-09, RS-10, RS-11, RS-16, RS-22 | desejável, depois da 6 |
+| 40 | `POST /api/auth/senha/vazamento` | público | `AuthController.consultarVazamento` | UC-01 (diagrama 3); também chamado de UC-02, UC-07 e UC-37 | RF-01 (CA-19), RF-03, RF-05, RF-29 | RS-02, RS-08, RS-09, RS-33, RS-47 | PR de senhas |
 | — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
 
-São onze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34 e 35) e o contrato
-OpenAPI: doze pares, os mesmos doze do RS-09 (o 35, `GET /api/oportunidades/cidades`, entrou no
-requisito com os diagramas das lacunas, antes do código da fatia 4). O RF-31 não acrescenta
-operação pública.
+São doze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34, 35 e 40) e o contrato
+OpenAPI: treze pares, os mesmos treze do RS-09 (o 35, `GET /api/oportunidades/cidades`, entrou no
+requisito com os diagramas das lacunas, antes do código da fatia 4; o 40,
+`POST /api/auth/senha/vazamento`, com a revisão de segurança do teste do PR de senhas). O RF-31
+não acrescenta operação pública. O 40 é o único endpoint que leva o backend a chamar um serviço
+externo, e não tem limite de uso próprio (RR-20).
 As listagens paginadas (8, 13, 14, 21, 27, 30 e 37) aceitam `page` e `size`, com 20 por página
 sem parâmetro e no máximo 50, e o `sort` do cliente é ignorado (RS-26); as sugestões de cidade
 (35) têm limite fixo de 10, sem `page`, `size` nem `sort`. Nenhuma rota leva dado pessoal no
-caminho nem na consulta (RS-33): o e-mail do pedido e o token da redefinição vão no corpo.
+caminho nem na consulta (RS-33): o e-mail do pedido, o token da redefinição e a senha da consulta
+de senha vazada vão no corpo.
 UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35, UC-38 e UC-42 também
 não têm: são páginas estáticas do frontend.
 
@@ -534,6 +558,7 @@ Chamadas do frontend acrescentadas, com a mesma grafia da
 |---|---|---|---|
 | `authService.pedirRedefinicao(dados)` | `post("/api/auth/senha/pedido", dados)` | 33 | 6 |
 | `authService.redefinirSenha(dados)` | `post("/api/auth/senha/redefinicao", dados)` | 34 | 6 |
+| `authService.consultarVazamento(dados)` | `post("/api/auth/senha/vazamento", dados)`, com `dados` igual a `{ senha }` | 40 | PR de senhas (a chamada na `CadastroCidadaoPage`); 2 e 6 (nas outras telas) |
 | `oportunidadeService.sugerirCidades(termo)` | `get("/api/oportunidades/cidades", parametros)`, com `parametros` igual a `{ termo }` | 35 | 4 |
 | `denunciaService.criar(dados)` | `post("/api/denuncias", dados)` | 36 | desejável |
 | `denunciaService.listar(parametros)` | `get("/api/denuncias", parametros)` | 37 | desejável |
@@ -554,32 +579,37 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | PR do nome, após a fatia 1 | Identidade e página "Sobre o nome" (fora das seis fatias) | UC-35 | nenhum | 5 | 1 |
 | PR da identidade visual, após o PR do nome | Marca TSUGIRA, texto novo de "Sobre o nome" e regras de interface (fora das seis fatias) | UC-35; a tela de UC-01 e de UC-03 | nenhum | 4 (RNF-09; o CA-4 é conferência manual na Fase 6); o RF-28 revisto | 1, PR do nome |
 | PR do logo, após o PR da identidade visual | Rachadura da marca entre TSUGI e RA e dica do campo de senha (fora das seis fatias) | UC-35; a tela de UC-01 | nenhum | 1 (RF-01 / CA-9); o RF-28 / CA-1 revisto | 1, PR da identidade visual |
-| PR de senhas, após o planejamento das lacunas | Política de senha revista, BCrypt de custo 12, "Confirmar senha", lista de regras, medidor de força, avisos de caractere e bloqueio de copiar e recortar (fora das seis fatias) | a tela e o 400 de UC-01; a tela e o 401 de UC-03 | nenhum novo; mudam o comportamento de 1 e 3 | 8 (RF-01 / CA-12, CA-15 a CA-18, RF-04 / CA-9 e CA-10, RNF-09 / CA-5); os textos revistos de RF-01 / CA-7 e CA-9 e o RNF-09 / CA-1 revisto | 1, PR do logo |
+| PR de senhas, após o planejamento das lacunas | Política de senha revista, BCrypt de custo 12, "Confirmar senha", lista de regras, medidor de força com motivo, avisos imediatos, bloqueio de copiar e recortar (e de colar na confirmação) e, depois do teste do usuário, consulta de senha vazada pelo backend (fora das seis fatias) | a tela e o 400 de UC-01, e o diagrama 3 de UC-01; a tela e o 401 de UC-03 | 40, novo; mudam o comportamento de 1 e 3 | 10 (RF-01 / CA-12, CA-15 a CA-20, RF-04 / CA-9 e CA-10, RNF-09 / CA-5); os textos revistos de RF-01 / CA-7 e CA-9 e o RNF-09 / CA-1 revisto | 1, PR do logo |
 | PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada com o rascunho mantido, volta à tela de origem e página "Ajuda" (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; UC-42; seção 3 do trecho comum | nenhum | 21 (RNF-10 / CA-1 a CA-10, RF-01 / CA-10, CA-11 e CA-13, RF-04 / CA-7 e CA-8, RF-06 / CA-7 e CA-8, RF-28 / CA-6, RF-32 / CA-1 a CA-3); os textos revistos de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 26 | 1, PR 4 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 51 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 44 | 1, 2, 4 |
-| 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 45 | todas |
+| 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 44 | todas |
 | Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08, UC-11 e UC-18 | 36 a 39 | 11 | todas |
 
-Os 251 critérios de aceitação (234 dos RF e 17 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
-no PR da identidade visual, 1 no PR do logo, 8 no PR de senhas (RF-01 / CA-12 e CA-15 a CA-18,
-RF-04 / CA-9 e CA-10 e RNF-09 / CA-5), 21 no PR 4 (com RF-06 / CA-8, o
+Os 252 critérios de aceitação (235 dos RF e 17 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
+no PR da identidade visual, 1 no PR do logo, 10 no PR de senhas (RF-01 / CA-12 e CA-15 a CA-20,
+RF-04 / CA-9 e CA-10 e RNF-09 / CA-5; o CA-19, a senha vazada, veio da fatia 6, e o CA-20, o
+motivo da força, é novo, os dois depois do teste do usuário), 21 no PR 4 (com RF-06 / CA-8, o
 rascunho mantido, e RF-32 / CA-1 a CA-3, a página "Ajuda"), 26 na fatia 2 (com RF-08 / CA-10 e
 CA-11, as mensagens de lista vazia), 12 na 3, 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
 CA-11, a cidade aplicada só pela pessoa), 44
-na 5 (com RF-20 / CA-6, o próximo passo da recusada), 45 na 6 (com RF-29 / CA-9 e CA-10, RF-30 /
-CA-4 e, do PR de senhas, RF-01 / CA-19, RF-05 / CA-9 e CA-10, RF-27 / CA-8 e RF-29 / CA-11 e
-CA-12) e 11 no item desejável depois dela (com RF-31 / CA-13, a anonimização, e CA-14, a
+na 5 (com RF-20 / CA-6, o próximo passo da recusada), 44 na 6 (com RF-29 / CA-9 e CA-10, RF-30 /
+CA-4 e, do PR de senhas, RF-05 / CA-9 e CA-10, RF-27 / CA-8 e RF-29 / CA-11 e CA-12) e 11 no
+item desejável depois dela (com RF-31 / CA-13, a anonimização, e CA-14, a
 oportunidade que a organização tirou do ar), mais RF-10 / CA-5, que é conferência manual na
 Fase 7. Cada critério conta na fatia que o conclui; os do RNF-10 que valem para toda tela nova
 (CA-1, CA-4, CA-5, CA-7, CA-8 e CA-9) contam no PR 4, onde a regra nasce, e cada fatia seguinte
-repete o teste nas suas telas; do mesmo jeito, o RNF-09 / CA-5 (copiar e recortar) conta no PR de
-senhas, e as fatias 2 e 6 repetem o teste nos campos de senha que criam. RF-11 / CA-9 e RNF-10 /
+repete o teste nas suas telas; do mesmo jeito, o RNF-09 / CA-5 (copiar e recortar, e colar na
+confirmação) e o RF-01 / CA-19 (senha vazada) contam no PR de senhas, e as fatias 2 e 6 repetem
+o teste nos campos de senha que criam. RF-11 / CA-9 e RNF-10 /
 CA-12 começam na fatia 2 e contam na 4. Os 9 critérios que o planejamento das lacunas reescreveu,
-e os 7 que o PR de senhas reescreveu (RF-01 / CA-7, CA-9 e CA-12, RF-03 / CA-8, RF-05 / CA-7,
-RF-29 / CA-6 e RNF-10 / CA-10), continuam contados na fatia de origem; o texto novo é construído
+os 7 que o PR de senhas reescreveu (RF-01 / CA-7, CA-9 e CA-12, RF-03 / CA-8, RF-05 / CA-7,
+RF-29 / CA-6 e RNF-10 / CA-10) e os que o teste do usuário reescreveu (RF-01 / CA-9, CA-12,
+CA-15, CA-16, CA-18 e CA-19, RF-03 / CA-8, RF-04 / CA-9, RF-05 / CA-7, CA-9 e CA-10, RF-27 /
+CA-8, RF-29 / CA-10 a CA-12, RNF-09 / CA-5 e RNF-10 / CA-10) continuam contados na fatia de
+origem, salvo o RF-01 / CA-19, que passou da fatia 6 ao PR de senhas; o texto novo é construído
 no PR indicado na matriz. RF-31 / CA-4 a CA-6, substituídos, não contam. O critério de cada fatia e os testes planejados para ele estão em
 [`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
 fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
@@ -662,23 +692,31 @@ Também fora das seis fatias, e só de frontend: não tem banco, backend nem cha
 
 ### PR de senhas, antes do PR 4
 
-Política de senha revista, BCrypt de custo 12, "Confirmar senha", lista de regras, medidor de força,
-avisos de caractere e bloqueio de copiar e recortar. Fora das seis fatias, no frontend e no
-backend, sem banco e sem endpoint novo. O `CadastroUsuarioRequest` não muda: "Confirmar senha" é
-conferência da tela (P-17). As decisões são do usuário, registradas em 2026-12-02 em
+Política de senha revista, BCrypt de custo 12, "Confirmar senha", lista de regras, medidor de força
+com motivo, avisos imediatos e bloqueio de copiar e recortar (e de colar na confirmação). Fora das
+seis fatias, no frontend e no backend, sem banco. O `CadastroUsuarioRequest` não muda: "Confirmar
+senha" é conferência da tela (P-17). As decisões são do usuário, registradas em 2026-12-02 em
 [`02-requisitos.md`](02-requisitos.md#rf-01) e em [`03-seguranca.md`](03-seguranca.md#rs-02).
+
+**Revisão depois do teste do usuário** (2026-12-02, no mesmo PR; PS-9 a PS-15). O usuário testou
+o PR e pediu: sem dica em texto da senha; aviso imediato da senha acima de 72 caracteres, também
+no login; o medidor em barra de 3 segmentos com o texto ao lado, na escala 0 a 2 "fraca", 3
+"média" e 4 "forte", com o inglês e o português sem acento no dicionário, o nome e o e-mail do
+formulário como dados pessoais e o motivo da força; colar bloqueado só na confirmação; avisos com
+ícone e cor; e a consulta de senha vazada **já neste PR, pelo backend**, com uma operação pública
+nova (o endpoint 40). A tabela abaixo já traz o escopo revisto.
 
 | | |
 |---|---|
-| RF e RNF | RF-01 / CA-12 ("Confirmar senha", com "As senhas ainda não são iguais."), CA-15 (lista de seis regras, marcadas em tempo real), CA-16 (aviso de caractere ao digitar e ao colar), CA-17 (400 com a mensagem de caractere), CA-18 (medidor de força, baixado só nas telas que definem senha); RF-01 / CA-7 e CA-9 com os textos revistos (maiúscula, minúscula, número e símbolo obrigatórios, com `abcdefg1`, `abcdef1!` e `ABCDEF1!` recusadas, "A senha pode ter até 72 caracteres.", dica "Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo." com ponto final, senha longa só como erro no envio); RF-04 / CA-9 (aviso de caractere no login, sem chamar a API; pela API, o 401 genérico) e CA-10 (senha antiga sem maiúscula ou sem símbolo continua entrando); RNF-09 / CA-5 (copiar e recortar impedidos, colar permitido); RNF-09 / CA-1 revisto (mostrar e ocultar também em "Confirmar senha") |
-| RS | RS-01 (custo 12; hash de custo 10 continua entrando); RS-02 (conjunto `!` a `~`, 8 a 72 caracteres, letra maiúscula, letra minúscula, número e símbolo, quatro mensagens de caractere); RS-03 (caractere fora do conjunto no login: 401 genérico, conta como falha e não chega ao BCrypt); RS-17 (a tela espelha a regra e mostra o aviso antes); RS-29 (`ADMIN_SENHA` e `DEMO_SENHA` com a regra nova); RS-46 (copiar e recortar; medidor só por `import()` dinâmico; digitar não faz requisição) |
-| ADR | [ADR-013](decisoes/ADR-013-politica-de-senha.md) revisto, [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md), [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md); o [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md) é da fatia 6 |
-| Endpoints | nenhum novo. O 3 (cadastro de cidadão) passa a recusar senha sem maiúscula, sem minúscula, sem número ou sem símbolo, ou com caractere fora do conjunto, com as mensagens do RS-02; o 1 (login) responde o 401 genérico à senha com caractere fora do conjunto. O 6, o 7, o 10 e o 34 recebem a mesma regra quando forem construídos (fatias 2 e 6) |
-| Sequências | [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) (diagrama 1, envio, e diagrama 2, a senha na tela) e [`UC-03`](04-uml/sequencia/UC-03-entrar.md) (aviso na tela e ramo da senha com caractere fora do conjunto) |
-| Backend | `SenhaValidaValidator` (`isValid` revisto e o método novo `conferivel`), `AuthService.login` (usa `conferivel` no lugar da conferência de 72 bytes), o bean `PasswordEncoder` do `SecurityConfig` com custo 12; o `AdminInicializador` passa a recusar senha fora da regra nova (sem uma das quatro classes, ou com acento ou espaço) pelo mesmo `@SenhaValida` |
-| Telas | `CadastroCidadaoPage` ("Confirmar senha", `DICA_DA_SENHA`, `RegrasDaSenha`, avisos), `LoginPage` (aviso de caractere), `Input` (copiar e recortar), `FormField` (prop `aviso`), componente novo `RegrasDaSenha`, módulo novo `src/regraDaSenha.js`; `validacao.js` passa a usar `validarSenha` |
-| Dependência nova | `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common` e `@zxcvbn-ts/language-pt-br` (ADR-032), com versão fixada na instalação ([versões](#versões-fixadas)) e conferidas pelo `npm audit` (RS-28) |
-| Banco | nada: `usuario.senha` guarda o hash BCrypt de 60 caracteres, do mesmo tamanho com custo 10 ou 12 |
+| RF e RNF | RF-01 / CA-12 ("Confirmar senha", com "As senhas ainda não são iguais." e "As senhas são iguais.", colar bloqueado com "Digite a senha de novo para confirmar."), CA-15 (lista de seis regras, marcadas em tempo real), CA-16 (aviso de caractere ao digitar e ao colar, com ícone e cor de alerta), CA-17 (400 com a mensagem de caractere), CA-18 (barra de 3 segmentos com o texto ao lado, escala 0 a 2, 3 e 4, quatro dicionários e os dados pessoais, baixado só nas telas que definem senha), CA-19 (aviso de senha vazada pelo backend ao sair do campo, sem bloquear), CA-20 (motivo da força); RF-01 / CA-7 e CA-9 com os textos revistos (maiúscula, minúscula, número e símbolo obrigatórios, com `abcdefg1`, `abcdef1!` e `ABCDEF1!` recusadas; sem dica em texto; "A senha pode ter até 72 caracteres." como aviso imediato, sem cortar, e como erro no envio); RF-04 / CA-9 (avisos de caractere e de senha longa no login, sem chamar a API; pela API, o 401 genérico; colar permitido) e CA-10 (senha antiga sem maiúscula ou sem símbolo continua entrando); RNF-09 / CA-5 (copiar e recortar impedidos em todo campo de senha; colar impedido só na confirmação, com aviso); RNF-09 / CA-1 revisto (mostrar e ocultar também em "Confirmar senha") |
+| RS | RS-01 (custo 12; hash de custo 10 continua entrando); RS-02 (conjunto `!` a `~`, 8 a 72 caracteres, letra maiúscula, letra minúscula, número e símbolo, quatro mensagens de caractere; aviso imediato de senha longa sem corte); RS-03 (caractere fora do conjunto no login: 401 genérico, conta como falha e não chega ao BCrypt); RS-08 e RS-09 (a consulta exige CSRF e é o 13º par público); RS-17 (a tela espelha a regra e mostra o aviso antes); RS-29 (`ADMIN_SENHA` e `DEMO_SENHA` com a regra nova); RS-33 (nem senha, nem hash, nem prefixo no log); RS-46 (copiar e recortar; colar só na confirmação; medidor só por `import()` dinâmico; digitar não faz requisição, só sair do campo, pela consulta do RS-47); RS-47 (consulta pelo backend com k-anonimato, 2 segundos, falha vira `vazada` falso); RR-20 (sem limite de uso próprio) |
+| ADR | [ADR-013](decisoes/ADR-013-politica-de-senha.md) revisto, [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md), [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md) e [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md), os dois revistos no teste do usuário |
+| Endpoints | **40, novo** (`POST /api/auth/senha/vazamento`, público). O 3 (cadastro de cidadão) passa a recusar senha sem maiúscula, sem minúscula, sem número ou sem símbolo, ou com caractere fora do conjunto, com as mensagens do RS-02; o 1 (login) responde o 401 genérico à senha com caractere fora do conjunto. O 6, o 7, o 10 e o 34 recebem a mesma regra quando forem construídos (fatias 2 e 6) |
+| Sequências | [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) (diagrama 1, envio; diagrama 2, a senha na tela; diagrama 3, a consulta de senha vazada) e [`UC-03`](04-uml/sequencia/UC-03-entrar.md) (avisos na tela e ramo da senha com caractere fora do conjunto) |
+| Backend | `SenhaValidaValidator` (`isValid` revisto e o método novo `conferivel`), `AuthService.login` (usa `conferivel` no lugar da conferência de 72 bytes), o bean `PasswordEncoder` do `SecurityConfig` com custo 12; o `AdminInicializador` passa a recusar senha fora da regra nova (sem uma das quatro classes, ou com acento ou espaço) pelo mesmo `@SenhaValida`. **Depois do teste do usuário:** `AuthController.consultarVazamento`, `VazamentoSenhaService.consultarVazamento`, com o `RestClient` do Spring (sem dependência nova), `VazamentoSenhaRequest`, `VazamentoSenhaResponse`, a propriedade `tsugira.pwned-passwords.url` e o 13º par público no `SecurityConfig` |
+| Telas | `CadastroCidadaoPage` ("Confirmar senha" com `confirmacao` e `sucesso`, `RegrasDaSenha` com `dadosPessoais`, `avisoDaSenha`, a consulta de senha vazada ao sair de "Senha" e o aviso dela), `LoginPage` (`avisoDaSenha`), `Input` (copiar e recortar; colar com `confirmacao`), `FormField` (prop `aviso`, com ícone e cor, e prop `sucesso`), componente novo `RegrasDaSenha`, módulo novo `src/regraDaSenha.js` (sem `DICA_DA_SENHA`; com `avisoDaSenha`, `dadosPessoais` e `motivoDaForca`); `authService.consultarVazamento`; `validacao.js` passa a usar `validarSenha` |
+| Dependência nova | `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common`, `@zxcvbn-ts/language-pt-br` e, depois do teste do usuário, `@zxcvbn-ts/language-en` (ADR-032), com versão fixada ([versões](#versões-fixadas)) e conferidas pelo `npm audit` (RS-28). No backend, nenhuma: o `RestClient` é do Spring Framework |
+| Banco | nada: `usuario.senha` guarda o hash BCrypt de 60 caracteres, do mesmo tamanho com custo 10 ou 12; a consulta de senha vazada não lê nem grava o banco |
 | Depende de | fatia 1 e PR do logo |
 
 O que muda para quem já usa o sistema: a senha guardada com custo 10 continua entrando e não é
@@ -688,13 +726,12 @@ hoje só contas de teste, e a saída é o "Esqueci minha senha", na fatia 6). **
 `.env` com `ADMIN_SENHA` sem maiúscula, sem minúscula, sem número ou sem símbolo, ou com acento ou espaço, passa a impedir o backend de iniciar
 (RS-29); o usuário ajusta o próprio `.env` antes de rodar o backend deste PR.
 
-O que fica para as fatias: as mesmas peças da tela no cadastro de organização (fatia 2, RF-03 /
-CA-8) e na troca de senha, na exclusão da conta e em "Criar nova senha" (fatia 6, RF-05 / CA-9,
-RF-27 / CA-8, RF-29 / CA-11); os avisos do RS-47 (senha vazada, senha igual à atual e senha igual
-à anterior), na fatia 6. A consulta de senha vazada não está desenhada: o RS-47 admite consultá-la
-pelo backend, com uma operação pública nova que o RS-09 não lista, ou pelo navegador, com o aviso
-de privacidade revisto; o usuário adiou a escolha para o planejamento da fatia 6, antes do código
-dela ([UC-01](04-uml/sequencia/UC-01-cadastrar-cidadao.md#aviso-de-senha-vazada-fatia-6-ponto-em-aberto)).
+O que fica para as fatias: as mesmas peças da tela, com a mesma consulta de senha vazada, no
+cadastro de organização (fatia 2, RF-03 / CA-8) e na troca de senha e em "Criar nova senha"
+(fatia 6, RF-05 / CA-9 e CA-10, RF-29 / CA-11 e CA-12); o aviso imediato na senha da exclusão da
+conta (fatia 6, RF-27 / CA-8); os avisos de senha igual à atual e de senha igual à anterior do
+RS-47, na fatia 6. O endpoint 40 e o `VazamentoSenhaService` nascem aqui, e as fatias 2 e 6 só os
+chamam das telas novas.
 
 O texto "A senha pode ter até 72 caracteres." entra neste PR, como dizem o RS-02 e o RF-01 / CA-7,
 porque o validador é reescrito aqui.
@@ -735,11 +772,11 @@ O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
 | | |
 |---|---|
 | Ordem | essenciais: UC-02, UC-25, UC-26, UC-27; importantes: UC-13, UC-14 |
-| RF | RF-03 (inclusive CA-7 a CA-9: links, "Confirmar senha", data em três campos e login com o e-mail preenchido; pelo CA-8, revisto no PR de senhas, também a lista de regras, os avisos de caractere e o medidor de força de RF-01 / CA-15, CA-16 e CA-18), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada; CA-10 e CA-11: lista vazia sem filtro e com filtro de status), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas; RNF-09 / CA-5 repetido nos dois campos de senha da `CadastroOrganizacaoPage` |
-| RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-33 a RS-35, RS-46 (o teste "digitar a senha não faz requisição" repetido no cadastro de organização) |
-| Endpoints | 10, 11, 12, 14, 15, 16 |
+| RF | RF-03 (inclusive CA-7 a CA-9: links, "Confirmar senha", data em três campos e login com o e-mail preenchido; pelo CA-8, revisto no PR de senhas e no teste do usuário, também a lista de regras, os avisos imediatos, o medidor de força com o motivo e o aviso de senha vazada de RF-01 / CA-9, CA-15, CA-16 e CA-18 a CA-20), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada; CA-10 e CA-11: lista vazia sem filtro e com filtro de status), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas; RNF-09 / CA-5 repetido nos dois campos de senha da `CadastroOrganizacaoPage` |
+| RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-33 a RS-35, RS-46 (o teste "digitar a senha não faz requisição" repetido no cadastro de organização) e RS-47 (os testes de tela da consulta de senha vazada repetidos no cadastro de organização) |
+| Endpoints | 10, 11, 12, 14, 15, 16; a `CadastroOrganizacaoPage` também chama o 40, do PR de senhas |
 | Sequências | [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md) |
-| Telas | `CadastroOrganizacaoPage` (com `DICA_DA_SENHA`, `RegrasDaSenha`, `avisoDeCaractere`, `avisoDaConfirmacao`, `conferirConfirmacao` e o mesmo `validarCadastro` nos dados do responsável, sem regra de senha própria), `AdminOrganizacoesPage`, `MinhaOrganizacaoPage` (com o aviso de organização não aprovada); componentes `Table`, `Pagination` (nasce aqui), e a confirmação do `Modal`; `organizacaoService`; o link "Cadastrar uma organização" na `LoginPage` e na `CadastroCidadaoPage` |
+| Telas | `CadastroOrganizacaoPage` (com `RegrasDaSenha` e `dadosPessoais`, `avisoDaSenha`, `avisoDaConfirmacao`, `conferirConfirmacao`, "Confirmar senha" com `confirmacao` e `sucesso`, `authService.consultarVazamento` ao sair de "Senha" e o mesmo `validarCadastro` nos dados do responsável, sem regra de senha própria), `AdminOrganizacoesPage`, `MinhaOrganizacaoPage` (com o aviso de organização não aprovada); componentes `Table`, `Pagination` (nasce aqui), e a confirmação do `Modal`; `organizacaoService`; o link "Cadastrar uma organização" na `LoginPage` e na `CadastroCidadaoPage` |
 | Banco | nenhuma migração: `organizacao` e `decisao_organizacao` já estão na V1 |
 | Depende de | fatia 1: `UsuarioService.criarUsuario`, o login e a conta `ADMIN`; PR 4: componentes e módulos do RNF-10 |
 
@@ -806,11 +843,11 @@ essenciais estão construídos.
 | | |
 |---|---|
 | Ordem | importantes: UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; depois UC-34; por último, o desejável: UC-12 |
-| RF | RF-25 (inclusive CA-7, confirmação antes de desativar), RF-05 (inclusive CA-7, "Confirmar nova senha" e a dica da mesma fonte, e CA-8, corte das outras sessões), RF-27, RF-29 (inclusive CA-9, o e-mail levado do login, e CA-10, a tela "Criar nova senha"), RF-30 (inclusive CA-4, o link na página inicial), RF-26; RF-01 / CA-14 e a frase nova do aviso de privacidade (CA-6); RF-03 / CA-10; RF-04 / CA-6 (link "Esqueci minha senha" junto do bloqueio); RNF-08. **Do PR de senhas:** RF-05 / CA-9 (conjunto completo do cadastro em "Nova senha"; "Senha atual" só com o aviso de caractere) e CA-10 (avisos de senha vazada e de senha igual à atual, sem bloquear); RF-27 / CA-8 (aviso de caractere na senha da exclusão); RF-29 / CA-11 (conjunto completo em "Criar nova senha") e CA-12 (aviso de senha vazada e de senha igual à anterior, com a resposta `RedefinicaoSenhaResponse` e `state.aviso` no login); RF-01 / CA-19 (aviso de senha vazada no cadastro, também no de organização); os textos revistos de RF-05 / CA-7 e RF-29 / CA-6; RNF-09 / CA-5 repetido nos campos de senha das telas desta fatia |
-| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-16 a RS-18, RS-22, RS-26, RS-27, RS-29 (com a trava da PL-13), RS-30, RS-32 a RS-34, RS-36 (com o executor de 2 threads e fila de 100) a RS-42; RS-46 (nos campos de senha desta fatia) e RS-47 |
-| Endpoints | 5, 6 (agora 200 com cookie novo), 7, 8, 9, 32, 33, 34 (200 com `RedefinicaoSenhaResponse`, desde o PR de senhas); a consulta de senha vazada do RS-47 ainda não tem forma decidida: o usuário adiou a escolha para o planejamento desta fatia (ver abaixo) |
+| RF | RF-25 (inclusive CA-7, confirmação antes de desativar), RF-05 (inclusive CA-7, "Confirmar nova senha" e a lista de regras da mesma fonte, sem dica em texto, e CA-8, corte das outras sessões), RF-27, RF-29 (inclusive CA-9, o e-mail levado do login, e CA-10, a tela "Criar nova senha"), RF-30 (inclusive CA-4, o link na página inicial), RF-26; RF-01 / CA-14 e a frase nova do aviso de privacidade (CA-6); RF-03 / CA-10; RF-04 / CA-6 (link "Esqueci minha senha" junto do bloqueio); RNF-08. **Do PR de senhas:** RF-05 / CA-9 (conjunto completo do cadastro em "Nova senha", com o nome e o e-mail da conta no medidor; "Senha atual" só com os avisos de caractere e de senha longa) e CA-10 (avisos de senha vazada e de senha igual à atual, sem bloquear); RF-27 / CA-8 (avisos de caractere e de senha longa na senha da exclusão); RF-29 / CA-10 (sem dica em texto), CA-11 (conjunto completo em "Criar nova senha", sem dados pessoais no medidor) e CA-12 (aviso de senha vazada e de senha igual à anterior, com a resposta `RedefinicaoSenhaResponse` e `state.aviso` no login); os textos revistos de RF-05 / CA-7 e RF-29 / CA-6; RNF-09 / CA-5 repetido nos campos de senha das telas desta fatia. O RF-01 / CA-19 saiu desta fatia: depois do teste do usuário, é do PR de senhas |
+| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-16 a RS-18, RS-22, RS-26, RS-27, RS-29 (com a trava da PL-13), RS-30, RS-32 a RS-34, RS-36 (com o executor de 2 threads e fila de 100) a RS-42; RS-46 (nos campos de senha desta fatia) e RS-47 (os testes de tela da consulta repetidos na troca e na redefinição; a senha igual à atual e à anterior) |
+| Endpoints | 5, 6 (agora 200 com cookie novo), 7, 8, 9, 32, 33, 34 (200 com `RedefinicaoSenhaResponse`, desde o PR de senhas); a `MeusDadosPage` e a `NovaSenhaPage` também chamam o 40, do PR de senhas |
 | Sequências | [`UC-06`](04-uml/sequencia/UC-06-editar-proprios-dados.md), [`UC-07`](04-uml/sequencia/UC-07-trocar-senha.md), [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-12`](04-uml/sequencia/UC-12-ver-indicadores.md), [`UC-31`](04-uml/sequencia/UC-31-listar-usuarios.md), [`UC-32`](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md), [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md), [`UC-36`](04-uml/sequencia/UC-36-pedir-redefinicao-de-senha.md), [`UC-37`](04-uml/sequencia/UC-37-redefinir-senha.md), [`UC-38`](04-uml/sequencia/UC-38-consultar-como-funciona.md); diagrama 1 do [trecho comum](04-uml/sequencia/transversal-cadeia-de-seguranca.md) (corte de sessões) |
-| Telas | `AdminUsuariosPage`, `MeusDadosPage` (troca e exclusão com as peças de `src/regraDaSenha.js` e o `RegrasDaSenha` em "Nova senha"), `IndicadoresPage`, `EsqueciSenhaPage`, `NovaSenhaPage` (com as mesmas peças e `state.aviso`), `ComoFuncionaPage`; o link "Esqueci minha senha" (também junto do bloqueio), o e-mail conferido, com o link "Ajuda", e `state.aviso` na `LoginPage`; o link "Como funciona" no `Footer` e na `HomePage`; `indicadorService`; `authService.pedirRedefinicao` e `redefinirSenha` |
+| Telas | `AdminUsuariosPage`, `MeusDadosPage` (troca e exclusão com as peças de `src/regraDaSenha.js`, o `RegrasDaSenha` com `dadosPessoais` da conta em "Nova senha", `confirmacao` e `sucesso` em "Confirmar nova senha" e a consulta de senha vazada), `IndicadoresPage`, `EsqueciSenhaPage`, `NovaSenhaPage` (com as mesmas peças, sem `dadosPessoais`, a consulta de senha vazada e `state.aviso`), `ComoFuncionaPage`; o link "Esqueci minha senha" (também junto do bloqueio), o e-mail conferido, com o link "Ajuda", e `state.aviso` na `LoginPage`; o link "Como funciona" no `Footer` e na `HomePage`; `indicadorService`; `authService.pedirRedefinicao` e `redefinirSenha` |
 | Banco | migração **V4** (`redefinicao_senha` e `usuario.senha_alterada_em`); consultas JPQL `marcarRemovidasPorOrganizacaoId`, `contarDisponiveisAbertasPorCategoria`, `contarDisponiveisAbertasPorPublicoPrioritario` e a remoção `consumir`; dados de demonstração pelo `DemoInicializador` |
 | Depende de | todas as anteriores; a dependência `spring-boot-starter-mail` e as variáveis de SMTP |
 
@@ -832,12 +869,10 @@ essenciais estão construídos.
 - **PR de senhas nesta fatia.** UC-07 e UC-08 conferem a senha atual com
   `SenhaValidaValidator.conferivel` antes do `matches` (RS-32); UC-37 compara a nova senha com o
   hash gravado só depois de gastar o link e responde com `RedefinicaoSenhaResponse` (RS-47, PS-8);
-  a troca mostra o aviso de senha igual à atual, calculado na tela. **Antes do código desta fatia,
-  o usuário decide onde roda a consulta de senha vazada** (RS-47; decisão adiada para cá na
-  aprovação do PR de senhas, 2026-12-02): pelo backend, com uma operação
-  pública nova que precisa entrar no RS-09, ou pelo navegador, com o aviso de privacidade (RS-31)
-  revisto. Decidida, o diagrama entra em UC-01 e vale para UC-02, UC-07 e UC-37, junto com a
-  matriz, e os testes do RS-47 ficam na camada que ele fixar.
+  a troca mostra o aviso de senha igual à atual, calculado na tela. A consulta de senha vazada foi
+  decidida pelo usuário no teste do PR de senhas (PS-9): pelo backend, com o endpoint 40, que
+  nasce no PR de senhas ([UC-01, diagrama 3](04-uml/sequencia/UC-01-cadastrar-cidadao.md#diagrama-3--consulta-de-senha-vazada-ao-sair-de-senha-teste-do-pr-de-senhas));
+  esta fatia só a chama de "Nova senha", na troca e na redefinição, e repete os testes de tela.
 - **UC-12** (indicadores, RF-26) é o último item das seis fatias. O outro requisito desejável, o
   RF-31, fica para depois delas.
 
@@ -930,7 +965,8 @@ este documento é corrigido antes de seguir.
 | UC-02 na fatia 2; UC-06, UC-07 e UC-08 na fatia 6; UC-33 na fatia 1; UC-34 na fatia 6 | seção [Backlog](#backlog-de-fatias-verticais) |
 | Planejamento das lacunas (2026-12-02): envio de e-mail atrás de `EmailSender`, com `spring-boot-starter-mail` e as variáveis de SMTP; corte de sessões na troca e na redefinição de senha; migrações V3 a V5; PR de senhas e PR 4 antes da fatia 2; RF-31 depois da fatia 6 | [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md), seções [Configuração](#configuração), [Banco de dados](#banco-de-dados) e [Backlog](#backlog-de-fatias-verticais) |
 | Correções do portão de qualidade (2026-12-02): `CONTATO_EMAIL` no build do frontend (`envDir` e `envPrefix`), com o passo do CI do RS-27; executor do RS-36 com 2 threads, fila de 100 e descarte; trava da PL-13; página no endereço das listas; página "Ajuda" no PR 4 | seção [Configuração](#configuração), [Rotas do frontend](#rotas-do-frontend) e [Backlog](#backlog-de-fatias-verticais); PL-12 e PL-13 de [`03-seguranca.md`](03-seguranca.md) |
-| PR de senhas (2026-12-02): política de senha revista (só `!` a `~`, letra maiúscula, letra minúscula, número e símbolo); BCrypt de custo 12; medidor `@zxcvbn-ts/*` só nas telas que definem senha, por `import()` dinâmico; aviso, e não bloqueio, de senha vazada ou repetida (fatia 6, com a forma da consulta adiada pelo usuário para o planejamento dela) | [ADR-013](decisoes/ADR-013-politica-de-senha.md) (revisto), [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md), [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md), [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); seção [PR de senhas](#pr-de-senhas-antes-do-pr-4) |
+| PR de senhas (2026-12-02): política de senha revista (só `!` a `~`, letra maiúscula, letra minúscula, número e símbolo); BCrypt de custo 12; medidor `@zxcvbn-ts/*` só nas telas que definem senha, por `import()` dinâmico; aviso, e não bloqueio, de senha vazada ou repetida | [ADR-013](decisoes/ADR-013-politica-de-senha.md) (revisto), [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md), [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md), [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); seção [PR de senhas](#pr-de-senhas-antes-do-pr-4) |
+| Teste do PR de senhas pelo usuário (2026-12-02): consulta de senha vazada pelo backend, no PR de senhas, com o endpoint 40 (13º par público), o `RestClient` do Spring, 2 segundos e a propriedade `tsugira.pwned-passwords.url`; medidor com quatro pacotes (entra `@zxcvbn-ts/language-en`), escala 0 a 2, 3 e 4, dados pessoais e motivo; colar bloqueado só na confirmação | [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md) e [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md) (revistos); PS-9 a PS-15 de [`03-seguranca.md`](03-seguranca.md); seções [Configuração](#configuração), [Endpoints](#endpoints) e [PR de senhas](#pr-de-senhas-antes-do-pr-4) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
 fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).

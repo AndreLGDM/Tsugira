@@ -33,8 +33,9 @@ data, na lista do `ADMIN`, com a observação de conta excluída
 ([UC-41](UC-41-decidir-denuncia.md), RF-31 / CA-14).
 
 PR de senhas (2026-12-02; a exclusão continua da fatia 6). O campo da senha atual só confere a
-senha existente: não tem lista de regras nem medidor, e mostra só o aviso de caractere, como o
-login (`aviso={avisoDeCaractere(senhaAtual)}`, RF-27 / CA-8). Enviando com o aviso na tela, ele
+senha existente: não tem lista de regras nem medidor, e mostra só o aviso imediato, como o
+login (`aviso={avisoDaSenha(senhaAtual)}`, RF-27 / CA-8): o de caractere e, desde o teste do PR de
+senhas, o de senha acima de 72 caracteres, sem cortar o texto. Enviando com o aviso na tela, ele
 vira erro do campo, a janela de confirmação não abre e a API não é chamada. Pela API, a senha atual
 com caractere fora do conjunto, como a de mais de 72 caracteres, é dada como incorreta sem chamar
 `PasswordEncoder.matches`: a conferência devolve falso quando
@@ -60,7 +61,7 @@ sequenceDiagram
     participant DB as MySQL
     participant TK as TokenService
     U->>P: escolhe Excluir minha conta e informa a senha atual
-    Note over P: a cada alteração no campo, avisoDeCaractere(senhaAtual) vai para a prop aviso do FormField (PR de senhas)
+    Note over P: a cada alteração no campo, avisoDaSenha(senhaAtual) vai para a prop aviso do FormField (PR de senhas)
     alt senha atual com caractere fora do conjunto (RS-02, RS-17, RF-27 / CA-8)
         P-->>U: o aviso de caractere como erro do campo, sem abrir a janela e sem chamar a API
     else senha atual só com caracteres aceitos
@@ -185,7 +186,7 @@ Na tela (`MeusDadosPage`, fatia 6), o que o PR de senhas acrescenta, sem mudar a
 
 | Regra | Como | Critério |
 |---|---|---|
-| Senha atual da exclusão | `FormField` com `type="password"` e `autocomplete="current-password"`, sem `RegrasDaSenha`; `aviso={avisoDeCaractere(senhaAtual)}`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora, sem apagar o caractere; enviando com o aviso, a mesma mensagem como erro do campo, a janela não abre e a API não é chamada. Tamanho e composição não são conferidos na tela | RF-27 / CA-8, RS-02, RS-17 |
+| Senha atual da exclusão | `FormField` com `type="password"` e `autocomplete="current-password"`, sem `RegrasDaSenha`; `aviso={avisoDaSenha(senhaAtual)}`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora, sem apagar o caractere; com 73 caracteres, "A senha pode ter até 72 caracteres." na hora, sem cortar (com 72, nada); enviando com um dos avisos, a mesma mensagem como erro do campo, a janela não abre e a API não é chamada. Tamanho mínimo e composição não são conferidos na tela | RF-27 / CA-8, RS-02, RS-17 |
 | Copiar e recortar | o `Input` do campo cancela copiar e recortar; colar continua permitido | RNF-09 / CA-5, RS-46 |
 
 O `ADMIN` é barrado com **403** pela configuração de segurança, antes de o controller ser

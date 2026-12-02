@@ -38,13 +38,22 @@ são os mesmos de antes.
 PR de senhas (2026-12-02). No login vale **só o conjunto de caracteres** da regra "Senha" (RS-02):
 tamanho mínimo e composição não são conferidos, e a senha antiga sem maiúscula ou sem símbolo
 continua entrando (RF-04 / CA-10). Na tela, a cada alteração em "Senha", a `LoginPage` passa
-`aviso={avisoDeCaractere(senha)}` ao `FormField`, com as mesmas mensagens do cadastro
+o aviso de caractere ao `FormField` (desde o teste do usuário, por `avisoDaSenha`, abaixo), com as mesmas mensagens do cadastro
 ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2); a página não tem a lista de regras nem o
 medidor, e não baixa os pacotes dele. Enviando com o aviso na tela, a API não é chamada e nenhuma
 tentativa é contada. Pela API, a senha com caractere fora do conjunto, como a de mais de 72
 caracteres, recebe o 401 genérico, conta como falha e nunca chega ao `AuthenticationManager`: a
 conferência devolve falso quando `SenhaValidaValidator.conferivel(senha)` é falso (RF-04 / CA-9,
 RS-03). Copiar e recortar ficam impedidos pelo `Input` (RS-46).
+
+Teste do PR de senhas (2026-12-02, decisão do usuário; PS-13). A senha acima de 72 caracteres
+também ganha aviso imediato no login, com o de caractere: a página passa a usar
+`aviso={avisoDaSenha(senha)}`, que devolve a mensagem de caractere ou, só com caracteres aceitos e
+mais de 72, "A senha pode ter até 72 caracteres.", sem cortar o texto. Com qualquer um dos dois
+avisos, o envio não chama a API e a pessoa não gasta tentativa com uma senha que nunca confere
+(RF-04 / CA-9, RS-04). Os avisos aparecem com ícone e cor de alerta, pelo `FormField`. Colar em
+"Senha" continua permitido: o campo do login não é de confirmação (RS-46). A chamada e as
+respostas da API não mudam.
 
 ```mermaid
 sequenceDiagram
@@ -64,13 +73,13 @@ sequenceDiagram
     Note over P: ao abrir, mostra o que veio no estado da navegação, a mensagem e o e-mail preenchido,<br/>ou "Sua sessão expirou. Entre de novo." quando o SessaoProvider marca sessaoExpirada<br/>(com temRascunho, "Sua sessão expirou. Entre de novo para continuar de onde parou.")
     loop a cada caractere digitado, colado ou apagado em "Senha" (PR de senhas)
         U->>P: digita, cola ou apaga
-        P->>P: avisoDeCaractere(senha)
-        P-->>U: o aviso de caractere junto ao campo, com aria-live="polite", ou nenhum, e o valor não muda
+        P->>P: avisoDaSenha(senha)
+        P-->>U: o aviso de caractere, ou "A senha pode ter até 72 caracteres." com mais de 72, junto ao campo, com ícone e cor de alerta e aria-live="polite", ou nenhum, e o valor não muda nem é cortado
     end
     U->>P: informa e-mail e senha e envia
-    alt e-mail ou senha em branco, ou senha com caractere fora do conjunto (RS-17, RF-04 / CA-9)
-        P-->>U: "Informe o e-mail.", "Informe a senha." ou o aviso de caractere como erro do campo, sem chamar a API e sem contar tentativa
-    else campos preenchidos e só com caracteres aceitos na senha
+    alt e-mail ou senha em branco, ou senha com caractere fora do conjunto ou com mais de 72 caracteres (RS-17, RF-04 / CA-9)
+        P-->>U: "Informe o e-mail.", "Informe a senha." ou o aviso de avisoDaSenha como erro do campo, sem chamar a API e sem contar tentativa
+    else campos preenchidos, senha só com caracteres aceitos e até 72 caracteres
     Note over P: botão "Entrar" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
     P->>A: post("/api/auth/login", credenciais)
     opt segundo acionamento antes da resposta (RNF-09 / CA-2)
@@ -157,7 +166,9 @@ sequenceDiagram
 ```
 
 O `else` da conferência na tela abre antes do envio e fecha no `end` final: tudo o que está entre
-os dois só acontece com os campos preenchidos e sem caractere fora do conjunto na senha.
+os dois só acontece com os campos preenchidos e a senha sem caractere fora do conjunto e com até
+72 caracteres. O ramo da API "senha com caractere fora do conjunto ou com mais de 72 caracteres"
+continua valendo para quem chama a API sem a tela.
 
 | Resposta | Quando | Critério |
 |---|---|---|
@@ -202,8 +213,8 @@ O que o PR de senhas acrescenta à tela, sem mudar a chamada:
 
 | Regra | Na `LoginPage` | Critério | Onde |
 |---|---|---|---|
-| Aviso de caractere | a cada alteração em "Senha", `aviso={avisoDeCaractere(senha)}`, de `src/regraDaSenha.js`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora, sem apagar o caractere, em região `aria-live="polite"`; as quatro mensagens e a regra de escolha são as do cadastro | RF-04 / CA-9, RS-02 | PR de senhas |
-| Envio com o aviso | a senha em branco continua com "Informe a senha."; com o aviso na tela, a mesma mensagem vira erro do campo, a API não é chamada e nenhuma tentativa é contada. A tela não confere tamanho nem composição: `abcdefg1` é enviada | RF-04 / CA-9, CA-10, RS-17, RS-04 | PR de senhas |
+| Aviso imediato | a cada alteração em "Senha", `aviso={avisoDaSenha(senha)}`, de `src/regraDaSenha.js`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora, sem apagar o caractere; com 73 caracteres aceitos, digitados ou colados, "A senha pode ter até 72 caracteres." na hora, sem cortar o texto (com 72, nenhum aviso); em região `aria-live="polite"`, com ícone e cor de alerta; as quatro mensagens de caractere e a regra de escolha são as do cadastro. Aviso de senha longa e ícone revistos no teste do PR de senhas | RF-04 / CA-9, RS-02 | PR de senhas |
+| Envio com o aviso | a senha em branco continua com "Informe a senha."; com um dos avisos na tela, a mesma mensagem vira erro do campo, a API não é chamada e nenhuma tentativa é contada. A tela não confere tamanho mínimo nem composição: `abcdefg1` é enviada | RF-04 / CA-9, CA-10, RS-17, RS-04 | PR de senhas |
 | Sem lista e sem medidor | a `LoginPage` não usa o `RegrasDaSenha`: não mostra a lista de regras nem o medidor, e abrir o login não baixa os pacotes do medidor | RF-04 / CA-9, RF-01 / CA-18 | PR de senhas |
 | Copiar e recortar | o `Input` de "Senha" cancela copiar e recortar, oculta ou à mostra; colar continua permitido | RNF-09 / CA-5, RS-46 | PR de senhas |
 

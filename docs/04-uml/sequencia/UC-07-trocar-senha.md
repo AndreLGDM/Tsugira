@@ -5,7 +5,7 @@
 | Ator | Cidadão, Organização, Admin |
 | Requisitos | RF-05 (CA-3, CA-4, CA-7 a CA-10), RF-06 (CA-8, o exemplo de "Meus dados"); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
 | Segurança | RS-01, RS-02, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-11, RS-17, RS-32, RS-33, RS-40, RS-46, RS-47 |
-| Endpoint | `PUT /api/usuarios/eu/senha` |
+| Endpoint | `PUT /api/usuarios/eu/senha`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3) |
 | Perfil | qualquer perfil autenticado |
 | Página | `MeusDadosPage` |
 
@@ -32,12 +32,20 @@ RS-02 (o `@SenhaValida` de `SenhaRequest.novaSenha`) e é gravada com BCrypt de 
 atual, como no login, só tem o conjunto de caracteres conferido: a conferência devolve falso, sem
 chamar `PasswordEncoder.matches`, quando `SenhaValidaValidator.conferivel(senhaAtual)` é falso
 (RS-32), e a resposta é a da senha atual errada (RF-05 / CA-9). Na tela, "Nova senha" tem as quatro
-peças do [UC-01](UC-01-cadastrar-cidadao.md) (diagrama 2): `DICA_DA_SENHA`, `RegrasDaSenha`, o
-aviso de caractere e a validação por `validarSenha`; "Senha atual" tem só o aviso de caractere,
-como o login; os três campos impedem copiar e recortar pelo `Input` (RS-46). A nova senha igual à
-senha atual informada mostra um aviso calculado na própria tela, sem bloquear a troca (RS-47,
-[ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)). O aviso de senha vazada fica com a
-decisão do UC-01, adiada pelo usuário para o planejamento da fatia 6.
+peças do [UC-01](UC-01-cadastrar-cidadao.md) (diagrama 2): `RegrasDaSenha`, o aviso imediato e a
+validação por `validarSenha`; "Senha atual" tem só o aviso imediato, como o login; os três campos
+impedem copiar e recortar pelo `Input` (RS-46). A nova senha igual à senha atual informada mostra
+um aviso calculado na própria tela, sem bloquear a troca (RS-47,
+[ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)).
+
+Teste do PR de senhas (2026-12-02, decisões do usuário; a troca continua da fatia 6). "Nova senha"
+não tem dica em texto (RF-05 / CA-7); os dois campos de senha usam `avisoDaSenha`, com o aviso
+imediato de senha longa (RF-05 / CA-9); o `RegrasDaSenha` recebe `dadosPessoais(nome, email)` com o
+nome e o e-mail da conta que a tela já tem pelo `SessaoProvider`, e mostra o motivo da força;
+"Confirmar nova senha" bloqueia colar (`confirmacao`) e mostra "As senhas são iguais." com
+`sucesso`. A consulta de senha vazada é a do UC-01 (diagrama 3, PS-9): ao sair de "Nova senha"
+com a senha dentro da regra, `authService.consultarVazamento({ senha: novaSenha })`, com as mesmas
+respostas, o mesmo descarte e o mesmo aviso; a troca não espera por ela (RF-05 / CA-10).
 
 ```mermaid
 sequenceDiagram
@@ -54,12 +62,15 @@ sequenceDiagram
     participant TK as TokenService
     loop a cada alteração em "Senha atual" ou "Nova senha" (PR de senhas)
         U->>P: digita, cola ou apaga
-        P->>P: avisoDeCaractere(senhaAtual) e avisoDeCaractere(novaSenha)
-        Note over P: "Nova senha" sem aviso de caractere e igual a "Senha atual": aviso "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." (RS-47)<br/>"Nova senha" também atualiza o RegrasDaSenha, e nada é enviado (RS-46)
+        P->>P: avisoDaSenha(senhaAtual) e avisoDaSenha(novaSenha)
+        Note over P: "Nova senha" sem o aviso de avisoDaSenha e igual a "Senha atual": aviso "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." (RS-47)<br/>"Nova senha" também atualiza o RegrasDaSenha, com dadosPessoais(nome, email) da conta, tira o aviso de senha vazada, e nada é enviado (RS-46)
+    end
+    opt sair de "Nova senha" com validarSenha(novaSenha) sem mensagem (RS-47)
+        P->>A: post("/api/auth/senha/vazamento", dados), com só a nova senha em dados
+        Note over P,A: as respostas, o descarte da resposta de senha antiga e o aviso são os do UC-01, diagrama 3
     end
     U->>P: informa a senha atual, a nova senha e a confirmação e salva
-    Note over P: senha atual em branco ou com caractere fora do conjunto, nova senha fora da regra (validarSenha),<br/>ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)<br/>a tela mostra a mensagem junto ao campo e não chama a API, e o aviso de senha igual à atual não impede o envio
-    Note over P: fatia 6: aqui entra a consulta de senha vazada do RS-47, desenhada no planejamento da fatia 6, como no UC-01
+    Note over P: senha atual em branco, com caractere fora do conjunto ou com mais de 72 caracteres (avisoDaSenha), nova senha fora da regra (validarSenha),<br/>ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)<br/>a tela mostra a mensagem junto ao campo e não chama a API<br/>o aviso de senha igual à atual e o de senha vazada não impedem o envio
     P->>A: put("/api/usuarios/eu/senha", dados)
     A->>SEG: PUT /api/usuarios/eu/senha
     alt sem sessão ou sessão inválida (RS-06, RS-09)
@@ -140,13 +151,13 @@ Na tela (`MeusDadosPage`, fatia 6):
 | Regra | Como | Critério |
 |---|---|---|
 | Campos | "Senha atual" (`autocomplete="current-password"`), "Nova senha" e "Confirmar nova senha" (`autocomplete="new-password"`), os três `Input` com `type="password"` | RF-05 / CA-7, RNF-09 / CA-1, RNF-10 / CA-9 |
-| Dica da nova senha | "Nova senha" recebe `dica={DICA_DA_SENHA}`, de `src/regraDaSenha.js`, a mesma constante do cadastro e da `NovaSenhaPage`: "Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo."; se a regra "Senha" mudar, muda igual nas três telas | RF-05 / CA-7, RF-01 / CA-9 |
-| Confirmar nova senha | com `Travessia#2027` e `Travessia#2028`, "As senhas ainda não são iguais.", com a conferência do UC-01 (`avisoDaConfirmacao`, ao sair do campo ou no mesmo tamanho da nova senha, anúncio `aria-live="polite"`); ao enviar, `conferirConfirmacao` vira erro do campo, a API não é chamada e a senha não muda. O valor não entra em `dados` | RF-05 / CA-7, RF-01 / CA-12 |
-| Nova senha | o conjunto completo do cadastro: o `RegrasDaSenha` (lista desde o início e medidor, com o `import()` dos pacotes só quando "Meus dados" abre o formulário de troca), `aviso={avisoDeCaractere(novaSenha)}` sem apagar o caractere, e, ao enviar, `validarSenha(novaSenha)`: com `Travessia2027`, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto ao campo, sem chamar a API | RF-05 / CA-9, RF-01 / CA-15, CA-16, CA-18, RS-02, RS-46 |
-| Senha atual | sem lista e sem medidor; só `aviso={avisoDeCaractere(senhaAtual)}`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora; ao enviar com o aviso, a mesma mensagem como erro do campo, sem chamar a API. Tamanho e composição não são conferidos na tela | RF-05 / CA-9, RS-02, RS-17 |
-| Senha igual à atual | sem aviso de caractere em "Nova senha" e com ela igual a "Senha atual", a tela mostra "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." pela prop `aviso` do `FormField` "Nova senha"; o envio não é impedido e a troca segue (200). A comparação é da tela e não chama a API | RF-05 / CA-10, RS-47, ADR-033 |
-| Copiar e recortar | os três campos de senha cancelam copiar e recortar pelo `Input`; colar continua permitido | RNF-09 / CA-5, RS-46 |
-| Senha vazada | no envio, o aviso de RF-01 / CA-19 junto a "Nova senha", sem bloquear a troca (200); sem resposta do serviço, sem aviso. Onde roda a consulta é decidido no planejamento da fatia 6 (UC-01) | RF-05 / CA-10, RS-47 |
+| Sem dica na nova senha | "Nova senha" não recebe `dica`: a lista de regras do `RegrasDaSenha`, a mesma do cadastro e da `NovaSenhaPage`, faz esse papel; se a regra "Senha" mudar, muda igual nas três telas (revisto no teste do PR de senhas) | RF-05 / CA-7, RF-01 / CA-9 |
+| Confirmar nova senha | com `Travessia#2027` e `Travessia#2028`, "As senhas ainda não são iguais.", com a conferência do UC-01 (`avisoDaConfirmacao`, ao sair do campo ou no mesmo tamanho da nova senha, anúncio `aria-live="polite"`); iguais, "As senhas são iguais." com `sucesso`; ao enviar, `conferirConfirmacao` vira erro do campo, a API não é chamada e a senha não muda. O valor não entra em `dados` | RF-05 / CA-7, RF-01 / CA-12 |
+| Nova senha | o conjunto completo do cadastro: o `RegrasDaSenha` (lista desde o início, barra, texto de força e motivo, com o `import()` dos pacotes só quando "Meus dados" abre o formulário de troca), com `dadosPessoais(nome, email)` da conta em memória no `SessaoProvider` (com "Maria Souza" e `maria@exemplo.com`, o medidor recebe `Maria Souza`, `Maria`, `Souza`, `maria@exemplo.com` e `maria`), `aviso={avisoDaSenha(novaSenha)}` sem apagar nem cortar, e, ao enviar, `validarSenha(novaSenha)`: com `Travessia2027`, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto ao campo, sem chamar a API | RF-05 / CA-9, RF-01 / CA-9, CA-15, CA-16, CA-18, CA-20, RS-02, RS-46 |
+| Senha atual | sem lista e sem medidor; só `aviso={avisoDaSenha(senhaAtual)}`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora; com 73 caracteres, "A senha pode ter até 72 caracteres." na hora, sem cortar (com 72, nada); ao enviar com um dos avisos, a mesma mensagem como erro do campo, sem chamar a API. Tamanho mínimo e composição não são conferidos na tela | RF-05 / CA-9, RS-02, RS-17 |
+| Senha igual à atual | sem o aviso de `avisoDaSenha` em "Nova senha" e com ela igual a "Senha atual", a tela mostra "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." pela prop `aviso` do `FormField` "Nova senha"; o envio não é impedido e a troca segue (200). A comparação é da tela e não chama a API | RF-05 / CA-10, RS-47, ADR-033 |
+| Copiar, recortar e colar | os três campos de senha cancelam copiar e recortar pelo `Input`; colar continua permitido em "Senha atual" e "Nova senha" e é bloqueado em "Confirmar nova senha" (`confirmacao`), com "Digite a senha de novo para confirmar." | RNF-09 / CA-5, RS-46 |
+| Senha vazada | ao sair de "Nova senha" com `validarSenha(novaSenha)` sem mensagem, `authService.consultarVazamento({ senha: novaSenha })`, como no UC-01 (diagrama 3); com `vazada` verdadeiro para a senha que ainda está no campo, "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." abaixo do medidor, sem bloquear a troca (200); erro da consulta ou serviço fora do ar, nenhum aviso e a troca segue (200) | RF-05 / CA-10, RS-47 |
 | Sucesso | "Senha alterada.", com o foco na mensagem; o usuário em memória no `SessaoProvider` não muda, e as próximas chamadas já levam o cookie novo | RF-05 / CA-8, RS-40, RNF-10 / CA-4 |
 | Outra sessão da mesma conta | no outro navegador, a próxima chamada protegida responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-05 / CA-8, RF-06 / CA-7 |
 | Sessão vencida com o formulário preenchido | o 401 da troca (ou da edição do nome, UC-06) não abre "Sair sem salvar?"; a página guarda o rascunho com `guardarRascunho`, **sem nenhum campo de senha**; depois de entrar de novo com a mesma conta, "Meus dados" volta com o nome preenchido, as senhas vazias, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo." ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-8, RS-07 |

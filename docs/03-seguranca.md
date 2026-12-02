@@ -2646,7 +2646,7 @@ exige, no mínimo:
   com a senha do ambiente (RS-29).
 
 **Planejamento e diagramas das lacunas (2026-12-02): o que falta.** Os diagramas de F11 e F12, o
-modelo, a cadeia de segurança, a lista pública do RS-09 (12 pares, com as sugestões de cidade), a
+modelo, a cadeia de segurança, a lista pública do RS-09 (13 pares, com as sugestões de cidade e a consulta de senha vazada), a
 dependência `spring-boot-starter-mail`, as variáveis de SMTP e as migrações já estão nos
 diagramas, em `05-arquitetura.md` e em `06-rastreabilidade.md`, e o `01-visao.md` já traz a
 recuperação de senha no escopo. Fica para a construção:
@@ -2718,7 +2718,7 @@ edita.
 - `02-requisitos.md` (editado em paralelo pela análise de requisitos): RF-01 / CA-9, CA-12, CA-18
   e CA-19, RF-04 / CA-9 e RNF-09 / CA-5 já seguem estas decisões. Falta alinhar a "Senha atual" de
   RF-05 / CA-9, que diz "como o login" e mostra só o aviso de caractere, ao login, que agora
-  mostra também o de senha longa (pergunta em aberto na seção 8, PS-15).
+  mostra também o de senha longa (PS-15, decidido).
 - Diagramas: UC-01 ganha a consulta ao sair de "Senha" (tela → `apiClient` →
   `POST /api/auth/senha/vazamento` → `AuthController.consultarVazamento` →
   `VazamentoSenhaService` → serviço externo), com os ramos de senha fora da regra (400, sem
@@ -2742,7 +2742,7 @@ foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento da
 decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02), com
 PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
 correções do portão de qualidade. Os pontos PS-1 a PS-8, do PR de senhas, e PS-9 a PS-15, do
-teste desse PR, também estão no fim da seção. Fica em aberto só a PS-15, que não muda nada neste
+teste desse PR, também estão no fim da seção. A PS-15 foi decidida (aviso de senha longa também na "Senha atual" e na exclusão), e nada fica em aberto neste
 PR.
 
 **PA-1 — Onde o token fica no navegador.**
@@ -2929,4 +2929,4 @@ Pontos que a decisão não dizia:
 | PS-12 | O bloqueio de colar alcança "Confirmar nova senha" | Sim: é o mesmo campo de confirmação, na troca e na redefinição | Decisão técnica deste documento, alinhada com RNF-09 / CA-5 | RS-46 |
 | PS-13 | Aviso imediato de senha longa no login | Sim, com o de caractere: a API não é chamada, e a pessoa não gasta tentativa (RS-04) com uma senha que nunca confere | Da análise de requisitos (RF-04 / CA-9) | RS-02 |
 | PS-14 | Como obter as palavras do português sem acento | Derivadas no navegador, do próprio dicionário pt-br, quando ele carrega: sem pacote nem arquivo novo, e sempre na versão do pacote | Decisão técnica deste documento | ADR-032 |
-| PS-15 | Aviso de senha longa na "Senha atual" da troca e na senha da exclusão da conta | Em aberto: RF-05 / CA-9 mostra ali só o aviso de caractere. Recomendação: mostrar também o de senha longa, como no login, pelo mesmo motivo da PS-13 | Em aberto, para a fatia que constrói essas telas | RS-02 |
+| PS-15 | Aviso de senha longa na "Senha atual" da troca e na senha da exclusão da conta | Decidido: mostrar também o de senha longa, como no login (RF-05 / CA-9, RF-27 / CA-8) | Decidida pela regra de autonomia em 2026-12-02 (segue o padrão aprovado do login); construída na fatia 6 | RS-02 |
