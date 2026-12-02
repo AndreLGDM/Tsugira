@@ -7,15 +7,15 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR que tira do repositório os arquivos de apoio ao desenvolvimento e as
-  menções a eles na documentação (branch `chore/ferramentas-ia-fora-do-repo`). O planejamento das
-  lacunas (RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz com
-  238 critérios) foi mesclado (#19). Sequência seguinte, cada PR com o portão de qualidade
-  verde e aviso ao usuário ao abrir: PR de senhas; PR 4, base de usabilidade (ver "Próximo passo
-  exato"); só então a fatia 2.
+- **Em andamento:** PR de senhas (branch `feat/senhas`). Já mesclados: o planejamento das
+  lacunas (#19: RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz
+  com 238 critérios) e o PR que tira do repositório os arquivos de apoio ao desenvolvimento
+  (#20). Sequência seguinte, cada PR com o portão de qualidade verde e aviso ao usuário ao
+  abrir: PR 4, base de usabilidade (ver "Próximo passo exato"); só então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
-- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), Dependabot (#2 a #5)
-  e infraestrutura (#9 a #11).
+- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), planejamento das
+  lacunas (#19), arquivos de apoio fora do repositório (#20), Dependabot (#2 a #5) e
+  infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
 
@@ -67,9 +67,9 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. PR do logo mesclado (#18).
-2. **PR de planejamento das lacunas** (branch `docs/planejamento-lacunas`; requisitos, RS, ADR,
-   diagramas e matriz antes de qualquer código). Decisões do usuário em 2026-12-02:
+1. Mesclados: logo (#18), planejamento das lacunas (#19) e arquivos de apoio fora do
+   repositório (#20).
+2. Decisões do usuário de 2026-12-02 que orientam os próximos PRs:
    - Esqueci minha senha: fluxo completo na fatia 6. E-mail atrás de uma interface: no perfil dev
      o link sai no console do backend; nos outros, SMTP do `.env`. Token de uso único e curto,
      mesma resposta para e-mail existente ou não, limite de tentativas. Reabrir o RR-9; RF, RS,
@@ -96,10 +96,8 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
      cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
      Fatia 6: página "Como funciona".
-3. **PR das ferramentas fora do repositório** (esta branch): `.gitignore` e `git rm --cached` dos
-   arquivos de apoio (sem reescrever histórico); README com a seção "Processo de
-   desenvolvimento"; documentação sem referência a eles.
-4. **PR de senhas:** BCrypt custo 12 (ADR-013, RS-01; senhas antigas continuam valendo);
+3. **PR de senhas** (esta branch, `feat/senhas`): BCrypt custo 12 (ADR-013, RS-01; senhas
+   antigas continuam valendo);
    cadastro com "confirmar senha" obrigatório (RF-01), conferência em tempo real, medidor de força
    com `zxcvbn-ts` + dicionário pt-br carregado só no cadastro (ADR da dependência); impedir
    copiar e recortar das senhas (inclusive com o olho aberto), colar permitido em todos os campos
@@ -123,12 +121,12 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
    completa. Confirmar senha: "As senhas são iguais" / "As senhas ainda não são iguais" em tempo
    real. Atualizar RS-02, ADR-013 e dica; testes antes. Senhas antigas com acento ou espaço
    deixam de entrar (hoje só contas de teste; registrar no ADR).
-5. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
+4. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
    pelo usuário, sempre passando antes pelo diagrama: (a) o login e `GET /api/usuarios/eu`
    devolvem o mesmo formato de usuário, ou o `entrar` do frontend chama `buscarEu`; (b) o nome é
    aparado antes de validar e de gravar, no service e no frontend, com o critério do RF-01
    atualizado e um teste.
-6. Depois, a fatia 2.
+5. Depois, a fatia 2.
 
 ## Bloqueios
 
