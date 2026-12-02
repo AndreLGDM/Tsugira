@@ -36,11 +36,11 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.util.WebUtils;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import br.com.ponte.service.TokenService;
 import br.com.ponte.service.UsuarioDetailsService;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -103,7 +103,7 @@ public class SecurityConfig {
 
         // 401 de sessão inválida apaga o cookie (RS-07); sem cookie, não há o que apagar
         AuthenticationEntryPoint naoAutenticado = (request, response, erro) -> {
-            if (temCookieDeSessao(request)) {
+            if (WebUtils.getCookie(request, TokenService.COOKIE_DE_SESSAO) != null) {
                 response.addHeader(HttpHeaders.SET_COOKIE, tokenService.cookieDeEncerramento().toString());
             }
             escrever(response, HttpStatus.UNAUTHORIZED, "Não autenticado", "Entre para continuar.");
@@ -140,17 +140,6 @@ public class SecurityConfig {
                 // acha um token, e o token da sessão é um cookie. O filtro entra à mão, com a proteção intacta (RS-08).
                 .addFilter(filtroDoToken);
         return http.build();
-    }
-
-    private static boolean temCookieDeSessao(HttpServletRequest request) {
-        if (request.getCookies() != null) {
-            for (Cookie cookie : request.getCookies()) {
-                if (TokenService.COOKIE_DE_SESSAO.equals(cookie.getName())) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     // RS-23: problem+json sem rastro; só textos fixos entram no corpo
