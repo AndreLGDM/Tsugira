@@ -1,0 +1,171 @@
+package br.com.ponte;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import com.jayway.jsonpath.JsonPath;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Base dos testes que exercitam a aplicação inteira pelo MockMvc, com a cadeia de segurança
+ * ativa e o schema ponte_test (06-rastreabilidade.md, "Como ler").
+ */
+@ExtendWith(VerificacaoDoBancoDeTeste.class)
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(ConfiguracaoDeTeste.class)
+public abstract class TesteDeIntegracao {
+
+    public static final String ORIGEM_DO_FRONTEND = "http://localhost:5173";
+    public static final String COOKIE_DE_SESSAO = "ponte_sessao";
+    /** RS-27: chave gerada a cada execução; nenhuma chave fixa no repositório. */
+    public static final String CHAVE_JWT = textoAleatorio(48);
+
+    protected static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired
+    protected MockMvc mvc;
+
+    @Autowired
+    protected JdbcTemplate jdbc;
+
+    @Autowired
+    protected RelogioAjustavel relogio;
+
+    @DynamicPropertySource
+    static void ambienteDeTeste(DynamicPropertyRegistry registro) {
+        registro.add("JWT_SECRET", () -> CHAVE_JWT);
+        registro.add("FRONTEND_ORIGEM", () -> ORIGEM_DO_FRONTEND);
+        // o .env pode ter outro ADMIN; nos testes ele é sempre este, apagado antes de cada teste
+        registro.add("ADMIN_EMAIL", () -> "admin.base@exemplo.com");
+        registro.add("ADMIN_SENHA", () -> "adm1n" + textoAleatorio(12));
+        registro.add("DEMO_ATIVA", () -> "false");
+    }
+
+    @BeforeEach
+    void partirDeBancoLimpo() {
+        jdbc.update("DELETE FROM inscricao");
+        jdbc.update("DELETE FROM oportunidade");
+        jdbc.update("DELETE FROM decisao_organizacao");
+        jdbc.update("DELETE FROM organizacao");
+        jdbc.update("DELETE FROM usuario");
+        // janelas e bloqueios do RS-04 de testes anteriores ficam vencidos
+        relogio.avancar(Duration.ofHours(1));
+    }
+
+    /** Par cookie XSRF-TOKEN e cabeçalho X-XSRF-TOKEN, como o apiClient envia (RS-08). */
+    protected static RequestPostProcessor comTokenCsrf() {
+        return requisicao -> {
+            String token = UUID.randomUUID().toString();
+            List<Cookie> cookies = new ArrayList<>();
+            if (requisicao.getCookies() != null) {
+                cookies.addAll(Arrays.asList(requisicao.getCookies()));
+            }
+            cookies.add(new Cookie("XSRF-TOKEN", token));
+            requisicao.setCookies(cookies.toArray(Cookie[]::new));
+            requisicao.addHeader("X-XSRF-TOKEN", token);
+            return requisicao;
+        };
+    }
+
+    protected static Map<String, Object> corpoDeCadastro(String nome, String email, String senha, String dataNascimento) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("nome", nome);
+        corpo.put("email", email);
+        corpo.put("senha", senha);
+        corpo.put("dataNascimento", dataNascimento);
+        corpo.put("aceitePrivacidade", true);
+        return corpo;
+    }
+
+    protected static String json(Object corpo) {
+        return JSON.writeValueAsString(corpo);
+    }
+
+    protected MvcResult postarCadastro(Map<String, Object> corpo) throws Exception {
+        return mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(corpo))).andReturn();
+    }
+
+    /** Cadastra um cidadão pela API e devolve o id. */
+    protected long cadastrar(String nome, String email, String senha) throws Exception {
+        MvcResult resultado = mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro(nome, email, senha, "1990-05-10"))))
+                .andExpect(status().isCreated()).andReturn();
+        return ((Number) JsonPath.read(resultado.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    protected MvcResult postarLogin(String email, String senha) throws Exception {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("email", email);
+        corpo.put("senha", senha);
+        return mvc.perform(post("/api/auth/login").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(corpo))).andReturn();
+    }
+
+    /** Entra pela API e devolve o cookie de sessão. */
+    protected Cookie entrar(String email, String senha) throws Exception {
+        MvcResult resultado = postarLogin(email, senha);
+        if (resultado.getResponse().getStatus() != 200) {
+            throw new AssertionError("o login deveria responder 200, respondeu " + resultado.getResponse().getStatus());
+        }
+        String valor = valorDoCookie(setCookie(resultado, COOKIE_DE_SESSAO));
+        return new Cookie(COOKIE_DE_SESSAO, valor);
+    }
+
+    /** O cabeçalho Set-Cookie do cookie com esse nome, ou null. */
+    protected static String setCookie(MvcResult resultado, String nome) {
+        return resultado.getResponse().getHeaders(HttpHeaders.SET_COOKIE).stream()
+                .filter(cabecalho -> cabecalho.startsWith(nome + "="))
+                .findFirst().orElse(null);
+    }
+
+    protected static String valorDoCookie(String setCookie) {
+        String par = setCookie.split(";", 2)[0];
+        return par.substring(par.indexOf('=') + 1);
+    }
+
+    protected long contarUsuarios() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM usuario", Long.class);
+    }
+
+    public static String textoAleatorio(int bytes) {
+        byte[] aleatorio = new byte[bytes];
+        new SecureRandom().nextBytes(aleatorio);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(aleatorio);
+    }
+
+    protected static byte[] chaveJwtEmBytes() {
+        return CHAVE_JWT.getBytes(StandardCharsets.UTF_8);
+    }
+}
