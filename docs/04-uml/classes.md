@@ -1135,8 +1135,9 @@ resposta e o comportamento com `@Transactional` no método assíncrono); as prop
 
 O service da consulta do [RS-47](../03-seguranca.md#rs-47) (PS-9). Não tem repository: não lê nem
 grava o banco. Fala com o serviço Pwned Passwords pelo `RestClient` do próprio Spring, sem
-biblioteca nova, montado no construtor a partir do `RestClient.Builder` do Spring Boot, sem bean
-novo: endereço base da propriedade `tsugira.pwned-passwords.url` (no `application.properties`,
+biblioteca nova, montado no construtor a partir de `ObjectProvider<RestClient.Builder>` com
+`getIfAvailable(RestClient::builder)` (o Boot 4.2 do projeto não cria esse bean; vale o do Spring
+Framework), sem bean nem dependência novos: endereço base da propriedade `tsugira.pwned-passwords.url` (no `application.properties`,
 `https://api.pwnedpasswords.com`; nos testes, um servidor local) e fábrica de requisições com 2
 segundos para conectar e 2 segundos para ler.
 
@@ -1152,10 +1153,10 @@ classDiagram
 |---|---|
 | `VazamentoSenhaService.consultarVazamento` | recebe a senha já validada pelo `@SenhaValida` (só `!` a `~`, então um byte por caractere). Calcula o SHA-1 dos bytes da senha com o `MessageDigest` da plataforma, em hexadecimal maiúsculo (40 caracteres); envia `GET {base}/range/{prefixo}`, com os 5 primeiros caracteres no caminho e o cabeçalho `Add-Padding: true`, por HTTPS com a verificação de certificado padrão; compara os 35 caracteres restantes com as linhas da resposta, no formato `SUFIXO:CONTAGEM`. Devolve `VazamentoSenhaResponse(true)` só se o sufixo está numa linha de contagem maior que 0 (linha de contagem 0 é preenchimento). Devolve `VazamentoSenhaResponse(false)` quando o sufixo não está, e também sem resposta em 2 segundos, com erro de rede, status diferente de 200 ou alguma linha fora do formato (35 caracteres hexadecimais, dois-pontos e um número): nenhuma exceção sai do método por causa do serviço externo. Na falha, o log recebe só uma frase fixa com o status HTTP ou o nome simples da classe da exceção, nunca a mensagem nem o rastro, que trazem o endereço com o prefixo; a senha, o hash, o prefixo e o corpo da resposta nunca vão para o log (RS-33). O endereço nunca vem da requisição, e o caminho leva só o prefixo calculado aqui. Não tem limite de uso próprio (PS-11, RR-20) | 
 
-Conferir na documentação oficial da biblioteca antes do código: como definir os tempos de conexão
-e de leitura do `RestClient` no Spring Framework 7.1 e no Spring Boot 4.2 (a fábrica de
-requisições, ou as propriedades do cliente HTTP do Boot), e se o `RestClient.Builder` do Boot já
-vem pronto para ser injetado. O registro do cliente HTTP do Spring fica no nível padrão, sem
+Conferido antes do código: os tempos saem de `SimpleClientHttpRequestFactory`
+(`setConnectTimeout` e `setReadTimeout` com `Duration`), passada a `requestFactory(...)`; o
+`RestClient.Builder` do Boot não vem pronto sem o módulo `spring-boot-restclient`, que o projeto
+não usa. O registro do cliente HTTP do Spring fica no nível padrão, sem
 `DEBUG`, em todos os perfis (RS-47).
 
 ## Repositories
