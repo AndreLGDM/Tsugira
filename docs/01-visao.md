@@ -94,7 +94,7 @@ exige 18 anos ou mais (RF-02) e nenhuma oportunidade é voltada a menores.
 | Administração | Equipe responsável pela plataforma | Verifica organizações, mantém as categorias e remove o que foge às regras | `ADMIN` |
 
 Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades, os
-indicadores e a página "Sobre o nome".
+indicadores e as páginas "Sobre o nome" e "Como funciona".
 
 ## Impacto esperado
 
@@ -127,7 +127,9 @@ funcionando com dados de demonstração e a página de indicadores.
 **Fora da primeira entrega**
 
 - Mapa geográfico, geolocalização e busca por distância.
-- Notificações por e-mail, SMS ou aplicativo de mensagens; recuperação de senha por e-mail.
+- Notificações por e-mail, SMS ou aplicativo de mensagens. O único e-mail que o sistema envia é o
+  link para criar uma nova senha, que a pessoa pede em "Esqueci minha senha"
+  ([RF-29](02-requisitos.md#rf-29)).
 - Login por telefone ou por rede social.
 - Envio de arquivos (imagens, comprovantes, documentos).
 - Aprovação prévia de cada oportunidade: a moderação é feita depois da publicação (RF-18).

@@ -12,7 +12,7 @@
   (a) PR de planejamento das lacunas (só documentos); (b) PR das ferramentas de IA fora do
   repositório; (c) PR de senhas; (d) PR 4, base de usabilidade. Só então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
-- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #17), Dependabot (#2 a #5)
+- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), Dependabot (#2 a #5)
   e infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
@@ -69,7 +69,7 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. O usuário aprova e faz o merge do PR do logo.
+1. PR do logo mesclado (#18).
 2. **PR de planejamento das lacunas** (branch `docs/planejamento-lacunas`; requisitos, RS, ADR,
    diagramas e matriz antes de qualquer código). Decisões do usuário em 2026-12-02:
    - Esqueci minha senha: fluxo completo na fatia 6. E-mail atrás de uma interface: no perfil dev
@@ -88,7 +88,10 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      volta; foco após erro e sucesso; cabeçalho sem sumir enquanto a sessão carrega; datas
      dd/mm/aaaa; textos de tela de todos os valores fixos; "Cancelar" e aviso de alterações não
      salvas; data de nascimento em dia, mês e ano com teclado numérico (o calendário nativo some;
-     se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Regras novas na
+     se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Três ajustes
+     pedidos (sugestões do ux-reviewer no PR 18): mais respiro entre o fio e o "I" da marca no
+     cabeçalho; mensagem de senha longa "A senha pode ter até 72 caracteres (um pouco menos se
+     tiver acentos)."; todas as dicas de campo terminam com ponto final. Regras novas na
      skill `react-components`: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
      campo com `autocomplete` e `inputmode` corretos.
    - Fatia 2: link para o cadastro de organização; aviso de organização pendente antes de
@@ -110,6 +113,21 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
    k-anonimato no cadastro e na troca; sem resposta, segue sem aviso; aviso de senha igual à
    anterior; ADR de avisar em vez de bloquear; RS novo; o diagrama decide se sai do back ou do
    front.)
+   Regra de caracteres da senha (decisão do usuário): só ASCII imprimível sem espaço (letras sem
+   acento, números e os símbolos da lista OWASP, incluindo `_` e `-`), validada no front e no back
+   no cadastro, no login e na troca. Prevenção de erros: abaixo do campo, desde o início, a lista
+   "Pelo menos 8 caracteres", "Letras, números e símbolos", "Sem espaços ou acentos", cada item marcado em
+   tempo real (ícone + texto); aviso imediato ao digitar ou colar: "A senha não pode ter
+   espaços." / "A senha não pode ter acentos." (ç conta como acento) / "A senha não pode ter
+   espaços nem acentos." / "Use só letras sem acento, números e símbolos do teclado." (outros);
+   o caractere não é apagado sozinho. Símbolo obrigatório no cadastro e na troca (decisão do usuário, contra a recomendação
+   OWASP/NIST de não exigir composição; registrar no ADR-013); faltando: "A senha deve ter pelo
+   menos uma letra, um número e um símbolo."; no login a composição não é exigida (senhas antigas
+   continuam entrando). Senha longa só como erro: "A senha pode ter até 72
+   caracteres." Login: sem a lista, só o aviso imediato, sem contar tentativa. Troca: lista
+   completa. Confirmar senha: "As senhas são iguais" / "As senhas ainda não são iguais" em tempo
+   real. Atualizar RS-02, ADR-013 e dica; testes antes. Senhas antigas com acento ou espaço
+   deixam de entrar (hoje só contas de teste; registrar no ADR).
 5. Depois, PR 4 e `/feature 2`.
 
 ## Bloqueios

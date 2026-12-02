@@ -18,11 +18,14 @@ os diagramas UML (Fase 3) e a arquitetura (Fase 4).
   São citados como `RF-19 / CA-2` (ou `RNF-09 / CA-1`). Texto entre aspas é a mensagem exata esperada na tela.
 - **Data atual.** Nos critérios que dependem de data, a data atual é **2026-12-01**; os testes
   fixam o relógio nesse dia.
-- **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 204 remoção, 400 validação, 401 sem
-  autenticação, 403 sem permissão ou não é dono do registro, 404 não existe, 409 conflito, 429
-  excesso de tentativas de senha (RF-04 / CA-6).
+- **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 202 pedido aceito (RF-29 / CA-2), 204
+  remoção, 400 validação, 401 sem autenticação, 403 sem permissão ou não é dono do registro, 404
+  não existe, 409 conflito, 429 excesso de tentativas (RF-04 / CA-6 e RF-29 / CA-7).
+- **Fatia ou PR.** Critério acrescentado ou alterado depois da Fase 4 traz entre parênteses onde é
+  construído: "PR de senhas", "PR 4" (base de usabilidade, antes da fatia 2) ou "fatia N" (backlog
+  em [`05-arquitetura.md`](05-arquitetura.md)). Sem a marca, vale a fatia do requisito no backlog.
 - **O que não está aqui.** Requisitos de segurança numerados (`RS-xx`) e modelo de ameaças são da
-  Fase 2; casos de uso e diagramas, da Fase 3; endpoints, tabelas e paginação, da Fase 4.
+  Fase 2; casos de uso e diagramas, da Fase 3; endpoints e tabelas, da Fase 4.
 
 ## Perfis
 
@@ -46,7 +49,7 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
 | `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição | pertence a um `Usuario`; tem várias `Oportunidade` |
 | `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
-| `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80), `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link") | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
+| `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80), `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200; ver regra "Local"), `inicio` (data e horário de início) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
 | `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
 
 | Lista de valores | Valores |
@@ -57,6 +60,7 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | Modalidade | `PRESENCIAL`, `ONLINE`, `HIBRIDA` |
 | Público prioritário | `GERAL`, `MULHERES`, `PESSOAS_50_MAIS`, `MIGRANTES`, `DESEMPREGADOS`, `BAIXA_RENDA`, `MORADORES_DE_PERIFERIA` (lista fixa; ver P-1) |
 | UF | as 27 siglas das unidades da federação |
+| Motivo da `Denuncia` (RF-31, desejável) | `PEDE_PAGAMENTO`, `PARECE_GOLPE`, `INFORMACAO_FALSA`, `OUTRO` |
 
 Regras que valem em vários requisitos:
 
@@ -71,6 +75,10 @@ Regras que valem em vários requisitos:
   sem espaços nas pontas e em minúsculas. O login não valida o formato do e-mail
   ([RS-16](03-seguranca.md#rs-16)).
 - **Cidade.** De 2 a 80 caracteres, no cadastro e no filtro da busca ([RS-16](03-seguranca.md#rs-16)).
+- **Local.** É o endereço onde a oportunidade acontece, informado pela organização; nunca é
+  endereço de uma pessoa (RNF-04). É obrigatório nas modalidades `PRESENCIAL` e `HIBRIDA`. Na
+  modalidade `ONLINE` não é pedido, e a tela mostra "Online" no lugar do endereço (RF-11 / CA-7;
+  ver P-14).
 - **Oportunidade disponível.** É a que aparece para o público: pertence a uma `Organizacao` com
   status `APROVADA` e não foi removida. Uma oportunidade disponível está **aberta** enquanto o
   `prazo` for igual ou posterior à data atual; depois disso está **encerrada**.
@@ -124,18 +132,22 @@ atendem ao edital.
 | [RF-26](#rf-26) | Indicadores públicos | Visitante e todos os perfis | Desejável |
 | [RF-27](#rf-27) | Excluir a própria conta | `CIDADAO`, `ORGANIZACAO` | Importante |
 | [RF-28](#rf-28) | Identidade do Tsugira e página "Sobre o nome" | Visitante e todos os perfis | Importante |
+| [RF-29](#rf-29) | Esqueci minha senha | Pessoa com conta, sem login | Importante |
+| [RF-30](#rf-30) | Página "Como funciona" | Visitante e todos os perfis | Importante |
+| [RF-31](#rf-31) | Denunciar oportunidade | `CIDADAO`, `ADMIN` | Desejável |
 
 ### Prioridades
 
-A Fase 5 constrói primeiro os requisitos essenciais, depois os importantes e por último o
-desejável, para que o que o edital exige esteja pronto e testado antes do resto.
+A Fase 5 constrói primeiro os requisitos essenciais, depois os importantes e por último os
+desejáveis, para que o que o edital exige esteja pronto e testado antes do resto. RF-31 só entra
+depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 127 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27, RF-28 | 7 | 35 |
-| Desejável | RF-26 | 1 | 2 |
-| **Total** | | **28** | **164** |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 145 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 48 |
+| Desejável | RF-26, RF-31 | 2 | 8 |
+| **Total** | | **31** | **201** |
 
 ### Conta e acesso
 
@@ -174,16 +186,36 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
 - **CA-7:** dadas, uma de cada vez, as senhas `12345678` (sem letra), `abcdefgh` (sem número) e
   uma de 73 caracteres sem acento, quando o cadastro é enviado, então a API responde 400 indicando
   o campo `senha`, com "A senha deve ter pelo menos uma letra e um número." nos dois primeiros
-  casos e "A senha é longa demais. Use uma senha menor." no terceiro, e nenhum usuário é criado;
-  dada a senha `abcdefg1`, então a API responde 201.
+  casos e "A senha pode ter até 72 caracteres." no terceiro, e nenhum usuário é criado; dada a senha `abcdefg1`, então a API responde 201. (Mensagem da senha
+  longa alterada no PR 4.)
 - **CA-8:** dados, um de cada vez, o e-mail `mária@exemplo.com` (com acento) e um e-mail de 255
   caracteres, quando o cadastro é enviado, então a API responde 400 indicando o campo `email` e
   nenhum usuário é criado.
 - **CA-9:** dado o formulário de cadastro na tela, quando é exibido, então a dica do campo de
-  senha é exatamente "Mínimo de 8 caracteres, com letras e números" e não menciona o limite de 72
-  bytes; dada uma senha de 73 caracteres sem acento, quando a pessoa envia, então a tela mostra ao
-  lado do campo a mensagem de CA-7, "A senha é longa demais. Use uma senha menor.", e nenhum
-  usuário é criado.
+  senha é exatamente "Mínimo de 8 caracteres, com letras e números." (com ponto final, RNF-10 /
+  CA-10) e não menciona o limite de 72 bytes; dada uma senha de 73 caracteres sem acento, quando a
+  pessoa envia, então a tela mostra ao lado do campo a mensagem de CA-7, "A senha pode ter até 72
+  caracteres.", e nenhum usuário é criado. (Ponto final e
+  mensagem alterados no PR 4.)
+- **CA-10 (PR 4):** dado o formulário de cadastro, quando é exibido, então tem o link "Já tem
+  conta? Entrar", que leva à tela de login sem enviar nada.
+- **CA-11 (PR 4):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
+  de login com a mensagem "Conta criada. Entre para continuar.", o campo "E-mail" preenchido com
+  `maria@exemplo.com`, o campo "Senha" vazio e com o foco; nenhuma sessão é aberta (não há login
+  automático): abrir uma tela protegida em seguida leva ao login.
+- **CA-12 (PR de senhas):** dado o formulário de cadastro, quando é exibido, então tem o campo
+  obrigatório "Confirmar senha", com o botão de mostrar e ocultar de RNF-09 / CA-1; com `Tsugira#2026a`
+  em "Senha" e `Tsugira#2026` em "Confirmar senha", a tela mostra junto a "Confirmar senha", enquanto
+  a pessoa digita e como texto (não só por cor), "As senhas não são iguais."; quando os dois ficam
+  iguais, mostra "As senhas são iguais."; enviando com os dois diferentes, "As senhas não são
+  iguais." aparece como erro do campo e a API não é chamada; com "Confirmar senha" vazio, a tela
+  mostra "Confirme a senha." e a API não é chamada. A conferência é da tela: a API recebe só a
+  senha (ver P-17).
+- **CA-13 (PR 4):** dado o formulário de cadastro, quando é exibido, então a data de nascimento é
+  pedida em três campos, "Dia", "Mês" e "Ano", com teclado numérico (`inputmode="numeric"`) e sem
+  calendário nativo; com dia 10, mês 5 e ano 1990, a API recebe a data 1990-05-10; com dia 31, mês
+  2 e ano 1990, ou com o ano "90", a tela mostra "Informe uma data válida." junto à data e a API
+  não é chamada.
 
 #### RF-02
 
@@ -243,6 +275,16 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   (no teste, com o valor `ADMIN`), um de cada vez no topo do corpo e dentro de `responsavel`,
   quando é enviado, então a API responde 400 nos dois casos e não são criados nem o usuário nem a
   organização, como em RF-01 / CA-4.
+- **CA-7 (fatia 2):** dada a tela de login ou a de cadastro de cidadão, quando é exibida, então tem
+  o link "Cadastrar uma organização", que leva ao cadastro de organização sem pedir login; e o
+  cadastro de organização tem o link "Já tem conta? Entrar", que leva à tela de login.
+- **CA-8 (fatia 2):** dado o formulário de cadastro de organização, quando é exibido, então os
+  dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com conferência em tempo
+  real; senhas diferentes não chamam a API) e RF-01 / CA-13 (data de nascimento em dia, mês e
+  ano).
+- **CA-9 (fatia 2):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
+  de login com a mensagem de CA-1, o e-mail do responsável preenchido, o campo "Senha" vazio e com o
+  foco, e nenhuma sessão é aberta, como em RF-01 / CA-11.
 
 #### RF-04
 
@@ -262,17 +304,28 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   inscrições" para `CIDADAO`, "Minhas oportunidades" para `ORGANIZACAO`, "Administração" para
   `ADMIN`.
 - **CA-2:** dado o mesmo usuário, quando tenta entrar com a senha `errada123`, então a API
-  responde 401 e a tela mostra "E-mail ou senha inválidos."
+  responde 401 e a tela mostra "E-mail ou senha incorretos. Confira os dados e tente de novo."
+  (Mensagem alterada no PR 4 para dizer o que fazer, sem revelar se o e-mail existe;
+  [RS-03](03-seguranca.md#rs-03).)
 - **CA-3:** dado um e-mail que não está cadastrado, quando alguém tenta entrar com ele, então a
   API responde 401 com a mesma mensagem de CA-2 (a resposta não revela se o e-mail existe).
 - **CA-4:** dado um usuário desativado pelo `ADMIN` (RF-25), quando tenta entrar com a senha
   correta, então a API responde 401 e ele não entra.
 - **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então a tela volta à página
-  inicial sem o menu do perfil, e abrir "Minhas inscrições" leva à tela de login.
+  inicial sem o menu do perfil e mostra "Você saiu da sua conta.", e abrir "Minhas inscrições"
+  leva à tela de login. (Mensagem acrescentada no PR 4.)
 - **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
   `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
   tente de novo."; e, 15 minutos depois da quinta falha, entrar com a senha correta responde 200.
+- **CA-7 (PR 4):** dada a tela de login, quando é exibida, então tem o link "Ainda não tem conta?
+  Criar conta", que leva ao cadastro de cidadão.
+- **CA-8 (PR 4):** dado um visitante que abre diretamente uma tela protegida (por exemplo, "Minhas
+  inscrições") e é levado ao login, quando entra com dados válidos, então vai para essa tela, e não
+  para a página inicial; o mesmo vale para o "Inscrever-se" do detalhe de uma oportunidade, que
+  volta ao detalhe (RF-16 / CA-1). Quem entra direto pela tela de login vai para a página inicial; e
+  um destino que não é endereço do próprio site (no teste, `https://exemplo.org`) é ignorado e
+  leva à página inicial.
 
 #### RF-05
 
@@ -298,6 +351,10 @@ A exclusão da conta é o [RF-27](#rf-27).
   enviada, então esses dois valores continuam iguais; na tela, os dois campos são somente
   leitura.
 - **CA-6:** dado um visitante sem login, quando pede os próprios dados, então a API responde 401.
+- **CA-7 (fatia 6):** dado o formulário de troca de senha, quando é exibido, então tem os campos
+  "Senha atual", "Nova senha" e "Confirmar nova senha"; com `Travessia#2027` em "Nova senha" e
+  `Travessia#2028` em "Confirmar nova senha", a tela mostra "As senhas não são iguais." enquanto a
+  pessoa digita e, ao enviar, a API não é chamada e a senha não muda, como em RF-01 / CA-12.
 
 #### RF-06
 
@@ -313,6 +370,7 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 |---|---|---|---|---|
 | Buscar e ver oportunidades, categorias e indicadores | sim | sim | sim | sim |
 | Cadastrar-se | sim | — | — | — |
+| Pedir um link e criar uma nova senha (RF-29) | sim (para a própria conta) | — | — | — |
 | Ver e editar os próprios dados | não | sim | sim | sim |
 | Excluir a própria conta (RF-27) | não | sim | sim | não |
 | Criar, editar e remover `Categoria` | não | não | não | sim |
@@ -323,6 +381,8 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 | Criar, listar as próprias, editar a mensagem e cancelar `Inscricao` | não | dono | não | não |
 | Listar as inscrições de uma oportunidade e alterar o status | não | não | dona da oportunidade, aprovada | não |
 | Listar, desativar e reativar `Usuario` | não | não | não | sim |
+| Denunciar oportunidade (RF-31, desejável) | não | sim | não | não |
+| Listar e descartar denúncias (RF-31, desejável) | não | não | não | sim |
 
 - **CA-1:** dado um visitante sem login, quando chama uma operação protegida (por exemplo, criar
   uma inscrição), então a API responde 401 e a tela leva ao login.
@@ -337,6 +397,12 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 - **CA-6:** dado um `CIDADAO` que entrou, quando olha o menu, então não vê "Minhas oportunidades"
   nem "Administração"; e, quando abre diretamente o endereço de uma página de administração,
   então a tela mostra "Você não tem permissão para acessar esta página."
+- **CA-7 (PR 4):** dado um `CIDADAO` que entrou e está em uma tela protegida (por exemplo, "Minhas
+  inscrições") com a sessão vencida, quando a próxima requisição à API responde 401, então a tela
+  vai para o login com a mensagem "Sua sessão expirou. Entre de novo.", o menu volta ao de
+  visitante e, ao entrar de novo, a pessoa volta à tela em que estava (RF-04 / CA-8). Não há
+  renovação automática da sessão. O 401 do próprio login (RF-04 / CA-2) e o de quem nunca entrou
+  (CA-1) não mostram essa mensagem.
 
 ### Organizações
 
@@ -407,6 +473,11 @@ nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-segura
   de novo, então o histórico gravado tem três registros, em ordem, cada um com a decisão, a data e
   a hora e o identificador do `ADMIN` que decidiu, o da rejeição também com o motivo; e os dois
   primeiros registros continuam iguais depois da terceira decisão.
+- **CA-9 (fatia 2):** dada a organização `APROVADA` "Coletivo Travessia", quando o `ADMIN` escolhe
+  "Rejeitar" e informa um motivo válido, então, antes de enviar, abre a janela "Rejeitar a
+  organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca."; "Rejeitar"
+  envia (CA-5) e "Cancelar" não faz nenhuma requisição, e a organização continua `APROVADA`.
+  Rejeitar uma organização `PENDENTE` não pede essa confirmação.
 
 ### Categorias
 
@@ -487,8 +558,9 @@ A oportunidade pertence sempre à organização do usuário que a criou.
 - **CA-1:** dada uma organização `APROVADA`, quando cria a oportunidade com título "Curso
   gratuito de informática básica", descrição de 60 caracteres, categoria "Inclusão digital",
   público prioritário `PESSOAS_50_MAIS`, modalidade `PRESENCIAL`, cidade "Recife", UF `PE`, prazo
-  2026-12-31, 30 vagas e sem link, então a API responde 201 e a oportunidade aparece em "Minhas
-  oportunidades" (RF-12) e na busca pública (RF-15).
+  2026-12-31, 30 vagas, sem link, local "Rua da Aurora, 100 — Boa Vista" e início 2027-01-05 às
+  14:00, então a API responde 201 e a oportunidade aparece em "Minhas oportunidades" (RF-12) e na
+  busca pública (RF-15). (Local e início acrescentados na fatia 4.)
 - **CA-2:** dada uma organização `PENDENTE` ou `REJEITADA`, quando tenta criar uma oportunidade,
   então a API responde 403 e a tela mostra "Sua organização ainda não foi aprovada para
   publicar."
@@ -505,6 +577,26 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   identificador de B como dona, então a oportunidade criada pertence a A. Ignorar o dono informado
   é o comportamento deste caso, não uma regra global: no cadastro, o campo `perfil` no corpo faz a
   API responder 400, como em RF-01 / CA-4 ([RS-12](03-seguranca.md#rs-12)).
+- **CA-7 (fatia 4):** dada a modalidade `PRESENCIAL` ou `HIBRIDA`, uma de cada vez, sem local,
+  quando a oportunidade é enviada, então a API responde 400 indicando o campo `local` com "Informe
+  o endereço onde a oportunidade acontece." e nada é criado; com local de 4 ou de 201 caracteres,
+  a API responde 400 indicando o campo `local`; dada a modalidade `ONLINE` sem local, a API
+  responde 201 e o cartão e o detalhe mostram "Online" no lugar do endereço. No formulário, o campo
+  do local some quando a modalidade escolhida é `ONLINE`; se a requisição trouxer local com
+  `ONLINE`, ele é descartado.
+- **CA-8 (fatia 4):** dado o relógio fixo em 2026-12-01 às 10:00, quando a oportunidade é
+  publicada sem início, então a API responde 400 indicando o campo `inicio` com "Informe a data e o
+  horário de início." e nada é criado; com o início 2026-11-30 às 09:00 ou 2026-12-01 às 09:00 (já
+  passou), a API responde 400 indicando o campo `inicio` com "Essa data já passou. Escolha uma data
+  e um horário a partir de agora.", a tela mostra essa mensagem ao lado do campo e nada é criado;
+  com o início 2026-12-01 às 11:00, a API responde 201. O início não depende do prazo de inscrição
+  (P-15).
+- **CA-9 (fatia 2; no formulário, fatia 4):** dada uma organização `PENDENTE`, quando o
+  responsável abre "Minha organização", então vê no topo "Sua organização está em análise. Você
+  poderá publicar oportunidades depois que ela for aprovada."; e, quando escolhe "Nova
+  oportunidade", vê o mesmo aviso no lugar do formulário, sem nenhum campo para preencher. Dada
+  uma organização `REJEITADA`, o aviso nas duas telas é "Sua organização não foi aprovada. Veja o
+  motivo e corrija os dados em Minha organização."
 
 #### RF-12
 
@@ -532,7 +624,8 @@ essencial.
 > Como organização, quero corrigir uma oportunidade publicada, para que a informação esteja
 > sempre certa.
 
-Valem as mesmas validações de RF-11.
+Valem as mesmas validações de RF-11, inclusive a do local (CA-7, fatia 4) e a do início
+obrigatório; a recusa de início no passado vale na publicação (RF-11 / CA-8, P-15).
 
 - **CA-1:** dada uma oportunidade própria com 30 vagas e prazo 2026-12-31, quando a organização
   muda para 40 vagas e prazo 2027-01-15, então a API responde 200 e a busca pública mostra os
@@ -607,9 +700,18 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   com lista vazia e a tela mostra "Nenhuma oportunidade encontrada. Tente mudar os filtros."
 - **CA-6:** dado o resultado de CA-1, quando a tela é exibida, então cada oportunidade aparece em
   um cartão com título, nome da organização, categoria, público prioritário, modalidade, cidade e
-  UF, prazo e vagas.
+  UF, local (ou "Online"), início, prazo e vagas, com os textos de tela de RNF-10 / CA-6 e as
+  datas em dd/mm/aaaa (RNF-10 / CA-5). (Local e início acrescentados na fatia 4.)
 - **CA-7:** dado o filtro de público prioritário com o valor `XYZ`, quando a busca é feita, então
   a API responde 400.
+- **CA-8 (fatia 4):** dado o campo de cidade da busca, quando a pessoa digita "rec", então aparece
+  uma lista de sugestões com "Recife"; digitando "sao", aparece "São Paulo"; com um só caractere,
+  não aparece lista. As sugestões vêm só das cidades de oportunidades disponíveis e abertas.
+  Escolher uma sugestão, com clique ou com as setas e `Enter`, preenche o campo e faz a busca: com
+  "Recife", o resultado é o de CA-2.
+- **CA-9 (fatia 4):** dados os filtros de CA-4 aplicados, quando a pessoa escolhe "Limpar
+  filtros", então os três filtros ficam vazios e o resultado volta a ser o de CA-1 (O1, O3 e O2);
+  sem nenhum filtro aplicado, o botão "Limpar filtros" não aparece.
 
 #### RF-16
 
@@ -619,8 +721,10 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 > oferece, para decidir se me inscrevo.
 
 - **CA-1:** dado um visitante sem login, quando abre o detalhe de O2, então vê todos os dados do
-  cartão, a descrição completa, o link (se houver, abrindo em nova aba) e o nome e a descrição
-  da organização; o botão "Inscrever-se" leva à tela de login.
+  cartão (inclusive local e início), a descrição completa, o link (se houver, abrindo em nova
+  aba) e o nome e a descrição da organização; o botão "Inscrever-se" leva à tela de login e,
+  depois de entrar, de volta a este detalhe (RF-04 / CA-8). (Local, início e volta ao detalhe
+  acrescentados na fatia 4.)
 - **CA-2:** dado um `CIDADAO` que entrou e ainda não se inscreveu em O2, quando abre o detalhe,
   então o botão "Inscrever-se" abre o formulário de inscrição (RF-19).
 - **CA-3:** dado um `CIDADAO` já inscrito em O2, quando abre o detalhe, então vê "Você já está
@@ -703,6 +807,10 @@ mensagem é opcional.
 - **CA-9:** dado o formulário de inscrição, quando é exibido, então mostra, antes do botão de
   enviar, o aviso "A organização verá seu nome, seu e-mail e esta mensagem."
   ([RS-31](03-seguranca.md#rs-31)).
+- **CA-10 (fatia 5):** dada a inscrição de CA-1 aceita pela API, quando a tela mostra "Inscrição
+  enviada.", então mostra também "Próximo passo: a organização vai analisar sua inscrição.
+  Acompanhe a resposta em Minhas inscrições." com o link "Minhas inscrições", que abre a lista com
+  a nova inscrição como "Pendente".
 
 #### RF-20
 
@@ -721,6 +829,12 @@ mensagem é opcional.
   o aviso "Oportunidade indisponível" e sem a ação de editar a mensagem.
 - **CA-4:** dada uma inscrição de Maria que a organização mudou para `ACEITA` (RF-24), quando
   Maria abre "Minhas inscrições", então o status exibido é "Aceita".
+- **CA-5 (fatia 5):** dada uma inscrição `ACEITA` de Maria em uma oportunidade disponível com
+  início 2027-01-10 às 09:00 e local "Rua da Aurora, 100 — Boa Vista", quando Maria abre "Minhas
+  inscrições", então a inscrição mostra "Próximo passo: a organização pode entrar em contato pelo
+  seu e-mail para combinar os detalhes. Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa
+  Vista."; se a modalidade for `ONLINE`, o final é "Início em 10/01/2027 às 09:00, online."; e,
+  com a oportunidade indisponível, vale CA-3, sem o próximo passo.
 
 #### RF-21
 
@@ -854,6 +968,10 @@ organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desa
   usuários, então a API responde 403.
 - **CA-6:** dado um identificador de usuário que não existe, quando o `ADMIN` tenta desativá-lo ou
   reativá-lo, então a API responde 404 e nenhum usuário muda.
+- **CA-7 (fatia 6):** dada a usuária ativa "Maria Souza", quando o `ADMIN` escolhe "Desativar",
+  então abre a janela "Desativar a conta de 'Maria Souza'? Ela não vai conseguir entrar até ser
+  reativada."; "Desativar" envia (CA-2) e "Cancelar" não faz nenhuma requisição, e Maria continua
+  ativa. Reativar não pede confirmação.
 
 #### RF-26
 
@@ -972,6 +1090,122 @@ sentido da balança, símbolo da justiça, sem astrologia nem religião (RF-10).
 - **CA-5:** dada a API fora do ar, quando um visitante abre `/sobre-o-nome`, então o conteúdo de
   CA-3 aparece completo, com o slogan de CA-1 no cabeçalho, e nenhuma mensagem de erro é
   mostrada (a página não depende de dado da API).
+- **CA-6 (PR 4):** dado o cabeçalho em 360, 768 e 1280 px, quando é exibido, então o espaço entre o
+  fio dourado e o "I" de TSUGI guarda, em relação à altura das letras, a mesma proporção da marca
+  grande do conteúdo principal da página inicial (CA-2), e nenhuma letra encosta no fio.
+  Conferência manual na Fase 6 (RNF-07).
+
+### Senha e ajuda
+
+#### RF-29
+
+**Esqueci minha senha.** Ator: pessoa com conta (`CIDADAO`, `ORGANIZACAO` ou `ADMIN`) que não
+consegue entrar. Prioridade: importante. Fatia 6.
+
+> Como pessoa que esqueceu a senha, quero receber um link para criar uma nova, para voltar a usar
+> minha conta sem precisar de ajuda da equipe.
+
+A pessoa informa o e-mail e a resposta é sempre a mesma, exista ou não uma conta com ele. Se a
+conta existe e está ativa, o sistema envia ao e-mail um link de uso único e validade curta, que
+abre a tela para criar uma nova senha, com "Confirmar nova senha" e a regra "Senha" do
+[vocabulário](#vocabulário-do-domínio). O prazo de validade do link, o limite de pedidos e o que
+acontece com as sessões abertas depois da troca são definidos em
+[`03-seguranca.md`](03-seguranca.md); a forma de envio (no ambiente de desenvolvimento, o link é
+escrito no console do backend) fica em um ADR.
+
+- **CA-1:** dada a tela de login, quando é exibida, então tem o link "Esqueci minha senha", que
+  leva, sem pedir login, à tela "Esqueci minha senha", com o campo "E-mail" e o botão "Enviar
+  link"; enviando com o e-mail vazio, a tela mostra "Informe o e-mail." e a API não é chamada.
+- **CA-2:** dado o usuário ativo `maria@exemplo.com`, quando ele pede o link informando esse
+  e-mail, então a API responde 202, a tela mostra "Se este e-mail estiver cadastrado, você vai
+  receber um link para criar uma nova senha. Confira também a caixa de spam." e um link de
+  redefinição é enviado para `maria@exemplo.com`.
+- **CA-3:** dados, um de cada vez, o e-mail não cadastrado `ninguem@exemplo.com` e o e-mail de um
+  usuário desativado (RF-25), quando o link é pedido, então a API responde 202 com o mesmo corpo de
+  CA-2, a tela mostra a mesma mensagem e nenhum link é enviado.
+- **CA-4:** dado o link de CA-2 dentro da validade, quando a pessoa o abre e informa
+  `Travessia#2027` em "Nova senha" e em "Confirmar nova senha", então a API responde 200, a tela
+  vai para o login com "Senha alterada. Entre com a nova senha.", entrar com `Travessia#2027`
+  responde 200 e entrar com a senha antiga responde 401.
+- **CA-5:** dados, um de cada vez, o link de CA-4 já usado, um link vencido (relógio fixo depois da
+  validade) e um link com o código alterado, quando a pessoa envia uma nova senha válida, então a
+  API responde 400, a senha não muda e a tela mostra "Este link não vale mais. Peça um novo." com o
+  link "Esqueci minha senha".
+- **CA-6:** dado o link de CA-2 dentro da validade, quando a pessoa envia a nova senha `abcdefgh`,
+  então a API responde 400 com a mensagem de RF-01 / CA-7, a senha não muda e o link continua
+  valendo; com "Nova senha" e "Confirmar nova senha" diferentes, a tela mostra "As senhas não são
+  iguais." e a API não é chamada.
+- **CA-7:** dado o limite de pedidos de `03-seguranca.md` já atingido para `maria@exemplo.com`,
+  quando a pessoa pede o link de novo, então a API responde 429, a tela mostra "Muitos pedidos.
+  Aguarde alguns minutos e tente de novo." e nenhum link é enviado; com o limite atingido para
+  `ninguem@exemplo.com`, a resposta é a mesma (o limite não revela se o e-mail existe).
+
+#### RF-30
+
+**Página "Como funciona".** Atores: visitante e todos os perfis. Prioridade: importante. Fatia 6.
+
+> Como pessoa que chega ao site pela primeira vez, quero entender em poucos passos como buscar,
+> me inscrever ou publicar, para usar a plataforma sem precisar perguntar a ninguém.
+
+A página (`/como-funciona`) é pública e estática e só descreve o que os outros requisitos já
+fazem. O texto final de cada passo é aprovado pelo usuário no PR da fatia 6; os títulos e os
+passos abaixo são os que os testes conferem.
+
+| Seção | Passos |
+|---|---|
+| Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minhas inscrições" (RF-19, RF-20). |
+| Para organizações | Cadastre a organização (RF-03). Aguarde a análise da equipe (RF-08). Publique oportunidades gratuitas e responda às inscrições (RF-11, RF-24). |
+| Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). |
+
+- **CA-1:** dado um visitante sem login, quando escolhe o link "Como funciona" no rodapé, então a
+  rota muda para `/como-funciona` sem pedir login e a página mostra o título "Como funciona" e as
+  três seções da tabela, com os seus passos.
+- **CA-2:** dada a API fora do ar, quando a página é aberta, então o conteúdo de CA-1 aparece
+  completo e nenhuma mensagem de erro é mostrada; logado em qualquer perfil, o conteúdo é o mesmo.
+- **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
+  religião nem se dirige a menores de 18 anos (RF-10).
+
+### Moderação pela comunidade
+
+#### RF-31
+
+**Denunciar oportunidade.** Atores: `CIDADAO` denuncia, `ADMIN` analisa. Prioridade: desejável.
+Construído depois da fatia 6, se houver tempo.
+
+> Como pessoa que encontrou uma oportunidade suspeita, quero avisar a equipe do Tsugira, para que
+> ela seja analisada e removida se fugir às regras.
+
+A denúncia (`Denuncia`) guarda a oportunidade, quem denunciou, o motivo (um valor da lista "Motivo
+da `Denuncia`" do [vocabulário](#vocabulário-do-domínio)), um comentário opcional de até 500
+caracteres e a data. Cada pessoa denuncia uma oportunidade no máximo uma vez. O `ADMIN` decide
+removendo a oportunidade (RF-18) ou descartando a denúncia. Quem denunciou não aparece para a
+organização nem na lista do `ADMIN`; quando a pessoa exclui a conta (RF-27), as denúncias dela são
+removidas (P-16).
+
+- **CA-1:** dado o `CIDADAO` Maria no detalhe de O2, quando escolhe "Denunciar oportunidade", então
+  o formulário mostra o motivo como lista com exatamente as opções "Pede pagamento", "Parece
+  golpe", "Informação falsa" e "Outro", nenhuma marcada, e o campo opcional "Comentário" com o aviso
+  de RF-19 / CA-7 sobre dados sensíveis; quando ela escolhe "Pede pagamento", escreve "Pediram
+  pagamento para fazer a inscrição." e envia, então a API responde 201 e a tela mostra "Denúncia
+  enviada. A equipe do Tsugira vai analisar."; escolhendo "Outro" sem comentário, a API também
+  responde 201.
+- **CA-2:** dada uma denúncia sem motivo, quando é enviada, então a tela mostra "Escolha o motivo da
+  denúncia." e a API não é chamada; pela API, sem motivo ou com o motivo `XYZ`, a resposta é 400 e
+  nada é criado; com comentário de 501 caracteres, a API responde 400 com "O comentário pode ter no
+  máximo 500 caracteres." e nada é criado; dada Maria, que já denunciou O2, quando denuncia de novo,
+  então a API responde 409 com "Você já denunciou esta oportunidade."
+- **CA-3:** dado um visitante sem login, quando escolhe "Denunciar oportunidade", então vai para o
+  login e volta ao detalhe depois de entrar (RF-04 / CA-8); pela API, recebe 401. Dado um usuário
+  `ORGANIZACAO` ou `ADMIN`, o botão não aparece e a API responde 403.
+- **CA-4:** dadas duas denúncias de O2 e uma de O3, quando o `ADMIN` abre "Denúncias", então vê as
+  três, cada uma com o título da oportunidade, o motivo, o comentário (se houver) e a data, sem
+  nome nem e-mail de quem
+  denunciou; depois que O3 é removida (RF-18), a denúncia dela sai da lista.
+- **CA-5:** dada uma denúncia na lista, quando o `ADMIN` escolhe "Descartar" e confirma na janela
+  "Descartar esta denúncia?", então a API responde 204 e a denúncia some; escolhendo "Cancelar",
+  nenhuma requisição é feita.
+- **CA-6:** dado um usuário que não é `ADMIN`, quando tenta listar ou descartar denúncias, então a
+  API responde 403.
 
 ## Requisitos não funcionais
 
@@ -986,9 +1220,10 @@ sentido da balança, símbolo da justiça, sem astrologia nem religião (RF-10).
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3) e conferência manual (CA-4, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
-São 9 requisitos não funcionais. Só o RNF-09 tem critérios de aceitação numerados (4); somados
-aos 163 dos requisitos funcionais, o documento tem 167 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
+16 ao todo; somados aos 201 dos requisitos funcionais, o documento tem 217 critérios de aceitação.
 
 ### RNF-01
 
@@ -1070,8 +1305,8 @@ As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) 
 
 **Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
-na Fase 7, e de RNF-09 / CA-4, que é aparência e é conferido manualmente nas três larguras na
-Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e a parte de larguras de RNF-10 /
+CA-1, que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
 de cobertura definidos na tabela de stack do [`CLAUDE.md`](../CLAUDE.md).
 
 ### RNF-08
@@ -1096,10 +1331,10 @@ abaixo dela.
 | 3 | Botão de envio com estado de carregando, bloqueado contra clique duplo | CA-2 |
 | 4 | Mensagem de erro ao lado do campo, em linguagem simples; campos obrigatórios indicados | Erro ligado ao campo: [RNF-02](#rnf-02), RF-01 / CA-3 e RF-02 / CA-6; linguagem: [RNF-03](#rnf-03); obrigatórios: CA-3 |
 | 5 | Área de toque de pelo menos 44 por 44 px no celular | [RNF-01](#rnf-01) |
-| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4 e RF-18 / CA-1. "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação |
+| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-5 (descartar denúncia). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
 
-- **CA-1:** dado qualquer campo de senha do site (login, cadastros, troca de senha de RF-05 e
-  exclusão de conta de RF-27) com `Tsugira#2026a` digitada, quando a tela é exibida, então os
+- **CA-1:** dado qualquer campo de senha do site (login, cadastros e o campo "Confirmar senha"
+  deles, troca de senha de RF-05, nova senha de RF-29 e exclusão de conta de RF-27) com `Tsugira#2026a` digitada, quando a tela é exibida, então os
   caracteres ficam ocultos e ao lado do campo há um botão com ícone de olho e rótulo acessível
   "Mostrar senha"; quando a pessoa aciona o botão, a senha fica legível, o rótulo passa a "Ocultar
   senha", o valor digitado não muda e o formulário não é enviado; acionando de novo, os caracteres
@@ -1121,6 +1356,104 @@ abaixo dela.
   fundo; quando é pressionado, a aparência muda de novo; e, desabilitado, não mostra cursor de
   ponteiro. Conferência manual na Fase 6 (RNF-07).
 
+### RNF-10
+
+**Base de usabilidade.** Regras que valem para toda tela, construídas no PR 4 (depois do PR de
+senhas e antes da fatia 2) e seguidas por cada fatia nas telas que ela cria. Os critérios que
+pertencem a um requisito estão nele: links entre entrar e criar conta (RF-01 / CA-10, RF-04 /
+CA-7), login com o e-mail preenchido após o cadastro (RF-01 / CA-11), data de nascimento em dia,
+mês e ano (RF-01 / CA-13), erro de login que diz o que fazer (RF-04 / CA-2), "Você saiu da sua
+conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8), sessão expirada
+(RF-06 / CA-7) e respiro da marca no cabeçalho (RF-28 / CA-6).
+
+- **CA-1 (PR 4; cada fatia acrescenta seus itens):** dado cada perfil, quando o cabeçalho é
+  exibido, então o menu tem exatamente os itens da tabela abaixo que já existem (a marca leva à
+  página inicial; "Sobre o nome", "Como funciona" e "Indicadores" ficam no rodapé); em largura
+  menor que 768 px, os itens ficam recolhidos atrás do botão "Menu" (`aria-expanded="false"`), que
+  os mostra ao ser acionado (`aria-expanded="true"`) e os recolhe de novo com `Esc` ou ao escolher
+  um item; a partir de 768 px, aparecem direto. A largura é conferida manualmente na Fase 6.
+
+  | Perfil | Itens do menu (fatia em que entram) |
+  |---|---|
+  | Visitante | "Buscar oportunidades" (4), "Entrar" (PR 4), "Criar conta" (PR 4) |
+  | `CIDADAO` | "Buscar oportunidades" (4), "Minhas inscrições" (5), "Meus dados" (6), "Sair" (PR 4) |
+  | `ORGANIZACAO` | "Buscar oportunidades" (4), "Minha organização" (2), "Minhas oportunidades" (4), "Meus dados" (6), "Sair" (PR 4) |
+  | `ADMIN` | "Buscar oportunidades" (4), "Administração" com "Organizações" (2), "Categorias" (3) e "Usuários" (6), "Meus dados" (6), "Sair" (PR 4) |
+
+- **CA-2 (PR 4):** dada a consulta da sessão ainda sem resposta, quando qualquer página abre,
+  então o cabeçalho já mostra a marca e o slogan (RF-28 / CA-1) com a altura final; os itens que
+  dependem do perfil, inclusive "Entrar", só aparecem quando a consulta responde, e o cabeçalho
+  não some nem muda de altura nesse meio-tempo.
+- **CA-3 (PR 4):** dado o endereço `/pagina-que-nao-existe`, quando é aberto, então a tela mostra o
+  cabeçalho, o rodapé, o título "Página não encontrada." e o link "Voltar para a página inicial",
+  que leva a `/`.
+- **CA-4 (PR 4):** dado o cadastro de cidadão enviado com nome vazio e e-mail `maria@` (RF-01 /
+  CA-3), quando a validação falha, na tela ou na API, então o foco vai para o primeiro campo com
+  erro ("Nome"); quando o erro não é de um campo (por exemplo, o 401 de RF-04 / CA-2), o foco vai
+  para a mensagem de erro. Dado um envio com sucesso, quando a tela muda, então o foco vai para o
+  título principal da nova tela (exceção: o campo "Senha" de RF-01 / CA-11); quando a tela não
+  muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso.
+  Mensagens de erro e de sucesso são anunciadas por leitor de tela.
+- **CA-5 (PR 4; início na fatia 4):** dada a data 2026-12-31, quando aparece em qualquer tela
+  (prazo, data da inscrição, data de cadastro da organização, denúncia), então é mostrada como
+  "31/12/2026"; data e horário, como o início 2027-01-05 às 14:00, aparecem como "05/01/2027 às
+  14:00"; nenhuma tela mostra data no formato aaaa-mm-dd.
+- **CA-6 (PR 4):** dado qualquer valor de lista fixa, quando aparece na tela (cartão, detalhe,
+  filtro, formulário, tabela), então é mostrado com o texto da tabela abaixo, nunca com o código
+  (por exemplo, `PESSOAS_50_MAIS`); a API continua recebendo e devolvendo os códigos.
+
+  | Lista | Código → texto de tela |
+  |---|---|
+  | Público prioritário | `GERAL` → "Público geral"; `MULHERES` → "Mulheres"; `PESSOAS_50_MAIS` → "Pessoas com 50 anos ou mais"; `MIGRANTES` → "Pessoas migrantes"; `DESEMPREGADOS` → "Pessoas desempregadas"; `BAIXA_RENDA` → "Pessoas de baixa renda"; `MORADORES_DE_PERIFERIA` → "Moradores de periferia" |
+  | Modalidade | `PRESENCIAL` → "Presencial"; `ONLINE` → "Online"; `HIBRIDA` → "Híbrida" |
+  | Status da `Organizacao` | `PENDENTE` → "Pendente"; `APROVADA` → "Aprovada"; `REJEITADA` → "Rejeitada" |
+  | Status da `Inscricao` | `PENDENTE` → "Pendente"; `ACEITA` → "Aceita"; `RECUSADA` → "Recusada" |
+  | Perfil | `CIDADAO` → "Cidadão"; `ORGANIZACAO` → "Organização"; `ADMIN` → "Administrador" |
+  | Situação do `Usuario` | ativo → "Ativo"; inativo → "Inativo" |
+  | Motivo da `Denuncia` | `PEDE_PAGAMENTO` → "Pede pagamento"; `PARECE_GOLPE` → "Parece golpe"; `INFORMACAO_FALSA` → "Informação falsa"; `OUTRO` → "Outro" |
+
+- **CA-7 (PR 4):** dado um formulário de cadastro ou de edição (cadastros, categoria, oportunidade,
+  perfil da organização, "Meus dados", inscrição, denúncia) com um campo alterado, quando a pessoa
+  escolhe "Cancelar" ou um link do menu, então abre a janela "Sair sem salvar? O que você
+  preencheu será perdido.", com "Sair sem salvar" e "Continuar preenchendo"; "Continuar
+  preenchendo" fecha a janela e mantém os valores; "Sair sem salvar" sai sem chamar a API; sem
+  alteração, "Cancelar" volta à tela anterior direto; com alteração, fechar ou recarregar a aba
+  dispara o aviso do próprio navegador; depois de salvar com sucesso, não há aviso. O login, a
+  busca e "Esqueci minha senha" não têm "Cancelar".
+- **CA-8 (PR 4; cada lista na sua fatia):** dada uma tela de lista, quando a API ainda não
+  respondeu, então a tela mostra "Carregando...", anunciado por leitor de tela; com a lista vazia,
+  mostra a mensagem do requisito (por exemplo, RF-12 / CA-2); com erro de rede ou resposta 5xx,
+  mostra "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de
+  novo", que refaz a requisição e, com sucesso, mostra a lista.
+- **CA-9 (PR 4):** dado cada campo de formulário, quando é exibido, então tem os atributos da
+  tabela abaixo; campo de texto livre (título, descrição, mensagem, comentário da denúncia, local) tem
+  `autocomplete="off"`.
+
+  | Campo | Atributos |
+  |---|---|
+  | Nome da pessoa | `autocomplete="name"` |
+  | E-mail (cadastro, login, "Esqueci minha senha") | `type="email"`, `autocomplete="email"`, `inputmode="email"` |
+  | Senha do login, senha atual (RF-05, RF-27) | `autocomplete="current-password"` |
+  | Senha do cadastro, nova senha e confirmações (RF-01, RF-03, RF-05, RF-29) | `autocomplete="new-password"` |
+  | Dia, Mês e Ano de nascimento | `autocomplete="bday-day"`, `"bday-month"` e `"bday-year"`; `inputmode="numeric"` |
+  | Nome da organização | `autocomplete="organization"` |
+  | Cidade (cadastro da organização) e UF | `autocomplete="address-level2"` e `"address-level1"` |
+  | Link | `type="url"`, `inputmode="url"`, `autocomplete="url"` |
+  | Vagas | `inputmode="numeric"` |
+
+- **CA-10 (PR 4):** dado cada campo com dica (texto de ajuda junto ao campo), quando é exibido,
+  então a dica termina com ponto final, como "Mínimo de 8 caracteres, com letras e números."
+  (RF-01 / CA-9).
+- **CA-11 (fatia 4):** dado um campo de data que ainda use o seletor nativo do navegador (prazo ou
+  início da oportunidade), quando o ponteiro passa sobre o ícone do calendário, então o cursor é
+  de ponteiro e a aparência do ícone muda. Conferência manual na Fase 6 (RNF-07).
+- **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
+  mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;
+  "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; trocar de página
+  mantém os filtros; com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
+  na fatia 4, a busca, "Minhas oportunidades" e a lista de organizações do `ADMIN` (fatia 2); as
+  listas das fatias seguintes já nascem com ela.
+
 ## Fora do escopo
 
 A lista do que não faz parte da entrega está em
@@ -1131,7 +1464,9 @@ A lista do que não faz parte da entrega está em
 Pontos em que a proposta aprovada não era explícita. Todos foram decididos pelo usuário na
 Fase 1, e a P-7 foi restringida pelo usuário na Fase 2 (pergunta PA-2 de
 [`03-seguranca.md`](03-seguranca.md)): a coluna "Adotado neste documento" é a decisão que vale.
-Não há pergunta em aberto.
+P-9 a P-18 foram decididos pelo usuário em 2026-12-02, no planejamento das lacunas (P-14 a P-18
+são os detalhes dessas decisões, confirmados por ele, com ajustes em P-15 e P-16). Não há pergunta
+em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -1143,3 +1478,13 @@ Não há pergunta em aberto.
 | P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20, RF-27 | Decidida pelo usuário em 2026-12-01 |
 | P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não, com uma restrição: depois da aprovação, o `nome` não muda (RF-07 / CA-6); os demais campos são editados sem nova análise, e o `ADMIN` pode rejeitá-la a qualquer momento | RF-07, RF-08 | Decidida pelo usuário em 2026-12-01; restringida pelo usuário em 2026-12-01 na PA-2 da Fase 2, depois da avaliação de risco da [seção 5.1 de `03-seguranca.md`](03-seguranca.md#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada) |
 | P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Decidida pelo usuário em 2026-12-01 |
+| P-9 | Há recuperação de senha? | Sim: "Esqueci minha senha" por link enviado ao e-mail, com resposta igual para e-mail existente ou não | RF-29, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-10 | Depois do cadastro, a pessoa já entra? | Não: a tela de login abre com o e-mail preenchido | RF-01, RF-03 | Decidida pelo usuário em 2026-12-02 |
+| P-11 | A sessão é renovada sozinha? | Não: no 401, "Sua sessão expirou. Entre de novo." e, depois de entrar, volta à tela de origem | RF-04, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-12 | A oportunidade informa onde e quando acontece? | Sim: local (endereço ou "Online") e data e horário de início | RF-11, RF-13, RF-15, RF-16, RF-20 | Decidida pelo usuário em 2026-12-02 |
+| P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
+| P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA` | RF-11 | Decidida pelo usuário em 2026-12-02 |
+| P-15 | Que regra vale para o início? | Na publicação, o início não pode estar no passado (RF-11 / CA-8); não tem relação com o prazo de inscrição | RF-11, RF-13 | Decidida pelo usuário em 2026-12-02 |
+| P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` remove a oportunidade (RF-18) ou descarta a denúncia | RF-31, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
