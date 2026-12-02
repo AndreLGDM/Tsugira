@@ -29,7 +29,7 @@ import br.com.tsugira.exception.ConsultaDeVazamentoIndisponivelException;
 public class VazamentoSenhaService {
 
     private static final Logger LOG = LoggerFactory.getLogger(VazamentoSenhaService.class);
-    private static final Pattern LINHA = Pattern.compile("[0-9A-F]{35}:[0-9]+");
+    private static final Pattern LINHA = Pattern.compile("[0-9A-F]{35}:[0-9]{1,18}");
 
     private final RestClient cliente;
 
@@ -69,10 +69,11 @@ public class VazamentoSenhaService {
         return contem(resposta.getBody(), sufixo);
     }
 
-    /** Uma linha fora do formato invalida a resposta inteira; contagem 0 é preenchimento. */
+    /** Corpo vazio ou linha fora do formato invalida a resposta inteira; contagem 0 é preenchimento. */
     private static boolean contem(String corpo, String sufixo) {
-        if (corpo == null) { // 200 sem corpo: nenhuma senha na faixa
-            return false;
+        if (corpo == null || corpo.isBlank()) { // com Add-Padding, 200 sem linhas não é resposta do serviço
+            LOG.warn("Consulta de senha vazada com resposta fora do formato.");
+            throw new ConsultaDeVazamentoIndisponivelException();
         }
         boolean encontrado = false;
         for (String linha : corpo.split("\r?\n")) {
