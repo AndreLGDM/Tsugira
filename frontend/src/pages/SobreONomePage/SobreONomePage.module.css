@@ -1,0 +1,11 @@
+.pagina {
+  max-width: var(--largura-leitura);
+}
+
+.destaque {
+  margin: var(--espaco-5) 0;
+  padding-left: var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-destaque);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-forte);
+}

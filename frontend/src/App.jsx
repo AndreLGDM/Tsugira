@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import SessaoProvider from './SessaoProvider';
 import Footer from './components/Footer/Footer';
@@ -6,6 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
 import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
+import SobreONomePage from './pages/SobreONomePage/SobreONomePage';
 import styles from './App.module.css';
 
 // Marcador das telas de fatias futuras (docs/05-arquitetura.md, "Rotas do frontend"): só a proteção da rota existe agora.
@@ -16,6 +18,10 @@ function protegida(perfil) {
 }
 
 export default function App() {
+  useEffect(() => {
+    document.title = 'Tsugira — A reconstrução de uma sociedade mais justa.';
+  }, []);
+
   return (
     <BrowserRouter>
       <SessaoProvider>
@@ -26,6 +32,7 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/cadastro" element={<CadastroCidadaoPage />} />
               <Route path="/entrar" element={<LoginPage />} />
+              <Route path="/sobre-o-nome" element={<SobreONomePage />} />
               <Route path="/minhas-inscricoes" element={protegida('CIDADAO')} />
               <Route path="/minhas-oportunidades" element={protegida('ORGANIZACAO')} />
               <Route path="/admin/organizacoes" element={protegida('ADMIN')} />

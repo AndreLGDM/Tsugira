@@ -5,14 +5,25 @@
   font-size: var(--fonte-pequena);
 }
 
-.rodape p {
+.conteudo {
   max-width: var(--largura-conteudo);
   margin: 0 auto;
   padding: var(--espaco-5) var(--espaco-4);
 }
 
+.conteudo p {
+  margin: 0 0 var(--espaco-2);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  font-weight: var(--peso-forte);
+}
+
 @media (min-width: 768px) {
-  .rodape p {
+  .conteudo {
     padding-inline: var(--espaco-5);
   }
 }
