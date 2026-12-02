@@ -36,7 +36,7 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | PR do nome Tsugira (RF-28) | 139 | 100 % (141/141) | 93,0 % (40/43) | 89 | 99,27 % |
 | PR da identidade visual (RF-28, RNF-02, RNF-09) | 139 | 100 % (141/141) | 93,0 % (40/43) | 119 | 98,42 % |
 | PR do logo (RF-28 CA-1, RF-01 CA-9) | 139 | 100 % (141/141) | 93,0 % (40/43) | 122 | 99,38 % |
-| PR de senhas (RF-01, RF-04, RNF-09, RS-01 a RS-03, RS-17, RS-29, RS-46, RS-47) | 269 | 97,7 % (173/177) | 93,3 % (42/45) | 384 | 98,9 % |
+| PR de senhas (RF-01, RF-04, RNF-09, RS-01 a RS-03, RS-17, RS-29, RS-46, RS-47) | 272 | 97,8 % (175/179) | 93,5 % (43/46) | 389 | 98,9 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
 
@@ -51,3 +51,4 @@ Capturas do PR de senhas (dados fictícios; cadastro em 360, 768 e 1280 px):
 [balão de senha vazada abaixo do campo, 360](img/senhas-vazada-360.png),
 [768](img/senhas-vazada-768.png) e [1280](img/senhas-vazada-1280.png)
 (`Senha123@`, consulta simulada no navegador; "fraca" sem motivo).
+As capturas do cadastro foram refeitas na quarta rodada, com o aviso de privacidade sem a senha.

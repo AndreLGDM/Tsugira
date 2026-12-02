@@ -7,13 +7,17 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR #21 (branch `feat/senhas`), segunda rodada, ajustes do segundo teste e terceira rodada
-  (aviso de senha vazada: consulta 500 ms após parar de digitar e ao sair do campo, uma vez por senha; motivo do medidor some; aviso vira balão abaixo do campo, PS-16, RR-21) concluídos, portão verde; aguardando a revisão e o merge do usuário. Entrega: regra de senha com maiúscula,
+- **Em andamento:** PR #21 (branch `feat/senhas`), quarta rodada concluída, portão verde; aguardando
+  CI e merge do usuário. Quarta rodada: falha da consulta de senha vazada não conta como consultada,
+  no máximo uma nova tentativa por senha (PS-17); serviço fora do ar, corpo vazio ou fora do formato
+  respondem 503 com mensagem fixa (PS-19); aviso de privacidade sem a senha (PS-18); RR-21 aceito.
+  Rodadas anteriores: consulta 500 ms após parar de digitar e ao sair do campo; motivo do medidor
+  some com o balão; aviso em balão abaixo do campo (PS-16). Entrega: regra de senha com maiúscula,
   minúscula, número e símbolo, só ASCII de `!` a `~`, 8 a 72 caracteres (RS-02, ADR-013); BCrypt
   custo 12 sem regravar hash antigo (ADR-031, RR-19); login com `conferivel` (RS-03);
   `RegrasDaSenha` com seis itens e medidor de 3 segmentos `@zxcvbn-ts` (ADR-032), "fraca" com regra
   pendente ou acima de 72; aviso de senha vazada pelo backend, por k-anonimato, só aviso (RS-47,
-  RR-20); "Confirmar senha" com colar bloqueado (RS-46). Backend 269 testes, frontend 384.
+  RR-20); "Confirmar senha" com colar bloqueado (RS-46). Backend 272 testes, frontend 389.
   Critérios das fatias 2 e 6 ficaram desenhados. Depois do merge: PR 4, base de usabilidade; só
   então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
@@ -49,8 +53,6 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Perguntas em aberto para o usuário
 
-- RR-21 (prefixos de senhas parecidas consultados em sequência, ver `03-seguranca.md`): aceitar? A
-  recomendação é aceitar.
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
 
 ## Decisões do usuário
