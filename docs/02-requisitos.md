@@ -500,6 +500,10 @@ nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-segura
   organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca."; "Rejeitar"
   envia (CA-5) e "Cancelar" não faz nenhuma requisição, e a organização continua `APROVADA`.
   Rejeitar uma organização `PENDENTE` não pede essa confirmação.
+- **CA-10 (fatia 2):** dado um banco sem nenhuma organização cadastrada, quando o `ADMIN` abre
+  "Administração" > "Organizações", então a API responde 200 com a lista vazia e a tela mostra
+  "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você
+  analisar." (lista vazia de RNF-10 / CA-8; decisão do usuário em 2026-12-02).
 
 ### Categorias
 
@@ -1027,7 +1031,8 @@ conta vale o seguinte (a razão está no
 [ADR-007](decisoes/ADR-007-exclusao-da-propria-conta.md)):
 
 - **`CIDADAO`:** todas as inscrições da pessoa são removidas, como em RF-22, e as vagas que ela
-  ocupava são liberadas.
+  ocupava são liberadas. Com o RF-31 construído, as denúncias dela ficam, anonimizadas: perdem o
+  vínculo com a pessoa e o comentário, e guardam o motivo e a decisão (RF-31 / CA-13).
 - **`ORGANIZACAO`:** a `Organizacao` e as oportunidades dela são removidas, com o mesmo efeito de
   RF-14: quem estava inscrito continua vendo a inscrição, com o aviso "Oportunidade
   indisponível".
@@ -1219,8 +1224,10 @@ cada denúncia uma única vez, entre **arquivar** (não há problema e a oportun
 e **retirar a oportunidade do ar** (o mesmo efeito de RF-18: a oportunidade é removida, some da
 busca e o detalhe responde 404); a denúncia guarda a decisão (situação `ARQUIVADA` ou `RETIRADA`),
 o `ADMIN` que decidiu e a data da decisão (decisão do usuário em 2026-12-02, CA-7 a CA-12). Quem
-denunciou não aparece para a organização nem na lista do `ADMIN`; quando a pessoa exclui a conta
-(RF-27), as denúncias dela são removidas (P-16).
+denunciou não aparece para a organização nem na lista do `ADMIN`. Quando a pessoa exclui a conta
+(RF-27), as denúncias dela, pendentes ou decididas, ficam anonimizadas: perdem o vínculo com
+quem denunciou e o comentário (que pode conter dados pessoais) é apagado; o motivo, a situação, a
+decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02, P-16, CA-13).
 
 - **CA-1:** dado o `CIDADAO` Maria no detalhe de O2, quando escolhe "Denunciar oportunidade", então
   o formulário mostra o motivo como lista com exatamente as opções "Pede pagamento", "Parece
@@ -1284,6 +1291,17 @@ denunciou não aparece para a organização nem na lista do `ADMIN`; quando a pe
 - **CA-12:** dado um `CIDADAO` ou uma `ORGANIZACAO`, quando tenta listar ou decidir denúncias pela
   API, então recebe 403; quando abre o endereço da tela "Denúncias", então vê "Você não tem
   permissão para acessar esta página." (RF-06); dado um visitante sem login, a API responde 401.
+- **CA-13:** dadas duas denúncias da cidadã Maria, uma pendente de O2 com o motivo "Pede
+  pagamento" e o comentário "Pediram pagamento para fazer a inscrição.", e uma de O1 com o motivo
+  "Informação falsa" e o comentário "O endereço não existe.", arquivada em 2026-11-30 pelo `ADMIN`
+  Ana, quando Maria exclui a conta (RF-27 / CA-1), então a API responde 204 e as duas denúncias
+  continuam existindo, sem vínculo com nenhum usuário e sem comentário; quando o `ADMIN` abre
+  "Denúncias", então a de O2 aparece entre as pendentes com "Pede pagamento", "Pendente",
+  "Arquivar" e "Retirar do ar", e a de O1 entre as decididas com "Informação falsa", "Arquivada" e
+  "Decidida por Ana em 30/11/2026"; nenhuma das duas mostra comentário, e nenhuma linha mostra nome
+  nem e-mail de quem denunciou (CA-7). Quando um novo cadastro com `maria@exemplo.com` (RF-27 /
+  CA-2) denuncia O2, então a API responde 201: a conta nova não tem ligação com as denúncias
+  anonimizadas.
 
 ## Requisitos não funcionais
 
@@ -1301,7 +1319,7 @@ denunciou não aparece para a organização nem na lista do `ADMIN`; quando a pe
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 208 dos requisitos funcionais, o documento tem 224 critérios de aceitação.
+16 ao todo; somados aos 210 dos requisitos funcionais, o documento tem 226 critérios de aceitação.
 
 ### RNF-01
 
@@ -1501,7 +1519,7 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
   busca e "Esqueci minha senha" não têm "Cancelar".
 - **CA-8 (PR 4; cada lista na sua fatia):** dada uma tela de lista, quando a API ainda não
   respondeu, então a tela mostra "Carregando...", anunciado por leitor de tela; com a lista vazia,
-  mostra a mensagem do requisito (por exemplo, RF-12 / CA-2); com erro de rede ou resposta 5xx,
+  mostra a mensagem do requisito (por exemplo, RF-12 / CA-2 e RF-08 / CA-10); com erro de rede ou resposta 5xx,
   mostra "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de
   novo", que refaz a requisição e, com sucesso, mostra a lista.
 - **CA-9 (PR 4):** dado cada campo de formulário, quando é exibido, então tem os atributos da
@@ -1564,6 +1582,6 @@ em aberto.
 | P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
 | P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA` | RF-11 | Decidida pelo usuário em 2026-12-02 |
 | P-15 | Que regra vale para o início? | Na publicação, o início não pode estar no passado (RF-11 / CA-8); não tem relação com o prazo de inscrição | RF-11, RF-13 | Decidida pelo usuário em 2026-12-02 |
-| P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia) | RF-31, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia). Quando o cidadão exclui a conta, as denúncias dele ficam anonimizadas: sem o vínculo com ele e sem o comentário, mantidos o motivo e a decisão (revisto pelo usuário em 2026-12-02; antes, eram apagadas) | RF-31, RF-27, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
