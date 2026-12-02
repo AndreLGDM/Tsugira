@@ -1036,7 +1036,7 @@ Correções do `/gate`, no mesmo PR:
   da mesma transação e lança `ConflitoException` (CA-14); o perfil ativo pelo `Environment` (trava
   do RS-29); `envDir`, `envPrefix` e `import.meta.env` do Vite (RS-27, RF-32); o estado do
   `navigate` e o `createMemoryRouter` + `RouterProvider` dos testes que montam `useBlocker`
-  (formulários e `App`; os demais continuam com `MemoryRouter`) (RF-06 / CA-8, RF-29 / CA-9);
+  (formulários; o `App` cria o roteador no componente e os demais continuam com `MemoryRouter`) (RF-06 / CA-8, RF-29 / CA-9);
   o `replace` do `setSearchParams` (RNF-10 / CA-12, página além da última). Já conferido: o `useBlocker` exige roteador de dados, e por isso o PR 4 migra o `App` de
   `<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`; `useSearchParams` funciona nos
   dois modos (RF-15 / CA-10, RF-06 / CA-8).
