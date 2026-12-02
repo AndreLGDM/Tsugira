@@ -990,7 +990,7 @@ são escritos na Fase 2 em `03-seguranca.md` e passam a valer como critérios de
   botão, tabela e janela de confirmação são componentes reutilizados em mais de uma página;
   nenhuma página concentra tudo em um único componente.
 
-As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) e serão fixadas em
+As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) e estão fixadas em
 `05-arquitetura.md` (Fase 4).
 
 ### RNF-07

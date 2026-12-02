@@ -361,7 +361,10 @@ e-mail tem conta nem se a conta foi desativada.
 
   - Controller — "RS-03: login responde igual para e-mail inexistente, senha errada e conta
     desativada": os três casos têm status 401 e corpos iguais.
-  - Controller — "RS-03: senha acima de 72 bytes no login responde 401", com o mesmo corpo.
+  - Controller — "RS-03: senha acima de 72 bytes no login responde 401", com o mesmo corpo. O caso
+    usa uma conta cuja senha tem exatamente 72 bytes e tenta essa senha com um caractere a mais: o
+    BCrypt do Spring compara só os 72 primeiros bytes, então a recusa vem antes da conferência
+    ([ADR-022](decisoes/ADR-022-senha-acima-de-72-bytes.md)).
   - Revisão — o login usa o provedor padrão. O tempo de resposta não é testado.
 
 #### RS-04
@@ -471,6 +474,10 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 - A proteção CSRF do Spring Security fica ligada, no arranjo para aplicação de página única: o
   token CSRF vai em um cookie `XSRF-TOKEN`, legível pelo JavaScript, e volta no cabeçalho
   `X-XSRF-TOKEN`. Ela nunca é desabilitada, e nenhuma rota é dispensada.
+- O token do arranjo de página única é carregado só quando alguém o lê. Por isso um filtro
+  (`CsrfCookieFilter`, logo depois do filtro CSRF) o lê em toda requisição, e a primeira resposta,
+  seja 200 ou 401, já traz o cookie. O token não é trocado no login nem ao sair
+  ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)).
 - Vale para todo `POST`, `PUT` e `DELETE`, inclusive cadastro, login e sair. Sem o cabeçalho, ou
   com valor errado, a resposta é 403 e nada muda.
 - Nenhuma operação que altera dados atende a `GET`.
@@ -481,6 +488,7 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 
   - Controller — "RS-08: POST, PUT e DELETE sem token CSRF respondem 403 e nada muda", com um caso
     por método e um para o login.
+  - Controller — "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN".
   - Cliente HTTP — "RS-08: o apiClient envia X-XSRF-TOKEN em POST, PUT e DELETE".
   - Revisão — nenhum `csrf` desabilitado ou com rota ignorada; nenhum `GET` altera dados.
 
@@ -490,7 +498,8 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 
 **Tudo exige login, salvo a lista de operações públicas.** A lista é fechada: cadastro de cidadão,
 cadastro de organização, entrar, sair, listar categorias, buscar oportunidades, ver o detalhe de
-uma oportunidade, ver os indicadores e ler o contrato OpenAPI. Qualquer outra rota, inclusive uma
+uma oportunidade, ver os indicadores e ler o contrato OpenAPI (`GET /v3/api-docs`; a interface
+do Swagger fica desligada, [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Qualquer outra rota, inclusive uma
 que não exista, responde 401 a quem não tem sessão, no formato de erro do RS-23. Operação pública
 nova exige alterar este requisito antes.
 
@@ -500,6 +509,8 @@ nova exige alterar este requisito antes.
 
   - Controller — "RS-09: responde 401 sem sessão", um caso para cada operação protegida.
   - Controller — "RS-09: rota desconhecida sob /api responde 401 sem sessão".
+  - Controller — "RS-09: GET /v3/api-docs é público e as demais rotas do springdoc respondem 401",
+    com `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html`.
   - Revisão — cada liberação de acesso na configuração de segurança corresponde a um item da
     lista.
 
@@ -700,8 +711,13 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
   qualquer e-mail que não leve a uma conta recebe o 401 genérico do RS-03, nunca 400.
 - A busca por e-mail é exata: variação de maiúsculas encontra a mesma conta, e variação com acento
   não encontra conta nenhuma.
+- A coluna `usuario.email` usa o agrupamento `utf8mb4_bin`, que compara byte a byte, e só aceita
+  minúsculas (`chk_usuario_email_minusculo`, [er.md](04-uml/er.md)). O padrão do MySQL 8 ignoraria
+  acentos, e o `utf8mb4_0900_as_ci` ignoraria largura e formas de compatibilidade do Unicode
+  (`ｍaria@` encontraria `maria@`), o que daria contadores novos do RS-04 contra a mesma conta.
 - Entrada inválida responde 400, no formato de erro do RS-23 com a lista `campos`, e nada é
-  gravado.
+  gravado. Vale também para parâmetro de consulta inválido, como `cidade` fora de 2 a 80
+  caracteres.
 
 **Protege:** RF-01 (CA-3), RF-03 (CA-2), RF-07 (CA-4), RF-08 (CA-3), RF-09 (CA-3), RF-11 (CA-3,
   CA-4), RF-13 (CA-3), RF-15 (CA-7), RF-19 (CA-3), RF-21 (CA-3), RF-24 (CA-5).
@@ -710,6 +726,10 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
 
   - Controller — "RS-16: responde 400 e nada é gravado", para cada DTO, com um valor abaixo do
     mínimo e um acima do máximo de cada campo.
+  - Repository — "RS-16: o e-mail só encontra a conta na forma gravada (acento e largura cheia não
+    encontram)"; "RS-16: o banco recusa e-mail com maiúscula".
+  - Controller — "RS-04: variante Unicode do e-mail não encontra a conta nem abre contador contra
+    ela".
   - Controller — "RS-16: e-mail em maiúsculas é a mesma conta": o segundo cadastro responde 409 e
     o login responde 200.
   - Controller — "RS-16: e-mail com acento não encontra a conta": login com `mária@exemplo.com` e
@@ -766,7 +786,8 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
 **Verificação:**
 
   - Repository — "RS-19: os testes conectam como ponte_app": `SELECT CURRENT_USER()` começa com
-    `ponte_app@`.
+    `ponte_app@`; "RS-19: os testes conectam ao schema ponte_test": `SELECT DATABASE()` é
+    `ponte_test`. Só a configuração de teste liga a limpeza do Flyway ([05-arquitetura.md](05-arquitetura.md)).
   - Revisão — `db/criar-banco.sql` (só os dois schemas, sem `GRANT OPTION`), `.env.example` sem
     valor real, configuração de conexão sem valor padrão, e busca por `root` em código,
     configuração e CI.
@@ -944,8 +965,10 @@ dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-um
 
 **Segredos só por variável de ambiente.**
 
-- Senha do banco, chave do token e senhas de `ADMIN` e de demonstração vêm de variável de
-  ambiente, lida do `.env` local. Nenhum valor real e nenhum valor padrão aparece em código,
+- Senha do banco, chave do token (`JWT_SECRET`) e senhas de `ADMIN` e de demonstração vêm de
+  variável de ambiente, lida do `.env` local; a lista completa está no `.env.example` e em
+  [05-arquitetura.md](05-arquitetura.md). `DEMO_ATIVA` liga os dados de demonstração e não é
+  segredo. Nenhum valor real e nenhum valor padrão aparece em código,
   arquivo de configuração, teste ou workflow.
 - O `.env` está no `.gitignore` (já está) e nunca é commitado. O `.env.example` é commitado, só
   com os nomes e exemplos evidentes.
@@ -997,8 +1020,8 @@ job de testes.
   se ainda não existir usuário com esse e-mail. Conta que já existe não é alterada.
 - A senha do `ADMIN` cumpre o RS-02 e é gravada conforme o RS-01. Se não cumprir, o backend não
   inicia e diz o motivo sem mostrar a senha. Sem as variáveis, nenhum `ADMIN` é criado.
-- Os dados de demonstração (RNF-08) só são carregados quando ativados de propósito, nunca por
-  padrão. As contas deles usam uma senha vinda do ambiente.
+- Os dados de demonstração (RNF-08) só são carregados quando ativados de propósito
+  (`DEMO_ATIVA=true`), nunca por padrão. As contas deles usam uma senha vinda do ambiente.
 - Nenhuma senha e nenhum hash de senha de qualquer conta vai para o repositório: nem em migração,
   nem em arquivo de dados, nem no README, que lista só os e-mails fictícios.
 
@@ -1085,7 +1108,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
 
   - Service — "RS-32: a exclusão exige a senha atual" (RF-27 / CA-4); "RS-32: a troca de senha
     exige a senha atual" (RF-05 / CA-4); "RS-32: senha atual acima de 72 bytes é tratada como
-    incorreta".
+    incorreta" (conta com senha de 72 bytes, tentativa com um caractere a mais; ADR-022), com o
+    mesmo corpo do ramo da senha errada ("Senha atual incorreta.").
   - Repository — "RS-32: depois da exclusão não resta dado pessoal do usuário": a linha do usuário
     e as inscrições dele não existem mais, e um novo cadastro com o mesmo e-mail é aceito.
   - Controller — "RS-32: a exclusão apaga o cookie de sessão"; os testes de RF-27 / CA-1, CA-2 e
@@ -1281,6 +1305,7 @@ esquecimento.
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
 | RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24) | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)) | Se uma organização passar a ter mais de um usuário |
+| RR-15 | O token CSRF não é ligado à sessão nem trocado ao entrar e ao sair: num computador compartilhado, o mesmo token passa de uma pessoa para a seguinte (RS-08) | O token não é segredo de sessão: o que barra o pedido forjado é o cabeçalho próprio, que outro site só envia com permissão do CORS de origem única (RS-24), somado ao cookie de sessão `SameSite=Strict` (RS-07); quem consegue gravar cookie no navegador grava o `XSRF-TOKEN` a qualquer momento ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)) | Se o CORS for ampliado ou o frontend dividir domínio com outros subdomínios |
 
 ### Condições para uma implantação pública
 
@@ -1322,7 +1347,8 @@ exige, no mínimo:
 
 **Fase 4 (arquitetura).**
 
-- Variáveis de ambiente do `.env.example`. Os nomes abaixo são proposta; a Fase 4 os fixa.
+- Variáveis de ambiente do `.env.example`, fixadas na Fase 4 (lista completa em
+  [05-arquitetura.md](05-arquitetura.md)).
 
 | Variável | Para quê | Requisito |
 |---|---|---|
@@ -1330,10 +1356,10 @@ exige, no mínimo:
 | `JWT_SECRET` | chave de assinatura do token, com 32 bytes ou mais | RS-05, RS-27 |
 | `FRONTEND_ORIGEM` | única origem aceita pelo CORS | RS-24 |
 | `ADMIN_EMAIL`, `ADMIN_SENHA` | conta `ADMIN` criada na inicialização | RS-29 |
-| `DEMO_SENHA` | senha das contas de demonstração | RS-29 |
+| `DEMO_ATIVA`, `DEMO_SENHA` | liga os dados de demonstração (padrão: desligado) e a senha das contas deles | RS-29 |
 
-- A coluna do e-mail é comparada de forma exata, sem ignorar acento (RS-16); o agrupamento padrão
-  do MySQL 8 ignora.
+- A coluna do e-mail é comparada de forma exata, sem ignorar acento (RS-16): resolvido com
+  `utf8mb4_bin` e `chk_usuario_email_minusculo` em `er.md`.
 - A rota de exclusão da conta leva a senha no corpo (RS-33). O código 429 entra nas convenções da
   API (RS-04).
 - O job `seguranca` do `ci.yml` ganha o passo do OSV-Scanner, e o `dependabot.yml` ganha `maven` e
@@ -1347,8 +1373,8 @@ exige, no mínimo:
   opção: o cookie de sessão não seria enviado e o token CSRF não seria lido.
 - Validar na primeira fatia que o login funciona em `http://localhost` no Chrome e no Firefox, com
   o cookie `Secure` (RS-07). Outros navegadores não foram conferidos.
-- A interface do Swagger precisa enviar o token CSRF para conseguir testar operações de escrita
-  (RS-08).
+- ~~A interface do Swagger precisa enviar o token CSRF~~: não se aplica, a interface fica
+  desligada (ADR-023).
 - Os dados de demonstração não podem ser SQL puro com hash fixo: o hash é calculado ao carregar,
   com a senha do ambiente (RS-29).
 
