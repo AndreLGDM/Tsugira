@@ -133,7 +133,7 @@ RF, é comprovada pelos testes do RS-17.
 | RF-05 / CA-4 | senha atual errada: 400, a senha não muda | 6 | `UsuarioServiceTest`, `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
 | RF-05 / CA-5 | `email` e `dataNascimento` não mudam; na tela, somente leitura | 6 | `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
 | RF-05 / CA-6 | visitante pede os próprios dados: 401 | 1 | `UsuarioControllerTest` | `SessaoProvider.test.jsx` |
-| RF-06 / CA-1 | visitante em operação protegida: 401; a tela leva ao login | 1 (o exemplo da inscrição, na 5) | `SecurityConfigTest`, `InscricaoControllerTest` | `ProtectedRoute.test.jsx`, `SessaoProvider.test.jsx` |
+| RF-06 / CA-1 | visitante em operação protegida: 401; a tela leva ao login | 1 (o exemplo da inscrição, na 5; o 401 em chamada protegida esquecendo a sessão, na 2) | `SecurityConfigTest`, `InscricaoControllerTest` | `ProtectedRoute.test.jsx`, `App.test.jsx` (fatia 1); `SessaoProvider.test.jsx` (fatia 2: primeira chamada protegida além da recuperação da sessão; o mecanismo de aviso do `apiClient` é desenhado lá) |
 | RF-06 / CA-2 | `CIDADAO` tenta criar oportunidade: 403 | 4 | `OportunidadeControllerTest` | — |
 | RF-06 / CA-3 | `ORGANIZACAO` tenta criar categoria: 403 | 3 | `CategoriaControllerTest` | — |
 | RF-06 / CA-4 | organização A edita ou remove oportunidade de B: 403 | 4 | `OportunidadeServiceTest`, `OportunidadeControllerTest` | — |
