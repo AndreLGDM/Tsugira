@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,9 @@ public class AuthService {
             try {
                 authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, senha));
                 return true;
+            } catch (InternalAuthenticationServiceException e) {
+                // falha de infraestrutura (ex.: banco) não é senha errada: não conta e vira 500 (UC-03, ADR-027)
+                throw new IllegalStateException("Falha ao conferir as credenciais", e);
             } catch (AuthenticationException e) {
                 return false;
             }
