@@ -1,4 +1,6 @@
-# Tsugira — A reconstrução de uma sociedade mais justa.
+<h1 align="center"><img src="docs/img/tsugira-marca.svg" alt="Tsugira" width="408"></h1>
+
+<p align="center"><strong>A reconstrução de uma sociedade mais justa.</strong></p>
 
 Mapa único de oportunidades gratuitas — emissão de documentos, orientação jurídica, qualificação
 profissional, inclusão digital, apoio para empreender — publicadas por organizações verificadas,

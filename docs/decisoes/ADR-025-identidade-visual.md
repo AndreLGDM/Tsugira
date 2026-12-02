@@ -1,16 +1,8 @@
-# ADR-025 — Identidade visual: azul-petróleo, âmbar e fontes do sistema
+# ADR-025 — Identidade visual: vinho e coral com dourado, o Kintsugi
 
-- **Situação:** Proposto (Fase 5, fatia 1, 2026-12-01), aguardando o aceite do usuário.
-- **Contexto.** O público são adultos em vulnerabilidade, muitos em celular simples: a leitura tem
-  de ser fácil, o tom acolhedor e confiável. A skill `react-components` pede que paleta e
-  tipografia sejam escolhidas uma vez e não mudem.
-- **Decisão.** Azul-petróleo (`#0b5563`) como cor principal e âmbar (`#f0a82b`, o
-  amanhecer) só como destaque, sobre fundo neutro frio (`#f3f6f7`) e cartões brancos. Texto
-  `#16282d`; erro, sucesso e aviso com texto escuro sobre fundo claro e ícone ou palavra, nunca só
-  cor. Fontes do sistema (`Segoe UI`, `Roboto`, `system-ui`), corpo de 18 px, linha 1,55.
-  Tudo em variáveis CSS em `frontend/src/styles/variaveis.css`.
-- **Alternativas.** Fonte web (ex.: Atkinson Hyperlegible): exigiria pacote npm fora da lista ou
-  carregar de terceiros, o que o RS-20 e o RS-28 proíbem, e pesaria em celular simples. Bege com
-  terracota e fundo escuro com verde-ácido: padrões genéricos, sem relação com o tema.
-- **Consequência.** A aparência da fonte varia por aparelho; o contraste (mínimo 4,5:1) e o
-  tamanho são fixos. Mudar a paleta exige novo ADR.
+- **Situação:** Aceito (visual aprovado pelo usuário pelas capturas, 2026-12-02). Substitui a versão azul-petróleo e âmbar.
+- **Contexto.** RF-28 pede uma marca TSUGIRA com o detalhe dourado do Kintsugi, e o usuário quer um site moderno, com personalidade e movimento, sem aparência de modelo pronto. O público é amplo, muitas vezes em celular simples: a leitura tem de ser fácil (RNF-02).
+- **Decisão.** Princípio: o ouro une os fragmentos; toda rachadura é mostrada, não escondida. Paleta (`frontend/src/styles/variaveis.css`): vinho `#7a1736` e `#5a0f27`, vinho profundo `#2e0716` (cabeçalho, rodapé, início e "Sobre o nome"), coral `#ff6b57` (botão "Criar conta" e peça encaixada), dourado `#d9a441` e `#f2c868`, porcelana `#fbf6f4` e texto `#2a0f19`. Fontes locais em `frontend/public/fonts` (licença OFL, sem terceiros, RS-20): Fraunces (marca e títulos) e Atkinson Hyperlegible (texto, feita para leitura difícil). Movimento só com CSS e `IntersectionObserver` nativo: a marca monta as duas metades e risca o fio; fios de ouro crescem no cabeçalho, no rodapé e nos cartões; na "Sobre o nome" os painéis de duas peças se encaixam e o fio é riscado ao rolar; botões "assentam" no clique. `prefers-reduced-motion: reduce` desliga animação e transição (`*`, `::before`, `::after`) e o conteúdo aparece já montado.
+- **Alternativas.** Manter azul-petróleo e âmbar (genérico, sem relação com o nome); fonte de sistema (aparência varia por aparelho); Google Fonts por `<link>` (terceiro, RS-20); biblioteca de animação (dependência sem ADR).
+- **Consequência.** Dourado sobre fundo claro tem só 2,1:1: é decoração, nunca texto; em texto vai sobre o vinho profundo. Mudar a paleta exige novo ADR. Três arquivos de fonte (cerca de 70 KB) entram no carregamento.
+- **Contrastes medidos (WCAG):** texto `#2a0f19` no fundo 16,6:1; texto suave `#6b4752` 7,4:1; branco no vinho `#7a1736` 10,5:1 e no `#5a0f27` 13,7:1; `#f6e9ec` no vinho profundo 15,4:1; dourado `#f2c868` no vinho profundo 11,4:1; vinho profundo no coral 6,5:1; erro `#b3261e` no fundo de erro 5,7:1; sucesso `#1b6b3a` 5,8:1; borda de campo `#8f6f79` na superfície 4,5:1; foco `#1d4ed8` no fundo 6,3:1 (no escuro, `#f2c868`).
