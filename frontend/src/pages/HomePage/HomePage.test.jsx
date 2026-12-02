@@ -22,4 +22,10 @@ describe('HomePage', () => {
 
     expect(screen.getByText('Não podemos construir uma sociedade justa ignorando as rupturas que existem nela.')).toBeInTheDocument();
   });
+
+  it('RF-28 / CA-2: mostra a marca "TSUGIRA"', () => {
+    renderizar();
+
+    expect(screen.getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
+  });
 });

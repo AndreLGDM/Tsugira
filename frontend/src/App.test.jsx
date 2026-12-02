@@ -58,7 +58,7 @@ describe('App', () => {
     abrir('/entrar');
 
     await user.type(await screen.findByLabelText(/e-mail/i), 'maria@exemplo.com');
-    await user.type(screen.getByLabelText(/senha/i), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
@@ -93,20 +93,22 @@ describe('App', () => {
     expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
   });
 
-  it('RF-28 / CA-1: na página inicial, o cabeçalho mostra "Tsugira" e o slogan, e o título da aba leva os dois', async () => {
+  it('RF-28 / CA-1: na página inicial, o cabeçalho mostra a marca "TSUGIRA" e o slogan, e o título da aba é o exato', async () => {
     document.title = '';
     abrir('/');
 
     const cabecalho = await screen.findByRole('banner');
-    expect(within(cabecalho).getByText('Tsugira')).toBeInTheDocument();
+    expect(within(cabecalho).getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
     expect(within(cabecalho).getByText(SLOGAN)).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe(TITULO_ABA));
   });
 
-  it('RF-28 / CA-2: na página inicial, o conteúdo principal mostra a frase de destaque', async () => {
+  it('RF-28 / CA-2: na página inicial, o conteúdo principal mostra a marca "TSUGIRA" e a frase de destaque', async () => {
     abrir('/');
 
-    expect(within(await screen.findByRole('main')).getByText(FRASE)).toBeInTheDocument();
+    const principal = await screen.findByRole('main');
+    expect(within(principal).getByText(FRASE)).toBeInTheDocument();
+    expect(within(principal).getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
   });
 
   it('RF-28 / CA-3: visitante escolhe "Sobre o nome" no rodapé e vê a página sem pedir login', async () => {
@@ -149,8 +151,11 @@ async function esperarSobreONomeCompleto() {
   const principal = await screen.findByRole('main');
   expect(await within(principal).findByRole('heading', { level: 1, name: 'Sobre o nome' })).toBeInTheDocument();
   expect(within(principal).getByText(FRASE)).toBeInTheDocument();
-  for (const termo of [/Kintsugi/, /Libra/, /ODS 5\b/, /ODS 10\b/]) {
-    expect(within(principal).getAllByText(termo).length).toBeGreaterThan(0);
+  for (const titulo of ['Tsugi', 'Ra', 'Reconstruir sem esconder']) {
+    expect(within(principal).getByRole('heading', { level: 2, name: titulo })).toBeInTheDocument();
   }
+  expect(within(principal).getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
+  expect(within(principal).getByText(SLOGAN)).toBeInTheDocument();
+  expect(principal.textContent).not.toMatch(/ODS/);
   expect(within(screen.getByRole('banner')).getByText(SLOGAN)).toBeInTheDocument();
 }
