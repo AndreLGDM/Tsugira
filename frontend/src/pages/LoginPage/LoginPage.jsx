@@ -5,7 +5,7 @@ import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
-import styles from './LoginPage.module.css';
+import layout from '../../styles/pagina-formulario.module.css';
 
 export default function LoginPage() {
   const { entrar } = useSessao();
@@ -39,10 +39,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className={styles.pagina}>
+    <div className={layout.pagina}>
       <h1>Entrar</h1>
       <Card>
-        <form onSubmit={enviar} noValidate className={styles.formulario}>
+        <form onSubmit={enviar} noValidate className={layout.formulario}>
           {erroGeral && <Alert tipo="erro">{erroGeral}</Alert>}
           <FormField id="email" label="E-mail" type="email" autoComplete="email" value={valores.email} onChange={alterar} erro={erros.email} />
           <FormField

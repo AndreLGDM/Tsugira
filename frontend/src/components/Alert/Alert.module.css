@@ -26,17 +26,3 @@
 .sucesso::before {
   content: '✓';
 }
-
-.aviso {
-  background: var(--cor-aviso-fundo);
-  color: var(--cor-aviso);
-}
-
-.aviso::before {
-  content: '!';
-}
-
-.info {
-  background: var(--cor-fundo);
-  color: var(--cor-texto);
-}

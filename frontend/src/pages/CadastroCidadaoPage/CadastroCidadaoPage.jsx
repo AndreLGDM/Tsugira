@@ -6,6 +6,7 @@ import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
 import validarCadastro from './validacao';
+import layout from '../../styles/pagina-formulario.module.css';
 import styles from './CadastroCidadaoPage.module.css';
 
 const INICIAL = { nome: '', email: '', senha: '', dataNascimento: '', aceitePrivacidade: false };
@@ -41,7 +42,7 @@ export default function CadastroCidadaoPage() {
 
   if (criada) {
     return (
-      <div className={styles.pagina}>
+      <div className={layout.pagina}>
         <h1>Criar conta</h1>
         <Alert tipo="sucesso">Conta criada. Entre para continuar.</Alert>
         <p>
@@ -52,10 +53,10 @@ export default function CadastroCidadaoPage() {
   }
 
   return (
-    <div className={styles.pagina}>
+    <div className={layout.pagina}>
       <h1>Criar conta</h1>
       <Card>
-        <form onSubmit={enviar} noValidate className={styles.formulario}>
+        <form onSubmit={enviar} noValidate className={layout.formulario}>
           {erroGeral && <Alert tipo="erro">{erroGeral}</Alert>}
           <FormField id="nome" label="Nome completo" autoComplete="name" value={valores.nome} onChange={alterar} erro={erros.nome} />
           <FormField id="email" label="E-mail" type="email" autoComplete="email" value={valores.email} onChange={alterar} erro={erros.email} />

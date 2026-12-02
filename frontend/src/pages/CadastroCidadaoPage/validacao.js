@@ -1,8 +1,8 @@
 // Espelha o CadastroUsuarioRequest do backend (RS-02, RS-16, RS-17, RS-34); quem decide é a API.
 const EMAIL = /^\s*[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\s*$/;
 
-export const MSG_IDADE = 'É preciso ter 18 anos ou mais para se cadastrar.';
-export const MSG_ACEITE = 'Para criar a conta, marque que você leu o aviso de privacidade.';
+const MSG_IDADE = 'É preciso ter 18 anos ou mais para se cadastrar.';
+const MSG_ACEITE = 'Para criar a conta, marque que você leu o aviso de privacidade.';
 
 function validarSenha(senha) {
   if ([...senha].length < 8) return 'A senha deve ter pelo menos 8 caracteres.';
