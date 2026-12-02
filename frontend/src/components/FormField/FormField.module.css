@@ -1,0 +1,38 @@
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+}
+
+.rotulo {
+  font-weight: var(--peso-forte);
+}
+
+.linha {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+}
+
+.linha label {
+  padding-top: 0.5rem;
+}
+
+.dica,
+.erro {
+  margin: 0;
+  font-size: var(--fonte-pequena);
+}
+
+.dica {
+  color: var(--cor-texto-suave);
+}
+
+.erro {
+  color: var(--cor-erro);
+  font-weight: var(--peso-forte);
+}
+
+.erro::before {
+  content: '! ';
+}
