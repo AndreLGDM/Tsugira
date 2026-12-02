@@ -7,13 +7,13 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR #21 (branch `feat/senhas`), segunda rodada (teste do usuário) concluída e
-  portão verde; aguardando a revisão e o merge do usuário. Entrega: regra de senha com maiúscula,
+- **Em andamento:** PR #21 (branch `feat/senhas`), segunda rodada (teste do usuário) e ajustes do segundo teste
+  (ícone de alerta em círculo de 20 px; motivos da força que dizem o que está errado, CA-20) concluídos, portão verde; aguardando a revisão e o merge do usuário. Entrega: regra de senha com maiúscula,
   minúscula, número e símbolo, só ASCII de `!` a `~`, 8 a 72 caracteres (RS-02, ADR-013); BCrypt
   custo 12 sem regravar hash antigo (ADR-031, RR-19); login com `conferivel` (RS-03);
   `RegrasDaSenha` com seis itens e medidor de 3 segmentos `@zxcvbn-ts` (ADR-032), "fraca" com regra
   pendente ou acima de 72; aviso de senha vazada pelo backend, por k-anonimato, só aviso (RS-47,
-  RR-20); "Confirmar senha" com colar bloqueado (RS-46). Backend 269 testes, frontend 349.
+  RR-20); "Confirmar senha" com colar bloqueado (RS-46). Backend 269 testes, frontend 366.
   Critérios das fatias 2 e 6 ficaram desenhados. Depois do merge: PR 4, base de usabilidade; só
   então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
@@ -99,7 +99,7 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
      cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
      Fatia 6: página "Como funciona".
-3. **PR de senhas** (#21, `feat/senhas`): segunda rodada concluída, portão verde; aguardando revisão e merge do usuário.
+3. **PR de senhas** (#21, `feat/senhas`): segunda rodada e ajustes do segundo teste do usuário concluídos, portão verde; aguardando revisão e merge do usuário.
 4. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
    pelo usuário, sempre passando antes pelo diagrama: (a) o login e `GET /api/usuarios/eu`
    devolvem o mesmo formato de usuário, ou o `entrar` do frontend chama `buscarEu`; (b) o nome é
