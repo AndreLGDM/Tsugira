@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
@@ -13,9 +13,14 @@ const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { statu
 const CIDADAO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO' };
 
 // /meus-dados aceita qualquer perfil (05-arquitetura.md, Rotas do frontend); o caso de perfil errado fica em App.test.jsx
-function renderizar() {
+function TelaDeLogin() {
+  const { state } = useLocation();
+  return <p>Tela de login{state?.destino ? `, destino ${state.destino}` : ''}</p>;
+}
+
+function renderizar(caminho = '/meus-dados') {
   return render(
-    <MemoryRouter initialEntries={['/meus-dados']}>
+    <MemoryRouter initialEntries={[caminho]}>
       <SessaoProvider>
         <Routes>
           <Route
@@ -26,7 +31,7 @@ function renderizar() {
               </ProtectedRoute>
             }
           />
-          <Route path="/entrar" element={<p>Tela de login</p>} />
+          <Route path="/entrar" element={<TelaDeLogin />} />
         </Routes>
       </SessaoProvider>
     </MemoryRouter>,
@@ -40,8 +45,15 @@ describe('ProtectedRoute', () => {
     usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
     renderizar();
 
-    expect(await screen.findByText('Tela de login')).toBeInTheDocument();
+    expect(await screen.findByText(/^Tela de login/)).toBeInTheDocument();
     expect(screen.queryByText('Conteúdo protegido')).not.toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-8: sem sessão, leva ao login com state.destino igual ao caminho pedido, com consulta e fragmento', async () => {
+    usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    renderizar('/meus-dados?aba=senha#troca');
+
+    expect(await screen.findByText('Tela de login, destino /meus-dados?aba=senha#troca')).toBeInTheDocument();
   });
 
   it('RF-06 / CA-1: enquanto a sessão está sendo recuperada, não leva ao login nem mostra a página', async () => {
@@ -49,7 +61,7 @@ describe('ProtectedRoute', () => {
     renderizar();
 
     await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
-    expect(screen.queryByText('Tela de login')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Tela de login/)).not.toBeInTheDocument();
     expect(screen.queryByText('Conteúdo protegido')).not.toBeInTheDocument();
   });
 
@@ -58,6 +70,6 @@ describe('ProtectedRoute', () => {
     renderizar();
 
     expect(await screen.findByText('Conteúdo protegido')).toBeInTheDocument();
-    expect(screen.queryByText('Tela de login')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Tela de login/)).not.toBeInTheDocument();
   });
 });

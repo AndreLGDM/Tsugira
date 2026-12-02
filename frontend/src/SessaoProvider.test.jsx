@@ -1,32 +1,83 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+// o SessaoProvider registra, ao montar, a função do 401 com apiClient.aoReceber401 (classes.md; trecho comum, seção 3)
+const apiClient = vi.hoisted(() => ({ aoReceber401: vi.fn(), get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
+vi.mock('./services/apiClient', () => ({ default: apiClient, ...apiClient }));
 
-import SessaoProvider from './SessaoProvider';
+import SessaoProvider, { useSessao } from './SessaoProvider';
 import Navbar from './components/Navbar/Navbar';
 
+const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
-const CIDADAO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO' };
+const CIDADAO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO', ativo: true };
+const OUTRA_CONTA = { id: 2, nome: 'João Lima', email: 'joao@exemplo.com', dataNascimento: '1985-03-20', perfil: 'CIDADAO', ativo: true };
+// o corpo do 200 do login (UsuarioResumoResponse, sem a data): o entrar não o guarda (decisão (a) do PR 4)
+const RESUMO_DO_LOGIN = { id: 1, nome: 'Resumo do login', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true };
+const CREDENCIAIS = { email: 'maria@exemplo.com', senha: 'Tsugira#2026a' };
+const RASCUNHO = { nome: 'Maria Souza Lima' };
 
-// a sessão é observada pelo Navbar, que é quem a consome no UC-04
-function renderizar() {
+// Sonda: mostra o que o SessaoProvider oferece e aciona as funções dele, como uma página faria
+function Sonda() {
+  const { usuario, sessaoExpirada, temRascunho, entrar, sair, guardarRascunho, retomarRascunho } = useSessao();
+  const [erro, setErro] = useState(null);
+  const [retomado, setRetomado] = useState('ainda não');
+  return (
+    <div>
+      <p>Usuário: {usuario ? usuario.nome : 'nenhum'}</p>
+      <p>Nascimento: {usuario?.dataNascimento ?? 'sem data'}</p>
+      <p>Sessão expirada: {sessaoExpirada ? 'sim' : 'não'}</p>
+      <p>Rascunho: {temRascunho ? 'sim' : 'não'}</p>
+      <p>Retomado: {retomado}</p>
+      {erro && <p>Erro do entrar: {erro.message} (status {erro.status})</p>}
+      <button type="button" onClick={() => entrar(CREDENCIAIS).catch(setErro)}>Entrar</button>
+      <button type="button" onClick={() => sair()}>Sair agora</button>
+      <button type="button" onClick={() => guardarRascunho('/meus-dados', RASCUNHO)}>Guardar rascunho</button>
+      <button type="button" onClick={() => setRetomado(JSON.stringify(retomarRascunho('/meus-dados')))}>Retomar rascunho</button>
+      <button type="button" onClick={() => setRetomado(JSON.stringify(retomarRascunho('/outra-tela')))}>Retomar outro caminho</button>
+    </div>
+  );
+}
+
+function Local() {
+  const { pathname, search, hash, state } = useLocation();
+  return (
+    <>
+      <p>Local: {pathname + search + hash}</p>
+      <pre aria-label="Estado da navegação">{JSON.stringify(state ?? null)}</pre>
+    </>
+  );
+}
+
+function renderizar(caminho = '/minhas-inscricoes?pagina=2#topo', { comNavbar = false } = {}) {
   return render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[caminho]}>
       <SessaoProvider>
-        <Navbar />
+        {comNavbar && <Navbar />}
+        <Sonda />
         <Routes>
-          <Route path="/" element={<p>Página inicial</p>} />
-          <Route path="/entrar" element={<p>Tela de login</p>} />
+          <Route path="*" element={<Local />} />
         </Routes>
       </SessaoProvider>
     </MemoryRouter>,
   );
 }
+
+// o apiClient chama a função registrada quando uma resposta chega com 401
+function disparar401() {
+  const registrada = apiClient.aoReceber401.mock.calls.at(-1)?.[0];
+  if (typeof registrada !== 'function') throw new Error('o SessaoProvider não registrou a função do 401 com aoReceber401');
+  act(() => registrada());
+}
+
+const estadoDaNavegacao = () => JSON.parse(screen.getByLabelText('Estado da navegação').textContent);
+const clicar = (user, nome) => user.click(screen.getByRole('button', { name: nome }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -44,26 +95,26 @@ describe('SessaoProvider', () => {
   });
 
   it('RF-05 / CA-6: 401 na recuperação da sessão deixa a pessoa como visitante, sem levar ao login', async () => {
-    renderizar();
+    renderizar('/', { comNavbar: true });
 
     await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('Página inicial')).toBeInTheDocument());
-    expect(screen.queryByText('Tela de login')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Local: /')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
   });
 
   it('RF-04 / CA-1: sessão válida recuperada mostra o menu do perfil', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
-    renderizar();
+    renderizar('/', { comNavbar: true });
 
     expect(await screen.findByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
   });
 
   it('RF-04 / CA-5: sair() pede ao servidor que apague o cookie e esquece o usuário', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
-    renderizar();
+    const user = userEvent.setup();
+    renderizar('/', { comNavbar: true });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
 
     expect(authService.sair).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument());
@@ -72,13 +123,283 @@ describe('SessaoProvider', () => {
   it('RS-07: não grava nada no armazenamento do navegador', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
-    renderizar();
+    const user = userEvent.setup();
+    renderizar('/', { comNavbar: true });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
     await waitFor(() => expect(authService.sair).toHaveBeenCalled());
 
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  describe('entrar (UC-03, decisão (a) do PR 4)', () => {
+    it('RF-04 / CA-1, RS-22: depois do 200 do login, chama buscarEu e guarda o UsuarioResponse dele, não o corpo do login', async () => {
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockResolvedValueOnce(CIDADAO);
+      const user = userEvent.setup();
+      renderizar('/entrar');
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalledOnce());
+
+      await clicar(user, 'Entrar');
+
+      expect(await screen.findByText('Usuário: Maria Souza')).toBeInTheDocument();
+      expect(screen.getByText('Nascimento: 1990-05-10')).toBeInTheDocument();
+      expect(screen.queryByText('Usuário: Resumo do login')).not.toBeInTheDocument();
+      expect(authService.entrar).toHaveBeenCalledWith(CREDENCIAIS);
+      expect(usuarioService.buscarEu).toHaveBeenCalledTimes(2);
+      expect(authService.entrar.mock.invocationCallOrder[0]).toBeLessThan(usuarioService.buscarEu.mock.invocationCallOrder[1]);
+    });
+
+    it.each([
+      ['falha de rede', erroApi(0, MSG_REDE)],
+      ['erro 500', erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')],
+      ['401, porque o cookie não foi gravado', erroApi(401, 'Sessão inválida.')],
+    ])(
+      'RF-04 / CA-1: com buscarEu rejeitado depois do login (%s), não guarda usuário, chama sair() e rejeita com a mensagem de falha de rede',
+      async (_caso, erro) => {
+        authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+        usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockRejectedValueOnce(erro);
+        const user = userEvent.setup();
+        renderizar('/entrar');
+        await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalledOnce());
+
+        await clicar(user, 'Entrar');
+
+        expect(await screen.findByText(`Erro do entrar: ${MSG_REDE} (status 0)`)).toBeInTheDocument();
+        expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
+        expect(screen.getByText('Sessão expirada: não')).toBeInTheDocument();
+        expect(authService.sair).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('RF-04 / CA-1: com buscarEu e sair() rejeitados depois do login, o entrar rejeita com a mensagem de falha de rede, sem sessão parcial', async () => {
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      authService.sair.mockRejectedValue(erroApi(0, MSG_REDE));
+      usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockRejectedValueOnce(erroApi(500, 'Erro.'));
+      const user = userEvent.setup();
+      renderizar('/entrar');
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalledOnce());
+
+      await clicar(user, 'Entrar');
+
+      expect(await screen.findByText(`Erro do entrar: ${MSG_REDE} (status 0)`)).toBeInTheDocument();
+      expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
+      expect(authService.sair).toHaveBeenCalledOnce();
+    });
+
+    it('RF-06 / CA-7: o 401 do buscarEu depois do login, sem usuário em memória, não liga sessaoExpirada nem leva ao login', async () => {
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockImplementationOnce(() => {
+        // como o apiClient real: avisa a função registrada antes de rejeitar
+        apiClient.aoReceber401.mock.calls.at(-1)?.[0]?.();
+        return Promise.reject(erroApi(401, 'Sessão inválida.'));
+      });
+      const user = userEvent.setup();
+      renderizar('/cadastro');
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalledOnce());
+
+      await clicar(user, 'Entrar');
+
+      expect(await screen.findByText(/Erro do entrar:/)).toBeInTheDocument();
+      expect(screen.getByText('Sessão expirada: não')).toBeInTheDocument();
+      expect(screen.getByText('Local: /cadastro')).toBeInTheDocument();
+    });
+  });
+
+  describe('sessão expirada (RF-06 / CA-7; trecho comum, seção 3)', () => {
+    it('RF-06 / CA-7: registra a função do 401 no apiClient uma vez, ao montar', async () => {
+      renderizar();
+
+      await waitFor(() => expect(apiClient.aoReceber401).toHaveBeenCalledOnce());
+      expect(apiClient.aoReceber401.mock.calls[0][0]).toBeTypeOf('function');
+    });
+
+    it('RF-06 / CA-7: começa sem sessão expirada e sem rascunho', async () => {
+      renderizar();
+
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+      expect(screen.getByText('Sessão expirada: não')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: não')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7, CA-8: 401 com usuário em memória esquece o usuário, liga sessaoExpirada e leva a /entrar com o destino completo e state.sessaoExpirada', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      renderizar('/minhas-inscricoes?pagina=2#topo', { comNavbar: true });
+      await screen.findByText('Usuário: Maria Souza');
+
+      disparar401();
+
+      expect(await screen.findByText('Local: /entrar')).toBeInTheDocument();
+      expect(estadoDaNavegacao()).toEqual({ destino: '/minhas-inscricoes?pagina=2#topo', sessaoExpirada: true });
+      expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
+      expect(screen.getByText('Sessão expirada: sim')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+      expect(authService.sair).not.toHaveBeenCalled();
+    });
+
+    it('RF-06 / CA-7: 401 sem usuário em memória (visitante) não faz nada', async () => {
+      renderizar('/sobre-o-nome');
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+      await waitFor(() => expect(apiClient.aoReceber401).toHaveBeenCalled());
+
+      disparar401();
+
+      expect(screen.getByText('Local: /sobre-o-nome')).toBeInTheDocument();
+      expect(screen.getByText('Sessão expirada: não')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7: sessaoExpirada volta a falso quando entrar conclui com sucesso', async () => {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO).mockResolvedValueOnce(CIDADAO);
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findByText('Usuário: Maria Souza');
+      disparar401();
+      expect(await screen.findByText('Sessão expirada: sim')).toBeInTheDocument();
+
+      await clicar(user, 'Entrar');
+
+      expect(await screen.findByText('Sessão expirada: não')).toBeInTheDocument();
+      expect(screen.getByText('Usuário: Maria Souza')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7, RF-04 / CA-5: sair() não liga sessaoExpirada', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findByText('Usuário: Maria Souza');
+
+      await clicar(user, 'Sair agora');
+
+      await waitFor(() => expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument());
+      expect(screen.getByText('Sessão expirada: não')).toBeInTheDocument();
+    });
+  });
+
+  describe('rascunho (RF-06 / CA-8; trecho comum, seção 3)', () => {
+    async function sessaoVencidaComRascunho(user) {
+      renderizar('/meus-dados');
+      await screen.findByText('Usuário: Maria Souza');
+      disparar401();
+      await screen.findByText('Sessão expirada: sim');
+      await clicar(user, 'Guardar rascunho');
+      await screen.findByText('Rascunho: sim');
+    }
+
+    it('RF-06 / CA-7, CA-8: guardarRascunho liga temRascunho', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      const user = userEvent.setup();
+
+      await sessaoVencidaComRascunho(user);
+
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-8: entrar de novo com a mesma conta e retomarRascunho devolve os valores uma única vez, e temRascunho volta a falso', async () => {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO).mockResolvedValueOnce(CIDADAO);
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      const user = userEvent.setup();
+      await sessaoVencidaComRascunho(user);
+
+      await clicar(user, 'Entrar');
+      await screen.findByText('Usuário: Maria Souza');
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+
+      await clicar(user, 'Retomar rascunho');
+
+      expect(await screen.findByText(`Retomado: ${JSON.stringify(RASCUNHO)}`)).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: não')).toBeInTheDocument();
+
+      await clicar(user, 'Retomar rascunho');
+
+      expect(await screen.findByText('Retomado: null')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-8: retomarRascunho de outro caminho devolve nulo e não apaga o rascunho', async () => {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO).mockResolvedValueOnce(CIDADAO);
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      const user = userEvent.setup();
+      await sessaoVencidaComRascunho(user);
+      await clicar(user, 'Entrar');
+      await screen.findByText('Usuário: Maria Souza');
+
+      await clicar(user, 'Retomar outro caminho');
+
+      expect(await screen.findByText('Retomado: null')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+    });
+
+    it('RS-07, RF-06 / CA-8: entrar com outra conta descarta o rascunho no próprio entrar', async () => {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO).mockResolvedValueOnce(OUTRA_CONTA);
+      authService.entrar.mockResolvedValue({ ...RESUMO_DO_LOGIN, id: 2 });
+      const user = userEvent.setup();
+      await sessaoVencidaComRascunho(user);
+
+      await clicar(user, 'Entrar');
+
+      expect(await screen.findByText('Usuário: João Lima')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: não')).toBeInTheDocument();
+
+      await clicar(user, 'Retomar rascunho');
+
+      expect(await screen.findByText('Retomado: null')).toBeInTheDocument();
+      expect(document.body.textContent).not.toContain('Maria Souza Lima');
+    });
+
+    it('RF-06 / CA-8: com o entrar falhando no buscarEu, o rascunho fica para a próxima tentativa', async () => {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO).mockRejectedValueOnce(erroApi(500, 'Erro.'));
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      const user = userEvent.setup();
+      await sessaoVencidaComRascunho(user);
+
+      await clicar(user, 'Entrar');
+
+      expect(await screen.findByText(/Erro do entrar:/)).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+      expect(screen.getByText('Sessão expirada: sim')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-8: sair() descarta o rascunho', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      const user = userEvent.setup();
+      await sessaoVencidaComRascunho(user);
+
+      await clicar(user, 'Sair agora');
+
+      await waitFor(() => expect(screen.getByText('Rascunho: não')).toBeInTheDocument());
+      await clicar(user, 'Retomar rascunho');
+      expect(await screen.findByText('Retomado: null')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-8: um rascunho novo substitui o anterior', async () => {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO).mockResolvedValueOnce(CIDADAO);
+      authService.entrar.mockResolvedValue(RESUMO_DO_LOGIN);
+      const user = userEvent.setup();
+      await sessaoVencidaComRascunho(user);
+      await clicar(user, 'Guardar rascunho');
+
+      await clicar(user, 'Entrar');
+      await screen.findByText('Usuário: Maria Souza');
+      await clicar(user, 'Retomar rascunho');
+
+      expect(await screen.findByText(`Retomado: ${JSON.stringify(RASCUNHO)}`)).toBeInTheDocument();
+      await clicar(user, 'Retomar rascunho');
+      expect(await screen.findByText('Retomado: null')).toBeInTheDocument();
+    });
+
+    it('RS-07, RF-06 / CA-8: o rascunho fica só em memória: nada vai para localStorage, sessionStorage nem cookie', async () => {
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      const user = userEvent.setup();
+
+      await sessaoVencidaComRascunho(user);
+
+      expect(setItem).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+      expect(sessionStorage.length).toBe(0);
+      expect(document.cookie).not.toContain('Maria Souza Lima');
+    });
   });
 });

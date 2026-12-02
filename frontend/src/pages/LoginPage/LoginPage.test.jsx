@@ -1,27 +1,83 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+// o SessaoProvider registra a função do 401 com apiClient.aoReceber401: o teste a chama para simular a sessão vencida
+const apiClient = vi.hoisted(() => ({ aoReceber401: vi.fn(), get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
+vi.mock('../../services/apiClient', () => ({ default: apiClient, ...apiClient }));
 
-import SessaoProvider from '../../SessaoProvider';
+import SessaoProvider, { useSessao } from '../../SessaoProvider';
 import LoginPage from './LoginPage';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
+const CIDADAO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO', ativo: true };
+const RESUMO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true };
+const CREDENCIAIS_INCORRETAS = 'E-mail ou senha incorretos. Confira os dados e tente de novo.';
+const MUITAS_TENTATIVAS = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
+const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
+const CONTA_CRIADA = 'Conta criada. Entre para continuar.';
+const CONFIRA_O_EMAIL =
+  'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
+const SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+const SESSAO_EXPIRADA_COM_RASCUNHO = 'Sua sessão expirou. Entre de novo para continuar de onde parou.';
+
+// a tela de destino depois do login: mostra o endereço e se recebeu state.focarTitulo
+function Destino() {
+  const { pathname, search, hash, state } = useLocation();
+  return (
+    <>
+      <h1>Tela de destino</h1>
+      <p>Local: {pathname + search + hash}</p>
+      <p>Focar título: {state?.focarTitulo ? 'sim' : 'não'}</p>
+    </>
+  );
+}
+
+// faz o papel da página que recebeu o 401 no envio de um formulário (RF-06 / CA-8)
+function PaginaComFormulario() {
+  const { guardarRascunho } = useSessao();
+  return (
+    <button type="button" onClick={() => guardarRascunho('/minhas-inscricoes', { nome: 'Maria Souza Lima' })}>
+      Simular rascunho da página
+    </button>
+  );
+}
 
 // UC-03: a LoginPage entra pelo entrar() do SessaoProvider
-function renderizar() {
+function renderizar(entrada = '/entrar') {
   return render(
-    <MemoryRouter initialEntries={['/entrar']}>
+    <MemoryRouter initialEntries={[entrada]}>
       <SessaoProvider>
-        <LoginPage />
+        <PaginaComFormulario />
+        <Routes>
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="*" element={<Destino />} />
+        </Routes>
       </SessaoProvider>
     </MemoryRouter>,
   );
 }
+
+// o login responde 200 e, em seguida, o buscarEu do entrar responde com a conta (decisão (a) do PR 4)
+function loginAceito() {
+  authService.entrar.mockResolvedValue(RESUMO);
+  usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockResolvedValueOnce(CIDADAO);
+}
+
+function disparar401() {
+  const registrada = apiClient.aoReceber401.mock.calls.at(-1)?.[0];
+  if (typeof registrada !== 'function') throw new Error('o SessaoProvider não registrou a função do 401 com aoReceber401');
+  act(() => registrada());
+}
+
+// o texto pode estar dividido em mais de um elemento (o link "Ajuda" no meio): compara o texto do menor elemento que o contém
+const textoCompleto = (texto) => (_conteudo, elemento) =>
+  elemento.textContent.replace(/\s+/g, ' ').trim() === texto &&
+  ![...elemento.children].some((filho) => filho.textContent.replace(/\s+/g, ' ').trim() === texto);
 
 async function entrarCom(user, email, senha) {
   if (email) await user.type(screen.getByLabelText(/e-mail/i), email);
@@ -32,6 +88,7 @@ async function entrarCom(user, email, senha) {
 beforeEach(() => {
   vi.resetAllMocks();
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+  authService.sair.mockResolvedValue(undefined);
 });
 
 describe('LoginPage', () => {
@@ -46,24 +103,232 @@ describe('LoginPage', () => {
     expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'Tsugira#2026a' });
   });
 
-  it('RF-04 / CA-2: senha errada mostra "E-mail ou senha inválidos."', async () => {
-    authService.entrar.mockRejectedValue(erroApi(401, 'E-mail ou senha inválidos.'));
+  it('RF-04 / CA-2, RNF-10 / CA-4: senha errada mostra "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o foco na mensagem', async () => {
+    authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
     const user = userEvent.setup();
     renderizar();
 
     await entrarCom(user, 'maria@exemplo.com', 'errada123');
 
-    expect(await screen.findByText('E-mail ou senha inválidos.')).toBeInTheDocument();
+    const mensagem = await screen.findByRole('alert');
+    expect(mensagem).toHaveTextContent(CREDENCIAIS_INCORRETAS);
+    await waitFor(() => expect(mensagem).toHaveFocus());
   });
 
-  it('RF-04 / CA-6, RS-04: a tela de login mostra a mensagem de bloqueio', async () => {
-    authService.entrar.mockRejectedValue(erroApi(429, 'Muitas tentativas. Aguarde 15 minutos e tente de novo.'));
+  it('RF-04 / CA-6, RS-04, RNF-10 / CA-4: a tela de login mostra a mensagem de bloqueio, com o foco nela', async () => {
+    authService.entrar.mockRejectedValue(erroApi(429, MUITAS_TENTATIVAS));
     const user = userEvent.setup();
     renderizar();
 
     await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
 
-    expect(await screen.findByText('Muitas tentativas. Aguarde 15 minutos e tente de novo.')).toBeInTheDocument();
+    const mensagem = await screen.findByRole('alert');
+    expect(mensagem).toHaveTextContent(MUITAS_TENTATIVAS);
+    await waitFor(() => expect(mensagem).toHaveFocus());
+  });
+
+  it('RF-06 / CA-7: o 401 do próprio login não mostra a mensagem de sessão expirada', async () => {
+    authService.entrar.mockImplementation(() => {
+      apiClient.aoReceber401.mock.calls.at(-1)?.[0]?.();
+      return Promise.reject(erroApi(401, CREDENCIAIS_INCORRETAS));
+    });
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'errada123');
+
+    expect(await screen.findByText(CREDENCIAIS_INCORRETAS)).toBeInTheDocument();
+    expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-1, RNF-10 / CA-4: com o entrar rejeitado pela falha do buscarEu, mostra a mensagem de falha de rede com o foco e não navega', async () => {
+    authService.entrar.mockResolvedValue(RESUMO);
+    authService.sair.mockResolvedValue(undefined);
+    usuarioService.buscarEu
+      .mockRejectedValueOnce(erroApi(401, 'Sessão inválida.'))
+      .mockRejectedValueOnce(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+    const mensagem = await screen.findByRole('alert');
+    expect(mensagem).toHaveTextContent(MSG_REDE);
+    await waitFor(() => expect(mensagem).toHaveFocus());
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByText('Tela de destino')).not.toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-7: tem o link "Ainda não tem conta? Criar conta", que leva ao cadastro sem chamar a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    const link = screen.getByRole('link', { name: /Criar conta$/ });
+    expect(link).toHaveAttribute('href', '/cadastro');
+    expect(link.parentElement).toHaveTextContent(/Ainda não tem conta\?\s*Criar conta/);
+
+    await user.click(link);
+
+    expect(await screen.findByText('Local: /cadastro')).toBeInTheDocument();
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-01 / CA-11, RNF-10 / CA-4: vindo do cadastro, mostra "Conta criada. Entre para continuar.", preenche o e-mail e põe o foco em "Senha", vazia', async () => {
+    renderizar({ pathname: '/entrar', state: { mensagem: CONTA_CRIADA, email: 'maria@exemplo.com' } });
+
+    expect(screen.getByText(CONTA_CRIADA)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveValue('maria@exemplo.com');
+    expect(screen.getByLabelText(/^Senha/)).toHaveValue('');
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveFocus());
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-01 / CA-14: vindo do cadastro, mostra o e-mail cadastrado e a frase exata, com "Ajuda" como link para /ajuda', async () => {
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { mensagem: CONTA_CRIADA, email: 'maria@exemplo.com' } });
+
+    expect(screen.getByText(/maria@exemplo\.com/)).toBeInTheDocument();
+    const frase = screen.getByText(textoCompleto(CONFIRA_O_EMAIL));
+    const ajuda = within(frase).getByRole('link', { name: 'Ajuda' });
+    expect(ajuda).toHaveAttribute('href', '/ajuda');
+
+    await user.click(ajuda);
+
+    expect(await screen.findByText('Local: /ajuda')).toBeInTheDocument();
+  });
+
+  it('RF-01 / CA-14: aberta direto, sem state.email, não mostra o e-mail conferido, a frase nem o link "Ajuda"', () => {
+    renderizar();
+
+    expect(screen.queryByText(textoCompleto(CONFIRA_O_EMAIL))).not.toBeInTheDocument();
+    expect(screen.queryByText(/Confira se o e-mail está certo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ajuda' })).not.toBeInTheDocument();
+    expect(screen.queryByText(CONTA_CRIADA)).not.toBeInTheDocument();
+  });
+
+  it('RS-33, RF-01 / CA-14: o e-mail no endereço do login é ignorado', () => {
+    renderizar('/entrar?email=maria@exemplo.com&mensagem=Conta%20criada');
+
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveValue('');
+    expect(screen.queryByText(/Confira se o e-mail está certo/)).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-9: "E-mail" tem type, autocomplete e inputmode de e-mail; "Senha" tem autocomplete current-password', () => {
+    renderizar();
+
+    const email = screen.getByRole('textbox', { name: 'E-mail' });
+    expect(email).toHaveAttribute('type', 'email');
+    expect(email).toHaveAttribute('autocomplete', 'email');
+    expect(email).toHaveAttribute('inputmode', 'email');
+    expect(screen.getByLabelText(/^Senha/)).toHaveAttribute('autocomplete', 'current-password');
+  });
+
+  describe('volta à tela de origem (RF-04 / CA-8, RS-43)', () => {
+    it('RF-04 / CA-8, RNF-10 / CA-4: quem entra direto pela tela de login vai para a página inicial, com state.focarTitulo', async () => {
+      loginAceito();
+      const user = userEvent.setup();
+      renderizar();
+
+      await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+      expect(await screen.findByText('Local: /')).toBeInTheDocument();
+      expect(screen.getByText('Focar título: sim')).toBeInTheDocument();
+    });
+
+    it('RF-04 / CA-8: com state.destino "/minhas-inscricoes", vai para essa tela depois de entrar', async () => {
+      loginAceito();
+      const user = userEvent.setup();
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes' } });
+
+      await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+      expect(await screen.findByText('Local: /minhas-inscricoes')).toBeInTheDocument();
+      expect(screen.getByText('Focar título: sim')).toBeInTheDocument();
+    });
+
+    it('RS-43: depois do login, caminho interno é respeitado, com consulta e fragmento', async () => {
+      loginAceito();
+      const user = userEvent.setup();
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes?pagina=2#topo' } });
+
+      await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+      expect(await screen.findByText('Local: /minhas-inscricoes?pagina=2#topo')).toBeInTheDocument();
+    });
+
+    it.each(['https://exemplo.org', '//exemplo.org', '/\\exemplo.org', 'javascript:alert(1)', 'data:text/html,x', ''])(
+      'RS-43: depois do login, destino que não é caminho interno (%j) leva à página inicial',
+      async (destino) => {
+        loginAceito();
+        const user = userEvent.setup();
+        renderizar({ pathname: '/entrar', state: { destino } });
+
+        await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+        expect(await screen.findByText('Local: /')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      },
+    );
+
+    it('RS-43: destino no endereço do login é ignorado (/entrar?destino=/minhas-inscricoes, sem estado, leva à página inicial)', async () => {
+      loginAceito();
+      const user = userEvent.setup();
+      renderizar('/entrar?destino=/minhas-inscricoes');
+
+      await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+      expect(await screen.findByText('Local: /')).toBeInTheDocument();
+    });
+  });
+
+  describe('sessão expirada (RF-06 / CA-7, CA-8)', () => {
+    // Maria está em "Minhas inscrições" com a sessão aberta; a próxima chamada responde 401
+    async function sessaoVencida() {
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO);
+      renderizar('/minhas-inscricoes?pagina=2#topo');
+      await screen.findByText('Local: /minhas-inscricoes?pagina=2#topo');
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+      await act(async () => {});
+      disparar401();
+    }
+
+    it('RF-06 / CA-7: sem rascunho, o login mostra "Sua sessão expirou. Entre de novo."', async () => {
+      await sessaoVencida();
+
+      expect(await screen.findByText(SESSAO_EXPIRADA)).toBeInTheDocument();
+      expect(screen.queryByText(SESSAO_EXPIRADA_COM_RASCUNHO)).not.toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7, CA-8: a LoginPage montada com temRascunho falso troca a mensagem quando guardarRascunho é chamado', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await user.click(screen.getByRole('button', { name: 'Simular rascunho da página' }));
+
+      expect(await screen.findByText(SESSAO_EXPIRADA_COM_RASCUNHO)).toBeInTheDocument();
+      expect(screen.queryByText(SESSAO_EXPIRADA)).not.toBeInTheDocument();
+    });
+
+    it('RS-43, RF-06 / CA-7: sessão expirada volta à tela de origem depois do login, com consulta e fragmento', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await screen.findByText(SESSAO_EXPIRADA);
+      authService.entrar.mockResolvedValue(RESUMO);
+      usuarioService.buscarEu.mockResolvedValueOnce(CIDADAO);
+
+      await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+      expect(await screen.findByText('Local: /minhas-inscricoes?pagina=2#topo')).toBeInTheDocument();
+      expect(screen.getByText('Focar título: sim')).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7: aberta direto, sem sessão vencida, o login não mostra a mensagem de sessão expirada', async () => {
+      renderizar();
+
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+      expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument();
+    });
   });
 
   it('RS-17: mostra o erro no campo e não chama a API', async () => {
@@ -78,7 +343,7 @@ describe('LoginPage', () => {
   });
 
   it('RS-17: o login não confere o formato do e-mail (RS-16)', async () => {
-    authService.entrar.mockRejectedValue(erroApi(401, 'E-mail ou senha inválidos.'));
+    authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
     const user = userEvent.setup();
     renderizar();
 
@@ -116,9 +381,10 @@ describe('LoginPage', () => {
     expect(authService.entrar).not.toHaveBeenCalled();
   });
 
-  it('RNF-09 / CA-2: "Entrar" acionado duas vezes faz uma só chamada e fica desabilitado com aria-busy; com o sucesso, volta a ficar disponível', async () => {
+  it('RNF-09 / CA-2: "Entrar" acionado duas vezes faz uma só chamada e fica desabilitado com aria-busy; com o sucesso, sai do login para o destino', async () => {
     const resposta = adiada();
     authService.entrar.mockReturnValue(resposta.promise);
+    usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockResolvedValueOnce(CIDADAO);
     const user = userEvent.setup();
     renderizar();
     await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
@@ -131,10 +397,9 @@ describe('LoginPage', () => {
     expect(botao).toBeDisabled();
     expect(authService.entrar).toHaveBeenCalledOnce();
 
-    resposta.resolve({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    resposta.resolve(RESUMO);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Entrar' })).not.toHaveAttribute('aria-busy');
+    expect(await screen.findByText('Tela de destino')).toBeInTheDocument();
     expect(authService.entrar).toHaveBeenCalledOnce();
   });
 
@@ -149,9 +414,9 @@ describe('LoginPage', () => {
     await user.dblClick(screen.getByRole('button', { name: 'Entrar' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toHaveAttribute('aria-busy', 'true'));
 
-    resposta.reject(erroApi(401, 'E-mail ou senha inválidos.'));
+    resposta.reject(erroApi(401, CREDENCIAIS_INCORRETAS));
 
-    expect(await screen.findByText('E-mail ou senha inválidos.')).toBeInTheDocument();
+    expect(await screen.findByText(CREDENCIAIS_INCORRETAS)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Entrar' })).not.toHaveAttribute('aria-busy');
     expect(authService.entrar).toHaveBeenCalledOnce();
