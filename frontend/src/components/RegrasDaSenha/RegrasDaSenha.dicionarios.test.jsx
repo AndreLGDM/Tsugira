@@ -38,13 +38,19 @@ describe('RegrasDaSenha com o zxcvbn-ts real', () => {
     LIMITE + 10000,
   );
 
-  it(
-    'RF-01 / CA-20: Facil123@ tem o motivo "Essa senha usa uma palavra comum e um padrão fácil de adivinhar."',
-    async () => {
-      render(<RegrasDaSenha senha="Facil123@" />);
+  // sem aviso, a biblioteca põe anotherWord em primeiro nas sugestões mesmo sem palavra: o motivo vem do trecho reconhecido
+  it.each([
+    ['Facil123@', 'Essa senha usa uma palavra comum e um padrão fácil de adivinhar.'],
+    ['Senha123@', 'Essa senha está entre as mais usadas e é fácil de adivinhar.'],
+    ['Aaaaaaa1!', 'Essa senha está entre as mais usadas e é fácil de adivinhar.'],
+    ['Kp7#mQ2z', 'Essa senha é curta e fácil de adivinhar.'],
+  ])(
+    'RF-01 / CA-20: %s tem o motivo "%s"',
+    async (senha, motivo) => {
+      render(<RegrasDaSenha senha={senha} />);
 
       // o motivo só aparece com o medidor real pronto
-      expect(await screen.findByText('Essa senha usa uma palavra comum e um padrão fácil de adivinhar.', {}, { timeout: LIMITE })).toBeInTheDocument();
+      expect(await screen.findByText(motivo, {}, { timeout: LIMITE })).toBeInTheDocument();
       expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
     },
     LIMITE + 10000,

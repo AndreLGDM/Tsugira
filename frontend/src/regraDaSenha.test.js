@@ -199,6 +199,14 @@ describe('regraDaSenha', () => {
       expect(motivoDaForca({ warning: chave, suggestions: [] })).toBe(texto);
     });
 
+    // formato real da biblioteca: com nota 0 a 2, `anotherWord` vem sempre em primeiro lugar nas sugestões, haja palavra ou não
+    const bruteforce = [{ pattern: 'bruteforce', token: 'Kp7#mQ2z' }];
+    const senhaMuitoUsada = { pattern: 'dictionary', dictionaryName: 'passwords-common', token: 'senha' };
+    const palavraComum = { pattern: 'dictionary', dictionaryName: 'commonWords-pt-br', token: 'facil' };
+    const COMMON = 'Essa senha está entre as mais usadas e é fácil de adivinhar.';
+    const ANOTHER_WORD = 'Essa senha usa uma palavra comum e um padrão fácil de adivinhar.';
+    const CURTA = 'Essa senha é curta e fácil de adivinhar.';
+
     it.each([
       ['l33t', 'Essa senha troca letras por símbolos de um jeito previsível, como @ no lugar de a.'],
       ['reverseWords', 'Essa senha usa uma palavra comum escrita de trás para frente, fácil de adivinhar.'],
@@ -210,21 +218,60 @@ describe('regraDaSenha', () => {
       ['sequences', 'Essa senha tem uma sequência, como abc ou 123, fácil de adivinhar.'],
       ['repeated', 'Essa senha repete palavras ou caracteres e fica fácil de adivinhar.'],
       ['longerKeyboardPattern', 'Essa senha segue um desenho no teclado, fácil de adivinhar.'],
-      ['anotherWord', 'Essa senha usa uma palavra comum e um padrão fácil de adivinhar.'],
-      ['useWords', 'Essa senha é previsível e fácil de adivinhar.'],
-      ['noNeed', 'Essa senha é previsível e fácil de adivinhar.'],
-    ])('RF-01 / CA-20: sem aviso, a sugestão "%s" vira "%s"', (chave, texto) => {
-      expect(motivoDaForca({ warning: null, suggestions: [chave] })).toBe(texto);
+    ])('RF-01 / CA-20: sem aviso e sem palavra na senha, as sugestões anotherWord e "%s" viram "%s"', (chave, texto) => {
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord', chave] }, bruteforce)).toBe(texto);
     });
 
-    it('RF-01 / CA-20: com aviso e sugestões, vale o aviso', () => {
-      expect(motivoDaForca({ warning: 'topTen', suggestions: ['capitalization', 'anotherWord'] })).toBe('Essa senha está entre as mais usadas e é fácil de adivinhar.');
+    it('RF-01 / CA-20: sem aviso e com um trecho da lista de senhas mais usadas (passwords-*), o motivo é o do aviso common', () => {
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord', 'capitalization'] }, [senhaMuitoUsada, ...bruteforce])).toBe(COMMON);
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord'] }, [senhaMuitoUsada])).toBe(COMMON);
     });
 
-    it('RF-01 / CA-20: sem aviso, vale a primeira sugestão', () => {
-      expect(motivoDaForca({ warning: null, suggestions: ['capitalization', 'anotherWord'] })).toBe(
+    it('RF-01 / CA-20: sem aviso, a lista de senhas mais usadas vale mais que outra palavra do dicionário', () => {
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord', 'capitalization'] }, [palavraComum, senhaMuitoUsada])).toBe(COMMON);
+    });
+
+    it.each(['commonWords-pt-br', 'commonWords-en', 'ptBrSemAcento', 'firstnames-pt-br', 'diceware-common'])(
+      'RF-01 / CA-20: sem aviso e com um trecho do dicionário %s, o motivo é o da sugestão anotherWord',
+      (dictionaryName) => {
+        const trecho = { pattern: 'dictionary', dictionaryName, token: 'facil' };
+        expect(motivoDaForca({ warning: null, suggestions: ['anotherWord', 'capitalization'] }, [trecho, ...bruteforce])).toBe(ANOTHER_WORD);
+        expect(motivoDaForca({ warning: null, suggestions: ['anotherWord'] }, [trecho])).toBe(ANOTHER_WORD);
+      },
+    );
+
+    it('RF-01 / CA-20: sem aviso, sem palavra e só com a sugestão anotherWord, o motivo é "Essa senha é curta e fácil de adivinhar."', () => {
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord'] }, bruteforce)).toBe(CURTA);
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord'] }, [{ pattern: 'sequence', token: '1234' }, ...bruteforce])).toBe(CURTA);
+    });
+
+    it('RF-01 / CA-20: sem aviso e sem palavra, vale a primeira sugestão que não seja anotherWord', () => {
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord', 'capitalization', 'sequences'] }, bruteforce)).toBe(
         'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.',
       );
+    });
+
+    it('RF-01 / CA-20: sem a sequence, ela vale como vazia (nenhum trecho reconhecido)', () => {
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord'] })).toBe(CURTA);
+      expect(motivoDaForca({ warning: null, suggestions: ['anotherWord', 'capitalization'] })).toBe(
+        'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.',
+      );
+    });
+
+    it('RF-01 / CA-20: a senha vazia (sequence vazia, sugestões useWords e noNeed) dá o texto de useWords', () => {
+      expect(motivoDaForca({ warning: null, suggestions: ['useWords', 'noNeed'] }, [])).toBe('Essa senha é previsível e fácil de adivinhar.');
+    });
+
+    it('RF-01 / CA-20: com aviso e sugestões, vale o aviso, qualquer que seja a sequence', () => {
+      expect(motivoDaForca({ warning: 'topTen', suggestions: ['anotherWord', 'capitalization'] }, bruteforce)).toBe(COMMON);
+      expect(motivoDaForca({ warning: 'sequences', suggestions: ['anotherWord'] }, [senhaMuitoUsada, palavraComum])).toBe(
+        'Essa senha tem uma sequência, como abc ou 123, fácil de adivinhar.',
+      );
+      expect(motivoDaForca({ warning: 'commonNames', suggestions: ['anotherWord'] }, bruteforce)).toBe('Essa senha usa um nome ou sobrenome comum, fácil de adivinhar.');
+    });
+
+    it('RF-01 / CA-20: sem aviso nem sugestão (nota 3 ou 4), não há motivo, mesmo com trecho de dicionário', () => {
+      expect(motivoDaForca({ warning: null, suggestions: [] }, [senhaMuitoUsada, palavraComum])).toBeUndefined();
     });
 
     it('RF-01 / CA-20: sem aviso e sem sugestão, não há motivo', () => {

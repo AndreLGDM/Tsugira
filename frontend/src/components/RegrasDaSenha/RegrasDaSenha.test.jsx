@@ -10,7 +10,7 @@ vi.mock('@zxcvbn-ts/core', () => ({
 
     check(senha, dadosPessoais) {
       medidor.chamadas.push([senha, dadosPessoais]);
-      return medidor.retornos[senha] ?? { score: 0, feedback: { warning: null, suggestions: [] } };
+      return medidor.retornos[senha] ?? { score: 0, feedback: { warning: null, suggestions: [] }, sequence: [] };
     }
   },
 }));
@@ -27,7 +27,9 @@ import RegrasDaSenha from './RegrasDaSenha';
 
 const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Só letras sem acento, números e símbolos, sem espaços'];
 const sem = { warning: null, suggestions: [] };
-const retorno = (score, feedback = sem) => ({ score, feedback });
+// sequence: os trechos que a biblioteca reconheceu na senha (pattern e, nos de dicionário, dictionaryName)
+const bruteforce = [{ pattern: 'bruteforce', token: 'Tsugira#2026a' }];
+const retorno = (score, feedback = sem, sequence = bruteforce) => ({ score, feedback, sequence });
 
 const item = (texto) => {
   const encontrado = screen.getAllByRole('listitem').find((li) => li.textContent.includes(texto));
@@ -241,10 +243,28 @@ describe('RegrasDaSenha', () => {
       ['aviso topTen e nota 0', 'Força da senha: fraca', 'Essa senha está entre as mais usadas e é fácil de adivinhar.', retorno(0, { warning: 'topTen', suggestions: [] })],
       ['aviso userInputs e nota 1', 'Força da senha: fraca', 'Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.', retorno(1, { warning: 'userInputs', suggestions: [] })],
       [
-        'sem aviso, sugestões capitalization e anotherWord e nota 2',
+        'sem aviso, sugestões anotherWord e capitalization, sem palavra na senha e nota 2',
         'Força da senha: fraca',
         'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.',
-        retorno(2, { warning: null, suggestions: ['capitalization', 'anotherWord'] }),
+        retorno(2, { warning: null, suggestions: ['anotherWord', 'capitalization'] }, bruteforce),
+      ],
+      [
+        'sem aviso, só a sugestão anotherWord, sequence só bruteforce e nota 1',
+        'Força da senha: fraca',
+        'Essa senha é curta e fácil de adivinhar.',
+        retorno(1, { warning: null, suggestions: ['anotherWord'] }, bruteforce),
+      ],
+      [
+        'sem aviso, sugestões anotherWord e capitalization, trecho de passwords-common e nota 0',
+        'Força da senha: fraca',
+        'Essa senha está entre as mais usadas e é fácil de adivinhar.',
+        retorno(0, { warning: null, suggestions: ['anotherWord', 'capitalization'] }, [{ pattern: 'dictionary', dictionaryName: 'passwords-common', token: 'tsugira' }, ...bruteforce]),
+      ],
+      [
+        'sem aviso, só a sugestão anotherWord, trecho de commonWords-pt-br e nota 2',
+        'Força da senha: fraca',
+        'Essa senha usa uma palavra comum e um padrão fácil de adivinhar.',
+        retorno(2, { warning: null, suggestions: ['anotherWord'] }, [{ pattern: 'dictionary', dictionaryName: 'commonWords-pt-br', token: 'tsugira' }, ...bruteforce]),
       ],
     ])('RF-01 / CA-20: %s mostra "%s" e, abaixo, "%s"', async (_caso, forca, motivo, simulado) => {
       medidor.retornos = { 'Tsugira#2026a': simulado };
