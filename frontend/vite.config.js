@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // RS-27: o .env fica na raiz do repositório e só variáveis com o prefixo CONTATO_ chegam ao navegador (import.meta.env);
+  // DB_, JWT_, ADMIN_ e DEMO_ nunca entram no bundle. Nunca ponha segredo em variável CONTATO_.
+  envDir: '..',
+  envPrefix: 'CONTATO_',
   server: {
     // RS-24: o frontend chama a API por caminho relativo (/api); o proxy mantém a mesma origem no desenvolvimento.
     proxy: { '/api': 'http://localhost:8080' },

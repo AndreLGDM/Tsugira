@@ -28,6 +28,12 @@
   max-width: 48rem;
 }
 
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espaco-5);
+}
+
 .link {
   composes: sublinhado from '../../styles/efeitos.module.css';
   display: inline-flex;

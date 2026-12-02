@@ -112,3 +112,9 @@
     padding-inline: max(var(--espaco-5), calc((100% - var(--largura-conteudo)) / 2 + var(--espaco-5)));
   }
 }
+
+.aviso {
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--espaco-4) var(--espaco-4) 0;
+}

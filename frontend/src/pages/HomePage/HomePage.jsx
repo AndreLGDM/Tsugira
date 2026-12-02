@@ -1,3 +1,6 @@
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router';
+import Alert from '../../components/Alert/Alert';
 import FraseDestaque from '../../components/FraseDestaque/FraseDestaque';
 import Marca from '../../components/Marca/Marca';
 import styles from './HomePage.module.css';
@@ -13,8 +16,22 @@ const CACOS = [
 
 // Só a casca da fatia 1: a busca de oportunidades entra nas fatias seguintes.
 export default function HomePage() {
+  // RF-04 / CA-5: depois de "Sair", a Navbar traz a mensagem pelo estado da navegação; ela é anunciada e recebe o foco.
+  const mensagem = useLocation().state?.mensagem;
+  const aviso = useRef(null);
+  useEffect(() => {
+    aviso.current?.focus();
+  }, [mensagem]);
+
   return (
     <div>
+      {mensagem && (
+        <div className={styles.aviso}>
+          <Alert tipo="sucesso" ref={aviso}>
+            {mensagem}
+          </Alert>
+        </div>
+      )}
       <section className={styles.hero}>
         <div className={styles.texto}>
           <div className={styles.marca}>

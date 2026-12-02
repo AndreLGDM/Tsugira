@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import Button from '../Button/Button';
@@ -15,9 +16,25 @@ export default function Navbar() {
   const { usuario, carregando, sair } = useSessao();
   const navigate = useNavigate();
   const item = usuario && MENU[usuario.perfil];
+  const [aberto, setAberto] = useState(false);
+  const botao = useRef(null);
+  const idDaLista = useId();
+
+  // RNF-10 / CA-1: abaixo de 768 px o menu fica recolhido atrás do botão "Menu"; Esc o fecha e devolve o foco ao botão.
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const aoTeclar = (evento) => {
+      if (evento.key !== 'Escape') return;
+      setAberto(false);
+      botao.current?.focus();
+    };
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, [aberto]);
 
   async function aoSair() {
-    navigate('/'); // antes de esquecer o usuário, para a rota protegida não mandar ao login
+    // RF-04 / CA-5: vai à página inicial antes de esquecer o usuário, para a rota protegida não mandar ao login
+    navigate('/', { state: { mensagem: 'Você saiu da sua conta.' } });
     await sair();
   }
 
@@ -30,13 +47,19 @@ export default function Navbar() {
           </Link>
           <p className={styles.slogan}>A reconstrução de uma sociedade mais justa.</p>
         </div>
-        <nav aria-label="Principal">
-          <ul className={styles.lista}>
-            <li>
-              <NavLink to="/sobre-o-nome" className={styles.link}>
-                Sobre o nome
-              </NavLink>
-            </li>
+        <nav aria-label="Principal" className={styles.menu}>
+          <button
+            ref={botao}
+            type="button"
+            className={styles.botaoMenu}
+            aria-expanded={aberto}
+            aria-controls={idDaLista}
+            onClick={() => setAberto(!aberto)}
+          >
+            Menu
+          </button>
+          {/* escolher um item fecha o menu */}
+          <ul id={idDaLista} className={`${styles.lista} ${aberto ? styles.aberta : ''}`} onClick={() => setAberto(false)}>
             {!carregando && !usuario && (
               <>
                 <li>

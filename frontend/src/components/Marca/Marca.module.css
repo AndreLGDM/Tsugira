@@ -35,7 +35,8 @@
   flex: none;
   width: 0.08em;
   height: 1.3em;
-  margin: 0 0.02em 0 0.16em;
+  /* RF-28 / CA-6: o fio é inclinado (skewX) a partir do topo, então a base avança sobre o "I"; a folga à esquerda a compensa e nenhuma letra encosta */
+  margin: 0 0.1em 0 0.36em;
   background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro));
   box-shadow: 0 0 0.35em var(--brilho-marca);
   transform: skewX(-16deg);
