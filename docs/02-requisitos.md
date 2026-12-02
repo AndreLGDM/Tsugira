@@ -132,10 +132,10 @@ desejável, para que o que o edital exige esteja pronto e testado antes do resto
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 126 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 127 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27, RF-28 | 7 | 35 |
 | Desejável | RF-26 | 1 | 2 |
-| **Total** | | **28** | **163** |
+| **Total** | | **28** | **164** |
 
 ### Conta e acesso
 

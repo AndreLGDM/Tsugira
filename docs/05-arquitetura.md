@@ -5,7 +5,8 @@
 > 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram a rota
 > `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog. No PR da identidade visual,
 > no mesmo dia, entraram os componentes `Marca` e `FraseDestaque`, a regra de movimento reduzido
-> e a linha do RNF-09 no backlog.
+> e a linha do RNF-09 no backlog. No PR do logo, ainda no mesmo dia, entrou a linha do
+> RF-01 / CA-9 no backlog.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 32 endpoints e a ordem em que o
@@ -404,15 +405,16 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | 1 | Autenticação e cadastro | UC-01, UC-03, UC-04, UC-05, UC-33 e a cadeia de segurança | 1 a 4 e o OpenAPI | 22 | — |
 | PR do nome, após a fatia 1 | Identidade e página "Sobre o nome" (fora das seis fatias) | UC-35 | nenhum | 5 | 1 |
 | PR da identidade visual, após o PR do nome | Marca TSUGIRA, texto novo de "Sobre o nome" e regras de interface (fora das seis fatias) | UC-35; a tela de UC-01 e de UC-03 | nenhum | 4 (RNF-09; o CA-4 é conferência manual na Fase 6); o RF-28 revisto | 1, PR do nome |
+| PR do logo, após o PR da identidade visual | Rachadura da marca entre TSUGI e RA e dica do campo de senha (fora das seis fatias) | UC-35; a tela de UC-01 | nenhum | 1 (RF-01 / CA-9); o RF-28 / CA-1 revisto | 1, PR da identidade visual |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 20 | 1 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 | 42 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 41 | 1, 2, 4 |
 | 6 | Usuários e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08; UC-34; por último UC-12 | 5 a 9 e 32 | 20 | todas |
 
-Os 167 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
-nome, mais os 4 do RNF-09, do PR da identidade visual, mais RF-10 / CA-5, que é conferência manual
-na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
+Os 168 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
+nome, mais os 4 do RNF-09, do PR da identidade visual, mais RF-01 / CA-9, do PR do logo, mais
+RF-10 / CA-5, que é conferência manual na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
 [`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
 fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
 
@@ -477,6 +479,20 @@ a 6 usam.
 A regra 6 do RNF-09, confirmação antes de ação destrutiva, não entra neste PR: já é critério de
 RF-22 (fatia 5) e de RF-27 (fatia 6). As telas das fatias 2 a 6 seguem a
 [regra para todas as fatias](#regras-que-valem-para-todas-as-fatias).
+
+### PR do logo, após o PR da identidade visual — Rachadura da marca e dica de senha
+
+Também fora das seis fatias, e só de frontend: não tem banco, backend nem chamada de API nova.
+
+| | |
+|---|---|
+| RF | RF-28 / CA-1 revisto (os trechos "TSUGI" e "RA" separados pelo fio dourado; vale para CA-2 e CA-3); RF-01 / CA-9 (dica do campo de senha: "Mínimo de 8 caracteres, com letras e números") |
+| RS | RS-02 e RS-17, que já valiam: a senha de 73 caracteres continua recusada na tela e no backend |
+| Endpoints | nenhum |
+| Sequências | [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md); a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) |
+| Telas | `Marca`; `CadastroCidadaoPage` (a `dica` do campo "Senha") |
+| Banco | nada |
+| Depende de | fatia 1 e PR da identidade visual |
 
 ### Fatia 2 — Organizações e aprovação
 

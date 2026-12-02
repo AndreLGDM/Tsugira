@@ -4,7 +4,9 @@
 > planejados de cada linha; aguarda a aprovação do usuário. Na Fase 5, cada fatia confere esta
 > matriz no `/gate`: o arquivo de teste citado precisa existir e conter o identificador. Em
 > 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram o RF-28 e o
-> UC-35. No PR da identidade visual, no mesmo dia, o RF-28 foi revisto e entrou o RNF-09.
+> UC-35. No PR da identidade visual, no mesmo dia, o RF-28 foi revisto e entrou o RNF-09. No PR
+> do logo, ainda no mesmo dia, o RF-28 / CA-1 passou a pedir a rachadura entre "TSUGI" e "RA" e
+> entrou o RF-01 / CA-9.
 
 Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
 que é construído e aos testes que o comprovam. Tem uma linha por requisito funcional, uma por
@@ -85,7 +87,7 @@ usuário na Fase 4).
 | RF-25 Listar, desativar e reativar usuários | UC-31, UC-32 | UC-31, UC-32 | `GET /api/usuarios`, `PUT /api/usuarios/{id}/situacao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`; `AdminUsuariosPage.test.jsx` |
 | RF-26 Indicadores públicos | UC-12 | UC-12 | `GET /api/indicadores` | 6 | `OportunidadeServiceTest`, `OportunidadeRepositoryTest`, `IndicadorControllerTest`; `IndicadoresPage.test.jsx` |
 | RF-27 Excluir a própria conta | UC-08 | UC-08 | `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `OportunidadeRepositoryTest`, `OrganizacaoRepositoryTest`; `MeusDadosPage.test.jsx` |
-| RF-28 Identidade do Tsugira e página "Sobre o nome" | UC-35 | UC-35 | nenhum: telas `SobreONomePage`, `Navbar`, `Footer`, `HomePage` e `App` e componentes `Marca` e `FraseDestaque`, sem chamada de API nova | PR do nome; a marca TSUGIRA e o texto novo, no PR da identidade visual | `SobreONomePage.test.jsx`, `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx`, `Marca.test.jsx`, `FraseDestaque.test.jsx` |
+| RF-28 Identidade do Tsugira e página "Sobre o nome" | UC-35 | UC-35 | nenhum: telas `SobreONomePage`, `Navbar`, `Footer`, `HomePage` e `App` e componentes `Marca` e `FraseDestaque`, sem chamada de API nova | PR do nome; a marca TSUGIRA e o texto novo, no PR da identidade visual; os trechos "TSUGI" e "RA", no PR do logo | `SobreONomePage.test.jsx`, `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx`, `Marca.test.jsx`, `FraseDestaque.test.jsx` |
 
 Os três CRUDs do edital, operáveis pela interface:
 
@@ -97,7 +99,7 @@ Os três CRUDs do edital, operáveis pela interface:
 
 ## Testes planejados por critério de aceitação
 
-Uma linha para cada um dos 167 critérios de [`02-requisitos.md`](02-requisitos.md): os 163 dos
+Uma linha para cada um dos 168 critérios de [`02-requisitos.md`](02-requisitos.md): os 164 dos
 requisitos funcionais e os 4 do RNF-09. O teste leva
 o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
 tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
@@ -115,6 +117,7 @@ RF, é comprovada pelos testes do RS-17.
 | RF-01 / CA-6 | aviso de privacidade e caixa desmarcada; sem o aceite a API não é chamada | 1 | — | `CadastroCidadaoPage.test.jsx` |
 | RF-01 / CA-7 | senhas fora da política: 400; `abcdefg1`: 201 | 1 | `UsuarioControllerTest` | — |
 | RF-01 / CA-8 | e-mail com acento ou com 255 caracteres: 400 | 1 | `UsuarioControllerTest` | — |
+| RF-01 / CA-9 | dica do campo de senha exata, "Mínimo de 8 caracteres, com letras e números", sem citar 72 bytes; senha de 73 caracteres: "A senha é longa demais. Use uma senha menor." ao lado do campo, e a API não é chamada | PR do logo | — (o 400 do backend para a senha longa é o do CA-7) | `CadastroCidadaoPage.test.jsx` |
 | RF-02 / CA-1 | completa 18 anos hoje: 201 | 1 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
 | RF-02 / CA-2 | completa 18 anos amanhã: 400 com a mensagem | 1 | `UsuarioServiceTest`, `UsuarioControllerTest` | — |
 | RF-02 / CA-3 | sem data de nascimento: 400 | 1 | `UsuarioControllerTest` | — |
@@ -295,7 +298,7 @@ RF, é comprovada pelos testes do RS-17.
 
 | Critério | O que comprova | Fatia | Backend | Frontend |
 |---|---|---|---|---|
-| RF-28 / CA-1 | página inicial: cabeçalho com a marca "TSUGIRA", em maiúsculas (o leitor de tela ouve "Tsugira"), e o slogan; título da aba exato, "Tsugira — A reconstrução de uma sociedade mais justa." | PR do nome; a marca, no PR da identidade visual | — | `Marca.test.jsx`, `Navbar.test.jsx`, `App.test.jsx` |
+| RF-28 / CA-1 | página inicial: cabeçalho com a marca "TSUGIRA", em maiúsculas, e o slogan; título da aba exato, "Tsugira — A reconstrução de uma sociedade mais justa."; a marca mostra "TSUGI" e "RA" como dois trechos separados pelo fio dourado (decorativo, com `aria-hidden="true"` e sem texto próprio), e o leitor de tela ouve só "Tsugira". Os trechos são comprovados uma vez, em `Marca.test.jsx`, e valem para CA-2 e CA-3, que usam o mesmo componente | PR do nome; a marca, no PR da identidade visual; os trechos, no PR do logo | — | `Marca.test.jsx`, `Navbar.test.jsx`, `App.test.jsx` |
 | RF-28 / CA-2 | página inicial: a marca "TSUGIRA" e a frase de destaque dentro do `main` | PR do nome; a marca, no PR da identidade visual | — | `FraseDestaque.test.jsx`, `HomePage.test.jsx`, `App.test.jsx` |
 | RF-28 / CA-3 | link "Sobre o nome" do rodapé leva a `/sobre-o-nome` sem pedir login; título, frase de destaque, seções "Tsugi", "Ra" e "Reconstruir sem esconder" com o texto exato, fechamento "TSUGIRA" com o slogan; nenhum texto da página contém "ODS" | PR do nome; o texto novo, no PR da identidade visual | — | `Footer.test.jsx`, `App.test.jsx`, `SobreONomePage.test.jsx` |
 | RF-28 / CA-4 | `CIDADAO`, `ORGANIZACAO` e `ADMIN` em `/sobre-o-nome`: o mesmo conteúdo, o slogan no cabeçalho e o link no rodapé | PR do nome | — | `App.test.jsx`, `Navbar.test.jsx` |
@@ -482,6 +485,21 @@ Decisões desta mudança, para o usuário confirmar no PR:
 - **"Informe a senha."** já é a mensagem da `LoginPage` para a senha em branco (RS-17, fatia 1),
   mas não está em `02-requisitos.md`, que só cita "Informe o e-mail." O UC-03 registra as duas.
 
+## O que o PR do logo mudou nos diagramas
+
+Ainda em 2026-12-02, o RF-28 / CA-1 passou a pedir a rachadura da marca entre "TSUGI" e "RA", e o
+RF-01 ganhou o CA-9, da dica do campo de senha. Nenhum caso de uso, endpoint, método de
+controller, service ou repository, nem chamada de API do frontend entrou ou saiu, e nenhum bloco
+Mermaid mudou: só tabelas e texto.
+
+| Mudança | Onde | Requisito | Teste que a protege |
+|---|---|---|---|
+| `Marca`: três filhos, nesta ordem: o trecho "TSUGI", o fio dourado (elemento vazio, com `aria-hidden="true"`) e o trecho "RA"; o texto do elemento continua "TSUGIRA", e o `aria-label`, "Tsugira" | tabela de componentes de `classes.md`; texto e tabela do UC-35; índice de `sequencia/`; backlog de `05-arquitetura.md`; [ADR-025](decisoes/ADR-025-identidade-visual.md) | RF-28 / CA-1 (vale para CA-2 e CA-3) | `Marca.test.jsx` |
+| `CadastroCidadaoPage`: a `dica` do campo "Senha" é exatamente "Mínimo de 8 caracteres, com letras e números", sem citar 72 bytes; a senha de 73 caracteres continua recusada na tela, com a mensagem ao lado do campo, sem chamar a API | tabela "Na tela" do UC-01; índice de `sequencia/`; backlog de `05-arquitetura.md` | RF-01 / CA-9; RS-02, RS-17 | `CadastroCidadaoPage.test.jsx` |
+
+O SVG do README (`docs/img/tsugira-marca.svg`) segue a mesma composição (RF-28), mas não é
+componente nem tem teste automatizado: é conferido pela leitura do arquivo, na revisão do PR.
+
 ## Conferência de consistência
 
 Fase 3, em 2026-12-01:
@@ -578,3 +596,18 @@ PR da identidade visual, em 2026-12-02:
   novos de `styles/`. `data-pronto`, `data-revelar`, `data-visivel`, `threshold: 0` e
   `rootMargin: '0px 0px -15% 0px'` têm a mesma grafia no UC-35, em `classes.md`, em
   `05-arquitetura.md`, nesta matriz e em `SobreONomePage.test.jsx`. As contagens acima não mudam.
+
+PR do logo, em 2026-12-02:
+
+- São 168 critérios de aceitação: os 164 dos RF (entrou o RF-01 / CA-9) e os 4 do RNF-09, pela
+  contagem das linhas "CA-" de `02-requisitos.md`. Todos têm linha nesta matriz. Continuam 28 RF,
+  9 RNF, 35 casos de uso, 32 endpoints e 6 tabelas. As contagens das notas acima são as daquelas
+  datas.
+- Os trechos "TSUGI" e "RA" da `Marca` têm a mesma grafia em `classes.md`, no UC-35, em
+  `05-arquitetura.md`, no ADR-025 e nesta matriz; a dica "Mínimo de 8 caracteres, com letras e
+  números", no UC-01, em `05-arquitetura.md` e nesta matriz. A mensagem "A senha é longa demais.
+  Use uma senha menor." é a do RF-01 / CA-7.
+- O RF-01 / CA-9 não pede método nem chamada nova: a `dica` já é prop do `FormField`, e a recusa
+  da senha longa na tela é a validação espelhada do RS-17, o primeiro ramo do diagrama do UC-01.
+- Falta `02-requisitos.md` acompanhar: a tabela "Prioridades" ainda soma 126 critérios essenciais
+  e 163 no total; com o RF-01 / CA-9 são 127 e 164. O arquivo é do `product-analyst`.

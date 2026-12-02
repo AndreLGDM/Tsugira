@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-01 (CA-1 a CA-8), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3), só na tela |
+| Requisitos | RF-01 (CA-1 a CA-9), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34 |
 | Endpoint | `POST /api/usuarios` |
 | Perfil | público |
@@ -80,7 +80,7 @@ sequenceDiagram
 | 403 | sem o token CSRF | RS-08 |
 | 409 | "Este e-mail já está cadastrado.", também quando a unicidade falha no banco | RF-01 / CA-2, RS-23 |
 
-Na tela, sem mudar a chamada (RNF-09; componentes em
+Na tela, sem mudar a chamada (RNF-09 e RF-01 / CA-9; componentes em
 [`../classes.md`](../classes.md#componentes-reutilizáveis)):
 
 | Regra | Na `CadastroCidadaoPage` | Critério |
@@ -88,3 +88,4 @@ Na tela, sem mudar a chamada (RNF-09; componentes em
 | Senha com mostrar e ocultar | o campo "Senha" é o `Input` com `type="password"`, que traz o botão "Mostrar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
 | Envio sem clique duplo | "Criar conta" é o `Button` com `carregando` do envio até a resposta: um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro (400, 409), `carregando` volta a falso | RNF-09 / CA-2 |
 | Campos obrigatórios | nome, e-mail, senha, data de nascimento e aceite do aviso de privacidade são `FormField` com `obrigatorio`: o formulário não tem campo opcional | RNF-09 / CA-3 |
+| Dica da senha | o `FormField` "Senha" recebe a `dica` exata "Mínimo de 8 caracteres, com letras e números", que não cita o limite de 72 bytes. Com uma senha de 73 caracteres sem acento, a tela mostra ao lado do campo "A senha é longa demais. Use uma senha menor." e não chama a API (validação espelhada, RS-17); o 400 do backend para o mesmo caso é o de RF-01 / CA-7 | RF-01 / CA-9, RS-02 |

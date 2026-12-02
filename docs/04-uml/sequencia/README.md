@@ -7,7 +7,8 @@
 > ([ADR-028](../../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35, só de frontend. No PR da
 > identidade visual, no mesmo dia, UC-35 passou a seguir o RF-28 revisto (marca TSUGIRA, texto
 > novo, sem ODS), e UC-01 e UC-03 ganharam o envio sem clique duplo do RNF-09; nenhuma chamada de
-> API mudou.
+> API mudou. No PR do logo, ainda no mesmo dia, UC-35 passou a registrar os trechos "TSUGI" e "RA"
+> da marca (RF-28 / CA-1), e UC-01, a dica do campo de senha (RF-01 / CA-9); nenhum diagrama mudou.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
