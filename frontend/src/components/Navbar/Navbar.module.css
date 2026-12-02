@@ -14,6 +14,17 @@
   padding: var(--espaco-2) var(--espaco-4);
 }
 
+.identidade {
+  display: flex;
+  flex-direction: column;
+}
+
+.slogan {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
 .marca {
   display: inline-flex;
   align-items: center;

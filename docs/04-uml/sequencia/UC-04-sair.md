@@ -33,8 +33,8 @@ sequenceDiagram
     else com o token CSRF
         SEG->>C: logout()
         C->>TK: cookieDeEncerramento()
-        TK-->>C: cookie ponte_sessao vazio, com Max-Age=0
-        C-->>A: 204 e Set-Cookie ponte_sessao com Max-Age=0
+        TK-->>C: cookie tsugira_sessao vazio, com Max-Age=0
+        C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
         A-->>P: sessão encerrada
         P-->>U: página inicial, sem o menu do perfil
     end

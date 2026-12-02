@@ -4,7 +4,10 @@
 > do Spring confirmados: entrou o `CsrfCookieFilter`, a rota do contrato OpenAPI foi fixada e a
 > recusa de senha acima de 72 bytes ficou explícita (ver a
 > [última seção](#mecanismos-do-spring-confirmados-na-fase-4)). Essas mudanças aguardam a
-> aprovação da Fase 4; depois dela, o documento só muda junto com o código, no mesmo PR.
+> aprovação da Fase 4; depois dela, o documento só muda junto com o código, no mesmo PR. Em
+> 2026-12-02, no PR do nome ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou a
+> `SobreONomePage` na [tabela de páginas](#frontend-páginas-serviços-e-chamadas) (UC-35, RF-28):
+> nenhuma classe, método público ou chamada de API mudou.
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -772,7 +775,7 @@ classDiagram
 | Método | Regra |
 |---|---|
 | `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; a senha só é conferida dentro de `TentativaLoginService.tentar(email, conferencia)`, que responde 429 sem executar a conferência quando o e-mail está bloqueado ou já soma 5 entre falhas e tentativas em andamento; na conferência, senha com mais de 72 bytes em UTF-8 é dada como errada **sem chamar o `AuthenticationManager`** (ADR-022); fora esse caso, a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03), e uma `AuthenticationException` dele é a conferência que devolve falso; `tentar` devolveu falso: a falha já está contada e o service responde 401; devolveu verdadeiro: o service chama `registrarSucesso`, que zera o contador. Toda recusa de credencial sai do service como `BadCredentialsException`, subclasse de `AuthenticationException` |
-| `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `ponte_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07) |
+| `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `tsugira_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07) |
 | `TokenService.cookieDeEncerramento` | o mesmo cookie, vazio e com `Max-Age=0`; usado em sair, na exclusão da conta e no 401 de sessão inválida |
 | `TentativaLoginService.tentar` | **reserva:** em uma única operação sincronizada, lança `MuitasTentativasException` (429) se o e-mail está bloqueado ou se as falhas da janela aberta mais as tentativas em andamento já somam 5; senão, reserva a tentativa. **Conferência:** executa `conferencia` fora da trava. **Conclusão**, de novo sincronizada: `conferencia` devolveu falso, a reserva vira falha (abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos, contados dessa falha; janela vencida recomeça a contagem); devolveu verdadeiro, a reserva é liberada sem zerar a contagem; lançou exceção, a reserva é liberada em `finally`, sem contar falha, e a exceção segue para quem chamou. Devolve o resultado de `conferencia`. A reserva não abre janela nem ocupa lugar no teto. **Teto:** ao abrir uma janela nova com 10 000 e-mails guardados, descarta as entradas vencidas e, se ainda faltar lugar, a mais antiga **não bloqueada**; um bloqueio ativo só sai, o mais antigo, se todas as entradas estiverem bloqueadas |
 | `TentativaLoginService.registrarSucesso` | apaga as falhas e o bloqueio do e-mail; só o login chama (acertar a senha atual no UC-07 e no UC-08 não zera). Tentativas em andamento do mesmo e-mail continuam contadas até concluírem |
@@ -933,7 +936,7 @@ classDiagram
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
 | `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
-| `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `ponte_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
+| `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco** | RS-06, RS-10 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33) | RS-29, ADR-012 |
@@ -1010,11 +1013,16 @@ Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (
 `Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
 `ProtectedRoute`) estão na skill `react-components` e não chamam a API. Os caminhos do React
 Router de cada página estão em [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend).
+Identidade do RF-28 ([UC-35](sequencia/UC-35-consultar-sobre-o-nome.md)): o `Navbar` mostra
+"Tsugira" e o slogan "A reconstrução de uma sociedade mais justa."; `Navbar` e `Footer` têm o
+link "Sobre o nome" para `/sobre-o-nome`; o `App` define o título da aba, "Tsugira — A
+reconstrução de uma sociedade mais justa.".
 
 | Página ou provedor | Quem acessa | UC |
 |---|---|---|
 | `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair` | UC-03, UC-04, UC-05 |
-| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2) | — |
+| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2); frase de destaque "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." (RF-28 / CA-2) | UC-35 (só a frase de destaque) |
+| `SobreONomePage` | todos; página estática, sem serviço nem chamada de API | UC-35 |
 | `CadastroCidadaoPage` | visitante | UC-01 |
 | `CadastroOrganizacaoPage` | visitante | UC-02 |
 | `LoginPage` | visitante | UC-03 |

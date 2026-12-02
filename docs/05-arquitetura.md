@@ -1,9 +1,11 @@
 # 05 — Arquitetura
 
 > **Situação:** escrito na Fase 4 (2026-12-01); aguarda a aprovação do usuário. A primeira
-> migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento.
+> migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento. Em
+> 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram a rota
+> `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog.
 
-Este documento diz **como o Ponte é montado**: as camadas, onde fica cada classe, as versões
+Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 32 endpoints e a ordem em que o
 sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
 em [`04-uml/classes.md`](04-uml/classes.md), e o passo a passo de cada operação, em
@@ -22,7 +24,7 @@ e o banco só é alcançado pela API.
 flowchart TB
     subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
         direction TB
-        paginas["pages: 16 telas, uma pasta por tela"]
+        paginas["pages: 17 telas, uma pasta por tela"]
         componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute"]
         sessao["SessaoProvider: quem está logado, só em memória"]
         servicos["services: um arquivo por recurso"]
@@ -42,9 +44,9 @@ flowchart TB
         controller --> service
         service --> repository
     end
-    banco[("MySQL 8.4: schemas ponte_dev e ponte_test, usuário ponte_app")]
+    banco[("MySQL 8.4: schemas tsugira_dev e tsugira_test, usuário tsugira_app")]
     flyway["Flyway: migrações V1 e V2"]
-    cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie ponte_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
+    cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie tsugira_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
     repository -- "JPA, só consultas parametrizadas" --> banco
     flyway -- "cria e versiona o schema" --> banco
 ```
@@ -68,7 +70,7 @@ em [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de
 
 ### Backend
 
-Pacotes por camada, sob `br.com.ponte`. Os nomes dos pacotes `service` e `controller` não são
+Pacotes por camada, sob `br.com.tsugira`. Os nomes dos pacotes `service` e `controller` não são
 arbitrários: é sobre eles que o JaCoCo exige 80% de linhas cobertas. Todas as classes abaixo
 existem em [`classes.md`](04-uml/classes.md); nenhuma foi criada aqui.
 
@@ -76,8 +78,8 @@ existem em [`classes.md`](04-uml/classes.md); nenhuma foi criada aqui.
 backend/
 ├── pom.xml
 └── src/
-    ├── main/java/br/com/ponte/
-    │   ├── PonteApplication.java   # classe principal; declara o bean Clock (America/Sao_Paulo)
+    ├── main/java/br/com/tsugira/
+    │   ├── TsugiraApplication.java   # classe principal; declara o bean Clock (America/Sao_Paulo)
     │   ├── config/                 # SecurityConfig, CookieTokenResolver, UsuarioJwtConverter,
     │   │                           # CsrfCookieFilter, AdminInicializador, DemoInicializador
     │   ├── controller/             # AuthController, UsuarioController, OrganizacaoController,
@@ -99,7 +101,7 @@ backend/
     ├── main/resources/
     │   ├── application.properties
     │   └── db/migration/           # V1 (as seis tabelas) e V2 (as seis categorias iniciais)
-    └── test/java/br/com/ponte/     # espelha os pacotes: <Classe>Test
+    └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
 
 ### Frontend
@@ -122,6 +124,7 @@ frontend/
     │                        # Alert, Pagination, ProtectedRoute: uma pasta para cada um, com
     │                        # .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
+    │   └── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
     │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js
@@ -142,6 +145,7 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | `BuscaPage` | `/oportunidades`, com os filtros na consulta (`?cidade=&categoriaId=&publicoPrioritario=`) | todos |
 | `OportunidadeDetalhePage` | `/oportunidades/:id` | todos |
 | `IndicadoresPage` | `/indicadores` | todos |
+| `SobreONomePage` | `/sobre-o-nome` | todos |
 | `CadastroCidadaoPage` | `/cadastro` | visitante |
 | `CadastroOrganizacaoPage` | `/cadastro/organizacao` | visitante |
 | `LoginPage` | `/entrar` | visitante |
@@ -232,10 +236,10 @@ valor padrão no código.**
 
 | Variável | Para quê | Sem ela | Requisito |
 |---|---|---|---|
-| `DB_URL` | endereço JDBC do schema `ponte_dev` | o backend não inicia | RS-19 |
-| `DB_TEST_URL` | endereço JDBC do schema `ponte_test`, usado só pelos testes | os testes param no início, dizendo o motivo | RS-19 |
-| `DB_USER` | usuário do banco: `ponte_app`, nunca `root` | o backend não inicia | RS-19 |
-| `DB_PASSWORD` | senha de `ponte_app`, gerada pelo MySQL ao executar `db/criar-banco.sql` | o backend não inicia | RS-19, RS-27 |
+| `DB_URL` | endereço JDBC do schema `tsugira_dev` | o backend não inicia | RS-19 |
+| `DB_TEST_URL` | endereço JDBC do schema `tsugira_test`, usado só pelos testes | os testes param no início, dizendo o motivo | RS-19 |
+| `DB_USER` | usuário do banco: `tsugira_app`, nunca `root` | o backend não inicia | RS-19 |
+| `DB_PASSWORD` | senha de `tsugira_app`, gerada pelo MySQL ao executar `db/criar-banco.sql` | o backend não inicia | RS-19, RS-27 |
 | `JWT_SECRET` | chave que assina o token de sessão (HS256). O texto da variável é a chave, em UTF-8, e precisa ter **32 bytes ou mais** | o backend não inicia e diz o motivo sem mostrar o valor; o mesmo com chave curta | RS-05, RS-27 |
 | `FRONTEND_ORIGEM` | a única origem aceita pelo CORS; no desenvolvimento, `http://localhost:5173` | o backend não inicia | RS-24 |
 | `ADMIN_EMAIL` e `ADMIN_SENHA` | conta `ADMIN` criada na inicialização (UC-33); a senha segue a política do RS-02 | nenhum `ADMIN` é criado, e o backend inicia | RS-29 |
@@ -254,11 +258,11 @@ valor padrão no código.**
   Context7 na primeira fatia.
 - **Nos testes**, `JWT_SECRET` e `FRONTEND_ORIGEM` são definidos pelo próprio teste; a chave é
   gerada a cada execução, para não existir chave fixa no repositório (RS-27).
-- **Trava do `ponte_dev`.** O `.env` também é lido quando os testes rodam, e `ponte_app` pode
+- **Trava do `tsugira_dev`.** O `.env` também é lido quando os testes rodam, e `tsugira_app` pode
   apagar tabelas nos dois schemas. Por isso `src/test/resources/application.properties` fixa
   `spring.datasource.url=${DB_TEST_URL}` e é o **único** lugar com
   `spring.flyway.clean-disabled=false`; o `application.properties` principal mantém o padrão
-  (limpeza desligada). O teste "RS-19: os testes conectam ao schema ponte_test" confere
+  (limpeza desligada). O teste "RS-19: os testes conectam ao schema tsugira_test" confere
   `SELECT DATABASE()` (RS-19).
 - **Geração da chave.** Uma frase digitada tem pouca entropia: gere `JWT_SECRET` com, por
   exemplo, `[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))` no
@@ -289,7 +293,7 @@ fase fechou as duas pendências que ele trazia.
   fatia 1: **V1** cria as seis tabelas, de uma vez, porque o modelo já está aprovado; **V2**
   insere as seis categorias iniciais de RF-10 / CA-1. Não há senha nem hash em migração: a conta
   `ADMIN` e os dados de demonstração são criados pela aplicação (RS-29).
-- **Usuário.** A aplicação e os testes conectam como `ponte_app`
+- **Usuário.** A aplicação e os testes conectam como `tsugira_app`
   ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md), RS-19).
 
 ## Contrato OpenAPI
@@ -349,7 +353,8 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 São oito operações públicas próprias (1, 2, 3, 10, 17, 21, 22 e 32) e o contrato OpenAPI: as nove
 da lista do RS-09. As listagens paginadas (8, 13, 14, 21, 27 e 30) aceitam `page` e `size`, e o
 `sort` do cliente é ignorado (RS-26). Nenhuma rota leva dado pessoal no caminho nem na consulta
-(RS-33). UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend.
+(RS-33). UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35 também não
+tem: é uma página estática do frontend.
 
 ## Backlog de fatias verticais
 
@@ -362,14 +367,15 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | Fatia | Tema | Casos de uso | Endpoints | Critérios que ela conclui | Depende de |
 |---|---|---|---|---|---|
 | 1 | Autenticação e cadastro | UC-01, UC-03, UC-04, UC-05, UC-33 e a cadeia de segurança | 1 a 4 e o OpenAPI | 22 | — |
+| PR do nome, após a fatia 1 | Identidade e página "Sobre o nome" (fora das seis fatias) | UC-35 | nenhum | 5 | 1 |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 20 | 1 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 | 42 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 41 | 1, 2, 4 |
 | 6 | Usuários e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08; UC-34; por último UC-12 | 5 a 9 e 32 | 20 | todas |
 
-Os 158 critérios de aceitação somam 157 nas fatias mais RF-10 / CA-5, que é conferência manual na
-Fase 7. O critério de cada fatia e os testes planejados para ele estão em
+Os 163 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
+nome, mais RF-10 / CA-5, que é conferência manual na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
 [`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
 fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
 
@@ -390,7 +396,7 @@ requisitos dela são essenciais.
 | Depende de | nada |
 
 - **Base técnica**, antes do primeiro caso de uso: `pom.xml` e `package.json` com as versões
-  deste documento, leitura do `.env`, Flyway recriando `ponte_test` antes da suíte, cadeia de
+  deste documento, leitura do `.env`, Flyway recriando `tsugira_test` antes da suíte, cadeia de
   segurança (`SecurityConfig`, `CookieTokenResolver`, `UsuarioJwtConverter`, `CsrfCookieFilter`),
   `ApiExceptionHandler`, `apiClient`, proxy do Vite e regras do ESLint.
 - **UC-33 entra aqui** porque a fatia 2 precisa de um `ADMIN` que consiga entrar para aprovar
@@ -398,6 +404,22 @@ requisitos dela são essenciais.
 - UC-06, UC-07 e UC-08 (editar dados, trocar senha e excluir a conta) **não** estão nesta fatia:
   são requisitos importantes, e UC-08 depende de inscrições e de oportunidades. Ficam na fatia 6,
   com a `MeusDadosPage` inteira.
+
+### PR do nome, após a fatia 1 — Identidade e página "Sobre o nome"
+
+Não é uma fatia vertical: entra no PR que troca o nome do projeto para Tsugira
+([ADR-028](decisoes/ADR-028-nome-tsugira.md)), fora das seis fatias. Não tem banco, backend nem
+chamada de API nova.
+
+| | |
+|---|---|
+| RF | RF-28 (CA-1 a CA-5), importante |
+| RS | nenhum próprio: rota pública, sem endpoint e com texto fixo |
+| Endpoints | nenhum |
+| Sequências | [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md) |
+| Telas | `SobreONomePage` (nova); `Navbar` (nome, slogan e link "Sobre o nome"), `Footer` (link "Sobre o nome"), `HomePage` (frase de destaque), `App` (rota `/sobre-o-nome` e título da aba) |
+| Banco | nada |
+| Depende de | fatia 1: `App`, `Navbar`, `Footer` e a casca da `HomePage` |
 
 ### Fatia 2 — Organizações e aprovação
 
@@ -530,7 +552,7 @@ este documento é corrigido antes de seguir.
 | `GET /v3/api-docs` público; interface do Swagger só no perfil `dev` | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) |
 | Agrupamento `utf8mb4_bin` no e-mail e o padrão na cidade | [`er.md`](04-uml/er.md#agrupamentos-collation) |
 | Variáveis `JWT_SECRET`, `FRONTEND_ORIGEM` e `DEMO_ATIVA`; nenhuma `ADMIN_DATA_NASCIMENTO` | seção [Configuração](#configuração) |
-| Pacotes por camada sob `br.com.ponte`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |
+| Pacotes por camada sob `br.com.tsugira`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |
 | UC-02 na fatia 2; UC-06, UC-07 e UC-08 na fatia 6; UC-33 na fatia 1; UC-34 na fatia 6 | seção [Backlog](#backlog-de-fatias-verticais) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no

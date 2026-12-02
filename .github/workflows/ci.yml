@@ -17,14 +17,14 @@ jobs:
         working-directory: backend
     # MySQL 8 descartável, só para os testes de repositório (ADR-002). A senha abaixo não é
     # segredo: vale apenas dentro deste job e some com ele. O root nunca é usado.
-    # A imagem dá ALL em ponte_test ao MYSQL_USER, mais do que o db/criar-banco.sql concede na
+    # A imagem dá ALL em tsugira_test ao MYSQL_USER, mais do que o db/criar-banco.sql concede na
     # máquina local: migração que precise de privilégio além daquele conjunto passa aqui e falha lá.
     services:
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_DATABASE: ponte_test
-          MYSQL_USER: ponte_app
+          MYSQL_DATABASE: tsugira_test
+          MYSQL_USER: tsugira_app
           MYSQL_PASSWORD: senha-descartavel-so-do-ci
           MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
         ports:
@@ -35,8 +35,8 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
-      DB_TEST_URL: jdbc:mysql://127.0.0.1:3306/ponte_test
-      DB_USER: ponte_app
+      DB_TEST_URL: jdbc:mysql://127.0.0.1:3306/tsugira_test
+      DB_USER: tsugira_app
       DB_PASSWORD: senha-descartavel-so-do-ci
     steps:
       - uses: actions/checkout@v7

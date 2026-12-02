@@ -86,7 +86,7 @@ sequenceDiagram
                     RU->>DB: DELETE usuario WHERE id = ?
                     S-->>C: concluído
                     C->>TK: cookieDeEncerramento()
-                    C-->>A: 204 e Set-Cookie ponte_sessao com Max-Age=0
+                    C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
                     A-->>P: conta excluída
                     P-->>U: página inicial, sem o menu, com "Sua conta foi excluída."
                 else sucesso, perfil ORGANIZACAO
@@ -106,7 +106,7 @@ sequenceDiagram
                     RU->>DB: DELETE usuario WHERE id = ?
                     S-->>C: concluído
                     C->>TK: cookieDeEncerramento()
-                    C-->>A: 204 e Set-Cookie ponte_sessao com Max-Age=0
+                    C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
                     A-->>P: conta excluída
                     P-->>U: página inicial, sem o menu, com "Sua conta foi excluída."
                 end

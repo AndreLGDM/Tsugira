@@ -19,7 +19,7 @@ pendente segundo `docs/ESTADO.md`. Nenhuma linha de código de produção é esc
 
 | Fase | Agent | Entregas |
 |---|---|---|
-| **1 Descoberta** | `product-analyst` | `docs/01-visao.md` (problema, ODS com metas conferidas na fonte oficial da ONU, público, impacto, checklist do edital) e `docs/02-requisitos.md` (RF-xx, RNF-xx, histórias com critérios de aceitação). A proposta da seção 1 de `PROMPT_CLAUDE_CODE.md` ("Ponte") já foi confirmada pelo usuário na Fase 0 |
+| **1 Descoberta** | `product-analyst` | `docs/01-visao.md` (problema, ODS com metas conferidas na fonte oficial da ONU, público, impacto, checklist do edital) e `docs/02-requisitos.md` (RF-xx, RNF-xx, histórias com critérios de aceitação). A proposta da seção 1 de `PROMPT_CLAUDE_CODE.md` ("Tsugira") já foi confirmada pelo usuário na Fase 0 |
 | **2 Segurança** | `security-architect` | `docs/03-seguranca.md` (ativos, atores, fluxos, STRIDE por fluxo, RS-xx com teste associado), ADRs de autenticação e de armazenamento do token, skill `security-baseline` alinhada aos RS-xx aprovados |
 | **3 UML** | `uml-architect` | `docs/04-uml/` completo (casos de uso, atividades, classes, um arquivo de sequência por caso de uso, ER) e `docs/06-rastreabilidade.md` iniciada |
 | **4 Arquitetura** | `uml-architect` e depois `db-engineer` | `docs/05-arquitetura.md` (camadas, versões fixadas, lista de endpoints, backlog de fatias verticais ordenado), `docs/06-rastreabilidade.md` completa, primeira migração Flyway e `.env.example` (o banco já é criado por `db/criar-banco.sql`; sem Docker, ADR-002) |

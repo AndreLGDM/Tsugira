@@ -3,7 +3,8 @@
 > **Situação:** aprovado na Fase 3 (PR #13). Revisto na Fase 4 (2026-12-01): o trecho comum
 > ganhou o `CsrfCookieFilter`, e UC-03, UC-07 e UC-08 separam o ramo da senha acima de 72 bytes
 > (lista em [`../classes.md`](../classes.md#mecanismos-do-spring-confirmados-na-fase-4)). Depois
-> da aprovação da Fase 4, só muda junto com o código, no mesmo PR.
+> da aprovação da Fase 4, só muda junto com o código, no mesmo PR. Em 2026-12-02, no PR do nome
+> ([ADR-028](../../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35, só de frontend.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -85,6 +86,10 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-32 | [`UC-32-desativar-ou-reativar-usuario.md`](UC-32-desativar-ou-reativar-usuario.md) | `PUT /api/usuarios/{id}/situacao` | `ADMIN` |
 | UC-33 | [`UC-33-criar-admin-na-inicializacao.md`](UC-33-criar-admin-na-inicializacao.md) | nenhum (inicialização) | — |
 | UC-34 | [`UC-34-carregar-dados-de-demonstracao.md`](UC-34-carregar-dados-de-demonstracao.md) | nenhum (inicialização) | — |
+| UC-35 | [`UC-35-consultar-sobre-o-nome.md`](UC-35-consultar-sobre-o-nome.md) | nenhum (só frontend) | público |
+
+UC-35 é uma página estática: o diagrama dele só tem participantes do frontend, sem controller,
+service, repository nem `MySQL`.
 
 São 32 endpoints. A lista final, com o requisito, a fatia de construção e a rota do contrato
 OpenAPI (`GET /v3/api-docs`), está em

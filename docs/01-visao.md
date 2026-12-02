@@ -1,9 +1,15 @@
 # 01 — Visão do produto
 
-Este documento diz qual problema o Ponte resolve, para quem, com qual solução, a quais metas dos
+Este documento diz qual problema o Tsugira resolve, para quem, com qual solução, a quais metas dos
 Objetivos de Desenvolvimento Sustentável (ODS) ele se alinha e o que fica de fora. Ele também
 guarda o checklist do edital, com a evidência de cada item. É a base dos requisitos em
-[`02-requisitos.md`](02-requisitos.md). "Ponte" é um nome provisório.
+[`02-requisitos.md`](02-requisitos.md).
+
+**O nome.** Tsugira une *Tsugi*, do Kintsugi (a união e a reparação de fragmentos), e "Ra", de
+Libra (o equilíbrio e a justiça): as rupturas são reconhecidas como parte da transformação, o que
+liga as ODS 5 e 10. Slogan: "A reconstrução de uma sociedade mais justa." O significado completo
+está no [ADR-028](decisoes/ADR-028-nome-tsugira.md) e na página "Sobre o nome"
+([RF-28](02-requisitos.md#rf-28)).
 
 ## Problema
 
@@ -46,7 +52,7 @@ sem cartografia nem geolocalização (ver [Fora de escopo](#fora-de-escopo) e
 
 ## ODS e metas
 
-O edital exige alinhamento a pelo menos uma das ODS 4, 5, 8 ou 10. O Ponte tem a **ODS 10 como
+O edital exige alinhamento a pelo menos uma das ODS 4, 5, 8 ou 10. O Tsugira tem a **ODS 10 como
 principal** e a **ODS 5 como secundária**.
 
 O texto das metas abaixo é o da tradução oficial publicada pela ONU Brasil, conferido em
@@ -58,7 +64,7 @@ Sociais da ONU, foi consultada no mesmo dia para confirmar a numeração e o sen
 Objetivo: "Reduzir a desigualdade dentro dos países e entre eles".
 Fontes: <https://brasil.un.org/pt-br/sdgs/10> e <https://sdgs.un.org/goals/goal10>.
 
-| Meta | Texto oficial | Como o Ponte contribui | Requisitos |
+| Meta | Texto oficial | Como o Tsugira contribui | Requisitos |
 |---|---|---|---|
 | **10.2** | "Até 2030, empoderar e promover a inclusão social, econômica e política de todos, independentemente da idade, gênero, deficiência, raça, etnia, origem, religião, condição econômica ou outra" | Contribuição direta: reúne em um só lugar oportunidades gratuitas de documentação, orientação jurídica, qualificação, inclusão digital, empreendedorismo e emprego e renda, com busca por público prioritário | RF-15, RF-16, RF-19 |
 | **10.3** | "Garantir a igualdade de oportunidades e reduzir as desigualdades de resultados, inclusive por meio da eliminação de leis, políticas e práticas discriminatórias e da promoção de legislação, políticas e ações adequadas a este respeito" | Contribuição direta na parte de "ações adequadas": dá a organizações pequenas o mesmo espaço de divulgação das grandes e torna pública a contagem de oportunidades por categoria e por público | RF-11, RF-15, RF-26 |
@@ -71,12 +77,12 @@ sistema não tem categoria nem oportunidade de tema religioso (RF-10).
 Objetivo: "Alcançar a igualdade de gênero e empoderar todas as mulheres e meninas".
 Fontes: <https://brasil.un.org/pt-br/sdgs/5> e <https://sdgs.un.org/goals/goal5>.
 
-| Meta | Texto oficial | Como o Ponte contribui | Requisitos |
+| Meta | Texto oficial | Como o Tsugira contribui | Requisitos |
 |---|---|---|---|
 | **5.b** | "Aumentar o uso de tecnologias de base, em particular as tecnologias de informação e comunicação, para promover o empoderamento das mulheres" | Contribuição direta: filtro e destaque para oportunidades voltadas a mulheres (qualificação, empreendedorismo, orientação sobre direitos) | RF-15, RF-17 |
 | **5.a** | "Realizar reformas para dar às mulheres direitos iguais aos recursos econômicos, bem como o acesso a propriedade e controle sobre a terra e outras formas de propriedade, serviços financeiros, herança e os recursos naturais, de acordo com as leis nacionais" | Contribuição indireta: o sistema não faz reforma legal; ele dá visibilidade a oportunidades de empreendedorismo e de emprego e renda voltadas a mulheres | RF-17, RF-26 |
 
-O objetivo 5 fala em "mulheres e meninas". O Ponte atende apenas mulheres adultas: o cadastro
+O objetivo 5 fala em "mulheres e meninas". O Tsugira atende apenas mulheres adultas: o cadastro
 exige 18 anos ou mais (RF-02) e nenhuma oportunidade é voltada a menores.
 
 ## Público-alvo
@@ -87,8 +93,8 @@ exige 18 anos ou mais (RF-02) e nenhuma oportunidade é voltada a menores.
 | Organizações | Organizações da sociedade civil, coletivos e órgãos públicos que oferecem serviços gratuitos | Publicam oportunidades e respondem às inscrições | `ORGANIZACAO` |
 | Administração | Equipe responsável pela plataforma | Verifica organizações, mantém as categorias e remove o que foge às regras | `ADMIN` |
 
-Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades e os
-indicadores.
+Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades, os
+indicadores e a página "Sobre o nome".
 
 ## Impacto esperado
 

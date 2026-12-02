@@ -3,7 +3,7 @@
   Contrastes conferidos contra o fundo indicado: texto >= 4,5:1.
 */
 :root {
-  /* Paleta: azul-petróleo da "ponte" e âmbar do amanhecer, sobre fundo neutro frio. */
+  /* Paleta: azul-petróleo e âmbar do amanhecer, sobre fundo neutro frio. */
   --cor-fundo: #f3f6f7;
   --cor-superficie: #ffffff;
   --cor-texto: #16282d; /* 15,3:1 sobre a superfície */

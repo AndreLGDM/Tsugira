@@ -12,11 +12,11 @@ nome. A lista completa por critério está em [`06-rastreabilidade.md`](06-rastr
 | Camada | Ferramenta | Banco |
 |---|---|---|
 | Service | JUnit 5 + Mockito | nenhum: toda regra de negócio é testada aqui |
-| Controller e cadeia de segurança | MockMvc com a aplicação inteira | `ponte_test` (MySQL local; MySQL 8.4 no CI) |
-| Repository | Spring Data JPA | `ponte_test`, só para consultas próprias e restrições |
+| Controller e cadeia de segurança | MockMvc com a aplicação inteira | `tsugira_test` (MySQL local; MySQL 8.4 no CI) |
+| Repository | Spring Data JPA | `tsugira_test`, só para consultas próprias e restrições |
 | Componente e página React | Vitest + Testing Library, serviços simulados | — |
 
-O Flyway limpa e recria o `ponte_test` antes da suíte e se recusa a limpar outro schema. A chave
+O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar outro schema. A chave
 `JWT_SECRET` dos testes é gerada a cada execução.
 
 ## Como rodar
@@ -33,5 +33,6 @@ O Flyway limpa e recria o `ponte_test` antes da suíte e se recusa a limpar outr
 | Fatia | Backend: testes | Linhas em `service` | Linhas em `controller` | Frontend: testes | Linhas no frontend |
 |---|---|---|---|---|---|
 | 1 — Autenticação e cadastro | 139 | 100 % (141/141) | 93,0 % (40/43) | 71 | 99,25 % |
+| PR do nome Tsugira (RF-28) | 139 | 100 % (141/141) | 93,0 % (40/43) | 89 | 99,27 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).

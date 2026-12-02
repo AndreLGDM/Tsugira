@@ -6,12 +6,15 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção.
-- **Fatia atual:** 1 — Autenticação e cadastro, **entregue e aguardando a aprovação do usuário**
-  (branch `feat/autenticacao-cadastro`, PR aberto, `/gate` verde na segunda rodada).
-- **Repositório:** `AndreLGDM/ponte-transforma-futuros` (privado) no GitHub.
-- **Mesclados em `main`:** Fases 0 a 4 (PRs #1, #6, #7, #12, #13, #14), Dependabot (#2 a #5) e
-  infraestrutura (#9 a #11).
+- **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
+- **Em andamento:** PR do nome **Tsugira** (branch `chore/nome-tsugira`, `/gate` verde), aguardando a
+  aprovação do usuário. Depois dele: PR da identidade visual (vinho, coral e dourado, ADR-025
+  refeito) com as seis regras de interface na skill `react-components`, aplicadas também às telas da
+  fatia 1. Só então a fatia 2.
+- **Repositório:** `AndreLGDM/ponte-transforma-futuros` no GitHub, a renomear para `tsugira` pelo
+  usuário depois do merge.
+- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #15), Dependabot (#2 a #5)
+  e infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
 
@@ -49,8 +52,10 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
   `03-seguranca.md` (PA-1 a PA-5 e Q-1 a Q-9); ADR-001 a ADR-019 aceitos.
 - **Fase 4:** ADR-020 a ADR-024 e RR-15 aceitos; interface do Swagger só no perfil `dev` (RS-09,
   ADR-023); backlog das 6 fatias aceito como está em `05-arquitetura.md`; testes de controller
-  contra o `ponte_test`, com toda regra de negócio dos services em teste de unidade com Mockito,
+  contra o `tsugira_test`, com toda regra de negócio dos services em teste de unidade com Mockito,
   sem banco (skill `tdd-cycle`).
+- **Nome:** Tsugira (ADR-028); slogan e frase de destaque com o texto exato do RF-28. Banco
+  `tsugira_*`; o usuário roda `db/remover-banco-antigo.sql` para apagar o `ponte_*`.
 - **`.env`:** o usuário cria e edita; o assistente e os agents nunca o leem nem o editam.
 - **Git:** nunca `reset --hard`, `checkout --` nem `clean` com alterações não commitadas sem
   perguntar; reposicionar branch com `git stash` antes.
@@ -65,10 +70,12 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. O usuário confere as telas (Firefox, 768 px) e decide o ADR-025 (identidade visual, "Proposto").
-   ADR-026 e ADR-027 aceitos em 2/12.
-2. Merge do PR; `/clear`, `/retomar` e então `/feature 2` (organizações e aprovação), que traz
-   também o aviso do `apiClient` ao `SessaoProvider` no 401 (RF-06 / CA-1).
+1. O usuário aprova e faz o merge do PR do nome (inclui o UC-35, diagrama novo) e renomeia o
+   repositório no GitHub para `tsugira`.
+2. PR da identidade visual: branch `feat/identidade-visual-kintsugi`; `product-analyst` confere as
+   seis regras de interface contra `02-requisitos.md`; testes antes; página inicial mostrada ao
+   usuário antes de commitar.
+3. Depois, `/clear`, `/retomar` e `/feature 2`.
 
 ## Bloqueios
 

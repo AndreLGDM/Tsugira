@@ -1,4 +1,4 @@
--- Cria os bancos do projeto Ponte e o usuário da aplicação. Requer MySQL 8.0.18 ou superior.
+-- Cria os bancos do projeto Tsugira e o usuário da aplicação. Requer MySQL 8.0.18 ou superior.
 --
 -- Quem executa é VOCÊ, uma única vez, como administrador do MySQL, na raiz do repositório:
 --
@@ -14,20 +14,20 @@
 -- Rodar de novo é seguro: nada é apagado, e se o usuário já existir a senha dele não muda (por
 -- isso nenhuma senha nova aparece). Para gerar outra senha:
 --
---     ALTER USER 'ponte_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
+--     ALTER USER 'tsugira_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
 
-CREATE DATABASE IF NOT EXISTS ponte_dev  CHARACTER SET utf8mb4;
-CREATE DATABASE IF NOT EXISTS ponte_test CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS tsugira_dev  CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS tsugira_test CHARACTER SET utf8mb4;
 
 -- Só aceita conexão vinda da própria máquina.
-CREATE USER IF NOT EXISTS 'ponte_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
+CREATE USER IF NOT EXISTS 'tsugira_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
 
 -- Privilégio mínimo: só estes dois schemas, e só o que a aplicação (ler e gravar dados) e o
 -- Flyway (criar, alterar e recriar tabelas) precisam. Sem GRANT OPTION e sem nenhum privilégio
 -- global: este usuário não enxerga outros bancos nem administra o servidor.
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
-    ON ponte_dev.*  TO 'ponte_app'@'localhost';
+    ON tsugira_dev.*  TO 'tsugira_app'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
-    ON ponte_test.* TO 'ponte_app'@'localhost';
+    ON tsugira_test.* TO 'tsugira_app'@'localhost';
 
-SHOW GRANTS FOR 'ponte_app'@'localhost';
+SHOW GRANTS FOR 'tsugira_app'@'localhost';

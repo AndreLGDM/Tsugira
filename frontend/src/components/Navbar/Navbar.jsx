@@ -23,11 +23,19 @@ export default function Navbar() {
   return (
     <header className={styles.cabecalho}>
       <div className={styles.conteudo}>
-        <Link to="/" className={styles.marca}>
-          Ponte
-        </Link>
+        <div className={styles.identidade}>
+          <Link to="/" className={styles.marca}>
+            Tsugira
+          </Link>
+          <p className={styles.slogan}>A reconstrução de uma sociedade mais justa.</p>
+        </div>
         <nav aria-label="Principal">
           <ul className={styles.lista}>
+            <li>
+              <Link to="/sobre-o-nome" className={styles.link}>
+                Sobre o nome
+              </Link>
+            </li>
             {!carregando && !usuario && (
               <>
                 <li>

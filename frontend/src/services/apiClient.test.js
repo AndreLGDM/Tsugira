@@ -39,7 +39,7 @@ describe('apiClient', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
 
     await apiClient.get('/api/usuarios/eu');
-    await apiClient.post('/api/auth/login', { email: 'maria@exemplo.com', senha: 'Ponte#2026a' });
+    await apiClient.post('/api/auth/login', { email: 'maria@exemplo.com', senha: 'Tsugira#2026a' });
 
     expect(['include', 'same-origin']).toContain(initDa(0).credentials);
     expect(['include', 'same-origin']).toContain(initDa(1).credentials);

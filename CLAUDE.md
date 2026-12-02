@@ -1,4 +1,4 @@
-# Transforma Futuros — "Ponte" (nome provisório)
+# Transforma Futuros — Tsugira
 
 Projeto final de curso: mapa único de oportunidades gratuitas (documentação, orientação jurídica,
 qualificação, inclusão digital, empreendedorismo, emprego e renda) publicadas por organizações
@@ -29,9 +29,9 @@ Checklist com evidências em `docs/01-visao.md`.
 |---|---|
 | Backend | Java no nível de linguagem 21 (JDK 23 local, JDK 21 no CI; ADR-003) + Spring Boot estável atual, Maven |
 | Persistência | Spring Data JPA + Flyway |
-| Banco | MySQL 8 instalado direto no Windows; schemas `ponte_dev` e `ponte_test`. Sem Docker (ADR-002) |
+| Banco | MySQL 8 instalado direto no Windows; schemas `tsugira_dev` e `tsugira_test`. Sem Docker (ADR-002) |
 | Segurança | Spring Security, JWT, BCrypt, Bean Validation |
-| Testes backend | JUnit 5, Mockito, MockMvc; repositórios contra `ponte_test` (Flyway recria o schema antes da suíte); JaCoCo ≥ 80% de linhas em `service` e `controller` |
+| Testes backend | JUnit 5, Mockito, MockMvc; repositórios contra `tsugira_test` (Flyway recria o schema antes da suíte); JaCoCo ≥ 80% de linhas em `service` e `controller` |
 | Contrato da API | OpenAPI gerado por springdoc |
 | Frontend | React + Vite, JavaScript, React Router |
 | Estilo | CSS Modules com variáveis CSS, mobile-first (360 / 768 / 1280 px) |
@@ -68,7 +68,7 @@ Em conflito, vale a de número menor.
 termina com documentos commitados, `ESTADO.md` e grafo atualizados, um PR aberto e uma pausa para
 o "ok" do usuário. Se uma instrução for inviável na máquina, pare e explique; não improvise.
 
-**Banco.** A aplicação e os testes conectam com o usuário `ponte_app`, de privilégio mínimo,
+**Banco.** A aplicação e os testes conectam com o usuário `tsugira_app`, de privilégio mínimo,
 nunca com `root`. Nunca peça, use nem grave a senha de `root`: `db/criar-banco.sql` é executado
 pelo usuário. Credenciais da aplicação só no `.env`.
 

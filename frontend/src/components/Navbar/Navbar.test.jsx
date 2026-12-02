@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
@@ -87,5 +87,30 @@ describe('Navbar', () => {
     expect(await screen.findByText('Página inicial')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+  });
+
+  it('RF-28 / CA-1: visitante vê "Tsugira" e o slogan no cabeçalho', async () => {
+    renderizar();
+
+    const cabecalho = screen.getByRole('banner');
+    expect(within(cabecalho).getByText('Tsugira')).toBeInTheDocument();
+    expect(within(cabecalho).getByText('A reconstrução de uma sociedade mais justa.')).toBeInTheDocument();
+    await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+  });
+
+  it('RF-28 / CA-1: visitante vê no cabeçalho o link "Sobre o nome" para /sobre-o-nome', async () => {
+    renderizar();
+
+    expect(await within(screen.getByRole('banner')).findByRole('link', { name: 'Sobre o nome' })).toHaveAttribute('href', '/sobre-o-nome');
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])('RF-28 / CA-4: %s vê o slogan e o link "Sobre o nome" no cabeçalho', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar('/sobre-o-nome');
+
+    await screen.findByRole('button', { name: 'Sair' });
+    const cabecalho = screen.getByRole('banner');
+    expect(within(cabecalho).getByText('A reconstrução de uma sociedade mais justa.')).toBeInTheDocument();
+    expect(within(cabecalho).getByRole('link', { name: 'Sobre o nome' })).toHaveAttribute('href', '/sobre-o-nome');
   });
 });

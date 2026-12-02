@@ -40,10 +40,10 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderizar();
 
-    await entrarCom(user, 'maria@exemplo.com', 'Ponte#2026a');
+    await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
 
     await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
-    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'Ponte#2026a' });
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'Tsugira#2026a' });
   });
 
   it('RF-04 / CA-2: senha errada mostra "E-mail ou senha inválidos."', async () => {
@@ -61,7 +61,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderizar();
 
-    await entrarCom(user, 'maria@exemplo.com', 'Ponte#2026a');
+    await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
 
     expect(await screen.findByText('Muitas tentativas. Aguarde 15 minutos e tente de novo.')).toBeInTheDocument();
   });
@@ -82,10 +82,10 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderizar();
 
-    await entrarCom(user, 'maria@', 'Ponte#2026a');
+    await entrarCom(user, 'maria@', 'Tsugira#2026a');
 
     await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
-    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@', senha: 'Ponte#2026a' });
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@', senha: 'Tsugira#2026a' });
   });
 
   it('carregando: o botão "Entrar" fica desabilitado enquanto espera a resposta', async () => {
@@ -93,7 +93,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderizar();
 
-    await entrarCom(user, 'maria@exemplo.com', 'Ponte#2026a');
+    await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled());
   });

@@ -60,10 +60,10 @@ Confirme no Context7 a API atual do Spring para isso antes de implementar.
 
 ## Banco e Flyway
 
-- MySQL 8 instalado direto no Windows, sem Docker (ADR-002). Dois schemas: `ponte_dev`
-  (desenvolvimento) e `ponte_test` (testes; o Flyway o recria antes da suíte). Quem os cria é o
+- MySQL 8 instalado direto no Windows, sem Docker (ADR-002). Dois schemas: `tsugira_dev`
+  (desenvolvimento) e `tsugira_test` (testes; o Flyway o recria antes da suíte). Quem os cria é o
   usuário, executando `db/criar-banco.sql`.
-- A aplicação conecta com `ponte_app`, que só tem permissão nesses dois schemas. Nunca `root`.
+- A aplicação conecta com `tsugira_app`, que só tem permissão nesses dois schemas. Nunca `root`.
   Conexão por variáveis de ambiente: `DB_URL`, `DB_TEST_URL`, `DB_USER`, `DB_PASSWORD`.
 - Migrações em `backend/src/main/resources/db/migration`, nome `V<n>__descricao_em_snake_case.sql`.
 - **Migração aplicada nunca é editada**: correção é uma migração nova.

@@ -1,6 +1,6 @@
 # 03 — Segurança
 
-Este documento diz o que o Ponte protege, de quem, e quais regras de segurança o código precisa
+Este documento diz o que o Tsugira protege, de quem, e quais regras de segurança o código precisa
 cumprir. Ele vem **antes do código**: os requisitos `RS-xx` daqui são critérios de aceitação, e
 nenhuma funcionalidade está pronta sem atender os que se aplicam a ela, cada um com teste. Parte
 de [`01-visao.md`](01-visao.md) e de [`02-requisitos.md`](02-requisitos.md) e serve de entrada
@@ -21,14 +21,14 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
   (*spoofing*), **T** adulteração (*tampering*), **R** repúdio, **I** exposição de informação,
   **D** negação de serviço, **E** elevação de privilégio.
 - **Dois termos que aparecem muito.** *XSS*: script de terceiro rodando dentro da página do
-  Ponte. *CSRF*: outro site disparando uma requisição ao Ponte com a credencial que o navegador
+  Tsugira. *CSRF*: outro site disparando uma requisição ao Tsugira com a credencial que o navegador
   anexa sozinho.
 - **Verificação.** Cada RS traz a camada do teste, o nome do teste e o critério. O nome entre
   aspas é o texto do `@DisplayName` (backend) ou do `it(...)` (frontend). Um mesmo teste pode
   comprovar um critério de aceitação e um RS: nesse caso leva os dois identificadores.
 - **Camadas.** *Service*: JUnit 5 + Mockito, sem banco: toda regra de negócio tem teste aqui.
   *Controller*: MockMvc com a cadeia de segurança ativa, exercitando a aplicação inteira até o
-  schema `ponte_test` (decisão do usuário na Fase 4). *Repository*: MySQL real, schema `ponte_test`. *Inicialização*: teste que sobe o contexto
+  schema `tsugira_test` (decisão do usuário na Fase 4). *Repository*: MySQL real, schema `tsugira_test`. *Inicialização*: teste que sobe o contexto
   do Spring. *Componente*, *Página* e *Cliente HTTP*: Vitest + React Testing Library. *Lint*:
   `npm run lint`. *CI*: job `seguranca` de `.github/workflows/ci.yml`. *Revisão*: conferência do
   `security-reviewer` no `/gate`, usada só onde não cabe teste.
@@ -45,7 +45,7 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
 | Senha | de 8 caracteres a 72 bytes, com uma letra e um número; guardada com BCrypt | [ADR-013](decisoes/ADR-013-politica-de-senha.md); RS-01, RS-02 |
-| Banco | usuário `ponte_app`, de privilégio mínimo; nunca `root` | [ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md); RS-19 |
+| Banco | usuário `tsugira_app`, de privilégio mínimo; nunca `root` | [ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md); RS-19 |
 | Idade mínima | 18 anos, validada no backend, com o relógio do servidor | RS-34 |
 | Links externos | só `https` | RS-21 |
 | Risco de P-7 | alto; por decisão do usuário, o nome da organização não muda depois da aprovação | [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); RS-35 |
@@ -95,7 +95,7 @@ flowchart LR
     end
     P --> N
     N -- "cookie HttpOnly + token CSRF" --> A
-    A -- "usuário ponte_app, consultas parametrizadas" --> B
+    A -- "usuário tsugira_app, consultas parametrizadas" --> B
     N -. "só https, em nova aba" .-> X
 ```
 
@@ -337,7 +337,7 @@ um número."; "A senha é longa demais. Use uma senha menor."
     caracteres sem acento, e 36 vezes `ã` seguido de `a1` (38 caracteres, 74 bytes). Em todos, a
     resposta indica o campo `senha` e nenhum usuário é criado.
   - Controller — "RS-02: cadastro aceita senha nos limites": `abcdefg1` e 71 letras mais um número
-    respondem 201. As senhas dos critérios de aceitação (`Ponte#2026a`, `Travessia#2027`) cumprem
+    respondem 201. As senhas dos critérios de aceitação (`Tsugira#2026a`, `Travessia#2027`) cumprem
     a regra.
   - Controller — "RS-02: troca de senha aplica a mesma política".
   - Componente — "RS-02: o formulário mostra a regra e bloqueia senha fora da política".
@@ -783,22 +783,22 @@ juntando texto com valor vindo de fora, e não há consulta nativa montada a par
 #### RS-19
 
 **Banco com usuário de privilégio mínimo.** A aplicação e os testes conectam ao MySQL com o
-usuário `ponte_app`, que só tem permissão nos schemas `ponte_dev` e `ponte_test`, sem privilégio
+usuário `tsugira_app`, que só tem permissão nos schemas `tsugira_dev` e `tsugira_test`, sem privilégio
 global e sem poder conceder permissões. Nunca conectam como `root`. A senha de `root` nunca é
 pedida, usada nem gravada: quem executa `db/criar-banco.sql` é o usuário do projeto. As
 credenciais da aplicação ficam só no `.env` (`DB_URL`, `DB_TEST_URL`, `DB_USER`, `DB_PASSWORD`),
 sem valor padrão no código.
 
-O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria `ponte_app` só para
+O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria `tsugira_app` só para
 `localhost`, com senha gerada pelo MySQL, e concede permissão apenas nos dois schemas.
 
 **Protege:** RNF-05, RNF-06 ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md)).
 
 **Verificação:**
 
-  - Repository — "RS-19: os testes conectam como ponte_app": `SELECT CURRENT_USER()` começa com
-    `ponte_app@`; "RS-19: os testes conectam ao schema ponte_test": `SELECT DATABASE()` é
-    `ponte_test`. Só a configuração de teste liga a limpeza do Flyway ([05-arquitetura.md](05-arquitetura.md)).
+  - Repository — "RS-19: os testes conectam como tsugira_app": `SELECT CURRENT_USER()` começa com
+    `tsugira_app@`; "RS-19: os testes conectam ao schema tsugira_test": `SELECT DATABASE()` é
+    `tsugira_test`. Só a configuração de teste liga a limpeza do Flyway ([05-arquitetura.md](05-arquitetura.md)).
   - Revisão — `db/criar-banco.sql` (só os dois schemas, sem `GRANT OPTION`), `.env.example` sem
     valor real, configuração de conexão sem valor padrão, e busca por `root` em código,
     configuração e CI.
@@ -1312,7 +1312,7 @@ esquecimento.
 | RR-8 | A política de senha não consulta lista de senhas comuns: `senha123` passa | Pediria lista mantida ou serviço externo (ADR-013); o limite de tentativas cobre a adivinhação | Se houver fonte simples e confiável |
 | RR-9 | Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha | Recuperação por e-mail está fora da entrega; outro caminho (pergunta secreta, redefinição pelo `ADMIN`) abriria uma via de tomada de conta. O pedido de exclusão de conta desativada é atendido fora do sistema | Junto com RR-1 |
 | RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada | Se houver mais de um `ADMIN` |
-| RR-11 | O usuário `ponte_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
+| RR-11 | O usuário `tsugira_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
 | RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24) | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)) | Se uma organização passar a ter mais de um usuário |
@@ -1430,7 +1430,7 @@ aplica em `02-requisitos.md`. RS-02, RS-04, RS-13, RS-16, RS-21 e RS-31 valem co
 aqui.
 
 **PA-4 — Dois avisos contra golpe na tela.**
-Recomendação: incluir. Texto proposto: (a) no detalhe da oportunidade, "As oportunidades do Ponte
+Recomendação: incluir. Texto proposto: (a) no detalhe da oportunidade, "As oportunidades do Tsugira
 são gratuitas. Desconfie de quem pedir pagamento, senha ou foto de documento."; (b) no formulário
 de inscrição, "A organização verá seu nome, seu e-mail e esta mensagem."
 

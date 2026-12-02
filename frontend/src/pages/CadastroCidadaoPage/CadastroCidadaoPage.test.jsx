@@ -26,7 +26,7 @@ const campo = {
   enviar: () => screen.getByRole('button', { name: /criar conta/i }),
 };
 
-const MARIA = { nome: 'Maria Souza', email: 'maria@exemplo.com', senha: 'Ponte#2026a', dataNascimento: '1990-05-10', aceite: true };
+const MARIA = { nome: 'Maria Souza', email: 'maria@exemplo.com', senha: 'Tsugira#2026a', dataNascimento: '1990-05-10', aceite: true };
 
 function renderizar() {
   return render(
@@ -67,7 +67,7 @@ describe('CadastroCidadaoPage', () => {
     expect(usuarioService.cadastrarCidadao.mock.calls[0][0]).toEqual({
       nome: 'Maria Souza',
       email: 'maria@exemplo.com',
-      senha: 'Ponte#2026a',
+      senha: 'Tsugira#2026a',
       dataNascimento: '1990-05-10',
       aceitePrivacidade: true,
     });

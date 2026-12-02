@@ -1,460 +1,450 @@
-# Graph Report - RecodeTalentos  (2026-12-01)
+# Graph Report - RecodeTalentos  (2026-12-02)
 
 ## Corpus Check
-- 205 files · ~116,259 words
+- 145 files · ~119,620 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 7 file(s) not represented in the graph (top: .properties 3, (none) 2, .example 1)
 
 ## Summary
-- 1482 nodes · 3307 edges · 105 communities (69 shown, 36 thin omitted)
-- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 388 edges (avg confidence: 0.85)
+- 1732 nodes · 3869 edges · 109 communities (66 shown, 43 thin omitted)
+- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 372 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- org.junit.jupiter.api.DisplayName
-- TesteDeIntegracao
-- UsuarioService
-- TentativaLoginServiceTest
-- Trecho comum - a cadeia de seguranca em toda requisicao
-- frontend-dev (agent)
-- /bootstrap (orquestrador)
-- ApiExceptionHandler.java
-- VerificacaoDoBancoDeTeste.java
-- 03 - Seguranca (requisitos RS-xx e modelo de ameacas)
-- Diagramas de sequência (índice e convenções)
-- Skill feature: fatia vertical com TDD, do diagrama ao PR
-- SessaoProvider.jsx
-- RS-04 Limite de tentativas de senha
-- PROMPT_CLAUDE_CODE.md — especificação do projeto
-- UsuarioService.java
-- Ponte (mapa único de oportunidades gratuitas)
-- Usuario
-- package.json
-- security-architect (agent)
-- UC-11 Ver detalhe da oportunidade
-- App.jsx
-- db-engineer (agent)
+- Community 0
 - Skill react-components
-- CadastroCidadaoPage.jsx
-- docs-delivery (skill)
-- UsuarioServiceTest
-- CsrfCookieFilter.java
-- Prioridades Essencial, Importante, Desejavel
-- UC-05 Consultar os próprios dados
-- AuthController.java
-- UsuarioRepository
-- ADR-012-criacao-da-conta-admin.md
-- UC-26 — Aprovar organização
-- org.springframework.context.annotation.Bean
-- TokenService
-- 02 - Requisitos
-- UC-17 Editar oportunidade
-- uml-architect (agent)
-- UsuarioJwtConverter.java
-- UC-02 Cadastrar organização
-- apiClient.js
-- RF-01 Cadastro de cidadao
-- CLAUDE.md instrucoes do projeto
-- Checklist do pull request
-- AdminInicializador.java
-- ConfiguracaoDeTeste.java
-- UC-10 Buscar oportunidades
-- UC-20 — Alterar status da inscrição
-- env
-- Skill security-baseline
-- UC-14 Editar perfil da organização
-- CadastroCidadaoPage.test.jsx
-- with
-- RF-15 Busca publica com filtros
-- PonteApplication.java
-- react
-- ci.yml
-- steps
-- Tabela de como cumprir cada RS (RS-01 a RS-35)
-- V1__criar_tabelas.sql
-- RelogioAjustavel
-- updates
-- frontend
-- backend
-- RS-27 Segredos so por variavel de ambiente
-- scripts
-- FormField.jsx
-- validarCadastro()
-- LoginPage.test.jsx
-- Problema: adultos vulneráveis sem acesso a serviços gratuito
-- CadastroUsuarioRequest
-- UC-19 — Listar inscrições da oportunidade
-- UC-21 — Inscrever-se em oportunidade
-- UC-23 — Editar mensagem da inscrição
-- UC-31 — Listar usuários
-- on
-- RS-13 So organizacao aprovada publica e acessa inscricoes
-- RS-22 Respostas so com o necessario (DTO de saida)
-- RS-30 Coleta minima de dados pessoais
-- CategoriaService
-- Servicos do frontend e paginas
-- PaginaResponse
-- eslint.config.js
-- usuarioService.js
-- RS-20 Nenhum HTML vindo de dados
-- ADR-027-tentativa-reservada-antes-da-conferencia.md
-- Agent graphify-extractor
-- Checklist do edital (9 itens com evidência)
-- Impacto esperado
-- ODS 10 (principal): metas 10.2 e 10.3
-- ODS 5 (secundária): metas 5.b e 5.a
-- Público-alvo e perfis CIDADAO, ORGANIZACAO, ADMIN
-- RS-25 Cabecalhos de seguranca padrao mantidos
-- RS-28 Dependencias vigiadas e verificadas no CI
-- DTOs de entrada (records com Bean Validation)
-- Repositories (Spring Data JPA)
-- Validadores (SenhaValidaValidator, ValorDeEnumValidator)
-- ADR-010 — Limite de tentativas de login por e-mail, com esta
-- br.com.ponte:ponte
+- Community 2
+- Community 3
+- Community 4
+- CI: serviço MySQL
+- Community 6
+- Community 7
+- Community 8
+- Community 9
+- Entidades e enumerações
+- Community 11
+- Community 12
+- Community 13
+- Contract-check
+- Community 15
+- Community 16
+- Community 17
+- Contract-check
+- Community 19
+- Community 20
+- Community 21
+- Community 22
+- Community 23
+- Community 24
+- Community 25
+- Entidades e enumerações
+- Community 27
+- Requisitos do edital
+- Contrato do código
+- Entrega e docs-release
+- Community 31
+- Community 32
+- Community 33
+- Community 34
+- Community 35
+- Community 36
+- Consulta pública (categorias, indicadores)
+- Entrega e docs-release
+- Community 40
+- Community 41
+- Entidades e enumerações
+- Community 43
+- Community 44
+- Community 45
+- Community 46
+- Community 47
+- Community 48
+- Community 49
+- Community 50
+- Entrega e docs-release
+- Community 52
+- Community 53
+- Community 54
+- ADR-001 idioma
+- Community 56
+- Community 57
+- Agents de código
+- Community 59
+- Community 60
+- Community 61
+- Community 62
+- Community 63
+- Community 64
+- CI: jobs
+- Community 66
+- Community 67
+- Perfil da organização
+- Community 69
+- Community 70
+- Community 71
+- Agents de código
+- Migração V1
+- Community 74
+- Dependabot
+- Community 76
+- Community 77
+- Community 78
+- Agents de segurança
+- ADR-006 quebras de linha
+- P-7 perfil da organização
+- Community 82
+- Community 83
+- Community 84
+- Community 85
+- Community 86
+- Community 87
+- Requisitos do edital
+- Público-alvo
+- Community 90
+- Community 91
+- Community 92
+- Visão: problema e solução
+- graphify-extractor
+- Community 97
+- Community 99
+- Community 100
+- Community 101
+- Community 102
+- Community 103
+- Community 104
+- Community 105
+- RS-25 cabeçalhos
+- Community 107
+- Community 108
 
 ## God Nodes (most connected - your core abstractions)
-1. `TesteDeIntegracao` - 39 edges
-2. `Diagramas de sequência (índice e convenções)` - 38 edges
-3. `Usuario` - 38 edges
-4. `Casos de uso (UC-01 a UC-34)` - 37 edges
-5. `02 - Requisitos` - 35 edges
+1. `classes.md: diagrama de classes` - 72 edges
+2. `Diagramas de sequência (índice e convenções)` - 42 edges
+3. `Casos de uso (UC-01 a UC-35)` - 41 edges
+4. `TesteDeIntegracao` - 39 edges
+5. `Usuario` - 38 edges
 6. `SecurityConfigTest` - 35 edges
-7. `PROMPT_CLAUDE_CODE.md — especificação do projeto` - 29 edges
-8. `UsuarioControllerTest` - 29 edges
-9. `UsuarioRepository` - 25 edges
-10. `TentativaLoginServiceTest` - 23 edges
+7. `Versões fixadas` - 34 edges
+8. `Contrato do código` - 32 edges
+9. `03 - Seguranca` - 30 edges
+10. `UsuarioControllerTest` - 29 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `ADR-026 — O filtro do JWT é registrado à mão, sem o configurer `oauth2ResourceServer()`` --references--> `CsrfCookieFilter`  [INFERRED]
-  docs/decisoes/ADR-026-filtro-jwt-registrado-a-mao.md → backend/src/main/java/br/com/ponte/config/CsrfCookieFilter.java
-- `security-reviewer (agent)` --semantically_similar_to--> `/security-review (comando nativo)`  [INFERRED] [semantically similar]
-  .claude/agents/security-reviewer.md → PROMPT_CLAUDE_CODE.md
-- `README de entrega (Fase 8)` --semantically_similar_to--> `Definição de pronto da entrega`  [INFERRED] [semantically similar]
-  .claude/skills/docs-delivery/SKILL.md → PROMPT_CLAUDE_CODE.md
-- `ProtectedRoute por perfil` --conceptually_related_to--> `RF-06 Acesso por perfil e por dono`  [INFERRED]
-  .claude/skills/react-components/SKILL.md → docs/02-requisitos.md
-- `Tabela de como cumprir cada RS (RS-01 a RS-35)` --conceptually_related_to--> `Bloqueio de login apos 5 falhas`  [INFERRED]
-  .claude/skills/security-baseline/SKILL.md → docs/02-requisitos.md
+- `Fatia 3 Categorias (CRUD 1)` --references--> `Fatia 3 categorias`  [INFERRED]
+  docs/05-arquitetura.md → PROMPT_CLAUDE_CODE.md
+- `Fatia 4 Oportunidades (CRUD 2)` --references--> `Fatia 4 oportunidades`  [INFERRED]
+  docs/05-arquitetura.md → PROMPT_CLAUDE_CODE.md
+- `Fatia 5 Inscrições (CRUD 3)` --references--> `Fatia 5 inscrições`  [INFERRED]
+  docs/05-arquitetura.md → PROMPT_CLAUDE_CODE.md
+- `README de entrega (Fase 8)` --conceptually_related_to--> `README (vitrine, situação em planejamento)`  [INFERRED]
+  .claude/skills/docs-delivery/SKILL.md → README.md
+- `Cache semântico do graphify usa os bytes do arquivo como chave` --conceptually_related_to--> `graphify (grafo de conhecimento, gatilho /graphify)`  [INFERRED]
+  docs/decisoes/ADR-006-quebras-de-linha-lf.md → .claude/CLAUDE.md
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Autenticacao: login generico, limite de tentativas, JWT e conferencia no banco** — docs_03_seguranca_rs_03, docs_03_seguranca_rs_04, docs_03_seguranca_rs_05, docs_03_seguranca_rs_06 [EXTRACTED 0.90]
-- **Cadeia de seguranca: CsrfCookieFilter, filtro JWT a mao e resolvedor de cookie** — docs_04_uml_sequencia_transversal_cadeia_de_seguranca_csrfcookiefilter, docs_04_uml_sequencia_transversal_cadeia_de_seguranca_cookietokenresolver, docs_04_uml_sequencia_transversal_cadeia_de_seguranca_usuariojwtconverter, docs_decisoes_adr_026_filtro_jwt_registrado_a_mao_adr_026 [EXTRACTED 0.90]
-- **Controle de tentativas de senha (login, troca de senha, exclusao de conta)** — docs_04_uml_classes_tentativaloginservice, docs_04_uml_classes_authservice, docs_04_uml_classes_usuarioservice, docs_04_uml_atividades_limite_tentativas, docs_04_uml_classes_senha_72_bytes [EXTRACTED 0.90]
-- **Verificacao de organizacoes** — docs_03_seguranca_rs_13, docs_03_seguranca_rs_14, docs_03_seguranca_rs_15, docs_03_seguranca_rs_35 [EXTRACTED 0.90]
-- **Cadeia de seguranca da sessao por cookie com CSRF** — docs_04_uml_classes_securityconfig, docs_04_uml_classes_cookietokenresolver, docs_04_uml_classes_usuariojwtconverter, docs_04_uml_classes_csrfcookiefilter, docs_04_uml_classes_tokenservice [EXTRACTED 0.95]
-- **Sessao segura: cookie HttpOnly, CSRF e mesmo host** — docs_03_seguranca_rs_07, docs_03_seguranca_rs_08, docs_03_seguranca_rs_24 [EXTRACTED 0.95]
-- **Casos de uso que conferem senha pelo mesmo TentativaLoginService.tentar** — docs_04_uml_sequencia_uc_03_entrar_uc_03, docs_04_uml_sequencia_uc_07_trocar_senha_uc_07, docs_04_uml_sequencia_uc_08_excluir_conta_uc_08, docs_04_uml_sequencia_uc_03_entrar_tentar [EXTRACTED 0.95]
+- **Cadeia de segurança de uma requisição** — docs_04_uml_classes_securityconfig, docs_04_uml_classes_csrfcookiefilter, docs_04_uml_classes_cookietokenresolver, docs_04_uml_sequencia_transversal_cadeia_de_seguranca_usuario_jwt_converter [EXTRACTED 0.95]
+- **Conferência de senha via TentativaLoginService.tentar (UC-03, UC-07, UC-08)** — docs_04_uml_sequencia_uc_03_entrar, docs_04_uml_sequencia_uc_08_excluir_conta, docs_04_uml_classes_tentativaloginservice [EXTRACTED 0.95]
+- **CRUD 3: inscrições (criar, listar, editar mensagem, alterar status)** — docs_04_uml_sequencia_uc_21_inscrever_se_criar, docs_04_uml_sequencia_uc_22_listar_minhas_inscricoes_listarminhas, docs_04_uml_sequencia_uc_23_editar_mensagem_da_inscricao_atualizarmensagem, docs_04_uml_sequencia_uc_20_alterar_status_da_inscricao_alterarstatus, docs_04_uml_sequencia_uc_19_listar_inscricoes_da_oportunidade_listarporoportunidade [EXTRACTED 0.95]
+- **Conferência de senha com limite de 72 bytes e contador de falhas compartilhado** — docs_04_uml_sequencia_uc_07_trocar_senha_alterarsenha [EXTRACTED 0.95]
+- **ADRs que ajustam o contrato de segurança da fatia 1** — docs_decisoes_adr_026_filtro_jwt_registrado_a_mao, docs_decisoes_adr_027_tentativa_reservada_antes_da_conferencia, docs_06_rastreabilidade [EXTRACTED 1.00]
+- **Mecanismo de sessão por cookie e CSRF** — docs_04_uml_classes_securityconfig, docs_04_uml_classes_cookietokenresolver, docs_04_uml_classes_usuariojwtconverter, docs_04_uml_classes_csrfcookiefilter, docs_04_uml_classes_tokenservice [EXTRACTED 1.00]
+- **Fluxo controller para service para repository** — docs_04_uml_classes_oportunidadecontroller, docs_04_uml_classes_oportunidadeservice, docs_04_uml_classes_oportunidaderepository [EXTRACTED 1.00]
 - **CRUD 1: categorias (UC-28 a UC-30)** — docs_04_uml_sequencia_uc_28_criar_categoria, docs_04_uml_sequencia_uc_29_editar_categoria, docs_04_uml_sequencia_uc_30_remover_categoria [EXTRACTED 1.00]
-- **CRUD de Inscricao** — docs_02_requisitos_rf_19, docs_02_requisitos_rf_20, docs_02_requisitos_rf_21, docs_02_requisitos_rf_22, docs_02_requisitos_rf_23, docs_02_requisitos_rf_24 [EXTRACTED 1.00]
-- **CRUD 3: inscrições (UC-19 a UC-24)** — docs_04_uml_sequencia_uc_19_listar_inscricoes_da_oportunidade, docs_04_uml_sequencia_uc_20_alterar_status_da_inscricao, docs_04_uml_sequencia_uc_21_inscrever_se, docs_04_uml_sequencia_uc_22_listar_minhas_inscricoes, docs_04_uml_sequencia_uc_23_editar_mensagem_da_inscricao, docs_04_uml_sequencia_uc_24_cancelar_inscricao [EXTRACTED 1.00]
-- **CRUD de Oportunidade** — docs_02_requisitos_rf_11, docs_02_requisitos_rf_12, docs_02_requisitos_rf_13, docs_02_requisitos_rf_14, docs_02_requisitos_rf_15, docs_02_requisitos_rf_16 [EXTRACTED 1.00]
-- **Fases de planejamento 1 a 4 aprovadas antes de qualquer código** — _claude_skills_planejar_skill_fase_1_descoberta, _claude_skills_planejar_skill_fase_2_segurança, _claude_skills_planejar_skill_fase_3_uml, _claude_skills_planejar_skill_fase_4_arquitetura, _claude_skills_planejar_skill_aprovação_do_usuário, prompt_claude_code_fase_5_construcao [EXTRACTED 1.00]
+- **Agents revisores sem edição** — _claude_skills_gate_skill_code_reviewer, _claude_skills_gate_skill_contract_guardian, _claude_skills_gate_skill_security_reviewer [EXTRACTED 1.00]
 - **Revisores acionados em paralelo pelo /gate** — _claude_skills_gate_skill_contract_guardian, _claude_skills_gate_skill_code_reviewer, _claude_skills_gate_skill_security_reviewer [EXTRACTED 1.00]
-- **Separação entre test-writer e devs garante o TDD** — _claude_agents_test_writer, prompt_claude_code_backend_dev, prompt_claude_code_frontend_dev, _claude_agents_test_writer_somente_testes [EXTRACTED 1.00]
-- **CRUD de oportunidade pela organização** — docs_04_uml_sequencia_uc_15_criar_oportunidade_oportunidadeservice_criar, docs_04_uml_sequencia_uc_16_listar_minhas_oportunidades_oportunidadeservice_listarminhas, docs_04_uml_sequencia_uc_17_editar_oportunidade_oportunidadeservice_atualizar [EXTRACTED 1.00]
+- **Sessao segura: JWT curto, cookie HttpOnly e CSRF** — docs_03_seguranca_rs_05, docs_03_seguranca_rs_07, docs_03_seguranca_rs_08, docs_03_seguranca_rs_24 [EXTRACTED 1.00]
+- **Tres CRUDs do edital (Categoria, Oportunidade, Inscricao)** — docs_02_requisitos_rf_09, docs_02_requisitos_rf_11, docs_02_requisitos_rf_19 [EXTRACTED 1.00]
+- **CRUD de oportunidade pela organização** — docs_04_uml_sequencia_uc_15_criar_oportunidade_oportunidadeservice_criar [EXTRACTED 1.00]
+- **Verificacao de organizacoes (aprovacao, nome fixo, publicacao restrita)** — docs_03_seguranca_rs_13, docs_03_seguranca_rs_14, docs_03_seguranca_rs_15, docs_03_seguranca_rs_35 [EXTRACTED 1.00]
 - **Decisões sobre remoção de registros e dados pessoais (ADR-005, ADR-007)** — docs_decisoes_adr_005_cancelar_inscricao_remove_registro, docs_decisoes_adr_007_exclusao_da_propria_conta, docs_01_visao_fora_de_escopo [INFERRED 0.75]
-- **Sessao segura: cookie, CSRF e apiClient** — _claude_skills_security_baseline_skill_jwt_cookie, _claude_skills_security_baseline_skill_csrf, _claude_skills_react_components_skill_sessao_cookie, _claude_skills_react_components_skill_api_client [INFERRED 0.85]
 
-## Communities (105 total, 36 thin omitted)
+## Communities (109 total, 43 thin omitted)
 
-### Community 0 - "org.junit.jupiter.api.DisplayName"
-Cohesion: 0.07
-Nodes (8): AdminInicializadorTest, SecurityConfigInicializacaoTest, SecurityConfigTest, ApiExceptionHandlerTest, AuthControllerTest, UsuarioControllerTest, UsuarioRepositoryTest, TokenServiceTest
-
-### Community 1 - "TesteDeIntegracao"
+### Community 1 - "Skill react-components"
 Cohesion: 0.06
-Nodes (4): CookieTokenResolver, NoPerfilDev, Inicializacao, TesteDeIntegracao
+Nodes (50): Acessibilidade nao negociavel, apiClient unico cliente HTTP, Arvore frontend/src components pages services styles, Componentes reutilizaveis previstos, CSS Modules mobile-first 360/768/1280, Skill react-components, ProtectedRoute por perfil, Quatro estados de tela: carregando, vazio, erro, sucesso (+42 more)
 
-### Community 2 - "UsuarioService"
-Cohesion: 0.05
-Nodes (43): Fluxo 2: Aprovacao de organizacao, Fluxo 4: Ciclo de vida da inscricao, Fluxo 5: Limite de tentativas de senha, Fluxo 3: Publicacao de oportunidade, AdminInicializador, ApiExceptionHandler, AuthController, AuthService (+35 more)
-
-### Community 3 - "TentativaLoginServiceTest"
-Cohesion: 0.12
-Nodes (5): LoginRequest, TentativaLoginService, Entrada, AuthServiceTest, TentativaLoginServiceTest
-
-### Community 4 - "Trecho comum - a cadeia de seguranca em toda requisicao"
+### Community 3 - "Community 3"
 Cohesion: 0.08
-Nodes (36): CookieTokenResolver, CsrfCookieFilter, Operacao publica como par (verbo, padrao de caminho), Trecho comum - a cadeia de seguranca em toda requisicao, UsuarioJwtConverter, AuthService.login, Cookie ponte_sessao (HttpOnly, Secure, SameSite=Strict, Path=/api, 30 min), TentativaLoginService.tentar(email, conferencia) (+28 more)
+Nodes (6): UsuarioResponse, UsuarioResumoResponse, Perfil, ADMIN, CIDADAO, ORGANIZACAO
 
-### Community 6 - "frontend-dev (agent)"
-Cohesion: 0.09
-Nodes (25): backend-dev (agent), frontend-dev (agent), Acessibilidade e responsividade (mobile-first 360/768/1280 px), test-writer (agent), graphify (grafo de conhecimento, gatilho /graphify), Skill tdd-cycle, Banco nos testes (ponte_test, sem Docker), Limites de cobertura (JaCoCo 80%, v8 70%) (+17 more)
-
-### Community 7 - "/bootstrap (orquestrador)"
+### Community 4 - "Community 4"
 Cohesion: 0.07
-Nodes (29): .claude/CLAUDE.md (instrução graphify), /bootstrap (orquestrador), CI, Dependabot e template de PR, context7 (recomendado), Fase 0 — Bootstrap, frontend-design (recomendado), Playwright MCP (recomendado), ponytail (obrigatório) (+21 more)
+Nodes (44): Casos de uso (UC-01 a UC-35), Atores: Visitante, Cidadão, Organização, Admin, Sistema, Cobertura dos requisitos funcionais por caso de uso, Diagramas de sequência (índice e convenções), Ordem geral dos ramos de erro (403 CSRF, 401, 403 perfil, 400, 404, 403 dono, 400 regra, 409), UC-01 Cadastrar-se como cidadão, UsuarioService.criarUsuario (idade mínima 18, BCrypt, e-mail único), UC-02 Cadastrar organização (+36 more)
 
-### Community 8 - "ApiExceptionHandler.java"
-Cohesion: 0.13
-Nodes (4): ApiExceptionHandler, ConflitoException, MuitasTentativasException, NaoEncontradoException
+### Community 5 - "CI: serviço MySQL"
+Cohesion: 0.06
+Nodes (45): defaults, env, name, runs-on, services, steps, run, DB_PASSWORD (+37 more)
 
-### Community 9 - "VerificacaoDoBancoDeTeste.java"
+### Community 6 - "Community 6"
+Cohesion: 0.07
+Nodes (35): ADR-028 nome Tsugira, Alert, Button, Card, Componentes reutilizáveis (skill react-components), Footer, FormField, Identidade RF-28 (nome Tsugira e slogan) (+27 more)
+
+### Community 7 - "Community 7"
+Cohesion: 0.06
+Nodes (30): 01 - Visao do produto, 02 - Requisitos, RF-24 Alterar o status de uma inscricao, RNF-05 Seguranca (nivel de produto), 03 - Seguranca, Ativos e atores (A1 a A7, organizacao falsa), Condicoes para uma implantacao publica, Perguntas decididas pelo usuario (PA-1 a PA-5, Q-1 a Q-9) (+22 more)
+
+### Community 8 - "Community 8"
 Cohesion: 0.09
+Nodes (42): AdminCategoriasPage, AdminOrganizacoesPage, BuscaPage, CadastroOrganizacaoPage, Categoria, CategoriaController, CategoriaRepository, CategoriaRequest (+34 more)
+
+### Community 9 - "Community 9"
+Cohesion: 0.07
 Nodes (3): SenhaValida, SenhaValidaValidator, VerificacaoDoBancoDeTeste
 
-### Community 10 - "03 - Seguranca (requisitos RS-xx e modelo de ameacas)"
+### Community 10 - "Entidades e enumerações"
 Cohesion: 0.08
-Nodes (22): Fora de escopo, 03 - Seguranca (requisitos RS-xx e modelo de ameacas), Perguntas decididas pelo usuario (PA-1 a PA-5, Q-1 a Q-9), Fronteiras de confianca (navegador, API, MySQL), Modelo de ameacas STRIDE por fluxo (F1 a F10), Ator organizacao falsa, Analise do risco de P-7 (editar perfil de organizacao aprovada), Riscos residuais aceitos RR-1 a RR-15 (+14 more)
+Nodes (36): ADR-014 remoção lógica e exclusão de conta, ADR-015 campo perfil recusado no cadastro, CadastroOrganizacaoRequest, CadastroUsuarioRequest, DecisaoOrganizacao, DTOs de entrada (records), ExclusaoContaRequest, InscricaoMensagemRequest (+28 more)
 
-### Community 11 - "Diagramas de sequência (índice e convenções)"
+### Community 12 - "Community 12"
 Cohesion: 0.09
-Nodes (31): Casos de uso (UC-01 a UC-34), Atores: Visitante, Cidadão, Organização, Admin, Sistema, Cobertura dos requisitos funcionais (RF-01 a RF-27), Tabela de casos de uso e requisitos, UC-33 e UC-34: casos do Sistema na inicialização, Diagramas de sequência (índice e convenções), Convenções de leitura dos diagramas de sequência, Índice dos 32 endpoints por caso de uso (+23 more)
+Nodes (33): ADR-016 operação pública casa por par, ADR-020 Spring Boot 4, Jackson 3, Flyway, ADR-021 filtro do cookie CSRF, ADR-026 filtro JWT registrado à mão, apiClient, BearerTokenResolver, CadastroCidadaoPage, Cookie tsugira_sessao (HttpOnly, Secure, SameSite=Strict) (+25 more)
 
-### Community 12 - "Skill feature: fatia vertical com TDD, do diagrama ao PR"
+### Community 13 - "Community 13"
+Cohesion: 0.09
+Nodes (29): AdminInicializador, ADR-012 conta ADMIN pelo ambiente, ApplicationRunner, DemoInicializador, InscricaoService, InscricoesOportunidadePage, Mecanismo 13: ordem dos ApplicationRunner, MinhasInscricoesPage (+21 more)
+
+### Community 14 - "Contract-check"
+Cohesion: 0.10
+Nodes (28): graphify (obrigatório), Skill contract-check: Conferência de contrato código × diagramas, Itens que não precisam de diagrama (construtores, getters/setters, métodos privados, configuração, herdados), Veredito APROVADO / REPROVADO, docs-delivery (skill), docs/02-requisitos.md, docs/03-seguranca.md, docs/04-uml/ (+20 more)
+
+### Community 15 - "Community 15"
+Cohesion: 0.12
+Nodes (4): AuthController, UsuarioController, AuthService, TokenService
+
+### Community 16 - "Community 16"
 Cohesion: 0.11
-Nodes (28): graphify (obrigatório), Skill contract-check: Conferência de contrato código × diagramas, Itens que não precisam de diagrama (construtores, getters/setters, métodos privados, configuração, herdados), Veredito APROVADO / REPROVADO, docs/04-uml/, docs/05-arquitetura.md, docs/06-rastreabilidade.md, Skill feature: fatia vertical com TDD, do diagrama ao PR (+20 more)
+Nodes (16): @testing-library/react@16.3.3, App(), protegida(), abrir(), authService, CIDADAO, usuarioService, Footer() (+8 more)
 
-### Community 13 - "SessaoProvider.jsx"
-Cohesion: 0.12
-Nodes (17): MENU, Navbar(), authService, renderizar(), usuarioService, ProtectedRoute(), authService, CIDADAO (+9 more)
+### Community 17 - "Community 17"
+Cohesion: 0.09
+Nodes (25): ADR-003 Java nível 21, Definição de pronto da entrega, docs/07-testes.md, Edital: 3 CRUDs completos operáveis pela interface, Edital: API em Java funcional, Edital: frontend React componentizado, Edital: sem esporte, saúde ou religião, Edital: site responsivo (+17 more)
 
-### Community 14 - "RS-04 Limite de tentativas de senha"
-Cohesion: 0.08
-Nodes (26): Condicoes para uma implantacao publica, Confirmacao por senha na exclusao da conta (secao 5.2), RR-13 Tempo de resposta do login revela conta desativada, RR-15 Token CSRF nao ligado a sessao, RR-7 Contador de tentativas em memoria, RS-03 Erro de login generico, RS-04 Limite de tentativas de senha, RS-07 Token so em cookie HttpOnly (+18 more)
+### Community 18 - "Contract-check"
+Cohesion: 0.15
+Nodes (30): Agent backend-dev, Agent frontend-dev, Agent test-writer, Agent code-reviewer, Agent contract-guardian, Relatório do portão (VERDE | VERMELHO), Agent security-reviewer, Agent db-engineer (+22 more)
 
-### Community 15 - "PROMPT_CLAUDE_CODE.md — especificação do projeto"
+### Community 20 - "Community 20"
 Cohesion: 0.13
-Nodes (23): docs-release (agent), docs/08-entrega.md, README de entrega (Fase 8), /entrega (orquestrador), Definição de pronto (conferência), docs-release (agent), Fase 8 — Entrega, 08 — Entrega (+15 more)
+Nodes (27): AcessoNegadoException, AdminUsuariosPage, ADR-010 limite de tentativas de login, ADR-022 senha acima de 72 bytes, ADR-027 tentativa reservada antes da conferência, ApiExceptionHandler, AuthenticationManager, AuthService (+19 more)
 
-### Community 16 - "UsuarioService.java"
+### Community 21 - "Community 21"
+Cohesion: 0.10
+Nodes (28): ADR-018 desenho das rotas, ADR-023 OpenAPI só o documento é público, AuthController, ContagemResponse, DTOs de saída (records), IndicadorController, IndicadoresResponse, Inscricao (+20 more)
+
+### Community 22 - "Community 22"
+Cohesion: 0.17
+Nodes (3): AdminInicializadorTest, SecurityConfigInicializacaoTest, Inicializacao
+
+### Community 26 - "Entidades e enumerações"
+Cohesion: 0.10
+Nodes (26): ADR-001 idioma do código, ADR-017 ADMIN sem data de nascimento, Contrato do código, Diagramas de sequência (sequencia/), Mecanismo 9: paginação 20/50 e sort ignorado, Oportunidade.pertenceA, Perfil, Regra: datas com Clock America/Sao_Paulo (+18 more)
+
+### Community 27 - "Community 27"
+Cohesion: 0.15
+Nodes (4): AdminInicializador, UsuarioJwtConverter, UsuarioRepository, UsuarioService
+
+### Community 28 - "Requisitos do edital"
+Cohesion: 0.10
+Nodes (25): Checklist do edital (9 itens), Fora de escopo, Hipoteses H1 a H3 (a validar), Problema: servicos gratuitos dispersos para adultos vulneraveis, Solucao: catalogo unico de oportunidades por organizacoes verificadas, Tres CRUDs exigidos pelo edital (Categoria, Oportunidade, Inscricao), RF-01 Cadastro de cidadao, RF-02 Idade minima de 18 anos no backend (+17 more)
+
+### Community 29 - "Contrato do código"
 Cohesion: 0.12
-Nodes (9): UsuarioController, UsuarioResponse, UsuarioResumoResponse, CampoInvalidoException, Perfil, ADMIN, CIDADAO, ORGANIZACAO (+1 more)
+Nodes (22): product-analyst (agent), uml-architect (agent), Fase 0 — Bootstrap, CLAUDE.md, Comece agora: Fase 0 (seção 16), docs/01-visao.md, docs/02-requisitos.md, docs/03-seguranca.md (+14 more)
 
-### Community 17 - "Ponte (mapa único de oportunidades gratuitas)"
-Cohesion: 0.16
-Nodes (20): Seed de demonstração, product-analyst (agent), Organização falsa tentando aplicar golpe (ator de ameaça), Categoria (entidade), docs/01-visao.md, docs/02-requisitos.md, Fase 1 — Descoberta, Idade mínima de 18 anos no cadastro (+12 more)
+### Community 30 - "Entrega e docs-release"
+Cohesion: 0.09
+Nodes (23): README de entrega (Fase 8), ADR-002 MySQL local sem Docker, Edital: banco MySQL estruturado, Edital: não voltado a menores de 18 anos, .env e .env.example, Requisitos RS-xx com teste, Segurança: abuso (limite de login, paginação), Segurança: autorização por perfil e dono (+15 more)
 
-### Community 19 - "package.json"
+### Community 31 - "Community 31"
 Cohesion: 0.12
 Nodes (21): devDependencies, eslint@10.16.0, jsdom@31.0.1, @testing-library/jest-dom@8.0.0, @testing-library/user-event@14.6.13, vite@8.4.0, @vitejs/plugin-react@6.3.0, vitest@5.1.2 (+13 more)
 
-### Community 20 - "security-architect (agent)"
-Cohesion: 0.17
-Nodes (20): code-reviewer (agent), Veredito APROVADO ou REPROVADO, contract-guardian (agent), security-architect (agent), security-reviewer (agent), Padrões proibidos (dangerouslySetInnerHTML, concatenação em consulta, permitAll, stack trace, dado pessoal em log), Autorização por perfil e dono do recurso, contract-check (skill) (+12 more)
+### Community 32 - "Community 32"
+Cohesion: 0.09
+Nodes (21): /bootstrap (orquestrador), CI, Dependabot e template de PR, context7 (recomendado), frontend-design (recomendado), Playwright MCP (recomendado), ponytail (obrigatório), Portão da Fase 0 (manter ou trocar a proposta), Skill git-workflow (+13 more)
 
-### Community 21 - "UC-11 Ver detalhe da oportunidade"
-Cohesion: 0.13
-Nodes (20): UC-11 Ver detalhe da oportunidade, GET /api/oportunidades/{id}, OportunidadeDetalhePage, OportunidadeService.detalhar, UC-16 Listar as próprias oportunidades, GET /api/organizacoes/minha/oportunidades, MinhasOportunidadesPage, OportunidadeService.listarMinhas (+12 more)
+### Community 33 - "Community 33"
+Cohesion: 0.12
+Nodes (15): RF-22 Cancelar inscricao, RF-27 Excluir a propria conta, RS-04 Limite de tentativas de senha, RS-32 A pessoa corrige e exclui os proprios dados, UC-03 Entrar, POST /api/auth/login, UC-07 Trocar a senha, UsuarioService.alterarSenha (senha atual conferida, contador compartilhado com login) (+7 more)
 
-### Community 22 - "App.jsx"
+### Community 34 - "Community 34"
 Cohesion: 0.15
-Nodes (11): @testing-library/react@16.3.3, App(), protegida(), abrir(), authService, CIDADAO, usuarioService, Footer() (+3 more)
+Nodes (6): Button(), Card(), FormField(), Input(), INICIAL, apiClient
 
-### Community 23 - "db-engineer (agent)"
-Cohesion: 0.10
-Nodes (16): db-engineer (agent), Usuário ponte_app de privilégio mínimo (nunca root), Banco MySQL e migracoes Flyway, ADR (até 15 linhas: contexto, decisão, alternativas, consequência), er.md (diagrama ER), Stack fixa (Java 21, Spring Boot, MySQL, React/Vite), ADR-001 — Idioma dos identificadores no código, Componentes genéricos mantêm os nomes do edital (Navbar, Card, Modal, Footer) (+8 more)
-
-### Community 25 - "Skill react-components"
-Cohesion: 0.11
-Nodes (20): Tabela de codigos HTTP, Skill api-conventions, DTOs Request e Response separados da entidade, Erro application/problem+json RFC 9457 com campos, Convencao snake_case singular e constraints nomeadas, Paginacao page/size teto 50 (RS-26), Rotas REST /api substantivo plural, Acessibilidade nao negociavel (+12 more)
-
-### Community 26 - "CadastroCidadaoPage.jsx"
-Cohesion: 0.20
-Nodes (8): Alert(), PAPEL, Button(), Card(), FormField(), CadastroCidadaoPage(), INICIAL, LoginPage()
-
-### Community 27 - "docs-delivery (skill)"
-Cohesion: 0.13
-Nodes (17): docs-delivery (skill), docs/01-visao.md, docs/02-requisitos.md, docs/03-seguranca.md, docs/07-testes.md, Checklist do edital com link para a evidência, Critério de aceitação bem escrito (verificável por teste), Identificadores rastreáveis (RF-xx, RNF-xx, RS-xx, UC-xx, ADR-NNN) (+9 more)
-
-### Community 31 - "Prioridades Essencial, Importante, Desejavel"
-Cohesion: 0.24
-Nodes (16): Entidade Categoria, Entidade Inscricao, Entidade Oportunidade, Entidade Organizacao, Entidade Usuario, Prioridades Essencial, Importante, Desejavel, RF-09 Gerenciar categorias (CRUD 1), RF-11 Criar oportunidade (CRUD 2) (+8 more)
-
-### Community 32 - "UC-05 Consultar os próprios dados"
-Cohesion: 0.19
-Nodes (13): UC-04 Sair, POST /api/auth/logout, SessaoProvider.sair, TokenService.cookieDeEncerramento, UC-05 Consultar os próprios dados, GET /api/usuarios/eu, MeusDadosPage, SessaoProvider (recuperação da sessão) (+5 more)
-
-### Community 35 - "ADR-012-criacao-da-conta-admin.md"
+### Community 35 - "Community 35"
 Cohesion: 0.16
-Nodes (8): RS-01 Senha so como hash BCrypt, RS-02 Politica de senha, ADR-008 — Autenticação por JWT de 30 minutos, sem renovação, ADR-009 Token em cookie HttpOnly, ADR-009 — O token fica em cookie `HttpOnly`, fora do alcance do JavaScript, ADR-012 — Conta `ADMIN` e contas de demonstração criadas a partir do ambiente, ADR-013 Política de senha, ADR-013 — Política de senha: tamanho, uma letra e um número
+Nodes (12): MENU, Navbar(), authService, renderizar(), usuarioService, SessaoContext, SessaoProvider(), authService (+4 more)
 
-### Community 36 - "UC-26 — Aprovar organização"
-Cohesion: 0.18
-Nodes (14): UC-26 — Aprovar organização, AdminOrganizacoesPage, DecisaoOrganizacao (histórico append-only), POST /api/organizacoes/{id}/aprovacao, OrganizacaoService.aprovar, UC-27 — Rejeitar organização, AdminOrganizacoesPage, DecisaoOrganizacao (histórico append-only) (+6 more)
+### Community 36 - "Community 36"
+Cohesion: 0.12
+Nodes (19): eslint 10.16.0, GitHub CLI 2.106.0, gitleaks v8.30.1 (CI), JaCoCo 0.8.16, jsdom 31.0.1, Maven 3.9.9, MySQL Connector/J 26.10.0, Node.js 24.15.0 e npm 11.12.1 (+11 more)
 
-### Community 39 - "02 - Requisitos"
-Cohesion: 0.27
-Nodes (13): 02 - Requisitos, Moderacao humana depois da publicacao, Aviso Oportunidade indisponivel, RF-10 Restricoes de tema e idade do edital, RF-14 Remover oportunidade, RF-18 Admin remove oportunidade fora das regras, RF-22 Cancelar inscricao, RF-27 Excluir a propria conta (+5 more)
+### Community 37 - "Consulta pública (categorias, indicadores)"
+Cohesion: 0.17
+Nodes (16): UC-09 Listar categorias, BuscaPage, CategoriaService.listar, GET /api/categorias, UC-12 Ver indicadores, GET /api/indicadores, IndicadoresPage, OportunidadeService.calcularIndicadores (+8 more)
 
-### Community 40 - "UC-17 Editar oportunidade"
-Cohesion: 0.27
-Nodes (11): UC-09 Listar categorias, BuscaPage, CategoriaService.listar, GET /api/categorias, UC-15 Criar oportunidade, POST /api/oportunidades, OportunidadeFormPage, OportunidadeService.criar (+3 more)
+### Community 39 - "Entrega e docs-release"
+Cohesion: 0.14
+Nodes (15): docs-release (agent), docs/01-visao.md, docs/08-entrega.md, Checklist do edital com link para a evidência, /entrega (orquestrador), code-reviewer (agent), contract-guardian (agent), Definição de pronto (conferência) (+7 more)
 
-### Community 41 - "uml-architect (agent)"
-Cohesion: 0.23
-Nodes (9): uml-architect (agent), docs/04-uml/ (casos de uso, atividades, classes, sequência, ER), docs/05-arquitetura.md, Fase 3 — UML, Fase 4 — Arquitetura, Fase 5 — Construção, Fatias verticais (backlog ordenado), uml-architect (agent) (+1 more)
+### Community 41 - "Community 41"
+Cohesion: 0.17
+Nodes (13): RF-04 Entrar e sair, RF-25 Listar, desativar e reativar usuarios, RS-01 Senha so como hash BCrypt, RS-03 Erro de login generico, RS-05 Token JWT curto, assinado e sem dados pessoais, RS-06 Usuario conferido no banco a cada requisicao, RS-07 Token so em cookie HttpOnly, RS-08 Protecao CSRF ligada (+5 more)
 
-### Community 43 - "UC-02 Cadastrar organização"
-Cohesion: 0.26
-Nodes (8): UC-01 Cadastrar-se como cidadão, CadastroCidadaoPage, POST /api/usuarios, UsuarioService.criarUsuario, UC-02 Cadastrar organização, CadastroOrganizacaoPage, POST /api/organizacoes, OrganizacaoService.cadastrar
-
-### Community 44 - "apiClient.js"
+### Community 42 - "Entidades e enumerações"
 Cohesion: 0.20
-Nodes (4): ErroApi, lerTokenCsrf(), requisitar(), apiClient
+Nodes (13): Modelo entidade-relacionamento, O que é apagado e o que é só marcado, Tabela categoria, Seis categorias iniciais (migração V2), Chaves, unicidade e índices, Agrupamentos (collation), Tabela decisao_organizacao, Tabela inscricao (+5 more)
 
-### Community 45 - "RF-01 Cadastro de cidadao"
+### Community 43 - "Community 43"
+Cohesion: 0.13
+Nodes (13): apiClient.js usa fetch do navegador, App.jsx (rotas React Router), styles/ (variáveis CSS), vite.config.js (proxy /api e Vitest), Árvore do frontend (React + Vite), armazenamento, htmlDeDados, dependencies (+5 more)
+
+### Community 44 - "Community 44"
+Cohesion: 0.17
+Nodes (11): CadastroCidadaoPage(), enviar(), authService, campo, MARIA, renderizar(), usuarioService, doisDigitos() (+3 more)
+
+### Community 45 - "Community 45"
+Cohesion: 0.14
+Nodes (13): Comando /security-review, docs/ESTADO.md, Memória e continuidade (seção 10), Skill context7, Skill frontend-design, Skill graphify, Skills de terceiros, UML: casos de uso (UC-xx) (+5 more)
+
+### Community 48 - "Community 48"
 Cohesion: 0.22
-Nodes (11): Idade 18 anos com relogio no fuso de Brasilia, LGPD: coleta minima, aceite, exclusao, Aceite do aviso de privacidade, Perfil Visitante, Regra E-mail normalizado ASCII, Regra Link https, Regra Senha 8 a 72 bytes, RF-01 Cadastro de cidadao (+3 more)
+Nodes (3): MuitasTentativasException, TentativaLoginService, Entrada
 
-### Community 46 - "CLAUDE.md instrucoes do projeto"
-Cohesion: 0.29
-Nodes (6): Ciclo entre fases: PR, merge, clear, retomar, CLAUDE.md instrucoes do projeto, Regras do graphify, Memoria externa: grafo e ESTADO.md, Projeto Ponte - Transforma Futuros, Requisitos do edital inegociaveis
+### Community 50 - "Community 50"
+Cohesion: 0.20
+Nodes (9): CLAUDE.md (regras permanentes), Agent db-engineer, Banco: usuário tsugira_app de privilégio mínimo, Modelo por agent (fable, opus, sonnet), Skill api-conventions, Formato único de erro application/problem+json, Convenções de migração Flyway, Paginação com teto de 50 (RS-26) (+1 more)
 
-### Community 47 - "Checklist do pull request"
+### Community 51 - "Entrega e docs-release"
+Cohesion: 0.18
+Nodes (12): Prioridades dos requisitos (essencial, importante, desejavel), RNF-07 Qualidade verificavel, 07 - Testes, Cobertura minima (80% backend, 70% frontend), Estrategia de testes TDD por camada, Numeros da fatia 1 (139 testes backend, 71 frontend), ESTADO - Estado do projeto, Calendario de entrega (2026-12-14) (+4 more)
+
+### Community 52 - "Community 52"
+Cohesion: 0.21
+Nodes (11): UC-11 Ver detalhe da oportunidade, Aviso contra golpe no detalhe da oportunidade, GET /api/oportunidades/{id}, UC-18 — Remover oportunidade, DELETE /api/oportunidades/{id}, MinhasOportunidadesPage, OportunidadeService.remover, Remoção lógica de oportunidade (removida=true) (+3 more)
+
+### Community 53 - "Community 53"
+Cohesion: 0.21
+Nodes (12): UC-28 — Criar categoria, AdminCategoriasPage, CategoriaService.criar, POST /api/categorias, UC-29 — Editar categoria, AdminCategoriasPage, CategoriaService.atualizar, PUT /api/categorias/{id} (+4 more)
+
+### Community 54 - "Community 54"
+Cohesion: 0.23
+Nodes (7): Alert(), PAPEL, ProtectedRoute(), authService, CIDADAO, renderizar(), usuarioService
+
+### Community 55 - "ADR-001 idioma"
+Cohesion: 0.18
+Nodes (10): ADR (até 15 linhas: contexto, decisão, alternativas, consequência), ADR-001 — Idioma dos identificadores no código, Componentes genéricos mantêm os nomes do edital (Navbar, Card, Modal, Footer), Sufixos técnicos em inglês (Service, Controller, findBy), Termos do domínio em português sem acentos, ADR-002 — MySQL instalado no Windows, sem Docker, ADR-003 — Java no nível de linguagem 21, ADR-003 — Java no nível de linguagem 21 (+2 more)
+
+### Community 57 - "Community 57"
+Cohesion: 0.22
+Nodes (8): Skill security-baseline, Regras para quem revisa (atendido ou não atendido por RS), Trecho comum: cadeia de segurança em toda requisição, Proteção CSRF (cookie XSRF-TOKEN e cabeçalho X-XSRF-TOKEN), UsuarioJwtConverter, RS-08 Proteção CSRF ligada, ADR-026 Filtro JWT registrado à mão, ADR-026 — O filtro do JWT é registrado à mão, sem o configurer `oauth2ResourceServer()`
+
+### Community 58 - "Agents de código"
+Cohesion: 0.22
+Nodes (7): backend-dev (agent), frontend-dev (agent), Acessibilidade e responsividade (mobile-first 360/768/1280 px), Agent test-writer, Skill tdd-cycle, Banco nos testes: schema tsugira_test recriado pelo Flyway, Limites de cobertura (backend 80%, frontend 70%)
+
+### Community 59 - "Community 59"
 Cohesion: 0.22
 Nodes (9): Template de pull request, Capturas de tela (360 px, 768 px e 1280 px), Checklist do pull request, docs/ESTADO.md, Evidência de testes e cobertura, /gate, graphify update ., ponytail-review (+1 more)
 
-### Community 50 - "UC-10 Buscar oportunidades"
-Cohesion: 0.33
-Nodes (9): UC-10 Buscar oportunidades, BuscaPage, GET /api/oportunidades, OportunidadeRepository.buscarDisponiveisAbertas, OportunidadeService.buscar, UC-12 Ver indicadores, GET /api/indicadores, IndicadoresPage (+1 more)
-
-### Community 51 - "UC-20 — Alterar status da inscrição"
-Cohesion: 0.24
-Nodes (10): UC-20 — Alterar status da inscrição, PUT /api/inscricoes/{id}/status, InscricaoService.alterarStatus, InscricoesOportunidadePage, Limite de vagas conferido por contagem de ACEITA, UC-24 — Cancelar inscrição, DELETE /api/inscricoes/{id}, InscricaoService.cancelar (+2 more)
-
-### Community 52 - "env"
+### Community 61 - "Community 61"
 Cohesion: 0.20
-Nodes (10): services, MYSQL_DATABASE, MYSQL_PASSWORD, MYSQL_RANDOM_ROOT_PASSWORD, MYSQL_USER, env, image, options (+2 more)
+Nodes (8): Regra de senha (8 caracteres a 72 bytes, letra e numero), RF-05 Consultar e editar os proprios dados, RNF-08 Dados de demonstracao, RS-02 Politica de senha, RS-27 Segredos so por variavel de ambiente, RS-29 Conta ADMIN e demo sem senha no repositorio, Variaveis de ambiente do .env.example, ADR-012 — Conta `ADMIN` e contas de demonstração criadas a partir do ambiente
 
-### Community 53 - "Skill security-baseline"
-Cohesion: 0.25
-Nodes (9): Sessao por cookie HttpOnly e XSRF (ADR-009), CSRF ligado, nunca desligar, Skill security-baseline, Fonte de verdade docs/03-seguranca.md, JWT HS256 em cookie HttpOnly Secure SameSite Strict, Log so com ids, Regras para quem implementa, Regras para quem revisa (+1 more)
+### Community 62 - "Community 62"
+Cohesion: 0.27
+Nodes (10): IndicadoresPage, indicadorService, Mecanismo 12: deleteByUsuarioId, @Modifying e getReferenceById, OportunidadeRepository, OportunidadeRepository.contarDisponiveisAbertasPorCategoria, OportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario, OportunidadeRepository.marcarRemovidasPorOrganizacaoId, RS-18 consultas parametrizadas (+2 more)
 
-### Community 54 - "UC-14 Editar perfil da organização"
+### Community 63 - "Community 63"
+Cohesion: 0.24
+Nodes (10): UC-26 — Aprovar organização, AdminOrganizacoesPage, DecisaoOrganizacao (histórico append-only), POST /api/organizacoes/{id}/aprovacao, OrganizacaoService.aprovar, UC-27 — Rejeitar organização, AdminOrganizacoesPage, DecisaoOrganizacao (histórico append-only) (+2 more)
+
+### Community 64 - "Community 64"
+Cohesion: 0.24
+Nodes (10): application.properties, Camada controller, Camada service, db/migration V1 e V2, JaCoCo 80% em service e controller, Pacote br.com.tsugira (backend por camada), Pacote controller, Pacote dto (+2 more)
+
+### Community 65 - "CI: jobs"
+Cohesion: 0.20
+Nodes (9): name, on, pull_request, push, permissions, contents, branches, GitHub: PR por fase e fatia, CI com três jobs (+1 more)
+
+### Community 68 - "Perfil da organização"
 Cohesion: 0.36
 Nodes (7): UC-13 Consultar perfil da organização, GET /api/organizacoes/minha, MinhaOrganizacaoPage, OrganizacaoService.buscarMinha, UC-14 Editar perfil da organização, PUT /api/organizacoes/minha, OrganizacaoService.atualizarMinha
 
-### Community 55 - "CadastroCidadaoPage.test.jsx"
-Cohesion: 0.22
-Nodes (5): authService, campo, MARIA, renderizar(), usuarioService
-
-### Community 56 - "with"
-Cohesion: 0.22
-Nodes (9): with, cache, cache-dependency-path, distribution, fetch-depth, java-version, name, node-version (+1 more)
-
-### Community 57 - "RF-15 Busca publica com filtros"
-Cohesion: 0.29
-Nodes (8): Quatro estados de tela: carregando, vazio, erro, sucesso, Oportunidade disponivel, aberta ou encerrada, Publico prioritario (lista fixa de sete), Regra Cidade 2 a 80, RF-15 Busca publica com filtros, RF-16 Detalhe da oportunidade, RF-17 Destaque para oportunidades para mulheres, RF-26 Indicadores publicos
-
-### Community 59 - "react"
-Cohesion: 0.29
-Nodes (6): dependencies, react@19.3.1, react-dom@19.3.1, react-router@8.5.3, react, react-dom
-
-### Community 60 - "ci.yml"
+### Community 69 - "Community 69"
 Cohesion: 0.25
-Nodes (7): jobs, seguranca, name, permissions, contents, name, runs-on
+Nodes (9): ADR-020 Spring Boot 4, Jackson 3, Flyway, ADR-021 filtro do cookie CSRF, ADR-022 senha acima de 72 bytes, ADR-023 OpenAPI só o documento é público, Contrato OpenAPI (GET /v3/api-docs), Decisões desta fase, springdoc-openapi 3.2.1, springdoc-openapi-starter-webmvc-ui (+1 more)
 
-### Community 61 - "steps"
-Cohesion: 0.46
-Nodes (8): steps, steps, steps, if, name, run, uses, working-directory
+### Community 70 - "Community 70"
+Cohesion: 0.22
+Nodes (9): Dependências do pom.xml, Flyway 12.11.0, mysql-connector-j, spring-boot-starter-data-jpa, spring-boot-starter-flyway e flyway-mysql, spring-boot-starter-security, spring-boot-starter-validation, spring-boot-starter-webmvc (+1 more)
 
-### Community 62 - "Tabela de como cumprir cada RS (RS-01 a RS-35)"
+### Community 71 - "Community 71"
+Cohesion: 0.29
+Nodes (4): LoginPage(), authService, renderizar(), usuarioService
+
+### Community 72 - "Agents de código"
 Cohesion: 0.38
-Nodes (7): Tabela de como cumprir cada RS (RS-01 a RS-35), Historico de decisoes da organizacao, Nome travado apos aprovacao, RF-06 Acesso por perfil e por dono, RF-07 Perfil da propria organizacao, RF-08 Aprovar ou rejeitar organizacoes, RNF-05 Seguranca
+Nodes (7): code-reviewer (agent), Veredito APROVADO ou REPROVADO, contract-guardian (agent), security-reviewer (agent), Padrões proibidos (dangerouslySetInnerHTML, concatenação em consulta, permitAll, stack trace, dado pessoal em log), .claude/CLAUDE.md (instrução graphify), graphify (grafo de conhecimento, gatilho /graphify)
 
-### Community 63 - "V1__criar_tabelas.sql"
+### Community 73 - "Migração V1"
 Cohesion: 0.62
 Nodes (6): categoria, decisao_organizacao, inscricao, oportunidade, organizacao, usuario
 
-### Community 65 - "updates"
+### Community 74 - "Community 74"
+Cohesion: 0.29
+Nodes (7): Hibernate ORM 7.4.15.Final, Jackson 3.1.8, JUnit Jupiter 6.1.3, Mockito 5.24.0, Spring Boot 4.2.0, Spring Framework 7.1.0, Tomcat 11.0.27
+
+### Community 75 - "Dependabot"
 Cohesion: 0.29
 Nodes (6): interval, updates, directory, package-ecosystem, schedule, version
 
-### Community 66 - "frontend"
-Cohesion: 0.29
-Nodes (7): defaults, run, defaults, name, runs-on, frontend, working-directory
-
-### Community 67 - "backend"
-Cohesion: 0.29
-Nodes (7): env, name, runs-on, DB_PASSWORD, DB_TEST_URL, DB_USER, backend
-
-### Community 68 - "RS-27 Segredos so por variavel de ambiente"
-Cohesion: 0.33
-Nodes (6): RS-05 Token JWT curto, assinado, sem dados pessoais, RS-06 Usuario conferido no banco a cada requisicao, RS-12 Campos de controle nunca vem do cliente, RS-27 Segredos so por variavel de ambiente, RS-29 Conta ADMIN e demo sem senha no repositorio, Variaveis de ambiente do .env.example
-
-### Community 69 - "scripts"
+### Community 78 - "Community 78"
 Cohesion: 0.33
 Nodes (6): scripts, build, coverage, dev, lint, test
 
-### Community 71 - "validarCadastro()"
-Cohesion: 0.53
-Nodes (5): enviar(), doisDigitos(), validarCadastro(), validarIdade(), validarSenha()
-
-### Community 72 - "LoginPage.test.jsx"
-Cohesion: 0.33
-Nodes (3): authService, renderizar(), usuarioService
-
-### Community 73 - "Problema: adultos vulneráveis sem acesso a serviços gratuito"
-Cohesion: 0.40
-Nodes (4): Hipóteses H1 a H3 (a validar), Problema: adultos vulneráveis sem acesso a serviços gratuitos, Solução: catálogo único de oportunidades gratuitas, ADR-004 — "Mapa" é um catálogo pesquisável, sem mapa geográfico
-
-### Community 74 - "CadastroUsuarioRequest"
+### Community 80 - "ADR-006 quebras de linha"
 Cohesion: 0.50
-Nodes (3): Fluxo 1: Cadastro com validacao de idade, CadastroOrganizacaoRequest, CadastroUsuarioRequest
+Nodes (4): ADR-006 — Quebras de linha em LF, fixadas no `.gitattributes`, Cache semântico do graphify usa os bytes do arquivo como chave, core.autocrlf=true no Windows regrava os arquivos em CRLF a cada troca de branch, .gitattributes: * text=auto eol=lf (exceções *.bat e *.cmd em CRLF)
 
-### Community 75 - "UC-19 — Listar inscrições da oportunidade"
+### Community 82 - "Community 82"
 Cohesion: 0.50
-Nodes (5): UC-19 — Listar inscrições da oportunidade, GET /api/inscricoes?oportunidadeId=, InscricaoService.listarPorOportunidade, InscricoesOportunidadePage, InscritoResponse (sem data de nascimento nem senha)
+Nodes (4): Regra de link (somente https), RF-16 Detalhe da oportunidade, RS-20 Nenhum HTML vindo de dados, RS-21 Links externos so https com noopener noreferrer
 
-### Community 76 - "UC-21 — Inscrever-se em oportunidade"
+### Community 84 - "Community 84"
 Cohesion: 0.50
-Nodes (5): UC-21 — Inscrever-se em oportunidade, POST /api/inscricoes, Unicidade de inscrição por usuário e oportunidade (409), InscricaoService.criar, OportunidadeDetalhePage
+Nodes (3): ADR-008 autenticação JWT, spring-boot-starter-oauth2-resource-server, Spring Security 7.2.0
 
-### Community 77 - "UC-23 — Editar mensagem da inscrição"
+### Community 85 - "Community 85"
 Cohesion: 0.50
-Nodes (5): UC-23 — Editar mensagem da inscrição, PUT /api/inscricoes/{id}, InscricaoMensagemRequest, InscricaoService.atualizarMensagem, MinhasInscricoesPage
+Nodes (4): 08 — Entrega, /entrega, Fase 8, Roteiro de demonstração e de apresentação
 
-### Community 78 - "UC-31 — Listar usuários"
-Cohesion: 0.50
-Nodes (5): UC-31 — Listar usuários, AdminUsuariosPage, GET /api/usuarios, UsuarioResumoResponse (sem senha nem data de nascimento), UsuarioService.listar
-
-### Community 79 - "on"
-Cohesion: 0.50
-Nodes (4): on, pull_request, push, branches
-
-### Community 80 - "RS-13 So organizacao aprovada publica e acessa inscricoes"
+### Community 88 - "Requisitos do edital"
 Cohesion: 0.67
-Nodes (3): RS-13 So organizacao aprovada publica e acessa inscricoes, RS-14 Organizacao nao aprovada nao aparece em resposta publica, RS-15 So o ADMIN decide o status; decisao registrada em historico
-
-### Community 81 - "RS-22 Respostas so com o necessario (DTO de saida)"
-Cohesion: 0.67
-Nodes (3): RS-22 Respostas so com o necessario (DTO de saida), RS-23 Erros sem detalhe interno (problem+json), RS-26 Paginacao com tamanho maximo e ordenacao fixa
-
-### Community 82 - "RS-30 Coleta minima de dados pessoais"
-Cohesion: 0.67
-Nodes (3): RS-30 Coleta minima de dados pessoais, RS-31 Consentimento no cadastro, RS-34 Idade minima de 18 anos validada no backend
-
-### Community 83 - "CategoriaService"
-Cohesion: 0.67
-Nodes (3): CategoriaController, CategoriaRepository, CategoriaService
-
-### Community 84 - "Servicos do frontend e paginas"
-Cohesion: 0.67
-Nodes (3): Controllers (um por recurso), apiClient.js (unico ponto de rede do frontend), Servicos do frontend e paginas
+Nodes (3): RNF-04 Privacidade e coleta minima de dados, RS-22 Respostas so com o necessario (DTOs de saida), RS-30 Coleta minima de dados pessoais
 
 ## Knowledge Gaps
-- **154 isolated node(s):** `ADR-010 — Limite de tentativas de login por e-mail, com estado em memória`, `Itens que não precisam de diagrama (construtores, getters/setters, métodos privados, configuração, herdados)`, `Veredito APROVADO / REPROVADO`, `Fatia vertical`, `/security-review` (+149 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 409 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **36 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **232 isolated node(s):** `Definição de pronto (conferência)`, `Acessibilidade e responsividade (mobile-first 360/768/1280 px)`, `docs/03-seguranca.md`, `Identificadores rastreáveis (RF-xx, RNF-xx, RS-xx, UC-xx, ADR-NNN)`, `code-reviewer (agent)` (+227 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 493 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `03 - Seguranca (requisitos RS-xx e modelo de ameacas)` connect `03 - Seguranca (requisitos RS-xx e modelo de ameacas)` to `ADR-012-criacao-da-conta-admin.md`, `Trecho comum - a cadeia de seguranca em toda requisicao`, `frontend-dev (agent)`, `Diagramas de sequência (índice e convenções)`, `PROMPT_CLAUDE_CODE.md — especificação do projeto`, `UC-20 — Alterar status da inscrição`, `UC-14 Editar perfil da organização`, `db-engineer (agent)`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
-- **What connects `ADR-010 — Limite de tentativas de login por e-mail, com estado em memória`, `Itens que não precisam de diagrama (construtores, getters/setters, métodos privados, configuração, herdados)`, `Veredito APROVADO / REPROVADO` to the rest of the system?**
-  _154 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `org.junit.jupiter.api.DisplayName` be split into smaller, more focused modules?**
-  _Cohesion score 0.06648308418568057 - nodes in this community are weakly interconnected._
-- **Why does `README provisório — Ponte` connect `PROMPT_CLAUDE_CODE.md — especificação do projeto` to `frontend-dev (agent)`, `/bootstrap (orquestrador)`, `uml-architect (agent)`, `03 - Seguranca (requisitos RS-xx e modelo de ameacas)`, `Ponte (mapa único de oportunidades gratuitas)`, `security-architect (agent)`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
-- **Should `TesteDeIntegracao` be split into smaller, more focused modules?**
-  _Cohesion score 0.05627545353572751 - nodes in this community are weakly interconnected._
-- **Why does `Casos de uso (UC-01 a UC-34)` connect `Diagramas de sequência (índice e convenções)` to `UC-05 Consultar os próprios dados`, `UC-26 — Aprovar organização`, `UC-17 Editar oportunidade`, `03 - Seguranca (requisitos RS-xx e modelo de ameacas)`, `UC-02 Cadastrar organização`, `UC-19 — Listar inscrições da oportunidade`, `UC-21 — Inscrever-se em oportunidade`, `UC-23 — Editar mensagem da inscrição`, `UC-31 — Listar usuários`, `UC-10 Buscar oportunidades`, `UC-20 — Alterar status da inscrição`, `UC-11 Ver detalhe da oportunidade`, `UC-14 Editar perfil da organização`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
-- **Should `UsuarioService` be split into smaller, more focused modules?**
-  _Cohesion score 0.05176470588235294 - nodes in this community are weakly interconnected._
+- **Why does `classes.md: diagrama de classes` connect `Community 20` to `Community 6`, `Community 8`, `Entidades e enumerações`, `Community 12`, `Community 13`, `Community 21`, `Entidades e enumerações`, `Community 62`?**
+  _High betweenness centrality (0.105) - this node is a cross-community bridge._
+- **What connects `Definição de pronto (conferência)`, `Acessibilidade e responsividade (mobile-first 360/768/1280 px)`, `docs/03-seguranca.md` to the rest of the system?**
+  _232 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Community 0` be split into smaller, more focused modules?**
+  _Cohesion score 0.11493506493506493 - nodes in this community are weakly interconnected._
+- **Why does `Fase 5 Construção` connect `Contrato do código` to `Entrega e docs-release`, `Community 8`, `Community 12`, `Contract-check`, `Community 62`?**
+  _High betweenness centrality (0.092) - this node is a cross-community bridge._
+- **Should `Skill react-components` be split into smaller, more focused modules?**
+  _Cohesion score 0.05959183673469388 - nodes in this community are weakly interconnected._
+- **Why does `03 - Seguranca` connect `Community 7` to `Community 33`, `Community 4`, `Consulta pública (categorias, indicadores)`, `Perfil da organização`, `Community 41`, `Entidades e enumerações`, `Community 50`, `Community 83`, `Entrega e docs-release`, `Community 57`, `Community 61`?**
+  _High betweenness centrality (0.071) - this node is a cross-community bridge._
+- **Should `Community 2` be split into smaller, more focused modules?**
+  _Cohesion score 0.07993197278911565 - nodes in this community are weakly interconnected._
