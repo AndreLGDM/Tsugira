@@ -65,8 +65,8 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. O usuário revisa o PR da fatia 1 e aceita (ou não) o ADR-025 (identidade visual), o ADR-026
-   e o ADR-027, que estão como "Proposto".
+1. O usuário confere as telas (Firefox, 768 px) e decide o ADR-025 (identidade visual, "Proposto").
+   ADR-026 e ADR-027 aceitos em 2/12.
 2. Merge do PR; `/clear`, `/retomar` e então `/feature 2` (organizações e aprovação), que traz
    também o aviso do `apiClient` ao `SessaoProvider` no 401 (RF-06 / CA-1).
 

@@ -1,6 +1,6 @@
 # ADR-027 — A tentativa de senha é reservada antes da conferência
 
-- **Situação:** Proposto (fatia 1, 2026-12-01); a forma do método aguarda o aceite do usuário.
+- **Situação:** Aceito (fatia 1, 2026-12-02).
 - **Contexto.** O `AuthService` consultava o bloqueio, conferia a senha (BCrypt, perto de 100 ms)
   e só então contava a falha. Requisições em paralelo passavam todas pela consulta antes de a
   primeira falha ser contada, e o limite de 5 do RS-04 era contornado (revisão de segurança).

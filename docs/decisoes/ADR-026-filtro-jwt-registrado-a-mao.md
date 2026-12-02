@@ -1,6 +1,6 @@
 # ADR-026 — O filtro do JWT é registrado à mão, sem o configurer `oauth2ResourceServer()`
 
-- **Situação:** Proposto (fatia 1, 2026-12-01); aguarda o aceite do usuário.
+- **Situação:** Aceito (fatia 1, 2026-12-02).
 - **Contexto.** O contrato ligava o JWT por `oauth2ResourceServer().bearerTokenResolver(...)`. No
   Spring Security 7.2 esse configurer dispensa da proteção CSRF toda requisição em que o resolvedor
   acha um token, e aqui o token é o cookie de sessão (ADR-009): toda escrita autenticada passaria
