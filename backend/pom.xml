@@ -10,11 +10,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>br.com.ponte</groupId>
-    <artifactId>ponte</artifactId>
+    <groupId>br.com.tsugira</groupId>
+    <artifactId>tsugira</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>ponte</name>
-    <description>Ponte: mapa de oportunidades gratuitas para adultos em situação de vulnerabilidade</description>
+    <name>tsugira</name>
+    <description>Tsugira: mapa de oportunidades gratuitas para adultos em situação de vulnerabilidade</description>
 
     <properties>
         <!-- ADR-003: JDK 23 local, JDK 21 no CI; o código compila no nível 21 -->
@@ -121,8 +121,8 @@
                                 <rule>
                                     <element>PACKAGE</element>
                                     <includes>
-                                        <include>br.com.ponte.service</include>
-                                        <include>br.com.ponte.controller</include>
+                                        <include>br.com.tsugira.service</include>
+                                        <include>br.com.tsugira.controller</include>
                                     </includes>
                                     <limits>
                                         <limit>

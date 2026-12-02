@@ -17,7 +17,7 @@ description: Ciclo TDD do projeto (vermelho, verde, refatorar), comandos de test
 Ordem dentro de uma fatia: teste de service → service → teste de controller → controller → teste
 de repository (só se houver consulta própria) → teste de componente → componente → teste de
 página → página. Exceção: quando o controller depende de uma consulta JPQL própria, o teste de
-repository dessa consulta vem antes do teste de controller, porque este roda contra o `ponte_test`.
+repository dessa consulta vem antes do teste de controller, porque este roda contra o `tsugira_test`.
 
 ## Comandos (PowerShell: use `;`, não `&&`)
 
@@ -43,8 +43,8 @@ repository dessa consulta vem antes do teste de controller, porque este roda con
 | Camada | Como | Casos obrigatórios |
 |---|---|---|
 | Service | JUnit 5 + Mockito (repositories mockados), **sem banco** | **toda** regra de negócio tem teste aqui: dono do recurso, não encontrado, conflito, limites; o teste de controller não substitui este |
-| Controller | MockMvc com a cadeia de segurança ativa, exercitando a aplicação inteira até o schema `ponte_test` (decisão do usuário na Fase 4) | 200/201, **400** (validação), **401** (sem token), **403** (perfil errado e dono errado), 404, 409; fluxos de mais de uma requisição |
-| Repository | MySQL real: schema `ponte_test` do MySQL local, só para consultas próprias | filtros, paginação, restrições de unicidade |
+| Controller | MockMvc com a cadeia de segurança ativa, exercitando a aplicação inteira até o schema `tsugira_test` (decisão do usuário na Fase 4) | 200/201, **400** (validação), **401** (sem token), **403** (perfil errado e dono errado), 404, 409; fluxos de mais de uma requisição |
+| Repository | MySQL real: schema `tsugira_test` do MySQL local, só para consultas próprias | filtros, paginação, restrições de unicidade |
 | Componente React | Testing Library, por comportamento (papel, rótulo, texto) | renderização, interação, acessibilidade do rótulo |
 | Página React | Testing Library com o cliente HTTP mockado | carregando, vazio, erro, sucesso, rota protegida |
 
@@ -52,10 +52,10 @@ Teste comportamento, não implementação. Sem testes de getters, setters ou con
 
 ## Banco nos testes (sem Docker, ADR-002)
 
-- Os testes de repository usam o schema **`ponte_test`** do MySQL instalado na máquina, com o
-  usuário `ponte_app` e as credenciais do `.env` (`DB_TEST_URL`, `DB_USER`, `DB_PASSWORD`). Nunca
-  `ponte_dev`, nunca `root`.
-- O Flyway **limpa e recria** `ponte_test` antes da suíte: cada execução parte do schema vazio
+- Os testes de repository usam o schema **`tsugira_test`** do MySQL instalado na máquina, com o
+  usuário `tsugira_app` e as credenciais do `.env` (`DB_TEST_URL`, `DB_USER`, `DB_PASSWORD`). Nunca
+  `tsugira_dev`, nunca `root`.
+- O Flyway **limpa e recria** `tsugira_test` antes da suíte: cada execução parte do schema vazio
   mais as migrações. Nenhum teste depende de dado deixado por outro.
 - **Falha de conexão tem de ser óbvia.** Se o MySQL estiver parado, o schema não existir ou a
   senha estiver errada, a suíte para logo no início com uma mensagem em português que diga o que

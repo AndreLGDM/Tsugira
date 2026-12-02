@@ -29,7 +29,7 @@ Regras:
 - Frontend: consulte por papel, rótulo e texto visível (como o usuário enxerga), cobrindo os
   estados carregando, vazio, erro e sucesso.
 - Dados de teste fictícios: nenhum dado real de pessoa, nenhum segredo.
-- Testes de repository rodam contra o schema `ponte_test` do MySQL local (sem Docker nem
+- Testes de repository rodam contra o schema `tsugira_test` do MySQL local (sem Docker nem
   Testcontainers), com o Flyway recriando o schema antes da suíte. Se a conexão falhar, a suíte
   tem de parar com uma mensagem que diga isso com clareza, e não com dezenas de erros confusos.
 - Antes de usar uma API de JUnit, Mockito, MockMvc, Flyway, Vitest ou Testing Library que

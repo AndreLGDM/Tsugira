@@ -24,7 +24,7 @@ export default function Navbar() {
     <header className={styles.cabecalho}>
       <div className={styles.conteudo}>
         <Link to="/" className={styles.marca}>
-          Ponte
+          Tsugira
         </Link>
         <nav aria-label="Principal">
           <ul className={styles.lista}>

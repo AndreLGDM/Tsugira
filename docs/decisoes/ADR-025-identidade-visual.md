@@ -4,7 +4,7 @@
 - **Contexto.** O público são adultos em vulnerabilidade, muitos em celular simples: a leitura tem
   de ser fácil, o tom acolhedor e confiável. A skill `react-components` pede que paleta e
   tipografia sejam escolhidas uma vez e não mudem.
-- **Decisão.** Azul-petróleo (`#0b5563`, a "ponte") como cor principal e âmbar (`#f0a82b`, o
+- **Decisão.** Azul-petróleo (`#0b5563`) como cor principal e âmbar (`#f0a82b`, o
   amanhecer) só como destaque, sobre fundo neutro frio (`#f3f6f7`) e cartões brancos. Texto
   `#16282d`; erro, sucesso e aviso com texto escuro sobre fundo claro e ícone ou palavra, nunca só
   cor. Fontes do sistema (`Segoe UI`, `Roboto`, `system-ui`), corpo de 18 px, linha 1,55.

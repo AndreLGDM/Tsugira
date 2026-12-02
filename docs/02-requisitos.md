@@ -1,6 +1,6 @@
 # 02 — Requisitos
 
-Este documento lista o que o Ponte precisa fazer (requisitos funcionais, `RF-xx`) e as qualidades
+Este documento lista o que o Tsugira precisa fazer (requisitos funcionais, `RF-xx`) e as qualidades
 que precisa ter (requisitos não funcionais, `RNF-xx`). Cada requisito funcional traz uma história
 de usuário e critérios de aceitação que um teste automatizado consegue verificar. Ele parte da
 proposta descrita em [`01-visao.md`](01-visao.md) e serve de entrada para a segurança (Fase 2),
@@ -151,7 +151,7 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
 ([RS-31](03-seguranca.md#rs-31)).
 
 - **CA-1:** dado um visitante que informa nome "Maria Souza", e-mail `maria@exemplo.com`, senha
-  `Ponte#2026a` e data de nascimento 1990-05-10 e marca o aceite do aviso de privacidade, quando
+  `Tsugira#2026a` e data de nascimento 1990-05-10 e marca o aceite do aviso de privacidade, quando
   envia o cadastro de cidadão, então a API responde 201, o usuário é criado com perfil `CIDADAO`,
   a resposta não contém a senha nem a data de nascimento (ela só volta em "Meus dados", RF-05 /
   CA-1) e a tela mostra "Conta criada. Entre para continuar."
@@ -250,7 +250,7 @@ com o mesmo e-mail em 15 minutos bloqueiam o login desse e-mail por 15 minutos, 
 falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
 [RS-04](03-seguranca.md#rs-04)).
 
-- **CA-1:** dado um usuário ativo com e-mail `maria@exemplo.com` e senha `Ponte#2026a`, quando
+- **CA-1:** dado um usuário ativo com e-mail `maria@exemplo.com` e senha `Tsugira#2026a`, quando
   entra com esses dados, então a API responde 200, a resposta não contém a senha nem a data de
   nascimento, e a tela mostra o menu do perfil: "Minhas
   inscrições" para `CIDADAO`, "Minhas oportunidades" para `ORGANIZACAO`, "Administração" para
@@ -265,7 +265,7 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   inicial sem o menu do perfil, e abrir "Minhas inscrições" leva à tela de login.
 - **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
-  `Ponte#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
+  `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
   tente de novo."; e, 15 minutos depois da quinta falha, entrar com a senha correta responde 200.
 
 #### RF-05
@@ -283,7 +283,7 @@ A exclusão da conta é o [RF-27](#rf-27).
   nome, e-mail, data de nascimento e perfil, sem a senha.
 - **CA-2:** dado o nome "Maria Souza", quando a pessoa o altera para "Maria Souza Lima", então a
   API responde 200 e a tela mostra "Dados atualizados."
-- **CA-3:** dada a senha atual `Ponte#2026a`, quando a pessoa informa a senha atual correta e a
+- **CA-3:** dada a senha atual `Tsugira#2026a`, quando a pessoa informa a senha atual correta e a
   nova senha `Travessia#2027`, então a troca é aceita, entrar com a nova senha responde 200 e
   entrar com a antiga responde 401.
 - **CA-4:** dada uma troca de senha com a senha atual errada, quando é enviada, então a API
@@ -625,7 +625,7 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   quando alguém abre o detalhe, então a API responde 404 e a tela mostra "Oportunidade não
   encontrada."
 - **CA-6:** dada qualquer pessoa, com ou sem login, quando abre o detalhe de O2, então a tela
-  mostra o aviso contra golpe "As oportunidades do Ponte são gratuitas: você não precisa pagar
+  mostra o aviso contra golpe "As oportunidades do Tsugira são gratuitas: você não precisa pagar
   nada. Desconfie de quem pedir pagamento, senha ou foto de documento."
 
 #### RF-17
@@ -887,7 +887,7 @@ conta vale o seguinte (a razão está no
   indisponível".
 - **`ADMIN`:** não exclui a própria conta pela interface; a conta vem da implantação (RNF-08).
 
-- **CA-1:** dada a cidadã Maria, com a senha `Ponte#2026a`, uma inscrição `PENDENTE` em O3 e uma
+- **CA-1:** dada a cidadã Maria, com a senha `Tsugira#2026a`, uma inscrição `PENDENTE` em O3 e uma
   `ACEITA` em O2, quando ela escolhe "Excluir minha conta" em "Meus dados", informa a senha atual
   e confirma na janela "Excluir a conta e todos os seus dados? Esta ação não pode ser desfeita.",
   então a API responde 204 e a tela volta à página inicial, sem o menu do perfil, com a mensagem

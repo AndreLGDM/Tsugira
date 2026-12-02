@@ -2,7 +2,7 @@
 
 **Situação:** aprovada pelo usuário na Fase 1 (2026-12-01).
 
-**Contexto.** A proposta descreve o Ponte como "um mapa único de oportunidades gratuitas" em que a
+**Contexto.** A proposta descreve o Tsugira como "um mapa único de oportunidades gratuitas" em que a
 pessoa "busca por cidade, categoria e público prioritário". O edital não pede cartografia.
 
 **Decisão.** "Mapa" tem sentido figurado. O sistema é uma lista pesquisável com filtros de cidade,

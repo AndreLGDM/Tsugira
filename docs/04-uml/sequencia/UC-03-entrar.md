@@ -18,7 +18,7 @@ de 5 conferências ([ADR-027](../../decisoes/ADR-027-tentativa-reservada-antes-d
 No diagrama, `conferencia` é a função que o `AuthService` entrega a `tentar`. A
 conferência é do provedor padrão do Spring Security (`AuthenticationManager`), que chama
 `UsuarioDetailsService`; não existe comparação de senha própria. No sucesso, o controller grava o
-token no cookie `ponte_sessao` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`,
+token no cookie `tsugira_sessao` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`,
 `Max-Age=1800`); o corpo é um `UsuarioResumoResponse` (`id`, `nome`, `email`, `perfil` e `ativo`),
 sem token, sem senha e sem a data de nascimento, que só volta em "Meus dados"
 (RF-04 / CA-1, RS-07, RS-22). O `SessaoProvider` guarda esses dados em memória para montar o menu
@@ -104,8 +104,8 @@ sequenceDiagram
             RU->>DB: SELECT usuario WHERE email = ?
             S-->>C: UsuarioResumoResponse
             C->>TK: emitirCookie(usuarioId)
-            TK-->>C: cookie ponte_sessao com o JWT de 30 minutos
-            C-->>A: 200 UsuarioResumoResponse e Set-Cookie ponte_sessao
+            TK-->>C: cookie tsugira_sessao com o JWT de 30 minutos
+            C-->>A: 200 UsuarioResumoResponse e Set-Cookie tsugira_sessao
             A-->>P: usuário
             P-->>U: menu do perfil
         end

@@ -62,7 +62,7 @@ O que a página mostra a partir da resposta e da sessão, sem outra regra no bac
 
 | Situação | O que aparece | Critério |
 |---|---|---|
-| sempre | "As oportunidades do Ponte são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento." | RF-16 / CA-6 |
+| sempre | "As oportunidades do Tsugira são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento." | RF-16 / CA-6 |
 | `aberta` falso | "Inscrições encerradas", sem botão | RF-16 / CA-4 |
 | visitante, `aberta` verdadeiro | botão "Inscrever-se", que leva ao login | RF-16 / CA-1 |
 | `CIDADAO` sem inscrição | botão "Inscrever-se", que abre o formulário do [UC-21](UC-21-inscrever-se.md) | RF-16 / CA-2 |

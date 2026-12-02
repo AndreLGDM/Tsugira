@@ -7,11 +7,11 @@ Docker Desktop nunca chegou a iniciar o motor: toda tentativa falha com
 `HCS_E_HYPERV_NOT_INSTALLED` (o WSL não consegue criar a máquina virtual). Corrigir isso exige
 mexer em recursos do Windows, com administrador e reinicialização.
 
-**Decisão.** MySQL 8 instalado direto no Windows, com os schemas `ponte_dev` e `ponte_test`. A
+**Decisão.** MySQL 8 instalado direto no Windows, com os schemas `tsugira_dev` e `tsugira_test`. A
 versão instalada em 2026-12-01 é a **8.4.9** (série LTS 8.4; serviço `MySQL84`, porta 3306). O
-usuário executa `db/criar-banco.sql`, que cria os schemas e o usuário `ponte_app` com permissão só
+usuário executa `db/criar-banco.sql`, que cria os schemas e o usuário `tsugira_app` com permissão só
 neles; a aplicação nunca conecta como `root`, cuja senha nunca é pedida nem gravada. Os testes de
-repositório rodam contra `ponte_test`, recriado pelo Flyway antes da suíte; no CI, MySQL 8 em
+repositório rodam contra `tsugira_test`, recriado pelo Flyway antes da suíte; no CI, MySQL 8 em
 `services:`. Conexão só pelo `.env`: `DB_URL`, `DB_TEST_URL`, `DB_USER`, `DB_PASSWORD`.
 
 **Alternativas.** Consertar o Docker: exige administrador e reinicialização. H2 em memória nos

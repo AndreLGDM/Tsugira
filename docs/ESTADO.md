@@ -9,7 +9,7 @@
 - **Fase atual:** 5 — Construção.
 - **Fatia atual:** 1 — Autenticação e cadastro, **entregue e aguardando a aprovação do usuário**
   (branch `feat/autenticacao-cadastro`, PR aberto, `/gate` verde na segunda rodada).
-- **Repositório:** `AndreLGDM/ponte-transforma-futuros` (privado) no GitHub.
+- **Repositório:** `AndreLGDM/tsugira` (privado) no GitHub.
 - **Mesclados em `main`:** Fases 0 a 4 (PRs #1, #6, #7, #12, #13, #14), Dependabot (#2 a #5) e
   infraestrutura (#9 a #11).
 
@@ -49,7 +49,7 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
   `03-seguranca.md` (PA-1 a PA-5 e Q-1 a Q-9); ADR-001 a ADR-019 aceitos.
 - **Fase 4:** ADR-020 a ADR-024 e RR-15 aceitos; interface do Swagger só no perfil `dev` (RS-09,
   ADR-023); backlog das 6 fatias aceito como está em `05-arquitetura.md`; testes de controller
-  contra o `ponte_test`, com toda regra de negócio dos services em teste de unidade com Mockito,
+  contra o `tsugira_test`, com toda regra de negócio dos services em teste de unidade com Mockito,
   sem banco (skill `tdd-cycle`).
 - **`.env`:** o usuário cria e edita; o assistente e os agents nunca o leem nem o editam.
 - **Git:** nunca `reset --hard`, `checkout --` nem `clean` com alterações não commitadas sem

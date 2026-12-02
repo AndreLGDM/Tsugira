@@ -25,7 +25,7 @@ Trabalhe em fases, com um portão de aprovação humana ao fim de cada fase de p
 > Fase 0. Mudança de ideia a partir daqui exige substituir esta seção inteira e ajustar os nomes
 > de entidades nas seções 6, 11 e 12.
 
-**Nome provisório:** Ponte
+**Nome:** Tsugira (o nome provisório era "Ponte"; justificativa no ADR-028)
 
 **Problema:** adultos em situação de vulnerabilidade (baixa renda, desemprego, periferia, migração,
 50+) não sabem onde encontrar os serviços e oportunidades gratuitas a que têm direito — emissão
@@ -98,9 +98,9 @@ Mantenha esta lista como checklist em `docs/01-visao.md` e confira cada item no 
 |---|---|---|
 | Backend | Java no nível de linguagem 21 (JDK 23 local, JDK 21 no CI; ADR-003) + Spring Boot estável atual (gerar pelo Spring Initializr), Maven | padrão de mercado para API Java; o curso usou Spring Boot |
 | Persistência | Spring Data JPA + **Flyway** para migrações | schema versionado e reproduzível |
-| Banco | MySQL 8 instalado direto no Windows, com os schemas `ponte_dev` e `ponte_test` criados por `db/criar-banco.sql`. Sem Docker (ADR-002) | exigência do edital |
+| Banco | MySQL 8 instalado direto no Windows, com os schemas `tsugira_dev` e `tsugira_test` criados por `db/criar-banco.sql`. Sem Docker (ADR-002) | exigência do edital |
 | Segurança | Spring Security, JWT, BCrypt, Bean Validation | ver seção 11 |
-| Testes backend | JUnit 5, Mockito, MockMvc; testes de repositório contra o schema `ponte_test` do MySQL local, que o Flyway recria antes da suíte (sem Testcontainers). Se a conexão falhar, o erro diz isso com clareza | TDD |
+| Testes backend | JUnit 5, Mockito, MockMvc; testes de repositório contra o schema `tsugira_test` do MySQL local, que o Flyway recria antes da suíte (sem Testcontainers). Se a conexão falhar, o erro diz isso com clareza | TDD |
 | Cobertura backend | JaCoCo, build falha abaixo de 80% de linhas em `service` e `controller` | |
 | Contrato da API | OpenAPI gerado por springdoc | documentação viva |
 | Frontend | React + Vite, JavaScript, React Router | exigência do edital |
@@ -158,7 +158,7 @@ improvisar um caminho alternativo.
 ├── CLAUDE.md                  # regras permanentes (gerado na Fase 0 a partir deste arquivo)
 ├── README.md                  # vitrine da entrega
 ├── db/
-│   └── criar-banco.sql        # cria os schemas ponte_dev e ponte_test e o usuário da aplicação
+│   └── criar-banco.sql        # cria os schemas tsugira_dev e tsugira_test e o usuário da aplicação
 ├── .env.example               # variáveis sem valores reais
 ├── .github/
 │   ├── workflows/ci.yml

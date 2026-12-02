@@ -1,4 +1,4 @@
--- Schema inicial do Ponte: seis tabelas, conforme docs/04-uml/er.md (o ER e o contrato).
+-- Schema inicial do Tsugira: seis tabelas, conforme docs/04-uml/er.md (o ER e o contrato).
 -- Nenhuma chave estrangeira apaga em cascata: a ordem de remocao e decisao do service (UC-08).
 -- Sem coluna para dado sensivel (RS-30). Listas de valores sao texto com o nome da enumeracao.
 

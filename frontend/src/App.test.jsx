@@ -58,7 +58,7 @@ describe('App', () => {
     abrir('/entrar');
 
     await user.type(await screen.findByLabelText(/e-mail/i), 'maria@exemplo.com');
-    await user.type(screen.getByLabelText(/senha/i), 'Ponte#2026a');
+    await user.type(screen.getByLabelText(/senha/i), 'Tsugira#2026a');
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();

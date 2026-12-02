@@ -12,7 +12,7 @@ describe('usuarioService', () => {
     const dados = {
       nome: 'Maria Souza',
       email: 'maria@exemplo.com',
-      senha: 'Ponte#2026a',
+      senha: 'Tsugira#2026a',
       dataNascimento: '1990-05-10',
       aceitePrivacidade: true,
     };

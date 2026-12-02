@@ -22,7 +22,7 @@ regra de perfil da rota. Quem lê a sessão é um `BearerTokenAuthenticationFilt
 dispensaria da proteção CSRF toda requisição em que o resolvedor acha um token, e aqui o token é
 o cookie de sessão. Por isso `POST`, `PUT` e `DELETE` exigem o token CSRF com ou sem sessão
 (RS-08, [ADR-026](../../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)). O token de sessão só é
-lido do cookie `ponte_sessao`, nunca do cabeçalho
+lido do cookie `tsugira_sessao`, nunca do cabeçalho
 `Authorization` (RS-07). A cada requisição autenticada o usuário é lido do banco: se não existe
 mais ou está inativo, a resposta é 401, e o perfil usado na autorização é o do banco, não um
 valor do token (RS-06). Em operação pública o cookie é ignorado, para que uma sessão vencida
@@ -40,7 +40,7 @@ sequenceDiagram
     participant DB as MySQL
     participant C as Controller
     A->>SEG: requisição a /api, com os cookies e, em POST, PUT e DELETE, o cabeçalho X-XSRF-TOKEN
-    Note over SEG,CF: a proteção CSRF vem antes da leitura da sessão e não dispensa<br/>a requisição que traz o cookie ponte_sessao (RS-08, ADR-026)
+    Note over SEG,CF: a proteção CSRF vem antes da leitura da sessão e não dispensa<br/>a requisição que traz o cookie tsugira_sessao (RS-08, ADR-026)
     alt POST, PUT ou DELETE sem X-XSRF-TOKEN ou com valor errado, com ou sem sessão (RS-08)
         SEG-->>A: 403
     else GET, ou escrita com o token CSRF conferido
@@ -57,20 +57,20 @@ sequenceDiagram
             SEG-->>A: 401
         else token adulterado, de outra chave, com outro algoritmo, malformado ou vencido (RS-05)
             SEG->>TR: resolve(request)
-            TR-->>SEG: valor do cookie ponte_sessao
-            SEG-->>A: 401 e Set-Cookie ponte_sessao com Max-Age=0
+            TR-->>SEG: valor do cookie tsugira_sessao
+            SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         else usuário do token não existe mais ou está inativo (RS-06)
             SEG->>TR: resolve(request)
-            TR-->>SEG: valor do cookie ponte_sessao
+            TR-->>SEG: valor do cookie tsugira_sessao
             SEG->>JC: convert(jwt)
             JC->>RU: findById(id)
             RU->>DB: SELECT usuario WHERE id = ?
             DB-->>RU: nenhuma linha, ou ativo falso
             JC-->>SEG: falha de autenticação
-            SEG-->>A: 401 e Set-Cookie ponte_sessao com Max-Age=0
+            SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         else perfil lido do banco não é o que a rota exige (RS-10)
             SEG->>TR: resolve(request)
-            TR-->>SEG: valor do cookie ponte_sessao
+            TR-->>SEG: valor do cookie tsugira_sessao
             SEG->>JC: convert(jwt)
             JC->>RU: findById(id)
             RU->>DB: SELECT usuario WHERE id = ?
@@ -78,7 +78,7 @@ sequenceDiagram
             SEG-->>A: 403
         else autorizado
             SEG->>TR: resolve(request)
-            TR-->>SEG: valor do cookie ponte_sessao
+            TR-->>SEG: valor do cookie tsugira_sessao
             SEG->>JC: convert(jwt)
             JC->>RU: findById(id)
             RU->>DB: SELECT usuario WHERE id = ?

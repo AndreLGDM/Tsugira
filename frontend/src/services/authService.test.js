@@ -9,7 +9,7 @@ beforeEach(() => vi.resetAllMocks());
 
 describe('authService', () => {
   it('UC-03: entrar(credenciais) faz post("/api/auth/login", credenciais) e devolve o usuário', async () => {
-    const credenciais = { email: 'maria@exemplo.com', senha: 'Ponte#2026a' };
+    const credenciais = { email: 'maria@exemplo.com', senha: 'Tsugira#2026a' };
     const usuario = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true };
     apiClient.post.mockResolvedValue(usuario);
 
