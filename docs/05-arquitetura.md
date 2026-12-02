@@ -144,7 +144,7 @@ frontend/
 └── src/
     ├── main.jsx
     ├── App.jsx              # rotas (React Router)
-    ├── SessaoProvider.jsx   # quem está logado, em memória; entrar, sair, esquecer e sessão expirada
+    ├── SessaoProvider.jsx   # quem está logado, em memória; entrar, sair, esquecer, sessão expirada e rascunho (guardarRascunho, retomarRascunho, temRascunho)
     ├── destinoSeguro.js     # PR 4: a única regra do destino depois do login (RS-43)
     ├── formatarData.js      # PR 4: datas em dd/mm/aaaa e "às hh:mm" (RNF-10 / CA-5)
     ├── textosDeLista.js     # PR 4: textos de tela das listas fixas (RNF-10 / CA-6)
@@ -689,7 +689,9 @@ data router" (conferido no Context7). Por isso este PR migra o `App` de `<Browse
 `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
 `<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
-(os das páginas de formulário e o do `App`) passam a usar `createMemoryRouter` + `RouterProvider`;
+(os das páginas de formulário) passam a usar `createMemoryRouter` + `RouterProvider`; o `App` cria
+o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), para ler o
+endereço ao montar e não na importação, e o `App.test.jsx` continua como está;
 os demais continuam com `MemoryRouter` (conferir no Context7 antes do código). `useSearchParams`
 funciona nos dois modos.
 

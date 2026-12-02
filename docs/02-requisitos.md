@@ -797,7 +797,7 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   uma categoria ou um público, então a tela mostra junto ao campo "A cidade precisa ter pelo menos
   2 letras. Digite mais letras ou apague o campo.", a API não é chamada e o endereço não muda;
   a categoria ou o público escolhido continua marcado no seletor e é aplicado junto com a cidade
-  na próxima aplicação válida; quando ela volta a digitar no campo, a mensagem some. Dada a busca aplicada com "Recife", quando
+  na próxima aplicação válida, e o foco vai para o campo de cidade; quando ela volta a digitar no campo, a mensagem some. Dada a busca aplicada com "Recife", quando
   a pessoa apaga o campo de cidade (ou deixa só espaços) e escolhe "Buscar", tecla `Enter` ou
   escolhe uma categoria ou um público, então a cidade sai do endereço e a busca é feita sem ela.
   Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então a busca é feita e o

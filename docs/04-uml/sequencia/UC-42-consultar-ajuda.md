@@ -34,7 +34,7 @@ sequenceDiagram
     participant APP as App
     participant F as Footer
     participant P as AjudaPage
-    U->>F: escolhe "Ajuda" no rodapé, ou o link "Ajuda" do login, de "Minha organização" ou de "Esqueci minha senha"
+    U->>F: escolhe "Ajuda" no rodapé
     F->>APP: navega para "/ajuda"
     APP->>P: rota "/ajuda", fora do ProtectedRoute
     Note over P: não chama serviço nem apiClient e lê import.meta.env.CONTATO_EMAIL, fixado no build (RS-27)

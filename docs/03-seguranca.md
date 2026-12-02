@@ -625,9 +625,8 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
     é guardado e que o rascunho some ao `sair()` e ao `esquecer()`.
   - Componente — "RS-07: entrar com outra conta descarta o rascunho no próprio entrar": com um
     rascunho da conta A, `entrar` com a conta B zera `temRascunho` logo depois do login, antes de
-    qualquer página montar, e `retomarRascunho` passa a não devolver nada; inclui o caso em que a
-    conta B não tem perfil para a tela de destino (403 do `ProtectedRoute`) e o rascunho também
-    some. Entrar de novo com a conta A mantém o rascunho.
+    qualquer página montar, e `retomarRascunho` passa a não devolver nada (o que cobre também a
+    conta B sem perfil para a tela de destino, cuja página nunca monta). Entrar de novo com a conta A mantém o rascunho.
   - Lint — regras do núcleo do ESLint (`no-restricted-globals`, `no-restricted-properties`)
     proíbem `localStorage` e `sessionStorage`.
 
@@ -1607,8 +1606,8 @@ para qualquer conta.
   - Controller — "RS-37: link alterado, vencido, usado e substituído recebem a mesma resposta"
     (RF-29 / CA-5): status 400 e corpos iguais, com o relógio fixo no caso do vencido.
   - Controller — "RS-37: token de outro tamanho recebe a resposta do link que não vale e não conta
-    no limite": tokens de 42 e de 44 caracteres respondem 400 com o mesmo corpo do link que não
-    vale, e o contador de tentativas de uso do RS-38 não sobe.
+    no limite": token ausente e tokens de 42 e de 44 caracteres respondem 400 com o mesmo corpo do
+    link que não vale, e o contador de tentativas de uso do RS-38 não sobe.
   - Repository — "RS-37: a exclusão da conta apaga o pedido de redefinição pendente" (também
     RS-32).
   - Revisão — nenhuma rota `GET` recebe o token.
@@ -1628,7 +1627,7 @@ janela começa no primeiro evento e, acima do limite, a resposta é 429 até a j
 - O quarto pedido para o mesmo e-mail, ou o décimo primeiro do mesmo IP, responde 429 com a
   mensagem de RF-29 / CA-7, e nada é agendado. A resposta é a mesma para e-mail com conta e sem
   conta: os contadores não consultam o banco.
-- No limite de tentativas de uso, toda redefinição vinda daquele IP responde 429 com "Muitas
+- No limite de tentativas de uso, toda redefinição com corpo válido vinda daquele IP responde 429 com "Muitas
   tentativas. Aguarde 15 minutos e tente de novo." (a frase do RS-04), inclusive com um link
   válido, que não é gasto.
 - Só token de 43 caracteres que não vale entra no contador de tentativas de uso. Token ausente ou

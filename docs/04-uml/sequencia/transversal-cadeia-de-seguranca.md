@@ -337,6 +337,8 @@ funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/A
 O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
 `<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
-(os das páginas de formulário e o do `App`) passam a usar `createMemoryRouter` + `RouterProvider`;
+(os das páginas de formulário) passam a usar `createMemoryRouter` + `RouterProvider`; o `App` cria
+o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), para ler o
+endereço ao montar e não na importação, e o `App.test.jsx` continua como está;
 os demais continuam com `MemoryRouter` (conferir no Context7 antes do código). `useSearchParams`
 funciona nos dois modos. Nenhuma biblioteca nova.
