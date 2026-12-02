@@ -74,7 +74,7 @@
 }
 
 .balao:not(:empty) {
-  margin-top: var(--espaco-2);
+  margin-top: 1.25rem; /* a ponta da seta fica abaixo do anel de foco do campo (3 px a 3 px de distância) */
   padding: var(--espaco-2) var(--espaco-3);
   border: 1px solid var(--cor-coral-texto);
   border-radius: var(--raio);
@@ -84,10 +84,10 @@
 .balao:not(:empty)::before {
   content: '';
   position: absolute;
-  top: -0.4rem;
+  top: -0.5rem;
   left: var(--espaco-4);
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.9rem;
+  height: 0.9rem;
   border-top: 1px solid var(--cor-coral-texto);
   border-left: 1px solid var(--cor-coral-texto);
   background: var(--cor-coral-suave);
