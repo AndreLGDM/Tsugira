@@ -1,9 +1,10 @@
 # Modelo entidade-relacionamento
 
-> **Situação:** escrito na Fase 3 (2026-12-01); aguarda a aprovação do usuário. Depois de
-> aprovado, só muda junto com o código, no mesmo PR.
+> **Situação:** aprovado na Fase 3 (PR #13). Revisto na Fase 4 (2026-12-01): os agrupamentos de
+> `usuario.email` e de `oportunidade.cidade` foram fixados; nenhuma tabela, coluna ou chave
+> mudou. Depois da aprovação da Fase 4, só muda junto com o código, no mesmo PR.
 
-O banco é MySQL 8, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
+O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular:
 
 | Tabela | Entidade |
@@ -37,7 +38,7 @@ erDiagram
     usuario {
         BIGINT id PK
         VARCHAR(120) nome
-        VARCHAR(254) email UK
+        VARCHAR(254) email UK "agrupamento utf8mb4_bin, so minusculas"
         VARCHAR(60) senha "hash BCrypt"
         DATE data_nascimento "nula so na conta ADMIN"
         VARCHAR(20) perfil
@@ -76,7 +77,7 @@ erDiagram
         VARCHAR(2000) descricao
         VARCHAR(30) publico_prioritario
         VARCHAR(20) modalidade
-        VARCHAR(80) cidade
+        VARCHAR(80) cidade "agrupamento padrao utf8mb4_0900_ai_ci"
         CHAR(2) uf
         DATE prazo
         INT vagas
@@ -102,6 +103,7 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | Restrição | Tabela e colunas | Motivo |
 |---|---|---|
 | `uk_usuario_email` | `usuario (email)` | e-mail único (RF-01 / CA-2) |
+| `chk_usuario_email_minusculo` | `usuario (email)`: `CHECK (email = LOWER(email))` | o e-mail só é gravado em minúsculas; com o agrupamento binário, é o que mantém a unicidade sem depender só do código (RS-16) |
 | `uk_organizacao_usuario` | `organizacao (usuario_id)` | cada usuário representa no máximo uma organização; o MySQL aceita várias linhas com `usuario_id` nulo |
 | `uk_categoria_nome` | `categoria (nome)` | nome único sem diferenciar maiúsculas de minúsculas (RF-09 / CA-2) |
 | `uk_inscricao_usuario_oportunidade` | `inscricao (usuario_id, oportunidade_id)` | uma inscrição por pessoa em cada oportunidade (RF-19 / CA-2) |
@@ -120,17 +122,43 @@ dentro de uma transação (UC-08).
 `oportunidade (categoria_id)`, `oportunidade (publico_prioritario)` e `oportunidade (prazo)`. Os
 nomes dos índices e as migrações são do `db-engineer`, na Fase 4.
 
+## Agrupamentos (collation)
+
+Os schemas são criados por `db/criar-banco.sql` com `utf8mb4`, cujo agrupamento padrão no MySQL
+8.4 é `utf8mb4_0900_ai_ci`: não diferencia maiúsculas de minúsculas nem acentos. Toda coluna de
+texto fica com esse padrão, salvo uma.
+
+| Coluna | Agrupamento | Efeito | Requisito |
+|---|---|---|---|
+| `usuario.email` | `utf8mb4_bin`, declarado na coluna | compara byte a byte: `maria@` e `mária@` são e-mails diferentes, e `ｍaria@` (letra de largura cheia) também, na busca e na unicidade | RS-04, RS-16 |
+| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo" | RF-15 / CA-2, CA-3 |
+| `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a unicidade | RF-09 / CA-2 |
+
+Para o e-mail, `utf8mb4_bin` foi preferido a `utf8mb4_0900_as_ci` (revisão de segurança da
+Fase 4): o `as_ci` diferencia acentos, mas ignora largura e formas de compatibilidade do Unicode,
+e um login com `ｍaria@exemplo.com` encontraria a conta `maria@exemplo.com`. Como o limite de
+tentativas é contado pelo texto do e-mail (RS-04), cada variante abriria um contador novo contra a
+mesma conta. Maiúsculas não são problema: o e-mail é normalizado para minúsculas antes de gravar e
+de buscar (`Usuario.normalizarEmail`), e a restrição `chk_usuario_email_minusculo` recusa no banco
+qualquer gravação fora disso. Em `categoria.nome`, o padrão é
+mais restrito do que RF-09 / CA-2 pede (que só fala de maiúsculas): duas categorias que só
+diferem no acento são recusadas com 409, pela consulta `existsByNomeIgnoreCase` e pela chave
+`uk_categoria_nome`. Nenhum critério de aceitação depende do contrário.
+
+O `db-engineer` declara o agrupamento do e-mail na migração V1. O teste de repositório do RS-16
+confere os dois comportamentos no MySQL real.
+
 ## Regras que o banco precisa respeitar
 
 - **Listas de valores** (`perfil`, `status`, `decisao`, `publico_prioritario`, `modalidade`, `uf`)
   são gravadas como texto, com o nome do valor da enumeração.
 - **Comparação do e-mail.** `usuario.email` é comparado de forma exata: `maria@` e `mária@` são
-  e-mails diferentes (RS-16). O agrupamento padrão do MySQL 8 ignora acentos, então a coluna
-  precisa de um agrupamento que os diferencie; a Fase 4 escolhe qual. Maiúsculas não importam,
-  porque o e-mail é gravado já em minúsculas.
+  e-mails diferentes (RS-16). O agrupamento padrão do MySQL 8 ignora acentos, então a coluna usa
+  `utf8mb4_bin` (seção [Agrupamentos](#agrupamentos-collation)). Maiúsculas não importam,
+  porque o e-mail é gravado e buscado já em minúsculas.
 - **Comparação da cidade.** O filtro de cidade compara o nome inteiro sem diferenciar maiúsculas,
-  minúsculas nem acentos (RF-15 / CA-2 e CA-3). É o comportamento do agrupamento padrão do
-  MySQL 8, que deve ser mantido em `oportunidade.cidade`; a Fase 4 confirma.
+  minúsculas nem acentos (RF-15 / CA-2 e CA-3). É o comportamento do agrupamento padrão,
+  `utf8mb4_0900_ai_ci`, mantido em `oportunidade.cidade`.
 - **Categorias iniciais.** Uma migração insere as seis categorias de RF-10 / CA-1, e nenhuma
   outra: "Documentação e cidadania", "Orientação jurídica", "Qualificação profissional",
   "Inclusão digital", "Empreendedorismo" e "Emprego e renda". Nenhuma trata de saúde, esporte ou

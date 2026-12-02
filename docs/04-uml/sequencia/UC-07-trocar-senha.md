@@ -45,7 +45,11 @@ sequenceDiagram
             alt e-mail bloqueado por excesso de tentativas (RS-04)
                 S-->>C: MuitasTentativasException
                 C-->>A: 429
-            else senha atual errada ou com mais de 72 bytes (RS-32)
+            else senha atual com mais de 72 bytes em UTF-8 (RS-32, ADR-022)
+                S->>T: registrarFalha(usuario.email)
+                S-->>C: CampoInvalidoException("senhaAtual"), sem chamar o PasswordEncoder
+                C-->>A: 400 com campos
+            else senha atual errada (RS-32)
                 S->>PE: matches(senhaAtual, usuario.senha)
                 PE-->>S: falso
                 S->>T: registrarFalha(usuario.email)
@@ -79,4 +83,6 @@ sequenceDiagram
 | 429 | cinco senhas atuais erradas em 15 minutos bloquearam o e-mail | RS-04 |
 
 Acertar a senha atual não zera o contador: só o login com sucesso zera (RS-04). Senha atual com
-mais de 72 bytes é dada como incorreta sem chamar `PasswordEncoder.matches` (RS-32).
+mais de 72 bytes é dada como incorreta sem chamar `PasswordEncoder.matches` (RS-32): o `matches`
+do BCrypt cortaria a senha em 72 bytes em vez de recusá-la
+([ADR-022](../../decisoes/ADR-022-senha-acima-de-72-bytes.md)).

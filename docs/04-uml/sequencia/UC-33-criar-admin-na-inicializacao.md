@@ -10,7 +10,8 @@
 
 Não há tela nem rota: o `AdminInicializador` roda uma vez a cada inicialização do backend
 ([ADR-012](../../decisoes/ADR-012-criacao-da-conta-admin.md)). O e-mail e a senha vêm do ambiente
-(`ADMIN_EMAIL` e `ADMIN_SENHA`; os nomes são fixados na Fase 4), nunca do repositório (RS-27,
+(`ADMIN_EMAIL` e `ADMIN_SENHA`, fixados em
+[`05-arquitetura.md`](../../05-arquitetura.md#configuração)), nunca do repositório (RS-27,
 RS-29). A conta só é criada se ainda não existir usuário com esse e-mail; conta que já existe
 não é alterada, nem a senha. A senha passa pela mesma política do cadastro, conferida pelo
 validador do Bean Validation sobre o campo `senha` de `CadastroUsuarioRequest`, e é gravada em

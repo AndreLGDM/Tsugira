@@ -19,8 +19,9 @@ aqui e na edição dos dados (UC-06), que devolve o mesmo DTO. Cadastro (UC-01, 
 
 O frontend nunca lê o token e não guarda nada no navegador (RS-07): para saber quem está logado,
 o `SessaoProvider` pergunta ao servidor toda vez que a aplicação é carregada. Aqui o 401 **não**
-leva ao login: significa só que a pessoa é visitante. É também esta primeira resposta que entrega
-o cookie `XSRF-TOKEN` (ver o [trecho comum](transversal-cadeia-de-seguranca.md)).
+leva ao login: significa só que a pessoa é visitante. É também esta primeira resposta, 200 ou
+401, que entrega o cookie `XSRF-TOKEN`, gravado pelo `CsrfCookieFilter` antes da leitura da
+sessão (ver o [trecho comum](transversal-cadeia-de-seguranca.md)).
 
 ```mermaid
 sequenceDiagram
