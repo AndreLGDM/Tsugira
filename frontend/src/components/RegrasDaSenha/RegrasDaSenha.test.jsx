@@ -324,6 +324,34 @@ describe('RegrasDaSenha', () => {
       expect(screen.queryByText('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.')).not.toBeInTheDocument();
     });
 
+    it.each([
+      ['aviso topTen e nota 0', 'Tsugira#2026a', [], retorno(0, { warning: 'topTen', suggestions: [] }), 'Essa senha está entre as mais usadas e é fácil de adivinhar.'],
+      [
+        'sem aviso, sugestão capitalization e nota 2',
+        'Tsugira#2026a',
+        [],
+        retorno(2, { warning: null, suggestions: ['anotherWord', 'capitalization'] }),
+        'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.',
+      ],
+      ['dado pessoal na senha', 'Maria#2026', ['Maria Silva', 'Maria', 'Silva'], retorno(1, { warning: 'commonNames', suggestions: [] }), 'Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.'],
+    ])('RF-01 / CA-20: com vazada (o balão de senha vazada na tela), nenhum motivo (%s); a lista, a barra e o texto da força continuam, e sem vazada o motivo volta', async (_caso, senha, dados, simulado, motivo) => {
+      medidor.retornos = { [senha]: simulado };
+
+      const { container, rerender } = render(<RegrasDaSenha senha={senha} dadosPessoais={dados} vazada />);
+      await calculou(senha);
+
+      expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
+      expect(screen.queryByText(motivo)).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"]').textContent.trim()).toBe('Força da senha: fraca');
+      expect(segmentosPreenchidos(container)).toBe(1);
+      expect(screen.getAllByRole('listitem')).toHaveLength(6);
+
+      rerender(<RegrasDaSenha senha={senha} dadosPessoais={dados} vazada={false} />);
+
+      expect(await screen.findByText(motivo)).toBeInTheDocument();
+      expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
+    });
+
     it('RF-01 / CA-20: com o campo vazio, nenhum motivo', async () => {
       medidor.retornos = { '': retorno(0, { warning: 'topTen', suggestions: [] }), 'Tsugira#2026a': retorno(0, { warning: 'topTen', suggestions: [] }) };
       const { container, rerender } = render(<RegrasDaSenha senha="Tsugira#2026a" />);

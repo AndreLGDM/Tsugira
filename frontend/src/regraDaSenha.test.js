@@ -8,6 +8,7 @@ import {
   motivoDaForca,
   conferirConfirmacao,
   avisoDaConfirmacao,
+  AVISO_DE_SENHA_VAZADA,
 } from './regraDaSenha';
 
 const ESPACOS = 'A senha não pode ter espaços.';
@@ -326,6 +327,12 @@ describe('regraDaSenha', () => {
 
     it.each([false, true])('RF-01 / CA-12: iguais mostram "As senhas são iguais." (conferida = %s)', (conferida) => {
       expect(avisoDaConfirmacao('Tsugira#2026a', 'Tsugira#2026a', conferida)).toBe('As senhas são iguais.');
+    });
+  });
+
+  describe('AVISO_DE_SENHA_VAZADA', () => {
+    it('RF-01 / CA-19, RS-47: o texto do balão de senha vazada é o decidido pelo usuário', () => {
+      expect(AVISO_DE_SENHA_VAZADA).toBe('Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.');
     });
   });
 });

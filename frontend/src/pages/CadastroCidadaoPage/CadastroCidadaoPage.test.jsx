@@ -6,9 +6,10 @@ const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: 
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
-// o medidor de força (zxcvbn-ts) é simulado: nota 0 ("fraca") salvo o que o teste puser em medidor.notas; a senha que contém
-// um dos dados pessoais recebidos tem nota 1 e o aviso userInputs, como a biblioteca real faz
-const medidor = vi.hoisted(() => ({ notas: {}, chamadas: [] }));
+// o medidor de força (zxcvbn-ts) é simulado: nota 0 ("fraca") salvo o que o teste puser em medidor.notas, e o aviso de
+// medidor.avisos (RF-01 / CA-20); a senha que contém um dos dados pessoais recebidos tem nota 1 e o aviso userInputs, como a
+// biblioteca real faz
+const medidor = vi.hoisted(() => ({ notas: {}, avisos: {}, chamadas: [] }));
 vi.mock('@zxcvbn-ts/core', () => ({
   ZxcvbnFactory: class {
     check(senha, dadosPessoais = []) {
@@ -16,7 +17,7 @@ vi.mock('@zxcvbn-ts/core', () => ({
       if (dadosPessoais.some((dado) => senha.toLowerCase().includes(dado.toLowerCase()))) {
         return { score: 1, feedback: { warning: 'userInputs', suggestions: [] } };
       }
-      return { score: medidor.notas[senha] ?? 0, feedback: { warning: null, suggestions: [] } };
+      return { score: medidor.notas[senha] ?? 0, feedback: { warning: medidor.avisos[senha] ?? null, suggestions: [] }, sequence: [] };
     }
   },
 }));
@@ -103,6 +104,9 @@ async function preencherEEnviar(user, dados) {
 // user.type trata { e [ como teclas especiais: dobrados, viram o próprio caractere
 const literal = (texto) => texto.replace(/[{[]/g, '$&$&');
 
+// `b` vem depois de `a` na ordem do documento (o que aparece abaixo, no fluxo da página)
+const depois = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
 // promessa que o teste resolve ou rejeita quando quiser: simula a API ainda sem responder
 function adiada() {
   let resolve;
@@ -117,6 +121,7 @@ function adiada() {
 beforeEach(() => {
   vi.resetAllMocks();
   medidor.notas = {};
+  medidor.avisos = {};
   medidor.chamadas = [];
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
   authService.consultarVazamento.mockResolvedValue({ vazada: false });
@@ -530,34 +535,6 @@ describe('CadastroCidadaoPage', () => {
     await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
   });
 
-  it('RS-46: digitar a senha no cadastro não faz requisição; ao sair de "Senha" dentro da regra, só a consulta do RS-47, à própria API', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
-    try {
-      const user = userEvent.setup();
-      renderizar();
-      const chamadasDaSessao = usuarioService.buscarEu.mock.calls.length;
-
-      await user.type(campo.senha(), 'Tsugirá 2026!');
-      await user.clear(campo.senha());
-      await user.type(campo.senha(), 'Tsugira#2026a');
-      await screen.findByText(/Força da senha/);
-
-      // enquanto digita, nenhuma chamada
-      expect(authService.consultarVazamento).not.toHaveBeenCalled();
-
-      await user.type(campo.confirmacao(), 'Tsugira#2026a');
-
-      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
-      expect(authService.consultarVazamento).toHaveBeenCalledWith({ senha: 'Tsugira#2026a' });
-      expect(fetch).not.toHaveBeenCalled();
-      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
-      expect(usuarioService.buscarEu).toHaveBeenCalledTimes(chamadasDaSessao);
-      expect(authService.entrar).not.toHaveBeenCalled();
-    } finally {
-      fetch.mockRestore();
-    }
-  });
-
   it('RS-46, RNF-09 / CA-5: no cadastro, colar funciona em Senha e não em Confirmar senha', async () => {
     const user = userEvent.setup();
     renderizar();
@@ -633,145 +610,401 @@ describe('CadastroCidadaoPage', () => {
     );
   });
 
-  describe('senha vazada (RF-01 / CA-19, RS-47)', () => {
+  // RF-01 / CA-19, RS-46, RS-47 (PS-16): a consulta de senha vazada sai 500 ms depois da última alteração de "Senha" ou ao sair
+  // dele, uma vez por senha. O useConsultaDeVazamento é comprovado por esta tela, sem teste próprio (testes (a) a (i) do RS-47).
+  describe('senha vazada (RF-01 / CA-19, CA-20, RS-46, RS-47), com o relógio simulado', () => {
+    const SENHA_73_NA_REGRA = 'Tsugira#2026a' + 'b'.repeat(60);
+    const MOTIVO_COMUM = 'Essa senha está entre as mais usadas e é fácil de adivinhar.';
+    const CRIADA = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true };
+    let user;
+
+    // O medidor é carregado com o relógio de verdade (o import() dos pacotes simulados) e só então o relógio passa a ser
+    // simulado. A Testing Library só reconhece o relógio simulado pelo global `jest`: sem ele, cada ação do user-event espera
+    // para sempre um setTimeout(0) que ninguém avança. Com o atraso padrão (0), digitar não faz o relógio andar.
+    async function montar() {
+      const tela = renderizar();
+      await act(() => vi.dynamicImportSettled());
+      vi.useFakeTimers({ shouldClearNativeTimers: true });
+      globalThis.jest = { advanceTimersByTime: (ms) => vi.advanceTimersByTime(ms) };
+      user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      return tela;
+    }
+
+    afterEach(() => {
+      delete globalThis.jest;
+      vi.useRealTimers();
+    });
+
+    // passa o tempo e deixa as respostas já resolvidas chegarem à tela
+    const avancar = (ms) =>
+      act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    const responder = (pendente, resposta) => act(async () => pendente.resolve(resposta));
+    // digita tecla a tecla, com `intervalo` ms entre uma e outra e nenhum depois da última
+    async function digitarDevagar(texto, intervalo) {
+      for (const [posicao, tecla] of [...texto].entries()) {
+        if (posicao > 0) await avancar(intervalo);
+        await user.type(campo.senha(), tecla);
+      }
+    }
+    const consultas = () => authService.consultarVazamento.mock.calls.map(([dados]) => dados);
+    const balao = () => screen.queryByText(AVISO_VAZADA);
+
     it.each([
-      ['Tsugira#2026a', 'dentro da regra', 1],
-      ['abcdefg1', 'item pendente', 0],
-      [SENHA_73, '73 caracteres', 0],
-      ['Tsugirá#2026a', 'caractere fora do conjunto', 0],
-    ])('RS-47: sair do campo Senha com a senha dentro da regra consulta a API; fora da regra, não consulta (%#: %s)', async (senha, _caso, chamadas) => {
-      const user = userEvent.setup();
-      renderizar();
+      ['Tsugira#2026a', 'dentro da regra'],
+      ['Senha123@x', 'dentro da regra, digitada e parada'],
+    ])('RS-47: 500 ms depois de parar de digitar, a senha dentro da regra é consultada; fora da regra, não (RF-01 / CA-19: %s, %s)', async (senha) => {
+      await montar();
+
+      await user.type(campo.senha(), senha);
+      await avancar(499);
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+
+      await avancar(1);
+      // só a senha no corpo: nada de nome nem e-mail
+      expect(consultas()).toEqual([{ senha }]);
+    });
+
+    it.each([
+      ['abcdefg1', 'item pendente'],
+      [SENHA_73_NA_REGRA, 'Tsugira#2026a seguida de 60 b, 73 caracteres'],
+      ['Tsugirá#2026a', 'caractere fora do conjunto'],
+    ])('RS-47: 500 ms depois de parar de digitar, a senha dentro da regra é consultada; fora da regra, não (RF-01 / CA-19: fora da regra, %#: %s)', async (senha) => {
+      await montar();
 
       await user.click(campo.senha());
       await user.paste(senha);
+      await avancar(500);
       await user.tab();
+      await avancar(500);
 
-      if (chamadas) {
-        await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
-        // só a senha no corpo: nada de nome nem e-mail
-        expect(authService.consultarVazamento.mock.calls[0]).toEqual([{ senha }]);
-      } else {
-        await act(async () => {});
-        expect(authService.consultarVazamento).not.toHaveBeenCalled();
-      }
-      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+      expect(balao()).not.toBeInTheDocument();
     });
 
-    it('RS-47: com o aviso de senha vazada, o cadastro continua com a mesma senha', async () => {
-      authService.consultarVazamento.mockResolvedValue({ vazada: true });
-      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
-      const user = userEvent.setup();
-      renderizar();
+    it.each([
+      ['Tsugira#2026abc', 300],
+      ['Senha123@x', 200],
+    ])('RS-47: enquanto a pessoa digita sem pausa, nada é consultado (RF-01 / CA-19: %s com %i ms entre as teclas)', async (senha, intervalo) => {
+      await montar();
 
+      // passa por senhas que já cumprem a regra (Tsugira#2026a, Tsugira#2026ab; Senha123@) sem consultar nenhuma
+      await digitarDevagar(senha, intervalo);
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+      await avancar(499);
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+
+      await avancar(1);
+      expect(consultas()).toEqual([{ senha }]);
+    });
+
+    it.each([
+      ['Tsugira#2026a', 200],
+      ['Senha123@x', 100],
+    ])('RS-47: sair do campo consulta a senha ainda não consultada, sem esperar a pausa (RF-01 / CA-19: %s, saindo %i ms depois da última tecla)', async (senha, espera) => {
+      await montar();
+      await user.type(campo.senha(), senha);
+      await avancar(espera);
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+
+      await user.tab();
+      expect(consultas()).toEqual([{ senha }]);
+
+      // o fim da contagem não consulta de novo
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha }]);
+
+      // voltar ao campo e sair de novo sem mudar a senha também não
+      await user.click(campo.senha());
+      await user.tab();
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha }]);
+    });
+
+    it('RS-47: a mesma senha não é consultada duas vezes enquanto a tela está aberta (RF-01 / CA-19: Senha123@x e Senha123@)', async () => {
+      const respostaDeA = adiada();
+      authService.consultarVazamento.mockReturnValueOnce(respostaDeA.promise);
+      await montar();
+
+      // A, consultada na pausa
+      await user.type(campo.senha(), 'Senha123@x');
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Senha123@x' }]);
+
+      // com a consulta de A ainda sem resposta, sair do campo não consulta
+      await user.tab();
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+
+      // A é vazada; com a resposta, voltar e sair do campo também não consulta
+      await responder(respostaDeA, { vazada: true });
+      expect(balao()).toBeInTheDocument();
+      await user.click(campo.senha());
+      await user.tab();
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+
+      // apagar o x e digitá-lo de novo em menos de 500 ms: nenhuma consulta, e o balão volta assim que o campo tem A
+      await user.type(campo.senha(), '{Backspace}');
+      expect(balao()).not.toBeInTheDocument();
+      await avancar(200);
+      await user.type(campo.senha(), 'x');
+      expect(balao()).toBeInTheDocument();
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+
+      // B (Senha123@), com a pausa, é consultada uma vez
+      await user.type(campo.senha(), '{Backspace}');
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Senha123@x' }, { senha: 'Senha123@' }]);
+      expect(balao()).not.toBeInTheDocument();
+
+      // de volta a A, com pausa e saída do campo: nenhuma consulta, e o balão de A volta do resultado guardado
+      await user.type(campo.senha(), 'x');
+      expect(balao()).toBeInTheDocument();
+      await avancar(500);
+      await user.tab();
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledTimes(2);
+      expect(balao()).toBeInTheDocument();
+    });
+
+    it('RS-47: depois de falha, a mesma senha não é consultada de novo (RF-01 / CA-19)', async () => {
+      authService.consultarVazamento.mockRejectedValueOnce(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
+      await montar();
+
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
+      expect(balao()).not.toBeInTheDocument();
+      expect(screen.queryByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      // sair do campo com A não consulta; nova pausa com A (alterada e de volta em menos de 500 ms) também não
+      await user.tab();
+      await user.type(campo.senha(), 'b{Backspace}');
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+
+      // B é consultada
+      await user.type(campo.senha(), 'b');
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }]);
+    });
+
+    it('RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior não muda a tela (RF-01 / CA-19)', async () => {
+      const [respostaDeB, respostaDeC, respostaDeD, respostaDeE] = [adiada(), adiada(), adiada(), adiada()];
+      authService.consultarVazamento
+        .mockResolvedValueOnce({ vazada: true })
+        .mockReturnValueOnce(respostaDeB.promise)
+        .mockReturnValueOnce(respostaDeC.promise)
+        .mockReturnValueOnce(respostaDeD.promise)
+        .mockReturnValueOnce(respostaDeE.promise);
+      const tela = await montar();
+
+      // A é vazada: o balão aparece; digitar o tira na hora
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await avancar(500);
+      expect(balao()).toBeInTheDocument();
+      await user.type(campo.senha(), 'b');
+      expect(balao()).not.toBeInTheDocument();
+
+      // a resposta "vazada" de B chega com C no campo: nada aparece para C
+      await avancar(500);
+      await user.type(campo.senha(), 'c');
+      await responder(respostaDeB, { vazada: true });
+      expect(campo.senha()).toHaveValue('Tsugira#2026abc');
+      expect(balao()).not.toBeInTheDocument();
+
+      // respostas fora de ordem: a de D chega antes da de C, e o balão vale para D, que está no campo
+      await avancar(500);
+      await user.type(campo.senha(), 'd');
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }, { senha: 'Tsugira#2026abc' }, { senha: 'Tsugira#2026abcd' }]);
+      await responder(respostaDeD, { vazada: true });
+      expect(balao()).toBeInTheDocument();
+      await responder(respostaDeC, { vazada: true });
+      expect(campo.senha()).toHaveValue('Tsugira#2026abcd');
+      expect(balao()).toBeInTheDocument();
+
+      // voltando a C e a B, cujas respostas chegaram depois, o balão aparece sem nova consulta
+      await user.type(campo.senha(), '{Backspace}');
+      expect(balao()).toBeInTheDocument();
+      await user.type(campo.senha(), '{Backspace}');
+      expect(balao()).toBeInTheDocument();
+      await avancar(500);
+      await user.tab();
+      expect(authService.consultarVazamento).toHaveBeenCalledTimes(4);
+
+      // desmontar a tela com a consulta de E pendente e a contagem de F correndo: nada é consultado nem dá erro
+      await user.type(campo.senha(), 'e');
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledTimes(5);
+      await user.type(campo.senha(), 'f');
+      const erroNoConsole = vi.spyOn(console, 'error');
+      tela.unmount();
+      await avancar(1000);
+      await responder(respostaDeE, { vazada: true });
+
+      expect(authService.consultarVazamento).toHaveBeenCalledTimes(5);
+      expect(erroNoConsole).not.toHaveBeenCalled();
+      expect(tela.container).toBeEmptyDOMElement();
+      erroNoConsole.mockRestore();
+    });
+
+    it('RS-47: com o aviso de senha vazada, o cadastro continua com a mesma senha (RF-01 / CA-19, CA-20)', async () => {
+      const resposta = adiada();
+      authService.consultarVazamento.mockReturnValueOnce(resposta.promise);
+      usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
+      medidor.avisos = { 'Tsugira#2026a': 'topTen' };
+      await montar();
+
+      // saindo de "Senha" para "Confirmar senha", a consulta sai na hora; antes da resposta, o motivo do medidor aparece
       await preencher(user, {});
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
+      expect(screen.getByText(MOTIVO_COMUM)).toBeInTheDocument();
 
-      const aviso = await screen.findByText(AVISO_VAZADA);
-      expect(aviso.closest('[aria-live="polite"]')).not.toBeNull();
-      // abaixo do medidor
-      const forca = screen.getByText(/Força da senha/);
-      expect(forca.compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await responder(resposta, { vazada: true });
+
+      // o balão, com o texto exato e o ícone, na região {id}-balao com aria-live="polite", ligada ao campo por aria-describedby
+      const regiao = screen.getByText(AVISO_VAZADA).closest('[aria-live="polite"]');
+      expect(regiao).toHaveAttribute('id', 'senha-balao');
+      expect(regiao).toHaveTextContent(AVISO_VAZADA);
+      expect(regiao.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(campo.senha().getAttribute('aria-describedby').split(' ')).toContain('senha-balao');
+      expect(campo.senha()).toHaveAccessibleDescription(contem(AVISO_VAZADA));
+      expect(campo.senha()).not.toHaveAttribute('aria-invalid');
+      // com o balão, o motivo do medidor some; a força continua
+      expect(screen.queryByText(MOTIVO_COMUM)).not.toBeInTheDocument();
+      expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
 
       await user.click(campo.enviar());
+      await act(async () => {});
 
-      expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+      expect(screen.getByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
       expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
       expect(usuarioService.cadastrarCidadao.mock.calls[0][0].senha).toBe('Tsugira#2026a');
     });
 
-    it('RS-47: com a senha não encontrada pelo serviço (Tsugira#2026a), nenhum aviso aparece', async () => {
-      const user = userEvent.setup();
-      renderizar();
+    it('RF-01 / CA-19, CA-20: o balão fica logo abaixo do campo "Senha", antes da lista de regras e do medidor, e o motivo não aparece', async () => {
+      authService.consultarVazamento.mockResolvedValue({ vazada: true });
+      medidor.avisos = { 'Tsugira#2026a': 'topTen' };
+      await montar();
 
       await user.type(campo.senha(), 'Tsugira#2026a');
-      await user.tab();
+      await avancar(500);
 
-      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
-      await act(async () => {});
-      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+      const balaoNaTela = screen.getByText(AVISO_VAZADA);
+      expect(depois(campo.senha(), balaoNaTela)).toBe(true);
+      expect(depois(balaoNaTela, screen.getAllByRole('listitem')[0])).toBe(true);
+      expect(depois(balaoNaTela, screen.getByText('Força da senha: fraca'))).toBe(true);
+      expect(depois(balaoNaTela, campo.confirmacao())).toBe(true);
+      expect(screen.queryByText(MOTIVO_COMUM)).not.toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-19: com a senha não encontrada pelo serviço (Tsugira#2026a), nenhum balão aparece', async () => {
+      await montar();
+
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await avancar(500);
+
+      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+      expect(balao()).not.toBeInTheDocument();
+      expect(document.querySelector('#senha-balao')).toBeEmptyDOMElement();
+      expect(campo.senha()).not.toHaveAccessibleDescription(/.+/);
     });
 
     it.each([
       ['erro da API', () => Promise.reject(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'))],
       ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
       ['sem resposta', () => new Promise(() => {})],
-    ])('RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue (%s)', async (_caso, resposta) => {
+    ])('RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue (RF-01 / CA-19: %s)', async (_caso, resposta) => {
       authService.consultarVazamento.mockImplementation(resposta);
-      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
-      const user = userEvent.setup();
-      renderizar();
+      usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
+      await montar();
 
       await preencher(user, {});
-      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalled());
-      await act(async () => {});
+      await avancar(500);
 
-      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
+      expect(balao()).not.toBeInTheDocument();
       expect(screen.queryByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).not.toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-      await user.click(campo.enviar());
+      // a senha não é consultada de novo: nem saindo do campo nem esperando a pausa
+      await user.click(campo.senha());
+      await user.tab();
+      await avancar(500);
+      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
 
-      expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+      await user.click(campo.enviar());
+      await act(async () => {});
+
+      expect(screen.getByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
       expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
     });
 
-    it('RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior é descartada', async () => {
-      authService.consultarVazamento.mockResolvedValue({ vazada: true });
-      const user = userEvent.setup();
-      renderizar();
+    it('RS-47: as senhas consultadas ficam só na memória da tela (RS-46)', async () => {
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      const tela = await montar();
+      const metodos = ['log', 'info', 'warn', 'error', 'debug'];
+      const consoleEspiado = metodos.map((metodo) => vi.spyOn(console, metodo));
 
-      // a primeira senha é vazada: o aviso aparece
       await user.type(campo.senha(), 'Tsugira#2026a');
-      await user.tab();
-      expect(await screen.findByText(AVISO_VAZADA)).toBeInTheDocument();
-
-      // mudar a senha tira o aviso, que só volta depois da próxima saída do campo com uma senha vazada
+      await avancar(500);
       await user.type(campo.senha(), 'b');
-      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
-      await user.tab();
-      expect(await screen.findByText(AVISO_VAZADA)).toBeInTheDocument();
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }]);
 
-      // a resposta "vazada" de uma senha que já mudou chega depois e é descartada
-      const atrasada = adiada();
-      authService.consultarVazamento.mockReturnValueOnce(atrasada.promise);
-      await user.type(campo.senha(), 'c');
-      await user.tab();
-      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledTimes(3));
-      await user.type(campo.senha(), 'd');
+      expect(setItem).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+      expect(sessionStorage.length).toBe(0);
+      expect(window.location.href).not.toContain('Tsugira');
+      consoleEspiado.forEach((espiao, posicao) => expect(espiao, `console.${metodos[posicao]}`).not.toHaveBeenCalled());
+      consoleEspiado.forEach((espiao) => espiao.mockRestore());
+      setItem.mockRestore();
 
-      await act(async () => atrasada.resolve({ vazada: true }));
-
-      expect(campo.senha()).toHaveValue('Tsugira#2026abcd');
-      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+      // o mapa morre com a tela: montada de novo, a mesma senha é consultada outra vez
+      tela.unmount();
+      await act(async () => {
+        renderizar();
+      });
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }, { senha: 'Tsugira#2026a' }]);
     });
 
-    it('RF-01 / CA-19, RS-47: a resposta "vazada" de uma senha anterior que chega depois não tira o aviso da senha atual', async () => {
-      const respostaDeA = adiada();
-      const respostaDeB = adiada();
-      authService.consultarVazamento.mockReturnValueOnce(respostaDeA.promise).mockReturnValueOnce(respostaDeB.promise);
-      const user = userEvent.setup();
-      renderizar();
+    it('RS-46: digitar a senha no cadastro só chama a consulta do RS-47, depois da pausa', async () => {
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+      try {
+        await montar();
+        const chamadasDaSessao = usuarioService.buscarEu.mock.calls.length;
 
-      // sai de "Senha" com A, e a resposta fica pendente
-      await user.type(campo.senha(), 'Tsugira#2026a');
-      await user.tab();
-      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
+        await user.type(campo.senha(), 'Tsugirá 2026!');
+        await user.clear(campo.senha());
+        await digitarDevagar('Tsugira#2026a', 300);
 
-      // troca para B e sai do campo de novo
-      await user.type(campo.senha(), 'b');
-      await user.tab();
-      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledTimes(2));
-      expect(authService.consultarVazamento.mock.calls[1]).toEqual([{ senha: 'Tsugira#2026ab' }]);
+        // digitando com menos de 500 ms entre as teclas, nenhuma chamada
+        expect(authService.consultarVazamento).not.toHaveBeenCalled();
 
-      // a resposta de B chega primeiro: o aviso aparece
-      await act(async () => respostaDeB.resolve({ vazada: true }));
-      expect(await screen.findByText(AVISO_VAZADA)).toBeInTheDocument();
+        // depois da pausa, só a consulta do RS-47, à própria API
+        await avancar(500);
+        expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
 
-      // a resposta de A chega depois: o aviso de B continua
-      await act(async () => respostaDeA.resolve({ vazada: true }));
+        // ao sair de "Senha" com outra senha dentro da regra, também só a consulta
+        await user.type(campo.senha(), 'b');
+        await user.tab();
+        expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }]);
 
-      expect(campo.senha()).toHaveValue('Tsugira#2026ab');
-      expect(screen.getByText(AVISO_VAZADA)).toBeInTheDocument();
+        expect(fetch).not.toHaveBeenCalled();
+        expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+        expect(usuarioService.buscarEu).toHaveBeenCalledTimes(chamadasDaSessao);
+        expect(authService.entrar).not.toHaveBeenCalled();
+        expect(authService.sair).not.toHaveBeenCalled();
+      } finally {
+        fetch.mockRestore();
+      }
     });
   });
 

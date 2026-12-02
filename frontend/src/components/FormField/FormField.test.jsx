@@ -91,4 +91,85 @@ describe('FormField', () => {
 
     expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
   });
+
+  describe('balão (RF-01 / CA-19, RS-47, PS-16)', () => {
+    const BALAO = 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.';
+
+    it('RF-01 / CA-19, RS-47: o balao mostra o texto com o ícone de alerta, na região {id}-balao com aria-live="polite", ligada ao campo por aria-describedby e sem marcar o campo como inválido', () => {
+      const { container } = render(<FormField id="senha" label="Senha" type="password" balao={BALAO} />);
+
+      const campo = screen.getByLabelText('Senha');
+      const regiao = container.querySelector('#senha-balao');
+      expect(regiao).not.toBeNull();
+      expect(regiao).toHaveAttribute('aria-live', 'polite');
+      expect(regiao).toHaveTextContent(BALAO);
+      expect(campo.getAttribute('aria-describedby').split(' ')).toContain('senha-balao');
+      expect(campo).toHaveAccessibleDescription(contem(BALAO));
+      expect(campo).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RF-01 / CA-19: o ícone do balão é o mesmo ícone de alerta do aviso, decorativo', () => {
+      const { container: doAviso } = render(<FormField id="a" label="Campo A" aviso="A senha não pode ter acentos." />);
+      const iconeDoAlerta = doAviso.querySelector('svg[aria-hidden="true"]');
+
+      const { container } = render(<FormField id="b" label="Campo B" balao={BALAO} />);
+
+      const icones = container.querySelector('#b-balao').querySelectorAll('svg[aria-hidden="true"]');
+      expect(icones).toHaveLength(1);
+      expect(icones[0].isEqualNode(iconeDoAlerta)).toBe(true);
+    });
+
+    it('RF-01 / CA-19, RS-47: a região do balão existe sempre; sem texto, fica vazia e fora do aria-describedby; com texto, entra; tirando o texto, sai', () => {
+      const { container, rerender } = render(<FormField id="senha" label="Senha" type="password" />);
+      const regiao = container.querySelector('#senha-balao');
+      expect(regiao).not.toBeNull();
+      expect(regiao).toHaveAttribute('aria-live', 'polite');
+      expect(regiao).toBeEmptyDOMElement();
+      expect(screen.getByLabelText('Senha')).not.toHaveAttribute('aria-describedby');
+
+      rerender(<FormField id="senha" label="Senha" type="password" balao={BALAO} />);
+
+      // a mesma região, já presente, recebe o texto: é o que faz o leitor de tela anunciar
+      expect(container.querySelector('#senha-balao')).toBe(regiao);
+      expect(regiao).toHaveTextContent(BALAO);
+      expect(screen.getByLabelText('Senha').getAttribute('aria-describedby').split(' ')).toContain('senha-balao');
+
+      rerender(<FormField id="senha" label="Senha" type="password" />);
+
+      expect(container.querySelector('#senha-balao')).toBe(regiao);
+      expect(regiao).toBeEmptyDOMElement();
+      expect(screen.getByLabelText('Senha')).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('RF-01 / CA-19: o balão fica abaixo do campo e do aviso, e entra no aria-describedby depois da dica e do aviso', () => {
+      const { container } = render(<FormField id="senha" label="Senha" dica="Dica do campo." aviso="A senha pode ter até 72 caracteres." balao={BALAO} />);
+
+      const campo = screen.getByLabelText('Senha');
+      const balao = container.querySelector('#senha-balao');
+      const aviso = screen.getByText('A senha pode ter até 72 caracteres.');
+      expect(depois(campo, balao)).toBe(true);
+      expect(depois(aviso, balao)).toBe(true);
+      expect(campo).toHaveAccessibleDescription(/Dica do campo\..*A senha pode ter até 72 caracteres\..*Esta senha já apareceu/);
+    });
+
+    it('RF-01 / CA-19: com erro, o balão continua, abaixo do erro, e entra no aria-describedby depois dele', () => {
+      const { container } = render(<FormField id="senha" label="Senha" erro="Mensagem do servidor sobre a senha." balao={BALAO} />);
+
+      const campo = screen.getByLabelText('Senha');
+      const balao = container.querySelector('#senha-balao');
+      expect(balao).toHaveTextContent(BALAO);
+      expect(depois(screen.getByText('Mensagem do servidor sobre a senha.'), balao)).toBe(true);
+      expect(campo).toHaveAccessibleDescription(/Mensagem do servidor sobre a senha\..*Esta senha já apareceu/);
+      expect(campo).toHaveAttribute('aria-invalid', 'true');
+    });
+  });
 });
+
+// `b` vem depois de `a` na ordem do documento (o que aparece abaixo, no fluxo da página)
+function depois(a, b) {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+function contem(texto) {
+  return new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+}
