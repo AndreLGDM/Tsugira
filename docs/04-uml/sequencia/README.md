@@ -135,7 +135,7 @@ implementa.
 | [`UC-08`](UC-08-excluir-conta.md) | apaga o pedido de redefinição pendente; com o RF-31, anonimiza as denúncias do cidadão (`usuario_id` e `comentario` nulos, sem apagar a denúncia) e arquiva as pendentes da organização (blocos `opt`) | RS-37, RS-32, RF-31 / CA-7, CA-13, P-16 | fatia 6; o RF-31, depois dela |
 | [`UC-13`](UC-13-consultar-perfil-da-organizacao.md) | aviso de organização pendente ou rejeitada; a `OportunidadeFormPage` usa a mesma chamada | RF-11 / CA-9 | fatias 2 e 4 |
 | [`UC-16`](UC-16-listar-minhas-oportunidades.md) e [`UC-25`](UC-25-listar-organizacoes.md) | paginação de 20, estados de lista e datas; no UC-25, as duas mensagens de lista vazia (sem filtro e com filtro de status) | RNF-10 / CA-5, CA-6, CA-8, CA-12; RF-08 / CA-10, CA-11 | UC-25, fatia 2; UC-16, fatia 4 |
-| [`UC-18`](UC-18-remover-oportunidade.md) | com o RF-31, a remoção fecha as denúncias pendentes (bloco `opt`) | RF-31 / CA-7, CA-10 | depois da fatia 6 |
+| [`UC-18`](UC-18-remover-oportunidade.md) | com o RF-31, a remoção fecha as denúncias pendentes (blocos `opt`); `remover(id, usuarioId)` lê o relógio uma única vez e passa o instante a `remover(id, usuarioId, instante)`, o mesmo que o UC-41 chama com o instante da decisão | RF-31 / CA-7, CA-10 | depois da fatia 6 |
 | [`UC-27`](UC-27-rejeitar-organizacao.md) | confirmação antes de rejeitar organização aprovada | RF-08 / CA-9 | fatia 2 |
 | [`UC-32`](UC-32-desativar-ou-reativar-usuario.md) | confirmação antes de desativar | RF-25 / CA-7 | fatia 6 |
 | [`UC-10`](UC-10-buscar-oportunidades.md) | local e início no cartão; paginação; "Limpar filtros"; diagrama novo das sugestões de cidade, com endpoint novo | RF-15 / CA-6, CA-8, CA-9; RNF-10 / CA-12 | fatia 4 |

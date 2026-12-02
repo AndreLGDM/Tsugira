@@ -21,12 +21,13 @@ Diante de uma denúncia `PENDENTE`, o `ADMIN` escolhe uma de duas decisões, env
   não pede confirmação (RF-31 / CA-9).
 - **"Retirar do ar"** (`RETIRADA`): a oportunidade sai do ar. A tela confirma antes, e "Cancelar"
   não chama a API (RF-31 / CA-10, regra 6 do RNF-09). **Não há mecanismo novo**: o
-  `DenunciaService` chama o mesmo `OportunidadeService.remover(id, usuarioId)` do
-  [UC-18](UC-18-remover-oportunidade.md), pelo caminho do `ADMIN` (RF-18 / CA-1): `removida` passa
-  a verdadeiro, a oportunidade some da busca e de "Minhas oportunidades", o detalhe responde 404 e
-  as inscrições passam a mostrar "Oportunidade indisponível". O próprio `remover` passa as
-  **outras** denúncias pendentes da oportunidade para `RETIRADA`, com o mesmo `ADMIN` (RF-31 /
-  CA-10); é a mesma regra que vale quando o `ADMIN` remove a oportunidade direto pelo detalhe.
+  `DenunciaService` chama o mesmo caminho de remoção do [UC-18](UC-18-remover-oportunidade.md),
+  `OportunidadeService.remover(id, usuarioId, instante)`, pelo caminho do `ADMIN` (RF-18 / CA-1):
+  `removida` passa a verdadeiro, a oportunidade some da busca e de "Minhas oportunidades", o
+  detalhe responde 404 e as inscrições passam a mostrar "Oportunidade indisponível". O próprio
+  `remover` passa as **outras** denúncias pendentes da oportunidade para `RETIRADA`, com o mesmo
+  `ADMIN` e o mesmo instante (RF-31 / CA-10); é a mesma regra que vale quando o `ADMIN` remove a
+  oportunidade direto pelo detalhe.
 
 **Decisão gravada só se a denúncia ainda estiver pendente** (RS-44, PL-10). O `findById` só
 distingue a denúncia inexistente (404) e dá o id da oportunidade; a entidade lida não é alterada
@@ -39,7 +40,11 @@ decisão `RETIRADA` chama o `OportunidadeService.remover`. De duas decisões sim
 denúncia (duas abas do `ADMIN`, ou o pedido repetido), uma grava e a outra recebe 409.
 
 A denúncia decidida guarda a situação, quem decidiu (`decisor`, o `ADMIN` da sessão, nunca um
-valor do corpo, RS-12) e quando (`decididoEm`, do relógio injetado). Não há justificativa:
+valor do corpo, RS-12) e quando (`decididoEm`). **Um único instante** (RF-31 / CA-10): o
+`DenunciaService` lê o relógio injetado uma única vez (`agora`) e passa esse mesmo valor a
+`decidirSePendente` e a `OportunidadeService.remover(oportunidadeId, usuarioId, agora)`, que não lê
+o relógio e o usa na remoção e no fechamento das outras pendentes. A denúncia decidida, as outras
+pendentes e a retirada da oportunidade têm o mesmo instante. Não há justificativa:
 o RF-31 não pede. Tudo acontece em uma transação: se a remoção da oportunidade falhar, a decisão
 é desfeita e nenhuma denúncia muda. A resposta é 200 sem corpo; como a decisão pode mudar mais de
 uma linha (as outras denúncias da oportunidade), a página pede a lista de novo
@@ -84,6 +89,7 @@ sequenceDiagram
                     C-->>A: 404
                 else denúncia existe
                     S->>RU: getReferenceById(usuarioId)
+                    Note over S: agora = LocalDateTime.now(clock), lido uma única vez e usado em todas as gravações abaixo
                     S->>RD: decidirSePendente(id, situacao, decisor, agora)
                     RD->>DB: UPDATE denuncia SET situacao = ?, decisor_id = ?, decidido_em = ? WHERE id = ? AND situacao = PENDENTE
                     RD-->>S: linhas afetadas
@@ -99,7 +105,7 @@ sequenceDiagram
                         P-->>U: "Denúncia arquivada. A oportunidade continua no ar."
                         P->>A: get("/api/denuncias", parametros)
                     else 1 linha e RETIRADA (RF-31 / CA-10, efeito do RF-18 / CA-1)
-                        S->>SO: remover(oportunidadeId, usuarioId)
+                        S->>SO: remover(oportunidadeId, usuarioId, agora)
                         SO->>ROP: findByIdAndRemovidaFalse(oportunidadeId)
                         ROP->>DB: SELECT oportunidade WHERE id = ? AND removida = false
                         SO->>RU: findById(usuarioId)
@@ -126,7 +132,7 @@ decidida, e na retirada também as outras da mesma oportunidade, vão para depoi
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200, sem corpo | `ARQUIVADA`: situação, `ADMIN` e instante gravados na denúncia pela atualização condicional; a oportunidade continua na busca e no detalhe | RF-31 / CA-9, RS-44 |
-| 200, sem corpo | `RETIRADA`: a denúncia escolhida é gravada pela atualização condicional; depois, a oportunidade é removida como no RF-18, e as outras denúncias pendentes dela passam a `RETIRADA`, com o mesmo `ADMIN`, na mesma transação; o detalhe passa a responder 404 | RF-31 / CA-10, RF-18 / CA-1, RF-16 / CA-5, RS-44 |
+| 200, sem corpo | `RETIRADA`: a denúncia escolhida é gravada pela atualização condicional; depois, a oportunidade é removida como no RF-18, e as outras denúncias pendentes dela passam a `RETIRADA`, com o mesmo `ADMIN` e o mesmo instante da decidida, na mesma transação; o detalhe passa a responder 404 | RF-31 / CA-10, RF-18 / CA-1, RF-16 / CA-5, RS-44 |
 | 400 `campos.situacao` | situação ausente, `PENDENTE` ou fora da lista; `id` que não é número recebe o 400 padrão | RF-31 / CA-11, RS-16 |
 | 401 | sem sessão ou sessão inválida | RF-31 / CA-12, RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-31 / CA-12, RS-10 |
@@ -148,9 +154,3 @@ Quando a oportunidade de uma denúncia pendente estiver com `removida` verdadeir
 denúncias pendentes (UC-18 e UC-08). A corrida entre duas decisões, que antes era aceita como a
 do [ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md), não existe mais: a atualização
 condicional só deixa uma delas gravar (RS-44, PL-10).
-
-Instante da retirada: a denúncia escolhida recebe o `agora` lido pelo `DenunciaService`, e as
-outras pendentes da oportunidade, o `agora` lido pelo `OportunidadeService.remover`, na mesma
-transação. Com o relógio fixo dos testes os dois são iguais, como pede o RF-31 / CA-10; fora dos
-testes podem diferir por uma fração de segundo, e a coluna `decidido_em` guarda segundos
-([er.md](../er.md)). A assinatura de `remover` não recebe o instante (ponto aberto na matriz).

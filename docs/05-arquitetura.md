@@ -747,7 +747,10 @@ depende dele.
 | Depende de | todas as fatias |
 
 A retirada do ar não é mecanismo novo: o `DenunciaService` chama o `OportunidadeService.remover`
-do RF-18, que passa a fechar as denúncias pendentes. A decisão é gravada antes, por
+do RF-18, que passa a fechar as denúncias pendentes. O relógio é lido uma única vez, no
+`DenunciaService`, e o instante segue por `remover(Long id, Long usuarioId, LocalDateTime instante)`:
+a denúncia decidida, as outras pendentes e a remoção ficam com o mesmo instante (RF-31 / CA-10).
+A decisão é gravada antes, por
 `DenunciaRepository.decidirSePendente`, atualização condicional que só muda a denúncia ainda
 `PENDENTE`: 0 linhas responde 409, e só com 1 linha a retirada chama o `remover` (RS-44, PL-10).
 Conferir no Context7 antes do código: `ORDER BY` com `CASE` em consulta JPQL paginada,

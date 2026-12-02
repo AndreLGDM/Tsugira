@@ -44,6 +44,10 @@ sequenceDiagram
         else autorizado
             SEG->>C: remover(id, usuarioId)
             C->>S: remover(id, usuarioId)
+            opt RF-31 construído (desejável, depois da fatia 6)
+                Note over S: agora = LocalDateTime.now(clock), lido uma única vez
+                S->>S: remover(id, usuarioId, agora), que faz todo o restante com esse instante
+            end
             S->>ROP: findByIdAndRemovidaFalse(id)
             ROP->>DB: SELECT oportunidade WHERE id = ? AND removida = false
             alt não existe ou já foi removida
@@ -90,10 +94,14 @@ Depois da remoção, a oportunidade some de "Minhas oportunidades" (UC-16) e da 
 `oportunidadeDisponivel` falso (UC-22).
 
 **Se o RF-31 for construído** (desejável, depois da fatia 6), a remoção também fecha as denúncias
-pendentes da oportunidade, na mesma transação: removida pelo `ADMIN`, elas passam a `RETIRADA`,
-com ele como `decisor` e o instante da remoção (RF-31 / CA-10); removida pela organização dona,
-passam a `ARQUIVADA`, sem `decisor` e com a data da remoção (RF-31 / CA-7). É também este o
-caminho da retirada pela denúncia ([UC-41](UC-41-decidir-denuncia.md)): o `DenunciaService` chama
-este mesmo `remover`. Antes do RF-31, o `opt` do diagrama não existe no código. Na `OportunidadeDetalhePage`, a ação "Remover
+pendentes da oportunidade, na mesma transação. `remover(id, usuarioId)` lê o relógio injetado uma
+única vez e passa o instante a `remover(id, usuarioId, instante)`, que faz a remoção e fecha as
+pendentes com esse instante, sem ler o relógio de novo: removida pelo `ADMIN` direto pelo detalhe
+(RF-18), todas elas passam a `RETIRADA`, com ele como `decisor` e o mesmo instante da remoção
+(RF-31 / CA-10); removida pela organização dona, passam a `ARQUIVADA`, sem `decisor` e com o
+instante da remoção (RF-31 / CA-7). É também este o caminho da retirada pela denúncia
+([UC-41](UC-41-decidir-denuncia.md)): o `DenunciaService` chama `remover(id, usuarioId, instante)`
+com o instante que ele leu e com que gravou a denúncia decidida. Antes do RF-31, só existe
+`remover(id, usuarioId)`, sem relógio, e os dois blocos `opt` do diagrama não existem no código. Na `OportunidadeDetalhePage`, a ação "Remover
 oportunidade" só aparece para o `ADMIN` (RF-18 / CA-2); a organização dona remove pela
 `MinhasOportunidadesPage`.
