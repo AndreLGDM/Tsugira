@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-32 (CA-1 a CA-3); links para a página em RF-01 / CA-14, RF-03 / CA-10 e RF-11 / CA-9 |
+| Requisitos | RF-32 (CA-1 a CA-3); links para a página em RF-01 / CA-14, RF-03 / CA-10, RF-11 / CA-9 e RF-29 / CA-2 |
 | Segurança | RS-27 (só o prefixo `CONTATO_` chega ao frontend; o CI confere o bundle), RS-20 (texto sem HTML); a rota é pública e não há endpoint |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
@@ -33,26 +33,26 @@ sequenceDiagram
     participant APP as App
     participant F as Footer
     participant P as AjudaPage
-    U->>F: escolhe "Ajuda" no rodapé, ou o link "Ajuda" do login ou de "Minha organização"
+    U->>F: escolhe "Ajuda" no rodapé, ou o link "Ajuda" do login, de "Minha organização" ou de "Esqueci minha senha"
     F->>APP: navega para "/ajuda"
     APP->>P: rota "/ajuda", fora do ProtectedRoute
-    Note over P: não chama serviço nem apiClient; lê import.meta.env.CONTATO_EMAIL, fixado no build (RS-27)
+    Note over P: não chama serviço nem apiClient e lê import.meta.env.CONTATO_EMAIL, fixado no build (RS-27)
     alt build com CONTATO_EMAIL preenchida (RF-32 / CA-1)
-        P-->>U: título "Ajuda", a abertura, "E-mail da equipe:" com o link mailto do e-mail e os três casos
+        P-->>U: título "Ajuda", a abertura, "E-mail da equipe:" com o link mailto do e-mail e os quatro casos
     else build sem CONTATO_EMAIL, ausente ou vazia (RF-32 / CA-2)
-        P-->>U: título, abertura, os três casos e o texto de reserva no lugar do e-mail, sem link mailto e sem erro
+        P-->>U: título, abertura, os quatro casos e o texto de reserva no lugar do e-mail, sem link mailto e sem erro
     end
 ```
 
 | Onde | O que mostra | Critério |
 |---|---|---|
 | `Footer`, com ou sem sessão | link "Ajuda" para `/ajuda` | RF-32 / CA-1 |
-| `AjudaPage`, sem pedir login | título "Ajuda" (`h1`), a abertura e os três casos ("Minha conta foi desativada", "Cadastrei o e-mail errado", "Minha organização foi rejeitada e eu discordo"), com os textos exatos da tabela do [RF-32](../../02-requisitos.md#rf-32); nenhum campo de formulário, nenhum botão de envio, nenhuma requisição à API | RF-32 / CA-1 |
+| `AjudaPage`, sem pedir login | título "Ajuda" (`h1`), a abertura e os quatro casos ("Minha conta foi desativada", "Cadastrei o e-mail errado", "Minha organização foi rejeitada e eu discordo", "Não recebo o e-mail para criar uma nova senha"), com os textos exatos da tabela do [RF-32](../../02-requisitos.md#rf-32); nenhum campo de formulário, nenhum botão de envio, nenhuma requisição à API | RF-32 / CA-1 |
 | Com `CONTATO_EMAIL=equipe@tsugira.exemplo` no build | "E-mail da equipe:" seguido do link "equipe@tsugira.exemplo" com `href="mailto:equipe@tsugira.exemplo"` | RF-32 / CA-1, RS-27 |
 | Sem `CONTATO_EMAIL` no build | "O e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde você conheceu o Tsugira.", sem link `mailto:` | RF-32 / CA-2 |
 | Com sessão de qualquer perfil | o mesmo conteúdo | RF-32 / CA-1 |
 | Texto da página | não trata de saúde, esporte nem religião, não se dirige a menores de 18 anos e não pede senha nem documento | RF-32 / CA-3, RF-10 |
-| Links de outras telas | a `LoginPage` (e-mail conferido, RF-01 / CA-14 e RF-03 / CA-10) e a `MinhaOrganizacaoPage` (organização rejeitada, RF-11 / CA-9) levam a `/ajuda` | RF-01 / CA-14, RF-03 / CA-10, RF-11 / CA-9 |
+| Links de outras telas | a `LoginPage` (e-mail conferido, RF-01 / CA-14 e RF-03 / CA-10), a `MinhaOrganizacaoPage` (organização rejeitada, RF-11 / CA-9) e a `EsqueciSenhaPage` (depois do 202, "Se o e-mail não chegar, veja a página Ajuda.", RF-29 / CA-2) levam a `/ajuda` | RF-01 / CA-14, RF-03 / CA-10, RF-11 / CA-9, RF-29 / CA-2 |
 
 Não há fluxo 400, 401, 403, 404 nem 409: o caso de uso não tem endpoint, e a rota fica fora do
 `ProtectedRoute`. O teste de página monta a `AjudaPage` com e sem o valor de

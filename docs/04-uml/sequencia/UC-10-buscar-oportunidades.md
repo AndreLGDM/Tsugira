@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-10), RF-17 (CA-1 a CA-3); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
+| Requisitos | RF-15 (CA-1 a CA-11), RF-17 (CA-1 a CA-3); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
 | Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-26 |
 | Endpoint | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&page=&size=`; `GET /api/oportunidades/cidades?termo=` (sugestões de cidade, fatia 4) |
 | Perfil | público |
@@ -37,6 +37,24 @@ página 1 ou o filtro vazio, sem erro na tela. Nenhum dado pessoal vai para o en
 os filtros da oportunidade. A mesma regra da página no endereço (`?pagina=`) vale para toda lista
 paginada ([`05-arquitetura.md`](../../05-arquitetura.md#rotas-do-frontend)).
 
+**Cidade aplicada só pela pessoa** (RF-15 / CA-11; fatia 4). O texto do campo de cidade fica no
+estado do formulário: digitar não faz a busca, não muda o endereço e não cria entrada no
+histórico; só as sugestões do diagrama 2 aparecem. A cidade é aplicada pelo botão "Buscar", pela
+tecla `Enter` no campo (com uma sugestão destacada, `Enter` escolhe a sugestão) ou ao escolher uma
+sugestão; só então o valor vai para o endereço, sem `pagina`, e a busca é feita. Com uma única
+letra no campo ao aplicar, a tela mostra junto ao campo "A cidade precisa ter pelo menos 2 letras.
+Digite mais letras ou apague o campo.", e a API não é chamada nem o endereço muda. A categoria e o
+público, que são listas, continuam aplicados assim que um valor é escolhido.
+
+**Página além da última** (RNF-10 / CA-12; fatia 4). Se o endereço pede uma página que não existe
+mais (`pagina=9` com 2 páginas), a primeira resposta vem sem itens e com `totalPaginas` igual a 2.
+Com `pagina` maior que `totalPaginas` e `totalPaginas` de pelo menos 1, a `BuscaPage` troca
+`pagina` no endereço pelo valor de `totalPaginas`, substituindo a entrada do histórico (sem criar
+outra), e faz uma segunda requisição com `page = totalPaginas - 1`; a tela mostra a última página
+("Página 2 de 2"). Com `totalPaginas` igual a 0, vale a mensagem de lista vazia, sem segunda
+requisição. O `replace` do `setSearchParams`: conferir no Context7 antes do código. A mesma regra
+vale para toda lista paginada.
+
 ## 1. Buscar, com filtros e paginação
 
 ```mermaid
@@ -49,27 +67,42 @@ sequenceDiagram
     participant S as OportunidadeService
     participant ROP as OportunidadeRepository
     participant DB as MySQL
-    U->>P: abre a busca (também pelo voltar do navegador ou por um endereço com consulta), escolhe filtros, troca de página ou escolhe "Limpar filtros"
-    Note over P: o endereço guarda cidade, categoriaId, publicoPrioritario e pagina (RF-15 / CA-10); mudar filtro ou "Limpar filtros" tira pagina (página 1), e trocar de página mantém os filtros
-    P->>P: lê a consulta do endereço e monta parametros, com page = pagina - 1
-    P->>A: get("/api/oportunidades", parametros)
-    A->>SEG: GET /api/oportunidades
-    SEG->>C: buscar(cidade, categoriaId, publicoPrioritario, pageable)
-    alt publicoPrioritario fora da lista, categoriaId não numérico ou cidade fora de 2 a 80 caracteres (RS-16)
-        C-->>A: 400
-    else filtros válidos
-        C->>S: buscar(cidade, categoriaId, publicoPrioritario, pageable)
-        S->>ROP: buscarDisponiveisAbertas(cidade, categoriaId, publicoPrioritario, hoje, pageable)
-        ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje, ORDER BY prazo, id
-        S-->>C: página de OportunidadeResponse
-        C-->>A: 200 página de OportunidadeResponse
-        A-->>P: página de oportunidades
-        alt nenhum resultado
-            P-->>U: "Nenhuma oportunidade encontrada. Tente mudar os filtros."
-        else há resultados em uma só página
-            P-->>U: um cartão por oportunidade, sem paginação
-        else há resultados em mais de uma página
-            P-->>U: os cartões da página, "Página 1 de 2" e os botões "Anterior" e "Próxima"
+    Note over U,P: digitar no campo de cidade não busca, não muda o endereço nem o histórico: só as sugestões do diagrama 2 (RF-15 / CA-11)
+    U->>P: abre a busca (também pelo voltar do navegador ou por um endereço com consulta), aplica a cidade ("Buscar", Enter ou sugestão), escolhe categoria ou público, troca de página ou escolhe "Limpar filtros"
+    alt cidade com uma única letra ao aplicar (RF-15 / CA-11)
+        P-->>U: junto ao campo, "A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo.", sem chamar a API e sem mudar o endereço
+    else filtros aplicados
+        Note over P: o endereço guarda cidade, categoriaId, publicoPrioritario e pagina (RF-15 / CA-10), mudar filtro ou "Limpar filtros" tira pagina (página 1), e trocar de página mantém os filtros
+        P->>P: lê a consulta do endereço e monta parametros, com page = pagina - 1
+        P->>A: get("/api/oportunidades", parametros)
+        A->>SEG: GET /api/oportunidades
+        SEG->>C: buscar(cidade, categoriaId, publicoPrioritario, pageable)
+        alt publicoPrioritario fora da lista, categoriaId não numérico ou cidade fora de 2 a 80 caracteres (RS-16)
+            C-->>A: 400
+        else filtros válidos
+            C->>S: buscar(cidade, categoriaId, publicoPrioritario, pageable)
+            S->>ROP: buscarDisponiveisAbertas(cidade, categoriaId, publicoPrioritario, hoje, pageable)
+            ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje, ORDER BY prazo, id
+            S-->>C: página de OportunidadeResponse
+            C-->>A: 200 página de OportunidadeResponse
+            A-->>P: página de oportunidades
+            alt pagina além da última: pagina maior que totalPaginas, e totalPaginas de pelo menos 1 (RNF-10 / CA-12)
+                P->>P: troca pagina no endereço por totalPaginas, substituindo a entrada do histórico
+                P->>A: get("/api/oportunidades", parametros), com page = totalPaginas - 1
+                A->>SEG: GET /api/oportunidades
+                Note over SEG,DB: o mesmo percurso acima, até o 200
+                A-->>P: a última página
+                P-->>U: os cartões da última página e "Página 2 de 2"
+            else nenhum resultado
+                P-->>U: "Nenhuma oportunidade encontrada. Tente mudar os filtros."
+            else há resultados em uma só página
+                P-->>U: um cartão por oportunidade, sem paginação
+            else há resultados em mais de uma página
+                P-->>U: os cartões da página, "Página 1 de 2" e os botões "Anterior" e "Próxima"
+                opt depois de "Próxima" ou "Anterior" (RNF-10 / CA-12)
+                    P-->>U: o foco vai para "Página N de M", e a página rola até o topo da lista
+                end
+            end
         end
     end
 ```
@@ -89,10 +122,11 @@ Na tela (`BuscaPage`):
 |---|---|---|
 | Cartão | título, nome da organização, categoria, público prioritário, modalidade, cidade e UF, local, início, prazo e vagas. Quando a modalidade é `ONLINE`, `local` vem nulo e o cartão mostra "Online" no lugar do endereço. Público e modalidade aparecem com os textos de tela, e as datas, como "31/12/2026" e "05/01/2027 às 14:00" | RF-15 / CA-6, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
 | Selo | "Para mulheres" quando o público é `MULHERES`; é texto, não só cor | RF-17 / CA-1, CA-3 |
-| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
+| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Depois de "Próxima" ou "Anterior", o foco vai para o texto "Página N de M" e a página rola até o topo da lista. `pagina` além da última mostra a última página (segunda requisição, com `totalPaginas` da primeira resposta). Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
 | Endereço da busca | na página 2 da busca por "Recife", o endereço contém a cidade e `pagina=2`; escolher "Recife" estando na página 2 sem filtros volta a "Página 1 de 2"; o mesmo ao mudar categoria, público ou "Limpar filtros"; voltar do detalhe pelo navegador mostra "Recife" no campo, "Página 2 de 2" e os mesmos resultados; o endereço em outra aba mostra a mesma busca | RF-15 / CA-10, RNF-10 / CA-12 |
 | Limpar filtros | o botão só aparece com algum filtro aplicado; acionado, esvazia cidade, categoria e público, tira os filtros e a página do endereço e busca de novo, sem parâmetros | RF-15 / CA-9, CA-10 |
 | Campo de cidade | `autocomplete="off"`, para o preenchimento do navegador não cobrir a lista de sugestões | RNF-10 / CA-9, RF-15 / CA-8 |
+| Aplicar a cidade | digitar "Recife" letra a letra não busca, não muda o endereço e não cria entrada no histórico; "Buscar", `Enter` ou a escolha de uma sugestão aplicam a cidade e buscam. "R" ao aplicar: "A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo." junto ao campo (`erro` do `FormField`), sem chamar a API. "Manaus", sem sugestão, com "Buscar": a busca é feita e mostra a mensagem de lista vazia. Categoria e público continuam aplicados ao escolher | RF-15 / CA-11 |
 | Carregando e erro | "Carregando...", anunciado por leitor de tela, enquanto a API não responde; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de novo" | RNF-10 / CA-8 |
 
 ## 2. Sugestões de cidade

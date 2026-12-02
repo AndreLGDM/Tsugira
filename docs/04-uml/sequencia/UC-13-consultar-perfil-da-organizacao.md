@@ -50,7 +50,7 @@ sequenceDiagram
         else status REJEITADA (RF-11 / CA-9)
             P-->>U: aviso de organização não aprovada, com o motivo logo abaixo e o link "Ajuda"
         end
-        P-->>U: nome, descrição, cidade, UF, link, status e motivo da rejeição; na OportunidadeFormPage, o formulário só com APROVADA
+        P-->>U: nome, descrição, cidade, UF, link, status e motivo da rejeição, e, na OportunidadeFormPage, o formulário só com APROVADA
     end
 ```
 

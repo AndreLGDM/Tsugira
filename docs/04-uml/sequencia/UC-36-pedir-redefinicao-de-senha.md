@@ -127,7 +127,7 @@ aparece nos três casos do 202, e a tela não diz se o e-mail existe.
 |---|---|---|
 | Ao abrir | título "Esqueci minha senha", a frase "Informe o e-mail da sua conta. Vamos enviar um link para você criar uma nova senha.", o campo "E-mail", "Enviar link" e o link "Voltar para entrar", que leva a `/entrar` sem chamar a API | RF-29 / CA-1, CA-9 |
 | E-mail vindo do login | vinda da `LoginPage` pelo link "Esqueci minha senha", a página preenche "E-mail" com `state.email` (o que estava digitado no login), nunca com parâmetro do endereço; sem estado, o campo começa vazio | RF-29 / CA-9, RS-33 |
-| Depois do 202 | o campo e o botão dão lugar a "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar." e do link "Voltar para entrar"; o corpo da resposta não muda | RF-29 / CA-2, CA-3, RS-36 |
+| Depois do 202 | o campo e o botão dão lugar a "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md), RF-32), e do link "Voltar para entrar"; o corpo da resposta não muda | RF-29 / CA-2, CA-3, RF-32, RS-36 |
 
 Conferir no Context7 antes do código (seção 7 de
 [`03-seguranca.md`](../../03-seguranca.md#7-o-que-estes-requisitos-pedem-às-próximas-fases)): a

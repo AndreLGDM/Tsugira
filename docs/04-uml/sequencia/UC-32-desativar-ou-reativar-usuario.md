@@ -34,7 +34,7 @@ sequenceDiagram
         P-->>U: janela "Desativar a conta de 'Maria Souza'? Ela não vai conseguir entrar até ser reativada.", com "Desativar" e "Cancelar"
     end
     alt escolhe "Cancelar" na janela
-        P-->>U: fecha a janela, sem chamar a API; o usuário continua ativo
+        P-->>U: fecha a janela, sem chamar a API, e o usuário continua ativo
     else confirma "Desativar", ou escolheu Reativar (sem janela)
         P->>A: put("/api/usuarios/{id}/situacao", dados)
         A->>SEG: PUT /api/usuarios/{id}/situacao

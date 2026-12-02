@@ -215,7 +215,8 @@ O que acontece na tela quando uma chamada qualquer recebe 401 **com a pessoa log
 venceu (30 minutos, RS-05), a conta foi desativada ou excluída (RS-06) ou a senha foi trocada em
 outro lugar (RS-40). O `apiClient` avisa a função que o `SessaoProvider` registrou com
 `aoReceber401`; o provedor esquece o usuário, liga `sessaoExpirada` e leva ao login, com o
-caminho atual em `state.destino`. A `LoginPage` mostra "Sua sessão expirou. Entre de novo." e,
+caminho atual em `state.destino`. A `LoginPage` mostra "Sua sessão expirou. Entre de novo." (ou,
+com rascunho guardado, a variante do parágrafo seguinte) e,
 depois de a pessoa entrar ([UC-03](UC-03-entrar.md)), volta à tela de origem, com o destino
 conferido por `destinoSeguro` ([RS-43](../../03-seguranca.md#rs-43)). Sem usuário em memória, a
 função não faz nada: o 401 do próprio login, o 401 da recuperação da sessão
@@ -235,7 +236,11 @@ a página de origem chama `retomarRascunho(caminho)` ao montar: se quem entrou �
 recebe os valores uma única vez, preenche o formulário, não envia nada sozinha e mostra
 "Mantivemos o que você tinha preenchido. Confira e envie de novo."; se é **outra** conta, o
 rascunho é descartado e nenhum valor aparece. `sair()` e `esquecer()` também o descartam. Só um
-rascunho existe por vez: guardar outro substitui o anterior.
+rascunho existe por vez: guardar outro substitui o anterior. Com rascunho guardado, a mensagem do
+login é "Sua sessão expirou. Entre de novo para continuar de onde parou."; sem rascunho, "Sua
+sessão expirou. Entre de novo." (RF-06 / CA-7). A `LoginPage` escolhe pelo `temRascunho` do
+`SessaoProvider`, que é estado do React: como o rascunho chega depois da navegação ao login (a
+página só recebe o erro depois do `aoReceber401`), a mensagem se atualiza quando ele chega.
 
 ```mermaid
 sequenceDiagram
@@ -255,10 +260,13 @@ sequenceDiagram
         SP->>SP: há usuário em memória, então guarda o id dele para o rascunho, esquece o usuário e liga sessaoExpirada
         SP->>L: navega para "/entrar", com state.destino igual ao caminho atual, sem passar pela janela "Sair sem salvar?" (RF-06 / CA-8)
         A-->>PG: erro 401
-        opt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
+        alt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
             PG->>SP: guardarRascunho(caminho, valores), sem campo de senha
+            SP->>SP: temRascunho passa a verdadeiro
+            L-->>U: "Sua sessão expirou. Entre de novo para continuar de onde parou." e o menu de visitante
+        else nenhum formulário alterado
+            L-->>U: "Sua sessão expirou. Entre de novo." e o menu de visitante
         end
-        L-->>U: "Sua sessão expirou. Entre de novo." e o menu de visitante
     else visitante abre uma tela protegida (RF-04 / CA-8)
         U->>PR: abre "/minhas-inscricoes" sem sessão
         PR->>L: redireciona para "/entrar", com state.destino igual a "/minhas-inscricoes"
@@ -293,7 +301,7 @@ sequenceDiagram
 
 | Situação | O que a tela faz | Critério |
 |---|---|---|
-| 401 em qualquer chamada, com usuário em memória | o `SessaoProvider` esquece o usuário, o menu volta a ser o de visitante, e a `LoginPage` abre com "Sua sessão expirou. Entre de novo." | RF-06 / CA-7, RF-05 / CA-8 |
+| 401 em qualquer chamada, com usuário em memória | o `SessaoProvider` esquece o usuário, o menu volta a ser o de visitante, e a `LoginPage` abre com "Sua sessão expirou. Entre de novo."; com rascunho guardado (`temRascunho`), "Sua sessão expirou. Entre de novo para continuar de onde parou." | RF-06 / CA-7, CA-8, RF-05 / CA-8 |
 | depois de entrar de novo | a pessoa volta à tela em que estava, com caminho, consulta e fragmento | RF-06 / CA-7, RF-04 / CA-8 |
 | 401 do próprio login | só "E-mail ou senha incorretos. Confira os dados e tente de novo."; sem a mensagem de sessão expirada | RF-06 / CA-7, RF-04 / CA-2 |
 | 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |
@@ -311,9 +319,13 @@ RS-33). A navegação é sempre do roteador, com `navigate`; o valor nunca é at
 `window.location` nem usado como `href` (RS-43). `destinoSeguro` é o único lugar da regra do
 caminho interno, e a `LoginPage` é a única que navega para um destino recebido. Não há endpoint
 novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
-contratos de `aoReceber401`, `sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho` e
-`destinoSeguro` estão em
+contratos de `aoReceber401`, `sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`,
+`temRascunho` e `destinoSeguro` estão em
 [`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem). A janela "Sair sem
 salvar?" usa o bloqueio de navegação do React Router (`useBlocker`) e deixa passar a navegação
-feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro; o nome e a forma do
-bloqueio: conferir no Context7 antes do código. Nenhuma biblioteca nova.
+feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
+funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança
+"must be used within a data router" (conferido no Context7). Por isso o PR 4 migra o `App` de
+`<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`,
+e os testes que montam o roteador passam a usar `createMemoryRouter` + `RouterProvider` (conferir
+no Context7 antes do código). `useSearchParams` funciona nos dois modos. Nenhuma biblioteca nova.

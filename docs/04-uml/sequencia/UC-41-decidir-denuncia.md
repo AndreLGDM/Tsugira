@@ -17,7 +17,7 @@
 Diante de uma denúncia `PENDENTE`, o `ADMIN` escolhe uma de duas decisões, enviadas no corpo
 (`DecisaoDenunciaRequest.situacao`):
 
-- **"Arquivar"** (`ARQUIVADA`): não há problema e a oportunidade continua no ar. Não é destrutivo e
+- **"Arquivar"** (`ARQUIVADA`): não há problema e nada muda na oportunidade. Não é destrutivo e
   não pede confirmação (RF-31 / CA-9).
 - **"Retirar do ar"** (`RETIRADA`): a oportunidade sai do ar. A tela confirma antes, e "Cancelar"
   não chama a API (RF-31 / CA-10, regra 6 do RNF-09). **Não há mecanismo novo**: o
@@ -116,12 +116,13 @@ sequenceDiagram
                         S-->>C: ConflitoException("Esta denúncia já foi analisada.")
                         C-->>A: 409
                         A-->>P: erro 409
-                        P-->>U: "Esta denúncia já foi analisada."
+                        P-->>U: "Esta denúncia já foi analisada. A lista foi atualizada."
+                        P->>A: get("/api/denuncias", parametros)
                     else 1 linha e ARQUIVADA (RF-31 / CA-9, CA-14)
                         S-->>C: concluído
                         C-->>A: 200
                         A-->>P: decisão registrada
-                        P-->>U: "Denúncia arquivada. A oportunidade continua no ar.", ou, na linha com oportunidadeRemovida, "Denúncia arquivada. A oportunidade já tinha saído do ar."
+                        P-->>U: "Denúncia arquivada. Nada mudou na oportunidade.", ou, na linha com oportunidadeRemovida, "Denúncia arquivada. A oportunidade já tinha saído do ar."
                         P->>A: get("/api/denuncias", parametros)
                     else 1 linha e RETIRADA (RF-31 / CA-10, CA-14, efeito do RF-18 / CA-1)
                         S->>SO: remover(oportunidadeId, usuarioId, agora)
@@ -176,8 +177,8 @@ Na tela (`AdminDenunciasPage`):
 |---|---|---|
 | Ações | "Arquivar" e "Retirar do ar" só aparecem nas denúncias `PENDENTE`; denúncia decidida não as mostra. A pendente com `oportunidadeRemovida` verdadeiro mostra só "Arquivar" | RF-31 / CA-11, CA-14 |
 | Confirmação | só "Retirar do ar" abre a janela (`Modal`): "Retirar do ar a oportunidade 'Curso gratuito de informática básica'? Ela vai sair da busca e quem se inscreveu vai ver que ela está indisponível.", com o título vindo de `oportunidadeTitulo`, e os botões "Retirar do ar" e "Cancelar"; "Cancelar" não faz requisição | RF-31 / CA-10, RNF-09 (regra 6) |
-| Depois do 200 | a mensagem de sucesso (com o foco nela, RNF-10 / CA-4): "Denúncia arquivada. A oportunidade continua no ar.", "Denúncia arquivada. A oportunidade já tinha saído do ar." (linha com `oportunidadeRemovida`) ou "Oportunidade retirada do ar.", e a lista pedida de novo, na mesma página | RF-31 / CA-9, CA-10, CA-14 |
-| Depois do 409 | a mensagem do problema ("Esta denúncia já foi analisada." ou "Esta oportunidade já saiu do ar. Arquive a denúncia.") e a lista pedida de novo, que já mostra a situação atual | RF-31 / CA-11, CA-14 |
+| Depois do 200 | a mensagem de sucesso (com o foco nela, RNF-10 / CA-4): "Denúncia arquivada. Nada mudou na oportunidade." (todo arquivamento cuja oportunidade não foi removida, inclusive a de organização `REJEITADA`), "Denúncia arquivada. A oportunidade já tinha saído do ar." (linha com `oportunidadeRemovida`) ou "Oportunidade retirada do ar.", e a lista pedida de novo, na mesma página | RF-31 / CA-9, CA-10, CA-14 |
+| Depois do 409 | a lista é pedida de novo e já mostra a situação atual; a mensagem é "Esta denúncia já foi analisada. A lista foi atualizada." (o corpo da API continua "Esta denúncia já foi analisada.") ou "Esta oportunidade já saiu do ar. Arquive a denúncia." | RF-31 / CA-11, CA-14 |
 
 A corrida entre duas decisões, que antes era aceita como a do
 [ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md), não existe mais: a atualização

@@ -77,7 +77,7 @@ sequenceDiagram
                     S-->>C: concluído
                     C-->>A: 201, sem corpo
                     A-->>P: denúncia registrada
-                    P-->>U: "Denúncia enviada. A equipe do Tsugira vai analisar."
+                    P-->>U: "Denúncia enviada. A equipe do Tsugira vai analisar. Você não recebe aviso do resultado."
                 end
             end
         end

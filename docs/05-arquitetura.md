@@ -244,7 +244,8 @@ fragmento (RS-33, RS-43).
 consulta como `pagina`, contada a partir de 1 (`?pagina=2`), e a busca guarda também os filtros:
 o endereço é a fonte do estado, lido e escrito com `useSearchParams` do React Router (conferir no
 Context7). Mudar um filtro ou "Limpar filtros" volta à página 1; valor inválido na consulta é
-ignorado (página 1, filtro vazio); voltar do navegador e abrir o endereço em outra aba mostram a
+ignorado (página 1, filtro vazio); página além da última mostra a última, com `pagina` trocado no
+endereço sem entrada nova no histórico; voltar do navegador e abrir o endereço em outra aba mostram a
 mesma lista. Vale para `BuscaPage`, `MinhasOportunidadesPage` e `AdminOrganizacoesPage` (a
 página, na fatia 4; o `?status=` da `AdminOrganizacoesPage` já na fatia 2) e, nascendo assim, para
 `MinhasInscricoesPage`, `InscricoesOportunidadePage`, `AdminUsuariosPage` e `AdminDenunciasPage`.
@@ -547,15 +548,16 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada com o rascunho mantido, volta à tela de origem e página "Ajuda" (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; UC-42; seção 3 do trecho comum | nenhum | 21 (RNF-10 / CA-1 a CA-10, RF-01 / CA-10, CA-11 e CA-13, RF-04 / CA-7 e CA-8, RF-06 / CA-7 e CA-8, RF-28 / CA-6, RF-32 / CA-1 a CA-3); os textos revistos de RF-01 / CA-7 e CA-9 e de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 26 | 1, PR 4 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
-| 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 50 | 1, 2, 3 |
+| 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 51 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 44 | 1, 2, 4 |
 | 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 39 | todas |
 | Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08, UC-11 e UC-18 | 36 a 39 | 11 | todas |
 
-Os 237 critérios de aceitação (221 dos RF e 16 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
+Os 238 critérios de aceitação (222 dos RF e 16 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
 no PR da identidade visual, 1 no PR do logo, 1 no PR de senhas, 21 no PR 4 (com RF-06 / CA-8, o
 rascunho mantido, e RF-32 / CA-1 a CA-3, a página "Ajuda"), 26 na fatia 2 (com RF-08 / CA-10 e
-CA-11, as mensagens de lista vazia), 12 na 3, 50 na 4 (com RF-15 / CA-10, a busca no endereço), 44
+CA-11, as mensagens de lista vazia), 12 na 3, 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
+CA-11, a cidade aplicada só por "Buscar", `Enter` ou sugestão), 44
 na 5 (com RF-20 / CA-6, o próximo passo da recusada), 39 na 6 (com RF-29 / CA-9 e CA-10 e RF-30 /
 CA-4) e 11 no item desejável depois dela (com RF-31 / CA-13, a anonimização, e CA-14, a
 oportunidade que a organização tirou do ar), mais RF-10 / CA-5, que é conferência manual na
@@ -676,9 +678,16 @@ módulos que as fatias 2 a 6 usam.
 | RS | RS-43 (destino só do estado da navegação; parâmetro do endereço ignorado); RS-02 (mensagem nova da senha longa, no backend e na tela); RS-03 (mensagem nova do login); RS-07 e RS-33 (destino, e-mail e rascunho só na memória e no estado da navegação); RS-27 (`envPrefix` só `CONTATO_` e o passo do CI do bundle) |
 | Endpoints | nenhum novo; o 401 do login e o 400 da senha longa mudam só o texto |
 | Sequências | a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md), [`UC-03`](04-uml/sequencia/UC-03-entrar.md) e [`UC-04`](04-uml/sequencia/UC-04-sair.md); [`UC-42`](04-uml/sequencia/UC-42-consultar-ajuda.md); [trecho comum, seção 3](04-uml/sequencia/transversal-cadeia-de-seguranca.md) |
-| Telas | `NaoEncontradaPage` (rota `*`); `AjudaPage` (rota `/ajuda`); `Navbar` (menu por perfil e botão "Menu"), `Footer` (link "Ajuda"), `Alert` (foco e leitor de tela), `FormField` (ponto final da dica e atributos dos campos), `Modal` ("Sair sem salvar?", que não bloqueia a ida forçada ao login); `apiClient` (`aoReceber401` e resposta sem corpo), `SessaoProvider` (`sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`), `ProtectedRoute` (`state.destino`), `LoginPage`, `CadastroCidadaoPage`; módulos `destinoSeguro.js`, `formatarData.js` e `textosDeLista.js`; `vite.config.js` (`envDir` e `envPrefix`) e o passo do CI do RS-27 |
+| Telas | `App` (passa a roteador de dados, ver abaixo); `NaoEncontradaPage` (rota `*`); `AjudaPage` (rota `/ajuda`); `Navbar` (menu por perfil e botão "Menu"), `Footer` (link "Ajuda"), `Alert` (foco e leitor de tela), `FormField` (ponto final da dica e atributos dos campos), `Modal` ("Sair sem salvar?", que não bloqueia a ida forçada ao login); `apiClient` (`aoReceber401` e resposta sem corpo), `SessaoProvider` (`sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`, `temRascunho`), `ProtectedRoute` (`state.destino`), `LoginPage`, `CadastroCidadaoPage`; módulos `destinoSeguro.js`, `formatarData.js` e `textosDeLista.js`; `vite.config.js` (`envDir` e `envPrefix`) e o passo do CI do RS-27 |
 | Banco | nada |
 | Depende de | fatia 1 e PR de senhas |
+
+A janela "Sair sem salvar?" usa o `useBlocker` do React Router, que só funciona com roteador de
+dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança "must be used within a
+data router" (conferido no Context7). Por isso este PR migra o `App` de `<BrowserRouter>` para
+`createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`, sem biblioteca nova, e
+os testes que montam o roteador passam a usar `createMemoryRouter` + `RouterProvider` (conferir no
+Context7 antes do código). `useSearchParams` funciona nos dois modos.
 
 O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
 
@@ -723,7 +732,7 @@ RF-09 / CA-1 e CA-6) e o nome novo na oportunidade (parte de CA-5) são comprova
 | | |
 |---|---|
 | Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10 (com as sugestões de cidade), UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
-| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", e CA-10, filtros e página no endereço), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca, "Minhas oportunidades" e a página no endereço da lista de organizações) |
+| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", CA-10, filtros e página no endereço, e CA-11, cidade aplicada só por "Buscar", `Enter` ou sugestão), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca, "Minhas oportunidades" e a página no endereço da lista de organizações) |
 | RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; o RS-09 já tem o par das sugestões de cidade e os testes dele |
 | Endpoints | 13, 21, 22, 23, 24, 25 e 35 |
 | Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md) (diagramas 1 e 2), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md); a chamada do [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md) na `OportunidadeFormPage` |

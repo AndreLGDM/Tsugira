@@ -55,7 +55,7 @@ sequenceDiagram
                 SEG->>C: redefinirSenha(request, httpRequest)
                 alt nova senha fora da política (RS-02, RS-39)
                     C-->>A: 400 com campos.senha, e o link continua valendo
-                else token ausente ou com mais de 43 caracteres (RS-16, RS-37)
+                else token ausente ou com tamanho diferente de 43 caracteres (RS-16, RS-37)
                     C-->>A: 400 com campos.token
                 else DTO válido
                     C->>S: redefinirSenha(request, ip)
@@ -117,7 +117,7 @@ sequenceDiagram
 |---|---|---|
 | 200, sem corpo, com o cookie de sessão apagado | link válido e senha dentro da política: o token é gasto, a senha é gravada em BCrypt, o corte de sessões é gravado e o contador de tentativas de login do e-mail é zerado; **nenhuma sessão é aberta** | RF-29 / CA-4, RS-01, RS-37, RS-39, RS-40 |
 | 400 `campos.senha` | nova senha fora da política, com a mensagem do RS-02; a senha não muda e **o link continua valendo** | RF-29 / CA-6, RS-02, RS-39 |
-| 400 `campos.token` | "Este link não vale mais. Peça um novo.": token desconhecido ou alterado, vencido, já usado, substituído por um pedido mais novo, ou de conta desativada ou excluída depois do pedido. **Mesmo status e mesmo corpo** em todos os casos; a resposta não diz o motivo, e nada muda | RF-29 / CA-5, RS-37, RS-39 |
+| 400 `campos.token` | "Este link não vale mais. Peça um novo.": token desconhecido ou alterado, vencido, já usado, substituído por um pedido mais novo, ou de conta desativada ou excluída depois do pedido; também o token ausente ou com tamanho diferente de 43 caracteres, recusado no DTO, que não conta no RS-38. **Mesmo status e mesmo corpo** em todos os casos; a resposta não diz o motivo, e nada muda | RF-29 / CA-5, RS-16, RS-37, RS-39 |
 | 403 | sem o token CSRF; a senha não muda | RS-08 |
 | 429 | dez tentativas com link que não vale, do mesmo IP, em 15 minutos: "Muitas tentativas. Aguarde 15 minutos e tente de novo.", inclusive com um link válido, que não é gasto | RF-29 / CA-8, RS-38 |
 
@@ -136,8 +136,10 @@ O que o `RedefinicaoSenhaService.redefinirSenha` garante:
 A ordem dos ramos segue a regra geral: o 400 do DTO vem antes do service, como no
 [UC-07](UC-07-trocar-senha.md). Por isso, com o IP no limite, uma senha fora da política ainda
 recebe 400, e não 429: a validação do DTO não olha o token e não revela nada sobre o link. O
-token com tamanho errado é recusado no DTO com o mesmo corpo do link que não vale e não entra no
-contador do RS-38: um token de outro tamanho nunca é válido.
+token tem exatamente 43 caracteres (32 bytes em Base64 para URL sem preenchimento, como no
+[UC-36](UC-36-pedir-redefinicao-de-senha.md)): o DTO recusa qualquer outro tamanho
+(`@Size(min = 43, max = 43)`) com o mesmo corpo do link que não vale, e esse 400 não entra no
+contador do RS-38, porque um token de outro tamanho nunca é válido.
 
 Na tela (`NovaSenhaPage`):
 

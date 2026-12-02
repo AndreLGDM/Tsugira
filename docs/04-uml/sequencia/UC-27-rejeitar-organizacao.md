@@ -37,7 +37,7 @@ sequenceDiagram
         P-->>U: janela "Rejeitar a organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca.", com "Rejeitar" e "Cancelar"
     end
     alt escolhe "Cancelar" na janela
-        P-->>U: fecha a janela, sem chamar a API; a organização continua APROVADA
+        P-->>U: fecha a janela, sem chamar a API, e a organização continua APROVADA
     else confirma "Rejeitar", ou a organização é PENDENTE (sem janela)
         P->>A: post("/api/organizacoes/{id}/rejeicao", dados)
         A->>SEG: POST /api/organizacoes/{id}/rejeicao

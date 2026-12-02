@@ -47,7 +47,7 @@ sequenceDiagram
     SB->>DI: run(args)
     alt DEMO_ATIVA ausente ou diferente de true, que é o padrão (RS-29)
         DI-->>SB: termina sem gravar nada
-    else carga ativada fora do perfil dev com SMTP_HOST preenchido (RS-29, trava da PL-13; fatia 6)
+    else carga ativada fora do perfil dev com SMTP_HOST preenchido (RS-29, trava da PL-13, fatia 6)
         DI-->>SB: falha dizendo que os dados de demonstração não podem ser carregados onde há envio de e-mail, sem mostrar valores, e o backend não inicia
     else carga ativada sem a variável DEMO_SENHA (RS-27, RS-29)
         DI-->>SB: falha dizendo que a senha de demonstração não foi definida, e o backend não inicia

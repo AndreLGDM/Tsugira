@@ -7,12 +7,10 @@
 > e `oportunidade.inicio` (migração V3, fatia 4), a tabela `redefinicao_senha` e a coluna
 > `usuario.senha_alterada_em` (migração V4, fatia 6) e, como **desejável**, a tabela `denuncia`
 > (migração V5, depois da fatia 6), com a situação e o registro da decisão do `ADMIN` (RF-31 /
-> CA-7 a CA-11, decisão do usuário em 2026-12-02). Nenhuma delas existe no banco ainda. No mesmo
-> dia, com a decisão de anonimizar as denúncias de quem exclui a conta (P-16, RF-31 / CA-13,
-> RS-32), `denuncia.usuario_id` passou a aceitar nulo. Nas correções do `/gate`, com o RS-45,
-> `denuncia.decisor_id` passou a ser nulo só enquanto a denúncia está pendente: a remoção e a
-> exclusão de conta pela organização não mudam denúncia. Nenhuma coluna nova: a oportunidade não
-> guarda data de remoção (opção (a) do usuário).
+> CA-7 a CA-11, decisão do usuário em 2026-12-02). Nenhuma delas existe no banco ainda. Em
+> `denuncia`, `usuario_id` aceita nulo (denúncia anonimizada, RF-31 / CA-13) e `decisor_id` é nulo
+> só enquanto a denúncia está pendente (RS-45); a oportunidade não guarda data de remoção (opção
+> (a) do usuário).
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular:
