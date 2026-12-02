@@ -38,7 +38,7 @@ function Icone({ atendido }) {
 const SEM_DADOS = [];
 
 // RF-01 / CA-15, CA-18 e CA-20: lista de regras marcada em tempo real e medidor de força. Só informam: não impedem o envio.
-export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS }) {
+export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS, vazada = false }) {
   const [medidor, setMedidor] = useState(null);
 
   useEffect(() => {
@@ -57,7 +57,8 @@ export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS }) {
   // RF-01 / CA-20: o nome ou o e-mail da própria pessoa na senha tem o motivo próprio, antes do aviso da biblioteca
   const temDadoPessoal = dadosPessoais.some((dado) => dado.length >= 3 && senha.toLowerCase().includes(dado.toLowerCase()));
   const segmentos = nota <= 2 ? 1 : nota - 1;
-  const motivo = nota !== null && nota < 4 && resultado ? motivoDaForca(temDadoPessoal ? { warning: 'userInputs', suggestions: [] } : resultado.feedback, resultado.sequence) : undefined;
+  // com `vazada`, o balão da senha vazada diz o que importa e o motivo do medidor se cala (CA-20)
+  const motivo = !vazada && nota !== null && nota < 4 && resultado ? motivoDaForca(temDadoPessoal ? { warning: 'userInputs', suggestions: [] } : resultado.feedback, resultado.sequence) : undefined;
 
   return (
     <div className={styles.regras}>

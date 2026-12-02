@@ -6,12 +6,14 @@ import styles from './FormField.module.css';
 // RF-01 / CA-16: `aviso` é orientação que não impede o envio. Fica numa região aria-live="polite" que existe sempre (o leitor
 // de tela só anuncia o que muda numa região já presente) e cede o lugar ao erro, para a mensagem não se repetir.
 // Aparece com ícone e cor de alerta; com `sucesso`, de sucesso (RF-01 / CA-12).
-export default function FormField({ id, label, dica, erro, aviso, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
+// RF-01 / CA-19, RS-47: `balao` é o aviso de senha vazada, abaixo de tudo, com seta para o campo; mesma região sempre presente.
+export default function FormField({ id, label, dica, erro, aviso, balao, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
   const idDica = `${id}-dica`;
   const idErro = `${id}-erro`;
   const idAviso = `${id}-aviso`;
+  const idBalao = `${id}-balao`;
   const avisoVisivel = !erro && aviso;
-  const descricao = [dica && idDica, erro && idErro, avisoVisivel && idAviso].filter(Boolean).join(' ') || undefined;
+  const descricao = [dica && idDica, erro && idErro, avisoVisivel && idAviso, balao && idBalao].filter(Boolean).join(' ') || undefined;
   const campo = (
     <Input
       id={id}
@@ -65,6 +67,14 @@ export default function FormField({ id, label, dica, erro, aviso, sucesso = fals
           <>
             <IconeDoAviso sucesso={sucesso} />
             {avisoVisivel}
+          </>
+        )}
+      </p>
+      <p id={idBalao} className={styles.balao} aria-live="polite">
+        {balao && (
+          <>
+            <IconeDoAviso />
+            {balao}
           </>
         )}
       </p>

@@ -124,3 +124,6 @@ export function avisoDaConfirmacao(senha, confirmacao, conferida) {
   if (!confirmacao || (!conferida && confirmacao.length < senha.length)) return undefined;
   return confirmacao === senha ? 'As senhas são iguais.' : MSG_DIFERENTES;
 }
+
+// RF-01 / CA-19, RS-47: o texto do balão de senha vazada, igual nas telas que definem senha.
+export const AVISO_DE_SENHA_VAZADA = 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.';
