@@ -1,5 +1,37 @@
 # 07 — Testes
 
-> **Situação:** esqueleto. Este documento é escrito na Fases 5 a 7 por `docs-release`.
+> **Situação:** em construção na Fase 5; atualizado ao fim de cada fatia. Números finais na Fase 7.
 
-Vai conter: estratégia de testes, como rodar e os números finais de cobertura de backend e frontend.
+## Estratégia
+
+Ciclo TDD estrito (skill `tdd-cycle`): o teste é escrito a partir do diagrama de sequência e do
+critério de aceitação, visto falhar e só então o código é escrito, em commits `test:` e
+`feat:`/`fix:` separados. Cada critério e cada RS-xx aplicável tem teste com o identificador no
+nome. A lista completa por critério está em [`06-rastreabilidade.md`](06-rastreabilidade.md).
+
+| Camada | Ferramenta | Banco |
+|---|---|---|
+| Service | JUnit 5 + Mockito | nenhum: toda regra de negócio é testada aqui |
+| Controller e cadeia de segurança | MockMvc com a aplicação inteira | `ponte_test` (MySQL local; MySQL 8.4 no CI) |
+| Repository | Spring Data JPA | `ponte_test`, só para consultas próprias e restrições |
+| Componente e página React | Vitest + Testing Library, serviços simulados | — |
+
+O Flyway limpa e recria o `ponte_test` antes da suíte e se recusa a limpar outro schema. A chave
+`JWT_SECRET` dos testes é gerada a cada execução.
+
+## Como rodar
+
+| Para | Comando |
+|---|---|
+| Backend: testes | `cd backend; mvn test` |
+| Backend: testes e cobertura (falha abaixo de 80 %) | `cd backend; mvn verify` |
+| Frontend: testes | `cd frontend; npm test` |
+| Frontend: lint e cobertura (falha abaixo de 70 %) | `cd frontend; npm run lint; npm run coverage` |
+
+## Números por fatia
+
+| Fatia | Backend: testes | Linhas em `service` | Linhas em `controller` | Frontend: testes | Linhas no frontend |
+|---|---|---|---|---|---|
+| 1 — Autenticação e cadastro | 139 | 100 % (141/141) | 93,0 % (40/43) | 71 | 99,25 % |
+
+Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
