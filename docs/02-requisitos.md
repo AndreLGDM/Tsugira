@@ -789,13 +789,19 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   letra, então nenhuma busca é feita, o endereço da tela não muda e nenhuma entrada é criada no
   histórico do navegador (só aparecem as sugestões de CA-8). A cidade digitada é aplicada somente
   pelo botão "Buscar", pela tecla `Enter` no campo (com uma sugestão destacada, `Enter` escolhe a
-  sugestão, CA-8) ou ao escolher uma sugestão; só então a busca é feita e o endereço muda (CA-10).
-  Dado "R" no campo, quando a pessoa escolhe "Buscar" ou tecla `Enter`, então a tela mostra junto
-  ao campo "A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo." e a
-  API não é chamada. Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então
-  a busca é feita e o resultado é o de CA-5 ("Nenhuma oportunidade encontrada. Tente mudar os
-  filtros."). A categoria e o público prioritário, que são listas, continuam aplicados assim que um
-  valor é escolhido, sem precisar de "Buscar". (Acrescentado na 2ª rodada do gate, 2026-12-02.)
+  sugestão, CA-8), ao escolher uma sugestão ou ao escolher uma categoria ou um público prioritário
+  (que, por serem listas, são aplicados assim que um valor é escolhido, sem precisar de "Buscar",
+  e levam junto o texto atual do campo de cidade); só então a busca é feita e o endereço muda
+  (CA-10). Ao aplicar, os espaços do começo e do fim do campo são removidos antes de contar as
+  letras. Dado "R" (ou " R ") no campo, quando a pessoa escolhe "Buscar", tecla `Enter` ou escolhe
+  uma categoria ou um público, então a tela mostra junto ao campo "A cidade precisa ter pelo menos
+  2 letras. Digite mais letras ou apague o campo.", a API não é chamada e o endereço não muda;
+  quando ela volta a digitar no campo, a mensagem some. Dada a busca aplicada com "Recife", quando
+  a pessoa apaga o campo de cidade (ou deixa só espaços) e escolhe "Buscar", tecla `Enter` ou
+  escolhe uma categoria ou um público, então a cidade sai do endereço e a busca é feita sem ela.
+  Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então a busca é feita e o
+  resultado é o de CA-5 ("Nenhuma oportunidade encontrada. Tente mudar os filtros.").
+  (Acrescentado na 2ª rodada do gate e revisto na 3ª, 2026-12-02.)
 
 #### RF-16
 
@@ -1309,7 +1315,9 @@ e **retirar a oportunidade do ar** (o mesmo efeito de RF-18: a oportunidade é r
 busca e o detalhe responde 404); a denúncia guarda a decisão (situação `ARQUIVADA` ou `RETIRADA`),
 o `ADMIN` que decidiu e a data da decisão (decisão do usuário em 2026-12-02, CA-7 a CA-12). Se a
 organização remove a oportunidade (RF-14) ou exclui a conta (RF-27), as denúncias pendentes da
-oportunidade continuam `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar." (sem data), e a única decisão
+oportunidade continuam `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar."
+(ou, se a organização excluiu a conta, "A organização excluiu a conta, e a oportunidade saiu do
+ar."), sem data, e a única decisão
 possível passa a ser arquivar (decisão do usuário em 2026-12-02, CA-7 e CA-14). Quem
 denunciou não aparece para a organização nem na lista do `ADMIN`. Quando a pessoa exclui a conta
 (RF-27), as denúncias dela, pendentes ou decididas, ficam anonimizadas: perdem o vínculo com
@@ -1352,7 +1360,8 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   vez disso, a organização exclui a conta (RF-27) em 2026-12-01, a observação é "A organização
   excluiu a conta, e a oportunidade saiu do ar.". A observação não traz data (a oportunidade só
   guarda que foi removida, sem quando; decisão de 2026-12-02) e aparece em toda denúncia cuja
-  oportunidade saiu do ar, inclusive depois que o `ADMIN` decide (CA-14). (Revisto pelo usuário em 2026-12-02:
+  oportunidade saiu do ar, pendente ou arquivada, inclusive depois que o `ADMIN` decide (CA-14),
+  salvo as `RETIRADA`, cuja situação "Oportunidade retirada do ar" já diz isso. (Revisto pelo usuário em 2026-12-02:
   antes, essas denúncias eram arquivadas sem `ADMIN`.)
 - **CA-8:** dado um banco sem denúncias, quando o `ADMIN` abre "Denúncias", então a tela mostra
   "Nenhuma denúncia por enquanto."; com a API ainda sem responder ou com erro, valem
@@ -1744,5 +1753,5 @@ da revisão de usabilidade do mesmo planejamento). Não há pergunta em aberto.
 | P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia). Quando o cidadão exclui a conta, as denúncias dele ficam anonimizadas: sem o vínculo com ele e sem o comentário, mantidos o motivo e a decisão (revisto pelo usuário em 2026-12-02; antes, eram apagadas) | RF-31, RF-27, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
-| P-19 | O que acontece com a denúncia pendente quando a organização remove a oportunidade ou exclui a conta? | Continua `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar." (sem data); como a oportunidade já saiu do ar, a única decisão é arquivar (antes, era arquivada sem `ADMIN`). A remoção pelo `ADMIN` (RF-18) continua marcando as pendentes como `RETIRADA` | RF-31, RF-14, RF-27 | Decidida pelo usuário em 2026-12-02 |
+| P-19 | O que acontece com a denúncia pendente quando a organização remove a oportunidade ou exclui a conta? | Continua `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar." (ou, se a organização excluiu a conta, "A organização excluiu a conta, e a oportunidade saiu do ar."), sem data (RF-31 / CA-7); como a oportunidade já saiu do ar, a única decisão é arquivar (antes, era arquivada sem `ADMIN`). A remoção pelo `ADMIN` (RF-18) continua marcando as pendentes como `RETIRADA` | RF-31, RF-14, RF-27 | Decidida pelo usuário em 2026-12-02 |
 | P-20 | Como a pessoa fala com a equipe quando o site não resolve (conta desativada, e-mail errado, organização rejeitada)? | Página pública "Ajuda", com o e-mail da equipe vindo de `CONTATO_EMAIL`, colocado no frontend pelo Vite no build (sem endpoint), como link `mailto:`; sem formulário e sem envio de e-mail pelo sistema; o atendimento é fora do sistema | RF-32, RF-01, RF-03, RF-11 | Decidida pelo usuário em 2026-12-02 |
