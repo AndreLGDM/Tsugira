@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useSessao } from '../../SessaoProvider';
+import Alert from '../../components/Alert/Alert';
+import Button from '../../components/Button/Button';
+import Card from '../../components/Card/Card';
+import FormField from '../../components/FormField/FormField';
+import styles from './LoginPage.module.css';
+
+export default function LoginPage() {
+  const { entrar } = useSessao();
+  const navigate = useNavigate();
+  const [valores, setValores] = useState({ email: '', senha: '' });
+  const [erros, setErros] = useState({});
+  const [erroGeral, setErroGeral] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  const alterar = (evento) => setValores({ ...valores, [evento.target.name]: evento.target.value });
+
+  async function enviar(evento) {
+    evento.preventDefault();
+    setErroGeral('');
+    // RS-16: o login só confere se os campos foram preenchidos, nunca o formato do e-mail.
+    const invalidos = {};
+    if (!valores.email.trim()) invalidos.email = 'Informe o e-mail.';
+    if (!valores.senha) invalidos.senha = 'Informe a senha.';
+    setErros(invalidos);
+    const primeiro = Object.keys(invalidos)[0];
+    if (primeiro) return evento.currentTarget.elements[primeiro].focus();
+
+    setEnviando(true);
+    try {
+      await entrar(valores);
+      navigate('/');
+    } catch (erro) {
+      setErroGeral(erro.message); // 401 e 429 chegam com o texto da API (RF-04 / CA-2 e CA-6)
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className={styles.pagina}>
+      <h1>Entrar</h1>
+      <Card>
+        <form onSubmit={enviar} noValidate className={styles.formulario}>
+          {erroGeral && <Alert tipo="erro">{erroGeral}</Alert>}
+          <FormField id="email" label="E-mail" type="email" autoComplete="email" value={valores.email} onChange={alterar} erro={erros.email} />
+          <FormField
+            id="senha"
+            label="Senha"
+            type="password"
+            autoComplete="current-password"
+            value={valores.senha}
+            onChange={alterar}
+            erro={erros.senha}
+          />
+          <Button type="submit" disabled={enviando}>
+            Entrar
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}

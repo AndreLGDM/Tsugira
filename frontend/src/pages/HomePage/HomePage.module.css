@@ -1,0 +1,8 @@
+.pagina {
+  max-width: var(--largura-leitura);
+}
+
+.apoio {
+  font-size: var(--fonte-grande);
+  color: var(--cor-texto-suave);
+}

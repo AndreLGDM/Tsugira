@@ -1,0 +1,25 @@
+.pagina {
+  max-width: var(--largura-leitura);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.aviso {
+  padding: var(--espaco-4);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+}
+
+.aviso h2 {
+  margin: 0 0 var(--espaco-2);
+  font-size: var(--fonte-grande);
+}
+
+.aviso p {
+  margin: 0;
+  font-size: var(--fonte-pequena);
+}

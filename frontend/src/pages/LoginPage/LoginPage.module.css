@@ -1,0 +1,9 @@
+.pagina {
+  max-width: var(--largura-leitura);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
