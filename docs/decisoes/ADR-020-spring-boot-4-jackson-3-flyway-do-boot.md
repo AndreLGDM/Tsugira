@@ -11,5 +11,5 @@
 - **Alternativas.** Boot 3: Jackson 2 e mais exemplos publicados, mas não é a linha atual que a
   stack pede. Flyway 13 por cima do Boot: combinação que o Boot não testou.
 - **Consequência.** Os pacotes do Jackson são `tools.jackson.*`, e os starters mudaram de nome
-  (`-webmvc`, `-flyway`, `-webmvc-test`): receita do Boot 3 só entra depois de conferida no
-  Context7. Lista completa das versões em `05-arquitetura.md`.
+  (`-webmvc`, `-flyway`, `-webmvc-test`): receita do Boot 3 só entra depois de conferida na
+  documentação oficial da biblioteca. Lista completa das versões em `05-arquitetura.md`.

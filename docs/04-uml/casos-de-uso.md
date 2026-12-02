@@ -4,7 +4,7 @@
 > ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35 (RF-28). Só muda junto com o
 > código, no mesmo PR. No **PR de planejamento das lacunas** (2026-12-02, só documentos) entraram
 > UC-36 e UC-37 (RF-29), UC-38 (RF-30) e, como **desejáveis**, UC-39 a UC-41 (RF-31). Nas
-> correções do `/gate` do mesmo PR entrou UC-42 (RF-32, página "Ajuda").
+> correções do portão de qualidade do mesmo PR entrou UC-42 (RF-32, página "Ajuda").
 
 São 42 casos de uso, numerados de UC-01 a UC-42; UC-39 a UC-41 são do RF-31, de prioridade
 **desejável**, e só são construídos depois da fatia 6, se houver tempo. Cada um tem

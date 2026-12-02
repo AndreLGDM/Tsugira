@@ -4,8 +4,8 @@
 - **Contexto.** O RS-16 pede que variação com acento não encontre conta. A primeira versão da Fase 4
   usava `utf8mb4_0900_as_ci`, que diferencia acentos, mas ignora largura e formas de compatibilidade
   do Unicode: um login com `ｍaria@exemplo.com` acharia `maria@exemplo.com`. Como o limite do RS-04 é
-  contado pelo texto do e-mail, cada variante abriria um contador novo contra a mesma conta. O
-  `security-reviewer` reprovou a fase por isso.
+  contado pelo texto do e-mail, cada variante abriria um contador novo contra a mesma conta. A
+  revisão de segurança reprovou a fase por isso.
 - **Decisão.** `usuario.email` usa `utf8mb4_bin` (compara byte a byte), com a restrição
   `chk_usuario_email_minusculo CHECK (email = LOWER(email))`. O código normaliza para minúsculas com
   `Locale.ROOT` antes de gravar e de buscar; a restrição recusa no banco o que escapar disso.

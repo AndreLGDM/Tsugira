@@ -31,7 +31,7 @@ PL-10 foram decididos pelo usuário no mesmo dia ([seção 8](#planejamento-das-
 sem limite de denúncias por conta, e a decisão da denúncia só é gravada se ela ainda estiver
 `PENDENTE` (RS-44).
 
-**Correções do `/gate` (2026-12-02).** Decidido pelo usuário (PL-11 e PL-12, na
+**Correções do portão de qualidade (2026-12-02).** Decidido pelo usuário (PL-11 e PL-12, na
 [seção 8](#planejamento-das-lacunas-2026-12-02)): as denúncias pendentes de oportunidade removida
 pela organização, ou de organização que excluiu a conta, continuam `PENDENTE` até o `ADMIN`
 decidir, e entrou o RS-45; a página "Ajuda" mostra o e-mail `CONTATO_EMAIL`, que chega ao
@@ -61,7 +61,7 @@ pública do RS-09 continua com 12 pares.
   schema `tsugira_test` (decisão do usuário na Fase 4). *Repository*: MySQL real, schema `tsugira_test`. *Inicialização*: teste que sobe o contexto
   do Spring. *Componente*, *Página* e *Cliente HTTP*: Vitest + React Testing Library. *Lint*:
   `npm run lint`. *CI*: job `seguranca` de `.github/workflows/ci.yml`. *Revisão*: conferência do
-  `security-reviewer` no `/gate`, usada só onde não cabe teste.
+  revisão de segurança no portão de qualidade, usada só onde não cabe teste.
 - **Nomes de classe, rota e campo** não são definidos aqui: vêm da Fase 3 e da Fase 4.
 
 ## Resumo das decisões desta fase
@@ -416,7 +416,7 @@ listar e decidir) é pública.
 | [RS-45](#rs-45) | Denúncia pendente só sai da fila pela decisão do `ADMIN` | Verificação | F4, F8, F12 |
 
 São 45 requisitos, todos em vigor. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02);
-o RS-44, com os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do `/gate`, no mesmo
+o RS-44, com os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do portão de qualidade, no mesmo
 dia. RS-44 e RS-45 só se aplicam se o RF-31 (desejável) for construído.
 
 ### Autenticação e sessão
@@ -1228,7 +1228,7 @@ dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-um
   não é segredo e deve ser uma caixa da equipe, não o e-mail pessoal de alguém. Por ser valor do
   build, não dado de usuário, o link `mailto:` dele não passa pela regra de links do RS-21; aparece
   sem HTML (RS-20). Nenhum `define` do `vite.config.js` leva valor do ambiente ao código. Conferir
-  no Context7 antes do código: `envDir`, `envPrefix` e quais variáveis do processo o Vite também
+  na documentação oficial da biblioteca antes do código: `envDir`, `envPrefix` e quais variáveis do processo o Vite também
   expõe.
 - O CI varre o histórico inteiro em busca de segredos (gitleaks, já ativo).
 
@@ -1520,7 +1520,7 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
   pedidos em massa vindos de muitos IPs, cada um abaixo do limite do RS-38, não fazem a memória
   crescer sem fim nem chegam todos ao provedor de e-mail (F11, RR-3). O descarte usa o que a
   plataforma oferece (a política de descarte do executor), sem fila própria. Os números são
-  2 threads e fila de 100 (PL-13), fixados em `05-arquitetura.md`. Conferir no Context7 antes do
+  2 threads e fila de 100 (PL-13), fixados em `05-arquitetura.md`. Conferir na documentação oficial da biblioteca antes do
   código: as propriedades `spring.task.execution.pool.*` e como definir a política de rejeição.
 - **O pedido não muda a conta.** A senha atual continua valendo até a redefinição ser concluída:
   quem dispara pedidos para o e-mail de outra pessoa não tira o acesso dela.
@@ -2023,7 +2023,7 @@ de testes dessa linha é preenchida na Fase 5 com os testes que levam o identifi
 Um RS sem teste nessa coluna está **não atendido**, salvo os que a tabela abaixo marca como
 verificados só por CI ou revisão.
 
-Cobertura dos temas mínimos da especificação (seção 11 de `PROMPT_CLAUDE_CODE.md`):
+Cobertura dos temas mínimos de segurança exigidos pela especificação do projeto:
 
 | Tema | Requisitos |
 |---|---|
@@ -2297,20 +2297,20 @@ dependência `spring-boot-starter-mail`, as variáveis de SMTP e as migrações 
 diagramas, em `05-arquitetura.md` e em `06-rastreabilidade.md`, e o `01-visao.md` já traz a
 recuperação de senha no escopo. Fica para a construção:
 
-- Conferir no Context7 antes de usar: a execução assíncrona do Spring e a fila do executor
+- Conferir na documentação oficial da biblioteca antes de usar: a execução assíncrona do Spring e a fila do executor
   (RS-36), as propriedades de TLS do envio de e-mail (RS-42) e a navegação do React Router que
   troca a entrada do histórico (RS-41).
 - Validar à mão na fatia 6: o link aberto a partir de um cliente de e-mail de verdade (alguns
   reescrevem os links, e o fragmento precisa chegar inteiro); o perfil `dev` escrevendo o link no
   console.
 
-**Correções do `/gate` (2026-12-02): o que esta revisão pede a outros documentos.**
+**Correções do portão de qualidade (2026-12-02): o que esta revisão pede a outros documentos.**
 
-- `02-requisitos.md` (editado em paralelo pelo `product-analyst`): RF-31 / CA-7 passa a dizer que
+- `02-requisitos.md` (editado em paralelo pela análise de requisitos): RF-31 / CA-7 passa a dizer que
   a denúncia pendente de oportunidade removida pela organização, ou de organização que excluiu a
   conta, continua `PENDENTE`, entre as pendentes, com a observação, e o CA-14 diz que o `ADMIN`
-  só a arquiva (RS-45); a página "Ajuda" com `CONTATO_EMAIL` é o RF-32 (RS-27). Já feito pelo
-  `product-analyst`.
+  só a arquiva (RS-45); a página "Ajuda" com `CONTATO_EMAIL` é o RF-32 (RS-27). Já feito pela
+  análise de requisitos.
 - Diagramas: UC-08 deixa de arquivar as pendentes da organização
   (`arquivarPendentesDaOrganizacao` sai do UC-08, do `DenunciaRepository` e de `classes.md`);
   UC-18 só fecha as pendentes quando quem remove é o `ADMIN`; `er.md` (exclusão de `ORGANIZACAO` e
@@ -2321,11 +2321,11 @@ recuperação de senha no escopo. Fica para a construção:
   "depois de a resposta ser liberada" por "fora da requisição" e mostra a fila de capacidade fixa
   (RS-36).
 - `05-arquitetura.md`: `CONTATO_EMAIL` na lista de variáveis, com `envDir` e `envPrefix` do
-  `vite.config.js` (conferir no Context7 antes do código), e o passo do CI que confere o bundle
-  (RS-27); o executor com 2 threads, fila de 100 e política de descarte (RS-36), fixado pelo
-  `uml-architect`; a trava da PL-13 (RS-29).
+  `vite.config.js` (conferir na documentação oficial da biblioteca antes do código), e o passo do CI que confere o bundle
+  (RS-27); o executor com 2 threads, fila de 100 e política de descarte (RS-36), fixado pela
+  modelagem UML; a trava da PL-13 (RS-29).
 - `06-rastreabilidade.md`: a linha do RS-45.
-- A skill `security-baseline` (hoje RS-01 a RS-35, com a mensagem antiga do login e a regra
+- A lista resumida de regras de segurança usada na implementação (hoje RS-01 a RS-35, com a mensagem antiga do login e a regra
   antiga do `VITE_`) é alinhada depois de os RS-36 a RS-45 serem aprovados.
 
 ## 8. Perguntas decididas pelo usuário
@@ -2335,7 +2335,7 @@ já está escrito conforme as respostas. O registro fica para mostrar o que foi 
 foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento das lacunas, foram
 decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02), com
 PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
-correções do `/gate`. Nada fica em aberto.
+correções do portão de qualidade. Nada fica em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -2367,7 +2367,7 @@ Este documento não edita aquele. Cinco pontos precisavam ficar iguais nos dois 
 4. RF-04 e a lista de códigos HTTP: o bloqueio por tentativas, com 429 (RS-04).
 5. RF-06, RF-23 e RF-24: listar inscrições e alterar status exigem organização `APROVADA` (RS-13).
 
-**Decidida pelo usuário em 2026-12-01:** os cinco ajustes foram aceitos, e o `product-analyst` os
+**Decidida pelo usuário em 2026-12-01:** os cinco ajustes foram aceitos, e a análise de requisitos os
 aplica em `02-requisitos.md`. RS-02, RS-04, RS-13, RS-16, RS-21 e RS-31 valem como estão escritos
 aqui.
 
@@ -2393,7 +2393,7 @@ e o RR-10 deixou de ter parte condicionada.
 
 ### Respostas da Fase 3 (Q-1 a Q-9)
 
-Perguntas que saíram dos diagramas e da revisão do `security-reviewer` na Fase 3. Todas foram
+Perguntas que saíram dos diagramas e da revisão de segurança na Fase 3. Todas foram
 respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
 
 | # | Pergunta | Resposta do usuário | Onde ficou |
@@ -2406,7 +2406,7 @@ respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
 | Q-6 | O aviso "A organização verá seu nome, seu e-mail e esta mensagem." (PA-4, item b) vira critério de aceitação de RF-19? | Sim | RF-19, novo CA do aviso; RS-31 |
 | Q-7 | Quatro respostas 404 sem critério escrito, definidas por analogia: UC-19 e UC-20 (oportunidade removida), UC-23 (inscrição inexistente) e UC-32 (usuário inexistente) | Aceitas | Diagramas de sequência. Nenhum RS muda: a diferença entre 403 e 404 já é o RR-12 |
 | Q-8 | RF-18 / CA-2: no detalhe, "Remover oportunidade" aparece só para o `ADMIN`; a organização dona remove em "Minhas oportunidades" | Confirmado | Só a tela muda. Na API, RS-10 e RS-11 continuam valendo para os dois perfis |
-| Q-9 | Cabeçalho `Location` só em `POST /api/oportunidades`, porque os outros recursos não têm leitura por identificador | Confirmado | Skill `api-conventions`. Nenhum RS muda |
+| Q-9 | Cabeçalho `Location` só em `POST /api/oportunidades`, porque os outros recursos não têm leitura por identificador | Confirmado | Convenções da API em `05-arquitetura.md`. Nenhum RS muda |
 
 ### Planejamento das lacunas (2026-12-02)
 
@@ -2451,7 +2451,7 @@ RS-44). Pontos que o RF-31 não dizia, **decididos pelo usuário em 2026-12-02**
 | PL-9 | Limite de quantidade de denúncias por conta | Contador em memória por conta (como os do RS-38), com 429 | Sem limite: denunciar não tem efeito sem o `ADMIN`, e cada conta denuncia cada oportunidade uma vez | RS-44; RR-18 |
 | PL-10 | Duas decisões simultâneas na mesma denúncia | Aceitar a corrida, como o UC-41 desenhava | A decisão só é gravada se a denúncia ainda estiver `PENDENTE`, por atualização condicional atômica (`DenunciaRepository.decidirSePendente`, conferindo as linhas afetadas); a outra recebe 409 "Esta denúncia já foi analisada.". Muda o UC-41 e o `DenunciaRepository` | RS-44; F12; RR-18 deixa de ter a parte (b) |
 
-**Correções do `/gate` (2026-12-02).** PL-11 e PL-12 foram decididas pelo usuário no `/gate`; a
+**Correções do portão de qualidade (2026-12-02).** PL-11 e PL-12 foram decididas pelo usuário no portão de qualidade; a
 PL-13 foi decidida pela coordenação como decisão técnica, reportada ao usuário. As três estão
 decididas.
 

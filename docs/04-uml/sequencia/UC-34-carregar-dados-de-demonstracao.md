@@ -23,7 +23,7 @@ Logo depois da ativação, e antes da senha, vem a **trava da PL-13** (RS-29, fa
 perfil `dev`, a carga ligada com `SMTP_HOST` preenchido impede o backend de iniciar, porque os
 dados de demonstração têm e-mails fictícios e não convivem com envio de e-mail de verdade. A
 conferência lê só o perfil ativo e a variável, sem método público novo; o
-`DemoInicializador` passa a receber o `Environment` do Spring (conferir no Context7 como ler o
+`DemoInicializador` passa a receber o `Environment` do Spring (conferir na documentação oficial da biblioteca como ler o
 perfil ativo).
 
 A senha é a primeira coisa conferida depois da trava, antes de qualquer leitura do banco: a
@@ -110,7 +110,7 @@ Nas chamadas `aprovar` e `rejeitar`, `usuarioId` é o id do `ADMIN` lido por `fi
 caminho completo de cada service é o do caso de uso correspondente (UC-01, UC-02, UC-26, UC-27,
 UC-15 e UC-21).
 
-O **conteúdo** dos dados (nomes fictícios, cidades, textos) é definido na Fase 4 pelo
-`db-engineer` e conferido na Fase 7: nenhum dado é de pessoa real, e nenhuma categoria,
+O **conteúdo** dos dados (nomes fictícios, cidades, textos) é definido na Fase 4 na
+etapa de banco de dados e conferido na Fase 7: nenhum dado é de pessoa real, e nenhuma categoria,
 organização ou oportunidade trata de saúde, esporte ou religião nem se dirige a menores de 18
 anos (RF-10 / CA-5). As seis categorias iniciais não são criadas aqui: vêm de migração (UC-09).

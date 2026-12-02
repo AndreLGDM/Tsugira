@@ -1553,8 +1553,7 @@ são escritos na Fase 2 em `03-seguranca.md` e passam a valer como critérios de
   botão, tabela e janela de confirmação são componentes reutilizados em mais de uma página;
   nenhuma página concentra tudo em um único componente.
 
-As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) e estão fixadas em
-`05-arquitetura.md` (Fase 4).
+As escolhas e versões estão na seção de versões fixadas de [`05-arquitetura.md`](05-arquitetura.md#versões-fixadas) (Fase 4).
 
 ### RNF-07
 
@@ -1562,7 +1561,7 @@ As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) 
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
 na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e a parte de larguras de RNF-10 /
 CA-1, que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
-de cobertura definidos na tabela de stack do [`CLAUDE.md`](../CLAUDE.md).
+de cobertura definidos em [`07-testes.md`](07-testes.md).
 
 ### RNF-08
 

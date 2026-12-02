@@ -2,7 +2,7 @@
 
 > **Situação:** iniciada na Fase 3 e completada na Fase 4 (2026-12-01), com a fatia e os testes
 > planejados de cada linha; aguarda a aprovação do usuário. Na Fase 5, cada fatia confere esta
-> matriz no `/gate`: o arquivo de teste citado precisa existir e conter o identificador. Em
+> matriz no portão de qualidade: o arquivo de teste citado precisa existir e conter o identificador. Em
 > 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram o RF-28 e o
 > UC-35. No PR da identidade visual, no mesmo dia, o RF-28 foi revisto e entrou o RNF-09. No PR
 > do logo, ainda no mesmo dia, o RF-28 / CA-1 passou a pedir a rachadura entre "TSUGI" e "RA" e
@@ -13,11 +13,11 @@
 > No mesmo PR entraram RF-08 / CA-10 e CA-11 (lista de organizações vazia), RF-31 / CA-13
 > (anonimização das denúncias na exclusão da conta, P-16) e o RS-44 (decisão única da denúncia,
 > PL-10), e o RS-09 passou a ter o par das sugestões de cidade: eram 227 critérios e 44 RS. Nas
-> **correções do `/gate`** do mesmo PR entraram o RF-32 (página "Ajuda", UC-42), o RS-45
+> **correções do portão de qualidade** do mesmo PR entraram o RF-32 (página "Ajuda", UC-42), o RS-45
 > (denúncia pendente só sai pela decisão do `ADMIN`) e 10 critérios (RF-06 / CA-8, RF-15 / CA-10,
 > RF-20 / CA-6, RF-29 / CA-9 e CA-10, RF-30 / CA-4, RF-31 / CA-14 e RF-32 / CA-1 a CA-3); na 2ª
 > rodada do gate entrou o RF-15 / CA-11: são **238 critérios, 45 RS e 42 casos de uso**; o resumo
-> está em [Correções do `/gate`](#correções-do-gate).
+> está em [Correções do portão de qualidade](#correções-do-portão-de-qualidade).
 
 Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
 que é construído e aos testes que o comprovam. Tem uma linha por requisito funcional, uma por
@@ -42,7 +42,7 @@ em [`04-uml/casos-de-uso.md`](04-uml/casos-de-uso.md); as classes e as rotas, em
   planejamento das lacunas e antes da fatia 2, nessa ordem. "Depois da 6" é o RF-31, de
   prioridade desejável: só é construído se houver tempo.
 - A coluna **Testes** traz os testes **planejados**: o nome da classe ou do arquivo de teste. O
-  identificador do requisito vai no nome do teste, como manda a skill `tdd-cycle`: no backend, no
+  identificador do requisito vai no nome do teste, como manda o ciclo TDD estrito: no backend, no
   `@DisplayName` (`"RF-19 / CA-2: responde 409 quando a pessoa já está inscrita"`); no frontend,
   no `it(...)`. Um teste que comprova um critério e um RS leva os dois identificadores. Para os
   RS, o texto do nome é o da seção "Verificação" de cada requisito em `03-seguranca.md`.
@@ -63,7 +63,7 @@ Onde fica cada teste e o que ele exercita:
 | Página | `<Pagina>.test.jsx`, na pasta da página; `App.test.jsx` e `SessaoProvider.test.jsx`, em `frontend/src/` | uma tela, com os serviços simulados: carregando, vazio, erro, sucesso e rota protegida |
 | Lint | `npm run lint` | regras do ESLint que o RS-07, o RS-20 e o RS-33 pedem |
 | CI | job `seguranca` de `.github/workflows/ci.yml` | segredos e dependências |
-| Revisão | `security-reviewer` no `/gate` | só onde não cabe teste |
+| Revisão | revisão de segurança no portão de qualidade | só onde não cabe teste |
 
 Os testes de controller exercitam a aplicação inteira, e não o controller isolado, porque os
 critérios de aceitação e os testes que `03-seguranca.md` atribui a essa camada atravessam mais
@@ -123,9 +123,9 @@ requisitos funcionais (153 essenciais, 56 importantes e 13 desejáveis) e os 16 
 RNF-09 e 12 do RNF-10). Eram 168 até o planejamento das lacunas, que acrescentou 59 e mudou o
 texto de 9 (RF-01 / CA-6, CA-7 e CA-9, RF-04 / CA-2 e CA-5, RF-11 / CA-1, RF-15 / CA-6, RF-16 /
 CA-1 e RNF-09 / CA-1); dos 59, os 3 últimos são RF-08 / CA-10 e CA-11 e RF-31 / CA-13. As
-correções do `/gate` acrescentaram 10 (RF-06 / CA-8, RF-15 / CA-10, RF-20 / CA-6, RF-29 / CA-9
+correções do portão de qualidade acrescentaram 10 (RF-06 / CA-8, RF-15 / CA-10, RF-20 / CA-6, RF-29 / CA-9
 e CA-10, RF-30 / CA-4, RF-31 / CA-14, RF-32 / CA-1 a CA-3) e mudaram o texto de outros, listados
-em [Correções do `/gate`](#correções-do-gate); a 2ª rodada do gate acrescentou 1 (RF-15 / CA-11). As linhas de RF-31 / CA-4 a CA-6, marcados
+em [Correções do portão de qualidade](#correções-do-portão-de-qualidade); a 2ª rodada do gate acrescentou 1 (RF-15 / CA-11). As linhas de RF-31 / CA-4 a CA-6, marcados
 "substituído" nos requisitos, ficam como registro, sem teste e fora da contagem. O teste leva
 o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
 tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
@@ -410,7 +410,7 @@ comprovado em `Navbar.test.jsx`.
 ### Ajuda
 
 O RF-32 é do PR 4 e não tem endpoint: a `AjudaPage` lê `CONTATO_EMAIL` no build
-(`import.meta.env`, conferir no Context7).
+(`import.meta.env`, conferir na documentação oficial da biblioteca).
 
 | Critério | O que comprova | Fatia | Backend | Frontend |
 |---|---|---|---|---|
@@ -468,7 +468,7 @@ entraram no planejamento das lacunas; as linhas de RS-01, RS-02, RS-04, RS-06, R
 RS-17, RS-26, RS-31, RS-32 e RS-33 ganharam o que a redefinição de senha, o corte de sessões e os
 endpoints novos acrescentam. Com os diagramas das lacunas entrou o RS-44 (denúncia, desejável), e
 mudaram as linhas de RS-09 (o par das sugestões de cidade já está no requisito), RS-22, RS-32
-(anonimização das denúncias) e RS-33. Nas correções do `/gate` entrou o RS-45 (denúncia pendente
+(anonimização das denúncias) e RS-33. Nas correções do portão de qualidade entrou o RS-45 (denúncia pendente
 só sai pela decisão do `ADMIN`) e mudaram as linhas de RS-07 (o rascunho só em memória), RS-10 e
 RS-11 (a consulta "já denunciou"), RS-27 (o passo do CI sobre o bundle), RS-29 (a trava da
 PL-13), RS-30 (o aviso da denúncia e o ponto único de envio de e-mail), RS-36 (o executor de fila
@@ -503,7 +503,7 @@ assinaturas).
 | RS-24 Mesmo host; CORS com uma origem | todos | trecho comum | todos | 1 | `SecurityConfigTest`; `apiClient.test.js`. Revisão: proxy do Vite e nenhum endereço absoluto da API |
 | RS-25 Cabeçalhos de segurança padrão | todos | trecho comum | todos | 1 | `SecurityConfigTest`. Revisão: nenhum cabeçalho desabilitado |
 | RS-26 Paginação com tamanho máximo e `sort` do cliente ignorado | UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 | os mesmos; regra de paginação de `classes.md` | `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/inscricoes/minhas`, `GET /api/organizacoes`, `GET /api/usuarios` | 2, 4, 5, 6 | um conjunto por listagem: `OrganizacaoControllerTest` (organizações, na 2; minhas oportunidades, na 4), `OportunidadeControllerTest` (4), `InscricaoControllerTest` (5), `UsuarioControllerTest` (6). As sugestões de cidade (UC-10) têm limite fixo de 10, sem `page`, `size` nem `sort`: `OportunidadeControllerTest`. Se o RF-31 for construído, `GET /api/denuncias` (UC-40) entra com o mesmo conjunto, em `DenunciaControllerTest` |
-| RS-27 Segredos só por variável de ambiente | UC-33, UC-34; UC-42 (só `CONTATO_EMAIL` chega ao frontend) | UC-33, UC-34, UC-42 | nenhum (inicialização, build do frontend e CI) | 1; a demonstração, na 6; o prefixo do Vite e o passo do CI, no PR 4 | `SecurityConfigInicializacaoTest`, inclusive a borda "RS-27: o backend inicia com chave de exatamente 32 bytes" (fatia 1, além do planejado); `DemoInicializadorTest`; CI (gitleaks); CI, no PR 4: "RS-27: o bundle de produção não contém segredo do `.env`" (`.env` descartável com valores-sentinela, `npm run build` e busca em `frontend/dist`: nenhum segredo, e o valor de `CONTATO_EMAIL` presente). Revisão: nenhuma propriedade de segredo com valor padrão; `.env.example` com `CONTATO_EMAIL` marcada como pública; `vite.config.js` com `envPrefix` só `CONTATO_` e sem `define` com valor do ambiente (conferir no Context7) |
+| RS-27 Segredos só por variável de ambiente | UC-33, UC-34; UC-42 (só `CONTATO_EMAIL` chega ao frontend) | UC-33, UC-34, UC-42 | nenhum (inicialização, build do frontend e CI) | 1; a demonstração, na 6; o prefixo do Vite e o passo do CI, no PR 4 | `SecurityConfigInicializacaoTest`, inclusive a borda "RS-27: o backend inicia com chave de exatamente 32 bytes" (fatia 1, além do planejado); `DemoInicializadorTest`; CI (gitleaks); CI, no PR 4: "RS-27: o bundle de produção não contém segredo do `.env`" (`.env` descartável com valores-sentinela, `npm run build` e busca em `frontend/dist`: nenhum segredo, e o valor de `CONTATO_EMAIL` presente). Revisão: nenhuma propriedade de segredo com valor padrão; `.env.example` com `CONTATO_EMAIL` marcada como pública; `vite.config.js` com `envPrefix` só `CONTATO_` e sem `define` com valor do ambiente (conferir na documentação oficial da biblioteca) |
 | RS-28 Dependências vigiadas no CI | — | — | nenhum (CI) | 1 em diante | **sem teste de código**: o requisito é sobre o processo de build, e quem o comprova é o próprio CI (`npm audit`, OSV-Scanner, Dependabot) e a revisão |
 | RS-29 `ADMIN` e demonstração sem senha no repositório | UC-33, UC-34 | UC-33, UC-34 (com o ramo da trava da PL-13) | nenhum (inicialização) | 1; a demonstração e a trava, na 6 | `AdminInicializadorTest`, `DemoInicializadorTest`, inclusive, na 6, "RS-29: com DEMO_ATIVA=true e SMTP configurado, fora do perfil dev, o backend não inicia" e "RS-29: com DEMO_ATIVA=true e sem SMTP, o backend inicia"; CI (gitleaks). Revisão: busca por hash BCrypt fora dos testes; `.env.example` e instruções dizem que, com SMTP, `ADMIN_EMAIL` é caixa real e a demonstração fica desligada |
 | RS-30 Coleta mínima de dados pessoais | UC-01, UC-02, UC-21; UC-36 (o único envio de e-mail); UC-39 (desejável: o comentário da denúncia) | os mesmos; `er.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/inscricoes`, `POST /api/auth/senha/pedido`; com o RF-31, `POST /api/denuncias` | 1, 2; o envio de e-mail, na 6; a denúncia, depois da 6 | `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx` ("RS-30: o cadastro só pede nome, e-mail, senha, data de nascimento e o aceite"); com o RF-31, `OportunidadeDetalhePage.test.jsx`: "RS-30: o formulário de denúncia mostra o aviso sobre dados sensíveis junto do comentário" (RF-31 / CA-1). Revisão: ER, migrações e DTOs sem os campos proibidos; na 6, a interface de envio de e-mail (`EmailSender`) é chamada em um único ponto, o da redefinição de senha |
@@ -512,7 +512,7 @@ assinaturas).
 | RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21, UC-33; UC-39 (desejável: o comentário da denúncia) | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | 1; a inscrição, na 5; a denúncia, depois da 6 | com o log capturado: `UsuarioControllerTest` (cadastro aceito e recusado), `AuthControllerTest` (login certo e errado), `InscricaoControllerTest` (inscrição com mensagem), e, com o RF-31, `DenunciaControllerTest` (denúncia com comentário); `AdminInicializadorTest`: "RS-33: a criação do ADMIN não escreve o e-mail nem a senha no log" (fatia 1, além do planejado); lint (`no-console`). Revisão: lista de endpoints sem dado pessoal em URL. Na 6, o token e o e-mail da redefinição só viajam no corpo e nunca vão para o log: testes do RS-41 e do RS-42. O destino de volta do login e o e-mail a preencher viajam no estado da navegação, nunca no endereço (UC-01, UC-03) |
 | RS-34 Idade mínima validada no backend | UC-01, UC-02, UC-06 | UC-01, UC-02, UC-06; diagrama 1 de `atividades.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu` | 1, 2; a data que não muda, na 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OrganizacaoControllerTest`; `CadastroCidadaoPage.test.jsx` (29 de fevereiro igual ao backend) |
 | RS-35 Nome da organização não muda depois da aprovação | UC-13, UC-14 | UC-13, UC-14; diagrama 2 de `atividades.md` | `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `MinhaOrganizacaoPage.test.jsx` |
-| RS-36 Pedido de redefinição de senha com resposta única | UC-36 | UC-36; diagrama 6 de `atividades.md` | `POST /api/auth/senha/pedido` | 6 | Controller, `AuthControllerTest`: "RS-36: o pedido responde igual para e-mail com conta, sem conta e de conta desativada", "RS-36: só conta ativa recebe o link", "RS-36: o pedido responde antes de o envio terminar e igual quando o envio falha", "RS-36: com a fila cheia, o pedido responde 202 com o mesmo corpo" (executor de teste de 1 thread e fila de 1), "RS-36: o pedido não muda a senha", "RS-36: a resposta do pedido não traz o link nem o token". Inicialização, `EmailSenderInicializacaoTest`: "RS-36: o executor do trabalho assíncrono tem fila de capacidade fixa e descarta o excedente" (2 threads, fila de 100, `spring.task.execution.pool.*`, conferir no Context7). Service, `RedefinicaoSenhaServiceTest`: "RS-36: o pedido só confere os limites e agenda", "RS-36: e-mail acima de 254 caracteres não agenda envio"; `LinkRedefinicaoServiceTest`: "RS-36: maiúsculas e espaços no e-mail encontram a mesma conta" |
+| RS-36 Pedido de redefinição de senha com resposta única | UC-36 | UC-36; diagrama 6 de `atividades.md` | `POST /api/auth/senha/pedido` | 6 | Controller, `AuthControllerTest`: "RS-36: o pedido responde igual para e-mail com conta, sem conta e de conta desativada", "RS-36: só conta ativa recebe o link", "RS-36: o pedido responde antes de o envio terminar e igual quando o envio falha", "RS-36: com a fila cheia, o pedido responde 202 com o mesmo corpo" (executor de teste de 1 thread e fila de 1), "RS-36: o pedido não muda a senha", "RS-36: a resposta do pedido não traz o link nem o token". Inicialização, `EmailSenderInicializacaoTest`: "RS-36: o executor do trabalho assíncrono tem fila de capacidade fixa e descarta o excedente" (2 threads, fila de 100, `spring.task.execution.pool.*`, conferir na documentação oficial da biblioteca). Service, `RedefinicaoSenhaServiceTest`: "RS-36: o pedido só confere os limites e agenda", "RS-36: e-mail acima de 254 caracteres não agenda envio"; `LinkRedefinicaoServiceTest`: "RS-36: maiúsculas e espaços no e-mail encontram a mesma conta" |
 | RS-37 Token de redefinição aleatório, guardado só como hash, de uso único e válido por 30 minutos | UC-36, UC-37, UC-08 | UC-36, UC-37, UC-08; `er.md` (`redefinicao_senha`) | `POST /api/auth/senha/pedido`, `POST /api/auth/senha/redefinicao`, `POST /api/usuarios/eu/exclusao` | 6 | Service, `LinkRedefinicaoServiceTest`: "RS-37: o token tem 32 bytes aleatórios e só o hash SHA-256 é gravado", "RS-37: o registro vence 30 minutos depois do pedido", "RS-37: um novo pedido substitui o registro anterior da conta". Repository, `RedefinicaoSenhaRepositoryTest`: "RS-37: o consumo do token é atômico e respeita o vencimento", "RS-37: a exclusão da conta apaga o pedido de redefinição pendente". Controller, `AuthControllerTest`: "RS-37: o link só serve uma vez", "RS-37: link alterado, vencido, usado e substituído recebem a mesma resposta", "RS-37: token de outro tamanho recebe a resposta do link que não vale e não conta no limite" (ausente, 42 e 44 caracteres: 400 com o mesmo corpo, e o contador do RS-38 não sobe). Revisão: nenhuma rota `GET` recebe o token |
 | RS-38 Limite de pedidos e de tentativas de redefinição | UC-36, UC-37 | UC-36, UC-37; diagrama 6 de `atividades.md` | `POST /api/auth/senha/pedido`, `POST /api/auth/senha/redefinicao` | 6 | Service, `LimiteRedefinicaoServiceTest`: "RS-38: o quarto pedido para o mesmo e-mail em 60 minutos é recusado e o limite acaba com a janela", "RS-38: o limite por e-mail vale igual para e-mail sem conta", "RS-38: variação de maiúsculas conta no mesmo e-mail", "RS-38: o décimo primeiro pedido do mesmo IP é recusado, mesmo com e-mails diferentes", "RS-38: dez tentativas com link que não vale bloqueiam o IP até a janela vencer", "RS-38: descarta entradas vencidas e respeita o teto". Controller, `AuthControllerTest`: "RS-38: pedido acima do limite responde 429 e nenhum link é enviado", "RS-38: o cabeçalho X-Forwarded-For não muda o IP contado", "RS-38: IP no limite de tentativas recebe 429 mesmo com link válido". Página, `EsqueciSenhaPage.test.jsx` e `NovaSenhaPage.test.jsx`: "RS-38: as telas de esqueci minha senha e de nova senha mostram a mensagem do 429" |
 | RS-39 A nova senha da redefinição segue a política e só vale para conta ativa | UC-37 | UC-37 | `POST /api/auth/senha/redefinicao` | 6 | Controller, `AuthControllerTest`: "RS-39: a redefinição recusa senha fora da política e o link continua valendo", "RS-39: depois da redefinição, a senha nova entra e a antiga responde 401", "RS-39: a redefinição libera o login bloqueado por tentativas", "RS-39: a redefinição não abre sessão". Service, `RedefinicaoSenhaServiceTest`: "RS-39: a redefinição grava a nova senha como hash BCrypt", "RS-39: conta desativada depois do pedido não redefine a senha", "RS-39: a redefinição não muda perfil, situação, e-mail nem nome" |
@@ -594,7 +594,7 @@ O teste das requisições em paralelo fica em `TentativaLoginServiceTest`, e nã
 Mockito, o que não prova nada sobre concorrência. Os testes que já existem nas duas classes
 passam a usar `tentar` no lugar de `estaBloqueado` e `registrarFalha`.
 
-O `test-writer` escreveu na fatia 1 quatro testes além dos planejados. Estão nas linhas do RS-11,
+Na fatia 1 entraram quatro testes além dos planejados. Estão nas linhas do RS-11,
 do RS-12, do RS-27 e do RS-33, marcados com "fatia 1, além do planejado".
 
 ## O que o PR do nome mudou nos diagramas
@@ -679,7 +679,7 @@ Fase 3, que entram endpoints e métodos novos no contrato.
 | Próximo passo da inscrição: três campos novos em `InscricaoResponse` | UC-21, UC-22, UC-11; `classes.md` | RF-19 / CA-10; RF-20 / CA-5 | 5 | linhas dos critérios |
 | Caso de uso novo UC-38, "Como funciona", só de frontend | `casos-de-uso.md`; UC-38; tabela de páginas de `classes.md` | RF-30 | 6 | linhas de RF-30 |
 | Casos de uso novos UC-39 a UC-41 (denúncia), **desejáveis**, com três endpoints, a entidade `Denuncia` e a tabela `denuncia` | `casos-de-uso.md`; UC-39 a UC-41; `classes.md`; `er.md` (migração V5) | RF-31 | depois da 6, se houver tempo | linhas de RF-31 |
-| UC-41 passa de "Descartar denúncia" (`DELETE /api/denuncias/{id}`, apagava a linha) a "Decidir denúncia" (`PUT /api/denuncias/{id}/situacao`, 200): arquivar ou retirar a oportunidade do ar, com `situacao`, `decisor` e `decididoEm` gravados; a retirada reusa `OportunidadeService.remover` (RF-18); a remoção de oportunidade (UC-18) e a exclusão de conta de organização (UC-08) fecham as pendentes (**revisto nas correções do `/gate`**, RS-45: só a remoção pelo `ADMIN` fecha; `arquivarPendentesDaOrganizacao` saiu); a lista (UC-40) mostra todas, pendentes primeiro | UC-39, UC-40, UC-41, UC-18, UC-08; `SituacaoDenuncia`, `DecisaoDenunciaRequest`, `DenunciaResponse`, `DenunciaService.decidir`, `DenunciaRepository.listarParaAnalise`, `decidirPendentesDaOportunidade` e `arquivarPendentesDaOrganizacao` em `classes.md`; `er.md` (`fk_denuncia_decisor`) | RF-31 / CA-7 a CA-12 (decisão do usuário, 2026-12-02) | depois da 6, se houver tempo | linhas de RF-31 / CA-7 a CA-12 |
+| UC-41 passa de "Descartar denúncia" (`DELETE /api/denuncias/{id}`, apagava a linha) a "Decidir denúncia" (`PUT /api/denuncias/{id}/situacao`, 200): arquivar ou retirar a oportunidade do ar, com `situacao`, `decisor` e `decididoEm` gravados; a retirada reusa `OportunidadeService.remover` (RF-18); a remoção de oportunidade (UC-18) e a exclusão de conta de organização (UC-08) fecham as pendentes (**revisto nas correções do portão de qualidade**, RS-45: só a remoção pelo `ADMIN` fecha; `arquivarPendentesDaOrganizacao` saiu); a lista (UC-40) mostra todas, pendentes primeiro | UC-39, UC-40, UC-41, UC-18, UC-08; `SituacaoDenuncia`, `DecisaoDenunciaRequest`, `DenunciaResponse`, `DenunciaService.decidir`, `DenunciaRepository.listarParaAnalise`, `decidirPendentesDaOportunidade` e `arquivarPendentesDaOrganizacao` em `classes.md`; `er.md` (`fk_denuncia_decisor`) | RF-31 / CA-7 a CA-12 (decisão do usuário, 2026-12-02) | depois da 6, se houver tempo | linhas de RF-31 / CA-7 a CA-12 |
 | Ramos de tela desenhados nos diagramas, sem chamada nova: "Confirmar senha" e login depois do cadastro de organização (UC-02); aviso de organização não aprovada (UC-13, também na `OportunidadeFormPage`); paginação de 20 e estados de lista (UC-16, UC-25); confirmação antes de rejeitar organização aprovada (UC-27) e antes de desativar (UC-32) | UC-02, UC-13, UC-16, UC-25, UC-27, UC-32; estado da navegação e tabela de páginas de `classes.md` | RF-03 / CA-7 a CA-10; RF-11 / CA-9; RNF-10 / CA-8, CA-12; RF-08 / CA-9; RF-25 / CA-7 | 2 (UC-02, UC-13, UC-25, UC-27); 4 (UC-16 e o formulário); 6 (UC-32, RF-03 / CA-10) | linhas dos critérios |
 | Regras do RNF-10 nos componentes (`Navbar`, `Footer`, `Alert`, `FormField`, `Modal`, `Pagination`), a `NaoEncontradaPage` e os módulos `formatarData.js` e `textosDeLista.js` | tabela do RNF-10 em `classes.md`; índice de `sequencia/` | RNF-10 | PR 4; cada tela na sua fatia | linhas de RNF-10 / CA-1 a CA-12 |
 | Confirmações novas antes de ação destrutiva, só na tela | UC-27, UC-32, UC-41; `Modal` em `classes.md` | RF-08 / CA-9; RF-25 / CA-7; RF-31 / CA-10 | 2; 6; depois da 6 | linhas dos critérios |
@@ -692,7 +692,7 @@ Pontos para o usuário decidir neste PR, antes do código das fatias que eles to
 
 1. **`GET /api/oportunidades/cidades` é operação pública nova.** O RF-15 / CA-8 pede sugestões
    que vêm do banco, e a busca é pública; o endpoint foi desenhado como público, mas a lista
-   fechada do RS-09 não o tem. O `security-architect` precisa alterar o RS-09 (e o risco de
+   fechada do RS-09 não o tem. A arquitetura de segurança precisa alterar o RS-09 (e o risco de
    enumeração de cidades, que já são públicas na busca) antes da fatia 4. **Resolvido:** o RS-09
    lista os 12 pares, com as regras e os testes das sugestões de cidade.
 2. **A troca de senha passa de 204 para 200.** O RF-05 / CA-8 diz "a API responde 200", e a
@@ -710,7 +710,7 @@ Pontos para o usuário decidir neste PR, antes do código das fatias que eles to
    removida ou de organização não aprovada responde 404, por analogia com a inscrição
    (RF-19 / CA-5). Decidir denúncia inexistente já tem critério (RF-31 / CA-11). A denúncia
    pendente de oportunidade cuja organização foi **rejeitada** depois continua pendente na lista
-   do `ADMIN`: a rejeição não remove a oportunidade. Desde as correções do `/gate` (RS-45), só a
+   do `ADMIN`: a rejeição não remove a oportunidade. Desde as correções do portão de qualidade (RS-45), só a
    remoção pelo `ADMIN` (RF-18) fecha as pendentes; a remoção pela organização (RF-14) e a
    exclusão da conta dela (RF-27) não mudam denúncia.
 6. **Item "Denúncias" no menu do `ADMIN`.** Resolvido: a tabela do RNF-10 / CA-1 passou a ter
@@ -731,7 +731,7 @@ Pontos para o usuário decidir neste PR, antes do código das fatias que eles to
 10. **Requisito de segurança da decisão da denúncia.** O registro da decisão da organização tem o
     RS-15 (só o `ADMIN` decide; decisões registradas e nunca alteradas). A decisão da denúncia
     segue o mesmo padrão (só `ADMIN`, 409 para a segunda decisão), mas não tem RS próprio; os
-    testes dela levam o identificador do RF-31. Cabe ao `security-architect` dizer se quer um RS.
+    testes dela levam o identificador do RF-31. Cabe à arquitetura de segurança dizer se quer um RS.
     **Resolvido:** entrou o RS-44, e, pelo PL-10, a decisão é gravada por atualização condicional
     (`DenunciaRepository.decidirSePendente`); de duas decisões simultâneas, a segunda recebe 409.
 11. **Verbo e rota da decisão.** A decisão foi desenhada como `PUT /api/denuncias/{id}/situacao`,
@@ -742,9 +742,9 @@ Pontos para o usuário decidir neste PR, antes do código das fatias que eles to
     **Resolvido:** RF-08 / CA-10 (sem filtro) e CA-11 (com filtro de status), na tabela "Na tela"
     do UC-25.
 
-## Correções do `/gate`
+## Correções do portão de qualidade
 
-Mesmo PR, 2026-12-02, depois da revisão do `/gate` e das decisões do usuário sobre P-19, P-20 e
+Mesmo PR, 2026-12-02, depois da revisão do portão de qualidade e das decisões do usuário sobre P-19, P-20 e
 PL-11 a PL-13. Só documentos: nada disto existe no código.
 
 | Mudança | Onde | Requisito | Onde é construído | Testes planejados |
@@ -840,7 +840,7 @@ PR do nome, em 2026-12-02:
   `05-arquitetura.md`) foram conferidos só pela leitura da sintaxe; a renderização é conferida no
   GitHub, no PR.
 - Falta a `03-seguranca.md` acompanhar: a tabela de decisões, o texto e a "Verificação" do RS-04 e
-  o RR-7 ainda descrevem o teto antigo. O arquivo é do `security-architect`.
+  o RR-7 ainda descrevem o teto antigo. O arquivo é da arquitetura de segurança.
 
 PR da identidade visual, em 2026-12-02:
 
@@ -861,11 +861,11 @@ PR da identidade visual, em 2026-12-02:
   `frontend/src/styles/global.css`, que hoje só alcança `*`.
 - Os blocos Mermaid alterados (UC-01, UC-03, UC-35 e o de camadas, em `05-arquitetura.md`) foram
   conferidos só pela leitura da sintaxe; a renderização é conferida no GitHub, no PR.
-- Falta a skill `react-components` acompanhar: a lista de componentes previstos ainda não tem
+- Falta a descrição das convenções de componentes acompanhar: a lista de componentes previstos ainda não tem
   `Marca` nem `FraseDestaque`. O arquivo não é deste documento.
 - A linha do RNF-02 citava `FormField.test.jsx` para rótulo e erro ligados ao campo, mas esses
   testes estão em `Input.test.jsx`; `FormField.test.jsx` nasce neste PR. A linha cita os dois.
-- Depois do `/gate`, o contrato passou a registrar três itens que o código já tinha: o revelar ao
+- Depois do portão de qualidade, o contrato passou a registrar três itens que o código já tinha: o revelar ao
   rolar da `SobreONomePage`, o `NavLink` com `aria-current="page"` no `Navbar` e os dois arquivos
   novos de `styles/`. `data-pronto`, `data-revelar`, `data-visivel`, `threshold: 0` e
   `rootMargin: '0px 0px -15% 0px'` têm a mesma grafia no UC-35, em `classes.md`, em
@@ -917,7 +917,7 @@ PR de planejamento das lacunas, em 2026-12-02:
   `sugerirCidades` no controller, no service e no repository; `DenunciaController.criar`, `listar`
   e `decidir`, com os mesmos nomes no service; `DenunciaRepository.existsByUsuarioIdAndOportunidadeId`,
   `listarParaAnalise`, `decidirPendentesDaOportunidade`, `arquivarPendentesDaOrganizacao` (saiu
-  nas correções do `/gate`) e `deleteByUsuarioId` (saiu no alinhamento abaixo);
+  nas correções do portão de qualidade) e `deleteByUsuarioId` (saiu no alinhamento abaixo);
   `OportunidadeService.remover`, chamado pelo `DenunciaService` (com o
   instante, desde o alinhamento abaixo); `TokenService.emitirCookie` e `cookieDeEncerramento`;
   `TentativaLoginService.registrarSucesso`; e, no frontend, `aoReceber401`, `sessaoExpirada`,
@@ -943,7 +943,7 @@ PR de planejamento das lacunas, em 2026-12-02:
   `ProtectedRoute.jsx`, `LoginPage.jsx`, `App.jsx`): hoje o `apiClient` chama `resposta.json()` em
   todo sucesso que não seja 204, o `ProtectedRoute` redireciona sem `state` e a `LoginPage` navega
   sempre para `/`. O contrato novo muda os três, no PR 4.
-- API de terceiros a conferir no Context7 antes do código: execução assíncrona do Spring
+- API de terceiros a conferir na documentação oficial da biblioteca antes do código: execução assíncrona do Spring
   (`@Async`), propriedades de TLS do `spring-boot-starter-mail` e o bean condicional do envio,
   `HttpServletRequest.getRemoteAddr()`, `ESCAPE` e limite em JPQL com `DISTINCT`, a navegação
   com `replace` do React Router e, se o RF-31 for construído, `ORDER BY` com `CASE` em JPQL
@@ -955,8 +955,8 @@ PR de planejamento das lacunas, em 2026-12-02:
   UC-41 e o trecho comum) foram conferidos só pela leitura da sintaxe; a renderização é conferida
   no GitHub, no PR.
 - Falta fora deste documento: o RS-09 acompanhar o endpoint das sugestões de cidade
-  (`security-architect`; resolvido no alinhamento abaixo); `01-visao.md` ainda lista a recuperação de senha como fora de escopo, e
-  a skill `security-baseline` não tem os RS novos.
+  (arquitetura de segurança; resolvido no alinhamento abaixo); `01-visao.md` ainda lista a recuperação de senha como fora de escopo, e
+  a lista resumida de regras de segurança não tem os RS novos.
 
 Alinhamento às decisões de 2026-12-02 (anonimização, PL-10, RF-08 / CA-10 e CA-11), no mesmo PR:
 
@@ -984,12 +984,12 @@ Alinhamento às decisões de 2026-12-02 (anonimização, PL-10, RF-08 / CA-10 e 
 - Os blocos Mermaid alterados (`er.md`, o diagrama de entidades e o de repositories de
   `classes.md`, UC-08 e UC-41) foram conferidos só pela leitura da sintaxe; a renderização é
   conferida no GitHub, no PR.
-- A conferir no Context7 antes do código do RF-31: o retorno `int` de atualização `@Modifying` e o
+- A conferir na documentação oficial da biblioteca antes do código do RF-31: o retorno `int` de atualização `@Modifying` e o
   efeito dela sobre a `Denuncia` já lida por `findById` no mesmo contexto de persistência (o
   service não altera nem salva essa entidade).
 - Um único instante na retirada (decisão do usuário, RF-31 / CA-10): o `DenunciaService` lê o
   relógio uma vez e o mesmo instante vai para a denúncia decidida e para as outras pendentes (a
-  oportunidade não guarda data de remoção: opção (a), correções do `/gate`), por `OportunidadeService.remover(Long id, Long usuarioId, LocalDateTime instante) void`
+  oportunidade não guarda data de remoção: opção (a), correções do portão de qualidade), por `OportunidadeService.remover(Long id, Long usuarioId, LocalDateTime instante) void`
   (acréscimo desejável, UC-41 e UC-18). `remover(Long id, Long usuarioId)` mantém a assinatura e,
   com o RF-31, lê o relógio uma vez e delega; no RF-18 direto, as pendentes viram `RETIRADA` com
   esse instante. Os testes exigem instantes iguais com um relógio que avança a cada leitura, sem
@@ -999,7 +999,7 @@ Alinhamento às decisões de 2026-12-02 (anonimização, PL-10, RF-08 / CA-10 e 
   `tsugira_test`; foi posto em `DenunciaRepositoryTest`, a camada que roda contra o banco, porque
   `DenunciaServiceTest` é de unidade, com Mockito.
 
-Correções do `/gate`, no mesmo PR:
+Correções do portão de qualidade, no mesmo PR:
 
 - São 32 RF, 10 RNF, 45 RS e 42 casos de uso (39 das fatias e do PR 4, e 3 desejáveis, do
   RF-31). Os critérios de aceitação são 237: os 221 dos RF (152 essenciais, 56 importantes e 13
@@ -1031,7 +1031,7 @@ Correções do `/gate`, no mesmo PR:
   DTOs, controllers, services e repositories de `classes.md`; `er.md`; UC-03, UC-08, UC-10, UC-11,
   UC-18, UC-34, UC-36, UC-37, UC-39, UC-40, UC-41, UC-42 e a seção 3 do trecho comum) foram
   conferidos só pela leitura da sintaxe; a renderização é conferida no GitHub, no PR.
-- A conferir no Context7 antes do código: `spring.task.execution.pool.*` e a política de descarte
+- A conferir na documentação oficial da biblioteca antes do código: `spring.task.execution.pool.*` e a política de descarte
   do executor (RS-36); o desfazer da transação quando o `decidir` captura a exceção do `remover`
   da mesma transação e lança `ConflitoException` (CA-14); o perfil ativo pelo `Environment` (trava
   do RS-29); `envDir`, `envPrefix` e `import.meta.env` do Vite (RS-27, RF-32); o estado do

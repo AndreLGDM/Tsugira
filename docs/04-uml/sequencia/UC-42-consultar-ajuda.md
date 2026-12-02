@@ -19,7 +19,7 @@ valor de fora é o e-mail da equipe, que o Vite põe no código **no build**, a 
 `CONTATO_EMAIL` do `.env` da raiz, e que a página lê em `import.meta.env.CONTATO_EMAIL`. O
 `vite.config.js` aponta `envDir` para a raiz do repositório e tem `envPrefix` só `CONTATO_`
 ([RS-27](../../03-seguranca.md#rs-27), PL-12): nenhuma outra variável do `.env`, onde estão os
-segredos, chega ao código do navegador. Conferir no Context7 antes do código: `envDir`,
+segredos, chega ao código do navegador. Conferir na documentação oficial da biblioteca antes do código: `envDir`,
 `envPrefix`, `import.meta.env` e quais variáveis do processo o Vite também expõe.
 
 Construído sem `CONTATO_EMAIL` (ausente ou vazia), a página mostra o texto de reserva, sem link
@@ -57,6 +57,6 @@ sequenceDiagram
 
 Não há fluxo 400, 401, 403, 404 nem 409: o caso de uso não tem endpoint, e a rota fica fora do
 `ProtectedRoute`. O teste de página monta a `AjudaPage` com e sem o valor de
-`import.meta.env.CONTATO_EMAIL` (no Vitest, o valor é substituído no teste; conferir no Context7
+`import.meta.env.CONTATO_EMAIL` (no Vitest, o valor é substituído no teste; conferir na documentação oficial da biblioteca
 como). A prova de que o build não leva segredo é o passo do CI do RS-27, descrito em
 [`05-arquitetura.md`](../../05-arquitetura.md#configuração).

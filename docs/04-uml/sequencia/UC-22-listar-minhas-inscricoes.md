@@ -79,7 +79,7 @@ aparece em dd/mm/aaaa (RNF-10 / CA-5), e a lista segue os estados e a paginaçã
 CA-12, com a página no endereço (`/minhas-inscricoes?pagina=2`, regra comum do
 [UC-10](UC-10-buscar-oportunidades.md)).
 
-Correções do `/gate` (2026-12-02; fatia 5). A inscrição `RECUSADA` mostra o status "Recusada" e
+Correções do portão de qualidade (2026-12-02; fatia 5). A inscrição `RECUSADA` mostra o status "Recusada" e
 "Próximo passo: esta inscrição não foi aceita. Veja outras oportunidades na busca.", com o link
 "Buscar oportunidades", que abre `/oportunidades` sem filtros (RF-20 / CA-6). Só tela: a resposta
 já traz o `status`.

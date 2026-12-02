@@ -154,5 +154,5 @@ Na tela (`NovaSenhaPage`):
 | Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
 | 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." | RF-29 / CA-8, RS-38 |
 
-Conferir no Context7 antes do código: a navegação do React Router que troca a entrada do
+Conferir na documentação oficial da biblioteca antes do código: a navegação do React Router que troca a entrada do
 histórico (`replace`), usada para tirar o fragmento da barra de endereço (RS-41).

@@ -129,7 +129,7 @@ aparece nos três casos do 202, e a tela não diz se o e-mail existe.
 | E-mail vindo do login | vinda da `LoginPage` pelo link "Esqueci minha senha", a página preenche "E-mail" com `state.email` (o que estava digitado no login), nunca com parâmetro do endereço; sem estado, o campo começa vazio | RF-29 / CA-9, RS-33 |
 | Depois do 202 | o campo e o botão dão lugar a "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` (a página do [UC-42](UC-42-consultar-ajuda.md)), e do link "Voltar para entrar"; o corpo da resposta não muda | RF-29 / CA-2, CA-3, RS-36 |
 
-Conferir no Context7 antes do código (seção 7 de
+Conferir na documentação oficial da biblioteca antes do código (seção 7 de
 [`03-seguranca.md`](../../03-seguranca.md#7-o-que-estes-requisitos-pedem-às-próximas-fases)): a
 execução assíncrona do Spring (`@Async` em um bean separado de quem chama, com `@EnableAsync`),
 que é a razão de `enviar` ficar em `LinkRedefinicaoService` e não no próprio

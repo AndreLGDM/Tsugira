@@ -332,7 +332,7 @@ contratos de `aoReceber401`, `sessaoExpirada`, `esquecer`, `guardarRascunho`, `r
 salvar?" usa o bloqueio de navegação do React Router (`useBlocker`) e deixa passar a navegação
 feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
 funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança
-"must be used within a data router" (conferido no Context7). Por isso o PR 4 migra o `App` de
+"must be used within a data router" (conferido na documentação oficial da biblioteca). Por isso o PR 4 migra o `App` de
 `<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`.
 O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
@@ -340,5 +340,5 @@ O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam 
 (os das páginas de formulário) passam a usar `createMemoryRouter` + `RouterProvider`; o `App` cria
 o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), para ler o
 endereço ao montar e não na importação, e o `App.test.jsx` continua como está;
-os demais continuam com `MemoryRouter` (conferir no Context7 antes do código). `useSearchParams`
+os demais continuam com `MemoryRouter` (conferir na documentação oficial da biblioteca antes do código). `useSearchParams`
 funciona nos dois modos. Nenhuma biblioteca nova.
