@@ -1047,9 +1047,14 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
   sessão inválida devolvem a instrução de apagar o cookie (`Max-Age=0`).
 - A troca de senha de "Meus dados" devolve um cookie novo, com os mesmos atributos do cookie do
   login (RS-40).
-- O frontend nunca guarda nem lê o token: não usa `localStorage` nem `sessionStorage`, e só o
-  `apiClient` fala com a API, enviando o cookie (`credentials`). Ao recarregar a página, a sessão
-  é recuperada consultando os próprios dados (RF-05 / CA-1).
+- O frontend nunca guarda nem lê o token: o código do Tsugira não usa `localStorage` nem
+  `sessionStorage`, e só o `apiClient` fala com a API, enviando o cookie (`credentials`). Ao
+  recarregar a página, a sessão é recuperada consultando os próprios dados (RF-05 / CA-1).
+- Única exceção, da biblioteca: o `<ScrollRestoration />` do React Router, no `Layout` (cada tela
+  abre no topo), grava no `pagehide` a chave `sessionStorage["react-router-scroll-positions"]`,
+  só com `{chave aleatória da navegação: posição de rolagem em pixels}`. Nenhum token, rascunho,
+  endereço nem dado pessoal vai para lá. Fora essa chave, nada do Tsugira
+  vai a `localStorage` ou `sessionStorage`: sessão, rascunho e dado pessoal continuam proibidos.
 - O rascunho guardado quando a sessão vence (RF-06 / CA-8; `SessaoProvider.guardarRascunho` e
   `retomarRascunho`) fica só em memória: nunca em `localStorage`, `sessionStorage`, cookie nem
   no estado do histórico. Não guarda nenhum campo de senha, fica preso ao id da conta e é
@@ -2350,8 +2355,9 @@ pessoa, logo depois de digitar a senha, a um site falso.
   endereço**: a página de login não lê a consulta nem o fragmento do endereço para escolher o
   destino, e um link externo não consegue escolhê-lo.
 - Mesmo vindo do estado da navegação, o destino só é usado se for **caminho interno**: começa
-  com uma única `/`; não tem `\`; não tem caractere de controle (tabulação, quebra de linha); e,
-  resolvido contra a origem da página, continua na mesma origem.
+  com uma única `/` (não com `//`); não tem `\`; não tem caractere de controle (tabulação, quebra
+  de linha). O que passa nessas três recusas é, por construção, caminho absoluto da mesma origem,
+  e por isso não há passo de resolução contra a origem da página.
 - Qualquer outra coisa é descartada, sem mensagem de erro, e o destino passa a ser a página
   inicial (`/`): endereço absoluto (`https://exemplo.org`), endereço sem esquema
   (`//exemplo.org`), barra invertida (`/\exemplo.org`), esquema (`javascript:`, `data:`) e texto

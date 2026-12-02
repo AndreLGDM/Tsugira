@@ -160,7 +160,7 @@ sequenceDiagram
                 C-->>A: 201 UsuarioResumoResponse
                 A-->>P: conta criada
                 P->>P: navigate("/entrar", { state: { mensagem: "Conta criada. Entre para continuar.", email } }), sem passar pelo AvisoDeSaida
-                P-->>U: a LoginPage com a mensagem, o e-mail conferido e o foco em "Senha", sem abrir sessão (UC-03)
+                P-->>U: a LoginPage com a mensagem, o e-mail conferido e o foco em "Senha", com focus({ preventScroll: true }) para a mensagem continuar visível em 360 px, sem abrir sessão (UC-03)
             end
         end
         Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso

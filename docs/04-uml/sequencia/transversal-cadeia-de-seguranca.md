@@ -214,8 +214,10 @@ protege daqui em diante é o do RS-08 em `SecurityConfigTest`: a primeira respos
 O que acontece na tela quando uma chamada qualquer recebe 401 **com a pessoa logada**: o token
 venceu (30 minutos, RS-05), a conta foi desativada ou excluída (RS-06) ou a senha foi trocada em
 outro lugar (RS-40). O `apiClient` avisa a função que o `SessaoProvider` registrou com
-`aoReceber401`; o provedor esquece o usuário e leva ao login, com o caminho atual em
-`state.destino` e `state.sessaoExpirada` verdadeiro. A `LoginPage` mostra "Sua sessão expirou.
+`aoReceber401`; o provedor leva ao login, com o caminho atual em `state.destino` e
+`state.sessaoExpirada` verdadeiro, e só depois que a navegação termina (`await navigate(...)`)
+esquece o usuário: se o esquecesse antes, o `ProtectedRoute` da tela atual redirecionaria ao login
+com o próprio estado, sem `state.sessaoExpirada`. A `LoginPage` mostra "Sua sessão expirou.
 Entre de novo." (ou, com rascunho guardado, a variante do parágrafo seguinte) **só** quando lê
 `state.sessaoExpirada` verdadeiro em `useLocation()`. Depois do portão de qualidade do PR 4, o
 `SessaoProvider` não guarda mais um `sessaoExpirada` próprio: guardado no provedor, ele ficava
@@ -266,8 +268,9 @@ sequenceDiagram
         A->>SEG: a requisição, com o cookie tsugira_sessao
         SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         A->>SP: chama a função registrada com aoReceber401
-        SP->>SP: há usuário em memória, então guarda o id dele para o rascunho e esquece o usuário
-        SP->>L: navigate("/entrar", { state: { destino, sessaoExpirada: true } }), com destino igual a pathname, search e hash atuais, que o AvisoDeSaida deixa passar (RF-06 / CA-8)
+        SP->>SP: há usuário em memória, então guarda o id dele para o rascunho
+        SP->>L: await navigate("/entrar", { state: { destino, sessaoExpirada: true } }), com destino igual a pathname, search e hash atuais, que o AvisoDeSaida deixa passar (RF-06 / CA-8)
+        SP->>SP: só depois da navegação, setUsuario(null), para o Navigate do ProtectedRoute não levar ao login com outro state
         A-->>PG: erro 401
         Note over L: lê state.sessaoExpirada verdadeiro em useLocation(): só assim mostra a mensagem de sessão expirada
         alt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
@@ -296,7 +299,7 @@ sequenceDiagram
         SP->>SP: descarta o rascunho, e temRascunho volta a falso
     end
     SP-->>L: entrar concluído, com o UsuarioResponse de buscarEu guardado (PR 4; a falha do buscarEu está no UC-03)
-    L->>L: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true } })
+    L->>L: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })
     Note over L,PG: o Layout de App.jsx tem ScrollRestoration (PR 4): a tela nova abre no topo, e o foco vai ao h1 por state.focarTitulo
     alt destino é caminho interno (RS-43)
         L->>PG: navega para a tela de origem, pelo roteador
