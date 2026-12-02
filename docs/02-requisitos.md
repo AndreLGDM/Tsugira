@@ -343,7 +343,9 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   Se o serviço não responde ou a consulta falha (no teste, erro e tempo esgotado), nenhum aviso
   aparece e o cadastro segue normalmente (201). Saindo do campo com a senha fora da regra (no
   teste, `abcdefg1`), a consulta não é feita. Mudar a senha tira o aviso, que só volta depois da
-  próxima saída do campo com uma senha vazada. Vale também para o responsável no cadastro de
+  próxima saída do campo com uma senha vazada; a resposta que chega para uma senha que já não
+  está no campo é descartada e não muda o aviso da senha atual (no teste, as respostas de duas
+  senhas vazadas chegam fora de ordem, e o aviso da segunda continua na tela). Vale também para o responsável no cadastro de
   organização (RF-03, fatia 2). Na troca de senha (RF-05 / CA-10) e em "Criar nova senha" (RF-29 /
   CA-12), com o mesmo texto, na fatia 6, onde também está o aviso de reuso da própria senha.
   (Texto do aviso decidido pelo usuário no teste; antes, "Esta senha aparece em vazamentos de
