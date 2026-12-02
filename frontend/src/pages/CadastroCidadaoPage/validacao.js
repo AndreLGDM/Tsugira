@@ -11,17 +11,24 @@ function validarSenha(senha) {
   return undefined;
 }
 
-// Quem completa 18 anos hoje pode se cadastrar: compara a data de nascimento com "hoje, 18 anos atrás".
+const doisDigitos = (n) => String(n).padStart(2, '0');
+
+// Mesma regra do backend, LocalDate.plusYears(18): o 18º aniversário é a data de nascimento + 18 anos,
+// e quem nasceu em 29/02 completa 18 anos no último dia de fevereiro do ano alvo.
 function validarIdade(dataNascimento) {
   if (!dataNascimento) return 'Informe a data de nascimento.';
+  const [ano, mes, dia] = dataNascimento.split('-').map(Number);
+  const diaDoAniversario = Math.min(dia, new Date(ano + 18, mes, 0).getDate());
+  const aniversario = `${ano + 18}-${doisDigitos(mes)}-${doisDigitos(diaDoAniversario)}`;
   const hoje = new Date();
-  const limite = [hoje.getFullYear() - 18, hoje.getMonth() + 1, hoje.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-  return dataNascimento > limite ? MSG_IDADE : undefined;
+  const hojeIso = `${hoje.getFullYear()}-${doisDigitos(hoje.getMonth() + 1)}-${doisDigitos(hoje.getDate())}`;
+  return aniversario > hojeIso ? MSG_IDADE : undefined;
 }
 
 export default function validarCadastro({ nome, email, senha, dataNascimento, aceitePrivacidade }) {
   const erros = {
-    nome: !nome.trim() ? 'Informe o nome.' : nome.trim().length < 2 || nome.trim().length > 120 ? 'O nome deve ter de 2 a 120 caracteres.' : undefined,
+    // tamanho contado sem aparar, como o @Size do backend; só o nome em branco é recusado à parte
+    nome: !nome.trim() ? 'Informe o nome.' : nome.length < 2 || nome.length > 120 ? 'O nome deve ter de 2 a 120 caracteres.' : undefined,
     email: !email.trim()
       ? 'Informe o e-mail.'
       : email.trim().length > 254 || !EMAIL.test(email)
