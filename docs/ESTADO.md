@@ -7,7 +7,13 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR de senhas (branch `feat/senhas`). Já mesclados: o planejamento das
+- **Em andamento:** PR de senhas (branch `feat/senhas`). Planejamento commitado e aguardando a
+  aprovação do usuário: RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 e RNF-09 em `02-requisitos.md`
+  (P-21 a P-25); RS-01, RS-02, RS-03, RS-17, RS-29, RS-32, RS-46 e RS-47 (PS-1 a PS-8); ADR-013
+  revisado e ADR-031 a ADR-033; UC-01, UC-02, UC-03, UC-07, UC-08 e UC-37; `classes.md`; seção
+  "PR de senhas, antes do PR 4" em `05-arquitetura.md`; matriz com 251 critérios e 47 RS. Depois
+  da aprovação: conferir a API do `@zxcvbn-ts/*` na documentação oficial, testes vermelhos,
+  backend, frontend, `.env.example`, portão. Já mesclados: o planejamento das
   lacunas (#19: RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz
   com 238 critérios) e o PR que tira do repositório os arquivos de apoio ao desenvolvimento
   (#20). Sequência seguinte, cada PR com o portão de qualidade verde e aviso ao usuário ao
@@ -46,6 +52,13 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 ## Perguntas em aberto para o usuário
 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
+- Aprovar o planejamento do PR de senhas (ver "Em andamento"), incluindo a decisão técnica PS-8
+  (na redefinição, a comparação com a senha anterior só acontece ao gravar e gastar o link).
+- Antes do código da fatia 6: onde roda a consulta de senha vazada do RS-47 (backend, com um 13º
+  par no RS-09, ou navegador, mudando o aviso de privacidade do RS-31); ver a seção de pontos em
+  aberto do PR de senhas em `06-rastreabilidade.md`.
+- Conferir no `.env` local: `ADMIN_SENHA` e `DEMO_SENHA` precisam de símbolo e só de caracteres
+  do teclado sem acento, senão o backend não inicia depois do PR de senhas (RS-29).
 
 ## Decisões do usuário
 
