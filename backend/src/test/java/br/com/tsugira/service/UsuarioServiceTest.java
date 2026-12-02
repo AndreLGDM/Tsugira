@@ -194,6 +194,32 @@ class UsuarioServiceTest {
     }
 
     @Test
+    @DisplayName("RF-01 / CA-21: o nome é gravado e devolvido sem os espaços do início e do fim")
+    void criarUsuario_deveGravarNomeAparado_quandoNomeTemEspacosNasPontas() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        UsuarioResumoResponse resposta = service.cadastrarCidadao(new CadastroUsuarioRequest("  Maria Souza  ",
+                "maria@exemplo.com", "Tsugira#2026a", LocalDate.of(1990, 5, 10), true, null));
+
+        assertThat(gravado().getNome()).isEqualTo("Maria Souza");
+        assertThat(resposta.nome()).isEqualTo("Maria Souza");
+    }
+
+    @Test
+    @DisplayName("RF-01 / CA-21, RS-16: nome que, aparado, fica com 1 caractere lança CampoInvalidoException no campo nome, antes da idade, e nada é gravado")
+    void criarUsuario_deveRecusarNome_quandoAparadoFicaComMenosDe2Caracteres() {
+        // a data de menor de idade prova que a conferência do nome vem antes da de idade
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(new CadastroUsuarioRequest("  M  ", "maria@exemplo.com", "Tsugira#2026a",
+                        LocalDate.of(2008, 12, 2), true, null), Perfil.CIDADAO));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        assertThat(erro.getMessage()).isEqualTo("O nome deve ter de 2 a 120 caracteres.");
+        verify(usuarioRepository, never()).existsByEmail(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     @DisplayName("RF-05 / CA-1: buscarEu devolve nome, e-mail, data de nascimento e perfil do usuário da sessão")
     void buscarEu_deveDevolverDadosDoUsuario_quandoExiste() {
         Usuario usuario = mock(Usuario.class);

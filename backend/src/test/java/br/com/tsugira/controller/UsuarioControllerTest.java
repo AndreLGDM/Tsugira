@@ -148,6 +148,32 @@ class UsuarioControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RF-01 / CA-21: nome com espaços nas pontas responde 201 e a conta é criada com o nome aparado")
+    void cadastrarCidadao_deveGravarNomeAparado_quandoNomeTemEspacosNasPontas() throws Exception {
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("  Maria Souza  ", "maria@exemplo.com", SENHA, "1990-05-10"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Maria Souza"));
+
+        assertThat(jdbc.queryForObject("SELECT nome FROM usuario WHERE email = 'maria@exemplo.com'", String.class))
+                .isEqualTo("Maria Souza");
+    }
+
+    @Test
+    @DisplayName("RF-01 / CA-21, RS-16: nome \"  M  \" (1 caractere depois de aparado) responde 400 em campos.nome, com a mensagem, e nada é criado")
+    void cadastrarCidadao_deveResponder400_quandoNomeAparadoFicaComMenosDe2Caracteres() throws Exception {
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("  M  ", "maria@exemplo.com", SENHA, "1990-05-10"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.nome").value("O nome deve ter de 2 a 120 caracteres."));
+
+        assertThat(contarUsuarios()).isZero();
+    }
+
+    @Test
     @DisplayName("RS-16: nome com 2 e com 120 caracteres é aceito")
     void cadastrarCidadao_deveAceitarNomeNosLimites() throws Exception {
         assertThat(postarCadastro(corpoDeCadastro("Mi", "mi@exemplo.com", SENHA, "1990-05-10"))

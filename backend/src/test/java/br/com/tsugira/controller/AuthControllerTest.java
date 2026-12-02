@@ -30,7 +30,7 @@ class AuthControllerTest extends TesteDeIntegracao {
 
     private static final String EMAIL = "maria@exemplo.com";
     private static final String SENHA = "Tsugira#2026a";
-    private static final String CREDENCIAIS_INVALIDAS = "E-mail ou senha inválidos.";
+    private static final String CREDENCIAIS_INVALIDAS = "E-mail ou senha incorretos. Confira os dados e tente de novo.";
     private static final String MUITAS_TENTATIVAS = "Muitas tentativas. Aguarde 15 minutos e tente de novo.";
 
     private void assertCredenciaisInvalidas(MvcResult resultado) throws Exception {
@@ -75,7 +75,7 @@ class AuthControllerTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RF-04 / CA-2, RS-03: senha errada responde 401 com \"E-mail ou senha inválidos.\"")
+    @DisplayName("RF-04 / CA-2, RS-03: senha errada responde 401 com \"E-mail ou senha incorretos. Confira os dados e tente de novo.\"")
     void login_deveResponder401_quandoSenhaErrada() throws Exception {
         cadastrar("Maria Souza", EMAIL, SENHA);
 
