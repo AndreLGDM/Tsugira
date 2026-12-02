@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
@@ -92,4 +92,65 @@ describe('App', () => {
 
     expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
   });
+
+  it('RF-28 / CA-1: na página inicial, o cabeçalho mostra "Tsugira" e o slogan, e o título da aba leva os dois', async () => {
+    document.title = '';
+    abrir('/');
+
+    const cabecalho = await screen.findByRole('banner');
+    expect(within(cabecalho).getByText('Tsugira')).toBeInTheDocument();
+    expect(within(cabecalho).getByText(SLOGAN)).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(TITULO_ABA));
+  });
+
+  it('RF-28 / CA-2: na página inicial, o conteúdo principal mostra a frase de destaque', async () => {
+    abrir('/');
+
+    expect(within(await screen.findByRole('main')).getByText(FRASE)).toBeInTheDocument();
+  });
+
+  it('RF-28 / CA-3: visitante escolhe "Sobre o nome" no rodapé e vê a página sem pedir login', async () => {
+    const user = userEvent.setup();
+    abrir('/');
+
+    await user.click(within(await screen.findByRole('contentinfo')).getByRole('link', { name: 'Sobre o nome' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/sobre-o-nome'));
+    await esperarSobreONomeCompleto();
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])('RF-28 / CA-4: %s em /sobre-o-nome vê o conteúdo, o slogan no cabeçalho e o link no rodapé', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
+    abrir('/sobre-o-nome');
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(window.location.pathname).toBe('/sobre-o-nome');
+    await esperarSobreONomeCompleto();
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Sobre o nome' })).toHaveAttribute('href', '/sobre-o-nome');
+  });
+
+  it('RF-28 / CA-5: com a API fora do ar, /sobre-o-nome aparece completo, com o slogan e sem mensagem de erro', async () => {
+    usuarioService.buscarEu.mockRejectedValue(erroApi(0, 'Não foi possível conectar. Verifique sua internet e tente de novo.'));
+    abrir('/sobre-o-nome');
+
+    await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+    await esperarSobreONomeCompleto();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/não foi possível conectar/i)).not.toBeInTheDocument();
+  });
 });
+
+const SLOGAN = 'A reconstrução de uma sociedade mais justa.';
+const TITULO_ABA = 'Tsugira — A reconstrução de uma sociedade mais justa.';
+const FRASE = 'Não podemos construir uma sociedade justa ignorando as rupturas que existem nela.';
+
+// RF-28 / CA-3: o conteúdo da página "Sobre o nome", com o slogan do CA-1 no cabeçalho
+async function esperarSobreONomeCompleto() {
+  const principal = await screen.findByRole('main');
+  expect(await within(principal).findByRole('heading', { level: 1, name: 'Sobre o nome' })).toBeInTheDocument();
+  expect(within(principal).getByText(FRASE)).toBeInTheDocument();
+  for (const termo of [/Kintsugi/, /Libra/, /ODS 5\b/, /ODS 10\b/]) {
+    expect(within(principal).getAllByText(termo).length).toBeGreaterThan(0);
+  }
+  expect(within(screen.getByRole('banner')).getByText(SLOGAN)).toBeInTheDocument();
+}
