@@ -1,6 +1,21 @@
 import { useState } from 'react';
 import styles from './Input.module.css';
 
+// Ícones do aviso (alerta: círculo com "!"; sucesso: marca), de 20 px como os da lista de regras, decorativos: o estado também vem no texto. Usados pelo FormField e pelas páginas.
+export function IconeDoAviso({ sucesso = false }) {
+  return (
+    <svg className={styles.iconeAviso} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {sucesso ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.5v5.5" />
+          <path d="M12 16.5v.01" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 // Ícone de olho decorativo: o nome do botão vem do aria-label.
 function Olho({ riscado }) {
   return (
@@ -12,19 +27,56 @@ function Olho({ riscado }) {
   );
 }
 
-export default function Input({ type = 'text', ...rest }) {
+export default function Input({ type = 'text', confirmacao = false, ...rest }) {
   const [senhaVisivel, setSenhaVisivel] = useState(false);
+  const [colou, setColou] = useState(false);
 
   if (type === 'checkbox') return <input type="checkbox" className={styles.caixa} {...rest} />;
   if (type !== 'password') return <input type={type} className={styles.campo} {...rest} />;
 
+  // RS-46, RNF-09 / CA-5: copiar e recortar são cancelados, com a senha oculta ou à mostra; colar também, só na confirmação.
+  // Os tratadores vêm depois de {...rest}: um onCopy, onCut ou onPaste de fora não desliga o bloqueio.
+  const bloquear = (evento) => evento.preventDefault();
+  const bloquearColar = (evento) => {
+    evento.preventDefault();
+    setColou(true);
+  };
+  const idAviso = rest.id && `${rest.id}-colar`;
+  const descricao = [rest['aria-describedby'], colou && idAviso].filter(Boolean).join(' ') || undefined;
+  const aoAlterar = (evento) => {
+    setColou(false);
+    rest.onChange?.(evento);
+  };
+
   // RNF-09 / CA-1: o botão só troca o tipo do campo; não envia o formulário nem mexe no valor.
   return (
-    <div className={styles.senha}>
-      <input type={senhaVisivel ? 'text' : 'password'} className={`${styles.campo} ${styles.campoSenha}`} {...rest} />
-      <button type="button" className={styles.olho} aria-label={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setSenhaVisivel(!senhaVisivel)}>
-        <Olho riscado={senhaVisivel} />
-      </button>
-    </div>
+    <>
+      <div className={styles.senha}>
+        <input
+          type={senhaVisivel ? 'text' : 'password'}
+          className={`${styles.campo} ${styles.campoSenha}`}
+          {...rest}
+          aria-describedby={descricao}
+          onChange={aoAlterar}
+          onCopy={bloquear}
+          onCut={bloquear}
+          onPaste={confirmacao ? bloquearColar : rest.onPaste}
+        />
+        <button type="button" className={styles.olho} aria-label={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setSenhaVisivel(!senhaVisivel)}>
+          <Olho riscado={senhaVisivel} />
+        </button>
+      </div>
+      {/* RF-01 / CA-12: a região existe sempre (vazia sem aviso) para o leitor de tela anunciar a mudança */}
+      {confirmacao && (
+        <p id={idAviso} className={styles.aviso} aria-live="polite">
+          {colou && (
+            <>
+              <IconeDoAviso />
+              Digite a senha de novo para confirmar.
+            </>
+          )}
+        </p>
+      )}
+    </>
   );
 }

@@ -22,7 +22,22 @@
 > cada parte só é implementada na fatia indicada lá, e o que é do RF-31 vem marcado como desejável.
 > No mesmo PR, o contrato fixou também a `AjudaPage` (RF-32), o rascunho da sessão vencida no
 > `SessaoProvider` (RF-06 / CA-8) e as denúncias, desejáveis, como descritas na seção acima (RF-31,
-> RS-44, RS-45; a consulta "já denunciou", `buscarMinha`, a aprovar).
+> RS-44, RS-45; a consulta "já denunciou", `buscarMinha`, a aprovar). No **PR de senhas**
+> (2026-12-02, documentos), entraram a regra revista no `SenhaValidaValidator` (com o método
+> `conferivel`), o BCrypt de custo 12, a regra da senha no frontend (`src/regraDaSenha.js`,
+> `RegrasDaSenha`, a prop `aviso` do `FormField` e o bloqueio de copiar e recortar no `Input`) e o
+> `RedefinicaoSenhaResponse`; o resumo está em [O que o PR de senhas acrescentou](#o-que-o-pr-de-senhas-acrescentou).
+> Depois do **teste do PR de senhas pelo usuário** (2026-12-02, no mesmo PR), entraram a consulta
+> de senha vazada pelo backend (`AuthController.consultarVazamento`, `VazamentoSenhaService`,
+> `VazamentoSenhaRequest`, `VazamentoSenhaResponse`, `authService.consultarVazamento` e o 13º par
+> público), e, no frontend, `avisoDaSenha`, `dadosPessoais` e `motivoDaForca` no lugar de
+> `DICA_DA_SENHA`, a prop `confirmacao` do `Input`, a prop `sucesso` do `FormField` e a prop
+> `dadosPessoais` do `RegrasDaSenha`; o resumo está na
+> [mesma seção](#revisão-depois-do-teste-do-usuário). Com a **consulta na pausa da digitação**
+> (PS-16, decisão do usuário no mesmo PR), entraram o hook `useConsultaDeVazamento(senha)`, a
+> prop `balao` do `FormField`, a prop `vazada` do `RegrasDaSenha` e a constante
+> `AVISO_DE_SENHA_VAZADA`, e a `CadastroCidadaoPage` perdeu o estado `senhaVazada`; nenhuma classe
+> do backend nem endpoint mudou ([resumo](#consulta-na-pausa-ps-16)).
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -390,6 +405,10 @@ classDiagram
         +String token
         +String senha
     }
+    class VazamentoSenhaRequest {
+        <<record>>
+        +String senha
+    }
     class DenunciaRequest {
         <<record>>
         +Long oportunidadeId
@@ -424,7 +443,7 @@ por requisito; as demais são escritas na Fase 5, em português.
 |---|---|---|
 | `CadastroUsuarioRequest` | `nome` | obrigatório, 2 a 120 caracteres |
 | | `email` | obrigatório, formato de e-mail, até 254 caracteres, só ASCII (RF-01 / CA-8) |
-| | `senha` | `@SenhaValida`: de 8 caracteres a 72 bytes em UTF-8, com uma letra e um número. Mensagens do RS-02: "A senha deve ter pelo menos 8 caracteres.", "A senha deve ter pelo menos uma letra e um número.", "A senha pode ter até 72 caracteres." (texto trocado no PR 4) |
+| | `senha` | `@SenhaValida` (PR de senhas): só os caracteres de `!` a `~`, de 8 a 72 caracteres, com uma letra maiúscula, uma minúscula, um número e um símbolo. Uma mensagem por vez, na ordem do RS-02: caractere fora do conjunto ("A senha não pode ter espaços nem acentos.", "A senha não pode ter espaços.", "A senha não pode ter acentos." ou "Use só letras sem acento, números e símbolos do teclado."), "A senha deve ter pelo menos 8 caracteres.", "A senha pode ter até 72 caracteres.", "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." Detalhe no [`SenhaValidaValidator`](#segurança-inicialização-e-erros). O DTO não tem "confirmar senha" (P-17) |
 | | `dataNascimento` | obrigatória: "Informe a data de nascimento." A idade é conferida no service (RS-34) |
 | | `aceitePrivacidade` | obrigatório e verdadeiro: "Para criar a conta, marque que você leu o aviso de privacidade." (RS-31) |
 | | `perfil` | `@Null`: qualquer valor responde 400 (RF-01 / CA-4); o service nunca lê o campo |
@@ -432,9 +451,9 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `perfil` | `@Null`: qualquer valor no nível de cima do corpo responde 400 (RF-03 / CA-6); `responsavel.perfil` já é recusado pelo DTO aninhado; o service nunca lê o campo |
 | `LoginRequest` | `email`, `senha` | **sem validação**: vazio, malformado ou ausente recebe o 401 genérico (RS-03, RS-16) |
 | `UsuarioRequest` | `nome` | obrigatório, 2 a 120 |
-| `SenhaRequest` | `senhaAtual` | obrigatória |
-| | `novaSenha` | `@SenhaValida` |
-| `ExclusaoContaRequest` | `senhaAtual` | obrigatória |
+| `SenhaRequest` | `senhaAtual` | obrigatória; **sem** `@SenhaValida`: caractere fora do conjunto ou mais de 72 caracteres são tratados no service como senha atual incorreta (RS-32) |
+| | `novaSenha` | `@SenhaValida`, com as mensagens do RS-02 |
+| `ExclusaoContaRequest` | `senhaAtual` | obrigatória; **sem** `@SenhaValida`, como em `SenhaRequest` (RS-32) |
 | `SituacaoUsuarioRequest` | `ativo` | obrigatório |
 | `OrganizacaoRequest` | `nome` | obrigatório, 2 a 120 |
 | | `descricao` | obrigatória, 20 a 1000 |
@@ -457,7 +476,8 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `link` | igual ao de `OrganizacaoRequest` |
 | `PedidoRedefinicaoRequest` | `email` | obrigatório (não vazio). **Sem** conferência de formato nem de tamanho: e-mail malformado ou com mais de 254 caracteres recebe a mesma resposta 202 de qualquer outro (RS-36; fatia 6) |
 | `RedefinicaoSenhaRequest` | `token` | obrigatório, com exatamente 43 caracteres (32 bytes em Base64 para URL sem preenchimento): `@NotNull` recusa o token ausente e `@Size(min = 43, max = 43)` recusa qualquer outro tamanho, as duas com a mesma mensagem; a mensagem é a do link que não vale: "Este link não vale mais. Peça um novo.", e esse 400 não conta no RS-38 (RS-16, RS-37; fatia 6) |
-| | `senha` | `@SenhaValida`, com as mensagens do RS-02 (RS-39) |
+| | `senha` | `@SenhaValida`, com as mensagens do RS-02 (RS-39); recusada, o link continua valendo |
+| `VazamentoSenhaRequest` (PR de senhas, depois do teste do usuário) | `senha` | `@SenhaValida`, com as mensagens do RS-02: fora da regra, 400 com `campos.senha`, e o serviço externo não é chamado. É o único campo: o DTO não tem e-mail nem nome, para a senha não ficar ligada a uma pessoa (RS-47, PS-10) |
 | `DenunciaRequest` (desejável) | `oportunidadeId` | obrigatório; a existência é conferida no service |
 | | `motivo` | obrigatório, `@ValorDeEnum(MotivoDenuncia.class)` |
 | | `comentario` | opcional, até 500: "O comentário pode ter no máximo 500 caracteres." (RF-31 / CA-2) |
@@ -601,6 +621,14 @@ classDiagram
         <<record>>
         +boolean denunciou
     }
+    class RedefinicaoSenhaResponse {
+        <<record>>
+        +boolean senhaIgualAnterior
+    }
+    class VazamentoSenhaResponse {
+        <<record>>
+        +boolean vazada
+    }
     class InscritoResponse {
         <<record>>
         +Long id
@@ -646,11 +674,14 @@ O que o planejamento das lacunas acrescentou às respostas:
 | `DenunciaResponse` (desejável) | a lista do `ADMIN`: oportunidade, nome da organização, motivo, comentário, data, situação e, se decidida, o nome de quem decidiu (`decisorNome`, nulo só na pendente) e a data (`decididoEm`). **Não tem** id, nome nem e-mail de quem denunciou | RF-31 / CA-7, RS-22 | depois da fatia 6 |
 | `oportunidadeRemovida` e `organizacaoExcluiuConta` em `DenunciaResponse` (desejável) | derivados, sem coluna nova: `Oportunidade.removida` e a organização sem usuário (`Organizacao.usuario` nulo, depois da exclusão da conta). A tela mostra a observação de RF-31 / CA-7 na linha com `oportunidadeRemovida` e situação diferente de `RETIRADA`, e a pendente com `oportunidadeRemovida` mostra só "Arquivar" (CA-14). A observação não traz data (a oportunidade só guarda que foi removida) | RF-31 / CA-7, CA-14, RS-45 | depois da fatia 6 |
 | `MinhaDenunciaResponse` (desejável) | só `denunciou`: se o usuário da sessão já denunciou a oportunidade, para o detalhe mostrar "Você já denunciou esta oportunidade." no lugar do botão. Não traz a denúncia nem dado de outra pessoa | RF-31 / CA-2, RS-22 | depois da fatia 6 |
+| `RedefinicaoSenhaResponse` (PR de senhas) | só `senhaIgualAnterior`: se a nova senha da redefinição é a mesma que estava gravada, conferida contra o hash só depois de o link ser gasto (PS-8). A `NovaSenhaPage` o usa para levar o aviso ao login em `state.aviso`. Não traz dado da conta | RF-29 / CA-12, RS-47, RS-22 | fatia 6 |
+| `VazamentoSenhaResponse` (PR de senhas, depois do teste do usuário) | só `vazada`: se o serviço Pwned Passwords traz a senha consultada; falso também quando o serviço não responde ou responde fora do formato. Não traz contagem, hash nem prefixo (RS-47) | RF-01 / CA-19, RS-47, RS-22 | PR de senhas |
 
-As respostas da redefinição de senha não têm DTO de saída: o 202 do pedido e o 200 da
-redefinição saem sem corpo (RS-36, RS-39), assim como o 200 da troca de senha (RF-05 / CA-8), o
-201 da denúncia (RF-31 / CA-1) e o 200 da decisão da denúncia (RF-31 / CA-9, CA-10), depois do
-qual a página pede a lista de novo, porque a retirada muda mais de uma denúncia.
+O 202 do pedido de redefinição sai sem corpo (RS-36), assim como o 200 da troca de senha
+(RF-05 / CA-8), o 201 da denúncia (RF-31 / CA-1) e o 200 da decisão da denúncia (RF-31 / CA-9,
+CA-10), depois do qual a página pede a lista de novo, porque a retirada muda mais de uma denúncia.
+O 200 da redefinição saía sem corpo até o PR de senhas; desde ele, leva o
+`RedefinicaoSenhaResponse` (RF-29 / CA-12: "a API ... indica que a senha é igual à anterior").
 
 ## Controllers
 
@@ -664,7 +695,8 @@ classDiagram
         +login(LoginRequest request) ResponseEntity~UsuarioResumoResponse~
         +logout() ResponseEntity~Void~
         +pedirRedefinicao(PedidoRedefinicaoRequest request, HttpServletRequest httpRequest) ResponseEntity~Void~
-        +redefinirSenha(RedefinicaoSenhaRequest request, HttpServletRequest httpRequest) ResponseEntity~Void~
+        +redefinirSenha(RedefinicaoSenhaRequest request, HttpServletRequest httpRequest) ResponseEntity~RedefinicaoSenhaResponse~
+        +consultarVazamento(VazamentoSenhaRequest request) ResponseEntity~VazamentoSenhaResponse~
     }
     class UsuarioController {
         +cadastrarCidadao(CadastroUsuarioRequest request) ResponseEntity~UsuarioResumoResponse~
@@ -718,6 +750,7 @@ classDiagram
     AuthController --> AuthService
     AuthController --> TokenService
     AuthController --> RedefinicaoSenhaService
+    AuthController --> VazamentoSenhaService
     DenunciaController --> DenunciaService
     UsuarioController --> UsuarioService
     UsuarioController --> TokenService
@@ -749,7 +782,8 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `AuthController.login` | `POST /api/auth/login` | público | 200 `UsuarioResumoResponse` e o cookie de sessão | UC-03 |
 | `AuthController.logout` | `POST /api/auth/logout` | público | 204 e o cookie apagado | UC-04 |
 | `AuthController.pedirRedefinicao` | `POST /api/auth/senha/pedido` | público | 202, sem corpo, sempre igual | UC-36 |
-| `AuthController.redefinirSenha` | `POST /api/auth/senha/redefinicao` | público | 200, sem corpo, e o cookie apagado; nenhuma sessão é aberta | UC-37 |
+| `AuthController.redefinirSenha` | `POST /api/auth/senha/redefinicao` | público | 200 `RedefinicaoSenhaResponse` (era sem corpo até o PR de senhas; RF-29 / CA-12) e o cookie apagado; nenhuma sessão é aberta | UC-37 |
+| `AuthController.consultarVazamento` | `POST /api/auth/senha/vazamento` | público (13º par do RS-09, desde o teste do PR de senhas) | 200 `VazamentoSenhaResponse` | UC-01 (diagrama 3); a mesma chamada em UC-02, UC-07 e UC-37 |
 | `UsuarioController.cadastrarCidadao` | `POST /api/usuarios` | público | 201 `UsuarioResumoResponse` | UC-01 |
 | `UsuarioController.buscarEu` | `GET /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse`, com a data de nascimento | UC-05 |
 | `UsuarioController.atualizarEu` | `PUT /api/usuarios/eu` | qualquer perfil | 200 `UsuarioResponse`, com a data de nascimento | UC-06 |
@@ -794,7 +828,10 @@ passam de 9 para **12 pares**, todos já na lista fechada do [RS-09](../03-segur
 oito próprios de antes, o do contrato OpenAPI, os dois da redefinição de senha e
 `GET /api/oportunidades/cidades`, acrescentado ao RS-09 com os diagramas das lacunas, antes do
 código da fatia 4. O RF-31 não acrescenta operação pública: `GET /api/denuncias/minha` é só do
-`CIDADAO` e está na tabela de perfis do RS-10.
+`CIDADAO` e está na tabela de perfis do RS-10. **Teste do PR de senhas (2026-12-02):** entrou
+`POST /api/auth/senha/vazamento` (`AuthController.consultarVazamento`), já acrescentado ao RS-09
+pela revisão de segurança: são **36 endpoints próprios** (40 com os do RF-31) e **13 pares**
+públicos.
 O par `GET /v3/api-docs` usa o caminho padrão do springdoc. Ele entra
 na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
 padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
@@ -815,7 +852,8 @@ O que os métodos novos do `AuthController` fazem além de chamar o service:
 | Método | No controller | Requisito |
 |---|---|---|
 | `pedirRedefinicao` | lê o IP com `httpRequest.getRemoteAddr()`, o endereço da conexão, e nunca `X-Forwarded-For` nem outro cabeçalho; chama `RedefinicaoSenhaService.pedirRedefinicao(request, ip)` e responde 202 sem corpo | RS-36, RS-38 |
-| `redefinirSenha` | lê o IP do mesmo jeito; chama `RedefinicaoSenhaService.redefinirSenha(request, ip)` e responde 200 sem corpo, com `TokenService.cookieDeEncerramento()` no `Set-Cookie`. Não chama `emitirCookie` | RS-38, RS-39, RS-40 |
+| `redefinirSenha` | lê o IP do mesmo jeito; chama `RedefinicaoSenhaService.redefinirSenha(request, ip)` e responde 200 com o `RedefinicaoSenhaResponse` devolvido, com `TokenService.cookieDeEncerramento()` no `Set-Cookie`. Não chama `emitirCookie` | RS-38, RS-39, RS-40, RS-47 |
+| `consultarVazamento` | recebe o corpo com `@Valid`: senha fora do `@SenhaValida` responde 400 com `campos.senha`, sem chamar o service; válida, chama `VazamentoSenhaService.consultarVazamento(request)` e responde 200 com o `VazamentoSenhaResponse` devolvido. Não lê sessão, IP nem cookie e não grava nada. Com o serviço externo fora do ar, não trata a `ConsultaDeVazamentoIndisponivelException` lançada pelo service: o `ApiExceptionHandler` responde 503 | RS-02, RS-09, RS-47 |
 
 `HttpServletRequest` é o segundo parâmetro desses dois métodos, e só deles: é de onde vem o IP da
 conexão. A ordem "DTO de entrada, depois o resto" é a mesma dos demais controllers.
@@ -892,6 +930,7 @@ classDiagram
     UsuarioService --> RedefinicaoSenhaRepository
     UsuarioService --> TentativaLoginService
     UsuarioService --> PasswordEncoder
+    UsuarioService ..> SenhaValidaValidator : conferivel
     OrganizacaoService --> OrganizacaoRepository
     OrganizacaoService --> DecisaoOrganizacaoRepository
     OrganizacaoService --> UsuarioService
@@ -932,7 +971,8 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 
 | Método | Regra | Requisito | Onde |
 |---|---|---|---|
-| `UsuarioService.alterarSenha` | além do que já fazia, grava `senhaAlteradaEm` com o instante do relógio injetado, truncado para o segundo, na mesma gravação da senha nova. Continua devolvendo `void`: quem emite o cookie novo é o controller | RS-40, RF-05 / CA-8 | fatia 6 |
+| `UsuarioService.alterarSenha` | além do que já fazia, grava `senhaAlteradaEm` com o instante do relógio injetado, truncado para o segundo, na mesma gravação da senha nova. Continua devolvendo `void`: quem emite o cookie novo é o controller. **PR de senhas:** na conferência entregue a `tentar`, `SenhaValidaValidator.conferivel(senhaAtual)` falso devolve falso sem chamar `matches` (caractere fora do conjunto ou mais de 72 caracteres, RS-32); a nova senha já chega validada pelo `@SenhaValida`, e igual à atual é aceita (o aviso é da tela, RS-47) | RS-40, RF-05 / CA-8, CA-9, CA-10, RS-02, RS-32 | fatia 6 |
+| `UsuarioService.excluirConta` (PR de senhas) | a mesma conferência da senha atual que `alterarSenha`, com `SenhaValidaValidator.conferivel(senhaAtual)` antes do `matches` | RF-27 / CA-8, RS-02, RS-32 | fatia 6 |
 | `OportunidadeService.criar` | confere `local` conforme a modalidade (obrigatório e com 5 a 200 caracteres em `PRESENCIAL` e `HIBRIDA`; descartado em `ONLINE`) e recusa `inicio` anterior ao instante do servidor; as duas recusas saem como `CampoInvalidoException`, com `local` e `inicio` como chave | RF-11 / CA-7, CA-8 | fatia 4 |
 | `OportunidadeService.atualizar` | a mesma regra de `local`; `inicio` só precisa existir: início no passado é aceito na edição | RF-13, P-15 | fatia 4 |
 | `OportunidadeService.sugerirCidades` | chama `OportunidadeRepository.sugerirCidades(termo, hoje, PageRequest.of(0, 10))` e devolve os nomes como vieram; não consulta nada além das oportunidades disponíveis e abertas | RF-15 / CA-8, RS-14, RS-26 | fatia 4 |
@@ -942,24 +982,29 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `DenunciaService.decidir` (desejável) | `findById`: ausente, `NaoEncontradoException` (404); a entidade lida só serve para o 404 e para o id da oportunidade, e **não é alterada nem salva**. Lê o relógio injetado **uma única vez** (`agora`) e usa esse mesmo instante em tudo o que grava. Depois, `DenunciaRepository.decidirSePendente(id, situacao, decisor, agora)`, com a `situacao` do pedido e o `ADMIN` da sessão (`getReferenceById(usuarioId)`): 0 linhas, `ConflitoException` com "Esta denúncia já foi analisada." (409), e nada muda, nem a oportunidade; 1 linha e `ARQUIVADA`, termina; 1 linha e `RETIRADA`, só então chama `OportunidadeService.remover(oportunidadeId, usuarioId, agora)`, que remove a oportunidade e passa as **demais** pendentes dela a `RETIRADA` com o mesmo `agora` (RF-31 / CA-10). Se a organização já tirou a oportunidade do ar, o `remover` lança `NaoEncontradoException`, e o `decidir` a troca por `ConflitoException` com "Esta oportunidade já saiu do ar. Arquive a denúncia." (409, nunca 404): a transação é desfeita e a denúncia continua `PENDENTE` (RF-31 / CA-14, RS-45). Arquivar essa denúncia segue o caminho comum e responde 200. Uma transação: se a remoção falhar, a decisão é desfeita. De duas decisões simultâneas, uma grava e a outra recebe 409 | RF-31 / CA-9 a CA-11, CA-14, RF-18 / CA-1, RS-12, RS-44 (PL-10), RS-45 | depois da fatia 6 |
 | `OportunidadeService.remover` (com o RF-31) | `remover(Long id, Long usuarioId)`, o do controller (UC-18), lê o relógio injetado uma única vez e chama `remover(id, usuarioId, agora)`, na mesma transação. `remover(Long id, Long usuarioId, LocalDateTime instante)` faz o que o primeiro fazia (404, dono, `removida`) e, depois de marcar `removida`, **só quando quem remove é o `ADMIN`** (RF-18 direto ou retirada pela denúncia, UC-41, que passa o instante da decisão) chama `DenunciaRepository.decidirPendentesDaOportunidade(id, SituacaoDenuncia.RETIRADA, decisor, instante)`, com o `ADMIN` como `decisor` e o instante **recebido**, sem ler o relógio. Quando é a organização dona, **não chama nenhum método de escrita do `DenunciaRepository`** (RS-45). A oportunidade não guarda data de remoção. Antes do RF-31 só existe o primeiro, sem relógio | RF-31 / CA-7, CA-10, RF-18 / CA-1, RS-45 | depois da fatia 6 |
 
-`PasswordEncoder` é o codificador BCrypt do Spring Security, com custo 10 ou maior (RS-01); o
-bean é do `SecurityConfig`. Os únicos pontos que o chamam:
+`PasswordEncoder` é o codificador BCrypt do Spring Security, com **custo 12** (RS-01,
+[ADR-031](../decisoes/ADR-031-bcrypt-custo-12.md); era 10 até o PR de senhas); o bean é do
+`SecurityConfig`. O hash guardado com custo 10 continua sendo conferido pelo `matches`, que lê o
+custo do próprio hash, e não é regravado no login. Os únicos pontos que o chamam:
 
 | Quem chama | Método do `PasswordEncoder` | UC |
 |---|---|---|
 | `UsuarioService.criarUsuario` | `encode(senha)` | UC-01, UC-02, UC-34 |
 | `UsuarioService.alterarSenha` | `matches(senhaAtual, hash)` e depois `encode(novaSenha)` | UC-07 |
 | `UsuarioService.excluirConta` | `matches(senhaAtual, hash)` | UC-08 |
-| `RedefinicaoSenhaService.redefinirSenha` | `encode(senha)`, só depois de o token ser consumido | UC-37 |
+| `RedefinicaoSenhaService.redefinirSenha` | `matches(senha, hash)` e depois `encode(senha)`, os dois só depois de o token ser consumido (o `matches` é o aviso de senha igual à anterior, RS-47, PS-8) | UC-37 |
 | provedor padrão do Spring Security, por trás do `AuthenticationManager` | `matches(senha, hash)` | UC-03 |
 | `AdminInicializador.run` | `encode(senha)` | UC-33 |
 
-Senha com mais de 72 bytes em UTF-8 **nunca chega ao `matches`**: `AuthService.login`,
-`UsuarioService.alterarSenha` e `UsuarioService.excluirConta` conferem o tamanho antes, tratam a
-senha como incorreta e contam a falha (RS-03, RS-04, RS-32). A conferência é obrigatória, não
-um cuidado a mais: o `matches` do BCrypt não recusa senha longa, ele a corta em 72 bytes e
-compara ([ADR-022](../decisoes/ADR-022-senha-acima-de-72-bytes.md)). Nenhuma classe do projeto
-compara senha de outro jeito.
+Senha com mais de 72 caracteres ou com caractere fora do conjunto do RS-02 **nunca chega ao
+`matches`** quando vem de quem tenta entrar ou confirmar a senha atual: `AuthService.login`,
+`UsuarioService.alterarSenha` e `UsuarioService.excluirConta` chamam
+`SenhaValidaValidator.conferivel(senha)` antes, dentro da conferência entregue a `tentar`, tratam
+a senha como incorreta e contam a falha (RS-02, RS-03, RS-04, RS-32). Para a senha longa a
+conferência é obrigatória, não um cuidado a mais: o `matches` do BCrypt não recusa senha longa, ele
+a corta em 72 bytes e compara ([ADR-022](../decisoes/ADR-022-senha-acima-de-72-bytes.md)). Só com
+os caracteres de `!` a `~`, 72 caracteres são 72 bytes. Na redefinição, a senha chega ao `matches`
+já validada pelo `@SenhaValida`. Nenhuma classe do projeto compara senha de outro jeito.
 
 Os services de autenticação cuidam do login, do token e do limite de tentativas. O contador do
 [RS-04](../03-seguranca.md#rs-04) fica na memória de `TentativaLoginService`
@@ -994,6 +1039,7 @@ classDiagram
     AuthService --> TentativaLoginService
     AuthService --> UsuarioRepository
     AuthService --> AuthenticationManager
+    AuthService ..> SenhaValidaValidator : conferivel
     AuthenticationManager ..> PasswordEncoder : matches
     AuthService ..> UsuarioDetailsService : pelo AuthenticationManager
     UsuarioDetailsService --> UsuarioRepository
@@ -1002,7 +1048,7 @@ classDiagram
 
 | Método | Regra |
 |---|---|
-| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; a senha só é conferida dentro de `TentativaLoginService.tentar(email, conferencia)`, que responde 429 sem executar a conferência quando o e-mail está bloqueado ou já soma 5 entre falhas e tentativas em andamento; na conferência, senha com mais de 72 bytes em UTF-8 é dada como errada **sem chamar o `AuthenticationManager`** (ADR-022); fora esse caso, a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03), e uma `AuthenticationException` dele é a conferência que devolve falso; `tentar` devolveu falso: a falha já está contada e o service responde 401; devolveu verdadeiro: o service chama `registrarSucesso`, que zera o contador. Toda recusa de credencial sai do service como `BadCredentialsException`, subclasse de `AuthenticationException` |
+| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; a senha só é conferida dentro de `TentativaLoginService.tentar(email, conferencia)`, que responde 429 sem executar a conferência quando o e-mail está bloqueado ou já soma 5 entre falhas e tentativas em andamento; na conferência, senha com mais de 72 caracteres ou com caractere fora do conjunto do RS-02 (`SenhaValidaValidator.conferivel(senha)` falso) é dada como errada **sem chamar o `AuthenticationManager`** (ADR-022, RS-03; desde o PR de senhas, também o caractere); tamanho mínimo e composição não são conferidos, e a senha antiga sem maiúscula ou sem símbolo entra (RF-04 / CA-10); fora esse caso, a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03), e uma `AuthenticationException` dele é a conferência que devolve falso; `tentar` devolveu falso: a falha já está contada e o service responde 401; devolveu verdadeiro: o service chama `registrarSucesso`, que zera o contador. Toda recusa de credencial sai do service como `BadCredentialsException`, subclasse de `AuthenticationException` |
 | `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `tsugira_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07). Chamado pelo login (UC-03) e, desde o planejamento das lacunas, pela troca de senha em "Meus dados" (UC-07, RS-40); em nenhum outro lugar |
 | `TokenService.cookieDeEncerramento` | o mesmo cookie, vazio e com `Max-Age=0`; usado em sair, na exclusão da conta, na redefinição de senha (UC-37) e no 401 de sessão inválida |
 | `TentativaLoginService.tentar` | **reserva:** em uma única operação sincronizada, lança `MuitasTentativasException` (429) se o e-mail está bloqueado ou se as falhas da janela aberta mais as tentativas em andamento já somam 5; senão, reserva a tentativa. **Conferência:** executa `conferencia` fora da trava. **Conclusão**, de novo sincronizada: `conferencia` devolveu falso, a reserva vira falha (abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos, contados dessa falha; janela vencida recomeça a contagem); devolveu verdadeiro, a reserva é liberada sem zerar a contagem; lançou exceção, a reserva é liberada em `finally`, sem contar falha, e a exceção segue para quem chamou. Devolve o resultado de `conferencia`. A reserva não abre janela nem ocupa lugar no teto. **Teto:** ao abrir uma janela nova com 10 000 e-mails guardados, descarta as entradas vencidas e, se ainda faltar lugar, a mais antiga **não bloqueada**; um bloqueio ativo só sai, o mais antigo, se todas as entradas estiverem bloqueadas |
@@ -1024,7 +1070,7 @@ interface `EmailSender`, com duas implementações
 classDiagram
     class RedefinicaoSenhaService {
         +pedirRedefinicao(PedidoRedefinicaoRequest request, String ip) void
-        +redefinirSenha(RedefinicaoSenhaRequest request, String ip) void
+        +redefinirSenha(RedefinicaoSenhaRequest request, String ip) RedefinicaoSenhaResponse
     }
     class LinkRedefinicaoService {
         +enviar(String email) void
@@ -1068,7 +1114,7 @@ classDiagram
 | Método | Regra |
 |---|---|
 | `RedefinicaoSenhaService.pedirRedefinicao` | normaliza o e-mail com `Usuario.normalizarEmail`; chama `LimiteRedefinicaoService.registrarPedido(email, ip)`, que pode lançar o 429; se o e-mail tem até 254 caracteres, chama `LinkRedefinicaoService.enviar(email)`, que só roda depois da resposta. **Não consulta o banco, não gera token e não chama o `EmailSender`**: nada do que ele faz depende de a conta existir (RS-36) |
-| `RedefinicaoSenhaService.redefinirSenha` | transacional. Ordem: `LimiteRedefinicaoService.conferirTentativa(ip)` (429, antes de qualquer consulta); `RedefinicaoSenhaRepository.findByTokenHash(RedefinicaoSenha.hashDe(token))`; registro ausente ou conta inativa: `registrarTentativaInvalida(ip)` e `CampoInvalidoException("token")`; `consumir(tokenHash, agora)` devolveu 0 (vencido ou gasto por outro uso): a mesma recusa; devolveu 1: `PasswordEncoder.encode(senha)`, grava a senha e `senhaAlteradaEm` (truncado para o segundo) com `UsuarioRepository.save(usuario)` e chama `TentativaLoginService.registrarSucesso(usuario.email)`. A mensagem da recusa é sempre "Este link não vale mais. Peça um novo." (RS-37, RS-38, RS-39, RS-40) |
+| `RedefinicaoSenhaService.redefinirSenha` | transacional. Ordem: `LimiteRedefinicaoService.conferirTentativa(ip)` (429, antes de qualquer consulta); `RedefinicaoSenhaRepository.findByTokenHash(RedefinicaoSenha.hashDe(token))`; registro ausente ou conta inativa: `registrarTentativaInvalida(ip)` e `CampoInvalidoException("token")`; `consumir(tokenHash, agora)` devolveu 0 (vencido ou gasto por outro uso): a mesma recusa; devolveu 1: `PasswordEncoder.matches(senha, usuario.senha)`, cujo resultado é `senhaIgualAnterior` (PR de senhas: só aqui, depois do link gasto, nunca antes; RS-47, PS-8), `PasswordEncoder.encode(senha)`, grava a senha e `senhaAlteradaEm` (truncado para o segundo) com `UsuarioRepository.save(usuario)`, chama `TentativaLoginService.registrarSucesso(usuario.email)` e devolve `RedefinicaoSenhaResponse(senhaIgualAnterior)`. Senha igual à anterior é gravada do mesmo jeito. A mensagem da recusa é sempre "Este link não vale mais. Peça um novo." (RS-37, RS-38, RS-39, RS-40, RS-47) |
 | `LinkRedefinicaoService.enviar` | **assíncrono** e transacional. `UsuarioRepository.findByEmail(email)`: conta ausente ou inativa, termina sem fazer nada. Senão gera o token (32 bytes de `SecureRandom`, em Base64 para URL sem preenchimento, 43 caracteres), calcula `RedefinicaoSenha.hashDe(token)`, busca o registro da conta com `findByUsuarioId` e o atualiza, ou cria um, com o hash novo e `venceEm` igual a agora mais 30 minutos (`save`); monta o link com `FRONTEND_ORIGEM`, o caminho fixo `/nova-senha` e o fragmento `#token=`; chama `EmailSender.enviarLinkRedefinicao(usuarioId, usuario.email, link)`. Exceção do envio é capturada aqui: o log recebe só o id da conta e o tipo do erro (RS-36, RS-37, RS-41, RS-42) |
 | `LimiteRedefinicaoService.registrarPedido` | conta o pedido para o e-mail e para o IP, em janelas fixas de 60 minutos pelo relógio injetado; lança `MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.")` no quarto pedido do e-mail ou no décimo primeiro do IP dentro da janela. E-mail com mais de 254 caracteres não entra no contador por e-mail, só no do IP. Sincronizado (RS-38) |
 | `LimiteRedefinicaoService.conferirTentativa` | lança `MuitasTentativasException()`, com a mensagem do RS-04, quando o IP já soma 10 tentativas inválidas na janela de 15 minutos; não conta nada (RS-38) |
@@ -1088,6 +1134,35 @@ resposta e o comportamento com `@Transactional` no método assíncrono); as prop
 `spring.mail.*` que obrigam TLS e autenticação; como registrar o `SmtpEmailSender` quando não há
 `JavaMailSender` configurado; e `HttpServletRequest.getRemoteAddr()` no Spring Boot 4.2 sem
 `server.forward-headers-strategy`.
+
+### Consulta de senha vazada (PR de senhas, depois do teste do usuário)
+
+O service da consulta do [RS-47](../03-seguranca.md#rs-47) (PS-9). Não tem repository: não lê nem
+grava o banco. Fala com o serviço Pwned Passwords pelo `RestClient` do próprio Spring, sem
+biblioteca nova, montado no construtor a partir de `ObjectProvider<RestClient.Builder>` com
+`getIfAvailable(RestClient::builder)` (o Boot 4.2 do projeto não cria esse bean; vale o do Spring
+Framework), sem bean nem dependência novos: endereço base da propriedade `tsugira.pwned-passwords.url` (no `application.properties`,
+`https://api.pwnedpasswords.com`; nos testes, um servidor local) e fábrica de requisições com 2
+segundos para conectar e 2 segundos para ler.
+
+```mermaid
+classDiagram
+    class VazamentoSenhaService {
+        +consultarVazamento(VazamentoSenhaRequest request) VazamentoSenhaResponse
+    }
+    VazamentoSenhaService --> RestClient
+    VazamentoSenhaService ..> ConsultaDeVazamentoIndisponivelException
+```
+
+| Método | Regra |
+|---|---|
+| `VazamentoSenhaService.consultarVazamento` | recebe a senha já validada pelo `@SenhaValida` (só `!` a `~`, então um byte por caractere). Calcula o SHA-1 dos bytes da senha com o `MessageDigest` da plataforma, em hexadecimal maiúsculo (40 caracteres); envia `GET {base}/range/{prefixo}`, com os 5 primeiros caracteres no caminho e o cabeçalho `Add-Padding: true`, por HTTPS com a verificação de certificado padrão; compara os 35 caracteres restantes com as linhas da resposta, no formato `SUFIXO:CONTAGEM`. Devolve `VazamentoSenhaResponse(true)` só se o sufixo está numa linha de contagem maior que 0 (linha de contagem 0 é preenchimento). Devolve `VazamentoSenhaResponse(false)` quando o sufixo não está. Sem resposta em 2 segundos, com erro de rede (conexão recusada), status diferente de 200, corpo vazio ou alguma linha fora do formato (35 caracteres hexadecimais, dois-pontos e um número de 1 a 18 dígitos), mesmo com o sufixo no corpo, lança `ConsultaDeVazamentoIndisponivelException()`, sem mensagem com dados e sem a exceção de origem como causa (decisão do usuário em 2026-12-02, RF-01 / CA-19; antes, devolvia `VazamentoSenhaResponse(false)`); nenhuma outra exceção sai do método por causa do serviço externo. Na falha, antes de lançar, o log recebe só uma frase fixa com o status HTTP ou o nome simples da classe da exceção, nunca a mensagem nem o rastro, que trazem o endereço com o prefixo; a senha, o hash, o prefixo e o corpo da resposta nunca vão para o log (RS-33). O endereço nunca vem da requisição, e o caminho leva só o prefixo calculado aqui. Não tem limite de uso próprio (PS-11, RR-20) | 
+
+Conferido antes do código: os tempos saem de `SimpleClientHttpRequestFactory`
+(`setConnectTimeout` e `setReadTimeout` com `Duration`), passada a `requestFactory(...)`; o
+`RestClient.Builder` do Boot não vem pronto sem o módulo `spring-boot-restclient`, que o projeto
+não usa. O registro do cliente HTTP do Spring fica no nível padrão, sem
+`DEBUG`, em todos os perfis (RS-47).
 
 ## Repositories
 
@@ -1224,6 +1299,7 @@ classDiagram
         +tratarConflito(ConflitoException ex) ProblemDetail
         +tratarAcessoNegado(AcessoNegadoException ex) ProblemDetail
         +tratarMuitasTentativas(MuitasTentativasException ex) ProblemDetail
+        +tratarConsultaDeVazamentoIndisponivel(ConsultaDeVazamentoIndisponivelException ex) ProblemDetail
         +tratarCredenciaisInvalidas(AuthenticationException ex) ProblemDetail
         +tratarErroInesperado(Exception ex) ProblemDetail
     }
@@ -1244,8 +1320,12 @@ classDiagram
         +MuitasTentativasException()
         +MuitasTentativasException(String mensagem)
     }
+    class ConsultaDeVazamentoIndisponivelException {
+        +ConsultaDeVazamentoIndisponivelException()
+    }
     class SenhaValidaValidator {
         +isValid(String senha, ConstraintValidatorContext context) boolean
+        +conferivel(String senha) boolean$
     }
     class ValorDeEnumValidator {
         +initialize(ValorDeEnum anotacao) void
@@ -1270,18 +1350,19 @@ classDiagram
     ApiExceptionHandler ..> ConflitoException
     ApiExceptionHandler ..> AcessoNegadoException
     ApiExceptionHandler ..> MuitasTentativasException
+    ApiExceptionHandler ..> ConsultaDeVazamentoIndisponivelException
 ```
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10) | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27, RS-47 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
-| `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33) | RS-29, ADR-012 |
+| `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33); a senha passa pela mesma regra do `@SenhaValida` (`Validator.validateValue`) e, desde o PR de senhas, a senha sem maiúscula, sem minúscula, sem número ou sem símbolo, ou com acento, impede o backend de iniciar, sem mostrar a senha | RS-02, RS-29, ADR-012 |
 | `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha. **Fatia 6 (trava da PL-13):** ligado fora do perfil `dev` com `SMTP_HOST` preenchido, o backend não inicia; lê o perfil ativo pelo `Environment` do Spring, sem método público novo | RS-02, RS-27, RS-29, RNF-08 |
 | `ApiExceptionHandler` | `@RestControllerAdvice`: transforma exceções em `problem+json`, sem rastro, nome de classe, de tabela nem SQL | RS-23 |
-| `SenhaValidaValidator` | validador da anotação `@SenhaValida`: aplica a política do RS-02 e escolhe uma das três mensagens | RS-02 |
+| `SenhaValidaValidator` | validador da anotação `@SenhaValida`. **PR de senhas** (RS-02 revisto, [ADR-013](../decisoes/ADR-013-politica-de-senha.md)): `isValid` aceita só os caracteres de `!` (U+0021) a `~` (U+007E), de 8 a 72 caracteres (contados depois de conferido o conjunto: cada um é um byte), com pelo menos uma letra maiúscula (`A` a `Z`), uma minúscula (`a` a `z`), um algarismo e um dos 32 símbolos (maiúscula e minúscula acrescentadas por decisão do usuário, 2026-12-02). Recusa com **uma** mensagem, a da primeira regra que falha, nesta ordem: (1) caractere fora do conjunto, com a mensagem escolhida assim: *espaço* é todo caractere com a propriedade Unicode `White_Space` (espaço comum, não separável, tabulação); *acento* é a letra fora do ASCII que, na forma NFD, começa por letra ASCII (`á`, `ç`, `ñ`); havendo outro caractere fora do conjunto (emoji, `º`, `€`), "Use só letras sem acento, números e símbolos do teclado." (vale a regra de RF-01 / CA-16, também com espaço ou acento junto: ver a pergunta em aberto em [`../06-rastreabilidade.md`](../06-rastreabilidade.md#o-que-o-pr-de-senhas-mudou-nos-diagramas)); senão, com espaço e acento, "A senha não pode ter espaços nem acentos."; só espaço, "A senha não pode ter espaços."; só acento, "A senha não pode ter acentos."; (2) "A senha deve ter pelo menos 8 caracteres."; (3) "A senha pode ter até 72 caracteres."; (4) composição, faltando qualquer uma das quatro classes: "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." Senha nula recebe a mensagem do mínimo. Vale em todo ponto que define senha: `CadastroUsuarioRequest.senha` (também o `responsavel` do cadastro de organização), `SenhaRequest.novaSenha`, `RedefinicaoSenhaRequest.senha` e, por `Validator.validateValue`, `ADMIN_SENHA` e `DEMO_SENHA` (RS-29). `conferivel(senha)`, estático, é a parte de caracteres e de tamanho máximo, para quem confere senha existente: devolve verdadeiro só se a senha não é nula, tem até 72 caracteres e todos estão de `!` a `~`. Chamado por `AuthService.login`, `UsuarioService.alterarSenha` e `UsuarioService.excluirConta` antes do `matches` (RS-03, RS-32); não confere tamanho mínimo nem composição, para a senha antiga sem maiúscula ou sem símbolo continuar entrando | RS-02, RS-03, RS-29, RS-32 |
 | `ValorDeEnumValidator` | validador da anotação `@ValorDeEnum(enumClass)`: o texto precisa ser o nome de um valor da enumeração | RS-16 |
 
 Exceção e resposta:
@@ -1297,6 +1378,7 @@ Exceção e resposta:
 | `NaoEncontradoException` | 404 | a mensagem da regra |
 | `ConflitoException` | 409 | a mensagem da regra |
 | `MuitasTentativasException` | 429 | a mensagem da exceção: "Muitas tentativas. Aguarde 15 minutos e tente de novo." no construtor sem parâmetro (RS-04 e as tentativas inválidas do RS-38) ou "Muitos pedidos. Aguarde até 1 hora e tente de novo." nos pedidos de redefinição (RS-38; fatia 6) |
+| `ConsultaDeVazamentoIndisponivelException` | 503 | "A consulta de senha vazada está indisponível agora.", fixo, escrito pelo tratador; a exceção não tem mensagem com dados nem causa, e o tratador não escreve log (a frase fixa do RS-33 já foi registrada pelo `VazamentoSenhaService`). Só `VazamentoSenhaService.consultarVazamento` a lança (RF-01 / CA-19, RS-47; PR de senhas, decisão do usuário em 2026-12-02) |
 | qualquer outra | 500 | "Ocorreu um erro inesperado. Tente de novo mais tarde." |
 
 Violação de unicidade no banco (e-mail repetido, inscrição repetida) não chega ao tratador como
@@ -1309,11 +1391,14 @@ exceção já existe, e a resposta é o 400 com `campos.token`, igual em todos o
 
 Só `services/apiClient.js` fala com a rede. Cada página chama a função do serviço do recurso, e
 essa função faz **uma** chamada ao `apiClient`. Nos diagramas de sequência a função do serviço
-não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabela abaixo.
+não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabela abaixo. A única
+exceção é a consulta de senha vazada, que a página não chama direto: quem chama
+`authService.consultarVazamento` é o hook `useConsultaDeVazamento`, e nos diagramas a mensagem
+para o `apiClient` sai dele (PS-16).
 
 | `apiClient` | Comportamento |
 |---|---|
-| `get(caminho, parametros)`, `post(caminho, corpo)`, `put(caminho, corpo)`, `delete(caminho)` | caminho relativo (`/api/...`), nunca endereço absoluto (RS-24); envia as credenciais (o cookie); em `post`, `put` e `delete`, copia o cookie `XSRF-TOKEN` para o cabeçalho `X-XSRF-TOKEN` (RS-08); não grava nada no armazenamento do navegador (RS-07); em erro, rejeita com `status`, a mensagem e `campos`. **Planejamento das lacunas:** resposta de sucesso **sem corpo** (204 e também o 200, o 201 e o 202 que vêm vazios: UC-07, UC-36, UC-37, UC-39, UC-41) resolve com `undefined`, sem tentar ler JSON; hoje o código só trata assim o 204 (ajuste no PR 4). `parametros` é o objeto da consulta, usado a partir da fatia 2 |
+| `get(caminho, parametros)`, `post(caminho, corpo)`, `put(caminho, corpo)`, `delete(caminho)` | caminho relativo (`/api/...`), nunca endereço absoluto (RS-24); envia as credenciais (o cookie); em `post`, `put` e `delete`, copia o cookie `XSRF-TOKEN` para o cabeçalho `X-XSRF-TOKEN` (RS-08); não grava nada no armazenamento do navegador (RS-07); em erro, rejeita com `status`, a mensagem e `campos`. **Planejamento das lacunas:** resposta de sucesso **sem corpo** (204 e também o 200, o 201 e o 202 que vêm vazios: UC-07, UC-36, UC-39, UC-41) resolve com `undefined`, sem tentar ler JSON; hoje o código só trata assim o 204 (ajuste no PR 4). O 200 da redefinição (UC-37) tem corpo desde o PR de senhas. `parametros` é o objeto da consulta, usado a partir da fatia 2 |
 | `aoReceber401(funcao)` (PR 4) | registra a única função que o `apiClient` chama toda vez que uma resposta chega com status 401, antes de rejeitar o erro. Quem registra é o `SessaoProvider`; o `apiClient` não sabe o que a função faz e não guarda dado de sessão (RF-06 / CA-7) |
 
 | Serviço | Função | Chamada | UC |
@@ -1322,6 +1407,7 @@ não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabe
 | | `sair()` | `post("/api/auth/logout")` | UC-04 |
 | | `pedirRedefinicao(dados)` | `post("/api/auth/senha/pedido", dados)` | UC-36 |
 | | `redefinirSenha(dados)` | `post("/api/auth/senha/redefinicao", dados)` | UC-37 |
+| | `consultarVazamento(dados)` (PR de senhas, depois do teste do usuário) | `post("/api/auth/senha/vazamento", dados)`; chamada só pelo hook `useConsultaDeVazamento` (PS-16) | UC-01 (diagrama 3); também UC-02, UC-07 e UC-37 |
 | `usuarioService` | `cadastrarCidadao(dados)` | `post("/api/usuarios", dados)` | UC-01 |
 | | `buscarEu()` | `get("/api/usuarios/eu")` | UC-05 |
 | | `atualizarEu(dados)` | `put("/api/usuarios/eu", dados)` | UC-06 |
@@ -1358,7 +1444,8 @@ não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabe
 | | `decidir(id, dados)` | `put("/api/denuncias/{id}/situacao", dados)` | UC-41 |
 | | `buscarMinha(oportunidadeId)` | `get("/api/denuncias/minha", parametros)`, com `parametros` igual a `{ oportunidadeId }` | UC-39 (ao abrir o detalhe, UC-11) |
 
-`dados` da redefinição: `{ email }` no pedido e `{ token, senha }` na redefinição. Os campos
+`dados` da redefinição: `{ email }` no pedido e `{ token, senha }` na redefinição; da consulta de
+senha vazada, só `{ senha }`, nunca o nome nem o e-mail (RS-47). Os campos
 "Confirmar senha" e "Confirmar nova senha" **nunca** entram em `dados`: são conferência da tela
 (P-17). As páginas "Como funciona" (UC-38), "Ajuda" (UC-42) e "Página não encontrada." não têm
 função de serviço. Nas listas paginadas, `parametros.page` vem de `pagina - 1`, lido do endereço
@@ -1366,7 +1453,7 @@ da tela (regra da página no endereço, [`05-arquitetura.md`](../05-arquitetura.
 
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
 `Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
-`ProtectedRoute`, `Marca`, `FraseDestaque`) não chamam a API; os que têm comportamento fixado por
+`ProtectedRoute`, `Marca`, `FraseDestaque`, `RegrasDaSenha`) não chamam a API (a consulta de senha vazada é chamada pelo hook [`useConsultaDeVazamento`](#consulta-de-senha-vazada-no-frontend), que a página usa, e não pelo `RegrasDaSenha` nem pelo `FormField`); os que têm comportamento fixado por
 requisito estão na [tabela de componentes](#componentes-reutilizáveis), e os demais seguem
 as regras de interface (RNF-09). Os caminhos do React
 Router de cada página estão em [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend).
@@ -1380,15 +1467,15 @@ o título da aba, "Tsugira — A reconstrução de uma sociedade mais justa.".
 | `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair`. **Planejamento das lacunas:** oferece também `sessaoExpirada` (booleano), `temRascunho` (booleano), `esquecer()`, `guardarRascunho(caminho, valores)` e `retomarRascunho(caminho)`, e registra no `apiClient`, com `aoReceber401`, a função da sessão expirada: ver a [tabela abaixo](#sessão-expirada-e-volta-à-tela-de-origem) | UC-03, UC-04, UC-05, UC-37; o rascunho, nos formulários que exigem login (UC-06, UC-07, UC-14, UC-15, UC-17, UC-21, UC-23, UC-28, UC-29, UC-39) |
 | `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2); a marca "TSUGIRA" (`Marca`) e a frase de destaque (`FraseDestaque`) (RF-28 / CA-2) | UC-35 (só a marca e a frase de destaque) |
 | `SobreONomePage` | todos; página estática, sem serviço nem chamada de API: título "Sobre o nome", `FraseDestaque`, as seções "Tsugi", "Ra" e "Reconstruir sem esconder" e o fechamento com a `Marca` e o slogan; não cita ODS (RF-28 / CA-3). Revelar ao rolar: `IntersectionObserver` nativo em um `useLayoutEffect` (`threshold: 0`, `rootMargin: '0px 0px -15% 0px'`); a raiz recebe `data-pronto="true"`, e cada seção e o fechamento (`data-revelar`) recebem `data-visivel="true"` ao entrar na tela e saem da observação; `disconnect` ao desmontar. Sem `IntersectionObserver` ou com `prefers-reduced-motion: reduce`, nada é escondido (RF-28 / CA-5, RNF-02) | UC-35 |
-| `CadastroCidadaoPage` | visitante | UC-01 |
-| `CadastroOrganizacaoPage` | visitante | UC-02 |
-| `LoginPage` | visitante; mostra a mensagem e o e-mail que chegam no estado da navegação e, depois de entrar, volta à tela de origem por `destinoSeguro`; o link "Esqueci minha senha" leva o e-mail digitado em `state.email` | UC-03 |
+| `CadastroCidadaoPage` | visitante; a senha com as peças da [regra da senha](#regra-da-senha-no-frontend): `RegrasDaSenha` (com `dadosPessoais(nome, email)`), `avisoDaSenha`, `avisoDaConfirmacao`, "Confirmar senha" com `confirmacao` e `sucesso`, e, no envio, `validarCadastro` (que usa `validarSenha`) e `conferirConfirmacao`. **Consulta na pausa (PS-16):** `const { vazada, consultarAoSair } = useConsultaDeVazamento(valores.senha)`; o `FormField` "Senha" recebe `onBlur={consultarAoSair}` e `balao={vazada ? AVISO_DE_SENHA_VAZADA : undefined}`, e o `RegrasDaSenha` recebe `vazada`. Não tem estado nem referência da consulta (saíram `senhaVazada`, a referência `senhaDoCampo`, a função `consultarVazamento` da página e a região própria do aviso, com a classe `.vazada` do CSS dela), e não importa mais o `IconeDoAviso` nem o `authService` | UC-01 |
+| `CadastroOrganizacaoPage` | visitante; as mesmas peças da senha e o mesmo `useConsultaDeVazamento(senha)`, com o `balao` em "Senha" e `vazada` no `RegrasDaSenha`, para o responsável | UC-02 |
+| `LoginPage` | visitante; mostra a mensagem e o e-mail que chegam no estado da navegação e, depois de entrar, volta à tela de origem por `destinoSeguro`; o link "Esqueci minha senha" leva o e-mail digitado em `state.email`. **PR de senhas:** "Senha" só com `avisoDaSenha` (sem `RegrasDaSenha`): o aviso de caractere e o de senha acima de 72 caracteres; com um deles, o envio não chama a API; mostra `state.aviso` (fatia 6) | UC-03 |
 | `EsqueciSenhaPage` (fatia 6) | visitante; campo "E-mail" (preenchido com `state.email`, se vier) e "Enviar link" | UC-36 |
-| `NovaSenhaPage` (fatia 6) | visitante; lê o token do fragmento, tira-o da barra de endereço e o envia só no corpo | UC-37 |
+| `NovaSenhaPage` (fatia 6) | visitante; lê o token do fragmento, tira-o da barra de endereço e o envia só no corpo; "Nova senha" com as peças da regra da senha (o `RegrasDaSenha` sem dados pessoais, que a tela não tem) e o `useConsultaDeVazamento(senha)`, com o `balao` em "Nova senha" e `vazada` no `RegrasDaSenha`, como o cadastro; depois do 200, leva `state.aviso` ao login quando `senhaIgualAnterior` é verdadeiro | UC-37 |
 | `ComoFuncionaPage` (fatia 6) | todos; página estática, sem serviço nem chamada de API: título "Como funciona" e as seções "Para quem procura uma oportunidade", "Para organizações" e "Cuidados" (RF-30) | UC-38 |
 | `NaoEncontradaPage` (PR 4) | todos; rota `*`: título "Página não encontrada." e o link "Voltar para a página inicial", sem serviço nem chamada de API (RNF-10 / CA-3) | — |
 | `AjudaPage` (PR 4) | todos; rota `/ajuda`; página estática, sem serviço nem chamada de API: título "Ajuda", a abertura, os quatro casos do RF-32 e o e-mail da equipe lido de `import.meta.env.CONTATO_EMAIL`, fixado no build, como link `mailto:`; sem a variável, o texto de reserva, sem link (RF-32, RS-27) | UC-42 |
-| `MeusDadosPage` | qualquer perfil | UC-05, UC-06, UC-07; UC-08 só para `CIDADAO` e `ORGANIZACAO` |
+| `MeusDadosPage` | qualquer perfil; na troca de senha, "Nova senha" com as peças da regra da senha (o `RegrasDaSenha` com `dadosPessoais(nome, email)` da conta em memória no `SessaoProvider`), o `useConsultaDeVazamento(novaSenha)`, com o `balao` em "Nova senha" e `vazada` no `RegrasDaSenha`, e o aviso de senha igual à atual, "Senha atual" só com `avisoDaSenha` e "Confirmar nova senha" com `confirmacao`; na exclusão, a senha atual só com `avisoDaSenha` | UC-05, UC-06, UC-07; UC-08 só para `CIDADAO` e `ORGANIZACAO` |
 | `BuscaPage` | todos; sugestões de cidade, "Limpar filtros", paginação e filtros e página no endereço, lidos e escritos com `useSearchParams`; a cidade só é aplicada por "Buscar", `Enter`, sugestão ou pela escolha de categoria ou público (que levam o texto atual do campo); sem os espaços das pontas, com uma letra mostra a mensagem sem chamar a API, e vazia tira a cidade do endereço; a mensagem some ao voltar a digitar (RF-15 / CA-11); `pagina` além da última troca `pagina` no endereço pela última, e a leitura normal do endereço faz a segunda requisição, sem chamada a mais (fatia 4) | UC-09, UC-10 |
 | `OportunidadeDetalhePage` | todos; "Denunciar oportunidade" ou "Você já denunciou esta oportunidade." só para `CIDADAO` (desejável) | UC-11, UC-21, UC-22 (consulta "já inscrito"), UC-18 (`ADMIN`), UC-39 (denúncia e consulta "já denunciou") |
 | `IndicadoresPage` | todos | UC-12 |
@@ -1419,8 +1506,8 @@ O que o PR 4 acrescenta ao frontend para RF-04 / CA-8, RF-06 / CA-7 e CA-8 e
 | `SessaoProvider`: `temRascunho` (PR 4) | booleano, em estado do React (não em referência), para a `LoginPage` se atualizar mesmo quando o rascunho chega depois da navegação ao login: começa falso; passa a verdadeiro em `guardarRascunho`; volta a falso quando `entrar` descarta o rascunho de outra conta, quando `retomarRascunho` devolve os valores, e em `sair()` e `esquecer()`. Não expõe os valores | RF-06 / CA-7, CA-8 |
 | `ProtectedRoute` | sem usuário, redireciona para `/entrar` (como hoje) e passa a levar `state.destino` com o caminho que a pessoa tentou abrir | RF-04 / CA-8 |
 | `destinoSeguro(destino)` | função única, em `src/destinoSeguro.js`: devolve o destino se ele for caminho interno (começa com uma única `/`, sem `\` e sem caractere de controle, e continua na mesma origem depois de resolvido contra a origem da página); senão devolve `/`. É o único lugar da regra, e todo destino pós-login passa por ela | RS-43 |
-| `LoginPage` | com `sessaoExpirada` verdadeiro, mostra "Sua sessão expirou. Entre de novo para continuar de onde parou." se `temRascunho` é verdadeiro, ou "Sua sessão expirou. Entre de novo." se é falso. Lê `state.destino`, `state.mensagem` e `state.email` de `useLocation()`; depois do 200, navega com `navigate(destinoSeguro(destino), { replace: true })`. Nunca usa `window.location`, `href` nem parâmetro do endereço para o destino: não lê `useSearchParams` nem o fragmento, e `/entrar?destino=...` aberto sem estado leva a `/`. O link "Esqueci minha senha" navega para `/esqueci-minha-senha` com `state.email` igual ao que está no campo "E-mail" (vazio, nada) | RF-04 / CA-8, RS-43, RS-33, RF-29 / CA-9 |
-| Estado da navegação | `state.destino` (caminho de volta), `state.mensagem` (aviso de sucesso de outra tela: "Conta criada. Entre para continuar.", "Cadastro recebido. Sua organização será analisada antes de poder publicar.", "Senha alterada. Entre com a nova senha.", "Você saiu da sua conta.", "Sua conta foi excluída."), `state.email` (e-mail a preencher no login ou em "Esqueci minha senha") e `state.sessaoExpirada` (só na ida forçada ao login, para a janela "Sair sem salvar?" não bloqueá-la). Nenhum deles vai para o endereço, para o `localStorage` nem para o `sessionStorage` | RF-01 / CA-11, RF-03 / CA-9, RF-04 / CA-5, RF-06 / CA-8, RF-29 / CA-9, RS-07, RS-33 |
+| `LoginPage` | com `sessaoExpirada` verdadeiro, mostra "Sua sessão expirou. Entre de novo para continuar de onde parou." se `temRascunho` é verdadeiro, ou "Sua sessão expirou. Entre de novo." se é falso. Lê `state.destino`, `state.mensagem` e `state.email` de `useLocation()`; depois do 200, navega com `navigate(destinoSeguro(destino), { replace: true })`. Nunca usa `window.location`, `href` nem parâmetro do endereço para o destino: não lê `useSearchParams` nem o fragmento, e `/entrar?destino=...` aberto sem estado leva a `/`. O link "Esqueci minha senha" navega para `/esqueci-minha-senha` com `state.email` igual ao que está no campo "E-mail" (vazio, nada). **Fatia 6 (PR de senhas):** lê também `state.aviso` e o mostra junto de `state.mensagem`; nunca o lê do endereço | RF-04 / CA-8, RS-43, RS-33, RF-29 / CA-9, CA-12, RS-47 |
+| Estado da navegação | `state.destino` (caminho de volta), `state.mensagem` (aviso de sucesso de outra tela: "Conta criada. Entre para continuar.", "Cadastro recebido. Sua organização será analisada antes de poder publicar.", "Senha alterada. Entre com a nova senha.", "Você saiu da sua conta.", "Sua conta foi excluída."), `state.email` (e-mail a preencher no login ou em "Esqueci minha senha"), `state.sessaoExpirada` (só na ida forçada ao login, para a janela "Sair sem salvar?" não bloqueá-la) e, desde o PR de senhas (fatia 6), `state.aviso` (só "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.", posto pela `NovaSenhaPage`). Nenhum deles vai para o endereço, para o `localStorage` nem para o `sessionStorage` | RF-01 / CA-11, RF-03 / CA-9, RF-04 / CA-5, RF-06 / CA-8, RF-29 / CA-9, CA-12, RS-07, RS-33, RS-47 |
 
 ### Componentes reutilizáveis
 
@@ -1433,9 +1520,11 @@ prop do componente é repassado ao elemento indicado.
 | `Marca` (novo) | nenhuma | um elemento com `role="img"` e `aria-label="Tsugira"`, cujo texto é exatamente "TSUGIRA", escrito em maiúsculas no componente (não por `text-transform`): a tela mostra "TSUGIRA" e o leitor de tela ouve só "Tsugira". **No PR do logo:** o elemento tem três filhos, nesta ordem: um elemento cujo texto é exatamente "TSUGI", o fio dourado do Kintsugi (elemento vazio, com `aria-hidden="true"`: decorativo, sem texto próprio) e um elemento cujo texto é exatamente "RA". A rachadura fica entre "TSUGI" e "RA", a composição do nome (Tsugi + Ra). Não é link nem título, e o tamanho vem de quem o envolve | `Navbar` (dentro do link para `/`), `HomePage`, `SobreONomePage` (fechamento) | RF-28 / CA-1 a CA-3 |
 | `FraseDestaque` (novo) | nenhuma | um parágrafo com o texto exato "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." | `HomePage`, `SobreONomePage` | RF-28 / CA-2, CA-3 |
 | `Navbar` | nenhuma | a marca (`Marca`, em um `Link` para `/`), o slogan e o menu, que vem do perfil (RF-04 / CA-1; não mudou). **Novo:** os links do menu ("Sobre o nome", "Entrar", "Criar conta" e o item do perfil) são `NavLink` do React Router, e o link da página atual recebe `aria-current="page"`, posto pelo próprio `NavLink`. Esse link fica com o sublinhado dourado, o mesmo do hover e do foco (classe `.sublinhado` de `styles/efeitos.module.css`). "Criar conta" é o botão de destaque, em coral, o único de cor viva do cabeçalho; na página atual ele ganha um contorno dourado no lugar do sublinhado. O link da marca não recebe `aria-current` | `App` | RF-28 / CA-1, CA-4; RNF-09 / CA-4; RNF-02 |
-| `Input` | `type` (padrão `text`); o resto vai para o `input` | campo simples. **Novo, com `type="password"`:** estado interno `senhaVisivel`, que começa falso, e, ao lado do campo, um botão com `type="button"`, ícone de olho com `aria-hidden="true"` (SVG do próprio componente, sem biblioteca de ícones) e `aria-label` "Mostrar senha" quando `senhaVisivel` é falso ou "Ocultar senha" quando é verdadeiro, sem `aria-pressed`. Acionar o botão inverte `senhaVisivel` e troca o `type` do `input` entre `password` e `text`; o valor não muda e o formulário não é enviado. Não há prop nova: todo campo de senha do site ganha o botão | `FormField` | RNF-09 / CA-1 |
+| `Input` | `type` (padrão `text`), **`confirmacao`** (teste do PR de senhas; booleano, padrão falso, só com `type="password"`); o resto vai para o `input` | campo simples. **Novo, com `type="password"`:** estado interno `senhaVisivel`, que começa falso, e, ao lado do campo, um botão com `type="button"`, ícone de olho com `aria-hidden="true"` (SVG do próprio componente, sem biblioteca de ícones) e `aria-label` "Mostrar senha" quando `senhaVisivel` é falso ou "Ocultar senha" quando é verdadeiro, sem `aria-pressed`. Acionar o botão inverte `senhaVisivel` e troca o `type` do `input` entre `password` e `text`; o valor não muda e o formulário não é enviado. Não há prop nova: todo campo de senha do site ganha o botão. **PR de senhas, com `type="password"`:** o `input` recebe `onCopy` e `onCut` que chamam `preventDefault()`, com a senha oculta ou à mostra (o bloqueio segue o `type` recebido, não o `type` exibido), e não cancela `onPaste`; sem prop nova, todo campo de senha do site ganha o bloqueio. Campo que não é de senha continua deixando copiar. O componente não corta o valor (sem `maxLength`). **Teste do PR de senhas, com `type="password"` e `confirmacao`:** o `input` recebe também `onPaste` com `preventDefault()` (o valor não muda), e o componente passa a mostrar, logo abaixo do campo, "Digite a senha de novo para confirmar.", com `IconeDoAviso` e cor de alerta, iguais aos do `aviso` do `FormField`, num elemento `aria-live="polite"` que existe sempre (vazio sem aviso); o aviso sai no próximo `onChange`, que segue para quem passou o `onChange`. Como o bloqueio de copiar e recortar, o de colar não é desligado por um `onPaste` passado de fora. Sem `confirmacao`, colar continua permitido | `FormField` | RNF-09 / CA-1, CA-5; RF-01 / CA-12; RS-46 |
+| `IconeDoAviso` (exportado por `Input.jsx`; teste do PR de senhas) | `sucesso` (booleano, padrão falso) | SVG próprio, sem biblioteca de ícones, com `aria-hidden="true"`, de 20 px, do mesmo tamanho e alinhamento dos ícones da lista do `RegrasDaSenha`: círculo com "!" dentro (alerta), ou a marca de confirmação com `sucesso` (revisto após o segundo teste do usuário: o "!" solto parecia um caractere). Um só desenho para os avisos do `Input` (colar na confirmação) e do `FormField` (`aviso`, com ou sem `sucesso`, e, desde a PS-16, o `balao` de senha vazada, que antes ficava na `CadastroCidadaoPage`); o estado também está no texto, nunca só no ícone ou na cor. |
 | `Button` | `variant` (padrão `primary`), `type` (padrão `button`), `children`, **`carregando`** (novo; booleano, padrão falso); o resto vai para o `button` | com `carregando`: `disabled`, `aria-busy="true"` e um indicador visual de carregamento feito no CSS; o texto não muda, e o nome acessível continua o mesmo. Sem `carregando`: o atributo `aria-busy` não existe, e `disabled` só vale se for passado | o envio de `LoginPage` e de `CadastroCidadaoPage`; todo botão que envia formulário à API | RNF-09 / CA-2 |
-| `FormField` | `id`, `label`, `dica`, `erro`, `type` (padrão `text`), **`obrigatorio`** (novo; booleano, padrão falso); o resto vai para o `Input` | rótulo associado ao campo; `dica` e `erro` ligados a ele por `aria-describedby`, e `aria-invalid` quando há `erro` (RNF-02). **Novo, com `obrigatorio`:** o rótulo ganha, depois do texto, um `span` com `aria-hidden="true"` e o texto "(obrigatório)", e o campo recebe `aria-required="true"`. Sem `obrigatorio`, nenhum dos dois | os formulários de `LoginPage` e de `CadastroCidadaoPage`; todo formulário | RNF-09 / CA-3; RNF-02 |
+| `FormField` | `id`, `label`, `dica`, `erro`, `type` (padrão `text`), **`obrigatorio`** (novo; booleano, padrão falso), `aviso`, `sucesso`, **`balao`** (PS-16; texto, opcional); o resto vai para o `Input` | rótulo associado ao campo; `dica` e `erro` ligados a ele por `aria-describedby`, e `aria-invalid` quando há `erro` (RNF-02). **Novo, com `obrigatorio`:** o rótulo ganha, depois do texto, um `span` com `aria-hidden="true"` e o texto "(obrigatório)", e o campo recebe `aria-required="true"`. Sem `obrigatorio`, nenhum dos dois. **PR de senhas, prop `aviso`** (texto, opcional): a mensagem que acompanha a digitação, sem esperar o envio, em um elemento com `aria-live="polite"` que existe sempre (vazio sem aviso), para o leitor de tela anunciar a mudança sem interromper; ligado ao campo por `aria-describedby`; não liga `aria-invalid`. Com `erro`, o `aviso` não aparece, para a mesma mensagem não se repetir. **Teste do PR de senhas:** o `aviso` aparece com o `IconeDoAviso` de alerta e a cor de alerta, com aparência diferente da `dica`; com a prop nova **`sucesso`** (booleano, padrão falso), o mesmo `aviso` aparece com ícone e cor de sucesso. O estado vem também pelo ícone e pelo texto, não só pela cor. **Consulta na pausa (PS-16), prop `balao`** (texto, opcional): logo abaixo do campo, depois do `erro` e do `aviso` do próprio campo, uma região com `aria-live="polite"` e id `{id}-balao` que existe sempre (vazia e sem ocupar espaço quando não há texto, como a do `aviso`); com texto, ela mostra o balão: a seta para cima, apontando o campo (desenho do CSS, sem texto), o `IconeDoAviso` de alerta e o texto, com a cor de alerta, sempre visível (não depende de passar o mouse nem do foco), no fluxo da página, sem posição absoluta ou fixa, sem se sobrepor ao campo nem ao que vem abaixo em 360, 768 e 1280 px. Com texto, o id da região entra no `aria-describedby` do campo, depois de `dica`, `erro` e `aviso`; sem texto, não entra. Não liga `aria-invalid` e não depende de `erro` | os formulários de `LoginPage` e de `CadastroCidadaoPage`; todo formulário; `aviso`: "Senha" e "Confirmar senha" dos cadastros, "Senha" do login, os três campos da troca, a senha da exclusão e os dois campos de "Criar nova senha"; `sucesso`: "Confirmar senha" e "Confirmar nova senha", com "As senhas são iguais."; `balao`: o campo da senha nova das quatro telas que definem senha ("Senha" dos cadastros, "Nova senha" da troca e de "Criar nova senha"), com `AVISO_DE_SENHA_VAZADA` quando o `useConsultaDeVazamento` dá `vazada` verdadeiro | RNF-09 / CA-3; RNF-10 / CA-10; RNF-02; RF-01 / CA-9, CA-12, CA-16, CA-19; RF-05 / CA-10; RF-29 / CA-12; RS-02, RS-47 |
+| `RegrasDaSenha` (PR de senhas) | `senha` (texto), **`dadosPessoais`** (teste do PR de senhas; lista de textos, padrão vazia), **`vazada`** (PS-16; booleano, padrão falso) | logo abaixo do campo onde a senha é **definida**. A lista de `itensDaRegra(senha)`: "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços", sem ponto final, cada um marcado em tempo real a cada `senha` nova, cada um com ícone (`aria-hidden="true"`) e o estado em texto, "Atendido" ou "Pendente", nunca só por cor. **Medidor (revisto no teste do PR de senhas):** com `senha` vazia, nem barra nem texto; desde o primeiro caractere, abaixo da lista, uma barra de 3 segmentos (`aria-hidden="true"`, com 3 filhos: os preenchidos à esquerda, todos com a mesma classe, e os vazios com outra) e, ao lado, `textoDaForca(nota)`, numa região `aria-live="polite"` sempre presente: 1 segmento com "fraca" (nota 0 a 2), 2 com "média" (3) e 3 com "forte" (4). Enquanto algum item de `itensDaRegra(senha)` estiver pendente, ou a senha tiver mais de 72 caracteres (o aviso de `avisoDaSenha`), a nota usada é no máximo 2 ("fraca"), para o medidor não contradizer a lista nem o aviso; enquanto o medidor não está pronto, ou se o carregamento falhar, a nota usada é 0 (1 segmento e "fraca"), e o formulário funciona. Abaixo da barra, na mesma região, `motivoDaForca(feedback, sequence)` quando a força mostrada não é "forte" e o medidor está pronto; se a senha contém, sem diferenciar maiúsculas, algum item de `dadosPessoais` com 3 caracteres ou mais, o componente passa `{ warning: "userInputs", suggestions: [] }` no lugar do `feedback` da biblioteca, que pode ter reconhecido o mesmo trecho como nome comum (RF-01 / CA-20). **Com `vazada` verdadeiro** (o balão de senha vazada na tela, PS-16), o motivo não aparece, qualquer que seja o retorno da biblioteca; a lista, a barra e o texto da força continuam iguais (RF-01 / CA-20). **O medidor é carregado só aqui** (opções do `ZxcvbnFactory` v4: sem `translations`, para o `feedback` trazer as chaves dos avisos e das sugestões, que `motivoDaForca` traduz; `graphs` = `adjacencyGraphs` do comum; `dictionary` com o comum, o inglês, o pt-br e um dicionário a mais com as palavras do pt-br sem acento; a nota e o retorno vêm de `check(senha, dadosPessoais)`, com `score` e `feedback`): ao montar, o componente faz `import()` de `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common`, `@zxcvbn-ts/language-en` e `@zxcvbn-ts/language-pt-br`, uma vez por carga da página; quando chegam, deriva das listas do dicionário pt-br, na mesma ordem, uma lista única com todas as palavras sem acento e sem repetição (`normalize('NFD')` sem as marcas de acento: "fácil" vira `facil` com a posição de "fácil"), sem pacote nem arquivo novo (PS-14), e passa a calcular a nota a cada `senha` ou `dadosPessoais` novos. Nenhum pacote que faça requisição (como `@zxcvbn-ts/matcher-pwned`); nenhuma chamada de rede além do `import()` dos arquivos do próprio site. Não decide nada: não aceita nem recusa senha, e não chama a API | `CadastroCidadaoPage`, `CadastroOrganizacaoPage` (fatia 2), `MeusDadosPage` ("Nova senha") e `NovaSenhaPage` (fatia 6, sem `dadosPessoais`), as quatro com `vazada` do `useConsultaDeVazamento`; nunca `LoginPage` nem `HomePage` | RF-01 / CA-15, CA-18, CA-20; RF-03 / CA-8; RF-05 / CA-9; RF-29 / CA-11; RS-46; [ADR-032](../decisoes/ADR-032-medidor-de-forca-da-senha.md) |
 
 A aparência não é contrato de classe: cursor, retorno em hover, foco e clique (RNF-09 / CA-4),
 área de toque de 44 por 44 px, inclusive a do botão de mostrar senha (RNF-01), contraste e
@@ -1459,6 +1548,64 @@ API; por isso não têm diagrama de sequência, e os testes de componente e de p
 | Textos de lista fixa e datas | um módulo por regra, em `src/`: `textosDeLista.js`, com os textos de tela da tabela do RNF-10 / CA-6, e `formatarData.js`, com as datas em "31/12/2026" e "05/01/2027 às 14:00"; nenhuma tela escreve o código da enumeração nem a data em aaaa-mm-dd | RNF-10 / CA-5, CA-6 | PR 4; as datas, a partir da fatia 4 |
 | Estados de lista | "Carregando...", a mensagem de lista vazia do requisito e "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo", em toda página de lista | RNF-10 / CA-8 | cada lista na sua fatia |
 
+### Regra da senha no frontend
+
+O que o PR de senhas acrescenta para RS-02, RS-17 e RF-01 / CA-9, CA-12, CA-15, CA-16. Um único
+módulo, `src/regraDaSenha.js`, como `destinoSeguro.js` e `formatarData.js`: funções puras, sem
+estado, sem rede e sem biblioteca, com os mesmos textos e a mesma ordem do
+`SenhaValidaValidator`. O `validarCadastro` (em `pages/CadastroCidadaoPage/validacao.js`) deixa de
+ter a regra própria e passa a chamar `validarSenha`; a mensagem antiga "A senha é longa demais. Use
+uma senha menor." sai do frontend. O medidor de força fica no componente `RegrasDaSenha` (tabela
+de componentes, acima), e o bloqueio de copiar, recortar e, na confirmação, colar, no `Input`.
+**Teste do PR de senhas:** sai `DICA_DA_SENHA`, que não tem mais uso (a dica em texto saiu de
+toda tela que tem a lista: RF-01 / CA-9, RF-05 / CA-7, RF-29 / CA-10, RNF-10 / CA-10); entram
+`avisoDaSenha`, que as páginas passam a usar no lugar de `avisoDeCaractere`, `dadosPessoais` e
+`motivoDaForca`, e `textoDaForca` muda de escala.
+
+| Peça | Contrato | Quem usa | Requisito |
+|---|---|---|---|
+| `avisoDeCaractere(senha)` | devolve a mensagem de caractere fora do conjunto (`!` a `~`) ou `undefined`, com a mesma regra de escolha do `SenhaValidaValidator`: espaço é `\p{White_Space}`; acento é a letra fora do ASCII cuja forma NFD (`normalize('NFD')`) começa por letra ASCII; outro caractere fora do conjunto dá "Use só letras sem acento, números e símbolos do teclado." Não altera o valor | `avisoDaSenha`, `validarSenha` e `itensDaRegra`, no próprio módulo; nenhuma página o chama direto desde o teste do PR de senhas | RF-01 / CA-16, RS-02 |
+| `avisoDaSenha(senha)` (teste do PR de senhas) | o aviso imediato do campo: `avisoDeCaractere(senha)`; senão, com mais de 72 caracteres, "A senha pode ter até 72 caracteres."; senão `undefined`. Com caractere fora do conjunto e mais de 72 ao mesmo tempo, vale a mensagem do caractere. Não confere tamanho mínimo nem composição, e não altera nem corta o valor. É função à parte, e não parte de `avisoDeCaractere`, porque o item "Só letras sem acento, números e símbolos, sem espaços" de `itensDaRegra` não pode ficar pendente por tamanho | todo campo de senha, pela prop `aviso` e no envio: "Senha" dos cadastros, "Senha" do login, "Senha atual" e "Nova senha" da troca, a senha da exclusão e "Nova senha" de "Criar nova senha" | RF-01 / CA-9, CA-16, RF-04 / CA-9, RF-05 / CA-9, RF-27 / CA-8, RF-29 / CA-11, RS-02 |
+| `validarSenha(senha)` | a regra inteira, para o envio: `avisoDeCaractere(senha)`; senão "A senha deve ter pelo menos 8 caracteres." (menos de 8); senão "A senha pode ter até 72 caracteres." (mais de 72); senão, faltando maiúscula (`A` a `Z`), minúscula (`a` a `z`), algarismo ou símbolo, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."; senão `undefined`. Conta caracteres, não bytes: depois da primeira regra, são iguais | `validarCadastro` (UC-01, UC-02); `MeusDadosPage` ("Nova senha"); `NovaSenhaPage`; desde a PS-16, o `useConsultaDeVazamento`, que só pede a consulta de senha vazada da senha sem mensagem (antes, as quatro páginas, ao sair do campo) | RF-01 / CA-7, CA-9, CA-15, RF-05 / CA-9, RF-29 / CA-11, RS-02, RS-17 |
+| `itensDaRegra(senha)` | devolve os seis itens da lista, nesta ordem, cada um como `{ texto, atendido }`: "Pelo menos 8 caracteres" (8 ou mais caracteres; o limite de 72 não aparece), "Uma letra maiúscula" (algum caractere de `A` a `Z`), "Uma letra minúscula" (algum de `a` a `z`), "Um número" (algum de `0` a `9`), "Um símbolo" (algum caractere de `!` a `~` que não é letra nem algarismo) e "Só letras sem acento, números e símbolos, sem espaços" (`avisoDeCaractere` sem mensagem, e a senha não vazia). Letra acentuada não conta como maiúscula nem minúscula: com `TSUGIRá#2026`, "Uma letra minúscula" fica pendente. Senha vazia: os seis pendentes | `RegrasDaSenha` | RF-01 / CA-15 |
+| `textoDaForca(nota)` | **revisto no teste do PR de senhas:** 0, 1 ou 2: "Força da senha: fraca"; 3: "Força da senha: média"; 4: "Força da senha: forte" (antes, 0 ou 1 fraca, 2 média, 3 ou 4 forte) | `RegrasDaSenha` | RF-01 / CA-18 |
+| `dadosPessoais(nome, email)` (teste do PR de senhas) | a lista que o medidor trata como palavras fracas: o nome sem os espaços das pontas, cada parte dele separada por espaço, o e-mail sem os espaços das pontas e a parte antes do `@`, nessa ordem, sem textos vazios. Com "Maria Souza" e `maria@exemplo.com`: `Maria Souza`, `Maria`, `Souza`, `maria@exemplo.com` e `maria`. Nome e e-mail vazios dão a lista vazia | `CadastroCidadaoPage` e `CadastroOrganizacaoPage` (os campos do formulário); `MeusDadosPage` (o nome e o e-mail da conta, do `SessaoProvider`) | RF-01 / CA-18, RF-03 / CA-8, RF-05 / CA-9 |
+| `motivoDaForca(feedback, sequence)` (teste do PR de senhas) | recebe o `feedback` do `check` (`warning` e `suggestions`, com as chaves da biblioteca) e devolve o texto de tela da tabela de RF-01 / CA-20: o do aviso, quando há `warning`; sem ele e com sugestões, olha a `sequence` do `check` (lista de trechos, cada um com `pattern` e, nos de dicionário, `dictionaryName`; padrão vazia): trecho de dicionário `passwords-*` → o texto do aviso `common`; outro trecho de dicionário → o da sugestão `anotherWord`; nenhum → o da primeira sugestão que não seja `anotherWord` e, sem ela, "Essa senha é curta e fácil de adivinhar."; sem aviso nem sugestão, ou com chave fora da tabela, `undefined`. Aviso e sugestão têm tabelas separadas, porque `sequences`, `recentYears` e `dates` existem nas duas com textos diferentes. Quem decide se o motivo aparece (força "fraca" ou "média", medidor pronto) é o `RegrasDaSenha` | `RegrasDaSenha` | RF-01 / CA-20 |
+| `conferirConfirmacao(senha, confirmacao)` | no envio: "Confirme a senha." (confirmação vazia), "As senhas ainda não são iguais." (diferente) ou `undefined` | `CadastroCidadaoPage`, `CadastroOrganizacaoPage`, `MeusDadosPage`, `NovaSenhaPage` | RF-01 / CA-12, RF-03 / CA-8, RF-05 / CA-7, RF-29 / CA-6 |
+| `avisoDaConfirmacao(senha, confirmacao, conferida)` | enquanto digita: `undefined` com a confirmação vazia ou com `conferida` falso e menos caracteres que a senha; senão "As senhas são iguais." ou "As senhas ainda não são iguais.". `conferida` é estado da página: passa a verdadeiro quando a pessoa sai do campo ou quando a confirmação chega ao tamanho da senha, e não volta a falso | as mesmas quatro páginas | RF-01 / CA-12 |
+| `AVISO_DE_SENHA_VAZADA` (PS-16) | constante de texto: "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." Fica aqui, com os demais textos da senha, porque as quatro telas a passam ao `balao` do `FormField`; antes, o texto estava escrito na `CadastroCidadaoPage` | as mesmas quatro páginas, com `vazada` do `useConsultaDeVazamento` | RF-01 / CA-19, RF-05 / CA-10, RF-29 / CA-12, RS-47 |
+
+O aviso de senha igual à atual, na troca (RF-05 / CA-10), é uma comparação da própria
+`MeusDadosPage` entre "Nova senha" e "Senha atual", feita só quando "Nova senha" não tem o aviso de
+`avisoDaSenha`; não é função do módulo, porque só uma tela o usa. A consulta de senha vazada
+(`authService.consultarVazamento`) é do hook `useConsultaDeVazamento`
+([abaixo](#consulta-de-senha-vazada-no-frontend)), não do módulo: o módulo não faz rede nem guarda
+estado. Nenhuma peça desta seção guarda a senha fora do estado do formulário nem a escreve no
+`console` (RS-07, RS-33, RS-46).
+
+Conferir na documentação oficial da biblioteca antes do código: a forma de configurar o
+dicionário em português e de obter a nota (`score`) no `@zxcvbn-ts/core`, e as versões dos três
+pacotes, fixadas em [`05-arquitetura.md`](../05-arquitetura.md#versões-fixadas) na instalação.
+Depois do teste do PR de senhas, também: o segundo parâmetro de `check` (a lista de dados do
+usuário), as chaves que o `feedback` devolve quando o `ZxcvbnFactory` é criado sem `translations`,
+o nome e a forma do dicionário de `@zxcvbn-ts/language-en` e a versão dele, fixada na instalação.
+
+### Consulta de senha vazada no frontend
+
+O que a consulta na pausa (PS-16, decisão do usuário no PR de senhas, 2026-12-02) acrescenta para
+RF-01 / CA-19, RF-03, RF-05 / CA-10, RF-29 / CA-12, RS-46 e RS-47. Um único hook, em
+`src/useConsultaDeVazamento.js`, no mesmo nível do `SessaoProvider.jsx` (que exporta o
+`useSessao`), porque não é componente nem tela e é usado por quatro páginas. Sem biblioteca nova:
+`setTimeout`, `clearTimeout` e `Map` são do navegador, e `useRef`, `useState` e `useEffect`, do
+React. O percurso está no [UC-01, diagrama 3](sequencia/UC-01-cadastrar-cidadao.md#diagrama-3--consulta-de-senha-vazada-na-pausa-e-ao-sair-de-senha),
+e os testes comprovam o hook pela tela, sem teste próprio (RS-47, testes (a) a (i)).
+
+| Peça | Contrato | Quem usa | Requisito |
+|---|---|---|---|
+| `useConsultaDeVazamento(senha)` | exportado por padrão. Recebe a senha do campo a cada desenho e devolve `{ vazada, consultarAoSair }`. **Memória** (PS-17): `resultados` = `useRef(new Map())`, senha → vazada (booleano), só com as respostas 200 da operação; `tentativas` = `useRef(new Map())`, senha → número de consultas enviadas; `pendentes` = `useRef(new Set())`, as senhas com consulta esperando resposta. Os três são criados dentro do hook a cada montagem, nunca em variável de módulo, contexto, `localStorage`, `sessionStorage`, endereço, log nem `console`; somem quando a tela é desmontada; sem limite de tamanho. **Consultar uma senha:** só se `validarSenha(senha)` não dá mensagem, a senha não tem entrada em `resultados`, não está em `pendentes` e tem menos de 2 em `tentativas`; então a põe em `pendentes` e soma 1 em `tentativas` **antes** de chamar `authService.consultarVazamento({ senha })`, de modo que a consulta pendente nunca é repetida em paralelo. **Resposta:** tira a senha de `pendentes` e grava o `vazada` recebido em `resultados`; com `{ vazada: true }`, atualiza também um estado interno, só para a página redesenhar. **Falha** (a promessa rejeitada: 400, 403, 500, falha de rede e o 503 do Pwned Passwords fora do ar, RS-47): tira a senha de `pendentes`, sem gravar em `resultados` e sem mensagem; com 1 tentativa, a mesma senha pode ser consultada mais uma vez, na próxima chamada de `consultarAoSair` ou no próximo disparo do temporizador com ela no campo; com 2, não é mais consultada enquanto a tela está montada (antes da PS-17, a falha contava como consultada). A resposta ou a falha que chega com a tela desmontada é ignorada (nada é redesenhado nem dá erro). **Temporizador:** um efeito que depende só de `senha` faz `setTimeout` de 500 ms para consultar a senha e, na limpeza, `clearTimeout`: cada alteração da senha recomeça a contagem, alterar outro campo não a recomeça, e desmontar a tela cancela a contagem pendente | `CadastroCidadaoPage` (PR de senhas), `CadastroOrganizacaoPage` (fatia 2), `MeusDadosPage` ("Nova senha") e `NovaSenhaPage` (fatia 6), com a senha nova; nunca a "Senha atual" nem o login | RF-01 / CA-19, RF-03, RF-05 / CA-10, RF-29 / CA-12, RS-46, RS-47 |
+| `vazada` (retorno) | booleano: `true` só se `resultados` tem `true` para a `senha` recebida neste desenho. Por isso a resposta de uma senha que já saiu do campo vai para `resultados` e não muda a tela, e voltar a uma senha com resultado mostra o resultado guardado, sem nova chamada | a página: `balao={vazada ? AVISO_DE_SENHA_VAZADA : undefined}` no `FormField` e `vazada` no `RegrasDaSenha` | RF-01 / CA-19, CA-20, RS-47 |
+| `consultarAoSair()` (retorno) | sem parâmetro e sem retorno: consulta, na hora, a senha recebida neste desenho, com as mesmas condições (dentro da regra, sem resultado, fora de `pendentes` e com menos de 2 tentativas); o temporizador continua e, ao disparar, não chama se a consulta da saída espera resposta ou já respondeu, e, se ela já falhou, faz a nova tentativa | a página, no `onBlur` do campo da senha nova | RF-01 / CA-19, RS-47 |
+
 ## O que o planejamento das lacunas acrescentou
 
 Resumo do que entrou neste documento em 2026-12-02, no PR de planejamento das lacunas, e a fatia
@@ -1467,7 +1614,7 @@ que implementa cada parte. Nada daqui existe no código ainda.
 | O que | Classes, métodos e campos | Requisito | Onde |
 |---|---|---|---|
 | Confirmar senha | nenhum: é conferência da tela, e os DTOs não mudam | RF-01 / CA-12, RF-03 / CA-8, RF-05 / CA-7, P-17 | PR de senhas; fatias 2 e 6 |
-| Mensagens novas | senha longa: "A senha pode ter até 72 caracteres."; login: "E-mail ou senha incorretos. Confira os dados e tente de novo." | RF-01 / CA-7, RF-04 / CA-2, RS-02, RS-03 | PR 4 |
+| Mensagens novas | senha longa: "A senha pode ter até 72 caracteres." (construída no PR de senhas, que reescreve o validador; ver a pergunta em aberto em [`06-rastreabilidade.md`](../06-rastreabilidade.md#o-que-o-pr-de-senhas-mudou-nos-diagramas)); login: "E-mail ou senha incorretos. Confira os dados e tente de novo." | RF-01 / CA-7, RF-04 / CA-2, RS-02, RS-03 | PR de senhas (senha longa); PR 4 (login) |
 | Sessão expirada e volta à origem | `apiClient.aoReceber401`, `SessaoProvider.sessaoExpirada`, `SessaoProvider.temRascunho`, `SessaoProvider.esquecer`, `destinoSeguro`, `state.destino` no `ProtectedRoute` e na `LoginPage`, `NaoEncontradaPage` | RF-04 / CA-8, RF-06 / CA-7, RS-43, RNF-10 | PR 4 |
 | Local e início | `Oportunidade.local`, `Oportunidade.inicio`; os mesmos campos em `OportunidadeRequest`, `OportunidadeResponse` e `OportunidadeDetalheResponse` | RF-11 / CA-7, CA-8; RF-13; RF-15 / CA-6; RF-16 / CA-1 | fatia 4 |
 | Sugestões de cidade | `OportunidadeController.sugerirCidades`, `OportunidadeService.sugerirCidades`, `OportunidadeRepository.sugerirCidades`, `oportunidadeService.sugerirCidades`; endpoint `GET /api/oportunidades/cidades` | RF-15 / CA-8 | fatia 4 |
@@ -1491,6 +1638,113 @@ anonimizar as denúncias do cidadão (para a organização, nenhuma denúncia mu
 `remover(Long id, Long usuarioId)` mantém a assinatura, lê o relógio uma vez e delega ao acréscimo
 `remover(Long id, Long usuarioId, LocalDateTime instante)`. A consulta "já denunciou"
 (`buscarMinha`, RF-31 / CA-2) é operação nova, a aprovar. Tudo o mais é acréscimo.
+
+## O que o PR de senhas acrescentou
+
+Resumo do que entrou neste documento em 2026-12-02, no PR de senhas (RS-01, RS-02, RS-03, RS-17,
+RS-29 e RS-32 revistos; RS-46 e RS-47 novos; ADR-013 revisto; ADR-031 a ADR-033). Nenhum endpoint
+entrou ou saiu, e nenhuma tabela do banco mudou, até o teste do usuário, que trouxe a consulta de
+senha vazada ([subseção abaixo](#revisão-depois-do-teste-do-usuário)).
+
+| O que | Classes, métodos e campos | Requisito | Onde |
+|---|---|---|---|
+| Regra da senha no backend | `SenhaValidaValidator.isValid` (conjunto `!` a `~`, 8 a 72 caracteres, letra maiúscula, letra minúscula, número e símbolo, quatro mensagens de caractere e três de regra, na ordem do RS-02); método novo `SenhaValidaValidator.conferivel(String senha) boolean`, estático | RF-01 / CA-7, CA-17, RS-02, RS-29 | PR de senhas |
+| Senha existente: login e senha atual | `AuthService.login`, `UsuarioService.alterarSenha` e `UsuarioService.excluirConta` chamam `conferivel` antes do `matches`, no lugar da conferência de 72 bytes (mesma assinatura) | RF-04 / CA-9, CA-10, RF-05 / CA-9, RF-27 / CA-8, RS-03, RS-32 | PR de senhas (login); fatia 6 (troca e exclusão) |
+| BCrypt de custo 12 | o bean `PasswordEncoder` do `SecurityConfig` (sem método novo) | RS-01, ADR-031 | PR de senhas |
+| Regra da senha no frontend | `src/regraDaSenha.js`: `DICA_DA_SENHA`, `avisoDeCaractere`, `validarSenha`, `itensDaRegra`, `textoDaForca`, `conferirConfirmacao`, `avisoDaConfirmacao`; o `validarCadastro` passa a usar `validarSenha` | RF-01 / CA-9, CA-12, CA-15, CA-16, RS-02, RS-17 | PR de senhas; as outras telas, nas fatias 2 e 6 |
+| Lista de regras e medidor | componente novo `RegrasDaSenha` (prop `senha`), com o `import()` dinâmico dos três pacotes `@zxcvbn-ts/*` | RF-01 / CA-15, CA-18, RS-46, ADR-032 | PR de senhas |
+| Aviso junto ao campo | prop nova `aviso` no `FormField` | RF-01 / CA-12, CA-16, RF-04 / CA-9 | PR de senhas |
+| Copiar e recortar | `Input` com `type="password"` cancela `copy` e `cut` (sem prop nova) | RNF-09 / CA-5, RS-46 | PR de senhas |
+| Senha igual à anterior, na redefinição | DTO novo `RedefinicaoSenhaResponse(boolean senhaIgualAnterior)`; `AuthController.redefinirSenha` passa a devolver `ResponseEntity<RedefinicaoSenhaResponse>` e `RedefinicaoSenhaService.redefinirSenha`, `RedefinicaoSenhaResponse`; `state.aviso` da `NovaSenhaPage` para a `LoginPage` | RF-29 / CA-12, RS-47, PS-8 | fatia 6 |
+| Senha igual à atual, na troca | comparação da `MeusDadosPage`, sem chamada nova | RF-05 / CA-10, RS-47 | fatia 6 |
+| Senha vazada | **desenhado depois do teste do usuário** (subseção abaixo): a consulta é do backend, pedida pela tela na pausa da digitação e ao sair do campo da senha nova ([UC-01, diagrama 3](sequencia/UC-01-cadastrar-cidadao.md#diagrama-3--consulta-de-senha-vazada-na-pausa-e-ao-sair-de-senha)) | RF-01 / CA-19, RF-03 / CA-8, RF-05 / CA-10, RF-29 / CA-12, RS-47 | PR de senhas (cadastro de cidadão); 2; 6 |
+
+Assinaturas que **mudaram**: `AuthController.redefinirSenha(RedefinicaoSenhaRequest request,
+HttpServletRequest httpRequest)` passa de `ResponseEntity<Void>` a
+`ResponseEntity<RedefinicaoSenhaResponse>`, e `RedefinicaoSenhaService.redefinirSenha(RedefinicaoSenhaRequest
+request, String ip)` passa de `void` a `RedefinicaoSenhaResponse`; os dois são da fatia 6 e ainda
+não existem no código. Entrou o método `SenhaValidaValidator.conferivel(String senha) boolean`.
+Mudou o comportamento de `SenhaValidaValidator.isValid`, `AuthService.login`,
+`UsuarioService.alterarSenha`, `UsuarioService.excluirConta` e do `apiClient` (o 200 da redefinição
+tem corpo). Nenhum método de repository mudou.
+
+Na aprovação do planejamento (2026-12-02), o usuário acrescentou à composição a letra maiúscula e
+a letra minúscula, contadas só de `A` a `Z` e de `a` a `z`. Nenhuma assinatura mudou: mudaram a
+quarta regra de `SenhaValidaValidator.isValid` e de `validarSenha` (mensagem "A senha deve ter
+pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."), o texto de
+`DICA_DA_SENHA` ("Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e
+símbolo.") e o `itensDaRegra`, que passou de três a seis itens. `conferivel` não mudou: login,
+senha atual e exclusão continuam sem conferir composição.
+
+### Revisão depois do teste do usuário
+
+Em 2026-12-02, o usuário testou o PR de senhas e pediu mudanças, no mesmo PR (RF-01 / CA-9, CA-12,
+CA-15 a CA-20, RF-04 / CA-9, RNF-09 / CA-5; RS-02, RS-09, RS-46, RS-47, RR-20; ADR-032 e ADR-033
+revistos; PS-9 a PS-15). Entrou um endpoint, nenhuma tabela do banco mudou.
+
+| O que | Classes, métodos e campos | Requisito | Onde |
+|---|---|---|---|
+| Consulta de senha vazada pelo backend | `AuthController.consultarVazamento(VazamentoSenhaRequest request) ResponseEntity<VazamentoSenhaResponse>`; `VazamentoSenhaService.consultarVazamento(VazamentoSenhaRequest request) VazamentoSenhaResponse`, com o `RestClient` do Spring (2 segundos, `Add-Padding: true`, endereço base em `tsugira.pwned-passwords.url`); `VazamentoSenhaRequest(String senha)`, com `@SenhaValida`; `VazamentoSenhaResponse(boolean vazada)`; endpoint `POST /api/auth/senha/vazamento`; o 13º par público do `SecurityConfig` | RF-01 / CA-19, RS-08, RS-09, RS-33, RS-47, ADR-033 | PR de senhas |
+| Chamada da tela | `authService.consultarVazamento(dados)`, com `dados` igual a `{ senha }`; a `CadastroCidadaoPage` a chama no `onBlur` de "Senha" quando `validarSenha` não dá mensagem, guarda `senhaVazada` e descarta a resposta de senha que já mudou (**substituído na PS-16** pelo `useConsultaDeVazamento`: [subseção abaixo](#consulta-na-pausa-ps-16)) | RF-01 / CA-19, RS-46, RS-47 | PR de senhas; a mesma chamada nas fatias 2 e 6 |
+| Aviso imediato de senha longa | `avisoDaSenha(senha)` em `src/regraDaSenha.js`, usado pelas páginas no lugar de `avisoDeCaractere` | RF-01 / CA-9, RF-04 / CA-9, RF-05 / CA-9, RF-27 / CA-8, RF-29 / CA-11, RS-02 | PR de senhas (cadastro e login); 2; 6 |
+| Dica da senha | sai `DICA_DA_SENHA`; nenhum campo de senha recebe `dica` | RF-01 / CA-9, RF-05 / CA-7, RF-29 / CA-10, RNF-10 / CA-10 | PR de senhas |
+| Medidor revisto | `RegrasDaSenha({ senha, dadosPessoais })`: barra de 3 segmentos com o texto ao lado, nota limitada a 2 com item pendente, 1 segmento e "fraca" enquanto carrega, quatro pacotes (entra `@zxcvbn-ts/language-en`), palavras do pt-br sem acento derivadas ao carregar, `check(senha, dadosPessoais)`; `textoDaForca(nota)` na escala 0 a 2, 3 e 4; `dadosPessoais(nome, email)` | RF-01 / CA-18, RS-46, ADR-032 | PR de senhas |
+| Motivo da força | `motivoDaForca(feedback, sequence)` em `src/regraDaSenha.js`, com a tabela de RF-01 / CA-20; o medidor sem `translations` | RF-01 / CA-20 | PR de senhas |
+| Colar só bloqueado na confirmação | prop nova `confirmacao` do `Input`: cancela `paste` e mostra "Digite a senha de novo para confirmar." | RF-01 / CA-12, RNF-09 / CA-5, RS-46 | PR de senhas |
+| Avisos com ícone e cor | o `aviso` do `FormField` com ícone e cor de alerta; prop nova `sucesso` para "As senhas são iguais." | RF-01 / CA-9, CA-12, CA-16, RNF-09 / CA-5 | PR de senhas |
+
+Assinaturas novas, com a grafia do código: `AuthController.consultarVazamento(VazamentoSenhaRequest
+request) ResponseEntity<VazamentoSenhaResponse>`, `VazamentoSenhaService.consultarVazamento(VazamentoSenhaRequest
+request) VazamentoSenhaResponse`, os records `VazamentoSenhaRequest(String senha)` e
+`VazamentoSenhaResponse(boolean vazada)`; no frontend, `authService.consultarVazamento(dados)`,
+`avisoDaSenha(senha)`, `dadosPessoais(nome, email)`, `motivoDaForca(feedback, sequence)`, a prop
+`dadosPessoais` do `RegrasDaSenha`, a prop `confirmacao` do `Input` e a prop `sucesso` do
+`FormField`. Saiu `DICA_DA_SENHA`. Mudou o comportamento de `textoDaForca` (escala) e do
+`SecurityConfig` (13º par). O método do service tem o nome do método do controller, como manda a
+regra "mesmo nome, mesma ordem" desta página. Nenhum método de repository mudou.
+
+### Consulta na pausa (PS-16)
+
+Em 2026-12-02, ainda no PR de senhas, o usuário decidiu que a consulta de senha vazada também é
+pedida 500 ms depois da última alteração do campo, e não só ao sair dele, uma vez por senha, com
+o aviso num balão logo abaixo do campo e, com ele, sem o motivo do medidor (RF-01 / CA-19 e CA-20,
+RF-05 / CA-10, RF-29 / CA-12; RS-46 e RS-47 revistos; RR-20 revisto e RR-21 novo; ADR-033 revisto;
+PS-16). Só o frontend muda: nenhuma classe, método ou DTO do backend, nenhum endpoint e nenhuma
+tabela.
+
+| O que | Classes, métodos e campos | Requisito | Onde |
+|---|---|---|---|
+| Quem pede a consulta | hook novo `useConsultaDeVazamento(senha)`, em `src/useConsultaDeVazamento.js`, que devolve `{ vazada, consultarAoSair }`, com o mapa senha → vazada em `useRef(new Map())` e o temporizador de 500 ms ([contrato](#consulta-de-senha-vazada-no-frontend)) | RF-01 / CA-19, RF-03, RF-05 / CA-10, RF-29 / CA-12, RS-46, RS-47 | PR de senhas (cadastro de cidadão); 2; 6 |
+| Balão | prop nova `balao` do `FormField` (texto, opcional), com seta, `IconeDoAviso`, `aria-live="polite"` e o id no `aria-describedby` | RF-01 / CA-19, RS-47 | PR de senhas |
+| Motivo oculto com o balão | prop nova `vazada` do `RegrasDaSenha` (booleano, padrão falso) | RF-01 / CA-20 | PR de senhas |
+| Texto do aviso | constante nova `AVISO_DE_SENHA_VAZADA` em `src/regraDaSenha.js` (o texto não muda) | RF-01 / CA-19, RS-47 | PR de senhas |
+| Página | a `CadastroCidadaoPage` usa o hook e passa `onBlur={consultarAoSair}` e `balao` ao `FormField` "Senha" e `vazada` ao `RegrasDaSenha`; saem o estado `senhaVazada`, a referência `senhaDoCampo`, a função `consultarVazamento` da página e a região própria do aviso | RF-01 / CA-19, CA-20 | PR de senhas |
+
+Assinaturas novas, com a grafia do código: `useConsultaDeVazamento(senha)` → `{ vazada, consultarAoSair }`,
+com `consultarAoSair()` sem parâmetro; a prop `balao` do `FormField`; a prop `vazada` do
+`RegrasDaSenha`; a constante `AVISO_DE_SENHA_VAZADA`. Removidos da `CadastroCidadaoPage`: o estado
+`senhaVazada`, a referência `senhaDoCampo` e a função interna `consultarVazamento`.
+`authService.consultarVazamento(dados)` não muda de assinatura nem de chamada: passa a ser chamada
+só pelo hook.
+
+### Falha da consulta (PS-17)
+
+Em 2026-12-02, ainda no PR de senhas, o usuário decidiu que a falha da consulta de senha vazada não
+conta como consultada: a mesma senha pode ser consultada de novo uma única vez, na próxima pausa de
+500 ms ou ao sair do campo (RF-01 / CA-19, RF-05 / CA-10, RF-29 / CA-12; RS-47 revisto; PS-17). No
+mesmo dia, decidiu que o Pwned Passwords fora do ar dá 503, e não mais 200 com `vazada` falso, para
+a tela distinguir a falha de uma senha não encontrada (RF-01 / CA-19). A assinatura
+`useConsultaDeVazamento(senha)` → `{ vazada, consultarAoSair }`, as páginas, a assinatura de
+`AuthController.consultarVazamento` e de `VazamentoSenhaService.consultarVazamento`, as rotas e o
+banco ficam iguais.
+
+| O que | Antes | Agora | Requisito |
+|---|---|---|---|
+| `VazamentoSenhaService.consultarVazamento` com o serviço externo fora do ar | devolvia `VazamentoSenhaResponse(false)` | lança `ConsultaDeVazamentoIndisponivelException()` (classe nova no pacote `exception`, só com o construtor sem parâmetro, sem mensagem com dados nem causa) | RF-01 / CA-19, RS-33, RS-47 |
+| `ApiExceptionHandler` | sem tratador próprio | método novo `tratarConsultaDeVazamentoIndisponivel(ConsultaDeVazamentoIndisponivelException ex) ProblemDetail`: 503, detalhe fixo "A consulta de senha vazada está indisponível agora." | RF-01 / CA-19, RS-23, RS-47 |
+| Memória do hook | um mapa senha → vazada, com a senha gravada como `false` ao enviar | `resultados` (`useRef(new Map())`, só respostas 200), `tentativas` (`useRef(new Map())`, consultas enviadas por senha) e `pendentes` (`useRef(new Set())`) ([contrato](#consulta-de-senha-vazada-no-frontend)) | RF-01 / CA-19, RS-47 |
+| Quando consulta | dentro da regra e fora do mapa | dentro da regra, sem resultado, fora de `pendentes` e com menos de 2 tentativas | RF-01 / CA-19, RS-47 |
+| Falha (promessa rejeitada) | a senha ficava no mapa como não vazada e nunca mais era consultada | a senha sai de `pendentes` sem resultado e pode ser consultada mais uma vez; depois da segunda falha, não | RF-01 / CA-19, RS-47 |
 
 ## Mecanismos do Spring confirmados na Fase 4
 

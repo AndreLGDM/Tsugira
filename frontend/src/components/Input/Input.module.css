@@ -72,3 +72,29 @@
   margin: 0.625rem 0 0; /* centraliza o alvo de toque de 44 px em volta da caixa */
   accent-color: var(--cor-primaria);
 }
+
+/* Aviso abaixo do campo (alerta; com .sucesso, confirmação): o estado vem também pelo ícone e pelo texto. */
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  margin: 0;
+  color: var(--cor-coral-texto);
+  font-size: var(--fonte-pequena);
+  font-weight: var(--peso-forte);
+}
+
+/* A região existe sempre; vazia, não pode somar um espaço a mais entre os campos. */
+.aviso:empty {
+  margin-top: calc(-1 * var(--espaco-1));
+}
+
+.sucesso {
+  color: var(--cor-sucesso);
+}
+
+.iconeAviso {
+  flex: none;
+  /* centraliza os 20 px do ícone na primeira linha do texto (line-height 1,5 da fonte pequena) */
+  margin-top: calc((1lh - 20px) / 2);
+}

@@ -16,6 +16,12 @@
 > portão de qualidade, no mesmo PR, entrou UC-42 (página "Ajuda", RF-32, só frontend) e mudaram UC-01, UC-02,
 > UC-03, UC-06, UC-07, UC-08, UC-10, UC-11, UC-13, UC-15, UC-16, UC-18, UC-19, UC-22, UC-25,
 > UC-31, UC-34, UC-36 a UC-41 e o trecho comum ([lista](#correções-do-portão-de-qualidade)).
+> No **PR de senhas** (2026-12-02, documentos) mudaram UC-01 (que ganhou o diagrama 2, da senha na
+> tela), UC-02, UC-03, UC-07, UC-08 e UC-37; nenhum endpoint entrou ou saiu
+> ([lista](#o-que-o-pr-de-senhas-mudou)). Depois do teste do usuário, no mesmo PR, UC-01 ganhou o
+> diagrama 3 (a consulta de senha vazada, `POST /api/auth/senha/vazamento`, endpoint novo e
+> público), e os mesmos seis arquivos mudaram de novo (lista no fim da mesma seção). Com a
+> consulta na pausa da digitação (PS-16), mudaram UC-01, UC-02, UC-07 e UC-37, sem endpoint novo.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -51,7 +57,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação protegida com token emitido antes da última troca ou redefinição de senha da conta | 401, com o cookie apagado ([trecho comum](transversal-cadeia-de-seguranca.md), diagrama 1) | RS-40 |
 | 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão expirou. Entre de novo." (com rascunho guardado, "Sua sessão expirou. Entre de novo para continuar de onde parou."); depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem. No envio de um formulário alterado, a ida ao login não abre "Sair sem salvar?", e o que foi preenchido (sem senhas) volta depois de entrar com a mesma conta, só em memória ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-1, CA-7, CA-8; RF-04 / CA-8; RS-07; RS-43 |
 | Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino`; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RS-43 |
-| Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-37, UC-39 |
+| Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-39 |
 | Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12; RF-15 / CA-10 |
 | Formulário de cadastro ou de edição com campo alterado | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido."; nenhuma das duas respostas chama a API. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7 |
 | Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela | RNF-10 / CA-4 |
@@ -59,7 +65,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
 | Formulário com erro que a tela já consegue ver | a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | Envio de formulário à API, do acionamento até a resposta | o botão de envio é o `Button` com `carregando` (`disabled` e `aria-busy="true"`): um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro, `carregando` volta a falso. Está desenhado em UC-01 e UC-03 e vale para os demais formulários | RNF-09 / CA-2 |
-| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
+| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API. O mesmo `Input` cancela copiar e recortar, com a senha oculta ou à mostra, e deixa colar, salvo nos campos de confirmação, que recebem `confirmacao` e cancelam colar com o aviso "Digite a senha de novo para confirmar." (PR de senhas, revisto no teste do usuário). O aviso imediato (`avisoDaSenha`: caractere fora do conjunto ou mais de 72 caracteres) vale em todo campo de senha; a lista de regras, o medidor e o motivo, só onde a senha é definida ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2), com a consulta de senha vazada do `useConsultaDeVazamento`, na pausa de 500 ms e ao sair do campo, e o balão do `FormField` (diagrama 3) | RNF-09 / CA-1, CA-5; RS-02, RS-46, RS-47 |
 | Campo obrigatório, em qualquer formulário | `FormField` com `obrigatorio`; campo opcional, como o `link` da organização, não leva a indicação | RNF-09 / CA-3 |
 | Corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 no formato padrão | RS-23 |
 | Erro inesperado | 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
@@ -73,7 +79,7 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC | Arquivo | Endpoint | Perfil |
 |---|---|---|---|
 | — | [`transversal-cadeia-de-seguranca.md`](transversal-cadeia-de-seguranca.md) | todos | — |
-| UC-01 | [`UC-01-cadastrar-cidadao.md`](UC-01-cadastrar-cidadao.md) | `POST /api/usuarios` | público |
+| UC-01 | [`UC-01-cadastrar-cidadao.md`](UC-01-cadastrar-cidadao.md) | `POST /api/usuarios`; `POST /api/auth/senha/vazamento` (diagrama 3, também chamado de UC-02, UC-07 e UC-37) | público |
 | UC-02 | [`UC-02-cadastrar-organizacao.md`](UC-02-cadastrar-organizacao.md) | `POST /api/organizacoes` | público |
 | UC-03 | [`UC-03-entrar.md`](UC-03-entrar.md) | `POST /api/auth/login` | público |
 | UC-04 | [`UC-04-sair.md`](UC-04-sair.md) | `POST /api/auth/logout` | público |
@@ -190,3 +196,53 @@ Mesmo PR, 2026-12-02, depois da revisão do portão de qualidade. Só documentos
 | [`UC-38`](UC-38-consultar-como-funciona.md) | link "Como funciona" no conteúdo da página inicial | RF-30 / CA-4 | fatia 6 |
 | [`UC-40`](UC-40-listar-denuncias.md) e [`UC-41`](UC-41-decidir-denuncia.md) | denúncia de oportunidade que a organização tirou do ar continua pendente, com a observação (nunca nas `RETIRADA`); retirar responde 409, arquivar responde 200; texto da janela com o título; instante único só nas denúncias; depois do 409 de denúncia já analisada, "A lista foi atualizada." só depois do 200 da nova leitura | RF-31 / CA-7, CA-10, CA-11, CA-14, RS-45, RNF-10 / CA-8 | depois da fatia 6 |
 | [`transversal`](transversal-cadeia-de-seguranca.md) | rascunho na sessão vencida (`guardarRascunho`, `retomarRascunho`, `temRascunho` para a mensagem do login com rascunho, e o descarte no `entrar` quando entra outra conta); a ida forçada ao login não abre "Sair sem salvar?"; destino do endereço ignorado; `SessaoProvider`, `Navbar` e `Footer` no elemento de layout da rota raiz, dentro do `RouterProvider` | RF-06 / CA-7, CA-8, RS-07, RS-43 | PR 4 |
+
+## O que o PR de senhas mudou
+
+PR de senhas, 2026-12-02, documentos (RS-01, RS-02, RS-03, RS-17, RS-29, RS-32 revistos; RS-46 e
+RS-47 novos; ADR-013 revisto; ADR-031 a ADR-033). Nenhum endpoint entrou ou saiu. A coluna "Onde"
+é o PR ou a fatia que implementa.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 1: mensagens da senha na ordem do RS-02, com a composição de quatro classes (maiúscula, minúscula, número e símbolo), "As senhas ainda não são iguais.", BCrypt de custo 12; diagrama 2, novo: lista de regras e medidor (`RegrasDaSenha`, com `import()` dinâmico), aviso de caractere (`avisoDeCaractere`, prop `aviso` do `FormField`), conferência de "Confirmar senha" (`avisoDaConfirmacao`), copiar e recortar cancelados no `Input`, nenhuma requisição ao digitar; seção do aviso de senha vazada, com a decisão adiada para a fatia 6 | RF-01 / CA-7, CA-9, CA-12, CA-15 a CA-19; RNF-09 / CA-5; RS-01, RS-02, RS-46, RS-47 | PR de senhas; a senha vazada, na fatia 6 |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | as mesmas peças do UC-01 para o responsável; 400 de `campos.responsavel.senha` | RF-03 / CA-8; RS-02, RS-46 | fatia 2; a senha vazada, na 6 |
+| [`UC-03`](UC-03-entrar.md) | aviso de caractere na tela, sem chamar a API nem contar tentativa; pela API, o ramo da senha acima de 72 bytes passa a "caractere fora do conjunto ou mais de 72 caracteres", por `SenhaValidaValidator.conferivel`, com o 401 genérico e a falha contada; senha antiga sem maiúscula ou sem símbolo entra; `state.aviso` depois da redefinição | RF-04 / CA-9, CA-10; RF-29 / CA-12; RS-02, RS-03, RS-46 | PR de senhas; `state.aviso`, na fatia 6 |
+| [`UC-07`](UC-07-trocar-senha.md) | "Nova senha" com as peças do UC-01; "Senha atual" só com o aviso de caractere; aviso de senha igual à atual, calculado na tela; ramo da senha atual por `conferivel` | RF-05 / CA-7, CA-9, CA-10; RS-02, RS-32, RS-46, RS-47 | fatia 6 |
+| [`UC-08`](UC-08-excluir-conta.md) | aviso de caractere na senha atual, que impede a janela e a chamada; ramo da senha atual por `conferivel` | RF-27 / CA-8; RS-02, RS-32, RS-46 | fatia 6 |
+| [`UC-37`](UC-37-redefinir-senha.md) | "Nova senha" com as peças do UC-01; comparação com o hash gravado só depois de `consumir` devolver 1; resposta 200 com `RedefinicaoSenhaResponse` (`senhaIgualAnterior`) no lugar de 200 sem corpo; `state.aviso` no login | RF-29 / CA-6, CA-11, CA-12; RS-47 | fatia 6 |
+
+A chamada e os status da API continuam os de antes, salvo o corpo do 200 da redefinição (UC-37).
+
+Teste do PR de senhas pelo usuário, 2026-12-02 (RF-01 / CA-9, CA-12, CA-15 a CA-20, RF-04 / CA-9,
+RNF-09 / CA-5; RS-02, RS-08, RS-09, RS-33, RS-46, RS-47 revistos; ADR-032 e ADR-033 revistos; PS-9
+a PS-15). Entrou um endpoint, `POST /api/auth/senha/vazamento`, público (13º par do RS-09).
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 2: sem dica, `avisoDaSenha` (caractere e mais de 72 caracteres), barra de 3 segmentos com o texto ao lado na escala 0 a 2, 3 e 4, quatro pacotes, palavras do pt-br sem acento, `dadosPessoais(nome, email)`, `motivoDaForca`, avisos com ícone e cor, "As senhas são iguais." com `sucesso`, colar bloqueado só em "Confirmar senha" (`confirmacao`); diagrama 3, novo: a consulta de senha vazada pelo backend ao sair de "Senha" (`AuthController.consultarVazamento`, `VazamentoSenhaService.consultarVazamento`, Pwned Passwords com prefixo de 5 caracteres e `Add-Padding: true`, 403 sem CSRF, 400 fora da regra, falha vira `vazada` falso, descarte da resposta de senha antiga); a seção do ponto em aberto saiu | RF-01 / CA-9, CA-12, CA-15 a CA-20; RNF-09 / CA-5; RS-02, RS-08, RS-09, RS-33, RS-46, RS-47 | PR de senhas |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | as mesmas peças revistas do UC-01; a consulta de senha vazada passa da fatia 6 para a 2 | RF-03 / CA-8; RS-46, RS-47 | fatia 2 |
+| [`UC-03`](UC-03-entrar.md) | `avisoDaSenha` no lugar de `avisoDeCaractere`: aviso imediato também da senha acima de 72 caracteres, que impede o envio; colar continua permitido | RF-04 / CA-9; RS-02, RS-46 | PR de senhas |
+| [`UC-07`](UC-07-trocar-senha.md) | sem dica; `avisoDaSenha` nos dois campos; `dadosPessoais` com o nome e o e-mail da conta; `confirmacao` e `sucesso` em "Confirmar nova senha"; a consulta de senha vazada ao sair de "Nova senha" | RF-05 / CA-7, CA-9, CA-10; RS-46, RS-47 | fatia 6 |
+| [`UC-08`](UC-08-excluir-conta.md) | `avisoDaSenha` na senha atual, com o aviso de senha longa | RF-27 / CA-8; RS-02 | fatia 6 |
+| [`UC-37`](UC-37-redefinir-senha.md) | sem dica; `avisoDaSenha`; o medidor sem dados pessoais; `confirmacao` e `sucesso`; a consulta de senha vazada ao sair de "Nova senha", sem o token | RF-29 / CA-10 a CA-12; RS-46, RS-47 | fatia 6 |
+
+Consulta na pausa, 2026-12-02, decisão do usuário no mesmo PR (RF-01 / CA-19 e CA-20, RF-05 /
+CA-10, RF-29 / CA-12; RS-46 e RS-47 revistos; RR-20 revisto, RR-21 novo; ADR-033 revisto; PS-16).
+Nenhum endpoint entrou ou saiu, e o backend não mudou.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 3: participante novo, o hook `useConsultaDeVazamento`, entre a página e o `apiClient`, com o temporizador de 500 ms (`setTimeout` e `clearTimeout`), a saída do campo (`consultarAoSair`), o mapa senha → vazada e os ramos "fora da regra", "senha já no mapa", "resposta antiga" e "tela desmontada"; o balão pela prop `balao` do `FormField` e o motivo oculto pela prop `vazada` do `RegrasDaSenha`; diagrama 2: o hook a cada alteração e o motivo só sem o balão; tabela "Na tela" com quatro linhas da senha vazada | RF-01 / CA-19, CA-20; RS-46, RS-47 | PR de senhas |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | o mesmo hook e o mesmo balão; digitar a senha só faz a consulta depois da pausa | RF-03 (RF-01 / CA-19, CA-20); RS-46, RS-47 | fatia 2 |
+| [`UC-07`](UC-07-trocar-senha.md) | o hook em "Nova senha", com o participante novo no diagrama; o balão abaixo de "Nova senha", abaixo do aviso de senha igual à atual quando os dois aparecem | RF-05 / CA-10; RS-46, RS-47 | fatia 6 |
+| [`UC-37`](UC-37-redefinir-senha.md) | o hook em "Nova senha", com o participante novo no diagrama, sem o token; o balão | RF-29 / CA-12; RS-46, RS-47 | fatia 6 |
+
+Falha da consulta, 2026-12-02, decisão do usuário no mesmo PR (RF-01 / CA-19, RF-05 / CA-10, RF-29
+/ CA-12; RS-47 revisto; PS-17). Nenhum endpoint entrou ou saiu; o 40 ganhou a resposta 503 com o
+serviço externo fora do ar, no lugar de 200 com `vazada` falso.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 3: com o Pwned Passwords fora do ar, `VazamentoSenhaService.consultarVazamento` lança `ConsultaDeVazamentoIndisponivelException` e a resposta é 503 pelo `ApiExceptionHandler`, com detalhe fixo; o 200 sai de cada ramo de sucesso; o mapa único dá lugar a `resultados` (só respostas 200), `tentativas` e `pendentes`; ramos novos "consulta pendente da mesma senha" (sem chamada), "duas tentativas com falha" (sem chamada) e, na volta, "falha da consulta" (sem resultado, uma nova tentativa permitida); saem os ramos em que a falha ficava no mapa como não vazada; tabela de respostas com o 503; tabela "Na tela" com a linha "nova tentativa depois de falha" | RF-01 / CA-19; RS-33, RS-47 | PR de senhas |
+| [`UC-02`](UC-02-cadastrar-organizacao.md), [`UC-07`](UC-07-trocar-senha.md), [`UC-37`](UC-37-redefinir-senha.md) | o mesmo hook, com a condição de consulta nova e a nova tentativa depois de falha, inclusive o 503 | RF-03, RF-05 / CA-10, RF-29 / CA-12; RS-47 | fatia 2; fatia 6 |

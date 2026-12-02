@@ -7,15 +7,23 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR que tira do repositório os arquivos de apoio ao desenvolvimento e as
-  menções a eles na documentação (branch `chore/ferramentas-ia-fora-do-repo`). O planejamento das
-  lacunas (RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz com
-  238 critérios) foi mesclado (#19). Sequência seguinte, cada PR com o portão de qualidade
-  verde e aviso ao usuário ao abrir: PR de senhas; PR 4, base de usabilidade (ver "Próximo passo
-  exato"); só então a fatia 2.
+- **Em andamento:** PR #21 (branch `feat/senhas`), quarta rodada concluída, portão verde; aguardando
+  CI e merge do usuário. Quarta rodada: falha da consulta de senha vazada não conta como consultada,
+  no máximo uma nova tentativa por senha (PS-17); serviço fora do ar, corpo vazio ou fora do formato
+  respondem 503 com mensagem fixa (PS-19); aviso de privacidade sem a senha (PS-18); RR-21 aceito.
+  Rodadas anteriores: consulta 500 ms após parar de digitar e ao sair do campo; motivo do medidor
+  some com o balão; aviso em balão abaixo do campo (PS-16). Entrega: regra de senha com maiúscula,
+  minúscula, número e símbolo, só ASCII de `!` a `~`, 8 a 72 caracteres (RS-02, ADR-013); BCrypt
+  custo 12 sem regravar hash antigo (ADR-031, RR-19); login com `conferivel` (RS-03);
+  `RegrasDaSenha` com seis itens e medidor de 3 segmentos `@zxcvbn-ts` (ADR-032), "fraca" com regra
+  pendente ou acima de 72; aviso de senha vazada pelo backend, por k-anonimato, só aviso (RS-47,
+  RR-20); "Confirmar senha" com colar bloqueado (RS-46). Backend 272 testes, frontend 389.
+  Critérios das fatias 2 e 6 ficaram desenhados. Depois do merge: PR 4, base de usabilidade; só
+  então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
-- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), Dependabot (#2 a #5)
-  e infraestrutura (#9 a #11).
+- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), planejamento das
+  lacunas (#19), arquivos de apoio fora do repositório (#20), Dependabot (#2 a #5) e
+  infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
 
@@ -67,9 +75,9 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. PR do logo mesclado (#18).
-2. **PR de planejamento das lacunas** (branch `docs/planejamento-lacunas`; requisitos, RS, ADR,
-   diagramas e matriz antes de qualquer código). Decisões do usuário em 2026-12-02:
+1. Mesclados: logo (#18), planejamento das lacunas (#19) e arquivos de apoio fora do
+   repositório (#20).
+2. Decisões do usuário de 2026-12-02 que orientam os próximos PRs:
    - Esqueci minha senha: fluxo completo na fatia 6. E-mail atrás de uma interface: no perfil dev
      o link sai no console do backend; nos outros, SMTP do `.env`. Token de uso único e curto,
      mesma resposta para e-mail existente ou não, limite de tentativas. Reabrir o RR-9; RF, RS,
@@ -88,47 +96,20 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      salvas; data de nascimento em dia, mês e ano com teclado numérico (o calendário nativo some;
      se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Três ajustes
      pedidos (sugestões da revisão de experiência no PR 18): mais respiro entre o fio e o "I" da marca no
-     cabeçalho; mensagem de senha longa "A senha pode ter até 72
-     caracteres."; todas as dicas de campo terminam com ponto final. Valem em toda tela nova as
+     cabeçalho (a mensagem de senha longa passou para o PR de senhas); todas as dicas de campo terminam com ponto final. Valem em toda tela nova as
      regras do RNF-10: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
      campo com `autocomplete` e `inputmode` corretos.
    - Fatia 2: link para o cadastro de organização; aviso de organização pendente antes de
      preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
      cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
      Fatia 6: página "Como funciona".
-3. **PR das ferramentas fora do repositório** (esta branch): `.gitignore` e `git rm --cached` dos
-   arquivos de apoio (sem reescrever histórico); README com a seção "Processo de
-   desenvolvimento"; documentação sem referência a eles.
-4. **PR de senhas:** BCrypt custo 12 (ADR-013, RS-01; senhas antigas continuam valendo);
-   cadastro com "confirmar senha" obrigatório (RF-01), conferência em tempo real, medidor de força
-   com `zxcvbn-ts` + dicionário pt-br carregado só no cadastro (ADR da dependência); impedir
-   copiar e recortar das senhas (inclusive com o olho aberto), colar permitido em todos os campos
-   e no login. Registrar para a fatia 6, critério exato: "Senha vazada/comum (HIBP por
-   k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." (Pwned Passwords por
-   k-anonimato no cadastro e na troca; sem resposta, segue sem aviso; aviso de senha igual à
-   anterior; ADR de avisar em vez de bloquear; RS novo; o diagrama decide se sai do back ou do
-   front.)
-   Regra de caracteres da senha (decisão do usuário): só ASCII imprimível sem espaço (letras sem
-   acento, números e os símbolos da lista OWASP, incluindo `_` e `-`), validada no front e no back
-   no cadastro, no login e na troca. Prevenção de erros: abaixo do campo, desde o início, a lista
-   "Pelo menos 8 caracteres", "Letras, números e símbolos", "Sem espaços ou acentos", cada item marcado em
-   tempo real (ícone + texto); aviso imediato ao digitar ou colar: "A senha não pode ter
-   espaços." / "A senha não pode ter acentos." (ç conta como acento) / "A senha não pode ter
-   espaços nem acentos." / "Use só letras sem acento, números e símbolos do teclado." (outros);
-   o caractere não é apagado sozinho. Símbolo obrigatório no cadastro e na troca (decisão do usuário, contra a recomendação
-   OWASP/NIST de não exigir composição; registrar no ADR-013); faltando: "A senha deve ter pelo
-   menos uma letra, um número e um símbolo."; no login a composição não é exigida (senhas antigas
-   continuam entrando). Senha longa só como erro: "A senha pode ter até 72
-   caracteres." Login: sem a lista, só o aviso imediato, sem contar tentativa. Troca: lista
-   completa. Confirmar senha: "As senhas são iguais" / "As senhas ainda não são iguais" em tempo
-   real. Atualizar RS-02, ADR-013 e dica; testes antes. Senhas antigas com acento ou espaço
-   deixam de entrar (hoje só contas de teste; registrar no ADR).
-5. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
+3. **PR de senhas** (#21, `feat/senhas`): segunda rodada e ajustes do segundo teste do usuário concluídos, portão verde; aguardando revisão e merge do usuário.
+4. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
    pelo usuário, sempre passando antes pelo diagrama: (a) o login e `GET /api/usuarios/eu`
    devolvem o mesmo formato de usuário, ou o `entrar` do frontend chama `buscarEu`; (b) o nome é
    aparado antes de validar e de gravar, no service e no frontend, com o critério do RF-01
    atualizado e um teste.
-6. Depois, a fatia 2.
+5. Depois, a fatia 2.
 
 ## Bloqueios
 

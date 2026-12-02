@@ -35,6 +35,20 @@
   color: var(--cor-texto-suave);
 }
 
+/* O aviso (alerta) e o sucesso têm a aparência do Input, que também os usa na confirmação. */
+.aviso {
+  composes: aviso from '../Input/Input.module.css';
+}
+
+.sucesso {
+  composes: sucesso from '../Input/Input.module.css';
+}
+
+/* A região do aviso existe sempre; vazia, não pode somar um espaço a mais entre os campos. */
+.aviso:empty {
+  margin-top: calc(-1 * var(--espaco-1));
+}
+
 .erro {
   color: var(--cor-erro);
   font-weight: var(--peso-forte);
@@ -50,4 +64,32 @@
     opacity: 0;
     transform: translateX(-6px);
   }
+}
+
+/* RF-01 / CA-19: balão de aviso abaixo do campo, no fluxo da página. A seta para cima (um quadrado girado, só desenho) aponta o
+   campo; cabe na folga do margin-top, então nada fica coberto. Vazio, vale o `.aviso:empty` e a região não soma espaço. */
+.balao {
+  composes: aviso from '../Input/Input.module.css';
+  position: relative;
+}
+
+.balao:not(:empty) {
+  margin-top: 1.25rem; /* a ponta da seta fica abaixo do anel de foco do campo (3 px a 3 px de distância) */
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--cor-coral-texto);
+  border-radius: var(--raio);
+  background: var(--cor-coral-suave);
+}
+
+.balao:not(:empty)::before {
+  content: '';
+  position: absolute;
+  top: -0.5rem;
+  left: var(--espaco-4);
+  width: 0.9rem;
+  height: 0.9rem;
+  border-top: 1px solid var(--cor-coral-texto);
+  border-left: 1px solid var(--cor-coral-texto);
+  background: var(--cor-coral-suave);
+  transform: rotate(45deg);
 }

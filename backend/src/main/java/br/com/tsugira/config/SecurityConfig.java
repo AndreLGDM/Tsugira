@@ -49,7 +49,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(); // custo 10 (RS-01)
+        return new BCryptPasswordEncoder(12); // custo 12; o hash antigo (custo 10) continua válido, sem regravar (ADR-031)
     }
 
     /** RS-27: a chave vem só do ambiente, com 32 bytes ou mais; a mensagem cita a variável, nunca o valor. */
@@ -92,6 +92,7 @@ public class SecurityConfig {
         List<RequestMatcher> publicas = new ArrayList<>(List.of(
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/senha/vazamento"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/usuarios"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs")));
         if (swaggerLigado) { // perfil dev (ADR-023)

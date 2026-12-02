@@ -52,6 +52,9 @@ public abstract class TesteDeIntegracao {
 
     protected static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /** RS-47: o serviço de senhas vazadas é sempre o simulado, num servidor local. */
+    protected static final ServicoDeSenhasVazadasSimulado SENHAS_VAZADAS = ServicoDeSenhasVazadasSimulado.iniciar();
+
     @Autowired
     protected MockMvc mvc;
 
@@ -67,12 +70,14 @@ public abstract class TesteDeIntegracao {
         registro.add("FRONTEND_ORIGEM", () -> ORIGEM_DO_FRONTEND);
         // o .env pode ter outro ADMIN; nos testes ele é sempre este, apagado antes de cada teste
         registro.add("ADMIN_EMAIL", () -> "admin.base@exemplo.com");
-        registro.add("ADMIN_SENHA", () -> "adm1n" + textoAleatorio(12));
+        registro.add("ADMIN_SENHA", () -> "Adm1n#" + textoAleatorio(12));
         registro.add("DEMO_ATIVA", () -> "false");
+        registro.add("tsugira.pwned-passwords.url", SENHAS_VAZADAS::url);
     }
 
     @BeforeEach
     void partirDeBancoLimpo() {
+        SENHAS_VAZADAS.limpar();
         jdbc.update("DELETE FROM inscricao");
         jdbc.update("DELETE FROM oportunidade");
         jdbc.update("DELETE FROM decisao_organizacao");

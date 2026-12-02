@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Input from './Input';
+import Input, { IconeDoAviso } from './Input';
+
+const AVISO_COLAR = 'Digite a senha de novo para confirmar.';
 
 describe('Input', () => {
   it('RNF-02: o rótulo associado pelo id dá nome acessível ao campo', () => {
@@ -90,5 +92,182 @@ describe('Input', () => {
     );
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  // fireEvent devolve false quando o evento foi cancelado com preventDefault
+  it('RS-46, RNF-09 / CA-5: impede copiar e recortar a senha, oculta ou à mostra, sem mudar o valor', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <label htmlFor="senha">Senha</label>
+        <Input id="senha" type="password" />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Senha'), 'Tsugira#2026a');
+
+    expect(fireEvent.copy(screen.getByLabelText('Senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Senha'))).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'text');
+    expect(fireEvent.copy(screen.getByLabelText('Senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Senha'))).toBe(false);
+    expect(screen.getByLabelText('Senha')).toHaveValue('Tsugira#2026a');
+  });
+
+  it('RS-46: onCopy e onCut passados ao campo de senha não desligam o bloqueio de copiar e recortar', () => {
+    render(
+      <>
+        <label htmlFor="senha">Senha</label>
+        <Input id="senha" type="password" defaultValue="Tsugira#2026a" onCopy={vi.fn()} onCut={vi.fn()} />
+      </>,
+    );
+
+    expect(fireEvent.copy(screen.getByLabelText('Senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Senha'))).toBe(false);
+  });
+
+  it('RS-46, RNF-09 / CA-5: permite colar no campo de senha', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <label htmlFor="senha">Senha</label>
+        <Input id="senha" type="password" />
+      </>,
+    );
+
+    expect(fireEvent.paste(screen.getByLabelText('Senha'))).toBe(true);
+
+    await user.click(screen.getByLabelText('Senha'));
+    await user.paste('Tsugira#2026a');
+
+    expect(screen.getByLabelText('Senha')).toHaveValue('Tsugira#2026a');
+    expect(screen.queryByText(AVISO_COLAR)).not.toBeInTheDocument();
+  });
+
+  it('RS-46, RNF-09 / CA-5, RF-01 / CA-12: o campo de confirmação impede colar e mostra o aviso', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao />
+      </>,
+    );
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao).not.toBeNull();
+    expect(regiao).toBeEmptyDOMElement();
+    const icones = container.querySelectorAll('svg[aria-hidden="true"]').length;
+
+    expect(fireEvent.paste(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    await user.click(screen.getByLabelText('Confirmar senha'));
+    await user.paste('Tsugira#2026a');
+
+    expect(screen.getByLabelText('Confirmar senha')).toHaveValue('');
+    expect(regiao).toHaveTextContent(AVISO_COLAR);
+    // o aviso vem com ícone decorativo, além do olho do botão de mostrar
+    expect(container.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThan(icones);
+  });
+
+  it('RNF-09 / CA-5: no campo de confirmação, digitar tira o aviso de colar e segue para o onChange de quem usa o campo', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao onChange={onChange} />
+      </>,
+    );
+    fireEvent.paste(screen.getByLabelText('Confirmar senha'));
+    expect(await screen.findByText(AVISO_COLAR)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Confirmar senha'), 'T');
+
+    expect(screen.queryByText(AVISO_COLAR)).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalled();
+    expect(onChange.mock.calls.at(-1)[0].target.value).toBe('T');
+  });
+
+  it('RS-46: onPaste passado ao campo de confirmação não desliga o bloqueio de colar', () => {
+    render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao onPaste={vi.fn()} />
+      </>,
+    );
+
+    expect(fireEvent.paste(screen.getByLabelText('Confirmar senha'))).toBe(false);
+  });
+
+  it('RS-46, RNF-09 / CA-5: o campo de confirmação também impede copiar e recortar, oculto ou à mostra', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Confirmar senha'), 'Tsugira#2026a');
+
+    expect(fireEvent.copy(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Confirmar senha'))).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+
+    expect(fireEvent.copy(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(fireEvent.paste(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(screen.getByLabelText('Confirmar senha')).toHaveValue('Tsugira#2026a');
+  });
+
+  it('RS-46: campo que não é de senha continua deixando copiar e recortar', () => {
+    render(
+      <>
+        <label htmlFor="email">E-mail</label>
+        <Input id="email" type="email" defaultValue="maria@exemplo.com" />
+      </>,
+    );
+
+    expect(fireEvent.copy(screen.getByLabelText('E-mail'))).toBe(true);
+    expect(fireEvent.cut(screen.getByLabelText('E-mail'))).toBe(true);
+  });
+
+  it('RF-01 / CA-9: o campo de senha não corta o que passa de 72 caracteres', async () => {
+    const user = userEvent.setup();
+    const senha73 = 'Aa1!' + 'b'.repeat(69);
+    render(
+      <>
+        <label htmlFor="senha">Senha</label>
+        <Input id="senha" type="password" />
+      </>,
+    );
+
+    await user.click(screen.getByLabelText('Senha'));
+    await user.paste(senha73);
+
+    expect(screen.getByLabelText('Senha')).toHaveValue(senha73);
+    expect(screen.getByLabelText('Senha')).not.toHaveAttribute('maxlength');
+  });
+});
+
+// O ícone é decorativo (aria-hidden): não tem papel nem nome, então o SVG é lido direto.
+describe('IconeDoAviso', () => {
+  it('RF-01 / CA-20: o alerta é um círculo com "!" dentro, de 20 px, escondido do leitor de tela', () => {
+    const { container } = render(<IconeDoAviso />);
+    const svg = container.querySelector('svg');
+
+    expect(svg).toHaveAttribute('width', '20');
+    expect(svg).toHaveAttribute('height', '20');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg.querySelector('circle')).not.toBeNull();
+  });
+
+  it('RF-01 / CA-20: com sucesso, a marca de confirmação tem 20 px e fica escondida do leitor de tela', () => {
+    const { container } = render(<IconeDoAviso sucesso />);
+    const svg = container.querySelector('svg');
+
+    expect(svg).toHaveAttribute('width', '20');
+    expect(svg).toHaveAttribute('height', '20');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

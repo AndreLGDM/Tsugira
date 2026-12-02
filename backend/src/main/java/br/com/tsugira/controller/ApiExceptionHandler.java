@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import br.com.tsugira.exception.CampoInvalidoException;
 import br.com.tsugira.exception.ConflitoException;
+import br.com.tsugira.exception.ConsultaDeVazamentoIndisponivelException;
 import br.com.tsugira.exception.MuitasTentativasException;
 import br.com.tsugira.exception.NaoEncontradoException;
 
@@ -47,6 +48,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MuitasTentativasException.class)
     public ProblemDetail tratarMuitasTentativas(MuitasTentativasException ex) {
         return problema(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas", ex.getMessage());
+    }
+
+    // o service já registrou o motivo no log; aqui só a resposta fixa (RS-47)
+    @ExceptionHandler(ConsultaDeVazamentoIndisponivelException.class)
+    public ProblemDetail tratarConsultaDeVazamentoIndisponivel(ConsultaDeVazamentoIndisponivelException ex) {
+        return problema(HttpStatus.SERVICE_UNAVAILABLE, "Serviço indisponível",
+                "A consulta de senha vazada está indisponível agora.");
     }
 
     // RS-03: a mesma resposta para e-mail inexistente, senha errada e conta desativada

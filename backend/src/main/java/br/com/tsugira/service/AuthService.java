@@ -1,7 +1,5 @@
 package br.com.tsugira.service;
 
-import java.nio.charset.StandardCharsets;
-
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
@@ -13,6 +11,7 @@ import br.com.tsugira.dto.LoginRequest;
 import br.com.tsugira.dto.UsuarioResumoResponse;
 import br.com.tsugira.model.Usuario;
 import br.com.tsugira.repository.UsuarioRepository;
+import br.com.tsugira.validation.SenhaValidaValidator;
 
 @Service
 public class AuthService {
@@ -37,8 +36,8 @@ public class AuthService {
         }
         // a conferência roda dentro do contador, que reserva a tentativa antes (ADR-027)
         boolean conferiu = tentativaLoginService.tentar(email, () -> {
-            // o BCrypt corta a senha em 72 bytes e a aceitaria; recusa antes (ADR-022)
-            if (senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            // o BCrypt corta a senha em 72 bytes e a aceitaria; recusa antes (ADR-022), e o caractere fora do conjunto (RS-03)
+            if (!SenhaValidaValidator.conferivel(senha)) {
                 return false;
             }
             try {

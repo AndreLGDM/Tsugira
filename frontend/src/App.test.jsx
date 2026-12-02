@@ -5,6 +5,24 @@ const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: 
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
+// RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
+const medidor = vi.hoisted(() => ({ carregados: [] }));
+vi.mock('@zxcvbn-ts/core', () => {
+  medidor.carregados.push('core');
+  return { ZxcvbnFactory: class { check() { return { score: 0 }; } } };
+});
+vi.mock('@zxcvbn-ts/language-common', () => {
+  medidor.carregados.push('language-common');
+  return { adjacencyGraphs: {}, dictionary: {} };
+});
+vi.mock('@zxcvbn-ts/language-en', () => {
+  medidor.carregados.push('language-en');
+  return { dictionary: {}, translations: {} };
+});
+vi.mock('@zxcvbn-ts/language-pt-br', () => {
+  medidor.carregados.push('language-pt-br');
+  return { dictionary: {}, translations: {} };
+});
 
 import App from './App';
 
@@ -28,6 +46,35 @@ beforeEach(() => {
   vi.resetAllMocks();
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
   authService.sair.mockResolvedValue(undefined);
+});
+
+// A importação de um módulo acontece uma vez por arquivo de teste: este bloco vem antes de qualquer teste que abra
+// /cadastro, e os testes de / e /entrar vêm antes do de /cadastro (o Vitest roda os testes de um arquivo em ordem).
+// Se o App, a página ou o RegrasDaSenha importassem o medidor de forma estática, os pacotes já estariam marcados
+// ao importar o App, e os dois primeiros testes falhariam.
+describe('App, RF-01 / CA-18: pacotes do medidor de força', () => {
+  it('RF-01 / CA-18: abrir a página inicial não baixa os pacotes do medidor', async () => {
+    abrir('/');
+
+    expect(await screen.findByRole('main')).toBeInTheDocument();
+    await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+    expect(medidor.carregados).toEqual([]);
+  });
+
+  it('RF-01 / CA-18: abrir o login e digitar a senha não baixa os pacotes do medidor', async () => {
+    const user = userEvent.setup();
+    abrir('/entrar');
+
+    await user.type(await screen.findByLabelText(/^Senha/), 'Tsugira#2026a');
+
+    expect(medidor.carregados).toEqual([]);
+  });
+
+  it('RF-01 / CA-18: abrir o cadastro baixa os quatro pacotes do medidor', async () => {
+    abrir('/cadastro');
+
+    await waitFor(() => expect([...medidor.carregados].sort()).toEqual(['core', 'language-common', 'language-en', 'language-pt-br']));
+  });
 });
 
 describe('App', () => {

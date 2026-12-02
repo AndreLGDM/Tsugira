@@ -1,0 +1,111 @@
+.regras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fonte-pequena);
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.icone {
+  flex: none;
+}
+
+.pendente {
+  color: var(--cor-texto-suave);
+}
+
+.atendido {
+  color: var(--cor-sucesso);
+  font-weight: var(--peso-forte);
+}
+
+/* Só para leitor de tela. */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Medidor: a barra de 3 segmentos reforça o texto, que diz a força e o motivo; a cor nunca é a única informação. */
+.medidor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espaco-2) var(--espaco-3);
+}
+
+.barra {
+  display: flex;
+  flex: none;
+  gap: var(--espaco-1);
+  width: 6rem;
+  margin-top: 0.4rem;
+}
+
+.segmento {
+  flex: 1;
+  height: 0.5rem;
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: 0.25rem;
+  background: var(--cor-superficie);
+  transition: background-color var(--duracao-curta);
+}
+
+.cheio {
+  background: currentColor;
+}
+
+.texto {
+  flex: 1;
+  min-width: 9rem;
+  font-size: var(--fonte-pequena);
+}
+
+.forca,
+.motivo {
+  margin: 0;
+}
+
+.forca {
+  font-weight: var(--peso-forte);
+}
+
+.motivo {
+  color: var(--cor-texto-suave);
+}
+
+.nota0,
+.nota1,
+.nota2 {
+  color: var(--cor-erro);
+}
+
+.nota3 {
+  color: var(--cor-ouro);
+}
+
+.nota4 {
+  color: var(--cor-sucesso);
+}
+
+/* O texto da força mantém contraste de 4,5:1; só a barra usa a cor da nota. */
+.nota3 .texto {
+  color: var(--cor-texto);
+}

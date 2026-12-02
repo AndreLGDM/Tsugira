@@ -4,7 +4,9 @@
 > ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35 (RF-28). Só muda junto com o
 > código, no mesmo PR. No **PR de planejamento das lacunas** (2026-12-02, só documentos) entraram
 > UC-36 e UC-37 (RF-29), UC-38 (RF-30) e, como **desejáveis**, UC-39 a UC-41 (RF-31). Nas
-> correções do portão de qualidade do mesmo PR entrou UC-42 (RF-32, página "Ajuda").
+> correções do portão de qualidade do mesmo PR entrou UC-42 (RF-32, página "Ajuda"). No **PR de
+> senhas** (2026-12-02, documentos) nenhum caso de uso entrou nem saiu, e nenhum diagrama desta
+> página mudou; só a cobertura do RF-29 no UC-03 cita também o aviso depois da redefinição.
 
 São 42 casos de uso, numerados de UC-01 a UC-42; UC-39 a UC-41 são do RF-31, de prioridade
 **desejável**, e só são construídos depois da fatia 6, se houver tempo. Cada um tem
@@ -196,7 +198,7 @@ flowchart LR
 |---|---|---|---|---|
 | UC-01 | Cadastrar-se como cidadão | Visitante | RF-01, RF-02 | [`UC-01`](sequencia/UC-01-cadastrar-cidadao.md) |
 | UC-02 | Cadastrar organização | Visitante | RF-03, RF-02 | [`UC-02`](sequencia/UC-02-cadastrar-organizacao.md) |
-| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10) | [`UC-03`](sequencia/UC-03-entrar.md) |
+| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado; aviso de senha igual à anterior, CA-12); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10) | [`UC-03`](sequencia/UC-03-entrar.md) |
 | UC-04 | Sair | Cidadão, Organização, Admin | RF-04 | [`UC-04`](sequencia/UC-04-sair.md) |
 | UC-05 | Consultar os próprios dados (e recuperar a sessão) | Cidadão, Organização, Admin | RF-05, RF-04 | [`UC-05`](sequencia/UC-05-consultar-proprios-dados.md) |
 | UC-06 | Editar os próprios dados | Cidadão, Organização, Admin | RF-05 | [`UC-06`](sequencia/UC-06-editar-proprios-dados.md) |
@@ -286,7 +288,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-26 | UC-12 |
 | RF-27 | UC-08 |
 | RF-28 | UC-35 |
-| RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha", com o e-mail digitado, e mensagem depois da redefinição) |
+| RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha", com o e-mail digitado, e mensagem e aviso de senha igual à anterior depois da redefinição) |
 | RF-30 | UC-38 |
 | RF-31 (desejável) | UC-39, UC-40, UC-41; UC-11 (botão "Denunciar oportunidade" e o aviso "Você já denunciou esta oportunidade."); UC-08 (anonimiza as denúncias do cidadão que exclui a conta, sem vínculo e sem comentário, CA-13; a exclusão da conta da organização não muda denúncia, CA-7, RS-45); UC-18 (a remoção pelo `ADMIN` passa as pendentes a `RETIRADA`, CA-10; a remoção pela organização não muda denúncia, CA-7, RS-45) |
 | RF-32 | UC-42 (os links "Ajuda" de outras telas são links de entrada da página, sem caso de uso próprio) |
