@@ -338,15 +338,23 @@ class AuthControllerTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-47, RF-01 / CA-19: com o serviço de senhas vazadas fora do ar, a consulta responde 200 com vazada falso")
-    void consultarVazamento_deveResponderNaoVazada_quandoServicoForaDoAr() throws Exception {
+    @DisplayName("RS-47: serviço fora do ar responde 503 com o detalhe fixo, sem dados")
+    void consultarVazamento_deveResponder503ComDetalheFixo_quandoServicoForaDoAr() throws Exception {
         SENHAS_VAZADAS.responder(503, ServicoDeSenhasVazadasSimulado.linhas(
                 ServicoDeSenhasVazadasSimulado.sufixo(SENHA_VAZADA) + ":52"));
 
         MvcResult resultado = postarVazamento(SENHA_VAZADA);
 
-        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
-        assertThat(resultado.getResponse().getContentAsString()).isEqualTo("{\"vazada\":false}");
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(503);
+        assertThat(resultado.getResponse().getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        String corpo = resultado.getResponse().getContentAsString();
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(corpo, "$.detail"))
+                .isEqualTo("A consulta de senha vazada está indisponível agora.");
+        assertThat((Integer) com.jayway.jsonpath.JsonPath.read(corpo, "$.status")).isEqualTo(503);
+        String hash = ServicoDeSenhasVazadasSimulado.sha1(SENHA_VAZADA);
+        assertThat(corpo).doesNotContain("vazada\"", SENHA_VAZADA, hash, hash.toLowerCase(),
+                ServicoDeSenhasVazadasSimulado.prefixo(SENHA_VAZADA), ServicoDeSenhasVazadasSimulado.sufixo(SENHA_VAZADA),
+                SENHAS_VAZADAS.url(), "127.0.0.1", "/range/", "trace", "exception", "java.", "org.");
     }
 
     @Test

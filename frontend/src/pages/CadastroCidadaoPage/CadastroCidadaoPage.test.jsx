@@ -43,6 +43,15 @@ const AINDA_DIFERENTES = 'As senhas ainda não são iguais.';
 const IGUAIS = 'As senhas são iguais.';
 const AVISO_COLAR = 'Digite a senha de novo para confirmar.';
 const AVISO_VAZADA = 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.';
+const INDISPONIVEL = 'A consulta de senha vazada está indisponível agora.';
+const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
+const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
+// RS-31 (PS-18): o texto do aviso de privacidade, sem a senha e sem a consulta de vazamento
+const AVISO_PRIVACIDADE =
+  'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). ' +
+  'Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. ' +
+  'Não pedimos documentos, endereço, telefone nem renda. ' +
+  'Você pode corrigir seus dados e excluir sua conta quando quiser, em "Meus dados".';
 const SENHA_73 = 'Aa1!' + 'b'.repeat(69);
 const SIMBOLOS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Só letras sem acento, números e símbolos, sem espaços'];
@@ -214,6 +223,18 @@ describe('CadastroCidadaoPage', () => {
 
     expect(campo.aceite()).not.toBeChecked();
     expect(screen.getByText(/Não pedimos documentos, endereço, telefone nem renda/)).toBeInTheDocument();
+  });
+
+  it('RS-31: o aviso de privacidade lista só nome, e-mail e data de nascimento, sem a senha nem a consulta de vazamento (RF-01 / CA-6)', () => {
+    renderizar();
+
+    // o texto exato, com "Meus dados" entre aspas simples ou duplas
+    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar sua conta'));
+    const texto = aviso.textContent.replace(/\s+/g, ' ').trim();
+    expect(texto.replace(/'Meus dados'/, '"Meus dados"')).toBe(AVISO_PRIVACIDADE);
+    expect(texto).not.toMatch(/sua senha/i);
+    expect(texto).not.toMatch(/protegida/i);
+    expect(texto).not.toMatch(/vazamento/i);
   });
 
   it('RF-01 / CA-6, RS-31: sem o aceite, o formulário não chama a API', async () => {
@@ -770,27 +791,85 @@ describe('CadastroCidadaoPage', () => {
       expect(balao()).toBeInTheDocument();
     });
 
-    it('RS-47: depois de falha, a mesma senha não é consultada de novo (RF-01 / CA-19)', async () => {
-      authService.consultarVazamento.mockRejectedValueOnce(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
-      await montar();
+    describe('RS-47: depois de falha, a mesma senha é consultada de novo uma única vez (RF-01 / CA-19, PS-17)', () => {
+      const A = 'Tsugira#2026a';
+      const foraDoAr = () => erroApi(503, INDISPONIVEL);
+      const semRede = () => erroApi(0, MSG_REDE);
+      // nova pausa com A: apaga e redigita o último caractere em menos de 500 ms e para
+      async function novaPausaComA() {
+        await user.type(campo.senha(), '{Backspace}a');
+        await avancar(500);
+      }
+      async function novaSaidaComA() {
+        await user.click(campo.senha());
+        await user.tab();
+        await avancar(500);
+      }
+      const nenhumaMensagem = () => {
+        expect(balao()).not.toBeInTheDocument();
+        expect(screen.queryByText(INDISPONIVEL)).not.toBeInTheDocument();
+        expect(screen.queryByText(MSG_REDE)).not.toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      };
 
-      await user.type(campo.senha(), 'Tsugira#2026a');
-      await avancar(500);
-      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
-      expect(balao()).not.toBeInTheDocument();
-      expect(screen.queryByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).not.toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      it.each([
+        ['1ª na pausa com 503, 2ª ao sair do campo, também com 503', foraDoAr, 'saida'],
+        ['1ª na pausa com 503, 2ª na nova pausa, também com 503', foraDoAr, 'pausa'],
+        ['1ª na pausa com erro de rede, 2ª ao sair do campo, com 503', semRede, 'saida'],
+      ])('RS-47: depois de falha, a mesma senha é consultada de novo uma única vez (RF-01 / CA-19: %s)', async (_caso, primeiraFalha, via) => {
+        authService.consultarVazamento.mockRejectedValueOnce(primeiraFalha()).mockRejectedValueOnce(foraDoAr());
+        await montar();
 
-      // sair do campo com A não consulta; nova pausa com A (alterada e de volta em menos de 500 ms) também não
-      await user.tab();
-      await user.type(campo.senha(), 'b{Backspace}');
-      await avancar(500);
-      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+        // 1ª consulta de A, na pausa, falha: nenhum aviso
+        await user.type(campo.senha(), A);
+        await avancar(500);
+        expect(consultas()).toEqual([{ senha: A }]);
+        nenhumaMensagem();
 
-      // B é consultada
-      await user.type(campo.senha(), 'b');
-      await avancar(500);
-      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }]);
+        // a nova tentativa: na hora, ao sair do campo, ou na próxima pausa
+        if (via === 'saida') {
+          await user.tab();
+        } else {
+          await novaPausaComA();
+        }
+        expect(consultas()).toEqual([{ senha: A }, { senha: A }]);
+        await avancar(0);
+        nenhumaMensagem();
+
+        // depois da 2ª falha, nem nova pausa nem nova saída do campo geram a 3ª
+        await novaPausaComA();
+        await novaSaidaComA();
+        expect(authService.consultarVazamento).toHaveBeenCalledTimes(2);
+        nenhumaMensagem();
+
+        // outra senha (B) é consultada
+        await user.type(campo.senha(), 'b');
+        await avancar(500);
+        expect(consultas()).toEqual([{ senha: A }, { senha: A }, { senha: `${A}b` }]);
+      });
+
+      it('RS-47: depois de falha, a mesma senha é consultada de novo uma única vez (RF-01 / CA-19: 1ª com 503, 2ª responde vazada)', async () => {
+        authService.consultarVazamento.mockRejectedValueOnce(foraDoAr()).mockResolvedValueOnce({ vazada: true });
+        await montar();
+
+        await user.type(campo.senha(), A);
+        await avancar(500);
+        expect(consultas()).toEqual([{ senha: A }]);
+        nenhumaMensagem();
+
+        // a 2ª, ao sair do campo, responde vazada: o balão de A aparece
+        await user.tab();
+        await avancar(0);
+        expect(consultas()).toEqual([{ senha: A }, { senha: A }]);
+        expect(balao()).toBeInTheDocument();
+        expect(screen.queryByText(INDISPONIVEL)).not.toBeInTheDocument();
+
+        // com o resultado guardado, nova pausa ou nova saída do campo com A não chamam, e o balão continua
+        await novaPausaComA();
+        await novaSaidaComA();
+        expect(authService.consultarVazamento).toHaveBeenCalledTimes(2);
+        expect(balao()).toBeInTheDocument();
+      });
     });
 
     it('RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior não muda a tela (RF-01 / CA-19)', async () => {
@@ -916,27 +995,29 @@ describe('CadastroCidadaoPage', () => {
     });
 
     it.each([
-      ['erro da API', () => Promise.reject(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'))],
-      ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['serviço fora do ar, 503', () => Promise.reject(erroApi(503, INDISPONIVEL))],
+      ['erro da API, 500', () => Promise.reject(erroApi(500, MSG_INESPERADO))],
+      ['erro de rede', () => Promise.reject(erroApi(0, MSG_REDE))],
       ['sem resposta', () => new Promise(() => {})],
     ])('RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue (RF-01 / CA-19: %s)', async (_caso, resposta) => {
       authService.consultarVazamento.mockImplementation(resposta);
       usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
       await montar();
 
+      // a consulta sai ao deixar "Senha"; com falha, a nova tentativa única (PS-17) pode sair na pausa
       await preencher(user, {});
       await avancar(500);
 
-      expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
-      expect(balao()).not.toBeInTheDocument();
-      expect(screen.queryByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).not.toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(authService.consultarVazamento.mock.calls.length).toBeGreaterThanOrEqual(1);
+      expect(authService.consultarVazamento.mock.calls.length).toBeLessThanOrEqual(2);
+      consultas().forEach((dados) => expect(dados).toEqual({ senha: 'Tsugira#2026a' }));
 
-      // a senha não é consultada de novo: nem saindo do campo nem esperando a pausa
-      await user.click(campo.senha());
-      await user.tab();
-      await avancar(500);
-      expect(authService.consultarVazamento).toHaveBeenCalledOnce();
+      // nenhum aviso nem mensagem de erro junto ao campo
+      expect(balao()).not.toBeInTheDocument();
+      expect(campo.senha()).not.toHaveAccessibleDescription(/.+/);
+      expect(campo.senha()).not.toHaveAttribute('aria-invalid');
+      [INDISPONIVEL, MSG_INESPERADO, MSG_REDE].forEach((mensagem) => expect(screen.queryByText(mensagem)).not.toBeInTheDocument());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
       await user.click(campo.enviar());
       await act(async () => {});

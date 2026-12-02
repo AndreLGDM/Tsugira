@@ -5,6 +5,7 @@ import static br.com.tsugira.ServicoDeSenhasVazadasSimulado.prefixo;
 import static br.com.tsugira.ServicoDeSenhasVazadasSimulado.sha1;
 import static br.com.tsugira.ServicoDeSenhasVazadasSimulado.sufixo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -30,6 +31,7 @@ import br.com.tsugira.ServicoDeSenhasVazadasSimulado;
 import br.com.tsugira.ServicoDeSenhasVazadasSimulado.Pedido;
 import br.com.tsugira.dto.VazamentoSenhaRequest;
 import br.com.tsugira.dto.VazamentoSenhaResponse;
+import br.com.tsugira.exception.ConsultaDeVazamentoIndisponivelException;
 
 /**
  * UC-01, diagrama 3; RS-47. Sem banco: o service é montado num contexto mínimo, só com ele, um
@@ -119,51 +121,68 @@ class VazamentoSenhaServiceTest {
         assertThat(consultar(servico.url(), SENHA_VAZADA).vazada()).isFalse();
     }
 
+    /** Nos quatro casos de falha, a exceção vem sem mensagem e sem causa: nada do motivo, do status nem do endereço. */
+    private static void assertIndisponivel(Throwable falha) {
+        assertThat(falha).isInstanceOf(ConsultaDeVazamentoIndisponivelException.class).hasNoCause();
+        assertThat(falha.getMessage()).isNull();
+    }
+
     @Test
-    @DisplayName("RS-47: sem resposta em 2 segundos, responde não vazada em menos de 3 segundos")
-    void consultarVazamento_deveResponderNaoVazada_quandoServicoNaoResponde() throws IOException {
+    @DisplayName("RS-47: sem resposta em 2 segundos, lança ConsultaDeVazamentoIndisponivelException em menos de 3 segundos")
+    void consultarVazamento_deveLancarIndisponivel_quandoServicoNaoResponde() throws IOException {
         // aceita a conexão (fila do sistema) e nunca responde
         try (ServerSocket mudo = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
             long inicio = System.nanoTime();
 
-            VazamentoSenhaResponse resposta = consultar("http://127.0.0.1:" + mudo.getLocalPort(), SENHA_VAZADA);
+            Throwable falha = catchThrowable(() -> consultar("http://127.0.0.1:" + mudo.getLocalPort(), SENHA_VAZADA));
 
             assertThat(Duration.ofNanos(System.nanoTime() - inicio)).isLessThan(Duration.ofSeconds(3));
-            assertThat(resposta.vazada()).isFalse();
+            assertIndisponivel(falha);
         }
     }
 
     @Test
-    @DisplayName("RS-47: conexão recusada responde não vazada")
-    void consultarVazamento_deveResponderNaoVazada_quandoConexaoRecusada() throws IOException {
-        assertThat(consultar("http://127.0.0.1:" + portaSemServidor(), SENHA_VAZADA).vazada()).isFalse();
+    @DisplayName("RS-47: conexão recusada lança ConsultaDeVazamentoIndisponivelException")
+    void consultarVazamento_deveLancarIndisponivel_quandoConexaoRecusada() throws IOException {
+        String url = "http://127.0.0.1:" + portaSemServidor();
+
+        assertIndisponivel(catchThrowable(() -> consultar(url, SENHA_VAZADA)));
     }
 
     @Test
-    @DisplayName("RS-47: status diferente de 200 (503) responde não vazada, mesmo com o sufixo no corpo")
-    void consultarVazamento_deveResponderNaoVazada_quandoStatus503() {
+    @DisplayName("RS-47: status diferente de 200 (503) lança ConsultaDeVazamentoIndisponivelException, mesmo com o sufixo no corpo")
+    void consultarVazamento_deveLancarIndisponivel_quandoStatus503() {
         servico.responder(503, linhas(sufixo(SENHA_VAZADA) + ":52"));
 
-        assertThat(consultar(servico.url(), SENHA_VAZADA).vazada()).isFalse();
+        assertIndisponivel(catchThrowable(() -> consultar(servico.url(), SENHA_VAZADA)));
     }
 
     @Test
-    @DisplayName("RS-47: alguma linha fora do formato responde não vazada, mesmo com o sufixo no corpo")
-    void consultarVazamento_deveResponderNaoVazada_quandoLinhaForaDoFormato() {
+    @DisplayName("RS-47: alguma linha fora do formato lança ConsultaDeVazamentoIndisponivelException, mesmo com o sufixo no corpo")
+    void consultarVazamento_deveLancarIndisponivel_quandoLinhaForaDoFormato() {
         servico.responder(200, linhas(sufixo(SENHA_VAZADA) + ":52", "<html>servico em manutencao</html>"));
 
-        assertThat(consultar(servico.url(), SENHA_VAZADA).vazada()).isFalse();
+        assertIndisponivel(catchThrowable(() -> consultar(servico.url(), SENHA_VAZADA)));
     }
 
     @Test
     @DisplayName("RS-33, RS-47: a falha da consulta não escreve no log a senha, o hash nem o prefixo")
     void consultarVazamento_naoDeveEscreverSenhaHashNemPrefixoNoLog(CapturedOutput saida) throws IOException {
         String senha = "Log#vazada2026v";
-        servico.responder(503, linhas(sufixo(senha) + ":7"));
-        consultar(servico.url(), senha);
-        consultar("http://127.0.0.1:" + portaSemServidor(), senha);
+        String recusada = "http://127.0.0.1:" + portaSemServidor();
+        try (ServerSocket mudo = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+            String semResposta = "http://127.0.0.1:" + mudo.getLocalPort();
 
-        assertThat(saida.getAll()).doesNotContain(senha, sha1(senha), sha1(senha).toLowerCase(), prefixo(senha),
-                sufixo(senha), "/range/");
+            // os quatro casos de falha: status 503, linha fora do formato, conexão recusada e sem resposta
+            servico.responder(503, linhas(sufixo(senha) + ":7"));
+            assertIndisponivel(catchThrowable(() -> consultar(servico.url(), senha)));
+            servico.responder(200, linhas(sufixo(senha) + ":7", "fora do formato"));
+            assertIndisponivel(catchThrowable(() -> consultar(servico.url(), senha)));
+            assertIndisponivel(catchThrowable(() -> consultar(recusada, senha)));
+            assertIndisponivel(catchThrowable(() -> consultar(semResposta, senha)));
+
+            assertThat(saida.getAll()).doesNotContain(senha, sha1(senha), sha1(senha).toLowerCase(), prefixo(senha),
+                    sufixo(senha), "/range/", servico.url(), recusada, semResposta);
+        }
     }
 }
