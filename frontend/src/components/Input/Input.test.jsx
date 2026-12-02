@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Input from './Input';
+import Input, { IconeDoAviso } from './Input';
 
 const AVISO_COLAR = 'Digite a senha de novo para confirmar.';
 
@@ -247,5 +247,27 @@ describe('Input', () => {
 
     expect(screen.getByLabelText('Senha')).toHaveValue(senha73);
     expect(screen.getByLabelText('Senha')).not.toHaveAttribute('maxlength');
+  });
+});
+
+// O ícone é decorativo (aria-hidden): não tem papel nem nome, então o SVG é lido direto.
+describe('IconeDoAviso', () => {
+  it('RF-01 / CA-20: o alerta é um círculo com "!" dentro, de 20 px, escondido do leitor de tela', () => {
+    const { container } = render(<IconeDoAviso />);
+    const svg = container.querySelector('svg');
+
+    expect(svg).toHaveAttribute('width', '20');
+    expect(svg).toHaveAttribute('height', '20');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg.querySelector('circle')).not.toBeNull();
+  });
+
+  it('RF-01 / CA-20: com sucesso, a marca de confirmação tem 20 px e fica escondida do leitor de tela', () => {
+    const { container } = render(<IconeDoAviso sucesso />);
+    const svg = container.querySelector('svg');
+
+    expect(svg).toHaveAttribute('width', '20');
+    expect(svg).toHaveAttribute('height', '20');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

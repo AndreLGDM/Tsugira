@@ -180,50 +180,50 @@ describe('regraDaSenha', () => {
     const vazio = { warning: null, suggestions: [] };
 
     it.each([
-      ['straightRow', 'Evite letras seguidas no teclado, como qwerty.'],
-      ['keyPattern', 'Evite padrões do teclado.'],
-      ['simpleRepeat', 'Evite repetir o mesmo caractere, como aaa.'],
-      ['extendedRepeat', 'Evite repetir grupos de caracteres, como abcabc.'],
-      ['sequences', 'Evite sequências e datas.'],
-      ['recentYears', 'Evite sequências e datas.'],
-      ['dates', 'Evite sequências e datas.'],
-      ['topTen', 'Essa senha é muito comum.'],
-      ['topHundred', 'Essa senha é muito comum.'],
-      ['common', 'Essa senha é muito comum.'],
-      ['similarToCommon', 'Essa senha é parecida com uma senha muito comum.'],
-      ['wordByItself', 'Uma palavra sozinha é fácil de adivinhar.'],
-      ['namesByThemselves', 'Nomes e sobrenomes sozinhos são fáceis de adivinhar.'],
-      ['commonNames', 'Nomes e sobrenomes comuns são fáceis de adivinhar.'],
-      ['userInputs', 'Não use seu nome nem seu e-mail na senha.'],
+      ['straightRow', 'Essa senha usa letras seguidas do teclado, como qwerty, fáceis de adivinhar.'],
+      ['keyPattern', 'Essa senha segue um desenho no teclado, fácil de adivinhar.'],
+      ['simpleRepeat', 'Essa senha repete o mesmo caractere, como aaa, e fica fácil de adivinhar.'],
+      ['extendedRepeat', 'Essa senha repete um grupo de caracteres, como abcabc, e fica fácil de adivinhar.'],
+      ['sequences', 'Essa senha tem uma sequência, como abc ou 123, fácil de adivinhar.'],
+      ['recentYears', 'Essa senha tem um ano recente, fácil de adivinhar.'],
+      ['dates', 'Essa senha tem uma data, fácil de adivinhar.'],
+      ['topTen', 'Essa senha está entre as mais usadas e é fácil de adivinhar.'],
+      ['topHundred', 'Essa senha está entre as mais usadas e é fácil de adivinhar.'],
+      ['common', 'Essa senha está entre as mais usadas e é fácil de adivinhar.'],
+      ['similarToCommon', 'Essa senha é muito parecida com uma das senhas mais usadas.'],
+      ['wordByItself', 'Essa senha é quase só uma palavra, fácil de adivinhar.'],
+      ['namesByThemselves', 'Essa senha é quase só um nome ou sobrenome, fácil de adivinhar.'],
+      ['commonNames', 'Essa senha usa um nome ou sobrenome comum, fácil de adivinhar.'],
+      ['userInputs', 'Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.'],
     ])('RF-01 / CA-20: o aviso "%s" vira "%s"', (chave, texto) => {
       expect(motivoDaForca({ warning: chave, suggestions: [] })).toBe(texto);
     });
 
     it.each([
-      ['l33t', 'Evite trocas previsíveis, como @ no lugar de a.'],
-      ['reverseWords', 'Evite palavras comuns escritas de trás para frente.'],
-      ['allUppercase', 'Use só algumas letras maiúsculas, não todas.'],
-      ['capitalization', 'Use letras maiúsculas também fora do começo.'],
-      ['dates', 'Evite datas e anos ligados a você.'],
-      ['recentYears', 'Evite anos recentes.'],
-      ['associatedYears', 'Evite anos ligados a você.'],
-      ['sequences', 'Evite sequências, como abc ou 123.'],
-      ['repeated', 'Evite repetir palavras e caracteres.'],
-      ['longerKeyboardPattern', 'Evite padrões do teclado.'],
-      ['anotherWord', 'Acrescente mais palavras pouco comuns.'],
-      ['useWords', 'Use várias palavras, sem formar uma frase conhecida.'],
-      ['noNeed', 'Uma senha mais longa fica mais forte.'],
+      ['l33t', 'Essa senha troca letras por símbolos de um jeito previsível, como @ no lugar de a.'],
+      ['reverseWords', 'Essa senha usa uma palavra comum escrita de trás para frente, fácil de adivinhar.'],
+      ['allUppercase', 'Essa senha está toda em maiúsculas, o que não a deixa mais difícil de adivinhar.'],
+      ['capitalization', 'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.'],
+      ['dates', 'Essa senha tem uma data, fácil de adivinhar.'],
+      ['recentYears', 'Essa senha tem um ano recente, fácil de adivinhar.'],
+      ['associatedYears', 'Essa senha tem um ano que pode estar ligado a você.'],
+      ['sequences', 'Essa senha tem uma sequência, como abc ou 123, fácil de adivinhar.'],
+      ['repeated', 'Essa senha repete palavras ou caracteres e fica fácil de adivinhar.'],
+      ['longerKeyboardPattern', 'Essa senha segue um desenho no teclado, fácil de adivinhar.'],
+      ['anotherWord', 'Essa senha usa uma palavra comum e um padrão fácil de adivinhar.'],
+      ['useWords', 'Essa senha é previsível e fácil de adivinhar.'],
+      ['noNeed', 'Essa senha é previsível e fácil de adivinhar.'],
     ])('RF-01 / CA-20: sem aviso, a sugestão "%s" vira "%s"', (chave, texto) => {
       expect(motivoDaForca({ warning: null, suggestions: [chave] })).toBe(texto);
     });
 
     it('RF-01 / CA-20: com aviso e sugestões, vale o aviso', () => {
-      expect(motivoDaForca({ warning: 'topTen', suggestions: ['capitalization', 'anotherWord'] })).toBe('Essa senha é muito comum.');
+      expect(motivoDaForca({ warning: 'topTen', suggestions: ['capitalization', 'anotherWord'] })).toBe('Essa senha está entre as mais usadas e é fácil de adivinhar.');
     });
 
     it('RF-01 / CA-20: sem aviso, vale a primeira sugestão', () => {
       expect(motivoDaForca({ warning: null, suggestions: ['capitalization', 'anotherWord'] })).toBe(
-        'Use letras maiúsculas também fora do começo.',
+        'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.',
       );
     });
 

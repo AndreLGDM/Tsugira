@@ -74,7 +74,7 @@ describe('RegrasDaSenha', () => {
 
     expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
     expect(segmentosPreenchidos(container)).toBe(1);
-    expect(screen.queryByText('Essa senha é muito comum.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Essa senha está entre as mais usadas e é fácil de adivinhar.')).not.toBeInTheDocument();
   });
 
   it('RF-01 / CA-15: com a senha vazia, mostra os seis itens, nesta ordem, todos "Pendente", sem ponto final e com ícone decorativo', () => {
@@ -226,7 +226,7 @@ describe('RegrasDaSenha', () => {
 
     await waitFor(() => expect(medidor.chamadas.at(-1)).toEqual(['Maria#2026', dados]));
     expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
-    expect(screen.getByText('Não use seu nome nem seu e-mail na senha.')).toBeInTheDocument();
+    expect(screen.getByText('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.')).toBeInTheDocument();
   });
 
   it('RF-01 / CA-18: sem dadosPessoais, check recebe a lista vazia', async () => {
@@ -238,12 +238,12 @@ describe('RegrasDaSenha', () => {
 
   describe('motivo da força (RF-01 / CA-20, retorno simulado)', () => {
     it.each([
-      ['aviso topTen e nota 0', 'Força da senha: fraca', 'Essa senha é muito comum.', retorno(0, { warning: 'topTen', suggestions: [] })],
-      ['aviso userInputs e nota 1', 'Força da senha: fraca', 'Não use seu nome nem seu e-mail na senha.', retorno(1, { warning: 'userInputs', suggestions: [] })],
+      ['aviso topTen e nota 0', 'Força da senha: fraca', 'Essa senha está entre as mais usadas e é fácil de adivinhar.', retorno(0, { warning: 'topTen', suggestions: [] })],
+      ['aviso userInputs e nota 1', 'Força da senha: fraca', 'Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.', retorno(1, { warning: 'userInputs', suggestions: [] })],
       [
         'sem aviso, sugestões capitalization e anotherWord e nota 2',
         'Força da senha: fraca',
-        'Use letras maiúsculas também fora do começo.',
+        'Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar.',
         retorno(2, { warning: null, suggestions: ['capitalization', 'anotherWord'] }),
       ],
     ])('RF-01 / CA-20: %s mostra "%s" e, abaixo, "%s"', async (_caso, forca, motivo, simulado) => {
@@ -276,7 +276,7 @@ describe('RegrasDaSenha', () => {
       const { container } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
 
       expect(await screen.findByText('Força da senha: forte')).toBeInTheDocument();
-      expect(screen.queryByText('Essa senha é muito comum.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Essa senha está entre as mais usadas e é fácil de adivinhar.')).not.toBeInTheDocument();
       expect(container.querySelector('[aria-live="polite"]').textContent.trim()).toBe('Força da senha: forte');
     });
 
@@ -289,9 +289,9 @@ describe('RegrasDaSenha', () => {
       const { container } = render(<RegrasDaSenha senha={senha} dadosPessoais={dados} />);
       await calculou(senha);
 
-      expect(await screen.findByText('Não use seu nome nem seu e-mail na senha.')).toBeInTheDocument();
-      expect(screen.queryByText('Nomes e sobrenomes comuns são fáceis de adivinhar.')).not.toBeInTheDocument();
-      expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('Não use seu nome nem seu e-mail na senha.');
+      expect(await screen.findByText('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.')).toBeInTheDocument();
+      expect(screen.queryByText('Essa senha usa um nome ou sobrenome comum, fácil de adivinhar.')).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.');
     });
 
     it('RF-01 / CA-20: com o nome "Ana Lu" e a senha Lu#Tsugira2026, a parte Lu, de 2 caracteres, não conta', async () => {
@@ -300,18 +300,18 @@ describe('RegrasDaSenha', () => {
       render(<RegrasDaSenha senha="Lu#Tsugira2026" dadosPessoais={['Ana Lu', 'Ana', 'Lu']} />);
       await calculou('Lu#Tsugira2026');
 
-      expect(await screen.findByText('Nomes e sobrenomes comuns são fáceis de adivinhar.')).toBeInTheDocument();
-      expect(screen.queryByText('Não use seu nome nem seu e-mail na senha.')).not.toBeInTheDocument();
+      expect(await screen.findByText('Essa senha usa um nome ou sobrenome comum, fácil de adivinhar.')).toBeInTheDocument();
+      expect(screen.queryByText('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.')).not.toBeInTheDocument();
     });
 
     it('RF-01 / CA-20: com o campo vazio, nenhum motivo', async () => {
       medidor.retornos = { '': retorno(0, { warning: 'topTen', suggestions: [] }), 'Tsugira#2026a': retorno(0, { warning: 'topTen', suggestions: [] }) };
       const { container, rerender } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
-      expect(await screen.findByText('Essa senha é muito comum.')).toBeInTheDocument();
+      expect(await screen.findByText('Essa senha está entre as mais usadas e é fácil de adivinhar.')).toBeInTheDocument();
 
       rerender(<RegrasDaSenha senha="" />);
 
-      expect(screen.queryByText('Essa senha é muito comum.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Essa senha está entre as mais usadas e é fácil de adivinhar.')).not.toBeInTheDocument();
       expect(container.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
     });
   });

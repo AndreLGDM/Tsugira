@@ -26,13 +26,25 @@ describe('RegrasDaSenha com o zxcvbn-ts real', () => {
   );
 
   it(
-    'RF-01 / CA-20: com o nome Maria Silva e o e-mail maria@exemplo.com, Maria#2026 tem o motivo "Não use seu nome nem seu e-mail na senha."',
+    'RF-01 / CA-20: com o nome Maria Silva e o e-mail maria@exemplo.com, Maria#2026 tem o motivo "Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber."',
     async () => {
       const dadosDaMaria = ['Maria Silva', 'Maria', 'Silva', 'maria@exemplo.com', 'maria'];
       render(<RegrasDaSenha senha="Maria#2026" dadosPessoais={dadosDaMaria} />);
 
       // o motivo só aparece com o medidor real pronto
-      expect(await screen.findByText('Não use seu nome nem seu e-mail na senha.', {}, { timeout: LIMITE })).toBeInTheDocument();
+      expect(await screen.findByText('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.', {}, { timeout: LIMITE })).toBeInTheDocument();
+      expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
+    },
+    LIMITE + 10000,
+  );
+
+  it(
+    'RF-01 / CA-20: Facil123@ tem o motivo "Essa senha usa uma palavra comum e um padrão fácil de adivinhar."',
+    async () => {
+      render(<RegrasDaSenha senha="Facil123@" />);
+
+      // o motivo só aparece com o medidor real pronto
+      expect(await screen.findByText('Essa senha usa uma palavra comum e um padrão fácil de adivinhar.', {}, { timeout: LIMITE })).toBeInTheDocument();
       expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
     },
     LIMITE + 10000,

@@ -623,7 +623,7 @@ describe('CadastroCidadaoPage', () => {
     await user.type(campo.nome(), 'Maria Silva');
 
     expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
-    expect(screen.getByText('Não use seu nome nem seu e-mail na senha.')).toBeInTheDocument();
+    expect(screen.getByText('Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber.')).toBeInTheDocument();
     expect(medidor.chamadas.at(-1)).toEqual(['Maria#2026', ['Maria Silva', 'Maria', 'Silva']]);
 
     await user.type(campo.email(), 'maria@exemplo.com');
