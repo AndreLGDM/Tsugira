@@ -1,0 +1,100 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+
+const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
+const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
+vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
+
+import SessaoProvider from '../../SessaoProvider';
+import LoginPage from './LoginPage';
+
+const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
+
+// UC-03: a LoginPage entra pelo entrar() do SessaoProvider
+function renderizar() {
+  return render(
+    <MemoryRouter initialEntries={['/entrar']}>
+      <SessaoProvider>
+        <LoginPage />
+      </SessaoProvider>
+    </MemoryRouter>,
+  );
+}
+
+async function entrarCom(user, email, senha) {
+  if (email) await user.type(screen.getByLabelText(/e-mail/i), email);
+  if (senha) await user.type(screen.getByLabelText(/senha/i), senha);
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+});
+
+describe('LoginPage', () => {
+  it('RF-04 / CA-1: envia e-mail e senha pelo entrar da sessão', async () => {
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'Ponte#2026a');
+
+    await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'Ponte#2026a' });
+  });
+
+  it('RF-04 / CA-2: senha errada mostra "E-mail ou senha inválidos."', async () => {
+    authService.entrar.mockRejectedValue(erroApi(401, 'E-mail ou senha inválidos.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'errada123');
+
+    expect(await screen.findByText('E-mail ou senha inválidos.')).toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-6, RS-04: a tela de login mostra a mensagem de bloqueio', async () => {
+    authService.entrar.mockRejectedValue(erroApi(429, 'Muitas tentativas. Aguarde 15 minutos e tente de novo.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'Ponte#2026a');
+
+    expect(await screen.findByText('Muitas tentativas. Aguarde 15 minutos e tente de novo.')).toBeInTheDocument();
+  });
+
+  it('RS-17: mostra o erro no campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, '', '');
+
+    await waitFor(() => expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(/.+/));
+    expect(screen.getByLabelText(/senha/i)).toHaveAccessibleDescription(/.+/);
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RS-17: o login não confere o formato do e-mail (RS-16)', async () => {
+    authService.entrar.mockRejectedValue(erroApi(401, 'E-mail ou senha inválidos.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@', 'Ponte#2026a');
+
+    await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@', senha: 'Ponte#2026a' });
+  });
+
+  it('carregando: o botão "Entrar" fica desabilitado enquanto espera a resposta', async () => {
+    authService.entrar.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'Ponte#2026a');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled());
+  });
+});
