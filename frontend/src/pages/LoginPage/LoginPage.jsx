@@ -34,7 +34,8 @@ export default function LoginPage() {
       navigate('/');
     } catch (erro) {
       setErroGeral(erro.message); // 401 e 429 chegam com o texto da API (RF-04 / CA-2 e CA-6)
-      setEnviando(false);
+    } finally {
+      setEnviando(false); // RNF-09 / CA-2: depois de sucesso ou erro, o botão volta a ficar disponível
     }
   }
 
@@ -44,17 +45,18 @@ export default function LoginPage() {
       <Card>
         <form onSubmit={enviar} noValidate className={layout.formulario}>
           {erroGeral && <Alert tipo="erro">{erroGeral}</Alert>}
-          <FormField id="email" label="E-mail" type="email" autoComplete="email" value={valores.email} onChange={alterar} erro={erros.email} />
+          <FormField id="email" label="E-mail" type="email" autoComplete="email" obrigatorio value={valores.email} onChange={alterar} erro={erros.email} />
           <FormField
             id="senha"
             label="Senha"
             type="password"
             autoComplete="current-password"
+            obrigatorio
             value={valores.senha}
             onChange={alterar}
             erro={erros.senha}
           />
-          <Button type="submit" disabled={enviando}>
+          <Button type="submit" carregando={enviando}>
             Entrar
           </Button>
         </form>

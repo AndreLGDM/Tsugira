@@ -7,13 +7,13 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR do nome **Tsugira** (branch `chore/nome-tsugira`, `/gate` verde), aguardando a
-  aprovação do usuário. Depois dele: PR da identidade visual (vinho, coral e dourado, ADR-025
-  refeito) com as seis regras de interface na skill `react-components`, aplicadas também às telas da
-  fatia 1. Só então a fatia 2.
-- **Repositório:** `AndreLGDM/ponte-transforma-futuros` no GitHub, a renomear para `tsugira` pelo
-  usuário depois do merge.
-- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #15), Dependabot (#2 a #5)
+- **Em andamento:** PR da identidade visual Kintsugi (branch `feat/identidade-visual-kintsugi`,
+  `/gate` verde), aguardando a aprovação do usuário. Depois, dois PRs pedidos pelo usuário, nesta
+  ordem: (1) logo com a rachadura dourada entre TSUGI e RA; (2) tirar do repositório as ferramentas
+  de IA (`git rm --cached`, `.gitignore`, sem reescrever histórico; cópia em
+  `C:\Users\andre\Documents\tsugira-ferramentas-ia-backup-2026-12-02`). Só então a fatia 2.
+- **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
+- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #16), Dependabot (#2 a #5)
   e infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
@@ -70,12 +70,14 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. O usuário aprova e faz o merge do PR do nome (inclui o UC-35, diagrama novo) e renomeia o
-   repositório no GitHub para `tsugira`.
-2. PR da identidade visual: branch `feat/identidade-visual-kintsugi`; `product-analyst` confere as
-   seis regras de interface contra `02-requisitos.md`; testes antes; página inicial mostrada ao
-   usuário antes de commitar.
-3. Depois, `/clear`, `/retomar` e `/feature 2`.
+1. O usuário aprova e faz o merge do PR da identidade visual (diagramas UC-01, UC-03 e UC-35
+   alterados; ADR-025 aceito).
+2. PR do logo: branch `feat/logo-tsugi-ra`; a rachadura de `Marca` e do SVG do README passa para
+   entre TSUGI e RA; ajustar teste, ADR-025 e README.
+3. PR das ferramentas de IA: branch `chore/remover-ferramentas-ia`; `.gitignore` + `git rm --cached`
+   de `CLAUDE.md`, `PROMPT_CLAUDE_CODE.md`, `.claude/` e `graphify-out/`; tirar as referências do
+   README e de `docs/` (o CI não depende deles).
+4. Depois, `/clear`, `/retomar` e `/feature 2`.
 
 ## Bloqueios
 

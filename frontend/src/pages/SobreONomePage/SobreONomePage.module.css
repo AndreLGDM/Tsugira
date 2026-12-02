@@ -1,11 +1,246 @@
+/*
+  O lugar do Kintsugi: página escura, painéis feitos de duas peças e um fio de ouro entre elas.
+  Ao rolar, as peças se encaixam e o fio é riscado. Com movimento reduzido, tudo já aparece encaixado.
+*/
 .pagina {
-  max-width: var(--largura-leitura);
+  --cor-foco: var(--cor-foco-escuro);
+  position: relative;
+  overflow: hidden;
+  padding: var(--espaco-7) var(--espaco-4) var(--espaco-8) var(--espaco-7);
+  background:
+    radial-gradient(50% 30% at 90% 6%, var(--veu-vinho-sobre), transparent 70%),
+    radial-gradient(45% 25% at 5% 55%, var(--veu-coral-sobre), transparent 70%),
+    var(--cor-vinho-profundo);
+  color: var(--cor-sobre-escuro);
 }
 
-.destaque {
-  margin: var(--espaco-5) 0;
-  padding-left: var(--espaco-4);
-  border-left: 0.25rem solid var(--cor-destaque);
+/* Fio vertical que acompanha a rolagem (só em navegador com animação ligada à rolagem). */
+.linha {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--espaco-3);
+  width: 0.5rem;
+}
+
+.linha::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro));
+  clip-path: polygon(
+    60% 0,
+    80% 3%,
+    45% 8%,
+    78% 14%,
+    42% 20%,
+    80% 27%,
+    44% 34%,
+    78% 41%,
+    46% 48%,
+    80% 56%,
+    44% 64%,
+    78% 72%,
+    46% 80%,
+    78% 88%,
+    46% 94%,
+    62% 100%,
+    44% 100%,
+    30% 94%,
+    64% 88%,
+    28% 80%,
+    62% 72%,
+    26% 64%,
+    64% 56%,
+    26% 48%,
+    62% 41%,
+    26% 34%,
+    62% 27%,
+    28% 20%,
+    64% 14%,
+    28% 8%,
+    62% 3%,
+    44% 0
+  );
+  content: '';
+}
+
+.abertura {
+  display: grid;
+  gap: var(--espaco-5);
+  margin-bottom: var(--espaco-7);
+}
+
+.abertura h1 {
+  margin: 0;
+  color: var(--cor-sobre-primaria);
+  animation: subir 0.9s var(--curva-assenta) backwards;
+}
+
+.abertura p {
+  animation: subir 0.9s var(--curva-assenta) 0.2s backwards;
+}
+
+.secao {
+  position: relative;
+  max-width: 44rem;
+  margin: 0 0 var(--espaco-6);
+}
+
+.fundo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 4px var(--brilho-ouro));
+}
+
+.pecaEsq {
+  fill: var(--peca-a);
+  transition:
+    transform 1.3s var(--curva-assenta),
+    opacity 0.8s;
+}
+
+.pecaDir {
+  fill: var(--peca-b);
+  transition:
+    transform 1.3s var(--curva-assenta),
+    opacity 0.8s;
+}
+
+/* O fio de ouro: a linha da rachadura, riscada depois que as peças se encaixam. */
+.fio {
+  fill: none;
+  stroke: var(--cor-ouro-claro);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 1.5s ease-out 0.6s;
+}
+
+.texto {
+  position: relative;
+  padding: var(--espaco-6) var(--espaco-5);
+  transition: opacity 0.9s ease-out 0.5s;
+}
+
+.canto-esq .texto {
+  padding-left: calc(12% + var(--espaco-4));
+}
+
+.canto-dir .texto {
+  padding-right: calc(12% + var(--espaco-4));
+}
+
+.texto h2 {
+  margin: 0 0 var(--espaco-3);
+  color: var(--cor-ouro-claro);
+}
+
+.texto p {
+  margin: 0;
+}
+
+.fechamento {
+  display: grid;
+  justify-items: center;
+  gap: var(--espaco-3);
+  padding-top: var(--espaco-7);
+  text-align: center;
+}
+
+.marca {
+  color: var(--cor-sobre-primaria);
+  font-size: clamp(2.5rem, 12vw, 5.5rem);
+}
+
+.slogan {
+  margin: 0;
+  color: var(--cor-ouro-claro);
+  font-family: var(--fonte-titulo);
   font-size: var(--fonte-grande);
-  font-weight: var(--peso-forte);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes acompanhar {
+  from {
+    clip-path: inset(0 0 calc(100% - 100vh) 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Antes de aparecer na tela: peças afastadas, fio por riscar, texto apagado. */
+  .pagina[data-pronto] .secao:not([data-visivel]) .pecaEsq {
+    opacity: 0;
+    transform: translate(-7px, -2px);
+  }
+
+  .pagina[data-pronto] .secao:not([data-visivel]) .pecaDir {
+    opacity: 0;
+    transform: translate(7px, 2px);
+  }
+
+  .pagina[data-pronto] .secao:not([data-visivel]) .fio {
+    stroke-dashoffset: 1;
+  }
+
+  .pagina[data-pronto] .secao:not([data-visivel]) .texto {
+    opacity: 0;
+  }
+
+  /* A marca do fechamento só se monta quando chega na tela. */
+  .pagina[data-pronto] .fechamento:not([data-visivel]) {
+    --marca-anim: paused;
+  }
+
+  .pagina[data-pronto] .fechamento:not([data-visivel]) .slogan {
+    opacity: 0;
+  }
+
+  .slogan {
+    transition: opacity 0.9s ease-out 1s;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .linha {
+      animation: acompanhar linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+@media (min-width: 768px) {
+  .pagina {
+    padding-top: var(--espaco-8);
+    padding-inline: max(var(--espaco-8), calc((100% - 64rem) / 2));
+  }
+
+  .linha {
+    left: var(--espaco-5);
+  }
+
+  .secao {
+    margin-bottom: var(--espaco-7);
+  }
+
+  .canto-dir {
+    margin-left: auto;
+    max-width: 30rem;
+  }
+
+  .texto {
+    padding: var(--espaco-7) var(--espaco-6);
+  }
+
+  .fio {
+    stroke-width: 0.35;
+  }
 }

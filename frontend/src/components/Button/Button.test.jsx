@@ -51,4 +51,28 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it('RNF-09 / CA-2: com carregando, fica desabilitado, com aria-busy="true" e o mesmo nome, e não chama onClick', async () => {
+    const onClick = vi.fn();
+    render(
+      <Button onClick={onClick} carregando>
+        Entrar
+      </Button>,
+    );
+
+    const botao = screen.getByRole('button', { name: 'Entrar' });
+    await userEvent.click(botao);
+
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('aria-busy', 'true');
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: sem carregando, não há aria-busy e o botão fica habilitado', () => {
+    render(<Button>Entrar</Button>);
+
+    const botao = screen.getByRole('button', { name: 'Entrar' });
+    expect(botao).not.toHaveAttribute('aria-busy');
+    expect(botao).toBeEnabled();
+  });
 });

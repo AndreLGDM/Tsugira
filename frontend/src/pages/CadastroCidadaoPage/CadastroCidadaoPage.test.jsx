@@ -20,7 +20,7 @@ const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 const campo = {
   nome: () => screen.getByLabelText(/nome/i),
   email: () => screen.getByLabelText(/e-mail/i),
-  senha: () => screen.getByLabelText(/senha/i),
+  senha: () => screen.getByLabelText(/^Senha/),
   dataNascimento: () => screen.getByLabelText(/data de nascimento/i),
   aceite: () => screen.getByRole('checkbox', { name: ACEITE }),
   enviar: () => screen.getByRole('button', { name: /criar conta/i }),
@@ -204,6 +204,58 @@ describe('CadastroCidadaoPage', () => {
     await preencherEEnviar(user, {});
 
     expect(await screen.findByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).toBeInTheDocument();
+  });
+
+  it('RNF-09 / CA-1: "Mostrar senha" deixa a senha legível sem enviar; "Ocultar senha" volta a ocultar', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(campo.senha(), 'Tsugira#2026a');
+    expect(campo.senha()).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+
+    expect(campo.senha()).toHaveAttribute('type', 'text');
+    expect(campo.senha()).toHaveValue('Tsugira#2026a');
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar senha' }));
+
+    expect(campo.senha()).toHaveAttribute('type', 'password');
+    expect(screen.getByRole('button', { name: 'Mostrar senha' })).toBeInTheDocument();
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: "Criar conta" acionado duas vezes faz uma só chamada e fica desabilitado com aria-busy; com o erro 409, volta a ficar disponível', async () => {
+    let rejeitar;
+    usuarioService.cadastrarCidadao.mockReturnValue(new Promise((_, rej) => (rejeitar = rej)));
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(campo.nome(), MARIA.nome);
+    await user.type(campo.email(), MARIA.email);
+    await user.type(campo.senha(), MARIA.senha);
+    await user.type(campo.dataNascimento(), MARIA.dataNascimento);
+    await user.click(campo.aceite());
+
+    await user.dblClick(campo.enviar());
+
+    await waitFor(() => expect(campo.enviar()).toHaveAttribute('aria-busy', 'true'));
+    expect(campo.enviar()).toBeDisabled();
+    expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
+
+    rejeitar(erroApi(409, 'Este e-mail já está cadastrado.'));
+
+    expect(await screen.findByText('Este e-mail já está cadastrado.')).toBeInTheDocument();
+    expect(campo.enviar()).toBeEnabled();
+    expect(campo.enviar()).not.toHaveAttribute('aria-busy');
+    expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-09 / CA-3: todos os campos são obrigatórios, com "(obrigatório)" no rótulo e aria-required', () => {
+    renderizar();
+
+    for (const obter of [campo.nome, campo.email, campo.senha, campo.dataNascimento, campo.aceite]) {
+      expect(obter()).toHaveAttribute('aria-required', 'true');
+      expect(obter().labels[0]).toHaveTextContent('(obrigatório)');
+    }
   });
 
   describe('com a data de hoje fixada em 2026-12-01', () => {

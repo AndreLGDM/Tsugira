@@ -8,10 +8,15 @@ import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage
 import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
 import SobreONomePage from './pages/SobreONomePage/SobreONomePage';
+import layout from './styles/pagina-formulario.module.css';
 import styles from './App.module.css';
 
 // Marcador das telas de fatias futuras (docs/05-arquitetura.md, "Rotas do frontend"): só a proteção da rota existe agora.
-const emBreve = <p>Esta área será liberada em breve.</p>;
+const emBreve = (
+  <div className={layout.pagina}>
+    <p>Esta área será liberada em breve.</p>
+  </div>
+);
 
 function protegida(perfil) {
   return <ProtectedRoute perfis={[perfil]}>{emBreve}</ProtectedRoute>;

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-01 (CA-1 a CA-8), RF-02 (CA-1 a CA-4, CA-6) |
+| Requisitos | RF-01 (CA-1 a CA-8), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34 |
 | Endpoint | `POST /api/usuarios` |
 | Perfil | público |
@@ -32,7 +32,12 @@ sequenceDiagram
     alt formulário com erro, menor de 18 anos ou aceite desmarcado (RS-17, RS-31)
         P-->>U: mensagem junto ao campo, sem chamar a API
     else formulário válido na tela
+        Note over P: botão "Criar conta" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
         P->>A: post("/api/usuarios", dados)
+        opt segundo acionamento antes da resposta (RNF-09 / CA-2)
+            U->>P: aciona "Criar conta" de novo
+            P-->>U: botão desabilitado, nenhuma chamada nova
+        end
         A->>SEG: POST /api/usuarios
         SEG->>C: cadastrarCidadao(request)
         alt DTO inválido, sem aceite ou com o campo perfil (RS-02, RS-12, RS-16, RS-31)
@@ -61,6 +66,7 @@ sequenceDiagram
                 P-->>U: "Conta criada. Entre para continuar."
             end
         end
+        Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
     end
 ```
 
@@ -73,3 +79,12 @@ sequenceDiagram
 | 400 `campos.dataNascimento` | data ausente: "Informe a data de nascimento."; menor de 18 ou data futura: "É preciso ter 18 anos ou mais para se cadastrar." | RF-02 / CA-2 a CA-4, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | "Este e-mail já está cadastrado.", também quando a unicidade falha no banco | RF-01 / CA-2, RS-23 |
+
+Na tela, sem mudar a chamada (RNF-09; componentes em
+[`../classes.md`](../classes.md#componentes-reutilizáveis)):
+
+| Regra | Na `CadastroCidadaoPage` | Critério |
+|---|---|---|
+| Senha com mostrar e ocultar | o campo "Senha" é o `Input` com `type="password"`, que traz o botão "Mostrar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
+| Envio sem clique duplo | "Criar conta" é o `Button` com `carregando` do envio até a resposta: um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro (400, 409), `carregando` volta a falso | RNF-09 / CA-2 |
+| Campos obrigatórios | nome, e-mail, senha, data de nascimento e aceite do aviso de privacidade são `FormField` com `obrigatorio`: o formulário não tem campo opcional | RNF-09 / CA-3 |

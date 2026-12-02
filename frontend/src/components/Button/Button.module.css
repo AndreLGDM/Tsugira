@@ -1,4 +1,8 @@
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
   min-height: var(--alvo-toque);
   padding: var(--espaco-2) var(--espaco-5);
   border: 2px solid var(--cor-primaria);
@@ -6,15 +10,31 @@
   font: inherit;
   font-weight: var(--peso-forte);
   cursor: pointer;
+  transition:
+    transform 0.15s var(--curva-assenta),
+    box-shadow 0.2s,
+    background-color 0.2s,
+    color 0.2s;
 }
 
+/* Vinho com uma linha de ouro por baixo: o botão "assenta" no clique. */
 .primary {
   background: var(--cor-primaria);
   color: var(--cor-sobre-primaria);
+  box-shadow: 0 3px 0 var(--cor-ouro);
 }
 
 .primary:hover:not(:disabled) {
   background: var(--cor-primaria-escura);
+  box-shadow:
+    0 5px 0 var(--cor-ouro),
+    0 10px 18px var(--sombra-botao);
+  transform: translateY(-2px);
+}
+
+.primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--cor-ouro);
+  transform: translateY(2px);
 }
 
 .secondary {
@@ -23,10 +43,38 @@
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--cor-fundo);
+  background: var(--cor-coral-suave);
+  transform: translateY(-1px);
+}
+
+.secondary:active:not(:disabled) {
+  background: var(--cor-coral);
+  color: var(--cor-sobre-coral);
+  transform: translateY(1px);
 }
 
 .button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Carregando: anel girando depois do texto (o nome do botão não muda). */
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.button[aria-busy='true']::after {
+  width: 1em;
+  height: 1em;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: '';
+  animation: girar 0.7s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
 }

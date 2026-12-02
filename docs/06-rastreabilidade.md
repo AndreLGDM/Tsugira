@@ -4,11 +4,11 @@
 > planejados de cada linha; aguarda a aprovação do usuário. Na Fase 5, cada fatia confere esta
 > matriz no `/gate`: o arquivo de teste citado precisa existir e conter o identificador. Em
 > 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram o RF-28 e o
-> UC-35.
+> UC-35. No PR da identidade visual, no mesmo dia, o RF-28 foi revisto e entrou o RNF-09.
 
 Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
 que é construído e aos testes que o comprovam. Tem uma linha por requisito funcional, uma por
-critério de aceitação, uma por requisito de segurança e uma para o RNF-08. Os requisitos estão em
+critério de aceitação, uma por requisito de segurança, uma para o RNF-08 e uma para o RNF-09. Os requisitos estão em
 [`02-requisitos.md`](02-requisitos.md) e [`03-seguranca.md`](03-seguranca.md); os casos de uso,
 em [`04-uml/casos-de-uso.md`](04-uml/casos-de-uso.md); as classes e as rotas, em
 [`04-uml/classes.md`](04-uml/classes.md); as fatias e a lista de endpoints, em
@@ -22,7 +22,8 @@ em [`04-uml/casos-de-uso.md`](04-uml/casos-de-uso.md); as classes e as rotas, em
 - A coluna **Fatia** é a fatia vertical do
   [backlog](05-arquitetura.md#backlog-de-fatias-verticais) em que o requisito fica pronto. Quando
   há duas, a primeira constrói e a segunda completa a comprovação. "PR do nome" é o PR que
-  trocou o nome do projeto para Tsugira, depois da fatia 1 e fora das seis fatias.
+  trocou o nome do projeto para Tsugira, depois da fatia 1 e fora das seis fatias. "PR da
+  identidade visual" é o PR seguinte, só de frontend e também fora das seis fatias.
 - A coluna **Testes** traz os testes **planejados**: o nome da classe ou do arquivo de teste. O
   identificador do requisito vai no nome do teste, como manda a skill `tdd-cycle`: no backend, no
   `@DisplayName` (`"RF-19 / CA-2: responde 409 quando a pessoa já está inscrita"`); no frontend,
@@ -84,7 +85,7 @@ usuário na Fase 4).
 | RF-25 Listar, desativar e reativar usuários | UC-31, UC-32 | UC-31, UC-32 | `GET /api/usuarios`, `PUT /api/usuarios/{id}/situacao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`; `AdminUsuariosPage.test.jsx` |
 | RF-26 Indicadores públicos | UC-12 | UC-12 | `GET /api/indicadores` | 6 | `OportunidadeServiceTest`, `OportunidadeRepositoryTest`, `IndicadorControllerTest`; `IndicadoresPage.test.jsx` |
 | RF-27 Excluir a própria conta | UC-08 | UC-08 | `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `OportunidadeRepositoryTest`, `OrganizacaoRepositoryTest`; `MeusDadosPage.test.jsx` |
-| RF-28 Identidade do Tsugira e página "Sobre o nome" | UC-35 | UC-35 | nenhum: telas `SobreONomePage`, `Navbar`, `Footer`, `HomePage` e `App`, sem chamada de API nova | PR do nome | `SobreONomePage.test.jsx`, `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx` |
+| RF-28 Identidade do Tsugira e página "Sobre o nome" | UC-35 | UC-35 | nenhum: telas `SobreONomePage`, `Navbar`, `Footer`, `HomePage` e `App` e componentes `Marca` e `FraseDestaque`, sem chamada de API nova | PR do nome; a marca TSUGIRA e o texto novo, no PR da identidade visual | `SobreONomePage.test.jsx`, `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx`, `Marca.test.jsx`, `FraseDestaque.test.jsx` |
 
 Os três CRUDs do edital, operáveis pela interface:
 
@@ -96,7 +97,8 @@ Os três CRUDs do edital, operáveis pela interface:
 
 ## Testes planejados por critério de aceitação
 
-Uma linha para cada um dos 163 critérios de [`02-requisitos.md`](02-requisitos.md). O teste leva
+Uma linha para cada um dos 167 critérios de [`02-requisitos.md`](02-requisitos.md): os 163 dos
+requisitos funcionais e os 4 do RNF-09. O teste leva
 o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
 tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
 RF, é comprovada pelos testes do RS-17.
@@ -293,11 +295,29 @@ RF, é comprovada pelos testes do RS-17.
 
 | Critério | O que comprova | Fatia | Backend | Frontend |
 |---|---|---|---|---|
-| RF-28 / CA-1 | página inicial: cabeçalho com "Tsugira" e o slogan; título da aba com os dois | PR do nome | — | `Navbar.test.jsx`, `App.test.jsx` |
-| RF-28 / CA-2 | página inicial: a frase de destaque dentro do `main` | PR do nome | — | `HomePage.test.jsx`, `App.test.jsx` |
-| RF-28 / CA-3 | link "Sobre o nome" do rodapé leva a `/sobre-o-nome` sem pedir login; título, frase e textos com "Kintsugi", "Libra", "ODS 5" e "ODS 10" | PR do nome | — | `Footer.test.jsx`, `App.test.jsx`, `SobreONomePage.test.jsx` |
+| RF-28 / CA-1 | página inicial: cabeçalho com a marca "TSUGIRA", em maiúsculas (o leitor de tela ouve "Tsugira"), e o slogan; título da aba exato, "Tsugira — A reconstrução de uma sociedade mais justa." | PR do nome; a marca, no PR da identidade visual | — | `Marca.test.jsx`, `Navbar.test.jsx`, `App.test.jsx` |
+| RF-28 / CA-2 | página inicial: a marca "TSUGIRA" e a frase de destaque dentro do `main` | PR do nome; a marca, no PR da identidade visual | — | `FraseDestaque.test.jsx`, `HomePage.test.jsx`, `App.test.jsx` |
+| RF-28 / CA-3 | link "Sobre o nome" do rodapé leva a `/sobre-o-nome` sem pedir login; título, frase de destaque, seções "Tsugi", "Ra" e "Reconstruir sem esconder" com o texto exato, fechamento "TSUGIRA" com o slogan; nenhum texto da página contém "ODS" | PR do nome; o texto novo, no PR da identidade visual | — | `Footer.test.jsx`, `App.test.jsx`, `SobreONomePage.test.jsx` |
 | RF-28 / CA-4 | `CIDADAO`, `ORGANIZACAO` e `ADMIN` em `/sobre-o-nome`: o mesmo conteúdo, o slogan no cabeçalho e o link no rodapé | PR do nome | — | `App.test.jsx`, `Navbar.test.jsx` |
-| RF-28 / CA-5 | API fora do ar: `/sobre-o-nome` completo, com o slogan e sem mensagem de erro | PR do nome | — | `App.test.jsx`, `SobreONomePage.test.jsx` |
+| RF-28 / CA-5 | API fora do ar: `/sobre-o-nome` completo, com o slogan e sem mensagem de erro. Revelar ao rolar: sem `IntersectionObserver`, a raiz não recebe `data-pronto`, nada fica escondido e todo o texto está no documento; o observer usa `threshold: 0` e `rootMargin: '0px 0px -15% 0px'`, para a seção mais alta que a janela não ficar apagada | PR do nome; o revelar ao rolar, no PR da identidade visual | — | `App.test.jsx`, `SobreONomePage.test.jsx` (inclusive o `describe` "SobreONomePage: revelar ao rolar") |
+
+### Regras de interface
+
+Critérios do RNF-09, só de frontend. O componente comprova o comportamento uma vez; a página
+comprova que o usa. As telas das fatias 2 a 6 repetem o teste no arquivo da própria página.
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RNF-09 / CA-1 | campo de senha oculto, com o botão "Mostrar senha"; acionado, a senha fica legível e o rótulo vira "Ocultar senha", sem mudar o valor nem enviar o formulário; acionado de novo, volta a ocultar | PR da identidade visual (login e cadastro); 2 e 6 (cadastro de organização, troca de senha e exclusão de conta) | — | `Input.test.jsx`, `LoginPage.test.jsx`, `CadastroCidadaoPage.test.jsx`; depois, `CadastroOrganizacaoPage.test.jsx` e `MeusDadosPage.test.jsx` |
+| RNF-09 / CA-2 | "Entrar" acionado duas vezes com a API sem responder: uma só requisição, botão desabilitado e com `aria-busy="true"`; com a resposta, de sucesso ou de erro (401), o botão volta a ficar disponível. O mesmo em "Criar conta" | PR da identidade visual (login e cadastro); 2 a 6, em cada formulário novo | — | `Button.test.jsx`, `LoginPage.test.jsx`, `CadastroCidadaoPage.test.jsx`; depois, o teste da página de cada formulário |
+| RNF-09 / CA-3 | login: "E-mail" e "Senha" com a indicação visível "(obrigatório)" no rótulo e `aria-required="true"`; e-mail vazio: "Informe o e-mail." ligada ao campo, e a API não é chamada; campo opcional sem a indicação | PR da identidade visual (login e cadastro); 2 (o `link` opcional da organização) e as demais, em cada formulário novo | — | `FormField.test.jsx`, `LoginPage.test.jsx`, `CadastroCidadaoPage.test.jsx`; depois, `CadastroOrganizacaoPage.test.jsx` e o teste da página de cada formulário |
+| RNF-09 / CA-4 | cursor de ponteiro, mudança de aparência em hover e em clique e contorno de foco de 3 px, em 360, 768 e 1280 px. No `Navbar`: o link da página atual com `aria-current="page"` e o sublinhado dourado, e "Criar conta" como botão de destaque, em coral | Fase 6 | — | **sem teste automatizado**: é aparência (CSS), que o jsdom não calcula, e o RNF-07 já o define como conferência manual. O `aria-current="page"` é posto pelo `NavLink` do React Router e não tem teste dedicado: entra na mesma conferência manual |
+
+O que no RNF-09 não tem critério próprio é comprovado nas linhas dos critérios que ele cita: o
+erro ao lado do campo (regra 4), por RF-01 / CA-3, RF-02 / CA-6 e pelo RNF-02; o toque de 44 por
+44 px (regra 5), pelo RNF-01; a confirmação antes de ação destrutiva (regra 6), por RF-22 / CA-1 e
+CA-6, na fatia 5, e por RF-27 / CA-1 e CA-5, na fatia 6, além de RF-09 / CA-6 e CA-8, RF-14 / CA-1
+e CA-4 e RF-18 / CA-1.
 
 ## Requisitos de segurança
 
@@ -348,13 +368,14 @@ requisito em [`03-seguranca.md`](03-seguranca.md).
 | RNF | UC | Sequência | Endpoint | Fatia | Testes planejados |
 |---|---|---|---|---|---|
 | RNF-08 Dados de demonstração | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | 1 (o `ADMIN`), 6 (a carga) | `AdminInicializadorTest`; `DemoInicializadorTest`: "RNF-08: carrega um usuário de cada perfil, organizações nos três status e oportunidades em mais de uma cidade, ao menos uma para mulheres", "RNF-08: não carrega duas vezes" e "RNF-08: falha com mensagem clara sem a conta ADMIN". O roteiro de demonstração é da Fase 8 |
+| RNF-09 Regras de interface em todas as telas | nenhum próprio: vale para toda tela; o envio está desenhado em UC-01 e UC-03 | UC-01, UC-03; regra geral no índice de `sequencia/` | nenhum: só frontend, sem chamada de API nova | PR da identidade visual (telas que já existem); 2 a 6 (telas novas); CA-4, na Fase 6 | CA-1 a CA-3: [linhas dos critérios](#regras-de-interface), com `Input.test.jsx`, `Button.test.jsx`, `FormField.test.jsx`, `LoginPage.test.jsx` e `CadastroCidadaoPage.test.jsx`. CA-4: conferência manual |
 
 Os demais RNF não têm caso de uso próprio:
 
 | RNF | Como é verificado |
 |---|---|
-| RNF-01 Responsividade | capturas de tela em 360, 768 e 1280 px na Fase 6; sem teste automatizado, porque o jsdom não calcula layout |
-| RNF-02 Acessibilidade básica | `FormField.test.jsx` (rótulo associado e erro ligado ao campo), `Modal.test.jsx` (prende o foco e fecha com `Esc`), `Navbar.test.jsx` (menu operável por teclado); contraste e foco visível, por conferência manual na Fase 6 |
+| RNF-01 Responsividade | capturas de tela em 360, 768 e 1280 px na Fase 6, e, em 360 px, a medida da área de toque de 44 por 44 px de todo clicável, inclusive os links do rodapé e o botão de mostrar senha; sem teste automatizado, porque o jsdom não calcula layout |
+| RNF-02 Acessibilidade básica | `Input.test.jsx` e `FormField.test.jsx` (rótulo associado e erro ligado ao campo), `Modal.test.jsx` (prende o foco e fecha com `Esc`), `Navbar.test.jsx` (menu operável por teclado). Movimento reduzido: `styles/global.test.js` confere, no texto de `styles/global.css`, que `@media (prefers-reduced-motion: reduce)` desliga `animation` e `transition` de `*`, `*::before` e `*::after`; o efeito na tela, com a preferência emulada no navegador, é conferência manual na Fase 6. Revelar ao rolar da `SobreONomePage` (UC-35): `SobreONomePage.test.jsx`, no `describe` "SobreONomePage: revelar ao rolar", confere `data-pronto` na raiz, `data-visivel="true"` e a saída da observação de quem entra na tela, o `disconnect` ao desmontar e as opções do observer; que o estado escondido só existe dentro de `@media (prefers-reduced-motion: no-preference)` é CSS, e entra na conferência manual da Fase 6. Contraste, inclusive o das cores da identidade visual (vinho, coral e dourado), e foco visível, por conferência manual na Fase 6 |
 | RNF-03 Linguagem simples | pelas mensagens exatas dos critérios de aceitação acima e pelo RS-23 |
 | RNF-04 Privacidade | pelos RS-22, RS-30 a RS-33 |
 | RNF-05 Segurança | pelos 35 RS |
@@ -427,6 +448,40 @@ frontend entrou ou saiu.
 | Página nova `SobreONomePage`, na rota pública `/sobre-o-nome` | tabela de páginas de `classes.md`; rotas do frontend e backlog de `05-arquitetura.md` | RF-28 / CA-3 a CA-5 | `SobreONomePage.test.jsx`, `App.test.jsx` |
 | Nome e slogan no `Navbar`, link "Sobre o nome" no `Navbar` e no `Footer`, frase de destaque na `HomePage`, título da aba pelo `App` | tabela de páginas de `classes.md`; UC-35 | RF-28 / CA-1 a CA-4 | `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx` |
 
+## O que o PR da identidade visual mudou nos diagramas
+
+O RF-28 foi revisto (marca TSUGIRA e texto novo da página "Sobre o nome", sem ODS) e entrou o
+RNF-09. Nenhum endpoint, método de controller, service ou repository, nem chamada de API do
+frontend entrou ou saiu. O que mudou é contrato de componente do frontend, na
+[tabela de componentes](04-uml/classes.md#componentes-reutilizáveis) de `classes.md`.
+
+| Mudança | Onde | Requisito | Teste que a protege |
+|---|---|---|---|
+| Componente novo `Marca`: `role="img"`, `aria-label="Tsugira"` e o texto "TSUGIRA"; usado no `Navbar`, na `HomePage` e no fechamento da `SobreONomePage` | tabela de componentes e de páginas de `classes.md`; UC-35; camadas, árvore e backlog de `05-arquitetura.md` | RF-28 / CA-1 a CA-3 | `Marca.test.jsx`, `Navbar.test.jsx`, `HomePage.test.jsx`, `SobreONomePage.test.jsx` |
+| Componente novo `FraseDestaque`, no lugar do texto repetido na `HomePage` e na `SobreONomePage` | os mesmos | RF-28 / CA-2, CA-3 | `FraseDestaque.test.jsx`, `HomePage.test.jsx`, `SobreONomePage.test.jsx` |
+| `SobreONomePage` com as seções "Tsugi", "Ra" e "Reconstruir sem esconder" e o fechamento; a página não cita mais ODS | diagrama e tabela do UC-35; tabela de páginas de `classes.md` | RF-28 / CA-3 | `SobreONomePage.test.jsx` |
+| `Input` com `type="password"`: estado interno `senhaVisivel` e botão "Mostrar senha" e "Ocultar senha"; sem prop nova | tabela de componentes; UC-01, UC-03; índice de `sequencia/` | RNF-09 / CA-1 | `Input.test.jsx`, `LoginPage.test.jsx`, `CadastroCidadaoPage.test.jsx` |
+| `Button`: prop nova `carregando` (`disabled` e `aria-busy="true"`); o envio do login e do cadastro não aceita o segundo acionamento | tabela de componentes; diagramas de UC-01 e UC-03; índice de `sequencia/` | RNF-09 / CA-2 | `Button.test.jsx`, `LoginPage.test.jsx`, `CadastroCidadaoPage.test.jsx` |
+| `FormField`: prop nova `obrigatorio` ("(obrigatório)" no rótulo e `aria-required="true"`) | tabela de componentes; UC-01, UC-03; índice de `sequencia/` | RNF-09 / CA-3 | `FormField.test.jsx`, `LoginPage.test.jsx`, `CadastroCidadaoPage.test.jsx` |
+| A regra de movimento reduzido de `styles/global.css` passa a alcançar `*::before` e `*::after`, e só esse arquivo desliga o movimento (consulta `reduce`). Um `.module.css` pode esconder estado inicial apenas dentro de `@media (prefers-reduced-motion: no-preference)` e sob o atributo de "pronto" posto pelo JavaScript (`data-pronto`) | seção "Frontend" de `05-arquitetura.md` | RNF-02 | `styles/global.test.js` (a regra de `global.css`); a consulta `no-preference` do módulo, por conferência manual na Fase 6 |
+| Revelar ao rolar na `SobreONomePage`: `IntersectionObserver` nativo em um `useLayoutEffect` (`threshold: 0`, `rootMargin: '0px 0px -15% 0px'`); `data-pronto="true"` na raiz e `data-visivel="true"` em cada elemento com `data-revelar` que entra na tela; sem `IntersectionObserver` ou com `prefers-reduced-motion: reduce`, nada é escondido. Sem chamada de API | diagrama, tabela e seção "Revelar ao rolar" do UC-35; tabela de páginas de `classes.md`; seção "Frontend" de `05-arquitetura.md` | RF-28 / CA-5; RNF-02 | `SobreONomePage.test.jsx` (`describe` "SobreONomePage: revelar ao rolar") |
+| `Navbar`: os links do menu são `NavLink` do React Router, e o da página atual recebe `aria-current="page"` e o sublinhado dourado; "Criar conta" é o botão de destaque, em coral | tabela de componentes de `classes.md`; backlog de `05-arquitetura.md` | RNF-09 / CA-4 | sem teste dedicado: conferência manual na Fase 6, na linha do RNF-09 / CA-4 |
+| Arquivos novos em `styles/`: `efeitos.module.css` (classe `.sublinhado`, que `Navbar` e `Footer` usam por `composes`) e `pagina-formulario.module.css` (layout comum de `LoginPage`, `CadastroCidadaoPage`, `ProtectedRoute` e da tela "em breve" do `App`) | árvore do frontend e backlog de `05-arquitetura.md` | RNF-09 / CA-4 | nenhum próprio: é aparência (CSS), conferida na Fase 6 |
+
+Decisões desta mudança, para o usuário confirmar no PR:
+
+- **Indicação de obrigatório.** O RNF-09 / CA-3 pede "indicação visível" sem dizer qual. Ficou o
+  texto "(obrigatório)" depois do rótulo, e não um asterisco: dispensa legenda e é linguagem
+  simples (RNF-03). Ele fica fora do nome acessível (`aria-hidden="true"`), porque o leitor de
+  tela já anuncia o campo como obrigatório por `aria-required="true"`.
+- **Movimento reduzido tem teste.** O teste lê o texto do CSS: não prova o efeito na tela, que o
+  jsdom não calcula, mas falha se a regra sumir ou deixar de alcançar os pseudo-elementos, onde
+  ficam os indicadores animados. A conferência manual da Fase 6 continua valendo.
+- **"Sair" fica sem `carregando`.** A regra 3 do RNF-09 fala de botão de envio; "Sair" não envia
+  formulário, e o `Navbar` leva à página inicial antes de a resposta chegar (UC-04).
+- **"Informe a senha."** já é a mensagem da `LoginPage` para a senha em branco (RS-17, fatia 1),
+  mas não está em `02-requisitos.md`, que só cita "Informe o e-mail." O UC-03 registra as duas.
+
 ## Conferência de consistência
 
 Fase 3, em 2026-12-01:
@@ -494,3 +549,32 @@ PR do nome, em 2026-12-02:
   GitHub, no PR.
 - Falta a `03-seguranca.md` acompanhar: a tabela de decisões, o texto e a "Verificação" do RS-04 e
   o RR-7 ainda descrevem o teto antigo. O arquivo é do `security-architect`.
+
+PR da identidade visual, em 2026-12-02:
+
+- São 28 RF, 9 RNF, 35 casos de uso e 167 critérios de aceitação: os 163 dos RF e os 4 do
+  RNF-09. Todos têm linha nesta matriz. Sem teste automatizado ficam RF-10 / CA-5 e
+  RNF-09 / CA-4, as duas exceções do RNF-07. As contagens das notas acima são as daquelas datas.
+- Nenhum caso de uso, endpoint, método de controller, service ou repository, função de serviço
+  do frontend nem tabela mudou: continuam 35 casos de uso, 32 endpoints e 6 tabelas. O RNF-09 não
+  tem caso de uso próprio; a parte dele que é fluxo (o envio) está em UC-01 e UC-03.
+- `Marca`, `FraseDestaque`, `carregando`, `obrigatorio` e `senhaVisivel` têm a mesma grafia em
+  `classes.md`, em UC-01, UC-03 e UC-35, no índice de `sequencia/`, em `05-arquitetura.md` e nesta
+  matriz. Os rótulos "Mostrar senha" e "Ocultar senha" e o texto "Informe o e-mail." são os do
+  RNF-09.
+- "ODS" só aparece em `04-uml/`, em `05-arquitetura.md` e nesta matriz para dizer que a página
+  "Sobre o nome" não cita ODS.
+- As props que já existiam (`variant`, `type`, `id`, `label`, `dica`, `erro`) foram conferidas em
+  `frontend/src/components`; a regra de movimento reduzido que já existia, em
+  `frontend/src/styles/global.css`, que hoje só alcança `*`.
+- Os blocos Mermaid alterados (UC-01, UC-03, UC-35 e o de camadas, em `05-arquitetura.md`) foram
+  conferidos só pela leitura da sintaxe; a renderização é conferida no GitHub, no PR.
+- Falta a skill `react-components` acompanhar: a lista de componentes previstos ainda não tem
+  `Marca` nem `FraseDestaque`. O arquivo não é deste documento.
+- A linha do RNF-02 citava `FormField.test.jsx` para rótulo e erro ligados ao campo, mas esses
+  testes estão em `Input.test.jsx`; `FormField.test.jsx` nasce neste PR. A linha cita os dois.
+- Depois do `/gate`, o contrato passou a registrar três itens que o código já tinha: o revelar ao
+  rolar da `SobreONomePage`, o `NavLink` com `aria-current="page"` no `Navbar` e os dois arquivos
+  novos de `styles/`. `data-pronto`, `data-revelar`, `data-visivel`, `threshold: 0` e
+  `rootMargin: '0px 0px -15% 0px'` têm a mesma grafia no UC-35, em `classes.md`, em
+  `05-arquitetura.md`, nesta matriz e em `SobreONomePage.test.jsx`. As contagens acima não mudam.

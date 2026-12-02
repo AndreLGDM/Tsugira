@@ -1,5 +1,6 @@
 .aviso {
   padding: var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-ouro);
   border-radius: var(--raio);
   background: var(--cor-fundo);
 }
@@ -12,4 +13,11 @@
 .aviso p {
   margin: 0;
   font-size: var(--fonte-pequena);
+}
+
+/* RNF-01: alvo de toque de 44 px. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
 }

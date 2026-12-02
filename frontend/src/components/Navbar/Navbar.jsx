@@ -1,6 +1,7 @@
-import { Link, useNavigate } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import Button from '../Button/Button';
+import Marca from '../Marca/Marca';
 import styles from './Navbar.module.css';
 
 // RF-04 / CA-1: o menu vem do perfil. É conforto: quem garante o acesso é a API (RS-10).
@@ -25,37 +26,37 @@ export default function Navbar() {
       <div className={styles.conteudo}>
         <div className={styles.identidade}>
           <Link to="/" className={styles.marca}>
-            Tsugira
+            <Marca />
           </Link>
           <p className={styles.slogan}>A reconstrução de uma sociedade mais justa.</p>
         </div>
         <nav aria-label="Principal">
           <ul className={styles.lista}>
             <li>
-              <Link to="/sobre-o-nome" className={styles.link}>
+              <NavLink to="/sobre-o-nome" className={styles.link}>
                 Sobre o nome
-              </Link>
+              </NavLink>
             </li>
             {!carregando && !usuario && (
               <>
                 <li>
-                  <Link to="/entrar" className={styles.link}>
+                  <NavLink to="/entrar" className={styles.link}>
                     Entrar
-                  </Link>
+                  </NavLink>
                 </li>
                 <li>
-                  <Link to="/cadastro" className={styles.link}>
+                  <NavLink to="/cadastro" className={styles.cta}>
                     Criar conta
-                  </Link>
+                  </NavLink>
                 </li>
               </>
             )}
             {item && (
               <>
                 <li>
-                  <Link to={item.to} className={styles.link}>
+                  <NavLink to={item.to} className={styles.link}>
                     {item.texto}
-                  </Link>
+                  </NavLink>
                 </li>
                 <li>
                   <Button variant="secondary" onClick={aoSair}>

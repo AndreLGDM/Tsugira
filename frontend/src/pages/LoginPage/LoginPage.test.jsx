@@ -25,7 +25,7 @@ function renderizar() {
 
 async function entrarCom(user, email, senha) {
   if (email) await user.type(screen.getByLabelText(/e-mail/i), email);
-  if (senha) await user.type(screen.getByLabelText(/senha/i), senha);
+  if (senha) await user.type(screen.getByLabelText(/^Senha/), senha);
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
 }
 
@@ -73,7 +73,7 @@ describe('LoginPage', () => {
     await entrarCom(user, '', '');
 
     await waitFor(() => expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(/.+/));
-    expect(screen.getByLabelText(/senha/i)).toHaveAccessibleDescription(/.+/);
+    expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/.+/);
     expect(authService.entrar).not.toHaveBeenCalled();
   });
 
@@ -97,4 +97,95 @@ describe('LoginPage', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled());
   });
+
+  it('RNF-09 / CA-1: "Mostrar senha" deixa a senha legível sem enviar; "Ocultar senha" volta a ocultar', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    expect(screen.getByLabelText(/^Senha/)).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+
+    expect(screen.getByLabelText(/^Senha/)).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText(/^Senha/)).toHaveValue('Tsugira#2026a');
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar senha' }));
+
+    expect(screen.getByLabelText(/^Senha/)).toHaveAttribute('type', 'password');
+    expect(screen.getByRole('button', { name: 'Mostrar senha' })).toBeInTheDocument();
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: "Entrar" acionado duas vezes faz uma só chamada e fica desabilitado com aria-busy; com o sucesso, volta a ficar disponível', async () => {
+    const resposta = adiada();
+    authService.entrar.mockReturnValue(resposta.promise);
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+
+    await user.dblClick(screen.getByRole('button', { name: 'Entrar' }));
+
+    const botao = screen.getByRole('button', { name: 'Entrar' });
+    await waitFor(() => expect(botao).toHaveAttribute('aria-busy', 'true'));
+    expect(botao).toBeDisabled();
+    expect(authService.entrar).toHaveBeenCalledOnce();
+
+    resposta.resolve({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Entrar' })).not.toHaveAttribute('aria-busy');
+    expect(authService.entrar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-09 / CA-2: com o erro 401, "Entrar" volta a ficar disponível, sem aria-busy', async () => {
+    const resposta = adiada();
+    authService.entrar.mockReturnValue(resposta.promise);
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'errada123');
+
+    await user.dblClick(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toHaveAttribute('aria-busy', 'true'));
+
+    resposta.reject(erroApi(401, 'E-mail ou senha inválidos.'));
+
+    expect(await screen.findByText('E-mail ou senha inválidos.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Entrar' })).not.toHaveAttribute('aria-busy');
+    expect(authService.entrar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-09 / CA-3: "E-mail" e "Senha" mostram "(obrigatório)" no rótulo e são anunciados como obrigatórios', () => {
+    renderizar();
+
+    const email = screen.getByRole('textbox', { name: 'E-mail' });
+    const senha = screen.getByLabelText(/^Senha/);
+    for (const campo of [email, senha]) {
+      expect(campo).toHaveAttribute('aria-required', 'true');
+      expect(campo.labels[0]).toHaveTextContent('(obrigatório)');
+    }
+  });
+
+  it('RNF-09 / CA-3: e-mail vazio mostra "Informe o e-mail." ligada ao campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, '', 'Tsugira#2026a');
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription('Informe o e-mail.'));
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
 });
+
+// promessa que o teste resolve ou rejeita quando quiser: simula a API ainda sem responder
+function adiada() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}

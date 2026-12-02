@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante (com conta de qualquer perfil) |
-| Requisitos | RF-04 (CA-1 a CA-4, CA-6) |
+| Requisitos | RF-04 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3), só na tela |
 | Segurança | RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-22, RS-33 |
 | Endpoint | `POST /api/auth/login` |
 | Perfil | público |
@@ -40,7 +40,12 @@ sequenceDiagram
     participant DB as MySQL
     participant TK as TokenService
     U->>P: informa e-mail e senha e envia
+    Note over P: botão "Entrar" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
     P->>A: post("/api/auth/login", credenciais)
+    opt segundo acionamento antes da resposta (RNF-09 / CA-2)
+        U->>P: aciona "Entrar" de novo
+        P-->>U: botão desabilitado, nenhuma chamada nova
+    end
     A->>SEG: POST /api/auth/login
     alt sem o token CSRF (RS-08)
         SEG-->>A: 403
@@ -110,6 +115,7 @@ sequenceDiagram
             P-->>U: menu do perfil
         end
     end
+    Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
 ```
 
 | Resposta | Quando | Critério |
@@ -120,6 +126,15 @@ sequenceDiagram
 | 403 | sem o token CSRF | RS-08 |
 | 429 | quinta falha em 15 minutos bloqueou o e-mail, ou o e-mail já soma 5 entre falhas e tentativas em andamento; vale mesmo com a senha certa, que nem é conferida | RF-04 / CA-6, RS-04 |
 | 500 | erro inesperado na conferência: a reserva é liberada e nenhuma falha é contada | RS-04 |
+
+Na tela, sem mudar a chamada (RNF-09; componentes em
+[`../classes.md`](../classes.md#componentes-reutilizáveis)):
+
+| Regra | Na `LoginPage` | Critério |
+|---|---|---|
+| Senha com mostrar e ocultar | o campo "Senha" é o `Input` com `type="password"`, que traz o botão "Mostrar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
+| Envio sem clique duplo | "Entrar" é o `Button` com `carregando` do envio até a resposta: um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro (401, 429), o botão volta a ficar disponível | RNF-09 / CA-2 |
+| Campos obrigatórios | "E-mail" e "Senha" são `FormField` com `obrigatorio`. Com o e-mail em branco, "Informe o e-mail." fica ligada ao campo como descrição acessível e a API não é chamada; com a senha em branco, "Informe a senha.". A tela não confere o formato do e-mail (RS-16) | RNF-09 / CA-3, RS-17 |
 
 Quem chama `PasswordEncoder.matches` é o provedor padrão, por trás do `AuthenticationManager`,
 nunca o `AuthService`. Para e-mail sem conta, o provedor ainda gasta uma conferência de senha,

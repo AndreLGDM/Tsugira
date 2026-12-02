@@ -4,16 +4,15 @@
   min-height: 100vh;
 }
 
+/* Sem largura máxima nem margem: cada página decide a sua (as de destaque ocupam a largura toda). */
 .principal {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   width: 100%;
-  max-width: var(--largura-conteudo);
-  margin: 0 auto;
-  padding: var(--espaco-5) var(--espaco-4);
 }
 
-@media (min-width: 768px) {
-  .principal {
-    padding: var(--espaco-6) var(--espaco-5);
-  }
+/* A página ocupa toda a altura do main: o fundo de destaque (Sobre o nome) vai até o rodapé. */
+.principal > * {
+  flex: 1 0 auto;
 }

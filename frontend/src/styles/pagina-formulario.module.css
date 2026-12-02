@@ -1,9 +1,40 @@
 .pagina {
-  max-width: var(--largura-leitura);
+  width: 100%;
+  max-width: calc(var(--largura-leitura) + 2 * var(--espaco-4));
+  margin: 0 auto;
+  padding: var(--espaco-6) var(--espaco-4) var(--espaco-8);
+}
+
+/* O fio de ouro sob o título: a rachadura que cresce uma vez ao abrir a página. */
+.pagina h1 {
+  margin: 0 0 var(--espaco-5);
+}
+
+.pagina h1::after {
+  display: block;
+  width: 7rem;
+  height: 0.5rem;
+  margin-top: var(--espaco-3);
+  background: linear-gradient(90deg, var(--cor-ouro), var(--cor-ouro-claro));
+  clip-path: var(--fio-ouro);
+  content: '';
+  animation: crescer 1s var(--curva-assenta) 0.15s backwards;
 }
 
 .formulario {
   display: flex;
   flex-direction: column;
-  gap: var(--espaco-4);
+  gap: var(--espaco-5);
+}
+
+@keyframes crescer {
+  from {
+    clip-path: var(--fio-ouro-colapsado);
+  }
+}
+
+@media (min-width: 768px) {
+  .pagina {
+    padding-top: var(--espaco-7);
+  }
 }

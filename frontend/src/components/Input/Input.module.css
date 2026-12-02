@@ -2,15 +2,67 @@
   width: 100%;
   min-height: var(--alvo-toque);
   padding: var(--espaco-2) var(--espaco-3);
-  border: 2px solid var(--cor-borda);
+  border: 2px solid var(--cor-borda-campo);
   border-radius: var(--raio);
   background: var(--cor-superficie);
   color: var(--cor-texto);
   font: inherit;
+  transition:
+    border-color var(--duracao-curta),
+    box-shadow var(--duracao-curta);
+}
+
+.campo:hover {
+  border-color: var(--cor-primaria);
+}
+
+/* Foco: borda vinho, halo dourado e o anel global de foco por fora. */
+.campo:focus {
+  border-color: var(--cor-primaria);
+  box-shadow: 0 0 0 4px var(--foco-campo);
 }
 
 .campo[aria-invalid='true'] {
   border-color: var(--cor-erro);
+}
+
+.senha {
+  position: relative;
+}
+
+.campoSenha {
+  padding-right: calc(var(--alvo-toque) + var(--espaco-1));
+}
+
+.olho {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alvo-toque);
+  height: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--raio) var(--raio) 0;
+  background: transparent;
+  color: var(--cor-primaria);
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-curta),
+    transform 0.1s;
+}
+
+.olho:hover {
+  background: var(--cor-coral-suave);
+}
+
+.olho:active {
+  background: var(--cor-coral);
+  color: var(--cor-sobre-coral);
+  transform: scale(0.92);
 }
 
 .caixa {

@@ -7,7 +7,12 @@
 > aprovação da Fase 4; depois dela, o documento só muda junto com o código, no mesmo PR. Em
 > 2026-12-02, no PR do nome ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou a
 > `SobreONomePage` na [tabela de páginas](#frontend-páginas-serviços-e-chamadas) (UC-35, RF-28):
-> nenhuma classe, método público ou chamada de API mudou.
+> nenhuma classe, método público ou chamada de API mudou. No PR da identidade visual, no mesmo
+> dia, entrou a [tabela de componentes](#componentes-reutilizáveis): `Marca` e `FraseDestaque`
+> (RF-28 revisto) e as props e os comportamentos novos de `Input`, `Button` e `FormField`
+> (RNF-09); de novo, nenhuma classe do backend nem chamada de API mudou. No mesmo PR, o contrato
+> passou a registrar o que o código já fazia: o `NavLink` com `aria-current="page"` no `Navbar` e
+> o revelar ao rolar da `SobreONomePage`.
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -1011,18 +1016,20 @@ não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabe
 
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
 `Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
-`ProtectedRoute`) estão na skill `react-components` e não chamam a API. Os caminhos do React
+`ProtectedRoute`, `Marca`, `FraseDestaque`) não chamam a API; os que têm comportamento fixado por
+requisito estão na [tabela de componentes](#componentes-reutilizáveis), e os demais seguem a
+skill `react-components`. Os caminhos do React
 Router de cada página estão em [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend).
-Identidade do RF-28 ([UC-35](sequencia/UC-35-consultar-sobre-o-nome.md)): o `Navbar` mostra
-"Tsugira" e o slogan "A reconstrução de uma sociedade mais justa."; `Navbar` e `Footer` têm o
-link "Sobre o nome" para `/sobre-o-nome`; o `App` define o título da aba, "Tsugira — A
-reconstrução de uma sociedade mais justa.".
+Identidade do RF-28 ([UC-35](sequencia/UC-35-consultar-sobre-o-nome.md)): o `Navbar` mostra a
+marca "TSUGIRA" (`Marca`, dentro do link para `/`) e o slogan "A reconstrução de uma sociedade
+mais justa."; `Navbar` e `Footer` têm o link "Sobre o nome" para `/sobre-o-nome`; o `App` define
+o título da aba, "Tsugira — A reconstrução de uma sociedade mais justa.".
 
 | Página ou provedor | Quem acessa | UC |
 |---|---|---|
 | `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair` | UC-03, UC-04, UC-05 |
-| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2); frase de destaque "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." (RF-28 / CA-2) | UC-35 (só a frase de destaque) |
-| `SobreONomePage` | todos; página estática, sem serviço nem chamada de API | UC-35 |
+| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2); a marca "TSUGIRA" (`Marca`) e a frase de destaque (`FraseDestaque`) (RF-28 / CA-2) | UC-35 (só a marca e a frase de destaque) |
+| `SobreONomePage` | todos; página estática, sem serviço nem chamada de API: título "Sobre o nome", `FraseDestaque`, as seções "Tsugi", "Ra" e "Reconstruir sem esconder" e o fechamento com a `Marca` e o slogan; não cita ODS (RF-28 / CA-3). Revelar ao rolar: `IntersectionObserver` nativo em um `useLayoutEffect` (`threshold: 0`, `rootMargin: '0px 0px -15% 0px'`); a raiz recebe `data-pronto="true"`, e cada seção e o fechamento (`data-revelar`) recebem `data-visivel="true"` ao entrar na tela e saem da observação; `disconnect` ao desmontar. Sem `IntersectionObserver` ou com `prefers-reduced-motion: reduce`, nada é escondido (RF-28 / CA-5, RNF-02) | UC-35 |
 | `CadastroCidadaoPage` | visitante | UC-01 |
 | `CadastroOrganizacaoPage` | visitante | UC-02 |
 | `LoginPage` | visitante | UC-03 |
@@ -1038,6 +1045,28 @@ reconstrução de uma sociedade mais justa.".
 | `AdminOrganizacoesPage` | `ADMIN` | UC-25, UC-26, UC-27 |
 | `AdminCategoriasPage` | `ADMIN` | UC-09, UC-28, UC-29, UC-30 |
 | `AdminUsuariosPage` | `ADMIN` | UC-31, UC-32 |
+
+### Componentes reutilizáveis
+
+Contrato dos componentes cujo comportamento um requisito fixa. Nenhum chama a API. "Novo" marca o
+que entrou no PR da identidade visual; o resto existe desde a fatia 1 e não mudou. O que não é
+prop do componente é repassado ao elemento indicado.
+
+| Componente | Props | Comportamento | Quem usa | Requisito |
+|---|---|---|---|---|
+| `Marca` (novo) | nenhuma | um elemento com `role="img"` e `aria-label="Tsugira"`, cujo texto é exatamente "TSUGIRA", escrito em maiúsculas no componente (não por `text-transform`): a tela mostra "TSUGIRA" e o leitor de tela ouve "Tsugira". O detalhe dourado do Kintsugi é decorativo e não acrescenta texto. Não é link nem título, e o tamanho vem de quem o envolve | `Navbar` (dentro do link para `/`), `HomePage`, `SobreONomePage` (fechamento) | RF-28 / CA-1 a CA-3 |
+| `FraseDestaque` (novo) | nenhuma | um parágrafo com o texto exato "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." | `HomePage`, `SobreONomePage` | RF-28 / CA-2, CA-3 |
+| `Navbar` | nenhuma | a marca (`Marca`, em um `Link` para `/`), o slogan e o menu, que vem do perfil (RF-04 / CA-1; não mudou). **Novo:** os links do menu ("Sobre o nome", "Entrar", "Criar conta" e o item do perfil) são `NavLink` do React Router, e o link da página atual recebe `aria-current="page"`, posto pelo próprio `NavLink`. Esse link fica com o sublinhado dourado, o mesmo do hover e do foco (classe `.sublinhado` de `styles/efeitos.module.css`). "Criar conta" é o botão de destaque, em coral, o único de cor viva do cabeçalho; na página atual ele ganha um contorno dourado no lugar do sublinhado. O link da marca não recebe `aria-current` | `App` | RF-28 / CA-1, CA-4; RNF-09 / CA-4; RNF-02 |
+| `Input` | `type` (padrão `text`); o resto vai para o `input` | campo simples. **Novo, com `type="password"`:** estado interno `senhaVisivel`, que começa falso, e, ao lado do campo, um botão com `type="button"`, ícone de olho com `aria-hidden="true"` (SVG do próprio componente, sem biblioteca de ícones) e `aria-label` "Mostrar senha" quando `senhaVisivel` é falso ou "Ocultar senha" quando é verdadeiro, sem `aria-pressed`. Acionar o botão inverte `senhaVisivel` e troca o `type` do `input` entre `password` e `text`; o valor não muda e o formulário não é enviado. Não há prop nova: todo campo de senha do site ganha o botão | `FormField` | RNF-09 / CA-1 |
+| `Button` | `variant` (padrão `primary`), `type` (padrão `button`), `children`, **`carregando`** (novo; booleano, padrão falso); o resto vai para o `button` | com `carregando`: `disabled`, `aria-busy="true"` e um indicador visual de carregamento feito no CSS; o texto não muda, e o nome acessível continua o mesmo. Sem `carregando`: o atributo `aria-busy` não existe, e `disabled` só vale se for passado | o envio de `LoginPage` e de `CadastroCidadaoPage`; todo botão que envia formulário à API | RNF-09 / CA-2 |
+| `FormField` | `id`, `label`, `dica`, `erro`, `type` (padrão `text`), **`obrigatorio`** (novo; booleano, padrão falso); o resto vai para o `Input` | rótulo associado ao campo; `dica` e `erro` ligados a ele por `aria-describedby`, e `aria-invalid` quando há `erro` (RNF-02). **Novo, com `obrigatorio`:** o rótulo ganha, depois do texto, um `span` com `aria-hidden="true"` e o texto "(obrigatório)", e o campo recebe `aria-required="true"`. Sem `obrigatorio`, nenhum dos dois | os formulários de `LoginPage` e de `CadastroCidadaoPage`; todo formulário | RNF-09 / CA-3; RNF-02 |
+
+A aparência não é contrato de classe: cursor, retorno em hover, foco e clique (RNF-09 / CA-4),
+área de toque de 44 por 44 px, inclusive a do botão de mostrar senha (RNF-01), contraste e
+movimento reduzido (RNF-02) ficam no CSS de cada componente e em `styles/`, como descreve
+[`05-arquitetura.md`](../05-arquitetura.md#frontend), e são conferidos na Fase 6. A confirmação
+antes de ação destrutiva (regra 6 do RNF-09) é a janela de confirmação (`Modal`) já desenhada em
+UC-24 (RF-22) e em UC-08 (RF-27), nas fatias 5 e 6.
 
 ## Mecanismos do Spring confirmados na Fase 4
 

@@ -1,0 +1,40 @@
+.frase {
+  position: relative;
+  margin: 0;
+  padding-left: var(--espaco-5);
+  color: inherit;
+  font-family: var(--fonte-titulo);
+  font-size: clamp(1.5rem, 4.5vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.25;
+  max-width: 28em;
+}
+
+/* Fio de ouro vertical ao lado da frase: a rachadura reparada. */
+.frase::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.5rem;
+  background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro));
+  clip-path: polygon(
+    60% 0,
+    85% 10%,
+    40% 24%,
+    80% 38%,
+    38% 52%,
+    82% 66%,
+    42% 80%,
+    78% 92%,
+    58% 100%,
+    30% 92%,
+    66% 80%,
+    22% 66%,
+    62% 52%,
+    18% 38%,
+    58% 24%,
+    20% 10%
+  );
+  content: '';
+}

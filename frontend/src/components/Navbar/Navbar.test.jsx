@@ -89,11 +89,13 @@ describe('Navbar', () => {
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
   });
 
-  it('RF-28 / CA-1: visitante vê "Tsugira" e o slogan no cabeçalho', async () => {
+  it('RF-28 / CA-1: visitante vê a marca "TSUGIRA", dentro do link para a página inicial, e o slogan no cabeçalho', async () => {
     renderizar();
 
     const cabecalho = screen.getByRole('banner');
-    expect(within(cabecalho).getByText('Tsugira')).toBeInTheDocument();
+    const link = within(cabecalho).getByRole('link', { name: 'Tsugira' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(within(link).getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
     expect(within(cabecalho).getByText('A reconstrução de uma sociedade mais justa.')).toBeInTheDocument();
     await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
   });
