@@ -31,7 +31,7 @@ flowchart TD
     tela{"Formulário válido na tela, com a senha na regra, as duas senhas iguais, 18 anos ou mais e aceite marcado?"}
     erroTela["Mostra a mensagem junto ao campo e não chama a API"]
     envia["POST /api/usuarios ou POST /api/organizacoes"]
-    dto{"Corpo válido? Limites, regra da senha (caracteres, 8 a 72, letra, número e símbolo), aceite e ausência do campo perfil"}
+    dto{"Corpo válido? Limites, regra da senha (caracteres, 8 a 72, letra maiúscula, letra minúscula, número e símbolo), aceite e ausência do campo perfil"}
     e400dto["400 com os campos inválidos"]
     idade{"Completou 18 anos até a data do servidor?"}
     e400idade["400 em dataNascimento: É preciso ter 18 anos ou mais para se cadastrar."]

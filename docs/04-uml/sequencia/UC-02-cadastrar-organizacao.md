@@ -36,7 +36,7 @@ regras e o medidor (`RegrasDaSenha`, com o `import()` dinâmico), o aviso de car
 (`avisoDeCaractere`, pela prop `aviso` do `FormField`), o bloqueio de copiar e recortar (`Input`) e
 a validação da senha ao enviar (`validarSenha`, de `src/regraDaSenha.js`, pelo mesmo
 `validarCadastro` dos dados do responsável). O aviso de senha vazada (RS-47) é da fatia 6, com a
-mesma decisão em aberto do UC-01.
+mesma decisão do UC-01, adiada pelo usuário para o planejamento dessa fatia.
 
 ```mermaid
 sequenceDiagram
@@ -59,7 +59,7 @@ sequenceDiagram
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão de envio com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
-        Note over P: fatia 6: aqui entra a consulta de senha vazada do RS-47, em aberto como no UC-01
+        Note over P: fatia 6: aqui entra a consulta de senha vazada do RS-47, desenhada no planejamento da fatia 6, como no UC-01
         P->>A: post("/api/organizacoes", dados)
         A->>SEG: POST /api/organizacoes
         SEG->>C: cadastrar(request)
@@ -132,11 +132,11 @@ mesmos componentes:
 | Campos obrigatórios | todos os campos com `obrigatorio`, salvo o link da organização, que é opcional | RNF-09 / CA-3 | fatia 2 |
 | Confirmar senha | campo obrigatório "Confirmar senha", com `autocomplete="new-password"`; "As senhas ainda não são iguais." ou "As senhas são iguais." com a mesma conferência do UC-01 (`avisoDaConfirmacao`: nada enquanto ele tem o foco e é mais curto que a senha; a mensagem aparece ao sair do campo ou no mesmo tamanho, pela prop `aviso` do `FormField`, com `aria-live="polite"`); ao enviar, `conferirConfirmacao`: diferente, "As senhas ainda não são iguais." como erro do campo; vazio, "Confirme a senha."; a API não é chamada; o valor não entra em `dados` | RF-03 / CA-8, RF-01 / CA-12 | fatia 2 |
 | Data de nascimento | "Dia", "Mês" e "Ano", com `inputmode="numeric"`; data que não existe mostra "Informe uma data válida." e ano com dois dígitos mostra "Informe o ano com 4 números, como 1990.", sem chamar a API | RF-03 / CA-8, RF-01 / CA-13, RNF-10 / CA-9 | fatia 2 |
-| Dica da senha | `dica={DICA_DA_SENHA}`, a mesma constante do UC-01: "Mínimo de 8 caracteres, com letras, números e símbolos."; com 73 caracteres, nada enquanto digita, sem cortar, e "A senha pode ter até 72 caracteres." ao enviar, sem chamar a API | RF-03 / CA-8, RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 | fatia 2 |
+| Dica da senha | `dica={DICA_DA_SENHA}`, a mesma constante do UC-01: "Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo."; com 73 caracteres, nada enquanto digita, sem cortar, e "A senha pode ter até 72 caracteres." ao enviar, sem chamar a API | RF-03 / CA-8, RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 | fatia 2 |
 | Lista de regras e medidor | o `RegrasDaSenha` logo abaixo de "Senha", com os mesmos itens, estados e textos de força do UC-01; o `import()` dos pacotes do medidor só acontece quando esta página abre | RF-03 / CA-8, RF-01 / CA-15, CA-18, RS-46 | fatia 2 |
 | Aviso de caractere | `aviso={avisoDeCaractere(senha)}` no `FormField` "Senha", com as mesmas mensagens do UC-01, sem apagar o caractere; ao enviar com ele, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-16, RS-02 | fatia 2 |
 | Copiar e recortar | o `Input` de "Senha" e de "Confirmar senha" cancela copiar e recortar; colar continua permitido. Digitar a senha não faz requisição | RNF-09 / CA-5, RS-46 | fatia 2 |
-| Senha vazada | como no UC-01: no envio, o aviso de RF-01 / CA-19 junto a "Senha", sem bloquear o cadastro; onde roda a consulta está em aberto | RF-03 (RF-01 / CA-19), RS-47 | fatia 6 |
+| Senha vazada | como no UC-01: no envio, o aviso de RF-01 / CA-19 junto a "Senha", sem bloquear o cadastro; onde roda a consulta é decidido no planejamento da fatia 6 | RF-03 (RF-01 / CA-19), RS-47 | fatia 6 |
 | Links | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-03 / CA-7 | fatia 2 |
 | Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar." e `state.email` com o e-mail do responsável; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta | RF-03 / CA-9, RS-33 | fatia 2 |
 | Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |

@@ -36,8 +36,8 @@ de novo." (RF-04 / CA-2, PR 4), a mesma para os três casos do RS-03. A chamada 
 são os mesmos de antes.
 
 PR de senhas (2026-12-02). No login vale **só o conjunto de caracteres** da regra "Senha" (RS-02):
-tamanho mínimo e composição não são conferidos, e a senha antiga sem símbolo continua entrando
-(RF-04 / CA-10). Na tela, a cada alteração em "Senha", a `LoginPage` passa
+tamanho mínimo e composição não são conferidos, e a senha antiga sem maiúscula ou sem símbolo
+continua entrando (RF-04 / CA-10). Na tela, a cada alteração em "Senha", a `LoginPage` passa
 `aviso={avisoDeCaractere(senha)}` ao `FormField`, com as mesmas mensagens do cadastro
 ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2); a página não tem a lista de regras nem o
 medidor, e não baixa os pacotes dele. Enviando com o aviso na tela, a API não é chamada e nenhuma
@@ -162,7 +162,7 @@ os dois só acontece com os campos preenchidos e sem caractere fora do conjunto 
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | credenciais corretas de conta ativa; o cookie é gravado e o contador do e-mail é zerado; a resposta não contém a senha nem a data de nascimento | RF-04 / CA-1, RS-05, RS-07, RS-22 |
-| 200 | conta antiga com senha sem símbolo (`abcdefg1`): no login, tamanho e composição não são conferidos | RF-04 / CA-10, RS-02, RS-03 |
+| 200 | conta antiga com senha sem maiúscula nem símbolo (`abcdefg1`): no login, tamanho e composição não são conferidos | RF-04 / CA-10, RS-02, RS-03 |
 | 200 | conta antiga com hash BCrypt de custo 10: o `matches` do provedor lê o custo do próprio hash, e o hash gravado não muda (sem regravação no login) | RS-01, ADR-031 |
 | 401 | e-mail sem conta, senha errada, conta desativada, e-mail vazio ou malformado, senha acima de 72 caracteres, senha com caractere fora do conjunto do RS-02 (mesmo sendo a senha certa, como `Ação2026#` ou `Tsugirá#2026` de conta antiga): mesmo status, mesmo corpo, "E-mail ou senha incorretos. Confira os dados e tente de novo."; os dois últimos casos não chegam ao BCrypt e contam como falha | RF-04 / CA-2 a CA-4, CA-9, CA-10, RS-02, RS-03, RS-16 |
 | 401 | e-mail com mais de 254 caracteres: não consulta o banco nem entra no contador | RS-04 |

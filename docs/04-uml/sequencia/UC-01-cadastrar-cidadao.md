@@ -25,8 +25,10 @@ login automático**: a tela abre o login com o e-mail preenchido, e nenhuma sess
 (RS-33).
 
 PR de senhas (2026-12-02). A regra "Senha" passou a aceitar só os caracteres de `!` a `~` e a
-exigir letra, número e símbolo (RS-02,
-[ADR-013](../../decisoes/ADR-013-politica-de-senha.md)). No backend, quem a aplica é o
+exigir pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo; maiúscula e
+minúscula contam só `A` a `Z` e `a` a `z` (RS-02,
+[ADR-013](../../decisoes/ADR-013-politica-de-senha.md); maiúscula e minúscula acrescentadas por
+decisão do usuário na aprovação do planejamento, 2026-12-02). No backend, quem a aplica é o
 `SenhaValidaValidator`, com as mensagens na ordem do RS-02: caracteres, mínimo, máximo,
 composição. Na tela, a mesma regra fica em um único módulo, `src/regraDaSenha.js`, que o
 `validarCadastro` passa a usar no lugar da função própria que tinha. Enquanto a pessoa digita, a
@@ -36,8 +38,9 @@ componente `RegrasDaSenha` mostra a lista de regras e o medidor de força; o med
 ([ADR-032](../../decisoes/ADR-032-medidor-de-forca-da-senha.md)). Copiar e recortar são
 impedidos pelo `Input`, em todo campo de senha (RS-46). Nada disso chama a API: digitar não faz
 requisição, e a chamada e o corpo do cadastro são os mesmos de antes. O diagrama 2 mostra a tela
-antes do envio. O aviso de senha vazada (RS-47) é da fatia 6, e onde roda a consulta ainda está
-em aberto ([seção própria](#aviso-de-senha-vazada-fatia-6-ponto-em-aberto)).
+antes do envio. O aviso de senha vazada (RS-47) é da fatia 6, e a escolha de onde roda a
+consulta foi adiada pelo usuário para o planejamento dessa fatia
+([seção própria](#aviso-de-senha-vazada-fatia-6-ponto-em-aberto)).
 
 ## Diagrama 1 — envio
 
@@ -60,7 +63,7 @@ sequenceDiagram
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão "Criar conta" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
-        Note over P: fatia 6: aqui entra a consulta de senha vazada do RS-47, ainda em aberto (seção própria, abaixo)
+        Note over P: fatia 6: aqui entra a consulta de senha vazada do RS-47, desenhada no planejamento da fatia 6 (seção própria, abaixo)
         P->>A: post("/api/usuarios", dados)
         opt segundo acionamento antes da resposta (RNF-09 / CA-2)
             U->>P: aciona "Criar conta" de novo
@@ -100,9 +103,9 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 201 | conta criada com perfil `CIDADAO`, senha em BCrypt de custo 12 e `criadoEm` do relógio do servidor; a resposta traz `id`, `nome`, `email`, `perfil` e `ativo`, sem a senha e sem a data de nascimento; `abcdef1!`, `abcdef1_` e `abcdef1-` são aceitas | RF-01 / CA-1, CA-7, RF-02 / CA-1, RS-01, RS-22, RS-31 |
+| 201 | conta criada com perfil `CIDADAO`, senha em BCrypt de custo 12 e `criadoEm` do relógio do servidor; a resposta traz `id`, `nome`, `email`, `perfil` e `ativo`, sem a senha e sem a data de nascimento; `Abcdef1!`, `Abcdef1_` e `Abcdef1-` são aceitas | RF-01 / CA-1, CA-7, RF-02 / CA-1, RS-01, RS-22, RS-31 |
 | 400 `campos` | nome, e-mail ou senha fora das regras | RF-01 / CA-3, CA-7, CA-8, RS-02, RS-16 |
-| 400 `campos.senha` | uma mensagem por vez, na ordem do RS-02: caractere fora do conjunto ("A senha não pode ter espaços nem acentos.", "A senha não pode ter espaços.", "A senha não pode ter acentos." ou "Use só letras sem acento, números e símbolos do teclado."); "A senha deve ter pelo menos 8 caracteres."; "A senha pode ter até 72 caracteres."; "A senha deve ter pelo menos uma letra, um número e um símbolo." (`abcdefg1` passou a ser recusada) | RF-01 / CA-7, CA-17, RS-02 |
+| 400 `campos.senha` | uma mensagem por vez, na ordem do RS-02: caractere fora do conjunto ("A senha não pode ter espaços nem acentos.", "A senha não pode ter espaços.", "A senha não pode ter acentos." ou "Use só letras sem acento, números e símbolos do teclado."); "A senha deve ter pelo menos 8 caracteres."; "A senha pode ter até 72 caracteres."; "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." para `12345678`, `abcdefgh`, `abcdefg1`, `abcdef1!` (sem maiúscula), `ABCDEF1!` (sem minúscula), `Abcdefg!` (sem número) e `Abcdefg1` (sem símbolo) | RF-01 / CA-7, CA-17, RS-02 |
 | 400 `campos.perfil` | o corpo traz `perfil` | RF-01 / CA-4, RS-12 |
 | 400 `campos.aceitePrivacidade` | sem o aceite: "Para criar a conta, marque que você leu o aviso de privacidade." | RF-01 / CA-5, RS-31 |
 | 400 `campos.dataNascimento` | data ausente: "Informe a data de nascimento."; menor de 18 ou data futura: "É preciso ter 18 anos ou mais para se cadastrar." | RF-02 / CA-2 a CA-4, RS-34 |
@@ -128,7 +131,7 @@ sequenceDiagram
     U->>P: abre /cadastro
     P->>F: "Senha" com dica DICA_DA_SENHA e sem aviso
     P->>R: monta com senha vazia
-    R-->>U: lista "Pelo menos 8 caracteres", "Letras, números e símbolos" e "Sem espaços ou acentos", os três "Pendente", sem medidor
+    R-->>U: lista "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Sem espaços ou acentos", os seis "Pendente", sem medidor
     R->>Z: import() dos três pacotes, uma vez por carga da página
     Z-->>R: medidor pronto (até lá, o lugar do medidor fica vazio e o formulário funciona sem ele)
     loop a cada caractere digitado, colado ou apagado em "Senha"
@@ -172,7 +175,9 @@ sequenceDiagram
 O [RS-47](../../03-seguranca.md#rs-47) deixa ao diagrama da fatia 6 a escolha entre consultar o
 serviço Pwned Passwords pelo backend ou pelo navegador, e pede o aviso **antes** do envio, para a
 pessoa decidir se continua ([ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)). As duas
-saídas mudam um requisito antes do código, e por isso a consulta não está desenhada:
+saídas mudam um requisito antes do código, e por isso a consulta não está desenhada. **Decisão
+adiada pelo usuário para o planejamento da fatia 6** (aprovação do PR de senhas, 2026-12-02); até
+lá, as duas saídas continuam valendo:
 
 - **Pelo backend** (a recomendação do RS-47): para o aviso vir antes do cadastro, a consulta tem
   de ser uma operação própria, chamada no envio. Ela é **pública** (o cadastro e a redefinição não
@@ -198,7 +203,7 @@ Na tela, sem mudar a chamada (RNF-09 e RF-01 / CA-9; componentes em
 | Senha com mostrar e ocultar | o campo "Senha" é o `Input` com `type="password"`, que traz o botão "Mostrar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
 | Envio sem clique duplo | "Criar conta" é o `Button` com `carregando` do envio até a resposta: um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro (400, 409), `carregando` volta a falso | RNF-09 / CA-2 |
 | Campos obrigatórios | nome, e-mail, senha, "Confirmar senha", data de nascimento e aceite do aviso de privacidade são `FormField` com `obrigatorio`: o formulário não tem campo opcional | RNF-09 / CA-3 |
-| Dica da senha | o `FormField` "Senha" recebe `dica={DICA_DA_SENHA}`, de `src/regraDaSenha.js`: exatamente "Mínimo de 8 caracteres, com letras, números e símbolos.", com ponto final. Nem a dica nem a lista citam o limite de 72 caracteres. Com 73 caracteres que cumprem as demais regras, nada aparece enquanto a pessoa digita, o campo não corta o que passa de 72 (sem `maxLength`), e ao enviar a tela mostra "A senha pode ter até 72 caracteres." ao lado do campo, sem chamar a API; o 400 do backend para o mesmo caso é o de RF-01 / CA-7 | RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 |
+| Dica da senha | o `FormField` "Senha" recebe `dica={DICA_DA_SENHA}`, de `src/regraDaSenha.js`: exatamente "Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo.", com ponto final. Nem a dica nem a lista citam o limite de 72 caracteres. Com 73 caracteres que cumprem as demais regras, nada aparece enquanto a pessoa digita, o campo não corta o que passa de 72 (sem `maxLength`), e ao enviar a tela mostra "A senha pode ter até 72 caracteres." ao lado do campo, sem chamar a API; o 400 do backend para o mesmo caso é o de RF-01 / CA-7 | RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 |
 
 O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada. A coluna "Onde" diz o PR
 ou a fatia que constrói:
@@ -221,9 +226,9 @@ para valer igual no cadastro de organização (fatia 2), na troca de senha e em 
 
 | Regra | Como | Critério | Onde |
 |---|---|---|---|
-| Lista de regras | logo abaixo de "Senha", o `RegrasDaSenha` mostra desde o início "Pelo menos 8 caracteres", "Letras, números e símbolos" e "Sem espaços ou acentos", sem ponto final (não são dica, RNF-10 / CA-10), cada um com ícone (`aria-hidden="true"`) e o estado em texto para leitor de tela, "Atendido" ou "Pendente". Os itens vêm de `itensDaRegra(senha)`: com `tsugira`, só o terceiro atendido; com `tsugira1`, também o primeiro; com `Tsugira#2026a`, os três; com `Tsugirá#2026a`, o terceiro volta a pendente. Senha vazia: os três pendentes. Enviando com `abcdefg1`, "A senha deve ter pelo menos uma letra, um número e um símbolo." junto ao campo, sem chamar a API | RF-01 / CA-15 | PR de senhas |
+| Lista de regras | logo abaixo de "Senha", o `RegrasDaSenha` mostra desde o início "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Sem espaços ou acentos", sem ponto final (não são dica, RNF-10 / CA-10), cada um com ícone (`aria-hidden="true"`) e o estado em texto para leitor de tela, "Atendido" ou "Pendente", marcado em tempo real. Os itens vêm de `itensDaRegra(senha)`: com `tsugira`, atendidos "Uma letra minúscula" e "Sem espaços ou acentos"; com `tsugira1`, também "Pelo menos 8 caracteres" e "Um número"; com `Tsugira1`, também "Uma letra maiúscula", e só "Um símbolo" pendente; com `Tsugira#2026a`, os seis; com `Tsugirá#2026a`, "Sem espaços ou acentos" volta a pendente; com `TSUGIRá#2026`, "Uma letra minúscula" e "Sem espaços ou acentos" pendentes (o `á` não conta como minúscula). Senha vazia: os seis pendentes. Enviando com `abcdefg1`, `abcdef1!` ou `ABCDEF1!`, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto ao campo, sem chamar a API | RF-01 / CA-15 | PR de senhas |
 | Aviso de caractere | a cada alteração, a página passa `aviso={avisoDeCaractere(senha)}` ao `FormField` "Senha": `Tsugira 2026!`, "A senha não pode ter espaços."; `Tsugirá#2026` e `Coraçao#2026`, "A senha não pode ter acentos."; `Tsugirá 2026!`, "A senha não pode ter espaços nem acentos."; `Tsugira#2026€` e `Tsugirá#2026€`, "Use só letras sem acento, números e símbolos do teclado." O aviso fica em região `aria-live="polite"`, não apaga o caractere e some quando o caractere é apagado. Ao enviar com o aviso, `validarSenha` devolve a mesma mensagem, que vira erro do campo, e a API não é chamada; ao alterar o campo de novo, o erro dele é limpo e o aviso volta a acompanhar a digitação | RF-01 / CA-16, RS-02 | PR de senhas |
 | Medidor de força | abaixo da lista, só com a senha não vazia: "Força da senha: fraca" (nota 0 ou 1), "Força da senha: média" (2) ou "Força da senha: forte" (3 ou 4), em texto, atualizado a cada alteração, com o dicionário em português do Brasil. Não impede o envio: senha que cumpre a regra com força "fraca" é aceita (201). O `RegrasDaSenha` faz o `import()` dos três pacotes ao montar; a `HomePage` e a `LoginPage` não o usam | RF-01 / CA-18, ADR-032, RS-46 | PR de senhas |
 | Copiar e recortar | o `Input` com `type="password"` cancela os eventos de copiar e de recortar, com a senha oculta ou à mostra; colar continua permitido. Vale para "Senha" e "Confirmar senha" sem nada na página | RNF-09 / CA-5, RS-46 | PR de senhas |
 | Validação da senha ao enviar | `validarCadastro` chama `validarSenha(senha)`, de `src/regraDaSenha.js`, e mostra a primeira regra que falha, com o mesmo texto do backend | RF-01 / CA-7, CA-9, CA-15, CA-16, RS-17 | PR de senhas |
-| Senha vazada | no envio, antes do cadastro, a consulta do RS-47 (onde roda, em aberto: seção acima); achada, "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra." junto a "Senha", com `aria-live="polite"`, sem enviar o cadastro; o envio seguinte, com a mesma senha, cadastra (201); trocando a senha, o aviso some | RF-01 / CA-19, RS-47, ADR-033 | fatia 6 |
+| Senha vazada | no envio, antes do cadastro, a consulta do RS-47 (onde roda, decidido no planejamento da fatia 6: seção acima); achada, "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra." junto a "Senha", com `aria-live="polite"`, sem enviar o cadastro; o envio seguinte, com a mesma senha, cadastra (201); trocando a senha, o aviso some | RF-01 / CA-19, RS-47, ADR-033 | fatia 6 |

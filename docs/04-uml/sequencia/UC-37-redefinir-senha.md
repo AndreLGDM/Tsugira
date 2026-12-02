@@ -34,7 +34,7 @@ palpite, e o palpite vira a senha da conta. A senha é gravada do mesmo jeito, e
 sucesso passa de 200 sem corpo a 200 com o `RedefinicaoSenhaResponse`, cujo único campo,
 `senhaIgualAnterior`, diz se a senha é igual à anterior (RF-29 / CA-12). Como a redefinição não abre
 sessão, o aviso aparece no login seguinte, levado em `state.aviso`, nunca no endereço. O aviso de
-senha vazada fica com a decisão em aberto do UC-01.
+senha vazada fica com a decisão do UC-01, adiada pelo usuário para o planejamento da fatia 6.
 
 ```mermaid
 sequenceDiagram
@@ -62,7 +62,7 @@ sequenceDiagram
         alt senha fora da regra (validarSenha), ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)
             P-->>U: mensagem junto ao campo, sem chamar a API e sem gastar o link
         else formulário válido na tela
-            Note over P: aqui entra a consulta de senha vazada do RS-47, em aberto como no UC-01
+            Note over P: aqui entra a consulta de senha vazada do RS-47, desenhada no planejamento da fatia 6, como no UC-01
             P->>A: post("/api/auth/senha/redefinicao", dados)
             A->>SEG: POST /api/auth/senha/redefinicao
             alt sem o token CSRF (RS-08)
@@ -139,7 +139,7 @@ sequenceDiagram
 |---|---|---|
 | 200 `RedefinicaoSenhaResponse`, com o cookie de sessão apagado | link válido e senha dentro da regra: o token é gasto, a senha é gravada em BCrypt de custo 12, o corte de sessões é gravado e o contador de tentativas de login do e-mail é zerado; **nenhuma sessão é aberta**. `senhaIgualAnterior` é falso | RF-29 / CA-4, RS-01, RS-37, RS-39, RS-40 |
 | 200 `RedefinicaoSenhaResponse` com `senhaIgualAnterior` verdadeiro | a nova senha é a mesma da conta (`Tsugira#2026a`): a senha é gravada do mesmo jeito, o link é gasto, e entrar com ela responde 200 | RF-29 / CA-12, RS-47 |
-| 400 `campos.senha` | nova senha fora da regra, com a mensagem e a ordem do RS-02 (`abcdefgh` e `Travessia2027`: "A senha deve ter pelo menos uma letra, um número e um símbolo."; `Travessiá#2027`: "A senha não pode ter acentos."; 73 caracteres: "A senha pode ter até 72 caracteres."); a senha não muda e **o link continua valendo** | RF-29 / CA-6, CA-11, RS-02, RS-39 |
+| 400 `campos.senha` | nova senha fora da regra, com a mensagem e a ordem do RS-02 (`abcdefgh`, `Travessia2027` e `travessia#2027`, sem maiúscula: "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."; `Travessiá#2027`: "A senha não pode ter acentos."; 73 caracteres: "A senha pode ter até 72 caracteres."); a senha não muda e **o link continua valendo** | RF-29 / CA-6, CA-11, RS-02, RS-39 |
 | 400 `campos.token` | "Este link não vale mais. Peça um novo.": token desconhecido ou alterado, vencido, já usado, substituído por um pedido mais novo, ou de conta desativada ou excluída depois do pedido; também o token ausente ou com tamanho diferente de 43 caracteres, recusado no DTO, que não conta no RS-38. **Mesmo status e mesmo corpo** em todos os casos; a resposta não diz o motivo, e nada muda | RF-29 / CA-5, RS-16, RS-37, RS-39 |
 | 403 | sem o token CSRF; a senha não muda | RS-08 |
 | 429 | dez tentativas com link que não vale, do mesmo IP, em 15 minutos: "Muitas tentativas. Aguarde 15 minutos e tente de novo.", inclusive com um link válido, que não é gasto | RF-29 / CA-8, RS-38 |
@@ -171,12 +171,12 @@ Na tela (`NovaSenhaPage`):
 |---|---|---|
 | Token fora da barra de endereço | ao abrir, a página lê o fragmento e navega para o mesmo caminho sem ele, trocando a entrada do histórico; o token fica só em memória, nunca em `localStorage`, `sessionStorage` nem `console` | RF-29 / CA-4, RS-41, RS-07, RS-33 |
 | Token só no corpo | o `apiClient` recebe o token no corpo; o caminho chamado não o contém | RS-41, RS-33 |
-| Ao abrir com token | título "Criar nova senha", "Nova senha" com `dica={DICA_DA_SENHA}` ("Mínimo de 8 caracteres, com letras, números e símbolos.", a mesma constante de `src/regraDaSenha.js` que o cadastro e a troca de senha usam), "Confirmar nova senha", o botão "Salvar nova senha" e o link "Voltar para entrar"; sem "Cancelar" e sem a janela "Sair sem salvar?". "Voltar para entrar" leva a `/entrar` sem chamar a API e sem gastar o link | RF-29 / CA-10, RF-05 / CA-7, RNF-10 / CA-7, CA-10 |
+| Ao abrir com token | título "Criar nova senha", "Nova senha" com `dica={DICA_DA_SENHA}` ("Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo.", a mesma constante de `src/regraDaSenha.js` que o cadastro e a troca de senha usam), "Confirmar nova senha", o botão "Salvar nova senha" e o link "Voltar para entrar"; sem "Cancelar" e sem a janela "Sair sem salvar?". "Voltar para entrar" leva a `/entrar` sem chamar a API e sem gastar o link | RF-29 / CA-10, RF-05 / CA-7, RNF-10 / CA-7, CA-10 |
 | Campos | "Nova senha" e "Confirmar nova senha", os dois `Input` com `type="password"` e `autocomplete="new-password"`; com valores diferentes, "As senhas ainda não são iguais." com a conferência do UC-01 (`avisoDaConfirmacao`, ao sair do campo ou no mesmo tamanho, anúncio `aria-live="polite"`) e, ao enviar, `conferirConfirmacao` como erro do campo, sem chamar a API | RF-29 / CA-6, RF-01 / CA-12, RNF-09 / CA-1, RNF-10 / CA-9 |
-| Nova senha | o conjunto completo do cadastro: o `RegrasDaSenha` (lista desde o início e medidor, com o `import()` dos pacotes só quando esta página abre com token), `aviso={avisoDeCaractere(senha)}` sem apagar o caractere, e, ao enviar, `validarSenha(senha)`: com `Travessia2027` nos dois campos, "A senha deve ter pelo menos uma letra, um número e um símbolo." junto a "Nova senha", sem chamar a API | RF-29 / CA-11, RF-01 / CA-15, CA-16, CA-18, RS-02, RS-46 |
+| Nova senha | o conjunto completo do cadastro: o `RegrasDaSenha` (lista desde o início e medidor, com o `import()` dos pacotes só quando esta página abre com token), `aviso={avisoDeCaractere(senha)}` sem apagar o caractere, e, ao enviar, `validarSenha(senha)`: com `Travessia2027` nos dois campos, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto a "Nova senha", sem chamar a API | RF-29 / CA-11, RF-01 / CA-15, CA-16, CA-18, RS-02, RS-46 |
 | Copiar e recortar | os dois campos cancelam copiar e recortar pelo `Input`; colar continua permitido | RNF-09 / CA-5, RS-46 |
 | Sucesso | a página chama `esquecer()` do `SessaoProvider` e navega para `/entrar` com `state.mensagem` "Senha alterada. Entre com a nova senha." e, com `senhaIgualAnterior` verdadeiro na resposta, `state.aviso` "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra." ([UC-03](UC-03-entrar.md)); nada vai para o endereço | RF-29 / CA-4, CA-12, RS-40, RS-47, RS-33 |
-| Senha vazada | no envio, o aviso de RF-01 / CA-19 junto a "Nova senha", sem bloquear a redefinição (200); sem resposta do serviço, sem aviso. Onde roda a consulta está em aberto (UC-01) | RF-29 / CA-12, RS-47 |
+| Senha vazada | no envio, o aviso de RF-01 / CA-19 junto a "Nova senha", sem bloquear a redefinição (200); sem resposta do serviço, sem aviso. Onde roda a consulta é decidido no planejamento da fatia 6 (UC-01) | RF-29 / CA-12, RS-47 |
 | Link que não vale | resposta 400: "Este link não vale mais. Peça um novo." com o link "Esqueci minha senha", que leva a `/esqueci-minha-senha` | RF-29 / CA-5 |
 | Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
 | 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." | RF-29 / CA-8, RS-38 |
