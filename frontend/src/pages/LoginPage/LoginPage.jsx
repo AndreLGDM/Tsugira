@@ -23,7 +23,8 @@ export default function LoginPage() {
 
   // RF-01 / CA-11: vindo do cadastro, a pessoa só precisa digitar a senha.
   useEffect(() => {
-    if (email) formulario.current.elements.senha.focus();
+    // preventScroll: em 360 px, rolar até a Senha esconderia "Conta criada." no alto da tela
+    if (email) formulario.current.elements.senha.focus({ preventScroll: true });
   }, [email]);
 
   // RNF-10 / CA-4: o erro do login não é de um campo; o foco vai para a mensagem.

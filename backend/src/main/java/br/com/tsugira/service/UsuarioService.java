@@ -42,7 +42,8 @@ public class UsuarioService {
     @Transactional
     public Usuario criarUsuario(CadastroUsuarioRequest request, Perfil perfil) {
         // RF-01 / CA-21: o nome vale sem os espaços das pontas, e a conferência vem antes da de idade
-        // strip() não remove o espaço não separável (U+00A0), que o trim() do frontend remove
+        // strip() não remove o espaço não separável (U+00A0); espaços Unicode mais raros (U+2007, U+202F, U+FEFF)
+        // continuam, e só o trim() da tela os barra
         String nome = request.nome().replaceAll("^[\\p{javaWhitespace}\\u00A0]+|[\\p{javaWhitespace}\\u00A0]+$", "");
         if (nome.length() < 2) {
             throw new CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.");
