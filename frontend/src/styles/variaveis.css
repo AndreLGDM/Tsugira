@@ -23,14 +23,12 @@
   --cor-coral: #ff6b57; /* fundo de botão; texto vinho profundo por cima: 6,5:1 */
   --cor-coral-texto: #b83a28; /* coral que passa em texto sobre claro: 5,3:1 */
   --cor-coral-suave: #ffe3dd;
+  --cor-coral-claro: #ff8a79; /* fundo do botão em hover; texto vinho profundo por cima: 7,9:1 */
   --cor-sobre-coral: #2e0716;
 
   /* Dourado do Kintsugi. */
   --cor-ouro: #d9a441; /* decorativo: 2,1:1 sobre o fundo claro, 8,1:1 sobre o vinho profundo */
   --cor-ouro-claro: #f2c868; /* texto sobre o vinho profundo: 11,4:1 */
-  --cor-ouro-escuro: #8a5e0c; /* texto sobre o fundo claro: 5,3:1 */
-  --cor-destaque: var(--cor-ouro);
-  --cor-sobre-destaque: var(--cor-vinho-profundo);
 
   --cor-foco: #1d4ed8; /* 6,3:1 sobre o fundo claro */
   --cor-foco-escuro: #f2c868; /* anel de foco sobre o vinho profundo: 11,4:1 */
@@ -63,6 +61,26 @@
   --espaco-6: 2rem;
   --espaco-7: 3rem;
   --espaco-8: 5rem;
+
+  /* Cacos da Home e peças da Sobre o nome: tons de vinho decorativos (sem texto por cima). */
+  --caco-1: var(--cor-primaria);
+  --caco-2: #54102c;
+  --caco-3: var(--cor-coral); /* o caco coral: a peça que falta, já encaixada */
+  --caco-4: #8e2144;
+  --caco-5: #3f0c22;
+  --peca-a: #44102a;
+  --peca-b: #54163c;
+
+  /* Véus e brilhos translúcidos (decorativos). */
+  --veu-vinho-home: rgba(122, 23, 54, 0.55);
+  --veu-vinho-sobre: rgba(122, 23, 54, 0.6);
+  --veu-coral-sobre: rgba(255, 107, 87, 0.12);
+  --foco-campo: rgba(217, 164, 65, 0.45);
+  --sombra-botao: rgba(122, 23, 54, 0.3);
+  --sombra-cta: rgba(255, 107, 87, 0.4);
+  --brilho-ouro: rgba(242, 200, 104, 0.35);
+  --brilho-marca: rgba(242, 200, 104, 0.55);
+  --brilho-marca-forte: rgba(242, 200, 104, 0.95);
 
   --raio: 0.625rem;
   --sombra: 0 1px 2px rgba(46, 7, 22, 0.08), 0 8px 24px rgba(46, 7, 22, 0.08);

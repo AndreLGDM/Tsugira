@@ -38,7 +38,7 @@
 }
 
 .link:hover {
-  color: #ffffff;
+  color: var(--cor-sobre-primaria);
 }
 
 @media (min-width: 768px) {

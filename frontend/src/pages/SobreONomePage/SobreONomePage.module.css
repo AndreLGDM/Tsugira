@@ -4,14 +4,12 @@
 */
 .pagina {
   --cor-foco: var(--cor-foco-escuro);
-  --peca-a: #44102a;
-  --peca-b: #54163c;
   position: relative;
   overflow: hidden;
   padding: var(--espaco-7) var(--espaco-4) var(--espaco-8) var(--espaco-7);
   background:
-    radial-gradient(50% 30% at 90% 6%, rgba(122, 23, 54, 0.6), transparent 70%),
-    radial-gradient(45% 25% at 5% 55%, rgba(255, 107, 87, 0.12), transparent 70%),
+    radial-gradient(50% 30% at 90% 6%, var(--veu-vinho-sobre), transparent 70%),
+    radial-gradient(45% 25% at 5% 55%, var(--veu-coral-sobre), transparent 70%),
     var(--cor-vinho-profundo);
   color: var(--cor-sobre-escuro);
 }
@@ -74,7 +72,7 @@
 
 .abertura h1 {
   margin: 0;
-  color: #ffffff;
+  color: var(--cor-sobre-primaria);
   animation: subir 0.9s var(--curva-assenta) backwards;
 }
 
@@ -94,7 +92,7 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 0 4px rgba(242, 200, 104, 0.35));
+  filter: drop-shadow(0 0 4px var(--brilho-ouro));
 }
 
 .pecaEsq {
@@ -154,7 +152,7 @@
 }
 
 .marca {
-  color: #ffffff;
+  color: var(--cor-sobre-primaria);
   font-size: clamp(2.5rem, 12vw, 5.5rem);
 }
 
@@ -233,7 +231,7 @@
     margin-bottom: var(--espaco-7);
   }
 
-  .direita {
+  .canto-dir {
     margin-left: auto;
     max-width: 30rem;
   }

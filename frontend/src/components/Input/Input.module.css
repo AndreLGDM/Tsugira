@@ -19,7 +19,7 @@
 /* Foco: borda vinho, halo dourado e o anel global de foco por fora. */
 .campo:focus {
   border-color: var(--cor-primaria);
-  box-shadow: 0 0 0 4px rgba(217, 164, 65, 0.45);
+  box-shadow: 0 0 0 4px var(--foco-campo);
 }
 
 .campo[aria-invalid='true'] {

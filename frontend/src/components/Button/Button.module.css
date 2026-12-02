@@ -1,5 +1,4 @@
 .button {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -29,7 +28,7 @@
   background: var(--cor-primaria-escura);
   box-shadow:
     0 5px 0 var(--cor-ouro),
-    0 10px 18px rgba(122, 23, 54, 0.3);
+    0 10px 18px var(--sombra-botao);
   transform: translateY(-2px);
 }
 

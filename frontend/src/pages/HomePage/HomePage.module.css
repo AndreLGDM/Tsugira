@@ -1,11 +1,3 @@
-.pagina {
-  --caco-1: #7a1736;
-  --caco-2: #54102c;
-  --caco-3: #ff6b57; /* o caco coral: a peça que falta, já encaixada */
-  --caco-4: #8e2144;
-  --caco-5: #3f0c22;
-}
-
 /* Vinho profundo: sobre ele o dourado vira texto e o foco troca de cor. */
 .hero {
   --cor-foco: var(--cor-foco-escuro);
@@ -15,7 +7,7 @@
   overflow: hidden;
   padding: var(--espaco-7) var(--espaco-4) var(--espaco-8);
   background:
-    radial-gradient(60% 60% at 85% 20%, rgba(122, 23, 54, 0.55), transparent 70%),
+    radial-gradient(60% 60% at 85% 20%, var(--veu-vinho-home), transparent 70%),
     var(--cor-vinho-profundo);
   color: var(--cor-sobre-escuro);
 }
@@ -33,7 +25,7 @@
 
 .hero h1 {
   margin: 0 0 var(--espaco-4);
-  color: #ffffff;
+  color: var(--cor-sobre-primaria);
   animation: subir 0.8s var(--curva-assenta) 0.9s backwards;
 }
 

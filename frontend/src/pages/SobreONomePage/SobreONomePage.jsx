@@ -10,14 +10,12 @@ const SECOES = [
     texto:
       'Vem do Kintsugi, a arte japonesa de reparar cerâmicas quebradas com ouro. Em vez de esconder as rachaduras, o Kintsugi as destaca: a peça reparada carrega a própria história e se torna ainda mais valiosa.',
     fio: [[12, 0], [6, 24], [13, 50], [7, 76], [11, 100]],
-    lado: 'esquerda',
     canto: 'canto-esq',
   },
   {
     titulo: 'Ra',
     texto: 'Vem de Libra, a balança, símbolo de equilíbrio e justiça.',
     fio: [[89, 0], [94, 32], [87, 62], [92, 100]],
-    lado: 'direita',
     canto: 'canto-dir',
   },
   {
@@ -25,7 +23,6 @@ const SECOES = [
     texto:
       'Toda sociedade tem rupturas: oportunidades que não chegam a todos, direitos que ficam pelo caminho, portas que se fecham para alguns. O Tsugira nasce da ideia de que nada se reconstrói fingindo que elas não existem. É olhando para cada fratura que se descobre onde colocar o ouro.',
     fio: [[11, 0], [5, 22], [12, 48], [6, 74], [10, 100]],
-    lado: 'esquerda',
     canto: 'canto-esq',
   },
 ];
@@ -48,7 +45,7 @@ export default function SobreONomePage() {
           entrada.target.dataset.visivel = 'true';
           observador.unobserve(entrada.target);
         }),
-      { threshold: 0.3 },
+      { threshold: 0, rootMargin: '0px 0px -15% 0px' },
     );
     no.querySelectorAll('[data-revelar]').forEach((alvo) => observador.observe(alvo));
     no.dataset.pronto = 'true';
@@ -62,8 +59,8 @@ export default function SobreONomePage() {
         <h1>Sobre o nome</h1>
         <FraseDestaque />
       </div>
-      {SECOES.map(({ titulo, texto, fio, lado, canto }) => (
-        <section key={titulo} className={`${styles.secao} ${styles[lado]} ${styles[canto]}`} data-revelar>
+      {SECOES.map(({ titulo, texto, fio, canto }) => (
+        <section key={titulo} className={`${styles.secao} ${styles[canto]}`} data-revelar>
           <svg className={styles.fundo} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <polygon className={styles.pecaEsq} points={`0,0 ${junta(fio)} 0,100`} />
             <polygon className={styles.pecaDir} points={`100,0 ${junta(fio)} 100,100`} />

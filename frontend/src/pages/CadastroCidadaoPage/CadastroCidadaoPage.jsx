@@ -46,7 +46,7 @@ export default function CadastroCidadaoPage() {
         <h1>Criar conta</h1>
         <Alert tipo="sucesso">Conta criada. Entre para continuar.</Alert>
         <p>
-          <Link to="/entrar">Ir para a tela de entrada</Link>
+          <Link to="/entrar" className={styles.link}>Ir para a tela de entrada</Link>
         </p>
       </div>
     );

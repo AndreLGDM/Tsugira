@@ -54,7 +54,7 @@
 }
 
 .marca:hover {
-  color: #ffffff;
+  color: var(--cor-sobre-primaria);
 }
 
 .marca:active {
@@ -81,7 +81,7 @@
 }
 
 .link:hover {
-  color: #ffffff;
+  color: var(--cor-sobre-primaria);
 }
 
 /* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
@@ -102,9 +102,8 @@
 }
 
 .cta:hover {
-  background: #ff8a79;
-  color: var(--cor-sobre-coral);
-  box-shadow: 0 6px 16px rgba(255, 107, 87, 0.4);
+  background: var(--cor-coral-claro);
+  box-shadow: 0 6px 16px var(--sombra-cta);
   transform: translateY(-2px);
 }
 

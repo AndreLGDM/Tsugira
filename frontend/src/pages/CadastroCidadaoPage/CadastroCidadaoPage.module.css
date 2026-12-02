@@ -14,3 +14,10 @@
   margin: 0;
   font-size: var(--fonte-pequena);
 }
+
+/* RNF-01: alvo de toque de 44 px. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+}

@@ -75,6 +75,11 @@ a:hover {
   color: var(--cor-coral-texto);
 }
 
+/* RNF-09 / CA-4: retorno ao pressionar. */
+a:active {
+  color: var(--cor-primaria-escura);
+}
+
 /* RNF-09 / CA-4: tudo que se clica mostra a mão. */
 a,
 button,
@@ -100,12 +105,6 @@ button:disabled {
   outline-offset: 3px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
 /* RNF-02: com movimento reduzido nada anima nem faz transição; o conteúdo já está no estado final. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -113,6 +112,5 @@ button:disabled {
   *::after {
     animation: none !important;
     transition: none !important;
-    scroll-behavior: auto !important;
   }
 }

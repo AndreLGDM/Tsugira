@@ -14,7 +14,7 @@ const CACOS = [
 // Só a casca da fatia 1: a busca de oportunidades entra nas fatias seguintes.
 export default function HomePage() {
   return (
-    <div className={styles.pagina}>
+    <div>
       <section className={styles.hero}>
         <div className={styles.texto}>
           <div className={styles.marca}>

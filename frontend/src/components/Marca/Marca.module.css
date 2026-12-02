@@ -37,7 +37,7 @@
   height: 1.3em;
   margin: 0 0.1em 0 -0.04em;
   background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro));
-  box-shadow: 0 0 0.35em rgba(242, 200, 104, 0.55);
+  box-shadow: 0 0 0.35em var(--brilho-marca);
   transform: skewX(-16deg);
   transform-origin: top;
   transition:
@@ -48,7 +48,7 @@
 }
 
 .marca:hover .fio {
-  box-shadow: 0 0 0.7em rgba(242, 200, 104, 0.95);
+  box-shadow: 0 0 0.7em var(--brilho-marca-forte);
   transform: skewX(-16deg) scaleY(1.18);
 }
 
