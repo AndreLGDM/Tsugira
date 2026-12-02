@@ -60,7 +60,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     // RS-03: a mesma resposta para e-mail inexistente, senha errada e conta desativada
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail tratarCredenciaisInvalidas(AuthenticationException ex) {
-        return problema(HttpStatus.UNAUTHORIZED, "Não autenticado", "E-mail ou senha inválidos.");
+        return problema(HttpStatus.UNAUTHORIZED, "Não autenticado", "E-mail ou senha incorretos. Confira os dados e tente de novo.");
     }
 
     @ExceptionHandler(Exception.class)
