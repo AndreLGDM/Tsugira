@@ -192,6 +192,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | A mensagem revela se o e-mail existe ou se a conta está desativada; o tempo de resposta revela se o e-mail existe | Médio | RS-03 |
 | I | O tempo de resposta revela que uma conta está desativada, porque essa conferência acontece antes da de senha | Baixo: só expõe contas que o `ADMIN` desativou | Aceito: RR-13 |
 | I | O token aparece em URL, corpo de resposta, log ou armazenamento do navegador | Alto | RS-07, RS-33 |
+| I | Valores de uma conta (o rascunho guardado quando a sessão vence) aparecem para outra pessoa no mesmo aparelho compartilhado | Médio: dados digitados por uma pessoa ficam à vista da seguinte | RS-07 (rascunho só em memória, sem senha, preso à conta e descartado ao trocar de conta, sair ou esquecer) |
 | D | Alguém erra a senha de propósito para travar a conta de outra pessoa; o contador cresce sem limite | Médio: espera de 15 minutos | RS-04 (bloqueio temporário; entradas vencidas descartadas; teto de entradas) |
 | E | Usuário desativado ou excluído continua agindo com um token que ainda não venceu | Alto: o `ADMIN` não consegue barrar um golpe na hora | RS-06 |
 | R | A pessoa nega uma ação feita na conta dela | Baixo | Aceito: RR-10 |
@@ -600,8 +601,12 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 - O frontend nunca guarda nem lê o token: não usa `localStorage` nem `sessionStorage`, e só o
   `apiClient` fala com a API, enviando o cookie (`credentials`). Ao recarregar a página, a sessão
   é recuperada consultando os próprios dados (RF-05 / CA-1).
+- O rascunho guardado quando a sessão vence (RF-06 / CA-8; `SessaoProvider.guardarRascunho` e
+  `retomarRascunho`) fica só em memória: nunca em `localStorage`, `sessionStorage`, cookie nem
+  no estado do histórico. Não guarda nenhum campo de senha, fica preso ao id da conta e é
+  descartado quando entra outra conta, ao `sair()` e ao `esquecer()`.
 
-**Protege:** RF-04 (CA-1, CA-5), RNF-05.
+**Protege:** RF-04 (CA-1, CA-5), RF-06 (CA-8), RNF-05.
 
 **Verificação:**
 
@@ -611,6 +616,9 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
     "RS-07: token no cabeçalho Authorization não autentica".
   - Cliente HTTP — "RS-07: o apiClient envia as credenciais e não grava nada no armazenamento do
     navegador".
+  - Página/Componente — "RS-07: o rascunho fica só em memória e não guarda senha": confere que
+    nada vai ao armazenamento do navegador nem ao estado do histórico, que nenhum campo de senha
+    é guardado e que o rascunho some quando entra outra conta, ao `sair()` e ao `esquecer()`.
   - Lint — regras do núcleo do ESLint (`no-restricted-globals`, `no-restricted-properties`)
     proíbem `localStorage` e `sessionStorage`.
 
@@ -2029,7 +2037,7 @@ Onde cada requisito é comprovado:
 | RS-04 | Service, Controller, Página |
 | RS-05 | Service, Controller |
 | RS-06 | Controller |
-| RS-07 | Controller, Cliente HTTP, Lint |
+| RS-07 | Controller, Cliente HTTP, Página/Componente, Lint |
 | RS-08 | Controller, Cliente HTTP, Revisão |
 | RS-09 | Controller, Repository, Revisão |
 | RS-10 | Controller |
