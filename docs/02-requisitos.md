@@ -61,6 +61,7 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | Público prioritário | `GERAL`, `MULHERES`, `PESSOAS_50_MAIS`, `MIGRANTES`, `DESEMPREGADOS`, `BAIXA_RENDA`, `MORADORES_DE_PERIFERIA` (lista fixa; ver P-1) |
 | UF | as 27 siglas das unidades da federação |
 | Motivo da `Denuncia` (RF-31, desejável) | `PEDE_PAGAMENTO`, `PARECE_GOLPE`, `INFORMACAO_FALSA`, `OUTRO` |
+| Situação da `Denuncia` (RF-31, desejável) | `PENDENTE` (inicial), `ARQUIVADA`, `RETIRADA` |
 
 Regras que valem em vários requisitos:
 
@@ -146,8 +147,11 @@ depois da fatia 6, se houver tempo.
 |---|---|---|---|
 | Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 147 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 50 |
-| Desejável | RF-26, RF-31 | 2 | 8 |
-| **Total** | | **31** | **205** |
+| Desejável | RF-26, RF-31 | 2 | 11 |
+| **Total** | | **31** | **208** |
+
+Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
+mas não entra na contagem.
 
 ### Conta e acesso
 
@@ -400,7 +404,7 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 | Listar as inscrições de uma oportunidade e alterar o status | não | não | dona da oportunidade, aprovada | não |
 | Listar, desativar e reativar `Usuario` | não | não | não | sim |
 | Denunciar oportunidade (RF-31, desejável) | não | sim | não | não |
-| Listar e descartar denúncias (RF-31, desejável) | não | não | não | sim |
+| Listar e decidir denúncias (RF-31, desejável) | não | não | não | sim |
 
 - **CA-1:** dado um visitante sem login, quando chama uma operação protegida (por exemplo, criar
   uma inscrição), então a API responde 401 e a tela leva ao login.
@@ -1211,9 +1215,12 @@ Construído depois da fatia 6, se houver tempo.
 A denúncia (`Denuncia`) guarda a oportunidade, quem denunciou, o motivo (um valor da lista "Motivo
 da `Denuncia`" do [vocabulário](#vocabulário-do-domínio)), um comentário opcional de até 500
 caracteres e a data. Cada pessoa denuncia uma oportunidade no máximo uma vez. O `ADMIN` decide
-removendo a oportunidade (RF-18) ou descartando a denúncia. Quem denunciou não aparece para a
-organização nem na lista do `ADMIN`; quando a pessoa exclui a conta (RF-27), as denúncias dela são
-removidas (P-16).
+cada denúncia uma única vez, entre **arquivar** (não há problema e a oportunidade continua no ar)
+e **retirar a oportunidade do ar** (o mesmo efeito de RF-18: a oportunidade é removida, some da
+busca e o detalhe responde 404); a denúncia guarda a decisão (situação `ARQUIVADA` ou `RETIRADA`),
+o `ADMIN` que decidiu e a data da decisão (decisão do usuário em 2026-12-02, CA-7 a CA-12). Quem
+denunciou não aparece para a organização nem na lista do `ADMIN`; quando a pessoa exclui a conta
+(RF-27), as denúncias dela são removidas (P-16).
 
 - **CA-1:** dado o `CIDADAO` Maria no detalhe de O2, quando escolhe "Denunciar oportunidade", então
   o formulário mostra o motivo como lista com exatamente as opções "Pede pagamento", "Parece
@@ -1230,15 +1237,53 @@ removidas (P-16).
 - **CA-3:** dado um visitante sem login, quando escolhe "Denunciar oportunidade", então vai para o
   login e volta ao detalhe depois de entrar (RF-04 / CA-8); pela API, recebe 401. Dado um usuário
   `ORGANIZACAO` ou `ADMIN`, o botão não aparece e a API responde 403.
-- **CA-4:** dadas duas denúncias de O2 e uma de O3, quando o `ADMIN` abre "Denúncias", então vê as
-  três, cada uma com o título da oportunidade, o motivo, o comentário (se houver) e a data, sem
-  nome nem e-mail de quem
-  denunciou; depois que O3 é removida (RF-18), a denúncia dela sai da lista.
-- **CA-5:** dada uma denúncia na lista, quando o `ADMIN` escolhe "Descartar" e confirma na janela
-  "Descartar esta denúncia?", então a API responde 204 e a denúncia some; escolhendo "Cancelar",
-  nenhuma requisição é feita.
-- **CA-6:** dado um usuário que não é `ADMIN`, quando tenta listar ou descartar denúncias, então a
-  API responde 403.
+- **CA-4 (substituído por CA-7 em 2026-12-02):** listagem das denúncias pelo `ADMIN`.
+- **CA-5 (substituído por CA-9 e CA-10 em 2026-12-02):** "Descartar" apagava a denúncia; agora a
+  decisão é arquivar ou retirar a oportunidade do ar, e fica registrada.
+- **CA-6 (substituído por CA-12 em 2026-12-02):** acesso só do `ADMIN`.
+- **CA-7:** dadas uma denúncia pendente de O2 feita em 2026-11-30, uma pendente de O3 feita em
+  2026-11-29 e uma de O1 arquivada em 2026-11-30 pelo `ADMIN` Ana, quando o `ADMIN` abre
+  "Denúncias", então a API responde 200 e a tela mostra as duas pendentes antes da arquivada, as
+  pendentes da mais antiga para a mais nova (O3 antes de O2: quem denunciou primeiro é atendido
+  primeiro) e as decididas da decisão mais recente para a mais antiga; cada
+  linha mostra o título da oportunidade, o nome da organização dona, o motivo com o texto de tela
+  (RNF-10 / CA-6), o comentário (se houver), a data da denúncia em dd/mm/aaaa (RNF-10 / CA-5) e a
+  situação ("Pendente", "Arquivada" ou "Oportunidade retirada do ar"); a arquivada mostra também
+  "Decidida por Ana em 30/11/2026"; nenhuma linha mostra nome nem e-mail de quem denunciou. Dada
+  uma denúncia pendente de O2, quando a organização dona remove O2 (RF-14) ou exclui a conta
+  (RF-27) em 2026-12-01, então a denúncia passa a `ARQUIVADA` sem `ADMIN` registrado e com a data
+  da remoção, e a lista a mostra entre as decididas com "Arquivada" e "A organização removeu a
+  oportunidade em 01/12/2026". (Arquivada sem `ADMIN` é o registro de remoção pela organização;
+  não há campo a mais.)
+- **CA-8:** dado um banco sem denúncias, quando o `ADMIN` abre "Denúncias", então a tela mostra
+  "Nenhuma denúncia por enquanto."; com a API ainda sem responder ou com erro, valem
+  "Carregando..." e "Tentar de novo" de RNF-10 / CA-8; dadas 22 denúncias, a tela mostra as 20
+  primeiras e "Página 1 de 2", com a paginação de RNF-10 / CA-12.
+- **CA-9:** dada a denúncia pendente de O2, quando o `ADMIN` Ana escolhe "Arquivar", então a API
+  responde 200, a tela mostra "Denúncia arquivada. A oportunidade continua no ar.", a denúncia
+  passa para depois das pendentes com "Arquivada" e "Decidida por Ana em 01/12/2026", e O2 continua
+  na busca pública e no detalhe. Arquivar não é destrutivo e não pede confirmação.
+- **CA-10:** dadas duas denúncias pendentes de O3, D1 e D2, e uma inscrição de Maria em O3, quando
+  o `ADMIN` Ana escolhe, em D1,
+  "Retirar do ar", então abre a janela "Retirar esta oportunidade do ar? Ela vai sair da busca e
+  quem se inscreveu vai ver que ela está indisponível.", com "Retirar do ar" e "Cancelar";
+  escolhendo "Cancelar", nenhuma requisição é feita e nada muda; confirmando, a API responde 200, a
+  tela mostra "Oportunidade retirada do ar.", D1 e D2 passam a `RETIRADA` com a mesma decisão (Ana,
+  no mesmo instante) e vão para depois das pendentes com "Oportunidade retirada do ar" e "Decidida
+  por Ana em 01/12/2026", O3 é removida com o efeito de
+  RF-18 / CA-1 (some da busca e de "Minhas oportunidades" da organização, e Maria vê "Oportunidade
+  indisponível") e abrir o detalhe de O3 responde 404 (RF-16 / CA-5). Do mesmo modo, dada uma
+  denúncia pendente de O2, quando o `ADMIN` Ana remove O2 direto pelo detalhe (RF-18 / CA-1), então
+  a denúncia passa a `RETIRADA` com Ana e o instante da remoção e aparece entre as decididas com
+  "Oportunidade retirada do ar" e "Decidida por Ana em 01/12/2026".
+- **CA-11:** dada a denúncia de O1 já arquivada, quando o `ADMIN` tenta pela API arquivá-la de novo
+  ou retirar a oportunidade por ela, então a API responde 409 com "Esta denúncia já foi analisada."
+  e nada muda (a situação, quem decidiu e a data continuam os mesmos, e O1 continua no ar); na tela,
+  denúncia decidida não mostra "Arquivar" nem "Retirar do ar". Pela API, uma decisão diferente de
+  arquivar ou retirar responde 400 e uma denúncia que não existe responde 404.
+- **CA-12:** dado um `CIDADAO` ou uma `ORGANIZACAO`, quando tenta listar ou decidir denúncias pela
+  API, então recebe 403; quando abre o endereço da tela "Denúncias", então vê "Você não tem
+  permissão para acessar esta página." (RF-06); dado um visitante sem login, a API responde 401.
 
 ## Requisitos não funcionais
 
@@ -1256,7 +1301,7 @@ removidas (P-16).
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 205 dos requisitos funcionais, o documento tem 221 critérios de aceitação.
+16 ao todo; somados aos 208 dos requisitos funcionais, o documento tem 224 critérios de aceitação.
 
 ### RNF-01
 
@@ -1364,7 +1409,7 @@ abaixo dela.
 | 3 | Botão de envio com estado de carregando, bloqueado contra clique duplo | CA-2 |
 | 4 | Mensagem de erro ao lado do campo, em linguagem simples; campos obrigatórios indicados | Erro ligado ao campo: [RNF-02](#rnf-02), RF-01 / CA-3 e RF-02 / CA-6; linguagem: [RNF-03](#rnf-03); obrigatórios: CA-3 |
 | 5 | Área de toque de pelo menos 44 por 44 px no celular | [RNF-01](#rnf-01) |
-| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-5 (descartar denúncia). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
+| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-10 (retirar do ar a oportunidade denunciada). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
 
 - **CA-1:** dado qualquer campo de senha do site (login, cadastros e o campo "Confirmar senha"
   deles, troca de senha de RF-05, nova senha de RF-29 e exclusão de conta de RF-27) com `Tsugira#2026a` digitada, quando a tela é exibida, então os
@@ -1411,7 +1456,7 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
   | Visitante | "Buscar oportunidades" (4), "Entrar" (PR 4), "Criar conta" (PR 4) |
   | `CIDADAO` | "Buscar oportunidades" (4), "Minhas inscrições" (5), "Meus dados" (6), "Sair" (PR 4) |
   | `ORGANIZACAO` | "Buscar oportunidades" (4), "Minha organização" (2), "Minhas oportunidades" (4), "Meus dados" (6), "Sair" (PR 4) |
-  | `ADMIN` | "Buscar oportunidades" (4), "Administração" com "Organizações" (2), "Categorias" (3) e "Usuários" (6), "Meus dados" (6), "Sair" (PR 4) |
+  | `ADMIN` | "Buscar oportunidades" (4), "Administração" com "Organizações" (2), "Categorias" (3), "Usuários" (6) e "Denúncias" (desejável, depois da 6; RF-31), "Meus dados" (6), "Sair" (PR 4) |
 
 - **CA-2 (PR 4):** dada a consulta da sessão ainda sem resposta, quando qualquer página abre,
   então o cabeçalho já mostra a marca e o slogan (RF-28 / CA-1) com a altura final; os itens que
@@ -1444,6 +1489,7 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
   | Perfil | `CIDADAO` → "Cidadão"; `ORGANIZACAO` → "Organização"; `ADMIN` → "Administrador" |
   | Situação do `Usuario` | ativo → "Ativo"; inativo → "Inativo" |
   | Motivo da `Denuncia` | `PEDE_PAGAMENTO` → "Pede pagamento"; `PARECE_GOLPE` → "Parece golpe"; `INFORMACAO_FALSA` → "Informação falsa"; `OUTRO` → "Outro" |
+  | Situação da `Denuncia` | `PENDENTE` → "Pendente"; `ARQUIVADA` → "Arquivada"; `RETIRADA` → "Oportunidade retirada do ar" |
 
 - **CA-7 (PR 4):** dado um formulário de cadastro ou de edição (cadastros, categoria, oportunidade,
   perfil da organização, "Meus dados", inscrição, denúncia) com um campo alterado, quando a pessoa
@@ -1518,6 +1564,6 @@ em aberto.
 | P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
 | P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA` | RF-11 | Decidida pelo usuário em 2026-12-02 |
 | P-15 | Que regra vale para o início? | Na publicação, o início não pode estar no passado (RF-11 / CA-8); não tem relação com o prazo de inscrição | RF-11, RF-13 | Decidida pelo usuário em 2026-12-02 |
-| P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` remove a oportunidade (RF-18) ou descarta a denúncia | RF-31, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia) | RF-31, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
