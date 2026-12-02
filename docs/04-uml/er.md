@@ -134,7 +134,7 @@ texto fica com esse padrão, salvo uma.
 | `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo" | RF-15 / CA-2, CA-3 |
 | `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a unicidade | RF-09 / CA-2 |
 
-Para o e-mail, `utf8mb4_bin` foi preferido a `utf8mb4_0900_as_ci` (revisão de segurança da
+Para o e-mail, `utf8mb4_bin` foi preferido a `utf8mb4_0900_as_ci` ([ADR-024](../decisoes/ADR-024-email-com-agrupamento-binario.md); revisão de segurança da
 Fase 4): o `as_ci` diferencia acentos, mas ignora largura e formas de compatibilidade do Unicode,
 e um login com `ｍaria@exemplo.com` encontraria a conta `maria@exemplo.com`. Como o limite de
 tentativas é contado pelo texto do e-mail (RS-04), cada variante abriria um contador novo contra a

@@ -36,7 +36,7 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 - Os 14 mecanismos do Spring conferidos no Context7 e no código-fonte (fim de `classes.md`).
   Três ajustes no contrato: `CsrfCookieFilter` (ADR-021), recusa da senha acima de 72 bytes antes
   do BCrypt (ADR-022) e só `GET /v3/api-docs` público, com a interface do Swagger desligada (ADR-023).
-- ADR-020 a ADR-023 **propostos**, aguardando a aprovação do usuário.
+- ADR-020 a ADR-024 **propostos**, aguardando a aprovação do usuário.
 - `er.md`: e-mail com `utf8mb4_bin` e `chk_usuario_email_minusculo` (o `as_ci` deixava variantes
   Unicode contornarem o RS-04); cidade fica no padrão `utf8mb4_0900_ai_ci`.
 - Migrações `V1__criar_tabelas.sql` e `V2__inserir_categorias_iniciais.sql` em
@@ -49,7 +49,7 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 
 ## Perguntas em aberto para o usuário
 
-1. Aprovar ADR-020 a ADR-023 (o RR-15 é o resíduo do ADR-021).
+1. Aprovar ADR-020 a ADR-024 (o RR-15 é o resíduo do ADR-021).
 2. Interface do Swagger desligada: aceitar? Ligar exige ampliar o RS-09 com três rotas.
 3. Backlog: UC-06, UC-07 e UC-08 na fatia 6 e UC-02 na fatia 2?
 4. Testes de controller exercitam a aplicação inteira pelo MockMvc até o `ponte_test` (decisão do
@@ -75,8 +75,7 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 
 ## Próximo passo exato
 
-1. O usuário aplica V1 e V2 no `ponte_test` com o comando de `05-arquitetura.md` / PR, confere e
-   limpa o schema; responde as perguntas acima e faz o merge do PR da Fase 4.
+1. O usuário responde as perguntas acima e faz o merge do PR #14.
 2. `/clear`, `/retomar` e então `/feature 1` (autenticação e cadastro).
 
 ## Bloqueios
@@ -86,9 +85,9 @@ as demais variáveis ele acrescenta a partir do `.env.example`).
 
 ## Pendências técnicas conhecidas
 
-- **V1 e V2 ainda não passaram por um MySQL real** (ninguém além do usuário tem a senha de
-  `ponte_app`). Se o teste dele ou os testes de repositório do RS-16 na fatia 1 falharem, o
-  desenho do e-mail volta para revisão.
+- V1 e V2 aplicadas pelo usuário no `ponte_test` (MySQL 8.4.9, como `ponte_app`) em 1/12: seis
+  tabelas, seis categorias com acentos, `email` em `utf8mb4_bin` com `chk_usuario_email_minusculo`.
+  O schema foi limpo depois. O comportamento da comparação é provado pelos testes do RS-16 na fatia 1.
 - Validar na fatia 1: leitura do `.env` por `spring.config.import` (confirmar no Context7);
   `ddl-auto=validate` contra `uf CHAR(2)` e listas de valores em `VARCHAR`; resolução transitiva
   do Maven no OSV-Scanner; jobs de backend e frontend do CI; login com cookie `Secure` em
