@@ -65,7 +65,7 @@ continuam `PENDENTE`, e a lista mostra a observação
   desfeita: a denúncia continua `PENDENTE`, sem decisor nem data. A resposta é **409, nunca 404**.
   A ordem mantém a regra do RS-44: denúncia já decidida responde "Esta denúncia já foi analisada."
   antes de qualquer consulta à oportunidade. Não há método novo: a troca da exceção fica dentro de
-  `DenunciaService.decidir`. Conferir no Context7, antes do código, que a exceção lançada pelo
+  `DenunciaService.decidir`. Conferir na documentação oficial da biblioteca, antes do código, que a exceção lançada pelo
   `remover` (que participa da mesma transação) marca a transação para desfazer e que, relançada
   como `ConflitoException`, chega ao tratador como 409.
 

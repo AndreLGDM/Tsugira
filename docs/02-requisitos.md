@@ -802,7 +802,7 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   escolhe uma categoria ou um público, então a cidade sai do endereço e a busca é feita sem ela.
   Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então a busca é feita e o
   resultado é o de CA-5 ("Nenhuma oportunidade encontrada. Tente mudar os filtros.").
-  (Acrescentado na 2ª rodada do gate e revisto na 3ª, 2026-12-02.)
+  (Acrescentado na 2ª rodada do portão de qualidade e revisto na 3ª, 2026-12-02.)
 
 #### RF-16
 
@@ -1225,7 +1225,7 @@ link é escrito no console do backend).
   recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como
   link para `/ajuda` (RF-32), e do link "Voltar para entrar", e um link de redefinição é enviado
   para `maria@exemplo.com`. (Segunda frase e troca do formulário pela mensagem acrescentadas em
-  2026-12-02; frase da Ajuda acrescentada na 2ª rodada do gate; o corpo da resposta da API não
+  2026-12-02; frase da Ajuda acrescentada na 2ª rodada do portão de qualidade; o corpo da resposta da API não
   muda, [RS-36](03-seguranca.md#rs-36).)
 - **CA-3:** dados, um de cada vez, o e-mail não cadastrado `ninguem@exemplo.com` e o e-mail de um
   usuário desativado (RF-25), quando o link é pedido, então a API responde 202 com o mesmo corpo de
@@ -1553,8 +1553,7 @@ são escritos na Fase 2 em `03-seguranca.md` e passam a valer como critérios de
   botão, tabela e janela de confirmação são componentes reutilizados em mais de uma página;
   nenhuma página concentra tudo em um único componente.
 
-As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) e estão fixadas em
-`05-arquitetura.md` (Fase 4).
+As escolhas e versões estão na seção de versões fixadas de [`05-arquitetura.md`](05-arquitetura.md#versões-fixadas) (Fase 4).
 
 ### RNF-07
 
@@ -1562,7 +1561,7 @@ As escolhas e versões estão na tabela de stack do [`CLAUDE.md`](../CLAUDE.md) 
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
 na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e a parte de larguras de RNF-10 /
 CA-1, que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
-de cobertura definidos na tabela de stack do [`CLAUDE.md`](../CLAUDE.md).
+de cobertura definidos em [`07-testes.md`](07-testes.md).
 
 ### RNF-08
 

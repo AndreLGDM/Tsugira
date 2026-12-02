@@ -17,4 +17,4 @@ ferramentas em inglês (`OportunidadeService`, `OportunidadeController`, `Oportu
 português: impossível, porque o Spring Data e o React impõem palavras em inglês.
 
 **Consequência.** Um único nome por conceito, do requisito ao banco, o que simplifica a matriz de
-rastreabilidade. O `code-reviewer` reprova identificadores de domínio em inglês.
+rastreabilidade. A revisão de código reprova identificadores de domínio em inglês.

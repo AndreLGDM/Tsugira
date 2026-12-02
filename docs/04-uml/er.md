@@ -140,7 +140,7 @@ erDiagram
 ## Chaves, unicidade e índices
 
 Toda tabela tem `id BIGINT AUTO_INCREMENT PRIMARY KEY`. Chaves estrangeiras e restrições de
-unicidade são nomeadas, como pede a skill `api-conventions`. Todas as colunas são `NOT NULL`,
+unicidade são nomeadas. Todas as colunas são `NOT NULL`,
 salvo as marcadas como opcionais ou nulas no diagrama.
 
 | Restrição | Tabela e colunas | Motivo |
@@ -171,20 +171,20 @@ de redefinição e tira das denúncias da pessoa o vínculo com ela. A anonimiza
 `ON DELETE SET NULL`: o comentário também precisa ser apagado, e as duas colunas mudam juntas, no
 service (`DenunciaRepository.anonimizarDoUsuario`).
 
-Colunas novas e migrações planejadas. As migrações são do `db-engineer`, cada uma na sua fatia:
+Colunas novas e migrações planejadas. As migrações são da etapa de banco de dados, cada uma na sua fatia:
 
 | Migração | O que cria | Observação | Onde |
 |---|---|---|---|
 | V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` | a tabela `oportunidade` não tem linhas antes da fatia 4, então `inicio` nasce `NOT NULL` sem valor padrão; se houver linha, a migração precisa de um valor para as existentes | fatia 4 |
 | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` | a coluna nasce nula: conta que nunca trocou a senha não tem corte (RS-40) | fatia 6 |
-| V5 (desejável) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério do `db-engineer` | depois da fatia 6 |
+| V5 (desejável) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério da etapa de banco de dados | depois da fatia 6 |
 
 `senha_alterada_em` e `vence_em` são `DATETIME` sem fração de segundo: o corte de sessões é
 gravado já truncado para o segundo, porque o `iat` do token é contado em segundos (RS-40).
 
 Índices para os filtros da busca pública (RF-15): `oportunidade (cidade)`,
 `oportunidade (categoria_id)`, `oportunidade (publico_prioritario)` e `oportunidade (prazo)`. Os
-nomes dos índices e as migrações são do `db-engineer`, na Fase 4.
+nomes dos índices e as migrações são da etapa de banco de dados, na Fase 4.
 
 ## Agrupamentos (collation)
 
@@ -209,7 +209,7 @@ mais restrito do que RF-09 / CA-2 pede (que só fala de maiúsculas): duas categ
 diferem no acento são recusadas com 409, pela consulta `existsByNomeIgnoreCase` e pela chave
 `uk_categoria_nome`. Nenhum critério de aceitação depende do contrário.
 
-O `db-engineer` declara o agrupamento do e-mail na migração V1. O teste de repositório do RS-16
+A etapa de banco de dados declara o agrupamento do e-mail na migração V1. O teste de repositório do RS-16
 confere os dois comportamentos no MySQL real.
 
 ## Regras que o banco precisa respeitar

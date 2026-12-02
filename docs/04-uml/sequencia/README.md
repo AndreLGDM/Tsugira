@@ -13,9 +13,9 @@
 > mudaram UC-01, UC-02, UC-03, UC-04, UC-07, UC-08, UC-10, UC-11, UC-13, UC-15, UC-16, UC-17,
 > UC-18, UC-22, UC-25, UC-27, UC-32 e o trecho comum;
 > a lista está [no fim deste arquivo](#o-que-o-planejamento-das-lacunas-mudou). Nas correções do
-> `/gate`, no mesmo PR, entrou UC-42 (página "Ajuda", RF-32, só frontend) e mudaram UC-01, UC-02,
+> portão de qualidade, no mesmo PR, entrou UC-42 (página "Ajuda", RF-32, só frontend) e mudaram UC-01, UC-02,
 > UC-03, UC-06, UC-07, UC-08, UC-10, UC-11, UC-13, UC-15, UC-16, UC-18, UC-19, UC-22, UC-25,
-> UC-31, UC-34, UC-36 a UC-41 e o trecho comum ([lista](#correções-do-gate)).
+> UC-31, UC-34, UC-36 a UC-41 e o trecho comum ([lista](#correções-do-portão-de-qualidade)).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -171,9 +171,9 @@ mensagem entre camadas a desenhar. Estão na tabela acima, em
 [`../classes.md`](../classes.md#componentes-reutilizáveis) e na
 [matriz](../../06-rastreabilidade.md), com o teste de cada um.
 
-## Correções do `/gate`
+## Correções do portão de qualidade
 
-Mesmo PR, 2026-12-02, depois da revisão do `/gate`. Só documentos.
+Mesmo PR, 2026-12-02, depois da revisão do portão de qualidade. Só documentos.
 
 | Arquivo | O que mudou | Requisito | Onde |
 |---|---|---|---|

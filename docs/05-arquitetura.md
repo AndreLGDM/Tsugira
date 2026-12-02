@@ -1,7 +1,7 @@
 # 05 — Arquitetura
 
 > **Situação:** escrito na Fase 4 (2026-12-01); aguarda a aprovação do usuário. A primeira
-> migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento. Em
+> migração do Flyway e o `.env.example` são da etapa de banco de dados, a partir deste documento. Em
 > 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram a rota
 > `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog. No PR da identidade visual,
 > no mesmo dia, entraram os componentes `Marca` e `FraseDestaque`, a regra de movimento reduzido
@@ -9,7 +9,7 @@
 > RF-01 / CA-9 no backlog. No **PR de planejamento das lacunas** (2026-12-02, só documentos)
 > entraram as telas, as classes e os endpoints de RF-29 a RF-31 e do RNF-10, a dependência
 > `spring-boot-starter-mail`, as variáveis de SMTP, as migrações V3 a V5 e, no backlog, o PR de
-> senhas, o PR 4 e o item desejável depois da fatia 6. Nas **correções do `/gate`** do mesmo PR
+> senhas, o PR 4 e o item desejável depois da fatia 6. Nas **correções do portão de qualidade** do mesmo PR
 > entraram a página "Ajuda" (RF-32, `AjudaPage`, rota `/ajuda`, variável `CONTATO_EMAIL` levada ao
 > frontend no build, passo do CI do RS-27), o rascunho guardado na sessão vencida (RF-06 / CA-8), a
 > busca e as listas com a página no endereço (RF-15 / CA-10), o executor do RS-36 (2 threads, fila
@@ -130,7 +130,7 @@ exigida do pacote `service`.
 
 ### Frontend
 
-A árvore é a da skill `react-components`. `SessaoProvider.jsx` fica ao lado de `App.jsx` porque
+`SessaoProvider.jsx` fica ao lado de `App.jsx` porque
 não é componente reutilizável (ele chama os serviços) nem tela. O `apiClient` usa o `fetch` do
 navegador: não há biblioteca de HTTP.
 
@@ -242,8 +242,8 @@ fragmento (RS-33, RS-43).
 **Página no endereço** (RF-15 / CA-10, RNF-10 / CA-12; regra no
 [UC-10](04-uml/sequencia/UC-10-buscar-oportunidades.md)). Toda lista paginada guarda a página na
 consulta como `pagina`, contada a partir de 1 (`?pagina=2`), e a busca guarda também os filtros:
-o endereço é a fonte do estado, lido e escrito com `useSearchParams` do React Router (conferir no
-Context7). Mudar um filtro ou "Limpar filtros" volta à página 1; valor inválido na consulta é
+o endereço é a fonte do estado, lido e escrito com `useSearchParams` do React Router (conferir na
+documentação oficial da biblioteca). Mudar um filtro ou "Limpar filtros" volta à página 1; valor inválido na consulta é
 ignorado (página 1, filtro vazio); página além da última mostra a última, com `pagina` trocado no
 endereço sem entrada nova no histórico; voltar do navegador e abrir o endereço em outra aba mostram a
 mesma lista. Vale para `BuscaPage`, `MinhasOportunidadesPage` e `AdminOrganizacoesPage` (a
@@ -297,7 +297,7 @@ do que o Boot gerencia.
 | `spring-boot-starter-oauth2-resource-server` | emissão e validação do JWT pelo próprio Spring Security ([ADR-008](decisoes/ADR-008-autenticacao-jwt.md)); **não há biblioteca JWT de terceiros** |
 | `mysql-connector-j` (escopo de execução) | driver do MySQL |
 | `springdoc-openapi-starter-webmvc-ui` | contrato OpenAPI e a interface do Swagger, desligada fora do perfil `dev` ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
-| `spring-boot-starter-mail` (fatia 6; versão do Boot) | envio do link de redefinição de senha por SMTP, com o `JavaMailSender`, só no `SmtpEmailSender` ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), RS-42). Nenhum SDK de serviço de e-mail. **Conferir no Context7 antes do código:** as propriedades `spring.mail.*` que obrigam TLS e autenticação e como registrar o `SmtpEmailSender` sem `JavaMailSender` configurado |
+| `spring-boot-starter-mail` (fatia 6; versão do Boot) | envio do link de redefinição de senha por SMTP, com o `JavaMailSender`, só no `SmtpEmailSender` ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), RS-42). Nenhum SDK de serviço de e-mail. **Conferir na documentação oficial da biblioteca antes do código:** as propriedades `spring.mail.*` que obrigam TLS e autenticação e como registrar o `SmtpEmailSender` sem `JavaMailSender` configurado |
 | `spring-boot-starter-test`, `-webmvc-test`, `-security-test` e `-data-jpa-test` (escopo de teste) | JUnit, Mockito, MockMvc, apoio de teste do Spring Security e do JPA |
 
 **Frontend**
@@ -320,8 +320,8 @@ Biblioteca fora destas listas só entra com necessidade demonstrada e ADR (RS-28
 ## Configuração
 
 Toda configuração que muda de máquina para máquina vem de variável de ambiente, lida do arquivo
-`.env` na raiz do repositório, que não vai para o git (RS-27). O `.env.example`, escrito pelo
-`db-engineer` a partir desta tabela, traz só os nomes e exemplos evidentes. **Nenhum segredo tem
+`.env` na raiz do repositório, que não vai para o git (RS-27). O `.env.example`, escrito na
+etapa de banco de dados a partir desta tabela, traz só os nomes e exemplos evidentes. **Nenhum segredo tem
 valor padrão no código.**
 
 | Variável | Para quê | Sem ela | Requisito |
@@ -349,7 +349,7 @@ valor padrão no código.**
   define `envPrefix` só `'CONTATO_'`, nunca texto vazio nem prefixo de segredo (`DB_`, `JWT_`,
   `SMTP_`, `ADMIN_`, `DEMO_`); o `VITE_` padrão deixa de ser exposto, e nenhum `define` leva valor
   do ambiente ao código. Nenhuma variável com segredo começa com `CONTATO_`. O `.env.example`
-  marca `CONTATO_EMAIL` como pública. Conferir no Context7 antes do código: `envDir`, `envPrefix`,
+  marca `CONTATO_EMAIL` como pública. Conferir na documentação oficial da biblioteca antes do código: `envDir`, `envPrefix`,
   `import.meta.env` e quais variáveis do processo o Vite também expõe.
 - **Passo do CI do RS-27** (PR 4, job `frontend` de `.github/workflows/ci.yml`): "RS-27: o bundle
   de produção não contém segredo do `.env`". O passo cria na raiz um `.env` descartável com
@@ -364,7 +364,7 @@ valor padrão no código.**
   e a resposta continua 202 com o mesmo corpo, sem o e-mail no log (RS-33). Propriedades
   `spring.task.execution.pool.core-size=2`, `spring.task.execution.pool.max-size=2` e
   `spring.task.execution.pool.queue-capacity=100`, e a política de rejeição de descarte; os nomes
-  das propriedades e o jeito de definir a política: conferir no Context7 antes do código. Sem
+  das propriedades e o jeito de definir a política: conferir na documentação oficial da biblioteca antes do código. Sem
   threads virtuais para esse executor (com elas não há fila).
 - **Trava da PL-13** (RS-29). Fora do perfil `dev`, `DEMO_ATIVA=true` com `SMTP_HOST` preenchido
   impede o backend de iniciar, com o motivo e sem mostrar valor: os dados de demonstração não
@@ -372,8 +372,8 @@ valor padrão no código.**
 - **Como o backend lê o `.env`.** Por um recurso do próprio Spring Boot, sem biblioteca extra:
   `spring.config.import=optional:file:../.env[.properties]`. No CI não há `.env`, e as variáveis
   vêm do ambiente do job. O arquivo é lido como `.properties`: uma barra invertida no valor
-  precisa ser dobrada. Este ponto não estava entre os 14 mecanismos conferidos e é confirmado no
-  Context7 na primeira fatia.
+  precisa ser dobrada. Este ponto não estava entre os 14 mecanismos conferidos e é confirmado na
+  documentação oficial da biblioteca na primeira fatia.
 - **Nos testes**, `JWT_SECRET` e `FRONTEND_ORIGEM` são definidos pelo próprio teste; a chave é
   gerada a cada execução, para não existir chave fixa no repositório (RS-27). As variáveis de
   SMTP não são usadas nos testes: o envio é substituído por um `EmailSender` simulado, que guarda
@@ -414,11 +414,11 @@ Esta fase fechou as duas pendências que ele trazia.
   `chk_usuario_email_minusculo` garantindo que só minúsculas são gravadas (RS-04, RS-16). `oportunidade.cidade` fica com o padrão `utf8mb4_0900_ai_ci`,
   que não diferencia nenhum dos dois (RF-15 / CA-2 e CA-3). A tabela completa e o motivo estão
   em [`er.md`](04-uml/er.md#agrupamentos-collation).
-- **Migrações.** Duas, escritas pelo `db-engineer` nesta fase e aplicadas pela primeira vez na
+- **Migrações.** Duas, escritas na etapa de banco de dados nesta fase e aplicadas pela primeira vez na
   fatia 1: **V1** cria as seis tabelas, de uma vez, porque o modelo já está aprovado; **V2**
   insere as seis categorias iniciais de RF-10 / CA-1. Não há senha nem hash em migração: a conta
   `ADMIN` e os dados de demonstração são criados pela aplicação (RS-29).
-- **Migrações planejadas** no planejamento das lacunas, cada uma escrita pelo `db-engineer` na
+- **Migrações planejadas** no planejamento das lacunas, cada uma escrita na etapa de banco de dados na
   sua fatia, sem alterar V1 nem V2:
 
   | Migração | O que cria | Fatia |
@@ -447,7 +447,7 @@ pública ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 Os 35 endpoints das fatias e os 4 do RF-31 (desejável), copiados da tabela de rotas de
 [`classes.md`](04-uml/classes.md#controllers); nenhum foi acrescentado aqui. Os de número 33 a 39
-entraram no planejamento das lacunas (o 39 nas correções do `/gate`). O RF-32 (página "Ajuda") não
+entraram no planejamento das lacunas (o 39 nas correções do portão de qualidade). O RF-32 (página "Ajuda") não
 tem endpoint. "Público" são as operações da lista fechada do RS-09, sempre como par
 (verbo, caminho). Todo `POST`, `PUT` e `DELETE` exige o cabeçalho CSRF (RS-08), e valem para todos
 RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
@@ -532,7 +532,7 @@ Chamadas do frontend acrescentadas, com a mesma grafia da
 
 ## Backlog de fatias verticais
 
-A Fase 5 constrói **uma fatia por vez**, cada uma com o comando `/feature`, um `/gate` verde e um
+A Fase 5 constrói **uma fatia por vez**, cada uma com um portão de qualidade verde e um
 PR próprio. Uma fatia vai do banco à tela: migração (quando há), repository, service,
 controller, serviço do frontend e página, sempre com o teste antes do código. Dentro de cada
 fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**, depois os
@@ -684,7 +684,7 @@ módulos que as fatias 2 a 6 usam.
 
 A janela "Sair sem salvar?" usa o `useBlocker` do React Router, que só funciona com roteador de
 dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança "must be used within a
-data router" (conferido no Context7). Por isso este PR migra o `App` de `<BrowserRouter>` para
+data router" (conferido na documentação oficial da biblioteca). Por isso este PR migra o `App` de `<BrowserRouter>` para
 `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`, sem biblioteca nova. O
 `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
@@ -692,7 +692,7 @@ data router" (conferido no Context7). Por isso este PR migra o `App` de `<Browse
 (os das páginas de formulário) passam a usar `createMemoryRouter` + `RouterProvider`; o `App` cria
 o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), para ler o
 endereço ao montar e não na importação, e o `App.test.jsx` continua como está;
-os demais continuam com `MemoryRouter` (conferir no Context7 antes do código). `useSearchParams`
+os demais continuam com `MemoryRouter` (conferir na documentação oficial da biblioteca antes do código). `useSearchParams`
 funciona nos dois modos.
 
 O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
@@ -791,8 +791,8 @@ essenciais estão construídos.
 - **UC-36 e UC-37** (recuperação de senha) trazem a única dependência nova do planejamento das
   lacunas e os três services da redefinição; o envio é assíncrono e fica atrás do `EmailSender`
   ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md)), em um executor de 2 threads
-  e fila de 100 que descarta o excedente (seção [Configuração](#configuração)). Conferir no
-  Context7 antes do código: `@Async` com `@Transactional`, `spring.task.execution.pool.*` e a
+  e fila de 100 que descarta o excedente (seção [Configuração](#configuração)). Conferir na
+  documentação oficial da biblioteca antes do código: `@Async` com `@Transactional`, `spring.task.execution.pool.*` e a
   política de descarte, as propriedades `spring.mail.*` e `HttpServletRequest.getRemoteAddr()`.
 - **UC-07** muda de contrato aqui: a troca de senha responde 200 com o cookie novo e grava o corte
   de sessões, conferido pelo `UsuarioJwtConverter` em toda requisição (RS-40).
@@ -827,7 +827,7 @@ Se a organização já tirou a oportunidade do ar, o `remover` lança `NaoEncont
 `DenunciaService` troca por 409 "Esta oportunidade já saiu do ar. Arquive a denúncia.", e a
 transação desfaz a decisão (RF-31 / CA-14, RS-45). Nenhuma operação da organização grava em
 denúncia (RS-45).
-Conferir no Context7 antes do código: `ORDER BY` com `CASE` em consulta JPQL paginada,
+Conferir na documentação oficial da biblioteca antes do código: `ORDER BY` com `CASE` em consulta JPQL paginada,
 atualização em lote `@Modifying` com parâmetro de entidade nulo e o retorno `int` das linhas
 afetadas, e o efeito de uma atualização `@Modifying` sobre a entidade já lida no mesmo contexto de
 persistência (`findById` antes de `decidirSePendente`).
@@ -843,7 +843,7 @@ persistência (`findById` antes de `decidirSePendente`).
   (seis nas fatias 4 e 6: `buscarDisponiveisAbertas`, `sugerirCidades`,
   `marcarRemovidasPorOrganizacaoId`, as duas contagens dos indicadores e `consumir`; mais quatro
   do RF-31), o teste de repository é escrito e visto falhar antes do teste de controller que
-  depende delas. Para as demais consultas vale a ordem da skill `tdd-cycle`.
+  depende delas. Para as demais consultas vale a ordem do ciclo TDD.
 - **Método fora do diagrama: parar.** Diagrama e matriz mudam antes, com aprovação do usuário, e
   entram no mesmo PR do código.
 - **Regras de interface (RNF-09) em toda tela nova.** Campo de senha pelo `Input`, envio pelo
@@ -887,7 +887,7 @@ este documento é corrigido antes de seguir.
 | Pacotes por camada sob `br.com.tsugira`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |
 | UC-02 na fatia 2; UC-06, UC-07 e UC-08 na fatia 6; UC-33 na fatia 1; UC-34 na fatia 6 | seção [Backlog](#backlog-de-fatias-verticais) |
 | Planejamento das lacunas (2026-12-02): envio de e-mail atrás de `EmailSender`, com `spring-boot-starter-mail` e as variáveis de SMTP; corte de sessões na troca e na redefinição de senha; migrações V3 a V5; PR de senhas e PR 4 antes da fatia 2; RF-31 depois da fatia 6 | [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md), seções [Configuração](#configuração), [Banco de dados](#banco-de-dados) e [Backlog](#backlog-de-fatias-verticais) |
-| Correções do `/gate` (2026-12-02): `CONTATO_EMAIL` no build do frontend (`envDir` e `envPrefix`), com o passo do CI do RS-27; executor do RS-36 com 2 threads, fila de 100 e descarte; trava da PL-13; página no endereço das listas; página "Ajuda" no PR 4 | seção [Configuração](#configuração), [Rotas do frontend](#rotas-do-frontend) e [Backlog](#backlog-de-fatias-verticais); PL-12 e PL-13 de [`03-seguranca.md`](03-seguranca.md) |
+| Correções do portão de qualidade (2026-12-02): `CONTATO_EMAIL` no build do frontend (`envDir` e `envPrefix`), com o passo do CI do RS-27; executor do RS-36 com 2 threads, fila de 100 e descarte; trava da PL-13; página no endereço das listas; página "Ajuda" no PR 4 | seção [Configuração](#configuração), [Rotas do frontend](#rotas-do-frontend) e [Backlog](#backlog-de-fatias-verticais); PL-12 e PL-13 de [`03-seguranca.md`](03-seguranca.md) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
 fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).

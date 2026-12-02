@@ -1,4 +1,5 @@
-# Regras padrão do gitleaks, com exceções estreitas: no grafo gerado pelo graphify, os ids de nó
+# Regras padrão do gitleaks, com exceções estreitas: no grafo de conhecimento que esteve no repositório
+# até o PR das ferramentas (graph.json, ainda no histórico, que o CI varre inteiro), os ids de nó
 # "..._cookietokenresolver" e "..._trocar_senha_alterarsenha" disparam a regra generic-api-key. Só
 # esses achados são ignorados; nenhum arquivo sai da varredura (filtro por caminho faria o
 # gitleaks pular o arquivo inteiro).
@@ -6,7 +7,7 @@
 useDefault = true
 
 [[allowlists]]
-description = "Ids de nó CookieTokenResolver e UC-07 alterarSenha no grafo do graphify"
+description = "Ids de nó CookieTokenResolver e UC-07 alterarSenha no grafo de conhecimento (histórico)"
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = ['''cookietokenresolver''', '''uc_07_trocar_senha_alterarsenha''']

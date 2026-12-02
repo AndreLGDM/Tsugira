@@ -4,7 +4,7 @@
 
 ## Estratégia
 
-Ciclo TDD estrito (skill `tdd-cycle`): o teste é escrito a partir do diagrama de sequência e do
+Ciclo TDD estrito (TDD): o teste é escrito a partir do diagrama de sequência e do
 critério de aceitação, visto falhar e só então o código é escrito, em commits `test:` e
 `feat:`/`fix:` separados. Cada critério e cada RS-xx aplicável tem teste com o identificador no
 nome. A lista completa por critério está em [`06-rastreabilidade.md`](06-rastreabilidade.md).

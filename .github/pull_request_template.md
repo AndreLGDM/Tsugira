@@ -10,8 +10,8 @@
 
 ## Evidência de testes e cobertura
 
-<!-- Cole o resultado do /gate: testes, cobertura de backend e frontend (números),
-     métodos sem diagrama, achados do ponytail-review e cada RS-xx aplicável. -->
+<!-- Cole o resultado do portão de qualidade: testes, cobertura de backend e frontend (números),
+     métodos sem diagrama, achados da revisão de código e cada RS-xx aplicável. -->
 
 ## Capturas de tela
 
@@ -19,8 +19,8 @@
 
 ## Checklist
 
-- [ ] `/gate` verde
+- [ ] Portão de qualidade verde
 - [ ] Diagramas e `docs/06-rastreabilidade.md` atualizados no mesmo PR (quando o contrato mudou)
-- [ ] `docs/ESTADO.md` e grafo (`graphify update .`) atualizados
+- [ ] `docs/ESTADO.md` atualizado
 - [ ] Nenhum segredo nem `.env` no diff
-- [ ] Testes do `test-writer` não foram alterados (ou a alteração está justificada acima)
+- [ ] Testes escritos antes do código não foram alterados para passar (ou a alteração está justificada acima)

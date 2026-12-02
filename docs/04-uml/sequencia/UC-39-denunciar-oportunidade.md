@@ -169,7 +169,7 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RF-31 / CA-3, RS-09 |
 | 403 | perfil `ORGANIZACAO` ou `ADMIN` | RF-31 / CA-3, RS-10 |
 
-**Operação nova** (correções do `/gate`, 2026-12-02; aprovada com os diagramas deste PR). O
+**Operação nova** (correções do portão de qualidade, 2026-12-02; aprovada com os diagramas deste PR). O
 RF-31 / CA-2 pede o aviso ao abrir o detalhe de novo; sem esta consulta, o aviso só existiria
 depois de uma tentativa na mesma tela. O par `GET /api/denuncias/minha` está na tabela de perfis do
 [RS-10](../../03-seguranca.md#rs-10) (`CIDADAO`), e o [RS-22](../../03-seguranca.md#rs-22) limita a

@@ -1,20 +1,18 @@
 # Estado do projeto
 
-> Arquivo curto e sempre reescrito (não é um diário). Toda sessão nova começa com `/retomar`.
+> Arquivo curto e sempre reescrito (não é um diário). Ao retomar o trabalho, leia este arquivo primeiro.
 
 **Atualizado em:** 2026-12-02
 
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR de planejamento das lacunas (branch `docs/planejamento-lacunas`, só
-  documentos): RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz com
-  238 critérios. `/gate` em rodadas até ficar verde; depois PR e aviso ao usuário. Sequência
-  seguinte, cada um com `/gate` e aviso ao abrir: conferência do ponytail pedida pelo usuário
-  (estado, `/ponytail-review` nos PRs 15 a 18, `/ponytail-audit` sem aplicar); PR das
-  ferramentas de IA fora do repositório; PR de senhas; PR 4, base de usabilidade (inclui a
-  migração do `App` para `createBrowserRouter`, `CONTATO_EMAIL` no `.env.example` e a skill
-  `security-baseline` alinhada aos RS-36 a RS-45). Só então a fatia 2.
+- **Em andamento:** PR que tira do repositório os arquivos de apoio ao desenvolvimento e as
+  menções a eles na documentação (branch `chore/ferramentas-ia-fora-do-repo`). O planejamento das
+  lacunas (RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz com
+  238 critérios) foi mesclado (#19). Sequência seguinte, cada PR com o portão de qualidade
+  verde e aviso ao usuário ao abrir: PR de senhas; PR 4, base de usabilidade (ver "Próximo passo
+  exato"); só então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
 - **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), Dependabot (#2 a #5)
   e infraestrutura (#9 a #11).
@@ -56,19 +54,15 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 - **Fase 4:** ADR-020 a ADR-024 e RR-15 aceitos; interface do Swagger só no perfil `dev` (RS-09,
   ADR-023); backlog das 6 fatias aceito como está em `05-arquitetura.md`; testes de controller
   contra o `tsugira_test`, com toda regra de negócio dos services em teste de unidade com Mockito,
-  sem banco (skill `tdd-cycle`).
+  sem banco (TDD).
 - **Nome:** Tsugira (ADR-028); slogan e frase de destaque com o texto exato do RF-28. Banco
   `tsugira_*`; o usuário roda `db/remover-banco-antigo.sql` para apagar o `ponte_*`.
-- **`.env`:** o usuário cria e edita; o assistente e os agents nunca o leem nem o editam.
+- **`.env`:** o usuário cria e edita; ninguém mais o lê nem o edita.
 - **Git:** nunca `reset --hard`, `checkout --` nem `clean` com alterações não commitadas sem
   perguntar; reposicionar branch com `git stash` antes.
-- **Trava do graphify:** `--force` sem perguntar se o total de nós não cai mais de 10% e nenhum
-  arquivo some.
-- **Economia de cota:** cada agent tem `model` no frontmatter (lista no `CLAUDE.md`).
 - **Ordem de construção da Fase 5:** essenciais, depois importantes, por último o desejável.
   Nenhum RF nem critério é cortado.
 - Hipóteses H1 a H3 da visão "a validar"; o usuário traz os números. Não inventar estatísticas.
-- Nas Fases 1 a 4, o grafo é atualizado uma única vez ao fim de cada fase.
 - ADR-006: quebras de linha em LF pelo `.gitattributes`.
 
 ## Próximo passo exato
@@ -93,21 +87,18 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      dd/mm/aaaa; textos de tela de todos os valores fixos; "Cancelar" e aviso de alterações não
      salvas; data de nascimento em dia, mês e ano com teclado numérico (o calendário nativo some;
      se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Três ajustes
-     pedidos (sugestões do ux-reviewer no PR 18): mais respiro entre o fio e o "I" da marca no
+     pedidos (sugestões da revisão de experiência no PR 18): mais respiro entre o fio e o "I" da marca no
      cabeçalho; mensagem de senha longa "A senha pode ter até 72
-     caracteres."; todas as dicas de campo terminam com ponto final. Regras novas na
-     skill `react-components`: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
+     caracteres."; todas as dicas de campo terminam com ponto final. Valem em toda tela nova as
+     regras do RNF-10: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
      campo com `autocomplete` e `inputmode` corretos.
    - Fatia 2: link para o cadastro de organização; aviso de organização pendente antes de
      preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
      cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
      Fatia 6: página "Como funciona".
-3. **PR das ferramentas de IA:** atualizar a cópia em
-   `C:\Users\andre\Documents\tsugira-ferramentas-ia-backup-2026-12-02`; `.gitignore` + `git rm
-   --cached` de `CLAUDE.md`, `PROMPT_CLAUDE_CODE.md`, `.claude/` e `graphify-out/` (sem reescrever
-   histórico); README com seção do processo (segurança antes do código, UML como contrato, TDD
-   com cobertura, CI com varredura de segredos e dependências) sem citar agents, skills,
-   graphify, ponytail nem Claude Code; tirar referências de `docs/`.
+3. **PR das ferramentas fora do repositório** (esta branch): `.gitignore` e `git rm --cached` dos
+   arquivos de apoio (sem reescrever histórico); README com a seção "Processo de
+   desenvolvimento"; documentação sem referência a eles.
 4. **PR de senhas:** BCrypt custo 12 (ADR-013, RS-01; senhas antigas continuam valendo);
    cadastro com "confirmar senha" obrigatório (RF-01), conferência em tempo real, medidor de força
    com `zxcvbn-ts` + dicionário pt-br carregado só no cadastro (ADR da dependência); impedir
@@ -132,7 +123,12 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
    completa. Confirmar senha: "As senhas são iguais" / "As senhas ainda não são iguais" em tempo
    real. Atualizar RS-02, ADR-013 e dica; testes antes. Senhas antigas com acento ou espaço
    deixam de entrar (hoje só contas de teste; registrar no ADR).
-5. Depois, PR 4 e `/feature 2`.
+5. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
+   pelo usuário, sempre passando antes pelo diagrama: (a) o login e `GET /api/usuarios/eu`
+   devolvem o mesmo formato de usuário, ou o `entrar` do frontend chama `buscarEu`; (b) o nome é
+   aparado antes de validar e de gravar, no service e no frontend, com o critério do RF-01
+   atualizado e um teste.
+6. Depois, a fatia 2.
 
 ## Bloqueios
 
@@ -146,11 +142,9 @@ as demais variáveis ele acrescenta a partir do `.env.example`).
   manual, com o backend rodando).
 - `uf CHAR(2)` só é conferido pelo `ddl-auto=validate` quando a entidade `Organizacao` existir
   (fatia 2). Enum em `VARCHAR` precisa de `@JdbcTypeCode(SqlTypes.VARCHAR)`.
-- Sugestões não bloqueantes do `/gate` para a fatia 2: teste do cookie de sessão com valor em
+- Sugestões não bloqueantes do portão de qualidade para a fatia 2: teste do cookie de sessão com valor em
   branco (RS-07); a suíte para por classe, não inteira, quando o banco de teste não responde
   (falta `junit-platform-launcher`); avisos de `act()` no teste da `CadastroCidadaoPage`.
 - Deixados para a fatia que precisar: `AcessoNegadoException`, tratamento de
   `HandlerMethodValidationException`, `apiClient.get(caminho, parametros)`, rota `*`.
-- O graphify não lê `.sql` sem o extra `graphifyy[sql]`; os hooks de checkout e de commit
-  reconstroem `graphify-out/` em segundo plano.
 - O PATH de uma sessão antiga pode não enxergar `gh` e `mysql`; usar o caminho completo.

@@ -26,7 +26,7 @@ Planejamento das lacunas (2026-12-02; fatia 4). O cartão ganha o **local** (ou 
 **Filtros e página no endereço** (RF-15 / CA-10, RNF-10 / CA-12; fatia 4). O endereço da tela é a
 fonte do estado da busca: `/oportunidades?cidade=Recife&categoriaId=2&publicoPrioritario=MULHERES&pagina=2`,
 com `pagina` contada a partir de 1 e ausente na primeira. A `BuscaPage` lê e escreve a consulta com
-`useSearchParams` do React Router (conferir no Context7) e monta `parametros` a partir dela, com
+`useSearchParams` do React Router (conferir na documentação oficial da biblioteca) e monta `parametros` a partir dela, com
 `page` igual a `pagina - 1`; a API não muda. Mudar a cidade, a categoria ou o público, ou escolher
 "Limpar filtros", grava o novo filtro e **tira `pagina`** (volta à página 1); trocar de página só
 muda `pagina` e mantém os filtros. Cada mudança cria uma entrada no histórico: abrir o detalhe e
@@ -59,7 +59,7 @@ dessa troca, a mesma de qualquer mudança da consulta: não há chamada explíci
 mostra a última página ("Página 2 de 2"), e o teste da `BuscaPage` fixa exatamente 2 chamadas a
 `get("/api/oportunidades", parametros)` para `pagina=9` com 2 páginas. Com `totalPaginas` igual a
 0, vale a mensagem de lista vazia, sem segunda requisição. O `replace` do `setSearchParams`:
-conferir no Context7 antes do código. A mesma regra vale para toda lista paginada.
+conferir na documentação oficial da biblioteca antes do código. A mesma regra vale para toda lista paginada.
 
 ## 1. Buscar, com filtros e paginação
 
@@ -194,5 +194,5 @@ leitores de tela (RNF-02).
 [RS-09](../../03-seguranca.md#rs-09) (acrescentado com os diagramas das lacunas, antes do código
 da fatia 4, como o requisito exige), com as regras de resposta e os testes dele. Ele não se sobrepõe a nenhuma operação protegida
 ([ADR-018](../../decisoes/ADR-018-desenho-das-rotas.md)): o caminho só casa com o padrão de
-`GET /api/oportunidades/{id}`, que também é público. Conferir no Context7 antes do código: a
+`GET /api/oportunidades/{id}`, que também é público. Conferir na documentação oficial da biblioteca antes do código: a
 cláusula `ESCAPE` do `LIKE` em JPQL e o limite de resultados em consulta com `DISTINCT`.

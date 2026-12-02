@@ -12,13 +12,20 @@ Desigualdades)** e, de forma secundária, à **ODS 5 (Igualdade de Gênero)**.
 > aprovados. O andamento está em [`docs/ESTADO.md`](docs/ESTADO.md). Este README é substituído
 > pela versão de entrega na Fase 8.
 
-## Como o projeto é construído
+## Processo de desenvolvimento
 
-1. **Segurança antes do código:** modelo de ameaças e requisitos de segurança viram testes.
-2. **UML como contrato:** todo método público e toda chamada de API existe em um diagrama de
-   sequência antes de ser implementado.
-3. **TDD estrito:** o teste é escrito e visto falhar antes do código de produção.
-4. **Menos código:** só o que o requisito pede, sem cortar validação, segurança ou acessibilidade.
+1. **Planejamento em fases antes do código:** visão, requisitos, segurança, UML e arquitetura são
+   escritos e aprovados primeiro. Os requisitos de segurança viram critérios de aceitação e testes.
+2. **Diagrama antes do método:** todo método público e toda chamada de API existe em um diagrama
+   de sequência antes de ser implementado.
+3. **TDD estrito:** o teste é escrito e visto falhar (commit `test:`, vermelho) antes do código de
+   produção (commit `feat:`).
+4. **Código mínimo:** só o que o requisito pede, sem cortar validação, segurança ou acessibilidade.
+5. **Portão de qualidade antes de cada PR:** testes e cobertura, conferência dos diagramas contra o
+   código, revisão de código, revisão de segurança por requisito (RS) e revisão de experiência
+   pelas heurísticas de Nielsen.
+6. **Uma branch e um PR por fase ou fatia**, com as decisões registradas em ADRs
+   ([`docs/decisoes/`](docs/decisoes/)).
 
 ## Tecnologias previstas
 
@@ -40,4 +47,3 @@ GitHub Actions.
 | [`docs/07-testes.md`](docs/07-testes.md) | estratégia de testes e cobertura |
 | [`docs/08-entrega.md`](docs/08-entrega.md) | roteiro de demonstração |
 | [`docs/decisoes/`](docs/decisoes/) | registros de decisão (ADRs) |
-| [`PROMPT_CLAUDE_CODE.md`](PROMPT_CLAUDE_CODE.md) | especificação que orienta a construção com o Claude Code |
