@@ -436,7 +436,10 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 - **CA-7 (PR 4):** dado um `CIDADAO` que entrou e está em uma tela protegida (por exemplo, "Minhas
   inscrições") com a sessão vencida, quando a próxima requisição à API responde 401, então a tela
   vai para o login com a mensagem "Sua sessão expirou. Entre de novo.", o menu volta ao de
-  visitante e, ao entrar de novo, a pessoa volta à tela em que estava (RF-04 / CA-8). Não há
+  visitante e, ao entrar de novo, a pessoa volta à tela em que estava (RF-04 / CA-8). Quando há o
+  que foi preenchido guardado (CA-8), a mensagem do login é "Sua sessão expirou. Entre de novo
+  para continuar de onde parou."; sem nada guardado, continua "Sua sessão expirou. Entre de
+  novo.". Não há
   renovação automática da sessão. O 401 do próprio login (RF-04 / CA-2) e o de quem nunca entrou
   (CA-1) não mostram essa mensagem.
 - **CA-8 (PR 4; o mecanismo nasce no PR 4 e cada formulário que exige login o segue na sua
@@ -782,6 +785,17 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   contém a cidade e o número da página; quando abre o detalhe de uma oportunidade e usa o botão
   voltar do navegador, então a busca reaparece com "Recife" no campo de cidade, "Página 2 de 2" e
   os mesmos resultados; e abrir esse endereço em outra aba mostra a mesma busca.
+- **CA-11 (fatia 4):** dado o campo de cidade da busca, quando a pessoa digita "Recife" letra a
+  letra, então nenhuma busca é feita, o endereço da tela não muda e nenhuma entrada é criada no
+  histórico do navegador (só aparecem as sugestões de CA-8). A cidade digitada é aplicada somente
+  pelo botão "Buscar", pela tecla `Enter` no campo (com uma sugestão destacada, `Enter` escolhe a
+  sugestão, CA-8) ou ao escolher uma sugestão; só então a busca é feita e o endereço muda (CA-10).
+  Dado "R" no campo, quando a pessoa escolhe "Buscar" ou tecla `Enter`, então a tela mostra junto
+  ao campo "A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo." e a
+  API não é chamada. Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então
+  a busca é feita e o resultado é o de CA-5 ("Nenhuma oportunidade encontrada. Tente mudar os
+  filtros."). A categoria e o público prioritário, que são listas, continuam aplicados assim que um
+  valor é escolhido, sem precisar de "Buscar". (Acrescentado na 2ª rodada do gate, 2026-12-02.)
 
 #### RF-16
 
@@ -1201,9 +1215,11 @@ link é escrito no console do backend).
   e-mail, então a API responde 202, o campo "E-mail" e o botão "Enviar link" dão lugar à mensagem
   "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira
   também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais
-  recente vai funcionar." e do link "Voltar para entrar", e um link de redefinição é enviado para
-  `maria@exemplo.com`. (Segunda frase e troca do formulário pela mensagem acrescentadas em
-  2026-12-02; o corpo da resposta da API não muda, [RS-36](03-seguranca.md#rs-36).)
+  recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como
+  link para `/ajuda` (RF-32), e do link "Voltar para entrar", e um link de redefinição é enviado
+  para `maria@exemplo.com`. (Segunda frase e troca do formulário pela mensagem acrescentadas em
+  2026-12-02; frase da Ajuda acrescentada na 2ª rodada do gate; o corpo da resposta da API não
+  muda, [RS-36](03-seguranca.md#rs-36).)
 - **CA-3:** dados, um de cada vez, o e-mail não cadastrado `ninguem@exemplo.com` e o e-mail de um
   usuário desativado (RF-25), quando o link é pedido, então a API responde 202 com o mesmo corpo de
   CA-2, a tela mostra a mesma mensagem e nenhum link é enviado.
@@ -1288,12 +1304,12 @@ Construído depois da fatia 6, se houver tempo.
 A denúncia (`Denuncia`) guarda a oportunidade, quem denunciou, o motivo (um valor da lista "Motivo
 da `Denuncia`" do [vocabulário](#vocabulário-do-domínio)), um comentário opcional de até 500
 caracteres e a data. Cada pessoa denuncia uma oportunidade no máximo uma vez. O `ADMIN` decide
-cada denúncia uma única vez, entre **arquivar** (não há problema e a oportunidade continua no ar)
+cada denúncia uma única vez, entre **arquivar** (não há problema e nada muda na oportunidade)
 e **retirar a oportunidade do ar** (o mesmo efeito de RF-18: a oportunidade é removida, some da
 busca e o detalhe responde 404); a denúncia guarda a decisão (situação `ARQUIVADA` ou `RETIRADA`),
 o `ADMIN` que decidiu e a data da decisão (decisão do usuário em 2026-12-02, CA-7 a CA-12). Se a
 organização remove a oportunidade (RF-14) ou exclui a conta (RF-27), as denúncias pendentes da
-oportunidade continuam `PENDENTE` para o `ADMIN`, com uma observação de quando isso aconteceu, e a única decisão
+oportunidade continuam `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar." (sem data), e a única decisão
 possível passa a ser arquivar (decisão do usuário em 2026-12-02, CA-7 e CA-14). Quem
 denunciou não aparece para a organização nem na lista do `ADMIN`. Quando a pessoa exclui a conta
 (RF-27), as denúncias dela, pendentes ou decididas, ficam anonimizadas: perdem o vínculo com
@@ -1305,7 +1321,7 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   golpe", "Informação falsa" e "Outro", nenhuma marcada, e o campo opcional "Comentário" com o aviso
   de RF-19 / CA-7 sobre dados sensíveis; quando ela escolhe "Pede pagamento", escreve "Pediram
   pagamento para fazer a inscrição." e envia, então a API responde 201 e a tela mostra "Denúncia
-  enviada. A equipe do Tsugira vai analisar."; escolhendo "Outro" sem comentário, a API também
+  enviada. A equipe do Tsugira vai analisar. Você não recebe aviso do resultado."; escolhendo "Outro" sem comentário, a API também
   responde 201.
 - **CA-2:** dada uma denúncia sem motivo, quando é enviada, então a tela mostra "Escolha o motivo da
   denúncia." e a API não é chamada; pela API, sem motivo ou com o motivo `XYZ`, a resposta é 400 e
@@ -1343,9 +1359,13 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   "Carregando..." e "Tentar de novo" de RNF-10 / CA-8; dadas 22 denúncias, a tela mostra as 20
   primeiras e "Página 1 de 2", com a paginação de RNF-10 / CA-12.
 - **CA-9:** dada a denúncia pendente de O2, quando o `ADMIN` Ana escolhe "Arquivar", então a API
-  responde 200, a tela mostra "Denúncia arquivada. A oportunidade continua no ar.", a denúncia
+  responde 200, a tela mostra "Denúncia arquivada. Nada mudou na oportunidade.", a denúncia
   passa para depois das pendentes com "Arquivada" e "Decidida por Ana em 01/12/2026", e O2 continua
-  na busca pública e no detalhe. Arquivar não é destrutivo e não pede confirmação.
+  na busca pública e no detalhe. Dada uma denúncia pendente de O5 (organização `REJEITADA`: fora
+  da busca, mas não removida), quando Ana escolhe "Arquivar", então a API responde 200, a tela
+  mostra o mesmo "Denúncia arquivada. Nada mudou na oportunidade." e O5 continua como estava. O
+  texto vale para todo arquivamento de denúncia cuja oportunidade não foi removida; a removida
+  segue CA-14. Arquivar não é destrutivo e não pede confirmação.
 - **CA-10:** dadas duas denúncias pendentes de O3, D1 e D2, e uma inscrição de Maria em O3, quando
   o `ADMIN` Ana escolhe, em D1,
   "Retirar do ar", então abre a janela "Retirar do ar a oportunidade 'Curso gratuito de informática
@@ -1363,7 +1383,11 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
 - **CA-11:** dada a denúncia de O1 já arquivada, quando o `ADMIN` tenta pela API arquivá-la de novo
   ou retirar a oportunidade por ela, então a API responde 409 com "Esta denúncia já foi analisada."
   e nada muda (a situação, quem decidiu e a data continuam os mesmos, e O1 continua no ar); na tela,
-  denúncia decidida não mostra "Arquivar" nem "Retirar do ar". Pela API, uma decisão diferente de
+  denúncia decidida não mostra "Arquivar" nem "Retirar do ar". Dada a lista aberta pelo `ADMIN` Ana
+  com a denúncia pendente de O2, e a mesma denúncia arquivada em outra aba depois disso, quando Ana
+  escolhe "Arquivar" na lista desatualizada, então a API responde 409 com "Esta denúncia já foi
+  analisada.", a tela mostra "Esta denúncia já foi analisada. A lista foi atualizada." e pede a
+  lista de novo, que mostra a denúncia entre as decididas. Pela API, uma decisão diferente de
   arquivar ou retirar responde 400 e uma denúncia que não existe responde 404.
 - **CA-12:** dado um `CIDADAO` ou uma `ORGANIZACAO`, quando tenta listar ou decidir denúncias pela
   API, então recebe 403; quando abre o endereço da tela "Denúncias", então vê "Você não tem
@@ -1379,8 +1403,8 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   nem e-mail de quem denunciou (CA-7). Quando um novo cadastro com `maria@exemplo.com` (RF-27 /
   CA-2) denuncia O2, então a API responde 201: a conta nova não tem ligação com as denúncias
   anonimizadas.
-- **CA-14:** dada a denúncia pendente de O2 com a observação "A organização removeu a oportunidade
-  em 01/12/2026." (CA-7), quando o `ADMIN` Ana abre "Denúncias", então a linha mostra "Arquivar" e
+- **CA-14:** dada a denúncia pendente de O2 com a observação "A oportunidade já saiu do ar."
+  (CA-7), quando o `ADMIN` Ana abre "Denúncias", então a linha mostra "Arquivar" e
   não mostra "Retirar do ar"; quando Ana escolhe "Arquivar", então a API responde 200, a tela mostra
   "Denúncia arquivada. A oportunidade já tinha saído do ar." e a denúncia passa para depois das
   pendentes com "Arquivada", "Decidida por Ana em 01/12/2026" e a mesma observação. Pela API,
@@ -1413,15 +1437,16 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | Caso "Minha conta foi desativada" | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
 | Caso "Cadastrei o e-mail errado" | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
 | Caso "Minha organização foi rejeitada e eu discordo" | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. |
+| Caso "Não recebo o e-mail para criar uma nova senha" | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. |
 
 - **CA-1:** dado o frontend construído com `CONTATO_EMAIL=equipe@tsugira.exemplo`, quando um visitante sem
   login escolhe o link "Ajuda" no rodapé, então a rota muda para `/ajuda` sem pedir login e a página
-  mostra o título, a abertura e os três casos com os textos exatos da tabela, e o link
+  mostra o título, a abertura e os quatro casos com os textos exatos da tabela, e o link
   "equipe@tsugira.exemplo" com o destino `mailto:equipe@tsugira.exemplo`; a página não tem nenhum
   campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição à API. Logado
   em qualquer perfil, o conteúdo é o mesmo.
 - **CA-2:** dado o frontend construído sem `CONTATO_EMAIL` (ausente ou vazia), quando alguém abre
-  `/ajuda`, então a página mostra o título, a abertura e os três casos, e, no lugar do e-mail, "O
+  `/ajuda`, então a página mostra o título, a abertura e os quatro casos, e, no lugar do e-mail, "O
   e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde
   você conheceu o Tsugira.", sem nenhum link `mailto:` e sem mensagem de erro.
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
@@ -1443,7 +1468,7 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 221 dos requisitos funcionais, o documento tem 237 critérios de aceitação.
+16 ao todo; somados aos 222 dos requisitos funcionais, o documento tem 238 critérios de aceitação.
 
 ### RNF-01
 
@@ -1675,8 +1700,10 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   de ponteiro e a aparência do ícone muda. Conferência manual na Fase 6 (RNF-07).
 - **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
   mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;
-  "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; trocar de página
-  mantém os filtros; mudar um filtro volta à página 1; os filtros e a página ficam no endereço da
+  "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; depois de
+  "Próxima" ou "Anterior", o foco do teclado vai para o texto "Página N de M" e a página rola até o
+  topo da lista; dado o endereço com `pagina=9`, quando a busca abre com essas 2 páginas, então a
+  tela mostra a última página ("Página 2 de 2"); trocar de página mantém os filtros; mudar um filtro volta à página 1; os filtros e a página ficam no endereço da
   tela, de modo que voltar de um item aberto pelo botão voltar do navegador, recarregar ou abrir o
   endereço em outra aba traz os mesmos filtros e a mesma página (RF-15 / CA-10; na lista de
   organizações do `ADMIN`, o filtro de status já fica no endereço na fatia 2, e a página, na 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
@@ -1717,5 +1744,5 @@ da revisão de usabilidade do mesmo planejamento). Não há pergunta em aberto.
 | P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia). Quando o cidadão exclui a conta, as denúncias dele ficam anonimizadas: sem o vínculo com ele e sem o comentário, mantidos o motivo e a decisão (revisto pelo usuário em 2026-12-02; antes, eram apagadas) | RF-31, RF-27, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
-| P-19 | O que acontece com a denúncia pendente quando a organização remove a oportunidade ou exclui a conta? | Continua `PENDENTE` para o `ADMIN`, com a observação de quando isso aconteceu; como a oportunidade já saiu do ar, a única decisão é arquivar (antes, era arquivada sem `ADMIN`). A remoção pelo `ADMIN` (RF-18) continua marcando as pendentes como `RETIRADA` | RF-31, RF-14, RF-27 | Decidida pelo usuário em 2026-12-02 |
+| P-19 | O que acontece com a denúncia pendente quando a organização remove a oportunidade ou exclui a conta? | Continua `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar." (sem data); como a oportunidade já saiu do ar, a única decisão é arquivar (antes, era arquivada sem `ADMIN`). A remoção pelo `ADMIN` (RF-18) continua marcando as pendentes como `RETIRADA` | RF-31, RF-14, RF-27 | Decidida pelo usuário em 2026-12-02 |
 | P-20 | Como a pessoa fala com a equipe quando o site não resolve (conta desativada, e-mail errado, organização rejeitada)? | Página pública "Ajuda", com o e-mail da equipe vindo de `CONTATO_EMAIL`, colocado no frontend pelo Vite no build (sem endpoint), como link `mailto:`; sem formulário e sem envio de e-mail pelo sistema; o atendimento é fora do sistema | RF-32, RF-01, RF-03, RF-11 | Decidida pelo usuário em 2026-12-02 |
