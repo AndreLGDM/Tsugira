@@ -617,9 +617,11 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 
 São 32 endpoints próprios e a rota do contrato OpenAPI, que é a nona operação pública do RS-09:
 o par `GET /v3/api-docs`, caminho padrão do springdoc. Ela entra na mesma lista de pares (verbo,
-padrão), só com `GET` e com o caminho exato. A interface do Swagger não é instalada, e qualquer
-outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`, `/swagger-ui/**`) responde 401,
-como toda rota fora da lista
+padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
+padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
+`/swagger-ui/**`) responde 401, como toda rota fora da lista. Só com
+`springdoc.swagger-ui.enabled=true` (perfil `dev`) o `SecurityConfig` acrescenta à lista os pares
+`GET /swagger-ui.html`, `GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`
 ([ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 Parâmetros de consulta: `status` (UC-25) e `publicoPrioritario` (UC-10) são convertidos para a
@@ -926,7 +928,7 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho; o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `ponte_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco** | RS-06, RS-10 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |

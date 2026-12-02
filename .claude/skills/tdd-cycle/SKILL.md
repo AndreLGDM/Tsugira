@@ -16,7 +16,8 @@ description: Ciclo TDD do projeto (vermelho, verde, refatorar), comandos de test
 
 Ordem dentro de uma fatia: teste de service → service → teste de controller → controller → teste
 de repository (só se houver consulta própria) → teste de componente → componente → teste de
-página → página.
+página → página. Exceção: quando o controller depende de uma consulta JPQL própria, o teste de
+repository dessa consulta vem antes do teste de controller, porque este roda contra o `ponte_test`.
 
 ## Comandos (PowerShell: use `;`, não `&&`)
 
@@ -41,8 +42,8 @@ página → página.
 
 | Camada | Como | Casos obrigatórios |
 |---|---|---|
-| Service | JUnit 5 + Mockito (repositories mockados) | regra de negócio, dono do recurso, não encontrado, conflito |
-| Controller | MockMvc com a cadeia de segurança ativa | 200/201, **400** (validação), **401** (sem token), **403** (perfil errado e dono errado), 404, 409 |
+| Service | JUnit 5 + Mockito (repositories mockados), **sem banco** | **toda** regra de negócio tem teste aqui: dono do recurso, não encontrado, conflito, limites; o teste de controller não substitui este |
+| Controller | MockMvc com a cadeia de segurança ativa, exercitando a aplicação inteira até o schema `ponte_test` (decisão do usuário na Fase 4) | 200/201, **400** (validação), **401** (sem token), **403** (perfil errado e dono errado), 404, 409; fluxos de mais de uma requisição |
 | Repository | MySQL real: schema `ponte_test` do MySQL local, só para consultas próprias | filtros, paginação, restrições de unicidade |
 | Componente React | Testing Library, por comportamento (papel, rótulo, texto) | renderização, interação, acessibilidade do rótulo |
 | Página React | Testing Library com o cliente HTTP mockado | carregando, vazio, erro, sucesso, rota protegida |

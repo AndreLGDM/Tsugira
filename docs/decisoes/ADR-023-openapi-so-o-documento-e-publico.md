@@ -1,15 +1,15 @@
-# ADR-023 — Do springdoc, só `GET /v3/api-docs` é público; sem a interface do Swagger
+# ADR-023 — Contrato OpenAPI público; interface do Swagger só no perfil `dev`
 
-- **Situação:** Proposto (Fase 4, 2026-12-01); aguarda a aprovação do usuário.
-- **Contexto.** A lista fechada do RS-09 só tem "ler o contrato OpenAPI". A interface do Swagger
-  pede mais três rotas públicas (`/swagger-ui.html`, `/swagger-ui/**`,
-  `/v3/api-docs/swagger-config`): o cookie de sessão tem `Path=/api` e não chega a elas.
-- **Decisão.** A nona operação pública é o par `GET /v3/api-docs`, caminho padrão do springdoc,
-  em qualquer ambiente: o documento não tem dados (RR-12). A dependência é
-  `springdoc-openapi-starter-webmvc-api`, que não traz a interface. Qualquer outra rota do
-  springdoc responde 401, como toda rota fora da lista.
-- **Alternativas.** Interface ligada no desenvolvimento: exige ampliar o RS-09 e criar um perfil
-  de ambiente que o projeto não tem. Contrato só com login: o cookie não é enviado a `/v3`.
-- **Consequência.** O avaliador lê o JSON em `http://localhost:8080/v3/api-docs`; a lista legível
-  dos 32 endpoints está em `05-arquitetura.md`. O pedido da seção 7 de `03-seguranca.md`, de a
-  interface do Swagger enviar o token CSRF, deixa de se aplicar.
+- **Situação:** Aceito (Fase 4, 2026-12-01), com a interface ligada no perfil `dev` a pedido do usuário.
+- **Contexto.** O RS-09 só lista "ler o contrato OpenAPI". A interface do Swagger, útil para testar
+  a API, pede três rotas públicas: `/swagger-ui.html`, `/swagger-ui/**`, `/v3/api-docs/swagger-config`.
+- **Decisão.** `GET /v3/api-docs` é público em qualquer ambiente (RR-12). A dependência é
+  `springdoc-openapi-starter-webmvc-ui`, com `springdoc.swagger-ui.enabled=false` no padrão; só
+  `application-dev.properties` liga a interface e `springdoc.swagger-ui.csrf.enabled=true` (envia
+  o `X-XSRF-TOKEN`). Os três pares da interface entram na lista pública só quando a interface está
+  ligada; fora do perfil `dev`, respondem 401 como toda rota fora da lista.
+- **Alternativas.** Sem interface em nenhum ambiente: mais fechado, mas tira a ferramenta de teste
+  manual. Interface sempre ligada: três rotas públicas a mais na entrega. Contrato só com login: o
+  cookie de sessão tem `Path=/api` e não é enviado a `/v3`.
+- **Consequência.** No perfil `dev`, a interface fica em `/swagger-ui.html` e as chamadas dela a
+  `/api` levam o cookie de sessão e o token CSRF; testes provam o 401 sem o perfil e o acesso com ele.

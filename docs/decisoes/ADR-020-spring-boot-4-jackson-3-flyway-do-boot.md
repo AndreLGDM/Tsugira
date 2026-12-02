@@ -1,6 +1,6 @@
 # ADR-020 — Spring Boot 4.2, com o Jackson 3 e o Flyway que ele gerencia
 
-- **Situação:** Proposto (Fase 4, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 4, 2026-12-01).
 - **Contexto.** A stack pede o "Spring Boot estável atual". Em 2026-12-01 é o 4.2.0, que traz
   Spring Framework 7.1, Spring Security 7.2 e Hibernate 7.4 e troca o Jackson 2 pelo 3. O Flyway
   já tem a série 13, mais nova que a 12.11 que o Boot gerencia.

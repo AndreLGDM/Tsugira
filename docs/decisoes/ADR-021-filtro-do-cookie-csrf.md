@@ -1,6 +1,6 @@
 # ADR-021 — Um filtro garante o cookie `XSRF-TOKEN` desde a primeira resposta
 
-- **Situação:** Proposto (Fase 4, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 4, 2026-12-01).
 - **Contexto.** O RS-08 usa o arranjo de página única do Spring Security 7 (`csrf().spa()`). Nele
   o token é carregado sob demanda: um `GET` não grava o cookie se nada ler o token (conferido no
   código-fonte da 7.0.x). O diagrama da Fase 3 supunha o cookie já na primeira resposta.

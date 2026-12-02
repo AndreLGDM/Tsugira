@@ -46,8 +46,9 @@ Onde fica cada teste e o que ele exercita:
 
 Os testes de controller exercitam a aplicação inteira, e não o controller isolado, porque os
 critérios de aceitação e os testes que `03-seguranca.md` atribui a essa camada atravessam mais
-de uma requisição: cadastrar e depois entrar, rejeitar a organização e depois buscar. A regra de
-negócio isolada é do teste de service.
+de uma requisição: cadastrar e depois entrar, rejeitar a organização e depois buscar. Toda regra
+de negócio dos services continua com teste de unidade em JUnit 5 + Mockito, sem banco (decisão do
+usuário na Fase 4).
 
 ## Requisitos funcionais
 
@@ -300,7 +301,7 @@ requisito em [`03-seguranca.md`](03-seguranca.md).
 | RS-06 Usuário conferido no banco a cada requisição | UC-05 a UC-08, UC-13 a UC-32 | trecho comum; fluxo 401 de cada caso | todas as rotas protegidas | 1 | `SecurityConfigTest` |
 | RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-08 | UC-03, UC-04, UC-05, UC-08; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao` | 1; a exclusão, na 6 | `AuthControllerTest`, `SecurityConfigTest`, `UsuarioControllerTest`; `apiClient.test.js`; lint (`localStorage` e `sessionStorage` proibidos) |
 | RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | 1 | `SecurityConfigTest`, inclusive "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN" (ADR-021); `apiClient.test.js`. Revisão: nenhum `csrf` desabilitado |
-| RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12 e `GET /v3/api-docs` | 1 a 6 | o caso "RS-09: responde 401 sem sessão" de cada `<Classe>ControllerTest`; `SecurityConfigTest` (rota desconhecida; `GET /v3/api-docs` público; `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html` com 401). Revisão: cada liberação corresponde a um item da lista |
+| RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12 e `GET /v3/api-docs` | 1 a 6 | o caso "RS-09: responde 401 sem sessão" de cada `<Classe>ControllerTest`; `SecurityConfigTest` (rota desconhecida; `GET /v3/api-docs` público; `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html` com 401 no perfil padrão; no perfil `dev`, a interface pública e com CSRF). Revisão: cada liberação corresponde a um item da lista |
 | RS-10 Perfil conferido em cada operação | UC-08, UC-13 a UC-32 | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil, inclusive `POST /api/usuarios/eu/exclusao` (só `CIDADAO` e `ORGANIZACAO`) | 2 a 6 | o caso parametrizado "RS-10: responde 403 para perfil sem permissão" de cada `<Classe>ControllerTest`; o do `ADMIN` na exclusão fica em `UsuarioControllerTest` |
 | RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `OrganizacaoControllerTest`, `InscricaoControllerTest`, `OportunidadeRepositoryTest`, `InscricaoRepositoryTest`. Revisão: nos casos d e e, a rota não tem id |
 | RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}` | 1, 2, 4, 5, 6 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
@@ -372,7 +373,7 @@ controller, service ou repository mudou, e nenhum endpoint entrou ou saiu.
 |---|---|---|---|
 | Classe nova `CsrfCookieFilter`: o cookie `XSRF-TOKEN` é garantido na primeira resposta, mesmo em 401 | `classes.md`; diagramas 1 e 2 do trecho comum; UC-05; ADR-021 | RS-08 | `SecurityConfigTest` |
 | O ramo da senha acima de 72 bytes ficou separado e não chama `matches` | UC-03, UC-07, UC-08; `classes.md`; ADR-022 | RS-03, RS-04, RS-32 | `AuthServiceTest`, `AuthControllerTest`, `UsuarioServiceTest` |
-| A rota do contrato OpenAPI é `GET /v3/api-docs`; a interface do Swagger não existe | `classes.md`; trecho comum; ADR-023 | RS-09 | `SecurityConfigTest` |
+| A rota do contrato OpenAPI é `GET /v3/api-docs`; a interface do Swagger só existe no perfil `dev` | `classes.md`; trecho comum; ADR-023 | RS-09 | `SecurityConfigTest` |
 | Validação de parâmetro de consulta responde 400 com `campos` | tabela de exceções de `classes.md` | RS-16, RS-23 | `OportunidadeControllerTest` |
 | Agrupamentos de `usuario.email` e de `oportunidade.cidade` fixados | `er.md` | RS-16; RF-15 / CA-2, CA-3 | `UsuarioRepositoryTest`, `OportunidadeRepositoryTest` |
 | Nomes das variáveis de ambiente fixados (`DEMO_ATIVA` é nova) | UC-33, UC-34; `05-arquitetura.md` | RS-27, RS-29 | `AdminInicializadorTest`, `DemoInicializadorTest` |

@@ -1,6 +1,6 @@
 # ADR-022 — Senha com mais de 72 bytes é recusada antes de chegar ao BCrypt
 
-- **Situação:** Proposto (Fase 4, 2026-12-01); aguarda a aprovação do usuário.
+- **Situação:** Aceito (Fase 4, 2026-12-01).
 - **Contexto.** No `BCryptPasswordEncoder` do Spring Security 7, `encode` recusa senha com mais
   de 72 bytes, mas `matches` não: corta em 72 bytes e compara (conferido no código-fonte). Quem
   tem senha de exatamente 72 bytes entraria também com ela seguida de qualquer texto.

@@ -86,8 +86,8 @@ declarada uma vez no `SecurityConfig` e usada, a mesma, pelo `permitAll` e pelo
 mas `POST /api/oportunidades` exige a sessão de uma `ORGANIZACAO`; o mesmo vale para
 `/api/oportunidades/{id}`, `/api/usuarios`, `/api/organizacoes` e `/api/categorias`. A tabela de
 pares está na [seção Controllers de `classes.md`](../classes.md#controllers); o nono par é
-`GET /v3/api-docs`, o contrato OpenAPI
-([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
+`GET /v3/api-docs`, o contrato OpenAPI; só no perfil `dev` entram os três pares da interface do
+Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 | Resposta | Quando | Requisito |
 |---|---|---|

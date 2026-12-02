@@ -26,8 +26,9 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 - **Verificação.** Cada RS traz a camada do teste, o nome do teste e o critério. O nome entre
   aspas é o texto do `@DisplayName` (backend) ou do `it(...)` (frontend). Um mesmo teste pode
   comprovar um critério de aceitação e um RS: nesse caso leva os dois identificadores.
-- **Camadas.** *Service*: JUnit 5 + Mockito. *Controller*: MockMvc com a cadeia de segurança
-  ativa. *Repository*: MySQL real, schema `ponte_test`. *Inicialização*: teste que sobe o contexto
+- **Camadas.** *Service*: JUnit 5 + Mockito, sem banco: toda regra de negócio tem teste aqui.
+  *Controller*: MockMvc com a cadeia de segurança ativa, exercitando a aplicação inteira até o
+  schema `ponte_test` (decisão do usuário na Fase 4). *Repository*: MySQL real, schema `ponte_test`. *Inicialização*: teste que sobe o contexto
   do Spring. *Componente*, *Página* e *Cliente HTTP*: Vitest + React Testing Library. *Lint*:
   `npm run lint`. *CI*: job `seguranca` de `.github/workflows/ci.yml`. *Revisão*: conferência do
   `security-reviewer` no `/gate`, usada só onde não cabe teste.
@@ -498,8 +499,10 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 
 **Tudo exige login, salvo a lista de operações públicas.** A lista é fechada: cadastro de cidadão,
 cadastro de organização, entrar, sair, listar categorias, buscar oportunidades, ver o detalhe de
-uma oportunidade, ver os indicadores e ler o contrato OpenAPI (`GET /v3/api-docs`; a interface
-do Swagger fica desligada, [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Qualquer outra rota, inclusive uma
+uma oportunidade, ver os indicadores e ler o contrato OpenAPI (`GET /v3/api-docs`). **Quando a
+interface do Swagger está ligada, o que só o perfil `dev` faz**, entram também os três pares dela: `GET /swagger-ui.html`,
+`GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`; no perfil padrão a interface fica desligada
+e essas rotas respondem 401 ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Qualquer outra rota, inclusive uma
 que não exista, responde 401 a quem não tem sessão, no formato de erro do RS-23. Operação pública
 nova exige alterar este requisito antes.
 
@@ -510,7 +513,11 @@ nova exige alterar este requisito antes.
   - Controller — "RS-09: responde 401 sem sessão", um caso para cada operação protegida.
   - Controller — "RS-09: rota desconhecida sob /api responde 401 sem sessão".
   - Controller — "RS-09: GET /v3/api-docs é público e as demais rotas do springdoc respondem 401",
-    com `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html`.
+    com `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html`, no perfil
+    padrão.
+  - Controller — "RS-09: no perfil dev, a interface do Swagger é pública e envia o token CSRF":
+    `/swagger-ui/index.html` e `/v3/api-docs/swagger-config` respondem 200, a configuração tem o
+    CSRF ligado, e `/v3/api-docs.yaml` continua 401.
   - Revisão — cada liberação de acesso na configuração de segurança corresponde a um item da
     lista.
 
@@ -1373,8 +1380,8 @@ exige, no mínimo:
   opção: o cookie de sessão não seria enviado e o token CSRF não seria lido.
 - Validar na primeira fatia que o login funciona em `http://localhost` no Chrome e no Firefox, com
   o cookie `Secure` (RS-07). Outros navegadores não foram conferidos.
-- ~~A interface do Swagger precisa enviar o token CSRF~~: não se aplica, a interface fica
-  desligada (ADR-023).
+- A interface do Swagger, ligada só no perfil `dev`, envia o token CSRF
+  (`springdoc.swagger-ui.csrf.enabled=true`, ADR-023).
 - Os dados de demonstração não podem ser SQL puro com hash fixo: o hash é calculado ao carregar,
   com a senha do ambiente (RS-29).
 

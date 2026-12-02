@@ -1,6 +1,6 @@
 # ADR-024 — E-mail com agrupamento binário e só minúsculas
 
-- **Situação:** Proposto; aguarda a aprovação do usuário (Fase 4, 2026-12-01).
+- **Situação:** Aceito (Fase 4, 2026-12-01).
 - **Contexto.** O RS-16 pede que variação com acento não encontre conta. A primeira versão da Fase 4
   usava `utf8mb4_0900_as_ci`, que diferencia acentos, mas ignora largura e formas de compatibilidade
   do Unicode: um login com `ｍaria@exemplo.com` acharia `maria@exemplo.com`. Como o limite do RS-04 é

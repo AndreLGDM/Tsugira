@@ -203,7 +203,7 @@ do que o Boot gerencia.
 | `spring-boot-starter-security` | cadeia de segurança, BCrypt, CSRF, CORS |
 | `spring-boot-starter-oauth2-resource-server` | emissão e validação do JWT pelo próprio Spring Security ([ADR-008](decisoes/ADR-008-autenticacao-jwt.md)); **não há biblioteca JWT de terceiros** |
 | `mysql-connector-j` (escopo de execução) | driver do MySQL |
-| `springdoc-openapi-starter-webmvc-api` | contrato OpenAPI, sem a interface do Swagger ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
+| `springdoc-openapi-starter-webmvc-ui` | contrato OpenAPI e a interface do Swagger, desligada fora do perfil `dev` ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
 | `spring-boot-starter-test`, `-webmvc-test`, `-security-test` e `-data-jpa-test` (escopo de teste) | JUnit, Mockito, MockMvc, apoio de teste do Spring Security e do JPA |
 
 **Frontend**
@@ -273,7 +273,7 @@ Propriedades do `application.properties` que um requisito fixa:
 | `spring.data.web.pageable.default-page-size` | `20` | RS-26 |
 | `spring.data.web.pageable.max-page-size` | `50` | RS-26 |
 | Jackson | nenhuma propriedade: valem os padrões do Jackson 3 (campo desconhecido é ignorado) | RS-12, ADR-015, ADR-020 |
-| springdoc | nenhuma propriedade: vale o caminho padrão, `/v3/api-docs` | RS-09, ADR-023 |
+| `springdoc.swagger-ui.enabled` | `false` no `application.properties`; `true` só no `application-dev.properties`, junto com `springdoc.swagger-ui.csrf.enabled=true`. `springdoc.swagger-ui.query-config-enabled` nunca é ligado (carregaria configuração vinda da URL, vetor de XSS conhecido). O contrato fica no caminho padrão, `/v3/api-docs` | RS-08, RS-09, ADR-023 |
 | registro de SQL com parâmetros | não é ligado | RS-33 |
 
 ## Banco de dados
@@ -294,12 +294,13 @@ fase fechou as duas pendências que ele trazia.
 
 ## Contrato OpenAPI
 
-O springdoc gera o contrato a partir dos controllers. Só o documento é público:
-`GET /v3/api-docs`, em JSON, é a nona operação da lista fechada do RS-09, em qualquer ambiente.
-A interface do Swagger não é instalada, porque exigiria três rotas públicas a mais, fora da
-lista; qualquer outra rota do springdoc responde 401
-([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Com o backend no ar, o contrato
-está em `http://localhost:8080/v3/api-docs`.
+O springdoc gera o contrato a partir dos controllers. `GET /v3/api-docs`, em JSON, é a nona
+operação da lista fechada do RS-09, em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
+A interface do Swagger fica desligada no perfil padrão. No perfil `dev`
+(`cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"`) ela liga em
+`http://localhost:8080/swagger-ui.html` e envia o token CSRF; só então os pares
+`GET /swagger-ui.html`, `GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config` entram na lista
+pública ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 ## Endpoints
 
@@ -515,7 +516,7 @@ este documento é corrigido antes de seguir.
 | O controller recebe o id da sessão com `@AuthenticationPrincipal Long` | primeiro teste de controller protegido (`GET /api/usuarios/eu`) | item 3 dos mecanismos confirmados |
 | O login funciona em `http://localhost` no Chrome e no Firefox, com o cookie `Secure` | teste manual pela tela de login | RS-07 |
 | O `.env` é lido por `spring.config.import` | o backend sobe com `mvn spring-boot:run` só com o `.env` preenchido | seção Configuração |
-| `springdoc-openapi-starter-webmvc-api` 3.2.1 existe no Maven Central e o contrato não mostra `usuarioId` como parâmetro | `GET /v3/api-docs` com o backend no ar | ADR-023 |
+| O contrato não mostra `usuarioId` como parâmetro; no perfil `dev`, a interface carrega sem rota pública além das três do ADR-023 (conferir se os arquivos estáticos vêm de `/swagger-ui/**` ou de `/webjars/**`) | `GET /v3/api-docs`; abrir `/swagger-ui.html` no perfil `dev` | ADR-023 |
 | O OSV-Scanner alcança as dependências transitivas do Maven | job `seguranca` do CI no PR da fatia | RS-28, ADR-011 |
 | Os jobs de backend e de frontend do CI rodam de verdade | CI do PR da fatia, agora com `backend/pom.xml` e `frontend/package-lock.json` | RNF-07 |
 
@@ -526,7 +527,7 @@ este documento é corrigido antes de seguir.
 | Spring Boot 4.2, Jackson 3 com os padrões dele e o Flyway que o Boot gerencia | [ADR-020](decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md) |
 | `CsrfCookieFilter`: o cookie `XSRF-TOKEN` é garantido em toda resposta | [ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | Senha com mais de 72 bytes nunca chega ao BCrypt | [ADR-022](decisoes/ADR-022-senha-acima-de-72-bytes.md) |
-| Do springdoc, só `GET /v3/api-docs` é público; sem a interface do Swagger | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) |
+| `GET /v3/api-docs` público; interface do Swagger só no perfil `dev` | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) |
 | Agrupamento `utf8mb4_bin` no e-mail e o padrão na cidade | [`er.md`](04-uml/er.md#agrupamentos-collation) |
 | Variáveis `JWT_SECRET`, `FRONTEND_ORIGEM` e `DEMO_ATIVA`; nenhuma `ADMIN_DATA_NASCIMENTO` | seção [Configuração](#configuração) |
 | Pacotes por camada sob `br.com.ponte`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |

@@ -30,13 +30,14 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 ## Entregue na Fase 4
 
 - [`05-arquitetura.md`](05-arquitetura.md): camadas, versões fixadas (Spring Boot 4.2.0 com
-  Jackson 3, springdoc `-webmvc-api` 3.2.1, React 19.3.1, Vite 8.4.0 etc.), variáveis de ambiente,
+  Jackson 3, springdoc `-webmvc-ui` 3.2.1, React 19.3.1, Vite 8.4.0 etc.), variáveis de ambiente,
   os 32 endpoints, rotas do frontend e o backlog das 6 fatias.
 - [`06-rastreabilidade.md`](06-rastreabilidade.md) completa: coluna de testes e fatia em cada linha.
 - Os 14 mecanismos do Spring conferidos no Context7 e no código-fonte (fim de `classes.md`).
   Três ajustes no contrato: `CsrfCookieFilter` (ADR-021), recusa da senha acima de 72 bytes antes
-  do BCrypt (ADR-022) e só `GET /v3/api-docs` público, com a interface do Swagger desligada (ADR-023).
-- ADR-020 a ADR-024 **propostos**, aguardando a aprovação do usuário.
+  do BCrypt (ADR-022) e `GET /v3/api-docs` público, com a interface do Swagger só no perfil `dev`
+  (ADR-023).
+- ADR-020 a ADR-024 **aceitos** pelo usuário, com o RR-15.
 - `er.md`: e-mail com `utf8mb4_bin` e `chk_usuario_email_minusculo` (o `as_ci` deixava variantes
   Unicode contornarem o RS-04); cidade fica no padrão `utf8mb4_0900_ai_ci`.
 - Migrações `V1__criar_tabelas.sql` e `V2__inserir_categorias_iniciais.sql` em
@@ -49,18 +50,16 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 
 ## Perguntas em aberto para o usuário
 
-1. Aprovar ADR-020 a ADR-024 (o RR-15 é o resíduo do ADR-021).
-2. Interface do Swagger desligada: aceitar? Ligar exige ampliar o RS-09 com três rotas.
-3. Backlog: UC-06, UC-07 e UC-08 na fatia 6 e UC-02 na fatia 2?
-4. Testes de controller exercitam a aplicação inteira pelo MockMvc até o `ponte_test` (decisão do
-   `uml-architect` na matriz). Se aceito, ajustar "Camadas" em `03-seguranca.md` e a ordem da
-   skill `tdd-cycle` para as consultas JPQL.
-5. Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
+- Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
 
 ## Decisões do usuário
 
 - Fases 0 a 3: registradas em `01-visao.md`, `02-requisitos.md` (P-1 a P-8) e na seção 8 de
   `03-seguranca.md` (PA-1 a PA-5 e Q-1 a Q-9); ADR-001 a ADR-019 aceitos.
+- **Fase 4:** ADR-020 a ADR-024 e RR-15 aceitos; interface do Swagger só no perfil `dev` (RS-09,
+  ADR-023); backlog das 6 fatias aceito como está em `05-arquitetura.md`; testes de controller
+  contra o `ponte_test`, com toda regra de negócio dos services em teste de unidade com Mockito,
+  sem banco (skill `tdd-cycle`).
 - **`.env`:** o usuário cria e edita; o assistente e os agents nunca o leem nem o editam.
 - **Git:** nunca `reset --hard`, `checkout --` nem `clean` com alterações não commitadas sem
   perguntar; reposicionar branch com `git stash` antes.
@@ -75,7 +74,7 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 
 ## Próximo passo exato
 
-1. O usuário responde as perguntas acima e faz o merge do PR #14.
+1. O usuário faz o merge do PR #14 (respostas da Fase 4 já aplicadas; CI verde).
 2. `/clear`, `/retomar` e então `/feature 1` (autenticação e cadastro).
 
 ## Bloqueios
