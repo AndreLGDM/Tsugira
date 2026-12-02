@@ -1,15 +1,15 @@
 # ADR-032 — Medidor de força da senha com zxcvbn-ts, só nas telas que definem senha
 
-- **Situação:** Aceito (PR de senhas, 2026-12-02); medidor, biblioteca e escopo decididos pelo usuário (PS-6).
-- **Contexto.** A regra do RS-02 aceita senhas fáceis de adivinhar, como `Senha123!`. Um medidor
-  mostra isso enquanto a pessoa digita, mas medir de verdade pede padrões de teclado e dicionários
-  de palavras, nomes e senhas comuns em português: a plataforma não os traz, e não cabem em poucas linhas.
-- **Decisão.** Só no frontend, `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common` e
-  `@zxcvbn-ts/language-pt-br`, por `import()` dinâmico só onde a senha é definida (os dois cadastros,
-  troca e redefinição): o Vite os põe em arquivos à parte, do próprio site, que login e início não
-  baixam. O cálculo roda no navegador e nada é enviado; o medidor só informa, quem recusa é o RS-02.
-- **Alternativas.** Medidor próprio por tamanho e tipos de caractere: não reconhece palavra comum
-  nem sequência de teclado. `zxcvbn` original: parado desde 2017 e sem português. Serviço externo:
-  a senha sairia do navegador.
-- **Consequência.** Três dependências a vigiar (Dependabot e `npm audit`, RS-28). Os dicionários são
-  grandes: até chegarem, o medidor fica vazio, e o formulário funciona sem ele (RS-46).
+- **Situação:** Aceito (PR de senhas, 2026-12-02), por decisão do usuário (PS-6); dicionários, dados pessoais e escala revistos por ele no teste do PR, no mesmo dia (PS-14).
+- **Contexto.** A regra do RS-02 aceita senhas fáceis, como `Senha123!`. Medir pede padrões de
+  teclado e dicionários de palavras, nomes e senhas comuns, que a plataforma não traz. A senha não
+  tem acento: "fácil" vira "facil", que o dicionário pt-br não reconhece (`Facil123@` tinha nota 3).
+- **Decisão.** Só no frontend, `@zxcvbn-ts/core` e os pacotes `language-common`, `language-en` e
+  `language-pt-br` do mesmo escopo, mais as palavras do pt-br sem acento, derivadas no navegador do
+  próprio dicionário ao carregá-lo; nome e e-mail do formulário entram como dados pessoais, que a
+  nota penaliza. Nota 0 a 2: fraca; 3: média; 4: forte. Por `import()` dinâmico, só onde a senha é
+  definida (cadastros, troca, redefinição). Nada é enviado; quem recusa senha é o RS-02.
+- **Alternativas.** Medidor próprio: não reconhece palavra comum. `zxcvbn` original: parado desde
+  2017. Lista sem acento versionada: refazer a cada versão. Serviço externo: a senha sairia.
+- **Consequência.** Quatro pacotes a vigiar (RS-28). Dicionários grandes, que login e início não
+  baixam: até chegarem, o medidor fica vazio, e o formulário funciona sem ele (RS-46).
