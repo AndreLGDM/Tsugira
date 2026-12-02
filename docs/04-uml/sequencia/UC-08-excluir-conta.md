@@ -52,26 +52,34 @@ sequenceDiagram
                 C->>S: excluirConta(request, usuarioId)
                 S->>RU: findById(usuarioId)
                 RU->>DB: SELECT usuario WHERE id = ?
-                alt e-mail bloqueado por excesso de tentativas (RS-04)
-                    S->>T: estaBloqueado(usuario.email)
+                alt e-mail bloqueado, ou 5 entre falhas e tentativas em andamento (RS-04)
+                    S->>T: tentar(usuario.email, conferencia)
+                    T-->>S: MuitasTentativasException, sem executar a conferência
                     S-->>C: MuitasTentativasException
                     C-->>A: 429
                 else senha atual com mais de 72 bytes em UTF-8 (RS-32, ADR-022)
-                    S->>T: estaBloqueado(usuario.email)
-                    S->>T: registrarFalha(usuario.email)
-                    S-->>C: CampoInvalidoException("senhaAtual"), sem chamar o PasswordEncoder
+                    S->>T: tentar(usuario.email, conferencia)
+                    T->>S: conferencia.getAsBoolean(), com a tentativa reservada
+                    S-->>T: falso, sem chamar o PasswordEncoder
+                    T-->>S: falso, e a reserva virou falha
+                    S-->>C: CampoInvalidoException("senhaAtual")
                     C-->>A: 400 com campos
                 else senha atual errada (RS-32)
-                    S->>T: estaBloqueado(usuario.email)
+                    S->>T: tentar(usuario.email, conferencia)
+                    T->>S: conferencia.getAsBoolean(), com a tentativa reservada
                     S->>PE: matches(senhaAtual, usuario.senha)
                     PE-->>S: falso
-                    S->>T: registrarFalha(usuario.email)
+                    S-->>T: falso
+                    T-->>S: falso, e a reserva virou falha
                     S-->>C: CampoInvalidoException("senhaAtual")
                     C-->>A: 400 com campos
                 else sucesso, perfil CIDADAO
-                    S->>T: estaBloqueado(usuario.email)
+                    S->>T: tentar(usuario.email, conferencia)
+                    T->>S: conferencia.getAsBoolean(), com a tentativa reservada
                     S->>PE: matches(senhaAtual, usuario.senha)
                     PE-->>S: verdadeiro
+                    S-->>T: verdadeiro
+                    T-->>S: verdadeiro, e a reserva foi liberada
                     S->>RI: deleteByUsuarioId(usuarioId)
                     RI->>DB: DELETE inscricao WHERE usuario_id = ?
                     S->>RU: delete(usuario)
@@ -82,9 +90,12 @@ sequenceDiagram
                     A-->>P: conta excluída
                     P-->>U: página inicial, sem o menu, com "Sua conta foi excluída."
                 else sucesso, perfil ORGANIZACAO
-                    S->>T: estaBloqueado(usuario.email)
+                    S->>T: tentar(usuario.email, conferencia)
+                    T->>S: conferencia.getAsBoolean(), com a tentativa reservada
                     S->>PE: matches(senhaAtual, usuario.senha)
                     PE-->>S: verdadeiro
+                    S-->>T: verdadeiro
+                    T-->>S: verdadeiro, e a reserva foi liberada
                     S->>RO: findByUsuarioId(usuarioId)
                     RO->>DB: SELECT organizacao WHERE usuario_id = ?
                     S->>ROP: marcarRemovidasPorOrganizacaoId(organizacaoId)
@@ -112,7 +123,13 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |
 | 403 | sem o token CSRF | RS-08 |
-| 429 | cinco senhas atuais erradas em 15 minutos bloquearam o e-mail | RS-04 |
+| 429 | cinco senhas atuais erradas em 15 minutos bloquearam o e-mail, ou ele já soma 5 entre falhas e tentativas em andamento | RS-04 |
+
+A senha atual só é conferida dentro de `TentativaLoginService.tentar`, o mesmo método do login
+(UC-03) e da troca de senha (UC-07): ele reserva a tentativa antes da conferência e desfaz a
+reserva em todo caminho
+([ADR-027](../../decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md)). No diagrama,
+`conferencia` é a função que o `UsuarioService` entrega a `tentar`.
 
 A senha atual é conferida por `PasswordEncoder.matches` contra o hash gravado; com mais de 72
 bytes, é dada como incorreta sem chamar o codificador (RS-32), porque o `matches` do BCrypt a

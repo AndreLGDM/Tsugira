@@ -296,7 +296,7 @@ requisito em [`03-seguranca.md`](03-seguranca.md).
 | RS-01 Senha só como hash BCrypt | UC-01, UC-02, UC-07, UC-33, UC-34 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu/senha` | 1; a troca de senha, na 6 | `UsuarioServiceTest`; `AdminInicializadorTest` |
 | RS-02 Política de senha | UC-01, UC-02, UC-07, UC-33, UC-34 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu/senha` | 1, 2, 6 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `AdminInicializadorTest`, `DemoInicializadorTest`; `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`, `MeusDadosPage.test.jsx` |
 | RS-03 Erro de login genérico | UC-03, UC-32 | UC-03, UC-32 | `POST /api/auth/login` | 1 | `AuthControllerTest`, `AuthServiceTest`. O caso da senha acima de 72 bytes usa uma conta com senha de 72 bytes e tenta essa senha com um caractere a mais (ADR-022). Revisão: o login usa o provedor padrão |
-| RS-04 Limite de tentativas de senha | UC-03, UC-07, UC-08 | UC-03, UC-07, UC-08; diagrama 5 de `atividades.md` | `POST /api/auth/login`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 1; senha atual, na 6 | `TentativaLoginServiceTest`, `AuthServiceTest`, `AuthControllerTest`, `UsuarioControllerTest`; `LoginPage.test.jsx` |
+| RS-04 Limite de tentativas de senha | UC-03, UC-07, UC-08 | UC-03, UC-07, UC-08; diagrama 5 de `atividades.md` | `POST /api/auth/login`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 1; senha atual, na 6 | `TentativaLoginServiceTest`, inclusive os quatro planejados na revisão da fatia 1: "RS-04: requisições em paralelo não passam de 5 conferências de senha", "RS-04: exceção inesperada na conferência libera a reserva e não conta falha", "RS-04: conferência certa libera a reserva e não zera a contagem" (ADR-027) e "RS-04: no teto, um bloqueio ativo não é expulso por e-mails novos" (ADR-010); `AuthServiceTest`, `AuthControllerTest`, `UsuarioControllerTest`; `LoginPage.test.jsx` |
 | RS-05 Token curto, assinado e sem dados pessoais | UC-03 | UC-03; trecho comum | `POST /api/auth/login`; validação em todas as rotas protegidas | 1 | `TokenServiceTest`, `SecurityConfigTest` |
 | RS-06 Usuário conferido no banco a cada requisição | UC-05 a UC-08, UC-13 a UC-32 | trecho comum; fluxo 401 de cada caso | todas as rotas protegidas | 1 | `SecurityConfigTest` |
 | RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-08 | UC-03, UC-04, UC-05, UC-08; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao` | 1; a exclusão, na 6 | `AuthControllerTest`, `SecurityConfigTest`, `UsuarioControllerTest`; `apiClient.test.js`; lint (`localStorage` e `sessionStorage` proibidos) |
@@ -380,13 +380,23 @@ controller, service ou repository mudou, e nenhum endpoint entrou ou saiu.
 
 ## O que a fatia 1 mudou nos diagramas
 
-A implementação da fatia 1 achou uma brecha no item 1 dos mecanismos confirmados. Nenhum método
-público de controller, service ou repository mudou, e nenhum endpoint entrou ou saiu. A mudança
-aguarda o aceite do usuário (ADR-026, proposto).
+A implementação da fatia 1 achou uma brecha no item 1 dos mecanismos confirmados, e a revisão de
+segurança da fatia achou duas no limite de tentativas (RS-04). Nenhum endpoint entrou ou saiu, e
+nenhum método de controller ou de repository mudou. Mudou um service: em `TentativaLoginService`,
+`estaBloqueado(String email) boolean` e `registrarFalha(String email) void` saíram, e entrou
+`tentar(String email, BooleanSupplier conferencia) boolean`. O ADR-026 e o ADR-027 estão
+propostos e aguardam o aceite do usuário.
 
 | Mudança | Onde | Requisito | Teste que a protege |
 |---|---|---|---|
 | A sessão é lida por um `BearerTokenAuthenticationFilter` registrado à mão no `SecurityConfig`, sem o configurer `oauth2ResourceServer()`, que dispensaria da proteção CSRF toda requisição com o cookie de sessão | itens 1 e 2 dos mecanismos e linha do `SecurityConfig` em `classes.md`; diagrama 1 do trecho comum; [ADR-026](decisoes/ADR-026-filtro-jwt-registrado-a-mao.md) | RS-08 | `SecurityConfigTest`: "RS-08: PUT sem token CSRF responde 403 e nada muda", enviado com o cookie de sessão |
+| A tentativa de senha é reservada antes da conferência, na mesma operação sincronizada que confere o bloqueio: falhas mais tentativas em andamento não passam de 5, e a reserva é desfeita em todo caminho | `TentativaLoginService` e `AuthService.login` em `classes.md`; UC-03, UC-07, UC-08; diagrama 5 de `atividades.md`; [ADR-027](decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md) | RS-04 | `TentativaLoginServiceTest`: "RS-04: requisições em paralelo não passam de 5 conferências de senha", "RS-04: exceção inesperada na conferência libera a reserva e não conta falha" e "RS-04: conferência certa libera a reserva e não zera a contagem" |
+| No teto de 10 000 e-mails sai a entrada mais antiga não bloqueada; um bloqueio ativo só sai se todas estiverem bloqueadas | `TentativaLoginService.tentar` em `classes.md`; diagrama 5 de `atividades.md`; [ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md) | RS-04 | `TentativaLoginServiceTest`: "RS-04: no teto, um bloqueio ativo não é expulso por e-mails novos" |
+
+O teste das requisições em paralelo fica em `TentativaLoginServiceTest`, e não em
+`AuthServiceTest`: a reserva é do `TentativaLoginService`, e o `AuthServiceTest` o simula com
+Mockito, o que não prova nada sobre concorrência. Os testes que já existem nas duas classes
+passam a usar `tentar` no lugar de `estaBloqueado` e `registrarFalha`.
 
 O `test-writer` escreveu na fatia 1 quatro testes além dos planejados. Estão nas linhas do RS-11,
 do RS-12, do RS-27 e do RS-33, marcados com "fatia 1, além do planejado".
@@ -429,3 +439,15 @@ Fatia 1, em 2026-12-01:
   citados, nos arquivos de `backend/src/test`.
 - O bloco Mermaid alterado foi conferido só pela leitura da sintaxe; a renderização é conferida
   no GitHub, no PR da fatia.
+
+Fatia 1, revisão de segurança, em 2026-12-01:
+
+- `TentativaLoginService.tentar` e `registrarSucesso` têm a mesma grafia e a mesma assinatura em
+  `classes.md`, no UC-03, no UC-07 e no UC-08. Nenhum diagrama cita mais `estaBloqueado` nem
+  `registrarFalha`; a nota da Fase 4, acima, fala do contrato daquela data.
+- O RS-04 continua com os mesmos casos de uso e endpoints; a linha dele ganhou os quatro testes
+  planejados. As respostas para uma requisição por vez não mudaram em nenhum dos três casos.
+- Os blocos Mermaid alterados (UC-03, UC-07, UC-08, o diagrama 5 de `atividades.md` e o diagrama
+  dos services de autenticação em `classes.md`) foram conferidos só pela leitura da sintaxe.
+- Falta a `03-seguranca.md` acompanhar: a tabela de decisões, o texto e a "Verificação" do RS-04 e
+  o RR-7 ainda descrevem o teto antigo. O arquivo é do `security-architect`.

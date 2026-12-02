@@ -732,8 +732,13 @@ compara senha de outro jeito.
 
 Os services de autenticação cuidam do login, do token e do limite de tentativas. O contador do
 [RS-04](../03-seguranca.md#rs-04) fica na memória de `TentativaLoginService`
-([ADR-010](../decisoes/ADR-010-limite-de-tentativas-de-login.md)); os três métodos dele
-normalizam o e-mail recebido e são sincronizados.
+([ADR-010](../decisoes/ADR-010-limite-de-tentativas-de-login.md)); os dois métodos dele
+normalizam o e-mail recebido. Toda conferência de senha passa por `tentar`, que reserva a
+tentativa **antes** de a senha ser conferida: requisições em paralelo para o mesmo e-mail nunca
+somam mais de 5 entre falhas e tentativas em andamento
+([ADR-027](../decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md)). `registrarSucesso`
+é sincronizado. Em `tentar`, só a reserva e a conclusão são sincronizadas: a conferência roda
+**fora** da trava, para um login não esperar o BCrypt de outro.
 
 ```mermaid
 classDiagram
@@ -749,8 +754,7 @@ classDiagram
         -Duration JANELA
         -Duration BLOQUEIO
         -int TETO_DE_EMAILS
-        +estaBloqueado(String email) boolean
-        +registrarFalha(String email) void
+        +tentar(String email, BooleanSupplier conferencia) boolean
         +registrarSucesso(String email) void
     }
     class UsuarioDetailsService {
@@ -762,16 +766,16 @@ classDiagram
     AuthenticationManager ..> PasswordEncoder : matches
     AuthService ..> UsuarioDetailsService : pelo AuthenticationManager
     UsuarioDetailsService --> UsuarioRepository
+    TentativaLoginService ..> MuitasTentativasException
 ```
 
 | Método | Regra |
 |---|---|
-| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; e-mail bloqueado recebe 429 sem conferir a senha; senha com mais de 72 bytes em UTF-8 conta como falha e recebe 401 **sem chamar o `AuthenticationManager`** (ADR-022); a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03); falha registra no contador e responde 401; sucesso zera o contador. Nas duas recusas que o próprio service faz, a exceção é `BadCredentialsException`, subclasse de `AuthenticationException` |
+| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; a senha só é conferida dentro de `TentativaLoginService.tentar(email, conferencia)`, que responde 429 sem executar a conferência quando o e-mail está bloqueado ou já soma 5 entre falhas e tentativas em andamento; na conferência, senha com mais de 72 bytes em UTF-8 é dada como errada **sem chamar o `AuthenticationManager`** (ADR-022); fora esse caso, a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03), e uma `AuthenticationException` dele é a conferência que devolve falso; `tentar` devolveu falso: a falha já está contada e o service responde 401; devolveu verdadeiro: o service chama `registrarSucesso`, que zera o contador. Toda recusa de credencial sai do service como `BadCredentialsException`, subclasse de `AuthenticationException` |
 | `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `ponte_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07) |
 | `TokenService.cookieDeEncerramento` | o mesmo cookie, vazio e com `Max-Age=0`; usado em sair, na exclusão da conta e no 401 de sessão inválida |
-| `TentativaLoginService.estaBloqueado` | verdadeiro enquanto durar o bloqueio de 15 minutos |
-| `TentativaLoginService.registrarFalha` | abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos; janela vencida recomeça a contagem; descarta entradas vencidas e, com 10 000 e-mails, a mais antiga |
-| `TentativaLoginService.registrarSucesso` | apaga a entrada do e-mail |
+| `TentativaLoginService.tentar` | **reserva:** em uma única operação sincronizada, lança `MuitasTentativasException` (429) se o e-mail está bloqueado ou se as falhas da janela aberta mais as tentativas em andamento já somam 5; senão, reserva a tentativa. **Conferência:** executa `conferencia` fora da trava. **Conclusão**, de novo sincronizada: `conferencia` devolveu falso, a reserva vira falha (abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos, contados dessa falha; janela vencida recomeça a contagem); devolveu verdadeiro, a reserva é liberada sem zerar a contagem; lançou exceção, a reserva é liberada em `finally`, sem contar falha, e a exceção segue para quem chamou. Devolve o resultado de `conferencia`. A reserva não abre janela nem ocupa lugar no teto. **Teto:** ao abrir uma janela nova com 10 000 e-mails guardados, descarta as entradas vencidas e, se ainda faltar lugar, a mais antiga **não bloqueada**; um bloqueio ativo só sai, o mais antigo, se todas as entradas estiverem bloqueadas |
+| `TentativaLoginService.registrarSucesso` | apaga as falhas e o bloqueio do e-mail; só o login chama (acertar a senha atual no UC-07 e no UC-08 não zera). Tentativas em andamento do mesmo e-mail continuam contadas até concluírem |
 | `UsuarioDetailsService.loadUserByUsername` | busca por e-mail e devolve o hash e a situação: conta inativa é recusada pelo provedor com a mesma resposta (RS-03) |
 
 ## Repositories
