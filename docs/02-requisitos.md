@@ -145,10 +145,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 147 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 149 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 50 |
-| Desejável | RF-26, RF-31 | 2 | 11 |
-| **Total** | | **31** | **208** |
+| Desejável | RF-26, RF-31 | 2 | 12 |
+| **Total** | | **31** | **211** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -504,6 +504,11 @@ nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-segura
   "Administração" > "Organizações", então a API responde 200 com a lista vazia e a tela mostra
   "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você
   analisar." (lista vazia de RNF-10 / CA-8; decisão do usuário em 2026-12-02).
+- **CA-11 (fatia 2):** dadas duas organizações `PENDENTE` e nenhuma `REJEITADA`, quando o `ADMIN`
+  escolhe o filtro de status "Rejeitada" (RNF-10 / CA-6), então a API responde 200 com a lista vazia
+  e a tela mostra "Nenhuma organização com esse status. Escolha outro status para ver as demais."
+  (lista vazia de RNF-10 / CA-8), não a mensagem de CA-10; ao escolher "Pendente", a tela mostra as
+  duas organizações (decisão do usuário em 2026-12-02).
 
 ### Categorias
 
@@ -1319,7 +1324,7 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 210 dos requisitos funcionais, o documento tem 226 critérios de aceitação.
+16 ao todo; somados aos 211 dos requisitos funcionais, o documento tem 227 critérios de aceitação.
 
 ### RNF-01
 
@@ -1519,7 +1524,7 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
   busca e "Esqueci minha senha" não têm "Cancelar".
 - **CA-8 (PR 4; cada lista na sua fatia):** dada uma tela de lista, quando a API ainda não
   respondeu, então a tela mostra "Carregando...", anunciado por leitor de tela; com a lista vazia,
-  mostra a mensagem do requisito (por exemplo, RF-12 / CA-2 e RF-08 / CA-10); com erro de rede ou resposta 5xx,
+  mostra a mensagem do requisito (por exemplo, RF-12 / CA-2 e RF-08 / CA-10 e CA-11); com erro de rede ou resposta 5xx,
   mostra "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de
   novo", que refaz a requisição e, com sucesso, mostra a lista.
 - **CA-9 (PR 4):** dado cada campo de formulário, quando é exibido, então tem os atributos da
