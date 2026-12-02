@@ -352,8 +352,13 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra.")
 - **CA-20 (PR de senhas, revisto após o teste do usuário em 2026-12-02):** dado o medidor de CA-18
   com força "fraca" ou "média", quando a biblioteca devolve um aviso, então abaixo do medidor
-  aparece o texto da tabela abaixo para a chave desse aviso; sem aviso, o texto da primeira
-  sugestão devolvida; sem aviso e sem sugestão, nenhum motivo aparece. O motivo segue o que a
+  aparece o texto da tabela abaixo para a chave desse aviso. Sem aviso e com alguma sugestão, o
+  motivo depende do trecho que a biblioteca reconheceu na senha (a biblioteca sempre põe
+  `anotherWord` em primeiro lugar nas sugestões com nota 0 a 2, mesmo sem palavra nenhuma, então
+  a primeira sugestão sozinha não diz o problema): com um trecho da lista de senhas mais usadas
+  (dicionários `passwords-*`), o texto do aviso `common`; com outra palavra dos dicionários, o
+  texto da sugestão `anotherWord`; sem palavra nenhuma, o da primeira sugestão que não seja
+  `anotherWord` e, sem ela, "Essa senha é curta e fácil de adivinhar.". Sem aviso e sem sugestão, nenhum motivo aparece. O motivo segue o que a
   biblioteca devolve: com nota 3 ou 4 ela não devolve aviso nem sugestão, então a força "média"
   (nota 3) nunca tem motivo, e a força "fraca" que vem de item pendente da lista com nota 3 ou 4
   também não (os itens pendentes da lista de CA-15 já dizem o que falta).
@@ -362,8 +367,11 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   em linguagem simples, sem mandar fazer nada (a lista de CA-15 já diz o que falta; revisto após
   o segundo teste do usuário, em 2026-12-02). No teste, com retorno simulado: aviso
   `topTen` e nota 0 → "Essa senha está entre as mais usadas e é fácil de adivinhar."; aviso `userInputs` e nota 1 →
-  "Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber."; sem aviso, sugestões `capitalization` e `anotherWord` e nota 2
-  → "Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de adivinhar."; sem aviso nem sugestão e nota 3 → força
+  "Essa senha usa seu nome ou seu e-mail, que outras pessoas podem saber."; sem aviso, sugestões `anotherWord` e `capitalization`, nota 2 e
+  só trecho sem palavra → "Essa senha tem maiúscula só na primeira letra, o jeito mais fácil de
+  adivinhar."; com a biblioteca real, sem simulação: `Facil123@` → "Essa senha usa uma palavra
+  comum e um padrão fácil de adivinhar."; `Senha123@` e `Aaaaaaa1!` → "Essa senha está entre as
+  mais usadas e é fácil de adivinhar."; `Kp7#mQ2z` → "Essa senha é curta e fácil de adivinhar."; sem aviso nem sugestão e nota 3 → força
   "média" e nenhum motivo; aviso `common` e nota 4 com todos os itens da lista atendidos → força
   "forte" e nenhum motivo. As chaves `pwned` da biblioteca não são usadas: a consulta de senha
   vazada é a de CA-19. Antes do retorno da biblioteca, quando a senha contém, sem diferenciar
