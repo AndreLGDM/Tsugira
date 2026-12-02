@@ -20,7 +20,7 @@ os diagramas UML (Fase 3) e a arquitetura (Fase 4).
   fixam o relógio nesse dia.
 - **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 202 pedido aceito (RF-29 / CA-2), 204
   remoção, 400 validação, 401 sem autenticação, 403 sem permissão ou não é dono do registro, 404
-  não existe, 409 conflito, 429 excesso de tentativas (RF-04 / CA-6 e RF-29 / CA-7).
+  não existe, 409 conflito, 429 excesso de tentativas (RF-04 / CA-6 e RF-29 / CA-7 e CA-8).
 - **Fatia ou PR.** Critério acrescentado ou alterado depois da Fase 4 traz entre parênteses onde é
   construído: "PR de senhas", "PR 4" (base de usabilidade, antes da fatia 2) ou "fatia N" (backlog
   em [`05-arquitetura.md`](05-arquitetura.md)). Sem a marca, vale a fatia do requisito no backlog.
@@ -145,9 +145,9 @@ depois da fatia 6, se houver tempo.
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
 | Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 145 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 48 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 49 |
 | Desejável | RF-26, RF-31 | 2 | 8 |
-| **Total** | | **31** | **201** |
+| **Total** | | **31** | **202** |
 
 ### Conta e acesso
 
@@ -1105,17 +1105,22 @@ consegue entrar. Prioridade: importante. Fatia 6.
 > Como pessoa que esqueceu a senha, quero receber um link para criar uma nova, para voltar a usar
 > minha conta sem precisar de ajuda da equipe.
 
-A pessoa informa o e-mail e a resposta é sempre a mesma, exista ou não uma conta com ele. Se a
-conta existe e está ativa, o sistema envia ao e-mail um link de uso único e validade curta, que
-abre a tela para criar uma nova senha, com "Confirmar nova senha" e a regra "Senha" do
-[vocabulário](#vocabulário-do-domínio). O prazo de validade do link, o limite de pedidos e o que
-acontece com as sessões abertas depois da troca são definidos em
-[`03-seguranca.md`](03-seguranca.md); a forma de envio (no ambiente de desenvolvimento, o link é
-escrito no console do backend) fica em um ADR.
+A pessoa informa o e-mail e a resposta é sempre a mesma, exista ou não uma conta com ele, esteja
+ela ativa ou desativada ([RS-36](03-seguranca.md#rs-36)). Se a conta existe e está ativa, o sistema
+envia ao e-mail um link que vale por 30 minutos e uma única vez; um pedido novo substitui o link
+anterior ([RS-37](03-seguranca.md#rs-37)). O link abre a tela para criar uma nova senha, com
+"Confirmar nova senha" e a regra "Senha" do [vocabulário](#vocabulário-do-domínio); a tela abre sem
+consultar a API, e o link só é conferido quando a nova senha é enviada. Pedidos e tentativas têm
+limite ([RS-38](03-seguranca.md#rs-38)). Redefinir não abre sessão: a pessoa entra com a senha nova
+([RS-39](03-seguranca.md#rs-39)), e as sessões que estavam abertas na conta são encerradas
+([RS-40](03-seguranca.md#rs-40)). O envio do e-mail e o formato do link seguem
+[RS-41](03-seguranca.md#rs-41) e [RS-42](03-seguranca.md#rs-42) (no ambiente de desenvolvimento, o
+link é escrito no console do backend).
 
 - **CA-1:** dada a tela de login, quando é exibida, então tem o link "Esqueci minha senha", que
   leva, sem pedir login, à tela "Esqueci minha senha", com o campo "E-mail" e o botão "Enviar
-  link"; enviando com o e-mail vazio, a tela mostra "Informe o e-mail." e a API não é chamada.
+  link"; enviando com o e-mail vazio, a tela mostra "Informe o e-mail." e a API não é chamada;
+  pela API, o pedido com e-mail vazio responde 400.
 - **CA-2:** dado o usuário ativo `maria@exemplo.com`, quando ele pede o link informando esse
   e-mail, então a API responde 202, a tela mostra "Se este e-mail estiver cadastrado, você vai
   receber um link para criar uma nova senha. Confira também a caixa de spam." e um link de
@@ -1123,22 +1128,32 @@ escrito no console do backend) fica em um ADR.
 - **CA-3:** dados, um de cada vez, o e-mail não cadastrado `ninguem@exemplo.com` e o e-mail de um
   usuário desativado (RF-25), quando o link é pedido, então a API responde 202 com o mesmo corpo de
   CA-2, a tela mostra a mesma mensagem e nenhum link é enviado.
-- **CA-4:** dado o link de CA-2 dentro da validade, quando a pessoa o abre e informa
-  `Travessia#2027` em "Nova senha" e em "Confirmar nova senha", então a API responde 200, a tela
-  vai para o login com "Senha alterada. Entre com a nova senha.", entrar com `Travessia#2027`
-  responde 200 e entrar com a senha antiga responde 401.
-- **CA-5:** dados, um de cada vez, o link de CA-4 já usado, um link vencido (relógio fixo depois da
-  validade) e um link com o código alterado, quando a pessoa envia uma nova senha válida, então a
-  API responde 400, a senha não muda e a tela mostra "Este link não vale mais. Peça um novo." com o
-  link "Esqueci minha senha".
+- **CA-4:** dado o link de CA-2 dentro dos 30 minutos, quando a pessoa o abre, então a tela de nova
+  senha aparece sem chamar a API e o código do link sai da barra de endereço; quando ela informa
+  `Travessia#2027` em "Nova senha" e em "Confirmar nova senha" e envia, então a API responde 200
+  sem abrir sessão, a tela vai para o login com "Senha alterada. Entre com a nova senha.", entrar
+  com `Travessia#2027` responde 200 e entrar com a senha antiga responde 401.
+- **CA-5:** dados, um de cada vez, o link de CA-4 já usado, um link pedido há 30 minutos (relógio
+  fixo), um link substituído por um pedido mais novo e um link com o código alterado, quando a
+  pessoa envia uma nova senha válida, então a API responde 400 com o mesmo corpo nos quatro casos,
+  a senha não muda e a tela mostra "Este link não vale mais. Peça um novo." com o link "Esqueci
+  minha senha".
 - **CA-6:** dado o link de CA-2 dentro da validade, quando a pessoa envia a nova senha `abcdefgh`,
   então a API responde 400 com a mensagem de RF-01 / CA-7, a senha não muda e o link continua
   valendo; com "Nova senha" e "Confirmar nova senha" diferentes, a tela mostra "As senhas não são
   iguais." e a API não é chamada.
-- **CA-7:** dado o limite de pedidos de `03-seguranca.md` já atingido para `maria@exemplo.com`,
-  quando a pessoa pede o link de novo, então a API responde 429, a tela mostra "Muitos pedidos.
-  Aguarde alguns minutos e tente de novo." e nenhum link é enviado; com o limite atingido para
-  `ninguem@exemplo.com`, a resposta é a mesma (o limite não revela se o e-mail existe).
+- **CA-7:** dados três pedidos para `maria@exemplo.com` em menos de 60 minutos (relógio fixo),
+  quando o quarto é feito, então a API responde 429, a tela de "Esqueci minha senha" mostra "Muitos
+  pedidos. Aguarde até 1 hora e tente de novo." e nenhum link é enviado; com
+  `ninguem@exemplo.com` (sem conta), o quarto pedido recebe a mesma resposta, de corpo igual (o
+  limite não revela se o e-mail existe); dez pedidos do mesmo IP, com e-mails diferentes, fazem o
+  décimo primeiro responder igual; e, 60 minutos depois do primeiro pedido, um novo pedido responde
+  202 ([RS-38](03-seguranca.md#rs-38)).
+- **CA-8:** dadas dez tentativas de redefinição com link que não vale, do mesmo IP, em menos de 15
+  minutos (relógio fixo), quando a décima primeira é enviada, mesmo com o link válido de CA-2, então
+  a API responde 429, a tela de nova senha mostra "Muitas tentativas. Aguarde 15 minutos e tente de
+  novo.", a senha não muda e o link não é gasto; 15 minutos depois da primeira tentativa, o mesmo
+  link é aceito como em CA-4 ([RS-38](03-seguranca.md#rs-38)).
 
 #### RF-30
 
@@ -1223,7 +1238,7 @@ removidas (P-16).
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 201 dos requisitos funcionais, o documento tem 217 critérios de aceitação.
+16 ao todo; somados aos 202 dos requisitos funcionais, o documento tem 218 critérios de aceitação.
 
 ### RNF-01
 
