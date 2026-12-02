@@ -131,3 +131,8 @@
     font-size: 1.75rem;
   }
 }
+
+/* RNF-09 / CA-4: retorno ao pressionar, mantendo a cor legível no fundo escuro. */
+.link:active {
+  opacity: 0.8;
+}

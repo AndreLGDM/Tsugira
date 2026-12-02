@@ -75,8 +75,8 @@ a:hover {
   color: var(--cor-coral-texto);
 }
 
-/* RNF-09 / CA-4: retorno ao pressionar. */
-a:active {
+/* RNF-09 / CA-4: retorno ao pressionar nos links do conteúdo; cabeçalho e rodapé (fundo escuro) têm o próprio. */
+main a:active {
   color: var(--cor-primaria-escura);
 }
 
