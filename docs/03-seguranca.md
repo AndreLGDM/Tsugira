@@ -27,7 +27,9 @@ PL-8, que a decisão não dizia, foram decididos pelo usuário no mesmo dia e es
 ([RF-31](02-requisitos.md#rf-31), desejável) entraram o fluxo F12, o RS-44 e o risco RR-18, e
 mudaram RS-10, RS-12, RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30, RS-32 e RS-33, com a
 decisão do usuário de anonimizar, e não apagar, as denúncias de quem exclui a conta (P-16). PL-9 e
-PL-10 aguardam o usuário ([seção 8](#planejamento-das-lacunas-2026-12-02)).
+PL-10 foram decididos pelo usuário no mesmo dia ([seção 8](#planejamento-das-lacunas-2026-12-02)):
+sem limite de denúncias por conta, e a decisão da denúncia só é gravada se ela ainda estiver
+`PENDENTE` (RS-44).
 
 ## Como ler
 
@@ -339,7 +341,8 @@ retirar a oportunidade do ar. Nenhuma das três operações é pública.
 | T, E | Comentário com script roda na tela do `ADMIN` (XSS armazenado) e age com a sessão dele: aprova organização falsa, desativa contas | Alto: a conta mais valiosa | RS-20; o que sobra é o RR-6 |
 | S, T | O corpo traz outro denunciante, outra situação inicial, outro decisor ou outra data | Médio | RS-12 |
 | S | Outro site faz o navegador do cidadão denunciar, ou o do `ADMIN` decidir (CSRF) | Médio: retirar do ar uma oportunidade legítima | RS-08 |
-| R | O `ADMIN` nega ter retirado uma oportunidade do ar, ou uma segunda decisão apaga o registro da primeira | Médio | RS-44 (decisão única, com o `ADMIN` da sessão e a data do servidor; denúncia decidida responde 409; nenhuma operação apaga a denúncia); a corrida entre duas decisões simultâneas é aceita: RR-18 |
+| R | O `ADMIN` nega ter retirado uma oportunidade do ar, ou uma segunda decisão apaga o registro da primeira | Médio | RS-44 (decisão única, com o `ADMIN` da sessão e a data do servidor; denúncia decidida responde 409; nenhuma operação apaga a denúncia) |
+| T | Duas decisões chegam ao mesmo tempo na mesma denúncia (duas abas do `ADMIN`, ou o pedido repetido): as duas leem `PENDENTE`, a segunda grava por cima da primeira, e a denúncia fica `ARQUIVADA` com a oportunidade já retirada do ar | Médio: o registro contradiz o que aconteceu | RS-44 (atualização condicional atômica: a decisão só é gravada se a denúncia ainda estiver `PENDENTE`; a outra recebe 409 e não tem efeito nenhum) |
 | I | O comentário traz dado sensível da própria pessoa, que fica guardado, ou continua ligado a ela depois da exclusão da conta | Médio | RS-30 (aviso junto do campo), RS-33 (o comentário nunca vai para o log), RS-32 (a exclusão da conta tira o vínculo e apaga o comentário) |
 | I | Denunciar uma oportunidade indisponível revela que ela existe | Baixo | RS-14 (404, como no detalhe) |
 | T, D | Motivo fora da lista, comentário gigante, lista pedida com `size` enorme ou ordenada por campo escondido | Baixo | RS-16, RS-26 |
@@ -1801,10 +1804,18 @@ aplica se o RF-31 for construído. É o par do RS-15 para a moderação das opor
   já foi analisada." e nada muda: situação, quem decidiu, data e oportunidade continuam como
   estavam (RF-31 / CA-11). Quem decidiu é o `ADMIN` da sessão, e a data vem do relógio injetado
   (RS-12).
+- **Decisão gravada só se ainda pendente (PL-10).** A decisão é gravada por uma atualização
+  condicional atômica, `DenunciaRepository.decidirSePendente(id, situacao, decisor, decididoEm)`
+  (`@Modifying`, com parâmetros nomeados, RS-18:
+  `UPDATE ... WHERE id = :id AND situacao = PENDENTE`), que devolve as linhas afetadas. Zero linhas responde 409 com "Esta denúncia já foi
+  analisada." e nada muda. Não vale ler, conferir `PENDENTE` e salvar a entidade lida: a segunda
+  decisão simultânea gravaria por cima. A atualização vem antes de qualquer outro efeito: só com
+  uma linha afetada a decisão `RETIRADA` remove a oportunidade, na mesma transação. Assim, de duas
+  decisões simultâneas na mesma denúncia, uma é gravada e a outra recebe 409.
 - **O registro fica.** Nenhuma operação devolve a denúncia a `PENDENTE`, apaga a decisão ou apaga a
   denúncia: a exclusão da conta de quem denunciou só tira o vínculo e o comentário (RS-32).
-- Duas decisões enviadas ao mesmo tempo na mesma denúncia não têm trava: é a corrida aceita no
-  RR-18 (PL-10).
+- Sem limite de quantidade de denúncias por conta (PL-9): denunciar não tem efeito sem o `ADMIN`,
+  e cada conta denuncia cada oportunidade uma vez. O volume é o risco aceito RR-18.
 
 **Protege:** RF-31 (CA-2, CA-9 a CA-11, CA-13), RNF-05.
 
@@ -1818,9 +1829,22 @@ aplica se o RF-31 for construído. É o par do RS-15 para a moderação das opor
     e aceita a mesma pessoa em outra oportunidade e outra pessoa na mesma.
   - Controller — "RS-44: a segunda denúncia responde 409 e nada é criado" (também RF-31 / CA-2),
     com a primeira pendente e, em outro caso, já arquivada.
-  - Service — "RS-44: denúncia decidida não é decidida de novo": para `ARQUIVADA` e para
-    `RETIRADA`, as duas decisões respondem conflito; situação, decisor e data não mudam, e a
-    remoção da oportunidade não é chamada (também RF-31 / CA-11).
+  - Service — "RS-44: denúncia decidida não é decidida de novo": com `decidirSePendente`
+    devolvendo 0, as decisões `ARQUIVADA` e `RETIRADA` respondem conflito, e a remoção da
+    oportunidade não é chamada (também RF-31 / CA-11).
+  - Repository — "RS-44: a atualização condicional só grava denúncia pendente": na primeira
+    chamada devolve 1; na segunda, com outra situação, devolve 0, e situação, decisor e data
+    continuam os da primeira.
+  - Service e Repository, contra `tsugira_test` — "RS-44: duas decisões simultâneas na mesma
+    denúncia: uma é gravada e a outra recebe 409": duas threads liberadas juntas por um
+    `CountDownLatch` decidem a mesma denúncia pendente (`ARQUIVADA` e `RETIRADA`), com os dados
+    confirmados antes, sem a transação do teste em volta. Uma termina sem erro (o 200) e a outra
+    lança o conflito que o tratador converte em 409 "Esta denúncia já foi analisada."; no banco, a
+    situação, o decisor e a data são os da vencedora, e a oportunidade está removida se, e só se,
+    a vencedora foi `RETIRADA`.
+  - Controller — "RS-44: denúncia já analisada responde 409 com a mensagem": com o service
+    lançando o conflito, a resposta é 409 em `application/problem+json` com "Esta denúncia já foi
+    analisada.".
   - Controller — "RS-44: decidir com situação PENDENTE responde 400 e nada muda".
   - Service — "RS-44: a decisão grava o ADMIN da sessão e a data do relógio" (relógio fixo).
 
@@ -2014,7 +2038,7 @@ esquecimento.
 | RR-15 | O token CSRF não é ligado à sessão nem trocado ao entrar e ao sair: num computador compartilhado, o mesmo token passa de uma pessoa para a seguinte (RS-08) | O token não é segredo de sessão: o que barra o pedido forjado é o cabeçalho próprio, que outro site só envia com permissão do CORS de origem única (RS-24), somado ao cookie de sessão `SameSite=Strict` (RS-07); quem consegue gravar cookie no navegador grava o `XSRF-TOKEN` a qualquer momento ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)) | Se o CORS for ampliado ou o frontend dividir domínio com outros subdomínios |
 | RR-16 | Com a redefinição de senha, a caixa de e-mail vira uma segunda chave da conta, inclusive da conta `ADMIN` (seção 5.3): quem a controla (senha do e-mail vazada, e-mail aberto em aparelho compartilhado, o próprio provedor) cria uma senha nova. A mensagem não é cifrada de ponta a ponta, o link pode ficar no histórico do navegador até ser usado ou vencer, não há aviso de "sua senha foi alterada", e nada impede um e-mail falso que imite o do Tsugira | É o que toda recuperação por e-mail supõe. O link vale 30 minutos e uma única vez (RS-37), não diz nada sobre a conta e avisa que a senha nunca é pedida por e-mail (RS-41), e a redefinição derruba as sessões abertas (RS-40). Um aviso de senha alterada iria para a mesma caixa | Se houver segundo fator, ou confirmação do e-mail no cadastro |
 | RR-17 | Os limites da redefinição (RS-38) não impedem tudo: até 3 e-mails por hora podem ser disparados para a caixa de quem tem conta; o limite por IP é contornado por quem troca de IP, e pessoas atrás do mesmo IP dividem a cota; em `localhost` e atrás de um proxy, todos os pedidos chegam do mesmo IP | O dano é incômodo, não acesso: o pedido não muda a senha nem revela se a conta existe (RS-36), e o link mais recente continua valendo (RS-37). CAPTCHA foi recusado no RR-3 | Antes de uma implantação pública, junto com RR-3 |
-| RR-18 | Denúncias (RF-31, desejável; proposta, aguardando o usuário em PL-9 e PL-10): (a) não há limite de quantidade: contas criadas para isso podem encher a fila do `ADMIN` com denúncias falsas, uma por oportunidade; (b) duas decisões enviadas ao mesmo tempo na mesma denúncia não têm trava: a segunda pode gravar por cima da primeira, e a denúncia pode ficar `ARQUIVADA` com a oportunidade já retirada do ar | (a) Denunciar não tem efeito sem o `ADMIN` (RS-44); cada conta denuncia cada oportunidade uma vez; o `ADMIN` desativa contas; a fila atende primeiro a denúncia mais antiga, e uma enxurrada nova não passa à frente das que já estavam; um limite pediria mais um contador, como os do RS-38, para uma função desejável; o volume de cadastros já é o RR-3. (b) Há uma só conta `ADMIN` (ADR-012), e a corrida pede duas abas dela; se uma das decisões é retirar, a oportunidade sai do ar nos dois resultados, porque a retirada só muda denúncias ainda `PENDENTE`: o erro fica só no registro, como no [ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md) | (a) Antes de uma implantação pública, junto com RR-3; (b) se houver mais de um `ADMIN` |
+| RR-18 | Denúncias (RF-31, desejável; decidido pelo usuário em PL-9): não há limite de quantidade de denúncias por conta: contas criadas para isso podem encher a fila do `ADMIN` com denúncias falsas, uma por oportunidade. A corrida entre duas decisões, que era a parte (b), deixou de ser risco: o RS-44 grava a decisão só se a denúncia ainda estiver `PENDENTE` (PL-10) | Denunciar não tem efeito sem o `ADMIN` (RS-44); cada conta denuncia cada oportunidade uma vez; o `ADMIN` desativa contas; a fila atende primeiro a denúncia mais antiga, e uma enxurrada nova não passa à frente das que já estavam; um limite pediria mais um contador, como os do RS-38, para uma função desejável; o volume de cadastros já é o RR-3 | Antes de uma implantação pública, junto com RR-3 |
 
 ### Condições para uma implantação pública
 
@@ -2168,9 +2192,8 @@ alinhada depois de os RS-36 a RS-44 serem aprovados.
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
 já está escrito conforme as respostas. O registro fica para mostrar o que foi perguntado, o que
 foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento das lacunas, foram
-decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02). Em
-aberto, só PL-9 e PL-10, das denúncias (RF-31, desejável), no mesmo lugar, já com uma proposta
-seguida pelo documento.
+decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02), com
+PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia. Nada fica em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -2279,9 +2302,9 @@ de senha mantém a sessão atual e encerra as outras (PL-2).
 
 **Diagramas das lacunas (2026-12-02).** Decidido pelo usuário: as denúncias de quem exclui a conta
 são anonimizadas (sem o vínculo e sem o comentário), não apagadas (P-16, RF-31 / CA-13; RS-32,
-RS-44). Pontos que o RF-31 não dizia, com a proposta deste documento, **aguardando o usuário**:
+RS-44). Pontos que o RF-31 não dizia, **decididos pelo usuário em 2026-12-02**:
 
-| # | Ponto | Proposta | Alternativa | Onde ficou |
+| # | Ponto | Alternativa recusada | Decisão do usuário | Onde ficou |
 |---|---|---|---|---|
-| PL-9 | Limite de quantidade de denúncias por conta | Sem limite: denunciar não tem efeito sem o `ADMIN`, e cada conta denuncia cada oportunidade uma vez | Contador em memória por conta (como os do RS-38), com 429 | RS-44; RR-18 (a) |
-| PL-10 | Duas decisões simultâneas na mesma denúncia | Aceitar a corrida, como o UC-41 já desenha (uma conta `ADMIN`; a oportunidade nunca fica no ar por causa dela) | Gravar o arquivamento só se a denúncia ainda estiver `PENDENTE` (atualização condicional), e a outra decisão recebe 409: muda o UC-41 e o `DenunciaRepository` | RS-44; RR-18 (b) |
+| PL-9 | Limite de quantidade de denúncias por conta | Contador em memória por conta (como os do RS-38), com 429 | Sem limite: denunciar não tem efeito sem o `ADMIN`, e cada conta denuncia cada oportunidade uma vez | RS-44; RR-18 |
+| PL-10 | Duas decisões simultâneas na mesma denúncia | Aceitar a corrida, como o UC-41 desenhava | A decisão só é gravada se a denúncia ainda estiver `PENDENTE`, por atualização condicional atômica (`DenunciaRepository.decidirSePendente`, conferindo as linhas afetadas); a outra recebe 409 "Esta denúncia já foi analisada.". Muda o UC-41 e o `DenunciaRepository` | RS-44; F12; RR-18 deixa de ter a parte (b) |
