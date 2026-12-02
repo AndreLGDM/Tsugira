@@ -4,7 +4,10 @@
 > ganhou o `CsrfCookieFilter`, e UC-03, UC-07 e UC-08 separam o ramo da senha acima de 72 bytes
 > (lista em [`../classes.md`](../classes.md#mecanismos-do-spring-confirmados-na-fase-4)). Depois
 > da aprovação da Fase 4, só muda junto com o código, no mesmo PR. Em 2026-12-02, no PR do nome
-> ([ADR-028](../../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35, só de frontend.
+> ([ADR-028](../../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35, só de frontend. No PR da
+> identidade visual, no mesmo dia, UC-35 passou a seguir o RF-28 revisto (marca TSUGIRA, texto
+> novo, sem ODS), e UC-01 e UC-03 ganharam o envio sem clique duplo do RNF-09; nenhuma chamada de
+> API mudou.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -40,6 +43,9 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | 401 em qualquer chamada que não seja a recuperação da sessão (UC-05) | o `SessaoProvider` esquece o usuário e a tela leva ao login | RF-06 / CA-1 |
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
 | Formulário com erro que a tela já consegue ver | a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
+| Envio de formulário à API, do acionamento até a resposta | o botão de envio é o `Button` com `carregando` (`disabled` e `aria-busy="true"`): um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro, `carregando` volta a falso. Está desenhado em UC-01 e UC-03 e vale para os demais formulários | RNF-09 / CA-2 |
+| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
+| Campo obrigatório, em qualquer formulário | `FormField` com `obrigatorio`; campo opcional, como o `link` da organização, não leva a indicação | RNF-09 / CA-3 |
 | Corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 no formato padrão | RS-23 |
 | Erro inesperado | 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
 | Toda resposta | `application/problem+json` nos erros; cabeçalhos de segurança padrão | RS-23, RS-25 |

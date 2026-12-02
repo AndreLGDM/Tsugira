@@ -3,7 +3,9 @@
 > **Situação:** escrito na Fase 4 (2026-12-01); aguarda a aprovação do usuário. A primeira
 > migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento. Em
 > 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram a rota
-> `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog.
+> `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog. No PR da identidade visual,
+> no mesmo dia, entraram os componentes `Marca` e `FraseDestaque`, a regra de movimento reduzido
+> e a linha do RNF-09 no backlog.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 32 endpoints e a ordem em que o
@@ -25,7 +27,7 @@ flowchart TB
     subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
         direction TB
         paginas["pages: 17 telas, uma pasta por tela"]
-        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute"]
+        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute, Marca, FraseDestaque"]
         sessao["SessaoProvider: quem está logado, só em memória"]
         servicos["services: um arquivo por recurso"]
         cliente["services/apiClient.js: o único que fala com a rede"]
@@ -121,15 +123,27 @@ frontend/
     ├── App.jsx              # rotas (React Router)
     ├── SessaoProvider.jsx   # quem está logado, em memória; entrar e sair
     ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Table, Modal,
-    │                        # Alert, Pagination, ProtectedRoute: uma pasta para cada um, com
-    │                        # .jsx, .module.css e .test.jsx
+    │                        # Alert, Pagination, ProtectedRoute, Marca, FraseDestaque: uma
+    │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
     │   └── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
     │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js
-    └── styles/              # variáveis CSS: paleta, tipografia, espaçamentos, larguras
+    └── styles/              # variaveis.css (paleta, tipografia, espaçamentos, larguras) e
+                             # global.css (base, foco visível e movimento reduzido)
 ```
+
+O contrato dos componentes que um requisito fixa (`Marca`, `FraseDestaque`, `Input`, `Button` e
+`FormField`) está em [`classes.md`](04-uml/classes.md#componentes-reutilizáveis).
+
+**Movimento reduzido (RNF-02).** A regra fica em um só lugar, `styles/global.css`: dentro de
+`@media (prefers-reduced-motion: reduce)`, `animation` e `transition` valem `none` para `*`,
+`*::before` e `*::after` (os pseudo-elementos não são alcançados por `*` sozinho). Nenhum
+`.module.css` repete a consulta. Todo elemento animado tem o estado final no próprio seletor, e o
+estado inicial só no `@keyframes`: assim o conteúdo aparece inteiro quando a animação é
+desligada. `styles/global.test.js` lê o texto de `global.css` e confere a regra; o efeito na tela
+é conferido na Fase 6, com a preferência emulada no navegador.
 
 ### Rotas do frontend
 
@@ -368,14 +382,16 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 |---|---|---|---|---|---|
 | 1 | Autenticação e cadastro | UC-01, UC-03, UC-04, UC-05, UC-33 e a cadeia de segurança | 1 a 4 e o OpenAPI | 22 | — |
 | PR do nome, após a fatia 1 | Identidade e página "Sobre o nome" (fora das seis fatias) | UC-35 | nenhum | 5 | 1 |
+| PR da identidade visual, após o PR do nome | Marca TSUGIRA, texto novo de "Sobre o nome" e regras de interface (fora das seis fatias) | UC-35; a tela de UC-01 e de UC-03 | nenhum | 4 (RNF-09; o CA-4 é conferência manual na Fase 6); o RF-28 revisto | 1, PR do nome |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 20 | 1 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 | 42 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 41 | 1, 2, 4 |
 | 6 | Usuários e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08; UC-34; por último UC-12 | 5 a 9 e 32 | 20 | todas |
 
-Os 163 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
-nome, mais RF-10 / CA-5, que é conferência manual na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
+Os 167 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
+nome, mais os 4 do RNF-09, do PR da identidade visual, mais RF-10 / CA-5, que é conferência manual
+na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
 [`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
 fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
 
@@ -420,6 +436,26 @@ chamada de API nova.
 | Telas | `SobreONomePage` (nova); `Navbar` (nome, slogan e link "Sobre o nome"), `Footer` (link "Sobre o nome"), `HomePage` (frase de destaque), `App` (rota `/sobre-o-nome` e título da aba) |
 | Banco | nada |
 | Depende de | fatia 1: `App`, `Navbar`, `Footer` e a casca da `HomePage` |
+
+### PR da identidade visual, após o PR do nome — Marca e regras de interface
+
+Também fora das seis fatias, e só de frontend: não tem banco, backend nem chamada de API nova.
+Aplica a identidade visual às telas que já existem e deixa prontos os componentes que as fatias 2
+a 6 usam.
+
+| | |
+|---|---|
+| RF e RNF | RF-28 revisto (CA-1 a CA-3: marca TSUGIRA e texto novo, sem ODS); RNF-09 (CA-1 a CA-4); RNF-01 (toque de 44 por 44 px); RNF-02 (contraste e movimento reduzido) |
+| RS | nenhum próprio: sem endpoint e sem chamada de API nova |
+| Endpoints | nenhum |
+| Sequências | [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md); a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) e de [`UC-03`](04-uml/sequencia/UC-03-entrar.md) |
+| Telas | componentes novos `Marca` e `FraseDestaque`; `Input` (mostrar e ocultar senha), `Button` (`carregando`), `FormField` (`obrigatorio`); `Navbar`, `HomePage`, `SobreONomePage`, `LoginPage`, `CadastroCidadaoPage`; `styles/global.css` (movimento reduzido) |
+| Banco | nada |
+| Depende de | fatia 1 e PR do nome |
+
+A regra 6 do RNF-09, confirmação antes de ação destrutiva, não entra neste PR: já é critério de
+RF-22 (fatia 5) e de RF-27 (fatia 6). As telas das fatias 2 a 6 seguem a
+[regra para todas as fatias](#regras-que-valem-para-todas-as-fatias).
 
 ### Fatia 2 — Organizações e aprovação
 
@@ -526,6 +562,10 @@ essenciais estão construídos.
   depende delas. Para as demais consultas vale a ordem da skill `tdd-cycle`.
 - **Método fora do diagrama: parar.** Diagrama e matriz mudam antes, com aprovação do usuário, e
   entram no mesmo PR do código.
+- **Regras de interface (RNF-09) em toda tela nova.** Campo de senha pelo `Input`, envio pelo
+  `Button` com `carregando` e campo obrigatório pelo `FormField` com `obrigatorio`
+  ([contrato](04-uml/classes.md#componentes-reutilizáveis)); o teste da página leva o
+  identificador do critério (`RNF-09 / CA-1` a `CA-3`).
 
 ## O que a primeira fatia precisa validar
 

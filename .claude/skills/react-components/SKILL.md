@@ -21,7 +21,7 @@ frontend/src/
 ```
 
 Componentes reutilizáveis previstos: `Navbar`, `Footer`, `Card`, `Button`, `Input`, `FormField`,
-`Table`, `Modal`, `Alert`, `Pagination`, `ProtectedRoute`. Antes de criar um componente novo,
+`Table`, `Modal`, `Alert`, `Pagination`, `ProtectedRoute`, `Marca` (logo TSUGIRA) e `FraseDestaque`. Antes de criar um componente novo,
 confira se um destes resolve. Elemento que se repete em duas telas vira componente.
 
 ## Regras
