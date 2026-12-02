@@ -40,14 +40,19 @@ senha" não tem dica em texto (RF-29 / CA-10), usa `avisoDaSenha`, com o aviso i
 longa, e o `RegrasDaSenha` mostra o motivo da força; como a tela não tem nome nem e-mail, ele não
 recebe `dadosPessoais` (RF-29 / CA-11). "Confirmar nova senha" bloqueia colar (`confirmacao`) e
 mostra "As senhas são iguais." com `sucesso`. A consulta de senha vazada é a do UC-01 (diagrama 3,
-PS-9): ao sair de "Nova senha" com a senha dentro da regra, `authService.consultarVazamento({ senha
-})`, com as mesmas respostas, o mesmo descarte e o mesmo aviso, **nesta página, antes do envio**;
-não gasta o link nem depende dele, e a redefinição não espera por ela (RF-29 / CA-12).
+PS-9), pelo mesmo hook, `useConsultaDeVazamento(senha)` (PS-16): só com a senha dentro da regra,
+500 ms depois da última alteração de "Nova senha" ou, na hora, ao sair dela (`consultarAoSair` no
+`onBlur`), uma vez por senha enquanto a tela está aberta, `authService.consultarVazamento({ senha
+})`, com as mesmas respostas, o mesmo mapa e o mesmo balão logo abaixo de "Nova senha" (`balao` do
+`FormField`, com `AVISO_DE_SENHA_VAZADA`, e `vazada` do `RegrasDaSenha`, que oculta o motivo),
+**nesta página, antes do envio**; não gasta o link nem depende dele, e a redefinição não espera
+por ela (RF-29 / CA-12).
 
 ```mermaid
 sequenceDiagram
     actor U as Visitante
     participant P as NovaSenhaPage
+    participant H as useConsultaDeVazamento
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as AuthController
@@ -65,16 +70,17 @@ sequenceDiagram
     alt endereço sem token no fragmento (RF-29 / CA-10)
         P-->>U: "Abra de novo o link que enviamos para o seu e-mail ou peça um novo." e o link "Esqueci minha senha", sem os campos e sem chamar a API
     else token lido
-        Note over P: enquanto digita, "Nova senha" tem avisoDaSenha e o RegrasDaSenha, sem dadosPessoais, como no UC-01 (diagrama 2), sem requisição (RS-46)
-        opt sair de "Nova senha" com validarSenha(senha) sem mensagem (RS-47)
-            P->>A: post("/api/auth/senha/vazamento", dados), com só a senha em dados
-            Note over P,A: as respostas, o descarte da resposta de senha antiga e o aviso são os do UC-01, diagrama 3<br/>o token do link não vai nesta chamada
+        Note over P: enquanto digita, "Nova senha" tem avisoDaSenha e o RegrasDaSenha, sem dadosPessoais, como no UC-01 (diagrama 2), sem requisição enquanto não há pausa de 500 ms (RS-46)
+        P->>H: useConsultaDeVazamento(senha), a cada alteração de "Nova senha", que recomeça a contagem de 500 ms e devolve vazada do mapa
+        opt 500 ms sem alterar "Nova senha", ou sair dela (consultarAoSair), com validarSenha(senha) sem mensagem e a senha fora do mapa (RS-47)
+            H->>A: post("/api/auth/senha/vazamento", dados), com só a senha em dados
+            Note over H,A: o mapa, as respostas, a resposta de senha antiga, a tela desmontada e o balão são os do UC-01, diagrama 3<br/>o token do link não vai nesta chamada
         end
         U->>P: informa a nova senha e a confirmação e envia
         alt senha fora da regra (validarSenha), ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)
             P-->>U: mensagem junto ao campo, sem chamar a API e sem gastar o link
         else formulário válido na tela
-            Note over P: o aviso de senha vazada, se estiver na tela, não impede o envio (RF-29 / CA-12)
+            Note over P: o balão de senha vazada, se estiver na tela, não impede o envio (RF-29 / CA-12)
             P->>A: post("/api/auth/senha/redefinicao", dados)
             A->>SEG: POST /api/auth/senha/redefinicao
             alt sem o token CSRF (RS-08)
@@ -188,7 +194,7 @@ Na tela (`NovaSenhaPage`):
 | Nova senha | o conjunto completo do cadastro: o `RegrasDaSenha` sem `dadosPessoais` (lista desde o início, barra, texto de força e motivo, com o `import()` dos pacotes só quando esta página abre com token), `aviso={avisoDaSenha(senha)}` sem apagar nem cortar (com 73 caracteres, "A senha pode ter até 72 caracteres." na hora), e, ao enviar, `validarSenha(senha)`: com `Travessia2027` nos dois campos, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto a "Nova senha", sem chamar a API | RF-29 / CA-11, RF-01 / CA-9, CA-15, CA-16, CA-18, CA-20, RS-02, RS-46 |
 | Copiar, recortar e colar | os dois campos cancelam copiar e recortar pelo `Input`; colar continua permitido em "Nova senha" e é bloqueado em "Confirmar nova senha" (`confirmacao`), com "Digite a senha de novo para confirmar." | RNF-09 / CA-5, RS-46 |
 | Sucesso | a página chama `esquecer()` do `SessaoProvider` e navega para `/entrar` com `state.mensagem` "Senha alterada. Entre com a nova senha." e, com `senhaIgualAnterior` verdadeiro na resposta, `state.aviso` "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra." ([UC-03](UC-03-entrar.md)); nada vai para o endereço | RF-29 / CA-4, CA-12, RS-40, RS-47, RS-33 |
-| Senha vazada | ao sair de "Nova senha" com `validarSenha(senha)` sem mensagem, `authService.consultarVazamento({ senha })`, como no UC-01 (diagrama 3), sem o token; com `vazada` verdadeiro para a senha que ainda está no campo, "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." abaixo do medidor, sem bloquear a redefinição (200); erro da consulta ou serviço fora do ar, nenhum aviso e a redefinição segue (200) | RF-29 / CA-12, RS-47 |
+| Senha vazada | como no UC-01 (diagrama 3 e as quatro linhas "Senha vazada" da tabela "Na tela"), sem o token: `useConsultaDeVazamento(senha)` chama `authService.consultarVazamento({ senha })` só com `validarSenha(senha)` sem mensagem, 500 ms depois da última alteração de "Nova senha" ou ao sair dela (`onBlur={consultarAoSair}`), uma vez por senha enquanto a tela está aberta, inclusive se a consulta falhou; com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Nova senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear a redefinição (200); erro da consulta ou serviço fora do ar, nenhum balão, a senha não é consultada de novo e a redefinição segue (200). No teste, `Senha123@x` digitada em "Nova senha" e parada: 1 consulta depois de 500 ms e o balão; apagando o `x` e digitando-o de novo em menos de 500 ms, continua 1 e o balão volta | RF-29 / CA-12, RF-01 / CA-19, CA-20, RS-46, RS-47 |
 | Link que não vale | resposta 400: "Este link não vale mais. Peça um novo." com o link "Esqueci minha senha", que leva a `/esqueci-minha-senha` | RF-29 / CA-5 |
 | Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
 | 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." | RF-29 / CA-8, RS-38 |

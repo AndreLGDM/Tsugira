@@ -51,6 +51,17 @@ senha vazada entra já neste PR, **pelo backend**, ao sair do campo "Senha" com 
 regra (RF-01 / CA-19, RS-47, [ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)): é o
 diagrama 3, com uma operação pública nova, o 13º par do RS-09.
 
+Consulta na pausa (2026-12-02, decisão do usuário no mesmo PR; PS-16 de
+[`03-seguranca.md`](../../03-seguranca.md#teste-do-pr-de-senhas-2026-12-02)). A consulta de senha
+vazada passa a ser pedida também 500 ms depois da última alteração de "Senha", e não só ao sair do
+campo, sempre só com a senha dentro da regra e no máximo uma vez por senha enquanto a tela está
+aberta. Quem pede é um hook novo, `useConsultaDeVazamento(senha)`, o mesmo nas quatro telas que
+definem senha (RF-01 / CA-19, RF-03, RF-05 / CA-10, RF-29 / CA-12). O aviso vira um balão logo
+abaixo do campo, pela prop nova `balao` do `FormField`, e, com ele na tela, o `RegrasDaSenha` não
+mostra o motivo (prop nova `vazada`, RF-01 / CA-20). A página deixa de ter o estado `senhaVazada`,
+a referência `senhaDoCampo` e a região própria do aviso. Backend e rota não mudam: no diagrama 3,
+muda só o lado da tela.
+
 ## Diagrama 1 — envio
 
 O envio não espera a consulta de senha vazada nem depende dela: com o aviso na tela, a chamada e
@@ -75,7 +86,7 @@ sequenceDiagram
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão "Criar conta" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
-        Note over P: o aviso de senha vazada (diagrama 3), se estiver na tela, não impede o envio (RF-01 / CA-19)
+        Note over P: o balão de senha vazada (diagrama 3), se estiver na tela, não impede o envio (RF-01 / CA-19)
         P->>A: post("/api/usuarios", dados)
         opt segundo acionamento antes da resposta (RNF-09 / CA-2)
             U->>P: aciona "Criar conta" de novo
@@ -126,9 +137,11 @@ sequenceDiagram
 
 ## Diagrama 2 — a senha na tela, antes do envio (PR de senhas)
 
-O que acontece enquanto a pessoa preenche "Senha" e "Confirmar senha". Nenhuma mensagem sai do
-navegador: o único carregamento é o do medidor, por `import()` dinâmico, que traz arquivos do
-próprio site, e só nesta tela e nas outras que definem senha (RS-46, ADR-032). `Z` são os quatro
+O que acontece enquanto a pessoa preenche "Senha" e "Confirmar senha". Nenhuma mensagem deste
+diagrama sai do navegador: o único carregamento é o do medidor, por `import()` dinâmico, que traz
+arquivos do próprio site, e só nesta tela e nas outras que definem senha (RS-46, ADR-032). A única
+chamada antes do envio é a consulta de senha vazada do diagrama 3, 500 ms depois da última
+alteração de "Senha" ou ao sair dele; enquanto a pessoa digita sem essa pausa, nada é enviado. `Z` são os quatro
 pacotes `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common`, `@zxcvbn-ts/language-en` e
 `@zxcvbn-ts/language-pt-br`, que o Vite põe em arquivos à parte; a página inicial e o login não os
 baixam (RF-01 / CA-18). As palavras do português sem acento não vêm de pacote nem de arquivo: o
@@ -154,7 +167,7 @@ sequenceDiagram
     loop a cada caractere digitado, colado ou apagado em "Senha"
         U->>I: digita, cola ou apaga
         I->>P: onChange com o valor exato, sem cortar nem apagar caractere
-        P->>P: avisoDaSenha(senha) e o aviso de senha vazada sai (diagrama 3)
+        P->>P: avisoDaSenha(senha), e useConsultaDeVazamento(senha) recomeça a contagem de 500 ms e devolve vazada da senha nova (diagrama 3)
         alt caractere fora do conjunto (RF-01 / CA-16)
             P->>F: aviso com a mensagem do caractere
             F-->>U: aviso junto ao campo, com ícone e cor de alerta, anunciado com aria-live="polite"
@@ -164,16 +177,16 @@ sequenceDiagram
         else só caracteres aceitos e até 72 caracteres
             P->>F: sem aviso
         end
-        P->>R: senha e dadosPessoais(nome, email)
+        P->>R: senha, dadosPessoais(nome, email) e vazada (diagrama 3)
         R->>R: itensDaRegra(senha) e, com o medidor pronto e a senha não vazia, check(senha, dadosPessoais), com a nota limitada a 2 enquanto algum item estiver pendente ou a senha passar de 72 caracteres
         alt senha vazia
             R-->>U: a lista, sem barra nem texto de força
         else senha não vazia
             R-->>U: cada item "Atendido" ou "Pendente", com ícone e texto, a barra de 3 segmentos e, ao lado, textoDaForca(nota): 1 segmento e "fraca" (0 a 2), 2 e "média" (3) ou 3 e "forte" (4)
-            R-->>U: abaixo da barra, motivoDaForca(feedback, sequence) quando a força não é "forte" e a biblioteca devolveu aviso ou sugestão; com um dado pessoal de 3 caracteres ou mais na senha, o feedback passado é o de userInputs
+            R-->>U: abaixo da barra, motivoDaForca(feedback, sequence) quando a força não é "forte", a biblioteca devolveu aviso ou sugestão e vazada é falso (sem o balão do diagrama 3, RF-01 / CA-20), e, com um dado pessoal de 3 caracteres ou mais na senha, o feedback passado é o de userInputs
         end
     end
-    Note over P,R: alterar "Nome completo" ou "E-mail" também passa dadosPessoais(nome, email) novos ao RegrasDaSenha, que recalcula a nota<br/>nenhuma requisição enquanto digita (RS-46), e o medidor só informa, não impede o envio
+    Note over P,R: alterar "Nome completo" ou "E-mail" também passa dadosPessoais(nome, email) novos ao RegrasDaSenha, que recalcula a nota<br/>nenhuma requisição enquanto digita sem pausa de 500 ms (RS-46), e o medidor só informa, não impede o envio
     loop a cada alteração em "Confirmar senha", e ao sair dele
         U->>I: digita, apaga ou sai do campo
         I->>P: onChange ou onBlur (conferida passa a verdadeiro ao sair do campo ou ao chegar ao tamanho de "Senha")
@@ -204,38 +217,82 @@ sequenceDiagram
     end
 ```
 
-## Diagrama 3 — consulta de senha vazada ao sair de "Senha" (teste do PR de senhas)
+## Diagrama 3 — consulta de senha vazada na pausa e ao sair de "Senha"
 
 Decidido pelo usuário no teste do PR de senhas (PS-9): a consulta é do **backend**, por uma
-operação pública própria, chamada quando a pessoa sai do campo "Senha" com a senha dentro da
-regra (`validarSenha` sem mensagem: os seis itens atendidos e até 72 caracteres); fora da regra,
-nada é chamado. O corpo leva só a senha (PS-10); o `VazamentoSenhaRequest` não tem e-mail nem nome,
+operação pública própria, chamada só com a senha dentro da regra (`validarSenha` sem mensagem: os
+seis itens atendidos e até 72 caracteres); fora da regra, nada é chamado. O corpo leva só a senha (PS-10); o `VazamentoSenhaRequest` não tem e-mail nem nome,
 e, como em toda operação pública, o cookie de sessão é ignorado
 ([ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md)). A senha é validada
 pelo `@SenhaValida` **antes** de qualquer consulta. O `VazamentoSenhaService` calcula o SHA-1 em
 hexadecimal maiúsculo e manda ao Pwned Passwords só os 5 primeiros caracteres, com
 `Add-Padding: true`, pelo `RestClient` do Spring, com 2 segundos para conectar e para ler; o
 endereço base vem da propriedade `tsugira.pwned-passwords.url`, que os testes apontam para um
-servidor local. Qualquer falha vira `vazada` falso, sem mudar o status nem o corpo (RS-47). A
-tela guarda qual senha foi consultada e descarta a resposta que chega para uma senha que já
-mudou; erro da própria operação não mostra nada. Os dados são só os do formulário: nada é lido ou
-gravado no banco, por isso não há repository nem MySQL neste diagrama.
+servidor local. Qualquer falha vira `vazada` falso, sem mudar o status nem o corpo (RS-47).
+
+Na tela (revisto pelo usuário no mesmo PR, PS-16, [ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)),
+quem pede a consulta é o hook `useConsultaDeVazamento(senha)`, de `src/useConsultaDeVazamento.js`,
+que a página chama a cada desenho com a senha do campo e que devolve `{ vazada, consultarAoSair }`.
+Ele pede a consulta em dois momentos: 500 ms depois da última alteração de "Senha" (`setTimeout`
+num efeito que depende só da senha: cada alteração faz `clearTimeout` e recomeça a contagem, e
+alterar outro campo não a recomeça) e, na hora, quando a pessoa sai do campo (`consultarAoSair()`,
+no `onBlur`). Cada senha é consultada no máximo uma vez enquanto a tela está montada: o hook guarda
+um mapa senha → vazada (`useRef(new Map())`, novo a cada montagem), e a senha entra nele como não
+vazada no momento em que a chamada sai, de modo que a consulta pendente e a que falhou contam como
+feitas. `vazada` é sempre o valor do mapa para a senha que está no campo: a resposta de uma senha
+antiga vai para o mapa sem mudar a tela, voltar a uma senha já consultada mostra o resultado
+guardado sem nova chamada, e a resposta que chega com a tela desmontada é ignorada. Com `vazada`
+verdadeiro, a página passa o texto `AVISO_DE_SENHA_VAZADA`, de `src/regraDaSenha.js`, à prop `balao`
+do `FormField` "Senha" e `vazada` ao `RegrasDaSenha`, que deixa de mostrar o motivo (RF-01 / CA-20).
+Erro da própria operação não mostra nada. O mapa fica só na memória da tela: nunca em
+`localStorage`, `sessionStorage`, endereço, contexto, variável de módulo, log nem `console` (RS-46,
+RS-47). Os dados são só os do formulário: nada é lido ou gravado no banco, por isso não há
+repository nem MySQL neste diagrama.
 
 ```mermaid
 sequenceDiagram
     actor U as Visitante
     participant P as CadastroCidadaoPage
+    participant F as FormField
+    participant R as RegrasDaSenha
+    participant H as useConsultaDeVazamento
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as AuthController
     participant S as VazamentoSenhaService
     participant PP as Pwned Passwords
-    U->>P: sai do campo "Senha" (onBlur)
-    P->>P: validarSenha(senha)
-    alt senha fora da regra: algum item pendente, caractere fora do conjunto ou mais de 72 caracteres (RF-01 / CA-19)
-        Note over P: nenhuma chamada, e nenhum aviso de senha vazada
-    else senha dentro da regra
-        P->>A: post("/api/auth/senha/vazamento", dados), com só a senha em dados
+    U->>P: abre /cadastro
+    P->>H: useConsultaDeVazamento(senha), com a senha vazia e um mapa vazio, criado nesta montagem
+    loop a cada alteração de "Senha", digitada, colada ou apagada (diagrama 2)
+        U->>P: altera "Senha"
+        P->>H: useConsultaDeVazamento(senha), com a senha nova
+        H->>H: clearTimeout do temporizador anterior e setTimeout de 500 ms para a senha nova
+        alt a senha nova está no mapa como vazada (já consultada nesta tela)
+            H-->>P: vazada verdadeiro, sem chamada
+            P->>F: balao com AVISO_DE_SENHA_VAZADA
+            P->>R: vazada verdadeiro
+        else fora do mapa, ou no mapa como não vazada (resposta falsa, pendente ou falha)
+            H-->>P: vazada falso
+            P->>F: sem balao
+            P->>R: vazada falso
+        end
+    end
+    Note over P,H: alterar outro campo redesenha a página, mas não recomeça a contagem, porque o efeito do temporizador depende só de senha
+    alt 500 ms sem alterar "Senha"
+        H->>H: o temporizador dispara para a senha do campo
+    else a pessoa sai de "Senha" antes da pausa (onBlur)
+        U->>P: sai do campo "Senha"
+        P->>H: consultarAoSair()
+        Note over H: o temporizador segue e, ao disparar, encontra a senha no mapa, sem segunda chamada
+    end
+    H->>H: validarSenha(senha) e o mapa
+    alt senha fora da regra, com algum item pendente, caractere fora do conjunto ou mais de 72 caracteres (RF-01 / CA-19)
+        Note over H: nenhuma chamada, e nenhum balão
+    else senha já no mapa, consultada antes, com a resposta, ainda pendente ou com falha (RS-47)
+        Note over H: nenhuma chamada, e vazada continua o resultado guardado
+    else senha dentro da regra e fora do mapa
+        H->>H: guarda a senha no mapa como não vazada, antes de enviar
+        H->>A: post("/api/auth/senha/vazamento", dados), com só a senha em dados
         A->>SEG: POST /api/auth/senha/vazamento
         alt sem o token CSRF (RS-08)
             SEG-->>A: 403, e o serviço externo não recebe pedido
@@ -261,25 +318,31 @@ sequenceDiagram
                 C-->>A: 200 VazamentoSenhaResponse, só com vazada
             end
         end
-        A-->>P: a resposta, ou o erro (400, 403, 500, falha de rede)
-        alt a senha do campo já não é a consultada
-            P->>P: descarta a resposta
+        A-->>H: a resposta, ou o erro (400, 403, 500, falha de rede)
+        alt a tela foi desmontada antes da resposta (RS-47)
+            Note over H: a resposta é ignorada, porque o mapa morreu com a tela, e nada é redesenhado nem dá erro
         else vazada verdadeiro
-            P-->>U: abaixo do medidor, "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.", com aria-live="polite"
+            H->>H: grava vazada verdadeiro no mapa para a senha consultada e redesenha a página
+            alt o campo ainda tem a senha consultada
+                H-->>P: vazada verdadeiro
+                P->>F: balao com AVISO_DE_SENHA_VAZADA
+                F-->>U: logo abaixo do campo e acima da lista, o balão com a seta para o campo, o IconeDoAviso e "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.", no aria-describedby do campo e anunciado com aria-live="polite"
+                P->>R: vazada verdadeiro
+                R-->>U: a barra e o texto da força continuam, sem o motivo (RF-01 / CA-20)
+            else o campo já tem outra senha (resposta antiga)
+                Note over P,H: vazada continua o da senha do campo, e nada muda na tela<br/>voltar à senha consultada mostra o balão do mapa, sem nova chamada
+            end
         else vazada falso, ou erro da consulta
-            P-->>U: nenhum aviso e nenhuma mensagem de erro
+            Note over H: a senha fica no mapa como não vazada e não é consultada de novo nesta tela<br/>nenhum balão e nenhuma mensagem de erro
         end
-    end
-    opt a pessoa muda a senha (diagrama 2)
-        P->>P: o aviso de senha vazada sai e só volta depois da próxima saída do campo com uma senha vazada
     end
 ```
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 `{"vazada": true}` | o serviço traz o sufixo do SHA-1 numa linha de contagem maior que 0; a tela mostra o aviso, e o cadastro segue com a mesma senha (201 no diagrama 1) | RF-01 / CA-19, RS-47 |
+| 200 `{"vazada": true}` | o serviço traz o sufixo do SHA-1 numa linha de contagem maior que 0; a tela mostra o balão enquanto o campo tem essa senha, e o cadastro segue com a mesma senha (201 no diagrama 1) | RF-01 / CA-19, RS-47 |
 | 200 `{"vazada": false}` | o serviço não traz o sufixo, ou só numa linha de contagem 0; também sem resposta em 2 segundos, com erro de rede, status diferente de 200 ou corpo fora do formato | RF-01 / CA-19, RS-47 |
-| 400 `campos.senha` | senha fora da regra do RS-02 (no teste, `abcdefg1` e 73 caracteres), com a mensagem do RS-02; o serviço externo não é chamado. Pela tela isso não acontece: fora da regra, a página não chama | RS-02, RS-47 |
+| 400 `campos.senha` | senha fora da regra do RS-02 (no teste, `abcdefg1` e 73 caracteres), com a mensagem do RS-02; o serviço externo não é chamado. Pela tela isso não acontece: fora da regra, o hook não chama | RS-02, RS-47 |
 | 403 | sem o token CSRF; o serviço externo não recebe pedido | RS-08 |
 
 Não há 401: a operação é pública (RS-09), e uma sessão vencida no cookie não a afeta (ADR-016).
@@ -320,7 +383,10 @@ cadastro de organização (fatia 2), na troca de senha e em "Criar nova senha" (
 | Lista de regras | logo abaixo de "Senha", o `RegrasDaSenha` mostra desde o início "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços", sem ponto final (não são dica, RNF-10 / CA-10), cada um com ícone (`aria-hidden="true"`) e o estado em texto para leitor de tela, "Atendido" ou "Pendente", marcado em tempo real. Os itens vêm de `itensDaRegra(senha)`: com `tsugira`, atendidos "Uma letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços"; com `tsugira1`, também "Pelo menos 8 caracteres" e "Um número"; com `Tsugira1`, também "Uma letra maiúscula", e só "Um símbolo" pendente; com `Tsugira#2026a`, os seis; com `Tsugirá#2026a`, "Só letras sem acento, números e símbolos, sem espaços" volta a pendente; com `TSUGIRá#2026`, "Uma letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços" pendentes (o `á` não conta como minúscula). Senha vazia: os seis pendentes. Enviando com `abcdefg1`, `abcdef1!` ou `ABCDEF1!`, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto ao campo, sem chamar a API | RF-01 / CA-15 | PR de senhas |
 | Aviso imediato | a cada alteração, a página passa `aviso={avisoDaSenha(senha)}` ao `FormField` "Senha": `Tsugira 2026!`, "A senha não pode ter espaços."; `Tsugirá#2026` e `Coraçao#2026`, "A senha não pode ter acentos."; `Tsugirá 2026!`, "A senha não pode ter espaços nem acentos."; `Tsugira#2026€` e `Tsugirá#2026€`, "Use só letras sem acento, números e símbolos do teclado."; só caracteres aceitos e mais de 72, "A senha pode ter até 72 caracteres.". O aviso aparece com ícone e cor de alerta, fica em região `aria-live="polite"`, não apaga nem corta nada e some quando o problema é corrigido. Ao enviar com o aviso, `validarSenha` devolve a mesma mensagem, que vira erro do campo, e a API não é chamada; ao alterar o campo de novo, o erro dele é limpo e o aviso volta a acompanhar a digitação | RF-01 / CA-9, CA-16, RS-02 | PR de senhas |
 | Medidor de força | abaixo da lista, desde o primeiro caractere: uma barra de 3 segmentos (`aria-hidden="true"`) e, ao lado, "Força da senha: fraca" (1 segmento, nota 0 a 2), "Força da senha: média" (2 segmentos, nota 3) ou "Força da senha: forte" (3 segmentos, nota 4), por `textoDaForca(nota)`, na região `aria-live="polite"` sempre presente; com a senha vazia, nem barra nem texto; enquanto o medidor carrega, 1 segmento e "fraca". Com item pendente na lista, no máximo "fraca". O `RegrasDaSenha` faz o `import()` dos quatro pacotes ao montar, com os dicionários comum, inglês, pt-br e pt-br sem acento, e passa `dadosPessoais(nome, email)` ao `check`: com o nome "Maria Silva", `Maria#2026` fica "fraca". Não impede o envio: senha que cumpre a regra com força "fraca" é aceita (201). A `HomePage` e a `LoginPage` não o usam | RF-01 / CA-18, ADR-032, RS-46 | PR de senhas |
-| Motivo da força | abaixo da barra, na mesma região, `motivoDaForca(feedback, sequence)`, de `src/regraDaSenha.js`, com o texto próprio da tabela de RF-01 / CA-20 para a chave do aviso ou, sem aviso, pelo trecho reconhecido na `sequence` (senha muito usada, palavra comum ou, sem palavra, a primeira sugestão que não seja `anotherWord` ou "Essa senha é curta e fácil de adivinhar."); nada com força "forte", com a senha vazia ou com o medidor carregando | RF-01 / CA-20 | PR de senhas |
+| Motivo da força | abaixo da barra, na mesma região, `motivoDaForca(feedback, sequence)`, de `src/regraDaSenha.js`, com o texto próprio da tabela de RF-01 / CA-20 para a chave do aviso ou, sem aviso, pelo trecho reconhecido na `sequence` (senha muito usada, palavra comum ou, sem palavra, a primeira sugestão que não seja `anotherWord` ou "Essa senha é curta e fácil de adivinhar."); nada com força "forte", com a senha vazia, com o medidor carregando ou com o balão de senha vazada (`vazada`, PS-16) | RF-01 / CA-20 | PR de senhas |
 | Copiar, recortar e colar | o `Input` com `type="password"` cancela copiar e recortar, com a senha oculta ou à mostra, em "Senha" e em "Confirmar senha". Colar continua permitido em "Senha"; em "Confirmar senha", que recebe `confirmacao`, colar é cancelado, o valor não muda e o próprio `Input` mostra "Digite a senha de novo para confirmar." com ícone e cor de alerta e `aria-live="polite"`, até a pessoa digitar no campo | RNF-09 / CA-5, RF-01 / CA-12, RS-46 | PR de senhas |
 | Validação da senha ao enviar | `validarCadastro` chama `validarSenha(senha)`, de `src/regraDaSenha.js`, e mostra a primeira regra que falha, com o mesmo texto do backend | RF-01 / CA-7, CA-9, CA-15, CA-16, RS-17 | PR de senhas |
-| Senha vazada | no `onBlur` do `FormField` "Senha", com `validarSenha(senha)` sem mensagem, `authService.consultarVazamento({ senha })` (diagrama 3). A página guarda em `senhaVazada` a senha que a API disse vazada, só se ela ainda for a do campo; o aviso "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." aparece, com o `IconeDoAviso` e a cor de alerta, logo abaixo do `RegrasDaSenha`, numa região `aria-live="polite"` sempre presente, enquanto `senhaVazada` for igual à senha do campo. Alterar a senha volta `senhaVazada` a nulo. Erro da consulta: nada. O envio não espera a consulta, e o aviso não o impede | RF-01 / CA-19, RS-46, RS-47, ADR-033 | PR de senhas (desde o teste do usuário; antes, fatia 6) |
+| Senha vazada: quando consulta | a página chama `const { vazada, consultarAoSair } = useConsultaDeVazamento(valores.senha)` e passa `onBlur={consultarAoSair}` ao `FormField` "Senha". O hook chama `authService.consultarVazamento({ senha })` (diagrama 3) só com `validarSenha(senha)` sem mensagem, 500 ms depois da última alteração de "Senha" ou, na hora, ao sair dele. No teste, com o relógio simulado: `Senha123@x` digitada e parada, 1 consulta depois de 500 ms, com `Senha123@x`; digitada com 200 ms entre as teclas, nenhuma consulta enquanto se digita (nem de `Senha123@`, que já cumpre a regra) e 1 depois de 500 ms; saindo do campo 100 ms depois da última tecla, 1 na hora e continua 1 depois de mais 500 ms; com `abcdefg1` ou 73 caracteres, nenhuma, nem na pausa nem ao sair. O envio não espera a consulta | RF-01 / CA-19, RS-46, RS-47, ADR-033 | PR de senhas (PS-16; antes, só ao sair do campo) |
+| Senha vazada: uma por senha | cada senha (o texto exato) é consultada no máximo uma vez enquanto a tela está montada: o mapa do hook a guarda como não vazada quando a chamada sai, e a pausa ou a saída do campo com ela não chamam de novo, com a resposta já recebida, ainda pendente ou com falha. Voltar a uma senha já consultada mostra o resultado guardado: com `Senha123@x` vazada, apagar o `x` e digitá-lo de novo em menos de 500 ms não chama e o balão volta na hora; esperando 500 ms com `Senha123@`, essa senha é consultada uma vez. A resposta de uma senha que já saiu do campo vai para o mapa e não muda a tela; a que chega com a tela desmontada é ignorada. O mapa vive só no hook e some ao desmontar a tela | RF-01 / CA-19, RS-46, RS-47 | PR de senhas (PS-16) |
+| Senha vazada: o balão | com `vazada` verdadeiro, a página passa `balao={AVISO_DE_SENHA_VAZADA}` ao `FormField` "Senha" (texto "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.", de `src/regraDaSenha.js`). O `FormField` o mostra logo abaixo do campo e acima do `RegrasDaSenha`, abaixo do `aviso` e do `erro` do campo (que não aparecem junto, porque o balão só existe com a senha dentro da regra), com a seta para o campo, o `IconeDoAviso` e a cor de alerta, sempre visível enquanto o campo tem essa senha, no fluxo da página (sem posição absoluta ou fixa, sem se sobrepor a nada em 360, 768 e 1280 px), numa região `aria-live="polite"` sempre presente e com o id dela no `aria-describedby` do campo. Mudar para uma senha não consultada, não vazada ou com falha tira o balão. Erro da consulta: nada. O balão não impede o envio (201) | RF-01 / CA-19, RS-47, ADR-033 | PR de senhas (PS-16; antes, um aviso abaixo do medidor) |
+| Senha vazada: sem motivo | a página passa `vazada` ao `RegrasDaSenha`; com ele verdadeiro, o motivo de `motivoDaForca` não aparece, e a barra e o texto da força continuam. No teste, com a biblioteca real e `Senha123@` informada como vazada: antes da resposta, "Força da senha: fraca" e "Essa senha está entre as mais usadas e é fácil de adivinhar."; com o balão, "Força da senha: fraca" e nenhum motivo; numa senha sem balão, o motivo volta | RF-01 / CA-20 | PR de senhas (PS-16) |

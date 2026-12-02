@@ -20,7 +20,8 @@
 > tela), UC-02, UC-03, UC-07, UC-08 e UC-37; nenhum endpoint entrou ou saiu
 > ([lista](#o-que-o-pr-de-senhas-mudou)). Depois do teste do usuário, no mesmo PR, UC-01 ganhou o
 > diagrama 3 (a consulta de senha vazada, `POST /api/auth/senha/vazamento`, endpoint novo e
-> público), e os mesmos seis arquivos mudaram de novo (lista no fim da mesma seção).
+> público), e os mesmos seis arquivos mudaram de novo (lista no fim da mesma seção). Com a
+> consulta na pausa da digitação (PS-16), mudaram UC-01, UC-02, UC-07 e UC-37, sem endpoint novo.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -64,7 +65,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
 | Formulário com erro que a tela já consegue ver | a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | Envio de formulário à API, do acionamento até a resposta | o botão de envio é o `Button` com `carregando` (`disabled` e `aria-busy="true"`): um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro, `carregando` volta a falso. Está desenhado em UC-01 e UC-03 e vale para os demais formulários | RNF-09 / CA-2 |
-| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API. O mesmo `Input` cancela copiar e recortar, com a senha oculta ou à mostra, e deixa colar, salvo nos campos de confirmação, que recebem `confirmacao` e cancelam colar com o aviso "Digite a senha de novo para confirmar." (PR de senhas, revisto no teste do usuário). O aviso imediato (`avisoDaSenha`: caractere fora do conjunto ou mais de 72 caracteres) vale em todo campo de senha; a lista de regras, o medidor e o motivo, só onde a senha é definida ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2), com a consulta de senha vazada ao sair do campo (diagrama 3) | RNF-09 / CA-1, CA-5; RS-02, RS-46, RS-47 |
+| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API. O mesmo `Input` cancela copiar e recortar, com a senha oculta ou à mostra, e deixa colar, salvo nos campos de confirmação, que recebem `confirmacao` e cancelam colar com o aviso "Digite a senha de novo para confirmar." (PR de senhas, revisto no teste do usuário). O aviso imediato (`avisoDaSenha`: caractere fora do conjunto ou mais de 72 caracteres) vale em todo campo de senha; a lista de regras, o medidor e o motivo, só onde a senha é definida ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2), com a consulta de senha vazada do `useConsultaDeVazamento`, na pausa de 500 ms e ao sair do campo, e o balão do `FormField` (diagrama 3) | RNF-09 / CA-1, CA-5; RS-02, RS-46, RS-47 |
 | Campo obrigatório, em qualquer formulário | `FormField` com `obrigatorio`; campo opcional, como o `link` da organização, não leva a indicação | RNF-09 / CA-3 |
 | Corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 no formato padrão | RS-23 |
 | Erro inesperado | 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
@@ -225,3 +226,14 @@ a PS-15). Entrou um endpoint, `POST /api/auth/senha/vazamento`, público (13º p
 | [`UC-07`](UC-07-trocar-senha.md) | sem dica; `avisoDaSenha` nos dois campos; `dadosPessoais` com o nome e o e-mail da conta; `confirmacao` e `sucesso` em "Confirmar nova senha"; a consulta de senha vazada ao sair de "Nova senha" | RF-05 / CA-7, CA-9, CA-10; RS-46, RS-47 | fatia 6 |
 | [`UC-08`](UC-08-excluir-conta.md) | `avisoDaSenha` na senha atual, com o aviso de senha longa | RF-27 / CA-8; RS-02 | fatia 6 |
 | [`UC-37`](UC-37-redefinir-senha.md) | sem dica; `avisoDaSenha`; o medidor sem dados pessoais; `confirmacao` e `sucesso`; a consulta de senha vazada ao sair de "Nova senha", sem o token | RF-29 / CA-10 a CA-12; RS-46, RS-47 | fatia 6 |
+
+Consulta na pausa, 2026-12-02, decisão do usuário no mesmo PR (RF-01 / CA-19 e CA-20, RF-05 /
+CA-10, RF-29 / CA-12; RS-46 e RS-47 revistos; RR-20 revisto, RR-21 novo; ADR-033 revisto; PS-16).
+Nenhum endpoint entrou ou saiu, e o backend não mudou.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 3: participante novo, o hook `useConsultaDeVazamento`, entre a página e o `apiClient`, com o temporizador de 500 ms (`setTimeout` e `clearTimeout`), a saída do campo (`consultarAoSair`), o mapa senha → vazada e os ramos "fora da regra", "senha já no mapa", "resposta antiga" e "tela desmontada"; o balão pela prop `balao` do `FormField` e o motivo oculto pela prop `vazada` do `RegrasDaSenha`; diagrama 2: o hook a cada alteração e o motivo só sem o balão; tabela "Na tela" com quatro linhas da senha vazada | RF-01 / CA-19, CA-20; RS-46, RS-47 | PR de senhas |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | o mesmo hook e o mesmo balão; digitar a senha só faz a consulta depois da pausa | RF-03 (RF-01 / CA-19, CA-20); RS-46, RS-47 | fatia 2 |
+| [`UC-07`](UC-07-trocar-senha.md) | o hook em "Nova senha", com o participante novo no diagrama; o balão abaixo de "Nova senha", abaixo do aviso de senha igual à atual quando os dois aparecem | RF-05 / CA-10; RS-46, RS-47 | fatia 6 |
+| [`UC-37`](UC-37-redefinir-senha.md) | o hook em "Nova senha", com o participante novo no diagrama, sem o token; o balão | RF-29 / CA-12; RS-46, RS-47 | fatia 6 |

@@ -43,14 +43,19 @@ não tem dica em texto (RF-05 / CA-7); os dois campos de senha usam `avisoDaSenh
 imediato de senha longa (RF-05 / CA-9); o `RegrasDaSenha` recebe `dadosPessoais(nome, email)` com o
 nome e o e-mail da conta que a tela já tem pelo `SessaoProvider`, e mostra o motivo da força;
 "Confirmar nova senha" bloqueia colar (`confirmacao`) e mostra "As senhas são iguais." com
-`sucesso`. A consulta de senha vazada é a do UC-01 (diagrama 3, PS-9): ao sair de "Nova senha"
-com a senha dentro da regra, `authService.consultarVazamento({ senha: novaSenha })`, com as mesmas
-respostas, o mesmo descarte e o mesmo aviso; a troca não espera por ela (RF-05 / CA-10).
+`sucesso`. A consulta de senha vazada é a do UC-01 (diagrama 3, PS-9), pelo mesmo hook,
+`useConsultaDeVazamento(novaSenha)` (PS-16): só com a nova senha dentro da regra, 500 ms depois da
+última alteração de "Nova senha" ou, na hora, ao sair dela (`consultarAoSair` no `onBlur`), uma vez
+por senha enquanto a tela está aberta, `authService.consultarVazamento({ senha: novaSenha })`, com
+as mesmas respostas, o mesmo mapa e o mesmo balão logo abaixo de "Nova senha" (`balao` do
+`FormField`, com `AVISO_DE_SENHA_VAZADA`, e `vazada` do `RegrasDaSenha`, que oculta o motivo); a
+troca não espera por ela (RF-05 / CA-10). "Senha atual" não é consultada.
 
 ```mermaid
 sequenceDiagram
     actor U as Pessoa autenticada
     participant P as MeusDadosPage
+    participant H as useConsultaDeVazamento
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as UsuarioController
@@ -63,14 +68,15 @@ sequenceDiagram
     loop a cada alteração em "Senha atual" ou "Nova senha" (PR de senhas)
         U->>P: digita, cola ou apaga
         P->>P: avisoDaSenha(senhaAtual) e avisoDaSenha(novaSenha)
-        Note over P: "Nova senha" sem o aviso de avisoDaSenha e igual a "Senha atual": aviso "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." (RS-47)<br/>"Nova senha" também atualiza o RegrasDaSenha, com dadosPessoais(nome, email) da conta, tira o aviso de senha vazada, e nada é enviado (RS-46)
+        Note over P: "Nova senha" sem o aviso de avisoDaSenha e igual a "Senha atual": aviso "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." (RS-47)<br/>"Nova senha" também atualiza o RegrasDaSenha, com dadosPessoais(nome, email) da conta, e nada é enviado enquanto se digita sem pausa de 500 ms (RS-46)
+        P->>H: useConsultaDeVazamento(novaSenha), que recomeça a contagem de 500 ms e devolve vazada do mapa para a nova senha
     end
-    opt sair de "Nova senha" com validarSenha(novaSenha) sem mensagem (RS-47)
-        P->>A: post("/api/auth/senha/vazamento", dados), com só a nova senha em dados
-        Note over P,A: as respostas, o descarte da resposta de senha antiga e o aviso são os do UC-01, diagrama 3
+    opt 500 ms sem alterar "Nova senha", ou sair dela (consultarAoSair), com validarSenha(novaSenha) sem mensagem e a senha fora do mapa (RS-47)
+        H->>A: post("/api/auth/senha/vazamento", dados), com só a nova senha em dados
+        Note over H,A: o mapa, as respostas, a resposta de senha antiga, a tela desmontada e o balão são os do UC-01, diagrama 3
     end
     U->>P: informa a senha atual, a nova senha e a confirmação e salva
-    Note over P: senha atual em branco, com caractere fora do conjunto ou com mais de 72 caracteres (avisoDaSenha), nova senha fora da regra (validarSenha),<br/>ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)<br/>a tela mostra a mensagem junto ao campo e não chama a API<br/>o aviso de senha igual à atual e o de senha vazada não impedem o envio
+    Note over P: senha atual em branco, com caractere fora do conjunto ou com mais de 72 caracteres (avisoDaSenha), nova senha fora da regra (validarSenha),<br/>ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)<br/>a tela mostra a mensagem junto ao campo e não chama a API<br/>o aviso de senha igual à atual e o balão de senha vazada não impedem o envio
     P->>A: put("/api/usuarios/eu/senha", dados)
     A->>SEG: PUT /api/usuarios/eu/senha
     alt sem sessão ou sessão inválida (RS-06, RS-09)
@@ -157,7 +163,7 @@ Na tela (`MeusDadosPage`, fatia 6):
 | Senha atual | sem lista e sem medidor; só `aviso={avisoDaSenha(senhaAtual)}`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora; com 73 caracteres, "A senha pode ter até 72 caracteres." na hora, sem cortar (com 72, nada); ao enviar com um dos avisos, a mesma mensagem como erro do campo, sem chamar a API. Tamanho mínimo e composição não são conferidos na tela | RF-05 / CA-9, RS-02, RS-17 |
 | Senha igual à atual | sem o aviso de `avisoDaSenha` em "Nova senha" e com ela igual a "Senha atual", a tela mostra "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." pela prop `aviso` do `FormField` "Nova senha"; o envio não é impedido e a troca segue (200). A comparação é da tela e não chama a API | RF-05 / CA-10, RS-47, ADR-033 |
 | Copiar, recortar e colar | os três campos de senha cancelam copiar e recortar pelo `Input`; colar continua permitido em "Senha atual" e "Nova senha" e é bloqueado em "Confirmar nova senha" (`confirmacao`), com "Digite a senha de novo para confirmar." | RNF-09 / CA-5, RS-46 |
-| Senha vazada | ao sair de "Nova senha" com `validarSenha(novaSenha)` sem mensagem, `authService.consultarVazamento({ senha: novaSenha })`, como no UC-01 (diagrama 3); com `vazada` verdadeiro para a senha que ainda está no campo, "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." abaixo do medidor, sem bloquear a troca (200); erro da consulta ou serviço fora do ar, nenhum aviso e a troca segue (200) | RF-05 / CA-10, RS-47 |
+| Senha vazada | como no UC-01 (diagrama 3 e as quatro linhas "Senha vazada" da tabela "Na tela"): `useConsultaDeVazamento(novaSenha)` chama `authService.consultarVazamento({ senha: novaSenha })` só com `validarSenha(novaSenha)` sem mensagem, 500 ms depois da última alteração de "Nova senha" ou ao sair dela (`onBlur={consultarAoSair}`), uma vez por senha enquanto a tela está aberta, inclusive se a consulta falhou; com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Nova senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear a troca (200); erro da consulta ou serviço fora do ar, nenhum balão, a senha não é consultada de novo e a troca segue (200). No teste, `Senha123@x` digitada em "Nova senha" e parada: 1 consulta depois de 500 ms e o balão; saindo do campo em seguida, continua 1. "Senha atual" não é consultada. Com o aviso de senha igual à atual (linha acima) e o balão ao mesmo tempo, o aviso fica acima do balão, como todo `aviso` do `FormField` | RF-05 / CA-10, RF-01 / CA-19, CA-20, RS-46, RS-47 |
 | Sucesso | "Senha alterada.", com o foco na mensagem; o usuário em memória no `SessaoProvider` não muda, e as próximas chamadas já levam o cookie novo | RF-05 / CA-8, RS-40, RNF-10 / CA-4 |
 | Outra sessão da mesma conta | no outro navegador, a próxima chamada protegida responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-05 / CA-8, RF-06 / CA-7 |
 | Sessão vencida com o formulário preenchido | o 401 da troca (ou da edição do nome, UC-06) não abre "Sair sem salvar?"; a página guarda o rascunho com `guardarRascunho`, **sem nenhum campo de senha**; depois de entrar de novo com a mesma conta, "Meus dados" volta com o nome preenchido, as senhas vazias, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo." ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-8, RS-07 |
