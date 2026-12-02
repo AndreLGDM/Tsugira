@@ -130,19 +130,40 @@ frontend/
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
     │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js
-    └── styles/              # variaveis.css (paleta, tipografia, espaçamentos, larguras) e
-                             # global.css (base, foco visível e movimento reduzido)
+    └── styles/              # variaveis.css (paleta, tipografia, espaçamentos, larguras),
+                             # global.css (base, foco visível e movimento reduzido) e
+                             # global.test.js; efeitos.module.css (classe .sublinhado, que
+                             # Navbar e Footer usam por composes) e
+                             # pagina-formulario.module.css (layout comum de LoginPage e
+                             # CadastroCidadaoPage)
 ```
 
 O contrato dos componentes que um requisito fixa (`Marca`, `FraseDestaque`, `Input`, `Button` e
 `FormField`) está em [`classes.md`](04-uml/classes.md#componentes-reutilizáveis).
 
-**Movimento reduzido (RNF-02).** A regra fica em um só lugar, `styles/global.css`: dentro de
-`@media (prefers-reduced-motion: reduce)`, `animation` e `transition` valem `none` para `*`,
-`*::before` e `*::after` (os pseudo-elementos não são alcançados por `*` sozinho). Nenhum
-`.module.css` repete a consulta. Todo elemento animado tem o estado final no próprio seletor, e o
-estado inicial só no `@keyframes`: assim o conteúdo aparece inteiro quando a animação é
-desligada. `styles/global.test.js` lê o texto de `global.css` e confere a regra; o efeito na tela
+**Movimento reduzido (RNF-02).** Quem desliga o movimento é um só lugar, `styles/global.css`:
+dentro de `@media (prefers-reduced-motion: reduce)`, `animation` e `transition` valem `none` para
+`*`, `*::before` e `*::after` (os pseudo-elementos não são alcançados por `*` sozinho). Nenhum
+`.module.css` repete a consulta `reduce`. O padrão é o elemento animado ter o estado final no
+próprio seletor e o estado inicial só no `@keyframes`: assim o conteúdo aparece inteiro quando a
+animação é desligada.
+
+Um caso foge do padrão e é permitido: o que se revela por transição depois que o JavaScript marca
+o elemento, como o revelar ao rolar da `SobreONomePage`
+([UC-35](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md#revelar-ao-rolar)). Nele, o módulo pode
+declarar o estado inicial escondido, com duas condições, as duas obrigatórias:
+
+- **só dentro de `@media (prefers-reduced-motion: no-preference)`:** o estado escondido existe
+  apenas quando o movimento é permitido;
+- **só sob o atributo de "pronto" que o JavaScript põe na raiz** (`data-pronto`), em seletor como
+  `.pagina[data-pronto] .secao:not([data-visivel])`: se o JavaScript não chegou a observar o
+  elemento, nada o esconde.
+
+Assim, em navegador sem `IntersectionObserver` ou com `reduce`, nenhum seletor de estado escondido
+vale, e o conteúdo aparece completo. Movimento que não esconde conteúdo (a transição do próprio
+revelar, uma animação ligada à rolagem) também pode ficar dentro da consulta `no-preference`.
+`styles/global.test.js` lê o texto de `global.css` e confere a regra geral;
+`SobreONomePage.test.jsx` confere os atributos com e sem `IntersectionObserver`; o efeito na tela
 é conferido na Fase 6, com a preferência emulada no navegador.
 
 ### Rotas do frontend
@@ -449,7 +470,7 @@ a 6 usam.
 | RS | nenhum próprio: sem endpoint e sem chamada de API nova |
 | Endpoints | nenhum |
 | Sequências | [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md); a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) e de [`UC-03`](04-uml/sequencia/UC-03-entrar.md) |
-| Telas | componentes novos `Marca` e `FraseDestaque`; `Input` (mostrar e ocultar senha), `Button` (`carregando`), `FormField` (`obrigatorio`); `Navbar`, `HomePage`, `SobreONomePage`, `LoginPage`, `CadastroCidadaoPage`; `styles/global.css` (movimento reduzido) |
+| Telas | componentes novos `Marca` e `FraseDestaque`; `Input` (mostrar e ocultar senha), `Button` (`carregando`), `FormField` (`obrigatorio`); `Navbar` (`NavLink` com `aria-current="page"`), `Footer`, `HomePage`, `SobreONomePage` (revelar ao rolar), `LoginPage`, `CadastroCidadaoPage`; `styles/global.css` (movimento reduzido), `styles/efeitos.module.css` e `styles/pagina-formulario.module.css` |
 | Banco | nada |
 | Depende de | fatia 1 e PR do nome |
 
