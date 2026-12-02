@@ -6,20 +6,13 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR #21 (branch `feat/senhas`), quarta rodada concluída, portão verde; aguardando
-  CI e merge do usuário. Quarta rodada: falha da consulta de senha vazada não conta como consultada,
-  no máximo uma nova tentativa por senha (PS-17); serviço fora do ar, corpo vazio ou fora do formato
-  respondem 503 com mensagem fixa (PS-19); aviso de privacidade sem a senha (PS-18); RR-21 aceito.
-  Rodadas anteriores: consulta 500 ms após parar de digitar e ao sair do campo; motivo do medidor
-  some com o balão; aviso em balão abaixo do campo (PS-16). Entrega: regra de senha com maiúscula,
-  minúscula, número e símbolo, só ASCII de `!` a `~`, 8 a 72 caracteres (RS-02, ADR-013); BCrypt
-  custo 12 sem regravar hash antigo (ADR-031, RR-19); login com `conferivel` (RS-03);
-  `RegrasDaSenha` com seis itens e medidor de 3 segmentos `@zxcvbn-ts` (ADR-032), "fraca" com regra
-  pendente ou acima de 72; aviso de senha vazada pelo backend, por k-anonimato, só aviso (RS-47,
-  RR-20); "Confirmar senha" com colar bloqueado (RS-46). Backend 272 testes, frontend 389.
-  Critérios das fatias 2 e 6 ficaram desenhados. Depois do merge: PR 4, base de usabilidade; só
-  então a fatia 2.
+- **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15); PR de senhas mesclado (#21).
+- **Em andamento:** PR 4, base de usabilidade (branch `feat/base-de-usabilidade`), aberto e
+  aguardando revisão e merge do usuário. Backend 281 testes (`service` 97,8 %, `controller`
+  93,5 %); frontend 643 testes (99,55 % de linhas). Pendente do PR 4: RF-03 / CA-10 ficou para a
+  fatia 2; o 4º caso da Ajuda (RF-32, e-mail de nova senha) e `esquecer()` para a fatia 6;
+  `formatarData` para a fatia 4. Perguntas ao usuário no corpo do PR (aviso "Entre para ver esta
+  página." e `document.title` por página).
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
 - **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), planejamento das
   lacunas (#19), arquivos de apoio fora do repositório (#20), Dependabot (#2 a #5) e
@@ -35,7 +28,7 @@
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
-Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 5).
+Situação em 2/12: adiantado (fatia 1, PR de senhas e PR 4 prontos antes do início previsto da Fase 5).
 
 ## Entregue na fatia 1
 
@@ -88,28 +81,14 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      e-mail preenchido.
    - Oportunidade ganha local (endereço ou "online") e data/horário de início (fatia 4).
    - Denúncia de oportunidade: desejável, depois da fatia 6, se houver tempo.
-   - PR 4 (base de usabilidade, depois do PR de senhas e antes da fatia 2): menu completo por
-     perfil que recolhe em 360 px (cada fatia acrescenta seus itens); links cruzados entrar/criar
-     conta; erro de login que diz o que fazer; "Você saiu da sua conta."; 404 com caminho de
-     volta; foco após erro e sucesso; cabeçalho sem sumir enquanto a sessão carrega; datas
-     dd/mm/aaaa; textos de tela de todos os valores fixos; "Cancelar" e aviso de alterações não
-     salvas; data de nascimento em dia, mês e ano com teclado numérico (o calendário nativo some;
-     se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Três ajustes
-     pedidos (sugestões da revisão de experiência no PR 18): mais respiro entre o fio e o "I" da marca no
-     cabeçalho (a mensagem de senha longa passou para o PR de senhas); todas as dicas de campo terminam com ponto final. Valem em toda tela nova as
-     regras do RNF-10: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
+   - PR 4 entregue (aguarda merge); cada fatia acrescenta seus itens ao menu por perfil. Valem em
+     toda tela nova as regras do RNF-10: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
      campo com `autocomplete` e `inputmode` corretos.
    - Fatia 2: link para o cadastro de organização; aviso de organização pendente antes de
      preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
      cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
      Fatia 6: página "Como funciona".
-3. **PR de senhas** (#21, `feat/senhas`): segunda rodada e ajustes do segundo teste do usuário concluídos, portão verde; aguardando revisão e merge do usuário.
-4. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
-   pelo usuário, sempre passando antes pelo diagrama: (a) o login e `GET /api/usuarios/eu`
-   devolvem o mesmo formato de usuário, ou o `entrar` do frontend chama `buscarEu`; (b) o nome é
-   aparado antes de validar e de gravar, no service e no frontend, com o critério do RF-01
-   atualizado e um teste.
-5. Depois, a fatia 2.
+3. Depois do merge do PR 4: fatia 2 (`/feature organizacoes`).
 
 ## Bloqueios
 
