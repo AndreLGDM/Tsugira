@@ -1,0 +1,52 @@
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legenda {
+  composes: rotulo from '../FormField/FormField.module.css';
+  margin-bottom: var(--espaco-1);
+  padding: 0;
+}
+
+.obrigatorio {
+  composes: obrigatorio from '../FormField/FormField.module.css';
+}
+
+.campos {
+  display: flex;
+  gap: var(--espaco-3);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.campo label {
+  font-size: var(--fonte-pequena);
+}
+
+.dia,
+.mes {
+  flex: 0 1 5rem;
+}
+
+.ano {
+  flex: 0 1 7rem;
+}
+
+.dica {
+  composes: dica from '../FormField/FormField.module.css';
+}
+
+.erro {
+  composes: erro from '../FormField/FormField.module.css';
+}

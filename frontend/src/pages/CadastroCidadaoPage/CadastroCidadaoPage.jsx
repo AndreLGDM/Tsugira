@@ -1,36 +1,64 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import usuarioService from '../../services/usuarioService';
 import Alert from '../../components/Alert/Alert';
+import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
 import Button from '../../components/Button/Button';
+import CampoDataDeNascimento from '../../components/CampoDataDeNascimento/CampoDataDeNascimento';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
 import RegrasDaSenha from '../../components/RegrasDaSenha/RegrasDaSenha';
 import { AVISO_DE_SENHA_VAZADA, avisoDaConfirmacao, avisoDaSenha, conferirConfirmacao, dadosPessoais } from '../../regraDaSenha';
 import useConsultaDeVazamento from '../../useConsultaDeVazamento';
-import validarCadastro from './validacao';
+import validarCadastro, { montarData } from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './CadastroCidadaoPage.module.css';
 
-const CAMPOS = ['nome', 'email', 'senha', 'confirmacao', 'dataNascimento', 'aceitePrivacidade']; // ordem da tela: o foco vai ao primeiro com erro
-const INICIAL = { nome: '', email: '', senha: '', confirmacao: '', dataNascimento: '', aceitePrivacidade: false };
+// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco]: o erro da data vai para "Dia".
+const CAMPOS = [
+  ['nome', 'nome'],
+  ['email', 'email'],
+  ['senha', 'senha'],
+  ['confirmacao', 'confirmacao'],
+  ['dataNascimento', 'dia'],
+  ['aceitePrivacidade', 'aceitePrivacidade'],
+];
+const INICIAL = { nome: '', email: '', senha: '', confirmacao: '', dia: '', mes: '', ano: '', aceitePrivacidade: false };
+const MENSAGEM_DE_CONTA_CRIADA = 'Conta criada. Entre para continuar.';
 
 export default function CadastroCidadaoPage() {
   const [valores, setValores] = useState(INICIAL);
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [criada, setCriada] = useState(false);
+  const [emailCriado, setEmailCriado] = useState(null); // com valor, o cadastro foi aceito e a tela vai ao login
+  const navigate = useNavigate();
+  const formulario = useRef(null);
+  const alertaDoErro = useRef(null);
   const [confirmacaoConferida, setConfirmacaoConferida] = useState(false); // RF-01 / CA-12: nunca volta a falso
   const { vazada, consultarAoSair } = useConsultaDeVazamento(valores.senha); // RF-01 / CA-19, RS-47
   const dadosDoMedidor = useMemo(() => dadosPessoais(valores.nome, valores.email), [valores.nome, valores.email]);
+
+  // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
+  const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
+
+  // RNF-10 / CA-4: o erro que não é de um campo leva o foco à mensagem
+  useEffect(() => {
+    if (erroGeral) alertaDoErro.current?.focus();
+  }, [erroGeral]);
+
+  // RF-01 / CA-11: a ida ao login espera o AvisoDeSaida saber que não há mais alteração (ele roda antes deste efeito)
+  useEffect(() => {
+    if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CONTA_CRIADA, email: emailCriado } });
+  }, [emailCriado, navigate]);
 
   // ao alterar um campo, o erro dele sai e o aviso volta a acompanhar a digitação
   const alterar = ({ target }) => {
     const valor = target.type === 'checkbox' ? target.checked : target.value;
     setValores({ ...valores, [target.name]: valor });
     // RF-01 / CA-12: mudar a senha também tira o erro da confirmação, e a mensagem volta a acompanhar em tempo real
-    setErros({ ...erros, [target.name]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
+    const campoDoErro = ['dia', 'mes', 'ano'].includes(target.name) ? 'dataNascimento' : target.name;
+    setErros({ ...erros, [campoDoErro]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
     if (target.name === 'confirmacao' && valor.length >= valores.senha.length) setConfirmacaoConferida(true);
   };
 
@@ -40,42 +68,42 @@ export default function CadastroCidadaoPage() {
     const confirmacao = conferirConfirmacao(valores.senha, valores.confirmacao);
     const invalidos = { ...validarCadastro(valores), ...(confirmacao && { confirmacao }) };
     setErros(invalidos);
-    const primeiro = CAMPOS.find((nome) => invalidos[nome]);
-    if (primeiro) return evento.currentTarget.elements[primeiro].focus();
+    const focar = (erros) => {
+      const primeiro = CAMPOS.find(([chave]) => erros[chave]);
+      if (primeiro) formulario.current.elements[primeiro[1]].focus();
+      return Boolean(primeiro);
+    };
+    if (focar(invalidos)) return undefined;
 
     setEnviando(true);
     try {
-      const { confirmacao: _conferencia, ...dados } = valores; // a confirmação é conferência da tela: não vai para a API
+      // a confirmação e os três campos da data são da tela: a API recebe a data montada e o nome aparado (RF-01 / CA-13, CA-21)
+      const { confirmacao: _conferencia, dia, mes, ano, ...resto } = valores;
+      const dados = { ...resto, nome: valores.nome.trim(), dataNascimento: montarData(dia, mes, ano) };
       await usuarioService.cadastrarCidadao(dados); // RS-12: o corpo nunca leva perfil
-      setCriada(true);
+      setEmailCriado(valores.email.trim());
     } catch (erro) {
-      setErroGeral(erro.message);
-      setErros(erro.campos ?? {}); // RF-01 / CA-3: a mensagem da API fica ao lado de cada campo
+      const campos = erro.campos ?? {};
+      setErros(campos); // RF-01 / CA-3: a mensagem da API fica ao lado de cada campo
+      if (!focar(campos)) setErroGeral(erro.message); // sem campo conhecido, a mensagem leva o foco
     } finally {
       setEnviando(false);
     }
   }
 
-  if (criada) {
-    return (
-      <div className={layout.pagina}>
-        <h1>Criar conta</h1>
-        <Alert tipo="sucesso">Conta criada. Entre para continuar.</Alert>
-        <p>
-          <Link to="/entrar" className={styles.link}>Ir para a tela de entrada</Link>
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className={layout.pagina}>
       <h1>Criar conta</h1>
+      <AvisoDeSaida alterado={alterado} />
       <Card>
-        <form onSubmit={enviar} noValidate className={layout.formulario}>
-          {erroGeral && <Alert tipo="erro">{erroGeral}</Alert>}
+        <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
+          {erroGeral && (
+            <Alert tipo="erro" ref={alertaDoErro}>
+              {erroGeral}
+            </Alert>
+          )}
           <FormField id="nome" label="Nome completo" autoComplete="name" obrigatorio value={valores.nome} onChange={alterar} erro={erros.nome} />
-          <FormField id="email" label="E-mail" type="email" autoComplete="email" obrigatorio value={valores.email} onChange={alterar} erro={erros.email} />
+          <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio value={valores.email} onChange={alterar} erro={erros.email} />
           <FormField
             id="senha"
             label="Senha"
@@ -104,17 +132,7 @@ export default function CadastroCidadaoPage() {
             erro={erros.confirmacao}
             aviso={avisoDaConfirmacao(valores.senha, valores.confirmacao, confirmacaoConferida)}
           />
-          <FormField
-            id="dataNascimento"
-            label="Data de nascimento"
-            type="date"
-            autoComplete="bday"
-            obrigatorio
-            dica="Só para confirmar que você tem 18 anos ou mais."
-            value={valores.dataNascimento}
-            onChange={alterar}
-            erro={erros.dataNascimento}
-          />
+          <CampoDataDeNascimento dia={valores.dia} mes={valores.mes} ano={valores.ano} onChange={alterar} erro={erros.dataNascimento} />
           <div className={styles.aviso}>
             <h2>Aviso de privacidade</h2>
             <p>
@@ -132,11 +150,20 @@ export default function CadastroCidadaoPage() {
             onChange={alterar}
             erro={erros.aceitePrivacidade}
           />
-          <Button type="submit" carregando={enviando}>
-            Criar conta
-          </Button>
+          <div className={styles.acoes}>
+            <Button type="submit" carregando={enviando}>
+              Criar conta
+            </Button>
+            {/* RNF-10 / CA-7: volta à tela anterior; com campo alterado, o AvisoDeSaida pergunta antes */}
+            <Button variant="secondary" onClick={() => navigate(-1)}>
+              Cancelar
+            </Button>
+          </div>
         </form>
       </Card>
+      <p className={layout.alternativa}>
+        Já tem conta? <Link to="/entrar">Entrar</Link>
+      </p>
     </div>
   );
 }

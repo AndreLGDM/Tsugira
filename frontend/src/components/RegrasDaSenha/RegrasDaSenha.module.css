@@ -32,6 +32,12 @@
   font-weight: var(--peso-forte);
 }
 
+/* RF-01 / CA-15: caractere proibido na senha; vermelho com ícone de X e texto "Não atendido". */
+.naoAtendido {
+  color: var(--cor-erro);
+  font-weight: var(--peso-forte);
+}
+
 /* Só para leitor de tela. */
 .oculto {
   position: absolute;
