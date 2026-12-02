@@ -604,7 +604,11 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 - O rascunho guardado quando a sessão vence (RF-06 / CA-8; `SessaoProvider.guardarRascunho` e
   `retomarRascunho`) fica só em memória: nunca em `localStorage`, `sessionStorage`, cookie nem
   no estado do histórico. Não guarda nenhum campo de senha, fica preso ao id da conta e é
-  descartado quando entra outra conta, ao `sair()` e ao `esquecer()`.
+  descartado ao `sair()`, ao `esquecer()` e quando entra outra conta. O descarte por outra conta
+  acontece **no próprio `entrar`**: se o id da conta que entra é diferente do dono do rascunho, o
+  rascunho é apagado e `temRascunho` volta a falso ali mesmo, sem esperar a página de destino
+  montar. Assim o rascunho some também quando a outra conta não tem perfil para a tela de destino
+  e recebe o 403 do `ProtectedRoute`, e nenhuma página o entrega a quem não é o dono.
 
 **Protege:** RF-04 (CA-1, CA-5), RF-06 (CA-8), RNF-05.
 
@@ -618,7 +622,12 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
     navegador".
   - Página/Componente — "RS-07: o rascunho fica só em memória e não guarda senha": confere que
     nada vai ao armazenamento do navegador nem ao estado do histórico, que nenhum campo de senha
-    é guardado e que o rascunho some quando entra outra conta, ao `sair()` e ao `esquecer()`.
+    é guardado e que o rascunho some ao `sair()` e ao `esquecer()`.
+  - Componente — "RS-07: entrar com outra conta descarta o rascunho no próprio entrar": com um
+    rascunho da conta A, `entrar` com a conta B zera `temRascunho` logo depois do login, antes de
+    qualquer página montar, e `retomarRascunho` passa a não devolver nada; inclui o caso em que a
+    conta B não tem perfil para a tela de destino (403 do `ProtectedRoute`) e o rascunho também
+    some. Entrar de novo com a conta A mantém o rascunho.
   - Lint — regras do núcleo do ESLint (`no-restricted-globals`, `no-restricted-properties`)
     proíbem `localStorage` e `sessionStorage`.
 
@@ -1565,10 +1574,12 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
 - **Uso único.** A redefinição consome o token e grava a nova senha na mesma transação. O consumo
   é uma remoção condicionada ao hash e ao vencimento: de dois usos ao mesmo tempo, só um encontra
   o registro. Se a gravação da senha falhar, o token não é gasto.
-- **Uma só resposta para link que não vale.** Token desconhecido ou alterado, vencido, já usado,
-  substituído por outro pedido, ou de conta excluída ou desativada depois do pedido: 400, com o
-  mesmo corpo e a mensagem "Este link não vale mais. Peça um novo." (RF-29 / CA-5), e nada muda. A
-  resposta não diz qual foi o motivo.
+- **Uma só resposta para link que não vale.** Token de 43 caracteres desconhecido ou alterado,
+  vencido, já usado, substituído por outro pedido, ou de conta excluída ou desativada depois do
+  pedido: 400, com o mesmo corpo e a mensagem "Este link não vale mais. Peça um novo." (RF-29 /
+  CA-5), e nada muda. A resposta não diz qual foi o motivo. Token ausente ou com tamanho diferente
+  de 43 caracteres é recusado já no DTO (RS-39), com o mesmo corpo, e **não** entra no contador de
+  tentativas de uso do RS-38: só token de 43 caracteres que não vale conta.
 - **Nenhum `GET` confere nem consome o token** (RS-08). Não existe operação de "validar o link": a
   página de nova senha abre sem chamar a API, e o token só é conferido quando a nova senha é
   enviada.
@@ -1595,6 +1606,9 @@ para qualquer conta.
     do primeiro.
   - Controller — "RS-37: link alterado, vencido, usado e substituído recebem a mesma resposta"
     (RF-29 / CA-5): status 400 e corpos iguais, com o relógio fixo no caso do vencido.
+  - Controller — "RS-37: token de outro tamanho recebe a resposta do link que não vale e não conta
+    no limite": tokens de 42 e de 44 caracteres respondem 400 com o mesmo corpo do link que não
+    vale, e o contador de tentativas de uso do RS-38 não sobe.
   - Repository — "RS-37: a exclusão da conta apaga o pedido de redefinição pendente" (também
     RS-32).
   - Revisão — nenhuma rota `GET` recebe o token.
@@ -1609,7 +1623,7 @@ janela começa no primeiro evento e, acima do limite, a resposta é 429 até a j
 |---|---|---|---|
 | Pedidos por e-mail | e-mail normalizado (RS-16), exista a conta ou não | 3 pedidos | 60 minutos |
 | Pedidos por IP | endereço IP da conexão | 10 pedidos | 60 minutos |
-| Tentativas de uso | endereço IP da conexão | 10 tentativas com link que não vale (RS-37) | 15 minutos |
+| Tentativas de uso | endereço IP da conexão | 10 tentativas com token de 43 caracteres que não vale (RS-37) | 15 minutos |
 
 - O quarto pedido para o mesmo e-mail, ou o décimo primeiro do mesmo IP, responde 429 com a
   mensagem de RF-29 / CA-7, e nada é agendado. A resposta é a mesma para e-mail com conta e sem
@@ -1617,6 +1631,8 @@ janela começa no primeiro evento e, acima do limite, a resposta é 429 até a j
 - No limite de tentativas de uso, toda redefinição vinda daquele IP responde 429 com "Muitas
   tentativas. Aguarde 15 minutos e tente de novo." (a frase do RS-04), inclusive com um link
   válido, que não é gasto.
+- Só token de 43 caracteres que não vale entra no contador de tentativas de uso. Token ausente ou
+  de outro tamanho é recusado no DTO (RS-39), com o mesmo corpo do link que não vale, e não conta.
 - Os limites são conferidos antes de qualquer consulta ao banco.
 - **O IP é o da conexão.** `X-Forwarded-For` e cabeçalhos parecidos não são lidos: qualquer
   cliente escreve neles o que quiser. Atrás de um proxy isso precisa mudar
@@ -1654,7 +1670,8 @@ janela começa no primeiro evento e, acima do limite, a resposta é 429 até a j
 
 - A redefinição recebe só o token e a nova senha, no corpo (RS-33). Não recebe e-mail nem
   identificador: quem diz qual é a conta é o token. "Confirmar nova senha" é conferência da tela
-  (P-17). O token tem tamanho máximo, como todo texto (RS-16).
+  (P-17). O token tem exatamente 43 caracteres, o tamanho que o RS-37 gera (RS-16): outro tamanho
+  recebe a resposta do link que não vale e não conta no RS-38.
 - A nova senha cumpre o RS-02, com as mesmas mensagens, e é gravada como hash BCrypt (RS-01).
   Senha fora da política responde 400 no campo `senha`, a senha não muda e o link **continua
   valendo**: a pessoa corrige e envia de novo (RF-29 / CA-6).
