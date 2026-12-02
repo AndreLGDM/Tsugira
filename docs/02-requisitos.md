@@ -356,7 +356,7 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   motivo depende do trecho que a biblioteca reconheceu na senha (a biblioteca sempre põe
   `anotherWord` em primeiro lugar nas sugestões com nota 0 a 2, mesmo sem palavra nenhuma, então
   a primeira sugestão sozinha não diz o problema): com um trecho da lista de senhas mais usadas
-  (dicionários `passwords-*`), o texto do aviso `common`; com outra palavra dos dicionários, o
+  (dicionários `passwords-*`), o texto do aviso `common`, mesmo que haja outra palavra; senão, com outra palavra dos dicionários, o
   texto da sugestão `anotherWord`; sem palavra nenhuma, o da primeira sugestão que não seja
   `anotherWord` e, sem ela, "Essa senha é curta e fácil de adivinhar.". Sem aviso e sem sugestão, nenhum motivo aparece. O motivo segue o que a
   biblioteca devolve: com nota 3 ou 4 ela não devolve aviso nem sugestão, então a força "média"
