@@ -58,13 +58,14 @@ export default function CadastroCidadaoPage() {
       <Card>
         <form onSubmit={enviar} noValidate className={layout.formulario}>
           {erroGeral && <Alert tipo="erro">{erroGeral}</Alert>}
-          <FormField id="nome" label="Nome completo" autoComplete="name" value={valores.nome} onChange={alterar} erro={erros.nome} />
-          <FormField id="email" label="E-mail" type="email" autoComplete="email" value={valores.email} onChange={alterar} erro={erros.email} />
+          <FormField id="nome" label="Nome completo" autoComplete="name" obrigatorio value={valores.nome} onChange={alterar} erro={erros.nome} />
+          <FormField id="email" label="E-mail" type="email" autoComplete="email" obrigatorio value={valores.email} onChange={alterar} erro={erros.email} />
           <FormField
             id="senha"
             label="Senha"
             type="password"
             autoComplete="new-password"
+            obrigatorio
             dica="Use pelo menos 8 caracteres, com uma letra e um número. No máximo 72 caracteres."
             value={valores.senha}
             onChange={alterar}
@@ -75,6 +76,7 @@ export default function CadastroCidadaoPage() {
             label="Data de nascimento"
             type="date"
             autoComplete="bday"
+            obrigatorio
             dica="Só para confirmar que você tem 18 anos ou mais."
             value={valores.dataNascimento}
             onChange={alterar}
@@ -92,11 +94,12 @@ export default function CadastroCidadaoPage() {
             id="aceitePrivacidade"
             label="Li o aviso de privacidade e concordo com o uso dos meus dados."
             type="checkbox"
+            obrigatorio
             checked={valores.aceitePrivacidade}
             onChange={alterar}
             erro={erros.aceitePrivacidade}
           />
-          <Button type="submit" disabled={enviando}>
+          <Button type="submit" carregando={enviando}>
             Criar conta
           </Button>
         </form>

@@ -1,37 +1,58 @@
 /*
-  Identidade visual (ADR-025). Paleta e tipografia não mudam depois da fatia 1.
-  Contrastes conferidos contra o fundo indicado: texto >= 4,5:1.
+  Identidade visual (ADR-025): vinho e coral com dourado de destaque, o Kintsugi.
+  Paleta e tipografia não mudam depois desta fatia. Razões de contraste (WCAG) no ADR-025.
+  Dourado em texto só sobre fundo escuro; sobre fundo claro ele é só decoração.
 */
 :root {
-  /* Paleta: azul-petróleo e âmbar do amanhecer, sobre fundo neutro frio. */
-  --cor-fundo: #f3f6f7;
+  /* Fundos e texto (tema claro: porcelana). */
+  --cor-fundo: #fbf6f4;
   --cor-superficie: #ffffff;
-  --cor-texto: #16282d; /* 15,3:1 sobre a superfície */
-  --cor-texto-suave: #4a5d63; /* 6,9:1 sobre a superfície */
-  --cor-borda: #b9c8cc;
-  --cor-primaria: #0b5563; /* texto branco: 8,4:1 */
-  --cor-primaria-escura: #083e49;
+  --cor-texto: #2a0f19; /* 16,6:1 sobre o fundo */
+  --cor-texto-suave: #6b4752; /* 7,4:1 sobre o fundo */
+  --cor-borda: #d9c4c9; /* só divisória decorativa */
+  --cor-borda-campo: #8f6f79; /* 4,5:1 sobre a superfície (campo de formulário) */
+
+  /* Vinho. */
+  --cor-primaria: #7a1736; /* 9,8:1 sobre o fundo; texto branco sobre ela: 10,5:1 */
+  --cor-primaria-escura: #5a0f27; /* texto branco: 13,7:1 */
   --cor-sobre-primaria: #ffffff;
-  --cor-destaque: #f0a82b; /* fundo de destaque; texto escuro por cima: 7,5:1 */
-  --cor-sobre-destaque: #16282d;
-  --cor-foco: #1d4ed8;
-  --cor-erro: #a4262c; /* 7,3:1 sobre a superfície */
-  --cor-erro-fundo: #fdecee;
-  --cor-sucesso: #1b6b3a; /* 6,5:1 sobre a superfície */
+  --cor-vinho-profundo: #2e0716; /* fundo escuro de cabeçalho, rodapé e páginas de destaque */
+  --cor-sobre-escuro: #f6e9ec; /* 15,4:1 sobre o vinho profundo */
+
+  /* Coral. */
+  --cor-coral: #ff6b57; /* fundo de botão; texto vinho profundo por cima: 6,5:1 */
+  --cor-coral-texto: #b83a28; /* coral que passa em texto sobre claro: 5,3:1 */
+  --cor-coral-suave: #ffe3dd;
+  --cor-sobre-coral: #2e0716;
+
+  /* Dourado do Kintsugi. */
+  --cor-ouro: #d9a441; /* decorativo: 2,1:1 sobre o fundo claro, 8,1:1 sobre o vinho profundo */
+  --cor-ouro-claro: #f2c868; /* texto sobre o vinho profundo: 11,4:1 */
+  --cor-ouro-escuro: #8a5e0c; /* texto sobre o fundo claro: 5,3:1 */
+  --cor-destaque: var(--cor-ouro);
+  --cor-sobre-destaque: var(--cor-vinho-profundo);
+
+  --cor-foco: #1d4ed8; /* 6,3:1 sobre o fundo claro */
+  --cor-foco-escuro: #f2c868; /* anel de foco sobre o vinho profundo: 11,4:1 */
+  --cor-erro: #b3261e; /* 5,7:1 sobre o fundo de erro */
+  --cor-erro-fundo: #fdecea;
+  --cor-sucesso: #1b6b3a; /* 5,8:1 sobre o fundo de sucesso */
   --cor-sucesso-fundo: #e8f5ec;
 
-  /* Tipografia: fontes do sistema (sem script nem fonte de terceiros, RS-20; carrega rápido em
-     celular simples). Corpo de 18 px para leitura fácil. */
-  --fonte: 'Segoe UI', system-ui, -apple-system, 'Noto Sans', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Tipografia (arquivos locais em public/fonts, licença OFL; sem terceiros, RS-20).
+     Títulos e marca: Fraunces. Texto: Atkinson Hyperlegible, feita para leitura fácil. */
+  --fonte: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, -apple-system, 'Noto Sans', Roboto, Arial, sans-serif;
+  --fonte-titulo: 'Fraunces', Georgia, 'Times New Roman', serif;
   --fonte-pequena: 0.875rem;
   --fonte-base: 1.125rem;
   --fonte-grande: 1.375rem;
-  --fonte-titulo-2: 1.625rem;
-  --fonte-titulo-1: 2rem;
+  --fonte-titulo-2: clamp(1.625rem, 4.5vw, 2.25rem);
+  --fonte-titulo-1: clamp(2rem, 7vw, 3.25rem);
   --peso-normal: 400;
   --peso-forte: 700;
-  --altura-linha: 1.55;
-  --altura-linha-titulo: 1.2;
+  --peso-titulo: 700;
+  --altura-linha: 1.6;
+  --altura-linha-titulo: 1.15;
 
   /* Espaçamentos (escala de 4 px). */
   --espaco-1: 0.25rem;
@@ -41,11 +62,60 @@
   --espaco-5: 1.5rem;
   --espaco-6: 2rem;
   --espaco-7: 3rem;
+  --espaco-8: 5rem;
 
-  --raio: 0.5rem;
+  --raio: 0.625rem;
+  --sombra: 0 1px 2px rgba(46, 7, 22, 0.08), 0 8px 24px rgba(46, 7, 22, 0.08);
   --alvo-toque: 2.75rem; /* 44 px */
   --largura-leitura: 40rem;
   --largura-conteudo: 72rem;
+
+  /* Movimento: curvas e durações compartilhadas. */
+  --curva-assenta: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duracao-curta: 0.2s;
+
+  /* Fio de ouro: faixa em zigue-zague (a rachadura reparada). A versão "colapsada" tem os pontos
+     todos em x = 0; animar de uma para a outra faz o fio crescer da esquerda para a direita. */
+  --fio-ouro: polygon(
+    0 37%,
+    10% 12%,
+    20% 62%,
+    33% 25%,
+    47% 75%,
+    60% 25%,
+    74% 62%,
+    88% 12%,
+    100% 50%,
+    100% 90%,
+    88% 52%,
+    74% 100%,
+    60% 62%,
+    47% 100%,
+    33% 62%,
+    20% 100%,
+    10% 52%,
+    0 77%
+  );
+  --fio-ouro-colapsado: polygon(
+    0 37%,
+    0 12%,
+    0 62%,
+    0 25%,
+    0 75%,
+    0 25%,
+    0 62%,
+    0 12%,
+    0 50%,
+    0 90%,
+    0 52%,
+    0 100%,
+    0 62%,
+    0 100%,
+    0 62%,
+    0 100%,
+    0 52%,
+    0 77%
+  );
 
   /*
     Larguras de referência: 360 px (celular, ponto de partida), 768 px (tablet) e 1280 px

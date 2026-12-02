@@ -1,25 +1,44 @@
 .rodape {
-  border-top: 1px solid var(--cor-borda);
-  background: var(--cor-superficie);
-  color: var(--cor-texto-suave);
+  --cor-foco: var(--cor-foco-escuro);
+  position: relative;
+  background: var(--cor-vinho-profundo);
+  color: var(--cor-sobre-escuro);
   font-size: var(--fonte-pequena);
+}
+
+.rodape::before {
+  position: absolute;
+  top: -0.25rem;
+  right: 0;
+  left: 0;
+  height: 0.5rem;
+  background: linear-gradient(90deg, var(--cor-ouro), var(--cor-ouro-claro) 50%, var(--cor-ouro));
+  clip-path: var(--fio-ouro);
+  content: '';
 }
 
 .conteudo {
   max-width: var(--largura-conteudo);
   margin: 0 auto;
-  padding: var(--espaco-5) var(--espaco-4);
+  padding: var(--espaco-6) var(--espaco-4);
 }
 
 .conteudo p {
   margin: 0 0 var(--espaco-2);
+  max-width: 48rem;
 }
 
 .link {
+  composes: sublinhado from '../../styles/efeitos.module.css';
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-toque);
+  color: var(--cor-ouro-claro);
   font-weight: var(--peso-forte);
+}
+
+.link:hover {
+  color: #ffffff;
 }
 
 @media (min-width: 768px) {

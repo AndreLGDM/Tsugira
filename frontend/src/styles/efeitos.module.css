@@ -1,0 +1,19 @@
+/* Sublinhado dourado que cresce no hover e no foco: usado por links de navegação (composes). */
+.sublinhado {
+  background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro-claro)) 0 calc(100% - 0.55rem) / 0 3px no-repeat;
+  text-decoration: none;
+  transition:
+    background-size 0.3s var(--curva-assenta),
+    color var(--duracao-curta),
+    transform 0.1s;
+}
+
+.sublinhado:hover,
+.sublinhado:focus-visible,
+.sublinhado[aria-current='page'] {
+  background-size: 100% 3px;
+}
+
+.sublinhado:active {
+  transform: translateY(1px);
+}

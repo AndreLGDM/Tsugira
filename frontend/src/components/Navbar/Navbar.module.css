@@ -1,6 +1,23 @@
+/* Cabeçalho escuro (vinho profundo): sobre ele o foco e o dourado em texto passam no contraste. */
 .cabecalho {
-  border-bottom: 1px solid var(--cor-borda);
-  background: var(--cor-superficie);
+  --cor-foco: var(--cor-foco-escuro);
+  position: relative;
+  z-index: 1;
+  background: var(--cor-vinho-profundo);
+  color: var(--cor-sobre-escuro);
+}
+
+/* Fio de ouro na base: cresce da esquerda para a direita ao abrir o site. */
+.cabecalho::after {
+  position: absolute;
+  right: 0;
+  bottom: -0.25rem;
+  left: 0;
+  height: 0.5rem;
+  background: linear-gradient(90deg, var(--cor-ouro), var(--cor-ouro-claro) 50%, var(--cor-ouro));
+  clip-path: var(--fio-ouro);
+  content: '';
+  animation: crescer 1.4s var(--curva-assenta) 0.2s backwards;
 }
 
 .conteudo {
@@ -11,7 +28,7 @@
   gap: var(--espaco-2) var(--espaco-4);
   max-width: var(--largura-conteudo);
   margin: 0 auto;
-  padding: var(--espaco-2) var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4);
 }
 
 .identidade {
@@ -21,7 +38,8 @@
 
 .slogan {
   margin: 0;
-  color: var(--cor-texto-suave);
+  color: var(--cor-ouro-claro);
+  font-family: var(--fonte-titulo);
   font-size: var(--fonte-pequena);
 }
 
@@ -29,10 +47,18 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-toque);
-  color: var(--cor-primaria);
-  font-size: var(--fonte-grande);
-  font-weight: var(--peso-forte);
+  color: var(--cor-sobre-escuro);
+  font-size: 1.5rem;
   text-decoration: none;
+  transition: transform 0.15s var(--curva-assenta);
+}
+
+.marca:hover {
+  color: #ffffff;
+}
+
+.marca:active {
+  transform: scale(0.97);
 }
 
 .lista {
@@ -46,14 +72,63 @@
 }
 
 .link {
+  composes: sublinhado from '../../styles/efeitos.module.css';
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-toque);
+  color: var(--cor-sobre-escuro);
   font-weight: var(--peso-forte);
+}
+
+.link:hover {
+  color: #ffffff;
+}
+
+/* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-4);
+  border-radius: var(--raio);
+  background: var(--cor-coral);
+  color: var(--cor-sobre-coral);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+  transition:
+    transform 0.15s var(--curva-assenta),
+    box-shadow 0.2s,
+    background-color 0.2s;
+}
+
+.cta:hover {
+  background: #ff8a79;
+  color: var(--cor-sobre-coral);
+  box-shadow: 0 6px 16px rgba(255, 107, 87, 0.4);
+  transform: translateY(-2px);
+}
+
+.cta:active {
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+.cta[aria-current='page'] {
+  box-shadow: 0 0 0 3px var(--cor-ouro-claro);
+}
+
+@keyframes crescer {
+  from {
+    clip-path: var(--fio-ouro-colapsado);
+  }
 }
 
 @media (min-width: 768px) {
   .conteudo {
-    padding: var(--espaco-2) var(--espaco-5);
+    padding: var(--espaco-3) var(--espaco-5);
+  }
+
+  .marca {
+    font-size: 1.75rem;
   }
 }

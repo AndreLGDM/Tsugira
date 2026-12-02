@@ -1,5 +1,6 @@
 .aviso {
   padding: var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-ouro);
   border-radius: var(--raio);
   background: var(--cor-fundo);
 }

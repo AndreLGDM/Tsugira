@@ -8,14 +8,22 @@
   font-weight: var(--peso-forte);
 }
 
+.obrigatorio {
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+  font-weight: var(--peso-normal);
+}
+
 .linha {
   display: flex;
   align-items: flex-start;
   gap: var(--espaco-3);
+  min-height: var(--alvo-toque);
 }
 
 .linha label {
   padding-top: 0.5rem;
+  cursor: pointer;
 }
 
 .dica,
@@ -31,8 +39,16 @@
 .erro {
   color: var(--cor-erro);
   font-weight: var(--peso-forte);
+  animation: aparecer 0.35s var(--curva-assenta);
 }
 
 .erro::before {
   content: '! ';
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
 }
