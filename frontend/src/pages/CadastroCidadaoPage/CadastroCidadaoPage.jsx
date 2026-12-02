@@ -118,9 +118,9 @@ export default function CadastroCidadaoPage() {
           <div className={styles.aviso}>
             <h2>Aviso de privacidade</h2>
             <p>
-              Para criar sua conta, guardamos seu nome, seu e-mail, sua data de nascimento (só para confirmar que você tem 18 anos ou mais) e sua senha, que fica
-              protegida. Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. Não pedimos
-              documentos, endereço, telefone nem renda. Você pode corrigir seus dados e excluir sua conta quando quiser, em &quot;Meus dados&quot;.
+              Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). Quando você se
+              inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. Não pedimos documentos, endereço,
+              telefone nem renda. Você pode corrigir seus dados e excluir sua conta quando quiser, em &quot;Meus dados&quot;.
             </p>
           </div>
           <FormField
