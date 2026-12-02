@@ -22,8 +22,9 @@ e o perfil gravado é sempre definido pelo servidor. No cadastro de organizaçã
 organização são gravados na mesma transação: se um falha, nenhum é criado (RF-02 / CA-5).
 "Confirmar senha" é conferido só na tela e não vai para a API (RF-01 / CA-12, P-17). Depois do
 201 não há login automático: a tela abre o login com o e-mail preenchido (RF-01 / CA-11,
-RF-03 / CA-9). Desde o PR 4, o nome é aparado (sem os espaços das pontas) antes de conferido e de
-gravado, na tela e no `UsuarioService.criarUsuario` (decisão (b) do usuário).
+RF-03 / CA-9). Desde o PR 4, o nome é aparado (sem os espaços das pontas, inclusive o não
+separável, U+00A0) antes de conferido e de gravado, na tela e no `UsuarioService.criarUsuario`
+(RF-01 / CA-21, decisão (b) do usuário).
 
 ```mermaid
 flowchart TD

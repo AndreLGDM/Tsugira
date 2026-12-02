@@ -20,7 +20,7 @@ conta." (RF-04 / CA-5; a mensagem é do PR 4). "Sair" não é ação destrutiva 
 PR 4: o `Navbar` navega para `/` com `state.mensagem` **antes** de chamar `sair()`, como já faz
 hoje sem a mensagem, para a rota protegida em que a pessoa estava não levar ao login quando o
 usuário é esquecido. A `HomePage` lê `state.mensagem` de `useLocation()` e a mostra num `Alert` de
-sucesso, com o foco nele. `sair()` descarta o rascunho e não liga `sessaoExpirada`.
+sucesso, com o foco nele. `sair()` descarta o rascunho e não navega para o login.
 
 ```mermaid
 sequenceDiagram
@@ -48,7 +48,7 @@ sequenceDiagram
         C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
         A-->>P: sessão encerrada
     end
-    P->>P: esquece o usuário e descarta o rascunho, mesmo com erro (como hoje), sem ligar sessaoExpirada
+    P->>P: esquece o usuário e descarta o rascunho, mesmo com erro (como hoje), sem ir ao login
     P-->>U: menu de visitante na página inicial
 ```
 
@@ -63,4 +63,5 @@ Depois de sair, abrir "Minhas inscrições" leva à tela de login: a rota é pro
 A mensagem "Você saiu da sua conta." viaja no estado da navegação: o `Navbar` navega para `/` com
 `state.mensagem`, e a `HomePage` a mostra como aviso de sucesso, anunciado por leitor de tela, com
 o foco nela (RNF-10 / CA-4). Quem saiu por vontade própria não vê "Sua sessão expirou. Entre de
-novo.": `sair()` não marca `sessaoExpirada` no `SessaoProvider` (RF-06 / CA-7).
+novo.": a mensagem vem só de `state.sessaoExpirada`, que apenas a ida forçada ao login põe, e
+`sair()` não navega para o login (RF-06 / CA-7).

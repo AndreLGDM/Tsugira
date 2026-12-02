@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-01 (CA-1 a CA-20 e o nome aparado, decisão (b) do PR 4), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-01 (CA-1 a CA-21; o CA-21, nome aparado, é a decisão (b) do PR 4), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47 |
 | Endpoint | `POST /api/usuarios` (diagrama 1); `POST /api/auth/senha/vazamento` (diagrama 3) |
 | Perfil | público (os dois) |
@@ -75,13 +75,17 @@ detalhe fixo. Para a tela, o 503 é falha como as demais. A rota, a assinatura d
 chamada não mudam.
 
 PR 4, base de usabilidade (2026-12-02). A rota, o corpo e as respostas não mudam; muda o que a
-tela e o service fazem com eles. **Nome aparado** (decisão (b) do usuário, achado da auditoria): o
-`validarCadastro` confere o nome sem os espaços das pontas (`trim()`), a página envia o nome assim,
-e `UsuarioService.criarUsuario` também o apara (`strip()`) antes de conferir e de gravar: o nome
-que, aparado, fica com menos de 2 caracteres (no teste, `" A "`) recebe 400 em `campos.nome`, e o
-nome gravado nunca tem espaço nas pontas. A conferência de tamanho do service vem antes da de
-idade. **Data em três campos** (RF-01 / CA-13): o componente novo `CampoDataDeNascimento` mostra
-"Dia", "Mês" e "Ano"; a função nova `montarData(dia, mes, ano)`, de `validacao.js`, monta a
+tela e o service fazem com eles. **Nome aparado** (RF-01 / CA-21; decisão (b) do usuário, achado
+da auditoria): o `validarCadastro` confere o nome sem os espaços das pontas (`trim()`, que já
+remove o espaço não separável, U+00A0), a página envia o nome assim, e
+`UsuarioService.criarUsuario` também o apara antes de conferir e de gravar, **inclusive do espaço
+não separável (U+00A0)**, que o `strip()` do Java não remove (achado do portão de qualidade): o
+nome que, aparado, fica com menos de 2 caracteres (no teste, `"  M  "`), e o nome feito só de
+espaços não separáveis, que passa no `@NotBlank`, recebem o mesmo 400 em `campos.nome`, e o nome
+gravado nunca tem espaço nas pontas. A conferência de tamanho do service vem antes da de idade.
+**Data em três campos** (RF-01 / CA-13): o componente novo `CampoDataDeNascimento` mostra "Dia",
+"Mês" e "Ano", que aceitam só algarismos, até 2 em "Dia" e "Mês" e até 4 em "Ano" (o que não é
+algarismo é descartado ao digitar ou colar, e o que passa do tamanho também); a função nova `montarData(dia, mes, ano)`, de `validacao.js`, monta a
 `dataNascimento` em `aaaa-mm-dd` que vai no corpo, e o `validarCadastro` passa a receber `dia`,
 `mes` e `ano` no lugar de `dataNascimento`. **Depois do 201** (RF-01 / CA-11): a página navega para
 `/entrar` com a mensagem e o e-mail no estado da navegação, sem a tela intermediária de hoje.
@@ -131,8 +135,8 @@ sequenceDiagram
             P-->>U: a mensagem da API junto a cada campo, com o foco no primeiro campo com erro (RNF-10 / CA-4)
         else DTO válido
             C->>S: cadastrarCidadao(request)
-            S->>S: criarUsuario(request, Perfil.CIDADAO), com o nome aparado (strip) antes de conferir e de gravar (PR 4)
-            alt nome aparado com menos de 2 caracteres (PR 4, decisão (b))
+            S->>S: criarUsuario(request, Perfil.CIDADAO), com o nome aparado nas pontas do espaço comum e do não separável (U+00A0) antes de conferir e de gravar (PR 4)
+            alt nome aparado com menos de 2 caracteres, inclusive o nome só de espaços não separáveis (RF-01 / CA-21)
                 S-->>C: CampoInvalidoException("nome")
                 C-->>A: 400 com campos.nome
             else menos de 18 anos na data do servidor, ou data futura (RS-34)
@@ -167,7 +171,7 @@ sequenceDiagram
 |---|---|---|
 | 201 | conta criada com perfil `CIDADAO`, senha em BCrypt de custo 12 e `criadoEm` do relógio do servidor; a resposta traz `id`, `nome`, `email`, `perfil` e `ativo`, sem a senha e sem a data de nascimento; `Abcdef1!`, `Abcdef1_` e `Abcdef1-` são aceitas; também com o aviso de senha vazada na tela | RF-01 / CA-1, CA-7, CA-19, RF-02 / CA-1, RS-01, RS-22, RS-31, RS-47 |
 | 400 `campos` | nome, e-mail ou senha fora das regras | RF-01 / CA-3, CA-7, CA-8, RS-02, RS-16 |
-| 400 `campos.nome` | **PR 4:** o nome passa no `@NotBlank` e no `@Size` mas, aparado, tem menos de 2 caracteres (no teste, `" A "`): "O nome deve ter de 2 a 120 caracteres.", lançado por `UsuarioService.criarUsuario` como `CampoInvalidoException("nome", ...)`; com `"  Maria Souza  "`, 201 e o nome gravado é `Maria Souza` | RF-01 (critério do nome aparado, a escrever), decisão (b) do usuário, RS-16 |
+| 400 `campos.nome` | **PR 4:** o nome passa no `@NotBlank` e no `@Size` mas, aparado do espaço comum e do não separável (U+00A0), tem menos de 2 caracteres (no teste, `"  M  "`, e o nome só com U+00A0): "O nome deve ter de 2 a 120 caracteres.", lançado por `UsuarioService.criarUsuario` como `CampoInvalidoException("nome", ...)`; com `"  Maria Souza  "`, 201 e o nome gravado é `Maria Souza` | RF-01 / CA-21, decisão (b) do usuário, RS-16 |
 | 400 `campos.senha` | uma mensagem por vez, na ordem do RS-02: caractere fora do conjunto ("A senha não pode ter espaços nem acentos.", "A senha não pode ter espaços.", "A senha não pode ter acentos." ou "Use só letras sem acento, números e símbolos do teclado."); "A senha deve ter pelo menos 8 caracteres."; "A senha pode ter até 72 caracteres."; "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." para `12345678`, `abcdefgh`, `abcdefg1`, `abcdef1!` (sem maiúscula), `ABCDEF1!` (sem minúscula), `Abcdefg!` (sem número) e `Abcdefg1` (sem símbolo) | RF-01 / CA-7, CA-17, RS-02 |
 | 400 `campos.perfil` | o corpo traz `perfil` | RF-01 / CA-4, RS-12 |
 | 400 `campos.aceitePrivacidade` | sem o aceite: "Para criar a conta, marque que você leu o aviso de privacidade." | RF-01 / CA-5, RS-31 |
@@ -432,11 +436,11 @@ ou a fatia que constrói:
 | Confirmar senha | campo obrigatório "Confirmar senha", `Input` com `type="password"`, `autocomplete="new-password"` e `confirmacao`. Enquanto ele tem o foco e menos caracteres que "Senha", nenhuma mensagem aparece; quando a pessoa sai dele, ou quando ele chega ao tamanho da senha, a tela mostra junto dele, como texto, "As senhas ainda não são iguais." (ícone e cor de alerta) ou "As senhas são iguais." (ícone e cor de sucesso, pela prop `sucesso` do `FormField`), e daí em diante a mensagem acompanha cada alteração: `avisoDaConfirmacao(senha, confirmacao, conferida)` a calcula, e a prop `aviso` do `FormField` a mostra (`aria-live="polite"`); `conferida` é estado da página, que passa a verdadeiro ao sair do campo ou ao chegar ao tamanho de "Senha", e campo vazio não mostra aviso. Ao enviar, `conferirConfirmacao(senha, confirmacao)` devolve "Confirme a senha." (vazio) ou "As senhas ainda não são iguais." (diferente), que vira erro do campo, e a API não é chamada. O valor não entra em `dados`. Colar é bloqueado pelo `Input`, com "Digite a senha de novo para confirmar." | RF-01 / CA-12, RNF-09 / CA-1, CA-5 | PR de senhas |
 | Link para o login | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-01 / CA-10 | PR 4 |
 | Depois do 201 | a página navega para `/entrar` com `state.mensagem` "Conta criada. Entre para continuar." e `state.email` com o e-mail cadastrado; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)). Sai a tela intermediária de hoje (o estado `criada` e o link "Ir para a tela de entrada"). Nenhuma sessão é aberta: abrir uma tela protegida em seguida leva ao login | RF-01 / CA-11 | PR 4 |
-| Data de nascimento | o `CampoDataDeNascimento` (componente novo) mostra três campos, "Dia", "Mês" e "Ano" (ids e nomes `dia`, `mes` e `ano`), com `inputmode="numeric"` e `autocomplete` `bday-day`, `bday-month` e `bday-year`, sem calendário nativo, agrupados sob "Data de nascimento" com a dica "Só para confirmar que você tem 18 anos ou mais." e um único erro junto à data. `validarCadastro` devolve o erro na chave `dataNascimento`, nesta ordem: os três vazios, "Informe a data de nascimento."; ano preenchido sem exatamente 4 algarismos ("90"), "Informe o ano com 4 números, como 1990."; `montarData(dia, mes, ano)` sem data (31 de fevereiro, mês 13, campo vazio ou com letra), "Informe uma data válida."; menor de 18 anos ou data futura, "É preciso ter 18 anos ou mais para se cadastrar.". Em todos, a API não é chamada. Com dia 10, mês 5 e ano 1990, `montarData` devolve `1990-05-10`, que vai em `dataNascimento` no corpo; `dia`, `mes` e `ano` não vão. O erro de data, da tela ou da API (`campos.dataNascimento`), leva o foco a "Dia" | RF-01 / CA-13, RF-02 / CA-6, RNF-10 / CA-4, CA-9, CA-10 | PR 4 |
-| Nome aparado | `validarCadastro` confere o nome com `trim()`: em branco, "Informe o nome."; aparado com menos de 2 ou mais de 120 caracteres, "O nome deve ter de 2 a 120 caracteres." (no teste, `" A "` é recusado na tela, sem chamar a API); a página envia o nome aparado (`"  Maria Souza  "` vai como `Maria Souza`) | RF-01 (critério a escrever), decisão (b) do usuário, RS-17 | PR 4 |
+| Data de nascimento | o `CampoDataDeNascimento` (componente novo) mostra três campos, "Dia", "Mês" e "Ano" (ids e nomes `dia`, `mes` e `ano`), com `inputmode="numeric"` e `autocomplete` `bday-day`, `bday-month` e `bday-year`, sem calendário nativo; "Dia" e "Mês" aceitam só algarismos, até 2, e "Ano" só algarismos, até 4: ao digitar ou colar, o que não é algarismo é descartado e o resto é cortado no tamanho (colar "1a2b3" em "Dia" deixa "12"); agrupados sob "Data de nascimento" com a dica "Só para confirmar que você tem 18 anos ou mais." e um único erro junto à data. `validarCadastro` devolve o erro na chave `dataNascimento`, nesta ordem: os três vazios, "Informe a data de nascimento."; ano preenchido sem exatamente 4 algarismos ("90"), "Informe o ano com 4 números, como 1990."; `montarData(dia, mes, ano)` sem data (31 de fevereiro, mês 13, campo vazio ou com letra), "Informe uma data válida."; menor de 18 anos ou data futura, "É preciso ter 18 anos ou mais para se cadastrar.". Em todos, a API não é chamada. Com dia 10, mês 5 e ano 1990, `montarData` devolve `1990-05-10`, que vai em `dataNascimento` no corpo; `dia`, `mes` e `ano` não vão. O erro de data, da tela ou da API (`campos.dataNascimento`), leva o foco a "Dia" | RF-01 / CA-13, RF-02 / CA-6, RNF-10 / CA-4, CA-9, CA-10 | PR 4 |
+| Nome aparado | `validarCadastro` confere o nome com `trim()`: em branco, "Informe o nome."; aparado com menos de 2 ou mais de 120 caracteres, "O nome deve ter de 2 a 120 caracteres." (no teste, `"  M  "` é recusado na tela, sem chamar a API); a página envia o nome aparado (`"  Maria Souza  "` vai como `Maria Souza`); o `trim()` do JavaScript já remove o espaço não separável (U+00A0) | RF-01 / CA-21, decisão (b) do usuário, RS-17 | PR 4 |
 | Atributos dos campos | "Nome completo" com `autocomplete="name"`; "E-mail" com `type="email"`, `autocomplete="email"` e `inputmode="email"`; "Senha" e "Confirmar senha" com `autocomplete="new-password"`; "Dia", "Mês" e "Ano" como na linha da data | RNF-10 / CA-9 | PR 4 |
 | Foco depois do erro | validação recusada, na tela ou na API (400 com `campos`): o foco vai para o primeiro campo com erro, na ordem da tela; erro sem campo (409 "Este e-mail já está cadastrado.", 500, falha de rede): o foco vai para a mensagem (`Alert`) | RNF-10 / CA-4 | PR 4 |
-| Cancelar e alterações não salvas | o botão "Cancelar" chama `navigate(-1)`; a página passa `alterado` (algum campo diferente do valor inicial) ao `AvisoDeSaida`, que, com `alterado`, bloqueia essa navegação e a dos links do menu e abre "Sair sem salvar? O que você preencheu será perdido.", com "Sair sem salvar" (sai, sem chamar a API) e "Continuar preenchendo" (fecha e mantém os valores), e liga o aviso do navegador ao fechar ou recarregar a aba; sem alteração, "Cancelar" volta direto. A navegação para `/entrar` depois do 201 não é bloqueada | RNF-10 / CA-7 | PR 4 |
+| Cancelar e alterações não salvas | o botão "Cancelar" volta à tela anterior do app com `navigate(-1)`; sem tela anterior no app (página aberta direto, em aba nova, quando `useLocation().key === 'default'`), vai para `/` com `navigate("/")`, para não sair do site (achado do portão de qualidade). A página passa `alterado` (algum campo diferente do valor inicial) ao `AvisoDeSaida`, que, com `alterado`, bloqueia essa navegação e a dos links do menu e abre "Sair sem salvar? O que você preencheu será perdido.", com "Sair sem salvar" (sai, sem chamar a API) e "Continuar preenchendo" (fecha e mantém os valores), e liga o aviso do navegador ao fechar ou recarregar a aba; sem alteração, "Cancelar" volta direto. A navegação para `/entrar` depois do 201 não é bloqueada | RNF-10 / CA-7 | PR 4 |
 | Link para a organização | "Cadastrar uma organização" leva a `/cadastro/organizacao` sem pedir login | RF-03 / CA-7 | fatia 2 |
 | Aviso de privacidade | o aviso ganha a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha." | RF-01 / CA-6, RS-31 | fatia 6 |
 | E-mail conferido | na `LoginPage`, junto de "Conta criada. Entre para continuar.", aparecem o e-mail cadastrado e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-03](UC-03-entrar.md), tabela "Na tela"; [UC-42](UC-42-consultar-ajuda.md)) | RF-01 / CA-14 | PR 4 (passou da fatia 6) |
