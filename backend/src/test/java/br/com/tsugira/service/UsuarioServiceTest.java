@@ -220,6 +220,42 @@ class UsuarioServiceTest {
     }
 
     @Test
+    @DisplayName("RF-01 / CA-21: nome com espaço não separável (U+00A0) e espaço comum nas pontas é gravado aparado dos dois")
+    void criarUsuario_deveGravarNomeAparado_quandoPontasTemEspacoNaoSeparavel() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        UsuarioResumoResponse resposta = service.cadastrarCidadao(new CadastroUsuarioRequest("\u00A0 Maria Souza\u00A0\u00A0 ",
+                "maria@exemplo.com", "Tsugira#2026a", LocalDate.of(1990, 5, 10), true, null));
+
+        assertThat(gravado().getNome()).isEqualTo("Maria Souza");
+        assertThat(resposta.nome()).isEqualTo("Maria Souza");
+    }
+
+    @Test
+    @DisplayName("RF-01 / CA-21, RS-16: nome só de espaços não separáveis (U+00A0) e espaços comuns, que passa no @NotBlank, lança CampoInvalidoException no campo nome e nada é gravado")
+    void criarUsuario_deveRecusarNome_quandoSoTemEspacosNaoSeparaveis() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(new CadastroUsuarioRequest("\u00A0 \u00A0\u00A0 ", "maria@exemplo.com", "Tsugira#2026a",
+                        LocalDate.of(1990, 5, 10), true, null), Perfil.CIDADAO));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        assertThat(erro.getMessage()).isEqualTo("O nome deve ter de 2 a 120 caracteres.");
+        verify(usuarioRepository, never()).existsByEmail(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-01 / CA-21, RS-16: nome \"M\" entre espaços não separáveis (1 caractere depois de aparado do U+00A0) lança CampoInvalidoException no campo nome")
+    void criarUsuario_deveRecusarNome_quandoAparadoDoEspacoNaoSeparavelFicaCom1Caractere() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(new CadastroUsuarioRequest("\u00A0M\u00A0", "maria@exemplo.com", "Tsugira#2026a",
+                        LocalDate.of(1990, 5, 10), true, null), Perfil.CIDADAO));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     @DisplayName("RF-05 / CA-1: buscarEu devolve nome, e-mail, data de nascimento e perfil do usuário da sessão")
     void buscarEu_deveDevolverDadosDoUsuario_quandoExiste() {
         Usuario usuario = mock(Usuario.class);
