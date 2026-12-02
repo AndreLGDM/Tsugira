@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import authService from '../../services/authService';
 import usuarioService from '../../services/usuarioService';
@@ -24,12 +24,14 @@ export default function CadastroCidadaoPage() {
   const [criada, setCriada] = useState(false);
   const [confirmacaoConferida, setConfirmacaoConferida] = useState(false); // RF-01 / CA-12: nunca volta a falso
   const [senhaVazada, setSenhaVazada] = useState(null); // RS-47: a senha que a consulta disse vazada
+  const senhaDoCampo = useRef(''); // a senha de agora, para descartar a resposta de uma consulta antiga
   const dadosDoMedidor = useMemo(() => dadosPessoais(valores.nome, valores.email), [valores.nome, valores.email]);
 
   // ao alterar um campo, o erro dele sai e o aviso volta a acompanhar a digitação
   const alterar = ({ target }) => {
     const valor = target.type === 'checkbox' ? target.checked : target.value;
     setValores({ ...valores, [target.name]: valor });
+    if (target.name === 'senha') senhaDoCampo.current = valor;
     // RF-01 / CA-12: mudar a senha também tira o erro da confirmação, e a mensagem volta a acompanhar em tempo real
     setErros({ ...erros, [target.name]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
     if (target.name === 'senha') setSenhaVazada(null);
@@ -37,12 +39,12 @@ export default function CadastroCidadaoPage() {
   };
 
   // RF-01 / CA-19, RS-47: ao sair de "Senha" dentro da regra, pergunta à API se ela já vazou. É só aviso: erro ou demora não mostram nada.
-  // A resposta vale só enquanto a senha do campo for a consultada (senhaVazada é comparada com ela na hora de mostrar).
+  // A resposta vale só enquanto a senha do campo for a consultada: a de uma senha anterior é descartada.
   function consultarVazamento() {
     const { senha } = valores;
     if (validarSenha(senha)) return;
     authService.consultarVazamento({ senha }).then(
-      ({ vazada }) => vazada && setSenhaVazada(senha),
+      ({ vazada }) => vazada && senha === senhaDoCampo.current && setSenhaVazada(senha),
       () => {},
     );
   }

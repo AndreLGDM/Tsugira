@@ -50,7 +50,7 @@ export function itensDaRegra(senha) {
     { texto: 'Uma letra minúscula', atendido: temMinuscula(senha) },
     { texto: 'Um número', atendido: temNumero(senha) },
     { texto: 'Um símbolo', atendido: temSimbolo(senha) },
-    { texto: 'Sem espaços ou acentos', atendido: senha !== '' && !avisoDeCaractere(senha) },
+    { texto: 'Só letras sem acento, números e símbolos, sem espaços', atendido: senha !== '' && !avisoDeCaractere(senha) },
   ];
 }
 

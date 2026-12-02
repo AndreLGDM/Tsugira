@@ -5,14 +5,6 @@ import styles from './RegrasDaSenha.module.css';
 // RF-01 / CA-18, ADR-032: os quatro pacotes do medidor saem do pacote principal (import() dinâmico, o Vite os põe em
 // arquivos à parte) e são baixados uma vez por carga da página, só por quem monta este componente. São arquivos do
 // próprio site: digitar a senha não faz requisição (RS-46).
-// Os pacotes usam as mesmas chaves (commonWords, firstnames...): as listas de mesma chave são somadas, não trocadas.
-const juntar = (...dicionarios) => {
-  const junto = {};
-  for (const dicionario of dicionarios) {
-    for (const [chave, lista] of Object.entries(dicionario)) junto[chave] = (junto[chave] ?? []).concat(lista);
-  }
-  return junto;
-};
 // "fácil" também vale como "facil": quem digita sem acento não escapa do dicionário (PS-14)
 const semAcento = (dicionario) => [...new Set(Object.values(dicionario).flat().map((palavra) => palavra.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))];
 
@@ -24,7 +16,7 @@ function carregarMedidor() {
         // sem `translations`: o feedback traz as chaves, que motivoDaForca traduz (RF-01 / CA-20)
         new core.ZxcvbnFactory({
           graphs: comum.adjacencyGraphs,
-          dictionary: { ...juntar(comum.dictionary, en.dictionary, ptBr.dictionary), ptBrSemAcento: semAcento(ptBr.dictionary) },
+          dictionary: { ...comum.dictionary, ...en.dictionary, ...ptBr.dictionary, ptBrSemAcento: semAcento(ptBr.dictionary) },
         }),
     )
     .catch((erro) => {
@@ -60,10 +52,12 @@ export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS }) {
 
   const itens = itensDaRegra(senha);
   const resultado = useMemo(() => (medidor && senha ? medidor.check(senha, dadosPessoais) : null), [medidor, senha, dadosPessoais]);
-  // sem o medidor pronto, a nota é 0; com item da lista pendente, nunca passa de "fraca" (2)
-  const nota = !senha ? null : Math.min(resultado?.score ?? 0, itens.some((item) => !item.atendido) ? 2 : 4);
+  // sem o medidor pronto, a nota é 0; com item da lista pendente ou mais de 72 caracteres, nunca passa de "fraca" (2)
+  const nota = !senha ? null : Math.min(resultado?.score ?? 0, itens.some((item) => !item.atendido) || [...senha].length > 72 ? 2 : 4);
+  // RF-01 / CA-20: o nome ou o e-mail da própria pessoa na senha tem o motivo próprio, antes do aviso da biblioteca
+  const temDadoPessoal = dadosPessoais.some((dado) => dado.length >= 3 && senha.toLowerCase().includes(dado.toLowerCase()));
   const segmentos = nota <= 2 ? 1 : nota - 1;
-  const motivo = nota !== null && nota < 4 && resultado ? motivoDaForca(resultado.feedback) : undefined;
+  const motivo = nota !== null && nota < 4 && resultado ? motivoDaForca(temDadoPessoal ? { warning: 'userInputs', suggestions: [] } : resultado.feedback) : undefined;
 
   return (
     <div className={styles.regras}>
