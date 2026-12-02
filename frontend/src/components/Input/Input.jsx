@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import styles from './Input.module.css';
 
-// Ícones do aviso (alerta e sucesso), decorativos: o estado também vem no texto. Usados pelo FormField e pelas páginas.
+// Ícones do aviso (alerta: círculo com "!"; sucesso: marca), de 20 px como os da lista de regras, decorativos: o estado também vem no texto. Usados pelo FormField e pelas páginas.
 export function IconeDoAviso({ sucesso = false }) {
   return (
-    <svg className={styles.iconeAviso} viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {sucesso ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M12 4v10M12 19v.5" />}
+    <svg className={styles.iconeAviso} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {sucesso ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.5v5.5" />
+          <path d="M12 16.5v.01" />
+        </>
+      )}
     </svg>
   );
 }

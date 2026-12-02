@@ -95,5 +95,6 @@
 
 .iconeAviso {
   flex: none;
-  margin-top: 0.2em;
+  /* centraliza os 20 px do ícone na primeira linha do texto (line-height 1,5 da fonte pequena) */
+  margin-top: calc((1lh - 20px) / 2);
 }
