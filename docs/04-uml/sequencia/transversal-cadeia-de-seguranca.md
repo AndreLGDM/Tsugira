@@ -231,11 +231,15 @@ segue na sua fatia). Quando o 401 chega no envio de um formulário de RNF-10 / C
 "Confirmar nova senha" e afins nunca entram). O provedor guarda o rascunho **só em memória** (uma
 referência do React, nunca `localStorage` nem `sessionStorage`, [RS-07](../../03-seguranca.md#rs-07)),
 junto com o id do usuário que estava logado; recarregar ou fechar a aba o perde. A ida ao login é
-**forçada**: a janela "Sair sem salvar?" de RNF-10 / CA-7 não a bloqueia. Depois de entrar de novo,
-a página de origem chama `retomarRascunho(caminho)` ao montar: se quem entrou é a **mesma** conta,
-recebe os valores uma única vez, preenche o formulário, não envia nada sozinha e mostra
-"Mantivemos o que você tinha preenchido. Confira e envie de novo."; se é **outra** conta, o
-rascunho é descartado e nenhum valor aparece. `sair()` e `esquecer()` também o descartam. Só um
+**forçada**: a janela "Sair sem salvar?" de RNF-10 / CA-7 não a bloqueia. Quando `entrar`
+conclui com sucesso e o id da conta que entrou é **diferente** do dono do rascunho, o próprio
+`entrar` descarta o rascunho e zera `temRascunho`, antes da navegação: a outra conta pode não ter
+perfil para a tela de origem, e aí o `ProtectedRoute` mostra "sem permissão" e a página que
+chamaria `retomarRascunho` nunca monta ([RS-07](../../03-seguranca.md#rs-07)). Com a **mesma**
+conta, a página de origem chama `retomarRascunho(caminho)` ao montar, recebe os valores uma única
+vez, preenche o formulário, não envia nada sozinha e mostra "Mantivemos o que você tinha
+preenchido. Confira e envie de novo."; nenhum valor da outra conta aparece em tela alguma.
+`sair()` e `esquecer()` também descartam o rascunho. Só um
 rascunho existe por vez: guardar outro substitui o anterior. Com rascunho guardado, a mensagem do
 login é "Sua sessão expirou. Entre de novo para continuar de onde parou."; sem rascunho, "Sua
 sessão expirou. Entre de novo." (RF-06 / CA-7). A `LoginPage` escolhe pelo `temRascunho` do
@@ -282,6 +286,9 @@ sequenceDiagram
     U->>L: informa e-mail e senha e envia
     L->>SP: entrar(credenciais)
     Note over SP,A: segue o UC-03, e ao concluir com sucesso sessaoExpirada volta a falso
+    opt há rascunho e o id da conta que entrou é diferente do dono dele (RF-06 / CA-8, RS-07)
+        SP->>SP: descarta o rascunho, e temRascunho volta a falso
+    end
     SP-->>L: usuário
     L->>L: destinoSeguro(destino)
     alt destino é caminho interno (RS-43)
@@ -290,8 +297,8 @@ sequenceDiagram
         alt há rascunho deste caminho e quem entrou é a mesma conta (RF-06 / CA-8)
             SP-->>PG: os valores, uma única vez, e o rascunho é apagado
             PG-->>U: o formulário preenchido, campos de senha vazios, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo."
-        else sem rascunho, ou quem entrou é outra conta
-            SP-->>PG: nada, e o rascunho de outra conta é descartado
+        else sem rascunho deste caminho (o de outra conta já foi descartado por entrar)
+            SP-->>PG: nada
             PG-->>U: a tela de origem, sem nenhum valor anterior
         end
     else sem destino, ou destino que não é caminho interno (RS-43)
@@ -310,7 +317,7 @@ sequenceDiagram
 | quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não ligam `sessaoExpirada`: a mensagem não aparece; e descartam o rascunho | RF-06 / CA-7, RF-04 / CA-5 |
 | destino no endereço (`/entrar?destino=/minhas-inscricoes`, aberto sem estado) | ignorado: a `LoginPage` não lê consulta nem fragmento para o destino; depois do login, `/` | RS-43 |
 | 401 no envio de um formulário alterado ("Meus dados" com o nome mudado e a senha atual digitada) | a ida ao login não abre "Sair sem salvar?"; depois de entrar com a mesma conta, "Meus dados" volta com o nome alterado, as senhas vazias, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo." | RF-06 / CA-8, RNF-10 / CA-7 |
-| entrar com outra conta depois da sessão vencida | o rascunho é descartado; nenhum valor da conta anterior aparece | RF-06 / CA-8 |
+| entrar com outra conta depois da sessão vencida | o `entrar` descarta o rascunho e `temRascunho` volta a falso; nenhum valor da conta anterior aparece, também quando a outra conta não tem perfil para a tela de origem (o `ProtectedRoute` mostra "sem permissão" e a página não monta) | RF-06 / CA-8, RS-07 |
 | recarregar ou fechar a aba antes de entrar de novo | o rascunho se perde: nunca vai para `localStorage` nem `sessionStorage`; campo de senha nunca é guardado | RF-06 / CA-8, RS-07 |
 
 O destino só existe no **estado da navegação** do React Router (`state.destino`): não vai para o
@@ -326,6 +333,10 @@ salvar?" usa o bloqueio de navegação do React Router (`useBlocker`) e deixa pa
 feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
 funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança
 "must be used within a data router" (conferido no Context7). Por isso o PR 4 migra o `App` de
-`<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`,
-e os testes que montam o roteador passam a usar `createMemoryRouter` + `RouterProvider` (conferir
-no Context7 antes do código). `useSearchParams` funciona nos dois modos. Nenhuma biblioteca nova.
+`<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`.
+O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
+`RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
+`<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
+(os das páginas de formulário e o do `App`) passam a usar `createMemoryRouter` + `RouterProvider`;
+os demais continuam com `MemoryRouter` (conferir no Context7 antes do código). `useSearchParams`
+funciona nos dois modos. Nenhuma biblioteca nova.

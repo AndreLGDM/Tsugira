@@ -194,9 +194,9 @@ flowchart LR
 
 | UC | Nome | Ator | Requisitos | Sequência |
 |---|---|---|---|---|
-| UC-01 | Cadastrar-se como cidadão | Visitante | RF-01, RF-02, RF-32 (link "Ajuda") | [`UC-01`](sequencia/UC-01-cadastrar-cidadao.md) |
-| UC-02 | Cadastrar organização | Visitante | RF-03, RF-02, RF-32 (link "Ajuda") | [`UC-02`](sequencia/UC-02-cadastrar-organizacao.md) |
-| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10); RF-32 (link "Ajuda") | [`UC-03`](sequencia/UC-03-entrar.md) |
+| UC-01 | Cadastrar-se como cidadão | Visitante | RF-01, RF-02 | [`UC-01`](sequencia/UC-01-cadastrar-cidadao.md) |
+| UC-02 | Cadastrar organização | Visitante | RF-03, RF-02 | [`UC-02`](sequencia/UC-02-cadastrar-organizacao.md) |
+| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10) | [`UC-03`](sequencia/UC-03-entrar.md) |
 | UC-04 | Sair | Cidadão, Organização, Admin | RF-04 | [`UC-04`](sequencia/UC-04-sair.md) |
 | UC-05 | Consultar os próprios dados (e recuperar a sessão) | Cidadão, Organização, Admin | RF-05, RF-04 | [`UC-05`](sequencia/UC-05-consultar-proprios-dados.md) |
 | UC-06 | Editar os próprios dados | Cidadão, Organização, Admin | RF-05 | [`UC-06`](sequencia/UC-06-editar-proprios-dados.md) |
@@ -206,7 +206,7 @@ flowchart LR
 | UC-10 | Buscar oportunidades | Visitante e todos os perfis | RF-15, RF-17 | [`UC-10`](sequencia/UC-10-buscar-oportunidades.md) |
 | UC-11 | Ver detalhe da oportunidade | Visitante e todos os perfis | RF-16, RF-17; RF-04 (volta ao detalhe depois do login), RF-19 (próximo passo depois da inscrição), RF-31 (botão e aviso de denúncia, desejável) | [`UC-11`](sequencia/UC-11-ver-detalhe-da-oportunidade.md) |
 | UC-12 | Ver indicadores | Visitante e todos os perfis | RF-26 | [`UC-12`](sequencia/UC-12-ver-indicadores.md) |
-| UC-13 | Consultar o perfil da organização | Organização | RF-07; RF-11 (aviso de organização não aprovada); RF-32 (link "Ajuda") | [`UC-13`](sequencia/UC-13-consultar-perfil-da-organizacao.md) |
+| UC-13 | Consultar o perfil da organização | Organização | RF-07; RF-11 (aviso de organização não aprovada) | [`UC-13`](sequencia/UC-13-consultar-perfil-da-organizacao.md) |
 | UC-14 | Editar o perfil da organização | Organização | RF-07 | [`UC-14`](sequencia/UC-14-editar-perfil-da-organizacao.md) |
 | UC-15 | Criar oportunidade | Organização | RF-11, RF-10 | [`UC-15`](sequencia/UC-15-criar-oportunidade.md) |
 | UC-16 | Listar as próprias oportunidades | Organização | RF-12 | [`UC-16`](sequencia/UC-16-listar-minhas-oportunidades.md) |
@@ -229,7 +229,7 @@ flowchart LR
 | UC-33 | Criar a conta `ADMIN` na inicialização | Sistema | RNF-08 (RS-29) | [`UC-33`](sequencia/UC-33-criar-admin-na-inicializacao.md) |
 | UC-34 | Carregar os dados de demonstração | Sistema | RNF-08, RF-10 (RS-29) | [`UC-34`](sequencia/UC-34-carregar-dados-de-demonstracao.md) |
 | UC-35 | Consultar Sobre o nome | Visitante e todos os perfis | RF-28 | [`UC-35`](sequencia/UC-35-consultar-sobre-o-nome.md) |
-| UC-36 | Pedir a redefinição de senha | Visitante (pessoa com conta, de qualquer perfil) | RF-29; RF-32 (link "Ajuda" depois do pedido, RF-29 / CA-2) | [`UC-36`](sequencia/UC-36-pedir-redefinicao-de-senha.md) |
+| UC-36 | Pedir a redefinição de senha | Visitante (pessoa com conta, de qualquer perfil) | RF-29 | [`UC-36`](sequencia/UC-36-pedir-redefinicao-de-senha.md) |
 | UC-37 | Redefinir a senha pelo link | Visitante (pessoa com conta, de qualquer perfil) | RF-29 | [`UC-37`](sequencia/UC-37-redefinir-senha.md) |
 | UC-38 | Consultar Como funciona | Visitante e todos os perfis | RF-30 | [`UC-38`](sequencia/UC-38-consultar-como-funciona.md) |
 | UC-39 | Denunciar oportunidade (desejável), e a consulta "já denunciou" ao abrir o detalhe | Cidadão | RF-31 | [`UC-39`](sequencia/UC-39-denunciar-oportunidade.md) |
@@ -258,9 +258,9 @@ Todo RF tem pelo menos um caso de uso.
 
 | RF | Casos de uso |
 |---|---|
-| RF-01 | UC-01; UC-03 (login depois do cadastro, CA-11 e CA-14); UC-42 (link "Ajuda" do CA-14) |
+| RF-01 | UC-01; UC-03 (login depois do cadastro, CA-11 e CA-14) |
 | RF-02 | UC-01, UC-02 |
-| RF-03 | UC-02; UC-03 (login depois do cadastro, CA-9 e CA-10); UC-42 (link "Ajuda" do CA-10) |
+| RF-03 | UC-02; UC-03 (login depois do cadastro, CA-9 e CA-10) |
 | RF-04 | UC-03, UC-04, UC-05; UC-11 (volta ao detalhe depois do login, CA-8) |
 | RF-05 | UC-05, UC-06, UC-07 |
 | RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança |
@@ -289,7 +289,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha", com o e-mail digitado, e mensagem depois da redefinição) |
 | RF-30 | UC-38 |
 | RF-31 (desejável) | UC-39, UC-40, UC-41; UC-11 (botão "Denunciar oportunidade" e o aviso "Você já denunciou esta oportunidade."); UC-08 (anonimiza as denúncias do cidadão que exclui a conta, sem vínculo e sem comentário, CA-13; a exclusão da conta da organização não muda denúncia, CA-7, RS-45); UC-18 (a remoção pelo `ADMIN` passa as pendentes a `RETIRADA`, CA-10; a remoção pela organização não muda denúncia, CA-7, RS-45) |
-| RF-32 | UC-42; UC-01, UC-02, UC-03, UC-13 e UC-36 (links "Ajuda") |
+| RF-32 | UC-42 (os links "Ajuda" de outras telas são links de entrada da página, sem caso de uso próprio) |
 
 O RNF-10 (base de usabilidade) não é caso de uso: são regras de tela que valem para todos. As que
 mudam uma chamada ou o percurso de uma tela estão nos casos de uso alterados acima e no

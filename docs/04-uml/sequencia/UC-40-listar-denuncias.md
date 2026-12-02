@@ -66,7 +66,7 @@ sequenceDiagram
         alt lista vazia (RF-31 / CA-8)
             P-->>U: "Nenhuma denúncia por enquanto."
         else há denúncias
-            P-->>U: uma linha por denúncia, "Arquivar" e "Retirar do ar" só nas pendentes e, com oportunidadeRemovida, a observação e só "Arquivar"
+            P-->>U: uma linha por denúncia, "Arquivar" e "Retirar do ar" só nas pendentes e, com oportunidadeRemovida e situação diferente de RETIRADA, a observação, e a pendente só com "Arquivar"
         end
     end
 ```

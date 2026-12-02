@@ -557,7 +557,7 @@ Os 238 critérios de aceitação (222 dos RF e 16 dos RNF) somam 22 na fatia 1, 
 no PR da identidade visual, 1 no PR do logo, 1 no PR de senhas, 21 no PR 4 (com RF-06 / CA-8, o
 rascunho mantido, e RF-32 / CA-1 a CA-3, a página "Ajuda"), 26 na fatia 2 (com RF-08 / CA-10 e
 CA-11, as mensagens de lista vazia), 12 na 3, 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
-CA-11, a cidade aplicada só por "Buscar", `Enter` ou sugestão), 44
+CA-11, a cidade aplicada só pela pessoa), 44
 na 5 (com RF-20 / CA-6, o próximo passo da recusada), 39 na 6 (com RF-29 / CA-9 e CA-10 e RF-30 /
 CA-4) e 11 no item desejável depois dela (com RF-31 / CA-13, a anonimização, e CA-14, a
 oportunidade que a organização tirou do ar), mais RF-10 / CA-5, que é conferência manual na
@@ -685,9 +685,13 @@ módulos que as fatias 2 a 6 usam.
 A janela "Sair sem salvar?" usa o `useBlocker` do React Router, que só funciona com roteador de
 dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança "must be used within a
 data router" (conferido no Context7). Por isso este PR migra o `App` de `<BrowserRouter>` para
-`createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`, sem biblioteca nova, e
-os testes que montam o roteador passam a usar `createMemoryRouter` + `RouterProvider` (conferir no
-Context7 antes do código). `useSearchParams` funciona nos dois modos.
+`createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`, sem biblioteca nova. O
+`SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
+`RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
+`<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
+(os das páginas de formulário e o do `App`) passam a usar `createMemoryRouter` + `RouterProvider`;
+os demais continuam com `MemoryRouter` (conferir no Context7 antes do código). `useSearchParams`
+funciona nos dois modos.
 
 O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
 
@@ -732,7 +736,7 @@ RF-09 / CA-1 e CA-6) e o nome novo na oportunidade (parte de CA-5) são comprova
 | | |
 |---|---|
 | Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10 (com as sugestões de cidade), UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
-| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", CA-10, filtros e página no endereço, e CA-11, cidade aplicada só por "Buscar", `Enter` ou sugestão), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca, "Minhas oportunidades" e a página no endereço da lista de organizações) |
+| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", CA-10, filtros e página no endereço, e CA-11, cidade aplicada só por "Buscar", `Enter`, sugestão ou escolha de categoria ou público), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca, "Minhas oportunidades" e a página no endereço da lista de organizações) |
 | RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; o RS-09 já tem o par das sugestões de cidade e os testes dele |
 | Endpoints | 13, 21, 22, 23, 24, 25 e 35 |
 | Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md) (diagramas 1 e 2), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md); a chamada do [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md) na `OportunidadeFormPage` |

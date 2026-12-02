@@ -3,7 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-32 (CA-1 a CA-3); links para a página em RF-01 / CA-14, RF-03 / CA-10, RF-11 / CA-9 e RF-29 / CA-2 |
+| Requisitos | RF-32 (CA-1 a CA-3) |
+| Links de entrada | o "Ajuda" do `Footer`; e, nas telas de outros casos de uso, o link "Ajuda" do login depois do cadastro ([UC-03](UC-03-entrar.md)), de "Minha organização" ([UC-13](UC-13-consultar-perfil-da-organizacao.md)) e da mensagem depois do pedido de redefinição ([UC-36](UC-36-pedir-redefinicao-de-senha.md)) |
 | Segurança | RS-27 (só o prefixo `CONTATO_` chega ao frontend; o CI confere o bundle), RS-20 (texto sem HTML); a rota é pública e não há endpoint |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
