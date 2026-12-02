@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização, Admin |
-| Requisitos | RF-05 (CA-2, CA-5) |
+| Requisitos | RF-05 (CA-2, CA-5); RF-06 (CA-8), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-11, RS-12, RS-16, RS-22, RS-34 |
 | Endpoint | `PUT /api/usuarios/eu` |
 | Perfil | qualquer perfil autenticado |
@@ -56,3 +56,11 @@ sequenceDiagram
 Depois do 200, o `SessaoProvider` atualiza o nome que guarda em memória. A resposta é o mesmo
 `UsuarioResponse` do UC-05, com a data de nascimento: é a tela "Meus dados" da própria pessoa
 (RS-22). Login e cadastro é que não a trazem.
+
+Na tela (`MeusDadosPage`, fatia 6), sem mudar a chamada: o 401 de "Salvar" com o nome alterado
+(sessão vencida) não abre "Sair sem salvar?"; a página guarda o rascunho com `guardarRascunho`,
+**sem nenhum campo de senha**, e, depois de a pessoa entrar de novo com a mesma conta, "Meus
+dados" volta com "Maria Souza Lima" no nome, os campos de senha vazios, nada enviado e "Mantivemos
+o que você tinha preenchido. Confira e envie de novo."; outra conta não vê nada de Maria (RF-06 /
+CA-8, RS-07; percurso no
+[trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)).

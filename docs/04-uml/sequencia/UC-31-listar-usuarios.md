@@ -49,4 +49,6 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-25 / CA-5, RS-10 |
 
-`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26).
+`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). Na tela, a lista
+tem o `Pagination` de 20 por página e a página no endereço (`/admin/usuarios?pagina=2`, regra
+comum do [UC-10](UC-10-buscar-oportunidades.md), RNF-10 / CA-12).

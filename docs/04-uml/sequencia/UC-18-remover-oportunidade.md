@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Organização (dona) e Admin |
-| Requisitos | RF-14 (CA-1 a CA-5), RF-18 (CA-1, CA-2), RF-10, RF-06 (CA-4) |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-14 |
+| Requisitos | RF-14 (CA-1 a CA-5), RF-18 (CA-1, CA-2), RF-10, RF-06 (CA-4); RF-31 (CA-7, CA-10: as denúncias pendentes, desejável) |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-14; RS-45 (desejável) |
 | Endpoint | `DELETE /api/oportunidades/{id}` |
 | Perfil | `ORGANIZACAO` dona do registro, em qualquer status; `ADMIN` |
 | Página | `MinhasOportunidadesPage` (organização) e `OportunidadeDetalhePage` (`ADMIN`) |
@@ -28,6 +28,7 @@ sequenceDiagram
     participant S as OportunidadeService
     participant ROP as OportunidadeRepository
     participant RU as UsuarioRepository
+    participant RD as DenunciaRepository
     participant DB as MySQL
     U->>P: escolhe remover uma oportunidade
     P-->>U: janela "Remover a oportunidade 'título'?"
@@ -43,6 +44,10 @@ sequenceDiagram
         else autorizado
             SEG->>C: remover(id, usuarioId)
             C->>S: remover(id, usuarioId)
+            opt RF-31 construído (desejável, depois da fatia 6)
+                Note over S: agora = LocalDateTime.now(clock), lido uma única vez
+                S->>S: remover(id, usuarioId, agora), que faz todo o restante com esse instante
+            end
             S->>ROP: findByIdAndRemovidaFalse(id)
             ROP->>DB: SELECT oportunidade WHERE id = ? AND removida = false
             alt não existe ou já foi removida
@@ -58,6 +63,11 @@ sequenceDiagram
                 RU->>DB: SELECT usuario WHERE id = ?
                 S->>ROP: save(oportunidade)
                 ROP->>DB: UPDATE oportunidade SET removida = true
+                opt RF-31 construído (desejável, depois da fatia 6) e quem remove é o ADMIN (RF-31 / CA-10)
+                    S->>RD: decidirPendentesDaOportunidade(id, SituacaoDenuncia.RETIRADA, usuario, agora)
+                    RD->>DB: UPDATE denuncia SET situacao = RETIRADA, decisor_id = ?, decidido_em = ? WHERE oportunidade_id = ? AND situacao = PENDENTE
+                end
+                Note over S,RD: quem remove é a organização dona: nenhuma escrita em denúncia (RS-45, RF-31 / CA-7)
                 S-->>C: concluído
                 C-->>A: 204
                 A-->>P: removida
@@ -78,6 +88,21 @@ sequenceDiagram
 
 Depois da remoção, a oportunidade some de "Minhas oportunidades" (UC-16) e da busca pública
 (UC-10), o detalhe responde 404 (UC-11) e as inscrições passam a vir com
-`oportunidadeDisponivel` falso (UC-22). Na `OportunidadeDetalhePage`, a ação "Remover
+`oportunidadeDisponivel` falso (UC-22).
+
+**Se o RF-31 for construído** (desejável, depois da fatia 6), a remoção **pelo `ADMIN`** também
+fecha as denúncias pendentes da oportunidade, na mesma transação: é uma decisão dele (RF-31 /
+CA-10, [RS-45](../../03-seguranca.md#rs-45)). `remover(id, usuarioId)` lê o relógio injetado uma
+única vez e passa o instante a `remover(id, usuarioId, instante)`, que faz a remoção e, se quem
+remove é o `ADMIN` direto pelo detalhe (RF-18), passa todas as pendentes a `RETIRADA`, com ele
+como `decisor` e esse instante como `decididoEm`, sem ler o relógio de novo. A oportunidade não
+guarda data de remoção: só `removida` muda. **Removida pela organização dona, nenhuma denúncia
+muda** (RS-45, RF-31 / CA-7): as pendentes continuam `PENDENTE`, sem decisor nem data, e a lista
+do `ADMIN` as mostra com a observação ([UC-40](UC-40-listar-denuncias.md)); só o `ADMIN` as decide,
+e só arquivando ([UC-41](UC-41-decidir-denuncia.md), RF-31 / CA-14). No caminho da organização o
+instante não é usado. É também este o caminho da retirada pela denúncia (UC-41): o
+`DenunciaService` chama `remover(id, usuarioId, instante)` com o instante que ele leu e com que
+gravou a denúncia decidida. Antes do RF-31, só existe `remover(id, usuarioId)`, sem relógio, e os
+dois blocos `opt` do diagrama não existem no código. Na `OportunidadeDetalhePage`, a ação "Remover
 oportunidade" só aparece para o `ADMIN` (RF-18 / CA-2); a organização dona remove pela
 `MinhasOportunidadesPage`.

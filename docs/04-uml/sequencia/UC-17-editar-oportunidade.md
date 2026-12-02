@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-13 (CA-1 a CA-6), RF-10 (CA-2, CA-4), RF-06 (CA-4) |
+| Requisitos | RF-13 (CA-1 a CA-6), RF-11 (CA-7, CA-8, nas regras de local e início), RF-10 (CA-2, CA-4), RF-06 (CA-4); RNF-10 (CA-7), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21 |
 | Endpoint | `PUT /api/oportunidades/{id}` |
 | Perfil | `ORGANIZACAO`, dona do registro e com a organização `APROVADA` |
@@ -16,6 +16,11 @@ ficar abaixo do número de inscrições `ACEITA`. A organização que deixou de 
 edita, nem o que publicou antes (RS-13). A dona nunca muda: o corpo não tem esse campo (RS-12).
 O formulário é preenchido com o detalhe público ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)) e
 com as categorias ([UC-09](UC-09-listar-categorias.md)).
+
+Planejamento das lacunas (2026-12-02; fatia 4). A edição recebe `local` e `inicio` com as mesmas
+regras do UC-15, **menos uma**: o início no passado só é recusado na publicação. Na edição, o
+início continua obrigatório, mas pode ser anterior ao instante do servidor, para a organização
+conseguir corrigir outro campo de uma oportunidade que já começou (RF-13, P-15).
 
 ```mermaid
 sequenceDiagram
@@ -38,7 +43,7 @@ sequenceDiagram
         SEG-->>A: 403
     else autorizado
         SEG->>C: atualizar(id, request, usuarioId)
-        alt campos fora das regras, valor fora de uma lista ou link que não é https (RS-16, RS-21)
+        alt campos fora das regras, início ausente, valor fora de uma lista ou link que não é https (RS-16, RS-21)
             C-->>A: 400 com campos
         else DTO válido
             C->>S: atualizar(id, request, usuarioId)
@@ -55,6 +60,9 @@ sequenceDiagram
                 C-->>A: 403
             else prazo anterior à data do servidor
                 S-->>C: CampoInvalidoException("prazo")
+                C-->>A: 400 com campos
+            else modalidade PRESENCIAL ou HIBRIDA com local ausente ou com menos de 5 caracteres (RF-11 / CA-7)
+                S-->>C: CampoInvalidoException("local")
                 C-->>A: 400 com campos
             else categoria inexistente
                 S->>RC: findById(categoriaId)
@@ -89,6 +97,8 @@ sequenceDiagram
 |---|---|---|
 | 200 | oportunidade própria atualizada; a busca pública mostra os novos valores | RF-13 / CA-1 |
 | 400 `campos` | 0 vagas, prazo no passado ou outro campo inválido; nada muda | RF-13 / CA-3, RS-16 |
+| 400 `campos.local` | modalidade `PRESENCIAL` ou `HIBRIDA` sem local, ou local fora de 5 a 200 caracteres; com `ONLINE`, o local enviado é descartado | RF-13, RF-11 / CA-7 |
+| 400 `campos.inicio` | sem início: "Informe a data e o horário de início." Início no passado **é aceito** na edição | RF-13, RF-11 / CA-8, P-15 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RS-10 |
 | 403 | a oportunidade é de outra organização; nada muda | RF-13 / CA-2, RF-06 / CA-4, RS-11 |

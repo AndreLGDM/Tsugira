@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-1, CA-6), RF-27 (CA-6) |
+| Requisitos | RF-08 (CA-1, CA-6; CA-10 e CA-11, só na tela), RF-27 (CA-6); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26 |
 | Endpoint | `GET /api/organizacoes?status=&page=&size=` |
 | Perfil | `ADMIN` |
@@ -25,7 +25,7 @@ sequenceDiagram
     participant S as OrganizacaoService
     participant RO as OrganizacaoRepository
     participant DB as MySQL
-    U->>P: abre a lista de organizações e escolhe o filtro de status
+    U->>P: abre a lista de organizações, escolhe o filtro de status ou troca de página
     P->>A: get("/api/organizacoes", parametros)
     A->>SEG: GET /api/organizacoes
     alt sem sessão ou sessão inválida (RS-06, RS-09)
@@ -55,7 +55,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | todas as organizações com responsável, ou só as do status pedido | RF-08 / CA-1 |
+| 200 | todas as organizações com responsável, ou só as do status pedido; sem nenhuma, a página vem vazia, também com 200 | RF-08 / CA-1, CA-10, CA-11 |
 | 400 | `status` fora de `PENDENTE`, `APROVADA` e `REJEITADA` | RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-08 / CA-6, RS-10 |
@@ -63,3 +63,17 @@ sequenceDiagram
 `size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). Nome, descrição e
 link são exibidos como texto; o
 link só vira link se começar com `https://` (RS-20, RS-21).
+
+Na tela (`AdminOrganizacoesPage`, fatia 2), sem mudar a chamada (planejamento das lacunas,
+2026-12-02). É a primeira lista paginada do projeto, onde nasce o `Pagination`:
+
+| Regra | Como | Critério |
+|---|---|---|
+| Paginação | `parametros` leva `status` (se escolhido) e `page`; o `size` fica no padrão da API, 20. O `Pagination` mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas, e não aparece com 20 itens ou menos; trocar de página mantém o filtro de status, e trocar o filtro volta à página 1. O filtro fica no endereço desde a fatia 2 (`/admin/organizacoes?status=PENDENTE`) e a página, desde a fatia 4 (`&pagina=2`, com `page = pagina - 1`): voltar do navegador, recarregar ou abrir em outra aba mostra o mesmo filtro e a mesma página (regra comum, [UC-10](UC-10-buscar-oportunidades.md)) | RNF-10 / CA-12, RS-26 |
+| Carregando e erro | "Carregando..."; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RNF-10 / CA-8 |
+| Status e data | status com o texto de tela ("Pendente", "Aprovada", "Rejeitada", de `textosDeLista.js`) e data de cadastro em dd/mm/aaaa | RNF-10 / CA-5, CA-6 |
+| Lista vazia, sem filtro | "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar." | RF-08 / CA-10, RNF-10 / CA-8 |
+| Lista vazia, com filtro de status | "Nenhuma organização com esse status. Escolha outro status para ver as demais.", não a mensagem da lista sem filtro; escolher outro status refaz a chamada com o novo `status` | RF-08 / CA-11, RNF-10 / CA-8 |
+
+As duas mensagens de lista vazia saem da mesma resposta (200 com a página vazia): a página escolhe
+o texto pelo filtro que ela mesma enviou em `parametros`, sem chamada nova.

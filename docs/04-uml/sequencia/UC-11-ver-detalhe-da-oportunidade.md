@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-16 (CA-1 a CA-6), RF-17 (CA-1), RF-08 (CA-5), RF-14 (CA-1) |
+| Requisitos | RF-16 (CA-1 a CA-6), RF-17 (CA-1), RF-08 (CA-5), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-10 (CA-5, CA-6), só na tela |
 | Segurança | RS-09, RS-14, RS-20, RS-21, RS-22 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
@@ -16,7 +16,14 @@ quem está logado nem traz dado de usuário (RS-22,
 [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md)). Quando quem abre
 a página é um `CIDADAO`, a página faz uma segunda chamada, protegida, para saber se ele já está
 inscrito (RF-16 / CA-3): é o [UC-22](UC-22-listar-minhas-inscricoes.md) com o filtro
-`oportunidadeId`.
+`oportunidadeId`. Com o RF-31 construído (desejável), faz também uma terceira, protegida, para
+saber se ele já denunciou a oportunidade (RF-31 / CA-2): `GET /api/denuncias/minha`, desenhada no
+[UC-39](UC-39-denunciar-oportunidade.md). O detalhe público não pode trazer esse dado, porque não
+sabe quem está logado (ADR-016).
+
+Planejamento das lacunas (2026-12-02). O `OportunidadeDetalheResponse` ganha `local` e `inicio`,
+e a página os mostra (RF-16 / CA-1; fatia 4). O visitante que escolhe "Inscrever-se" volta a este
+detalhe depois de entrar (RF-04 / CA-8). A chamada e as respostas são as mesmas de antes.
 
 ```mermaid
 sequenceDiagram
@@ -48,6 +55,10 @@ sequenceDiagram
             P->>A: get("/api/inscricoes/minhas", parametros)
             A-->>P: página com zero ou uma inscrição (UC-22)
         end
+        opt quem está logado é CIDADAO e o RF-31 foi construído (desejável)
+            P->>A: get("/api/denuncias/minha", parametros)
+            A-->>P: MinhaDenunciaResponse, com denunciou verdadeiro ou falso (UC-39, diagrama 2)
+        end
         P-->>U: dados completos, aviso contra golpe e a ação cabível
     end
 ```
@@ -64,7 +75,11 @@ O que a página mostra a partir da resposta e da sessão, sem outra regra no bac
 |---|---|---|
 | sempre | "As oportunidades do Tsugira são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento." | RF-16 / CA-6 |
 | `aberta` falso | "Inscrições encerradas", sem botão | RF-16 / CA-4 |
-| visitante, `aberta` verdadeiro | botão "Inscrever-se", que leva ao login | RF-16 / CA-1 |
+| sempre (fatia 4) | o local, ou "Online" quando `local` é nulo, e o início como "05/01/2027 às 14:00"; prazo em dd/mm/aaaa; público e modalidade com os textos de tela | RF-16 / CA-1, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
+| visitante, `aberta` verdadeiro | botão "Inscrever-se", que leva ao login com `state.destino` igual ao caminho deste detalhe; depois de entrar, a pessoa volta para cá ([UC-03](UC-03-entrar.md)) | RF-16 / CA-1, RF-04 / CA-8, RS-43 |
+| depois de se inscrever (fatia 5) | "Próximo passo: a organização vai analisar sua inscrição. Acompanhe a resposta em Minhas inscrições.", com o link "Minhas inscrições" ([UC-21](UC-21-inscrever-se.md)) | RF-19 / CA-10 |
+| `CIDADAO` (desejável) | botão "Denunciar oportunidade" ([UC-39](UC-39-denunciar-oportunidade.md)); o visitante que o escolhe vai ao login e volta para cá; `ORGANIZACAO` e `ADMIN` não veem o botão | RF-31 / CA-1, CA-3 |
+| `CIDADAO` que já denunciou (desejável) | "Você já denunciou esta oportunidade." no lugar do botão "Denunciar oportunidade", pela segunda chamada, protegida (`denunciou` verdadeiro); com erro nessa chamada, o botão aparece, e uma segunda denúncia recebe o 409 | RF-31 / CA-2 |
 | `CIDADAO` sem inscrição | botão "Inscrever-se", que abre o formulário do [UC-21](UC-21-inscrever-se.md) | RF-16 / CA-2 |
 | `CIDADAO` já inscrito | "Você já está inscrito nesta oportunidade." | RF-16 / CA-3 |
 | `ADMIN` | "Remover oportunidade" ([UC-18](UC-18-remover-oportunidade.md)); nenhum outro perfil vê a ação nesta página | RF-18 / CA-1, CA-2 |

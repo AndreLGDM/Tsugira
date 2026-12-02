@@ -13,7 +13,9 @@
 `HttpOnly` (RS-07). A operação é pública (RS-09) e não consulta o banco: funciona mesmo com a
 sessão já vencida. O token não é revogado no servidor; ele só deixa de existir no navegador
 (risco RR-5, limitado aos 30 minutos do token). Depois da resposta, o `SessaoProvider` esquece o
-usuário, e a tela volta à página inicial sem o menu do perfil.
+usuário, e a tela volta à página inicial sem o menu do perfil, com a mensagem "Você saiu da sua
+conta." (RF-04 / CA-5; a mensagem é do PR 4). "Sair" não é ação destrutiva e não pede confirmação
+(regra 6 do RNF-09).
 
 ```mermaid
 sequenceDiagram
@@ -36,7 +38,7 @@ sequenceDiagram
         TK-->>C: cookie tsugira_sessao vazio, com Max-Age=0
         C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
         A-->>P: sessão encerrada
-        P-->>U: página inicial, sem o menu do perfil
+        P-->>U: página inicial, sem o menu do perfil, com "Você saiu da sua conta."
     end
 ```
 
@@ -47,3 +49,8 @@ sequenceDiagram
 
 Depois de sair, abrir "Minhas inscrições" leva à tela de login: a rota é protegida pelo
 `ProtectedRoute`, e a chamada à API, se feita, responde 401 (RF-04 / CA-5, RF-06 / CA-1).
+
+A mensagem "Você saiu da sua conta." viaja no estado da navegação: o `Navbar` navega para `/` com
+`state.mensagem`, e a `HomePage` a mostra como aviso de sucesso, anunciado por leitor de tela, com
+o foco nela (RNF-10 / CA-4). Quem saiu por vontade própria não vê "Sua sessão expirou. Entre de
+novo.": `sair()` não marca `sessaoExpirada` no `SessaoProvider` (RF-06 / CA-7).

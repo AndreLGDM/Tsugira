@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização |
-| Requisitos | RF-27 (CA-1 a CA-7), RF-06 |
-| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33 |
+| Requisitos | RF-27 (CA-1 a CA-7), RF-06; RF-31 (CA-7 e CA-13, P-16: as denúncias, desejável) |
+| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37; RS-45 (desejável) |
 | Endpoint | `POST /api/usuarios/eu/exclusao` |
 | Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
 | Página | `MeusDadosPage` |
@@ -16,6 +16,21 @@ janela; "Cancelar" não chama a API (RF-27 / CA-5). Tudo acontece em **uma trans
 falhar, nada é apagado (RS-32). O que é apagado e o que é só marcado segue o
 [ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md). A resposta apaga o
 cookie, e o token antigo passa a receber 401 porque o usuário não existe mais (RS-06, RS-07).
+
+Planejamento das lacunas (2026-12-02; fatia 6). A exclusão apaga também, na mesma transação, o
+pedido de redefinição de senha pendente da conta, se houver: um link já enviado deixa de valer
+([RS-37](../../03-seguranca.md#rs-37), RS-32). Se o RF-31 (desejável) for construído, a exclusão
+da conta de `CIDADAO` **anonimiza** as denúncias da pessoa, pendentes ou decididas, sem apagá-las:
+`DenunciaRepository.anonimizarDoUsuario(usuarioId)`, logo depois das inscrições, põe
+`usuario_id` e `comentario` em nulo, e motivo, situação, quem decidiu e as datas ficam (decisão do
+usuário em 2026-12-02, P-16, RF-31 / CA-13, RS-32). A pendente continua na fila do `ADMIN`, e a
+conta nova criada com o mesmo e-mail não herda vínculo nenhum. A chamada está no bloco `opt` do
+diagrama e só existe no código com o RF-31. A exclusão da conta de `ORGANIZACAO` **não muda
+nenhuma denúncia** ([RS-45](../../03-seguranca.md#rs-45), RF-31 / CA-7): as oportunidades dela
+são marcadas `removida`, e as denúncias pendentes delas continuam `PENDENTE`, sem decisor nem
+data, na lista do `ADMIN`, com a observação de conta excluída
+([UC-40](UC-40-listar-denuncias.md)); só o `ADMIN` as decide, e só arquivando
+([UC-41](UC-41-decidir-denuncia.md), RF-31 / CA-14).
 
 ```mermaid
 sequenceDiagram
@@ -31,6 +46,8 @@ sequenceDiagram
     participant RI as InscricaoRepository
     participant RO as OrganizacaoRepository
     participant ROP as OportunidadeRepository
+    participant RR as RedefinicaoSenhaRepository
+    participant RD as DenunciaRepository
     participant DB as MySQL
     participant TK as TokenService
     U->>P: escolhe Excluir minha conta e informa a senha atual
@@ -82,6 +99,12 @@ sequenceDiagram
                     T-->>S: verdadeiro, e a reserva foi liberada
                     S->>RI: deleteByUsuarioId(usuarioId)
                     RI->>DB: DELETE inscricao WHERE usuario_id = ?
+                    opt RF-31 construído (desejável, P-16, RF-31 / CA-13)
+                        S->>RD: anonimizarDoUsuario(usuarioId)
+                        RD->>DB: UPDATE denuncia SET usuario_id = NULL, comentario = NULL WHERE usuario_id = ?
+                    end
+                    S->>RR: deleteByUsuarioId(usuarioId)
+                    RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                     S->>RU: delete(usuario)
                     RU->>DB: DELETE usuario WHERE id = ?
                     S-->>C: concluído
@@ -100,8 +123,11 @@ sequenceDiagram
                     RO->>DB: SELECT organizacao WHERE usuario_id = ?
                     S->>ROP: marcarRemovidasPorOrganizacaoId(organizacaoId)
                     ROP->>DB: UPDATE oportunidade SET removida = true WHERE organizacao_id = ?
+                    Note over S,RD: nenhuma escrita em denúncia: as pendentes continuam PENDENTE (RS-45, RF-31 / CA-7)
                     S->>RO: save(organizacao)
                     RO->>DB: UPDATE organizacao SET usuario_id = NULL
+                    S->>RR: deleteByUsuarioId(usuarioId)
+                    RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                     S->>RU: delete(usuario)
                     RU->>DB: DELETE usuario WHERE id = ?
                     S-->>C: concluído
@@ -117,8 +143,8 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 204 | conta de `CIDADAO` excluída: as inscrições e a linha do usuário são apagadas; o e-mail fica livre e as vagas aceitas são liberadas | RF-27 / CA-1 a CA-3, RS-32 |
-| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, linha do usuário apagada; quem estava inscrito vê "Oportunidade indisponível" | RF-27 / CA-6, RS-32 |
+| 204 | conta de `CIDADAO` excluída: as inscrições, o pedido de redefinição de senha pendente e a linha do usuário são apagados; o e-mail fica livre e as vagas aceitas são liberadas. Com o RF-31, as denúncias da pessoa continuam, sem vínculo com ela e sem comentário | RF-27 / CA-1 a CA-3, RS-32, RS-37; RF-31 / CA-13 |
+| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, RS-32, RS-37; RF-31 / CA-7, RS-45 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta."; a conta e as inscrições continuam | RF-27 / CA-4, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |

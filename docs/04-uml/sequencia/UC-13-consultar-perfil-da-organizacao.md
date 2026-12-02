@@ -3,15 +3,22 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-07 (CA-1), RF-08 (CA-4) |
+| Requisitos | RF-07 (CA-1), RF-08 (CA-4), RF-11 (CA-9, só na tela) |
 | Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22 |
 | Endpoint | `GET /api/organizacoes/minha` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
-| Página | `MinhaOrganizacaoPage` |
+| Página | `MinhaOrganizacaoPage`; também `OportunidadeFormPage`, em "Nova oportunidade" (fatia 4) |
 
 O responsável vê os dados da organização, o status e, se foi rejeitada, o motivo. A rota não
 recebe id: a organização é sempre a do usuário da sessão (RS-11, caso d). Ver o próprio perfil
 continua permitido à organização `PENDENTE` ou `REJEITADA` (RS-13).
+
+Planejamento das lacunas (2026-12-02). Com o `status` da resposta, a página mostra no topo o aviso
+de organização ainda não aprovada (RF-11 / CA-9, fatia 2). A `OportunidadeFormPage`, ao abrir
+"Nova oportunidade", faz **esta mesma chamada** e, se a organização não está `APROVADA`, mostra o
+mesmo aviso no lugar do formulário, sem nenhum campo (fatia 4, [UC-15](UC-15-criar-oportunidade.md)).
+Não há endpoint novo: o aviso é só da tela, e quem barra a publicação continua sendo o 403 do
+`POST /api/oportunidades` (RF-11 / CA-2, RS-13).
 
 ```mermaid
 sequenceDiagram
@@ -23,7 +30,7 @@ sequenceDiagram
     participant S as OrganizacaoService
     participant RO as OrganizacaoRepository
     participant DB as MySQL
-    U->>P: abre o perfil da organização
+    U->>P: abre o perfil da organização (ou "Nova oportunidade", na OportunidadeFormPage)
     P->>A: get("/api/organizacoes/minha")
     A->>SEG: GET /api/organizacoes/minha
     alt sem sessão ou sessão inválida (RS-06, RS-09)
@@ -38,7 +45,12 @@ sequenceDiagram
         S-->>C: OrganizacaoResponse
         C-->>A: 200 OrganizacaoResponse
         A-->>P: organização
-        P-->>U: nome, descrição, cidade, UF, link, status e motivo da rejeição
+        alt status PENDENTE (RF-11 / CA-9)
+            P-->>U: aviso de organização em análise, sem envio de e-mail
+        else status REJEITADA (RF-11 / CA-9)
+            P-->>U: aviso de organização não aprovada, com o motivo logo abaixo e o link "Ajuda"
+        end
+        P-->>U: nome, descrição, cidade, UF, link, status e motivo da rejeição, e, na OportunidadeFormPage, o formulário só com APROVADA
     end
 ```
 
@@ -51,3 +63,11 @@ sequenceDiagram
 Com a organização `APROVADA`, a página mostra o campo do nome bloqueado, com a explicação "O nome
 não pode ser alterado depois da aprovação." (RF-07 / CA-6, RS-35). A resposta só tem dados da
 organização, nenhum do responsável (RS-22).
+
+Na tela, sem mudar a chamada:
+
+| Regra | Como | Critério | Onde |
+|---|---|---|---|
+| Aviso em "Minha organização" | `Alert` no topo da `MinhaOrganizacaoPage`: `PENDENTE`, "Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail."; `REJEITADA`, "Sua organização não foi aprovada. Veja o motivo abaixo, corrija os dados e salve para pedir uma nova análise. Se discordar do motivo, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) e o motivo da rejeição logo abaixo; `APROVADA`, sem aviso | RF-11 / CA-9, RF-07 / CA-1 | fatia 2 (o link "Ajuda" funciona desde o PR 4, que cria a página) |
+| Aviso em "Nova oportunidade" | a `OportunidadeFormPage` mostra **no lugar** do formulário, sem nenhum campo: `PENDENTE`, "Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado em Minha organização: não enviamos aviso por e-mail."; `REJEITADA`, "Sua organização não foi aprovada. Veja o motivo em Minha organização, corrija os dados e salve para pedir uma nova análise."; nos dois, "Minha organização" é link para `/minha-organizacao` | RF-11 / CA-9 | fatia 4 |
+| Carregando e erro | "Carregando..." enquanto a resposta não chega; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RNF-10 / CA-8 | fatia 2 |

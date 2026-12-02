@@ -77,6 +77,9 @@ sequenceDiagram
 | 403 | a organização dona está `PENDENTE` ou `REJEITADA` | RF-23 / CA-4, RS-13 |
 | 404 | oportunidade removida, pela organização ou pelo `ADMIN`, ou inexistente | RF-23 / CA-5 |
 
-`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). A mensagem de cada
+`size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado (RS-26). Na tela, a lista
+tem o `Pagination` de 20 por página e a página no endereço
+(`/minhas-oportunidades/:id/inscricoes?pagina=2`, regra comum do
+[UC-10](UC-10-buscar-oportunidades.md), RNF-10 / CA-12). A mensagem de cada
 inscrição é exibida como texto, nunca como HTML (RS-20). Para a organização, a oportunidade
 removida deixa de existir: o 404 não traz nome nem e-mail de ninguém (RF-23 / CA-5).

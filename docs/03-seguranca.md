@@ -12,11 +12,41 @@ decididas por ele no mesmo dia e estão registradas na
 Fase 3 (2026-12-01) com as respostas Q-1 a Q-9, registradas na mesma seção: mudaram RS-10, RS-12,
 RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 
+**Planejamento das lacunas (2026-12-02).** O usuário decidiu incluir a recuperação de senha por
+e-mail ([RF-29](02-requisitos.md#rf-29), fatia 6) e a volta à tela de origem depois do login
+(RF-04 / CA-8). Entraram o fluxo F11, os requisitos RS-36 a RS-43, o
+[ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), o
+[ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md) e os riscos RR-16 e RR-17. O
+RR-9 foi reaberto. Mudaram RS-02, RS-03, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-17, RS-27,
+RS-29, RS-30, RS-31, RS-32 e RS-33, e os riscos RR-1, RR-2, RR-3, RR-5 e RR-7. Os pontos PL-1 a
+PL-8, que a decisão não dizia, foram decididos pelo usuário no mesmo dia e estão no fim da
+[seção 8](#planejamento-das-lacunas-2026-12-02).
+
+**Diagramas das lacunas (2026-12-02).** O RS-09 ganhou a operação pública
+`GET /api/oportunidades/cidades` (RF-15 / CA-8) e passa a ter 12 pares. Para as denúncias
+([RF-31](02-requisitos.md#rf-31), desejável) entraram o fluxo F12, o RS-44 e o risco RR-18, e
+mudaram RS-10, RS-12, RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30, RS-32 e RS-33, com a
+decisão do usuário de anonimizar, e não apagar, as denúncias de quem exclui a conta (P-16). PL-9 e
+PL-10 foram decididos pelo usuário no mesmo dia ([seção 8](#planejamento-das-lacunas-2026-12-02)):
+sem limite de denúncias por conta, e a decisão da denúncia só é gravada se ela ainda estiver
+`PENDENTE` (RS-44).
+
+**Correções do `/gate` (2026-12-02).** Decidido pelo usuário (PL-11 e PL-12, na
+[seção 8](#planejamento-das-lacunas-2026-12-02)): as denúncias pendentes de oportunidade removida
+pela organização, ou de organização que excluiu a conta, continuam `PENDENTE` até o `ADMIN`
+decidir, e entrou o RS-45; a página "Ajuda" mostra o e-mail `CONTATO_EMAIL`, que chega ao
+frontend no build, e o RS-27 passou a dizer quais variáveis chegam lá. Mudaram RS-02 (nota da
+mensagem de 72 caracteres), RS-29 (trava da PL-13, decisão técnica da coordenação), RS-32, RS-36 (texto do `@Async` e fila
+de capacidade fixa), RS-43 (destino só pelo estado da navegação) e RS-44, os fluxos F10, F11 e
+F12, os riscos RR-4 e RR-17 e a seção 7. Para o aviso do RF-31 / CA-2 entrou a consulta "já
+denunciou" (`GET /api/denuncias/minha`, só `CIDADAO`): mudaram RS-10, RS-22 e o fluxo F12; a lista
+pública do RS-09 continua com 12 pares.
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
   na lista, marcado como "removido". Requisito novo recebe o número seguinte.
-- **Fluxos.** `F1` a `F10`, listados na [seção 2](#2-modelo-de-ameaças-stride-por-fluxo).
+- **Fluxos.** `F1` a `F12`, listados na [seção 2](#2-modelo-de-ameaças-stride-por-fluxo).
 - **STRIDE.** Cada ameaça é classificada por uma letra: **S** falsificação de identidade
   (*spoofing*), **T** adulteração (*tampering*), **R** repúdio, **I** exposição de informação,
   **D** negação de serviço, **E** elevação de privilégio.
@@ -51,6 +81,13 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 | Risco de P-7 | alto; por decisão do usuário, o nome da organização não muda depois da aprovação | [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); RS-35 |
 | Avisos contra golpe | um no detalhe da oportunidade e outro no formulário de inscrição, como critérios de RF-16 e RF-19 | RR-4; seção 8, PA-4 |
 | Exclusão da conta | a confirmação por senha é adequada, com limite de tentativas e senha fora da URL | [seção 5.2](#52-confirmação-por-senha-na-exclusão-da-conta-rf-27); RS-32 |
+| Recuperação de senha (2026-12-02) | link enviado ao e-mail, com resposta única para qualquer e-mail; token de 32 bytes aleatórios, guardado só como hash, de uso único e válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos | RS-36, RS-37, RS-38, RS-39; RR-9 reaberto |
+| Envio de e-mail (2026-12-02) | atrás de uma interface: no perfil `dev`, o link sai no console do backend; nos demais, SMTP com TLS, configurado no `.env`; sem SMTP, nada é enviado nem escrito | [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md); RS-41, RS-42 |
+| Sessões depois de trocar ou redefinir a senha (2026-12-02) | token emitido antes da senha nova recebe 401; na redefinição por e-mail caem todas as sessões, e na troca de "Meus dados" só continua a sessão que fez a troca, com um cookie novo | [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md); RS-40 |
+| Volta à tela de origem (2026-12-02) | depois do login, só caminho interno do próprio site; qualquer outro destino vira a página inicial | RS-43 |
+| Sugestões de cidade (2026-12-02) | operação pública; devolve só uma lista de até 10 nomes de cidade de oportunidades disponíveis e abertas; termo de 2 a 80 caracteres | RS-09 |
+| Denúncias (2026-12-02, desejável) | denunciar não tira nada do ar: só a decisão do `ADMIN`, uma única vez e registrada; uma denúncia por pessoa em cada oportunidade; quem denunciou não aparece para ninguém; ao excluir a conta, a denúncia fica sem o vínculo e sem o comentário; sem limite de quantidade; a organização remover a oportunidade ou excluir a conta não tira a denúncia da fila do `ADMIN` | RS-44, RS-45, RS-22, RS-32; RR-18 |
+| E-mail de contato da página "Ajuda" (2026-12-02) | `CONTATO_EMAIL` do `.env`, que não é segredo, chega ao frontend no build; só variáveis com o prefixo `CONTATO_` chegam lá, e o CI confere que o bundle não leva segredo | RS-27 |
 
 ## 1. Ativos e atores
 
@@ -64,7 +101,9 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 | A4 | **Conta `ADMIN`** | Aprova organizações, remove conteúdo e desativa usuários |
 | A5 | **Sessão** (o token de acesso) | Quem a tem age como a pessoa |
 | A6 | **Catálogo público**: oportunidades e categorias | Se for adulterado, leva pessoas vulneráveis a golpe ou a conteúdo que o edital proíbe |
-| A7 | **Segredos e banco**: senha do MySQL, chave do token, o próprio banco | Dão acesso a todos os outros ativos de uma vez |
+| A7 | **Segredos e banco**: senha do MySQL, chave do token, credencial do SMTP, o próprio banco | Dão acesso a todos os outros ativos de uma vez |
+| A8 | **Link de redefinição de senha** (o token que ele leva) | Quem o tem cria uma nova senha e fica com a conta, sem saber a antiga |
+| A9 | **Denúncias** (RF-31, desejável): quem denunciou, o comentário e a decisão do `ADMIN` | Quem denuncia uma organização golpista fica exposto a retaliação se ela souber quem foi; a decisão tira oportunidade do ar |
 
 ### Atores
 
@@ -74,13 +113,15 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 | Cidadão (`CIDADAO`) | Pessoa cadastrada, com 18 anos ou mais | Ver ou alterar inscrição de outra pessoa; agir como organização ou `ADMIN` |
 | Organização (`ORGANIZACAO`) | Responsável por uma organização `PENDENTE`, `APROVADA` ou `REJEITADA` | Publicar sem aprovação; mexer em oportunidade alheia; ler inscritos de outra organização |
 | Admin (`ADMIN`) | Equipe da plataforma; conta criada na implantação | É confiável, mas a conta é o alvo mais valioso e as ações dela precisam deixar registro |
-| Atacante externo | Qualquer pessoa na internet, com ou sem conta | Adivinhar senhas, forjar token, injetar SQL ou script, explorar biblioteca vulnerável, achar segredo no repositório |
-| **Organização falsa** | Golpista que se cadastra como organização para alcançar o público vulnerável | Passar pela análise com perfil plausível, publicar golpe (taxa, pedido de documentos, link falso), colher nomes e e-mails pelas inscrições, trocar de identidade depois de aprovada |
+| Atacante externo | Qualquer pessoa na internet, com ou sem conta | Adivinhar senhas, forjar token, injetar SQL ou script, explorar biblioteca vulnerável, achar segredo no repositório; pedir a redefinição de senha em nome de outra pessoa e tentar obter, adivinhar ou desviar o link |
+| **Organização falsa** | Golpista que se cadastra como organização para alcançar o público vulnerável | Passar pela análise com perfil plausível, publicar golpe (taxa, pedido de documentos, link falso), colher nomes e e-mails pelas inscrições, trocar de identidade depois de aprovada; descobrir quem a denunciou; criar contas de cidadão para denunciar em massa uma organização legítima |
 
 ### Fronteiras de confiança
 
 Tudo o que vem do navegador é dado não confiável, inclusive o que o próprio frontend valida: a
-regra vale no backend. O banco só é alcançado pela API.
+regra vale no backend. O banco só é alcançado pela API. O servidor SMTP e a caixa de e-mail da
+pessoa ficam fora do controle do projeto: por isso o e-mail de redefinição leva só o link (RS-41),
+e o link vale pouco tempo e uma única vez (RS-37).
 
 ```mermaid
 flowchart LR
@@ -88,6 +129,7 @@ flowchart LR
         P["Pessoa ou atacante"]
         N["Navegador com o frontend React"]
         X["Sites externos (links de oportunidades)"]
+        M["Servidor SMTP e caixa de e-mail da pessoa"]
     end
     subgraph dentro["Sob controle do projeto"]
         A["API Spring Boot"]
@@ -97,6 +139,8 @@ flowchart LR
     N -- "cookie HttpOnly + token CSRF" --> A
     A -- "usuário tsugira_app, consultas parametrizadas" --> B
     N -. "só https, em nova aba" .-> X
+    A -- "TLS, só o link de redefinição" --> M
+    M -. "a pessoa abre o link" .-> N
 ```
 
 ## 2. Modelo de ameaças (STRIDE) por fluxo
@@ -113,9 +157,12 @@ flowchart LR
 | F8 | Própria conta: dados, senha e exclusão | RF-05, RF-27 |
 | F9 | Consulta pública: busca, detalhe, categorias e indicadores | RF-15 a RF-17, RF-26 |
 | F10 | Base técnica: banco, segredos, dependências e CI | RNF-05 a RNF-07 |
+| F11 | Redefinição de senha por e-mail: pedido, e-mail, link e nova senha | RF-29 |
+| F12 | Denunciar oportunidade e decidir a denúncia (desejável) | RF-31 |
 
 F1 a F7 são os fluxos pedidos na especificação; F8 a F10 foram acrescentados porque guardam
-riscos próprios. Em cada tabela, a mitigação é um `RS-xx` da [seção 3](#3-requisitos-de-segurança-rs-xx).
+riscos próprios; F11 entrou no planejamento das lacunas (2026-12-02), quando o usuário decidiu
+incluir a recuperação de senha; F12, com os diagramas das lacunas, no mesmo dia. Em cada tabela, a mitigação é um `RS-xx` da [seção 3](#3-requisitos-de-segurança-rs-xx).
 Onde o risco foi aceito, a tabela aponta o `RR-x` da [seção 6](#6-riscos-residuais-aceitos).
 Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de dado pessoal;
 **médio** é dano limitado ou reversível; **baixo** é incômodo.
@@ -124,7 +171,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 
 | STRIDE | O que pode dar errado | Impacto | Mitigação |
 |---|---|---|---|
-| S | Alguém cria a conta com o e-mail de outra pessoa, porque o e-mail não é confirmado | Médio: a dona do e-mail não consegue se cadastrar; nenhum dado dela é exposto | Aceito: RR-1 |
+| S | Alguém cria a conta com o e-mail de outra pessoa, porque o e-mail não é confirmado | Médio: a dona do e-mail não consegue se cadastrar; nenhum dado dela é exposto | Aceito: RR-1. Com a redefinição de senha (F11), a dona do e-mail assume a conta, e a sessão de quem a criou cai (RS-40) |
 | E | O cadastro público envia `perfil: ADMIN` e ganha a administração | Alto: controle de aprovações e de usuários | RS-12, RS-29 |
 | T | A validação da tela é contornada chamando a API direto: menor de 18, senha fraca, campo gigante | Alto: descumpre o edital e cria contas frágeis | RS-34, RS-02, RS-16 |
 | R | A pessoa nega ter concordado com o uso dos dados | Médio: não há prova do consentimento | RS-31 |
@@ -141,9 +188,11 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Script injetado na página (XSS) copia o token | Alto | RS-07, RS-20 |
 | S | Outro site dispara requisições com o cookie da vítima (CSRF) | Alto: ações em nome da vítima | RS-08, RS-07, RS-24 |
 | S | Sessão esquecida aberta em aparelho compartilhado | Alto: quem usa o aparelho em seguida age pela pessoa | RS-05 (30 minutos), RS-07 (sair), RS-32 (senha nas ações críticas) |
+| S | O endereço do login traz um destino externo (`https://site-falso.example`, `//site-falso.example`): logo depois de entrar, a pessoa é levada a um site que imita o Tsugira e pede a senha de novo | Alto: a senha é entregue ao golpista | RS-43 (a volta à tela de origem só aceita caminho interno) |
 | I | A mensagem revela se o e-mail existe ou se a conta está desativada; o tempo de resposta revela se o e-mail existe | Médio | RS-03 |
 | I | O tempo de resposta revela que uma conta está desativada, porque essa conferência acontece antes da de senha | Baixo: só expõe contas que o `ADMIN` desativou | Aceito: RR-13 |
 | I | O token aparece em URL, corpo de resposta, log ou armazenamento do navegador | Alto | RS-07, RS-33 |
+| I | Valores de uma conta (o rascunho guardado quando a sessão vence) aparecem para outra pessoa no mesmo aparelho compartilhado | Médio: dados digitados por uma pessoa ficam à vista da seguinte | RS-07 (rascunho só em memória, sem senha, preso à conta e descartado ao trocar de conta, sair ou esquecer) |
 | D | Alguém erra a senha de propósito para travar a conta de outra pessoa; o contador cresce sem limite | Médio: espera de 15 minutos | RS-04 (bloqueio temporário; entradas vencidas descartadas; teto de entradas) |
 | E | Usuário desativado ou excluído continua agindo com um token que ainda não venceu | Alto: o `ADMIN` não consegue barrar um golpe na hora | RS-06 |
 | R | A pessoa nega uma ação feita na conta dela | Baixo | Aceito: RR-10 |
@@ -229,7 +278,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | "Meus dados" devolve o hash; a senha de confirmação viaja na URL | Alto | RS-22, RS-33 |
 | I | Sobram dados pessoais depois da exclusão | Alto: descumpre a LGPD | RS-32 |
 | D | Exclusão pela metade deixa registros sem dono | Médio | RS-32 (uma transação) |
-| E | Token antigo continua valendo depois da exclusão ou da troca de senha | Médio | RS-06; na troca de senha é aceito: RR-5 |
+| E | Token antigo continua valendo depois da exclusão ou da troca de senha | Médio | RS-06; na troca de senha, RS-40 (as outras sessões caem); o que sobra é aceito: RR-5 |
 | R | A pessoa nega ter excluído a conta | Baixo | Senha atual e confirmação na tela (RF-27) |
 
 ### F9 — Consulta pública: busca, detalhe, categorias e indicadores
@@ -244,6 +293,8 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | D | `size` enorme ou varredura do catálogo | Médio | RS-26; o restante é aceito: RR-3 |
 | T | A página é exibida dentro de outro site para enganar o clique | Baixo | RS-25; RS-07 (`SameSite=Strict`: dentro de outro site não há sessão) |
 | E | Visitante alcança uma operação protegida porque uma rota pública foi delimitada de forma larga demais | Alto | RS-09 (lista fechada de operações públicas), RS-10 |
+| I | As sugestões de cidade revelam a cidade de oportunidade de organização não aprovada, ou trazem dado da organização ou de pessoa | Médio | RS-09 (só uma lista de nomes, tirada de oportunidade disponível e aberta), RS-14, RS-22 |
+| D | Termo de uma letra ou com curinga (`%`, `_`) nas sugestões de cidade varre a lista inteira ou pesa na consulta | Baixo | RS-09 (termo de 2 a 80 caracteres, até 10 nomes), RS-16, RS-18; o volume é aceito: RR-3 |
 | R | Não se aplica: a consulta pública é anônima e só de leitura, não há ação que alguém possa negar | — | — |
 
 ### F10 — Base técnica: banco, segredos, dependências e CI
@@ -252,6 +303,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 |---|---|---|---|
 | E | A aplicação conecta como `root`: uma falha nela vira controle do servidor de banco | Alto | RS-19 |
 | I | Segredo commitado (senha do banco, chave do token) ou com valor padrão no código | Alto | RS-27 |
+| I | O build do frontend lê o `.env` da raiz, onde estão os segredos, para levar o `CONTATO_EMAIL` à página "Ajuda", e leva junto `JWT_SECRET` ou `DB_PASSWORD` para o código que qualquer visitante baixa | Alto: a chave do token permite forjar a sessão de qualquer conta | RS-27 (só o prefixo `CONTATO_` chega ao frontend; o CI confere o bundle de produção) |
 | T | Biblioteca com vulnerabilidade conhecida no backend ou no frontend | Alto | RS-28 |
 | I | Dados pessoais em log ou em URL | Médio | RS-33 |
 | S | Qualquer origem chama a API com as credenciais do navegador | Alto | RS-24, RS-08 |
@@ -259,45 +311,113 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | D | Banco parado ou credencial errada derruba a aplicação; ataque de volume contra a API | Médio | A falha de conexão é dita com clareza (ADR-002), sem expor a credencial (RS-23); o ataque de volume é aceito: RR-3 |
 | R | Não se aplica ao sistema em execução: mudança de código, de configuração ou de CI só entra por PR, com autor identificado (regra de Git do projeto) | — | — |
 
+### F11 — Redefinição de senha por e-mail
+
+O caminho tem quatro passos: a pessoa **pede** o link informando o e-mail; o backend **envia** o
+e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na ordem dos passos.
+
+| STRIDE | O que pode dar errado | Impacto | Mitigação |
+|---|---|---|---|
+| I | A resposta, o status ou o tempo do pedido revela se o e-mail tem conta ou se a conta está desativada | Médio | RS-36 (resposta única; o trabalho que depende da conta fica fora da requisição). O cadastro ainda revela quem tem conta: RR-2 |
+| D | Alguém dispara pedidos para o e-mail de outra pessoa: enche a caixa dela, invalida o link que ela acabou de receber ou tenta tirar o acesso dela | Médio | RS-38 (3 pedidos por e-mail a cada 60 minutos); RS-36 (o pedido não muda a senha); RS-37 (o link mais recente continua valendo); o restante é aceito: RR-17 |
+| D | De um mesmo endereço saem pedidos para muitos e-mails: o Tsugira vira remetente de mensagens indesejadas e o provedor bloqueia o envio | Médio | RS-38 (10 pedidos por IP a cada 60 minutos); o restante é aceito: RR-17, RR-3 |
+| D | Os contadores de limite crescem sem fim com e-mails e IPs inventados; o cliente finge outro IP escrevendo o cabeçalho `X-Forwarded-For` | Médio | RS-38 (teto de entradas; IP da conexão, nunca de cabeçalho) |
+| D | Pedidos em massa vindos de muitos IPs, cada um abaixo do limite do RS-38, enchem a fila do trabalho assíncrono: a memória cresce sem fim e o envio atrasa para todos | Médio | RS-36 (fila de capacidade fixa; o excedente é descartado, com a mesma resposta 202); o restante é aceito: RR-3, RR-17 |
+| S, T | O link é montado com o `Host` ou o `X-Forwarded-Host` do pedido: a vítima recebe um e-mail verdadeiro do Tsugira com link para o site do atacante, que fica com o token | Alto: tomada de conta | RS-41 (base do link fixa por configuração) |
+| T | Quebra de linha ou vários endereços no e-mail informado injetam cabeçalho, cópia ou destinatário na mensagem | Médio | RS-41 (o destinatário é o e-mail gravado na conta; assunto e corpo fixos), RS-16 |
+| I | A credencial do SMTP vaza (repositório, log, depuração), ou a mensagem segue sem cifra até o servidor de e-mail | Alto | RS-42 (TLS e autenticação obrigatórios), RS-27 |
+| I | O e-mail leva nome, data de nascimento ou outro dado da conta e é lido por quem não devia | Médio | RS-41 (só o link e um texto fixo), RS-30 |
+| I | O link do perfil `dev` é escrito no console de um ambiente público, ou a falta de SMTP faz o link cair no log: quem lê o log fica com qualquer conta | Alto | RS-42 (console só no perfil `dev`; sem SMTP, nada é escrito); [condições de implantação](#condições-para-uma-implantação-pública) |
+| I | O token aparece em log do backend, em erro do envio, na resposta da API, no cabeçalho `Referer`, em log de servidor web ou no armazenamento do navegador | Alto | RS-41 (token no fragmento do endereço e no corpo do `POST`), RS-42, RS-33 |
+| I | O link fica no histórico do navegador de um aparelho compartilhado | Médio | RS-41 (o token sai da barra de endereço ao abrir); RS-37 (deixa de valer no primeiro uso ou em 30 minutos) |
+| S | Quem controla a caixa de e-mail da pessoa passa a controlar a conta, inclusive a do `ADMIN`; um e-mail falso imita o do Tsugira e pede a senha | Alto | Próprio de toda recuperação por e-mail; limitado por RS-37, RS-40 e RS-41 (o texto diz que a senha nunca é pedida por e-mail); aceito: RR-16; para o `ADMIN`, [seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha) |
+| S | Adivinhar o token por tentativa | Alto: tomada de conta | RS-37 (256 bits aleatórios), RS-38 (limite de tentativas de uso) |
+| S | Usar de novo um link já usado, vencido ou trocado por um pedido mais recente; dois usos ao mesmo tempo do mesmo link | Alto | RS-37 (uso único, 30 minutos, consumo atômico) |
+| I | Um vazamento do banco (cópia de segurança, injeção de SQL) entrega tokens ainda válidos | Alto | RS-37 (só o hash é guardado), RS-18, RS-19 |
+| T | O verificador de links do provedor de e-mail abre o endereço antes da pessoa e gasta o token | Médio: a pessoa nunca consegue redefinir | RS-37 e RS-08 (nenhum `GET` consome o token) |
+| S | Outro site faz o navegador da vítima enviar o pedido ou a redefinição (CSRF) | Baixo | RS-08 (as duas operações exigem o token CSRF); RS-39 (a redefinição não cria sessão) |
+| T | A redefinição grava senha fraca ou acima de 72 bytes, fugindo da política do cadastro | Alto | RS-39 (aplica RS-02 e RS-01) |
+| E | Conta desativada pelo `ADMIN` volta a entrar depois de redefinir a senha | Alto: o `ADMIN` perde o meio de barrar um golpe | RS-36 (conta desativada não recebe link), RS-39 (conferido de novo no uso), RS-06 |
+| E | Quem estava dentro da conta, porque sabia a senha antiga ou porque criou a conta com o e-mail de outra pessoa (RR-1), continua agindo depois que a dona redefine a senha | Alto | RS-40 (as sessões abertas caem); [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md) |
+| D | Depois de errar a senha cinco vezes e redefinir, a pessoa continua bloqueada no login | Baixo | RS-39 (a redefinição zera o contador do RS-04) |
+| R | A pessoa nega ter redefinido a senha | Baixo | A conta guarda o instante da última troca ou redefinição de senha (RS-40); o restante é aceito: RR-10 |
+
+### F12 — Denunciar oportunidade e decidir a denúncia
+
+Desejável ([RF-31](02-requisitos.md#rf-31)), construído depois da fatia 6 se houver tempo. O
+cidadão denuncia uma oportunidade; o `ADMIN` lista as denúncias e decide cada uma: arquivar ou
+retirar a oportunidade do ar. Nenhuma das quatro operações (denunciar, consultar se já denunciou,
+listar e decidir) é pública.
+
+| STRIDE | O que pode dar errado | Impacto | Mitigação |
+|---|---|---|---|
+| I | A organização denunciada descobre quem a denunciou e pressiona a pessoa, ou usa o nome e o e-mail dela | Alto: dano direto a pessoa vulnerável | RS-22 (nenhuma resposta traz quem denunciou, nem ao `ADMIN`), RS-10 (cidadão e organização não listam denúncias), RS-33 |
+| D, T | Denúncias falsas, de uma conta ou de muitas, tentam tirar do ar a oportunidade de uma organização legítima | Alto: um serviço verdadeiro some para o público | RS-44 (denunciar não muda a oportunidade; uma denúncia por pessoa em cada oportunidade, garantida no banco); o volume é aceito: RR-18 |
+| E | Cidadão ou organização lista ou decide denúncias pela API | Alto: a organização arquivaria as denúncias contra si | RS-09, RS-10 |
+| E, R | A organização denunciada remove a oportunidade (RF-14) ou exclui a conta (RF-27), e as denúncias pendentes saem da fila do `ADMIN` como se tivessem sido analisadas: o golpe some sem ninguém examiná-lo, e a organização, ainda aprovada, publica outro | Alto: a organização falsa escapa da moderação | RS-45 (as pendentes continuam `PENDENTE` e na lista do `ADMIN`, com a observação de que a organização removeu a oportunidade; só o `ADMIN` as decide) |
+| T, E | Comentário com script roda na tela do `ADMIN` (XSS armazenado) e age com a sessão dele: aprova organização falsa, desativa contas | Alto: a conta mais valiosa | RS-20; o que sobra é o RR-6 |
+| S, T | O corpo traz outro denunciante, outra situação inicial, outro decisor ou outra data | Médio | RS-12 |
+| S | Outro site faz o navegador do cidadão denunciar, ou o do `ADMIN` decidir (CSRF) | Médio: retirar do ar uma oportunidade legítima | RS-08 |
+| R | O `ADMIN` nega ter retirado uma oportunidade do ar, ou uma segunda decisão apaga o registro da primeira | Médio | RS-44 (decisão única, com o `ADMIN` da sessão e a data do servidor; denúncia decidida responde 409; nenhuma operação apaga a denúncia) |
+| T | Duas decisões chegam ao mesmo tempo na mesma denúncia (duas abas do `ADMIN`, ou o pedido repetido): as duas leem `PENDENTE`, a segunda grava por cima da primeira, e a denúncia fica `ARQUIVADA` com a oportunidade já retirada do ar | Médio: o registro contradiz o que aconteceu | RS-44 (atualização condicional atômica: a decisão só é gravada se a denúncia ainda estiver `PENDENTE`; a outra recebe 409 e não tem efeito nenhum) |
+| I | O comentário traz dado sensível da própria pessoa, que fica guardado, ou continua ligado a ela depois da exclusão da conta | Médio | RS-30 (aviso junto do campo), RS-33 (o comentário nunca vai para o log), RS-32 (a exclusão da conta tira o vínculo e apaga o comentário) |
+| I | Denunciar uma oportunidade indisponível revela que ela existe | Baixo | RS-14 (404, como no detalhe) |
+| I, E | A consulta "já denunciou" (`GET /api/denuncias/minha`) revela se outra pessoa denunciou, ou é usada pela organização para saber se há denúncia contra ela | Alto: retaliação contra quem denunciou | RS-22 (só `denunciou` verdadeiro ou falso, sobre a conta da sessão; o pedido não leva id de usuário), RS-10 (só `CIDADAO`; `ORGANIZACAO` e `ADMIN` recebem 403) |
+| T, D | Motivo fora da lista, comentário gigante, lista pedida com `size` enorme ou ordenada por campo escondido | Baixo | RS-16, RS-26 |
+
 ## 3. Requisitos de segurança (RS-xx)
 
 | ID | Requisito | Tema da especificação | Fluxos |
 |---|---|---|---|
-| [RS-01](#rs-01) | Senha guardada só como hash BCrypt | Autenticação | F1, F3, F8 |
-| [RS-02](#rs-02) | Política de senha | Autenticação | F1, F3, F8, F10 |
+| [RS-01](#rs-01) | Senha guardada só como hash BCrypt | Autenticação | F1, F3, F8, F11 |
+| [RS-02](#rs-02) | Política de senha | Autenticação | F1, F3, F8, F10, F11 |
 | [RS-03](#rs-03) | Erro de login genérico | Autenticação | F2 |
-| [RS-04](#rs-04) | Limite de tentativas de senha | Abuso | F2, F8 |
+| [RS-04](#rs-04) | Limite de tentativas de senha | Abuso | F2, F8, F11 |
 | [RS-05](#rs-05) | Token curto, assinado e sem dados pessoais | Autenticação | F2 |
-| [RS-06](#rs-06) | Usuário conferido no banco a cada requisição | Autenticação | F2 a F8 |
+| [RS-06](#rs-06) | Usuário conferido no banco a cada requisição | Autenticação | F2 a F8, F11, F12 |
 | [RS-07](#rs-07) | O token só existe em cookie `HttpOnly` | Sessão | F2 |
-| [RS-08](#rs-08) | Proteção CSRF ligada | Sessão | F1 a F8 |
-| [RS-09](#rs-09) | Tudo exige login, salvo a lista de operações públicas | Autorização | F2 a F9 |
-| [RS-10](#rs-10) | Perfil conferido em cada operação | Autorização | F3 a F8 |
+| [RS-08](#rs-08) | Proteção CSRF ligada | Sessão | F1 a F8, F11, F12 |
+| [RS-09](#rs-09) | Tudo exige login, salvo a lista de operações públicas | Autorização | F2 a F9, F11, F12 |
+| [RS-10](#rs-10) | Perfil conferido em cada operação | Autorização | F3 a F8, F12 |
 | [RS-11](#rs-11) | Dono do registro conferido no service | Autorização | F4, F5, F6, F8 |
-| [RS-12](#rs-12) | Campos de controle nunca vêm do cliente | Autorização | F1, F3, F4, F5, F8 |
+| [RS-12](#rs-12) | Campos de controle nunca vêm do cliente | Autorização | F1, F3, F4, F5, F8, F12 |
 | [RS-13](#rs-13) | Só organização aprovada publica e acessa inscrições | Verificação | F4, F6 |
-| [RS-14](#rs-14) | Organização não aprovada não aparece em resposta pública | Verificação | F4, F5, F9 |
+| [RS-14](#rs-14) | Organização não aprovada não aparece em resposta pública | Verificação | F4, F5, F9, F12 |
 | [RS-15](#rs-15) | Só o `ADMIN` decide o status; toda decisão fica registrada | Verificação | F3 |
-| [RS-16](#rs-16) | Toda entrada validada no backend, com limites | Validação | F1 a F9 |
-| [RS-17](#rs-17) | Validação espelhada nos formulários | Validação | F1 a F8 |
+| [RS-16](#rs-16) | Toda entrada validada no backend, com limites | Validação | F1 a F9, F11, F12 |
+| [RS-17](#rs-17) | Validação espelhada nos formulários | Validação | F1 a F8, F11, F12 |
 | [RS-18](#rs-18) | Só consultas parametrizadas | Injeção | F9 e todas as consultas |
 | [RS-19](#rs-19) | Banco com usuário de privilégio mínimo | Banco | F10 |
-| [RS-20](#rs-20) | Nenhum HTML vindo de dados | XSS | F3 a F7, F9 |
+| [RS-20](#rs-20) | Nenhum HTML vindo de dados | XSS | F3 a F7, F9, F12 |
 | [RS-21](#rs-21) | Links externos só `https`, com `rel="noopener noreferrer"` | XSS | F3, F4, F9 |
-| [RS-22](#rs-22) | Respostas só com o necessário | Exposição de dados | F1 a F9 |
+| [RS-22](#rs-22) | Respostas só com o necessário | Exposição de dados | F1 a F9, F12 |
 | [RS-23](#rs-23) | Erros sem detalhe interno | Exposição de dados | todos |
 | [RS-24](#rs-24) | Frontend e API no mesmo host; CORS com uma origem explícita | CORS e cabeçalhos | F2, F10 |
 | [RS-25](#rs-25) | Cabeçalhos de segurança padrão mantidos | CORS e cabeçalhos | todos |
-| [RS-26](#rs-26) | Paginação com tamanho máximo | Abuso | F3 a F7, F9 |
-| [RS-27](#rs-27) | Segredos só por variável de ambiente | Segredos | F10 |
+| [RS-26](#rs-26) | Paginação com tamanho máximo | Abuso | F3 a F7, F9, F12 |
+| [RS-27](#rs-27) | Segredos só por variável de ambiente | Segredos | F10, F11 |
 | [RS-28](#rs-28) | Dependências vigiadas e verificadas no CI | Dependências | F10 |
 | [RS-29](#rs-29) | Conta `ADMIN` e contas de demonstração sem senha no repositório | Segredos | F7, F10 |
-| [RS-30](#rs-30) | Coleta mínima de dados pessoais | LGPD | F1, F3, F5 |
+| [RS-30](#rs-30) | Coleta mínima de dados pessoais | LGPD | F1, F3, F5, F11, F12 |
 | [RS-31](#rs-31) | Consentimento no cadastro | LGPD | F1, F3 |
-| [RS-32](#rs-32) | A pessoa corrige e exclui os próprios dados | LGPD | F8 |
+| [RS-32](#rs-32) | A pessoa corrige e exclui os próprios dados | LGPD | F8, F11, F12 |
 | [RS-33](#rs-33) | Nenhum dado pessoal em log nem em URL | LGPD | todos |
 | [RS-34](#rs-34) | Idade mínima de 18 anos validada no backend | Regra do edital | F1, F3, F8 |
 | [RS-35](#rs-35) | O nome da organização não muda depois da aprovação | Verificação | F3 |
+| [RS-36](#rs-36) | Pedido de redefinição de senha com resposta única | Autenticação | F11 |
+| [RS-37](#rs-37) | Token de redefinição aleatório, guardado só como hash, de uso único e válido por 30 minutos | Autenticação | F11 |
+| [RS-38](#rs-38) | Limite de pedidos e de tentativas de redefinição | Abuso | F11 |
+| [RS-39](#rs-39) | A nova senha da redefinição segue a política e só vale para conta ativa | Autenticação | F11 |
+| [RS-40](#rs-40) | Trocar ou redefinir a senha encerra as outras sessões da conta | Sessão | F2, F8, F11 |
+| [RS-41](#rs-41) | Link com base fixa e token só no fragmento; e-mail sem dados pessoais | Exposição de dados | F11 |
+| [RS-42](#rs-42) | Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log | Segredos | F11 |
+| [RS-43](#rs-43) | A volta à tela de origem depois do login só aceita caminho interno | Sessão | F2 |
+| [RS-44](#rs-44) | Denúncia sem efeito até a decisão do `ADMIN`, uma por pessoa e decidida uma única vez | Verificação | F12 |
+| [RS-45](#rs-45) | Denúncia pendente só sai da fila pela decisão do `ADMIN` | Verificação | F4, F8, F12 |
+
+São 45 requisitos, todos em vigor. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02);
+o RS-44, com os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do `/gate`, no mesmo
+dia. RS-44 e RS-45 só se aplicam se o RF-31 (desejável) for construído.
 
 ### Autenticação e sessão
 
@@ -322,11 +442,19 @@ devolvido nem registrado em log.
 **Política de senha.** Toda senha tem no mínimo 8 caracteres, no máximo 72 bytes em UTF-8 (limite
 do BCrypt), pelo menos uma letra e pelo menos um número. Não se exige maiúscula nem símbolo, e não
 há troca periódica. A regra é conferida no backend em todo ponto que define senha: cadastro de
-cidadão e de organização, troca de senha e contas criadas pelo ambiente (RS-29). A razão está no
-[ADR-013](decisoes/ADR-013-politica-de-senha.md).
+cidadão e de organização, troca de senha, redefinição por e-mail (RS-39) e contas criadas pelo
+ambiente (RS-29). A razão está no [ADR-013](decisoes/ADR-013-politica-de-senha.md).
 
 Mensagens: "A senha deve ter pelo menos 8 caracteres."; "A senha deve ter pelo menos uma letra e
-um número."; "A senha é longa demais. Use uma senha menor."
+um número."; "A senha pode ter até 72 caracteres." A terceira trocou "A senha é longa demais. Use
+uma senha menor." no planejamento das lacunas (RF-01 / CA-7, construída no PR 4): muda só o
+texto. O limite conferido continua sendo de 72 bytes em UTF-8.
+
+Nota: a mensagem fala em caracteres, e o limite é em bytes. Os dois só coincidem com a regra de
+caracteres do PR de senhas (só ASCII imprimível, sem espaço; decisão do usuário registrada em
+`ESTADO.md`), em que cada caractere ocupa um byte. Até lá, uma senha com acento recebe a mensagem
+com menos de 72 caracteres (o caso de 38 caracteres e 74 bytes da verificação abaixo). O PR de
+senhas reescreve este requisito e o ADR-013 com a regra nova.
 
 **Protege:** RF-01, RF-03, RF-05, RNF-05.
 
@@ -339,14 +467,21 @@ um número."; "A senha é longa demais. Use uma senha menor."
   - Controller — "RS-02: cadastro aceita senha nos limites": `abcdefg1` e 71 letras mais um número
     respondem 201. As senhas dos critérios de aceitação (`Tsugira#2026a`, `Travessia#2027`) cumprem
     a regra.
-  - Controller — "RS-02: troca de senha aplica a mesma política".
+  - Controller — "RS-02: troca de senha aplica a mesma política". Na redefinição por e-mail, a
+    política é conferida pelo teste do RS-39.
   - Componente — "RS-02: o formulário mostra a regra e bloqueia senha fora da política".
 
 #### RS-03
 
 **Erro de login genérico.** E-mail que não existe, senha errada e conta desativada recebem a mesma
-resposta: 401, com o mesmo corpo e a mensagem "E-mail ou senha inválidos." A resposta não diz se o
-e-mail tem conta nem se a conta foi desativada.
+resposta: 401, com o mesmo corpo e a mensagem "E-mail ou senha incorretos. Confira os dados e
+tente de novo." A resposta não diz se o e-mail tem conta nem se a conta foi desativada.
+
+A mensagem trocou "E-mail ou senha inválidos." no planejamento das lacunas (RF-04 / CA-2,
+construída no PR 4), para dizer à pessoa o que fazer. A regra não muda: o texto novo é um só para
+os três casos, fala de "e-mail ou senha" sem apontar qual dos dois está errado e não sugere criar
+conta nem recuperar senha conforme o caso. Uma mensagem que mudasse com o motivo da recusa
+descumpriria este requisito.
 
 - O login não valida o formato do e-mail nem aplica a política de senha: e-mail vazio, malformado
   ou com acento, e senha com mais de 72 bytes, recebem o mesmo 401, nunca 400 nem 500 (RS-16).
@@ -378,7 +513,8 @@ e-mail tem conta nem se a conta foi desativada.
   e-mail por 15 minutos, contados dessa quinta falha. Janela vencida sem bloqueio zera a contagem.
 - Durante o bloqueio, toda tentativa recebe 429 com "Muitas tentativas. Aguarde 15 minutos e tente
   de novo.", inclusive com a senha certa, e a senha nem é conferida.
-- Login com sucesso zera a contagem.
+- Login com sucesso zera a contagem. A redefinição de senha concluída (RS-39) também: quem errou
+  cinco vezes e criou uma senha nova pelo link entra sem esperar o bloqueio vencer.
 - A conferência de "senha atual" (trocar senha, RF-05; excluir conta, RF-27) conta falhas no mesmo
   contador, pelo e-mail da conta. Bloqueada, responde 429.
 - O estado fica na memória do backend, com teto de 10 000 e-mails: entradas vencidas são
@@ -413,7 +549,8 @@ e-mail tem conta nem se a conta foi desativada.
 - O token é um JWT assinado com HS256, emitido e validado pelo suporte a JWT do próprio Spring
   Security. A chave vem do ambiente e tem 32 bytes ou mais (RS-27).
 - Vale 30 minutos a partir do login. Não há renovação nem "lembrar de mim": vencido, a pessoa
-  entra de novo.
+  entra de novo. Fora do login, só a troca de senha de "Meus dados" emite token, depois de
+  conferir a senha atual (RS-40).
 - Leva só `sub` (o id do usuário), `iat` e `exp`. Nada de nome, e-mail, data de nascimento ou
   perfil: o conteúdo de um JWT é legível por quem o tiver.
 - Recebem 401: token com assinatura inválida, assinado com outra chave, com algoritmo diferente de
@@ -435,12 +572,16 @@ indicado no token é lido do banco. Se não existe mais ou está inativo, a resp
 usado na autorização é o que está no banco, não um valor guardado no token. Assim, desativar
 (RF-25) e excluir (RF-27) valem na requisição seguinte, e não só no próximo login.
 
-**Protege:** RF-06, RF-25 (CA-2), RF-27 (CA-2).
+Na mesma leitura, o token emitido antes da última troca ou redefinição de senha da conta também
+recebe 401 ([RS-40](#rs-40)).
+
+**Protege:** RF-06, RF-25 (CA-2), RF-27 (CA-2), RF-29.
 
 **Verificação:**
 
   - Controller — "RS-06: token válido de usuário desativado responde 401".
   - Controller — "RS-06: token válido de usuário excluído responde 401".
+  - O corte pela troca e pela redefinição de senha é conferido pelos testes do RS-40.
 
 #### RS-07
 
@@ -453,13 +594,23 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
   `Secure` em `http://localhost`, e é assim que a execução local funciona.
 - O backend só aceita o token vindo desse cookie: token em cabeçalho `Authorization` ou em URL não
   autentica.
-- "Sair", a exclusão da conta e toda resposta 401 causada por sessão inválida devolvem a instrução
-  de apagar o cookie (`Max-Age=0`).
+- "Sair", a exclusão da conta, a redefinição de senha por e-mail e toda resposta 401 causada por
+  sessão inválida devolvem a instrução de apagar o cookie (`Max-Age=0`).
+- A troca de senha de "Meus dados" devolve um cookie novo, com os mesmos atributos do cookie do
+  login (RS-40).
 - O frontend nunca guarda nem lê o token: não usa `localStorage` nem `sessionStorage`, e só o
   `apiClient` fala com a API, enviando o cookie (`credentials`). Ao recarregar a página, a sessão
   é recuperada consultando os próprios dados (RF-05 / CA-1).
+- O rascunho guardado quando a sessão vence (RF-06 / CA-8; `SessaoProvider.guardarRascunho` e
+  `retomarRascunho`) fica só em memória: nunca em `localStorage`, `sessionStorage`, cookie nem
+  no estado do histórico. Não guarda nenhum campo de senha, fica preso ao id da conta e é
+  descartado ao `sair()`, ao `esquecer()` e quando entra outra conta. O descarte por outra conta
+  acontece **no próprio `entrar`**: se o id da conta que entra é diferente do dono do rascunho, o
+  rascunho é apagado e `temRascunho` volta a falso ali mesmo, sem esperar a página de destino
+  montar. Assim o rascunho some também quando a outra conta não tem perfil para a tela de destino
+  e recebe o 403 do `ProtectedRoute`, e nenhuma página o entrega a quem não é o dono.
 
-**Protege:** RF-04 (CA-1, CA-5), RNF-05.
+**Protege:** RF-04 (CA-1, CA-5), RF-06 (CA-8), RNF-05.
 
 **Verificação:**
 
@@ -469,6 +620,13 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
     "RS-07: token no cabeçalho Authorization não autentica".
   - Cliente HTTP — "RS-07: o apiClient envia as credenciais e não grava nada no armazenamento do
     navegador".
+  - Página/Componente — "RS-07: o rascunho fica só em memória e não guarda senha": confere que
+    nada vai ao armazenamento do navegador nem ao estado do histórico, que nenhum campo de senha
+    é guardado e que o rascunho some ao `sair()` e ao `esquecer()`.
+  - Componente — "RS-07: entrar com outra conta descarta o rascunho no próprio entrar": com um
+    rascunho da conta A, `entrar` com a conta B zera `temRascunho` logo depois do login, antes de
+    qualquer página montar, e `retomarRascunho` passa a não devolver nada (o que cobre também a
+    conta B sem perfil para a tela de destino, cuja página nunca monta). Entrar de novo com a conta A mantém o rascunho.
   - Lint — regras do núcleo do ESLint (`no-restricted-globals`, `no-restricted-properties`)
     proíbem `localStorage` e `sessionStorage`.
 
@@ -483,16 +641,19 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
   (`CsrfCookieFilter`, logo depois do filtro CSRF) o lê em toda requisição, e a primeira resposta,
   seja 200 ou 401, já traz o cookie. O token não é trocado no login nem ao sair
   ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)).
-- Vale para todo `POST`, `PUT` e `DELETE`, inclusive cadastro, login e sair. Sem o cabeçalho, ou
-  com valor errado, a resposta é 403 e nada muda.
-- Nenhuma operação que altera dados atende a `GET`.
+- Vale para todo `POST`, `PUT` e `DELETE`, inclusive cadastro, login, sair e as duas operações de
+  redefinição de senha (RS-36, RS-39). Sem o cabeçalho, ou com valor errado, a resposta é 403 e
+  nada muda.
+- Nenhuma operação que altera dados atende a `GET`. Por isso o link de redefinição não é gasto
+  quando alguém, ou o verificador de links do provedor de e-mail, só abre o endereço (RS-37).
 
-**Protege:** RF-04, RF-06, RNF-05.
+**Protege:** RF-04, RF-06, RF-29, RNF-05.
 
 **Verificação:**
 
   - Controller — "RS-08: POST, PUT e DELETE sem token CSRF respondem 403 e nada muda", com um caso
-    por método e um para o login.
+    por método, um para o login e um para cada operação de redefinição de senha (nenhum e-mail é
+    enviado e a senha não muda).
   - Controller — "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN".
   - Cliente HTTP — "RS-08: o apiClient envia X-XSRF-TOKEN em POST, PUT e DELETE".
   - Revisão — nenhum `csrf` desabilitado ou com rota ignorada; nenhum `GET` altera dados.
@@ -502,20 +663,50 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
 #### RS-09
 
 **Tudo exige login, salvo a lista de operações públicas.** A lista é fechada: cadastro de cidadão,
-cadastro de organização, entrar, sair, listar categorias, buscar oportunidades, ver o detalhe de
-uma oportunidade, ver os indicadores e ler o contrato OpenAPI (`GET /v3/api-docs`). **Quando a
+cadastro de organização, entrar, sair, pedir a redefinição de senha, redefinir a senha com o token
+do link (as duas de RF-29, acrescentadas no planejamento das lacunas; RS-36 a RS-42), listar
+categorias, buscar oportunidades, sugerir cidades para o filtro da busca
+(`GET /api/oportunidades/cidades`, RF-15 / CA-8, acrescentada com os diagramas das lacunas), ver o
+detalhe de uma oportunidade, ver os indicadores e ler o contrato OpenAPI (`GET /v3/api-docs`). São
+**12 pares** (verbo, caminho) no perfil padrão. **Quando a
 interface do Swagger está ligada, o que só o perfil `dev` faz**, entram também os três pares dela: `GET /swagger-ui.html`,
-`GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`; no perfil padrão a interface fica desligada
+`GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config` (15 pares); no perfil padrão a interface fica desligada
 e essas rotas respondem 401 ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Qualquer outra rota, inclusive uma
 que não exista, responde 401 a quem não tem sessão, no formato de erro do RS-23. Operação pública
 nova exige alterar este requisito antes.
 
-**Protege:** RF-05 (CA-6), RF-06 (CA-1), RF-19 (CA-6), RF-27 (CA-7), RNF-05.
+**Sugestões de cidade.** O par é só `GET`, com o caminho exato. A resposta é só uma lista de
+textos: **até 10 nomes de cidade**, de até 80 caracteres cada, em ordem alfabética, tirados da
+cidade das oportunidades disponíveis e abertas, com o filtro feito na consulta (RS-14). Não traz
+nenhum outro campo: nem nome, id ou cidade do cadastro da organização, nem dado de pessoa, nem
+contagem (RS-22). O `termo` tem de 2 a 80 caracteres, como o filtro `cidade`: ausente ou fora disso,
+responde 400 (RS-16). `%` e `_` no termo são texto, não curinga (RS-18). O limite de 10 e a ordem
+são do servidor: `page`, `size` e `sort` na consulta são ignorados (RS-26). Os nomes já são
+públicos pela busca; a operação não abre dado novo.
+
+**Protege:** RF-05 (CA-6), RF-06 (CA-1), RF-15 (CA-8), RF-19 (CA-6), RF-27 (CA-7), RF-29, RNF-05.
 
 **Verificação:**
 
   - Controller — "RS-09: responde 401 sem sessão", um caso para cada operação protegida.
   - Controller — "RS-09: rota desconhecida sob /api responde 401 sem sessão".
+  - Controller — "RS-09: pedir e concluir a redefinição de senha não exigem sessão": sem cookie de
+    sessão, nenhuma das duas responde 401; outro verbo no mesmo caminho responde 401.
+  - Controller — "RS-09: as sugestões de cidade não exigem sessão": sem cookie de sessão,
+    `GET /api/oportunidades/cidades?termo=re` responde 200; `POST` no mesmo caminho, com o token
+    CSRF, responde 401.
+  - Controller — "RS-09: as sugestões de cidade são uma lista de até 10 nomes": com 12 cidades
+    disponíveis que começam com o termo, o corpo é uma lista JSON de 10 textos, em ordem
+    alfabética, sem objeto nem outro campo; com `size=50` e `sort=cidade,desc` na consulta, o corpo
+    é o mesmo.
+  - Controller — "RS-09: termo das sugestões fora de 2 a 80 caracteres responde 400": termo
+    ausente, com 1 e com 81 caracteres respondem 400 com `campos.termo`.
+  - Repository — "RS-09: as sugestões só trazem cidade de oportunidade disponível e aberta": uma
+    cidade que só aparece em oportunidade de organização pendente ou rejeitada, em oportunidade
+    removida ou em oportunidade encerrada não é sugerida, nem a cidade do cadastro de uma
+    organização aprovada que não tem oportunidade nela.
+  - Repository — "RS-09: o termo das sugestões é tratado como texto": com `%e`, `_e` e
+    `Re' OR '1'='1`, a lista vem vazia, embora exista "Recife" disponível.
   - Controller — "RS-09: GET /v3/api-docs é público e as demais rotas do springdoc respondem 401",
     com `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html`, no perfil
     padrão.
@@ -536,8 +727,13 @@ A regra não tem exceção. A exclusão da própria conta (`POST /api/usuarios/e
 permitida a `CIDADAO` e `ORGANIZACAO`: o `ADMIN` que a tenta recebe 403 por esta mesma regra de
 perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
 
+A consulta "já denunciou" (`GET /api/denuncias/minha`, RF-31 / CA-2) é da linha "Denunciar
+oportunidade e consultar se já denunciou" da tabela de RF-06: só `CIDADAO`; `ORGANIZACAO` e `ADMIN`
+recebem 403 e, sem sessão, a resposta é 401 (RS-09).
+
 **Protege:** RF-06 (CA-2, CA-3), RF-08 (CA-6), RF-09 (CA-9), RF-12 (CA-4), RF-18 (CA-2), RF-19
-  (CA-6), RF-25 (CA-5), RF-27 (CA-7).
+  (CA-6), RF-25 (CA-5), RF-27 (CA-7), RF-31 (CA-3, CA-12): só o `CIDADAO` denuncia, e só o `ADMIN`
+  lista e decide denúncias.
 
 **Verificação:**
 
@@ -545,6 +741,9 @@ perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
     operação protegida, um caso para cada perfil que a tabela de RF-06 marca como "não". O caso
     do `ADMIN` em `POST /api/usuarios/eu/exclusao` faz parte da lista, leva também "RF-27 / CA-7"
     no nome e confere que a conta continua existindo.
+  - Controller (RF-31, desejável) — "RS-10: a consulta já denunciou é só do CIDADAO":
+    `GET /api/denuncias/minha?oportunidadeId=` responde 403 para `ORGANIZACAO` e para `ADMIN`, e
+    401 sem sessão; o `CIDADAO` recebe 200.
 
 #### RS-11
 
@@ -575,7 +774,8 @@ de dono vindo do cliente nunca é usado. Quem não é dono recebe 403 e nada mud
 
 **Campos de controle nunca vêm do cliente.** O servidor é quem define `perfil`, situação (ativo ou
 inativo), `status` da organização, data, autor e motivo da decisão, dono da oportunidade, dono e
-`status` inicial da inscrição, identificadores e datas de criação. Nenhuma entidade é preenchida
+`status` inicial da inscrição, quem denunciou e a situação inicial da denúncia, quem decidiu a
+denúncia e quando, identificadores e datas de criação. Nenhuma entidade é preenchida
 direto do corpo da requisição. O cadastro público nunca cria `ADMIN`.
 
 Os DTOs de entrada não têm esses campos, com uma única exceção
@@ -589,7 +789,7 @@ Os DTOs de entrada não têm esses campos, com uma única exceção
   campo de controle. Se o corpo trouxer um deles, o valor é ignorado e o do servidor prevalece.
   Não há regra global que recuse campo desconhecido.
 
-**Protege:** RF-01 (CA-4), RF-03 (CA-6), RF-05 (CA-5), RF-07 (CA-5), RF-11 (CA-6), RF-19.
+**Protege:** RF-01 (CA-4), RF-03 (CA-6), RF-05 (CA-5), RF-07 (CA-5), RF-11 (CA-6), RF-19, RF-31.
 
 **Verificação:**
 
@@ -605,6 +805,9 @@ Os DTOs de entrada não têm esses campos, com uma única exceção
     corpo"; "RS-12: a inscrição nasce PENDENTE, mesmo com outro status no corpo".
   - Controller — "RS-12: o cadastro de organização nasce PENDENTE mesmo com status no corpo": a
     resposta é 201, a organização nasce `PENDENTE` e o usuário tem perfil `ORGANIZACAO`.
+  - Controller (RF-31, desejável) — "RS-12: a denúncia pertence a quem está na sessão e nasce
+    PENDENTE, mesmo com outro usuário e outra situação no corpo"; "RS-12: a decisão da denúncia
+    grava o ADMIN da sessão e o relógio do servidor, mesmo com decisor e data no corpo".
 
 ### Verificação de organizações
 
@@ -632,20 +835,22 @@ passam a dizer o mesmo.
 
 #### RS-14
 
-**Organização não aprovada não aparece em resposta pública.** Busca, detalhe, indicadores e
-qualquer outra resposta pública só trazem oportunidade disponível: de organização `APROVADA` e não
-removida. O filtro é feito na consulta ao banco, não na memória nem no frontend. O detalhe de uma
-oportunidade indisponível responde 404, igual ao de uma que não existe, e a inscrição nela também
-(RF-19 / CA-5).
+**Organização não aprovada não aparece em resposta pública.** Busca, sugestões de cidade
+(RS-09), detalhe, indicadores e qualquer outra resposta pública só trazem oportunidade disponível:
+de organização `APROVADA` e não removida. O filtro é feito na consulta ao banco, não na memória nem
+no frontend. O detalhe de uma oportunidade indisponível responde 404, igual ao de uma que não
+existe, e a inscrição nela também (RF-19 / CA-5), assim como a denúncia (RF-31, desejável).
 
-**Protege:** RF-08 (CA-5), RF-15 (CA-1), RF-16 (CA-5), RF-19 (CA-5), RF-26.
+**Protege:** RF-08 (CA-5), RF-15 (CA-1, CA-8), RF-16 (CA-5), RF-19 (CA-5), RF-26, RF-31.
 
 **Verificação:**
 
   - Repository — "RS-14: a busca pública não traz oportunidade de organização pendente, rejeitada
     ou removida".
   - Repository — "RS-14: os indicadores não contam oportunidade indisponível".
-  - Controller — "RS-14: detalhe e inscrição respondem 404 para oportunidade indisponível".
+  - Controller — "RS-14: detalhe e inscrição respondem 404 para oportunidade indisponível"; com o
+    RF-31, a denúncia entra no mesmo teste.
+  - Repository — as sugestões de cidade: o teste do RS-09 que leva "disponível e aberta" no nome.
 
 #### RS-15
 
@@ -714,7 +919,9 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
 - Todo texto tem tamanho máximo; números, datas e listas de valores têm faixa. Valem os limites do
   [vocabulário](02-requisitos.md#vocabulário-do-domínio), incluídos os que esta fase definiu e a
   PA-3 levou para lá: `email` com até 254 caracteres, só ASCII; `cidade` de 2 a 80 caracteres, no
-  cadastro e no filtro da busca; `link` com até 255 caracteres; `senha` conforme o RS-02.
+  cadastro, no filtro da busca e no `termo` das sugestões de cidade; `link` com até 255
+  caracteres; `senha` conforme o RS-02; na denúncia (RF-31), `motivo` da lista do vocabulário,
+  `comentario` com até 500 caracteres e, na decisão, `situacao` só `ARQUIVADA` ou `RETIRADA`.
 - O e-mail é sempre **normalizado** antes de ser gravado e comparado: sem espaços nas pontas e em
   minúsculas. Normalizar não remove acentos nem troca caracteres.
 - O e-mail só é **validado** (formato, até 254 caracteres, só ASCII) onde ele é definido: no
@@ -731,7 +938,8 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
   caracteres.
 
 **Protege:** RF-01 (CA-3), RF-03 (CA-2), RF-07 (CA-4), RF-08 (CA-3), RF-09 (CA-3), RF-11 (CA-3,
-  CA-4), RF-13 (CA-3), RF-15 (CA-7), RF-19 (CA-3), RF-21 (CA-3), RF-24 (CA-5).
+  CA-4), RF-13 (CA-3), RF-15 (CA-7, CA-8), RF-19 (CA-3), RF-21 (CA-3), RF-24 (CA-5), RF-31 (CA-2,
+  CA-11).
 
 **Verificação:**
 
@@ -757,7 +965,10 @@ enviar e mostra a mensagem junto ao campo (RNF-02). É uma ajuda para a pessoa: 
 backend, e os testes de API chamam a API direto. Formulários: cadastro de cidadão, cadastro de
 organização, login (só os campos obrigatórios: o formato do e-mail não é conferido, RS-16), meus
 dados, troca de senha, exclusão da conta, perfil da organização, rejeição de organização,
-categoria, oportunidade e inscrição.
+categoria, oportunidade e inscrição. Do planejamento das lacunas: "Esqueci minha senha" (só o
+e-mail obrigatório, como no login; RF-29 / CA-1) e a nova senha da redefinição (política do RS-02
+e "Confirmar nova senha", que é conferência só da tela; RF-29 / CA-6). Com o RF-31 (desejável):
+a denúncia (motivo obrigatório e comentário até 500 caracteres; RF-31 / CA-2).
 
 **Protege:** RF-02 (CA-6), RNF-02, RNF-03.
 
@@ -811,11 +1022,13 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
 
 - O frontend não usa `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
   `document.write` nem `eval`. Todo texto escrito por usuário (nomes, descrições, títulos,
-  mensagens, motivo de rejeição, categorias) é exibido como texto pelo React.
+  mensagens, motivo de rejeição, categorias, sugestões de cidade, comentário de denúncia) é
+  exibido como texto pelo React. O comentário de denúncia aparece na tela do `ADMIN`, a conta mais
+  valiosa (RF-31).
 - O backend guarda o texto como veio, sem tentar "limpar" HTML: a proteção é na exibição.
 - O frontend não carrega script de terceiros em tempo de execução (CDN, medidor de acessos).
 
-**Protege:** RF-08, RF-09, RF-15, RF-16, RF-20, RF-23, RNF-05.
+**Protege:** RF-08, RF-09, RF-15, RF-16, RF-20, RF-23, RF-31, RNF-05.
 
 **Verificação:**
 
@@ -824,7 +1037,9 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
   - Componente — "RS-20: texto com marcação HTML aparece como texto": com
     `<img src=x onerror=alert(1)>` no título, na descrição, na mensagem e no nome da categoria, o
     texto aparece literal e nenhum elemento `img` é criado. Um teste para o cartão, um para o
-    detalhe, um para a lista de inscrições e um para a lista de organizações do `ADMIN`.
+    detalhe, um para a lista de inscrições e um para a lista de organizações do `ADMIN`; com o
+    RF-31, um para a lista de denúncias do `ADMIN`, com o valor no comentário, no título e no nome
+    da organização.
   - Revisão — `index.html` sem `<script>` apontando para outro site.
 
 #### RS-21
@@ -865,10 +1080,18 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
   - a data de nascimento só volta para a própria pessoa, em "Meus dados" (`GET` e `PUT
     /api/usuarios/eu`; RF-05 / CA-1). As respostas de login e de cadastro, de cidadão e de organização, não a trazem
     (RF-03 / CA-1);
-  - respostas públicas (busca, detalhe, categorias, indicadores) não trazem dado de nenhum
-    `Usuario`: da organização, só nome e descrição (RF-16).
+  - respostas públicas (busca, sugestões de cidade, detalhe, categorias, indicadores) não trazem
+    dado de nenhum `Usuario`: da organização, só nome e descrição (RF-16), e as sugestões de cidade
+    nem isso (RS-09);
+  - quem denunciou não aparece para ninguém (RF-31): a lista de denúncias do `ADMIN` não traz nome,
+    e-mail nem id de quem denunciou (RF-31 / CA-7); denunciar responde 201 sem corpo; a consulta
+    "já denunciou" (`GET /api/denuncias/minha`, RF-31 / CA-2) devolve ao cidadão só `denunciou`,
+    verdadeiro ou falso, sobre a conta da sessão (o pedido não leva id de usuário; oportunidade
+    inexistente responde `false`, sem revelar se existe); e nenhuma outra operação mostra
+    denúncias ao cidadão nem à organização (RS-10).
 
-**Protege:** RF-01 (CA-1), RF-05 (CA-1), RF-16, RF-23 (CA-1), RF-25 (CA-1), RNF-04.
+**Protege:** RF-01 (CA-1), RF-05 (CA-1), RF-16, RF-23 (CA-1), RF-25 (CA-1), RF-31 (CA-1, CA-2,
+  CA-7), RNF-04.
 
 **Verificação:**
 
@@ -880,6 +1103,13 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
     corpo da resposta do login, do cadastro de cidadão e do cadastro de organização não tem o
     campo da data de nascimento, em nenhum nível.
   - Controller — "RS-22: busca, detalhe e indicadores não trazem dados de usuário".
+  - Controller (RF-31, desejável) — "RS-22: a lista de denúncias não traz quem denunciou": o corpo
+    não contém o nome, o e-mail nem o id do usuário que denunciou, em nenhum nível; e denunciar
+    responde 201 com o corpo vazio.
+  - Controller (RF-31, desejável) — "RS-22: a consulta já denunciou responde só sobre a própria
+    conta": com João tendo denunciado O2 e Maria não, a sessão de Maria recebe
+    `{ "denunciou": false }` e a de João `{ "denunciou": true }`, inclusive com `usuarioId` de
+    João acrescentado à consulta; o corpo tem só o campo `denunciou`.
   - Revisão — nenhum controller devolve entidade.
 
 #### RS-23
@@ -891,7 +1121,8 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
   malformado.
 - Nenhuma resposta traz rastro de erro, nome de classe, de tabela ou de coluna, nem trecho de SQL.
 - Erro inesperado responde 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde."
-- Violação de unicidade no banco (e-mail repetido, inscrição repetida) responde 409, não 500.
+- Violação de unicidade no banco (e-mail repetido, inscrição repetida, denúncia repetida) responde
+  409, não 500.
 
 **Protege:** RNF-03, RNF-05.
 
@@ -949,16 +1180,18 @@ O limite de tentativas de senha é o [RS-04](#rs-04).
 #### RS-26
 
 **Paginação com tamanho máximo.** Toda listagem que cresce com o uso é paginada: busca pública,
-minhas oportunidades, minhas inscrições, inscrições de uma oportunidade, organizações e usuários.
-O tamanho de página padrão é 20 e o máximo é 50; um pedido acima disso é atendido com 50.
-Categorias e indicadores são listas pequenas, mantidas pelo `ADMIN`, e não são paginadas.
+minhas oportunidades, minhas inscrições, inscrições de uma oportunidade, organizações, usuários e,
+com o RF-31, denúncias. O tamanho de página padrão é 20 e o máximo é 50; um pedido acima disso é
+atendido com 50. Categorias e indicadores são listas pequenas, mantidas pelo `ADMIN`, e não são
+paginadas. As sugestões de cidade também não: têm o limite fixo de 10 do RS-09, e `page`, `size` e
+`sort` enviados nelas são ignorados.
 
 **A ordenação é fixa no servidor.** O parâmetro `sort` enviado pelo cliente é ignorado em toda
 listagem paginada e nunca chega à consulta. Sem isso, quem lista poderia ordenar por coluna que a
 resposta não mostra, como o hash da senha ou a data de nascimento, e deduzir o valor pela ordem
 dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-uml/classes.md).
 
-**Protege:** RF-08, RF-12, RF-15, RF-20, RF-23, RF-25, RNF-04, RNF-05.
+**Protege:** RF-08, RF-12, RF-15, RF-20, RF-23, RF-25, RF-31 (CA-8), RNF-04, RNF-05.
 
 **Verificação:**
 
@@ -976,7 +1209,8 @@ dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-um
 
 **Segredos só por variável de ambiente.**
 
-- Senha do banco, chave do token (`JWT_SECRET`) e senhas de `ADMIN` e de demonstração vêm de
+- Senha do banco, chave do token (`JWT_SECRET`), senhas de `ADMIN` e de demonstração e a
+  credencial do SMTP (usuário e senha do envio de e-mail, RS-42) vêm de
   variável de ambiente, lida do `.env` local; a lista completa está no `.env.example` e em
   [05-arquitetura.md](05-arquitetura.md). `DEMO_ATIVA` liga os dados de demonstração e não é
   segredo. Nenhum valor real e nenhum valor padrão aparece em código,
@@ -985,19 +1219,36 @@ dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-um
   com os nomes e exemplos evidentes.
 - Sem a chave do token, ou com uma chave de menos de 32 bytes, o backend não inicia e diz o
   motivo sem mostrar o valor.
-- Variável com prefixo `VITE_` vai parar no navegador: nunca leva segredo.
+- **O que chega ao frontend (decisão do usuário na PL-12).** Toda variável que o build do Vite
+  expõe vai parar no código que qualquer visitante baixa. O frontend lê o `.env` da raiz
+  (`envDir`), o mesmo dos segredos, e por isso o prefixo é a única barreira: `envPrefix` tem só
+  `CONTATO_`, nunca texto vazio nem prefixo de segredo (`DB_`, `JWT_`, `SMTP_`, `ADMIN_`, `DEMO_`),
+  e nenhuma variável com segredo começa com `CONTATO_`. O `VITE_` padrão deixa de ser exposto.
+  Hoje só `CONTATO_EMAIL` chega lá: o e-mail de contato da equipe na página "Ajuda" (RF-32), que
+  não é segredo e deve ser uma caixa da equipe, não o e-mail pessoal de alguém. Por ser valor do
+  build, não dado de usuário, o link `mailto:` dele não passa pela regra de links do RS-21; aparece
+  sem HTML (RS-20). Nenhum `define` do `vite.config.js` leva valor do ambiente ao código. Conferir
+  no Context7 antes do código: `envDir`, `envPrefix` e quais variáveis do processo o Vite também
+  expõe.
 - O CI varre o histórico inteiro em busca de segredos (gitleaks, já ativo).
 
 A senha `senha-descartavel-so-do-ci` do workflow não é segredo: vale só no MySQL descartável do
 job de testes.
 
-**Protege:** RNF-05, RNF-07.
+**Protege:** RF-32, RNF-05, RNF-07.
 
 **Verificação:**
 
   - CI — job `seguranca`, passo de varredura de segredos.
   - Inicialização — "RS-27: o backend não inicia sem a chave do token ou com chave curta".
-  - Revisão — nenhuma propriedade de segredo com valor padrão; `.env.example` sem valor real.
+  - CI — "RS-27: o bundle de produção não contém segredo do `.env`" (PR 4): o CI cria na raiz um
+    `.env` descartável com valores-sentinela evidentes para `JWT_SECRET`, `DB_PASSWORD`,
+    `SMTP_PASSWORD`, `ADMIN_SENHA`, `DEMO_SENHA` e `CONTATO_EMAIL`, roda `npm run build` e procura
+    em `frontend/dist`: nenhum nome nem valor-sentinela dos segredos aparece, e o valor de
+    `CONTATO_EMAIL` aparece (prova de que a busca olha o lugar certo).
+  - Revisão — nenhuma propriedade de segredo com valor padrão; `.env.example` sem valor real, com
+    `CONTATO_EMAIL` marcada como pública; `vite.config.js` com `envPrefix` só `CONTATO_` e sem
+    `define` com valor do ambiente.
 
 #### RS-28
 
@@ -1035,6 +1286,17 @@ job de testes.
   (`DEMO_ATIVA=true`), nunca por padrão. As contas deles usam uma senha vinda do ambiente.
 - Nenhuma senha e nenhum hash de senha de qualquer conta vai para o repositório: nem em migração,
   nem em arquivo de dados, nem no README, que lista só os e-mails fictícios.
+- **Requisito de implantação (decisão do usuário na PL-3).** Onde o envio de e-mail está
+  configurado (RS-42), `ADMIN_EMAIL` é uma caixa real, controlada pela equipe e com segundo fator
+  no provedor: é para ela que vai o link de redefinição de senha da conta `ADMIN`
+  ([seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha)). Endereço fictício só
+  serve onde não há SMTP: no perfil `dev` ou sem configuração de envio. Pelo mesmo motivo, os
+  dados de demonstração, que têm e-mails fictícios, ficam desligados onde há SMTP.
+- **Trava (PL-13).** Fora do perfil `dev`, com
+  `DEMO_ATIVA=true` e `SMTP_HOST` preenchido, o backend não inicia e diz o motivo, sem mostrar
+  valores, como faz sem `JWT_SECRET` (RS-27). No perfil `dev` as variáveis de SMTP não são lidas, e
+  a trava não age. A caixa real do `ADMIN_EMAIL` não tem como ser conferida pelo código e continua
+  por revisão.
 
 **Protege:** RF-01 (CA-4), RNF-05, RNF-08.
 
@@ -1044,7 +1306,12 @@ job de testes.
     recria nem altera um ADMIN que já existe"; "RS-29: recusa senha de ADMIN fora da política";
     "RS-29: sem as variáveis, nenhum ADMIN é criado".
   - Inicialização — "RS-29: os dados de demonstração não são carregados por padrão".
+  - Inicialização (PL-13; fatia 6) — "RS-29: com DEMO_ATIVA=true e SMTP
+    configurado, fora do perfil dev, o backend não inicia"; "RS-29: com DEMO_ATIVA=true e sem SMTP,
+    o backend inicia".
   - CI e revisão — gitleaks; busca por `$2a$`, `$2b$` e `$2y$` fora da pasta de testes.
+  - Revisão — o `.env.example` e as instruções de execução dizem que, com SMTP configurado,
+    `ADMIN_EMAIL` tem de ser uma caixa real e os dados de demonstração ficam desligados.
 
 ### LGPD e regra do edital
 
@@ -1055,7 +1322,16 @@ hash) e `dataNascimento`, que existe só para a conferência da idade (RS-34). N
 nem DTO para raça, gênero, deficiência, orientação sexual, renda, documentos, endereço ou
 telefone, e não há envio de arquivos. Campo pessoal novo exige alterar este requisito antes.
 
-**Protege:** RNF-04, RF-01, RF-03, RF-19 (CA-7).
+A redefinição de senha (RF-29) não cria dado pessoal novo: dá um segundo uso ao e-mail, que passa
+a receber o link que a própria pessoa pede e, para isso, é entregue ao servidor SMTP configurado
+(RS-41, RS-42). É o único e-mail que o sistema envia: não há notificação, boletim nem aviso de
+inscrição. Outro envio exige alterar este requisito antes.
+
+A denúncia (RF-31, desejável) não cria campo pessoal: o motivo é da lista, e o comentário é texto
+livre opcional, como a mensagem da inscrição, com o mesmo aviso sobre dados sensíveis junto do
+campo (RF-19 / CA-7). Quando a pessoa exclui a conta, o comentário é apagado (RS-32).
+
+**Protege:** RNF-04, RF-01, RF-03, RF-19 (CA-7), RF-29, RF-31 (CA-1).
 
 **Verificação:**
 
@@ -1064,6 +1340,10 @@ telefone, e não há envio de arquivos. Campo pessoal novo exige alterar este re
   - Revisão — diagrama ER, migrações e DTOs sem os campos proibidos; busca por `cpf`, `rg`,
     `telefone`, `endereco`, `raca`, `genero`, `renda`, `deficiencia` e `orientacao` em nomes de
     campo.
+  - Revisão — a interface de envio de e-mail é chamada em um único ponto, o da redefinição de
+    senha.
+  - Componente (RF-31, desejável) — "RS-30: o formulário de denúncia mostra o aviso sobre dados
+    sensíveis junto do comentário" (RF-31 / CA-1).
 
 #### RS-31
 
@@ -1081,6 +1361,10 @@ telefone, e não há envio de arquivos. Campo pessoal novo exige alterar este re
   Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e
   a mensagem que você escrever. Não pedimos documentos, endereço, telefone nem renda. Você pode
   corrigir seus dados e excluir sua conta quando quiser, em 'Meus dados'."
+- A partir da fatia 6, quando o "Esqueci minha senha" passa a existir, o aviso diz também para
+  que o e-mail é usado (decisão do usuário na PL-7), com a frase "Usamos seu e-mail para você
+  entrar e, se você pedir, para enviar o link de criar uma nova senha." logo depois da primeira.
+  Antes da fatia 6 a frase não aparece: até lá o sistema não envia e-mail nenhum.
 - A conta guarda a data e a hora em que foi criada. Como não existe conta sem aceite, essa é a
   data do consentimento.
 
@@ -1097,6 +1381,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   - Service — "RS-31: o cadastro grava a data de criação da conta" (relógio fixo).
   - Componente — "RS-31: a caixa de aceite começa desmarcada e o aviso de privacidade aparece";
     "RS-31: sem o aceite, o formulário não chama a API".
+  - Componente — "RS-31: o aviso de privacidade diz para que o e-mail é usado" (fatia 6), no
+    cadastro de cidadão e no de organização.
 
 #### RS-32
 
@@ -1107,13 +1393,26 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   limite do RS-04, e a senha viaja no corpo da requisição (RS-33). Senha atual com mais de 72
   bytes é tratada como incorreta, nunca como erro interno.
 - A exclusão acontece em uma única transação. Ao fim, não resta no banco nenhuma linha com o nome,
-  o e-mail, o hash ou a data de nascimento da pessoa, nem inscrições dela; o e-mail fica livre
+  o e-mail, o hash ou a data de nascimento da pessoa, nem inscrições dela, nem o registro de um
+  pedido de redefinição de senha ainda pendente (RS-37); o e-mail fica livre
   para um novo cadastro. Se algo falhar, nada é apagado.
+- **Denúncias da pessoa (RF-31, desejável): anonimizadas, não apagadas** (decisão do usuário em
+  2026-12-02, P-16, RF-31 / CA-13). Na mesma transação da exclusão, cada denúncia que ela fez,
+  pendente ou decidida, perde o vínculo com ela (a chave de quem denunciou passa a nulo) e tem o
+  comentário apagado, porque ele pode conter dado pessoal. Ficam a oportunidade, o motivo, a
+  situação, quem decidiu e as datas: a denúncia pendente continua na fila do `ADMIN`, e a decisão
+  continua registrada (RS-44). A conta nova criada com o mesmo e-mail não herda vínculo nenhum.
+- **Denúncias contra a organização que exclui a conta (RF-31, desejável): não mudam** (decisão do
+  usuário na PL-11). A exclusão da conta de uma `ORGANIZACAO` não arquiva nem altera as denúncias
+  das oportunidades dela: as pendentes continuam na fila do `ADMIN` (RS-45). Elas não guardam dado
+  pessoal do responsável.
 - A exclusão encerra a sessão: o cookie é apagado (RS-07) e o token antigo passa a receber 401
   (RS-06).
+- A troca de senha encerra as outras sessões da conta e mantém a que fez a troca, com um cookie
+  novo (RS-40).
 - O `ADMIN` não exclui a própria conta: recebe 403 pela regra de perfil do RS-10 (RF-27 / CA-7).
 
-**Protege:** RF-05, RF-27, RNF-04.
+**Protege:** RF-05, RF-27, RF-31 (CA-13), RNF-04.
 
 **Verificação:**
 
@@ -1122,7 +1421,15 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     incorreta" (conta com senha de 72 bytes, tentativa com um caractere a mais; ADR-022), com o
     mesmo corpo do ramo da senha errada ("Senha atual incorreta.").
   - Repository — "RS-32: depois da exclusão não resta dado pessoal do usuário": a linha do usuário
-    e as inscrições dele não existem mais, e um novo cadastro com o mesmo e-mail é aceito.
+    e as inscrições dele não existem mais, e um novo cadastro com o mesmo e-mail é aceito. O
+    registro de redefinição pendente é conferido pelo teste do RS-37.
+  - Repository (RF-31, desejável) — "RS-32: depois da exclusão nenhuma denúncia guarda o id nem o
+    comentário da pessoa": com uma denúncia pendente e uma decidida da pessoa, ambas com
+    comentário, nenhuma linha de `denuncia` tem o id dela nem comentário; as duas continuam com
+    oportunidade, motivo, situação, decisor e datas iguais aos de antes; e, quando duas pessoas que
+    denunciaram a mesma oportunidade excluem a conta, as duas denúncias continuam existindo (a
+    unicidade do RS-44 aceita a chave nula).
+  - Na exclusão da conta da organização, o teste é o do RS-45.
   - Controller — "RS-32: a exclusão apaga o cookie de sessão"; os testes de RF-27 / CA-1, CA-2 e
     CA-7.
 
@@ -1131,10 +1438,19 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
 **Nenhum dado pessoal em log nem em URL.**
 
 - Nunca vão para o log: nome, e-mail, data de nascimento, senha, token, cookie, mensagem de
-  inscrição e corpo de requisição. No log, a pessoa é identificada só pelo id.
+  inscrição, comentário de denúncia e corpo de requisição. No log, a pessoa é identificada só pelo
+  id.
 - O registro de parâmetros de SQL fica desligado.
 - Senha, e-mail e os demais dados pessoais nunca viajam em URL, nem no caminho nem na consulta: só
-  no corpo. Vale para o login, a troca de senha e a confirmação da exclusão da conta.
+  no corpo. Vale para o login, a troca de senha, a confirmação da exclusão da conta e as duas
+  operações de redefinição de senha.
+- O token de redefinição de senha é tratado como senha: nunca vai para o log e nunca é enviado a
+  um servidor dentro de uma URL. No link do e-mail ele fica no fragmento, que o navegador não
+  transmite, e chega à API só no corpo de um `POST` (RS-41).
+- **Exceção única, só no perfil `dev`:** o link de redefinição é escrito no console do backend,
+  porque é assim que quem avalia o projeto o recebe sem servidor de e-mail
+  ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md)). Fora desse perfil a exceção
+  não existe, e mesmo nele o e-mail e o nome da pessoa não são escritos (RS-42).
 - O frontend não usa `console`.
 
 **Protege:** RNF-04, RNF-05.
@@ -1144,7 +1460,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   - Controller, com a saída do log capturada — "RS-33: cadastro, login e inscrição não escrevem
     dados pessoais no log": depois de um cadastro aceito, um recusado, um login certo, um errado e
     uma inscrição com mensagem, a saída não contém o e-mail, o nome, a senha, a data de nascimento
-    nem a mensagem usados no teste.
+    nem a mensagem usados no teste. Com o RF-31, o mesmo teste envia uma denúncia com comentário,
+    e o comentário também não aparece.
   - Lint — regra `no-console` do ESLint.
   - Revisão — chamadas de log no diff; lista de endpoints da Fase 4 sem dado pessoal em URL.
 
@@ -1172,6 +1489,532 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     nada é criado" (RF-02 / CA-1 a CA-5).
   - Controller — "RS-34: a data de nascimento não muda depois do cadastro".
 
+### Redefinição de senha por e-mail
+
+Requisitos do planejamento das lacunas (2026-12-02), para o fluxo F11
+([RF-29](02-requisitos.md#rf-29), fatia 6). O caminho tem duas operações públicas (RS-09): o
+**pedido**, que recebe um e-mail, e a **redefinição**, que recebe o token do link e a nova senha.
+As mensagens de tela são as de RF-29; a razão do envio por interface está no
+[ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md).
+
+#### RS-36
+
+**Pedido de redefinição de senha com resposta única.** O pedido recebe um e-mail e responde
+sempre do mesmo jeito: 202, com o mesmo corpo, exista ou não uma conta com aquele e-mail, esteja
+ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29 / CA-2 e CA-3).
+
+- **Quem recebe o link.** Só conta que existe e está ativa, de qualquer perfil: `CIDADAO`,
+  `ORGANIZACAO` ou `ADMIN` (P-18; avaliação na
+  [seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha)). Conta desativada não
+  recebe: a redefinição não pode servir para desfazer a desativação (RF-25).
+- **O mesmo tempo, por construção.** Dentro da requisição, o backend só normaliza o e-mail
+  (RS-16), confere os limites (RS-38) e entrega o trabalho à execução assíncrona do Spring
+  (`@Async`). Tudo o que depende de a conta existir (a consulta ao banco, a criação do token, a
+  gravação e o envio) roda em outra thread. O `@Async` só garante que a requisição não espera esse
+  trabalho: ele pode começar antes ou depois de a resposta sair. O tempo é o mesmo porque nada na
+  resposta depende do resultado, e um erro no envio não a muda.
+- **Fila de capacidade fixa.** O executor desse trabalho tem um número fixo de threads e uma fila
+  de capacidade fixa, nunca ilimitada (no Spring Boot, a fila padrão é ilimitada, e com threads
+  virtuais não há fila nenhuma). Com a fila cheia, o pedido novo é descartado em silêncio: a
+  resposta continua 202, com o mesmo corpo, e nada é escrito no log com o e-mail (RS-33). Assim,
+  pedidos em massa vindos de muitos IPs, cada um abaixo do limite do RS-38, não fazem a memória
+  crescer sem fim nem chegam todos ao provedor de e-mail (F11, RR-3). O descarte usa o que a
+  plataforma oferece (a política de descarte do executor), sem fila própria. Os números são
+  2 threads e fila de 100 (PL-13), fixados em `05-arquitetura.md`. Conferir no Context7 antes do
+  código: as propriedades `spring.task.execution.pool.*` e como definir a política de rejeição.
+- **O pedido não muda a conta.** A senha atual continua valendo até a redefinição ser concluída:
+  quem dispara pedidos para o e-mail de outra pessoa não tira o acesso dela.
+- O pedido não confere o formato do e-mail, como o login (RS-16): e-mail vazio responde 400, e
+  qualquer outro texto recebe a resposta única. E-mail com mais de 254 caracteres não pode ser de
+  conta nenhuma: recebe a resposta única sem agendar nada.
+- A resposta nunca traz o link nem o token, em nenhum perfil (RS-42).
+
+**Protege:** RF-29 (CA-2, CA-3), RF-25 (CA-2), RNF-04, RNF-05.
+
+**Verificação:**
+
+  - Controller — "RS-36: o pedido responde igual para e-mail com conta, sem conta e de conta
+    desativada" (RF-29 / CA-2 e CA-3): os três têm status 202 e corpos iguais.
+  - Controller — "RS-36: só conta ativa recebe o link": o remetente simulado é chamado para a
+    conta ativa de cada perfil (`CIDADAO`, `ORGANIZACAO` e `ADMIN`) e não é chamado para e-mail sem
+    conta nem para conta desativada.
+  - Service — "RS-36: o pedido só confere os limites e agenda": a operação executada dentro da
+    requisição não consulta usuário, não grava token e não chama o remetente.
+  - Controller — "RS-36: o pedido responde antes de o envio terminar e igual quando o envio
+    falha": com o remetente simulado parado, a resposta já chegou; com ele lançando erro, status e
+    corpo são os mesmos.
+  - Inicialização — "RS-36: o executor do trabalho assíncrono tem fila de capacidade fixa e
+    descarta o excedente": a capacidade da fila é a configurada (não a ilimitada) e a política de
+    rejeição é a de descarte.
+  - Controller — "RS-36: com a fila cheia, o pedido responde 202 com o mesmo corpo": com um
+    executor de teste de 1 thread e fila de 1 e o remetente simulado parado, o terceiro pedido (de
+    e-mails diferentes) responde 202 com o mesmo corpo dos dois primeiros, o remetente não recebe
+    o descartado e o log capturado não tem o e-mail.
+  - Controller — "RS-36: o pedido não muda a senha": depois do pedido, o login com a senha atual
+    responde 200.
+  - Controller — "RS-36: a resposta do pedido não traz o link nem o token".
+  - Service — "RS-36: maiúsculas e espaços no e-mail encontram a mesma conta"; "RS-36: e-mail
+    acima de 254 caracteres não agenda envio".
+
+#### RS-37
+
+**Token de redefinição aleatório, guardado só como hash, de uso único e válido por 30 minutos.**
+
+- **Aleatório.** 32 bytes de `SecureRandom` (256 bits), escritos em Base64 para URL, sem
+  preenchimento: 43 caracteres. Tudo da plataforma Java, sem biblioteca nova.
+- **Só o hash é guardado.** O banco guarda o SHA-256 do token, nunca o token: quem lê o banco não
+  consegue montar um link. O SHA-256 simples basta porque o token é aleatório e longo, diferente
+  de uma senha escolhida por pessoa; o BCrypt impediria a busca pelo hash. O registro tem só a
+  conta, o hash e o vencimento: nenhum dado pessoal.
+- **30 minutos.** O link vale enquanto o relógio injetado marcar menos de 30 minutos desde o
+  pedido.
+- **Um por conta.** Cada conta tem no máximo um token: um novo pedido substitui o anterior, que
+  deixa de valer.
+- **Uso único.** A redefinição consome o token e grava a nova senha na mesma transação. O consumo
+  é uma remoção condicionada ao hash e ao vencimento: de dois usos ao mesmo tempo, só um encontra
+  o registro. Se a gravação da senha falhar, o token não é gasto.
+- **Uma só resposta para link que não vale.** Token de 43 caracteres desconhecido ou alterado,
+  vencido, já usado, substituído por outro pedido, ou de conta excluída ou desativada depois do
+  pedido: 400, com o mesmo corpo e a mensagem "Este link não vale mais. Peça um novo." (RF-29 /
+  CA-5), e nada muda. A resposta não diz qual foi o motivo. Token ausente ou com tamanho diferente
+  de 43 caracteres é recusado já no DTO (RS-39), com o mesmo corpo, e **não** entra no contador de
+  tentativas de uso do RS-38: só token de 43 caracteres que não vale conta.
+- **Nenhum `GET` confere nem consome o token** (RS-08). Não existe operação de "validar o link": a
+  página de nova senha abre sem chamar a API, e o token só é conferido quando a nova senha é
+  enviada.
+- A exclusão da conta apaga o registro pendente na mesma transação (RS-32).
+
+O registro fica no banco, e não na memória como o contador do RS-04, para que o consumo do token e
+a gravação da senha sejam uma transação só. Um token assinado (um JWT) dispensaria a tabela, mas
+não seria de uso único sem guardar estado, e quem obtivesse a chave de assinatura emitiria links
+para qualquer conta.
+
+**Protege:** RF-29 (CA-4, CA-5), RF-27, RNF-05.
+
+**Verificação:**
+
+  - Service — "RS-37: o token tem 32 bytes aleatórios e só o hash SHA-256 é gravado": o valor
+    entregue ao repositório é o SHA-256 do token que vai no link, e não o token; o token tem 43
+    caracteres do alfabeto Base64 para URL; dois pedidos geram tokens diferentes.
+  - Service — "RS-37: o registro vence 30 minutos depois do pedido" (relógio fixo); "RS-37: um
+    novo pedido substitui o registro anterior da conta".
+  - Repository — "RS-37: o consumo do token é atômico e respeita o vencimento": a remoção
+    condicionada devolve 1 na primeira vez e 0 na segunda; um segundo antes do vencimento devolve
+    1, e no instante do vencimento devolve 0.
+  - Controller — "RS-37: o link só serve uma vez": o segundo uso responde 400 e a senha continua a
+    do primeiro.
+  - Controller — "RS-37: link alterado, vencido, usado e substituído recebem a mesma resposta"
+    (RF-29 / CA-5): status 400 e corpos iguais, com o relógio fixo no caso do vencido.
+  - Controller — "RS-37: token de outro tamanho recebe a resposta do link que não vale e não conta
+    no limite": token ausente e tokens de 42 e de 44 caracteres respondem 400 com o mesmo corpo do
+    link que não vale, e o contador de tentativas de uso do RS-38 não sobe.
+  - Repository — "RS-37: a exclusão da conta apaga o pedido de redefinição pendente" (também
+    RS-32).
+  - Revisão — nenhuma rota `GET` recebe o token.
+  - Nos testes, o token é lido do link entregue ao remetente simulado: o banco só tem o hash.
+
+#### RS-38
+
+**Limite de pedidos e de tentativas de redefinição.** São três contadores de janela fixa: a
+janela começa no primeiro evento e, acima do limite, a resposta é 429 até a janela vencer.
+
+| Contador | Chave | Limite | Janela |
+|---|---|---|---|
+| Pedidos por e-mail | e-mail normalizado (RS-16), exista a conta ou não | 3 pedidos | 60 minutos |
+| Pedidos por IP | endereço IP da conexão | 10 pedidos | 60 minutos |
+| Tentativas de uso | endereço IP da conexão | 10 tentativas com token de 43 caracteres que não vale (RS-37) | 15 minutos |
+
+- O quarto pedido para o mesmo e-mail, ou o décimo primeiro do mesmo IP, responde 429 com a
+  mensagem de RF-29 / CA-7, e nada é agendado. A resposta é a mesma para e-mail com conta e sem
+  conta: os contadores não consultam o banco.
+- No limite de tentativas de uso, toda redefinição com corpo válido vinda daquele IP responde 429 com "Muitas
+  tentativas. Aguarde 15 minutos e tente de novo." (a frase do RS-04), inclusive com um link
+  válido, que não é gasto.
+- Só token de 43 caracteres que não vale entra no contador de tentativas de uso. Token ausente ou
+  de outro tamanho é recusado no DTO (RS-39), com o mesmo corpo do link que não vale, e não conta.
+- Os limites são conferidos antes de qualquer consulta ao banco.
+- **O IP é o da conexão.** `X-Forwarded-For` e cabeçalhos parecidos não são lidos: qualquer
+  cliente escreve neles o que quiser. Atrás de um proxy isso precisa mudar
+  ([condições de implantação](#condições-para-uma-implantação-pública)).
+- O limite por IP é frouxo de propósito: muita gente divide um IP na rede móvel
+  ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md)). Ele existe para um mesmo ponto
+  não disparar e-mails para muitas pessoas, não para identificar alguém.
+- O estado fica na memória do backend, com o relógio injetado, como no RS-04: entradas vencidas
+  são descartadas e cada contador tem teto de 10 000 entradas; atingido o teto, sai a mais antiga
+  que ainda não chegou ao limite. O IP fica só na memória, pelo tempo da janela: não vai para o
+  banco nem para o log (RS-33).
+- E-mail com mais de 254 caracteres não entra no contador por e-mail (RS-36); conta no de IP.
+
+**Protege:** RF-29 (CA-7), RNF-05.
+
+**Verificação:**
+
+  - Service — "RS-38: o quarto pedido para o mesmo e-mail em 60 minutos é recusado e o limite
+    acaba com a janela" (relógio fixo); "RS-38: o limite por e-mail vale igual para e-mail sem
+    conta"; "RS-38: variação de maiúsculas conta no mesmo e-mail"; "RS-38: o décimo primeiro
+    pedido do mesmo IP é recusado, mesmo com e-mails diferentes"; "RS-38: dez tentativas com link
+    que não vale bloqueiam o IP até a janela vencer"; "RS-38: descarta entradas vencidas e
+    respeita o teto".
+  - Controller — "RS-38: pedido acima do limite responde 429 e nenhum link é enviado" (RF-29 /
+    CA-7), com um caso para e-mail com conta e outro para e-mail sem conta, de corpos iguais.
+  - Controller — "RS-38: o cabeçalho X-Forwarded-For não muda o IP contado": onze pedidos com
+    valores diferentes no cabeçalho, e o décimo primeiro responde 429.
+  - Controller — "RS-38: IP no limite de tentativas recebe 429 mesmo com link válido": a senha não
+    muda e, vencida a janela (relógio fixo), o mesmo link é aceito.
+  - Página — "RS-38: as telas de esqueci minha senha e de nova senha mostram a mensagem do 429".
+
+#### RS-39
+
+**A nova senha da redefinição segue a política e só vale para conta ativa.**
+
+- A redefinição recebe só o token e a nova senha, no corpo (RS-33). Não recebe e-mail nem
+  identificador: quem diz qual é a conta é o token. "Confirmar nova senha" é conferência da tela
+  (P-17). O token tem exatamente 43 caracteres, o tamanho que o RS-37 gera (RS-16): outro tamanho
+  recebe a resposta do link que não vale e não conta no RS-38.
+- A nova senha cumpre o RS-02, com as mesmas mensagens, e é gravada como hash BCrypt (RS-01).
+  Senha fora da política responde 400 no campo `senha`, a senha não muda e o link **continua
+  valendo**: a pessoa corrige e envia de novo (RF-29 / CA-6).
+- A conta é conferida de novo na hora do uso: se foi desativada ou excluída depois do pedido, o
+  link não vale (RS-37).
+- A redefinição só troca o hash da senha e grava o instante do RS-40. Não reativa conta e não
+  muda perfil, e-mail, nome nem outro campo.
+- Concluída, zera o contador de tentativas de login daquele e-mail (RS-04).
+- Não abre sessão: a resposta é 200, sem cookie de sessão novo, e a pessoa entra com a senha nova
+  (RF-29 / CA-4; a P-10 já decidia que não há login automático). Assim, um link montado por outra
+  pessoa não deixa ninguém dentro de uma conta que não é a sua.
+
+**Protege:** RF-29 (CA-4, CA-6), RF-25 (CA-2), RNF-05.
+
+**Verificação:**
+
+  - Controller — "RS-39: a redefinição recusa senha fora da política e o link continua valendo"
+    (RF-29 / CA-6), com os casos do RS-02; em seguida, o mesmo link com senha válida responde 200.
+  - Service — "RS-39: a redefinição grava a nova senha como hash BCrypt" (também RS-01).
+  - Controller — "RS-39: depois da redefinição, a senha nova entra e a antiga responde 401"
+    (RF-29 / CA-4).
+  - Service — "RS-39: conta desativada depois do pedido não redefine a senha"; "RS-39: a
+    redefinição não muda perfil, situação, e-mail nem nome".
+  - Controller — "RS-39: a redefinição libera o login bloqueado por tentativas": cinco falhas, 429
+    no login, redefinição, e o login com a senha nova responde 200.
+  - Controller — "RS-39: a redefinição não abre sessão": a resposta não traz cookie de sessão com
+    token, e uma operação protegida em seguida responde 401.
+
+#### RS-40
+
+**Trocar ou redefinir a senha encerra as outras sessões da conta.** A razão e as alternativas
+estão no [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md). Vale para a
+redefinição por e-mail (RF-29; decisão do usuário na PL-1) e para a troca de senha de "Meus
+dados" (RF-05; decisão do usuário na PL-2).
+
+- **O corte.** Ao gravar a senha nova, a conta guarda o instante em que isso aconteceu, pelo
+  relógio injetado, truncado para o segundo.
+- **A conferência.** Na leitura do usuário que o RS-06 já faz a cada requisição, o token cujo
+  `iat` é anterior ao corte recebe 401, como toda sessão inválida, e o cookie é apagado (RS-07).
+  Vale o token com `iat` igual ou posterior ao corte. Não há consulta nova ao banco nem lista de
+  tokens revogados.
+- **Por que "igual ou posterior", com o corte truncado.** O `iat` é contado em segundos inteiros.
+  O token emitido logo depois da troca quase sempre nasce no mesmo segundo do corte: exigir `iat`
+  maior que o corte recusaria a própria sessão nova, e arredondar o corte para cima recusaria o
+  login feito em seguida. O preço é que um token emitido no mesmo segundo, antes da troca,
+  continua valendo; isso exigiria um login com a senha antiga naquele exato segundo, e está no
+  RR-5.
+- A comparação é entre instantes, não entre horas locais: o `iat` é contado em UTC, e o relógio da
+  aplicação está no fuso de Brasília.
+- **Redefinição por e-mail: caem todas.** A resposta apaga o cookie de sessão do navegador que a
+  fez (RS-07) e não abre sessão (RS-39): a pessoa entra com a senha nova.
+- **Troca em "Meus dados": caem as outras, e a sessão que fez a troca continua.** Depois de gravar
+  a senha e o corte, a resposta da troca devolve um cookie de sessão novo, com um token emitido
+  naquele instante, igual ao do login (RS-05, RS-07). É a única emissão de token fora do login, e
+  só acontece depois de a senha atual ser conferida (RS-32, RS-04). Não é a renovação automática
+  que o ADR-008 e a P-11 recusaram: a pessoa acabou de provar a senha, como em um login, e o token
+  novo vale 30 minutos a partir dali. Com a senha atual errada, nada é emitido e nada muda.
+- O cadastro não grava o corte: conta nova não tem sessão a encerrar.
+
+É o que fecha o caso de quem criou a conta com o e-mail de outra pessoa (RR-1): quando a dona do
+e-mail redefine a senha, a senha de quem criou deixa de valer e a sessão dele cai na hora.
+
+**Protege:** RF-29 (CA-4), RF-05 (CA-3), RF-06, RNF-05.
+
+**Verificação:**
+
+  - Controller — "RS-40: token emitido antes da redefinição responde 401 e apaga o cookie"
+    (relógio ajustável: login, redefinição um segundo depois, e o cookie antigo é recusado).
+  - Controller — "RS-40: login feito depois da redefinição continua valendo", inclusive no mesmo
+    segundo do corte. Os dois testes juntos pegam também um erro de fuso: com o instante gravado
+    três horas para um lado ou para o outro, um deles falha.
+  - Controller — "RS-40: a resposta da redefinição apaga o cookie de sessão".
+  - Controller — "RS-40: a troca de senha encerra as outras sessões e mantém a que fez a troca"
+    (relógio ajustável): com dois logins da mesma conta e a troca feita por um deles pelo menos um
+    segundo depois, a resposta traz um cookie de sessão novo, com os atributos do RS-07; o cookie
+    novo é aceito em seguida, no mesmo segundo do corte; e os dois tokens antigos recebem 401.
+  - Controller — "RS-40: troca de senha com a senha atual errada não emite cookie nem encerra
+    sessões".
+  - Service — "RS-40: a troca e a redefinição gravam o instante truncado para o segundo" (relógio
+    fixo com fração de segundo).
+  - Página — "RS-40: concluída a redefinição, a tela esquece a sessão e vai para o login"
+    (RF-29 / CA-4); "RS-40: depois de trocar a senha, a pessoa continua na sessão".
+
+#### RS-41
+
+**Link com base fixa e token só no fragmento; e-mail sem dados pessoais.**
+
+- **Base fixa.** O link é a origem configurada do frontend (`FRONTEND_ORIGEM`, a mesma do CORS,
+  RS-24), mais o caminho fixo da página de nova senha, mais `#token=` e o token. Nada do pedido
+  entra no link: nem `Host`, nem `X-Forwarded-Host`, nem `Origin`, nem `Referer`, nem parâmetro.
+- **Token no fragmento.** O que vem depois do `#` não é enviado pelo navegador a servidor nenhum
+  e não entra no cabeçalho `Referer`: o token não aparece em log de servidor web nem vaza para
+  outro site.
+- **Na página.** O frontend lê o token do fragmento, tira-o da barra de endereço na mesma hora
+  (trocando a entrada do histórico, sem criar outra) e o mantém só na memória da página: nada em
+  `localStorage` nem `sessionStorage` (RS-07), nada em `console` (RS-33). O endereço que o
+  histórico do navegador ainda guardar deixa de valer no primeiro uso ou em 30 minutos (RS-37).
+- **Para a API.** O token vai só no corpo do `POST` da redefinição (RS-33).
+- **O e-mail.** Texto puro, com assunto e corpo fixos, para um único destinatário, sem cópia. O
+  destinatário é o e-mail gravado na conta (validado no cadastro, RS-16), nunca o texto digitado
+  no pedido. A mensagem não leva nome, data de nascimento, perfil nem nada mais sobre a conta.
+  Leva o link, a validade, o aviso de que só o link mais recente funciona, a instrução para
+  ignorar a mensagem se a pessoa não pediu, e o aviso contra golpe.
+
+Texto proposto para o e-mail (o texto final é aprovado pelo usuário no PR da fatia 6). Assunto:
+"Tsugira: crie uma nova senha". Corpo: "Recebemos um pedido para criar uma nova senha no Tsugira.
+Abra o link abaixo para criar a sua. Ele vale por 30 minutos e funciona uma única vez. [link] Se
+você pediu mais de uma vez, só o link mais recente funciona. Se você não fez esse pedido, ignore
+esta mensagem: sua senha continua a mesma. O Tsugira nunca pede sua senha por e-mail."
+
+**Protege:** RF-29, RNF-04, RNF-05.
+
+**Verificação:**
+
+  - Service — "RS-41: o link começa com a origem configurada e leva o token no fragmento": o link
+    é a origem, o caminho fixo e `#token=` com 43 caracteres, e não tem `?`.
+  - Controller — "RS-41: os cabeçalhos Host e X-Forwarded-Host não mudam o link": com
+    `site-falso.example` nos dois, o link entregue ao remetente simulado começa com a origem
+    configurada.
+  - Service — "RS-41: o e-mail leva só o texto fixo e o link": a mensagem montada é texto puro,
+    tem um único destinatário, que é o e-mail gravado na conta, e não contém o nome nem a data de
+    nascimento da pessoa.
+  - Página — "RS-41: a página de nova senha tira o token da barra de endereço e o envia só no
+    corpo": depois de abrir com `#token=`, o endereço não tem mais o fragmento; ao enviar, o
+    `apiClient` recebe o token no corpo, e o caminho chamado não o contém.
+  - Revisão — nenhuma rota recebe o token em URL; nenhuma leitura de `Host` ou de cabeçalho
+    encaminhado para montar endereço.
+
+#### RS-42
+
+**Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log.** A razão e as
+alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md).
+
+- **Uma interface, duas implementações.** O service de redefinição só conhece a interface de
+  envio. O perfil do Spring escolhe a implementação: no `dev`, a do console; em qualquer outro, a
+  de SMTP.
+- **Console, só no perfil `dev`.** Escreve o link no console do backend e não envia nada. Escreve
+  só o link e, no máximo, o id da conta: nunca o e-mail nem o nome. É a única exceção ao RS-33. Ao
+  iniciar nesse perfil, o backend avisa no console que os links de redefinição serão escritos ali
+  e que o perfil não serve para ambiente público.
+- **SMTP, nos demais perfis.** Servidor, porta, usuário, senha e remetente vêm do ambiente
+  (RS-27). A conexão exige TLS (STARTTLS obrigatório ou TLS desde o início) e autenticação, e o
+  certificado do servidor é validado: nunca se configura confiança em qualquer certificado. Sem
+  TLS, a mensagem não é enviada.
+- **Sem SMTP configurado, fora do `dev`,** nada é enviado e nada é escrito. O backend inicia,
+  avisa uma vez, sem mostrar valores, que a redefinição de senha não envia e-mails, e o pedido
+  responde como sempre (RS-36). A falta de SMTP nunca faz o link cair no console.
+- **Log.** Fora da exceção do console, nunca vão para o log: o token, o hash dele, o link, o
+  e-mail do destinatário, o corpo da mensagem e a credencial do SMTP. Falha no envio registra só o
+  id da conta e o tipo do erro, nunca a mensagem do erro: o servidor SMTP costuma repetir nela o
+  endereço do destinatário. A depuração do protocolo de e-mail (`mail.debug`) nunca é ligada: ela
+  escreve a conversa com o servidor, com o destinatário e o corpo da mensagem.
+- **Resposta.** Nenhuma resposta HTTP traz o link nem o token, em nenhum perfil.
+- **Testes e CI** não enviam e-mail de verdade: usam um remetente simulado.
+- **Biblioteca.** `spring-boot-starter-mail`, do próprio Spring Boot. Nenhum SDK de serviço de
+  e-mail.
+
+**Protege:** RF-29, RNF-04, RNF-05, RNF-07.
+
+**Verificação:**
+
+  - Inicialização — "RS-42: no perfil padrão, o envio é por SMTP e o remetente do console não
+    existe"; "RS-42: no perfil dev, o envio é pelo console".
+  - Service — "RS-42: o remetente do console escreve o link e não escreve o e-mail" (saída
+    capturada).
+  - Controller, com a saída do log capturada — "RS-42: pedir e concluir a redefinição não escrevem
+    token, link nem e-mail no log" (perfil padrão).
+  - Service — "RS-42: falha no envio registra só o id da conta": com o envio simulado lançando um
+    erro cuja mensagem traz o e-mail do destinatário, a saída do log não contém o e-mail nem o
+    link.
+  - Inicialização — "RS-42: a configuração de SMTP exige TLS e autenticação"; "RS-42: sem
+    configuração de SMTP, o backend inicia e não envia".
+  - CI — job `seguranca`, passo de varredura de segredos (RS-27).
+  - Revisão — nenhuma propriedade de depuração de e-mail; `.env.example` só com os nomes; nenhuma
+    resposta com o link.
+
+### Navegação depois do login
+
+#### RS-43
+
+**A volta à tela de origem depois do login só aceita caminho interno.** Depois de entrar, a pessoa
+volta à tela em que estava: a que tentou abrir sem sessão (RF-04 / CA-8) ou a que usava quando a
+sessão venceu, depois de "Sua sessão expirou. Entre de novo." (RF-06 / CA-7). Se o destino
+viesse do endereço do login, que qualquer pessoa escreve, um link do próprio Tsugira levaria a
+pessoa, logo depois de digitar a senha, a um site falso.
+
+- O destino chega à página de login **só pelo estado da navegação** do roteador, posto pelo
+  próprio frontend ([UC-03](04-uml/sequencia/UC-03-entrar.md)), **nunca por parâmetro do
+  endereço**: a página de login não lê a consulta nem o fragmento do endereço para escolher o
+  destino, e um link externo não consegue escolhê-lo.
+- Mesmo vindo do estado da navegação, o destino só é usado se for **caminho interno**: começa
+  com uma única `/`; não tem `\`; não tem caractere de controle (tabulação, quebra de linha); e,
+  resolvido contra a origem da página, continua na mesma origem.
+- Qualquer outra coisa é descartada, sem mensagem de erro, e o destino passa a ser a página
+  inicial (`/`): endereço absoluto (`https://exemplo.org`), endereço sem esquema
+  (`//exemplo.org`), barra invertida (`/\exemplo.org`), esquema (`javascript:`, `data:`) e texto
+  vazio.
+- A regra é aplicada em um só lugar, antes de navegar.
+- A navegação é feita pelo roteador do frontend, com o caminho já conferido. O valor nunca é
+  atribuído a `window.location` nem usado como `href`.
+- O destino fica no frontend: não é enviado à API, e a API nunca responde com redirecionamento
+  para endereço vindo do pedido.
+- Chegando ao destino, valem as regras de sempre: se o perfil que entrou não pode ver aquela tela,
+  aparece a mensagem de RF-06 / CA-6.
+
+**Protege:** RF-04 (CA-8), RF-06 (CA-7), RF-16 (CA-1), RNF-05.
+
+**Verificação:**
+
+  - Página — "RS-43: depois do login, destino que não é caminho interno leva à página inicial"
+    (RF-04 / CA-8), parametrizado, com o valor no estado da navegação: `https://exemplo.org`,
+    `//exemplo.org`, `/\exemplo.org`, `\\exemplo.org`, `javascript:alert(1)`, `data:text/html,x`,
+    uma `/` seguida de tabulação e de `/exemplo.org`, e texto vazio.
+  - Página — "RS-43: depois do login, caminho interno é respeitado, com consulta e fragmento".
+  - Página — "RS-43: destino no endereço do login é ignorado": aberta como
+    `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, a página leva à página inicial
+    depois do login.
+  - Página — "RS-43: sessão expirada volta à tela de origem depois do login" (RF-06 / CA-7).
+  - Revisão — nenhum `window.location` nem `href` recebendo valor vindo de URL; a página de login
+    não usa a consulta do endereço para o destino; nenhum redirecionamento no backend com destino
+    vindo do pedido.
+
+### Denúncias (desejável)
+
+As quatro operações do [RF-31](02-requisitos.md#rf-31) (UC-39, com a consulta "já denunciou",
+UC-40 e UC-41) usam os requisitos
+gerais: perfil (RS-10), campos do servidor (RS-12), oportunidade indisponível (RS-14), validação
+(RS-16, RS-17), texto como texto (RS-20), quem denunciou fora das respostas (RS-22), 409 na
+unicidade (RS-23), paginação (RS-26), comentário (RS-30, RS-33) e anonimização na exclusão
+(RS-32). O RS-44 e o RS-45 cobrem o que só a denúncia tem: ela pode tirar do ar um serviço do
+público, e a organização denunciada tem interesse em que ela suma da fila.
+
+#### RS-44
+
+**Denúncia sem efeito até a decisão do `ADMIN`, uma por pessoa e decidida uma única vez.** Só se
+aplica se o RF-31 for construído. É o par do RS-15 para a moderação das oportunidades.
+
+- **Denunciar não muda nada.** Gravar uma denúncia não altera a oportunidade nem a organização:
+  com qualquer número de denúncias pendentes, a oportunidade continua na busca e no detalhe. Não há
+  retirada automática por contagem. A oportunidade só sai do ar pela decisão `RETIRADA` do `ADMIN`
+  (RF-31 / CA-10) ou pelas remoções de RF-14 e RF-18.
+- **Uma denúncia por pessoa em cada oportunidade, para sempre.** Garantido pela restrição
+  `uk_denuncia_usuario_oportunidade` ([er.md](04-uml/er.md)), não só pela consulta do service: a
+  segunda denúncia responde 409 com "Você já denunciou esta oportunidade." e nada é criado, também
+  quando a primeira já foi decidida e quando as duas chegam juntas (o banco recusa uma, e o RS-23 a
+  converte em 409). A denúncia anonimizada pela exclusão da conta (RS-32) não pertence a ninguém e
+  não impede a conta nova de denunciar (RF-31 / CA-13).
+- **Decisão única.** A denúncia só sai de `PENDENTE` para `ARQUIVADA` ou `RETIRADA`. `PENDENTE` ou
+  outro valor no corpo responde 400 (RS-16). Denúncia já decidida responde 409 com "Esta denúncia
+  já foi analisada." e nada muda: situação, quem decidiu, data e oportunidade continuam como
+  estavam (RF-31 / CA-11). Quem decidiu é o `ADMIN` da sessão, e a data vem do relógio injetado
+  (RS-12).
+- **Decisão gravada só se ainda pendente (PL-10).** A decisão é gravada por uma atualização
+  condicional atômica, `DenunciaRepository.decidirSePendente(id, situacao, decisor, decididoEm)`
+  (`@Modifying`, com parâmetros nomeados, RS-18:
+  `UPDATE ... WHERE id = :id AND situacao = PENDENTE`), que devolve as linhas afetadas. Zero linhas responde 409 com "Esta denúncia já foi
+  analisada." e nada muda. Não vale ler, conferir `PENDENTE` e salvar a entidade lida: a segunda
+  decisão simultânea gravaria por cima. A atualização vem antes de qualquer outro efeito: só com
+  uma linha afetada a decisão `RETIRADA` remove a oportunidade, na mesma transação. Assim, de duas
+  decisões simultâneas na mesma denúncia, uma é gravada e a outra recebe 409.
+- **O registro fica.** Nenhuma operação devolve a denúncia a `PENDENTE`, apaga a decisão ou apaga a
+  denúncia: a exclusão da conta de quem denunciou só tira o vínculo e o comentário (RS-32), e as
+  operações da organização denunciada não tocam a denúncia (RS-45).
+- Sem limite de quantidade de denúncias por conta (PL-9): denunciar não tem efeito sem o `ADMIN`,
+  e cada conta denuncia cada oportunidade uma vez. O volume é o risco aceito RR-18.
+
+**Protege:** RF-31 (CA-2, CA-9 a CA-11, CA-13), RNF-05.
+
+**Verificação:**
+
+  - Service — "RS-44: denunciar não altera a oportunidade": depois de gravar a denúncia, a
+    oportunidade não é salva nem removida.
+  - Controller — "RS-44: com denúncias pendentes, a oportunidade continua na busca e no detalhe":
+    com três denúncias de pessoas diferentes, a busca traz a oportunidade e o detalhe responde 200.
+  - Repository — "RS-44: o banco recusa a segunda denúncia da mesma pessoa na mesma oportunidade",
+    e aceita a mesma pessoa em outra oportunidade e outra pessoa na mesma.
+  - Controller — "RS-44: a segunda denúncia responde 409 e nada é criado" (também RF-31 / CA-2),
+    com a primeira pendente e, em outro caso, já arquivada.
+  - Service — "RS-44: denúncia decidida não é decidida de novo": com `decidirSePendente`
+    devolvendo 0, as decisões `ARQUIVADA` e `RETIRADA` respondem conflito, e a remoção da
+    oportunidade não é chamada (também RF-31 / CA-11).
+  - Repository — "RS-44: a atualização condicional só grava denúncia pendente": na primeira
+    chamada devolve 1; na segunda, com outra situação, devolve 0, e situação, decisor e data
+    continuam os da primeira.
+  - Service e Repository, contra `tsugira_test` — "RS-44: duas decisões simultâneas na mesma
+    denúncia: uma é gravada e a outra recebe 409": duas threads liberadas juntas por um
+    `CountDownLatch` decidem a mesma denúncia pendente (`ARQUIVADA` e `RETIRADA`), com os dados
+    confirmados antes, sem a transação do teste em volta. Uma termina sem erro (o 200) e a outra
+    lança o conflito que o tratador converte em 409 "Esta denúncia já foi analisada."; no banco, a
+    situação, o decisor e a data são os da vencedora, e a oportunidade está removida se, e só se,
+    a vencedora foi `RETIRADA`.
+  - Controller — "RS-44: denúncia já analisada responde 409 com a mensagem": com o service
+    lançando o conflito, a resposta é 409 em `application/problem+json` com "Esta denúncia já foi
+    analisada.".
+  - Controller — "RS-44: decidir com situação PENDENTE responde 400 e nada muda".
+  - Service — "RS-44: a decisão grava o ADMIN da sessão e a data do relógio" (relógio fixo).
+
+#### RS-45
+
+**Denúncia pendente só sai da fila pela decisão do `ADMIN`** (decisão do usuário na PL-11). Só
+se aplica se o RF-31 for construído. A organização denunciada é a parte interessada: se remover a
+oportunidade ou excluir a conta bastasse para fechar as denúncias, o golpe sumiria sem ninguém
+examiná-lo, e a organização, ainda aprovada, publicaria outro.
+
+- Remover a oportunidade pela organização dona (RF-14) e excluir a conta da organização (RF-27)
+  **não mudam nenhuma denúncia**: as pendentes continuam `PENDENTE`, sem decisor e sem data de
+  decisão, e as decididas continuam como estavam. Nenhuma operação da organização grava em
+  denúncia.
+- A lista do `ADMIN` (RF-31 / CA-7) continua mostrando essas denúncias entre as pendentes, na
+  ordem de sempre (a mais antiga primeiro), com o título da oportunidade, o nome da organização e
+  a observação de que a organização removeu a oportunidade. A consulta da lista não filtra
+  oportunidade removida nem exige que a organização ainda tenha usuário.
+- Só o `ADMIN` decide essas denúncias, com as regras do RS-44 (decisão única, gravada só se ainda
+  pendente, com o `ADMIN` da sessão e a data do relógio). Com a oportunidade já removida, a única
+  decisão é **arquivar** (RF-31 / CA-14): responde 200 e a oportunidade continua fora do ar.
+  Retirar do ar responde 409 com "Esta oportunidade já saiu do ar. Arquive a denúncia." e nada
+  muda: a denúncia continua `PENDENTE`, sem decisor nem data de decisão. Nenhum dos dois casos
+  responde 404. Com as denúncias à vista, o `ADMIN` pode também rejeitar a organização (RF-08), o que tira do ar
+  todas as oportunidades dela (RS-14).
+- A remoção pelo `ADMIN` (RF-18) continua fechando as pendentes como `RETIRADA`, com ele como
+  decisor (RF-31 / CA-10): é uma decisão do `ADMIN`.
+
+**Protege:** RF-31 (CA-7, CA-10, CA-14), RF-14, RF-27, RNF-05.
+
+**Verificação:**
+
+  - Service — "RS-45: a organização remover a oportunidade não muda as denúncias": com a
+    organização dona na sessão, `OportunidadeService.remover` não chama nenhum método de escrita
+    do `DenunciaRepository`.
+  - Service — "RS-45: excluir a conta da organização não muda as denúncias": para `ORGANIZACAO`,
+    `UsuarioService.excluirConta` não chama nenhum método de escrita do `DenunciaRepository` (para
+    `CIDADAO`, vale a anonimização do RS-32).
+  - Repository — "RS-45: a lista do ADMIN traz a denúncia pendente de oportunidade removida": com
+    uma denúncia pendente de oportunidade com `removida` verdadeiro e outra de organização sem
+    usuário, a consulta paginada da lista traz as duas entre as pendentes, na ordem da data, com
+    o título e o nome da organização.
+  - Controller — "RS-45: depois de a organização remover a oportunidade ou excluir a conta, a
+    denúncia continua pendente e o ADMIN só a arquiva" (também RF-31 / CA-14), parametrizado
+    pelos dois casos: a lista do `ADMIN` traz a denúncia como pendente, com a observação; retirar
+    do ar responde 409 em `application/problem+json` com "Esta oportunidade já saiu do ar. Arquive
+    a denúncia.", e a denúncia continua `PENDENTE`, sem decisor nem data; depois, arquivar
+    responde 200 e grava o `ADMIN` e a data, com a oportunidade ainda removida. Nenhuma resposta
+    é 404.
+
 ## 4. Rastreabilidade
 
 Em [`06-rastreabilidade.md`](06-rastreabilidade.md), escrito nas Fases 3 e 4, cada `RS-xx` tem
@@ -1184,18 +2027,18 @@ Cobertura dos temas mínimos da especificação (seção 11 de `PROMPT_CLAUDE_CO
 
 | Tema | Requisitos |
 |---|---|
-| Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06 |
-| Sessão | RS-07, RS-08; ADR-009 |
+| Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06; na redefinição de senha: RS-36, RS-37, RS-39 |
+| Sessão | RS-07, RS-08, RS-40, RS-43; ADR-009, ADR-030 |
 | Autorização | RS-09, RS-10, RS-11, RS-12 |
-| Verificação | RS-13, RS-14, RS-15, RS-35 |
+| Verificação | RS-13, RS-14, RS-15, RS-35; na denúncia: RS-44, RS-45 |
 | Validação | RS-16, RS-17 |
 | Injeção | RS-18 |
 | Banco | RS-19 |
 | XSS | RS-20, RS-21 |
-| Exposição de dados | RS-22, RS-23 |
+| Exposição de dados | RS-22, RS-23, RS-41 |
 | CORS e cabeçalhos | RS-24, RS-25 |
-| Abuso | RS-04, RS-26 |
-| Segredos | RS-27, RS-29 |
+| Abuso | RS-04, RS-26, RS-38 |
+| Segredos | RS-27, RS-29, RS-42; ADR-029 |
 | Dependências | RS-28 |
 | LGPD | RS-30, RS-31, RS-32, RS-33 |
 | Regra do edital | RS-34 |
@@ -1210,9 +2053,9 @@ Onde cada requisito é comprovado:
 | RS-04 | Service, Controller, Página |
 | RS-05 | Service, Controller |
 | RS-06 | Controller |
-| RS-07 | Controller, Cliente HTTP, Lint |
+| RS-07 | Controller, Cliente HTTP, Página/Componente, Lint |
 | RS-08 | Controller, Cliente HTTP, Revisão |
-| RS-09 | Controller, Revisão |
+| RS-09 | Controller, Repository, Revisão |
 | RS-10 | Controller |
 | RS-11 | Service, Controller, Repository, Revisão |
 | RS-12 | Controller |
@@ -1239,6 +2082,16 @@ Onde cada requisito é comprovado:
 | RS-33 | Controller, Lint, Revisão |
 | RS-34 | Service, Controller |
 | RS-35 | Service, Controller, Componente |
+| RS-36 | Controller, Service, Inicialização |
+| RS-37 | Service, Repository, Controller, Revisão |
+| RS-38 | Service, Controller, Página |
+| RS-39 | Controller, Service |
+| RS-40 | Controller, Service, Página |
+| RS-41 | Service, Controller, Página, Revisão |
+| RS-42 | Inicialização, Service, Controller, CI, Revisão |
+| RS-43 | Página, Revisão |
+| RS-44 | Service, Controller, Repository |
+| RS-45 | Service, Repository, Controller |
 
 ## 5. Avaliações pedidas pela Fase 1
 
@@ -1295,6 +2148,40 @@ o requisito não diz viram regra aqui:
 O mesmo vale para a troca de senha (RF-05). O 400 com "Senha atual incorreta." pode ficar: quem o
 recebe já está dentro da conta, e a mensagem não revela nada de novo.
 
+### 5.3 Avaliação de P-18: o ADMIN usa "Esqueci minha senha"
+
+Avaliação pedida pelo planejamento das lacunas (2026-12-02).
+
+**O que foi adotado.** A P-18 de `02-requisitos.md`: a conta `ADMIN` recebe o link de redefinição
+como qualquer conta ativa (RS-36). Confirmada pelo usuário em 2026-12-02 (PL-3).
+
+**A ameaça.** A conta `ADMIN` (ativo A4) aprova organizações e desativa usuários. Com a
+redefinição, quem lê a caixa de `ADMIN_EMAIL` cria uma senha nova e fica com a conta: a caixa de
+e-mail passa a valer tanto quanto a senha.
+
+**O que já protege.** O link vale 30 minutos e uma única vez (RS-37); o pedido não muda a senha
+(RS-36); a redefinição derruba as sessões abertas, e o `ADMIN` verdadeiro percebe na requisição
+seguinte que saiu (RS-40); no perfil `dev`, o link só aparece no console, que já é de quem opera
+o servidor (RS-42).
+
+**O que não protege.** Nada avisa o `ADMIN` além do próprio e-mail. E há um caso concreto: se
+`ADMIN_EMAIL` for um endereço fictício em um domínio que existe, com SMTP configurado o link vai
+para quem administra esse domínio. `exemplo.com` é um domínio comum, que alguém pode registrar; os
+reservados para exemplo são `example.com`, `example.org` e os terminados em `.invalid`. O mesmo
+vale para as contas de demonstração.
+
+**Avaliação.** Probabilidade baixa na entrega, que roda em `localhost` com o link no console;
+impacto alto em um ambiente público. A alternativa mais fechada é deixar o `ADMIN` fora da
+redefinição. O custo dela: esquecida a senha, não há caminho dentro do sistema, porque o RS-29 não
+altera uma conta que já existe, e a senha teria de ser reposta direto no banco, o que é pior do
+que um fluxo testado.
+
+**Decisão do usuário (PL-3, 2026-12-02).** A P-18 fica, com duas condições, que viraram requisito
+de implantação no [RS-29](#rs-29) e entram nas
+[condições de implantação](#condições-para-uma-implantação-pública): com SMTP configurado,
+`ADMIN_EMAIL` é uma caixa real, controlada pela equipe e com segundo fator no provedor; e os dados
+de demonstração ficam desligados. O risco que sobra é o RR-16.
+
 ## 6. Riscos residuais aceitos
 
 Riscos conhecidos que esta entrega não elimina. Cada um está aqui para ser uma escolha, não um
@@ -1302,21 +2189,24 @@ esquecimento.
 
 | # | Risco que fica | Por que é aceito | Quando rever |
 |---|---|---|---|
-| RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa | Envio de e-mail está fora da primeira entrega; a conta não dá acesso a nada da dona do e-mail | Quando houver envio de e-mail |
-| RR-2 | O cadastro responde 409 para e-mail já usado (RF-01 / CA-2) e assim revela quem tem conta | Sem e-mail não há outro jeito de avisar a pessoa; o login não revela (RS-03) | Junto com RR-1 |
-| RR-3 | Não há limite de taxa geral nem CAPTCHA: cadastros, publicações e inscrições podem ser feitos em massa | O limite existe onde o dano é maior (RS-04); organizações passam por análise; o `ADMIN` desativa contas; CAPTCHA traria serviço externo e barreira de acessibilidade | Antes de uma implantação pública |
-| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4) | Se houver denúncia por usuários ou moderação prévia |
-| RR-5 | O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta | Dura 30 minutos e fica em cookie `HttpOnly`; trocar senha e excluir conta pedem a senha atual; desativar e excluir valem na hora (RS-06) | Se a duração do token aumentar |
+| RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa. Quem digita o próprio e-mail errado no cadastro não recupera a senha, e o dono do endereço digitado pode assumir a conta pela redefinição | Revisto em 2026-12-02: o envio de e-mail entrou só para a redefinição de senha (RF-29), e confirmar o e-mail no cadastro continua fora da entrega. A conta não dá acesso a nada da dona do e-mail, e a redefinição passa a devolver a conta a ela: a senha de quem a criou deixa de valer e a sessão dele cai (RS-40). Contra o e-mail digitado errado, a partir da fatia 6 a tela de sucesso do cadastro mostra o e-mail e pede para conferir (acréscimo do usuário à PL-8; o critério fica em RF-01) | Se a confirmação do e-mail no cadastro entrar (o envio já existe: ADR-029) |
+| RR-2 | O cadastro responde 409 para e-mail já usado (RF-01 / CA-2) e assim revela quem tem conta | Revisto em 2026-12-02: trocar o 409 por uma resposta única exigiria confirmar o e-mail no cadastro, que continua fora (RR-1). O login não revela (RS-03) e o pedido de redefinição também não (RS-36): a resposta única deles não esconde, sozinha, quem tem conta, mas não abre outro caminho | Junto com RR-1 |
+| RR-3 | Não há limite de taxa geral nem CAPTCHA: cadastros, publicações e inscrições podem ser feitos em massa | O limite existe onde o dano é maior (RS-04, e RS-38 nos pedidos de redefinição de senha); organizações passam por análise; o `ADMIN` desativa contas; CAPTCHA traria serviço externo e barreira de acessibilidade | Antes de uma implantação pública |
+| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4). Se o RF-31 (desejável) for construído, a denúncia (F12, RS-44) avisa o `ADMIN` mais cedo, e a organização não a tira da fila removendo a oportunidade nem excluindo a conta (RS-45), mas não muda o risco: a oportunidade fica no ar até a decisão | Se houver moderação prévia |
+| RR-5 | **Revisto em 2026-12-02.** Dizia: "O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta". Trocar e redefinir a senha passaram a encerrar as outras sessões (RS-40, ADR-030). O que fica: (a) o token não é revogado um a um: "Sair" apaga o cookie do navegador, mas um token que já tenha sido copiado vale até vencer; (b) um token emitido no mesmo segundo da troca ou da redefinição, antes dela, não é derrubado, porque o `iat` é contado em segundos inteiros | (a) Dura 30 minutos e fica em cookie `HttpOnly`, que um script não copia; quem desconfia troca a senha, e as outras sessões caem; desativar e excluir valem na hora (RS-06). (b) Exigiria um login com a senha antiga naquele exato segundo; arredondar o corte para cima recusaria o login seguinte e a sessão nova da troca | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
-| RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
+| RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas. Os três contadores da redefinição de senha (RS-38) também ficam em memória, com o mesmo teto | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
 | RR-8 | A política de senha não consulta lista de senhas comuns: `senha123` passa | Pediria lista mantida ou serviço externo (ADR-013); o limite de tentativas cobre a adivinhação | Se houver fonte simples e confiável |
-| RR-9 | Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha | Recuperação por e-mail está fora da entrega; outro caminho (pergunta secreta, redefinição pelo `ADMIN`) abriria uma via de tomada de conta. O pedido de exclusão de conta desativada é atendido fora do sistema | Junto com RR-1 |
+| RR-9 | **Reaberto em 2026-12-02.** Dizia: "Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha". A primeira parte deixou de valer: a recuperação por e-mail entra na fatia 6 (RF-29, F11, RS-36 a RS-42). O que fica: (a) uma conta desativada continua sem conseguir se excluir sozinha, e também não redefine a senha (RS-36, RS-39); (b) quem perdeu o acesso à caixa de e-mail do cadastro, ou digitou o e-mail errado ao se cadastrar (RR-1), não recupera a conta | (a) A redefinição não pode desfazer a desativação; o pedido de exclusão de conta desativada continua atendido fora do sistema. (b) O e-mail não muda depois do cadastro (RF-05), e outro caminho (pergunta secreta, redefinição pelo `ADMIN`, troca de e-mail sem confirmação) abriria uma via de tomada de conta. Os riscos que a recuperação traz estão em RR-16 e RR-17 | Junto com RR-1 |
 | RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada | Se houver mais de um `ADMIN` |
 | RR-11 | O usuário `tsugira_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
 | RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24) | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)) | Se uma organização passar a ter mais de um usuário |
 | RR-15 | O token CSRF não é ligado à sessão nem trocado ao entrar e ao sair: num computador compartilhado, o mesmo token passa de uma pessoa para a seguinte (RS-08) | O token não é segredo de sessão: o que barra o pedido forjado é o cabeçalho próprio, que outro site só envia com permissão do CORS de origem única (RS-24), somado ao cookie de sessão `SameSite=Strict` (RS-07); quem consegue gravar cookie no navegador grava o `XSRF-TOKEN` a qualquer momento ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)) | Se o CORS for ampliado ou o frontend dividir domínio com outros subdomínios |
+| RR-16 | Com a redefinição de senha, a caixa de e-mail vira uma segunda chave da conta, inclusive da conta `ADMIN` (seção 5.3): quem a controla (senha do e-mail vazada, e-mail aberto em aparelho compartilhado, o próprio provedor) cria uma senha nova. A mensagem não é cifrada de ponta a ponta, o link pode ficar no histórico do navegador até ser usado ou vencer, não há aviso de "sua senha foi alterada", e nada impede um e-mail falso que imite o do Tsugira | É o que toda recuperação por e-mail supõe. O link vale 30 minutos e uma única vez (RS-37), não diz nada sobre a conta e avisa que a senha nunca é pedida por e-mail (RS-41), e a redefinição derruba as sessões abertas (RS-40). Um aviso de senha alterada iria para a mesma caixa | Se houver segundo fator, ou confirmação do e-mail no cadastro |
+| RR-17 | Os limites da redefinição (RS-38) não impedem tudo: até 3 e-mails por hora podem ser disparados para a caixa de quem tem conta; o limite por IP é contornado por quem troca de IP, e pessoas atrás do mesmo IP dividem a cota; em `localhost` e atrás de um proxy, todos os pedidos chegam do mesmo IP; com a fila do trabalho assíncrono cheia, pedidos legítimos também são descartados até ela esvaziar, com a mesma resposta 202 (RS-36) | O dano é incômodo, não acesso: o pedido não muda a senha nem revela se a conta existe (RS-36), e o link mais recente continua valendo (RS-37). CAPTCHA foi recusado no RR-3 | Antes de uma implantação pública, junto com RR-3 |
+| RR-18 | Denúncias (RF-31, desejável; decidido pelo usuário em PL-9): não há limite de quantidade de denúncias por conta: contas criadas para isso podem encher a fila do `ADMIN` com denúncias falsas, uma por oportunidade. A corrida entre duas decisões, que era a parte (b), deixou de ser risco: o RS-44 grava a decisão só se a denúncia ainda estiver `PENDENTE` (PL-10) | Denunciar não tem efeito sem o `ADMIN` (RS-44); cada conta denuncia cada oportunidade uma vez; o `ADMIN` desativa contas; a fila atende primeiro a denúncia mais antiga, e uma enxurrada nova não passa à frente das que já estavam; um limite pediria mais um contador, como os do RS-38, para uma função desejável; o volume de cadastros já é o RR-3 | Antes de uma implantação pública, junto com RR-3 |
 
 ### Condições para uma implantação pública
 
@@ -1331,7 +2221,18 @@ exige, no mínimo:
   demonstração desligados (RS-27, RS-29);
 - MySQL acessível só pela aplicação;
 - política de conteúdo (CSP) e proibição de exibição em quadro no servidor que entrega o frontend
-  (RR-6), e um limite de taxa na borda (RR-3).
+  (RR-6), e um limite de taxa na borda (RR-3);
+- nunca o perfil `dev`: nele os links de redefinição de senha são escritos no console (RS-42) e a
+  interface do Swagger fica pública (RS-09);
+- envio de e-mail (RS-42): credencial de SMTP própria do ambiente; `FRONTEND_ORIGEM` com `https`,
+  porque é a base do link (RS-41); SPF e DKIM no domínio do remetente, para a mensagem chegar e
+  ser mais difícil de imitar (RR-16);
+- `ADMIN_EMAIL` como caixa real, controlada pela equipe e com segundo fator no provedor (RS-29,
+  seção 5.3). Conta com e-mail fictício em domínio que existe entregaria o link de redefinição a
+  quem administra esse domínio;
+- atrás de um proxy, a aplicação enxerga só o IP do proxy, e os limites por IP do RS-38 passam a
+  valer para todo mundo junto: o IP do cliente tem de vir do proxy de confiança, e só dele
+  (RR-17).
 
 ## 7. O que estes requisitos pedem às próximas fases
 
@@ -1368,6 +2269,7 @@ exige, no mínimo:
 | `FRONTEND_ORIGEM` | única origem aceita pelo CORS | RS-24 |
 | `ADMIN_EMAIL`, `ADMIN_SENHA` | conta `ADMIN` criada na inicialização | RS-29 |
 | `DEMO_ATIVA`, `DEMO_SENHA` | liga os dados de demonstração (padrão: desligado) e a senha das contas deles | RS-29 |
+| `CONTATO_EMAIL` (PR 4) | e-mail de contato da equipe na página "Ajuda"; não é segredo e chega ao frontend no build, pelo prefixo `CONTATO_` | RS-27 |
 
 - A coluna do e-mail é comparada de forma exata, sem ignorar acento (RS-16): resolvido com
   `utf8mb4_bin` e `chk_usuario_email_minusculo` em `er.md`.
@@ -1389,11 +2291,51 @@ exige, no mínimo:
 - Os dados de demonstração não podem ser SQL puro com hash fixo: o hash é calculado ao carregar,
   com a senha do ambiente (RS-29).
 
+**Planejamento e diagramas das lacunas (2026-12-02): o que falta.** Os diagramas de F11 e F12, o
+modelo, a cadeia de segurança, a lista pública do RS-09 (12 pares, com as sugestões de cidade), a
+dependência `spring-boot-starter-mail`, as variáveis de SMTP e as migrações já estão nos
+diagramas, em `05-arquitetura.md` e em `06-rastreabilidade.md`, e o `01-visao.md` já traz a
+recuperação de senha no escopo. Fica para a construção:
+
+- Conferir no Context7 antes de usar: a execução assíncrona do Spring e a fila do executor
+  (RS-36), as propriedades de TLS do envio de e-mail (RS-42) e a navegação do React Router que
+  troca a entrada do histórico (RS-41).
+- Validar à mão na fatia 6: o link aberto a partir de um cliente de e-mail de verdade (alguns
+  reescrevem os links, e o fragmento precisa chegar inteiro); o perfil `dev` escrevendo o link no
+  console.
+
+**Correções do `/gate` (2026-12-02): o que esta revisão pede a outros documentos.**
+
+- `02-requisitos.md` (editado em paralelo pelo `product-analyst`): RF-31 / CA-7 passa a dizer que
+  a denúncia pendente de oportunidade removida pela organização, ou de organização que excluiu a
+  conta, continua `PENDENTE`, entre as pendentes, com a observação, e o CA-14 diz que o `ADMIN`
+  só a arquiva (RS-45); a página "Ajuda" com `CONTATO_EMAIL` é o RF-32 (RS-27). Já feito pelo
+  `product-analyst`.
+- Diagramas: UC-08 deixa de arquivar as pendentes da organização
+  (`arquivarPendentesDaOrganizacao` sai do UC-08, do `DenunciaRepository` e de `classes.md`);
+  UC-18 só fecha as pendentes quando quem remove é o `ADMIN`; `er.md` (exclusão de `ORGANIZACAO` e
+  remoção com denúncia pendente) e `Denuncia.decisor` em `classes.md` (nulo só enquanto
+  `PENDENTE`); UC-40 com a observação e sem filtrar oportunidade removida; UC-41, com a
+  oportunidade já removida: arquivar responde 200, e retirar responde 409 "Esta oportunidade já
+  saiu do ar. Arquive a denúncia." sem gravar nada, nunca 404 (RF-31 / CA-14); UC-36 troca
+  "depois de a resposta ser liberada" por "fora da requisição" e mostra a fila de capacidade fixa
+  (RS-36).
+- `05-arquitetura.md`: `CONTATO_EMAIL` na lista de variáveis, com `envDir` e `envPrefix` do
+  `vite.config.js` (conferir no Context7 antes do código), e o passo do CI que confere o bundle
+  (RS-27); o executor com 2 threads, fila de 100 e política de descarte (RS-36), fixado pelo
+  `uml-architect`; a trava da PL-13 (RS-29).
+- `06-rastreabilidade.md`: a linha do RS-45.
+- A skill `security-baseline` (hoje RS-01 a RS-35, com a mensagem antiga do login e a regra
+  antiga do `VITE_`) é alinhada depois de os RS-36 a RS-45 serem aprovados.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
 já está escrito conforme as respostas. O registro fica para mostrar o que foi perguntado, o que
-foi recomendado e o que foi escolhido. Não há pergunta em aberto.
+foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento das lacunas, foram
+decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02), com
+PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
+correções do `/gate`. Nada fica em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -1465,3 +2407,56 @@ respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
 | Q-7 | Quatro respostas 404 sem critério escrito, definidas por analogia: UC-19 e UC-20 (oportunidade removida), UC-23 (inscrição inexistente) e UC-32 (usuário inexistente) | Aceitas | Diagramas de sequência. Nenhum RS muda: a diferença entre 403 e 404 já é o RR-12 |
 | Q-8 | RF-18 / CA-2: no detalhe, "Remover oportunidade" aparece só para o `ADMIN`; a organização dona remove em "Minhas oportunidades" | Confirmado | Só a tela muda. Na API, RS-10 e RS-11 continuam valendo para os dois perfis |
 | Q-9 | Cabeçalho `Location` só em `POST /api/oportunidades`, porque os outros recursos não têm leitura por identificador | Confirmado | Skill `api-conventions`. Nenhum RS muda |
+
+### Planejamento das lacunas (2026-12-02)
+
+**Decidido pelo usuário em 2026-12-02** (P-9 a P-11 de `02-requisitos.md`):
+
+- Recuperação de senha com fluxo completo, na fatia 6. O envio de e-mail fica atrás de uma
+  interface: no perfil `dev`, o link de redefinição é escrito no console do backend; nos outros
+  perfis, usa o SMTP configurado no `.env`. Token de uso único com validade curta, mesma resposta
+  para e-mail existente ou não, e limite de tentativas. O RR-9 foi reaberto. Virou o fluxo F11, os
+  RS-36 a RS-42 e o ADR-029.
+- Sem renovação de sessão: no 401, "Sua sessão expirou. Entre de novo." e, depois de entrar, a
+  volta à tela de origem. Virou o RS-43.
+- Mensagens novas do login e da senha longa, construídas no PR 4: o RS-03 e o RS-02 trazem o texto
+  novo, sem mudança de regra.
+
+**PL-1 a PL-8: decididos pelo usuário em 2026-12-02.** A primeira decisão não dizia estes pontos.
+O documento propôs a opção mais protetora, como manda a regra da fase, e o usuário respondeu no
+mesmo dia.
+
+| # | Ponto | Alternativa recusada | Decisão do usuário | Onde ficou |
+|---|---|---|---|---|
+| PL-1 | Sessões abertas depois da redefinição por e-mail | Aceitar até 30 minutos, como no RR-5 | Caem todas na hora, e a redefinição não abre sessão | RS-40, RS-39; ADR-030 |
+| PL-2 | A troca de senha de "Meus dados" (RF-05) derruba as outras sessões? | Manter o RR-5; ou encerrar também a sessão que fez a troca | Sim: caem as outras, e a sessão que fez a troca continua, com um cookie de sessão novo | RS-40, RS-05, RS-07, RS-32; ADR-030; RR-5 revisto |
+| PL-3 | O `ADMIN` usa "Esqueci minha senha"? (P-18) | Deixar o `ADMIN` fora da redefinição | Sim, com `ADMIN_EMAIL` real e dados de demonstração desligados onde há SMTP | RS-36; RS-29 (requisito de implantação); seção 5.3 |
+| PL-4 | Números | Outros valores | Link válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos; 10 tentativas de uso por IP a cada 15 minutos | RS-37, RS-38 |
+| PL-5 | Sem SMTP configurado, fora do perfil `dev` | Não iniciar, como sem `JWT_SECRET` | O backend inicia, avisa e não envia | RS-42 |
+| PL-6 | "Validar o link" antes de digitar a senha | Uma consulta a mais, que confere o token sem gastá-lo | Não existe: a pessoa descobre que o link venceu ao enviar a nova senha | RS-37 |
+| PL-7 | O aviso de privacidade do cadastro diz para que o e-mail é usado? | Manter o texto | Sim, com a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha.", que aparece na fatia 6 | RS-31 |
+| PL-8 | RR-1 e RR-2 pediam revisão "quando houver envio de e-mail" | Confirmar o e-mail no cadastro | Continuam aceitos. Acréscimo do usuário: a partir da fatia 6, a tela de sucesso do cadastro mostra o e-mail com "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha." | RR-1, RR-2; o critério fica em RF-01 |
+
+Ajustes pedidos a `02-requisitos.md`, que este documento não edita: o texto de RF-29 / CA-7
+("Aguarde alguns minutos"), porque a janela confirmada na PL-4 é de 60 minutos; um critério para
+o 429 da tela de nova senha, que hoje só existe no RS-38; e, em RF-05, o critério de que a troca
+de senha mantém a sessão atual e encerra as outras (PL-2).
+
+**Diagramas das lacunas (2026-12-02).** Decidido pelo usuário: as denúncias de quem exclui a conta
+são anonimizadas (sem o vínculo e sem o comentário), não apagadas (P-16, RF-31 / CA-13; RS-32,
+RS-44). Pontos que o RF-31 não dizia, **decididos pelo usuário em 2026-12-02**:
+
+| # | Ponto | Alternativa recusada | Decisão do usuário | Onde ficou |
+|---|---|---|---|---|
+| PL-9 | Limite de quantidade de denúncias por conta | Contador em memória por conta (como os do RS-38), com 429 | Sem limite: denunciar não tem efeito sem o `ADMIN`, e cada conta denuncia cada oportunidade uma vez | RS-44; RR-18 |
+| PL-10 | Duas decisões simultâneas na mesma denúncia | Aceitar a corrida, como o UC-41 desenhava | A decisão só é gravada se a denúncia ainda estiver `PENDENTE`, por atualização condicional atômica (`DenunciaRepository.decidirSePendente`, conferindo as linhas afetadas); a outra recebe 409 "Esta denúncia já foi analisada.". Muda o UC-41 e o `DenunciaRepository` | RS-44; F12; RR-18 deixa de ter a parte (b) |
+
+**Correções do `/gate` (2026-12-02).** PL-11 e PL-12 foram decididas pelo usuário no `/gate`; a
+PL-13 foi decidida pela coordenação como decisão técnica, reportada ao usuário. As três estão
+decididas.
+
+| # | Ponto | Alternativa recusada | Decisão | Onde ficou |
+|---|---|---|---|---|
+| PL-11 | Denúncias pendentes quando a organização remove a oportunidade (RF-14) ou exclui a conta (RF-27) | Arquivar as pendentes, sem `ADMIN` e com a data da remoção, como os diagramas desenhavam | Do usuário: continuam `PENDENTE` para o `ADMIN`, com a observação de que a organização removeu a oportunidade; só o `ADMIN` as decide, e com a oportunidade já removida só arquiva (retirar responde 409, RF-31 / CA-14) | RS-45; RS-32; RS-44; F12; RR-4 |
+| PL-12 | E-mail de contato da página "Ajuda" (PR 4) | Um `.env` próprio do frontend, que o isolaria fisicamente dos segredos | Do usuário: `CONTATO_EMAIL` no `.env` da raiz, levado ao frontend pelo Vite (`envDir` na raiz, `envPrefix` só `CONTATO_`); o CI confere que o bundle não leva segredo | RS-27; F10 |
+| PL-13 | Dados de demonstração onde há SMTP | Só revisão do `.env.example` e das instruções | Decisão técnica da coordenação: fora do perfil `dev`, `DEMO_ATIVA=true` com `SMTP_HOST` preenchido impede o backend de iniciar. Na mesma rodada, o executor do RS-36 ficou com 2 threads e fila de 100, fixados em `05-arquitetura.md` | RS-29; RS-36 |

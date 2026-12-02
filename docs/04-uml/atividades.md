@@ -1,7 +1,9 @@
 # Diagramas de atividades
 
 > **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Só muda junto com o código,
-> no mesmo PR.
+> no mesmo PR. No **PR de planejamento das lacunas** (2026-12-02, só documentos) o diagrama 1
+> ganhou a confirmação de senha e o login depois do cadastro, o diagrama 3 ganhou o local e o
+> início da oportunidade, e entrou o diagrama 6, da redefinição de senha.
 
 Os fluxos de negócio principais, com as decisões e os caminhos de erro. Cada losango é uma
 decisão; cada caixa que termina em um código HTTP é um caminho de erro em que **nada é gravado**.
@@ -16,12 +18,15 @@ mínima de 18 anos é decidida no backend, com o relógio do servidor
 faz o cadastro ser recusado ([ADR-015](../decisoes/ADR-015-campo-perfil-recusado-no-cadastro.md)),
 e o perfil gravado é sempre definido pelo servidor. No cadastro de organização, usuário e
 organização são gravados na mesma transação: se um falha, nenhum é criado (RF-02 / CA-5).
+"Confirmar senha" é conferido só na tela e não vai para a API (RF-01 / CA-12, P-17). Depois do
+201 não há login automático: a tela abre o login com o e-mail preenchido (RF-01 / CA-11,
+RF-03 / CA-9).
 
 ```mermaid
 flowchart TD
     inicio(["Visitante abre o cadastro de cidadão ou de organização"])
-    preenche["Preenche os dados e marca o aceite do aviso de privacidade"]
-    tela{"Formulário válido na tela, com 18 anos ou mais e aceite marcado?"}
+    preenche["Preenche os dados, confirma a senha e marca o aceite do aviso de privacidade"]
+    tela{"Formulário válido na tela, com as duas senhas iguais, 18 anos ou mais e aceite marcado?"}
     erroTela["Mostra a mensagem junto ao campo e não chama a API"]
     envia["POST /api/usuarios ou POST /api/organizacoes"]
     dto{"Corpo válido? Limites, política de senha, aceite e ausência do campo perfil"}
@@ -34,8 +39,8 @@ flowchart TD
     tipo{"É cadastro de organização?"}
     gravaOrg["Grava a Organizacao com status PENDENTE, na mesma transação"]
     ok["201"]
-    fimCidadao(["Conta criada. Entre para continuar."])
-    fimOrg(["Cadastro recebido. Sua organização será analisada antes de poder publicar."])
+    fimCidadao(["Abre o login, sem sessão, com o e-mail preenchido: Conta criada. Entre para continuar."])
+    fimOrg(["Abre o login, sem sessão, com o e-mail preenchido: Cadastro recebido. Sua organização será analisada antes de poder publicar."])
 
     inicio --> preenche --> tela
     tela -- "não" --> erroTela --> preenche
@@ -115,7 +120,10 @@ identificador de dona enviado no corpo é ignorado ([RS-12](../03-seguranca.md#r
 organização é lido do banco na hora ([RS-13](../03-seguranca.md#rs-13)). A oportunidade criada fica
 disponível de imediato; a moderação é posterior (P-2): o `ADMIN` remove a que foge às regras do
 edital (UC-18, RF-18), e o formulário avisa quem publica (RF-10 / CA-2). Editar (UC-17) passa
-pelas mesmas decisões e ainda confere o dono e as vagas já aceitas.
+pelas mesmas decisões e ainda confere o dono e as vagas já aceitas. Desde o planejamento das
+lacunas (fatia 4), a oportunidade tem local e início: o local é obrigatório fora da modalidade
+`ONLINE` (RF-11 / CA-7), e o início não pode estar no passado **na publicação**; na edição, a
+pergunta do início no passado não existe (RF-11 / CA-8, RF-13, P-15).
 
 ```mermaid
 flowchart TD
@@ -126,12 +134,18 @@ flowchart TD
     e401["401 e a tela leva ao login"]
     perfil{"Perfil ORGANIZACAO?"}
     e403perfil["403"]
-    dto{"Corpo válido? Tamanhos, vagas de 1 a 9999, público, modalidade e UF da lista, link https"}
+    dto{"Corpo válido? Tamanhos, vagas de 1 a 9999, início informado, público, modalidade e UF da lista, link https"}
     e400dto["400 com os campos inválidos"]
     aprovada{"Organização APROVADA no banco?"}
     e403org["403: Sua organização ainda não foi aprovada para publicar."]
     prazo{"Prazo é hoje ou uma data futura?"}
     e400prazo["400 em prazo: O prazo deve ser hoje ou uma data futura."]
+    modalidade{"A modalidade é ONLINE?"}
+    semLocal["Descarta o local enviado: fica nulo"]
+    local{"Local informado, com 5 a 200 caracteres?"}
+    e400local["400 em local: Informe o endereço onde a oportunidade acontece."]
+    comeco{"O início é igual ou posterior ao instante do servidor?"}
+    e400inicio["400 em inicio: Essa data já passou. Escolha uma data e um horário a partir de agora."]
     categoria{"A categoria existe?"}
     e400cat["400 em categoriaId"]
     grava["Grava a Oportunidade da organização da sessão, com removida falso"]
@@ -151,7 +165,13 @@ flowchart TD
     aprovada -- "não" --> e403org
     aprovada -- "sim" --> prazo
     prazo -- "não" --> e400prazo
-    prazo -- "sim" --> categoria
+    prazo -- "sim" --> modalidade
+    modalidade -- "sim" --> semLocal --> comeco
+    modalidade -- "não" --> local
+    local -- "não" --> e400local
+    local -- "sim" --> comeco
+    comeco -- "não" --> e400inicio
+    comeco -- "sim" --> categoria
     categoria -- "não" --> e400cat
     categoria -- "sim" --> grava --> ok --> foge
     foge -- "não" --> fica
@@ -283,3 +303,88 @@ A pergunta do teto passou para **antes** de a janela nova ser aberta: é a ordem
 `TentativaLoginService` abre lugar, e é o que garante que a falha nova seja contada mesmo quando
 todas as outras entradas estão bloqueadas. Só a falha confirmada ocupa lugar no teto; a reserva,
 não.
+
+## 6. Redefinição de senha
+
+Do "Esqueci minha senha" até a pessoa entrar com a senha nova (UC-36 e UC-37; RF-29,
+[RS-36](../03-seguranca.md#rs-36) a [RS-42](../03-seguranca.md#rs-42)). O pedido responde sempre
+202, com o mesmo corpo, exista a conta ou não; tudo o que depende de a conta existir roda
+**depois** da resposta (parte tracejada do diagrama). O token viaja no fragmento do link, sai da
+barra de endereço ao abrir a página e só vai para a API no corpo do `POST`; nenhum `GET` o confere
+nem o gasta. O banco guarda só o hash, um pedido por conta, com validade de 30 minutos. O consumo
+do token e a gravação da senha acontecem na mesma transação. A redefinição grava o corte de
+sessões, zera o contador de tentativas de login e **não abre sessão**
+([ADR-030](../decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md)). O envio do e-mail fica
+atrás de uma interface ([ADR-029](../decisoes/ADR-029-envio-de-email-atras-de-interface.md)).
+
+```mermaid
+flowchart TD
+    inicio(["Pessoa escolhe Esqueci minha senha na tela de login"])
+    informa["Informa o e-mail e escolhe Enviar link"]
+    vazio{"E-mail preenchido?"}
+    erroTela["Informe o e-mail., sem chamar a API"]
+    pedido["POST /api/auth/senha/pedido"]
+    dtoPedido{"E-mail presente no corpo?"}
+    e400pedido["400 em email"]
+    limitePedido{"Quarto pedido do e-mail, ou décimo primeiro do IP, em 60 minutos?"}
+    e429pedido["429: Muitos pedidos. Aguarde até 1 hora e tente de novo."]
+    agenda["Agenda o envio para depois da resposta, sem consultar o banco"]
+    r202(["202, sem corpo: Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam."])
+    conta{"Depois da resposta: existe conta ativa com este e-mail?"}
+    nada(["Nada é gravado nem enviado"])
+    gera["Gera o token de 32 bytes e grava só o hash, com vencimento em 30 minutos. O pedido anterior da conta é substituído"]
+    envio["Envia o link ao e-mail gravado na conta: FRONTEND_ORIGEM, /nova-senha e o token no fragmento"]
+    abre["A pessoa abre o link: a página lê o token, tira-o da barra de endereço e não chama a API"]
+    temToken{"O endereço trouxe um token?"}
+    semToken(["Este link não vale mais. Peça um novo., com o link Esqueci minha senha"])
+    nova["Informa a nova senha e a confirmação"]
+    tela{"Senha dentro da política e igual à confirmação?"}
+    erroSenhaTela["Mensagem junto ao campo, sem chamar a API"]
+    redefine["POST /api/auth/senha/redefinicao, com o token e a senha no corpo"]
+    dtoSenha{"Senha dentro da política?"}
+    e400senha["400 em senha, e o link continua valendo"]
+    limiteTentativa{"O IP já soma 10 tentativas com link que não vale em 15 minutos?"}
+    e429tentativa["429: Muitas tentativas. Aguarde 15 minutos e tente de novo. O link não é gasto"]
+    acha{"O hash do token tem registro, e a conta está ativa?"}
+    consome{"A remoção do registro, condicionada ao hash e ao vencimento, apagou uma linha?"}
+    invalido["Conta a tentativa inválida para o IP"]
+    e400token["400 em token: Este link não vale mais. Peça um novo. Mesmo corpo em todos os casos"]
+    grava["Na mesma transação: grava a senha em BCrypt e o corte de sessões em senhaAlteradaEm"]
+    zera["Zera o contador de tentativas de login do e-mail"]
+    r200["200, sem corpo, com o cookie de sessão apagado e nenhuma sessão aberta"]
+    fim(["Abre o login: Senha alterada. Entre com a nova senha."])
+    sessoes(["As sessões antigas da conta recebem 401 na próxima chamada"])
+
+    inicio --> informa --> vazio
+    vazio -- "não" --> erroTela --> informa
+    vazio -- "sim" --> pedido --> dtoPedido
+    dtoPedido -- "não" --> e400pedido
+    dtoPedido -- "sim" --> limitePedido
+    limitePedido -- "sim" --> e429pedido
+    limitePedido -- "não" --> agenda --> r202
+    agenda -.-> conta
+    conta -- "não, ou conta desativada" --> nada
+    conta -- "sim" --> gera --> envio -.-> abre
+    abre --> temToken
+    temToken -- "não" --> semToken
+    temToken -- "sim" --> nova --> tela
+    tela -- "não" --> erroSenhaTela --> nova
+    tela -- "sim" --> redefine --> dtoSenha
+    dtoSenha -- "não" --> e400senha --> nova
+    dtoSenha -- "sim" --> limiteTentativa
+    limiteTentativa -- "sim" --> e429tentativa
+    limiteTentativa -- "não" --> acha
+    acha -- "não: desconhecido, alterado, já usado, substituído ou de conta desativada" --> invalido
+    acha -- "sim" --> consome
+    consome -- "não: vencido, ou gasto por outro uso ao mesmo tempo" --> invalido
+    invalido --> e400token --> semToken
+    consome -- "sim" --> grava --> zera --> r200 --> fim
+    grava --> sessoes
+```
+
+A parte tracejada é o que `LinkRedefinicaoService.enviar` faz fora da requisição: a pessoa já
+recebeu o 202 quando a conta é consultada, e por isso nem a resposta nem o tempo dela dizem se o
+e-mail tem conta (RS-36). Se a gravação da senha falhar, a transação desfaz a remoção do registro
+e o link continua valendo (RS-37). A troca de senha em "Meus dados" (UC-07) grava o mesmo corte,
+mas devolve um cookie de sessão novo: quem trocou continua logado, e as outras sessões caem
+(RS-40).
