@@ -160,6 +160,23 @@ describe('CadastroCidadaoPage', () => {
     expect(campo.senha()).toHaveAccessibleDescription(/número/);
   });
 
+  it('RF-01 / CA-9: a dica da senha é exatamente "Mínimo de 8 caracteres, com letras e números" e não cita o limite de 72', () => {
+    renderizar();
+
+    expect(campo.senha()).toHaveAccessibleDescription('Mínimo de 8 caracteres, com letras e números');
+    expect(campo.senha()).not.toHaveAccessibleDescription(/72/);
+  });
+
+  it('RF-01 / CA-9: senha de 73 caracteres sem acento mostra "A senha é longa demais. Use uma senha menor." no campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { senha: 'a'.repeat(72) + '1' });
+
+    await waitFor(() => expect(campo.senha()).toHaveAccessibleDescription(contem('A senha é longa demais. Use uma senha menor.')));
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['12345678', 'sem letra', 'A senha deve ter pelo menos uma letra e um número.'],
     ['abcdefgh', 'sem número', 'A senha deve ter pelo menos uma letra e um número.'],

@@ -1,22 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 100" width="408" height="100" role="img" aria-label="Tsugira">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 386 100" width="386" height="100" role="img" aria-label="Tsugira">
   <title>Tsugira</title>
-  <rect width="408" height="100" rx="14" fill="#2e0716"/>
+  <rect width="386" height="100" rx="14" fill="#2e0716"/>
   <g transform="translate(28 22)" fill="none" stroke="#f6e9ec" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter">
-    <!-- TSU: metade esquerda, levemente elevada -->
-    <g transform="translate(0 -3) rotate(-1.5 136 56)">
+    <!-- TSUGI: metade esquerda, levemente elevada -->
+    <g transform="translate(0 -3) rotate(-1.5 202 60)">
       <path d="M0 4H36M18 4V60"/>
       <path d="M86 12C82 4 58 2 56 18C54 32 86 28 86 46C86 62 60 62 54 50" transform="translate(-2 0)"/>
       <path d="M104 4V38C104 66 134 66 134 38V4" transform="translate(-4 0)"/>
+      <path d="M184 14C178 2 154 2 154 32C154 62 182 64 184 40H170" transform="translate(-8 0)"/>
+      <path d="M218 4V60" transform="translate(-16 0)"/>
     </g>
-    <!-- GIRA: metade direita -->
-    <g transform="translate(16 2)">
-      <path d="M184 14C178 2 154 2 154 32C154 62 182 64 184 40H170"/>
-      <path d="M218 4V60"/>
+    <!-- RA: metade direita, mais curta -->
+    <g transform="translate(-8 2)">
       <path d="M254 60V4H270C288 4 288 32 270 32H254M270 32L286 60"/>
       <path d="M302 60L318 4L334 60M308 40H328"/>
     </g>
   </g>
   <!-- O fio de ouro do Kintsugi entre as duas metades -->
-  <path d="M168 8L152 92" stroke="#f2c868" stroke-width="10" stroke-linecap="round" opacity=".28"/>
-  <path d="M168 8L152 92" stroke="#f2c868" stroke-width="4" stroke-linecap="round"/>
+  <path d="M260 8L244 92" stroke="#f2c868" stroke-width="10" stroke-linecap="round" opacity=".28"/>
+  <path d="M260 8L244 92" stroke="#f2c868" stroke-width="4" stroke-linecap="round"/>
 </svg>

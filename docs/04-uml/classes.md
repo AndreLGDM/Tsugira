@@ -12,7 +12,8 @@
 > (RF-28 revisto) e as props e os comportamentos novos de `Input`, `Button` e `FormField`
 > (RNF-09); de novo, nenhuma classe do backend nem chamada de API mudou. No mesmo PR, o contrato
 > passou a registrar o que o código já fazia: o `NavLink` com `aria-current="page"` no `Navbar` e
-> o revelar ao rolar da `SobreONomePage`.
+> o revelar ao rolar da `SobreONomePage`. No PR do logo, ainda em 2026-12-02, a `Marca` passou a
+> ter os trechos "TSUGI" e "RA" separados pelo fio dourado (RF-28 / CA-1); nada mais mudou aqui.
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -1054,7 +1055,7 @@ prop do componente é repassado ao elemento indicado.
 
 | Componente | Props | Comportamento | Quem usa | Requisito |
 |---|---|---|---|---|
-| `Marca` (novo) | nenhuma | um elemento com `role="img"` e `aria-label="Tsugira"`, cujo texto é exatamente "TSUGIRA", escrito em maiúsculas no componente (não por `text-transform`): a tela mostra "TSUGIRA" e o leitor de tela ouve "Tsugira". O detalhe dourado do Kintsugi é decorativo e não acrescenta texto. Não é link nem título, e o tamanho vem de quem o envolve | `Navbar` (dentro do link para `/`), `HomePage`, `SobreONomePage` (fechamento) | RF-28 / CA-1 a CA-3 |
+| `Marca` (novo) | nenhuma | um elemento com `role="img"` e `aria-label="Tsugira"`, cujo texto é exatamente "TSUGIRA", escrito em maiúsculas no componente (não por `text-transform`): a tela mostra "TSUGIRA" e o leitor de tela ouve só "Tsugira". **No PR do logo:** o elemento tem três filhos, nesta ordem: um elemento cujo texto é exatamente "TSUGI", o fio dourado do Kintsugi (elemento vazio, com `aria-hidden="true"`: decorativo, sem texto próprio) e um elemento cujo texto é exatamente "RA". A rachadura fica entre "TSUGI" e "RA", a composição do nome (Tsugi + Ra). Não é link nem título, e o tamanho vem de quem o envolve | `Navbar` (dentro do link para `/`), `HomePage`, `SobreONomePage` (fechamento) | RF-28 / CA-1 a CA-3 |
 | `FraseDestaque` (novo) | nenhuma | um parágrafo com o texto exato "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." | `HomePage`, `SobreONomePage` | RF-28 / CA-2, CA-3 |
 | `Navbar` | nenhuma | a marca (`Marca`, em um `Link` para `/`), o slogan e o menu, que vem do perfil (RF-04 / CA-1; não mudou). **Novo:** os links do menu ("Sobre o nome", "Entrar", "Criar conta" e o item do perfil) são `NavLink` do React Router, e o link da página atual recebe `aria-current="page"`, posto pelo próprio `NavLink`. Esse link fica com o sublinhado dourado, o mesmo do hover e do foco (classe `.sublinhado` de `styles/efeitos.module.css`). "Criar conta" é o botão de destaque, em coral, o único de cor viva do cabeçalho; na página atual ele ganha um contorno dourado no lugar do sublinhado. O link da marca não recebe `aria-current` | `App` | RF-28 / CA-1, CA-4; RNF-09 / CA-4; RNF-02 |
 | `Input` | `type` (padrão `text`); o resto vai para o `input` | campo simples. **Novo, com `type="password"`:** estado interno `senhaVisivel`, que começa falso, e, ao lado do campo, um botão com `type="button"`, ícone de olho com `aria-hidden="true"` (SVG do próprio componente, sem biblioteca de ícones) e `aria-label` "Mostrar senha" quando `senhaVisivel` é falso ou "Ocultar senha" quando é verdadeiro, sem `aria-pressed`. Acionar o botão inverte `senhaVisivel` e troca o `type` do `input` entre `password` e `text`; o valor não muda e o formulário não é enviado. Não há prop nova: todo campo de senha do site ganha o botão | `FormField` | RNF-09 / CA-1 |

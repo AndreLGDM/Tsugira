@@ -35,7 +35,7 @@
   flex: none;
   width: 0.08em;
   height: 1.3em;
-  margin: 0 0.1em 0 -0.04em;
+  margin: 0 0.02em 0 0.16em;
   background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro));
   box-shadow: 0 0 0.35em var(--brilho-marca);
   transform: skewX(-16deg);
