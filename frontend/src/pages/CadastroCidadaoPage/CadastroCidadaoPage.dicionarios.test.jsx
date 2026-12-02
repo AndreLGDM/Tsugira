@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { RouterProvider, createMemoryRouter } from 'react-router';
 
 // RF-01 / CA-20 com o zxcvbn-ts e os dicionários reais (arquivo à parte: em CadastroCidadaoPage.test.jsx os pacotes são
 // simulados). Só a API é simulada.
@@ -33,11 +33,13 @@ describe('CadastroCidadaoPage com o zxcvbn-ts real', () => {
       authService.consultarVazamento.mockReturnValueOnce(new Promise((resolve) => (responder = resolve)));
       const user = userEvent.setup();
       render(
-        <MemoryRouter initialEntries={['/cadastro']}>
-          <SessaoProvider>
-            <CadastroCidadaoPage />
-          </SessaoProvider>
-        </MemoryRouter>,
+        // o AvisoDeSaida usa useBlocker, que exige roteador de dados
+        <RouterProvider
+          router={createMemoryRouter(
+            [{ path: '/cadastro', element: <SessaoProvider><CadastroCidadaoPage /></SessaoProvider> }],
+            { initialEntries: ['/cadastro'] },
+          )}
+        />,
       );
 
       // antes da resposta: "fraca" e o motivo
