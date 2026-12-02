@@ -94,7 +94,7 @@ exige 18 anos ou mais (RF-02) e nenhuma oportunidade é voltada a menores.
 | Administração | Equipe responsável pela plataforma | Verifica organizações, mantém as categorias e remove o que foge às regras | `ADMIN` |
 
 Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades, os
-indicadores e as páginas "Sobre o nome" e "Como funciona".
+indicadores e as páginas "Sobre o nome", "Como funciona" e "Ajuda" (contato com a equipe, RF-32).
 
 ## Impacto esperado
 

@@ -90,8 +90,8 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      salvas; data de nascimento em dia, mês e ano com teclado numérico (o calendário nativo some;
      se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Três ajustes
      pedidos (sugestões do ux-reviewer no PR 18): mais respiro entre o fio e o "I" da marca no
-     cabeçalho; mensagem de senha longa "A senha pode ter até 72 caracteres (um pouco menos se
-     tiver acentos)."; todas as dicas de campo terminam com ponto final. Regras novas na
+     cabeçalho; mensagem de senha longa "A senha pode ter até 72
+     caracteres."; todas as dicas de campo terminam com ponto final. Regras novas na
      skill `react-components`: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
      campo com `autocomplete` e `inputmode` corretos.
    - Fatia 2: link para o cadastro de organização; aviso de organização pendente antes de

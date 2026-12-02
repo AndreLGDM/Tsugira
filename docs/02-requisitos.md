@@ -136,6 +136,7 @@ atendem ao edital.
 | [RF-29](#rf-29) | Esqueci minha senha | Pessoa com conta, sem login | Importante |
 | [RF-30](#rf-30) | Página "Como funciona" | Visitante e todos os perfis | Importante |
 | [RF-31](#rf-31) | Denunciar oportunidade | `CIDADAO`, `ADMIN` | Desejável |
+| [RF-32](#rf-32) | Página "Ajuda" | Visitante e todos os perfis | Importante |
 
 ### Prioridades
 
@@ -145,10 +146,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 149 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30 | 9 | 50 |
-| Desejável | RF-26, RF-31 | 2 | 12 |
-| **Total** | | **31** | **211** |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 152 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 56 |
+| Desejável | RF-26, RF-31 | 2 | 13 |
+| **Total** | | **32** | **221** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -212,21 +213,28 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   automático): abrir uma tela protegida em seguida leva ao login.
 - **CA-12 (PR de senhas):** dado o formulário de cadastro, quando é exibido, então tem o campo
   obrigatório "Confirmar senha", com o botão de mostrar e ocultar de RNF-09 / CA-1; com `Tsugira#2026a`
-  em "Senha" e `Tsugira#2026` em "Confirmar senha", a tela mostra junto a "Confirmar senha", enquanto
-  a pessoa digita e como texto (não só por cor), "As senhas não são iguais."; quando os dois ficam
-  iguais, mostra "As senhas são iguais."; enviando com os dois diferentes, "As senhas não são
+  (13 caracteres) em "Senha", enquanto "Confirmar senha" tem o foco e menos caracteres que "Senha"
+  (no teste, `Tsugira#2026`), nenhuma mensagem aparece; quando a pessoa sai de "Confirmar senha" com
+  `Tsugira#2026`, ou quando ele chega ao mesmo tamanho da senha com `Tsugira#2026b`, a tela mostra
+  junto a "Confirmar senha", como texto (não só por cor), "As senhas não são iguais."; a partir daí
+  a mensagem acompanha cada alteração e, quando os dois ficam iguais, mostra "As senhas são
+  iguais."; a mensagem é anunciada por leitor de tela sem interromper a digitação
+  (`aria-live="polite"`); enviando com os dois diferentes, "As senhas não são
   iguais." aparece como erro do campo e a API não é chamada; com "Confirmar senha" vazio, a tela
   mostra "Confirme a senha." e a API não é chamada. A conferência é da tela: a API recebe só a
-  senha (ver P-17).
+  senha (ver P-17). (Momento da conferência e anúncio `polite` definidos em 2026-12-02.)
 - **CA-13 (PR 4):** dado o formulário de cadastro, quando é exibido, então a data de nascimento é
   pedida em três campos, "Dia", "Mês" e "Ano", com teclado numérico (`inputmode="numeric"`) e sem
   calendário nativo; com dia 10, mês 5 e ano 1990, a API recebe a data 1990-05-10; com dia 31, mês
-  2 e ano 1990, ou com o ano "90", a tela mostra "Informe uma data válida." junto à data e a API
-  não é chamada.
+  2 e ano 1990, a tela mostra "Informe uma data válida." junto à data e a API não é chamada; com o
+  ano "90", a tela mostra "Informe o ano com 4 números, como 1990." junto à data e a API não é
+  chamada. (Mensagem do ano com 2 números acrescentada em 2026-12-02.)
 - **CA-14 (fatia 6, junto com o RF-29):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
   então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
   `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
-  link se você esquecer a senha." (PL-8 de [`03-seguranca.md`](03-seguranca.md)).
+  link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda." (PL-8 de
+  [`03-seguranca.md`](03-seguranca.md); segunda frase decidida pelo usuário em 2026-12-02), com
+  "Ajuda" como link para a página de RF-32.
 
 #### RF-02
 
@@ -290,16 +298,17 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   o link "Cadastrar uma organização", que leva ao cadastro de organização sem pedir login; e o
   cadastro de organização tem o link "Já tem conta? Entrar", que leva à tela de login.
 - **CA-8 (fatia 2):** dado o formulário de cadastro de organização, quando é exibido, então os
-  dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com conferência em tempo
-  real; senhas diferentes não chamam a API) e RF-01 / CA-13 (data de nascimento em dia, mês e
+  dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com a mesma conferência;
+  senhas diferentes não chamam a API) e RF-01 / CA-13 (data de nascimento em dia, mês e
   ano).
 - **CA-9 (fatia 2):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem de CA-1, o e-mail do responsável preenchido, o campo "Senha" vazio e com o
   foco, e nenhuma sessão é aberta, como em RF-01 / CA-11.
 - **CA-10 (fatia 6, junto com o RF-29):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-9),
   então, junto da mensagem de CA-1, mostra o e-mail cadastrado do responsável e a frase exata
-  "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha.",
-  como em RF-01 / CA-14.
+  "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se
+  estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link, como em RF-01 /
+  CA-14.
 
 #### RF-04
 
@@ -333,6 +342,8 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
   `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
   tente de novo."; e, 15 minutos depois da quinta falha, entrar com a senha correta responde 200.
+  Junto da mensagem de bloqueio, a tela mostra o link "Esqueci minha senha" (RF-29 / CA-1; link
+  acrescentado na fatia 6).
 - **CA-7 (PR 4):** dada a tela de login, quando é exibida, então tem o link "Ainda não tem conta?
   Criar conta", que leva ao cadastro de cidadão.
 - **CA-8 (PR 4):** dado um visitante que abre diretamente uma tela protegida (por exemplo, "Minhas
@@ -367,9 +378,12 @@ A exclusão da conta é o [RF-27](#rf-27).
   leitura.
 - **CA-6:** dado um visitante sem login, quando pede os próprios dados, então a API responde 401.
 - **CA-7 (fatia 6):** dado o formulário de troca de senha, quando é exibido, então tem os campos
-  "Senha atual", "Nova senha" e "Confirmar nova senha"; com `Travessia#2027` em "Nova senha" e
-  `Travessia#2028` em "Confirmar nova senha", a tela mostra "As senhas não são iguais." enquanto a
-  pessoa digita e, ao enviar, a API não é chamada e a senha não muda, como em RF-01 / CA-12.
+  "Senha atual", "Nova senha" e "Confirmar nova senha"; "Nova senha" mostra a mesma dica do campo
+  de senha do cadastro (RF-01 / CA-9: o texto vem da mesma fonte e, se a regra "Senha" mudar, muda
+  igual no cadastro, aqui e em RF-29 / CA-10); com `Travessia#2027` em "Nova senha" e
+  `Travessia#2028` em "Confirmar nova senha", a tela mostra "As senhas não são iguais." com a
+  conferência de RF-01 / CA-12 (ao sair do campo ou no mesmo tamanho, anúncio `polite`) e, ao
+  enviar, a API não é chamada e a senha não muda.
 - **CA-8 (fatia 6):** dada Maria com sessões abertas em dois navegadores, A e B, quando troca a
   senha em "Meus dados" no navegador A (CA-3), então a API responde 200 e as **outras** sessões
   são encerradas ([RS-40](03-seguranca.md#rs-40), PL-2): no navegador A, a pessoa continua logada
@@ -425,6 +439,17 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   visitante e, ao entrar de novo, a pessoa volta à tela em que estava (RF-04 / CA-8). Não há
   renovação automática da sessão. O 401 do próprio login (RF-04 / CA-2) e o de quem nunca entrou
   (CA-1) não mostram essa mensagem.
+- **CA-8 (PR 4; o mecanismo nasce no PR 4 e cada formulário que exige login o segue na sua
+  fatia):** dada Maria, logada, em "Meus dados" com o nome alterado para "Maria Souza Lima" e
+  `Tsugira#2026a` digitada em "Senha atual" da troca de senha, e a sessão vencida, quando ela salva
+  o nome e a API responde 401, então a ida para o login de CA-7 não abre a janela "Sair sem salvar?" de
+  RNF-10 / CA-7; depois de Maria entrar de novo com a mesma conta, a tela volta a "Meus dados" com
+  "Maria Souza Lima" no campo do nome, todos os campos de senha vazios, nada enviado sozinho e a
+  mensagem "Mantivemos o que você tinha preenchido. Confira e envie de novo."; se quem entra é
+  outra conta, o que foi preenchido é descartado e nenhum valor de Maria aparece. O que foi
+  preenchido fica só na memória da página, nunca em `localStorage` nem em `sessionStorage`
+  ([RS-07](03-seguranca.md#rs-07)): recarregar ou fechar a aba antes de entrar de novo o perde.
+  Campo de senha nunca é guardado. Vale para todo formulário de RNF-10 / CA-7 que exige login.
 
 ### Organizações
 
@@ -624,10 +649,17 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   (P-15).
 - **CA-9 (fatia 2; no formulário, fatia 4):** dada uma organização `PENDENTE`, quando o
   responsável abre "Minha organização", então vê no topo "Sua organização está em análise. Você
-  poderá publicar oportunidades depois que ela for aprovada."; e, quando escolhe "Nova
-  oportunidade", vê o mesmo aviso no lugar do formulário, sem nenhum campo para preencher. Dada
-  uma organização `REJEITADA`, o aviso nas duas telas é "Sua organização não foi aprovada. Veja o
-  motivo e corrija os dados em Minha organização."
+  poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página:
+  não enviamos aviso por e-mail."; e, quando escolhe "Nova oportunidade", vê no lugar do formulário,
+  sem nenhum campo para preencher, "Sua organização está em análise. Você poderá publicar
+  oportunidades depois que ela for aprovada. Acompanhe o resultado em Minha organização: não
+  enviamos aviso por e-mail.", com "Minha organização" como link. Dada uma organização `REJEITADA`,
+  "Minha organização" mostra no topo "Sua organização não foi aprovada. Veja o motivo abaixo,
+  corrija os dados e salve para pedir uma nova análise. Se discordar do motivo, fale com a equipe
+  pela página Ajuda." (com "Ajuda" como link para RF-32, e o motivo logo abaixo, RF-07 / CA-1), e
+  "Nova oportunidade" mostra, no lugar do formulário, "Sua organização não foi aprovada. Veja o
+  motivo em Minha organização, corrija os dados e salve para pedir uma nova análise.", com "Minha
+  organização" como link. (Textos revistos em 2026-12-02.)
 
 #### RF-12
 
@@ -743,6 +775,13 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 - **CA-9 (fatia 4):** dados os filtros de CA-4 aplicados, quando a pessoa escolhe "Limpar
   filtros", então os três filtros ficam vazios e o resultado volta a ser o de CA-1 (O1, O3 e O2);
   sem nenhum filtro aplicado, o botão "Limpar filtros" não aparece.
+- **CA-10 (fatia 4):** dadas 25 oportunidades disponíveis e abertas, 22 delas em Recife, quando a
+  pessoa está na página 2 da busca sem filtros e escolhe a cidade "Recife", então a busca volta à
+  página 1 ("Página 1 de 2", RNF-10 / CA-12); o mesmo vale para mudar a categoria, o público ou
+  "Limpar filtros". Quando ela vai para a página 2 da busca por "Recife", então o endereço da tela
+  contém a cidade e o número da página; quando abre o detalhe de uma oportunidade e usa o botão
+  voltar do navegador, então a busca reaparece com "Recife" no campo de cidade, "Página 2 de 2" e
+  os mesmos resultados; e abrir esse endereço em outra aba mostra a mesma busca.
 
 #### RF-16
 
@@ -866,6 +905,10 @@ mensagem é opcional.
   seu e-mail para combinar os detalhes. Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa
   Vista."; se a modalidade for `ONLINE`, o final é "Início em 10/01/2027 às 09:00, online."; e,
   com a oportunidade indisponível, vale CA-3, sem o próximo passo.
+- **CA-6 (fatia 5):** dada uma inscrição de Maria que a organização mudou para `RECUSADA` (RF-24 /
+  CA-2), quando Maria abre "Minhas inscrições", então a inscrição mostra o status "Recusada" e
+  "Próximo passo: esta inscrição não foi aceita. Veja outras oportunidades na busca.", com o link
+  "Buscar oportunidades", que abre a busca sem filtros.
 
 #### RF-21
 
@@ -1040,7 +1083,8 @@ conta vale o seguinte (a razão está no
   vínculo com a pessoa e o comentário, e guardam o motivo e a decisão (RF-31 / CA-13).
 - **`ORGANIZACAO`:** a `Organizacao` e as oportunidades dela são removidas, com o mesmo efeito de
   RF-14: quem estava inscrito continua vendo a inscrição, com o aviso "Oportunidade
-  indisponível".
+  indisponível". Com o RF-31 construído, as denúncias pendentes dessas oportunidades continuam
+  pendentes para o `ADMIN` (RF-31 / CA-7).
 - **`ADMIN`:** não exclui a própria conta pela interface; a conta vem da implantação (RNF-08).
 
 - **CA-1:** dada a cidadã Maria, com a senha `Tsugira#2026a`, uma inscrição `PENDENTE` em O3 e uma
@@ -1154,9 +1198,12 @@ link é escrito no console do backend).
   link"; enviando com o e-mail vazio, a tela mostra "Informe o e-mail." e a API não é chamada;
   pela API, o pedido com e-mail vazio responde 400.
 - **CA-2:** dado o usuário ativo `maria@exemplo.com`, quando ele pede o link informando esse
-  e-mail, então a API responde 202, a tela mostra "Se este e-mail estiver cadastrado, você vai
-  receber um link para criar uma nova senha. Confira também a caixa de spam." e um link de
-  redefinição é enviado para `maria@exemplo.com`.
+  e-mail, então a API responde 202, o campo "E-mail" e o botão "Enviar link" dão lugar à mensagem
+  "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira
+  também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais
+  recente vai funcionar." e do link "Voltar para entrar", e um link de redefinição é enviado para
+  `maria@exemplo.com`. (Segunda frase e troca do formulário pela mensagem acrescentadas em
+  2026-12-02; o corpo da resposta da API não muda, [RS-36](03-seguranca.md#rs-36).)
 - **CA-3:** dados, um de cada vez, o e-mail não cadastrado `ninguem@exemplo.com` e o e-mail de um
   usuário desativado (RF-25), quando o link é pedido, então a API responde 202 com o mesmo corpo de
   CA-2, a tela mostra a mesma mensagem e nenhum link é enviado.
@@ -1173,7 +1220,7 @@ link é escrito no console do backend).
 - **CA-6:** dado o link de CA-2 dentro da validade, quando a pessoa envia a nova senha `abcdefgh`,
   então a API responde 400 com a mensagem de RF-01 / CA-7, a senha não muda e o link continua
   valendo; com "Nova senha" e "Confirmar nova senha" diferentes, a tela mostra "As senhas não são
-  iguais." e a API não é chamada.
+  iguais." com a conferência de RF-01 / CA-12 e a API não é chamada.
 - **CA-7:** dados três pedidos para `maria@exemplo.com` em menos de 60 minutos (relógio fixo),
   quando o quarto é feito, então a API responde 429, a tela de "Esqueci minha senha" mostra "Muitos
   pedidos. Aguarde até 1 hora e tente de novo." e nenhum link é enviado; com
@@ -1186,6 +1233,19 @@ link é escrito no console do backend).
   a API responde 429, a tela de nova senha mostra "Muitas tentativas. Aguarde 15 minutos e tente de
   novo.", a senha não muda e o link não é gasto; 15 minutos depois da primeira tentativa, o mesmo
   link é aceito como em CA-4 ([RS-38](03-seguranca.md#rs-38)).
+- **CA-9:** dada a tela de login com `maria@exemplo.com` digitado no campo "E-mail", quando a pessoa
+  escolhe "Esqueci minha senha", então a tela "Esqueci minha senha" abre com esse e-mail no campo
+  (sem pôr o e-mail no endereço da página), o título "Esqueci minha senha", a frase "Informe o
+  e-mail da sua conta. Vamos enviar um link para você criar uma nova senha." e o link "Voltar para
+  entrar", que leva ao login sem chamar a API; com o campo do login vazio, o campo abre vazio.
+- **CA-10:** dado o link de CA-2 aberto (CA-4), quando a tela de nova senha aparece, então tem o
+  título "Criar nova senha", o campo "Nova senha" com a mesma dica do cadastro (RF-01 / CA-9, pela
+  mesma fonte de RF-05 / CA-7), o campo "Confirmar nova senha" com a conferência de RF-01 / CA-12, o
+  botão "Salvar nova senha" e o link "Voltar para entrar"; a tela não tem "Cancelar" nem a janela
+  "Sair sem salvar?" (RNF-10 / CA-7), e sair por "Voltar para entrar" não chama a API e não gasta o
+  link. Dada a tela de nova senha aberta sem código no endereço (por exemplo, digitando o endereço
+  dela), quando aparece, então mostra "Abra de novo o link que enviamos para o seu e-mail ou peça um
+  novo.", com o link "Esqueci minha senha", sem os campos, e a API não é chamada.
 
 #### RF-30
 
@@ -1202,7 +1262,7 @@ passos abaixo são os que os testes conferem.
 |---|---|
 | Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minhas inscrições" (RF-19, RF-20). |
 | Para organizações | Cadastre a organização (RF-03). Aguarde a análise da equipe (RF-08). Publique oportunidades gratuitas e responda às inscrições (RF-11, RF-24). |
-| Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). |
+| Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). Se alguém pedir pagamento, não pague. Com o RF-31 construído, o passo ganha: denuncie a oportunidade pelo botão "Denunciar oportunidade", no detalhe dela. |
 
 - **CA-1:** dado um visitante sem login, quando escolhe o link "Como funciona" no rodapé, então a
   rota muda para `/como-funciona` sem pedir login e a página mostra o título "Como funciona" e as
@@ -1211,6 +1271,9 @@ passos abaixo são os que os testes conferem.
   completo e nenhuma mensagem de erro é mostrada; logado em qualquer perfil, o conteúdo é o mesmo.
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
   religião nem se dirige a menores de 18 anos (RF-10).
+- **CA-4:** dado um visitante sem login na página inicial, quando ela é exibida, então o conteúdo
+  principal (`main`) tem o link "Como funciona", que leva a `/como-funciona` sem pedir login (além
+  do link do rodapé de CA-1).
 
 ### Moderação pela comunidade
 
@@ -1228,7 +1291,10 @@ caracteres e a data. Cada pessoa denuncia uma oportunidade no máximo uma vez. O
 cada denúncia uma única vez, entre **arquivar** (não há problema e a oportunidade continua no ar)
 e **retirar a oportunidade do ar** (o mesmo efeito de RF-18: a oportunidade é removida, some da
 busca e o detalhe responde 404); a denúncia guarda a decisão (situação `ARQUIVADA` ou `RETIRADA`),
-o `ADMIN` que decidiu e a data da decisão (decisão do usuário em 2026-12-02, CA-7 a CA-12). Quem
+o `ADMIN` que decidiu e a data da decisão (decisão do usuário em 2026-12-02, CA-7 a CA-12). Se a
+organização remove a oportunidade (RF-14) ou exclui a conta (RF-27), as denúncias pendentes da
+oportunidade continuam `PENDENTE` para o `ADMIN`, com uma observação de quando isso aconteceu, e a única decisão
+possível passa a ser arquivar (decisão do usuário em 2026-12-02, CA-7 e CA-14). Quem
 denunciou não aparece para a organização nem na lista do `ADMIN`. Quando a pessoa exclui a conta
 (RF-27), as denúncias dela, pendentes ou decididas, ficam anonimizadas: perdem o vínculo com
 quem denunciou e o comentário (que pode conter dados pessoais) é apagado; o motivo, a situação, a
@@ -1245,7 +1311,9 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   denúncia." e a API não é chamada; pela API, sem motivo ou com o motivo `XYZ`, a resposta é 400 e
   nada é criado; com comentário de 501 caracteres, a API responde 400 com "O comentário pode ter no
   máximo 500 caracteres." e nada é criado; dada Maria, que já denunciou O2, quando denuncia de novo,
-  então a API responde 409 com "Você já denunciou esta oportunidade."
+  então a API responde 409 com "Você já denunciou esta oportunidade."; na tela, quando Maria abre
+  de novo o detalhe de O2, vê "Você já denunciou esta oportunidade." no lugar do botão "Denunciar
+  oportunidade".
 - **CA-3:** dado um visitante sem login, quando escolhe "Denunciar oportunidade", então vai para o
   login e volta ao detalhe depois de entrar (RF-04 / CA-8); pela API, recebe 401. Dado um usuário
   `ORGANIZACAO` ou `ADMIN`, o botão não aparece e a API responde 403.
@@ -1262,11 +1330,13 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   (RNF-10 / CA-6), o comentário (se houver), a data da denúncia em dd/mm/aaaa (RNF-10 / CA-5) e a
   situação ("Pendente", "Arquivada" ou "Oportunidade retirada do ar"); a arquivada mostra também
   "Decidida por Ana em 30/11/2026"; nenhuma linha mostra nome nem e-mail de quem denunciou. Dada
-  uma denúncia pendente de O2, quando a organização dona remove O2 (RF-14) ou exclui a conta
-  (RF-27) em 2026-12-01, então a denúncia passa a `ARQUIVADA` sem `ADMIN` registrado e com a data
-  da remoção, e a lista a mostra entre as decididas com "Arquivada" e "A organização removeu a
-  oportunidade em 01/12/2026". (Arquivada sem `ADMIN` é o registro de remoção pela organização;
-  não há campo a mais.)
+  uma denúncia pendente de O2, quando a organização dona remove O2 (RF-14) em 2026-12-01, então a
+  denúncia continua `PENDENTE`, sem `ADMIN` nem data de decisão, e a lista a mostra entre as
+  pendentes, na mesma ordem, com "Pendente" e a observação "A organização removeu a oportunidade em
+  01/12/2026."; se, em vez disso, a organização exclui a conta (RF-27) em 2026-12-01, a observação
+  é "A organização excluiu a conta em 01/12/2026, e a oportunidade saiu do ar.". A observação
+  continua na linha depois que o `ADMIN` decide (CA-14). (Revisto pelo usuário em 2026-12-02:
+  antes, essas denúncias eram arquivadas sem `ADMIN`.)
 - **CA-8:** dado um banco sem denúncias, quando o `ADMIN` abre "Denúncias", então a tela mostra
   "Nenhuma denúncia por enquanto."; com a API ainda sem responder ou com erro, valem
   "Carregando..." e "Tentar de novo" de RNF-10 / CA-8; dadas 22 denúncias, a tela mostra as 20
@@ -1277,8 +1347,9 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   na busca pública e no detalhe. Arquivar não é destrutivo e não pede confirmação.
 - **CA-10:** dadas duas denúncias pendentes de O3, D1 e D2, e uma inscrição de Maria em O3, quando
   o `ADMIN` Ana escolhe, em D1,
-  "Retirar do ar", então abre a janela "Retirar esta oportunidade do ar? Ela vai sair da busca e
-  quem se inscreveu vai ver que ela está indisponível.", com "Retirar do ar" e "Cancelar";
+  "Retirar do ar", então abre a janela "Retirar do ar a oportunidade 'Curso gratuito de informática
+  básica'? Ela vai sair da busca e quem se inscreveu vai ver que ela está indisponível.", com o
+  título da oportunidade, "Retirar do ar" e "Cancelar";
   escolhendo "Cancelar", nenhuma requisição é feita e nada muda; confirmando, a API responde 200, a
   tela mostra "Oportunidade retirada do ar.", D1 e D2 passam a `RETIRADA` com a mesma decisão (Ana,
   no mesmo instante) e vão para depois das pendentes com "Oportunidade retirada do ar" e "Decidida
@@ -1307,6 +1378,53 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   nem e-mail de quem denunciou (CA-7). Quando um novo cadastro com `maria@exemplo.com` (RF-27 /
   CA-2) denuncia O2, então a API responde 201: a conta nova não tem ligação com as denúncias
   anonimizadas.
+- **CA-14:** dada a denúncia pendente de O2 com a observação "A organização removeu a oportunidade
+  em 01/12/2026." (CA-7), quando o `ADMIN` Ana abre "Denúncias", então a linha mostra "Arquivar" e
+  não mostra "Retirar do ar"; quando Ana escolhe "Arquivar", então a API responde 200, a tela mostra
+  "Denúncia arquivada. A oportunidade já tinha saído do ar." e a denúncia passa para depois das
+  pendentes com "Arquivada", "Decidida por Ana em 01/12/2026" e a mesma observação. Pela API,
+  retirar a oportunidade por essa denúncia responde 409 com "Esta oportunidade já saiu do ar.
+  Arquive a denúncia." e nada muda: a denúncia continua `PENDENTE`, sem `ADMIN` nem data de decisão.
+  O mesmo vale para a denúncia com a observação de conta excluída. (Decisão do usuário em
+  2026-12-02; arquivar como única saída foi definido neste documento.)
+
+### Contato com a equipe
+
+#### RF-32
+
+**Página "Ajuda".** Atores: visitante e todos os perfis. Prioridade: importante. PR 4.
+
+> Como pessoa que tem um problema que não consigo resolver sozinha no site, quero saber como falar
+> com a equipe do Tsugira, para pedir ajuda.
+
+A página (`/ajuda`) é pública, sem formulário e sem envio de e-mail pelo sistema: mostra o e-mail
+de contato da equipe como link `mailto:` e os casos em que a pessoa deve escrever. O e-mail vem da
+variável `CONTATO_EMAIL`, que o Vite coloca no frontend no build (só variáveis com o prefixo
+`CONTATO_` chegam ao código do navegador; a regra fica em [`03-seguranca.md`](03-seguranca.md));
+a página não chama a API. O e-mail é da equipe, não de uma pessoa (RNF-04). O atendimento dos
+casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
+
+| Parte | Texto exato |
+|---|---|
+| Título | Ajuda |
+| Abertura | Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento. |
+| Contato | E-mail da equipe: seguido do e-mail configurado, como link `mailto:` |
+| Caso "Minha conta foi desativada" | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
+| Caso "Cadastrei o e-mail errado" | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
+| Caso "Minha organização foi rejeitada e eu discordo" | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. |
+
+- **CA-1:** dado o frontend construído com `CONTATO_EMAIL=equipe@tsugira.exemplo`, quando um visitante sem
+  login escolhe o link "Ajuda" no rodapé, então a rota muda para `/ajuda` sem pedir login e a página
+  mostra o título, a abertura e os três casos com os textos exatos da tabela, e o link
+  "equipe@tsugira.exemplo" com o destino `mailto:equipe@tsugira.exemplo`; a página não tem nenhum
+  campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição à API. Logado
+  em qualquer perfil, o conteúdo é o mesmo.
+- **CA-2:** dado o frontend construído sem `CONTATO_EMAIL` (ausente ou vazia), quando alguém abre
+  `/ajuda`, então a página mostra o título, a abertura e os três casos, e, no lugar do e-mail, "O
+  e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde
+  você conheceu o Tsugira.", sem nenhum link `mailto:` e sem mensagem de erro.
+- **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
+  religião nem se dirige a menores de 18 anos (RF-10), e não pede senha nem documento.
 
 ## Requisitos não funcionais
 
@@ -1324,7 +1442,7 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 211 dos requisitos funcionais, o documento tem 227 critérios de aceitação.
+16 ao todo; somados aos 221 dos requisitos funcionais, o documento tem 237 critérios de aceitação.
 
 ### RNF-01
 
@@ -1465,11 +1583,13 @@ pertencem a um requisito estão nele: links entre entrar e criar conta (RF-01 / 
 CA-7), login com o e-mail preenchido após o cadastro (RF-01 / CA-11), data de nascimento em dia,
 mês e ano (RF-01 / CA-13), erro de login que diz o que fazer (RF-04 / CA-2), "Você saiu da sua
 conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8), sessão expirada
-(RF-06 / CA-7) e respiro da marca no cabeçalho (RF-28 / CA-6).
+(RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), respiro da
+marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 
 - **CA-1 (PR 4; cada fatia acrescenta seus itens):** dado cada perfil, quando o cabeçalho é
   exibido, então o menu tem exatamente os itens da tabela abaixo que já existem (a marca leva à
-  página inicial; "Sobre o nome", "Como funciona" e "Indicadores" ficam no rodapé); em largura
+  página inicial; "Sobre o nome", "Como funciona", "Indicadores" e "Ajuda" (PR 4, RF-32) ficam
+  no rodapé); em largura
   menor que 768 px, os itens ficam recolhidos atrás do botão "Menu" (`aria-expanded="false"`), que
   os mostra ao ser acionado (`aria-expanded="true"`) e os recolhe de novo com `Esc` ou ao escolher
   um item; a partir de 768 px, aparecem direto. A largura é conferida manualmente na Fase 6.
@@ -1520,8 +1640,10 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
   preencheu será perdido.", com "Sair sem salvar" e "Continuar preenchendo"; "Continuar
   preenchendo" fecha a janela e mantém os valores; "Sair sem salvar" sai sem chamar a API; sem
   alteração, "Cancelar" volta à tela anterior direto; com alteração, fechar ou recarregar a aba
-  dispara o aviso do próprio navegador; depois de salvar com sucesso, não há aviso. O login, a
-  busca e "Esqueci minha senha" não têm "Cancelar".
+  dispara o aviso do próprio navegador; depois de salvar com sucesso, não há aviso. A ida para o
+  login forçada por sessão expirada não abre essa janela: o que foi preenchido é mantido e volta
+  depois de entrar de novo (RF-06 / CA-8). O login, a busca, "Esqueci minha senha" e "Criar nova
+  senha" (RF-29 / CA-10) não têm "Cancelar" nem esse aviso.
 - **CA-8 (PR 4; cada lista na sua fatia):** dada uma tela de lista, quando a API ainda não
   respondeu, então a tela mostra "Carregando...", anunciado por leitor de tela; com a lista vazia,
   mostra a mensagem do requisito (por exemplo, RF-12 / CA-2 e RF-08 / CA-10 e CA-11); com erro de rede ou resposta 5xx,
@@ -1540,6 +1662,7 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
   | Dia, Mês e Ano de nascimento | `autocomplete="bday-day"`, `"bday-month"` e `"bday-year"`; `inputmode="numeric"` |
   | Nome da organização | `autocomplete="organization"` |
   | Cidade (cadastro da organização) e UF | `autocomplete="address-level2"` e `"address-level1"` |
+  | Cidade da busca, que tem sugestões próprias (RF-15 / CA-8) | `autocomplete="off"`, para o preenchimento do navegador não cobrir a lista de sugestões |
   | Link | `type="url"`, `inputmode="url"`, `autocomplete="url"` |
   | Vagas | `inputmode="numeric"` |
 
@@ -1552,7 +1675,10 @@ conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8),
 - **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
   mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;
   "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; trocar de página
-  mantém os filtros; com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
+  mantém os filtros; mudar um filtro volta à página 1; os filtros e a página ficam no endereço da
+  tela, de modo que voltar de um item aberto pelo botão voltar do navegador, recarregar ou abrir o
+  endereço em outra aba traz os mesmos filtros e a mesma página (RF-15 / CA-10; na lista de
+  organizações do `ADMIN`, o filtro de status já fica no endereço na fatia 2, e a página, na 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
   na fatia 4, a busca, "Minhas oportunidades" e a lista de organizações do `ADMIN` (fatia 2); as
   listas das fatias seguintes já nascem com ela.
 
@@ -1566,9 +1692,9 @@ A lista do que não faz parte da entrega está em
 Pontos em que a proposta aprovada não era explícita. Todos foram decididos pelo usuário na
 Fase 1, e a P-7 foi restringida pelo usuário na Fase 2 (pergunta PA-2 de
 [`03-seguranca.md`](03-seguranca.md)): a coluna "Adotado neste documento" é a decisão que vale.
-P-9 a P-18 foram decididos pelo usuário em 2026-12-02, no planejamento das lacunas (P-14 a P-18
-são os detalhes dessas decisões, confirmados por ele, com ajustes em P-15 e P-16). Não há pergunta
-em aberto.
+P-9 a P-20 foram decididos pelo usuário em 2026-12-02, no planejamento das lacunas (P-14 a P-18
+são os detalhes dessas decisões, confirmados por ele, com ajustes em P-15 e P-16; P-19 e P-20 vêm
+da revisão de usabilidade do mesmo planejamento). Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -1590,3 +1716,5 @@ em aberto.
 | P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia). Quando o cidadão exclui a conta, as denúncias dele ficam anonimizadas: sem o vínculo com ele e sem o comentário, mantidos o motivo e a decisão (revisto pelo usuário em 2026-12-02; antes, eram apagadas) | RF-31, RF-27, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-19 | O que acontece com a denúncia pendente quando a organização remove a oportunidade ou exclui a conta? | Continua `PENDENTE` para o `ADMIN`, com a observação de quando isso aconteceu; como a oportunidade já saiu do ar, a única decisão é arquivar (antes, era arquivada sem `ADMIN`). A remoção pelo `ADMIN` (RF-18) continua marcando as pendentes como `RETIRADA` | RF-31, RF-14, RF-27 | Decidida pelo usuário em 2026-12-02 |
+| P-20 | Como a pessoa fala com a equipe quando o site não resolve (conta desativada, e-mail errado, organização rejeitada)? | Página pública "Ajuda", com o e-mail da equipe vindo de `CONTATO_EMAIL`, colocado no frontend pelo Vite no build (sem endpoint), como link `mailto:`; sem formulário e sem envio de e-mail pelo sistema; o atendimento é fora do sistema | RF-32, RF-01, RF-03, RF-11 | Decidida pelo usuário em 2026-12-02 |
