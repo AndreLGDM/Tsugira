@@ -2,7 +2,9 @@
 
 > **Situação:** iniciada na Fase 3 e completada na Fase 4 (2026-12-01), com a fatia e os testes
 > planejados de cada linha; aguarda a aprovação do usuário. Na Fase 5, cada fatia confere esta
-> matriz no `/gate`: o arquivo de teste citado precisa existir e conter o identificador.
+> matriz no `/gate`: o arquivo de teste citado precisa existir e conter o identificador. Em
+> 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram o RF-28 e o
+> UC-35.
 
 Esta matriz liga cada requisito ao caso de uso, ao diagrama de sequência, ao endpoint, à fatia em
 que é construído e aos testes que o comprovam. Tem uma linha por requisito funcional, uma por
@@ -19,7 +21,8 @@ em [`04-uml/casos-de-uso.md`](04-uml/casos-de-uso.md); as classes e as rotas, em
   [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md).
 - A coluna **Fatia** é a fatia vertical do
   [backlog](05-arquitetura.md#backlog-de-fatias-verticais) em que o requisito fica pronto. Quando
-  há duas, a primeira constrói e a segunda completa a comprovação.
+  há duas, a primeira constrói e a segunda completa a comprovação. "PR do nome" é o PR que
+  trocou o nome do projeto para Tsugira, depois da fatia 1 e fora das seis fatias.
 - A coluna **Testes** traz os testes **planejados**: o nome da classe ou do arquivo de teste. O
   identificador do requisito vai no nome do teste, como manda a skill `tdd-cycle`: no backend, no
   `@DisplayName` (`"RF-19 / CA-2: responde 409 quando a pessoa já está inscrita"`); no frontend,
@@ -81,6 +84,7 @@ usuário na Fase 4).
 | RF-25 Listar, desativar e reativar usuários | UC-31, UC-32 | UC-31, UC-32 | `GET /api/usuarios`, `PUT /api/usuarios/{id}/situacao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`; `AdminUsuariosPage.test.jsx` |
 | RF-26 Indicadores públicos | UC-12 | UC-12 | `GET /api/indicadores` | 6 | `OportunidadeServiceTest`, `OportunidadeRepositoryTest`, `IndicadorControllerTest`; `IndicadoresPage.test.jsx` |
 | RF-27 Excluir a própria conta | UC-08 | UC-08 | `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `OportunidadeRepositoryTest`, `OrganizacaoRepositoryTest`; `MeusDadosPage.test.jsx` |
+| RF-28 Identidade do Tsugira e página "Sobre o nome" | UC-35 | UC-35 | nenhum: telas `SobreONomePage`, `Navbar`, `Footer`, `HomePage` e `App`, sem chamada de API nova | PR do nome | `SobreONomePage.test.jsx`, `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx` |
 
 Os três CRUDs do edital, operáveis pela interface:
 
@@ -92,7 +96,7 @@ Os três CRUDs do edital, operáveis pela interface:
 
 ## Testes planejados por critério de aceitação
 
-Uma linha para cada um dos 158 critérios de [`02-requisitos.md`](02-requisitos.md). O teste leva
+Uma linha para cada um dos 163 critérios de [`02-requisitos.md`](02-requisitos.md). O teste leva
 o identificador do critério no nome. "—" na coluna de uma camada quer dizer que o critério não
 tem parte naquela camada. A validação espelhada dos formulários, que não é critério de nenhum
 RF, é comprovada pelos testes do RS-17.
@@ -285,6 +289,16 @@ RF, é comprovada pelos testes do RS-17.
 | RF-27 / CA-6 | organização exclui a conta: oportunidades saem do ar e ela sai da lista do `ADMIN` | 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OportunidadeRepositoryTest`, `OrganizacaoRepositoryTest` | — |
 | RF-27 / CA-7 | `ADMIN`: 403 e a conta continua; visitante: 401 | 6 | `UsuarioControllerTest` | `MeusDadosPage.test.jsx` |
 
+### Identidade
+
+| Critério | O que comprova | Fatia | Backend | Frontend |
+|---|---|---|---|---|
+| RF-28 / CA-1 | página inicial: cabeçalho com "Tsugira" e o slogan; título da aba com os dois | PR do nome | — | `Navbar.test.jsx`, `App.test.jsx` |
+| RF-28 / CA-2 | página inicial: a frase de destaque dentro do `main` | PR do nome | — | `HomePage.test.jsx`, `App.test.jsx` |
+| RF-28 / CA-3 | link "Sobre o nome" do rodapé leva a `/sobre-o-nome` sem pedir login; título, frase e textos com "Kintsugi", "Libra", "ODS 5" e "ODS 10" | PR do nome | — | `Footer.test.jsx`, `App.test.jsx`, `SobreONomePage.test.jsx` |
+| RF-28 / CA-4 | `CIDADAO`, `ORGANIZACAO` e `ADMIN` em `/sobre-o-nome`: o mesmo conteúdo, o slogan no cabeçalho e o link no rodapé | PR do nome | — | `App.test.jsx`, `Navbar.test.jsx` |
+| RF-28 / CA-5 | API fora do ar: `/sobre-o-nome` completo, com o slogan e sem mensagem de erro | PR do nome | — | `App.test.jsx`, `SobreONomePage.test.jsx` |
+
 ## Requisitos de segurança
 
 "Todos" na coluna de endpoint significa os 32 endpoints da
@@ -401,6 +415,18 @@ passam a usar `tentar` no lugar de `estaBloqueado` e `registrarFalha`.
 O `test-writer` escreveu na fatia 1 quatro testes além dos planejados. Estão nas linhas do RS-11,
 do RS-12, do RS-27 e do RS-33, marcados com "fatia 1, além do planejado".
 
+## O que o PR do nome mudou nos diagramas
+
+O projeto passou a se chamar Tsugira ([ADR-028](decisoes/ADR-028-nome-tsugira.md)) e ganhou o
+RF-28. Nenhum endpoint, método de controller, service ou repository, nem chamada de API do
+frontend entrou ou saiu.
+
+| Mudança | Onde | Requisito | Teste que a protege |
+|---|---|---|---|
+| Caso de uso novo UC-35, Consultar Sobre o nome, só de frontend | `casos-de-uso.md`; [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md); índice de `sequencia/` | RF-28 | `SobreONomePage.test.jsx`, `App.test.jsx` |
+| Página nova `SobreONomePage`, na rota pública `/sobre-o-nome` | tabela de páginas de `classes.md`; rotas do frontend e backlog de `05-arquitetura.md` | RF-28 / CA-3 a CA-5 | `SobreONomePage.test.jsx`, `App.test.jsx` |
+| Nome e slogan no `Navbar`, link "Sobre o nome" no `Navbar` e no `Footer`, frase de destaque na `HomePage`, título da aba pelo `App` | tabela de páginas de `classes.md`; UC-35 | RF-28 / CA-1 a CA-4 | `Navbar.test.jsx`, `Footer.test.jsx`, `HomePage.test.jsx`, `App.test.jsx` |
+
 ## Conferência de consistência
 
 Fase 3, em 2026-12-01:
@@ -419,8 +445,8 @@ Fase 4, em 2026-12-01:
   de uso; as nove operações públicas são as do RS-09.
 - Os 34 casos de uso estão distribuídos nas seis fatias, sem sobra nem repetição, e nenhuma
   fatia depende de uma posterior.
-- Os 158 critérios de aceitação têm teste planejado, salvo RF-10 / CA-5, que é conferência manual
-  (RNF-07). Os 35 RS têm teste planejado, salvo o RS-28, que é comprovado pelo CI. O RNF-08 tem
+- Os 158 critérios de aceitação daquela data (163 desde o RF-28: ver "PR do nome", abaixo) têm
+  teste planejado, salvo RF-10 / CA-5, que é conferência manual (RNF-07). Os 35 RS têm teste planejado, salvo o RS-28, que é comprovado pelo CI. O RNF-08 tem
   teste planejado.
 - Todo método citado nos diagramas alterados existe em `classes.md` com a mesma grafia:
   `CsrfCookieFilter.doFilterInternal`, `TentativaLoginService.estaBloqueado` e `registrarFalha`,
@@ -449,5 +475,22 @@ Fatia 1, revisão de segurança, em 2026-12-01:
   planejados. As respostas para uma requisição por vez não mudaram em nenhum dos três casos.
 - Os blocos Mermaid alterados (UC-03, UC-07, UC-08, o diagrama 5 de `atividades.md` e o diagrama
   dos services de autenticação em `classes.md`) foram conferidos só pela leitura da sintaxe.
+
+PR do nome, em 2026-12-02:
+
+- São 28 RF, 35 casos de uso e 163 critérios de aceitação: os 157 das seis fatias, os 5 do RF-28
+  e RF-10 / CA-5, que é conferência manual. As contagens das notas acima são as daquelas datas.
+- O RF-28 tem caso de uso (UC-35), e o UC-35 tem arquivo de sequência. Os cinco critérios têm
+  teste de frontend planejado; nenhum tem parte no backend.
+- O UC-35 não cita método novo: a única chamada do diagrama, `get("/api/usuarios/eu")`, é a
+  recuperação da sessão do UC-05, com a mesma grafia. Os endpoints continuam 32, e as seis tabelas
+  de `er.md` continuam correspondendo às seis entidades.
+- `SobreONomePage` e `/sobre-o-nome` têm a mesma grafia em `casos-de-uso.md`, em `classes.md`, no
+  UC-35, em `05-arquitetura.md` e nesta matriz.
+- O nome antigo do projeto não aparece mais em `04-uml/`, em `05-arquitetura.md` nem nesta
+  matriz.
+- Os três blocos Mermaid alterados (o diagrama do Visitante, o do UC-35 e o de camadas, em
+  `05-arquitetura.md`) foram conferidos só pela leitura da sintaxe; a renderização é conferida no
+  GitHub, no PR.
 - Falta a `03-seguranca.md` acompanhar: a tabela de decisões, o texto e a "Verificação" do RS-04 e
   o RR-7 ainda descrevem o teto antigo. O arquivo é do `security-architect`.

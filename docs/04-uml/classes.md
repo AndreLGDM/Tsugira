@@ -4,7 +4,10 @@
 > do Spring confirmados: entrou o `CsrfCookieFilter`, a rota do contrato OpenAPI foi fixada e a
 > recusa de senha acima de 72 bytes ficou explícita (ver a
 > [última seção](#mecanismos-do-spring-confirmados-na-fase-4)). Essas mudanças aguardam a
-> aprovação da Fase 4; depois dela, o documento só muda junto com o código, no mesmo PR.
+> aprovação da Fase 4; depois dela, o documento só muda junto com o código, no mesmo PR. Em
+> 2026-12-02, no PR do nome ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou a
+> `SobreONomePage` na [tabela de páginas](#frontend-páginas-serviços-e-chamadas) (UC-35, RF-28):
+> nenhuma classe, método público ou chamada de API mudou.
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -1010,11 +1013,16 @@ Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (
 `Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
 `ProtectedRoute`) estão na skill `react-components` e não chamam a API. Os caminhos do React
 Router de cada página estão em [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend).
+Identidade do RF-28 ([UC-35](sequencia/UC-35-consultar-sobre-o-nome.md)): o `Navbar` mostra
+"Tsugira" e o slogan "A reconstrução de uma sociedade mais justa."; `Navbar` e `Footer` têm o
+link "Sobre o nome" para `/sobre-o-nome`; o `App` define o título da aba, "Tsugira — A
+reconstrução de uma sociedade mais justa.".
 
 | Página ou provedor | Quem acessa | UC |
 |---|---|---|
 | `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair` | UC-03, UC-04, UC-05 |
-| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2) | — |
+| `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2); frase de destaque "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." (RF-28 / CA-2) | UC-35 (só a frase de destaque) |
+| `SobreONomePage` | todos; página estática, sem serviço nem chamada de API | UC-35 |
 | `CadastroCidadaoPage` | visitante | UC-01 |
 | `CadastroOrganizacaoPage` | visitante | UC-02 |
 | `LoginPage` | visitante | UC-03 |

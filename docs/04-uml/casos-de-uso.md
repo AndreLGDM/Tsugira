@@ -1,9 +1,10 @@
 # Casos de uso
 
-> **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Só muda junto com o código,
-> no mesmo PR.
+> **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Em 2026-12-02, no PR do nome
+> ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35 (RF-28). Só muda junto com o
+> código, no mesmo PR.
 
-São 34 casos de uso, numerados de UC-01 a UC-34. Cada um tem um arquivo próprio em
+São 35 casos de uso, numerados de UC-01 a UC-35. Cada um tem um arquivo próprio em
 [`sequencia/`](sequencia/README.md) e está ligado aos requisitos funcionais de
 [`02-requisitos.md`](../02-requisitos.md). O Mermaid não tem diagrama de casos de uso: cada
 diagrama abaixo é um `flowchart` em que o ator aparece à esquerda e os casos, em elipses, dentro
@@ -17,7 +18,8 @@ qual ator alcança qual caso, e aparece como fluxo 401 ou 403 em cada diagrama d
 
 Quem não tem sessão: cadastra-se, entra e consulta o que é público. Os casos UC-09 a UC-12 são as
 consultas públicas do [RS-09](../03-seguranca.md#rs-09) e valem também para os três perfis
-autenticados; por isso não são repetidos nos diagramas seguintes.
+autenticados; por isso não são repetidos nos diagramas seguintes. UC-35 é uma página estática do
+frontend, sem endpoint, e também vale para os três perfis.
 
 ```mermaid
 flowchart LR
@@ -30,6 +32,7 @@ flowchart LR
         UC10(["UC-10 Buscar oportunidades"])
         UC11(["UC-11 Ver detalhe da oportunidade"])
         UC12(["UC-12 Ver indicadores"])
+        UC35(["UC-35 Consultar Sobre o nome"])
     end
     visitante --> UC01
     visitante --> UC02
@@ -38,6 +41,7 @@ flowchart LR
     visitante --> UC10
     visitante --> UC11
     visitante --> UC12
+    visitante --> UC35
 ```
 
 ## Cidadão
@@ -203,6 +207,7 @@ flowchart LR
 | UC-32 | Desativar ou reativar usuário | Admin | RF-25 | [`UC-32`](sequencia/UC-32-desativar-ou-reativar-usuario.md) |
 | UC-33 | Criar a conta `ADMIN` na inicialização | Sistema | RNF-08 (RS-29) | [`UC-33`](sequencia/UC-33-criar-admin-na-inicializacao.md) |
 | UC-34 | Carregar os dados de demonstração | Sistema | RNF-08, RF-10 (RS-29) | [`UC-34`](sequencia/UC-34-carregar-dados-de-demonstracao.md) |
+| UC-35 | Consultar Sobre o nome | Visitante e todos os perfis | RF-28 | [`UC-35`](sequencia/UC-35-consultar-sobre-o-nome.md) |
 
 ## Cobertura dos requisitos funcionais
 
@@ -237,3 +242,4 @@ Todo RF tem pelo menos um caso de uso.
 | RF-25 | UC-31, UC-32 |
 | RF-26 | UC-12 |
 | RF-27 | UC-08 |
+| RF-28 | UC-35 |

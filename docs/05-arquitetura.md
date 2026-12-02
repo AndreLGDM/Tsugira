@@ -1,7 +1,9 @@
 # 05 — Arquitetura
 
 > **Situação:** escrito na Fase 4 (2026-12-01); aguarda a aprovação do usuário. A primeira
-> migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento.
+> migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento. Em
+> 2026-12-02, no PR do nome ([ADR-028](decisoes/ADR-028-nome-tsugira.md)), entraram a rota
+> `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 32 endpoints e a ordem em que o
@@ -22,7 +24,7 @@ e o banco só é alcançado pela API.
 flowchart TB
     subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
         direction TB
-        paginas["pages: 16 telas, uma pasta por tela"]
+        paginas["pages: 17 telas, uma pasta por tela"]
         componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute"]
         sessao["SessaoProvider: quem está logado, só em memória"]
         servicos["services: um arquivo por recurso"]
@@ -122,6 +124,7 @@ frontend/
     │                        # Alert, Pagination, ProtectedRoute: uma pasta para cada um, com
     │                        # .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
+    │   └── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
     │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js
@@ -142,6 +145,7 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | `BuscaPage` | `/oportunidades`, com os filtros na consulta (`?cidade=&categoriaId=&publicoPrioritario=`) | todos |
 | `OportunidadeDetalhePage` | `/oportunidades/:id` | todos |
 | `IndicadoresPage` | `/indicadores` | todos |
+| `SobreONomePage` | `/sobre-o-nome` | todos |
 | `CadastroCidadaoPage` | `/cadastro` | visitante |
 | `CadastroOrganizacaoPage` | `/cadastro/organizacao` | visitante |
 | `LoginPage` | `/entrar` | visitante |
@@ -349,7 +353,8 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 São oito operações públicas próprias (1, 2, 3, 10, 17, 21, 22 e 32) e o contrato OpenAPI: as nove
 da lista do RS-09. As listagens paginadas (8, 13, 14, 21, 27 e 30) aceitam `page` e `size`, e o
 `sort` do cliente é ignorado (RS-26). Nenhuma rota leva dado pessoal no caminho nem na consulta
-(RS-33). UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend.
+(RS-33). UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35 também não
+tem: é uma página estática do frontend.
 
 ## Backlog de fatias verticais
 
@@ -362,14 +367,15 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | Fatia | Tema | Casos de uso | Endpoints | Critérios que ela conclui | Depende de |
 |---|---|---|---|---|---|
 | 1 | Autenticação e cadastro | UC-01, UC-03, UC-04, UC-05, UC-33 e a cadeia de segurança | 1 a 4 e o OpenAPI | 22 | — |
+| PR do nome, após a fatia 1 | Identidade e página "Sobre o nome" (fora das seis fatias) | UC-35 | nenhum | 5 | 1 |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 20 | 1 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 | 42 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 41 | 1, 2, 4 |
 | 6 | Usuários e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08; UC-34; por último UC-12 | 5 a 9 e 32 | 20 | todas |
 
-Os 158 critérios de aceitação somam 157 nas fatias mais RF-10 / CA-5, que é conferência manual na
-Fase 7. O critério de cada fatia e os testes planejados para ele estão em
+Os 163 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
+nome, mais RF-10 / CA-5, que é conferência manual na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
 [`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
 fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
 
@@ -398,6 +404,22 @@ requisitos dela são essenciais.
 - UC-06, UC-07 e UC-08 (editar dados, trocar senha e excluir a conta) **não** estão nesta fatia:
   são requisitos importantes, e UC-08 depende de inscrições e de oportunidades. Ficam na fatia 6,
   com a `MeusDadosPage` inteira.
+
+### PR do nome, após a fatia 1 — Identidade e página "Sobre o nome"
+
+Não é uma fatia vertical: entra no PR que troca o nome do projeto para Tsugira
+([ADR-028](decisoes/ADR-028-nome-tsugira.md)), fora das seis fatias. Não tem banco, backend nem
+chamada de API nova.
+
+| | |
+|---|---|
+| RF | RF-28 (CA-1 a CA-5), importante |
+| RS | nenhum próprio: rota pública, sem endpoint e com texto fixo |
+| Endpoints | nenhum |
+| Sequências | [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md) |
+| Telas | `SobreONomePage` (nova); `Navbar` (nome, slogan e link "Sobre o nome"), `Footer` (link "Sobre o nome"), `HomePage` (frase de destaque), `App` (rota `/sobre-o-nome` e título da aba) |
+| Banco | nada |
+| Depende de | fatia 1: `App`, `Navbar`, `Footer` e a casca da `HomePage` |
 
 ### Fatia 2 — Organizações e aprovação
 
