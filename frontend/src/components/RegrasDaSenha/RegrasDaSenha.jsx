@@ -45,12 +45,15 @@ export default function RegrasDaSenha({ senha }) {
     };
   }, []);
 
-  const nota = useMemo(() => (medidor && senha ? medidor.check(senha).score : null), [medidor, senha]);
+  const itens = itensDaRegra(senha);
+  const score = useMemo(() => (medidor && senha ? medidor.check(senha).score : null), [medidor, senha]);
+  // RF-01 / CA-18: com item da lista pendente, a força nunca passa de "fraca"
+  const nota = score !== null && itens.some((item) => !item.atendido) ? Math.min(score, 1) : score;
 
   return (
     <div className={styles.regras}>
       <ul className={styles.lista}>
-        {itensDaRegra(senha).map(({ texto, atendido }) => (
+        {itens.map(({ texto, atendido }) => (
           <li key={texto} className={atendido ? styles.atendido : styles.pendente}>
             <Icone atendido={atendido} />
             <span>{texto}</span>
@@ -58,11 +61,10 @@ export default function RegrasDaSenha({ senha }) {
           </li>
         ))}
       </ul>
-      {nota !== null && (
-        <p className={`${styles.forca} ${styles[`nota${nota}`]}`} aria-live="polite">
-          {textoDaForca(nota)}
-        </p>
-      )}
+      {/* a região existe sempre: o leitor de tela só anuncia mudança numa região que já estava na página */}
+      <p className={nota === null ? styles.forca : `${styles.forca} ${styles[`nota${nota}`]}`} aria-live="polite">
+        {nota !== null && textoDaForca(nota)}
+      </p>
     </div>
   );
 }

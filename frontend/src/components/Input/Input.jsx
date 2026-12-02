@@ -24,7 +24,7 @@ export default function Input({ type = 'text', ...rest }) {
   // RNF-09 / CA-1: o botão só troca o tipo do campo; não envia o formulário nem mexe no valor.
   return (
     <div className={styles.senha}>
-      <input type={senhaVisivel ? 'text' : 'password'} className={`${styles.campo} ${styles.campoSenha}`} onCopy={bloquear} onCut={bloquear} {...rest} />
+      <input type={senhaVisivel ? 'text' : 'password'} className={`${styles.campo} ${styles.campoSenha}`} {...rest} onCopy={bloquear} onCut={bloquear} />
       <button type="button" className={styles.olho} aria-label={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setSenhaVisivel(!senhaVisivel)}>
         <Olho riscado={senhaVisivel} />
       </button>

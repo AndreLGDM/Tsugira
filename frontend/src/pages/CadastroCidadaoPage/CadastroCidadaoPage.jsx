@@ -26,7 +26,8 @@ export default function CadastroCidadaoPage() {
   const alterar = ({ target }) => {
     const valor = target.type === 'checkbox' ? target.checked : target.value;
     setValores({ ...valores, [target.name]: valor });
-    setErros({ ...erros, [target.name]: undefined });
+    // RF-01 / CA-12: mudar a senha também tira o erro da confirmação, e a mensagem volta a acompanhar em tempo real
+    setErros({ ...erros, [target.name]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
     if (target.name === 'confirmacao' && valor.length >= valores.senha.length) setConfirmacaoConferida(true);
   };
 

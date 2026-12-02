@@ -60,7 +60,7 @@ export default function FormField({ id, label, dica, erro, aviso, obrigatorio = 
         </p>
       )}
       <p id={idAviso} className={styles.aviso} aria-live="polite">
-        {avisoVisivel || null}
+        {avisoVisivel}
       </p>
     </div>
   );
