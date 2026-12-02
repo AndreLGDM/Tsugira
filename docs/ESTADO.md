@@ -7,13 +7,12 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR da identidade visual Kintsugi (branch `feat/identidade-visual-kintsugi`,
-  `/gate` verde), aguardando a aprovação do usuário. Depois, dois PRs pedidos pelo usuário, nesta
-  ordem: (1) logo com a rachadura dourada entre TSUGI e RA; (2) tirar do repositório as ferramentas
-  de IA (`git rm --cached`, `.gitignore`, sem reescrever histórico; cópia em
-  `C:\Users\andre\Documents\tsugira-ferramentas-ia-backup-2026-12-02`). Só então a fatia 2.
+- **Em andamento:** PR do logo (branch `feat/logo-tsugi-ra`, `/gate` verde com os quatro revisores),
+  aguardando a aprovação do usuário. Sequência combinada, cada um com `/gate` e aviso ao abrir:
+  (a) PR de planejamento das lacunas (só documentos); (b) PR das ferramentas de IA fora do
+  repositório; (c) PR de senhas; (d) PR 4, base de usabilidade. Só então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
-- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #16), Dependabot (#2 a #5)
+- **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #17), Dependabot (#2 a #5)
   e infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
@@ -70,14 +69,48 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
 
 ## Próximo passo exato
 
-1. O usuário aprova e faz o merge do PR da identidade visual (diagramas UC-01, UC-03 e UC-35
-   alterados; ADR-025 aceito).
-2. PR do logo: branch `feat/logo-tsugi-ra`; a rachadura de `Marca` e do SVG do README passa para
-   entre TSUGI e RA; ajustar teste, ADR-025 e README.
-3. PR das ferramentas de IA: branch `chore/remover-ferramentas-ia`; `.gitignore` + `git rm --cached`
-   de `CLAUDE.md`, `PROMPT_CLAUDE_CODE.md`, `.claude/` e `graphify-out/`; tirar as referências do
-   README e de `docs/` (o CI não depende deles).
-4. Depois, `/clear`, `/retomar` e `/feature 2`.
+1. O usuário aprova e faz o merge do PR do logo.
+2. **PR de planejamento das lacunas** (branch `docs/planejamento-lacunas`; requisitos, RS, ADR,
+   diagramas e matriz antes de qualquer código). Decisões do usuário em 2026-12-02:
+   - Esqueci minha senha: fluxo completo na fatia 6. E-mail atrás de uma interface: no perfil dev
+     o link sai no console do backend; nos outros, SMTP do `.env`. Token de uso único e curto,
+     mesma resposta para e-mail existente ou não, limite de tentativas. Reabrir o RR-9; RF, RS,
+     ADR e diagramas novos.
+   - Confirmar senha: RF-01 (no PR de senhas), RF-03 (fatia 2) e RF-05 (fatia 6).
+   - Sem renovação de sessão: no 401 no meio do uso, "Sua sessão expirou. Entre de novo." e, após
+     o login, volta à tela de origem. Sem login automático: após o cadastro, o login vem com o
+     e-mail preenchido.
+   - Oportunidade ganha local (endereço ou "online") e data/horário de início (fatia 4).
+   - Denúncia de oportunidade: desejável, depois da fatia 6, se houver tempo.
+   - PR 4 (base de usabilidade, depois do PR de senhas e antes da fatia 2): menu completo por
+     perfil que recolhe em 360 px (cada fatia acrescenta seus itens); links cruzados entrar/criar
+     conta; erro de login que diz o que fazer; "Você saiu da sua conta."; 404 com caminho de
+     volta; foco após erro e sucesso; cabeçalho sem sumir enquanto a sessão carrega; datas
+     dd/mm/aaaa; textos de tela de todos os valores fixos; "Cancelar" e aviso de alterações não
+     salvas; data de nascimento em dia, mês e ano com teclado numérico (o calendário nativo some;
+     se restar algum seletor de data nativo, o ícone ganha ponteiro e hover). Regras novas na
+     skill `react-components`: toda lista com carregando, vazio e erro com "Tentar de novo"; todo
+     campo com `autocomplete` e `inputmode` corretos.
+   - Fatia 2: link para o cadastro de organização; aviso de organização pendente antes de
+     preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
+     cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
+     Fatia 6: página "Como funciona".
+3. **PR das ferramentas de IA:** atualizar a cópia em
+   `C:\Users\andre\Documents\tsugira-ferramentas-ia-backup-2026-12-02`; `.gitignore` + `git rm
+   --cached` de `CLAUDE.md`, `PROMPT_CLAUDE_CODE.md`, `.claude/` e `graphify-out/` (sem reescrever
+   histórico); README com seção do processo (segurança antes do código, UML como contrato, TDD
+   com cobertura, CI com varredura de segredos e dependências) sem citar agents, skills,
+   graphify, ponytail nem Claude Code; tirar referências de `docs/`.
+4. **PR de senhas:** BCrypt custo 12 (ADR-013, RS-01; senhas antigas continuam valendo);
+   cadastro com "confirmar senha" obrigatório (RF-01), conferência em tempo real, medidor de força
+   com `zxcvbn-ts` + dicionário pt-br carregado só no cadastro (ADR da dependência); impedir
+   copiar e recortar das senhas (inclusive com o olho aberto), colar permitido em todos os campos
+   e no login. Registrar para a fatia 6, critério exato: "Senha vazada/comum (HIBP por
+   k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." (Pwned Passwords por
+   k-anonimato no cadastro e na troca; sem resposta, segue sem aviso; aviso de senha igual à
+   anterior; ADR de avisar em vez de bloquear; RS novo; o diagrama decide se sai do back ou do
+   front.)
+5. Depois, PR 4 e `/feature 2`.
 
 ## Bloqueios
 
