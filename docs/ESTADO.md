@@ -6,47 +6,38 @@
 
 ## Onde estamos
 
-- **Fase atual:** 4 — Arquitetura, **entregue e aguardando a aprovação do usuário** (branch
-  `docs/fase-4-arquitetura`, PR aberto).
-- **Fatia atual:** nenhuma (a construção começa na Fase 5, pela fatia 1).
+- **Fase atual:** 5 — Construção.
+- **Fatia atual:** 1 — Autenticação e cadastro, **entregue e aguardando a aprovação do usuário**
+  (branch `feat/autenticacao-cadastro`, PR aberto, `/gate` verde na segunda rodada).
 - **Repositório:** `AndreLGDM/ponte-transforma-futuros` (privado) no GitHub.
-- **Mesclados em `main`:** Fases 0 a 3 (PRs #1, #6, #7, #12, #13), Dependabot (#2 a #5) e
+- **Mesclados em `main`:** Fases 0 a 4 (PRs #1, #6, #7, #12, #13, #14), Dependabot (#2 a #5) e
   infraestrutura (#9 a #11).
 
 ## Calendário (entrega em 2026-12-14)
 
 | Fases | Prazo | Situação |
 |---|---|---|
-| 1 — Descoberta | — | entregue em 1/12 |
-| 2 — Segurança | até 3/12 | entregue e mesclada em 1/12 |
-| 3 e 4 — UML e Arquitetura | até 3/12 | Fase 3 mesclada em 1/12; Fase 4 entregue em 1/12 |
-| 5 — Construção | 4 a 9/12 | a fazer |
+| 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
+| 5 — Construção | 4 a 9/12 | fatia 1 entregue em 1/12; faltam as fatias 2 a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
-Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
+Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 5).
 
-## Entregue na Fase 4
+## Entregue na fatia 1
 
-- [`05-arquitetura.md`](05-arquitetura.md): camadas, versões fixadas (Spring Boot 4.2.0 com
-  Jackson 3, springdoc `-webmvc-ui` 3.2.1, React 19.3.1, Vite 8.4.0 etc.), variáveis de ambiente,
-  os 32 endpoints, rotas do frontend e o backlog das 6 fatias.
-- [`06-rastreabilidade.md`](06-rastreabilidade.md) completa: coluna de testes e fatia em cada linha.
-- Os 14 mecanismos do Spring conferidos no Context7 e no código-fonte (fim de `classes.md`).
-  Três ajustes no contrato: `CsrfCookieFilter` (ADR-021), recusa da senha acima de 72 bytes antes
-  do BCrypt (ADR-022) e `GET /v3/api-docs` público, com a interface do Swagger só no perfil `dev`
-  (ADR-023).
-- ADR-020 a ADR-024 **aceitos** pelo usuário, com o RR-15.
-- `er.md`: e-mail com `utf8mb4_bin` e `chk_usuario_email_minusculo` (o `as_ci` deixava variantes
-  Unicode contornarem o RS-04); cidade fica no padrão `utf8mb4_0900_ai_ci`.
-- Migrações `V1__criar_tabelas.sql` e `V2__inserir_categorias_iniciais.sql` em
-  `backend/src/main/resources/db/migration/`; `.env.example` com valores que fazem o backend
-  recusar iniciar se forem copiados sem troca.
-- `03-seguranca.md`: RS-03, 08, 09, 16, 19, 27, 29 e 32 e a seção 7 atualizados; RR-15 (token CSRF
-  não trocado ao entrar e ao sair). CI com `mysql:8.4` e gitleaks v8.30.1.
-- `security-reviewer`: reprovou na primeira rodada (e-mail com `as_ci`) e aprovou depois das
-  correções dos 8 achados.
+- Backend (Spring Boot 4.2): cadastro de cidadão, entrar, sair, consultar os próprios dados,
+  conta `ADMIN` na inicialização e a cadeia de segurança (JWT em cookie, CSRF, CORS, erros
+  problem+json). 139 testes; linhas: `service` 100 %, `controller` 93,0 %.
+- Frontend (React 19 + Vite 8): `App`, `SessaoProvider`, `HomePage` (casca), `LoginPage`,
+  `CadastroCidadaoPage` e os componentes da fatia. 71 testes; 99,25 % de linhas.
+- Contrato corrigido durante a fatia, com aprovação do usuário: filtro JWT registrado à mão
+  (ADR-026, RS-08); tentativa de login reservada antes da conferência da senha e teto que
+  preserva bloqueios (ADR-027, ADR-010 revisado, RS-04); teste do `SessaoProvider` para
+  RF-06 / CA-1 passa para a fatia 2.
+- Pendências da Fase 4 confirmadas: `spring.config.import` do `.env`, `@AuthenticationPrincipal
+  Long`, cookie XSRF-TOKEN mesmo em 401, Swagger em `/swagger-ui/**`, `ddl-auto=validate`.
 
 ## Perguntas em aberto para o usuário
 
@@ -74,8 +65,10 @@ Situação em 1/12: adiantado (Fase 4 entregue dois dias antes do prazo).
 
 ## Próximo passo exato
 
-1. O usuário faz o merge do PR #14 (respostas da Fase 4 já aplicadas; CI verde).
-2. `/clear`, `/retomar` e então `/feature 1` (autenticação e cadastro).
+1. O usuário confere as telas (Firefox, 768 px) e decide o ADR-025 (identidade visual, "Proposto").
+   ADR-026 e ADR-027 aceitos em 2/12.
+2. Merge do PR; `/clear`, `/retomar` e então `/feature 2` (organizações e aprovação), que traz
+   também o aviso do `apiClient` ao `SessaoProvider` no 401 (RF-06 / CA-1).
 
 ## Bloqueios
 
@@ -84,16 +77,16 @@ as demais variáveis ele acrescenta a partir do `.env.example`).
 
 ## Pendências técnicas conhecidas
 
-- V1 e V2 aplicadas pelo usuário no `ponte_test` (MySQL 8.4.9, como `ponte_app`) em 1/12: seis
-  tabelas, seis categorias com acentos, `email` em `utf8mb4_bin` com `chk_usuario_email_minusculo`.
-  O schema foi limpo depois. O comportamento da comparação é provado pelos testes do RS-16 na fatia 1.
-- Validar na fatia 1: leitura do `.env` por `spring.config.import` (confirmar no Context7);
-  `ddl-auto=validate` contra `uf CHAR(2)` e listas de valores em `VARCHAR`; resolução transitiva
-  do Maven no OSV-Scanner; jobs de backend e frontend do CI; login com cookie `Secure` em
-  `http://localhost` no Chrome e no Firefox; se o campo `skills` dos agents pré-carrega
-  `ponytail:ponytail` e `frontend-design:frontend-design`.
-- Os Mermaid das Fases 3 e 4 não foram renderizados; conferir no GitHub (PR da Fase 4).
-- Dependabot pode registrar erro de arquivo não encontrado em `maven` e `npm` até a Fase 5.
+- Validar no PR da fatia 1: resolução transitiva do Maven no OSV-Scanner e os jobs de backend e
+  frontend do CI; login com cookie `Secure` em `http://localhost` no Chrome e no Firefox (teste
+  manual, com o backend rodando).
+- `uf CHAR(2)` só é conferido pelo `ddl-auto=validate` quando a entidade `Organizacao` existir
+  (fatia 2). Enum em `VARCHAR` precisa de `@JdbcTypeCode(SqlTypes.VARCHAR)`.
+- Sugestões não bloqueantes do `/gate` para a fatia 2: teste do cookie de sessão com valor em
+  branco (RS-07); a suíte para por classe, não inteira, quando o banco de teste não responde
+  (falta `junit-platform-launcher`); avisos de `act()` no teste da `CadastroCidadaoPage`.
+- Deixados para a fatia que precisar: `AcessoNegadoException`, tratamento de
+  `HandlerMethodValidationException`, `apiClient.get(caminho, parametros)`, rota `*`.
 - O graphify não lê `.sql` sem o extra `graphifyy[sql]`; os hooks de checkout e de commit
   reconstroem `graphify-out/` em segundo plano.
 - O PATH de uma sessão antiga pode não enxergar `gh` e `mysql`; usar o caminho completo.

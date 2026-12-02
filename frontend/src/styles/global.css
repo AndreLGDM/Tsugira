@@ -1,0 +1,50 @@
+@import './variaveis.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte);
+  font-size: var(--fonte-base);
+  line-height: var(--altura-linha);
+}
+
+h1,
+h2,
+h3 {
+  line-height: var(--altura-linha-titulo);
+}
+
+h1 {
+  font-size: var(--fonte-titulo-1);
+}
+
+h2 {
+  font-size: var(--fonte-titulo-2);
+}
+
+img {
+  max-width: 100%;
+}
+
+a {
+  color: var(--cor-primaria);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

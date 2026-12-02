@@ -1,0 +1,22 @@
+.campo {
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.campo[aria-invalid='true'] {
+  border-color: var(--cor-erro);
+}
+
+.caixa {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0.625rem 0 0; /* centraliza o alvo de toque de 44 px em volta da caixa */
+  accent-color: var(--cor-primaria);
+}

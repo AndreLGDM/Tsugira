@@ -40,7 +40,7 @@ RS-22, RS-26, RS-31 e RS-32, e entrou o risco residual RR-14.
 |---|---|---|
 | Autenticação | JWT de 30 minutos, sem renovação, só com `sub`, `iat` e `exp`; o usuário é conferido no banco a cada requisição | [ADR-008](decisoes/ADR-008-autenticacao-jwt.md); RS-05, RS-06 |
 | Onde o token fica | cookie `HttpOnly`, sempre `Secure`, `SameSite=Strict`; proteção CSRF do Spring Security ligada; frontend e API no mesmo host | [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md); RS-07, RS-08, RS-24 |
-| Limite de tentativas | 5 falhas em 15 minutos bloqueiam o e-mail por 15 minutos (429); estado em memória, com teto de 10 000 e-mails | [ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md); RS-04 |
+| Limite de tentativas | 5 falhas em 15 minutos bloqueiam o e-mail por 15 minutos (429); estado em memória, com teto de 10 000 e-mails; a tentativa é reservada antes da conferência da senha | [ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md); RS-04 |
 | Registro das aprovações | histórico: cada aprovação e cada rejeição vira um registro com data e autor, nunca sobrescrito | RS-15 |
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
@@ -382,7 +382,11 @@ e-mail tem conta nem se a conta foi desativada.
 - A conferência de "senha atual" (trocar senha, RF-05; excluir conta, RF-27) conta falhas no mesmo
   contador, pelo e-mail da conta. Bloqueada, responde 429.
 - O estado fica na memória do backend, com teto de 10 000 e-mails: entradas vencidas são
-  descartadas e, atingido o teto, sai a mais antiga.
+  descartadas e, atingido o teto, sai a mais antiga não bloqueada; um bloqueio ativo só sai se
+  todas as entradas estiverem bloqueadas.
+- A tentativa é reservada antes de a senha ser conferida, numa operação atômica: com falhas mais
+  tentativas em andamento chegando a 5, a próxima recebe 429. Requisições em paralelo não passam
+  de cinco conferências ([ADR-027](decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md)).
 - E-mail com mais de 254 caracteres não pode ser de conta nenhuma: recebe o 401 do RS-03 sem
   consulta ao banco e sem entrar no contador.
 - O tempo vem do relógio injetado, para o teste poder fixá-lo.
@@ -394,7 +398,7 @@ e-mail tem conta nem se a conta foi desativada.
   - Service — "RS-04: bloqueia na quinta falha e libera depois de 15 minutos" (relógio fixo).
   - Service — "RS-04: login com sucesso zera a contagem"; "RS-04: bloqueia também e-mail sem
     conta"; "RS-04: variação de maiúsculas conta no mesmo e-mail"; "RS-04: descarta entradas
-    vencidas"; "RS-04: atingido o teto, descarta a entrada mais antiga"; "RS-04: e-mail acima de
+    vencidas"; "RS-04: atingido o teto, descarta a entrada mais antiga"; "RS-04: no teto, um bloqueio ativo não é expulso por e-mails novos"; "RS-04: requisições em paralelo não passam de 5 conferências de senha"; "RS-04: exceção inesperada na conferência libera a reserva e não conta falha"; "RS-04: conferência certa libera a reserva e não zera a contagem"; "RS-04: e-mail acima de
     254 caracteres não entra no contador".
   - Controller — "RS-04: sexta tentativa responde 429 mesmo com a senha certa".
   - Controller — "RS-04: cinco senhas atuais erradas bloqueiam a troca de senha e a exclusão da
@@ -1304,7 +1308,7 @@ esquecimento.
 | RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4) | Se houver denúncia por usuários ou moderação prévia |
 | RR-5 | O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta | Dura 30 minutos e fica em cookie `HttpOnly`; trocar senha e excluir conta pedem a senha atual; desativar e excluir valem na hora (RS-06) | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
-| RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem de uma vítima e ganha novas tentativas | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
+| RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
 | RR-8 | A política de senha não consulta lista de senhas comuns: `senha123` passa | Pediria lista mantida ou serviço externo (ADR-013); o limite de tentativas cobre a adivinhação | Se houver fonte simples e confiável |
 | RR-9 | Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha | Recuperação por e-mail está fora da entrega; outro caminho (pergunta secreta, redefinição pelo `ADMIN`) abriria uma via de tomada de conta. O pedido de exclusão de conta desativada é atendido fora do sistema | Junto com RR-1 |
 | RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada | Se houver mais de um `ADMIN` |

@@ -732,8 +732,13 @@ compara senha de outro jeito.
 
 Os services de autenticação cuidam do login, do token e do limite de tentativas. O contador do
 [RS-04](../03-seguranca.md#rs-04) fica na memória de `TentativaLoginService`
-([ADR-010](../decisoes/ADR-010-limite-de-tentativas-de-login.md)); os três métodos dele
-normalizam o e-mail recebido e são sincronizados.
+([ADR-010](../decisoes/ADR-010-limite-de-tentativas-de-login.md)); os dois métodos dele
+normalizam o e-mail recebido. Toda conferência de senha passa por `tentar`, que reserva a
+tentativa **antes** de a senha ser conferida: requisições em paralelo para o mesmo e-mail nunca
+somam mais de 5 entre falhas e tentativas em andamento
+([ADR-027](../decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md)). `registrarSucesso`
+é sincronizado. Em `tentar`, só a reserva e a conclusão são sincronizadas: a conferência roda
+**fora** da trava, para um login não esperar o BCrypt de outro.
 
 ```mermaid
 classDiagram
@@ -749,8 +754,7 @@ classDiagram
         -Duration JANELA
         -Duration BLOQUEIO
         -int TETO_DE_EMAILS
-        +estaBloqueado(String email) boolean
-        +registrarFalha(String email) void
+        +tentar(String email, BooleanSupplier conferencia) boolean
         +registrarSucesso(String email) void
     }
     class UsuarioDetailsService {
@@ -762,16 +766,16 @@ classDiagram
     AuthenticationManager ..> PasswordEncoder : matches
     AuthService ..> UsuarioDetailsService : pelo AuthenticationManager
     UsuarioDetailsService --> UsuarioRepository
+    TentativaLoginService ..> MuitasTentativasException
 ```
 
 | Método | Regra |
 |---|---|
-| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; e-mail bloqueado recebe 429 sem conferir a senha; senha com mais de 72 bytes em UTF-8 conta como falha e recebe 401 **sem chamar o `AuthenticationManager`** (ADR-022); a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03); falha registra no contador e responde 401; sucesso zera o contador. Nas duas recusas que o próprio service faz, a exceção é `BadCredentialsException`, subclasse de `AuthenticationException` |
+| `AuthService.login` | normaliza o e-mail; e-mail com mais de 254 caracteres recebe 401 sem banco e sem contador; a senha só é conferida dentro de `TentativaLoginService.tentar(email, conferencia)`, que responde 429 sem executar a conferência quando o e-mail está bloqueado ou já soma 5 entre falhas e tentativas em andamento; na conferência, senha com mais de 72 bytes em UTF-8 é dada como errada **sem chamar o `AuthenticationManager`** (ADR-022); fora esse caso, a conferência é do provedor padrão do Spring Security (`AuthenticationManager`), nunca comparação própria (RS-03), e uma `AuthenticationException` dele é a conferência que devolve falso; `tentar` devolveu falso: a falha já está contada e o service responde 401; devolveu verdadeiro: o service chama `registrarSucesso`, que zera o contador. Toda recusa de credencial sai do service como `BadCredentialsException`, subclasse de `AuthenticationException` |
 | `TokenService.emitirCookie` | gera o JWT HS256 só com `sub` (o id), `iat` e `exp`, válido por 30 minutos (RS-05), e o devolve no cookie `ponte_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`, `Max-Age=1800` (RS-07) |
 | `TokenService.cookieDeEncerramento` | o mesmo cookie, vazio e com `Max-Age=0`; usado em sair, na exclusão da conta e no 401 de sessão inválida |
-| `TentativaLoginService.estaBloqueado` | verdadeiro enquanto durar o bloqueio de 15 minutos |
-| `TentativaLoginService.registrarFalha` | abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos; janela vencida recomeça a contagem; descarta entradas vencidas e, com 10 000 e-mails, a mais antiga |
-| `TentativaLoginService.registrarSucesso` | apaga a entrada do e-mail |
+| `TentativaLoginService.tentar` | **reserva:** em uma única operação sincronizada, lança `MuitasTentativasException` (429) se o e-mail está bloqueado ou se as falhas da janela aberta mais as tentativas em andamento já somam 5; senão, reserva a tentativa. **Conferência:** executa `conferencia` fora da trava. **Conclusão**, de novo sincronizada: `conferencia` devolveu falso, a reserva vira falha (abre a janela de 15 minutos na primeira falha; na quinta falha dentro dela, bloqueia por 15 minutos, contados dessa falha; janela vencida recomeça a contagem); devolveu verdadeiro, a reserva é liberada sem zerar a contagem; lançou exceção, a reserva é liberada em `finally`, sem contar falha, e a exceção segue para quem chamou. Devolve o resultado de `conferencia`. A reserva não abre janela nem ocupa lugar no teto. **Teto:** ao abrir uma janela nova com 10 000 e-mails guardados, descarta as entradas vencidas e, se ainda faltar lugar, a mais antiga **não bloqueada**; um bloqueio ativo só sai, o mais antigo, se todas as entradas estiverem bloqueadas |
+| `TentativaLoginService.registrarSucesso` | apaga as falhas e o bloqueio do e-mail; só o login chama (acertar a senha atual no UC-07 e no UC-08 não zera). Tentativas em andamento do mesmo e-mail continuam contadas até concluírem |
 | `UsuarioDetailsService.loadUserByUsername` | busca por e-mail e devolve o hash e a situação: conta inativa é recusada pelo provedor com a mesma resposta (RS-03) |
 
 ## Repositories
@@ -928,7 +932,7 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `ponte_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco** | RS-06, RS-10 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
@@ -1033,12 +1037,14 @@ O contrato acima fixa nomes, assinaturas e comportamento. A Fase 3 deixou em abe
 obter cada comportamento com o Spring. Os 14 pontos foram conferidos em 2026-12-01, no Context7
 e no código-fonte das versões fixadas em [`05-arquitetura.md`](../05-arquitetura.md#versões-fixadas)
 (Spring Boot 4.2.0, Spring Security 7.2.0, Jackson 3.1.8). Três deles mudaram o contrato: os
-itens 5, 6 e 11.
+itens 5, 6 e 11. O item 1 foi corrigido na fatia 1, quando um teste do RS-08 mostrou que o
+mecanismo confirmado abria uma brecha
+([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); o item 2 acompanha a correção.
 
 | # | Mecanismo | Resultado | Fonte |
 |---|---|---|---|
-| 1 | `CookieTokenResolver` lendo o token do cookie e devolvendo nulo nas operações públicas | confirmado: `OAuth2ResourceServerConfigurer.bearerTokenResolver(BearerTokenResolver)` existe na série 7 | Context7 |
-| 2 | `UsuarioJwtConverter` carregando o usuário do banco, e a exceção que vira 401 | confirmado: `jwt.jwtAuthenticationConverter(Converter<Jwt, ? extends AbstractAuthenticationToken>)`; uma `AuthenticationException` lançada no conversor sobe pelo `JwtAuthenticationProvider` e vira 401 no ponto de entrada. Usar uma subclasse: `BadCredentialsException` para usuário inexistente, `DisabledException` para inativo | Context7 e código-fonte |
+| 1 | `CookieTokenResolver` lendo o token do cookie e devolvendo nulo nas operações públicas | **corrigido na fatia 1.** `OAuth2ResourceServerConfigurer.bearerTokenResolver(BearerTokenResolver)` existe na série 7, mas o configurer `oauth2ResourceServer()` dispensa da proteção CSRF toda requisição em que o resolvedor acha um token. Aqui o token é o cookie de sessão: todo `POST`, `PUT` e `DELETE` autenticado passaria sem o token CSRF, contra o RS-08. O configurer não é usado. O `SecurityConfig` cria um `BearerTokenAuthenticationFilter` sobre um `ProviderManager` com um `JwtAuthenticationProvider` (o `JwtDecoder` do item 4), entrega a ele o `CookieTokenResolver` (`setBearerTokenResolver`) e o ponto de entrada do 401 (`setAuthenticationEntryPoint`) e o registra com `HttpSecurity.addFilter`, na posição que o Spring Security reserva a esse filtro, depois do `CsrfFilter` e do `CsrfCookieFilter` ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)) | Context7 (Fase 4); na fatia 1, `SecurityConfigTest`: "RS-08: PUT sem token CSRF responde 403 e nada muda", enviado com o cookie de sessão, respondia 405 com o configurer |
+| 2 | `UsuarioJwtConverter` carregando o usuário do banco, e a exceção que vira 401 | confirmado: o conversor é um `Converter<Jwt, ? extends AbstractAuthenticationToken>`. Desde a correção do item 1, ele é entregue por `JwtAuthenticationProvider.setJwtAuthenticationConverter(...)`, e não por `jwt.jwtAuthenticationConverter(...)` do configurer. Uma `AuthenticationException` lançada no conversor sobe pelo `JwtAuthenticationProvider` e vira 401 no ponto de entrada do filtro. Usar uma subclasse: `BadCredentialsException` para usuário inexistente, `DisabledException` para inativo | Context7 e código-fonte |
 | 3 | Principal igual ao id (`Long`) e a injeção no controller | confirmado em conceito: funciona se a autenticação devolvida pelo conversor tiver `getPrincipal()` igual ao id; o controller recebe `@AuthenticationPrincipal Long usuarioId`. O primeiro teste de controller protegido da fatia 1 comprova | Context7 |
 | 4 | JWT HS256 com chave do ambiente e tolerância de 60 segundos | confirmado: `NimbusJwtDecoder.withSecretKey(...).macAlgorithm(MacAlgorithm.HS256)` e `NimbusJwtEncoder` com a mesma chave; o `JwtTimestampValidator` padrão já tolera 60 segundos (RS-05) | Context7 |
 | 5 | CSRF de página única e o cookie `XSRF-TOKEN` na primeira resposta | **confirmado com ressalva.** `csrf(c -> c.spa())` existe desde a 7.0: troca o repositório para `CookieCsrfTokenRepository.withHttpOnlyFalse()` e aceita o token cru no cabeçalho. Mas **não força a carga do token**: em um `GET`, o cookie só é gravado se algo ler o token. A premissa da Fase 3 não valia sozinha; entrou o `CsrfCookieFilter` ([ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md)). Como login e logout são controllers próprios, o token não é trocado ao entrar nem ao sair | código-fonte de `CsrfConfigurer.spa()`, 7.0.x |
@@ -1058,6 +1064,7 @@ O que mudou no contrato por causa desta conferência:
 |---|---|---|
 | Seção "Segurança, inicialização e erros" | classe nova `CsrfCookieFilter`, sem método público | 5 |
 | [`sequencia/transversal-cadeia-de-seguranca.md`](sequencia/transversal-cadeia-de-seguranca.md) | o filtro aparece nos diagramas 1 e 2 | 5 |
+| [`sequencia/transversal-cadeia-de-seguranca.md`](sequencia/transversal-cadeia-de-seguranca.md) | correção da fatia 1: o diagrama 1 mostra a proteção CSRF valendo com ou sem sessão e a leitura da sessão pelo `BearerTokenAuthenticationFilter` registrado à mão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); participantes e mensagens são os mesmos | 1 |
 | [`sequencia/UC-03-entrar.md`](sequencia/UC-03-entrar.md), [`UC-07`](sequencia/UC-07-trocar-senha.md) e [`UC-08`](sequencia/UC-08-excluir-conta.md) | o ramo da senha acima de 72 bytes ficou separado e não chama `matches` | 6 |
 | Tabela "Exceção e resposta" | linha da validação de parâmetro de consulta | 10 |
 | Seção "DTOs de entrada" | o padrão citado é o do Jackson 3 | 11 |

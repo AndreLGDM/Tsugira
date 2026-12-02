@@ -1,0 +1,12 @@
+.cartao {
+  padding: var(--espaco-5);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+@media (min-width: 768px) {
+  .cartao {
+    padding: var(--espaco-6);
+  }
+}

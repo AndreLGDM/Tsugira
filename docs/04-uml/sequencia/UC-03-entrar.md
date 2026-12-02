@@ -11,7 +11,11 @@
 
 A pessoa entra com e-mail e senha, enviados no corpo, nunca na URL (RS-33). O `LoginRequest` não
 tem validação: e-mail vazio, malformado ou com acento recebe o mesmo 401 de senha errada (RS-03,
-RS-16). O bloqueio do [RS-04](../../03-seguranca.md#rs-04) é conferido **antes** da senha. A
+RS-16). O bloqueio do [RS-04](../../03-seguranca.md#rs-04) é conferido **antes** da senha, e na
+mesma operação sincronizada a tentativa é reservada: a senha só é conferida dentro de
+`TentativaLoginService.tentar`, e requisições em paralelo para o mesmo e-mail não passam, juntas,
+de 5 conferências ([ADR-027](../../decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md)).
+No diagrama, `conferencia` é a função que o `AuthService` entrega a `tentar`. A
 conferência é do provedor padrão do Spring Security (`AuthenticationManager`), que chama
 `UsuarioDetailsService`; não existe comparação de senha própria. No sucesso, o controller grava o
 token no cookie `ponte_sessao` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`,
@@ -46,20 +50,23 @@ sequenceDiagram
         alt e-mail com mais de 254 caracteres (RS-04)
             S-->>C: AuthenticationException, sem contador e sem banco
             C-->>A: 401
-        else e-mail bloqueado (RS-04)
-            S->>T: estaBloqueado(email)
-            T-->>S: verdadeiro
+        else e-mail bloqueado, ou 5 entre falhas e tentativas em andamento (RS-04)
+            S->>T: tentar(email, conferencia)
+            T-->>S: MuitasTentativasException, sem executar a conferência
             S-->>C: MuitasTentativasException
             C-->>A: 429
             A-->>P: erro 429
             P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo."
         else senha com mais de 72 bytes em UTF-8 (RS-03, ADR-022)
-            S->>T: estaBloqueado(email)
-            S->>T: registrarFalha(email)
-            S-->>C: AuthenticationException, sem chamar o AuthenticationManager
+            S->>T: tentar(email, conferencia)
+            T->>S: conferencia.getAsBoolean(), com a tentativa reservada
+            S-->>T: falso, sem chamar o AuthenticationManager
+            T-->>S: falso, e a reserva virou falha
+            S-->>C: AuthenticationException
             C-->>A: 401
         else e-mail sem conta, senha errada ou conta desativada (RS-03)
-            S->>T: estaBloqueado(email)
+            S->>T: tentar(email, conferencia)
+            T->>S: conferencia.getAsBoolean(), com a tentativa reservada
             S->>AM: authenticate(UsernamePasswordAuthenticationToken)
             AM->>D: loadUserByUsername(email)
             D->>RU: findByEmail(email)
@@ -67,13 +74,22 @@ sequenceDiagram
             AM->>PE: matches(senha, hash)
             PE-->>AM: falso
             AM-->>S: AuthenticationException
-            S->>T: registrarFalha(email)
+            S-->>T: falso
+            T-->>S: falso, e a reserva virou falha
             S-->>C: AuthenticationException
             C-->>A: 401
             A-->>P: erro 401
             P-->>U: "E-mail ou senha inválidos."
+        else erro inesperado na conferência (RS-04)
+            S->>T: tentar(email, conferencia)
+            T->>S: conferencia.getAsBoolean(), com a tentativa reservada
+            S-->>T: exceção que não é AuthenticationException
+            T-->>S: a mesma exceção, com a reserva liberada e sem contar falha
+            S-->>C: a mesma exceção
+            C-->>A: 500
         else sucesso
-            S->>T: estaBloqueado(email)
+            S->>T: tentar(email, conferencia)
+            T->>S: conferencia.getAsBoolean(), com a tentativa reservada
             S->>AM: authenticate(UsernamePasswordAuthenticationToken)
             AM->>D: loadUserByUsername(email)
             D->>RU: findByEmail(email)
@@ -81,6 +97,8 @@ sequenceDiagram
             AM->>PE: matches(senha, hash)
             PE-->>AM: verdadeiro
             AM-->>S: autenticado
+            S-->>T: verdadeiro
+            T-->>S: verdadeiro, e a reserva foi liberada
             S->>T: registrarSucesso(email)
             S->>RU: findByEmail(email)
             RU->>DB: SELECT usuario WHERE email = ?
@@ -100,7 +118,8 @@ sequenceDiagram
 | 401 | e-mail sem conta, senha errada, conta desativada, e-mail vazio ou malformado, senha acima de 72 bytes: mesmo status, mesmo corpo, "E-mail ou senha inválidos." | RF-04 / CA-2 a CA-4, RS-03, RS-16 |
 | 401 | e-mail com mais de 254 caracteres: não consulta o banco nem entra no contador | RS-04 |
 | 403 | sem o token CSRF | RS-08 |
-| 429 | quinta falha em 15 minutos bloqueou o e-mail; vale mesmo com a senha certa, que nem é conferida | RF-04 / CA-6, RS-04 |
+| 429 | quinta falha em 15 minutos bloqueou o e-mail, ou o e-mail já soma 5 entre falhas e tentativas em andamento; vale mesmo com a senha certa, que nem é conferida | RF-04 / CA-6, RS-04 |
+| 500 | erro inesperado na conferência: a reserva é liberada e nenhuma falha é contada | RS-04 |
 
 Quem chama `PasswordEncoder.matches` é o provedor padrão, por trás do `AuthenticationManager`,
 nunca o `AuthService`. Para e-mail sem conta, o provedor ainda gasta uma conferência de senha,
@@ -111,10 +130,16 @@ A senha com mais de 72 bytes é barrada pelo `AuthService` **antes** do `Authent
 isso é obrigatório: o `matches` do BCrypt não recusa senha longa, ele a corta em 72 bytes e
 compara, e aceitaria a senha certa de 72 bytes seguida de qualquer texto
 ([ADR-022](../../decisoes/ADR-022-senha-acima-de-72-bytes.md)). A recusa não consulta o banco:
-sai igual para e-mail com conta e sem conta, e por isso não revela se o e-mail existe. Nas duas
-recusas que o próprio `AuthService` faz (e-mail acima de 254 caracteres e senha acima de 72
-bytes), a exceção é `BadCredentialsException`, subclasse de `AuthenticationException`; o
+sai igual para e-mail com conta e sem conta, e por isso não revela se o e-mail existe. Toda
+recusa de credencial sai do `AuthService` como `BadCredentialsException`, subclasse de
+`AuthenticationException`: no e-mail acima de 254 caracteres, antes de `tentar`; nos demais casos,
+depois que `tentar` devolve falso, inclusive quando o `AuthenticationManager` lançou a
+`AuthenticationException`, que a `conferencia` transforma em falso. O
 `ApiExceptionHandler.tratarCredenciaisInvalidas` responde sempre o mesmo corpo.
+
+A reserva é sempre desfeita por `TentativaLoginService.tentar`, em um só lugar: vira falha quando
+a conferência devolve falso, e é liberada quando devolve verdadeiro ou lança uma exceção
+inesperada. Para uma requisição por vez nada muda: os mesmos 401 e 429, com a mesma contagem.
 
 O e-mail é normalizado por `Usuario.normalizarEmail` antes de qualquer passo: variação de
 maiúsculas é a mesma conta e conta no mesmo contador; variação com acento não encontra conta

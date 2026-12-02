@@ -232,39 +232,54 @@ flowchart TD
 O contador do [RS-04](../03-seguranca.md#rs-04), usado no login (UC-03) e na conferência da senha
 atual (UC-07 e UC-08). É código de produção de `TentativaLoginService` e fica na memória do
 backend ([ADR-010](../decisoes/ADR-010-limite-de-tentativas-de-login.md)). O contador é por
-e-mail normalizado, exista a conta ou não, e o tempo vem do relógio injetado. No login, o
-bloqueio é conferido **antes** da senha: bloqueado, nem a senha certa entra.
+e-mail normalizado, exista a conta ou não, e o tempo vem do relógio injetado. O bloqueio é
+conferido **antes** da senha: bloqueado, nem a senha certa entra. Na mesma operação sincronizada
+a tentativa é **reservada**, e as tentativas em andamento contam junto com as falhas: requisições
+em paralelo não passam, juntas, de 5 conferências de senha
+([ADR-027](../decisoes/ADR-027-tentativa-reservada-antes-da-conferencia.md)). No teto de 10 000
+e-mails, um bloqueio ativo só é descartado se todas as entradas estiverem bloqueadas.
 
 ```mermaid
 flowchart TD
     inicio(["Chega uma tentativa com e-mail e senha"])
     longo{"E-mail com mais de 254 caracteres?"}
     e401longo["401 genérico, sem consultar o banco e sem entrar no contador"]
-    bloqueado{"O e-mail está bloqueado agora?"}
+    bloqueado{"O e-mail está bloqueado agora, ou as falhas da janela mais as tentativas em andamento já somam 5?"}
     e429["429: Muitas tentativas. Aguarde 15 minutos e tente de novo."]
+    reserva["Reserva a tentativa, na mesma operação sincronizada da pergunta anterior"]
     confere{"A senha confere e a conta está ativa?"}
-    sucesso["No login, apaga a entrada do e-mail"]
+    inesperado["Erro inesperado na conferência: libera a reserva, sem contar falha"]
+    e500(["500, e o e-mail não fica travado"])
+    libera["Libera a reserva"]
+    sucesso["No login, apaga as falhas e o bloqueio do e-mail"]
     ok(["Segue a operação"])
     janela{"Existe janela de 15 minutos aberta para o e-mail?"}
-    abre["Abre a janela agora, com 1 falha"]
-    soma["Soma 1 falha na janela"]
+    teto{"Já há 10 000 e-mails guardados?"}
+    descarta["Descarta as entradas vencidas e, se ainda faltar lugar, a mais antiga não bloqueada. Bloqueio ativo só sai, o mais antigo, se todas estiverem bloqueadas"]
+    abre["A reserva vira falha: abre a janela agora, com 1 falha"]
+    soma["A reserva vira falha: soma 1 falha na janela"]
     quinta{"Chegou a 5 falhas na janela?"}
     bloqueia["Bloqueia o e-mail por 15 minutos, contados desta falha"]
-    teto{"Passou de 10 000 e-mails guardados?"}
-    descarta["Descarta as entradas vencidas e, se preciso, a mais antiga"]
     erro(["401 no login, ou 400 Senha atual incorreta."])
 
     inicio --> longo
     longo -- "sim" --> e401longo
     longo -- "não" --> bloqueado
     bloqueado -- "sim" --> e429
-    bloqueado -- "não" --> confere
-    confere -- "sim" --> sucesso --> ok
+    bloqueado -- "não" --> reserva --> confere
+    confere -- "erro inesperado" --> inesperado --> e500
+    confere -- "sim" --> libera --> sucesso --> ok
     confere -- "não" --> janela
-    janela -- "não, ou a anterior venceu" --> abre --> teto
+    janela -- "não, ou a anterior venceu" --> teto
+    teto -- "sim" --> descarta --> abre
+    teto -- "não" --> abre
+    abre --> erro
     janela -- "sim" --> soma --> quinta
-    quinta -- "sim" --> bloqueia --> teto
-    quinta -- "não" --> teto
-    teto -- "sim" --> descarta --> erro
-    teto -- "não" --> erro
+    quinta -- "sim" --> bloqueia --> erro
+    quinta -- "não" --> erro
 ```
+
+A pergunta do teto passou para **antes** de a janela nova ser aberta: é a ordem em que o
+`TentativaLoginService` abre lugar, e é o que garante que a falha nova seja contada mesmo quando
+todas as outras entradas estão bloqueadas. Só a falha confirmada ocupa lugar no teto; a reserva,
+não.

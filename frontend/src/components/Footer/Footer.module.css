@@ -1,0 +1,18 @@
+.rodape {
+  border-top: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
+.rodape p {
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--espaco-5) var(--espaco-4);
+}
+
+@media (min-width: 768px) {
+  .rodape p {
+    padding-inline: var(--espaco-5);
+  }
+}

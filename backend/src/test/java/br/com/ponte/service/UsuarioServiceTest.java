@@ -1,0 +1,215 @@
+package br.com.ponte.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import br.com.ponte.RelogioAjustavel;
+import br.com.ponte.dto.CadastroUsuarioRequest;
+import br.com.ponte.dto.UsuarioResponse;
+import br.com.ponte.dto.UsuarioResumoResponse;
+import br.com.ponte.exception.CampoInvalidoException;
+import br.com.ponte.exception.ConflitoException;
+import br.com.ponte.model.Perfil;
+import br.com.ponte.model.Usuario;
+import br.com.ponte.repository.UsuarioRepository;
+
+@ExtendWith(MockitoExtension.class)
+class UsuarioServiceTest {
+
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 12, 1, 10, 0);
+    private static final String MENSAGEM_IDADE = "É preciso ter 18 anos ou mais para se cadastrar.";
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Spy
+    private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    // RS-34: o relógio do servidor, fixado em 2026-12-01 (fuso de Brasília)
+    @Spy
+    private RelogioAjustavel relogio = RelogioAjustavel.em(AGORA);
+
+    @InjectMocks
+    private UsuarioService service;
+
+    private static CadastroUsuarioRequest cadastro(String email, LocalDate dataNascimento) {
+        return new CadastroUsuarioRequest("Maria Souza", email, "Ponte#2026a", dataNascimento, true, null);
+    }
+
+    private Usuario gravado() {
+        ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).saveAndFlush(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    @DisplayName("RF-01 / CA-1: cadastro válido cria a conta CIDADAO ativa e responde sem senha nem data de nascimento")
+    void cadastrarCidadao_deveCriarCidadaoAtivo_quandoDadosValidos() {
+        when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(false);
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        UsuarioResumoResponse resposta = service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1990, 5, 10)));
+
+        Usuario usuario = gravado();
+        assertThat(usuario.getPerfil()).isEqualTo(Perfil.CIDADAO);
+        assertThat(usuario.isAtivo()).isTrue();
+        assertThat(usuario.getNome()).isEqualTo("Maria Souza");
+        assertThat(usuario.getDataNascimento()).isEqualTo(LocalDate.of(1990, 5, 10));
+        assertThat(resposta.perfil()).isEqualTo(Perfil.CIDADAO);
+        assertThat(resposta.email()).isEqualTo("maria@exemplo.com");
+        assertThat(resposta.ativo()).isTrue();
+    }
+
+    @Test
+    @DisplayName("RS-12: o perfil vindo no pedido nunca é lido; o cadastro público grava CIDADAO")
+    void cadastrarCidadao_deveGravarCidadao_mesmoComPerfilNoPedido() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.cadastrarCidadao(new CadastroUsuarioRequest("Maria Souza", "maria@exemplo.com", "Ponte#2026a",
+                LocalDate.of(1990, 5, 10), true, "ADMIN"));
+
+        assertThat(gravado().getPerfil()).isEqualTo(Perfil.CIDADAO);
+    }
+
+    @Test
+    @DisplayName("RS-01: cadastro grava a senha como hash BCrypt")
+    void cadastrarCidadao_deveGravarHashBcrypt_quandoCriaConta() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1990, 5, 10)));
+
+        String hash = gravado().getSenha();
+        assertThat(hash).isNotEqualTo("Ponte#2026a");
+        assertThat(hash).matches("^\\$2[aby]\\$\\d{2}\\$.{53}$");
+        assertThat(Integer.parseInt(hash.substring(4, 6))).isGreaterThanOrEqualTo(10);
+        assertThat(new BCryptPasswordEncoder().matches("Ponte#2026a", hash)).isTrue();
+    }
+
+    @Test
+    @DisplayName("RS-31: o cadastro grava a data de criação da conta (relógio fixo)")
+    void cadastrarCidadao_deveGravarCriadoEm_comRelogioDoServidor() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1990, 5, 10)));
+
+        assertThat(gravado().getCriadoEm()).isEqualTo(AGORA);
+    }
+
+    @Test
+    @DisplayName("RS-16: o e-mail é gravado e comparado sem espaços nas pontas e em minúsculas")
+    void cadastrarCidadao_deveNormalizarEmail_antesDeConferirEGravar() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.cadastrarCidadao(cadastro("  Maria@Exemplo.COM ", LocalDate.of(1990, 5, 10)));
+
+        verify(usuarioRepository).existsByEmail("maria@exemplo.com");
+        assertThat(gravado().getEmail()).isEqualTo("maria@exemplo.com");
+    }
+
+    @Test
+    @DisplayName("RF-01 / CA-2: e-mail já cadastrado lança ConflitoException e nada é gravado")
+    void cadastrarCidadao_deveLancarConflito_quandoEmailJaCadastrado() {
+        when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(true);
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1990, 5, 10))));
+
+        assertThat(erro.getMessage()).isEqualTo("Este e-mail já está cadastrado.");
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RS-23: violação de unicidade vira conflito, não erro interno")
+    void cadastrarCidadao_deveLancarConflito_quandoBancoRecusaEmailRepetido() {
+        when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(false);
+        when(usuarioRepository.saveAndFlush(any(Usuario.class)))
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uk_usuario_email'"));
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1990, 5, 10))));
+
+        assertThat(erro.getMessage()).isEqualTo("Este e-mail já está cadastrado.");
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-1, RS-34: aceita quem completa 18 anos hoje")
+    void cadastrarCidadao_deveAceitar_quandoCompleta18AnosHoje() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(2008, 12, 1)));
+
+        assertThat(gravado().getDataNascimento()).isEqualTo(LocalDate.of(2008, 12, 1));
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-2, RS-34: recusa quem completa 18 anos amanhã, no campo dataNascimento, e nada é gravado")
+    void cadastrarCidadao_deveRecusar_quandoCompleta18AnosAmanha() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(2008, 12, 2))));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE);
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-4, RS-34: recusa data de nascimento futura e nada é gravado")
+    void cadastrarCidadao_deveRecusar_quandoDataFutura() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(2027, 1, 1))));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RS-34: recusa data de nascimento ausente e nada é gravado")
+    void criarUsuario_deveRecusar_quandoDataAusente() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(cadastro("maria@exemplo.com", null), Perfil.CIDADAO));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-05 / CA-1: buscarEu devolve nome, e-mail, data de nascimento e perfil do usuário da sessão")
+    void buscarEu_deveDevolverDadosDoUsuario_quandoExiste() {
+        Usuario usuario = mock(Usuario.class);
+        when(usuario.getId()).thenReturn(7L);
+        when(usuario.getNome()).thenReturn("Maria Souza");
+        when(usuario.getEmail()).thenReturn("maria@exemplo.com");
+        when(usuario.getDataNascimento()).thenReturn(LocalDate.of(1990, 5, 10));
+        when(usuario.getPerfil()).thenReturn(Perfil.CIDADAO);
+        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
+
+        UsuarioResponse resposta = service.buscarEu(7L);
+
+        assertThat(resposta.id()).isEqualTo(7L);
+        assertThat(resposta.nome()).isEqualTo("Maria Souza");
+        assertThat(resposta.email()).isEqualTo("maria@exemplo.com");
+        assertThat(resposta.dataNascimento()).isEqualTo(LocalDate.of(1990, 5, 10));
+        assertThat(resposta.perfil()).isEqualTo(Perfil.CIDADAO);
+    }
+}

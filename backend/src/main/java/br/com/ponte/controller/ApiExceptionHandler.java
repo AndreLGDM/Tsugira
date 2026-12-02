@@ -1,0 +1,103 @@
+package br.com.ponte.controller;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import br.com.ponte.exception.CampoInvalidoException;
+import br.com.ponte.exception.ConflitoException;
+import br.com.ponte.exception.MuitasTentativasException;
+import br.com.ponte.exception.NaoEncontradoException;
+
+/** Todo erro sai em application/problem+json, em português e sem rastro (RS-23). */
+@RestControllerAdvice
+public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(CampoInvalidoException.class)
+    public ProblemDetail tratarCampoInvalido(CampoInvalidoException ex) {
+        return comCampos(Map.of(ex.getCampo(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(NaoEncontradoException.class)
+    public ProblemDetail tratarNaoEncontrado(NaoEncontradoException ex) {
+        return problema(HttpStatus.NOT_FOUND, "Não encontrado", ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflitoException.class)
+    public ProblemDetail tratarConflito(ConflitoException ex) {
+        return problema(HttpStatus.CONFLICT, "Conflito", ex.getMessage());
+    }
+
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ProblemDetail tratarMuitasTentativas(MuitasTentativasException ex) {
+        return problema(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas", ex.getMessage());
+    }
+
+    // RS-03: a mesma resposta para e-mail inexistente, senha errada e conta desativada
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail tratarCredenciaisInvalidas(AuthenticationException ex) {
+        return problema(HttpStatus.UNAUTHORIZED, "Não autenticado", "E-mail ou senha inválidos.");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail tratarErroInesperado(Exception ex) {
+        // só o tipo, nunca a mensagem nem o rastro: eles podem trazer dado pessoal (RS-33)
+        LOG.error("Erro inesperado: {}", ex.getClass().getName());
+        return problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro inesperado",
+                "Ocorreu um erro inesperado. Tente de novo mais tarde.");
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> campos = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(erro -> campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
+        return ResponseEntity.badRequest().headers(headers).body(comCampos(campos));
+    }
+
+    // Os erros padrão do Spring MVC (corpo malformado, rota inexistente, método não aceito) trazem
+    // o texto em inglês: troca só o detalhe, pelo status.
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
+            HttpStatusCode statusCode, WebRequest request) {
+        ProblemDetail problema = body instanceof ProblemDetail pd ? pd : ex instanceof ErrorResponse resposta ? resposta.getBody() : null;
+        if (problema != null) {
+            problema.setDetail(switch (statusCode.value()) {
+                case 400 -> "A requisição está inválida.";
+                case 404 -> "Recurso não encontrado.";
+                case 405 -> "Método não permitido para este recurso.";
+                case 415 -> "Tipo de conteúdo não aceito.";
+                default -> "Não foi possível atender a requisição.";
+            });
+        }
+        return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    private static ProblemDetail comCampos(Map<String, String> campos) {
+        ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Dados inválidos", "Um ou mais campos estão inválidos.");
+        problema.setProperty("campos", campos);
+        return problema;
+    }
+
+    private static ProblemDetail problema(HttpStatus status, String titulo, String detalhe) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalhe);
+        problema.setTitle(titulo);
+        return problema;
+    }
+}

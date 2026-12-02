@@ -16,7 +16,13 @@ A forma de obter cada passo com o Spring Security foi confirmada na Fase 4 e est
 
 Toda requisição passa primeiro pela proteção CSRF, depois pelo `CsrfCookieFilter`, que garante o
 cookie `XSRF-TOKEN` na resposta (diagrama 2), depois pela leitura da sessão e por último pela
-regra de perfil da rota. O token só é lido do cookie `ponte_sessao`, nunca do cabeçalho
+regra de perfil da rota. Quem lê a sessão é um `BearerTokenAuthenticationFilter` que o
+`SecurityConfig` registra à mão, com o `CookieTokenResolver` e um `JwtAuthenticationProvider` (o
+`JwtDecoder` e o `UsuarioJwtConverter`). O configurer `oauth2ResourceServer()` não é usado: ele
+dispensaria da proteção CSRF toda requisição em que o resolvedor acha um token, e aqui o token é
+o cookie de sessão. Por isso `POST`, `PUT` e `DELETE` exigem o token CSRF com ou sem sessão
+(RS-08, [ADR-026](../../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)). O token de sessão só é
+lido do cookie `ponte_sessao`, nunca do cabeçalho
 `Authorization` (RS-07). A cada requisição autenticada o usuário é lido do banco: se não existe
 mais ou está inativo, a resposta é 401, e o perfil usado na autorização é o do banco, não um
 valor do token (RS-06). Em operação pública o cookie é ignorado, para que uma sessão vencida
@@ -34,11 +40,13 @@ sequenceDiagram
     participant DB as MySQL
     participant C as Controller
     A->>SEG: requisição a /api, com os cookies e, em POST, PUT e DELETE, o cabeçalho X-XSRF-TOKEN
-    alt POST, PUT ou DELETE sem X-XSRF-TOKEN ou com valor errado (RS-08)
+    Note over SEG,CF: a proteção CSRF vem antes da leitura da sessão e não dispensa<br/>a requisição que traz o cookie ponte_sessao (RS-08, ADR-026)
+    alt POST, PUT ou DELETE sem X-XSRF-TOKEN ou com valor errado, com ou sem sessão (RS-08)
         SEG-->>A: 403
     else GET, ou escrita com o token CSRF conferido
         SEG->>CF: doFilterInternal(request, response, filterChain)
         CF-->>SEG: Set-Cookie XSRF-TOKEN na resposta, se a requisição chegou sem o cookie
+        Note over SEG,JC: leitura da sessão pelo BearerTokenAuthenticationFilter registrado à mão no SecurityConfig,<br/>com o CookieTokenResolver e um JwtAuthenticationProvider (JwtDecoder e UsuarioJwtConverter)
         alt operação pública, pelo par verbo e padrão de caminho (RS-09)
             SEG->>TR: resolve(request)
             TR-->>SEG: nulo, o cookie de sessão é ignorado
@@ -91,7 +99,7 @@ Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 | Resposta | Quando | Requisito |
 |---|---|---|
-| 403 | escrita sem o token CSRF, inclusive em cadastro, login e sair | RS-08 |
+| 403 | escrita sem o token CSRF, com ou sem sessão, inclusive em cadastro, login e sair | RS-08 |
 | 401 | operação protegida sem sessão; rota desconhecida sem sessão, sob `/api` ou fora dele | RS-09 |
 | 401, com o cookie apagado | token inválido ou vencido; usuário excluído ou desativado | RS-05, RS-06, RS-07 |
 | 403 | perfil sem permissão para a rota (tabela de RF-06) | RS-10 |
@@ -103,6 +111,14 @@ CORS aceita só a origem do frontend lida do ambiente, com credenciais (RS-24).
 O `CsrfCookieFilter` roda **antes** da leitura da sessão: é por isso que mesmo a resposta 401
 leva o cookie `XSRF-TOKEN`. No 403 de CSRF ele não chega a rodar, e o contrato não depende disso:
 a aplicação sempre faz um `GET` antes da primeira escrita (diagrama 2).
+
+A leitura da sessão **não** dispensa a proteção CSRF. Com o configurer `oauth2ResourceServer()`
+do Spring Security, toda requisição em que o `CookieTokenResolver` devolve um token, isto é, toda
+escrita autenticada, passaria sem o cabeçalho `X-XSRF-TOKEN`. Por isso o `SecurityConfig` registra
+o `BearerTokenAuthenticationFilter` à mão, e ele entra na cadeia depois do `CsrfFilter` e do
+`CsrfCookieFilter` ([ADR-026](../../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)). O teste
+que protege esse ponto é o do RS-08 em `SecurityConfigTest`: um `PUT` com o cookie de sessão
+válido e sem o cabeçalho responde 403 e nada muda.
 
 ## 2. Obtenção do token CSRF antes da primeira escrita
 

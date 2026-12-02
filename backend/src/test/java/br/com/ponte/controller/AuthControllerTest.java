@@ -1,0 +1,238 @@
+package br.com.ponte.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Duration;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+
+import br.com.ponte.TesteDeIntegracao;
+
+@ExtendWith(OutputCaptureExtension.class)
+class AuthControllerTest extends TesteDeIntegracao {
+
+    private static final String EMAIL = "maria@exemplo.com";
+    private static final String SENHA = "Ponte#2026a";
+    private static final String CREDENCIAIS_INVALIDAS = "E-mail ou senha inválidos.";
+    private static final String MUITAS_TENTATIVAS = "Muitas tentativas. Aguarde 15 minutos e tente de novo.";
+
+    private void assertCredenciaisInvalidas(MvcResult resultado) throws Exception {
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(401);
+        assertThat(resultado.getResponse().getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(resultado.getResponse().getContentAsString(), "$.detail"))
+                .isEqualTo(CREDENCIAIS_INVALIDAS);
+        assertThat(setCookie(resultado, COOKIE_DE_SESSAO)).isNull();
+    }
+
+    // ---------- POST /api/auth/login (UC-03) ----------
+
+    @Test
+    @DisplayName("RF-04 / CA-1, RS-22: login certo responde 200 com o resumo, sem senha, sem data de nascimento e sem token")
+    void login_deveResponder200ComResumo_quandoCredenciaisCorretas() throws Exception {
+        long id = cadastrar("Maria Souza", EMAIL, SENHA);
+
+        MvcResult resultado = postarLogin(EMAIL, SENHA);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        String corpo = resultado.getResponse().getContentAsString();
+        assertThat(((Number) com.jayway.jsonpath.JsonPath.read(corpo, "$.id")).longValue()).isEqualTo(id);
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(corpo, "$.nome")).isEqualTo("Maria Souza");
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(corpo, "$.email")).isEqualTo(EMAIL);
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(corpo, "$.perfil")).isEqualTo("CIDADAO");
+        assertThat((Boolean) com.jayway.jsonpath.JsonPath.read(corpo, "$.ativo")).isTrue();
+        assertThat(corpo).doesNotContain("senha", "dataNascimento", "$2", "token");
+        String jwt = valorDoCookie(setCookie(resultado, COOKIE_DE_SESSAO));
+        assertThat(corpo).doesNotContain(jwt);
+    }
+
+    @Test
+    @DisplayName("RS-07: login devolve o token só em cookie HttpOnly, Secure e SameSite=Strict")
+    void login_deveGravarCookieDeSessaoSeguro() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+
+        String cookie = setCookie(postarLogin(EMAIL, SENHA), COOKIE_DE_SESSAO);
+
+        assertThat(cookie).isNotNull();
+        assertThat(valorDoCookie(cookie)).isNotBlank();
+        assertThat(cookie).contains("HttpOnly", "Secure", "SameSite=Strict", "Path=/api", "Max-Age=1800");
+    }
+
+    @Test
+    @DisplayName("RF-04 / CA-2, RS-03: senha errada responde 401 com \"E-mail ou senha inválidos.\"")
+    void login_deveResponder401_quandoSenhaErrada() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+
+        assertCredenciaisInvalidas(postarLogin(EMAIL, "errada123"));
+    }
+
+    @Test
+    @DisplayName("RF-04 / CA-3, RS-03: e-mail sem conta responde o mesmo 401")
+    void login_deveResponder401_quandoEmailSemConta() throws Exception {
+        assertCredenciaisInvalidas(postarLogin("ninguem@exemplo.com", SENHA));
+    }
+
+    @Test
+    @DisplayName("RF-04 / CA-4, RS-03: conta desativada com a senha correta responde 401 e não entra")
+    void login_deveResponder401_quandoContaDesativada() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        jdbc.update("UPDATE usuario SET ativo = false WHERE email = ?", EMAIL);
+
+        assertCredenciaisInvalidas(postarLogin(EMAIL, SENHA));
+    }
+
+    @Test
+    @DisplayName("RS-03: login responde igual para e-mail inexistente, senha errada e conta desativada")
+    void login_deveResponderCorposIguais_paraAsTresRecusas() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        cadastrar("João Lima", "joao@exemplo.com", SENHA);
+        jdbc.update("UPDATE usuario SET ativo = false WHERE email = ?", "joao@exemplo.com");
+
+        MvcResult inexistente = postarLogin("ninguem@exemplo.com", SENHA);
+        MvcResult senhaErrada = postarLogin(EMAIL, "errada123");
+        MvcResult desativada = postarLogin("joao@exemplo.com", SENHA);
+
+        assertCredenciaisInvalidas(inexistente);
+        assertThat(senhaErrada.getResponse().getStatus()).isEqualTo(401);
+        assertThat(desativada.getResponse().getStatus()).isEqualTo(401);
+        assertThat(senhaErrada.getResponse().getContentAsString()).isEqualTo(inexistente.getResponse().getContentAsString());
+        assertThat(desativada.getResponse().getContentAsString()).isEqualTo(inexistente.getResponse().getContentAsString());
+    }
+
+    @Test
+    @DisplayName("RS-03: senha acima de 72 bytes no login responde 401, com o mesmo corpo (ADR-022)")
+    void login_deveResponder401_quandoSenhaAcimaDe72Bytes() throws Exception {
+        String senha72Bytes = "a".repeat(71) + "1";
+        cadastrar("Maria Souza", EMAIL, senha72Bytes);
+        MvcResult referencia = postarLogin("ninguem@exemplo.com", SENHA);
+
+        MvcResult resultado = postarLogin(EMAIL, senha72Bytes + "a");
+
+        assertCredenciaisInvalidas(resultado);
+        assertThat(resultado.getResponse().getContentAsString()).isEqualTo(referencia.getResponse().getContentAsString());
+        assertThat(postarLogin(EMAIL, senha72Bytes).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @ParameterizedTest(name = "e-mail \"{0}\"")
+    @ValueSource(strings = {"", "maria", "maria@", "e-mail com 255 caracteres", "ausente"})
+    @DisplayName("RS-16, RS-03: o login não valida o formato do e-mail: vazio, malformado, longo ou ausente responde o mesmo 401")
+    void login_deveResponder401_quandoEmailMalformado(String caso) throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        MvcResult resultado;
+        if (caso.equals("ausente")) {
+            resultado = mvc.perform(post("/api/auth/login").with(comTokenCsrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn();
+        } else {
+            String email = caso.startsWith("e-mail com") ? "a".repeat(243) + "@exemplo.com" : caso;
+            resultado = postarLogin(email, SENHA);
+        }
+
+        assertCredenciaisInvalidas(resultado);
+    }
+
+    @Test
+    @DisplayName("RS-16: e-mail com acento não encontra a conta: responde o 401 do RS-03, e não 400")
+    void login_deveResponder401_quandoEmailComAcento() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+
+        assertCredenciaisInvalidas(postarLogin("mária@exemplo.com", SENHA));
+    }
+
+    @Test
+    @DisplayName("RF-04 / CA-6, RS-04: sexta tentativa responde 429 mesmo com a senha certa; 15 minutos depois, 200")
+    void login_deveBloquearNaSextaTentativa_eLiberarDepoisDe15Minutos() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        for (int i = 0; i < 5; i++) {
+            assertThat(postarLogin(EMAIL, "errada123").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        mvc.perform(post("/api/auth/login").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json(java.util.Map.of("email", EMAIL, "senha", SENHA))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(MUITAS_TENTATIVAS));
+
+        relogio.avancar(Duration.ofMinutes(15));
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RS-04, RS-16: variação de maiúsculas do e-mail conta no mesmo contador")
+    void login_deveContarMaiusculasNoMesmoEmail() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        postarLogin("MARIA@exemplo.com", "errada123");
+        postarLogin("Maria@Exemplo.com", "errada123");
+        postarLogin(" maria@EXEMPLO.com ", "errada123");
+        postarLogin("maria@exemplo.COM", "errada123");
+        postarLogin("MARIA@EXEMPLO.COM", "errada123");
+
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    @DisplayName("RS-04: variante Unicode do e-mail não encontra a conta nem abre contador contra ela")
+    void login_naoDeveBloquearConta_quandoFalhasSaoDeVarianteUnicode() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        for (int i = 0; i < 5; i++) {
+            assertCredenciaisInvalidas(postarLogin("ｍaria@exemplo.com", SENHA));
+        }
+
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RS-33: login certo e login errado não escrevem dados pessoais no log")
+    void login_naoDeveEscreverDadosPessoaisNoLog(CapturedOutput saida) throws Exception {
+        cadastrar("Zuleica Entrada", "zuleica.entrada@exemplo.com", "Logsenha2026z");
+        String jwt = valorDoCookie(setCookie(postarLogin("zuleica.entrada@exemplo.com", "Logsenha2026z"), COOKIE_DE_SESSAO));
+        postarLogin("zuleica.entrada@exemplo.com", "Logerrada2026w");
+
+        assertThat(saida.getAll()).doesNotContain(
+                "Zuleica Entrada", "zuleica.entrada@exemplo.com", "Logsenha2026z", "Logerrada2026w", jwt);
+    }
+
+    // ---------- POST /api/auth/logout (UC-04) ----------
+
+    @Test
+    @DisplayName("RF-04 / CA-5, RS-07: sair responde 204 e apaga o cookie; sem o cookie, os próprios dados respondem 401")
+    void logout_deveResponder204EApagarCookie() throws Exception {
+        cadastrar("Maria Souza", EMAIL, SENHA);
+        Cookie sessao = entrar(EMAIL, SENHA);
+
+        MvcResult resultado = mvc.perform(post("/api/auth/logout").cookie(sessao).with(comTokenCsrf()))
+                .andExpect(status().isNoContent()).andReturn();
+
+        String cookie = setCookie(resultado, COOKIE_DE_SESSAO);
+        assertThat(cookie).isNotNull().contains("Max-Age=0", "Path=/api");
+        assertThat(valorDoCookie(cookie)).isEmpty();
+        mvc.perform(get("/api/usuarios/eu")).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"sem cookie de sessão", "com cookie de sessão inválido"})
+    @DisplayName("RF-04 / CA-5, RS-09: sair é público e responde 204 mesmo sem sessão válida (ADR-016)")
+    void logout_deveResponder204_semSessaoValida(String caso) throws Exception {
+        var requisicao = post("/api/auth/logout").with(comTokenCsrf());
+        if (caso.startsWith("com")) {
+            requisicao.cookie(new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido"));
+        }
+
+        MvcResult resultado = mvc.perform(requisicao).andExpect(status().isNoContent()).andReturn();
+
+        assertThat(setCookie(resultado, COOKIE_DE_SESSAO)).contains("Max-Age=0");
+    }
+}
