@@ -100,9 +100,10 @@ function TelaDeLogin() {
 }
 
 // o AvisoDeSaida usa useBlocker, que só funciona com roteador de dados: createMemoryRouter + RouterProvider (classes.md, Modal).
-// A tela anterior ("/") fica no histórico para o "Cancelar" (navigate(-1)).
+// A tela anterior ("/") fica no histórico para o "Cancelar" (navigate(-1)); com `direto`, o cadastro é a primeira entrada
+// (aberto em aba nova: location.key === 'default') e o "Cancelar" vai para "/".
 let roteador;
-function renderizar() {
+function renderizar({ direto = false } = {}) {
   roteador = createMemoryRouter(
     [
       {
@@ -118,7 +119,7 @@ function renderizar() {
         ],
       },
     ],
-    { initialEntries: ['/', '/cadastro'], initialIndex: 1 },
+    direto ? { initialEntries: ['/cadastro'] } : { initialEntries: ['/', '/cadastro'], initialIndex: 1 },
   );
   return render(<RouterProvider router={roteador} />);
 }
@@ -1484,6 +1485,41 @@ describe('CadastroCidadaoPage, PR 4', () => {
 
       expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
       expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    // portão de qualidade do PR 4: sem tela anterior no app, navigate(-1) sairia do site
+    it('RNF-10 / CA-7: aberto direto (sem tela anterior no app), "Cancelar" vai para a página inicial', async () => {
+      const user = userEvent.setup();
+      renderizar({ direto: true });
+      expect(roteador.state.location.key).toBe('default');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-7: aberto direto e com um campo alterado, "Sair sem salvar" vai para a página inicial sem chamar a API', async () => {
+      const user = userEvent.setup();
+      renderizar({ direto: true });
+      await user.type(campo.nome(), 'Maria Souza');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+      await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RNF-10 / CA-7: com tela anterior no app, "Cancelar" volta a ela (navigate(-1)) em vez de ir para a página inicial', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      expect(roteador.state.location.key).not.toBe('default');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+      expect(roteador.state.historyAction).toBe('POP');
     });
 
     it('RNF-10 / CA-7: com um campo alterado, o link "Já tem conta? Entrar" também abre a janela', async () => {

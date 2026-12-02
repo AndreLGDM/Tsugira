@@ -184,6 +184,42 @@ describe('Navbar', () => {
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  // portão de qualidade do PR 4 (classes.md, Navbar): o menu aberto fecha ao tocar ou clicar fora dele e do botão "Menu"
+  async function menuAberto(user) {
+    renderizar();
+    await within(screen.getByRole('banner')).findByRole('link', { name: 'Entrar' });
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true');
+  }
+
+  it('RNF-10 / CA-1: com o menu aberto, clicar fora dele (no conteúdo da página) o recolhe, sem navegar', async () => {
+    const user = userEvent.setup();
+    await menuAberto(user);
+
+    await user.click(screen.getByText('Página inicial'));
+
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Página inicial')).toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-1: com o menu aberto, tocar fora dele (toque na tela do celular) o recolhe', async () => {
+    const user = userEvent.setup();
+    await menuAberto(user);
+
+    await user.pointer({ keys: '[TouchA]', target: screen.getByText('Página inicial') });
+
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('RNF-10 / CA-1: com o menu aberto, acionar o próprio botão "Menu" o recolhe uma vez só (não conta como toque fora)', async () => {
+    const user = userEvent.setup();
+    await menuAberto(user);
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('RNF-10 / CA-2: enquanto a sessão não responde, o cabeçalho já mostra a marca e o slogan, sem "Entrar", "Criar conta" nem "Sair"', async () => {
     usuarioService.buscarEu.mockReturnValue(new Promise(() => {}));
     renderizar();

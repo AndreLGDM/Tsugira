@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
@@ -41,9 +41,14 @@ function Destino() {
 function PaginaComFormulario() {
   const { guardarRascunho } = useSessao();
   return (
-    <button type="button" onClick={() => guardarRascunho('/minhas-inscricoes', { nome: 'Maria Souza Lima' })}>
-      Simular rascunho da página
-    </button>
+    <>
+      <button type="button" onClick={() => guardarRascunho('/minhas-inscricoes', { nome: 'Maria Souza Lima' })}>
+        Simular rascunho da página
+      </button>
+      {/* como os links do menu: levam ao login e a outra tela sem estado na navegação */}
+      <Link to="/sobre-o-nome">Outra tela</Link>
+      <Link to="/entrar">Ir ao login pelo menu</Link>
+    </>
   );
 }
 
@@ -321,6 +326,37 @@ describe('LoginPage', () => {
 
       expect(await screen.findByText('Local: /minhas-inscricoes?pagina=2#topo')).toBeInTheDocument();
       expect(screen.getByText('Focar título: sim')).toBeInTheDocument();
+    });
+
+    // portão de qualidade do PR 4: a mensagem vem só de location.state.sessaoExpirada, não do SessaoProvider
+    it('RF-06 / CA-7: aberta com location.state.sessaoExpirada, mostra "Sua sessão expirou. Entre de novo.", sem sessão anterior no provedor', async () => {
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+
+      expect(await screen.findByText(SESSAO_EXPIRADA)).toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7: depois de uma sessão expirada, voltar ao login por um link do menu (sem state.sessaoExpirada) não mostra a mensagem', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await user.click(screen.getByRole('link', { name: 'Outra tela' }));
+      await screen.findByText('Local: /sobre-o-nome');
+      await user.click(screen.getByRole('link', { name: 'Ir ao login pelo menu' }));
+
+      expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+      expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7: na própria tela de login com a mensagem, o link do menu para o login (sem o estado) a tira', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await user.click(screen.getByRole('link', { name: 'Ir ao login pelo menu' }));
+
+      await waitFor(() => expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument());
+      expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
     });
 
     it('RF-06 / CA-7: aberta direto, sem sessão vencida, o login não mostra a mensagem de sessão expirada', async () => {

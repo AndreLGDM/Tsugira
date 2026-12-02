@@ -216,6 +216,49 @@ describe('App, PR 4 (base de usabilidade)', () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
   }
 
+  // achado da revisão de experiência do PR 4: o Layout renderiza <ScrollRestoration />. No jsdom não há rolagem de verdade;
+  // o efeito observável é a chamada a window.scrollTo, que é só o que o ScrollRestoration faz (conferido na documentação da
+  // biblioteca: tela nova, scrollTo(0, 0); voltar, scrollTo(0, posição guardada))
+  describe('rolagem (RNF-10 / CA-4, Layout com ScrollRestoration)', () => {
+    let scrollTo;
+    beforeEach(() => {
+      scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      scrollTo.mockRestore();
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    });
+
+    it('RNF-10 / CA-4: depois de rolar a página inicial, a tela nova (Ajuda, pelo rodapé) abre no topo', async () => {
+      const user = userEvent.setup();
+      abrir('/');
+      const rodape = await screen.findByRole('contentinfo');
+      Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
+      scrollTo.mockClear();
+
+      await user.click(within(rodape).getByRole('link', { name: 'Ajuda' }));
+
+      await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
+    });
+
+    it('RNF-10 / CA-4: voltar no navegador devolve a posição de antes', async () => {
+      const user = userEvent.setup();
+      abrir('/');
+      const rodape = await screen.findByRole('contentinfo');
+      Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
+      await user.click(within(rodape).getByRole('link', { name: 'Ajuda' }));
+      await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      scrollTo.mockClear();
+
+      act(() => window.history.back());
+
+      await waitFor(() => expect(window.location.pathname).toBe('/'));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 600));
+    });
+  });
+
   it('RNF-10 / CA-3: /pagina-que-nao-existe mostra cabeçalho, rodapé, "Página não encontrada." e o link que volta à página inicial', async () => {
     const user = userEvent.setup();
     abrir('/pagina-que-nao-existe');
