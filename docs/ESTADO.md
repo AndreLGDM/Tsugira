@@ -2,15 +2,19 @@
 
 > Arquivo curto e sempre reescrito (não é um diário). Toda sessão nova começa com `/retomar`.
 
-**Atualizado em:** 2026-12-01
+**Atualizado em:** 2026-12-02
 
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR do logo (branch `feat/logo-tsugi-ra`, `/gate` verde com os quatro revisores),
-  aguardando a aprovação do usuário. Sequência combinada, cada um com `/gate` e aviso ao abrir:
-  (a) PR de planejamento das lacunas (só documentos); (b) PR das ferramentas de IA fora do
-  repositório; (c) PR de senhas; (d) PR 4, base de usabilidade. Só então a fatia 2.
+- **Em andamento:** PR de planejamento das lacunas (branch `docs/planejamento-lacunas`, só
+  documentos): RF-29 a RF-32, RNF-10, RS-36 a RS-45, ADR-029 e ADR-030, UC-36 a UC-42, matriz com
+  238 critérios. `/gate` em rodadas até ficar verde; depois PR e aviso ao usuário. Sequência
+  seguinte, cada um com `/gate` e aviso ao abrir: conferência do ponytail pedida pelo usuário
+  (estado, `/ponytail-review` nos PRs 15 a 18, `/ponytail-audit` sem aplicar); PR das
+  ferramentas de IA fora do repositório; PR de senhas; PR 4, base de usabilidade (inclui a
+  migração do `App` para `createBrowserRouter`, `CONTATO_EMAIL` no `.env.example` e a skill
+  `security-baseline` alinhada aos RS-36 a RS-45). Só então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
 - **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), Dependabot (#2 a #5)
   e infraestrutura (#9 a #11).
