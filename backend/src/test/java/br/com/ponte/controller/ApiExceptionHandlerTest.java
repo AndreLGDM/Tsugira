@@ -15,11 +15,13 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import br.com.ponte.TesteDeIntegracao;
 import br.com.ponte.service.TokenService;
+import br.com.ponte.service.UsuarioDetailsService;
 import br.com.ponte.service.UsuarioService;
 
 class ApiExceptionHandlerTest extends TesteDeIntegracao {
@@ -29,6 +31,10 @@ class ApiExceptionHandlerTest extends TesteDeIntegracao {
     // só para provocar um erro inesperado no meio da requisição
     @MockitoBean
     private UsuarioService usuarioService;
+
+    // só para simular o banco fora do ar na conferência da senha do login
+    @MockitoBean
+    private UsuarioDetailsService usuarioDetailsService;
 
     @Autowired
     private TokenService tokenService;
@@ -82,6 +88,25 @@ class ApiExceptionHandlerTest extends TesteDeIntegracao {
 
         assertThat(corpo404).doesNotContain(DETALHES_INTERNOS);
         assertThat(corpo405).doesNotContain(DETALHES_INTERNOS);
+    }
+
+    @Test
+    @DisplayName("RS-04, RS-23: banco fora do ar na conferência do login responde 500 sem detalhe interno, sem contar falha nem bloquear")
+    void login_deveResponder500SemContarFalha_quandoBancoFalhaNaConferencia() throws Exception {
+        when(usuarioDetailsService.loadUserByUsername(any())).thenThrow(new DataAccessResourceFailureException(
+                "Communications link failure: SQL [select from usuario] org.hibernate java.sql.SQLException"));
+
+        // seis vezes: se a falha fosse contada, as cinco primeiras dariam 401 e a sexta 429 (UC-03, ADR-027)
+        for (int tentativa = 1; tentativa <= 6; tentativa++) {
+            String corpo = mvc.perform(post("/api/auth/login").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\": \"maria@exemplo.com\", \"senha\": \"Ponte#2026a\"}"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value("Ocorreu um erro inesperado. Tente de novo mais tarde."))
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(corpo).doesNotContain(DETALHES_INTERNOS);
+        }
     }
 
 }

@@ -27,9 +27,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 import br.com.ponte.dto.LoginRequest;
 import br.com.ponte.dto.UsuarioResumoResponse;
@@ -175,6 +177,23 @@ class AuthServiceTest {
                 () -> service.login(new LoginRequest(EMAIL, SENHA)));
 
         assertThat(lancada).isSameAs(erro);
+        assertThat(conferencias).isEmpty();
+        verify(tentativaLoginService, never()).registrarSucesso(anyString());
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    @DisplayName("RS-04: falha de banco embrulhada pelo provedor (InternalAuthenticationServiceException) escapa da conferência como erro que não é de credencial, sem contar falha")
+    void login_devePropagarErroNaoDeCredencial_quandoProvedorEmbrulhaFalhaDeBanco() {
+        contadorExecutaConferencia();
+        // é assim que o DaoAuthenticationProvider entrega um erro do UserDetailsService (ex.: banco fora do ar)
+        when(authenticationManager.authenticate(any())).thenThrow(new InternalAuthenticationServiceException(
+                "falha ao carregar o usuário", new DataAccessResourceFailureException("banco fora do ar")));
+
+        Exception lancada = assertThrows(Exception.class, () -> service.login(new LoginRequest(EMAIL, SENHA)));
+
+        // não pode virar 401: a conferência não devolveu falso, a exceção escapou dela (UC-03, ADR-027)
+        assertThat(lancada).isNotInstanceOf(AuthenticationException.class);
         assertThat(conferencias).isEmpty();
         verify(tentativaLoginService, never()).registrarSucesso(anyString());
         verifyNoInteractions(usuarioRepository);

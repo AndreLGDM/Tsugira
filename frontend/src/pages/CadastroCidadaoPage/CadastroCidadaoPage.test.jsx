@@ -113,6 +113,28 @@ describe('CadastroCidadaoPage', () => {
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
   });
 
+  // a tela conta o nome como o @Size do backend: sem aparar; só o nome em branco é recusado
+  it('RS-17: nome "  A" (3 caracteres sem aparar) não é recusado pela regra de tamanho e o cadastro é enviado', async () => {
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 3, nome: '  A', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { nome: '  A' });
+
+    await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
+    expect(screen.queryByText('O nome deve ter de 2 a 120 caracteres.')).not.toBeInTheDocument();
+  });
+
+  it('RS-17: nome só com espaços mostra "Informe o nome." no campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { nome: '   ' });
+
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem('Informe o nome.')));
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
   it('RF-01 / CA-6, RS-31: a caixa de aceite começa desmarcada e o aviso de privacidade aparece', () => {
     renderizar();
 
@@ -209,6 +231,27 @@ describe('CadastroCidadaoPage', () => {
       renderizar();
 
       await preencherEEnviar(user, { dataNascimento: '2008-12-01' });
+
+      await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
+      expect(screen.queryByText(MSG_IDADE)).not.toBeInTheDocument();
+    });
+  });
+
+  // o backend usa LocalDate.plusYears(18): 2008-02-29 + 18 anos = 2026-02-28 em ano não bissexto
+  describe('com a data de hoje fixada em 2026-02-28', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 1, 28, 12, 0, 0));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('RS-34: quem nasceu em 2008-02-29 completa 18 anos em 2026-02-28, como no backend, e consegue enviar', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 4, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, { dataNascimento: '2008-02-29' });
 
       await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
       expect(screen.queryByText(MSG_IDADE)).not.toBeInTheDocument();

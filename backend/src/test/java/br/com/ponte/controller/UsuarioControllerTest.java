@@ -125,6 +125,19 @@ class UsuarioControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RF-01 / CA-3, RS-16: nome só com espaços é nome vazio e responde 400 em campos.nome, sem criar nada")
+    void cadastrarCidadao_deveResponder400_quandoNomeSoComEspacos() throws Exception {
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("   ", "maria@exemplo.com", SENHA, "1990-05-10"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.nome").exists());
+
+        assertThat(contarUsuarios()).isZero();
+    }
+
+    @Test
     @DisplayName("RS-16: nome com 2 e com 120 caracteres é aceito")
     void cadastrarCidadao_deveAceitarNomeNosLimites() throws Exception {
         assertThat(postarCadastro(corpoDeCadastro("Mi", "mi@exemplo.com", SENHA, "1990-05-10"))
