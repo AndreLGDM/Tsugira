@@ -609,5 +609,5 @@ PR do logo, em 2026-12-02:
   Use uma senha menor." é a do RF-01 / CA-7.
 - O RF-01 / CA-9 não pede método nem chamada nova: a `dica` já é prop do `FormField`, e a recusa
   da senha longa na tela é a validação espelhada do RS-17, o primeiro ramo do diagrama do UC-01.
-- Falta `02-requisitos.md` acompanhar: a tabela "Prioridades" ainda soma 126 critérios essenciais
-  e 163 no total; com o RF-01 / CA-9 são 127 e 164. O arquivo é do `product-analyst`.
+- A tabela "Prioridades" de `02-requisitos.md` soma 127 critérios essenciais e 164 no total, com o
+  RF-01 / CA-9.
