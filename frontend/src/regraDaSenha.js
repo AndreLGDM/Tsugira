@@ -102,7 +102,16 @@ const SUGESTOES = new Map(
   }),
 );
 
-export const motivoDaForca = ({ warning, suggestions }) => (warning ? AVISOS.get(warning) : SUGESTOES.get(suggestions[0]));
+// Sem aviso, a biblioteca só devolve sugestões (`anotherWord` vem sempre primeiro, haja palavra ou não): o trecho reconhecido
+// na `sequence` diz o que há de errado. Lista de senhas mais usadas (`passwords-*`) vale mais que outra palavra do dicionário.
+export function motivoDaForca({ warning, suggestions }, sequence = []) {
+  if (warning) return AVISOS.get(warning);
+  if (suggestions.length === 0) return undefined;
+  if (sequence.some((trecho) => trecho.dictionaryName?.startsWith('passwords'))) return AVISOS.get('common');
+  if (sequence.some((trecho) => trecho.pattern === 'dictionary')) return SUGESTOES.get('anotherWord');
+  const outra = suggestions.find((chave) => chave !== 'anotherWord');
+  return outra ? SUGESTOES.get(outra) : 'Essa senha é curta e fácil de adivinhar.';
+}
 
 const MSG_DIFERENTES = 'As senhas ainda não são iguais.';
 

@@ -57,7 +57,7 @@ export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS }) {
   // RF-01 / CA-20: o nome ou o e-mail da própria pessoa na senha tem o motivo próprio, antes do aviso da biblioteca
   const temDadoPessoal = dadosPessoais.some((dado) => dado.length >= 3 && senha.toLowerCase().includes(dado.toLowerCase()));
   const segmentos = nota <= 2 ? 1 : nota - 1;
-  const motivo = nota !== null && nota < 4 && resultado ? motivoDaForca(temDadoPessoal ? { warning: 'userInputs', suggestions: [] } : resultado.feedback) : undefined;
+  const motivo = nota !== null && nota < 4 && resultado ? motivoDaForca(temDadoPessoal ? { warning: 'userInputs', suggestions: [] } : resultado.feedback, resultado.sequence) : undefined;
 
   return (
     <div className={styles.regras}>
