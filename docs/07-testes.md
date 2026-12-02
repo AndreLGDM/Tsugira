@@ -36,5 +36,6 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | PR do nome Tsugira (RF-28) | 139 | 100 % (141/141) | 93,0 % (40/43) | 89 | 99,27 % |
 | PR da identidade visual (RF-28, RNF-02, RNF-09) | 139 | 100 % (141/141) | 93,0 % (40/43) | 119 | 98,42 % |
 | PR do logo (RF-28 CA-1, RF-01 CA-9) | 139 | 100 % (141/141) | 93,0 % (40/43) | 122 | 99,38 % |
+| PR de senhas (RF-01, RF-04, RNF-09, RS-01 a RS-03, RS-17, RS-29, RS-46) | 251 | 100 % (141/141) | 93,0 % (40/43) | 255 | 98,68 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).

@@ -7,15 +7,14 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15).
-- **Em andamento:** PR de senhas (branch `feat/senhas`). Planejamento aprovado pelo usuário em
-  2026-12-02, com a regra de composição trocada para maiúscula, minúscula, número e símbolo (só
-  ASCII de `!` a `~`, 8 a 72 caracteres) e a PS-8 aprovada. Está em RF-01, RF-03, RF-04, RF-05,
-  RF-27, RF-29 e RNF-09 (P-21 a P-25); RS-01, RS-02, RS-03, RS-17, RS-29, RS-32, RS-46 e RS-47
-  (PS-1 a PS-8); ADR-013 e ADR-031 a ADR-033; UC-01, UC-02, UC-03, UC-07, UC-08 e UC-37;
-  `classes.md`; seção "PR de senhas, antes do PR 4" de `05-arquitetura.md`; matriz com 251
-  critérios e 47 RS. API do `@zxcvbn-ts` conferida na documentação oficial (v4: `ZxcvbnFactory`,
-  `check().score` de 0 a 4; `core` 4.3.0, `language-common` 4.2.0, `language-pt-br` 4.1.2).
-  Agora: testes vermelhos, backend, frontend, `.env.example`, portão. Depois: PR 4, base de
+- **Em andamento:** PR de senhas (branch `feat/senhas`), portão de qualidade verde na segunda
+  rodada; PR aberto e aguardando a revisão e o merge do usuário. Entrega: regra de senha com
+  maiúscula, minúscula, número e símbolo, só ASCII de `!` a `~`, 8 a 72 caracteres (RS-02,
+  ADR-013); BCrypt custo 12 sem regravar hash antigo (ADR-031, RR-19); login com `conferivel`
+  (RS-03); `regraDaSenha.js`, `RegrasDaSenha` com lista de seis itens e medidor `@zxcvbn-ts`
+  carregado sob demanda (ADR-032), limitado a "fraca" com regra pendente; "Confirmar senha";
+  aviso imediato de caractere; copiar e recortar bloqueados (RS-46). Backend 251 testes, frontend
+  255. Critérios das fatias 2 e 6 ficaram desenhados. Depois do merge: PR 4, base de
   usabilidade; só então a fatia 2.
 - **Repositório:** `AndreLGDM/tsugira` (renomeado; descrição atualizada).
 - **Mesclados em `main`:** Fases 0 a 4 e fatia 1 (PRs #1, #6, #7, #12 a #18), planejamento das
@@ -102,11 +101,7 @@ Situação em 1/12: adiantado (fatia 1 pronta antes do início previsto da Fase 
      preencher a oportunidade; confirmação nas ações do ADMIN. Fatia 4: paginação; filtro de
      cidade com sugestões e "Limpar filtros". Fatia 5: próximo passo após inscrição e aceite.
      Fatia 6: página "Como funciona".
-3. **PR de senhas** (esta branch, `feat/senhas`): escopo aprovado na seção "PR de senhas, antes do
-   PR 4" de `05-arquitetura.md`; regra, textos de tela e casos de teste em RF-01 / CA-7, CA-9,
-   CA-12, CA-15 a CA-18, RF-04 / CA-9 e CA-10, RNF-09 / CA-5 e RS-01, RS-02, RS-03, RS-29, RS-46.
-   Os critérios da fatia 2 (RF-03) e da fatia 6 (RF-05, RF-27, RF-29, RS-47) ficam desenhados e
-   são construídos nessas fatias.
+3. **PR de senhas** (esta branch, `feat/senhas`): aberto; aguardando revisão e merge do usuário.
 4. **PR 4, base de usabilidade**, além dos itens acima, com dois achados da auditoria aprovados
    pelo usuário, sempre passando antes pelo diagrama: (a) o login e `GET /api/usuarios/eu`
    devolvem o mesmo formato de usuário, ou o `entrar` do frontend chama `buscarEu`; (b) o nome é
