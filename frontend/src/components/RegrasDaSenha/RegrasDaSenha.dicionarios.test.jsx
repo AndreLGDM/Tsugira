@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import RegrasDaSenha from './RegrasDaSenha';
 
 // RF-01 / CA-18 com a biblioteca e os dicionários reais, sem simulação (arquivo à parte: no outro, os pacotes são simulados).
-// Montar o medidor com os quatro pacotes leva alguns segundos: o tempo limite é generoso.
-const LIMITE = 60000;
+// Montar o medidor com os quatro pacotes leva menos de 2 segundos: o tempo limite deixa folga.
+const LIMITE = 10000;
 
 describe('RegrasDaSenha com o zxcvbn-ts real', () => {
   it(
@@ -21,6 +21,19 @@ describe('RegrasDaSenha com o zxcvbn-ts real', () => {
         expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
         expect(screen.queryByText('Força da senha: forte')).not.toBeInTheDocument();
       }
+    },
+    LIMITE + 10000,
+  );
+
+  it(
+    'RF-01 / CA-20: com o nome Maria Silva e o e-mail maria@exemplo.com, Maria#2026 tem o motivo "Não use seu nome nem seu e-mail na senha."',
+    async () => {
+      const dadosDaMaria = ['Maria Silva', 'Maria', 'Silva', 'maria@exemplo.com', 'maria'];
+      render(<RegrasDaSenha senha="Maria#2026" dadosPessoais={dadosDaMaria} />);
+
+      // o motivo só aparece com o medidor real pronto
+      expect(await screen.findByText('Não use seu nome nem seu e-mail na senha.', {}, { timeout: LIMITE })).toBeInTheDocument();
+      expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
     },
     LIMITE + 10000,
   );

@@ -44,7 +44,7 @@ const AVISO_COLAR = 'Digite a senha de novo para confirmar.';
 const AVISO_VAZADA = 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.';
 const SENHA_73 = 'Aa1!' + 'b'.repeat(69);
 const SIMBOLOS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
-const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Sem espaços ou acentos'];
+const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Só letras sem acento, números e símbolos, sem espaços'];
 
 const erroApi = (status, mensagem, campos) => Object.assign(new Error(mensagem), { status, mensagem, campos });
 const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -230,7 +230,7 @@ describe('CadastroCidadaoPage', () => {
     await user.type(campo.senha(), 'tsugira');
 
     expect(estado('Uma letra minúscula')).toBe('Atendido');
-    expect(estado('Sem espaços ou acentos')).toBe('Atendido');
+    expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Atendido');
     expect(estado('Uma letra maiúscula')).toBe('Pendente');
     expect(estado('Pelo menos 8 caracteres')).toBe('Pendente');
 
@@ -743,6 +743,35 @@ describe('CadastroCidadaoPage', () => {
 
       expect(campo.senha()).toHaveValue('Tsugira#2026abcd');
       expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-19, RS-47: a resposta "vazada" de uma senha anterior que chega depois não tira o aviso da senha atual', async () => {
+      const respostaDeA = adiada();
+      const respostaDeB = adiada();
+      authService.consultarVazamento.mockReturnValueOnce(respostaDeA.promise).mockReturnValueOnce(respostaDeB.promise);
+      const user = userEvent.setup();
+      renderizar();
+
+      // sai de "Senha" com A, e a resposta fica pendente
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await user.tab();
+      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
+
+      // troca para B e sai do campo de novo
+      await user.type(campo.senha(), 'b');
+      await user.tab();
+      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledTimes(2));
+      expect(authService.consultarVazamento.mock.calls[1]).toEqual([{ senha: 'Tsugira#2026ab' }]);
+
+      // a resposta de B chega primeiro: o aviso aparece
+      await act(async () => respostaDeB.resolve({ vazada: true }));
+      expect(await screen.findByText(AVISO_VAZADA)).toBeInTheDocument();
+
+      // a resposta de A chega depois: o aviso de B continua
+      await act(async () => respostaDeA.resolve({ vazada: true }));
+
+      expect(campo.senha()).toHaveValue('Tsugira#2026ab');
+      expect(screen.getByText(AVISO_VAZADA)).toBeInTheDocument();
     });
   });
 

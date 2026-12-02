@@ -14,17 +14,18 @@ vi.mock('@zxcvbn-ts/core', () => ({
     }
   },
 }));
-// os pacotes reais de inglês e pt-br usam as mesmas chaves (commonWords, firstnames...): a simulação também
-vi.mock('@zxcvbn-ts/language-common', () => ({ adjacencyGraphs: { grafo: 'comum' }, dictionary: { passwords: ['123456'] } }));
-vi.mock('@zxcvbn-ts/language-en', () => ({ dictionary: { commonWords: ['password'] }, translations: { idioma: 'en' } }));
+// nos pacotes reais, cada chave do dicionário já traz o sufixo do pacote (passwords-common, commonWords-en,
+// commonWords-pt-br...): nenhuma se repete entre eles, e a simulação segue o mesmo formato
+vi.mock('@zxcvbn-ts/language-common', () => ({ adjacencyGraphs: { grafo: 'comum' }, dictionary: { 'passwords-common': ['123456'] } }));
+vi.mock('@zxcvbn-ts/language-en', () => ({ dictionary: { 'commonWords-en': ['password'] }, translations: { idioma: 'en' } }));
 vi.mock('@zxcvbn-ts/language-pt-br', () => ({
-  dictionary: { commonWords: ['saudade', 'fácil', 'coração'] },
+  dictionary: { 'commonWords-pt-br': ['saudade', 'fácil', 'coração'] },
   translations: { idioma: 'pt-br' },
 }));
 
 import RegrasDaSenha from './RegrasDaSenha';
 
-const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Sem espaços ou acentos'];
+const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Só letras sem acento, números e símbolos, sem espaços'];
 const sem = { warning: null, suggestions: [] };
 const retorno = (score, feedback = sem) => ({ score, feedback });
 
@@ -90,9 +91,9 @@ describe('RegrasDaSenha', () => {
   });
 
   it.each([
-    ['tsugira', ['Uma letra minúscula', 'Sem espaços ou acentos']],
-    ['tsugira1', ['Pelo menos 8 caracteres', 'Uma letra minúscula', 'Um número', 'Sem espaços ou acentos']],
-    ['Tsugira1', ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Sem espaços ou acentos']],
+    ['tsugira', ['Uma letra minúscula', 'Só letras sem acento, números e símbolos, sem espaços']],
+    ['tsugira1', ['Pelo menos 8 caracteres', 'Uma letra minúscula', 'Um número', 'Só letras sem acento, números e símbolos, sem espaços']],
+    ['Tsugira1', ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Só letras sem acento, números e símbolos, sem espaços']],
     ['Tsugira#2026a', ITENS],
     ['Tsugirá#2026a', ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo']],
     ['TSUGIRá#2026', ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Um número', 'Um símbolo']],
@@ -112,7 +113,7 @@ describe('RegrasDaSenha', () => {
     expect(estado('Uma letra maiúscula')).toBe('Atendido');
 
     rerender(<RegrasDaSenha senha="Tsugira 1" />);
-    expect(estado('Sem espaços ou acentos')).toBe('Pendente');
+    expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Pendente');
     expect(estado('Um número')).toBe('Atendido');
   });
 
@@ -168,6 +169,20 @@ describe('RegrasDaSenha', () => {
     expect(segmentosPreenchidos(container)).toBe(1);
     const regiao = container.querySelector('[aria-live="polite"]');
     expect(regiao.textContent.replace('Força da senha: fraca', '').trim()).toBe('');
+  });
+
+  it('RF-01 / CA-18: com mais de 72 caracteres e os seis itens atendidos, a nota 4 mostra "fraca" e 1 segmento', async () => {
+    const senha = 'Tsugira#2026a' + 'b'.repeat(60);
+    medidor.retornos = { [senha]: retorno(4) };
+
+    const { container } = render(<RegrasDaSenha senha={senha} />);
+    await calculou(senha);
+
+    expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
+    expect(screen.queryByText('Força da senha: forte')).not.toBeInTheDocument();
+    expect(segmentosPreenchidos(container)).toBe(1);
+    // a força cai pelo tamanho, não por item pendente
+    for (const texto of ITENS) expect(estado(texto)).toBe('Atendido');
   });
 
   it('RF-01 / CA-18: a região aria-live="polite" do medidor existe vazia já na montagem e é a mesma que depois recebe o texto', async () => {
@@ -265,6 +280,30 @@ describe('RegrasDaSenha', () => {
       expect(container.querySelector('[aria-live="polite"]').textContent.trim()).toBe('Força da senha: forte');
     });
 
+    it.each([
+      ['Maria#2026', ['Maria Silva', 'Maria', 'Silva', 'maria@exemplo.com', 'maria']],
+      ['Tsugira#sILVA1', ['Maria Silva', 'Maria', 'Silva']],
+    ])('RF-01 / CA-20: a senha "%s" contém um dado pessoal de 3 caracteres ou mais: o motivo é o do nome, mesmo com o aviso commonNames', async (senha, dados) => {
+      medidor.retornos = { [senha]: retorno(1, { warning: 'commonNames', suggestions: [] }) };
+
+      const { container } = render(<RegrasDaSenha senha={senha} dadosPessoais={dados} />);
+      await calculou(senha);
+
+      expect(await screen.findByText('Não use seu nome nem seu e-mail na senha.')).toBeInTheDocument();
+      expect(screen.queryByText('Nomes e sobrenomes comuns são fáceis de adivinhar.')).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('Não use seu nome nem seu e-mail na senha.');
+    });
+
+    it('RF-01 / CA-20: com o nome "Ana Lu" e a senha Lu#Tsugira2026, a parte Lu, de 2 caracteres, não conta', async () => {
+      medidor.retornos = { 'Lu#Tsugira2026': retorno(1, { warning: 'commonNames', suggestions: [] }) };
+
+      render(<RegrasDaSenha senha="Lu#Tsugira2026" dadosPessoais={['Ana Lu', 'Ana', 'Lu']} />);
+      await calculou('Lu#Tsugira2026');
+
+      expect(await screen.findByText('Nomes e sobrenomes comuns são fáceis de adivinhar.')).toBeInTheDocument();
+      expect(screen.queryByText('Não use seu nome nem seu e-mail na senha.')).not.toBeInTheDocument();
+    });
+
     it('RF-01 / CA-20: com o campo vazio, nenhum motivo', async () => {
       medidor.retornos = { '': retorno(0, { warning: 'topTen', suggestions: [] }), 'Tsugira#2026a': retorno(0, { warning: 'topTen', suggestions: [] }) };
       const { container, rerender } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
@@ -283,13 +322,15 @@ describe('RegrasDaSenha', () => {
     await calculou('Tsugira#2026a');
     expect(medidor.opcoes.length).toBeGreaterThan(0);
     const opcoes = medidor.opcoes.at(-1);
-    const listas = Object.values(opcoes.dictionary);
-    const temLista = (palavras) => listas.some((lista) => palavras.every((palavra) => lista.includes(palavra)));
-    expect(temLista(['123456'])).toBe(true);
-    expect(temLista(['password'])).toBe(true);
-    expect(temLista(['saudade', 'fácil', 'coração'])).toBe(true);
-    // "fácil" vira facil, numa lista a mais, derivada do pt-br
-    expect(temLista(['facil', 'coracao'])).toBe(true);
+    // as listas dos três pacotes chegam ao dictionary com as próprias chaves
+    expect(opcoes.dictionary['passwords-common']).toEqual(['123456']);
+    expect(opcoes.dictionary['commonWords-en']).toEqual(['password']);
+    expect(opcoes.dictionary['commonWords-pt-br']).toEqual(['saudade', 'fácil', 'coração']);
+    // "fácil" vira facil, numa lista a mais, derivada do pt-br, na mesma ordem
+    const pacotes = ['passwords-common', 'commonWords-en', 'commonWords-pt-br'];
+    const aMais = Object.entries(opcoes.dictionary).filter(([chave]) => !pacotes.includes(chave));
+    expect(aMais).toHaveLength(1);
+    expect(aMais[0][1]).toEqual(['saudade', 'facil', 'coracao']);
     expect(opcoes.graphs).toEqual({ grafo: 'comum' });
     expect(opcoes.translations).toBeUndefined();
   });

@@ -115,7 +115,7 @@ describe('regraDaSenha', () => {
   });
 
   describe('itensDaRegra', () => {
-    // ordem: 8 caracteres, maiúscula, minúscula, número, símbolo, sem espaços ou acentos
+    // ordem: 8 caracteres, maiúscula, minúscula, número, símbolo, só letras sem acento, números e símbolos, sem espaços
     it.each([
       ['', [false, false, false, false, false, false]],
       ['tsugira', [false, false, true, false, false, true]],
@@ -129,6 +129,17 @@ describe('regraDaSenha', () => {
 
       expect(itens).toHaveLength(6);
       expect(itens.map((item) => item.atendido)).toEqual(esperados);
+    });
+
+    it('RF-01 / CA-15: os seis itens têm estes textos, nesta ordem', () => {
+      expect(itensDaRegra('').map((item) => item.texto)).toEqual([
+        'Pelo menos 8 caracteres',
+        'Uma letra maiúscula',
+        'Uma letra minúscula',
+        'Um número',
+        'Um símbolo',
+        'Só letras sem acento, números e símbolos, sem espaços',
+      ]);
     });
 
     it('RF-01 / CA-9, CA-15: 73 caracteres contam como "Pelo menos 8 caracteres": o limite de 72 não aparece na lista', () => {
