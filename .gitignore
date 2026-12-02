@@ -30,14 +30,9 @@ Thumbs.db
 # Logs
 *.log
 
-# Claude Code e MCPs — arquivos locais da máquina
-.claude/settings.local.json
-.claude/*.graphify-bak
+# Ferramentas de apoio ao desenvolvimento — ficam só na máquina de quem desenvolve
+CLAUDE.md
+PROMPT_CLAUDE_CODE.md
+.claude/
 .playwright-mcp/
-
-# graphify — só o grafo, o relatório e os rótulos vão para o repositório
-# (cache, cópias datadas, graph.html, manifesto e arquivos de estado são locais e se regeneram)
-graphify-out/*
-!graphify-out/graph.json
-!graphify-out/GRAPH_REPORT.md
-!graphify-out/.graphify_labels.json
+graphify-out/
