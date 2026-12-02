@@ -22,7 +22,7 @@ public final class Inicializacao {
         todas.put("JWT_SECRET", TesteDeIntegracao.CHAVE_JWT);
         todas.put("FRONTEND_ORIGEM", TesteDeIntegracao.ORIGEM_DO_FRONTEND);
         todas.put("ADMIN_EMAIL", "admin.base@exemplo.com");
-        todas.put("ADMIN_SENHA", "adm1n" + TesteDeIntegracao.textoAleatorio(12));
+        todas.put("ADMIN_SENHA", "Adm1n#" + TesteDeIntegracao.textoAleatorio(12));
         todas.put("DEMO_ATIVA", "false");
         todas.putAll(variaveis);
         String[] argumentos = todas.entrySet().stream()

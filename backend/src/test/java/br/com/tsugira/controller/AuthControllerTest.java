@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 
 import br.com.tsugira.TesteDeIntegracao;
@@ -116,7 +117,7 @@ class AuthControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RS-03: senha acima de 72 bytes no login responde 401, com o mesmo corpo (ADR-022)")
     void login_deveResponder401_quandoSenhaAcimaDe72Bytes() throws Exception {
-        String senha72Bytes = "a".repeat(71) + "1";
+        String senha72Bytes = "Aa1!" + "b".repeat(68);
         cadastrar("Maria Souza", EMAIL, senha72Bytes);
         MvcResult referencia = postarLogin("ninguem@exemplo.com", SENHA);
 
@@ -125,6 +126,59 @@ class AuthControllerTest extends TesteDeIntegracao {
         assertCredenciaisInvalidas(resultado);
         assertThat(resultado.getResponse().getContentAsString()).isEqualTo(referencia.getResponse().getContentAsString());
         assertThat(postarLogin(EMAIL, senha72Bytes).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    /** Grava a conta direto no banco, como uma conta criada antes do PR de senhas (RF-04 / CA-10). */
+    private void gravarContaAntiga(String email, String hash) {
+        jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                + "VALUES ('Maria Souza', ?, ?, '1990-05-10', 'CIDADAO', true, NOW())", email, hash);
+    }
+
+    private String hashGravado(String email) {
+        return jdbc.queryForObject("SELECT senha FROM usuario WHERE email = ?", String.class, email);
+    }
+
+    @Test
+    @DisplayName("RS-01: senha guardada com custo 10 continua entrando, e o hash no banco não muda")
+    void login_deveResponder200SemRegravarHash_quandoHashDeCusto10() throws Exception {
+        String hashCusto10 = new BCryptPasswordEncoder(10).encode(SENHA);
+        gravarContaAntiga(EMAIL, hashCusto10);
+
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+
+        assertThat(hashGravado(EMAIL)).isEqualTo(hashCusto10);
+    }
+
+    @Test
+    @DisplayName("RS-02, RS-03, RF-04 / CA-10: no login, senha antiga sem símbolo continua entrando")
+    void login_deveResponder200_quandoSenhaAntigaSemMaiusculaNemSimbolo() throws Exception {
+        gravarContaAntiga(EMAIL, new BCryptPasswordEncoder(10).encode("abcdefg1"));
+
+        assertThat(postarLogin(EMAIL, "abcdefg1").getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"Ação2026#", "Tsugirá#2026", "Tsugira 2026!", "Tsugira#2026€"})
+    @DisplayName("RS-02, RS-03, RF-04 / CA-9, CA-10: no login, senha com caractere fora do conjunto responde o 401 genérico, mesmo sendo a senha certa")
+    void login_deveResponder401Generico_quandoSenhaCertaComCaractereForaDoConjunto(String senha) throws Exception {
+        gravarContaAntiga(EMAIL, new BCryptPasswordEncoder(10).encode(senha));
+        MvcResult referencia = postarLogin("ninguem@exemplo.com", SENHA);
+
+        MvcResult resultado = postarLogin(EMAIL, senha);
+
+        assertCredenciaisInvalidas(resultado);
+        assertThat(resultado.getResponse().getContentAsString()).isEqualTo(referencia.getResponse().getContentAsString());
+    }
+
+    @Test
+    @DisplayName("RF-04 / CA-9, RS-03, RS-04: senha com caractere fora do conjunto conta como falha no limite de tentativas")
+    void login_deveContarFalha_quandoSenhaComCaractereForaDoConjunto() throws Exception {
+        gravarContaAntiga(EMAIL, new BCryptPasswordEncoder(10).encode("Tsugirá#2026"));
+        for (int i = 0; i < 5; i++) {
+            assertThat(postarLogin(EMAIL, "Tsugirá#2026").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        assertThat(postarLogin(EMAIL, "Tsugirá#2026").getResponse().getStatus()).isEqualTo(429);
     }
 
     @ParameterizedTest(name = "e-mail \"{0}\"")
@@ -197,12 +251,12 @@ class AuthControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RS-33: login certo e login errado não escrevem dados pessoais no log")
     void login_naoDeveEscreverDadosPessoaisNoLog(CapturedOutput saida) throws Exception {
-        cadastrar("Zuleica Entrada", "zuleica.entrada@exemplo.com", "Logsenha2026z");
-        String jwt = valorDoCookie(setCookie(postarLogin("zuleica.entrada@exemplo.com", "Logsenha2026z"), COOKIE_DE_SESSAO));
+        cadastrar("Zuleica Entrada", "zuleica.entrada@exemplo.com", "Log#senha2026z");
+        String jwt = valorDoCookie(setCookie(postarLogin("zuleica.entrada@exemplo.com", "Log#senha2026z"), COOKIE_DE_SESSAO));
         postarLogin("zuleica.entrada@exemplo.com", "Logerrada2026w");
 
         assertThat(saida.getAll()).doesNotContain(
-                "Zuleica Entrada", "zuleica.entrada@exemplo.com", "Logsenha2026z", "Logerrada2026w", jwt);
+                "Zuleica Entrada", "zuleica.entrada@exemplo.com", "Log#senha2026z", "Logerrada2026w", jwt);
     }
 
     // ---------- POST /api/auth/logout (UC-04) ----------

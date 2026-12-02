@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import jakarta.servlet.http.Cookie;
 
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -30,8 +33,15 @@ class UsuarioControllerTest extends TesteDeIntegracao {
 
     private static final String SENHA = "Tsugira#2026a";
     private static final String MENSAGEM_IDADE = "É preciso ter 18 anos ou mais para se cadastrar.";
-    private static final String MENSAGEM_LETRA_E_NUMERO = "A senha deve ter pelo menos uma letra e um número.";
-    private static final String MENSAGEM_LONGA = "A senha é longa demais. Use uma senha menor.";
+    private static final String MENSAGEM_MINIMO = "A senha deve ter pelo menos 8 caracteres.";
+    private static final String MENSAGEM_MAXIMO = "A senha pode ter até 72 caracteres.";
+    private static final String MENSAGEM_COMPOSICAO = "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo.";
+    private static final String MENSAGEM_ESPACOS = "A senha não pode ter espaços.";
+    private static final String MENSAGEM_ACENTOS = "A senha não pode ter acentos.";
+    private static final String MENSAGEM_ESPACOS_E_ACENTOS = "A senha não pode ter espaços nem acentos.";
+    private static final String MENSAGEM_OUTRO_CARACTERE = "Use só letras sem acento, números e símbolos do teclado.";
+    // 72 caracteres de ! a ~, com maiúscula, minúscula, número e símbolo
+    private static final String SENHA_72 = "Aa1!" + "b".repeat(68);
 
     private static Map<String, Object> cadastroDaMaria() {
         return corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA, "1990-05-10");
@@ -74,7 +84,7 @@ class UsuarioControllerTest extends TesteDeIntegracao {
 
         mvc.perform(post("/api/usuarios").with(comTokenCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json(corpoDeCadastro("Outra Maria", "maria@exemplo.com", "outraSenha1", "1985-01-01"))))
+                .content(json(corpoDeCadastro("Outra Maria", "maria@exemplo.com", "Outra#Senha1", "1985-01-01"))))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Este e-mail já está cadastrado."));
@@ -201,47 +211,82 @@ class UsuarioControllerTest extends TesteDeIntegracao {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", "1234567", "1990-05-10"))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.senha").exists());
+                .andExpect(jsonPath("$.campos.senha").value(MENSAGEM_MINIMO));
 
         assertThat(contarUsuarios()).isZero();
     }
 
-    @ParameterizedTest(name = "senha {0}")
-    @ValueSource(strings = {"12345678", "abcdefgh"})
-    @DisplayName("RF-01 / CA-7, RS-02: senha sem letra ou sem número responde 400 com a mensagem e nada é criado")
-    void cadastrarCidadao_deveResponder400_quandoSenhaSemLetraOuNumero(String senha) throws Exception {
+    static Stream<Arguments> senhasForaDaPolitica() {
+        return Stream.of(
+                Arguments.of("Abc#123 (7 caracteres)", "Abc#123", MENSAGEM_MINIMO),
+                Arguments.of("73 caracteres válidos", SENHA_72 + "c", MENSAGEM_MAXIMO),
+                Arguments.of("abcdef1! (sem maiúscula)", "abcdef1!", MENSAGEM_COMPOSICAO),
+                Arguments.of("ABCDEF1! (sem minúscula)", "ABCDEF1!", MENSAGEM_COMPOSICAO),
+                Arguments.of("Abcdefg! (sem número)", "Abcdefg!", MENSAGEM_COMPOSICAO),
+                Arguments.of("Abcdefg1 (sem símbolo)", "Abcdefg1", MENSAGEM_COMPOSICAO),
+                Arguments.of("12345678 (sem letra nem símbolo)", "12345678", MENSAGEM_COMPOSICAO),
+                Arguments.of("abcdefgh (sem maiúscula, número nem símbolo)", "abcdefgh", MENSAGEM_COMPOSICAO),
+                Arguments.of("abcdefg1 (a senha antiga que o login aceita)", "abcdefg1", MENSAGEM_COMPOSICAO),
+                Arguments.of("Abcd 123# (espaço)", "Abcd 123#", MENSAGEM_ESPACOS),
+                Arguments.of("espaço não separável", "Abcd\u00A0123#", MENSAGEM_ESPACOS),
+                Arguments.of("Ação123# (acento)", "Ação123#", MENSAGEM_ACENTOS),
+                Arguments.of("Ação 123# (espaço e acento)", "Ação 123#", MENSAGEM_ESPACOS_E_ACENTOS),
+                Arguments.of("Abcd123#º (outro caractere)", "Abcd123#º", MENSAGEM_OUTRO_CARACTERE));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("senhasForaDaPolitica")
+    @DisplayName("RS-02, RF-01 / CA-7: cadastro responde 400 quando a senha não cumpre a política")
+    void cadastrarCidadao_deveResponder400ComAMensagem_quandoSenhaForaDaPolitica(String caso, String senha, String mensagem) throws Exception {
         mvc.perform(post("/api/usuarios").with(comTokenCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", senha, "1990-05-10"))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.senha").value(MENSAGEM_LETRA_E_NUMERO));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.senha").value(mensagem));
+
+        assertThat(contarUsuarios()).isZero();
+    }
+
+    static Stream<Arguments> senhasComCaractereDaTela() {
+        return Stream.of(
+                Arguments.of("Tsugira 2026!", MENSAGEM_ESPACOS),
+                Arguments.of("Tsugirá#2026", MENSAGEM_ACENTOS),
+                Arguments.of("Tsugirá 2026!", MENSAGEM_ESPACOS_E_ACENTOS),
+                Arguments.of("Tsugira#2026€", MENSAGEM_OUTRO_CARACTERE));
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @MethodSource("senhasComCaractereDaTela")
+    @DisplayName("RF-01 / CA-17, RS-02: enviada direto à API, a senha com caractere fora do conjunto recebe 400 com a mesma mensagem da tela")
+    void cadastrarCidadao_deveResponder400ComAMensagemDaTela_quandoSenhaComCaractereForaDoConjunto(String senha, String mensagem) throws Exception {
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", senha, "1990-05-10"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.senha").value(mensagem));
 
         assertThat(contarUsuarios()).isZero();
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"73 caracteres sem acento", "36 vezes ã seguido de a1 (74 bytes)"})
-    @DisplayName("RF-01 / CA-7, RS-02: senha acima de 72 bytes responde 400 com a mensagem e nada é criado")
-    void cadastrarCidadao_deveResponder400_quandoSenhaAcimaDe72Bytes(String caso) throws Exception {
-        String senha = caso.startsWith("73") ? "a".repeat(72) + "1" : "ã".repeat(36) + "a1";
-
-        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", senha, "1990-05-10"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.senha").value(MENSAGEM_LONGA));
-
-        assertThat(contarUsuarios()).isZero();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"abcdefg1", "71 letras e um número"})
-    @DisplayName("RF-01 / CA-7, RS-02: cadastro aceita senha nos limites")
+    @ValueSource(strings = {"Abcdef1!", "Abcdef1_", "Abcdef1-", "72 caracteres válidos"})
+    @DisplayName("RS-02, RF-01 / CA-7, CA-18: cadastro aceita senha nos limites, mesmo de força fraca")
     void cadastrarCidadao_deveResponder201_quandoSenhaNosLimites(String caso) throws Exception {
-        String senha = caso.equals("abcdefg1") ? caso : "a".repeat(71) + "1";
+        String senha = caso.startsWith("72") ? SENHA_72 : caso;
 
         assertThat(postarCadastro(corpoDeCadastro("Maria Souza", "maria@exemplo.com", senha, "1990-05-10"))
                 .getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("RS-01: o cadastro grava hash BCrypt de custo 12")
+    void cadastrarCidadao_deveGravarHashDeCusto12() throws Exception {
+        cadastrar("Maria Souza", "maria@exemplo.com", SENHA);
+
+        String hash = jdbc.queryForObject("SELECT senha FROM usuario WHERE email = 'maria@exemplo.com'", String.class);
+        assertThat(hash.substring(0, 7)).isIn("$2a$12$", "$2b$12$", "$2y$12$");
+        assertThat(new BCryptPasswordEncoder().matches(SENHA, hash)).isTrue();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -313,13 +358,13 @@ class UsuarioControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RS-33: cadastro aceito e cadastro recusado não escrevem dados pessoais no log")
     void cadastrarCidadao_naoDeveEscreverDadosPessoaisNoLog(CapturedOutput saida) throws Exception {
-        postarCadastro(corpoDeCadastro("Zuleica Registro", "zuleica.registro@exemplo.com", "Logsenha2026x", "1987-03-14"));
-        postarCadastro(corpoDeCadastro("Zuleica Recusada", "zuleica.recusada@exemplo.com", "Logsenha2026y",
+        postarCadastro(corpoDeCadastro("Zuleica Registro", "zuleica.registro@exemplo.com", "Log#senha2026x", "1987-03-14"));
+        postarCadastro(corpoDeCadastro("Zuleica Recusada", "zuleica.recusada@exemplo.com", "Log#senha2026y",
                 hoje().plusDays(3).toString()));
 
         assertThat(saida.getAll()).doesNotContain(
-                "Zuleica Registro", "zuleica.registro@exemplo.com", "Logsenha2026x", "1987-03-14",
-                "Zuleica Recusada", "zuleica.recusada@exemplo.com", "Logsenha2026y");
+                "Zuleica Registro", "zuleica.registro@exemplo.com", "Log#senha2026x", "1987-03-14",
+                "Zuleica Recusada", "zuleica.recusada@exemplo.com", "Log#senha2026y");
     }
 
     // ---------- GET /api/usuarios/eu (UC-05) ----------

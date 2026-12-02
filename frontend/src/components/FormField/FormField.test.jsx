@@ -27,4 +27,35 @@ describe('FormField', () => {
     expect(campo).toHaveAccessibleDescription('Informe o e-mail.');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('RF-01 / CA-16, RS-02: o aviso aparece junto ao campo, em região aria-live="polite", ligado por aria-describedby e sem marcar o campo como inválido', () => {
+    const { container } = render(<FormField id="senha" label="Senha" type="password" aviso="A senha não pode ter acentos." />);
+
+    const campo = screen.getByLabelText('Senha');
+    expect(campo).toHaveAccessibleDescription(/A senha não pode ter acentos\./);
+    expect(campo).not.toHaveAttribute('aria-invalid');
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao).toHaveTextContent('A senha não pode ter acentos.');
+  });
+
+  it('RF-01 / CA-12, CA-16: a região do aviso existe sempre, vazia sem aviso, e passa a anunciar o aviso quando ele chega', () => {
+    const { container, rerender } = render(<FormField id="senha" label="Senha" type="password" />);
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao).toBeInTheDocument();
+    expect(regiao).toBeEmptyDOMElement();
+
+    rerender(<FormField id="senha" label="Senha" type="password" aviso="As senhas ainda não são iguais." />);
+
+    expect(container.querySelector('[aria-live="polite"]')).toBe(regiao);
+    expect(regiao).toHaveTextContent('As senhas ainda não são iguais.');
+  });
+
+  it('RF-01 / CA-16: com erro, o aviso não aparece, para a mensagem não se repetir', () => {
+    render(
+      <FormField id="senha" label="Senha" type="password" erro="A senha não pode ter acentos." aviso="A senha não pode ter acentos." />,
+    );
+
+    expect(screen.getAllByText('A senha não pode ter acentos.')).toHaveLength(1);
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('aria-invalid', 'true');
+  });
 });

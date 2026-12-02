@@ -8,6 +8,8 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -23,7 +25,7 @@ import br.com.tsugira.VerificacaoDoBancoDeTeste;
 class AdminInicializadorTest {
 
     private static final String EMAIL_GRAVADO = "admin.teste@exemplo.com";
-    private static final String SENHA_DO_ADMIN = "Adm1nTeste2026";
+    private static final String SENHA_DO_ADMIN = "Adm1n#Teste2026";
 
     private static Map<String, Object> admin(JdbcTemplate jdbc) {
         return jdbc.queryForMap("SELECT * FROM usuario WHERE email = ?", EMAIL_GRAVADO);
@@ -66,17 +68,16 @@ class AdminInicializadorTest {
         }
     }
 
-    @Test
-    @DisplayName("RS-29, RS-02: recusa senha de ADMIN fora da política: o backend não inicia e a mensagem não mostra a senha")
-    void run_deveImpedirInicio_quandoSenhaForaDaPolitica(CapturedOutput saida) {
-        String senhaSemNumero = "senhaSemNumeroAlgum";
-
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"senhaSemNumeroAlgum", "adm1n#teste2026", "ADM1N#TESTE2026", "Adm1nTeste2026", "Admín#Teste2026", "Adm1n# Teste2026"})
+    @DisplayName("RS-29, RS-02: recusa senha de ADMIN fora da política (sem número, sem maiúscula, sem minúscula, sem símbolo, com acento, com espaço): o backend não inicia e a mensagem não mostra a senha")
+    void run_deveImpedirInicio_quandoSenhaForaDaPolitica(String senhaForaDaPolitica, CapturedOutput saida) {
         Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of(
-                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", senhaSemNumero)).close());
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", senhaForaDaPolitica)).close());
 
         assertThat(erro).isNotNull();
-        assertThat(Inicializacao.mensagens(erro)).contains("ADMIN_SENHA").doesNotContain(senhaSemNumero);
-        assertThat(saida.getAll()).doesNotContain(senhaSemNumero);
+        assertThat(Inicializacao.mensagens(erro)).contains("ADMIN_SENHA").doesNotContain(senhaForaDaPolitica);
+        assertThat(saida.getAll()).doesNotContain(senhaForaDaPolitica);
     }
 
     @Test

@@ -67,7 +67,7 @@ public abstract class TesteDeIntegracao {
         registro.add("FRONTEND_ORIGEM", () -> ORIGEM_DO_FRONTEND);
         // o .env pode ter outro ADMIN; nos testes ele é sempre este, apagado antes de cada teste
         registro.add("ADMIN_EMAIL", () -> "admin.base@exemplo.com");
-        registro.add("ADMIN_SENHA", () -> "adm1n" + textoAleatorio(12));
+        registro.add("ADMIN_SENHA", () -> "Adm1n#" + textoAleatorio(12));
         registro.add("DEMO_ATIVA", () -> "false");
     }
 

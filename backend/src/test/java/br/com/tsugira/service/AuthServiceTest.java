@@ -20,6 +20,8 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -140,6 +142,39 @@ class AuthServiceTest {
         verify(tentativaLoginService, never()).registrarSucesso(anyString());
         verifyNoInteractions(authenticationManager);
         verifyNoInteractions(usuarioRepository);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"Ação2026#", "Tsugirá#2026", "Tsugira 2026!", "Tsugira#2026€"})
+    @DisplayName("RS-03, RS-04, RF-04 / CA-9: senha com caractere fora do conjunto conta como falha e não chega ao AuthenticationManager")
+    void login_deveRecusarSemAuthenticationManager_quandoSenhaComCaractereForaDoConjunto(String senha) {
+        contadorExecutaConferencia();
+
+        assertThrows(BadCredentialsException.class, () -> service.login(new LoginRequest(EMAIL, senha)));
+
+        verify(tentativaLoginService).tentar(eq(EMAIL), any());
+        assertThat(conferencias).containsExactly(false);
+        verify(tentativaLoginService, never()).registrarSucesso(anyString());
+        verifyNoInteractions(authenticationManager);
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"abcdefg1", "a"})
+    @DisplayName("RF-04 / CA-10, RS-02: no login, tamanho mínimo e composição não são conferidos: a senha antiga chega ao AuthenticationManager")
+    void login_deveConferirPeloAuthenticationManager_quandoSenhaAntigaForaDaComposicao(String senha) {
+        contadorExecutaConferencia();
+        Usuario maria = maria();
+        when(authenticationManager.authenticate(any())).thenReturn(mock(Authentication.class));
+        when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(maria));
+
+        UsuarioResumoResponse resposta = service.login(new LoginRequest(EMAIL, senha));
+
+        ArgumentCaptor<Authentication> captor = ArgumentCaptor.forClass(Authentication.class);
+        verify(authenticationManager).authenticate(captor.capture());
+        assertThat(captor.getValue().getCredentials()).isEqualTo(senha);
+        assertThat(conferencias).containsExactly(true);
+        assertThat(resposta.id()).isEqualTo(7L);
     }
 
     @Test

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
@@ -6,6 +6,20 @@ const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: 
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
+// se algum dos pacotes do medidor for carregado, a fábrica do mock roda e marca (RF-01 / CA-18)
+const medidor = vi.hoisted(() => ({ carregados: [] }));
+vi.mock('@zxcvbn-ts/core', () => {
+  medidor.carregados.push('core');
+  return { ZxcvbnFactory: class { check() { return { score: 0 }; } } };
+});
+vi.mock('@zxcvbn-ts/language-common', () => {
+  medidor.carregados.push('language-common');
+  return { adjacencyGraphs: {}, dictionary: {} };
+});
+vi.mock('@zxcvbn-ts/language-pt-br', () => {
+  medidor.carregados.push('language-pt-br');
+  return { dictionary: {}, translations: {} };
+});
 
 import SessaoProvider from '../../SessaoProvider';
 import LoginPage from './LoginPage';
@@ -176,6 +190,78 @@ describe('LoginPage', () => {
 
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription('Informe o e-mail.'));
     expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-04 / CA-9, RS-02: no login, caractere fora do conjunto mostra o aviso e não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(screen.getByLabelText(/e-mail/i), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugirá#2026a');
+
+    const senha = screen.getByLabelText(/^Senha/);
+    expect(senha).toHaveAccessibleDescription(/A senha não pode ter acentos\./);
+    expect(screen.getByText('A senha não pode ter acentos.').closest('[aria-live="polite"]')).not.toBeNull();
+    expect(senha).toHaveValue('Tsugirá#2026a');
+    expect(senha).not.toHaveAttribute('aria-invalid');
+
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/A senha não pode ter acentos\./);
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Tsugira 2026!', 'A senha não pode ter espaços.'],
+    ['Tsugirá 2026!', 'A senha não pode ter espaços nem acentos.'],
+    ['Tsugira#2026€', 'Use só letras sem acento, números e símbolos do teclado.'],
+  ])('RF-04 / CA-9, RS-02: no login, "%s" mostra "%s", a mesma mensagem do cadastro', async (digitada, mensagem) => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(screen.getByLabelText(/^Senha/), digitada);
+
+    expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(expect.stringContaining(mensagem));
+  });
+
+  it('RF-04 / CA-10, RS-02: no login, senha sem símbolo é enviada: a tela não confere tamanho nem composição', async () => {
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, 'maria@exemplo.com', 'abcdefg1');
+
+    await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'abcdefg1' });
+  });
+
+  it('RF-04 / CA-9, RF-01 / CA-18: o login não tem a lista de regras nem o medidor, e não carrega os pacotes do medidor', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+
+    expect(screen.queryByText('Pelo menos 8 caracteres')).not.toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Força da senha/)).not.toBeInTheDocument();
+    expect(medidor.carregados).toEqual([]);
+  });
+
+  it('RNF-09 / CA-5, RS-46: no login, a senha não pode ser copiada nem recortada, oculta ou à mostra, e pode ser colada', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+
+    expect(fireEvent.copy(screen.getByLabelText(/^Senha/))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText(/^Senha/))).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+
+    expect(fireEvent.copy(screen.getByLabelText(/^Senha/))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText(/^Senha/))).toBe(false);
+    expect(fireEvent.paste(screen.getByLabelText(/^Senha/))).toBe(true);
+    expect(screen.getByLabelText(/^Senha/)).toHaveValue('Tsugira#2026a');
   });
 });
 
