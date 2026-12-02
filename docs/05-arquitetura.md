@@ -1,5 +1,536 @@
 # 05 — Arquitetura
 
-> **Situação:** esqueleto. Este documento é escrito na Fase 4 por `uml-architect` e `db-engineer` (`/planejar 4`).
+> **Situação:** escrito na Fase 4 (2026-12-01); aguarda a aprovação do usuário. A primeira
+> migração do Flyway e o `.env.example` são do `db-engineer`, a partir deste documento.
 
-Vai conter: visão em camadas, versões fixadas das tecnologias, lista de endpoints e o backlog ordenado de fatias verticais.
+Este documento diz **como o Ponte é montado**: as camadas, onde fica cada classe, as versões
+exatas de cada tecnologia, as variáveis de configuração, os 32 endpoints e a ordem em que o
+sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
+em [`04-uml/classes.md`](04-uml/classes.md), e o passo a passo de cada operação, em
+[`04-uml/sequencia/`](04-uml/sequencia/README.md). Os requisitos vêm de
+[`02-requisitos.md`](02-requisitos.md) e de [`03-seguranca.md`](03-seguranca.md).
+
+## Visão em camadas
+
+O navegador roda o frontend React; o backend é uma API Spring Boot; os dados ficam no MySQL. A
+dependência corre sempre no mesmo sentido, de cima para baixo: página → serviço do frontend →
+`apiClient` → cadeia de segurança → controller → service → repository → banco. Nenhuma camada
+pula a seguinte: uma página nunca chama a rede direto, um controller nunca chama um repository,
+e o banco só é alcançado pela API.
+
+```mermaid
+flowchart TB
+    subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
+        direction TB
+        paginas["pages: 16 telas, uma pasta por tela"]
+        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute"]
+        sessao["SessaoProvider: quem está logado, só em memória"]
+        servicos["services: um arquivo por recurso"]
+        cliente["services/apiClient.js: o único que fala com a rede"]
+        paginas --> componentes
+        paginas --> servicos
+        sessao --> servicos
+        servicos --> cliente
+    end
+    subgraph backend["Backend: API Spring Boot (porta 8080)"]
+        direction TB
+        cadeia["Cadeia de segurança: CORS, CSRF, CsrfCookieFilter, leitura da sessão, perfil por rota"]
+        controller["controller: 7 controllers e o ApiExceptionHandler"]
+        service["service: regras de negócio, dono do registro, transações"]
+        repository["repository: 6 interfaces Spring Data JPA"]
+        cadeia --> controller
+        controller --> service
+        service --> repository
+    end
+    banco[("MySQL 8.4: schemas ponte_dev e ponte_test, usuário ponte_app")]
+    flyway["Flyway: migrações V1 e V2"]
+    cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie ponte_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
+    repository -- "JPA, só consultas parametrizadas" --> banco
+    flyway -- "cria e versiona o schema" --> banco
+```
+
+O que cada camada faz, e o que ela não faz:
+
+| Camada | Responsabilidade | Não faz |
+|---|---|---|
+| Páginas e componentes | exibem dados, espelham a validação dos formulários (RS-17) e escondem o que o perfil não pode ver | não decidem acesso: quem decide é o backend (RS-10) |
+| `apiClient` | único ponto de rede: caminho relativo, credenciais, cabeçalho CSRF, erro no formato `status`, mensagem e `campos` | não guarda nada no navegador (RS-07) |
+| Cadeia de segurança | CORS de uma origem (RS-24), CSRF (RS-08), sessão pelo cookie (RS-05 a RS-07), lista fechada de operações públicas (RS-09), perfil por rota (RS-10) | não confere o dono do registro: isso é do service |
+| Controller | recebe e valida o DTO (`@Valid`), chama o service e devolve o DTO de saída | não tem regra de negócio nem devolve entidade (RS-22) |
+| Service | regras de negócio, dono do registro (RS-11), organização aprovada (RS-13), transações, ordem fixa das listagens (RS-26) | não recebe a requisição nem devolve `ResponseEntity` |
+| Repository | consultas derivadas ou JPQL com parâmetros nomeados (RS-18) | não tem regra de negócio |
+| MySQL | seis tabelas ligadas por chave estrangeira ([`er.md`](04-uml/er.md)) | não é criado nem alterado pelo JPA, que só valida o schema |
+
+O caminho de uma requisição dentro da cadeia de segurança, com todas as respostas 401 e 403, está
+em [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md).
+
+## Estrutura de pastas
+
+### Backend
+
+Pacotes por camada, sob `br.com.ponte`. Os nomes dos pacotes `service` e `controller` não são
+arbitrários: é sobre eles que o JaCoCo exige 80% de linhas cobertas. Todas as classes abaixo
+existem em [`classes.md`](04-uml/classes.md); nenhuma foi criada aqui.
+
+```
+backend/
+├── pom.xml
+└── src/
+    ├── main/java/br/com/ponte/
+    │   ├── PonteApplication.java   # classe principal; declara o bean Clock (America/Sao_Paulo)
+    │   ├── config/                 # SecurityConfig, CookieTokenResolver, UsuarioJwtConverter,
+    │   │                           # CsrfCookieFilter, AdminInicializador, DemoInicializador
+    │   ├── controller/             # AuthController, UsuarioController, OrganizacaoController,
+    │   │                           # CategoriaController, OportunidadeController,
+    │   │                           # InscricaoController, IndicadorController, ApiExceptionHandler
+    │   ├── service/                # UsuarioService, OrganizacaoService, CategoriaService,
+    │   │                           # OportunidadeService, InscricaoService, AuthService,
+    │   │                           # TokenService, TentativaLoginService, UsuarioDetailsService
+    │   ├── repository/             # UsuarioRepository, OrganizacaoRepository,
+    │   │                           # DecisaoOrganizacaoRepository, CategoriaRepository,
+    │   │                           # OportunidadeRepository, InscricaoRepository
+    │   ├── model/                  # as 6 entidades e as 6 enumerações
+    │   ├── dto/                    # os 14 records de entrada e os 11 de saída
+    │   ├── validation/             # SenhaValida, SenhaValidaValidator, ValorDeEnum,
+    │   │                           # ValorDeEnumValidator
+    │   └── exception/              # CampoInvalidoException, NaoEncontradoException,
+    │                               # ConflitoException, AcessoNegadoException,
+    │                               # MuitasTentativasException
+    ├── main/resources/
+    │   ├── application.properties
+    │   └── db/migration/           # V1 (as seis tabelas) e V2 (as seis categorias iniciais)
+    └── test/java/br/com/ponte/     # espelha os pacotes: <Classe>Test
+```
+
+### Frontend
+
+A árvore é a da skill `react-components`. `SessaoProvider.jsx` fica ao lado de `App.jsx` porque
+não é componente reutilizável (ele chama os serviços) nem tela. O `apiClient` usa o `fetch` do
+navegador: não há biblioteca de HTTP.
+
+```
+frontend/
+├── index.html
+├── package.json
+├── vite.config.js           # proxy de /api para http://localhost:8080 e configuração do Vitest
+├── eslint.config.js         # regras que o RS-07, o RS-20 e o RS-33 pedem
+└── src/
+    ├── main.jsx
+    ├── App.jsx              # rotas (React Router)
+    ├── SessaoProvider.jsx   # quem está logado, em memória; entrar e sair
+    ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Table, Modal,
+    │                        # Alert, Pagination, ProtectedRoute: uma pasta para cada um, com
+    │                        # .jsx, .module.css e .test.jsx
+    ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
+    ├── services/            # apiClient.js, authService.js, usuarioService.js,
+    │                        # organizacaoService.js, categoriaService.js,
+    │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js
+    └── styles/              # variáveis CSS: paleta, tipografia, espaçamentos, larguras
+```
+
+### Rotas do frontend
+
+Caminhos do React Router de cada página de [`classes.md`](04-uml/classes.md#frontend-páginas-serviços-e-chamadas).
+São endereços de tela, em português e sem acento; não se confundem com as rotas da API, que
+começam todas por `/api`. As páginas com perfil ficam atrás do `ProtectedRoute`: sem sessão, ele
+leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para acessar esta página."
+(RF-06 / CA-6).
+
+| Página | Caminho | Quem acessa |
+|---|---|---|
+| `HomePage` | `/` | todos |
+| `BuscaPage` | `/oportunidades`, com os filtros na consulta (`?cidade=&categoriaId=&publicoPrioritario=`) | todos |
+| `OportunidadeDetalhePage` | `/oportunidades/:id` | todos |
+| `IndicadoresPage` | `/indicadores` | todos |
+| `CadastroCidadaoPage` | `/cadastro` | visitante |
+| `CadastroOrganizacaoPage` | `/cadastro/organizacao` | visitante |
+| `LoginPage` | `/entrar` | visitante |
+| `MeusDadosPage` | `/meus-dados` | qualquer perfil |
+| `MinhasInscricoesPage` | `/minhas-inscricoes` | `CIDADAO` |
+| `MinhaOrganizacaoPage` | `/minha-organizacao` | `ORGANIZACAO` |
+| `MinhasOportunidadesPage` | `/minhas-oportunidades` | `ORGANIZACAO` |
+| `OportunidadeFormPage` | `/minhas-oportunidades/nova` e `/minhas-oportunidades/:id/editar` | `ORGANIZACAO` |
+| `InscricoesOportunidadePage` | `/minhas-oportunidades/:id/inscricoes` | `ORGANIZACAO` |
+| `AdminOrganizacoesPage` | `/admin/organizacoes` | `ADMIN` |
+| `AdminCategoriasPage` | `/admin/categorias` | `ADMIN` |
+| `AdminUsuariosPage` | `/admin/usuarios` | `ADMIN` |
+
+Nenhum caminho de tela leva dado pessoal (RS-33): os filtros da busca são cidade, categoria e
+público prioritário da oportunidade.
+
+## Versões fixadas
+
+Levantadas em 2026-12-01, no Maven Central, no registro do npm e na máquina de desenvolvimento.
+A razão de usar o Spring Boot 4.2, com o Jackson 3 e o Flyway que ele gerencia, está no
+[ADR-020](decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md).
+
+**Máquina e CI**
+
+| Ferramenta | Versão |
+|---|---|
+| JDK | 23.0.1 na máquina e 21 no CI; o código compila no nível de linguagem 21 ([ADR-003](decisoes/ADR-003-java-nivel-21.md)) |
+| Maven | 3.9.9 |
+| Node.js e npm | 24.15.0 e 11.12.1 |
+| MySQL | 8.4.9 na máquina (serviço `MySQL84`); imagem `mysql:8.4` no CI |
+| GitHub CLI | 2.106.0 |
+| gitleaks (CI) | v8.30.1, fixada |
+| OSV-Scanner (CI) | v2.7.1, fixada |
+
+**Backend.** O `pom.xml` herda de `spring-boot-starter-parent` **4.2.0** e não declara a versão
+do que o Boot gerencia.
+
+| Biblioteca | Versão | Quem fixa |
+|---|---|---|
+| Spring Boot | 4.2.0 | `pom.xml` (parent) |
+| Spring Framework | 7.1.0 | Boot |
+| Spring Security | 7.2.0 | Boot |
+| Hibernate ORM | 7.4.15.Final | Boot |
+| Jackson | 3.1.8 (pacotes `tools.jackson.*`) | Boot |
+| Flyway | 12.11.0 (a do Boot, não a série 13) | Boot |
+| MySQL Connector/J | 26.10.0 | Boot |
+| Tomcat | 11.0.27 | Boot |
+| JUnit Jupiter | 6.1.3 | Boot |
+| Mockito | 5.24.0 | Boot |
+| springdoc-openapi | 3.2.1 | `pom.xml` |
+| JaCoCo (plugin do Maven) | 0.8.16 | `pom.xml` |
+
+| Dependência do `pom.xml` | Para quê |
+|---|---|
+| `spring-boot-starter-webmvc` | API REST e Tomcat |
+| `spring-boot-starter-data-jpa` | Spring Data JPA e Hibernate |
+| `spring-boot-starter-validation` | Bean Validation |
+| `spring-boot-starter-flyway` e `flyway-mysql` | migrações |
+| `spring-boot-starter-security` | cadeia de segurança, BCrypt, CSRF, CORS |
+| `spring-boot-starter-oauth2-resource-server` | emissão e validação do JWT pelo próprio Spring Security ([ADR-008](decisoes/ADR-008-autenticacao-jwt.md)); **não há biblioteca JWT de terceiros** |
+| `mysql-connector-j` (escopo de execução) | driver do MySQL |
+| `springdoc-openapi-starter-webmvc-api` | contrato OpenAPI, sem a interface do Swagger ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
+| `spring-boot-starter-test`, `-webmvc-test`, `-security-test` e `-data-jpa-test` (escopo de teste) | JUnit, Mockito, MockMvc, apoio de teste do Spring Security e do JPA |
+
+**Frontend**
+
+| Pacote | Versão |
+|---|---|
+| `react` e `react-dom` | 19.3.1 |
+| `react-router` | 8.5.3 |
+| `vite` | 8.4.0 |
+| `@vitejs/plugin-react` | 6.3.0 |
+| `vitest` e `@vitest/coverage-v8` | 5.1.2 |
+| `@testing-library/react` | 16.3.3 |
+| `@testing-library/jest-dom` | 8.0.0 |
+| `@testing-library/user-event` | 14.6.13 |
+| `jsdom` | 31.0.1 |
+| `eslint` | 10.16.0 |
+
+Biblioteca fora destas listas só entra com necessidade demonstrada e ADR (RS-28).
+
+## Configuração
+
+Toda configuração que muda de máquina para máquina vem de variável de ambiente, lida do arquivo
+`.env` na raiz do repositório, que não vai para o git (RS-27). O `.env.example`, escrito pelo
+`db-engineer` a partir desta tabela, traz só os nomes e exemplos evidentes. **Nenhum segredo tem
+valor padrão no código.**
+
+| Variável | Para quê | Sem ela | Requisito |
+|---|---|---|---|
+| `DB_URL` | endereço JDBC do schema `ponte_dev` | o backend não inicia | RS-19 |
+| `DB_TEST_URL` | endereço JDBC do schema `ponte_test`, usado só pelos testes | os testes param no início, dizendo o motivo | RS-19 |
+| `DB_USER` | usuário do banco: `ponte_app`, nunca `root` | o backend não inicia | RS-19 |
+| `DB_PASSWORD` | senha de `ponte_app`, gerada pelo MySQL ao executar `db/criar-banco.sql` | o backend não inicia | RS-19, RS-27 |
+| `JWT_SECRET` | chave que assina o token de sessão (HS256). O texto da variável é a chave, em UTF-8, e precisa ter **32 bytes ou mais** | o backend não inicia e diz o motivo sem mostrar o valor; o mesmo com chave curta | RS-05, RS-27 |
+| `FRONTEND_ORIGEM` | a única origem aceita pelo CORS; no desenvolvimento, `http://localhost:5173` | o backend não inicia | RS-24 |
+| `ADMIN_EMAIL` e `ADMIN_SENHA` | conta `ADMIN` criada na inicialização (UC-33); a senha segue a política do RS-02 | nenhum `ADMIN` é criado, e o backend inicia | RS-29 |
+| `DEMO_ATIVA` | `true` liga a carga dos dados de demonstração (UC-34); não é segredo | a carga fica desligada, que é o padrão | RS-29, RNF-08 |
+| `DEMO_SENHA` | senha das contas de demonstração; só é lida quando `DEMO_ATIVA=true`, e segue o RS-02 | com a carga ligada, o backend não inicia | RS-29 |
+
+- **Não existe `ADMIN_DATA_NASCIMENTO`.** A conta `ADMIN` não tem data de nascimento
+  ([ADR-017](decisoes/ADR-017-admin-sem-data-de-nascimento.md)); o nome só aparece naquele ADR,
+  como alternativa recusada.
+- **O frontend não tem variável de ambiente.** Ele chama a API por caminho relativo, e o destino
+  do proxy fica em `vite.config.js`. Nenhuma variável `VITE_` leva segredo (RS-27).
+- **Como o backend lê o `.env`.** Por um recurso do próprio Spring Boot, sem biblioteca extra:
+  `spring.config.import=optional:file:../.env[.properties]`. No CI não há `.env`, e as variáveis
+  vêm do ambiente do job. O arquivo é lido como `.properties`: uma barra invertida no valor
+  precisa ser dobrada. Este ponto não estava entre os 14 mecanismos conferidos e é confirmado no
+  Context7 na primeira fatia.
+- **Nos testes**, `JWT_SECRET` e `FRONTEND_ORIGEM` são definidos pelo próprio teste; a chave é
+  gerada a cada execução, para não existir chave fixa no repositório (RS-27).
+- **Trava do `ponte_dev`.** O `.env` também é lido quando os testes rodam, e `ponte_app` pode
+  apagar tabelas nos dois schemas. Por isso `src/test/resources/application.properties` fixa
+  `spring.datasource.url=${DB_TEST_URL}` e é o **único** lugar com
+  `spring.flyway.clean-disabled=false`; o `application.properties` principal mantém o padrão
+  (limpeza desligada). O teste "RS-19: os testes conectam ao schema ponte_test" confere
+  `SELECT DATABASE()` (RS-19).
+- **Geração da chave.** Uma frase digitada tem pouca entropia: gere `JWT_SECRET` com, por
+  exemplo, `[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))` no
+  PowerShell ou `openssl rand -base64 48`.
+
+Propriedades do `application.properties` que um requisito fixa:
+
+| Propriedade | Valor | Requisito |
+|---|---|---|
+| `spring.datasource.url`, `.username` e `.password` | `${DB_URL}`, `${DB_USER}` e `${DB_PASSWORD}`, sem valor padrão | RS-19, RS-27 |
+| `spring.jpa.hibernate.ddl-auto` | `validate`: o schema é só do Flyway | RNF-06 |
+| `spring.data.web.pageable.default-page-size` | `20` | RS-26 |
+| `spring.data.web.pageable.max-page-size` | `50` | RS-26 |
+| Jackson | nenhuma propriedade: valem os padrões do Jackson 3 (campo desconhecido é ignorado) | RS-12, ADR-015, ADR-020 |
+| springdoc | nenhuma propriedade: vale o caminho padrão, `/v3/api-docs` | RS-09, ADR-023 |
+| registro de SQL com parâmetros | não é ligado | RS-33 |
+
+## Banco de dados
+
+O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas, chaves e restrições nomeadas. Esta
+fase fechou as duas pendências que ele trazia.
+
+- **Agrupamentos.** `usuario.email` usa `utf8mb4_bin`, que compara byte a byte, com a restrição
+  `chk_usuario_email_minusculo` garantindo que só minúsculas são gravadas (RS-04, RS-16). `oportunidade.cidade` fica com o padrão `utf8mb4_0900_ai_ci`,
+  que não diferencia nenhum dos dois (RF-15 / CA-2 e CA-3). A tabela completa e o motivo estão
+  em [`er.md`](04-uml/er.md#agrupamentos-collation).
+- **Migrações.** Duas, escritas pelo `db-engineer` nesta fase e aplicadas pela primeira vez na
+  fatia 1: **V1** cria as seis tabelas, de uma vez, porque o modelo já está aprovado; **V2**
+  insere as seis categorias iniciais de RF-10 / CA-1. Não há senha nem hash em migração: a conta
+  `ADMIN` e os dados de demonstração são criados pela aplicação (RS-29).
+- **Usuário.** A aplicação e os testes conectam como `ponte_app`
+  ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md), RS-19).
+
+## Contrato OpenAPI
+
+O springdoc gera o contrato a partir dos controllers. Só o documento é público:
+`GET /v3/api-docs`, em JSON, é a nona operação da lista fechada do RS-09, em qualquer ambiente.
+A interface do Swagger não é instalada, porque exigiria três rotas públicas a mais, fora da
+lista; qualquer outra rota do springdoc responde 401
+([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Com o backend no ar, o contrato
+está em `http://localhost:8080/v3/api-docs`.
+
+## Endpoints
+
+Os 32 endpoints, copiados da tabela de rotas de [`classes.md`](04-uml/classes.md#controllers);
+nenhum foi acrescentado. "Público" são as operações da lista fechada do RS-09, sempre como par
+(verbo, caminho). Todo `POST`, `PUT` e `DELETE` exige o cabeçalho CSRF (RS-08), e valem para todos
+RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
+[backlog](#backlog-de-fatias-verticais).
+
+| # | Verbo e rota | Perfil | Controller e método | UC | RF | RS | Fatia |
+|---|---|---|---|---|---|---|---|
+| 1 | `POST /api/auth/login` | público | `AuthController.login` | UC-03 | RF-04 | RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-22, RS-33 | 1 |
+| 2 | `POST /api/auth/logout` | público | `AuthController.logout` | UC-04 | RF-04 | RS-07, RS-08, RS-09 | 1 |
+| 3 | `POST /api/usuarios` | público | `UsuarioController.cadastrarCidadao` | UC-01 | RF-01, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34 | 1 |
+| 4 | `GET /api/usuarios/eu` | qualquer perfil | `UsuarioController.buscarEu` | UC-05 | RF-04, RF-05 | RS-06, RS-07, RS-09, RS-11, RS-22 | 1 |
+| 5 | `PUT /api/usuarios/eu` | qualquer perfil | `UsuarioController.atualizarEu` | UC-06 | RF-05 | RS-06, RS-08, RS-09, RS-11, RS-12, RS-16, RS-22, RS-34 | 6 |
+| 6 | `PUT /api/usuarios/eu/senha` | qualquer perfil | `UsuarioController.alterarSenha` | UC-07 | RF-05 | RS-01, RS-02, RS-04, RS-06, RS-08, RS-09, RS-11, RS-32, RS-33 | 6 |
+| 7 | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` | `UsuarioController.excluirConta` | UC-08 | RF-27, RF-06 | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33 | 6 |
+| 8 | `GET /api/usuarios` | `ADMIN` | `UsuarioController.listar` | UC-31 | RF-25 | RS-06, RS-09, RS-10, RS-22, RS-26 | 6 |
+| 9 | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | `UsuarioController.alterarSituacao` | UC-32 | RF-25 | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22 | 6 |
+| 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 | 2 |
+| 11 | `GET /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.buscarMinha` | UC-13 | RF-07 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22 | 2 |
+| 12 | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.atualizarMinha` | UC-14 | RF-07 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-21, RS-35 | 2 |
+| 13 | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | `OrganizacaoController.listarMinhasOportunidades` | UC-16 | RF-12 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-26 | 4 |
+| 14 | `GET /api/organizacoes?status=` | `ADMIN` | `OrganizacaoController.listar` | UC-25 | RF-08 | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26 | 2 |
+| 15 | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | `OrganizacaoController.aprovar` | UC-26 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15 | 2 |
+| 16 | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | `OrganizacaoController.rejeitar` | UC-27 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20 | 2 |
+| 17 | `GET /api/categorias` | público | `CategoriaController.listar` | UC-09 | RF-09, RF-10 | RS-09, RS-20, RS-22, RS-26 | 3 |
+| 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-16, RS-20 | 3 |
+| 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-16, RS-20 | 3 |
+| 20 | `DELETE /api/categorias/{id}` | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10 | 3 |
+| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-26 | 4 |
+| 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22 | 4 |
+| 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21 | 4 |
+| 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21 | 4 |
+| 25 | `DELETE /api/oportunidades/{id}` | `ORGANIZACAO`, `ADMIN` | `OportunidadeController.remover` | UC-18 | RF-14, RF-18, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-14 | 4 |
+| 26 | `POST /api/inscricoes` | `CIDADAO` | `InscricaoController.criar` | UC-21 | RF-19, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-23, RS-30, RS-31, RS-33 | 5 |
+| 27 | `GET /api/inscricoes/minhas?oportunidadeId=` | `CIDADAO` | `InscricaoController.listarMinhas` | UC-22 | RF-20, RF-16 | RS-06, RS-09, RS-10, RS-11, RS-22, RS-26 | 5 |
+| 28 | `PUT /api/inscricoes/{id}` | `CIDADAO` | `InscricaoController.atualizarMensagem` | UC-23 | RF-21, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-16 | 5 |
+| 29 | `DELETE /api/inscricoes/{id}` | `CIDADAO` | `InscricaoController.cancelar` | UC-24 | RF-22, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11 | 5 |
+| 30 | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` | `InscricaoController.listarPorOportunidade` | UC-19 | RF-23 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26 | 5 |
+| 31 | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | `InscricaoController.alterarStatus` | UC-20 | RF-24 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-16, RS-22 | 5 |
+| 32 | `GET /api/indicadores` | público | `IndicadorController.consultar` | UC-12 | RF-26 | RS-09, RS-14, RS-18, RS-22, RS-26 | 6 |
+| — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
+
+São oito operações públicas próprias (1, 2, 3, 10, 17, 21, 22 e 32) e o contrato OpenAPI: as nove
+da lista do RS-09. As listagens paginadas (8, 13, 14, 21, 27 e 30) aceitam `page` e `size`, e o
+`sort` do cliente é ignorado (RS-26). Nenhuma rota leva dado pessoal no caminho nem na consulta
+(RS-33). UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend.
+
+## Backlog de fatias verticais
+
+A Fase 5 constrói **uma fatia por vez**, cada uma com o comando `/feature`, um `/gate` verde e um
+PR próprio. Uma fatia vai do banco à tela: migração (quando há), repository, service,
+controller, serviço do frontend e página, sempre com o teste antes do código. Dentro de cada
+fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**, depois os
+**importantes**, por último o **desejável**. Nenhum requisito e nenhum critério é cortado.
+
+| Fatia | Tema | Casos de uso | Endpoints | Critérios que ela conclui | Depende de |
+|---|---|---|---|---|---|
+| 1 | Autenticação e cadastro | UC-01, UC-03, UC-04, UC-05, UC-33 e a cadeia de segurança | 1 a 4 e o OpenAPI | 22 | — |
+| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 20 | 1 |
+| 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
+| 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 | 42 | 1, 2, 3 |
+| 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 41 | 1, 2, 4 |
+| 6 | Usuários e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08; UC-34; por último UC-12 | 5 a 9 e 32 | 20 | todas |
+
+Os 158 critérios de aceitação somam 157 nas fatias mais RF-10 / CA-5, que é conferência manual na
+Fase 7. O critério de cada fatia e os testes planejados para ele estão em
+[`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
+fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
+
+### Fatia 1 — Autenticação e cadastro
+
+Monta os dois projetos e a base de segurança que todas as outras fatias usam. Todos os
+requisitos dela são essenciais.
+
+| | |
+|---|---|
+| Ordem | base técnica; UC-01; UC-03; UC-05; UC-04; UC-33 |
+| RF | RF-01, RF-02 (CA-1 a CA-4, CA-6), RF-04, RF-06 (CA-1, CA-6), RF-05 (CA-6, e a API de CA-1) |
+| RS | RS-01 a RS-09, RS-11, RS-12, RS-16, RS-17, RS-19, RS-22 a RS-25, RS-27, RS-29 a RS-31, RS-33, RS-34 |
+| Endpoints | 1, 2, 3, 4 e `GET /v3/api-docs` |
+| Sequências | [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md), [`UC-03`](04-uml/sequencia/UC-03-entrar.md), [`UC-04`](04-uml/sequencia/UC-04-sair.md), [`UC-05`](04-uml/sequencia/UC-05-consultar-proprios-dados.md), [`UC-33`](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md), [trecho comum](04-uml/sequencia/transversal-cadeia-de-seguranca.md) |
+| Telas | `App`, `SessaoProvider`, `HomePage` (só a casca), `CadastroCidadaoPage`, `LoginPage`; componentes `Navbar`, `Footer`, `Button`, `Input`, `FormField`, `Alert`, `ProtectedRoute`; `apiClient`, `authService`, `usuarioService` |
+| Banco | V1 e V2 aplicadas pela primeira vez; a conta `ADMIN` nasce do `AdminInicializador` |
+| Depende de | nada |
+
+- **Base técnica**, antes do primeiro caso de uso: `pom.xml` e `package.json` com as versões
+  deste documento, leitura do `.env`, Flyway recriando `ponte_test` antes da suíte, cadeia de
+  segurança (`SecurityConfig`, `CookieTokenResolver`, `UsuarioJwtConverter`, `CsrfCookieFilter`),
+  `ApiExceptionHandler`, `apiClient`, proxy do Vite e regras do ESLint.
+- **UC-33 entra aqui** porque a fatia 2 precisa de um `ADMIN` que consiga entrar para aprovar
+  organizações.
+- UC-06, UC-07 e UC-08 (editar dados, trocar senha e excluir a conta) **não** estão nesta fatia:
+  são requisitos importantes, e UC-08 depende de inscrições e de oportunidades. Ficam na fatia 6,
+  com a `MeusDadosPage` inteira.
+
+### Fatia 2 — Organizações e aprovação
+
+| | |
+|---|---|
+| Ordem | essenciais: UC-02, UC-25, UC-26, UC-27; importantes: UC-13, UC-14 |
+| RF | RF-03, RF-02 (CA-5), RF-08, RF-07, RF-10 (a moderação por rejeição) |
+| RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-33 a RS-35 |
+| Endpoints | 10, 11, 12, 14, 15, 16 |
+| Sequências | [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md) |
+| Telas | `CadastroOrganizacaoPage`, `AdminOrganizacoesPage`, `MinhaOrganizacaoPage`; componentes `Table`, `Pagination`, `Modal`; `organizacaoService` |
+| Banco | nenhuma migração: `organizacao` e `decisao_organizacao` já estão na V1 |
+| Depende de | fatia 1: `UsuarioService.criarUsuario`, o login e a conta `ADMIN` |
+
+RF-08 / CA-5 (rejeitar tira a oportunidade da busca) e a segunda metade de RF-08 / CA-2 (a
+organização aprovada consegue publicar) só podem ser comprovados com oportunidades: os testes
+desses dois pontos entram na fatia 4.
+
+### Fatia 3 — Categorias (CRUD 1)
+
+| | |
+|---|---|
+| Ordem | UC-09, UC-28, UC-29, UC-30; todos essenciais |
+| RF | RF-09, RF-10 (CA-1, CA-3), RF-06 (CA-3) |
+| RS | RS-06, RS-08 a RS-10, RS-16, RS-17, RS-20, RS-22, RS-26 |
+| Endpoints | 17, 18, 19, 20 |
+| Sequências | [`UC-09`](04-uml/sequencia/UC-09-listar-categorias.md), [`UC-28`](04-uml/sequencia/UC-28-criar-categoria.md), [`UC-29`](04-uml/sequencia/UC-29-editar-categoria.md), [`UC-30`](04-uml/sequencia/UC-30-remover-categoria.md) |
+| Telas | `AdminCategoriasPage`; `categoriaService` |
+| Banco | o teste de RF-10 / CA-1 confere as seis categorias da V2 |
+| Depende de | fatia 1 (login do `ADMIN`); fatia 2 (a entidade `Organizacao`) |
+
+Remover categoria (UC-30) recusa a que está em uso, e para isso chama
+`OportunidadeRepository.existsByCategoriaId`. Por isso **esta fatia cria a entidade
+`Oportunidade` e o `OportunidadeRepository` só com esse método**; o resto do repositório vem na
+fatia 4. A tabela já existe desde a V1. O filtro de categoria da busca pública (parte de
+RF-09 / CA-1 e CA-6) e o nome novo na oportunidade (parte de CA-5) são comprovados na fatia 4.
+
+### Fatia 4 — Oportunidades (CRUD 2)
+
+| | |
+|---|---|
+| Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10, UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
+| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5) |
+| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26 |
+| Endpoints | 13, 21, 22, 23, 24, 25 |
+| Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md) |
+| Telas | `BuscaPage`, `OportunidadeDetalhePage` (ainda sem o formulário de inscrição), `MinhasOportunidadesPage`, `OportunidadeFormPage`, atalho "Oportunidades para mulheres" na `HomePage`; componente `Card`; `oportunidadeService` |
+| Banco | nenhuma migração; consulta JPQL `buscarDisponiveisAbertas` |
+| Depende de | fatias 1, 2 (organização aprovada) e 3 (categorias) |
+
+Editar oportunidade (UC-17) não deixa as vagas ficarem abaixo das inscrições aceitas, e para isso
+chama `InscricaoRepository.countByOportunidadeIdAndStatus`. Por isso **esta fatia cria a entidade
+`Inscricao` e o `InscricaoRepository` só com esse método**; o resto vem na fatia 5. O aviso
+"Oportunidade indisponível" para quem estava inscrito (parte de RF-14 / CA-2 e de RF-18 / CA-1) é
+comprovado na fatia 5.
+
+### Fatia 5 — Inscrições (CRUD 3)
+
+| | |
+|---|---|
+| Ordem | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20; todos essenciais |
+| RF | RF-19 a RF-24, RF-16 (CA-2, CA-3), RF-06 (CA-5) |
+| RS | RS-06, RS-08 a RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30, RS-31, RS-33 |
+| Endpoints | 26, 27, 28, 29, 30, 31 |
+| Sequências | [`UC-19`](04-uml/sequencia/UC-19-listar-inscricoes-da-oportunidade.md), [`UC-20`](04-uml/sequencia/UC-20-alterar-status-da-inscricao.md), [`UC-21`](04-uml/sequencia/UC-21-inscrever-se.md), [`UC-22`](04-uml/sequencia/UC-22-listar-minhas-inscricoes.md), [`UC-23`](04-uml/sequencia/UC-23-editar-mensagem-da-inscricao.md), [`UC-24`](04-uml/sequencia/UC-24-cancelar-inscricao.md) |
+| Telas | formulário de inscrição e "Você já está inscrito" na `OportunidadeDetalhePage`, `MinhasInscricoesPage`, `InscricoesOportunidadePage`; `inscricaoService` |
+| Banco | nenhuma migração |
+| Depende de | fatias 1, 2 e 4 |
+
+Ao fim desta fatia os três CRUDs do edital estão operáveis pela interface, e todos os requisitos
+essenciais estão construídos.
+
+### Fatia 6 — Usuários e indicadores
+
+| | |
+|---|---|
+| Ordem | importantes: UC-31, UC-32, UC-06, UC-07, UC-08; depois UC-34; por último, o desejável: UC-12 |
+| RF | RF-25, RF-05, RF-27, RF-26; RNF-08 |
+| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-16 a RS-18, RS-22, RS-26, RS-27, RS-29, RS-30, RS-32 a RS-34 |
+| Endpoints | 5, 6, 7, 8, 9, 32 |
+| Sequências | [`UC-06`](04-uml/sequencia/UC-06-editar-proprios-dados.md), [`UC-07`](04-uml/sequencia/UC-07-trocar-senha.md), [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-12`](04-uml/sequencia/UC-12-ver-indicadores.md), [`UC-31`](04-uml/sequencia/UC-31-listar-usuarios.md), [`UC-32`](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md), [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md) |
+| Telas | `AdminUsuariosPage`, `MeusDadosPage`, `IndicadoresPage`; `indicadorService` |
+| Banco | nenhuma migração; consultas JPQL `marcarRemovidasPorOrganizacaoId`, `contarDisponiveisAbertasPorCategoria` e `contarDisponiveisAbertasPorPublicoPrioritario`; dados de demonstração pelo `DemoInicializador` |
+| Depende de | todas as anteriores |
+
+- **UC-08** (excluir a conta) apaga inscrições e marca oportunidades: só é possível depois das
+  fatias 4 e 5.
+- **UC-34** (dados de demonstração) chama os services de usuários, organizações, oportunidades e
+  inscrições: só é possível depois da fatia 5. A classe e os testes dela são desta fatia, antes
+  do requisito desejável, porque a entrega depende deles (RNF-08). O conteúdo dos dados (nomes
+  fictícios, cidades, textos) é revisto na Fase 6, com a navegação completa, e conferido à mão
+  na Fase 7 (RF-10 / CA-5).
+- **UC-12** (indicadores, RF-26) é o único requisito desejável e é o último item da construção.
+
+### Regras que valem para todas as fatias
+
+- **As regras de acesso entram aos poucos.** Cada fatia acrescenta ao `SecurityConfig` as
+  operações públicas e os perfis das suas rotas, puxados pelos testes 401 e 403 do controller.
+  Rota que ainda não tem regra já responde 401 a quem não tem sessão: negar é o padrão (RS-09).
+- **Consulta JPQL própria: o teste de repository vem primeiro.** Os testes de controller
+  exercitam a aplicação inteira, até o banco (ver
+  [`06-rastreabilidade.md`](06-rastreabilidade.md#como-ler)); para as quatro consultas JPQL
+  (fatias 4 e 6), o teste de repository é escrito e visto falhar antes do teste de controller que
+  depende delas. Para as demais consultas vale a ordem da skill `tdd-cycle`.
+- **Método fora do diagrama: parar.** Diagrama e matriz mudam antes, com aprovação do usuário, e
+  entram no mesmo PR do código.
+
+## O que a primeira fatia precisa validar
+
+Pontos que só se comprovam com o sistema rodando. Se algum falhar, a fatia para e o diagrama ou
+este documento é corrigido antes de seguir.
+
+| Ponto | Como se valida | Origem |
+|---|---|---|
+| O cookie `XSRF-TOKEN` vem na primeira resposta, mesmo em 401 | teste do RS-08 em `SecurityConfigTest` | ADR-021 |
+| O controller recebe o id da sessão com `@AuthenticationPrincipal Long` | primeiro teste de controller protegido (`GET /api/usuarios/eu`) | item 3 dos mecanismos confirmados |
+| O login funciona em `http://localhost` no Chrome e no Firefox, com o cookie `Secure` | teste manual pela tela de login | RS-07 |
+| O `.env` é lido por `spring.config.import` | o backend sobe com `mvn spring-boot:run` só com o `.env` preenchido | seção Configuração |
+| `springdoc-openapi-starter-webmvc-api` 3.2.1 existe no Maven Central e o contrato não mostra `usuarioId` como parâmetro | `GET /v3/api-docs` com o backend no ar | ADR-023 |
+| O OSV-Scanner alcança as dependências transitivas do Maven | job `seguranca` do CI no PR da fatia | RS-28, ADR-011 |
+| Os jobs de backend e de frontend do CI rodam de verdade | CI do PR da fatia, agora com `backend/pom.xml` e `frontend/package-lock.json` | RNF-07 |
+
+## Decisões desta fase
+
+| Decisão | Registro |
+|---|---|
+| Spring Boot 4.2, Jackson 3 com os padrões dele e o Flyway que o Boot gerencia | [ADR-020](decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md) |
+| `CsrfCookieFilter`: o cookie `XSRF-TOKEN` é garantido em toda resposta | [ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md) |
+| Senha com mais de 72 bytes nunca chega ao BCrypt | [ADR-022](decisoes/ADR-022-senha-acima-de-72-bytes.md) |
+| Do springdoc, só `GET /v3/api-docs` é público; sem a interface do Swagger | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) |
+| Agrupamento `utf8mb4_bin` no e-mail e o padrão na cidade | [`er.md`](04-uml/er.md#agrupamentos-collation) |
+| Variáveis `JWT_SECRET`, `FRONTEND_ORIGEM` e `DEMO_ATIVA`; nenhuma `ADMIN_DATA_NASCIMENTO` | seção [Configuração](#configuração) |
+| Pacotes por camada sob `br.com.ponte`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |
+| UC-02 na fatia 2; UC-06, UC-07 e UC-08 na fatia 6; UC-33 na fatia 1; UC-34 na fatia 6 | seção [Backlog](#backlog-de-fatias-verticais) |
+
+Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
+fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).
