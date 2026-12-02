@@ -179,6 +179,11 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
 - **CA-8:** dados, um de cada vez, o e-mail `mária@exemplo.com` (com acento) e um e-mail de 255
   caracteres, quando o cadastro é enviado, então a API responde 400 indicando o campo `email` e
   nenhum usuário é criado.
+- **CA-9:** dado o formulário de cadastro na tela, quando é exibido, então a dica do campo de
+  senha é exatamente "Mínimo de 8 caracteres, com letras e números" e não menciona o limite de 72
+  bytes; dada uma senha de 73 caracteres sem acento, quando a pessoa envia, então a tela mostra ao
+  lado do campo a mensagem de CA-7, "A senha é longa demais. Use uma senha menor.", e nenhum
+  usuário é criado.
 
 #### RF-02
 
@@ -924,7 +929,8 @@ Prioridade: importante.
 
 **Marca.** No cabeçalho, na página inicial e no README (Fase 8), o nome aparece como a marca
 **TSUGIRA**: em maiúsculas, com tratamento de logo (fonte própria e um detalhe dourado do
-Kintsugi). No meio de um texto, o nome continua escrito "Tsugira". O slogan "A reconstrução de uma
+Kintsugi). A rachadura dourada fica entre TSUGI e RA, a composição do nome (Tsugi + Ra), igual no
+cabeçalho, na página inicial, no fechamento da "Sobre o nome" e no SVG do README. No meio de um texto, o nome continua escrito "Tsugira". O slogan "A reconstrução de uma
 sociedade mais justa." acompanha a marca no cabeçalho, e o título da página (aba do navegador) é
 "Tsugira — A reconstrução de uma sociedade mais justa.". A frase "Não podemos construir uma
 sociedade justa ignorando as rupturas que existem nela." fica em evidência na página inicial e na
@@ -947,14 +953,18 @@ sentido da balança, símbolo da justiça, sem astrologia nem religião (RF-10).
 
 - **CA-1:** dado um visitante sem login, quando abre a página inicial (`/`), então o cabeçalho
   mostra a marca "TSUGIRA", em maiúsculas, e o slogan "A reconstrução de uma sociedade mais
-  justa.", e o título da aba é exatamente "Tsugira — A reconstrução de uma sociedade mais justa."
+  justa.", e o título da aba é exatamente "Tsugira — A reconstrução de uma sociedade mais justa.";
+  o elemento da marca mostra "TSUGI" e "RA" como dois trechos separados pelo fio dourado
+  (decorativo, sem texto próprio) e o leitor de tela ouve só "Tsugira".
 - **CA-2:** dado um visitante sem login, quando abre a página inicial, então o conteúdo principal
-  (`main`) mostra a marca "TSUGIRA" e a frase "Não podemos construir uma sociedade justa
+  (`main`) mostra a marca "TSUGIRA" (com "TSUGI" e "RA" separados pelo fio dourado, como em CA-1)
+  e a frase "Não podemos construir uma sociedade justa
   ignorando as rupturas que existem nela."
 - **CA-3:** dado um visitante sem login na página inicial, quando escolhe o link "Sobre o nome" no
   rodapé, então a rota muda para `/sobre-o-nome` sem pedir login e a página mostra o título
   "Sobre o nome", a frase de destaque, os títulos de seção "Tsugi", "Ra" e "Reconstruir sem
-  esconder", cada um com o texto exato da tabela acima, e o fechamento "TSUGIRA" seguido de "A
+  esconder", cada um com o texto exato da tabela acima, e o fechamento "TSUGIRA" (com "TSUGI" e
+  "RA" separados pelo fio dourado, como em CA-1) seguido de "A
   reconstrução de uma sociedade mais justa."; e nenhum texto da página contém "ODS".
 - **CA-4:** dado um usuário logado como `CIDADAO`, `ORGANIZACAO` ou `ADMIN`, quando abre
   `/sobre-o-nome`, então vê o mesmo conteúdo de CA-3, o cabeçalho com o slogan de CA-1 e o link
