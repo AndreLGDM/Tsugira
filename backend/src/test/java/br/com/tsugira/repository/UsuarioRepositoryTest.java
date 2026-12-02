@@ -30,7 +30,7 @@ class UsuarioRepositoryTest extends TesteDeIntegracao {
 
     @Test
     @DisplayName("RS-19: os testes conectam ao schema tsugira_test")
-    void conexao_deveUsarSchemaPonteTest() {
+    void conexao_deveUsarSchemaTsugiraTest() {
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("tsugira_test");
     }
 

@@ -60,7 +60,7 @@ class TokenServiceTest extends TesteDeIntegracao {
     void emitirCookie_deveTerAtributosDeSeguranca() {
         ResponseCookie cookie = tokenService.emitirCookie(42L);
 
-        assertThat(cookie.getName()).isEqualTo(COOKIE_DE_SESSAO);
+        assertThat(cookie.getName()).isEqualTo("tsugira_sessao");
         assertThat(cookie.isHttpOnly()).isTrue();
         assertThat(cookie.isSecure()).isTrue();
         assertThat(cookie.getSameSite()).isEqualTo("Strict");
@@ -73,7 +73,7 @@ class TokenServiceTest extends TesteDeIntegracao {
     void cookieDeEncerramento_deveApagarOCookieDeSessao() {
         ResponseCookie cookie = tokenService.cookieDeEncerramento();
 
-        assertThat(cookie.getName()).isEqualTo(COOKIE_DE_SESSAO);
+        assertThat(cookie.getName()).isEqualTo("tsugira_sessao");
         assertThat(cookie.getValue()).isEmpty();
         assertThat(cookie.getMaxAge()).isEqualTo(Duration.ZERO);
         assertThat(cookie.getPath()).isEqualTo("/api");
