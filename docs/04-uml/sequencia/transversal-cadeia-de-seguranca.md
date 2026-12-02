@@ -5,7 +5,7 @@
 | Vale para | todos os casos de uso com endpoint |
 | Requisitos | RF-04, RF-05 (CA-8), RF-06 |
 | Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
-| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage` e `destinoSeguro` |
+| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) |
 
 Este arquivo não é um caso de uso: é o que o participante `SecurityFilterChain` dos outros
 diagramas faz antes de o controller ser chamado. Fica separado para não ser redesenhado em cada
@@ -255,6 +255,7 @@ sequenceDiagram
     participant L as LoginPage
     participant A as apiClient
     participant SEG as SecurityFilterChain
+    SP->>A: aoReceber401(funcao), uma vez, ao montar (PR 4)
     alt sessão vencida ou cortada, com a pessoa logada (RF-06 / CA-7)
         U->>PG: usa uma tela, com a sessão já vencida
         PG->>A: qualquer chamada protegida
@@ -262,7 +263,7 @@ sequenceDiagram
         SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         A->>SP: chama a função registrada com aoReceber401
         SP->>SP: há usuário em memória, então guarda o id dele para o rascunho, esquece o usuário e liga sessaoExpirada
-        SP->>L: navega para "/entrar", com state.destino igual ao caminho atual, sem passar pela janela "Sair sem salvar?" (RF-06 / CA-8)
+        SP->>L: navigate("/entrar", { state: { destino, sessaoExpirada: true } }), com destino igual a pathname, search e hash atuais, que o AvisoDeSaida deixa passar (RF-06 / CA-8)
         A-->>PG: erro 401
         alt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
             PG->>SP: guardarRascunho(caminho, valores), sem campo de senha
@@ -273,7 +274,7 @@ sequenceDiagram
         end
     else visitante abre uma tela protegida (RF-04 / CA-8)
         U->>PR: abre "/minhas-inscricoes" sem sessão
-        PR->>L: redireciona para "/entrar", com state.destino igual a "/minhas-inscricoes"
+        PR->>L: Navigate para "/entrar" com replace e state.destino igual a "/minhas-inscricoes" (pathname, search e hash)
         L-->>U: tela de login, sem mensagem de sessão expirada
     else 401 sem usuário em memória
         PG->>A: login com senha errada, ou a recuperação da sessão
@@ -289,8 +290,8 @@ sequenceDiagram
     opt há rascunho e o id da conta que entrou é diferente do dono dele (RF-06 / CA-8, RS-07)
         SP->>SP: descarta o rascunho, e temRascunho volta a falso
     end
-    SP-->>L: usuário
-    L->>L: destinoSeguro(destino)
+    SP-->>L: entrar concluído, com o UsuarioResponse de buscarEu guardado (PR 4; a falha do buscarEu está no UC-03)
+    L->>L: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true } })
     alt destino é caminho interno (RS-43)
         L->>PG: navega para a tela de origem, pelo roteador
         PG->>SP: retomarRascunho(caminho)
@@ -328,15 +329,19 @@ caminho interno, e a `LoginPage` é a única que navega para um destino recebido
 novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
 contratos de `aoReceber401`, `sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`,
 `temRascunho` e `destinoSeguro` estão em
-[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem). A janela "Sair sem
-salvar?" usa o bloqueio de navegação do React Router (`useBlocker`) e deixa passar a navegação
-feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
+[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem); `esquecer()` só tem
+quem o chame na fatia 6 (a `NovaSenhaPage`) e nasce com ela. No PR 4 nenhum formulário que exige
+login existe: `guardarRascunho`, `retomarRascunho` e `temRascunho` nascem testados no
+`SessaoProvider.test.jsx` e na `LoginPage.test.jsx`, e cada formulário protegido os usa na sua
+fatia. A janela "Sair sem salvar?" é do componente `AvisoDeSaida`, que usa o bloqueio de navegação
+do React Router (`useBlocker`) e deixa passar a navegação feita pelo `SessaoProvider` no 401, que
+leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
 funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança
 "must be used within a data router" (conferido na documentação oficial da biblioteca). Por isso o PR 4 migra o `App` de
 `<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`.
 O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
-`RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
-`<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
+`RouterProvider`, no elemento de layout da rota raiz, o componente `Layout` de `App.jsx`: o
+`SessaoProvider` envolve a `Navbar`, o `<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
 (os das páginas de formulário) passam a usar `createMemoryRouter` + `RouterProvider`; o `App` cria
 o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), para ler o
 endereço ao montar e não na importação, e o `App.test.jsx` continua como está;

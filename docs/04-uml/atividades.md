@@ -22,7 +22,8 @@ e o perfil gravado é sempre definido pelo servidor. No cadastro de organizaçã
 organização são gravados na mesma transação: se um falha, nenhum é criado (RF-02 / CA-5).
 "Confirmar senha" é conferido só na tela e não vai para a API (RF-01 / CA-12, P-17). Depois do
 201 não há login automático: a tela abre o login com o e-mail preenchido (RF-01 / CA-11,
-RF-03 / CA-9).
+RF-03 / CA-9). Desde o PR 4, o nome é aparado (sem os espaços das pontas) antes de conferido e de
+gravado, na tela e no `UsuarioService.criarUsuario` (decisão (b) do usuário).
 
 ```mermaid
 flowchart TD
@@ -33,6 +34,8 @@ flowchart TD
     envia["POST /api/usuarios ou POST /api/organizacoes"]
     dto{"Corpo válido? Limites, regra da senha (caracteres, 8 a 72, letra maiúscula, letra minúscula, número e símbolo), aceite e ausência do campo perfil"}
     e400dto["400 com os campos inválidos"]
+    nome{"Nome sem os espaços das pontas tem 2 caracteres ou mais? (PR 4)"}
+    e400nome["400 em nome: O nome deve ter de 2 a 120 caracteres."]
     idade{"Completou 18 anos até a data do servidor?"}
     e400idade["400 em dataNascimento: É preciso ter 18 anos ou mais para se cadastrar."]
     email{"E-mail normalizado já tem conta?"}
@@ -48,7 +51,9 @@ flowchart TD
     tela -- "não" --> erroTela --> preenche
     tela -- "sim" --> envia --> dto
     dto -- "não" --> e400dto
-    dto -- "sim" --> idade
+    dto -- "sim" --> nome
+    nome -- "não" --> e400nome
+    nome -- "sim" --> idade
     idade -- "não, ou data futura" --> e400idade
     idade -- "sim" --> email
     email -- "sim" --> e409

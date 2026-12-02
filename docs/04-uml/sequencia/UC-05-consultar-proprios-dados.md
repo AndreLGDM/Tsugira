@@ -7,13 +7,16 @@
 | Segurança | RS-06, RS-07, RS-09, RS-11, RS-22 |
 | Endpoint | `GET /api/usuarios/eu` |
 | Perfil | qualquer perfil autenticado |
-| Página | `SessaoProvider` (recuperação da sessão) e `MeusDadosPage` |
+| Página | `SessaoProvider` (recuperação da sessão e, desde o PR 4, o `entrar`, [UC-03](UC-03-entrar.md)) e `MeusDadosPage` |
 
 A mesma chamada serve a dois momentos. A rota não recebe id: o usuário é sempre o da sessão
 (RS-11, caso e). A resposta é o `UsuarioResponse`: nome, e-mail, data de nascimento e perfil,
 sem senha (RS-22). **A data de nascimento só volta em "Meus dados"**, para a própria pessoa:
 aqui e na edição dos dados (UC-06), que devolve o mesmo DTO. Cadastro (UC-01, UC-02) e login
-(UC-03) respondem sem ela.
+(UC-03) respondem sem ela. Desde o PR 4 (decisão (a) do usuário), a mesma chamada serve a um
+terceiro momento: o `entrar` do `SessaoProvider` a faz logo depois do 200 do login e guarda o
+`UsuarioResponse` dela, para o usuário em memória ter o mesmo formato depois do login e depois de
+recarregar a página ([UC-03](UC-03-entrar.md), com o caso de falha).
 
 ## 1. Recuperar a sessão ao abrir ou recarregar a página
 
@@ -38,6 +41,8 @@ sequenceDiagram
     A->>SEG: GET /api/usuarios/eu
     alt sem sessão, token inválido ou vencido, usuário inativo ou excluído (RS-06, RS-09)
         SEG-->>A: 401, com o cookie de sessão apagado se havia um
+        A->>P: chama a função registrada com aoReceber401 (PR 4)
+        Note over P: sem usuário em memória, não faz nada: sem "Sua sessão expirou." e sem ir ao login (RF-06 / CA-7)
         A-->>P: erro 401
         P-->>U: navegação como visitante, sem o menu do perfil
     else sessão válida
