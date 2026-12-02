@@ -207,7 +207,7 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   ter pelo menos uma letra, um número e um símbolo." nos três primeiros casos e "A senha pode ter
   até 72 caracteres." no quarto, e nenhum usuário é criado; dadas, uma de cada vez e com e-mails
   diferentes, as senhas `abcdef1!`, `abcdef1_` e `abcdef1-`, então a API responde 201. (Mensagem
-  da senha longa alterada no PR 4; símbolo obrigatório no PR de senhas, com a mensagem nova e
+  da senha longa e símbolo obrigatório no PR de senhas, com a mensagem nova e
   `abcdefg1` passando a ser recusada.)
 - **CA-8:** dados, um de cada vez, o e-mail `mária@exemplo.com` (com acento) e um e-mail de 255
   caracteres, quando o cadastro é enviado, então a API responde 400 indicando o campo `email` e
@@ -218,7 +218,7 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   senha de 73 caracteres que cumpre as demais regras, enquanto a pessoa digita nenhum aviso
   aparece e o campo não corta o que passa de 72; quando a pessoa envia, então a tela mostra ao lado
   do campo a mensagem de CA-7, "A senha pode ter até 72 caracteres.", e nenhum usuário é criado.
-  (Ponto final e mensagem alterados no PR 4; dica com símbolos e senha longa só como erro no envio,
+  (Ponto final alterado no PR 4; mensagem, dica com símbolos e senha longa só como erro no envio,
   no PR de senhas.)
 - **CA-10 (PR 4):** dado o formulário de cadastro, quando é exibido, então tem o link "Já tem
   conta? Entrar", que leva à tela de login sem enviar nada.
@@ -1840,7 +1840,6 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   então a dica termina com ponto final, como "Mínimo de 8 caracteres, com letras, números e
   símbolos." (RF-01 / CA-9). Os itens da lista de regras da senha (RF-01 / CA-15) não são dica:
   são uma lista de conferência e não levam ponto final.
-  (RF-01 / CA-9).
 - **CA-11 (fatia 4):** dado um campo de data que ainda use o seletor nativo do navegador (prazo ou
   início da oportunidade), quando o ponteiro passa sobre o ícone do calendário, então o cursor é
   de ponteiro e a aparência do ícone muda. Conferência manual na Fase 6 (RNF-07).

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante: pessoa que recebeu o link do [UC-36](UC-36-pedir-redefinicao-de-senha.md) |
-| Requisitos | RF-29 (CA-4 a CA-6, CA-8, CA-10); RNF-09 (CA-1, CA-2) e RNF-10 (CA-7, CA-9), só na tela |
-| Segurança | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41 |
+| Requisitos | RF-29 (CA-4 a CA-6, CA-8, CA-10 a CA-12); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-7, CA-9, CA-10), só na tela |
+| Segurança | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-46, RS-47 |
 | Endpoint | `POST /api/auth/senha/redefinicao` |
 | Perfil | público |
 | Página | `NovaSenhaPage`, em `/nova-senha` |
@@ -21,6 +21,20 @@ vencimento: de dois usos ao mesmo tempo, só um encontra o registro (RS-37). A r
 corte de sessões em `Usuario.senhaAlteradaEm` e **não abre sessão**: a resposta apaga o cookie, e
 a pessoa entra com a senha nova (RS-39, RS-40,
 [ADR-030](../../decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md)).
+
+PR de senhas (2026-12-02; a redefinição continua da fatia 6). A nova senha segue a regra revista do
+RS-02 (o `@SenhaValida` de `RedefinicaoSenhaRequest.senha`) e é gravada com BCrypt de custo 12. Na
+tela, "Nova senha" tem as quatro peças do [UC-01](UC-01-cadastrar-cidadao.md) (diagrama 2):
+`DICA_DA_SENHA`, `RegrasDaSenha`, o aviso de caractere e a validação por `validarSenha`; os dois
+campos impedem copiar e recortar pelo `Input` (RS-46). **Senha igual à anterior** (RS-47, PS-8,
+[ADR-033](../../decisoes/ADR-033-aviso-de-senha-vazada.md)): a nova senha é comparada com o hash
+gravado **só depois** de o link ser gasto (`consumir` devolveu 1), na mesma transação que grava a
+senha nova. Não há caminho que compare sem gravar e sem gastar o link: cada link permite um único
+palpite, e o palpite vira a senha da conta. A senha é gravada do mesmo jeito, e a resposta de
+sucesso passa de 200 sem corpo a 200 com o `RedefinicaoSenhaResponse`, cujo único campo,
+`senhaIgualAnterior`, diz se a senha é igual à anterior (RF-29 / CA-12). Como a redefinição não abre
+sessão, o aviso aparece no login seguinte, levado em `state.aviso`, nunca no endereço. O aviso de
+senha vazada fica com a decisão em aberto do UC-01.
 
 ```mermaid
 sequenceDiagram
@@ -43,10 +57,12 @@ sequenceDiagram
     alt endereço sem token no fragmento (RF-29 / CA-10)
         P-->>U: "Abra de novo o link que enviamos para o seu e-mail ou peça um novo." e o link "Esqueci minha senha", sem os campos e sem chamar a API
     else token lido
+        Note over P: enquanto digita, "Nova senha" tem o aviso de caractere e o RegrasDaSenha, como no UC-01 (diagrama 2), sem requisição (RS-46)
         U->>P: informa a nova senha e a confirmação e envia
-        alt senha fora da política, ou confirmação vazia ou diferente (RS-17, P-17)
-            P-->>U: mensagem junto ao campo, sem chamar a API
+        alt senha fora da regra (validarSenha), ou confirmação vazia ou diferente (conferirConfirmacao) (RS-02, RS-17, P-17)
+            P-->>U: mensagem junto ao campo, sem chamar a API e sem gastar o link
         else formulário válido na tela
+            Note over P: aqui entra a consulta de senha vazada do RS-47, em aberto como no UC-01
             P->>A: post("/api/auth/senha/redefinicao", dados)
             A->>SEG: POST /api/auth/senha/redefinicao
             alt sem o token CSRF (RS-08)
@@ -95,17 +111,23 @@ sequenceDiagram
                         S->>RR: consumir(tokenHash, agora)
                         RR->>DB: DELETE redefinicao_senha WHERE token_hash = ? AND vence_em posterior a agora
                         RR-->>S: 1
+                        S->>PE: matches(senha, usuario.senha)
+                        PE-->>S: senhaIgualAnterior, verdadeiro ou falso (só depois de o link ser gasto, RS-47)
                         S->>PE: encode(senha)
-                        PE-->>S: novo hash BCrypt
+                        PE-->>S: novo hash BCrypt de custo 12
                         S->>RU: save(usuario)
                         RU->>DB: UPDATE usuario SET senha = novo hash BCrypt, senha_alterada_em = agora
                         S->>T: registrarSucesso(usuario.email)
-                        S-->>C: concluído
+                        S-->>C: RedefinicaoSenhaResponse(senhaIgualAnterior)
                         C->>TK: cookieDeEncerramento()
                         TK-->>C: cookie tsugira_sessao vazio, com Max-Age=0
-                        C-->>A: 200, sem corpo, e Set-Cookie tsugira_sessao com Max-Age=0
-                        A-->>P: senha redefinida
-                        P-->>U: esquece a sessão e abre o login com "Senha alterada. Entre com a nova senha."
+                        C-->>A: 200 RedefinicaoSenhaResponse e Set-Cookie tsugira_sessao com Max-Age=0
+                        A-->>P: senha redefinida, com senhaIgualAnterior
+                        alt senhaIgualAnterior verdadeiro (RF-29 / CA-12)
+                            P-->>U: esquece a sessão e abre o login com "Senha alterada. Entre com a nova senha." e o aviso "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra."
+                        else senhaIgualAnterior falso
+                            P-->>U: esquece a sessão e abre o login com "Senha alterada. Entre com a nova senha."
+                        end
                     end
                 end
             end
@@ -115,8 +137,9 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200, sem corpo, com o cookie de sessão apagado | link válido e senha dentro da política: o token é gasto, a senha é gravada em BCrypt, o corte de sessões é gravado e o contador de tentativas de login do e-mail é zerado; **nenhuma sessão é aberta** | RF-29 / CA-4, RS-01, RS-37, RS-39, RS-40 |
-| 400 `campos.senha` | nova senha fora da política, com a mensagem do RS-02; a senha não muda e **o link continua valendo** | RF-29 / CA-6, RS-02, RS-39 |
+| 200 `RedefinicaoSenhaResponse`, com o cookie de sessão apagado | link válido e senha dentro da regra: o token é gasto, a senha é gravada em BCrypt de custo 12, o corte de sessões é gravado e o contador de tentativas de login do e-mail é zerado; **nenhuma sessão é aberta**. `senhaIgualAnterior` é falso | RF-29 / CA-4, RS-01, RS-37, RS-39, RS-40 |
+| 200 `RedefinicaoSenhaResponse` com `senhaIgualAnterior` verdadeiro | a nova senha é a mesma da conta (`Tsugira#2026a`): a senha é gravada do mesmo jeito, o link é gasto, e entrar com ela responde 200 | RF-29 / CA-12, RS-47 |
+| 400 `campos.senha` | nova senha fora da regra, com a mensagem e a ordem do RS-02 (`abcdefgh` e `Travessia2027`: "A senha deve ter pelo menos uma letra, um número e um símbolo."; `Travessiá#2027`: "A senha não pode ter acentos."; 73 caracteres: "A senha pode ter até 72 caracteres."); a senha não muda e **o link continua valendo** | RF-29 / CA-6, CA-11, RS-02, RS-39 |
 | 400 `campos.token` | "Este link não vale mais. Peça um novo.": token desconhecido ou alterado, vencido, já usado, substituído por um pedido mais novo, ou de conta desativada ou excluída depois do pedido; também o token ausente ou com tamanho diferente de 43 caracteres, recusado no DTO, que não conta no RS-38. **Mesmo status e mesmo corpo** em todos os casos; a resposta não diz o motivo, e nada muda | RF-29 / CA-5, RS-16, RS-37, RS-39 |
 | 403 | sem o token CSRF; a senha não muda | RS-08 |
 | 429 | dez tentativas com link que não vale, do mesmo IP, em 15 minutos: "Muitas tentativas. Aguarde 15 minutos e tente de novo.", inclusive com um link válido, que não é gasto | RF-29 / CA-8, RS-38 |
@@ -132,6 +155,7 @@ O que o `RedefinicaoSenhaService.redefinirSenha` garante:
 | Só a senha muda | o service troca o hash da senha e grava `senhaAlteradaEm` (relógio injetado, truncado para o segundo); não reativa conta nem muda perfil, e-mail ou nome | RS-39, RS-40 |
 | Login liberado | `TentativaLoginService.registrarSucesso(email)` zera o contador do RS-04: quem errou cinco vezes entra com a senha nova sem esperar | RS-04, RS-39 |
 | Sessões encerradas | todo token com `iat` anterior a `senhaAlteradaEm` passa a receber 401 no [trecho comum](transversal-cadeia-de-seguranca.md); a resposta apaga o cookie do navegador que fez a redefinição | RS-07, RS-40 |
+| Igual à anterior só junto da gravação | `PasswordEncoder.matches(senha, usuario.senha)` só é chamado depois de `consumir` devolver 1 e antes do `encode`, na mesma transação; nenhum outro caminho do service compara a senha enviada com o hash gravado. A senha enviada já passou pelo `@SenhaValida` (no máximo 72 caracteres de `!` a `~`), e o `matches` não a corta. Custa uma conferência BCrypt a mais por link | RS-47, PS-8, RF-29 / CA-12 |
 
 A ordem dos ramos segue a regra geral: o 400 do DTO vem antes do service, como no
 [UC-07](UC-07-trocar-senha.md). Por isso, com o IP no limite, uma senha fora da política ainda
@@ -147,9 +171,12 @@ Na tela (`NovaSenhaPage`):
 |---|---|---|
 | Token fora da barra de endereço | ao abrir, a página lê o fragmento e navega para o mesmo caminho sem ele, trocando a entrada do histórico; o token fica só em memória, nunca em `localStorage`, `sessionStorage` nem `console` | RF-29 / CA-4, RS-41, RS-07, RS-33 |
 | Token só no corpo | o `apiClient` recebe o token no corpo; o caminho chamado não o contém | RS-41, RS-33 |
-| Ao abrir com token | título "Criar nova senha", "Nova senha" com a mesma `dica` do cadastro (a mesma constante do frontend que o cadastro e a troca de senha usam), "Confirmar nova senha", o botão "Salvar nova senha" e o link "Voltar para entrar"; sem "Cancelar" e sem a janela "Sair sem salvar?". "Voltar para entrar" leva a `/entrar` sem chamar a API e sem gastar o link | RF-29 / CA-10, RF-05 / CA-7, RNF-10 / CA-7 |
-| Campos | "Nova senha" e "Confirmar nova senha", os dois `Input` com `type="password"` e `autocomplete="new-password"`; com valores diferentes, "As senhas não são iguais." com a conferência do UC-01 (ao sair do campo ou no mesmo tamanho, anúncio `aria-live="polite"`) e ao enviar, sem chamar a API | RF-29 / CA-6, RF-01 / CA-12, RNF-09 / CA-1, RNF-10 / CA-9 |
-| Sucesso | a página chama `esquecer()` do `SessaoProvider` e navega para `/entrar` com a mensagem "Senha alterada. Entre com a nova senha." | RF-29 / CA-4, RS-40 |
+| Ao abrir com token | título "Criar nova senha", "Nova senha" com `dica={DICA_DA_SENHA}` ("Mínimo de 8 caracteres, com letras, números e símbolos.", a mesma constante de `src/regraDaSenha.js` que o cadastro e a troca de senha usam), "Confirmar nova senha", o botão "Salvar nova senha" e o link "Voltar para entrar"; sem "Cancelar" e sem a janela "Sair sem salvar?". "Voltar para entrar" leva a `/entrar` sem chamar a API e sem gastar o link | RF-29 / CA-10, RF-05 / CA-7, RNF-10 / CA-7, CA-10 |
+| Campos | "Nova senha" e "Confirmar nova senha", os dois `Input` com `type="password"` e `autocomplete="new-password"`; com valores diferentes, "As senhas ainda não são iguais." com a conferência do UC-01 (`avisoDaConfirmacao`, ao sair do campo ou no mesmo tamanho, anúncio `aria-live="polite"`) e, ao enviar, `conferirConfirmacao` como erro do campo, sem chamar a API | RF-29 / CA-6, RF-01 / CA-12, RNF-09 / CA-1, RNF-10 / CA-9 |
+| Nova senha | o conjunto completo do cadastro: o `RegrasDaSenha` (lista desde o início e medidor, com o `import()` dos pacotes só quando esta página abre com token), `aviso={avisoDeCaractere(senha)}` sem apagar o caractere, e, ao enviar, `validarSenha(senha)`: com `Travessia2027` nos dois campos, "A senha deve ter pelo menos uma letra, um número e um símbolo." junto a "Nova senha", sem chamar a API | RF-29 / CA-11, RF-01 / CA-15, CA-16, CA-18, RS-02, RS-46 |
+| Copiar e recortar | os dois campos cancelam copiar e recortar pelo `Input`; colar continua permitido | RNF-09 / CA-5, RS-46 |
+| Sucesso | a página chama `esquecer()` do `SessaoProvider` e navega para `/entrar` com `state.mensagem` "Senha alterada. Entre com a nova senha." e, com `senhaIgualAnterior` verdadeiro na resposta, `state.aviso` "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra." ([UC-03](UC-03-entrar.md)); nada vai para o endereço | RF-29 / CA-4, CA-12, RS-40, RS-47, RS-33 |
+| Senha vazada | no envio, o aviso de RF-01 / CA-19 junto a "Nova senha", sem bloquear a redefinição (200); sem resposta do serviço, sem aviso. Onde roda a consulta está em aberto (UC-01) | RF-29 / CA-12, RS-47 |
 | Link que não vale | resposta 400: "Este link não vale mais. Peça um novo." com o link "Esqueci minha senha", que leva a `/esqueci-minha-senha` | RF-29 / CA-5 |
 | Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
 | 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." | RF-29 / CA-8, RS-38 |

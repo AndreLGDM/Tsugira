@@ -3,7 +3,9 @@
 > **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Só muda junto com o código,
 > no mesmo PR. No **PR de planejamento das lacunas** (2026-12-02, só documentos) o diagrama 1
 > ganhou a confirmação de senha e o login depois do cadastro, o diagrama 3 ganhou o local e o
-> início da oportunidade, e entrou o diagrama 6, da redefinição de senha.
+> início da oportunidade, e entrou o diagrama 6, da redefinição de senha. No **PR de senhas**
+> (2026-12-02, documentos), o diagrama 1 passou a citar a regra revista da senha e o diagrama 6
+> ganhou a comparação com a senha anterior, depois de o link ser gasto, e o aviso no login (RS-47).
 
 Os fluxos de negócio principais, com as decisões e os caminhos de erro. Cada losango é uma
 decisão; cada caixa que termina em um código HTTP é um caminho de erro em que **nada é gravado**.
@@ -26,10 +28,10 @@ RF-03 / CA-9).
 flowchart TD
     inicio(["Visitante abre o cadastro de cidadão ou de organização"])
     preenche["Preenche os dados, confirma a senha e marca o aceite do aviso de privacidade"]
-    tela{"Formulário válido na tela, com as duas senhas iguais, 18 anos ou mais e aceite marcado?"}
+    tela{"Formulário válido na tela, com a senha na regra, as duas senhas iguais, 18 anos ou mais e aceite marcado?"}
     erroTela["Mostra a mensagem junto ao campo e não chama a API"]
     envia["POST /api/usuarios ou POST /api/organizacoes"]
-    dto{"Corpo válido? Limites, política de senha, aceite e ausência do campo perfil"}
+    dto{"Corpo válido? Limites, regra da senha (caracteres, 8 a 72, letra, número e símbolo), aceite e ausência do campo perfil"}
     e400dto["400 com os campos inválidos"]
     idade{"Completou 18 anos até a data do servidor?"}
     e400idade["400 em dataNascimento: É preciso ter 18 anos ou mais para se cadastrar."]
@@ -349,9 +351,12 @@ flowchart TD
     consome{"A remoção do registro, condicionada ao hash e ao vencimento, apagou uma linha?"}
     invalido["Conta a tentativa inválida para o IP"]
     e400token["400 em token: Este link não vale mais. Peça um novo. Mesmo corpo em todos os casos"]
-    grava["Na mesma transação: grava a senha em BCrypt e o corte de sessões em senhaAlteradaEm"]
+    compara["Compara a nova senha com o hash gravado, só agora, com o link já gasto"]
+    grava["Na mesma transação: grava a senha em BCrypt de custo 12 e o corte de sessões em senhaAlteradaEm, igual ou não à anterior"]
     zera["Zera o contador de tentativas de login do e-mail"]
-    r200["200, sem corpo, com o cookie de sessão apagado e nenhuma sessão aberta"]
+    r200["200 com senhaIgualAnterior, o cookie de sessão apagado e nenhuma sessão aberta"]
+    igual{"senhaIgualAnterior?"}
+    fimAviso(["Abre o login com Senha alterada. Entre com a nova senha. e o aviso: A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra."])
     fim(["Abre o login: Senha alterada. Entre com a nova senha."])
     sessoes(["As sessões antigas da conta recebem 401 na próxima chamada"])
 
@@ -378,13 +383,17 @@ flowchart TD
     acha -- "sim" --> consome
     consome -- "não: vencido, ou gasto por outro uso ao mesmo tempo" --> invalido
     invalido --> e400token --> semToken
-    consome -- "sim" --> grava --> zera --> r200 --> fim
+    consome -- "sim" --> compara --> grava --> zera --> r200 --> igual
+    igual -- "sim" --> fimAviso
+    igual -- "não" --> fim
     grava --> sessoes
 ```
 
 A parte tracejada é o que `LinkRedefinicaoService.enviar` faz fora da requisição: a pessoa já
 recebeu o 202 quando a conta é consultada, e por isso nem a resposta nem o tempo dela dizem se o
 e-mail tem conta (RS-36). Se a gravação da senha falhar, a transação desfaz a remoção do registro
-e o link continua valendo (RS-37). A troca de senha em "Meus dados" (UC-07) grava o mesmo corte,
+e o link continua valendo (RS-37). A comparação com a senha anterior só acontece depois de o link
+ser gasto e sempre termina gravando a senha: cada link permite um único palpite, e o palpite vira a
+senha da conta (RS-47, PS-8). A troca de senha em "Meus dados" (UC-07) grava o mesmo corte,
 mas devolve um cookie de sessão novo: quem trocou continua logado, e as outras sessões caem
 (RS-40).

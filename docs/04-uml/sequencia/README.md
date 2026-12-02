@@ -16,6 +16,9 @@
 > portão de qualidade, no mesmo PR, entrou UC-42 (página "Ajuda", RF-32, só frontend) e mudaram UC-01, UC-02,
 > UC-03, UC-06, UC-07, UC-08, UC-10, UC-11, UC-13, UC-15, UC-16, UC-18, UC-19, UC-22, UC-25,
 > UC-31, UC-34, UC-36 a UC-41 e o trecho comum ([lista](#correções-do-portão-de-qualidade)).
+> No **PR de senhas** (2026-12-02, documentos) mudaram UC-01 (que ganhou o diagrama 2, da senha na
+> tela), UC-02, UC-03, UC-07, UC-08 e UC-37; nenhum endpoint entrou ou saiu
+> ([lista](#o-que-o-pr-de-senhas-mudou)).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -51,7 +54,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação protegida com token emitido antes da última troca ou redefinição de senha da conta | 401, com o cookie apagado ([trecho comum](transversal-cadeia-de-seguranca.md), diagrama 1) | RS-40 |
 | 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão expirou. Entre de novo." (com rascunho guardado, "Sua sessão expirou. Entre de novo para continuar de onde parou."); depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem. No envio de um formulário alterado, a ida ao login não abre "Sair sem salvar?", e o que foi preenchido (sem senhas) volta depois de entrar com a mesma conta, só em memória ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-1, CA-7, CA-8; RF-04 / CA-8; RS-07; RS-43 |
 | Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino`; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RS-43 |
-| Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-37, UC-39 |
+| Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-39 |
 | Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12; RF-15 / CA-10 |
 | Formulário de cadastro ou de edição com campo alterado | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido."; nenhuma das duas respostas chama a API. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7 |
 | Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela | RNF-10 / CA-4 |
@@ -59,7 +62,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
 | Formulário com erro que a tela já consegue ver | a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | Envio de formulário à API, do acionamento até a resposta | o botão de envio é o `Button` com `carregando` (`disabled` e `aria-busy="true"`): um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro, `carregando` volta a falso. Está desenhado em UC-01 e UC-03 e vale para os demais formulários | RNF-09 / CA-2 |
-| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API | RNF-09 / CA-1 |
+| Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API. O mesmo `Input` cancela copiar e recortar, com a senha oculta ou à mostra, e deixa colar (PR de senhas). O aviso de caractere fora do conjunto vale em todo campo de senha; a lista de regras e o medidor, só onde a senha é definida ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2) | RNF-09 / CA-1, CA-5; RS-02, RS-46 |
 | Campo obrigatório, em qualquer formulário | `FormField` com `obrigatorio`; campo opcional, como o `link` da organização, não leva a indicação | RNF-09 / CA-3 |
 | Corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 no formato padrão | RS-23 |
 | Erro inesperado | 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
@@ -190,3 +193,22 @@ Mesmo PR, 2026-12-02, depois da revisão do portão de qualidade. Só documentos
 | [`UC-38`](UC-38-consultar-como-funciona.md) | link "Como funciona" no conteúdo da página inicial | RF-30 / CA-4 | fatia 6 |
 | [`UC-40`](UC-40-listar-denuncias.md) e [`UC-41`](UC-41-decidir-denuncia.md) | denúncia de oportunidade que a organização tirou do ar continua pendente, com a observação (nunca nas `RETIRADA`); retirar responde 409, arquivar responde 200; texto da janela com o título; instante único só nas denúncias; depois do 409 de denúncia já analisada, "A lista foi atualizada." só depois do 200 da nova leitura | RF-31 / CA-7, CA-10, CA-11, CA-14, RS-45, RNF-10 / CA-8 | depois da fatia 6 |
 | [`transversal`](transversal-cadeia-de-seguranca.md) | rascunho na sessão vencida (`guardarRascunho`, `retomarRascunho`, `temRascunho` para a mensagem do login com rascunho, e o descarte no `entrar` quando entra outra conta); a ida forçada ao login não abre "Sair sem salvar?"; destino do endereço ignorado; `SessaoProvider`, `Navbar` e `Footer` no elemento de layout da rota raiz, dentro do `RouterProvider` | RF-06 / CA-7, CA-8, RS-07, RS-43 | PR 4 |
+
+## O que o PR de senhas mudou
+
+PR de senhas, 2026-12-02, documentos (RS-01, RS-02, RS-03, RS-17, RS-29, RS-32 revistos; RS-46 e
+RS-47 novos; ADR-013 revisto; ADR-031 a ADR-033). Nenhum endpoint entrou ou saiu. A coluna "Onde"
+é o PR ou a fatia que implementa.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 1: mensagens da senha na ordem do RS-02, "As senhas ainda não são iguais.", BCrypt de custo 12; diagrama 2, novo: lista de regras e medidor (`RegrasDaSenha`, com `import()` dinâmico), aviso de caractere (`avisoDeCaractere`, prop `aviso` do `FormField`), conferência de "Confirmar senha" (`avisoDaConfirmacao`), copiar e recortar cancelados no `Input`, nenhuma requisição ao digitar; seção do aviso de senha vazada, em aberto | RF-01 / CA-7, CA-9, CA-12, CA-15 a CA-19; RNF-09 / CA-5; RS-01, RS-02, RS-46, RS-47 | PR de senhas; a senha vazada, na fatia 6 |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | as mesmas peças do UC-01 para o responsável; 400 de `campos.responsavel.senha` | RF-03 / CA-8; RS-02, RS-46 | fatia 2; a senha vazada, na 6 |
+| [`UC-03`](UC-03-entrar.md) | aviso de caractere na tela, sem chamar a API nem contar tentativa; pela API, o ramo da senha acima de 72 bytes passa a "caractere fora do conjunto ou mais de 72 caracteres", por `SenhaValidaValidator.conferivel`, com o 401 genérico e a falha contada; senha antiga sem símbolo entra; `state.aviso` depois da redefinição | RF-04 / CA-9, CA-10; RF-29 / CA-12; RS-02, RS-03, RS-46 | PR de senhas; `state.aviso`, na fatia 6 |
+| [`UC-07`](UC-07-trocar-senha.md) | "Nova senha" com as peças do UC-01; "Senha atual" só com o aviso de caractere; aviso de senha igual à atual, calculado na tela; ramo da senha atual por `conferivel` | RF-05 / CA-7, CA-9, CA-10; RS-02, RS-32, RS-46, RS-47 | fatia 6 |
+| [`UC-08`](UC-08-excluir-conta.md) | aviso de caractere na senha atual, que impede a janela e a chamada; ramo da senha atual por `conferivel` | RF-27 / CA-8; RS-02, RS-32, RS-46 | fatia 6 |
+| [`UC-37`](UC-37-redefinir-senha.md) | "Nova senha" com as peças do UC-01; comparação com o hash gravado só depois de `consumir` devolver 1; resposta 200 com `RedefinicaoSenhaResponse` (`senhaIgualAnterior`) no lugar de 200 sem corpo; `state.aviso` no login | RF-29 / CA-6, CA-11, CA-12; RS-47 | fatia 6 |
+
+A chamada e os status da API continuam os de antes, salvo o corpo do 200 da redefinição (UC-37). A
+consulta de senha vazada do RS-47 não está desenhada: as duas formas que o RS-47 admite mudam um
+requisito antes do código (seção própria do [UC-01](UC-01-cadastrar-cidadao.md#aviso-de-senha-vazada-fatia-6-ponto-em-aberto)).

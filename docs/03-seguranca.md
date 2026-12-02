@@ -495,16 +495,17 @@ alternativas estão no [ADR-013](decisoes/ADR-013-politica-de-senha.md).
 Mensagens, no backend (campo `senha`, uma por vez, nesta ordem) e no formulário:
 
 1. Caractere fora do conjunto:
-   - com espaço e com acento: "A senha não pode ter espaços nem acentos.";
-   - só com espaço: "A senha não pode ter espaços.";
-   - só com acento: "A senha não pode ter acentos.";
-   - sem espaço nem acento: "Use só letras sem acento, números e símbolos do teclado."
+   - algum outro caractere (abaixo), com ou sem espaço e acento: "Use só letras sem acento,
+     números e símbolos do teclado.";
+   - só espaço e acento: "A senha não pode ter espaços nem acentos.";
+   - só espaço: "A senha não pode ter espaços.";
+   - só acento: "A senha não pode ter acentos."
 
    *Espaço* é todo caractere com a propriedade Unicode `White_Space` (espaço comum, espaço não
    separável, tabulação). *Acento* é a letra fora do ASCII que, decomposta na forma NFD, começa por
    letra ASCII: `á`, `ã`, `ê`, `ü`, `ñ`, `ç` (o `ç` conta como acento). Os demais caracteres fora do
-   conjunto (emoji, `º`, `ª`, `§`, `€`, letra de outro alfabeto) só levam à quarta mensagem quando
-   não há espaço nem acento.
+   conjunto (emoji, `º`, `ª`, `§`, `€`, letra de outro alfabeto) são o "outro caractere" e levam
+   sempre à mensagem genérica (RF-01 / CA-16: `Tsugirá#2026€`).
 2. Menos de 8 caracteres: "A senha deve ter pelo menos 8 caracteres."
 3. Mais de 72 caracteres: "A senha pode ter até 72 caracteres." Trocou "A senha é longa demais.
    Use uma senha menor." (RF-01 / CA-7) e entra no PR de senhas, que vem antes do PR 4.

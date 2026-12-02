@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10), RF-02 (CA-5); RF-01 (CA-12, CA-13, pelo RF-03 / CA-8); RNF-09 (CA-1 a CA-3) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
-| Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 |
+| Requisitos | RF-03 (CA-1 a CA-10), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, pelo RF-03 / CA-8; CA-19, na fatia 6); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-46; RS-47 (fatia 6) |
 | Endpoint | `POST /api/organizacoes` |
 | Perfil | público |
 | Página | `CadastroOrganizacaoPage` |
@@ -28,6 +28,16 @@ valor não vai no corpo (RF-01 / CA-12, P-17); a data de nascimento é pedida em
 mensagem do RF-03 / CA-1 e o e-mail do responsável preenchido, e nenhuma sessão é aberta
 (RF-03 / CA-9). A chamada, o corpo e as respostas da API não mudam.
 
+PR de senhas (2026-12-02; a página continua da fatia 2). A senha do responsável segue a regra
+revista do RS-02, aplicada pelo mesmo `@SenhaValida` do `CadastroUsuarioRequest`, que o corpo
+reusa em `responsavel`, e é gravada com BCrypt de custo 12. Na tela, valem as mesmas quatro peças
+do [UC-01](UC-01-cadastrar-cidadao.md) (diagrama 2), sem nada próprio desta página: a lista de
+regras e o medidor (`RegrasDaSenha`, com o `import()` dinâmico), o aviso de caractere
+(`avisoDeCaractere`, pela prop `aviso` do `FormField`), o bloqueio de copiar e recortar (`Input`) e
+a validação da senha ao enviar (`validarSenha`, de `src/regraDaSenha.js`, pelo mesmo
+`validarCadastro` dos dados do responsável). O aviso de senha vazada (RS-47) é da fatia 6, com a
+mesma decisão em aberto do UC-01.
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -42,17 +52,19 @@ sequenceDiagram
     participant RO as OrganizacaoRepository
     participant DB as MySQL
     U->>P: preenche os dados do responsável e da organização, confirma a senha, marca o aceite e envia
-    alt formulário com erro, responsável menor de 18 anos ou aceite desmarcado (RS-17, RS-31)
-        P-->>U: mensagem junto ao campo, sem chamar a API
+    P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao) e os campos da organização
+    alt formulário com erro, senha fora da regra, responsável menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
+        P-->>U: mensagem junto ao campo, sem chamar a API (na senha, a primeira regra que falha, como no UC-01)
     else "Confirmar senha" vazio ou diferente de "Senha" (RF-03 / CA-8, RF-01 / CA-12, P-17)
-        P-->>U: "Confirme a senha." ou "As senhas não são iguais.", sem chamar a API
+        P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão de envio com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
+        Note over P: fatia 6: aqui entra a consulta de senha vazada do RS-47, em aberto como no UC-01
         P->>A: post("/api/organizacoes", dados)
         A->>SEG: POST /api/organizacoes
         SEG->>C: cadastrar(request)
-        alt DTO inválido, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-12, RS-16, RS-21, RS-31)
-            C-->>A: 400 com campos
+        alt DTO inválido, senha fora da regra, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-02, RS-12, RS-16, RS-21, RS-31)
+            C-->>A: 400 com campos (em campos.responsavel.senha, a mensagem do SenhaValidaValidator)
         else DTO válido
             C->>S: cadastrar(request)
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
@@ -70,7 +82,7 @@ sequenceDiagram
                 SU->>RU: existsByEmail(email)
                 RU->>DB: SELECT usuario WHERE email = ?
                 SU->>PE: encode(senha)
-                PE-->>SU: hash BCrypt
+                PE-->>SU: hash BCrypt de custo 12
                 SU->>RU: saveAndFlush(usuario)
                 RU->>DB: INSERT usuario
                 SU-->>S: Usuario
@@ -90,6 +102,7 @@ sequenceDiagram
 |---|---|---|
 | 201 | usuário com perfil `ORGANIZACAO` e organização `PENDENTE`; a resposta só tem dados da organização, sem a senha e sem a data de nascimento | RF-03 / CA-1, RS-22 |
 | 400 `campos` | campos fora das regras, com o caminho completo: `organizacao.descricao`, `organizacao.uf` | RF-03 / CA-2, RS-16 |
+| 400 `campos.responsavel.senha` | senha do responsável fora da regra "Senha", com a mesma mensagem e a mesma ordem do UC-01 | RF-03 (regras de RF-01 / CA-7, CA-17), RS-02 |
 | 400 `campos.organizacao.link` | "O link deve começar com https://." | RF-03 / CA-3, RS-21 |
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
 | 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
@@ -98,7 +111,8 @@ sequenceDiagram
 | 403 | sem o token CSRF | RS-08 |
 | 409 | e-mail já cadastrado, também quando a unicidade falha no banco; nenhuma organização é criada | RF-03 / CA-4, RS-23 |
 
-A senha do responsável só é gravada depois de passar pelo `PasswordEncoder` (BCrypt, RS-01).
+A senha do responsável só é gravada depois de passar pelo `PasswordEncoder` (BCrypt de custo 12,
+RS-01, [ADR-031](../../decisoes/ADR-031-bcrypt-custo-12.md)).
 Nome, e-mail, senha e data de nascimento viajam só no corpo, nunca na URL, e nenhum deles vai
 para o log, nem no cadastro recusado (RS-33). Nenhuma resposta de erro traz detalhe interno, e a
 violação de unicidade do e-mail vira 409, não 500 (RS-23).
@@ -116,9 +130,13 @@ mesmos componentes:
 | Senha com mostrar e ocultar | "Senha" e "Confirmar senha" são o `Input` com `type="password"` e o botão "Mostrar senha" | RNF-09 / CA-1 | fatia 2 |
 | Envio sem clique duplo | o botão de envio é o `Button` com `carregando` do envio até a resposta | RNF-09 / CA-2 | fatia 2 |
 | Campos obrigatórios | todos os campos com `obrigatorio`, salvo o link da organização, que é opcional | RNF-09 / CA-3 | fatia 2 |
-| Confirmar senha | campo obrigatório "Confirmar senha", com `autocomplete="new-password"`; "As senhas não são iguais." ou "As senhas são iguais." com a mesma conferência do UC-01 (nada enquanto ele tem o foco e é mais curto que a senha; a mensagem aparece ao sair do campo ou no mesmo tamanho, com `aria-live="polite"`); diferente ao enviar, "As senhas não são iguais." como erro do campo; vazio, "Confirme a senha."; a API não é chamada; o valor não entra em `dados` | RF-03 / CA-8, RF-01 / CA-12 | fatia 2 |
+| Confirmar senha | campo obrigatório "Confirmar senha", com `autocomplete="new-password"`; "As senhas ainda não são iguais." ou "As senhas são iguais." com a mesma conferência do UC-01 (`avisoDaConfirmacao`: nada enquanto ele tem o foco e é mais curto que a senha; a mensagem aparece ao sair do campo ou no mesmo tamanho, pela prop `aviso` do `FormField`, com `aria-live="polite"`); ao enviar, `conferirConfirmacao`: diferente, "As senhas ainda não são iguais." como erro do campo; vazio, "Confirme a senha."; a API não é chamada; o valor não entra em `dados` | RF-03 / CA-8, RF-01 / CA-12 | fatia 2 |
 | Data de nascimento | "Dia", "Mês" e "Ano", com `inputmode="numeric"`; data que não existe mostra "Informe uma data válida." e ano com dois dígitos mostra "Informe o ano com 4 números, como 1990.", sem chamar a API | RF-03 / CA-8, RF-01 / CA-13, RNF-10 / CA-9 | fatia 2 |
-| Dica da senha | a `dica` exata "Mínimo de 8 caracteres, com letras e números."; com 73 caracteres, "A senha pode ter até 72 caracteres." sem chamar a API | RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 | fatia 2 |
+| Dica da senha | `dica={DICA_DA_SENHA}`, a mesma constante do UC-01: "Mínimo de 8 caracteres, com letras, números e símbolos."; com 73 caracteres, nada enquanto digita, sem cortar, e "A senha pode ter até 72 caracteres." ao enviar, sem chamar a API | RF-03 / CA-8, RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 | fatia 2 |
+| Lista de regras e medidor | o `RegrasDaSenha` logo abaixo de "Senha", com os mesmos itens, estados e textos de força do UC-01; o `import()` dos pacotes do medidor só acontece quando esta página abre | RF-03 / CA-8, RF-01 / CA-15, CA-18, RS-46 | fatia 2 |
+| Aviso de caractere | `aviso={avisoDeCaractere(senha)}` no `FormField` "Senha", com as mesmas mensagens do UC-01, sem apagar o caractere; ao enviar com ele, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-16, RS-02 | fatia 2 |
+| Copiar e recortar | o `Input` de "Senha" e de "Confirmar senha" cancela copiar e recortar; colar continua permitido. Digitar a senha não faz requisição | RNF-09 / CA-5, RS-46 | fatia 2 |
+| Senha vazada | como no UC-01: no envio, o aviso de RF-01 / CA-19 junto a "Senha", sem bloquear o cadastro; onde roda a consulta está em aberto | RF-03 (RF-01 / CA-19), RS-47 | fatia 6 |
 | Links | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-03 / CA-7 | fatia 2 |
 | Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar." e `state.email` com o e-mail do responsável; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta | RF-03 / CA-9, RS-33 | fatia 2 |
 | Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |

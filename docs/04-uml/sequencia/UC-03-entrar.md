@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante (com conta de qualquer perfil) |
-| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-8), RF-06 (CA-7, CA-8), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9); RNF-09 (CA-1 a CA-3) e RNF-10 (CA-4, CA-9), só na tela |
-| Segurança | RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-22, RS-33, RS-43 |
+| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-10), RF-06 (CA-7, CA-8), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9, CA-12); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-9), só na tela |
+| Segurança | RS-02, RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-17, RS-22, RS-33, RS-43, RS-46, RS-47 |
 | Endpoint | `POST /api/auth/login` |
 | Perfil | público |
 | Página | `LoginPage`, pelo `entrar` do `SessaoProvider` |
@@ -35,6 +35,17 @@ enviado à API. A mensagem do 401 passou a "E-mail ou senha incorretos. Confira 
 de novo." (RF-04 / CA-2, PR 4), a mesma para os três casos do RS-03. A chamada e os status da API
 são os mesmos de antes.
 
+PR de senhas (2026-12-02). No login vale **só o conjunto de caracteres** da regra "Senha" (RS-02):
+tamanho mínimo e composição não são conferidos, e a senha antiga sem símbolo continua entrando
+(RF-04 / CA-10). Na tela, a cada alteração em "Senha", a `LoginPage` passa
+`aviso={avisoDeCaractere(senha)}` ao `FormField`, com as mesmas mensagens do cadastro
+([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2); a página não tem a lista de regras nem o
+medidor, e não baixa os pacotes dele. Enviando com o aviso na tela, a API não é chamada e nenhuma
+tentativa é contada. Pela API, a senha com caractere fora do conjunto, como a de mais de 72
+caracteres, recebe o 401 genérico, conta como falha e nunca chega ao `AuthenticationManager`: a
+conferência devolve falso quando `SenhaValidaValidator.conferivel(senha)` é falso (RF-04 / CA-9,
+RS-03). Copiar e recortar ficam impedidos pelo `Input` (RS-46).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -51,7 +62,15 @@ sequenceDiagram
     participant DB as MySQL
     participant TK as TokenService
     Note over P: ao abrir, mostra o que veio no estado da navegação, a mensagem e o e-mail preenchido,<br/>ou "Sua sessão expirou. Entre de novo." quando o SessaoProvider marca sessaoExpirada<br/>(com temRascunho, "Sua sessão expirou. Entre de novo para continuar de onde parou.")
+    loop a cada caractere digitado, colado ou apagado em "Senha" (PR de senhas)
+        U->>P: digita, cola ou apaga
+        P->>P: avisoDeCaractere(senha)
+        P-->>U: o aviso de caractere junto ao campo, com aria-live="polite", ou nenhum, e o valor não muda
+    end
     U->>P: informa e-mail e senha e envia
+    alt e-mail ou senha em branco, ou senha com caractere fora do conjunto (RS-17, RF-04 / CA-9)
+        P-->>U: "Informe o e-mail.", "Informe a senha." ou o aviso de caractere como erro do campo, sem chamar a API e sem contar tentativa
+    else campos preenchidos e só com caracteres aceitos na senha
     Note over P: botão "Entrar" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
     P->>A: post("/api/auth/login", credenciais)
     opt segundo acionamento antes da resposta (RNF-09 / CA-2)
@@ -74,9 +93,10 @@ sequenceDiagram
             C-->>A: 429
             A-->>P: erro 429
             P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo." e o link "Esqueci minha senha"
-        else senha com mais de 72 bytes em UTF-8 (RS-03, ADR-022)
+        else senha com caractere fora do conjunto ou com mais de 72 caracteres (RS-02, RS-03, ADR-022)
             S->>T: tentar(email, conferencia)
             T->>S: conferencia.getAsBoolean(), com a tentativa reservada
+            S->>S: SenhaValidaValidator.conferivel(senha) devolve falso
             S-->>T: falso, sem chamar o AuthenticationManager
             T-->>S: falso, e a reserva virou falha
             S-->>C: AuthenticationException
@@ -133,12 +153,18 @@ sequenceDiagram
         end
     end
     Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
+    end
 ```
+
+O `else` da conferência na tela abre antes do envio e fecha no `end` final: tudo o que está entre
+os dois só acontece com os campos preenchidos e sem caractere fora do conjunto na senha.
 
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | credenciais corretas de conta ativa; o cookie é gravado e o contador do e-mail é zerado; a resposta não contém a senha nem a data de nascimento | RF-04 / CA-1, RS-05, RS-07, RS-22 |
-| 401 | e-mail sem conta, senha errada, conta desativada, e-mail vazio ou malformado, senha acima de 72 bytes: mesmo status, mesmo corpo, "E-mail ou senha incorretos. Confira os dados e tente de novo." | RF-04 / CA-2 a CA-4, RS-03, RS-16 |
+| 200 | conta antiga com senha sem símbolo (`abcdefg1`): no login, tamanho e composição não são conferidos | RF-04 / CA-10, RS-02, RS-03 |
+| 200 | conta antiga com hash BCrypt de custo 10: o `matches` do provedor lê o custo do próprio hash, e o hash gravado não muda (sem regravação no login) | RS-01, ADR-031 |
+| 401 | e-mail sem conta, senha errada, conta desativada, e-mail vazio ou malformado, senha acima de 72 caracteres, senha com caractere fora do conjunto do RS-02 (mesmo sendo a senha certa, como `Ação2026#` ou `Tsugirá#2026` de conta antiga): mesmo status, mesmo corpo, "E-mail ou senha incorretos. Confira os dados e tente de novo."; os dois últimos casos não chegam ao BCrypt e contam como falha | RF-04 / CA-2 a CA-4, CA-9, CA-10, RS-02, RS-03, RS-16 |
 | 401 | e-mail com mais de 254 caracteres: não consulta o banco nem entra no contador | RS-04 |
 | 403 | sem o token CSRF | RS-08 |
 | 429 | quinta falha em 15 minutos bloqueou o e-mail, ou o e-mail já soma 5 entre falhas e tentativas em andamento; vale mesmo com a senha certa, que nem é conferida | RF-04 / CA-6, RS-04 |
@@ -167,20 +193,32 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 | Depois do cadastro | `state.mensagem` ("Conta criada. Entre para continuar." ou a do cadastro de organização) aparece no topo, `state.email` preenche "E-mail", e "Senha" fica vazia e com o foco | RF-01 / CA-11, RF-03 / CA-9 | PR 4; a organização, na fatia 2 |
 | E-mail conferido | junto da mensagem do cadastro, o e-mail de `state.email` e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) | RF-01 / CA-14, RF-03 / CA-10 | fatia 6 |
 | Bloqueio por tentativas | junto de "Muitas tentativas. Aguarde 15 minutos e tente de novo." (429), o link "Esqueci minha senha" | RF-04 / CA-6, RF-29 / CA-1 | fatia 6 |
-| Depois da redefinição | `state.mensagem` "Senha alterada. Entre com a nova senha." ([UC-37](UC-37-redefinir-senha.md)) | RF-29 / CA-4 | fatia 6 |
+| Depois da redefinição | `state.mensagem` "Senha alterada. Entre com a nova senha." ([UC-37](UC-37-redefinir-senha.md)); com `state.aviso` (senha igual à anterior), também "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.". Os dois vêm só do estado da navegação: aberta com o aviso no endereço, a página não o mostra | RF-29 / CA-4, CA-12, RS-47 | fatia 6 |
 | Links | "Ainda não tem conta? Criar conta" leva a `/cadastro`; "Cadastrar uma organização", a `/cadastro/organizacao`; "Esqueci minha senha", a `/esqueci-minha-senha`. Nenhum pede login | RF-04 / CA-7, RF-03 / CA-7, RF-29 / CA-1 | PR 4; fatia 2; fatia 6 |
 | "Esqueci minha senha" com o e-mail | o link leva o que está digitado em "E-mail" em `state.email` (nunca no endereço); campo vazio não leva nada ([UC-36](UC-36-pedir-redefinicao-de-senha.md)) | RF-29 / CA-9, RS-33 | fatia 6 |
 | Atributos dos campos | "E-mail" com `type="email"`, `autocomplete="email"` e `inputmode="email"`; "Senha" com `autocomplete="current-password"` | RNF-10 / CA-9 | PR 4 |
+
+O que o PR de senhas acrescenta à tela, sem mudar a chamada:
+
+| Regra | Na `LoginPage` | Critério | Onde |
+|---|---|---|---|
+| Aviso de caractere | a cada alteração em "Senha", `aviso={avisoDeCaractere(senha)}`, de `src/regraDaSenha.js`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora, sem apagar o caractere, em região `aria-live="polite"`; as quatro mensagens e a regra de escolha são as do cadastro | RF-04 / CA-9, RS-02 | PR de senhas |
+| Envio com o aviso | a senha em branco continua com "Informe a senha."; com o aviso na tela, a mesma mensagem vira erro do campo, a API não é chamada e nenhuma tentativa é contada. A tela não confere tamanho nem composição: `abcdefg1` é enviada | RF-04 / CA-9, CA-10, RS-17, RS-04 | PR de senhas |
+| Sem lista e sem medidor | a `LoginPage` não usa o `RegrasDaSenha`: não mostra a lista de regras nem o medidor, e abrir o login não baixa os pacotes do medidor | RF-04 / CA-9, RF-01 / CA-18 | PR de senhas |
+| Copiar e recortar | o `Input` de "Senha" cancela copiar e recortar, oculta ou à mostra; colar continua permitido | RNF-09 / CA-5, RS-46 | PR de senhas |
 
 Quem chama `PasswordEncoder.matches` é o provedor padrão, por trás do `AuthenticationManager`,
 nunca o `AuthService`. Para e-mail sem conta, o provedor ainda gasta uma conferência de senha,
 para o tempo de resposta não denunciar a diferença (RS-03); para conta desativada, ele recusa
 antes de conferir a senha (risco aceito RR-13).
 
-A senha com mais de 72 bytes é barrada pelo `AuthService` **antes** do `AuthenticationManager`, e
-isso é obrigatório: o `matches` do BCrypt não recusa senha longa, ele a corta em 72 bytes e
-compara, e aceitaria a senha certa de 72 bytes seguida de qualquer texto
-([ADR-022](../../decisoes/ADR-022-senha-acima-de-72-bytes.md)). A recusa não consulta o banco:
+A senha com mais de 72 caracteres ou com caractere fora do conjunto do RS-02 é barrada pelo
+`AuthService` **antes** do `AuthenticationManager`, pela `SenhaValidaValidator.conferivel(senha)`,
+a mesma regra de caracteres do cadastro, em um só lugar. Para a senha longa isso é obrigatório: o
+`matches` do BCrypt não recusa senha longa, ele a corta em 72 bytes e compara, e aceitaria a senha
+certa de 72 bytes seguida de qualquer texto
+([ADR-022](../../decisoes/ADR-022-senha-acima-de-72-bytes.md)). Só com os caracteres de `!` a `~`,
+cada caractere é um byte, e 72 caracteres são os 72 bytes do BCrypt. A recusa não consulta o banco:
 sai igual para e-mail com conta e sem conta, e por isso não revela se o e-mail existe. Toda
 recusa de credencial sai do `AuthService` como `BadCredentialsException`, subclasse de
 `AuthenticationException`: no e-mail acima de 254 caracteres, antes de `tentar`; nos demais casos,
