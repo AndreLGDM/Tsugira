@@ -300,11 +300,11 @@ requisito em [`03-seguranca.md`](03-seguranca.md).
 | RS-05 Token curto, assinado e sem dados pessoais | UC-03 | UC-03; trecho comum | `POST /api/auth/login`; validação em todas as rotas protegidas | 1 | `TokenServiceTest`, `SecurityConfigTest` |
 | RS-06 Usuário conferido no banco a cada requisição | UC-05 a UC-08, UC-13 a UC-32 | trecho comum; fluxo 401 de cada caso | todas as rotas protegidas | 1 | `SecurityConfigTest` |
 | RS-07 Token só em cookie `HttpOnly` | UC-03, UC-04, UC-05, UC-08 | UC-03, UC-04, UC-05, UC-08; trecho comum | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/usuarios/eu`, `POST /api/usuarios/eu/exclusao` | 1; a exclusão, na 6 | `AuthControllerTest`, `SecurityConfigTest`, `UsuarioControllerTest`; `apiClient.test.js`; lint (`localStorage` e `sessionStorage` proibidos) |
-| RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | 1 | `SecurityConfigTest`, inclusive "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN" (ADR-021); `apiClient.test.js`. Revisão: nenhum `csrf` desabilitado |
+| RS-08 Proteção CSRF ligada | todos os casos de escrita | trecho comum; UC-03, UC-04 | todo `POST`, `PUT` e `DELETE` | 1 | `SecurityConfigTest`, inclusive "RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN" (ADR-021) e "RS-08: PUT sem token CSRF responde 403 e nada muda", enviado com o cookie de sessão (ADR-026); `apiClient.test.js`. Revisão: nenhum `csrf` desabilitado |
 | RS-09 Tudo exige login, salvo a lista pública | todos | trecho comum; fluxo 401 de cada caso protegido | todos; públicos, como pares (verbo, padrão): UC-01 a UC-04, UC-09 a UC-12 e `GET /v3/api-docs` | 1 a 6 | o caso "RS-09: responde 401 sem sessão" de cada `<Classe>ControllerTest`; `SecurityConfigTest` (rota desconhecida; `GET /v3/api-docs` público; `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html` com 401 no perfil padrão; no perfil `dev`, a interface pública e com CSRF). Revisão: cada liberação corresponde a um item da lista |
 | RS-10 Perfil conferido em cada operação | UC-08, UC-13 a UC-32 | trecho comum; fluxo 403 de cada caso | todas as rotas com perfil, inclusive `POST /api/usuarios/eu/exclusao` (só `CIDADAO` e `ORGANIZACAO`) | 2 a 6 | o caso parametrizado "RS-10: responde 403 para perfil sem permissão" de cada `<Classe>ControllerTest`; o do `ADMIN` na exclusão fica em `UsuarioControllerTest` |
-| RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `OrganizacaoControllerTest`, `InscricaoControllerTest`, `OportunidadeRepositoryTest`, `InscricaoRepositoryTest`. Revisão: nos casos d e e, a rota não tem id |
-| RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}` | 1, 2, 4, 5, 6 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
+| RS-11 Dono do registro conferido no service | UC-05 a UC-08, UC-13, UC-14, UC-16 a UC-20, UC-22 a UC-24 | os mesmos | rotas de `/api/usuarios/eu`, `/api/organizacoes/minha`, `/api/oportunidades/{id}` (escrita) e `/api/inscricoes` | 1 (caso e, em `GET /api/usuarios/eu`), 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `OrganizacaoControllerTest`, `InscricaoControllerTest`, `OportunidadeRepositoryTest`, `InscricaoRepositoryTest`; `UsuarioControllerTest`: "RS-11: a rota não recebe id; usuarioId na consulta é ignorado e volta o usuário da sessão" (fatia 1, além do planejado). Revisão: nos casos d e e, a rota não tem id |
+| RS-12 Campos de controle nunca vêm do cliente | UC-01, UC-02, UC-06, UC-14, UC-15, UC-17, UC-21, UC-23, UC-26, UC-27 | os mesmos | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `POST /api/inscricoes`, `PUT /api/inscricoes/{id}` | 1, 2, 4, 5, 6 | `UsuarioControllerTest`, inclusive "RS-12: campo de controle não declarado no DTO (ativo, id) é ignorado e o servidor define os valores" (fatia 1, além do planejado); `OrganizacaoControllerTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
 | RS-13 Só organização aprovada publica e acessa inscrições | UC-15, UC-17, UC-19, UC-20 | os mesmos | `POST /api/oportunidades`, `PUT /api/oportunidades/{id}`, `GET /api/inscricoes?oportunidadeId=`, `PUT /api/inscricoes/{id}/status` | 4, 5 | `OportunidadeServiceTest`, `InscricaoServiceTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
 | RS-14 Organização não aprovada fora das respostas públicas | UC-10, UC-11, UC-12, UC-21, UC-27 | os mesmos | `GET /api/oportunidades`, `GET /api/oportunidades/{id}`, `GET /api/indicadores`, `POST /api/inscricoes` | 4, 5; os indicadores, na 6 | `OportunidadeRepositoryTest`, `OportunidadeControllerTest`, `InscricaoControllerTest` |
 | RS-15 Só o `ADMIN` decide o status; decisões registradas | UC-14, UC-26, UC-27 | os mesmos | `POST /api/organizacoes/{id}/aprovacao`, `POST /api/organizacoes/{id}/rejeicao`, `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest` |
@@ -319,13 +319,13 @@ requisito em [`03-seguranca.md`](03-seguranca.md).
 | RS-24 Mesmo host; CORS com uma origem | todos | trecho comum | todos | 1 | `SecurityConfigTest`; `apiClient.test.js`. Revisão: proxy do Vite e nenhum endereço absoluto da API |
 | RS-25 Cabeçalhos de segurança padrão | todos | trecho comum | todos | 1 | `SecurityConfigTest`. Revisão: nenhum cabeçalho desabilitado |
 | RS-26 Paginação com tamanho máximo e `sort` do cliente ignorado | UC-10, UC-16, UC-19, UC-22, UC-25, UC-31 | os mesmos; regra de paginação de `classes.md` | `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/inscricoes/minhas`, `GET /api/organizacoes`, `GET /api/usuarios` | 2, 4, 5, 6 | um conjunto por listagem: `OrganizacaoControllerTest` (organizações, na 2; minhas oportunidades, na 4), `OportunidadeControllerTest` (4), `InscricaoControllerTest` (5), `UsuarioControllerTest` (6) |
-| RS-27 Segredos só por variável de ambiente | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização e CI) | 1; a demonstração, na 6 | `SecurityConfigInicializacaoTest`, `DemoInicializadorTest`; CI (gitleaks). Revisão: nenhuma propriedade de segredo com valor padrão |
+| RS-27 Segredos só por variável de ambiente | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização e CI) | 1; a demonstração, na 6 | `SecurityConfigInicializacaoTest`, inclusive a borda "RS-27: o backend inicia com chave de exatamente 32 bytes" (fatia 1, além do planejado); `DemoInicializadorTest`; CI (gitleaks). Revisão: nenhuma propriedade de segredo com valor padrão |
 | RS-28 Dependências vigiadas no CI | — | — | nenhum (CI) | 1 em diante | **sem teste de código**: o requisito é sobre o processo de build, e quem o comprova é o próprio CI (`npm audit`, OSV-Scanner, Dependabot) e a revisão |
 | RS-29 `ADMIN` e demonstração sem senha no repositório | UC-33, UC-34 | UC-33, UC-34 | nenhum (inicialização) | 1; a demonstração, na 6 | `AdminInicializadorTest`, `DemoInicializadorTest`; CI (gitleaks). Revisão: busca por hash BCrypt fora dos testes |
 | RS-30 Coleta mínima de dados pessoais | UC-01, UC-02, UC-21 | os mesmos; `er.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/inscricoes` | 1, 2 | `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`. Revisão: ER, migrações e DTOs sem os campos proibidos |
 | RS-31 Consentimento no cadastro | UC-01, UC-02, UC-21 | UC-01, UC-02; UC-21 (aviso do formulário, RF-19 / CA-9) | `POST /api/usuarios`, `POST /api/organizacoes`; o aviso do UC-21 é só de tela | 1, 2; o aviso, na 5 | `UsuarioControllerTest`, `OrganizacaoControllerTest`, `UsuarioServiceTest`; `CadastroCidadaoPage.test.jsx`, `CadastroOrganizacaoPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
 | RS-32 A pessoa corrige e exclui os próprios dados | UC-06, UC-07, UC-08 | UC-06, UC-07, UC-08 | `PUT /api/usuarios/eu`, `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao` | 6 | `UsuarioServiceTest`, `UsuarioRepositoryTest`, `InscricaoRepositoryTest`, `UsuarioControllerTest`. O caso da senha atual acima de 72 bytes usa a senha de 72 bytes com um caractere a mais (ADR-022), com o mesmo corpo do ramo da senha errada ("Senha atual incorreta.") |
-| RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21 | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | 1; a inscrição, na 5 | com o log capturado: `UsuarioControllerTest` (cadastro aceito e recusado), `AuthControllerTest` (login certo e errado), `InscricaoControllerTest` (inscrição com mensagem); lint (`no-console`). Revisão: lista de endpoints sem dado pessoal em URL |
+| RS-33 Nenhum dado pessoal em log nem em URL | UC-01, UC-02, UC-03, UC-07, UC-08, UC-21, UC-33 | os mesmos | todos: nenhuma rota leva dado pessoal no caminho nem na consulta | 1; a inscrição, na 5 | com o log capturado: `UsuarioControllerTest` (cadastro aceito e recusado), `AuthControllerTest` (login certo e errado), `InscricaoControllerTest` (inscrição com mensagem); `AdminInicializadorTest`: "RS-33: a criação do ADMIN não escreve o e-mail nem a senha no log" (fatia 1, além do planejado); lint (`no-console`). Revisão: lista de endpoints sem dado pessoal em URL |
 | RS-34 Idade mínima validada no backend | UC-01, UC-02, UC-06 | UC-01, UC-02, UC-06; diagrama 1 de `atividades.md` | `POST /api/usuarios`, `POST /api/organizacoes`, `PUT /api/usuarios/eu` | 1, 2; a data que não muda, na 6 | `UsuarioServiceTest`, `UsuarioControllerTest`, `OrganizacaoControllerTest` |
 | RS-35 Nome da organização não muda depois da aprovação | UC-13, UC-14 | UC-13, UC-14; diagrama 2 de `atividades.md` | `PUT /api/organizacoes/minha` | 2 | `OrganizacaoServiceTest`, `OrganizacaoControllerTest`; `MinhaOrganizacaoPage.test.jsx` |
 
@@ -378,6 +378,19 @@ controller, service ou repository mudou, e nenhum endpoint entrou ou saiu.
 | Agrupamentos de `usuario.email` e de `oportunidade.cidade` fixados | `er.md` | RS-16; RF-15 / CA-2, CA-3 | `UsuarioRepositoryTest`, `OportunidadeRepositoryTest` |
 | Nomes das variáveis de ambiente fixados (`DEMO_ATIVA` é nova) | UC-33, UC-34; `05-arquitetura.md` | RS-27, RS-29 | `AdminInicializadorTest`, `DemoInicializadorTest` |
 
+## O que a fatia 1 mudou nos diagramas
+
+A implementação da fatia 1 achou uma brecha no item 1 dos mecanismos confirmados. Nenhum método
+público de controller, service ou repository mudou, e nenhum endpoint entrou ou saiu. A mudança
+aguarda o aceite do usuário (ADR-026, proposto).
+
+| Mudança | Onde | Requisito | Teste que a protege |
+|---|---|---|---|
+| A sessão é lida por um `BearerTokenAuthenticationFilter` registrado à mão no `SecurityConfig`, sem o configurer `oauth2ResourceServer()`, que dispensaria da proteção CSRF toda requisição com o cookie de sessão | itens 1 e 2 dos mecanismos e linha do `SecurityConfig` em `classes.md`; diagrama 1 do trecho comum; [ADR-026](decisoes/ADR-026-filtro-jwt-registrado-a-mao.md) | RS-08 | `SecurityConfigTest`: "RS-08: PUT sem token CSRF responde 403 e nada muda", enviado com o cookie de sessão |
+
+O `test-writer` escreveu na fatia 1 quatro testes além dos planejados. Estão nas linhas do RS-11,
+do RS-12, do RS-27 e do RS-33, marcados com "fatia 1, além do planejado".
+
 ## Conferência de consistência
 
 Fase 3, em 2026-12-01:
@@ -407,3 +420,12 @@ Fase 4, em 2026-12-01:
 - Os blocos Mermaid alterados na Fase 4 (trecho comum, UC-03, UC-07, UC-08, UC-34, `classes.md`,
   `er.md` e o diagrama de camadas) foram conferidos só pela leitura da sintaxe; a renderização é
   conferida no GitHub, no PR da fase.
+
+Fatia 1, em 2026-12-01:
+
+- O diagrama 1 do trecho comum mudou só em um rótulo e em duas notas: os participantes e as
+  mensagens são os mesmos, e nenhum método citado mudou de nome nem de assinatura em `classes.md`.
+- O que a correção descreve foi conferido em `SecurityConfig.filterChain`; os nomes dos testes
+  citados, nos arquivos de `backend/src/test`.
+- O bloco Mermaid alterado foi conferido só pela leitura da sintaxe; a renderização é conferida
+  no GitHub, no PR da fatia.
