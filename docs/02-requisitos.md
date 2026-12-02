@@ -331,25 +331,58 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   média, dicionários comum, inglês e português sem acento, nome e e-mail do formulário.)
 - **CA-19 (PR de senhas, revisto após o teste do usuário em 2026-12-02; antes, fatia 6):**
   critério registrado pelo usuário em 2026-12-02: "Senha vazada/comum (HIBP por k-anonymity) e
-  reuso da própria senha geram AVISO, não bloqueio." Dado o cadastro de cidadão com uma senha
-  que cumpre a regra "Senha" (os seis itens de CA-15 atendidos e até 72 caracteres), quando a
-  pessoa sai do campo "Senha", então a tela pede a consulta à API do sistema, e é o backend que
-  consulta o serviço Pwned Passwords por k-anonimato: só o começo do resumo da senha sai do
-  sistema, e nem a senha nem o resumo completo dela são enviados ao serviço (serviço simulado no
-  teste). Se o serviço informa a senha como vazada, a tela mostra abaixo do medidor de CA-18 o
-  aviso "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.", anunciado
-  sem interromper (`aria-live="polite"`), e o cadastro não é bloqueado: enviado com ela, a API
-  responde 201. Se o serviço não a encontra (no teste, `Tsugira#2026a`), nenhum aviso aparece.
-  Se o serviço não responde ou a consulta falha (no teste, erro e tempo esgotado), nenhum aviso
-  aparece e o cadastro segue normalmente (201). Saindo do campo com a senha fora da regra (no
-  teste, `abcdefg1`), a consulta não é feita. Mudar a senha tira o aviso, que só volta depois da
-  próxima saída do campo com uma senha vazada; a resposta que chega para uma senha que já não
-  está no campo é descartada e não muda o aviso da senha atual (no teste, as respostas de duas
-  senhas vazadas chegam fora de ordem, e o aviso da segunda continua na tela). Vale também para o responsável no cadastro de
-  organização (RF-03, fatia 2). Na troca de senha (RF-05 / CA-10) e em "Criar nova senha" (RF-29 /
-  CA-12), com o mesmo texto, na fatia 6, onde também está o aviso de reuso da própria senha.
-  (Texto do aviso decidido pelo usuário no teste; antes, "Esta senha aparece em vazamentos de
-  dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra.")
+  reuso da própria senha geram AVISO, não bloqueio." A tela pede a consulta à API do sistema, e é
+  o backend que consulta o serviço Pwned Passwords por k-anonimato: só o começo do resumo da senha
+  sai do sistema, e nem a senha nem o resumo completo dela são enviados ao serviço (serviço
+  simulado no teste). Só é consultada uma senha que cumpre a regra "Senha" (os seis itens de
+  CA-15 atendidos e até 72 caracteres), em dois momentos: 500 ms depois da última alteração do
+  campo "Senha" (cada caractere digitado, colado ou apagado recomeça a contagem) e, na hora, quando
+  a pessoa sai do campo. Cada senha (o texto exato) é consultada no máximo uma vez enquanto a tela
+  está aberta: uma consulta já pedida conta como feita, mesmo antes da resposta, e uma consulta que
+  falhou também não é repetida. O resultado de cada senha consultada fica guardado na tela; quando
+  o campo volta a ter uma senha já consultada, a tela mostra o resultado guardado sem nova
+  consulta. No teste, com o relógio simulado e a API contando as chamadas:
+  - digitando `Senha123@x` e parando, depois de 500 ms há 1 consulta, com `Senha123@x`;
+  - digitando `Senha123@x` com 200 ms entre os caracteres, nenhuma consulta é feita enquanto a
+    pessoa digita (nem de `Senha123@`, que já cumpre a regra); 500 ms depois do último caractere,
+    há 1 consulta, com `Senha123@x`;
+  - digitando `Senha123@x` e saindo do campo 100 ms depois, há 1 consulta na hora; passados mais
+    500 ms, continua 1 (o temporizador não consulta de novo); voltando ao campo e saindo de novo
+    sem mudar a senha, continua 1;
+  - com `Senha123@x` já consultada e informada como vazada, apagando o `x` e digitando-o de novo
+    em menos de 500 ms, não há nova consulta e o balão volta assim que o campo tem `Senha123@x`
+    de novo (se a pessoa espera 500 ms com `Senha123@`, essa senha é consultada uma vez, e voltar
+    a `Senha123@x` continua sem nova consulta);
+  - com `abcdefg1` (fora da regra) ou com `Tsugira#2026a` seguida de 60 `b` (73 caracteres),
+    parando 500 ms ou saindo do campo,
+    nenhuma consulta é feita.
+
+  Se o serviço informa a senha como vazada, aparece um balão logo abaixo do campo "Senha" e acima
+  da lista de CA-15, com uma seta apontando para o campo, ícone de alerta e o texto "Esta senha já
+  apareceu em vazamentos de dados. Recomendamos escolher outra."; o balão fica sempre visível
+  enquanto o campo tem essa senha (não depende de passar o mouse nem do foco), o campo o aponta
+  por `aria-describedby` e ele é anunciado sem interromper (`aria-live="polite"`). O balão fica
+  no fluxo da página, sem posição absoluta ou fixa: empurra a lista para baixo e, em 360, 768 e
+  1280 px, não se sobrepõe ao campo, à lista, ao medidor nem a outro elemento. O aviso de
+  caractere ou de tamanho do campo (CA-9 e CA-16) fica acima do balão, mas os dois não aparecem
+  juntos, porque o balão só existe com a senha dentro da regra. Com o balão na tela, o motivo do
+  medidor (CA-20) não aparece; a barra e o texto da força de CA-18 continuam. O cadastro não é
+  bloqueado: enviado com a senha vazada, a API responde 201. Se o serviço não a encontra (no
+  teste, `Tsugira#2026a`), nenhum balão aparece. Se o serviço não responde ou a consulta falha (no
+  teste, erro e tempo esgotado), nenhum balão aparece, a senha não é consultada de novo (sair do
+  campo ou esperar 500 ms com ela não gera nova chamada) e o cadastro segue normalmente (201).
+  Mudar a senha para uma que ainda não foi consultada, que o serviço não encontrou ou cuja
+  consulta falhou tira o balão. A resposta que chega para uma senha que já não está no campo não
+  muda a tela, mas fica guardada (no teste, as respostas de duas senhas vazadas chegam fora de
+  ordem, e o balão continua valendo para a senha que está no campo; voltando à primeira, o balão
+  aparece sem nova consulta). Vale também para o responsável no cadastro de organização (RF-03,
+  fatia 2). Na troca de senha (RF-05 / CA-10) e em "Criar nova senha" (RF-29 / CA-12), com o
+  mesmo comportamento, na fatia 6, onde também está o aviso de reuso da própria senha. (Texto do
+  aviso decidido pelo usuário no teste; antes, "Esta senha aparece em vazamentos de dados
+  conhecidos. Você pode usá-la, mas é mais seguro escolher outra." Momento da consulta, balão e
+  motivo do medidor oculto revistos pelo usuário em 2026-12-02, no PR de senhas; antes, a
+  consulta era feita só ao sair do campo, sem guardar o resultado, e o aviso ficava abaixo do
+  medidor.)
 - **CA-20 (PR de senhas, revisto após o teste do usuário em 2026-12-02):** dado o medidor de CA-18
   com força "fraca" ou "média", quando a biblioteca devolve um aviso, então abaixo do medidor
   aparece o texto da tabela abaixo para a chave desse aviso. Sem aviso e com alguma sugestão, o
@@ -362,7 +395,13 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   biblioteca devolve: com nota 3 ou 4 ela não devolve aviso nem sugestão, então a força "média"
   (nota 3) nunca tem motivo, e a força "fraca" que vem de item pendente da lista com nota 3 ou 4
   também não (os itens pendentes da lista de CA-15 já dizem o que falta).
-  Com força "forte", com o campo vazio e enquanto o medidor carrega, nenhum motivo aparece. Os
+  Com força "forte", com o campo vazio e enquanto o medidor carrega, nenhum motivo aparece. Com o
+  balão de senha vazada de CA-19 na tela, nenhum motivo aparece, qualquer que seja o retorno da
+  biblioteca; a barra e o texto da força continuam (no teste, com a biblioteca real e o serviço
+  simulado informando `Senha123@` como vazada: antes da resposta, "Força da senha: fraca" e o
+  motivo "Essa senha está entre as mais usadas e é fácil de adivinhar."; com o balão, "Força da
+  senha: fraca" e nenhum motivo; mudando para uma senha sem balão, o motivo volta a seguir este
+  critério). (Motivo oculto com o balão decidido pelo usuário em 2026-12-02, no PR de senhas.) Os
   textos são próprios, não os da tradução da biblioteca, e dizem o que está errado na senha,
   em linguagem simples, sem mandar fazer nada (a lista de CA-15 já diz o que falta; revisto após
   o segundo teste do usuário, em 2026-12-02). No teste, com retorno simulado: aviso
@@ -620,9 +659,17 @@ A exclusão da conta é o [RF-27](#rf-27).
 - **CA-10 (fatia 6; critério registrado no PR de senhas):** vale na troca o critério de RF-01 /
   CA-19, "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram AVISO, não
   bloqueio.": dada uma nova senha que o serviço Pwned Passwords (simulado no teste) informa como
-  vazada, quando a pessoa troca a senha, então a tela mostra o aviso de RF-01 / CA-19, "Esta senha
-  já apareceu em vazamentos de dados. Recomendamos escolher outra." (texto revisto no PR de senhas,
-  após o teste do usuário em 2026-12-02), e a troca não é bloqueada (200); sem resposta do serviço, nenhum aviso aparece e a troca segue (200). Dada
+  vazada, quando a pessoa a digita em "Nova senha", então a consulta segue o momento e as regras
+  de RF-01 / CA-19 (só com a regra "Senha" cumprida; 500 ms depois da última alteração ou, na
+  hora, ao sair do campo; cada senha no máximo uma vez enquanto a tela está aberta, inclusive se a
+  consulta falhou; resultado guardado e mostrado de novo sem nova consulta), e a tela mostra o
+  balão de RF-01 / CA-19 logo abaixo de "Nova senha" e acima da lista de regras, com a seta, o
+  ícone, o texto "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.",
+  `aria-describedby` e `aria-live="polite"`, sem o motivo do medidor de RF-01 / CA-20; a troca não
+  é bloqueada (200); sem resposta do serviço, nenhum balão aparece, a senha não é consultada de
+  novo e a troca segue (200). No teste, digitando `Senha123@x` em "Nova senha" e parando, depois de
+  500 ms há 1 consulta e o balão; saindo do campo em seguida, continua 1. "Senha atual" não é
+  consultada. (Momento da consulta e balão revistos pelo usuário em 2026-12-02, no PR de senhas.) Dada
   a senha atual `Tsugira#2026a`, quando a pessoa informa a mesma `Tsugira#2026a` como nova senha,
   então a tela mostra "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro
   escolher outra." e a troca não é bloqueada: a API responde 200 e entrar com `Tsugira#2026a`
@@ -1539,11 +1586,19 @@ link é escrito no console do backend).
 - **CA-12 (fatia 6; critério registrado no PR de senhas):** vale em "Criar nova senha" o critério
   de RF-01 / CA-19, "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram
   AVISO, não bloqueio.": dada uma nova senha que o serviço Pwned Passwords (simulado no teste)
-  informa como vazada, quando a pessoa a envia com o link válido de CA-2, então a tela mostra o
-  aviso de RF-01 / CA-19, "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher
-  outra." (texto revisto no PR de senhas, após o teste do usuário em 2026-12-02), e a redefinição
-  não é bloqueada (200); sem resposta do serviço, nenhum
-  aviso aparece e a redefinição segue (200). Dada Maria com a senha `Tsugira#2026a` e o link válido
+  informa como vazada, quando a pessoa a digita em "Nova senha", com o link válido de CA-2, então a
+  consulta segue o momento e as regras de RF-01 / CA-19 (só com a regra "Senha" cumprida; 500 ms
+  depois da última alteração ou, na hora, ao sair do campo; cada senha no máximo uma vez enquanto
+  a tela está aberta, inclusive se a consulta falhou; resultado guardado e mostrado de novo sem
+  nova consulta), e a tela mostra o balão de RF-01 / CA-19 logo abaixo de "Nova senha" e acima da
+  lista de regras, com a seta, o ícone, o texto "Esta senha já apareceu em vazamentos de dados.
+  Recomendamos escolher outra.", `aria-describedby` e `aria-live="polite"`, sem o motivo do
+  medidor de RF-01 / CA-20; enviada com o link válido, a redefinição não é bloqueada (200); sem
+  resposta do serviço, nenhum balão aparece, a senha não é consultada de novo e a redefinição
+  segue (200). No teste, digitando `Senha123@x` em "Nova senha" e parando, depois de 500 ms há 1
+  consulta e o balão; apagando o `x` e digitando-o de novo em menos de 500 ms, continua 1 e o
+  balão volta. (Momento da consulta e balão revistos pelo usuário em
+  2026-12-02, no PR de senhas.) Dada Maria com a senha `Tsugira#2026a` e o link válido
   de CA-2, quando ela informa `Tsugira#2026a` em "Nova senha" e em "Confirmar nova senha" e envia,
   então a API confere a nova senha contra o hash gravado, responde 200 sem bloquear e indica que a
   senha é igual à anterior; a tela vai para o login com "Senha alterada. Entre com a nova senha." e
@@ -2057,6 +2112,6 @@ testar esse PR. Não há pergunta em aberto.
 | P-20 | Como a pessoa fala com a equipe quando o site não resolve (conta desativada, e-mail errado, organização rejeitada)? | Página pública "Ajuda", com o e-mail da equipe vindo de `CONTATO_EMAIL`, colocado no frontend pelo Vite no build (sem endpoint), como link `mailto:`; sem formulário e sem envio de e-mail pelo sistema; o atendimento é fora do sistema | RF-32, RF-01, RF-03, RF-11 | Decidida pelo usuário em 2026-12-02 |
 | P-21 | Que caracteres a senha aceita? | Só ASCII imprimível sem espaço (`!` a `~`): letras sem acento, números e os símbolos da lista da OWASP, inclusive `_` e `-`, validado na tela e na API no cadastro, no login e na troca; ao digitar ou colar um caractere não aceito, aviso imediato com uma de quatro mensagens (o `ç` conta como acento), sem apagar o caractere. A [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#implement-proper-password-strength-controls) recomenda aceitar todos os caracteres, inclusive Unicode e espaço; a restrição é escolha do usuário. Consequência aceita: senhas antigas com acento ou espaço deixam de entrar (hoje só contas de teste) | RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-22 | A senha precisa ter símbolo? E maiúscula e minúscula? | Sim: pelo menos uma letra maiúscula, uma letra minúscula (só letras ASCII, `A` a `Z` e `a` a `z`), um número e um símbolo onde a senha é definida, com "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."; no login, na "Senha atual" da troca e na exclusão de conta, a composição não é exigida, só o conjunto de caracteres (senhas antigas sem maiúscula ou sem símbolo, como `abcdefg1`, continuam entrando). Maiúscula e minúscula obrigatórias acrescentadas pelo usuário em 2026-12-02, ao aprovar o planejamento do PR de senhas (antes, letra, número e símbolo). Escolha do usuário **contra** a recomendação da [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#implement-proper-password-strength-controls) e do [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b/passwords) de não exigir composição; o registro da decisão fica em [ADR-013](decisoes/ADR-013-politica-de-senha.md) | RF-01, RF-03, RF-04, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
-| P-23 | Como a tela ajuda a criar a senha? | Lista "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços" visível desde o início e marcada em tempo real (ícone e texto; seis itens desde 2026-12-02, antes três), sem dica em texto no campo "Senha"; medidor de força com `zxcvbn-ts`, em barra de 3 segmentos com "Força da senha: fraca/média/forte" desde o primeiro caractere (notas 0 a 2 → fraca, 3 → média, 4 → forte; no máximo "fraca" com item da lista pendente), com os dicionários comum, inglês, português do Brasil e português sem acento, penalizando o nome e o e-mail digitados no formulário, carregado só nas telas que definem senha; abaixo do medidor, o motivo da força não "forte", com textos próprios (RF-01 / CA-20); senha acima de 72 caracteres sem corte no campo e com aviso imediato ("A senha pode ter até 72 caracteres.") que bloqueia o envio, também no login; "Confirmar senha" com "As senhas são iguais." (ícone e cor de sucesso) e "As senhas ainda não são iguais." (ícone e cor de alerta, como os avisos de caractere e de senha longa) em tempo real. Na troca de senha e em "Criar nova senha", o conjunto completo do cadastro (lista, avisos imediatos, medidor, motivo e confirmação). Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes: senha longa só como erro no envio, medidor só em texto com nota 2 média e 3 forte, só o dicionário em português, dica em texto e avisos sem ícone). No login e nos campos que só conferem a senha existente ("Senha atual" da troca e senha da exclusão de conta), sem lista e sem medidor, só os avisos imediatos de caracteres e de senha acima de 72 caracteres; no medidor da troca, o nome e o e-mail da conta, da sessão; em "Criar nova senha", sem dados pessoais, porque a tela não os tem; pela tela, a API não é chamada (pela API direto, o login responde o 401 genérico e conta falha, RF-04 / CA-9) | RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-23 | Como a tela ajuda a criar a senha? | Lista "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços" visível desde o início e marcada em tempo real (ícone e texto; seis itens desde 2026-12-02, antes três), sem dica em texto no campo "Senha"; medidor de força com `zxcvbn-ts`, em barra de 3 segmentos com "Força da senha: fraca/média/forte" desde o primeiro caractere (notas 0 a 2 → fraca, 3 → média, 4 → forte; no máximo "fraca" com item da lista pendente), com os dicionários comum, inglês, português do Brasil e português sem acento, penalizando o nome e o e-mail digitados no formulário, carregado só nas telas que definem senha; abaixo do medidor, o motivo da força não "forte", com textos próprios, que não aparece junto com o balão de senha vazada (RF-01 / CA-20); senha acima de 72 caracteres sem corte no campo e com aviso imediato ("A senha pode ter até 72 caracteres.") que bloqueia o envio, também no login; "Confirmar senha" com "As senhas são iguais." (ícone e cor de sucesso) e "As senhas ainda não são iguais." (ícone e cor de alerta, como os avisos de caractere e de senha longa) em tempo real. Na troca de senha e em "Criar nova senha", o conjunto completo do cadastro (lista, avisos imediatos, medidor, motivo e confirmação). Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes: senha longa só como erro no envio, medidor só em texto com nota 2 média e 3 forte, só o dicionário em português, dica em texto e avisos sem ícone). No login e nos campos que só conferem a senha existente ("Senha atual" da troca e senha da exclusão de conta), sem lista e sem medidor, só os avisos imediatos de caracteres e de senha acima de 72 caracteres; no medidor da troca, o nome e o e-mail da conta, da sessão; em "Criar nova senha", sem dados pessoais, porque a tela não os tem; pela tela, a API não é chamada (pela API direto, o login responde o 401 genérico e conta falha, RF-04 / CA-9) | RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-24 | A senha pode ser copiada ou colada? | Copiar e recortar ficam bloqueados em todo campo de senha, também com a senha visível. Colar é bloqueado só nos campos de confirmação ("Confirmar senha" e "Confirmar nova senha"), com o aviso "Digite a senha de novo para confirmar."; no campo "Senha", nos demais campos de senha e no login, colar continua permitido. Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes, colar era permitido em todos) | RNF-09, RF-01, RF-04 | Decidida pelo usuário em 2026-12-02 |
-| P-25 | O que acontece com senha vazada ou repetida? | Critério exato: "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." Consulta ao Pwned Passwords por k-anonimato, feita pelo backend, no cadastro, na troca e em "Criar nova senha", com o aviso "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra."; sem resposta do serviço, segue sem aviso; na troca, aviso quando a nova senha é igual à atual; na redefinição, aviso quando a nova senha é igual à anterior, conferida contra o hash gravado. No cadastro de cidadão, construído no PR de senhas: a consulta é feita quando a senha cumpre a regra e a pessoa sai do campo "Senha", e mudar a senha tira o aviso até a próxima saída do campo (RF-01 / CA-19); no responsável do cadastro de organização, na fatia 2; na troca e na redefinição, na fatia 6. Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes, tudo na fatia 6, com o texto "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra.") | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-25 | O que acontece com senha vazada ou repetida? | Critério exato: "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." Consulta ao Pwned Passwords por k-anonimato, feita pelo backend, no cadastro, na troca e em "Criar nova senha", com o aviso "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra."; sem resposta do serviço, segue sem aviso; na troca, aviso quando a nova senha é igual à atual; na redefinição, aviso quando a nova senha é igual à anterior, conferida contra o hash gravado. No cadastro de cidadão, construído no PR de senhas: a consulta é feita só com a senha dentro da regra, 500 ms depois da última alteração do campo "Senha" ou, na hora, ao sair do campo; cada senha é consultada no máximo uma vez enquanto a tela está aberta, inclusive se a consulta falhou, e voltar a uma senha já consultada mostra o resultado guardado; o aviso é um balão fixo logo abaixo do campo, com seta para ele, acima da lista de regras, ligado ao campo por `aria-describedby` e no fluxo da página, e com ele o motivo do medidor não aparece (RF-01 / CA-19 e CA-20); no responsável do cadastro de organização, na fatia 2; na troca e na redefinição, com o mesmo comportamento, na fatia 6. Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes, tudo na fatia 6, com o texto "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra."); momento da consulta, balão e motivo oculto revistos por ele no mesmo dia, depois de novo teste (antes, consulta só ao sair do campo, sem guardar o resultado, e aviso abaixo do medidor) | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |

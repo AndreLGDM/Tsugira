@@ -64,6 +64,14 @@ e RS-47, os fluxos F1 e F2, o risco RR-8 e os ADR-032 e ADR-033; entrou o risco 
 (motivo no RS-47). Os pontos que a decisão não dizia estão no
 [fim da seção 8](#teste-do-pr-de-senhas-2026-12-02).
 
+**Consulta na pausa (2026-12-02).** No mesmo PR, o usuário decidiu (PS-16) que a consulta de senha
+vazada roda também enquanto a pessoa digita: 500 ms depois de ela parar, só com a senha dentro da
+regra, e ao sair do campo se aquela senha ainda não foi consultada; nenhuma senha é consultada duas
+vezes enquanto a tela está aberta, nem depois de falha, graças a um mapa só em memória no hook
+compartilhado `useConsultaDeVazamento`; o aviso vira um balão abaixo do campo e, com ele, o motivo
+do medidor some. Backend e rota não mudam. Mudaram RS-46 e RS-47, o fluxo F1, o risco RR-20 e o
+ADR-033; entrou o risco RR-21. O RS-17 não muda: não trata do momento da consulta.
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -113,7 +121,7 @@ e RS-47, os fluxos F1 e F2, o risco RR-8 e os ADR-032 e ADR-033; entrou o risco 
 | Denúncias (2026-12-02, desejável) | denunciar não tira nada do ar: só a decisão do `ADMIN`, uma única vez e registrada; uma denúncia por pessoa em cada oportunidade; quem denunciou não aparece para ninguém; ao excluir a conta, a denúncia fica sem o vínculo e sem o comentário; sem limite de quantidade; a organização remover a oportunidade ou excluir a conta não tira a denúncia da fila do `ADMIN` | RS-44, RS-45, RS-22, RS-32; RR-18 |
 | E-mail de contato da página "Ajuda" (2026-12-02) | `CONTATO_EMAIL` do `.env`, que não é segredo, chega ao frontend no build; só variáveis com o prefixo `CONTATO_` chegam lá, e o CI confere que o bundle não leva segredo | RS-27 |
 | Campo de senha e medidor de força (2026-12-02; revisto no teste do PR de senhas) | copiar e recortar impedidos em todo campo de senha; colar impedido só nos campos de confirmação; medidor `zxcvbn-ts` com dicionários comum, inglês e português, mais o português sem acento e os dados pessoais do formulário, carregado só onde a senha é definida (cadastros, troca e redefinição) e calculado só no navegador | [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md); RS-46 |
-| Senha vazada ou repetida (2026-12-02; revisto no teste do PR de senhas) | aviso, não bloqueio: Pwned Passwords por k-anonimato, consultado pelo backend numa operação pública que responde só se a senha é vazada; no cadastro de cidadão desde o PR de senhas, no de organização na fatia 2, na troca e na redefinição na fatia 6; aviso de nova senha igual à anterior (na redefinição, conferida contra o hash só ao gravar); sem resposta do serviço, segue sem aviso; sem limite de uso próprio | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); RS-47, RS-09; RR-8, RR-20 |
+| Senha vazada ou repetida (2026-12-02; revisto no teste do PR de senhas) | aviso, não bloqueio: Pwned Passwords por k-anonimato, consultado pelo backend numa operação pública que responde só se a senha é vazada; no cadastro de cidadão desde o PR de senhas, no de organização na fatia 2, na troca e na redefinição na fatia 6; a tela consulta 500 ms depois de a pessoa parar de digitar e ao sair do campo, só com a senha dentro da regra e uma vez por senha, com um mapa só em memória (PS-16); aviso de nova senha igual à anterior (na redefinição, conferida contra o hash só ao gravar); sem resposta do serviço, segue sem aviso; sem limite de uso próprio | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); RS-47, RS-09; RR-8, RR-20, RR-21 |
 
 ## 1. Ativos e atores
 
@@ -209,6 +217,9 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | A senha enviada à consulta, ou o prefixo do hash, aparece em log, inclusive na mensagem de erro do cliente HTTP, que traz o endereço consultado | Alto | RS-47, RS-33 |
 | T | A resposta do serviço externo é falsa, chega fora do formato ou não chega | Baixo: no pior caso, um aviso errado ou nenhum aviso | RS-47 (aviso, não bloqueio; falha conta como "não vazada"; o endereço é fixo e o caminho é só o prefixo calculado pelo servidor) |
 | D | A operação pública de consulta é usada em massa, como intermediária do serviço externo, e cada chamada segura a requisição por 2 segundos para conectar e 2 entre leituras | Médio: servidor lento; o serviço pode recusar o IP do servidor, e o aviso some para todos | RS-47 (senha validada antes; tempo limite de 2 s), RS-16; o restante é aceito: RR-20 |
+| D | Com a consulta na pausa (PS-16), o uso legítimo também cresce: cada pausa de 500 ms com uma senha nova dentro da regra é uma chamada, e quem digita devagar, comum neste público, faz várias por tela (até uma por tecla, a partir de quando a senha entra na regra), algumas ao mesmo tempo quando o serviço demora | Médio: soma-se ao item (b) do RR-20, e o serviço pode recusar o IP do servidor mais cedo. Quem abusa chama a API direto, sem a tela, e não ganha nada com a mudança | RS-47 (só senha dentro da regra; uma consulta por senha distinta, pelo mapa da tela; nada enquanto a pessoa digita sem pausa); o restante é aceito: RR-20 |
+| I | Com a consulta na pausa, quem digita devagar manda à consulta várias senhas parecidas em poucos segundos, em geral começos da senha final, e o serviço externo recebe do mesmo IP os prefixos de todas: cada prefixo sozinho é comum a centenas de senhas, mas juntos eles estreitam muito a busca para quem opera o serviço, ou lê os registros dele, e percebe que vêm da mesma digitação | Baixo a médio: a senha pode ser descoberta, mas não fica ligada a ninguém, porque o serviço não recebe e-mail, nome, sessão nem o IP da pessoa | RS-47 (do servidor, só o prefixo, com preenchimento; corpo só com a senha; só senha dentro da regra, uma vez cada); o restante é aceito: RR-21 |
+| I | O mapa de senhas consultadas guarda, além da senha do campo, as senhas que a pessoa digitou antes e trocou; num computador compartilhado, ficaria para a pessoa seguinte se fosse persistido | Médio | RS-47 (mapa só na memória da tela montada, sem `localStorage`, `sessionStorage`, endereço, log nem `console`; some ao sair da tela), RS-46 |
 | D | Senha com acento ou espaço: digitada em outro teclado ou aparelho, vira outros bytes, ou o espaço some ao colar, e a pessoa não entra mais | Médio: a conta fica presa até a redefinição | RS-02 (só caracteres do teclado ASCII, sem espaço) |
 | I | O 409 de e-mail repetido revela quem tem conta | Baixo a médio | Aceito: RR-2 |
 | D | Robô cria contas em massa ou envia corpos enormes | Médio: banco cheio, serviço lento | RS-16; o restante é aceito: RR-3 |
@@ -615,13 +626,15 @@ ganho é pequeno, e o custo também.
   navegador, inclusive com o nome e o e-mail digitados no formulário, que não saem dele. A
   biblioteca e os dicionários vêm do próprio site, carregados só nessas telas, e nenhum pacote do
   medidor que faça requisição entra (como o `@zxcvbn-ts/matcher-pwned`).
-- Digitar a senha não dispara requisição nenhuma. A senha sai do navegador só para a própria API,
-  em dois momentos: ao sair do campo da senha nova com a senha dentro da regra do RS-02, para a
-  consulta do RS-47, e no envio do formulário. O navegador não fala com o serviço de senhas vazadas
-  nem calcula hash para ele.
+- A senha sai do navegador só para a própria API, e só em dois casos: na consulta do RS-47, com a
+  senha dentro da regra do RS-02, 500 ms depois de a pessoa parar de digitar ou ao sair do campo,
+  uma vez por senha distinta (PS-16); e no envio do formulário. Enquanto a pessoa digita sem pausa
+  de 500 ms, nada é enviado; o medidor e a lista não fazem requisição. O navegador não fala com o
+  serviço de senhas vazadas nem calcula hash para ele.
 - O medidor só informa: não aceita nem recusa senha. Quem decide é o RS-02, no backend.
-- A senha só fica no estado do formulário: nada em `localStorage` nem `sessionStorage`, e o
-  rascunho da sessão expirada não a leva (RS-07); nada em `console` (RS-33).
+- A senha só fica no estado do formulário e, para a consulta do RS-47, no mapa de senhas
+  consultadas, que vive só na memória da tela montada: nada em `localStorage` nem
+  `sessionStorage`, e o rascunho da sessão expirada não a leva (RS-07); nada em `console` (RS-33).
 
 **Protege:** RF-01, RF-03, RF-04, RF-05, RF-27, RF-29, RNF-05.
 
@@ -638,11 +651,12 @@ ganho é pequeno, e o custo também.
   - Página (`CadastroCidadaoPage.test.jsx`) — "RS-46: no cadastro, colar funciona em Senha e não em
     Confirmar senha".
   - Página (`LoginPage.test.jsx`) — "RS-46: no login, colar a senha é permitido".
-  - Página (`CadastroCidadaoPage.test.jsx`) — "RS-46: digitar a senha no cadastro não faz
-    requisição": com o `apiClient` e o `fetch` simulados, nenhuma chamada enquanto se digita; ao
-    sair de "Senha" com a senha dentro da regra, só a consulta do RS-47, à própria API, e nenhuma
-    chamada a outro endereço até o envio. O mesmo teste nas outras telas onde a senha é definida,
-    quando forem construídas.
+  - Página (`CadastroCidadaoPage.test.jsx`) — "RS-46: digitar a senha no cadastro só chama a
+    consulta do RS-47, depois da pausa" (antes, "RS-46: digitar a senha no cadastro não faz
+    requisição"): com o `apiClient`, o `fetch` e o relógio simulados, nenhuma chamada enquanto se
+    digita com menos de 500 ms entre as teclas; depois da pausa, ou ao sair de "Senha", com a senha
+    dentro da regra, só a consulta do RS-47, à própria API, e nenhuma chamada a outro endereço até o
+    envio. O mesmo teste nas outras telas onde a senha é definida, quando forem construídas.
   - Revisão — o medidor é importado só por `import()` dinâmico, nas telas onde a senha é definida;
     nenhum endereço externo no código dele; os quatro pacotes passam pelo `npm audit` (RS-28).
 
@@ -652,15 +666,33 @@ ganho é pequeno, e o custo também.
 2026-12-02), com o critério "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha
 geram AVISO, não bloqueio."; a redefinição entrou por decisão do usuário na PS-7. Depois de testar
 o PR, no mesmo dia, o usuário trouxe a consulta de senha vazada para o cadastro de cidadão, feita
-pelo backend (PS-9). A razão está no [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md).
+pelo backend (PS-9), e depois a fez rodar também na pausa da digitação, com o aviso em balão
+(PS-16). A razão está no [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md).
 
-- **Onde e quando.** Na senha nova do cadastro de cidadão (RF-01 / CA-19, desde o PR de senhas),
-  do cadastro de organização (RF-03, fatia 2), da troca de senha (RF-05, fatia 6) e da
-  redefinição por e-mail (RF-29, fatia 6), todas pela mesma operação. A tela pede a consulta
-  quando a pessoa sai do campo da senha nova com a senha dentro da regra do RS-02 (os seis itens
-  da lista e até 72 caracteres); fora da regra, não pede. Mudar a senha tira o aviso até a próxima
-  consulta, e a resposta que chega para uma senha que já mudou é descartada: o aviso vale sempre
-  para a senha que está no campo.
+- **Onde.** Na senha nova do cadastro de cidadão (RF-01 / CA-19, desde o PR de senhas), do
+  cadastro de organização (RF-03, fatia 2), da troca de senha (RF-05, fatia 6) e da redefinição
+  por e-mail ("Criar nova senha", RF-29, fatia 6), todas pela mesma operação e pelo mesmo hook do
+  frontend, `useConsultaDeVazamento(senha)`.
+- **Quando** (decisão do usuário, PS-16). Só com a senha dentro da regra do RS-02 (os seis itens
+  da lista e até 72 caracteres); fora da regra, nada é pedido. Dentro dela, a tela pede a consulta
+  em dois momentos: 500 ms depois da última alteração do campo, e cada alteração recomeça a
+  contagem; e ao sair do campo, sem esperar a contagem, se aquela senha ainda não foi consultada.
+  Enquanto a pessoa digita com menos de 500 ms entre as teclas, nada é enviado, mesmo que a senha
+  já esteja dentro da regra.
+- **Uma consulta por senha distinta.** O hook guarda um mapa senha → resultado, para não repetir
+  consulta e para saber a que senha cada resposta pertence. A senha entra no mapa no momento em
+  que a consulta é enviada e não é consultada de novo enquanto a tela está aberta: nem com a
+  consulta ainda em andamento, nem depois de falha, que fica no mapa como "não vazada". Voltar a
+  uma senha já consultada mostra o resultado guardado, sem nova chamada.
+- **O mapa só na memória da tela.** O mapa vive dentro do componente que usa o hook e some quando
+  a tela é desmontada (sair da página, recarregar, fechar a aba): nunca em `localStorage`,
+  `sessionStorage`, cookie, endereço, estado da navegação, contexto compartilhado nem variável de
+  módulo, e nunca em log nem em `console` (RS-33, RS-46). Ele guarda só senhas que a própria
+  pessoa digitou naquela tela; sem limite de tamanho, porque cresce no máximo uma entrada por
+  pausa e morre com a tela.
+- **O aviso vale para a senha do campo.** Mudar a senha tira o aviso até haver resultado para a
+  nova senha. A resposta que chega para uma senha que já não está no campo vai para o mapa e não
+  muda a tela; a que chega com a tela já desmontada é ignorada.
 - **A operação.** `POST /api/auth/senha/vazamento`, pública ([RS-09](#rs-09)). O corpo é
   `{"senha": "..."}` e o DTO de entrada tem só esse campo, sem e-mail nem nome; como em toda
   operação pública, o cookie de sessão é ignorado
@@ -683,7 +715,11 @@ pelo backend (PS-9). A razão está no [ADR-033](decisoes/ADR-033-aviso-de-senha
 - **Texto do aviso.** Senha encontrada: "Esta senha já apareceu em vazamentos de dados.
   Recomendamos escolher outra." (texto do usuário no teste do PR de senhas, 2026-12-02; antes,
   "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro
-  escolher outra.").
+  escolher outra."). O aviso aparece num balão abaixo do campo, ligado a ele por
+  `aria-describedby` e numa região `aria-live="polite"`, como os demais avisos dos formulários,
+  para quem usa leitor de tela ouvir o aviso sem sair do campo (WCAG 2.2, critério 4.1.3); com o
+  balão na tela, o motivo do medidor ([ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md))
+  não aparece (PS-16).
 - **Igual à atual, na troca.** Nova senha igual à senha atual informada mostra "A nova senha é
   igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." Essa comparação não depende do serviço.
 - **Igual à anterior, na redefinição** (PS-7). A nova senha é conferida contra o hash gravado, no
@@ -718,11 +754,17 @@ pelo backend (PS-9). A razão está no [ADR-033](decisoes/ADR-033-aviso-de-senha
   chamada custa uma validação, um SHA-1 e no máximo 2 segundos de espera, sem processamento: menos
   que o BCrypt de custo 12 de cada cadastro, que também é público e sem limite (RR-3). Um limite
   por IP cortaria em silêncio o aviso de quem divide o IP de um telecentro, e o contador por IP só
-  nasce na fatia 6 (RS-38). O que sobra é o [RR-20](#6-riscos-residuais-aceitos).
+  nasce na fatia 6 (RS-38). Com a consulta na pausa (PS-16), cada pessoa faz mais chamadas, uma
+  por senha distinta dentro da regra em que parou 500 ms; o mapa impede repetir, e quem abusa chama
+  a API direto, sem passar pela tela, então o abuso possível não muda: cresce só o volume legítimo.
+  O que sobra é o [RR-20](#6-riscos-residuais-aceitos).
 - **Privacidade: o RS-31 não muda.** A consulta não guarda nada; ao serviço externo vai, do
   servidor, só o prefixo de um hash que centenas de senhas compartilham, sem o IP da pessoa; a
   senha vai ao mesmo servidor que a recebe no envio. Nenhum dado novo é coletado nem compartilhado,
-  e o aviso de privacidade continua verdadeiro. A comparação com a senha anterior, na
+  e o aviso de privacidade continua verdadeiro. Com a consulta na pausa, as senhas que a pessoa
+  digita antes da final, dentro da regra, também vão à API, e os prefixos delas ao serviço; juntos,
+  eles enfraquecem o k-anonimato daquela senha, sem ligá-la a ninguém
+  ([RR-21](#6-riscos-residuais-aceitos)). A comparação com a senha anterior, na
   redefinição, é sempre do backend, porque só ele tem o hash.
 
 **Protege:** RF-01 (CA-19), RF-03, RF-05, RF-29, RNF-05.
@@ -752,18 +794,43 @@ organização, na fatia 2):
     ar": o cadastro não chama o serviço.
   - Controller — a consulta entra nos testes do RS-08 (sem token CSRF, 403), do RS-09 (pública) e do
     RS-33 (nada no log).
-  - Página (`CadastroCidadaoPage.test.jsx`) — "RS-47: sair do campo Senha com a senha dentro da
-    regra consulta a API; fora da regra, não consulta": com `Tsugira#2026a`, uma chamada à
-    operação, com só a senha no corpo; com `abcdefg1` e com 73 caracteres, nenhuma.
-  - Página — "RS-47: com o aviso de senha vazada, o cadastro continua com a mesma senha" (RF-01 /
-    CA-19): o aviso aparece com o texto exato, e o envio com a mesma senha chama o cadastro como
-    chamaria sem aviso.
-  - Página — "RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue".
-  - Página — "RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior é descartada":
-    a resposta "vazada" da primeira senha, chegando depois da troca, não mostra aviso para a
-    segunda.
-  - Página — os quatro testes de página acima repetidos no cadastro de organização (fatia 2) e na
-    nova senha da troca e da redefinição (fatia 6).
+  - Página (`CadastroCidadaoPage.test.jsx`), com o relógio simulado do Vitest e o `apiClient`
+    simulado; os testes comprovam o hook `useConsultaDeVazamento` pela tela, e substituem "RS-47:
+    sair do campo Senha com a senha dentro da regra consulta a API; fora da regra, não consulta" e
+    "RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior é descartada":
+    - (a) "RS-47: 500 ms depois de parar de digitar, a senha dentro da regra é consultada; fora da
+      regra, não": com `Tsugira#2026a`, nenhuma chamada aos 499 ms e uma aos 500 ms, com só a
+      senha no corpo; com `abcdefg1` e com 73 caracteres, nenhuma chamada nem depois de 500 ms nem
+      ao sair do campo.
+    - (b) "RS-47: enquanto a pessoa digita sem pausa, nada é consultado": `Tsugira#2026abc`
+      digitada tecla a tecla com 300 ms entre elas, passando por senhas já dentro da regra, não
+      gera chamada; 500 ms depois da última tecla, uma chamada, só com a senha final.
+    - (c) "RS-47: sair do campo consulta a senha ainda não consultada, sem esperar a pausa": sair
+      do campo 200 ms depois da última tecla gera uma chamada na hora, e o fim da contagem não gera
+      outra.
+    - (d) "RS-47: a mesma senha não é consultada duas vezes enquanto a tela está aberta": depois da
+      consulta de A na pausa, sair do campo não chama; com a consulta de A ainda sem resposta, sair
+      do campo também não; trocar para B chama B; voltar para A, com pausa e saída do campo, não
+      chama, e o aviso de A, se vazada, volta do mapa.
+    - (e) "RS-47: depois de falha, a mesma senha não é consultada de novo": com a consulta de A
+      rejeitada, nenhum aviso aparece; nova pausa e saída do campo com A não chamam; B chama.
+    - (f) "RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior não muda a tela":
+      com o aviso de A na tela, digitar tira o aviso; a resposta "vazada" de A, chegando depois de
+      a senha virar B, não mostra aviso para B; desmontar a tela com uma consulta pendente e
+      resolvê-la depois não gera erro nem atualização.
+    - (g) "RS-47: com o aviso de senha vazada, o cadastro continua com a mesma senha" (RF-01 /
+      CA-19): o aviso aparece com o texto exato, num balão ligado ao campo por `aria-describedby`
+      e dentro de região `aria-live="polite"`, o motivo do medidor não aparece, e o envio com a
+      mesma senha chama o cadastro como chamaria sem aviso.
+    - (h) "RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue".
+    - (i) "RS-47: as senhas consultadas ficam só na memória da tela": depois de consultar duas
+      senhas, `localStorage` e `sessionStorage` continuam vazios (com `Storage.prototype.setItem`
+      espionado e não chamado), o endereço da página não contém nenhuma das duas e nenhum método
+      de `console` é chamado; desmontar e montar a tela de novo e digitar uma das senhas gera nova
+      consulta, o que prova que o mapa não sobrevive à tela.
+  - Página — os testes (a), (c), (g) e (h) repetidos no cadastro de organização (fatia 2) e na nova
+    senha da troca e de "Criar nova senha" (fatia 6); os demais comprovam o hook, que é o mesmo nas
+    quatro telas.
   - Página — "RS-47: nova senha igual à atual mostra o aviso, e a troca continua" (RF-05).
   - Controller — "RS-47: na redefinição, nova senha igual à anterior é gravada, o link é gasto e a
     resposta traz o aviso" (RF-29); "RS-47: na redefinição, senha diferente da anterior não traz o
@@ -775,7 +842,9 @@ organização, na fatia 2):
     página de login não o mostra.
   - Revisão — nenhum log com a senha, o hash, o prefixo ou a resposta; o cliente HTTP do Spring
     sem `DEBUG`; nenhuma biblioteca nova; nenhum teste chama o serviço real; o frontend não tem o
-    endereço do serviço nem calcula hash.
+    endereço do serviço nem calcula hash; o mapa do `useConsultaDeVazamento` é criado dentro do
+    hook, a cada montagem, nunca em variável de módulo, contexto nem armazenamento do navegador, e
+    as quatro telas usam esse hook, sem cópia da lógica.
 
 #### RS-03
 
@@ -2560,7 +2629,8 @@ esquecimento.
 | RR-17 | Os limites da redefinição (RS-38) não impedem tudo: até 3 e-mails por hora podem ser disparados para a caixa de quem tem conta; o limite por IP é contornado por quem troca de IP, e pessoas atrás do mesmo IP dividem a cota; em `localhost` e atrás de um proxy, todos os pedidos chegam do mesmo IP; com a fila do trabalho assíncrono cheia, pedidos legítimos também são descartados até ela esvaziar, com a mesma resposta 202 (RS-36) | O dano é incômodo, não acesso: o pedido não muda a senha nem revela se a conta existe (RS-36), e o link mais recente continua valendo (RS-37). CAPTCHA foi recusado no RR-3 | Antes de uma implantação pública, junto com RR-3 |
 | RR-18 | Denúncias (RF-31, desejável; decidido pelo usuário em PL-9): não há limite de quantidade de denúncias por conta: contas criadas para isso podem encher a fila do `ADMIN` com denúncias falsas, uma por oportunidade. A corrida entre duas decisões, que era a parte (b), deixou de ser risco: o RS-44 grava a decisão só se a denúncia ainda estiver `PENDENTE` (PL-10) | Denunciar não tem efeito sem o `ADMIN` (RS-44); cada conta denuncia cada oportunidade uma vez; o `ADMIN` desativa contas; a fila atende primeiro a denúncia mais antiga, e uma enxurrada nova não passa à frente das que já estavam; um limite pediria mais um contador, como os do RS-38, para uma função desejável; o volume de cadastros já é o RR-3 | Antes de uma implantação pública, junto com RR-3 |
 | RR-19 | Com o BCrypt em custo 12 sem regravar hashes antigos (ADR-031, PS-1), a conta com hash de custo 10 responde ao login em cerca de 100 ms, e o e-mail inexistente e a conta de custo 12 em cerca de 400 ms: pelo tempo, dá para saber que um e-mail tem conta antiga | O cadastro já revela qualquer e-mail cadastrado com 409 (RR-2), o que expõe mais do que isso; nenhum hash novo é gravado com custo 10, então o grupo só encolhe; hoje são só contas de teste e o `ADMIN` do banco de desenvolvimento; regravar no login exigiria escrita no banco durante a autenticação e método novo (achado aceito no portão de qualidade do PR de senhas) | Se houver contas reais com hash de custo 10 em produção: desenhar a regravação no login |
-| RR-20 | A consulta de senha vazada (RS-47) é pública e não tem limite de uso próprio: (a) chamadas em massa seguram, cada uma, a requisição por 2 segundos para conectar e 2 entre leituras (o tempo de leitura não limita o total, e o cliente segue redirecionamento de https para https; os dois só pesam se o serviço externo for comprometido ou ficar lento, e entram junto com o limite de uso antes de uma implantação pública) quando o serviço externo demora, e deixam o servidor lento; (b) o volume pode levar o serviço externo a recusar o IP do servidor, e o aviso some para todos, sem erro na tela; (c) qualquer um pode usar o Tsugira como intermediário para consultar senhas no serviço sem mostrar o próprio IP | Decisão técnica deste documento (PS-11). A operação não lê o banco nem revela nada das contas; a resposta é a que o serviço dá a qualquer um, sem chave; cada chamada custa menos que o cadastro público, que tem BCrypt de custo 12 e também não tem limite (RR-3); a falha só tira um aviso, nunca impede o cadastro; um limite por IP cortaria em silêncio o aviso de quem divide o IP de um telecentro, e o contador por IP só nasce na fatia 6 (RS-38) | Antes de uma implantação pública, junto com RR-3 (limite de taxa na borda); ou se o log mostrar o serviço recusando as consultas do servidor (status 429 ou 403 seguidos) |
+| RR-20 | A consulta de senha vazada (RS-47) é pública e não tem limite de uso próprio: (a) chamadas em massa seguram, cada uma, a requisição por 2 segundos para conectar e 2 entre leituras (o tempo de leitura não limita o total, e o cliente segue redirecionamento de https para https; os dois só pesam se o serviço externo for comprometido ou ficar lento, e entram junto com o limite de uso antes de uma implantação pública) quando o serviço externo demora, e deixam o servidor lento; (b) o volume pode levar o serviço externo a recusar o IP do servidor, e o aviso some para todos, sem erro na tela. **Revisto em 2026-12-02 (PS-16):** com a consulta na pausa da digitação, o volume legítimo já é maior: uma chamada por senha distinta dentro da regra em que a pessoa parou 500 ms, várias por tela para quem digita devagar; (c) qualquer um pode usar o Tsugira como intermediário para consultar senhas no serviço sem mostrar o próprio IP | Decisão técnica deste documento (PS-11), mantida na PS-16. A operação não lê o banco nem revela nada das contas; a resposta é a que o serviço dá a qualquer um, sem chave; cada chamada custa menos que o cadastro público, que tem BCrypt de custo 12 e também não tem limite (RR-3); a falha só tira um aviso, nunca impede o cadastro; um limite por IP cortaria em silêncio o aviso de quem divide o IP de um telecentro, e o contador por IP só nasce na fatia 6 (RS-38). O volume a mais é limitado pela própria tela: só senha dentro da regra, nada enquanto a pessoa digita sem pausa e uma consulta por senha distinta, pelo mapa do RS-47; quem abusa já chamava a API direto, sem a tela | Antes de uma implantação pública, junto com RR-3 (limite de taxa na borda); ou se o log mostrar o serviço recusando as consultas do servidor (status 429 ou 403 seguidos) |
+| RR-21 | **Entrou em 2026-12-02 (PS-16).** Com a consulta na pausa da digitação, quem digita devagar manda à consulta, em poucos segundos, várias senhas parecidas dentro da regra, em geral começos da senha final, e o serviço externo recebe do mesmo IP do servidor os prefixos de todas. Cada prefixo sozinho é comum a centenas de senhas; juntos, para quem opera o serviço ou lê os registros dele e percebe que vêm da mesma digitação, eles estreitam muito a busca pela senha final, e o k-anonimato daquela senha fica mais fraco | Decisão do usuário (PS-16), para o aviso aparecer sem a pessoa precisar sair do campo. O serviço não recebe e-mail, nome, sessão nem o IP da pessoa (RS-47): uma senha descoberta assim não fica ligada a ninguém, e ligá-la a uma conta exigiria também o banco do Tsugira. Só senha dentro da regra é enviada, uma vez cada; quem digita rápido manda só a senha final; sair do campo e voltar a editar já produzia o mesmo efeito, em menor grau | Se a consulta passar a levar qualquer dado da pessoa, se o serviço externo mudar de operador ou passar a exigir chave ligada ao Tsugira, ou antes de uma implantação pública: avaliar voltar a consultar só ao sair do campo ou limitar as consultas por tela |
 
 ### Condições para uma implantação pública
 
@@ -2734,6 +2804,22 @@ edita.
 - `06-rastreabilidade.md`: as linhas de RS-02, RS-08, RS-09, RS-33, RS-46 e RS-47, com os testes
   desta revisão; a pendência sobre onde roda a consulta do RS-47 sai, decidida (PS-9).
 
+**Consulta na pausa (2026-12-02, PS-16): o que pede a outros documentos.** Este documento não os
+edita.
+
+- `02-requisitos.md`: RF-01 / CA-19 com os dois momentos da consulta, a regra de uma consulta por
+  senha e o balão; o critério do motivo do medidor (CA-20) dizendo que ele some com o balão; o
+  mesmo para RF-03 (fatia 2), RF-05 e RF-29 (fatia 6).
+- Diagramas: UC-01 com o hook `useConsultaDeVazamento` entre a tela e o `apiClient`, a contagem
+  de 500 ms, a saída do campo, os ramos "senha já no mapa" (sem chamada) e "resposta de senha
+  antiga" (vai para o mapa, sem mudar a tela); UC-02, UC-07 e UC-37 usam o mesmo hook.
+  `classes.md` (ou o mapa de componentes do frontend): o hook novo e quem o usa.
+- `05-arquitetura.md`: o hook na estrutura do frontend, sem dependência nova (temporizador e mapa
+  da própria plataforma).
+- `06-rastreabilidade.md`: o RR-21 e os testes renomeados e novos do RS-46 e do RS-47: "RS-46:
+  digitar a senha no cadastro só chama a consulta do RS-47, depois da pausa" e os testes (a) a (i)
+  do RS-47.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -2741,8 +2827,8 @@ já está escrito conforme as respostas. O registro fica para mostrar o que foi 
 foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento das lacunas, foram
 decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02), com
 PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
-correções do portão de qualidade. Os pontos PS-1 a PS-8, do PR de senhas, e PS-9 a PS-15, do
-teste desse PR, também estão no fim da seção. A PS-15 foi decidida (aviso de senha longa também na "Senha atual" e na exclusão), e nada fica em aberto neste
+correções do portão de qualidade. Os pontos PS-1 a PS-8, do PR de senhas, e PS-9 a PS-16, do
+teste desse PR, também estão no fim da seção. A PS-15 foi decidida (aviso de senha longa também na "Senha atual" e na exclusão), a PS-16 foi decidida pelo usuário (consulta de senha vazada também na pausa da digitação), e nada fica em aberto neste
 PR.
 
 **PA-1 — Onde o token fica no navegador.**
@@ -2930,3 +3016,4 @@ Pontos que a decisão não dizia:
 | PS-13 | Aviso imediato de senha longa no login | Sim, com o de caractere: a API não é chamada, e a pessoa não gasta tentativa (RS-04) com uma senha que nunca confere | Da análise de requisitos (RF-04 / CA-9) | RS-02 |
 | PS-14 | Como obter as palavras do português sem acento | Derivadas no navegador, do próprio dicionário pt-br, quando ele carrega: sem pacote nem arquivo novo, e sempre na versão do pacote | Decisão técnica deste documento | ADR-032 |
 | PS-15 | Aviso de senha longa na "Senha atual" da troca e na senha da exclusão da conta | Decidido: mostrar também o de senha longa, como no login (RF-05 / CA-9, RF-27 / CA-8) | Decidida pela regra de autonomia em 2026-12-02 (segue o padrão aprovado do login); construída na fatia 6 | RS-02 |
+| PS-16 | Quando a tela consulta a senha vazada e como mostra o aviso | Também enquanto a pessoa digita: 500 ms depois de ela parar, só com a senha dentro da regra (seis itens e até 72 caracteres); ao sair do campo, se aquela senha ainda não foi consultada; nenhuma senha consultada duas vezes enquanto a tela está aberta, nem depois de falha. Hook compartilhado `useConsultaDeVazamento(senha)` com um mapa senha → resultado só em memória, enquanto a tela está montada, que também descarta resposta de senha antiga; nada em `localStorage`, `sessionStorage`, endereço, log nem `console`. Aviso num balão abaixo do campo, ligado por `aria-describedby`; com ele, o motivo do medidor some. Cadastro de cidadão neste PR; cadastro de organização (fatia 2), troca e "Criar nova senha" (fatia 6) pelo mesmo hook. Backend e rota não mudam. Consequências: mais chamadas por pessoa (RR-20) e prefixos de senhas parecidas no serviço externo (RR-21, novo). Detalhes técnicos decididos por este documento, pela regra de autonomia: a senha entra no mapa quando a consulta sai; resposta antiga vai para o mapa sem mudar a tela; mapa sem limite de tamanho; balão também em região `aria-live="polite"`, como os demais avisos (WCAG 2.2, 4.1.3) | Decidido pelo usuário em 2026-12-02 | RS-46, RS-47; RR-20, RR-21; ADR-033 |
