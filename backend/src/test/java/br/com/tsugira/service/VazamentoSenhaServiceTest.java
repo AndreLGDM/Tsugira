@@ -166,6 +166,24 @@ class VazamentoSenhaServiceTest {
     }
 
     @Test
+    @DisplayName("RS-47: 200 com corpo vazio lança ConsultaDeVazamentoIndisponivelException")
+    void consultarVazamento_deveLancarIndisponivel_quandoCorpoVazio() {
+        servico.responder(200, ""); // com Add-Padding: true, o serviço real nunca responde sem linhas
+
+        assertIndisponivel(catchThrowable(() -> consultar(servico.url(), SENHA_NAO_VAZADA)));
+    }
+
+    @Test
+    @DisplayName("RS-47: contagem de até 18 dígitos é válida; de 19 ou mais, a linha está fora do formato e lança ConsultaDeVazamentoIndisponivelException")
+    void consultarVazamento_deveLancarIndisponivel_quandoContagemPassaDe18Digitos() {
+        servico.responder(200, linhas(sufixo(SENHA_VAZADA) + ":" + "9".repeat(18)));
+        assertThat(consultar(servico.url(), SENHA_VAZADA).vazada()).isTrue();
+
+        servico.responder(200, linhas(sufixo(SENHA_VAZADA) + ":" + "9".repeat(20)));
+        assertIndisponivel(catchThrowable(() -> consultar(servico.url(), SENHA_VAZADA)));
+    }
+
+    @Test
     @DisplayName("RS-33, RS-47: a falha da consulta não escreve no log a senha, o hash nem o prefixo")
     void consultarVazamento_naoDeveEscreverSenhaHashNemPrefixoNoLog(CapturedOutput saida) throws IOException {
         String senha = "Log#vazada2026v";

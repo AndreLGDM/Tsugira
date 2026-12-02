@@ -33,10 +33,14 @@ public final class ServicoDeSenhasVazadasSimulado {
         }
     }
 
+    /** Com Add-Padding: true o serviço real nunca responde corpo vazio: sem a senha na faixa, só preenchimento. */
+    private static final String SO_PREENCHIMENTO =
+            "00D4F6E8FA6EECAD2A3AA415EEC418D38EC:0\r\nFFF2A7D4B1C0E9A6F3D5E8B7C4A1D2E3F40:0";
+
     private final HttpServer servidor;
     private final List<Pedido> pedidos = new CopyOnWriteArrayList<>();
     private volatile int status = 200;
-    private volatile String corpo = "";
+    private volatile String corpo = SO_PREENCHIMENTO;
 
     private ServicoDeSenhasVazadasSimulado(HttpServer servidor) {
         this.servidor = servidor;
@@ -81,10 +85,10 @@ public final class ServicoDeSenhasVazadasSimulado {
         this.corpo = novoCorpo;
     }
 
-    /** Volta ao padrão (200 sem linhas: nenhuma senha vazada) e esquece os pedidos. */
+    /** Volta ao padrão (200 só com linhas de preenchimento, contagem 0: nenhuma senha vazada) e esquece os pedidos. */
     public void limpar() {
         pedidos.clear();
-        responder(200, "");
+        responder(200, SO_PREENCHIMENTO);
     }
 
     public List<Pedido> pedidos() {

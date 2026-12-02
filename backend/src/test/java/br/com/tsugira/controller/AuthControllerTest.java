@@ -337,10 +337,12 @@ class AuthControllerTest extends TesteDeIntegracao {
         assertThat(SENHAS_VAZADAS.pedidos()).isEmpty();
     }
 
-    @Test
+    @ParameterizedTest(name = "serviço externo responde {0}")
+    @ValueSource(ints = {500, 429})
     @DisplayName("RS-47: serviço fora do ar responde 503 com o detalhe fixo, sem dados")
-    void consultarVazamento_deveResponder503ComDetalheFixo_quandoServicoForaDoAr() throws Exception {
-        SENHAS_VAZADAS.responder(503, ServicoDeSenhasVazadasSimulado.linhas(
+    void consultarVazamento_deveResponder503ComDetalheFixo_quandoServicoForaDoAr(int statusExterno) throws Exception {
+        // status externo diferente de 503: o 503 da resposta é nosso, e o do serviço não pode vazar no corpo
+        SENHAS_VAZADAS.responder(statusExterno, ServicoDeSenhasVazadasSimulado.linhas(
                 ServicoDeSenhasVazadasSimulado.sufixo(SENHA_VAZADA) + ":52"));
 
         MvcResult resultado = postarVazamento(SENHA_VAZADA);
@@ -355,6 +357,8 @@ class AuthControllerTest extends TesteDeIntegracao {
         assertThat(corpo).doesNotContain("vazada\"", SENHA_VAZADA, hash, hash.toLowerCase(),
                 ServicoDeSenhasVazadasSimulado.prefixo(SENHA_VAZADA), ServicoDeSenhasVazadasSimulado.sufixo(SENHA_VAZADA),
                 SENHAS_VAZADAS.url(), "127.0.0.1", "/range/", "trace", "exception", "java.", "org.");
+        String corpoSemOStatus = com.jayway.jsonpath.JsonPath.parse(corpo).delete("$.status").jsonString();
+        assertThat(corpoSemOStatus).doesNotContain(String.valueOf(statusExterno));
     }
 
     @Test

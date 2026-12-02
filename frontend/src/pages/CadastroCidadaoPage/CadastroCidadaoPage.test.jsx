@@ -994,22 +994,21 @@ describe('CadastroCidadaoPage', () => {
       expect(campo.senha()).not.toHaveAccessibleDescription(/.+/);
     });
 
+    // com erro, a 1ª sai ao deixar "Senha" e a nova tentativa única (PS-17) na pausa: 2; sem resposta, a pendente não se repete: 1
     it.each([
-      ['serviço fora do ar, 503', () => Promise.reject(erroApi(503, INDISPONIVEL))],
-      ['erro da API, 500', () => Promise.reject(erroApi(500, MSG_INESPERADO))],
-      ['erro de rede', () => Promise.reject(erroApi(0, MSG_REDE))],
-      ['sem resposta', () => new Promise(() => {})],
-    ])('RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue (RF-01 / CA-19: %s)', async (_caso, resposta) => {
+      ['serviço fora do ar, 503', () => Promise.reject(erroApi(503, INDISPONIVEL)), 2],
+      ['erro da API, 500', () => Promise.reject(erroApi(500, MSG_INESPERADO)), 2],
+      ['erro de rede', () => Promise.reject(erroApi(0, MSG_REDE)), 2],
+      ['sem resposta', () => new Promise(() => {}), 1],
+    ])('RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue (RF-01 / CA-19: %s)', async (_caso, resposta, chamadas) => {
       authService.consultarVazamento.mockImplementation(resposta);
       usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
       await montar();
 
-      // a consulta sai ao deixar "Senha"; com falha, a nova tentativa única (PS-17) pode sair na pausa
       await preencher(user, {});
       await avancar(500);
 
-      expect(authService.consultarVazamento.mock.calls.length).toBeGreaterThanOrEqual(1);
-      expect(authService.consultarVazamento.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(authService.consultarVazamento).toHaveBeenCalledTimes(chamadas);
       consultas().forEach((dados) => expect(dados).toEqual({ senha: 'Tsugira#2026a' }));
 
       // nenhum aviso nem mensagem de erro junto ao campo
