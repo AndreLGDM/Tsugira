@@ -241,7 +241,7 @@ hexadecimal maiúsculo e manda ao Pwned Passwords só os 5 primeiros caracteres,
 `Add-Padding: true`, pelo `RestClient` do Spring, com 2 segundos para conectar e para ler; o
 endereço base vem da propriedade `tsugira.pwned-passwords.url`, que os testes apontam para um
 servidor local. Qualquer falha do serviço (sem resposta em 2 segundos, conexão recusada, status
-diferente de 200 ou linha fora do formato) faz o service lançar
+diferente de 200 corpo vazio ou linha fora do formato) faz o service lançar
 `ConsultaDeVazamentoIndisponivelException`, que o `ApiExceptionHandler` transforma em 503
 `problem+json` com o detalhe fixo "A consulta de senha vazada está indisponível agora.", sem o
 motivo (RF-01 / CA-19, RS-47; antes, 200 com `vazada` falso).
@@ -341,7 +341,7 @@ sequenceDiagram
                     PP-->>S: linhas SUFIXO:CONTAGEM
                     S-->>C: VazamentoSenhaResponse(false)
                     C-->>A: 200 VazamentoSenhaResponse, só com vazada
-                else sem resposta em 2 s, conexão recusada, status diferente de 200 ou alguma linha fora do formato
+                else sem resposta em 2 s, conexão recusada, status diferente de 200, corpo vazio ou alguma linha fora do formato
                     PP-->>S: falha
                     S->>S: registra só uma frase fixa com o status ou o nome da classe da exceção, nunca a mensagem, a senha, o hash nem o prefixo (RS-33)
                     S-->>C: lança ConsultaDeVazamentoIndisponivelException, sem mensagem com dados nem causa
@@ -379,7 +379,7 @@ sequenceDiagram
 | 200 `{"vazada": false}` | o serviço não traz o sufixo, ou só numa linha de contagem 0. Para o hook é resposta, guardada em `resultados`: a senha não é consultada de novo nesta tela | RF-01 / CA-19, RS-47 |
 | 400 `campos.senha` | senha fora da regra do RS-02 (no teste, `abcdefg1` e 73 caracteres), com a mensagem do RS-02; o serviço externo não é chamado. Pela tela isso não acontece: fora da regra, o hook não chama | RS-02, RS-47 |
 | 403 | sem o token CSRF; o serviço externo não recebe pedido. Para o hook, como o 500, o 503 e a falha de rede, é falha da consulta: nenhum balão, e a senha pode ser consultada mais uma vez | RS-08, RS-47 |
-| 503 `problem+json` | o serviço não responde em 2 segundos, recusa a conexão, responde com status diferente de 200 ou traz alguma linha fora do formato (mesmo com o sufixo no corpo): o service lança `ConsultaDeVazamentoIndisponivelException`, e o `ApiExceptionHandler` responde com o detalhe fixo "A consulta de senha vazada está indisponível agora.", sem o motivo nem dado da requisição. Para o hook, falha da consulta: nenhum balão, nada em `resultados`, e a senha pode ser consultada mais uma vez. Antes desta decisão do usuário, 200 com `vazada` falso | RF-01 / CA-19, RS-33, RS-47 |
+| 503 `problem+json` | o serviço não responde em 2 segundos, recusa a conexão, responde com status diferente de 200 traz corpo vazio ou alguma linha fora do formato (mesmo com o sufixo no corpo): o service lança `ConsultaDeVazamentoIndisponivelException`, e o `ApiExceptionHandler` responde com o detalhe fixo "A consulta de senha vazada está indisponível agora.", sem o motivo nem dado da requisição. Para o hook, falha da consulta: nenhum balão, nada em `resultados`, e a senha pode ser consultada mais uma vez. Antes desta decisão do usuário, 200 com `vazada` falso | RF-01 / CA-19, RS-33, RS-47 |
 
 Não há 401: a operação é pública (RS-09), e uma sessão vencida no cookie não a afeta (ADR-016).
 Não há 404 nem 409: nada é procurado nem gravado.

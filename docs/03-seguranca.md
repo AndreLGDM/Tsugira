@@ -766,8 +766,9 @@ do serviço externo responde 503 (PS-19). A razão está no
 - **Serviço fora do ar, 503** (decisão do usuário, PS-19, "Cobrir a queda"; antes, a operação
   respondia 200 com `{"vazada": false}`, que a tela não distinguia de uma resposta). Tempo limite
   de 2 segundos para conectar e para ler. Sem resposta nesse tempo, com erro de rede, status
-  diferente de 200 ou corpo fora do formato (alguma linha que não seja 35 caracteres
-  hexadecimais, dois-pontos e um número), `VazamentoSenhaService.consultarVazamento` lança
+  diferente de 200 ou corpo fora do formato (corpo vazio, que com
+  `Add-Padding: true` nunca é resposta legítima, ou alguma linha que não seja 35 caracteres
+  hexadecimais, dois-pontos e um número de 1 a 18 dígitos), `VazamentoSenhaService.consultarVazamento` lança
   `ConsultaDeVazamentoIndisponivelException`, sem mensagem e sem a exceção de origem anexada
   (a mensagem da exceção do cliente HTTP traz o endereço com o prefixo), e o `ApiExceptionHandler`
   a converte em 503, no formato de erro do RS-23, com a mensagem fixa "A consulta de senha vazada
@@ -813,9 +814,14 @@ organização, na fatia 2):
     do SHA-1, com preenchimento": com o serviço simulado, o pedido traz no caminho só o prefixo,
     calculado no próprio teste, e o cabeçalho `Add-Padding: true`; nem a senha nem o hash inteiro
     aparecem no caminho, nos cabeçalhos nem em corpo.
-  - Service — "RS-47: sufixo encontrado responde vazada; linha de contagem 0 não conta".
-  - Service — "RS-47: tempo esgotado, conexão recusada, status diferente de 200 ou linha fora do
-    formato lançam a exceção de consulta indisponível" (PS-19; substitui "RS-47: sem resposta em 2
+  - Service — "RS-47, RF-01 / CA-19: sufixo encontrado numa linha de contagem maior que 0 responde
+    vazada", "RS-47, RF-01 / CA-19: sufixo ausente responde não vazada" e "RS-47: linha de contagem 0
+    é preenchimento e não conta como vazada".
+  - Service — "RS-47: sem resposta em 2 segundos, lança ConsultaDeVazamentoIndisponivelException em
+    menos de 3 segundos", "RS-47: conexão recusada lança ConsultaDeVazamentoIndisponivelException",
+    "RS-47: status diferente de 200 (503) lança ConsultaDeVazamentoIndisponivelException, mesmo com o
+    sufixo no corpo" e "RS-47: alguma linha fora do formato lança
+    ConsultaDeVazamentoIndisponivelException, mesmo com o sufixo no corpo" (PS-19; substitui "RS-47: sem resposta em 2
     segundos, com erro ou com corpo fora do formato, responde não vazada"): com um servidor local
     que aceita a conexão e não responde, `ConsultaDeVazamentoIndisponivelException` é lançada em
     menos de 3 segundos; também com conexão recusada, com status 503 do serviço simulado e com uma
@@ -824,7 +830,7 @@ organização, na fatia 2):
     com a saída do log capturada, nos quatro casos acima: a saída não contém a senha, o hash, o
     prefixo nem o endereço consultado, e a linha da falha traz só a frase fixa e o status HTTP ou
     o nome simples da exceção.
-  - Controller (`AuthControllerTest`) — "RS-47: a consulta responde 200 só com o campo vazada":
+  - Controller (`AuthControllerTest`) — "RS-47, RF-01 / CA-19: a consulta responde 200 só com o campo vazada":
     com o serviço simulado respondendo, o corpo é exatamente `{"vazada":true}` para a senha que
     ele traz e `{"vazada":false}` para a que ele não traz, sem outro campo.
   - Controller — "RS-02, RS-47: a consulta recusa senha fora da política com 400 e não chama o
