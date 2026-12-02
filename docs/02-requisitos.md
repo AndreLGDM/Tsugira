@@ -417,7 +417,7 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 | Criar, listar as próprias, editar a mensagem e cancelar `Inscricao` | não | dono | não | não |
 | Listar as inscrições de uma oportunidade e alterar o status | não | não | dona da oportunidade, aprovada | não |
 | Listar, desativar e reativar `Usuario` | não | não | não | sim |
-| Denunciar oportunidade (RF-31, desejável) | não | sim | não | não |
+| Denunciar oportunidade e consultar se já denunciou (RF-31, desejável) | não | sim | não | não |
 | Listar e decidir denúncias (RF-31, desejável) | não | não | não | sim |
 
 - **CA-1:** dado um visitante sem login, quando chama uma operação protegida (por exemplo, criar

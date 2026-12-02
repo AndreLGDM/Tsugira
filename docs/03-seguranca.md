@@ -38,7 +38,9 @@ decidir, e entrou o RS-45; a página "Ajuda" mostra o e-mail `CONTATO_EMAIL`, qu
 frontend no build, e o RS-27 passou a dizer quais variáveis chegam lá. Mudaram RS-02 (nota da
 mensagem de 72 caracteres), RS-29 (trava da PL-13, decisão técnica da coordenação), RS-32, RS-36 (texto do `@Async` e fila
 de capacidade fixa), RS-43 (destino só pelo estado da navegação) e RS-44, os fluxos F10, F11 e
-F12, os riscos RR-4 e RR-17 e a seção 7.
+F12, os riscos RR-4 e RR-17 e a seção 7. Para o aviso do RF-31 / CA-2 entrou a consulta "já
+denunciou" (`GET /api/denuncias/minha`, só `CIDADAO`): mudaram RS-10, RS-22 e o fluxo F12; a lista
+pública do RS-09 continua com 12 pares.
 
 ## Como ler
 
@@ -343,7 +345,8 @@ e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na
 
 Desejável ([RF-31](02-requisitos.md#rf-31)), construído depois da fatia 6 se houver tempo. O
 cidadão denuncia uma oportunidade; o `ADMIN` lista as denúncias e decide cada uma: arquivar ou
-retirar a oportunidade do ar. Nenhuma das três operações é pública.
+retirar a oportunidade do ar. Nenhuma das quatro operações (denunciar, consultar se já denunciou,
+listar e decidir) é pública.
 
 | STRIDE | O que pode dar errado | Impacto | Mitigação |
 |---|---|---|---|
@@ -358,6 +361,7 @@ retirar a oportunidade do ar. Nenhuma das três operações é pública.
 | T | Duas decisões chegam ao mesmo tempo na mesma denúncia (duas abas do `ADMIN`, ou o pedido repetido): as duas leem `PENDENTE`, a segunda grava por cima da primeira, e a denúncia fica `ARQUIVADA` com a oportunidade já retirada do ar | Médio: o registro contradiz o que aconteceu | RS-44 (atualização condicional atômica: a decisão só é gravada se a denúncia ainda estiver `PENDENTE`; a outra recebe 409 e não tem efeito nenhum) |
 | I | O comentário traz dado sensível da própria pessoa, que fica guardado, ou continua ligado a ela depois da exclusão da conta | Médio | RS-30 (aviso junto do campo), RS-33 (o comentário nunca vai para o log), RS-32 (a exclusão da conta tira o vínculo e apaga o comentário) |
 | I | Denunciar uma oportunidade indisponível revela que ela existe | Baixo | RS-14 (404, como no detalhe) |
+| I, E | A consulta "já denunciou" (`GET /api/denuncias/minha`) revela se outra pessoa denunciou, ou é usada pela organização para saber se há denúncia contra ela | Alto: retaliação contra quem denunciou | RS-22 (só `denunciou` verdadeiro ou falso, sobre a conta da sessão; o pedido não leva id de usuário), RS-10 (só `CIDADAO`; `ORGANIZACAO` e `ADMIN` recebem 403) |
 | T, D | Motivo fora da lista, comentário gigante, lista pedida com `size` enorme ou ordenada por campo escondido | Baixo | RS-16, RS-26 |
 
 ## 3. Requisitos de segurança (RS-xx)
@@ -707,6 +711,10 @@ A regra não tem exceção. A exclusão da própria conta (`POST /api/usuarios/e
 permitida a `CIDADAO` e `ORGANIZACAO`: o `ADMIN` que a tenta recebe 403 por esta mesma regra de
 perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
 
+A consulta "já denunciou" (`GET /api/denuncias/minha`, RF-31 / CA-2) é da linha "Denunciar
+oportunidade e consultar se já denunciou" da tabela de RF-06: só `CIDADAO`; `ORGANIZACAO` e `ADMIN`
+recebem 403 e, sem sessão, a resposta é 401 (RS-09).
+
 **Protege:** RF-06 (CA-2, CA-3), RF-08 (CA-6), RF-09 (CA-9), RF-12 (CA-4), RF-18 (CA-2), RF-19
   (CA-6), RF-25 (CA-5), RF-27 (CA-7), RF-31 (CA-3, CA-12): só o `CIDADAO` denuncia, e só o `ADMIN`
   lista e decide denúncias.
@@ -717,6 +725,9 @@ perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
     operação protegida, um caso para cada perfil que a tabela de RF-06 marca como "não". O caso
     do `ADMIN` em `POST /api/usuarios/eu/exclusao` faz parte da lista, leva também "RF-27 / CA-7"
     no nome e confere que a conta continua existindo.
+  - Controller (RF-31, desejável) — "RS-10: a consulta já denunciou é só do CIDADAO":
+    `GET /api/denuncias/minha?oportunidadeId=` responde 403 para `ORGANIZACAO` e para `ADMIN`, e
+    401 sem sessão; o `CIDADAO` recebe 200.
 
 #### RS-11
 
@@ -1057,11 +1068,14 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
     dado de nenhum `Usuario`: da organização, só nome e descrição (RF-16), e as sugestões de cidade
     nem isso (RS-09);
   - quem denunciou não aparece para ninguém (RF-31): a lista de denúncias do `ADMIN` não traz nome,
-    e-mail nem id de quem denunciou (RF-31 / CA-7); denunciar responde 201 sem corpo; e nenhuma
-    operação mostra denúncias ao cidadão nem à organização (RS-10).
+    e-mail nem id de quem denunciou (RF-31 / CA-7); denunciar responde 201 sem corpo; a consulta
+    "já denunciou" (`GET /api/denuncias/minha`, RF-31 / CA-2) devolve ao cidadão só `denunciou`,
+    verdadeiro ou falso, sobre a conta da sessão (o pedido não leva id de usuário; oportunidade
+    inexistente responde `false`, sem revelar se existe); e nenhuma outra operação mostra
+    denúncias ao cidadão nem à organização (RS-10).
 
-**Protege:** RF-01 (CA-1), RF-05 (CA-1), RF-16, RF-23 (CA-1), RF-25 (CA-1), RF-31 (CA-1, CA-7),
-  RNF-04.
+**Protege:** RF-01 (CA-1), RF-05 (CA-1), RF-16, RF-23 (CA-1), RF-25 (CA-1), RF-31 (CA-1, CA-2,
+  CA-7), RNF-04.
 
 **Verificação:**
 
@@ -1076,6 +1090,10 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
   - Controller (RF-31, desejável) — "RS-22: a lista de denúncias não traz quem denunciou": o corpo
     não contém o nome, o e-mail nem o id do usuário que denunciou, em nenhum nível; e denunciar
     responde 201 com o corpo vazio.
+  - Controller (RF-31, desejável) — "RS-22: a consulta já denunciou responde só sobre a própria
+    conta": com João tendo denunciado O2 e Maria não, a sessão de Maria recebe
+    `{ "denunciou": false }` e a de João `{ "denunciou": true }`, inclusive com `usuarioId` de
+    João acrescentado à consulta; o corpo tem só o campo `denunciou`.
   - Revisão — nenhum controller devolve entidade.
 
 #### RS-23
@@ -1844,7 +1862,7 @@ pessoa, logo depois de digitar a senha, a um site falso.
     uma `/` seguida de tabulação e de `/exemplo.org`, e texto vazio.
   - Página — "RS-43: depois do login, caminho interno é respeitado, com consulta e fragmento".
   - Página — "RS-43: destino no endereço do login é ignorado": aberta como
-    `/login?destino=/minhas-inscricoes`, sem estado da navegação, a página leva à página inicial
+    `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, a página leva à página inicial
     depois do login.
   - Página — "RS-43: sessão expirada volta à tela de origem depois do login" (RF-06 / CA-7).
   - Revisão — nenhum `window.location` nem `href` recebendo valor vindo de URL; a página de login
@@ -1853,7 +1871,8 @@ pessoa, logo depois de digitar a senha, a um site falso.
 
 ### Denúncias (desejável)
 
-As três operações do [RF-31](02-requisitos.md#rf-31) (UC-39, UC-40 e UC-41) usam os requisitos
+As quatro operações do [RF-31](02-requisitos.md#rf-31) (UC-39, com a consulta "já denunciou",
+UC-40 e UC-41) usam os requisitos
 gerais: perfil (RS-10), campos do servidor (RS-12), oportunidade indisponível (RS-14), validação
 (RS-16, RS-17), texto como texto (RS-20), quem denunciou fora das respostas (RS-22), 409 na
 unicidade (RS-23), paginação (RS-26), comentário (RS-30, RS-33) e anonimização na exclusão
