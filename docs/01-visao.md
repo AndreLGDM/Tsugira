@@ -3,7 +3,13 @@
 Este documento diz qual problema o Tsugira resolve, para quem, com qual solução, a quais metas dos
 Objetivos de Desenvolvimento Sustentável (ODS) ele se alinha e o que fica de fora. Ele também
 guarda o checklist do edital, com a evidência de cada item. É a base dos requisitos em
-[`02-requisitos.md`](02-requisitos.md). O significado do nome está no [ADR-028](decisoes/ADR-028-nome-tsugira.md).
+[`02-requisitos.md`](02-requisitos.md).
+
+**O nome.** Tsugira une *Tsugi*, do Kintsugi (a união e a reparação de fragmentos), e "Ra", de
+Libra (o equilíbrio e a justiça): as rupturas são reconhecidas como parte da transformação, o que
+liga as ODS 5 e 10. Slogan: "A reconstrução de uma sociedade mais justa." O significado completo
+está no [ADR-028](decisoes/ADR-028-nome-tsugira.md) e na página "Sobre o nome"
+([RF-28](02-requisitos.md#rf-28)).
 
 ## Problema
 
@@ -87,8 +93,8 @@ exige 18 anos ou mais (RF-02) e nenhuma oportunidade é voltada a menores.
 | Organizações | Organizações da sociedade civil, coletivos e órgãos públicos que oferecem serviços gratuitos | Publicam oportunidades e respondem às inscrições | `ORGANIZACAO` |
 | Administração | Equipe responsável pela plataforma | Verifica organizações, mantém as categorias e remove o que foge às regras | `ADMIN` |
 
-Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades e os
-indicadores.
+Quem ainda não tem conta (visitante) consulta a busca, o detalhe das oportunidades, os
+indicadores e a página "Sobre o nome".
 
 ## Impacto esperado
 

@@ -123,6 +123,7 @@ atendem ao edital.
 | [RF-25](#rf-25) | Listar, desativar e reativar usuários | `ADMIN` | Importante |
 | [RF-26](#rf-26) | Indicadores públicos | Visitante e todos os perfis | Desejável |
 | [RF-27](#rf-27) | Excluir a própria conta | `CIDADAO`, `ORGANIZACAO` | Importante |
+| [RF-28](#rf-28) | Identidade do Tsugira e página "Sobre o nome" | Visitante e todos os perfis | Importante |
 
 ### Prioridades
 
@@ -132,9 +133,9 @@ desejável, para que o que o edital exige esteja pronto e testado antes do resto
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
 | Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 126 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 | 6 | 30 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27, RF-28 | 7 | 35 |
 | Desejável | RF-26 | 1 | 2 |
-| **Total** | | **27** | **158** |
+| **Total** | | **28** | **163** |
 
 ### Conta e acesso
 
@@ -910,6 +911,42 @@ conta vale o seguinte (a razão está no
   rota de exclusão só aceita os perfis `CIDADAO` e `ORGANIZACAO`, RF-06) e nada muda: a conta
   continua existindo e o login dela com a senha correta responde 200; dado um visitante sem login,
   então a API responde 401.
+
+### Identidade
+
+#### RF-28
+
+**Identidade do Tsugira e página "Sobre o nome".** Atores: visitante e todos os perfis.
+Prioridade: importante.
+
+> Como pessoa que visita o site, quero entender o que o nome Tsugira significa, para reconhecer a
+> proposta de reparar rupturas e promover justiça.
+
+O slogan "A reconstrução de uma sociedade mais justa." acompanha o nome no cabeçalho e no título
+da página (aba do navegador); a frase "Não podemos construir uma sociedade justa ignorando as
+rupturas que existem nela." fica em evidência na página inicial e na página "Sobre o nome"
+(`/sobre-o-nome`). A página é pública e estática: conta que *Tsugi*, do Kintsugi, é a união e a
+reparação de fragmentos; que "Ra", de Libra, é o equilíbrio e a justiça (Libra no sentido da
+balança, símbolo da justiça, sem astrologia nem religião, RF-10); e que as rupturas são
+reconhecidas como parte da transformação, como no Kintsugi, ligando as ODS 5 e 10. A razão do
+nome está no [ADR-028](decisoes/ADR-028-nome-tsugira.md). O README leva o mesmo slogan (Fase 8).
+
+- **CA-1:** dado um visitante sem login, quando abre a página inicial (`/`), então o cabeçalho
+  mostra "Tsugira" e "A reconstrução de uma sociedade mais justa." e o título da aba contém
+  "Tsugira" e "A reconstrução de uma sociedade mais justa."
+- **CA-2:** dado um visitante sem login, quando abre a página inicial, então o conteúdo principal
+  (`main`) mostra a frase "Não podemos construir uma sociedade justa ignorando as rupturas que
+  existem nela."
+- **CA-3:** dado um visitante sem login na página inicial, quando escolhe o link "Sobre o nome" no
+  rodapé, então a rota muda para `/sobre-o-nome` sem pedir login e a página mostra o título
+  "Sobre o nome", a frase "Não podemos construir uma sociedade justa ignorando as rupturas que
+  existem nela." e textos que citam "Kintsugi", "Libra", "ODS 5" e "ODS 10".
+- **CA-4:** dado um usuário logado como `CIDADAO`, `ORGANIZACAO` ou `ADMIN`, quando abre
+  `/sobre-o-nome`, então vê o mesmo conteúdo de CA-3, o cabeçalho com o slogan de CA-1 e o link
+  "Sobre o nome" no rodapé.
+- **CA-5:** dada a API fora do ar, quando um visitante abre `/sobre-o-nome`, então o conteúdo de
+  CA-3 aparece completo, com o slogan de CA-1 no cabeçalho, e nenhuma mensagem de erro é
+  mostrada (a página não depende de dado da API).
 
 ## Requisitos não funcionais
 
