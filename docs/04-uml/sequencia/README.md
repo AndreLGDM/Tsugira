@@ -9,6 +9,10 @@
 > novo, sem ODS), e UC-01 e UC-03 ganharam o envio sem clique duplo do RNF-09; nenhuma chamada de
 > API mudou. No PR do logo, ainda no mesmo dia, UC-35 passou a registrar os trechos "TSUGI" e "RA"
 > da marca (RF-28 / CA-1), e UC-01, a dica do campo de senha (RF-01 / CA-9); nenhum diagrama mudou.
+> No **PR de planejamento das lacunas** (2026-12-02, só documentos) entraram UC-36 a UC-41 e
+> mudaram UC-01, UC-02, UC-03, UC-04, UC-07, UC-08, UC-10, UC-11, UC-13, UC-15, UC-16, UC-17,
+> UC-18, UC-22, UC-25, UC-27, UC-32 e o trecho comum;
+> a lista está [no fim deste arquivo](#o-que-o-planejamento-das-lacunas-mudou).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -41,7 +45,14 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | `POST`, `PUT` ou `DELETE` sem o cabeçalho `X-XSRF-TOKEN`, ou com valor errado | 403 | RS-08 |
 | Requisição que chega sem o cookie `XSRF-TOKEN` e passa pela proteção CSRF | a resposta, qualquer que seja o status, traz `Set-Cookie XSRF-TOKEN`, gravado pelo `CsrfCookieFilter` | RS-08, [ADR-021](../../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | Operação protegida sem sessão, com token inválido ou vencido, ou de usuário inativo ou excluído | 401; se havia cookie, ele é apagado | RS-05, RS-06, RS-07, RS-09 |
-| 401 em qualquer chamada que não seja a recuperação da sessão (UC-05) | o `SessaoProvider` esquece o usuário e a tela leva ao login | RF-06 / CA-1 |
+| Operação protegida com token emitido antes da última troca ou redefinição de senha da conta | 401, com o cookie apagado ([trecho comum](transversal-cadeia-de-seguranca.md), diagrama 1) | RS-40 |
+| 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão expirou. Entre de novo."; depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-1, CA-7; RF-04 / CA-8; RS-43 |
+| Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino`; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RS-43 |
+| Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-37, UC-39 |
+| Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12 |
+| Formulário de cadastro ou de edição com campo alterado | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido."; nenhuma das duas respostas chama a API | RNF-10 / CA-7 |
+| Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela | RNF-10 / CA-4 |
+| Datas e valores de lista fixa, em qualquer tela | datas em "31/12/2026" e "05/01/2027 às 14:00"; valores de enumeração com o texto de tela, nunca com o código. A API continua recebendo e devolvendo os códigos e as datas no formato ISO | RNF-10 / CA-5, CA-6 |
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
 | Formulário com erro que a tela já consegue ver | a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | Envio de formulário à API, do acionamento até a resposta | o botão de envio é o `Button` com `carregando` (`disabled` e `aria-busy="true"`): um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro, `carregando` volta a falso. Está desenhado em UC-01 e UC-03 e vale para os demais formulários | RNF-09 / CA-2 |
@@ -68,7 +79,7 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-07 | [`UC-07-trocar-senha.md`](UC-07-trocar-senha.md) | `PUT /api/usuarios/eu/senha` | qualquer perfil |
 | UC-08 | [`UC-08-excluir-conta.md`](UC-08-excluir-conta.md) | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` |
 | UC-09 | [`UC-09-listar-categorias.md`](UC-09-listar-categorias.md) | `GET /api/categorias` | público |
-| UC-10 | [`UC-10-buscar-oportunidades.md`](UC-10-buscar-oportunidades.md) | `GET /api/oportunidades` | público |
+| UC-10 | [`UC-10-buscar-oportunidades.md`](UC-10-buscar-oportunidades.md) | `GET /api/oportunidades`; `GET /api/oportunidades/cidades` | público |
 | UC-11 | [`UC-11-ver-detalhe-da-oportunidade.md`](UC-11-ver-detalhe-da-oportunidade.md) | `GET /api/oportunidades/{id}` | público |
 | UC-12 | [`UC-12-ver-indicadores.md`](UC-12-ver-indicadores.md) | `GET /api/indicadores` | público |
 | UC-13 | [`UC-13-consultar-perfil-da-organizacao.md`](UC-13-consultar-perfil-da-organizacao.md) | `GET /api/organizacoes/minha` | `ORGANIZACAO` |
@@ -94,10 +105,58 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-33 | [`UC-33-criar-admin-na-inicializacao.md`](UC-33-criar-admin-na-inicializacao.md) | nenhum (inicialização) | — |
 | UC-34 | [`UC-34-carregar-dados-de-demonstracao.md`](UC-34-carregar-dados-de-demonstracao.md) | nenhum (inicialização) | — |
 | UC-35 | [`UC-35-consultar-sobre-o-nome.md`](UC-35-consultar-sobre-o-nome.md) | nenhum (só frontend) | público |
+| UC-36 | [`UC-36-pedir-redefinicao-de-senha.md`](UC-36-pedir-redefinicao-de-senha.md) | `POST /api/auth/senha/pedido` | público |
+| UC-37 | [`UC-37-redefinir-senha.md`](UC-37-redefinir-senha.md) | `POST /api/auth/senha/redefinicao` | público |
+| UC-38 | [`UC-38-consultar-como-funciona.md`](UC-38-consultar-como-funciona.md) | nenhum (só frontend) | público |
+| UC-39 (desejável) | [`UC-39-denunciar-oportunidade.md`](UC-39-denunciar-oportunidade.md) | `POST /api/denuncias` | `CIDADAO` |
+| UC-40 (desejável) | [`UC-40-listar-denuncias.md`](UC-40-listar-denuncias.md) | `GET /api/denuncias` | `ADMIN` |
+| UC-41 (desejável) | [`UC-41-decidir-denuncia.md`](UC-41-decidir-denuncia.md) | `PUT /api/denuncias/{id}/situacao` | `ADMIN` |
 
-UC-35 é uma página estática: o diagrama dele só tem participantes do frontend, sem controller,
-service, repository nem `MySQL`.
+UC-35 e UC-38 são páginas estáticas: o diagrama deles só tem participantes do frontend, sem
+controller, service, repository nem `MySQL`.
 
-São 32 endpoints. A lista final, com o requisito, a fatia de construção e a rota do contrato
-OpenAPI (`GET /v3/api-docs`), está em
+São 35 endpoints nas fatias (os 32 anteriores, os dois da redefinição de senha e o das sugestões
+de cidade) e 38 com os três do RF-31, que é desejável. A lista final, com o requisito, a fatia de
+construção e a rota do contrato OpenAPI (`GET /v3/api-docs`), está em
 [`../../05-arquitetura.md`](../../05-arquitetura.md#endpoints).
+
+## O que o planejamento das lacunas mudou
+
+PR de planejamento das lacunas, 2026-12-02, só documentos. A coluna "Onde" é o PR ou a fatia que
+implementa.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | "Confirmar senha" só na tela; depois do 201, login com o e-mail preenchido, sem sessão; data de nascimento em três campos; mensagem nova de senha longa | RF-01 / CA-7, CA-9 a CA-14 | PR de senhas; PR 4; fatia 6 |
+| [`UC-03`](UC-03-entrar.md) | mensagem nova do 401; volta à tela de origem com `destinoSeguro`; mensagens e e-mail vindos do estado da navegação; links novos | RF-04 / CA-2, CA-7, CA-8; RS-43 | PR 4 |
+| [`UC-04`](UC-04-sair.md) | "Você saiu da sua conta." | RF-04 / CA-5 | PR 4 |
+| [`UC-07`](UC-07-trocar-senha.md) | "Confirmar nova senha" só na tela; grava o corte de sessões; 200 com cookie novo no lugar de 204 | RF-05 / CA-7, CA-8; RS-40 | fatia 6 |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | "Confirmar senha" só na tela; data em três campos; depois do 201, login com a mensagem e o e-mail do responsável, sem sessão; e-mail conferido | RF-03 / CA-7 a CA-10 | fatia 2; fatia 6 |
+| [`UC-08`](UC-08-excluir-conta.md) | apaga o pedido de redefinição pendente; com o RF-31, apaga as denúncias do cidadão e arquiva as pendentes da organização (blocos `opt`) | RS-37, RF-31 / CA-7, P-16 | fatia 6; o RF-31, depois dela |
+| [`UC-13`](UC-13-consultar-perfil-da-organizacao.md) | aviso de organização pendente ou rejeitada; a `OportunidadeFormPage` usa a mesma chamada | RF-11 / CA-9 | fatias 2 e 4 |
+| [`UC-16`](UC-16-listar-minhas-oportunidades.md) e [`UC-25`](UC-25-listar-organizacoes.md) | paginação de 20, estados de lista e datas | RNF-10 / CA-5, CA-6, CA-8, CA-12 | UC-25, fatia 2; UC-16, fatia 4 |
+| [`UC-18`](UC-18-remover-oportunidade.md) | com o RF-31, a remoção fecha as denúncias pendentes (bloco `opt`) | RF-31 / CA-7, CA-10 | depois da fatia 6 |
+| [`UC-27`](UC-27-rejeitar-organizacao.md) | confirmação antes de rejeitar organização aprovada | RF-08 / CA-9 | fatia 2 |
+| [`UC-32`](UC-32-desativar-ou-reativar-usuario.md) | confirmação antes de desativar | RF-25 / CA-7 | fatia 6 |
+| [`UC-10`](UC-10-buscar-oportunidades.md) | local e início no cartão; paginação; "Limpar filtros"; diagrama novo das sugestões de cidade, com endpoint novo | RF-15 / CA-6, CA-8, CA-9; RNF-10 / CA-12 | fatia 4 |
+| [`UC-11`](UC-11-ver-detalhe-da-oportunidade.md) | local e início; volta ao detalhe depois do login; próximo passo da inscrição; botão de denúncia | RF-16 / CA-1, RF-19 / CA-10, RF-31 | fatias 4 e 5 |
+| [`UC-15`](UC-15-criar-oportunidade.md) e [`UC-17`](UC-17-editar-oportunidade.md) | `local` e `inicio`; início no passado recusado só na publicação | RF-11 / CA-7 a CA-9, RF-13, P-15 | fatia 4 |
+| [`UC-22`](UC-22-listar-minhas-inscricoes.md) | início, local e modalidade da oportunidade na resposta | RF-20 / CA-5 | fatia 5 |
+| [`transversal`](transversal-cadeia-de-seguranca.md) | ramo do corte de sessões; três pares públicos novos; seção 3, sessão expirada no frontend | RS-40, RS-09, RF-06 / CA-7, RS-43 | PR 4; fatias 4 e 6 |
+| UC-36 a UC-41 | arquivos novos | RF-29, RF-30, RF-31 | fatia 6; UC-39 a UC-41, depois dela |
+
+UC-41 se chamava "Descartar denúncia" (`DELETE /api/denuncias/{id}`, que apagava a linha). A
+decisão do usuário de 2026-12-02 (RF-31 / CA-7 a CA-12) o trocou por "Decidir denúncia": arquivar
+ou retirar a oportunidade do ar, com a decisão registrada, em `PUT /api/denuncias/{id}/situacao`.
+O total de endpoints não muda.
+
+Nos diagramas alterados, a chamada à API e as respostas continuam as de antes, salvo UC-07 (200
+com cookie) e UC-41; o que muda é o percurso da tela (janela de confirmação, mensagem no login) ou,
+nos blocos `opt` do RF-31, uma chamada de repositório que só existe se ele for construído.
+
+Os critérios do RNF-10 que não chamam a API (menu por perfil, cabeçalho estável, página não
+encontrada, foco, formato de data, textos de lista fixa, "Cancelar", estados de lista, atributos
+dos campos, ponto final nas dicas e ícone do calendário) **não têm diagrama de sequência**: não há
+mensagem entre camadas a desenhar. Estão na tabela acima, em
+[`../classes.md`](../classes.md#componentes-reutilizáveis) e na
+[matriz](../../06-rastreabilidade.md), com o teste de cada um.

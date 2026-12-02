@@ -6,11 +6,14 @@
 > `/sobre-o-nome`, a `SobreONomePage` e a linha do RF-28 no backlog. No PR da identidade visual,
 > no mesmo dia, entraram os componentes `Marca` e `FraseDestaque`, a regra de movimento reduzido
 > e a linha do RNF-09 no backlog. No PR do logo, ainda no mesmo dia, entrou a linha do
-> RF-01 / CA-9 no backlog.
+> RF-01 / CA-9 no backlog. No **PR de planejamento das lacunas** (2026-12-02, só documentos)
+> entraram as telas, as classes e os endpoints de RF-29 a RF-31 e do RNF-10, a dependência
+> `spring-boot-starter-mail`, as variáveis de SMTP, as migrações V3 a V5 e, no backlog, o PR de
+> senhas, o PR 4 e o item desejável depois da fatia 6. Nada disso existe no código ainda.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
-exatas de cada tecnologia, as variáveis de configuração, os 32 endpoints e a ordem em que o
-sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
+exatas de cada tecnologia, as variáveis de configuração, os 35 endpoints das fatias (38 com os
+três do RF-31, desejável) e a ordem em que o sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
 em [`04-uml/classes.md`](04-uml/classes.md), e o passo a passo de cada operação, em
 [`04-uml/sequencia/`](04-uml/sequencia/README.md). Os requisitos vêm de
 [`02-requisitos.md`](02-requisitos.md) e de [`03-seguranca.md`](03-seguranca.md).
@@ -27,7 +30,7 @@ e o banco só é alcançado pela API.
 flowchart TB
     subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
         direction TB
-        paginas["pages: 17 telas, uma pasta por tela"]
+        paginas["pages: 21 telas, uma pasta por tela (22 com a AdminDenunciasPage, desejável)"]
         componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute, Marca, FraseDestaque"]
         sessao["SessaoProvider: quem está logado, só em memória"]
         servicos["services: um arquivo por recurso"]
@@ -40,18 +43,20 @@ flowchart TB
     subgraph backend["Backend: API Spring Boot (porta 8080)"]
         direction TB
         cadeia["Cadeia de segurança: CORS, CSRF, CsrfCookieFilter, leitura da sessão, perfil por rota"]
-        controller["controller: 7 controllers e o ApiExceptionHandler"]
-        service["service: regras de negócio, dono do registro, transações"]
-        repository["repository: 6 interfaces Spring Data JPA"]
+        controller["controller: 7 controllers e o ApiExceptionHandler (8 com o DenunciaController, desejável)"]
+        service["service: regras de negócio, dono do registro, transações, envio do link de redefinição"]
+        repository["repository: 7 interfaces Spring Data JPA (8 com o DenunciaRepository, desejável)"]
         cadeia --> controller
         controller --> service
         service --> repository
     end
     banco[("MySQL 8.4: schemas tsugira_dev e tsugira_test, usuário tsugira_app")]
-    flyway["Flyway: migrações V1 e V2"]
+    flyway["Flyway: migrações V1 e V2; V3 e V4 planejadas (V5 com o RF-31)"]
+    smtp["Servidor SMTP do ambiente, com TLS (fatia 6; no perfil dev, o console)"]
     cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie tsugira_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
     repository -- "JPA, só consultas parametrizadas" --> banco
     flyway -- "cria e versiona o schema" --> banco
+    service -- "SmtpEmailSender: só o link de redefinição" --> smtp
 ```
 
 O que cada camada faz, e o que ela não faz:
@@ -64,7 +69,7 @@ O que cada camada faz, e o que ela não faz:
 | Controller | recebe e valida o DTO (`@Valid`), chama o service e devolve o DTO de saída | não tem regra de negócio nem devolve entidade (RS-22) |
 | Service | regras de negócio, dono do registro (RS-11), organização aprovada (RS-13), transações, ordem fixa das listagens (RS-26) | não recebe a requisição nem devolve `ResponseEntity` |
 | Repository | consultas derivadas ou JPQL com parâmetros nomeados (RS-18) | não tem regra de negócio |
-| MySQL | seis tabelas ligadas por chave estrangeira ([`er.md`](04-uml/er.md)) | não é criado nem alterado pelo JPA, que só valida o schema |
+| MySQL | seis tabelas ligadas por chave estrangeira hoje; sete com `redefinicao_senha` (fatia 6) e oito com `denuncia` (desejável) ([`er.md`](04-uml/er.md)) | não é criado nem alterado pelo JPA, que só valida o schema |
 
 O caminho de uma requisição dentro da cadeia de segurança, com todas as respostas 401 e 403, está
 em [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md).
@@ -87,15 +92,20 @@ backend/
     │   │                           # CsrfCookieFilter, AdminInicializador, DemoInicializador
     │   ├── controller/             # AuthController, UsuarioController, OrganizacaoController,
     │   │                           # CategoriaController, OportunidadeController,
-    │   │                           # InscricaoController, IndicadorController, ApiExceptionHandler
+    │   │                           # InscricaoController, IndicadorController, ApiExceptionHandler;
+    │   │                           # DenunciaController (desejável)
     │   ├── service/                # UsuarioService, OrganizacaoService, CategoriaService,
     │   │                           # OportunidadeService, InscricaoService, AuthService,
-    │   │                           # TokenService, TentativaLoginService, UsuarioDetailsService
+    │   │                           # TokenService, TentativaLoginService, UsuarioDetailsService;
+    │   │                           # na fatia 6, RedefinicaoSenhaService, LinkRedefinicaoService,
+    │   │                           # LimiteRedefinicaoService, EmailSender, ConsoleEmailSender,
+    │   │                           # SmtpEmailSender; DenunciaService (desejável)
     │   ├── repository/             # UsuarioRepository, OrganizacaoRepository,
     │   │                           # DecisaoOrganizacaoRepository, CategoriaRepository,
-    │   │                           # OportunidadeRepository, InscricaoRepository
-    │   ├── model/                  # as 6 entidades e as 6 enumerações
-    │   ├── dto/                    # os 14 records de entrada e os 11 de saída
+    │   │                           # OportunidadeRepository, InscricaoRepository;
+    │   │                           # RedefinicaoSenhaRepository (fatia 6); DenunciaRepository (desejável)
+    │   ├── model/                  # as 7 entidades e as 6 enumerações (8 e 8 com o RF-31)
+    │   ├── dto/                    # os 16 records de entrada e os 11 de saída (18 e 12 com o RF-31)
     │   ├── validation/             # SenhaValida, SenhaValidaValidator, ValorDeEnum,
     │   │                           # ValorDeEnumValidator
     │   └── exception/              # CampoInvalidoException, NaoEncontradoException,
@@ -103,9 +113,15 @@ backend/
     │                               # MuitasTentativasException
     ├── main/resources/
     │   ├── application.properties
-    │   └── db/migration/           # V1 (as seis tabelas) e V2 (as seis categorias iniciais)
+    │   └── db/migration/           # V1 (as seis tabelas) e V2 (as seis categorias iniciais);
+    │                               # planejadas: V3 (fatia 4), V4 (fatia 6), V5 (desejável)
     └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
+
+`EmailSender` e as duas implementações ficam em `service/`, sem pacote próprio: são três tipos
+pequenos, usados só pelo `LinkRedefinicaoService`
+([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md)), e assim entram na cobertura
+exigida do pacote `service`.
 
 ### Frontend
 
@@ -122,7 +138,10 @@ frontend/
 └── src/
     ├── main.jsx
     ├── App.jsx              # rotas (React Router)
-    ├── SessaoProvider.jsx   # quem está logado, em memória; entrar e sair
+    ├── SessaoProvider.jsx   # quem está logado, em memória; entrar, sair, esquecer e sessão expirada
+    ├── destinoSeguro.js     # PR 4: a única regra do destino depois do login (RS-43)
+    ├── formatarData.js      # PR 4: datas em dd/mm/aaaa e "às hh:mm" (RNF-10 / CA-5)
+    ├── textosDeLista.js     # PR 4: textos de tela das listas fixas (RNF-10 / CA-6)
     ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Table, Modal,
     │                        # Alert, Pagination, ProtectedRoute, Marca, FraseDestaque: uma
     │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
@@ -130,7 +149,8 @@ frontend/
     │   └── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
-    │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js
+    │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js;
+    │                        # denunciaService.js (desejável)
     └── styles/              # variaveis.css (paleta, tipografia, espaçamentos, larguras),
                              # global.css (base, foco visível e movimento reduzido) e
                              # global.test.js; efeitos.module.css (classe .sublinhado, que
@@ -139,8 +159,12 @@ frontend/
                              # CadastroCidadaoPage, ProtectedRoute e tela "em breve")
 ```
 
-O contrato dos componentes que um requisito fixa (`Marca`, `FraseDestaque`, `Input`, `Button` e
-`FormField`) está em [`classes.md`](04-uml/classes.md#componentes-reutilizáveis).
+O contrato dos componentes que um requisito fixa (`Marca`, `FraseDestaque`, `Input`, `Button`,
+`FormField` e, desde o planejamento das lacunas, `Navbar`, `Footer`, `Alert`, `Modal` e
+`Pagination`) está em [`classes.md`](04-uml/classes.md#componentes-reutilizáveis).
+`formatarData.js` e `textosDeLista.js` têm teste ao lado (`formatarData.test.js` e
+`textosDeLista.test.js`); a regra do `destinoSeguro.js` é comprovada pelos testes do RS-43, em
+`LoginPage.test.jsx`.
 
 **Movimento reduzido (RNF-02).** Quem desliga o movimento é um só lugar, `styles/global.css`:
 dentro de `@media (prefers-reduced-motion: reduce)`, `animation` e `transition` valem `none` para
@@ -194,9 +218,17 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | `AdminOrganizacoesPage` | `/admin/organizacoes` | `ADMIN` |
 | `AdminCategoriasPage` | `/admin/categorias` | `ADMIN` |
 | `AdminUsuariosPage` | `/admin/usuarios` | `ADMIN` |
+| `EsqueciSenhaPage` (fatia 6) | `/esqueci-minha-senha` | visitante |
+| `NovaSenhaPage` (fatia 6) | `/nova-senha`, com o token só no fragmento (`#token=`) | visitante |
+| `ComoFuncionaPage` (fatia 6) | `/como-funciona` | todos |
+| `AdminDenunciasPage` (desejável) | `/admin/denuncias` | `ADMIN` |
+| `NaoEncontradaPage` (PR 4) | `*`, qualquer caminho que não é de outra tela | todos |
 
 Nenhum caminho de tela leva dado pessoal (RS-33): os filtros da busca são cidade, categoria e
-público prioritário da oportunidade.
+público prioritário da oportunidade. O token da redefinição de senha vai no fragmento, que o
+navegador não envia ao servidor, e a `NovaSenhaPage` o tira da barra de endereço antes de qualquer
+chamada (RS-41). O destino de volta depois do login e o e-mail a preencher viajam no estado da
+navegação do React Router, nunca no endereço (RS-33, RS-43).
 
 ## Versões fixadas
 
@@ -244,6 +276,7 @@ do que o Boot gerencia.
 | `spring-boot-starter-oauth2-resource-server` | emissão e validação do JWT pelo próprio Spring Security ([ADR-008](decisoes/ADR-008-autenticacao-jwt.md)); **não há biblioteca JWT de terceiros** |
 | `mysql-connector-j` (escopo de execução) | driver do MySQL |
 | `springdoc-openapi-starter-webmvc-ui` | contrato OpenAPI e a interface do Swagger, desligada fora do perfil `dev` ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
+| `spring-boot-starter-mail` (fatia 6; versão do Boot) | envio do link de redefinição de senha por SMTP, com o `JavaMailSender`, só no `SmtpEmailSender` ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), RS-42). Nenhum SDK de serviço de e-mail. **Conferir no Context7 antes do código:** as propriedades `spring.mail.*` que obrigam TLS e autenticação e como registrar o `SmtpEmailSender` sem `JavaMailSender` configurado |
 | `spring-boot-starter-test`, `-webmvc-test`, `-security-test` e `-data-jpa-test` (escopo de teste) | JUnit, Mockito, MockMvc, apoio de teste do Spring Security e do JPA |
 
 **Frontend**
@@ -277,7 +310,10 @@ valor padrão no código.**
 | `DB_USER` | usuário do banco: `tsugira_app`, nunca `root` | o backend não inicia | RS-19 |
 | `DB_PASSWORD` | senha de `tsugira_app`, gerada pelo MySQL ao executar `db/criar-banco.sql` | o backend não inicia | RS-19, RS-27 |
 | `JWT_SECRET` | chave que assina o token de sessão (HS256). O texto da variável é a chave, em UTF-8, e precisa ter **32 bytes ou mais** | o backend não inicia e diz o motivo sem mostrar o valor; o mesmo com chave curta | RS-05, RS-27 |
-| `FRONTEND_ORIGEM` | a única origem aceita pelo CORS; no desenvolvimento, `http://localhost:5173` | o backend não inicia | RS-24 |
+| `FRONTEND_ORIGEM` | a única origem aceita pelo CORS; no desenvolvimento, `http://localhost:5173`. Na fatia 6, é também a base fixa do link de redefinição (com `/nova-senha` e o fragmento `#token=`); fora do desenvolvimento, com `https` | o backend não inicia | RS-24, RS-41 |
+| `SMTP_HOST` e `SMTP_PORT` (fatia 6) | servidor de envio de e-mail, fora do perfil `dev` | o backend inicia, avisa uma vez e não envia e-mail; no perfil `dev`, o link vai para o console e as variáveis não são lidas | RS-42 |
+| `SMTP_USER` e `SMTP_PASSWORD` (fatia 6) | credencial do SMTP; a senha é segredo | o mesmo de `SMTP_HOST` | RS-27, RS-42 |
+| `EMAIL_REMETENTE` (fatia 6) | endereço que aparece como remetente | o mesmo de `SMTP_HOST` | RS-42 |
 | `ADMIN_EMAIL` e `ADMIN_SENHA` | conta `ADMIN` criada na inicialização (UC-33); a senha segue a política do RS-02 | nenhum `ADMIN` é criado, e o backend inicia | RS-29 |
 | `DEMO_ATIVA` | `true` liga a carga dos dados de demonstração (UC-34); não é segredo | a carga fica desligada, que é o padrão | RS-29, RNF-08 |
 | `DEMO_SENHA` | senha das contas de demonstração; só é lida quando `DEMO_ATIVA=true`, e segue o RS-02 | com a carga ligada, o backend não inicia | RS-29 |
@@ -293,7 +329,13 @@ valor padrão no código.**
   precisa ser dobrada. Este ponto não estava entre os 14 mecanismos conferidos e é confirmado no
   Context7 na primeira fatia.
 - **Nos testes**, `JWT_SECRET` e `FRONTEND_ORIGEM` são definidos pelo próprio teste; a chave é
-  gerada a cada execução, para não existir chave fixa no repositório (RS-27).
+  gerada a cada execução, para não existir chave fixa no repositório (RS-27). As variáveis de
+  SMTP não são usadas nos testes: o envio é substituído por um `EmailSender` simulado, que guarda
+  o link para o teste ler (RS-37), e `EmailSenderInicializacaoTest` confere a escolha da
+  implementação por perfil (RS-42).
+- **O envio de e-mail sem TLS não acontece.** A configuração do SMTP exige TLS e autenticação; o
+  `.env.example` traz só os nomes das cinco variáveis, sem servidor nem credencial de exemplo
+  (RS-27, RS-42).
 - **Trava do `tsugira_dev`.** O `.env` também é lido quando os testes rodam, e `tsugira_app` pode
   apagar tabelas nos dois schemas. Por isso `src/test/resources/application.properties` fixa
   `spring.datasource.url=${DB_TEST_URL}` e é o **único** lugar com
@@ -318,8 +360,9 @@ Propriedades do `application.properties` que um requisito fixa:
 
 ## Banco de dados
 
-O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas, chaves e restrições nomeadas. Esta
-fase fechou as duas pendências que ele trazia.
+O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas hoje, sete com
+`redefinicao_senha` (fatia 6) e oito com `denuncia` (desejável), chaves e restrições nomeadas.
+Esta fase fechou as duas pendências que ele trazia.
 
 - **Agrupamentos.** `usuario.email` usa `utf8mb4_bin`, que compara byte a byte, com a restrição
   `chk_usuario_email_minusculo` garantindo que só minúsculas são gravadas (RS-04, RS-16). `oportunidade.cidade` fica com o padrão `utf8mb4_0900_ai_ci`,
@@ -329,13 +372,25 @@ fase fechou as duas pendências que ele trazia.
   fatia 1: **V1** cria as seis tabelas, de uma vez, porque o modelo já está aprovado; **V2**
   insere as seis categorias iniciais de RF-10 / CA-1. Não há senha nem hash em migração: a conta
   `ADMIN` e os dados de demonstração são criados pela aplicação (RS-29).
+- **Migrações planejadas** no planejamento das lacunas, cada uma escrita pelo `db-engineer` na
+  sua fatia, sem alterar V1 nem V2:
+
+  | Migração | O que cria | Fatia |
+  |---|---|---|
+  | V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` (RF-11 / CA-7, CA-8) | 4 |
+  | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40) | 6 |
+  | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
+
+  `inicio` nasce `NOT NULL` sem valor padrão porque `oportunidade` não tem linhas antes da fatia
+  4; o detalhe de cada uma está em [`er.md`](04-uml/er.md#chaves-unicidade-e-índices).
 - **Usuário.** A aplicação e os testes conectam como `tsugira_app`
   ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md), RS-19).
 
 ## Contrato OpenAPI
 
-O springdoc gera o contrato a partir dos controllers. `GET /v3/api-docs`, em JSON, é a nona
-operação da lista fechada do RS-09, em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
+O springdoc gera o contrato a partir dos controllers. `GET /v3/api-docs`, em JSON, é uma das
+operações da lista fechada do RS-09 (a nona na Fase 4; são onze desde o planejamento das
+lacunas), em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
 A interface do Swagger fica desligada no perfil padrão. No perfil `dev`
 (`cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"`) ela liga em
 `http://localhost:8080/swagger-ui.html` e envia o token CSRF; só então os pares
@@ -344,8 +399,9 @@ pública ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 ## Endpoints
 
-Os 32 endpoints, copiados da tabela de rotas de [`classes.md`](04-uml/classes.md#controllers);
-nenhum foi acrescentado. "Público" são as operações da lista fechada do RS-09, sempre como par
+Os 35 endpoints das fatias e os 3 do RF-31 (desejável), copiados da tabela de rotas de
+[`classes.md`](04-uml/classes.md#controllers); nenhum foi acrescentado aqui. Os de número 33 a 38
+entraram no planejamento das lacunas. "Público" são as operações da lista fechada do RS-09, sempre como par
 (verbo, caminho). Todo `POST`, `PUT` e `DELETE` exige o cabeçalho CSRF (RS-08), e valem para todos
 RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 [backlog](#backlog-de-fatias-verticais).
@@ -357,8 +413,8 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 3 | `POST /api/usuarios` | público | `UsuarioController.cadastrarCidadao` | UC-01 | RF-01, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34 | 1 |
 | 4 | `GET /api/usuarios/eu` | qualquer perfil | `UsuarioController.buscarEu` | UC-05 | RF-04, RF-05 | RS-06, RS-07, RS-09, RS-11, RS-22 | 1 |
 | 5 | `PUT /api/usuarios/eu` | qualquer perfil | `UsuarioController.atualizarEu` | UC-06 | RF-05 | RS-06, RS-08, RS-09, RS-11, RS-12, RS-16, RS-22, RS-34 | 6 |
-| 6 | `PUT /api/usuarios/eu/senha` | qualquer perfil | `UsuarioController.alterarSenha` | UC-07 | RF-05 | RS-01, RS-02, RS-04, RS-06, RS-08, RS-09, RS-11, RS-32, RS-33 | 6 |
-| 7 | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` | `UsuarioController.excluirConta` | UC-08 | RF-27, RF-06 | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33 | 6 |
+| 6 | `PUT /api/usuarios/eu/senha` | qualquer perfil | `UsuarioController.alterarSenha` | UC-07 | RF-05 | RS-01, RS-02, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-11, RS-32, RS-33, RS-40 | 6 |
+| 7 | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` | `UsuarioController.excluirConta` | UC-08 | RF-27, RF-06 | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37 | 6 |
 | 8 | `GET /api/usuarios` | `ADMIN` | `UsuarioController.listar` | UC-31 | RF-25 | RS-06, RS-09, RS-10, RS-22, RS-26 | 6 |
 | 9 | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | `UsuarioController.alterarSituacao` | UC-32 | RF-25 | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22 | 6 |
 | 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 | 2 |
@@ -384,13 +440,41 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 30 | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` | `InscricaoController.listarPorOportunidade` | UC-19 | RF-23 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26 | 5 |
 | 31 | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | `InscricaoController.alterarStatus` | UC-20 | RF-24 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-16, RS-22 | 5 |
 | 32 | `GET /api/indicadores` | público | `IndicadorController.consultar` | UC-12 | RF-26 | RS-09, RS-14, RS-18, RS-22, RS-26 | 6 |
+| 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42 | 6 |
+| 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41 | 6 |
+| 35 | `GET /api/oportunidades/cidades?termo=` | público (pendente no RS-09) | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-26 | 4 |
+| 36 | `POST /api/denuncias` | `CIDADAO` | `DenunciaController.criar` | UC-39 | RF-31, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-23, RS-30 | desejável, depois da 6 |
+| 37 | `GET /api/denuncias` | `ADMIN` | `DenunciaController.listar` | UC-40 | RF-31, RF-06 | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 | desejável, depois da 6 |
+| 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23 | desejável, depois da 6 |
 | — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
 
-São oito operações públicas próprias (1, 2, 3, 10, 17, 21, 22 e 32) e o contrato OpenAPI: as nove
-da lista do RS-09. As listagens paginadas (8, 13, 14, 21, 27 e 30) aceitam `page` e `size`, e o
-`sort` do cliente é ignorado (RS-26). Nenhuma rota leva dado pessoal no caminho nem na consulta
-(RS-33). UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35 também não
-tem: é uma página estática do frontend.
+São onze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34 e 35) e o contrato
+OpenAPI: doze pares. O RS-09 lista onze: falta nele o 35, `GET /api/oportunidades/cidades`, que
+precisa entrar no requisito antes do código da fatia 4. O RF-31 não acrescenta operação pública.
+As listagens paginadas (8, 13, 14, 21, 27, 30 e 37) aceitam `page` e `size`, com 20 por página
+sem parâmetro e no máximo 50, e o `sort` do cliente é ignorado (RS-26); as sugestões de cidade
+(35) têm limite fixo de 10, sem `page`, `size` nem `sort`. Nenhuma rota leva dado pessoal no
+caminho nem na consulta (RS-33): o e-mail do pedido e o token da redefinição vão no corpo.
+UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35 e UC-38 também não
+têm: são páginas estáticas do frontend.
+
+Mudou o contrato de um endpoint já desenhado: o 6, a troca de senha, passa de 204 a **200 sem
+corpo, com o cookie de sessão novo** no `Set-Cookie`, e encerra as outras sessões da conta
+(RF-05 / CA-8, RS-40); o 34 responde 200 sem corpo e **apaga** o cookie, sem abrir sessão
+(RS-39, RS-40). Se o RF-31 for construído, o 25 (remover oportunidade) passa a fechar as
+denúncias pendentes da oportunidade, sem mudar a resposta (RF-31 / CA-7, CA-10).
+
+Chamadas do frontend acrescentadas, com a mesma grafia da
+[tabela de chamadas](04-uml/classes.md#frontend-páginas-serviços-e-chamadas):
+
+| Serviço e função | Chamada | Endpoint | Fatia |
+|---|---|---|---|
+| `authService.pedirRedefinicao(dados)` | `post("/api/auth/senha/pedido", dados)` | 33 | 6 |
+| `authService.redefinirSenha(dados)` | `post("/api/auth/senha/redefinicao", dados)` | 34 | 6 |
+| `oportunidadeService.sugerirCidades(termo)` | `get("/api/oportunidades/cidades", parametros)`, com `parametros` igual a `{ termo }` | 35 | 4 |
+| `denunciaService.criar(dados)` | `post("/api/denuncias", dados)` | 36 | desejável |
+| `denunciaService.listar(parametros)` | `get("/api/denuncias", parametros)` | 37 | desejável |
+| `denunciaService.decidir(id, dados)` | `put("/api/denuncias/{id}/situacao", dados)` | 38 | desejável |
 
 ## Backlog de fatias verticais
 
@@ -406,15 +490,24 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | PR do nome, após a fatia 1 | Identidade e página "Sobre o nome" (fora das seis fatias) | UC-35 | nenhum | 5 | 1 |
 | PR da identidade visual, após o PR do nome | Marca TSUGIRA, texto novo de "Sobre o nome" e regras de interface (fora das seis fatias) | UC-35; a tela de UC-01 e de UC-03 | nenhum | 4 (RNF-09; o CA-4 é conferência manual na Fase 6); o RF-28 revisto | 1, PR do nome |
 | PR do logo, após o PR da identidade visual | Rachadura da marca entre TSUGI e RA e dica do campo de senha (fora das seis fatias) | UC-35; a tela de UC-01 | nenhum | 1 (RF-01 / CA-9); o RF-28 / CA-1 revisto | 1, PR da identidade visual |
-| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 20 | 1 |
+| PR de senhas, após o planejamento das lacunas | "Confirmar senha" no cadastro de cidadão (fora das seis fatias) | a tela de UC-01 | nenhum | 1 (RF-01 / CA-12); o RNF-09 / CA-1 revisto | 1, PR do logo |
+| PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada e volta à tela de origem (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; seção 3 do trecho comum | nenhum | 17 (RNF-10 / CA-1 a CA-10, RF-01 / CA-10, CA-11 e CA-13, RF-04 / CA-7 e CA-8, RF-06 / CA-7, RF-28 / CA-6); os textos revistos de RF-01 / CA-7 e CA-9 e de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
+| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 24 | 1, PR 4 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
-| 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 | 42 | 1, 2, 3 |
-| 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 41 | 1, 2, 4 |
-| 6 | Usuários e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08; UC-34; por último UC-12 | 5 a 9 e 32 | 20 | todas |
+| 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 49 | 1, 2, 3 |
+| 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 43 | 1, 2, 4 |
+| 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 36 | todas |
+| Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08 e UC-18 | 36, 37, 38 | 9 | todas |
 
-Os 168 critérios de aceitação somam 157 nas seis fatias, mais os 5 do RF-28, construídos no PR do
-nome, mais os 4 do RNF-09, do PR da identidade visual, mais RF-01 / CA-9, do PR do logo, mais
-RF-10 / CA-5, que é conferência manual na Fase 7. O critério de cada fatia e os testes planejados para ele estão em
+Os 224 critérios de aceitação somam 22 na fatia 1, 5 no PR do nome, 4 no PR da identidade
+visual, 1 no PR do logo, 1 no PR de senhas, 17 no PR 4, 24 na fatia 2, 12 na 3, 49 na 4, 43 na
+5, 36 na 6 e 9 no item desejável depois dela, mais RF-10 / CA-5, que é conferência manual na
+Fase 7. Cada critério conta na fatia que o conclui; os do RNF-10 que valem para toda tela nova
+(CA-1, CA-4, CA-5, CA-7, CA-8 e CA-9) contam no PR 4, onde a regra nasce, e cada fatia seguinte
+repete o teste nas suas telas. RF-11 / CA-9 e RNF-10 / CA-12 começam na fatia 2 e contam na 4.
+Os 9 critérios que o planejamento das lacunas reescreveu continuam contados na fatia de origem;
+o texto novo é construído no PR indicado na matriz. RF-31 / CA-4 a CA-6, substituídos, não
+contam. O critério de cada fatia e os testes planejados para ele estão em
 [`06-rastreabilidade.md`](06-rastreabilidade.md#testes-planejados-por-critério-de-aceitação). As
 fatias 4 e 5 são as maiores em critérios; a fatia 1 é a maior em infraestrutura.
 
@@ -486,26 +579,64 @@ Também fora das seis fatias, e só de frontend: não tem banco, backend nem cha
 
 | | |
 |---|---|
-| RF | RF-28 / CA-1 revisto (os trechos "TSUGI" e "RA" separados pelo fio dourado; vale para CA-2 e CA-3); RF-01 / CA-9 (dica do campo de senha: "Mínimo de 8 caracteres, com letras e números") |
-| RS | RS-02 e RS-17, que já valiam: a senha de 73 caracteres continua recusada na tela e no backend |
+| RF | RF-28 / CA-1 revisto (os trechos "TSUGI" e "RA" separados pelo fio dourado; vale para CA-2 e CA-3); RF-01 / CA-9 (dica do campo de senha: "Mínimo de 8 caracteres, com letras e números." — o ponto final entra no PR 4, RNF-10 / CA-10) |
+| RS | RS-02 e RS-17, que já valiam: a senha de 73 caracteres continua recusada na tela e no backend, com a mensagem "A senha pode ter até 72 caracteres." desde o PR 4 |
 | Endpoints | nenhum |
 | Sequências | [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md); a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) |
 | Telas | `Marca`; `CadastroCidadaoPage` (a `dica` do campo "Senha") |
 | Banco | nada |
 | Depende de | fatia 1 e PR da identidade visual |
 
+### PR de senhas, após o planejamento das lacunas — Confirmar senha
+
+Fora das seis fatias, e só de frontend: não tem banco, backend nem chamada de API nova. O
+`CadastroUsuarioRequest` não muda: "Confirmar senha" é conferência da tela (P-17).
+
+| | |
+|---|---|
+| RF e RNF | RF-01 / CA-12 ("Confirmar senha" com conferência enquanto a pessoa digita); RNF-09 / CA-1 revisto (o mostrar e ocultar vale também para "Confirmar senha") |
+| RS | RS-17 (a conferência é validação espelhada; a API recebe só a senha) |
+| Endpoints | nenhum |
+| Sequências | a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md) (ramo "Confirmar senha vazio ou diferente") |
+| Telas | `CadastroCidadaoPage` |
+| Banco | nada |
+| Depende de | fatia 1 e PR do logo |
+
+O `docs/ESTADO.md` cita para este PR itens que não são requisito (custo 12 do BCrypt, medidor de
+força, símbolo obrigatório, aviso de senha vazada, bloqueio de copiar e recortar). Não estão em
+`02-requisitos.md` nem em `03-seguranca.md` e não entram aqui (ponto 7 da
+[matriz](06-rastreabilidade.md#o-que-o-pr-de-planejamento-das-lacunas-mudou-nos-diagramas)).
+
+### PR 4, após o PR de senhas — Base de usabilidade e volta à tela de origem
+
+Fora das seis fatias. Não tem endpoint novo nem migração; muda o `apiClient`, o `SessaoProvider`,
+o `ProtectedRoute` e a `LoginPage` e deixa prontos os componentes e módulos que as fatias 2 a 6
+usam.
+
+| | |
+|---|---|
+| RF e RNF | RNF-10 (CA-1 a CA-10); RF-01 / CA-7 e CA-9 (textos revistos: "A senha pode ter até 72 caracteres." e a dica "Mínimo de 8 caracteres, com letras e números."), CA-10, CA-11 e CA-13; RF-04 / CA-2 e CA-5 (textos revistos), CA-7 e CA-8; RF-06 / CA-7; RF-28 / CA-6 (conferência manual na Fase 6) |
+| RS | RS-43; RS-02 (mensagem nova da senha longa, no backend e na tela); RS-03 (mensagem nova do login); RS-07 e RS-33 (destino e e-mail só no estado da navegação) |
+| Endpoints | nenhum novo; o 401 do login e o 400 da senha longa mudam só o texto |
+| Sequências | a tela de [`UC-01`](04-uml/sequencia/UC-01-cadastrar-cidadao.md), [`UC-03`](04-uml/sequencia/UC-03-entrar.md) e [`UC-04`](04-uml/sequencia/UC-04-sair.md); [trecho comum, seção 3](04-uml/sequencia/transversal-cadeia-de-seguranca.md) |
+| Telas | `NaoEncontradaPage` (rota `*`); `Navbar` (menu por perfil e botão "Menu"), `Footer`, `Alert` (foco e leitor de tela), `FormField` (ponto final da dica e atributos dos campos), `Modal` ("Sair sem salvar?"); `apiClient` (`aoReceber401` e resposta sem corpo), `SessaoProvider` (`sessaoExpirada`, `esquecer`), `ProtectedRoute` (`state.destino`), `LoginPage`, `CadastroCidadaoPage`; módulos `destinoSeguro.js`, `formatarData.js` e `textosDeLista.js` |
+| Banco | nada |
+| Depende de | fatia 1 e PR de senhas |
+
+O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
+
 ### Fatia 2 — Organizações e aprovação
 
 | | |
 |---|---|
 | Ordem | essenciais: UC-02, UC-25, UC-26, UC-27; importantes: UC-13, UC-14 |
-| RF | RF-03, RF-02 (CA-5), RF-08, RF-07, RF-10 (a moderação por rejeição) |
+| RF | RF-03 (inclusive CA-7 a CA-9: links, "Confirmar senha", data em três campos e login com o e-mail preenchido), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas |
 | RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-33 a RS-35 |
 | Endpoints | 10, 11, 12, 14, 15, 16 |
 | Sequências | [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md) |
-| Telas | `CadastroOrganizacaoPage`, `AdminOrganizacoesPage`, `MinhaOrganizacaoPage`; componentes `Table`, `Pagination`, `Modal`; `organizacaoService` |
+| Telas | `CadastroOrganizacaoPage`, `AdminOrganizacoesPage`, `MinhaOrganizacaoPage` (com o aviso de organização não aprovada); componentes `Table`, `Pagination` (nasce aqui), e a confirmação do `Modal`; `organizacaoService`; o link "Cadastrar uma organização" na `LoginPage` e na `CadastroCidadaoPage` |
 | Banco | nenhuma migração: `organizacao` e `decisao_organizacao` já estão na V1 |
-| Depende de | fatia 1: `UsuarioService.criarUsuario`, o login e a conta `ADMIN` |
+| Depende de | fatia 1: `UsuarioService.criarUsuario`, o login e a conta `ADMIN`; PR 4: componentes e módulos do RNF-10 |
 
 RF-08 / CA-5 (rejeitar tira a oportunidade da busca) e a segunda metade de RF-08 / CA-2 (a
 organização aprovada consegue publicar) só podem ser comprovados com oportunidades: os testes
@@ -534,14 +665,14 @@ RF-09 / CA-1 e CA-6) e o nome novo na oportunidade (parte de CA-5) são comprova
 
 | | |
 |---|---|
-| Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10, UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
-| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5) |
-| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26 |
-| Endpoints | 13, 21, 22, 23, 24, 25 |
-| Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md) |
-| Telas | `BuscaPage`, `OportunidadeDetalhePage` (ainda sem o formulário de inscrição), `MinhasOportunidadesPage`, `OportunidadeFormPage`, atalho "Oportunidades para mulheres" na `HomePage`; componente `Card`; `oportunidadeService` |
-| Banco | nenhuma migração; consulta JPQL `buscarDisponiveisAbertas` |
-| Depende de | fatias 1, 2 (organização aprovada) e 3 (categorias) |
+| Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10 (com as sugestões de cidade), UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
+| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, e CA-9, "Limpar filtros"), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca e "Minhas oportunidades") |
+| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; RS-09 alterado com o par das sugestões de cidade **antes** do código |
+| Endpoints | 13, 21, 22, 23, 24, 25 e 35 |
+| Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md) (diagramas 1 e 2), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md); a chamada do [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md) na `OportunidadeFormPage` |
+| Telas | `BuscaPage` (sugestões de cidade, "Limpar filtros" e paginação), `OportunidadeDetalhePage` (ainda sem o formulário de inscrição), `MinhasOportunidadesPage` (paginação), `OportunidadeFormPage` (local, início e o aviso de organização não aprovada), atalho "Oportunidades para mulheres" na `HomePage`; componente `Card`; `oportunidadeService` |
+| Banco | migração **V3** (`oportunidade.local` e `oportunidade.inicio`); consultas JPQL `buscarDisponiveisAbertas` e `sugerirCidades` |
+| Depende de | fatias 1, 2 (organização aprovada) e 3 (categorias); a alteração do RS-09 |
 
 Editar oportunidade (UC-17) não deixa as vagas ficarem abaixo das inscrições aceitas, e para isso
 chama `InscricaoRepository.countByOportunidadeIdAndStatus`. Por isso **esta fatia cria a entidade
@@ -554,29 +685,29 @@ comprovado na fatia 5.
 | | |
 |---|---|
 | Ordem | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20; todos essenciais |
-| RF | RF-19 a RF-24, RF-16 (CA-2, CA-3), RF-06 (CA-5) |
+| RF | RF-19 a RF-24 (inclusive RF-19 / CA-10, o próximo passo depois da inscrição, e RF-20 / CA-5, início e local da inscrição aceita), RF-16 (CA-2, CA-3), RF-06 (CA-5) |
 | RS | RS-06, RS-08 a RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30, RS-31, RS-33 |
 | Endpoints | 26, 27, 28, 29, 30, 31 |
 | Sequências | [`UC-19`](04-uml/sequencia/UC-19-listar-inscricoes-da-oportunidade.md), [`UC-20`](04-uml/sequencia/UC-20-alterar-status-da-inscricao.md), [`UC-21`](04-uml/sequencia/UC-21-inscrever-se.md), [`UC-22`](04-uml/sequencia/UC-22-listar-minhas-inscricoes.md), [`UC-23`](04-uml/sequencia/UC-23-editar-mensagem-da-inscricao.md), [`UC-24`](04-uml/sequencia/UC-24-cancelar-inscricao.md) |
-| Telas | formulário de inscrição e "Você já está inscrito" na `OportunidadeDetalhePage`, `MinhasInscricoesPage`, `InscricoesOportunidadePage`; `inscricaoService` |
-| Banco | nenhuma migração |
+| Telas | formulário de inscrição, "Você já está inscrito" e o próximo passo na `OportunidadeDetalhePage`, `MinhasInscricoesPage`, `InscricoesOportunidadePage`; `inscricaoService` |
+| Banco | nenhuma migração: `InscricaoResponse` ganha três campos lidos da oportunidade, já na V3 |
 | Depende de | fatias 1, 2 e 4 |
 
 Ao fim desta fatia os três CRUDs do edital estão operáveis pela interface, e todos os requisitos
 essenciais estão construídos.
 
-### Fatia 6 — Usuários e indicadores
+### Fatia 6 — Usuários, recuperação de senha, "Como funciona" e indicadores
 
 | | |
 |---|---|
-| Ordem | importantes: UC-31, UC-32, UC-06, UC-07, UC-08; depois UC-34; por último, o desejável: UC-12 |
-| RF | RF-25, RF-05, RF-27, RF-26; RNF-08 |
-| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-16 a RS-18, RS-22, RS-26, RS-27, RS-29, RS-30, RS-32 a RS-34 |
-| Endpoints | 5, 6, 7, 8, 9, 32 |
-| Sequências | [`UC-06`](04-uml/sequencia/UC-06-editar-proprios-dados.md), [`UC-07`](04-uml/sequencia/UC-07-trocar-senha.md), [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-12`](04-uml/sequencia/UC-12-ver-indicadores.md), [`UC-31`](04-uml/sequencia/UC-31-listar-usuarios.md), [`UC-32`](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md), [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md) |
-| Telas | `AdminUsuariosPage`, `MeusDadosPage`, `IndicadoresPage`; `indicadorService` |
-| Banco | nenhuma migração; consultas JPQL `marcarRemovidasPorOrganizacaoId`, `contarDisponiveisAbertasPorCategoria` e `contarDisponiveisAbertasPorPublicoPrioritario`; dados de demonstração pelo `DemoInicializador` |
-| Depende de | todas as anteriores |
+| Ordem | importantes: UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; depois UC-34; por último, o desejável: UC-12 |
+| RF | RF-25 (inclusive CA-7, confirmação antes de desativar), RF-05 (inclusive CA-7, "Confirmar nova senha", e CA-8, corte das outras sessões), RF-27, RF-29, RF-30, RF-26; RF-01 / CA-14 e a frase nova do aviso de privacidade (CA-6); RF-03 / CA-10; RNF-08 |
+| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-16 a RS-18, RS-22, RS-26, RS-27, RS-29, RS-30, RS-32 a RS-34, RS-36 a RS-42 |
+| Endpoints | 5, 6 (agora 200 com cookie novo), 7, 8, 9, 32, 33, 34 |
+| Sequências | [`UC-06`](04-uml/sequencia/UC-06-editar-proprios-dados.md), [`UC-07`](04-uml/sequencia/UC-07-trocar-senha.md), [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-12`](04-uml/sequencia/UC-12-ver-indicadores.md), [`UC-31`](04-uml/sequencia/UC-31-listar-usuarios.md), [`UC-32`](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md), [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md), [`UC-36`](04-uml/sequencia/UC-36-pedir-redefinicao-de-senha.md), [`UC-37`](04-uml/sequencia/UC-37-redefinir-senha.md), [`UC-38`](04-uml/sequencia/UC-38-consultar-como-funciona.md); diagrama 1 do [trecho comum](04-uml/sequencia/transversal-cadeia-de-seguranca.md) (corte de sessões) |
+| Telas | `AdminUsuariosPage`, `MeusDadosPage`, `IndicadoresPage`, `EsqueciSenhaPage`, `NovaSenhaPage`, `ComoFuncionaPage`; o link "Esqueci minha senha" e o e-mail conferido na `LoginPage`; o link "Como funciona" no `Footer`; `indicadorService`; `authService.pedirRedefinicao` e `redefinirSenha` |
+| Banco | migração **V4** (`redefinicao_senha` e `usuario.senha_alterada_em`); consultas JPQL `marcarRemovidasPorOrganizacaoId`, `contarDisponiveisAbertasPorCategoria`, `contarDisponiveisAbertasPorPublicoPrioritario` e a remoção `consumir`; dados de demonstração pelo `DemoInicializador` |
+| Depende de | todas as anteriores; a dependência `spring-boot-starter-mail` e as variáveis de SMTP |
 
 - **UC-08** (excluir a conta) apaga inscrições e marca oportunidades: só é possível depois das
   fatias 4 e 5.
@@ -585,7 +716,36 @@ essenciais estão construídos.
   do requisito desejável, porque a entrega depende deles (RNF-08). O conteúdo dos dados (nomes
   fictícios, cidades, textos) é revisto na Fase 6, com a navegação completa, e conferido à mão
   na Fase 7 (RF-10 / CA-5).
-- **UC-12** (indicadores, RF-26) é o único requisito desejável e é o último item da construção.
+- **UC-36 e UC-37** (recuperação de senha) trazem a única dependência nova do planejamento das
+  lacunas e os três services da redefinição; o envio é assíncrono e fica atrás do `EmailSender`
+  ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md)). Conferir no Context7 antes
+  do código: `@Async` com `@Transactional`, as propriedades `spring.mail.*` e
+  `HttpServletRequest.getRemoteAddr()`.
+- **UC-07** muda de contrato aqui: a troca de senha responde 200 com o cookie novo e grava o corte
+  de sessões, conferido pelo `UsuarioJwtConverter` em toda requisição (RS-40).
+- **UC-12** (indicadores, RF-26) é o último item das seis fatias. O outro requisito desejável, o
+  RF-31, fica para depois delas.
+
+### Depois da fatia 6, se houver tempo — Denúncia (desejável)
+
+Só é construído se sobrar tempo depois da fatia 6. Nenhum requisito essencial ou importante
+depende dele.
+
+| | |
+|---|---|
+| Ordem | UC-39 (denunciar); UC-40 (listar); UC-41 (decidir: arquivar ou retirar do ar); por último, o fechamento das pendentes na remoção (UC-18) e na exclusão de conta de organização (UC-08) |
+| RF | RF-31 (CA-1 a CA-3 e CA-7 a CA-12); P-16 (a exclusão da conta do cidadão apaga as denúncias dele) |
+| RS | RS-06, RS-08 a RS-10, RS-12, RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30 |
+| Endpoints | 36, 37, 38 |
+| Sequências | [`UC-39`](04-uml/sequencia/UC-39-denunciar-oportunidade.md), [`UC-40`](04-uml/sequencia/UC-40-listar-denuncias.md), [`UC-41`](04-uml/sequencia/UC-41-decidir-denuncia.md); os blocos `opt` de [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md) e [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md) |
+| Telas | "Denunciar oportunidade" na `OportunidadeDetalhePage`; `AdminDenunciasPage`; item "Denúncias" em "Administração" no `Navbar`; `denunciaService` |
+| Banco | migração **V5** (`denuncia`); consultas JPQL `listarParaAnalise`, `decidirPendentesDaOportunidade` e `arquivarPendentesDaOrganizacao` |
+| Depende de | todas as fatias |
+
+A retirada do ar não é mecanismo novo: o `DenunciaService` chama o `OportunidadeService.remover`
+do RF-18, que passa a fechar as denúncias pendentes. Conferir no Context7 antes do código: `ORDER
+BY` com `CASE` em consulta JPQL paginada e atualização em lote `@Modifying` com parâmetro de
+entidade nulo.
 
 ### Regras que valem para todas as fatias
 
@@ -594,8 +754,10 @@ essenciais estão construídos.
   Rota que ainda não tem regra já responde 401 a quem não tem sessão: negar é o padrão (RS-09).
 - **Consulta JPQL própria: o teste de repository vem primeiro.** Os testes de controller
   exercitam a aplicação inteira, até o banco (ver
-  [`06-rastreabilidade.md`](06-rastreabilidade.md#como-ler)); para as quatro consultas JPQL
-  (fatias 4 e 6), o teste de repository é escrito e visto falhar antes do teste de controller que
+  [`06-rastreabilidade.md`](06-rastreabilidade.md#como-ler)); para as consultas JPQL próprias
+  (seis nas fatias 4 e 6: `buscarDisponiveisAbertas`, `sugerirCidades`,
+  `marcarRemovidasPorOrganizacaoId`, as duas contagens dos indicadores e `consumir`; mais três
+  do RF-31), o teste de repository é escrito e visto falhar antes do teste de controller que
   depende delas. Para as demais consultas vale a ordem da skill `tdd-cycle`.
 - **Método fora do diagrama: parar.** Diagrama e matriz mudam antes, com aprovação do usuário, e
   entram no mesmo PR do código.
@@ -603,6 +765,12 @@ essenciais estão construídos.
   `Button` com `carregando` e campo obrigatório pelo `FormField` com `obrigatorio`
   ([contrato](04-uml/classes.md#componentes-reutilizáveis)); o teste da página leva o
   identificador do critério (`RNF-09 / CA-1` a `CA-3`).
+- **Base de usabilidade (RNF-10) em toda tela nova, a partir do PR 4.** Foco depois do erro,
+  datas pelo `formatarData.js`, listas fixas pelo `textosDeLista.js`, "Sair sem salvar?" em
+  formulário alterado, estados de lista ("Carregando...", lista vazia e "Tentar de novo"),
+  atributos dos campos, ponto final nas dicas e, em toda lista, o `Pagination` com 20 por página;
+  o teste da página leva o identificador do critério (`RNF-10 / CA-n`). Ação destrutiva pede
+  confirmação no `Modal` (regra 6 do RNF-09).
 
 ## O que a primeira fatia precisa validar
 
@@ -631,6 +799,7 @@ este documento é corrigido antes de seguir.
 | Variáveis `JWT_SECRET`, `FRONTEND_ORIGEM` e `DEMO_ATIVA`; nenhuma `ADMIN_DATA_NASCIMENTO` | seção [Configuração](#configuração) |
 | Pacotes por camada sob `br.com.tsugira`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |
 | UC-02 na fatia 2; UC-06, UC-07 e UC-08 na fatia 6; UC-33 na fatia 1; UC-34 na fatia 6 | seção [Backlog](#backlog-de-fatias-verticais) |
+| Planejamento das lacunas (2026-12-02): envio de e-mail atrás de `EmailSender`, com `spring-boot-starter-mail` e as variáveis de SMTP; corte de sessões na troca e na redefinição de senha; migrações V3 a V5; PR de senhas e PR 4 antes da fatia 2; RF-31 depois da fatia 6 | [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md), seções [Configuração](#configuração), [Banco de dados](#banco-de-dados) e [Backlog](#backlog-de-fatias-verticais) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
 fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).

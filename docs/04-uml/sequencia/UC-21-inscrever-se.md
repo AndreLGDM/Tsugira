@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão |
-| Requisitos | RF-19 (CA-1 a CA-9), RF-22 (CA-2), RF-06 (CA-1) |
+| Requisitos | RF-19 (CA-1 a CA-10), RF-22 (CA-2), RF-06 (CA-1) |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-23, RS-30, RS-31, RS-33 |
 | Endpoint | `POST /api/inscricoes` |
 | Perfil | `CIDADAO` |
@@ -99,3 +99,9 @@ O formulário mostra três avisos, todos como texto na tela, antes de a pessoa e
 
 O terceiro repete, na hora em que acontece, o que o aviso de privacidade do cadastro já dizia
 (RS-31). A mensagem nunca vai para o log (RS-33).
+
+Planejamento das lacunas (2026-12-02; fatia 5). Depois do 201, junto de "Inscrição enviada.", a
+tela mostra "Próximo passo: a organização vai analisar sua inscrição. Acompanhe a resposta em
+Minhas inscrições.", com o link "Minhas inscrições" (RF-19 / CA-10). A chamada e as respostas não
+mudam. O visitante que escolhe "Inscrever-se" vai ao login e volta ao detalhe depois de entrar
+(RF-04 / CA-8, [UC-03](UC-03-entrar.md)).

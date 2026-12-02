@@ -1,0 +1,102 @@
+# UC-39 — Denunciar oportunidade
+
+> **Desejável.** Faz parte do RF-31, construído depois da fatia 6, se houver tempo. Nada deste
+> arquivo é implementado antes disso.
+
+| | |
+|---|---|
+| Ator | Cidadão |
+| Requisitos | RF-31 (CA-1 a CA-3), RF-06; RNF-10 (CA-6, CA-7), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-23, RS-30 |
+| Endpoint | `POST /api/denuncias` |
+| Perfil | `CIDADAO` |
+| Página | `OportunidadeDetalhePage` |
+
+A pessoa avisa a equipe sobre uma oportunidade suspeita. A denúncia guarda a oportunidade, quem
+denunciou (sempre o usuário da sessão, nunca um id do corpo, RS-12), o motivo, um comentário
+opcional de até 500 caracteres e a data. Cada pessoa denuncia uma oportunidade **no máximo uma
+vez**. Quem denunciou não aparece para a organização nem na lista do `ADMIN`
+([UC-40](UC-40-listar-denuncias.md)). A oportunidade precisa estar disponível, como no detalhe
+público ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)); a encerrada pode ser denunciada, porque
+continua visível. A denúncia nasce com a situação `PENDENTE` e com `decisor` e `decididoEm`
+nulos, e assim entra na lista do `ADMIN`, que a decide no [UC-41](UC-41-decidir-denuncia.md).
+
+```mermaid
+sequenceDiagram
+    actor U as Cidadão
+    participant P as OportunidadeDetalhePage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as DenunciaController
+    participant S as DenunciaService
+    participant ROP as OportunidadeRepository
+    participant RD as DenunciaRepository
+    participant DB as MySQL
+    U->>P: escolhe "Denunciar oportunidade"
+    P-->>U: formulário com o motivo, em quatro opções e nenhuma marcada, e o comentário opcional
+    U->>P: escolhe o motivo, escreve o comentário e envia
+    alt sem motivo ou comentário acima de 500 caracteres (RS-17)
+        P-->>U: mensagem junto ao campo, sem chamar a API
+    else formulário válido na tela
+        P->>A: post("/api/denuncias", dados)
+        A->>SEG: POST /api/denuncias
+        alt sem sessão ou sessão inválida (RS-06, RS-09)
+            SEG-->>A: 401
+        else perfil ORGANIZACAO ou ADMIN (RS-10)
+            SEG-->>A: 403
+        else perfil CIDADAO
+            SEG->>C: criar(request, usuarioId)
+            alt sem motivo, motivo fora da lista ou comentário acima de 500 caracteres (RS-16)
+                C-->>A: 400 com campos
+            else DTO válido
+                C->>S: criar(request, usuarioId)
+                S->>ROP: findByIdAndRemovidaFalseAndOrganizacaoStatus(oportunidadeId, StatusOrganizacao.APROVADA)
+                ROP->>DB: SELECT oportunidade WHERE id = ? AND removida = false AND status da organização = APROVADA
+                alt oportunidade inexistente, removida ou de organização não aprovada (RS-14)
+                    S-->>C: NaoEncontradoException
+                    C-->>A: 404
+                else a pessoa já denunciou esta oportunidade
+                    S->>RD: existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)
+                    RD->>DB: SELECT denuncia WHERE usuario_id = ? AND oportunidade_id = ?
+                    S-->>C: ConflitoException
+                    C-->>A: 409
+                    A-->>P: erro 409
+                    P-->>U: "Você já denunciou esta oportunidade."
+                else sucesso
+                    S->>RD: existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)
+                    RD->>DB: SELECT denuncia WHERE usuario_id = ? AND oportunidade_id = ?
+                    S->>RD: saveAndFlush(denuncia)
+                    RD->>DB: INSERT denuncia do usuário da sessão, com situacao PENDENTE
+                    S-->>C: concluído
+                    C-->>A: 201, sem corpo
+                    A-->>P: denúncia registrada
+                    P-->>U: "Denúncia enviada. A equipe do Tsugira vai analisar."
+                end
+            end
+        end
+    end
+```
+
+| Resposta | Quando | Critério |
+|---|---|---|
+| 201, sem corpo | denúncia gravada para o usuário da sessão, com ou sem comentário, com a situação `PENDENTE` | RF-31 / CA-1, RS-12 |
+| 400 `campos.motivo` | sem motivo, ou motivo fora da lista (`XYZ`) | RF-31 / CA-2, RS-16 |
+| 400 `campos.comentario` | "O comentário pode ter no máximo 500 caracteres." | RF-31 / CA-2, RS-16 |
+| 401 | sem sessão ou sessão inválida | RF-31 / CA-3, RS-09 |
+| 403 | perfil `ORGANIZACAO` ou `ADMIN` | RF-31 / CA-3, RF-06, RS-10 |
+| 403 | sem o token CSRF | RS-08 |
+| 404 | oportunidade inexistente, removida ou de organização não aprovada | definido por analogia com RF-19 / CA-5; RS-14 |
+| 409 | "Você já denunciou esta oportunidade.", também quando a unicidade falha no banco | RF-31 / CA-2, RS-23 |
+
+Na tela (`OportunidadeDetalhePage`):
+
+| Situação | O que aparece | Critério |
+|---|---|---|
+| `CIDADAO` | botão "Denunciar oportunidade", que abre o formulário: o motivo como lista com exatamente "Pede pagamento", "Parece golpe", "Informação falsa" e "Outro" (textos do RNF-10 / CA-6), nenhuma marcada, e o campo opcional "Comentário", com o aviso de dados sensíveis de RF-19 / CA-7 | RF-31 / CA-1 |
+| sem motivo | "Escolha o motivo da denúncia.", e a API não é chamada | RF-31 / CA-2, RS-17 |
+| visitante | "Denunciar oportunidade" leva ao login e, depois de entrar, de volta ao detalhe (`state.destino`, [UC-03](UC-03-entrar.md)) | RF-31 / CA-3, RF-04 / CA-8, RS-43 |
+| `ORGANIZACAO` ou `ADMIN` | o botão não aparece | RF-31 / CA-3 |
+
+A página não consulta antes se a pessoa já denunciou: a segunda denúncia recebe o 409 e a tela
+mostra a mensagem. O 404 não tem critério escrito no RF-31 e foi definido por analogia com a
+inscrição ([UC-21](UC-21-inscrever-se.md)).

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização |
-| Requisitos | RF-27 (CA-1 a CA-7), RF-06 |
-| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33 |
+| Requisitos | RF-27 (CA-1 a CA-7), RF-06; RF-31 (CA-7 e P-16: as denúncias, desejável) |
+| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37 |
 | Endpoint | `POST /api/usuarios/eu/exclusao` |
 | Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
 | Página | `MeusDadosPage` |
@@ -16,6 +16,16 @@ janela; "Cancelar" não chama a API (RF-27 / CA-5). Tudo acontece em **uma trans
 falhar, nada é apagado (RS-32). O que é apagado e o que é só marcado segue o
 [ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md). A resposta apaga o
 cookie, e o token antigo passa a receber 401 porque o usuário não existe mais (RS-06, RS-07).
+
+Planejamento das lacunas (2026-12-02; fatia 6). A exclusão apaga também, na mesma transação, o
+pedido de redefinição de senha pendente da conta, se houver: um link já enviado deixa de valer
+([RS-37](../../03-seguranca.md#rs-37), RS-32). Se o RF-31 (desejável) for construído, a exclusão
+da conta de `CIDADAO` apaga ainda as denúncias da pessoa, com
+`DenunciaRepository.deleteByUsuarioId(usuarioId)`, logo depois das inscrições (P-16); e a da conta
+de `ORGANIZACAO` arquiva as denúncias pendentes das oportunidades dela, sem `decisor` e com a data
+da exclusão, com `DenunciaRepository.arquivarPendentesDaOrganizacao(organizacaoId, agora)`, logo
+depois de marcar as oportunidades (RF-31 / CA-7). As duas chamadas estão nos blocos `opt` do
+diagrama e só existem no código com o RF-31.
 
 ```mermaid
 sequenceDiagram
@@ -31,6 +41,8 @@ sequenceDiagram
     participant RI as InscricaoRepository
     participant RO as OrganizacaoRepository
     participant ROP as OportunidadeRepository
+    participant RR as RedefinicaoSenhaRepository
+    participant RD as DenunciaRepository
     participant DB as MySQL
     participant TK as TokenService
     U->>P: escolhe Excluir minha conta e informa a senha atual
@@ -82,6 +94,12 @@ sequenceDiagram
                     T-->>S: verdadeiro, e a reserva foi liberada
                     S->>RI: deleteByUsuarioId(usuarioId)
                     RI->>DB: DELETE inscricao WHERE usuario_id = ?
+                    opt RF-31 construído (desejável, P-16)
+                        S->>RD: deleteByUsuarioId(usuarioId)
+                        RD->>DB: DELETE denuncia WHERE usuario_id = ?
+                    end
+                    S->>RR: deleteByUsuarioId(usuarioId)
+                    RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                     S->>RU: delete(usuario)
                     RU->>DB: DELETE usuario WHERE id = ?
                     S-->>C: concluído
@@ -100,8 +118,14 @@ sequenceDiagram
                     RO->>DB: SELECT organizacao WHERE usuario_id = ?
                     S->>ROP: marcarRemovidasPorOrganizacaoId(organizacaoId)
                     ROP->>DB: UPDATE oportunidade SET removida = true WHERE organizacao_id = ?
+                    opt RF-31 construído (desejável, RF-31 / CA-7)
+                        S->>RD: arquivarPendentesDaOrganizacao(organizacaoId, agora)
+                        RD->>DB: UPDATE denuncia SET situacao = ARQUIVADA, decidido_em = ? WHERE situacao = PENDENTE, de oportunidade da organização
+                    end
                     S->>RO: save(organizacao)
                     RO->>DB: UPDATE organizacao SET usuario_id = NULL
+                    S->>RR: deleteByUsuarioId(usuarioId)
+                    RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                     S->>RU: delete(usuario)
                     RU->>DB: DELETE usuario WHERE id = ?
                     S-->>C: concluído
@@ -117,8 +141,8 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 204 | conta de `CIDADAO` excluída: as inscrições e a linha do usuário são apagadas; o e-mail fica livre e as vagas aceitas são liberadas | RF-27 / CA-1 a CA-3, RS-32 |
-| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, linha do usuário apagada; quem estava inscrito vê "Oportunidade indisponível" | RF-27 / CA-6, RS-32 |
+| 204 | conta de `CIDADAO` excluída: as inscrições, o pedido de redefinição de senha pendente e a linha do usuário são apagados; o e-mail fica livre e as vagas aceitas são liberadas | RF-27 / CA-1 a CA-3, RS-32, RS-37 |
+| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível" | RF-27 / CA-6, RS-32, RS-37 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta."; a conta e as inscrições continuam | RF-27 / CA-4, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |

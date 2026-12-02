@@ -1,0 +1,55 @@
+# UC-38 — Consultar Como funciona
+
+| | |
+|---|---|
+| Ator | Visitante e todos os perfis |
+| Requisitos | RF-30 (CA-1 a CA-3) |
+| Segurança | nenhum RS próprio: a rota é pública, não há endpoint, o texto é fixo no componente e o caminho não leva dado |
+| Endpoint | nenhum (só frontend) |
+| Perfil | público |
+| Página | `ComoFuncionaPage`, em `/como-funciona`; o link "Como funciona" fica no `Footer` |
+| Fatia | 6 |
+
+A página explica em poucos passos como buscar, se inscrever e publicar. É **estática**, como a
+"Sobre o nome" ([UC-35](UC-35-consultar-sobre-o-nome.md)): o texto está no próprio componente, e
+a página não usa serviço nem `apiClient`. Por isso o diagrama só tem participantes do frontend,
+sem controller, service, repository nem `MySQL`. A única chamada de rede ao abrir a aplicação é a
+recuperação da sessão pelo `SessaoProvider` ([UC-05](UC-05-consultar-proprios-dados.md)), que não
+muda: se ela falha, por 401 ou porque a API está fora do ar, o conteúdo aparece do mesmo jeito.
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant APP as App
+    participant SP as SessaoProvider
+    participant A as apiClient
+    participant F as Footer
+    participant P as ComoFuncionaPage
+    U->>APP: abre qualquer página
+    APP->>SP: carrega a aplicação
+    SP->>A: get("/api/usuarios/eu")
+    alt API fora do ar
+        A-->>SP: falha de rede, sem mensagem de erro
+    else sem sessão
+        A-->>SP: erro 401
+    else sessão de CIDADAO, ORGANIZACAO ou ADMIN
+        A-->>SP: usuário
+    end
+    F-->>U: link "Como funciona"
+    U->>F: escolhe "Como funciona"
+    F->>APP: navega para "/como-funciona"
+    APP->>P: rota "/como-funciona", fora do ProtectedRoute
+    Note over P: não chama serviço nem apiClient
+    P-->>U: título "Como funciona" e as três seções, com os seus passos
+```
+
+| Onde | O que mostra | Critério |
+|---|---|---|
+| `Footer`, com ou sem sessão | link "Como funciona" para `/como-funciona` | RF-30 / CA-1 |
+| `ComoFuncionaPage`, sem pedir login | título "Como funciona" (`h1`) e as seções (`h2`) "Para quem procura uma oportunidade", "Para organizações" e "Cuidados", cada uma com os passos da tabela do [RF-30](../../02-requisitos.md#rf-30) | RF-30 / CA-1 |
+| `ComoFuncionaPage`, com a API fora do ar ou com sessão de qualquer perfil | o mesmo conteúdo, completo, sem mensagem de erro | RF-30 / CA-2 |
+| Texto da página | não trata de saúde, esporte nem religião nem se dirige a menores de 18 anos | RF-30 / CA-3, RF-10 |
+
+O texto final de cada passo é aprovado pelo usuário no PR da fatia 6; os títulos e os passos da
+tabela do RF-30 são o que os testes conferem. Não há fluxo 400, 401, 403, 404 nem 409: o caso de
+uso não tem endpoint, e a rota fica fora do `ProtectedRoute`.

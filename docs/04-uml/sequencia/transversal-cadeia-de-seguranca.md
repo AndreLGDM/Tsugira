@@ -3,12 +3,18 @@
 | | |
 |---|---|
 | Vale para | todos os casos de uso com endpoint |
-| Requisitos | RF-04, RF-06 |
-| Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25 |
-| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository` |
+| Requisitos | RF-04, RF-05 (CA-8), RF-06 |
+| Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
+| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage` e `destinoSeguro` |
 
 Este arquivo não é um caso de uso: é o que o participante `SecurityFilterChain` dos outros
-diagramas faz antes de o controller ser chamado. Fica separado para não ser redesenhado 32 vezes.
+diagramas faz antes de o controller ser chamado. Fica separado para não ser redesenhado em cada
+caso de uso com endpoint.
+
+Planejamento das lacunas (2026-12-02). O diagrama 1 ganhou o ramo do **corte de sessões** do
+[RS-40](../../03-seguranca.md#rs-40) (fatia 6), e a lista de operações públicas, três pares. A
+seção 3 é nova: o que o frontend faz quando qualquer chamada recebe 401 com a pessoa logada
+(RF-06 / CA-7, PR 4) e como ela volta à tela de origem depois de entrar (RF-04 / CA-8, RS-43).
 A forma de obter cada passo com o Spring Security foi confirmada na Fase 4 e está em
 [`../classes.md`](../classes.md#mecanismos-do-spring-confirmados-na-fase-4).
 
@@ -25,7 +31,10 @@ o cookie de sessão. Por isso `POST`, `PUT` e `DELETE` exigem o token CSRF com o
 lido do cookie `tsugira_sessao`, nunca do cabeçalho
 `Authorization` (RS-07). A cada requisição autenticada o usuário é lido do banco: se não existe
 mais ou está inativo, a resposta é 401, e o perfil usado na autorização é o do banco, não um
-valor do token (RS-06). Em operação pública o cookie é ignorado, para que uma sessão vencida
+valor do token (RS-06). Na mesma leitura, sem consulta a mais, o `UsuarioJwtConverter` compara o
+`iat` do token com `Usuario.senhaAlteradaEm`: token emitido **antes** da última troca ou
+redefinição de senha recebe 401, com o cookie apagado; `iat` igual ou posterior vale, e conta que
+nunca trocou a senha não tem corte (RS-40). Em operação pública o cookie é ignorado, para que uma sessão vencida
 nunca trave a navegação pública
 ([ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md)).
 
@@ -68,6 +77,15 @@ sequenceDiagram
             DB-->>RU: nenhuma linha, ou ativo falso
             JC-->>SEG: falha de autenticação
             SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
+        else token emitido antes da última troca ou redefinição de senha (RS-40)
+            SEG->>TR: resolve(request)
+            TR-->>SEG: valor do cookie tsugira_sessao
+            SEG->>JC: convert(jwt)
+            JC->>RU: findById(id)
+            RU->>DB: SELECT usuario WHERE id = ?
+            DB-->>RU: usuário ativo, com senha_alterada_em posterior ao iat do token
+            JC-->>SEG: falha de autenticação
+            SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         else perfil lido do banco não é o que a rota exige (RS-10)
             SEG->>TR: resolve(request)
             TR-->>SEG: valor do cookie tsugira_sessao
@@ -95,13 +113,19 @@ mas `POST /api/oportunidades` exige a sessão de uma `ORGANIZACAO`; o mesmo vale
 `/api/oportunidades/{id}`, `/api/usuarios`, `/api/organizacoes` e `/api/categorias`. A tabela de
 pares está na [seção Controllers de `classes.md`](../classes.md#controllers); o nono par é
 `GET /v3/api-docs`, o contrato OpenAPI; só no perfil `dev` entram os três pares da interface do
-Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
+Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). O planejamento
+das lacunas acrescenta três pares, e a lista passa a ter **12**: `POST /api/auth/senha/pedido` e
+`POST /api/auth/senha/redefinicao` (fatia 6; o RS-09 já os lista) e
+`GET /api/oportunidades/cidades` (fatia 4), que **ainda precisa entrar no RS-09** antes do código.
+Como são públicas, as duas operações da redefinição ignoram o cookie de sessão: uma sessão
+vencida ou cortada não impede ninguém de pedir nem de usar o link.
 
 | Resposta | Quando | Requisito |
 |---|---|---|
 | 403 | escrita sem o token CSRF, com ou sem sessão, inclusive em cadastro, login e sair | RS-08 |
 | 401 | operação protegida sem sessão; rota desconhecida sem sessão, sob `/api` ou fora dele | RS-09 |
 | 401, com o cookie apagado | token inválido ou vencido; usuário excluído ou desativado | RS-05, RS-06, RS-07 |
+| 401, com o cookie apagado | token com `iat` anterior a `Usuario.senhaAlteradaEm`: a senha foi trocada ou redefinida depois de o token ser emitido | RS-40, RF-05 / CA-8 |
 | 403 | perfil sem permissão para a rota (tabela de RF-06) | RS-10 |
 
 Todas saem em `application/problem+json`, sem detalhe interno (RS-23), com
@@ -119,6 +143,13 @@ o `BearerTokenAuthenticationFilter` à mão, e ele entra na cadeia depois do `Cs
 `CsrfCookieFilter` ([ADR-026](../../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)). O teste
 que protege esse ponto é o do RS-08 em `SecurityConfigTest`: um `PUT` com o cookie de sessão
 válido e sem o cabeçalho responde 403 e nada muda.
+
+O corte de sessões (RS-40) compara **instantes**: o `iat` do token está em UTC, e
+`senhaAlteradaEm` é um `LocalDateTime` do relógio injetado (`America/Sao_Paulo`), convertido para
+instante com o fuso desse relógio. O corte é gravado truncado para o segundo, e a comparação é
+"anterior": o token emitido pela própria troca de senha ([UC-07](UC-07-trocar-senha.md)), que tem
+`iat` igual ou posterior ao corte, continua valendo. A redefinição pelo link
+([UC-37](UC-37-redefinir-senha.md)) grava o mesmo corte e não emite token.
 
 ## 2. Obtenção do token CSRF antes da primeira escrita
 
@@ -177,3 +208,79 @@ Fase 4 e não se confirmou: é o item 5 dos
 [mecanismos confirmados](../classes.md#mecanismos-do-spring-confirmados-na-fase-4). O teste que a
 protege daqui em diante é o do RS-08 em `SecurityConfigTest`: a primeira resposta a
 `GET /api/usuarios/eu`, sem sessão, é 401 e traz `Set-Cookie XSRF-TOKEN`.
+
+## 3. Sessão expirada no frontend
+
+O que acontece na tela quando uma chamada qualquer recebe 401 **com a pessoa logada**: o token
+venceu (30 minutos, RS-05), a conta foi desativada ou excluída (RS-06) ou a senha foi trocada em
+outro lugar (RS-40). O `apiClient` avisa a função que o `SessaoProvider` registrou com
+`aoReceber401`; o provedor esquece o usuário, liga `sessaoExpirada` e leva ao login, com o
+caminho atual em `state.destino`. A `LoginPage` mostra "Sua sessão expirou. Entre de novo." e,
+depois de a pessoa entrar ([UC-03](UC-03-entrar.md)), volta à tela de origem, com o destino
+conferido por `destinoSeguro` ([RS-43](../../03-seguranca.md#rs-43)). Sem usuário em memória, a
+função não faz nada: o 401 do próprio login, o 401 da recuperação da sessão
+([UC-05](UC-05-consultar-proprios-dados.md)) e o de quem nunca entrou não mostram a mensagem
+(RF-06 / CA-7). O visitante que abre uma tela protegida é levado ao login pelo `ProtectedRoute`,
+sem chamar a API, com o mesmo `state.destino` e sem a mensagem de sessão expirada (RF-04 / CA-8).
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant PG as Página qualquer
+    participant PR as ProtectedRoute
+    participant SP as SessaoProvider
+    participant L as LoginPage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    alt sessão vencida ou cortada, com a pessoa logada (RF-06 / CA-7)
+        U->>PG: usa uma tela, com a sessão já vencida
+        PG->>A: qualquer chamada protegida
+        A->>SEG: a requisição, com o cookie tsugira_sessao
+        SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
+        A->>SP: chama a função registrada com aoReceber401
+        SP->>SP: há usuário em memória, então esquece o usuário e liga sessaoExpirada
+        SP->>L: navega para "/entrar", com state.destino igual ao caminho atual
+        A-->>PG: erro 401
+        L-->>U: "Sua sessão expirou. Entre de novo." e o menu de visitante
+    else visitante abre uma tela protegida (RF-04 / CA-8)
+        U->>PR: abre "/minhas-inscricoes" sem sessão
+        PR->>L: redireciona para "/entrar", com state.destino igual a "/minhas-inscricoes"
+        L-->>U: tela de login, sem mensagem de sessão expirada
+    else 401 sem usuário em memória
+        PG->>A: login com senha errada, ou a recuperação da sessão
+        A->>SEG: a requisição
+        SEG-->>A: 401
+        A->>SP: chama a função registrada com aoReceber401
+        Note over SP: sem usuário em memória, não faz nada
+        A-->>PG: erro 401
+    end
+    U->>L: informa e-mail e senha e envia
+    L->>SP: entrar(credenciais)
+    Note over SP,A: segue o UC-03, e ao concluir com sucesso sessaoExpirada volta a falso
+    SP-->>L: usuário
+    L->>L: destinoSeguro(destino)
+    alt destino é caminho interno (RS-43)
+        L-->>U: a tela de origem, pelo roteador
+    else sem destino, ou destino que não é caminho interno (RS-43)
+        L-->>U: a página inicial
+    end
+```
+
+| Situação | O que a tela faz | Critério |
+|---|---|---|
+| 401 em qualquer chamada, com usuário em memória | o `SessaoProvider` esquece o usuário, o menu volta a ser o de visitante, e a `LoginPage` abre com "Sua sessão expirou. Entre de novo." | RF-06 / CA-7, RF-05 / CA-8 |
+| depois de entrar de novo | a pessoa volta à tela em que estava, com caminho, consulta e fragmento | RF-06 / CA-7, RF-04 / CA-8 |
+| 401 do próprio login | só "E-mail ou senha incorretos. Confira os dados e tente de novo."; sem a mensagem de sessão expirada | RF-06 / CA-7, RF-04 / CA-2 |
+| 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |
+| visitante abre tela protegida | login, sem mensagem; depois de entrar, a tela pedida | RF-04 / CA-8 |
+| destino que não é caminho interno (`https://exemplo.org`, `//exemplo.org`, `javascript:alert(1)`) | ignorado: a pessoa vai para `/`, sem mensagem de erro, e a página nunca sai da própria origem | RF-04 / CA-8, RS-43 |
+| quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não ligam `sessaoExpirada`: a mensagem não aparece | RF-06 / CA-7, RF-04 / CA-5 |
+
+O destino só existe no **estado da navegação** do React Router (`state.destino`): não vai para o
+endereço, não é enviado à API e não é gravado em `localStorage` nem em `sessionStorage` (RS-07,
+RS-33). A navegação é sempre do roteador, com `navigate`; o valor nunca é atribuído a
+`window.location` nem usado como `href` (RS-43). `destinoSeguro` é o único lugar da regra do
+caminho interno, e a `LoginPage` é a única que navega para um destino recebido. Não há endpoint
+novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
+contratos de `aoReceber401`, `sessaoExpirada`, `esquecer` e `destinoSeguro` estão em
+[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem).

@@ -2,9 +2,12 @@
 
 > **Situação:** aprovado na Fase 3 (PR #13); sem mudança na Fase 4. Em 2026-12-02, no PR do nome
 > ([ADR-028](../decisoes/ADR-028-nome-tsugira.md)), entrou UC-35 (RF-28). Só muda junto com o
-> código, no mesmo PR.
+> código, no mesmo PR. No **PR de planejamento das lacunas** (2026-12-02, só documentos) entraram
+> UC-36 e UC-37 (RF-29), UC-38 (RF-30) e, como **desejáveis**, UC-39 a UC-41 (RF-31).
 
-São 35 casos de uso, numerados de UC-01 a UC-35. Cada um tem um arquivo próprio em
+São 41 casos de uso, numerados de UC-01 a UC-41; os três últimos (UC-39 a UC-41) são do RF-31,
+de prioridade **desejável**, e só são construídos depois da fatia 6, se houver tempo. Cada um tem
+um arquivo próprio em
 [`sequencia/`](sequencia/README.md) e está ligado aos requisitos funcionais de
 [`02-requisitos.md`](../02-requisitos.md). O Mermaid não tem diagrama de casos de uso: cada
 diagrama abaixo é um `flowchart` em que o ator aparece à esquerda e os casos, em elipses, dentro
@@ -18,8 +21,10 @@ qual ator alcança qual caso, e aparece como fluxo 401 ou 403 em cada diagrama d
 
 Quem não tem sessão: cadastra-se, entra e consulta o que é público. Os casos UC-09 a UC-12 são as
 consultas públicas do [RS-09](../03-seguranca.md#rs-09) e valem também para os três perfis
-autenticados; por isso não são repetidos nos diagramas seguintes. UC-35 é uma página estática do
-frontend, sem endpoint, e também vale para os três perfis.
+autenticados; por isso não são repetidos nos diagramas seguintes. UC-35 e UC-38 são páginas
+estáticas do frontend, sem endpoint, e também valem para os três perfis. UC-36 e UC-37 são a
+redefinição de senha: quem os usa é a pessoa que tem conta, de qualquer perfil, mas não consegue
+entrar; por isso o ator é o Visitante, e as duas operações são públicas (RS-09).
 
 ```mermaid
 flowchart LR
@@ -33,6 +38,9 @@ flowchart LR
         UC11(["UC-11 Ver detalhe da oportunidade"])
         UC12(["UC-12 Ver indicadores"])
         UC35(["UC-35 Consultar Sobre o nome"])
+        UC36(["UC-36 Pedir a redefinição de senha"])
+        UC37(["UC-37 Redefinir a senha pelo link"])
+        UC38(["UC-38 Consultar Como funciona"])
     end
     visitante --> UC01
     visitante --> UC02
@@ -42,12 +50,16 @@ flowchart LR
     visitante --> UC11
     visitante --> UC12
     visitante --> UC35
+    visitante --> UC36
+    visitante --> UC37
+    visitante --> UC38
 ```
 
 ## Cidadão
 
 Pessoa com 18 anos ou mais que se inscreve em oportunidades e cuida das próprias inscrições e da
-própria conta. Só alcança inscrições que são dela ([RS-11](../03-seguranca.md#rs-11)).
+própria conta. Só alcança inscrições que são dela ([RS-11](../03-seguranca.md#rs-11)). UC-39,
+ligado por linha tracejada, é **desejável** (RF-31).
 
 ```mermaid
 flowchart LR
@@ -62,7 +74,9 @@ flowchart LR
         UC22(["UC-22 Listar as próprias inscrições"])
         UC23(["UC-23 Editar a mensagem da inscrição"])
         UC24(["UC-24 Cancelar inscrição"])
+        UC39(["UC-39 Denunciar oportunidade (desejável)"])
     end
+    cidadao -.-> UC39
     cidadao --> UC04
     cidadao --> UC05
     cidadao --> UC06
@@ -117,7 +131,7 @@ flowchart LR
 
 Equipe da plataforma: analisa organizações, mantém as categorias, remove oportunidade que foge às
 regras do edital e desativa usuários. Não exclui a própria conta (RF-27 / CA-7): por isso UC-08
-não está no diagrama.
+não está no diagrama. UC-40 e UC-41, ligados por linha tracejada, são **desejáveis** (RF-31).
 
 ```mermaid
 flowchart LR
@@ -136,7 +150,11 @@ flowchart LR
         UC30(["UC-30 Remover categoria"])
         UC31(["UC-31 Listar usuários"])
         UC32(["UC-32 Desativar ou reativar usuário"])
+        UC40(["UC-40 Listar denúncias (desejável)"])
+        UC41(["UC-41 Decidir denúncia (desejável)"])
     end
+    admin -.-> UC40
+    admin -.-> UC41
     admin --> UC04
     admin --> UC05
     admin --> UC06
@@ -208,6 +226,25 @@ flowchart LR
 | UC-33 | Criar a conta `ADMIN` na inicialização | Sistema | RNF-08 (RS-29) | [`UC-33`](sequencia/UC-33-criar-admin-na-inicializacao.md) |
 | UC-34 | Carregar os dados de demonstração | Sistema | RNF-08, RF-10 (RS-29) | [`UC-34`](sequencia/UC-34-carregar-dados-de-demonstracao.md) |
 | UC-35 | Consultar Sobre o nome | Visitante e todos os perfis | RF-28 | [`UC-35`](sequencia/UC-35-consultar-sobre-o-nome.md) |
+| UC-36 | Pedir a redefinição de senha | Visitante (pessoa com conta, de qualquer perfil) | RF-29 | [`UC-36`](sequencia/UC-36-pedir-redefinicao-de-senha.md) |
+| UC-37 | Redefinir a senha pelo link | Visitante (pessoa com conta, de qualquer perfil) | RF-29 | [`UC-37`](sequencia/UC-37-redefinir-senha.md) |
+| UC-38 | Consultar Como funciona | Visitante e todos os perfis | RF-30 | [`UC-38`](sequencia/UC-38-consultar-como-funciona.md) |
+| UC-39 | Denunciar oportunidade (desejável) | Cidadão | RF-31 | [`UC-39`](sequencia/UC-39-denunciar-oportunidade.md) |
+| UC-40 | Listar denúncias (desejável) | Admin | RF-31 | [`UC-40`](sequencia/UC-40-listar-denuncias.md) |
+| UC-41 | Decidir denúncia (desejável): arquivar ou retirar a oportunidade do ar, com a decisão registrada | Admin | RF-31, RF-18 | [`UC-41`](sequencia/UC-41-decidir-denuncia.md) |
+
+UC-41 se chamava "Descartar denúncia", que apagava a denúncia; a decisão do usuário de 2026-12-02
+(RF-31 / CA-7 a CA-12) o trocou por "Decidir denúncia", com o mesmo número e o mesmo ator.
+
+Casos de uso que o planejamento das lacunas **alterou**, sem mudar de nome nem de ator: UC-01 e
+UC-02 (confirmar senha só na tela e login com o e-mail preenchido), UC-03 (mensagem nova e volta à
+tela de origem), UC-04 ("Você saiu da sua conta."), UC-07 (corte de sessões e cookie novo), UC-08
+(apaga o pedido de redefinição; com o RF-31, apaga as denúncias do cidadão e arquiva as pendentes
+da organização), UC-10 (paginação, sugestões de cidade e "Limpar filtros"), UC-11, UC-15 e UC-17
+(local e início), UC-13 (aviso de organização pendente ou rejeitada), UC-16 e UC-25 (paginação de
+20), UC-18 (com o RF-31, fecha as denúncias pendentes), UC-22 (próximo passo da inscrição aceita),
+UC-27 (confirmação antes de rejeitar organização aprovada) e UC-32 (confirmação antes de
+desativar usuário).
 
 ## Cobertura dos requisitos funcionais
 
@@ -232,7 +269,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-15 | UC-10 |
 | RF-16 | UC-11, UC-22 |
 | RF-17 | UC-10, UC-11 |
-| RF-18 | UC-18 |
+| RF-18 | UC-18; UC-41 (retirar do ar pela denúncia, desejável) |
 | RF-19 | UC-21 |
 | RF-20 | UC-22 |
 | RF-21 | UC-23 |
@@ -243,3 +280,11 @@ Todo RF tem pelo menos um caso de uso.
 | RF-26 | UC-12 |
 | RF-27 | UC-08 |
 | RF-28 | UC-35 |
+| RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha" e mensagem depois da redefinição) |
+| RF-30 | UC-38 |
+| RF-31 (desejável) | UC-39, UC-40, UC-41; UC-08 (apaga as denúncias do cidadão que exclui a conta e arquiva as pendentes da organização que exclui a conta); UC-18 (a remoção fecha as denúncias pendentes: `RETIRADA` pelo `ADMIN`, `ARQUIVADA` pela organização) |
+
+O RNF-10 (base de usabilidade) não é caso de uso: são regras de tela que valem para todos. As que
+mudam uma chamada ou o percurso de uma tela estão nos casos de uso alterados acima e no
+[trecho comum](sequencia/transversal-cadeia-de-seguranca.md); as demais não chamam a API e estão
+só na [matriz](../06-rastreabilidade.md).

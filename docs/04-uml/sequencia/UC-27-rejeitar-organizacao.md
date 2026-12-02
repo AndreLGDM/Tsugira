@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-3 a CA-8), RF-10 |
+| Requisitos | RF-08 (CA-3 a CA-9), RF-10; RNF-09 (regra 6), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20 |
 | Endpoint | `POST /api/organizacoes/{id}/rejeicao` |
 | Perfil | `ADMIN` |
@@ -16,6 +16,11 @@ passa a responder 404 (RS-14) e ela deixa de criar e editar oportunidades e de l
 (RS-13). O service grava o motivo na organização, para o responsável ver (UC-13), e acrescenta o
 registro ao histórico com decisão, data e hora, id do `ADMIN` e motivo (RS-15).
 
+Planejamento das lacunas (2026-12-02; fatia 2). Rejeitar uma organização **`APROVADA`** é
+destrutivo para quem já publica: antes de enviar, a tela abre uma janela de confirmação, e
+"Cancelar" não faz requisição (RF-08 / CA-9, regra 6 do RNF-09). Rejeitar uma organização
+`PENDENTE` não pede a confirmação. A chamada e as respostas não mudam.
+
 ```mermaid
 sequenceDiagram
     actor U as Admin
@@ -27,39 +32,49 @@ sequenceDiagram
     participant RO as OrganizacaoRepository
     participant RD as DecisaoOrganizacaoRepository
     participant DB as MySQL
-    U->>P: escolhe Rejeitar, informa o motivo e confirma
-    P->>A: post("/api/organizacoes/{id}/rejeicao", dados)
-    A->>SEG: POST /api/organizacoes/{id}/rejeicao
-    alt sem sessão ou sessão inválida (RS-06, RS-09)
-        SEG-->>A: 401
-    else perfil diferente de ADMIN (RS-10, RS-15)
-        SEG-->>A: 403
-    else autorizado
-        SEG->>C: rejeitar(id, request, usuarioId)
-        alt motivo ausente ou fora de 10 a 500 caracteres (RS-16)
-            C-->>A: 400 com campos
-            A-->>P: erro 400
-            P-->>U: "Informe o motivo da rejeição."
-        else DTO válido
-            C->>S: rejeitar(id, request, usuarioId)
-            S->>RO: findByIdAndUsuarioIsNotNull(id)
-            RO->>DB: SELECT organizacao WHERE id = ? AND usuario_id IS NOT NULL
-            alt não existe, ou o responsável excluiu a conta
-                S-->>C: NaoEncontradoException
-                C-->>A: 404
-            else sucesso
-                S->>RO: save(organizacao)
-                RO->>DB: UPDATE organizacao SET status = REJEITADA, motivo_rejeicao = ?
-                S->>RD: save(decisaoOrganizacao)
-                RD->>DB: INSERT decisao_organizacao com REJEITADA, motivo, data e hora e id do ADMIN
-                S-->>C: OrganizacaoResponse
-                C-->>A: 200 OrganizacaoResponse
-                A-->>P: organização rejeitada
-                P-->>U: o status passa a Rejeitada
+    U->>P: escolhe Rejeitar e informa o motivo
+    opt organização APROVADA (RF-08 / CA-9)
+        P-->>U: janela "Rejeitar a organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca.", com "Rejeitar" e "Cancelar"
+    end
+    alt escolhe "Cancelar" na janela
+        P-->>U: fecha a janela, sem chamar a API; a organização continua APROVADA
+    else confirma "Rejeitar", ou a organização é PENDENTE (sem janela)
+        P->>A: post("/api/organizacoes/{id}/rejeicao", dados)
+        A->>SEG: POST /api/organizacoes/{id}/rejeicao
+        alt sem sessão ou sessão inválida (RS-06, RS-09)
+            SEG-->>A: 401
+        else perfil diferente de ADMIN (RS-10, RS-15)
+            SEG-->>A: 403
+        else autorizado
+            SEG->>C: rejeitar(id, request, usuarioId)
+            alt motivo ausente ou fora de 10 a 500 caracteres (RS-16)
+                C-->>A: 400 com campos
+                A-->>P: erro 400
+                P-->>U: "Informe o motivo da rejeição."
+            else DTO válido
+                C->>S: rejeitar(id, request, usuarioId)
+                S->>RO: findByIdAndUsuarioIsNotNull(id)
+                RO->>DB: SELECT organizacao WHERE id = ? AND usuario_id IS NOT NULL
+                alt não existe, ou o responsável excluiu a conta
+                    S-->>C: NaoEncontradoException
+                    C-->>A: 404
+                else sucesso
+                    S->>RO: save(organizacao)
+                    RO->>DB: UPDATE organizacao SET status = REJEITADA, motivo_rejeicao = ?
+                    S->>RD: save(decisaoOrganizacao)
+                    RD->>DB: INSERT decisao_organizacao com REJEITADA, motivo, data e hora e id do ADMIN
+                    S-->>C: OrganizacaoResponse
+                    C-->>A: 200 OrganizacaoResponse
+                    A-->>P: organização rejeitada
+                    P-->>U: o status passa a Rejeitada
+                end
             end
         end
     end
 ```
+
+A janela só abre quando o status mostrado na lista é `APROVADA`; o nome entre aspas é o da
+organização escolhida. Ela é o `Modal` da regra 6 do RNF-09.
 
 | Resposta | Quando | Critério |
 |---|---|---|

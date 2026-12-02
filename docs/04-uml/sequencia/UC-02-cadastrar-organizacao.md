@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-6), RF-02 (CA-5) |
+| Requisitos | RF-03 (CA-1 a CA-10), RF-02 (CA-5); RF-01 (CA-12, CA-13, pelo RF-03 / CA-8); RNF-09 (CA-1 a CA-3) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 |
 | Endpoint | `POST /api/organizacoes` |
 | Perfil | público |
@@ -21,6 +21,13 @@ dois lugares** em que pode vir, no nível de cima do corpo e dentro de `responsa
 `OrganizacaoResponse`: só dados da organização, sem a senha e sem a data de nascimento do
 responsável (RF-03 / CA-1, RS-22).
 
+Planejamento das lacunas (2026-12-02; a página é da fatia 2). Os dados do responsável seguem, na
+tela, as regras novas do UC-01 (RF-03 / CA-8): "Confirmar senha" é conferência **só da tela**, e o
+valor não vai no corpo (RF-01 / CA-12, P-17); a data de nascimento é pedida em "Dia", "Mês" e
+"Ano" (RF-01 / CA-13). Depois do 201 **não há login automático**: a tela abre o login com a
+mensagem do RF-03 / CA-1 e o e-mail do responsável preenchido, e nenhuma sessão é aberta
+(RF-03 / CA-9). A chamada, o corpo e as respostas da API não mudam.
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -34,40 +41,48 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant RO as OrganizacaoRepository
     participant DB as MySQL
-    U->>P: preenche os dados do responsável e da organização, marca o aceite e envia
-    P->>A: post("/api/organizacoes", dados)
-    A->>SEG: POST /api/organizacoes
-    SEG->>C: cadastrar(request)
-    alt DTO inválido, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-12, RS-16, RS-21, RS-31)
-        C-->>A: 400 com campos
-    else DTO válido
-        C->>S: cadastrar(request)
-        S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
-        alt responsável com menos de 18 anos (RS-34)
-            SU-->>S: CampoInvalidoException("dataNascimento")
-            S-->>C: CampoInvalidoException("responsavel.dataNascimento")
+    U->>P: preenche os dados do responsável e da organização, confirma a senha, marca o aceite e envia
+    alt formulário com erro, responsável menor de 18 anos ou aceite desmarcado (RS-17, RS-31)
+        P-->>U: mensagem junto ao campo, sem chamar a API
+    else "Confirmar senha" vazio ou diferente de "Senha" (RF-03 / CA-8, RF-01 / CA-12, P-17)
+        P-->>U: "Confirme a senha." ou "As senhas não são iguais.", sem chamar a API
+    else formulário válido na tela
+        Note over P: botão de envio com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
+        P->>A: post("/api/organizacoes", dados)
+        A->>SEG: POST /api/organizacoes
+        SEG->>C: cadastrar(request)
+        alt DTO inválido, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-12, RS-16, RS-21, RS-31)
             C-->>A: 400 com campos
-        else e-mail normalizado já cadastrado
-            SU->>RU: existsByEmail(email)
-            RU->>DB: SELECT usuario WHERE email = ?
-            SU-->>S: ConflitoException
-            S-->>C: ConflitoException
-            C-->>A: 409
-        else sucesso
-            SU->>RU: existsByEmail(email)
-            RU->>DB: SELECT usuario WHERE email = ?
-            SU->>PE: encode(senha)
-            PE-->>SU: hash BCrypt
-            SU->>RU: saveAndFlush(usuario)
-            RU->>DB: INSERT usuario
-            SU-->>S: Usuario
-            S->>RO: save(organizacao)
-            RO->>DB: INSERT organizacao com status PENDENTE
-            S-->>C: OrganizacaoResponse
-            C-->>A: 201 OrganizacaoResponse
-            A-->>P: cadastro recebido
-            P-->>U: "Cadastro recebido. Sua organização será analisada antes de poder publicar."
+        else DTO válido
+            C->>S: cadastrar(request)
+            S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
+            alt responsável com menos de 18 anos (RS-34)
+                SU-->>S: CampoInvalidoException("dataNascimento")
+                S-->>C: CampoInvalidoException("responsavel.dataNascimento")
+                C-->>A: 400 com campos
+            else e-mail normalizado já cadastrado
+                SU->>RU: existsByEmail(email)
+                RU->>DB: SELECT usuario WHERE email = ?
+                SU-->>S: ConflitoException
+                S-->>C: ConflitoException
+                C-->>A: 409
+            else sucesso
+                SU->>RU: existsByEmail(email)
+                RU->>DB: SELECT usuario WHERE email = ?
+                SU->>PE: encode(senha)
+                PE-->>SU: hash BCrypt
+                SU->>RU: saveAndFlush(usuario)
+                RU->>DB: INSERT usuario
+                SU-->>S: Usuario
+                S->>RO: save(organizacao)
+                RO->>DB: INSERT organizacao com status PENDENTE
+                S-->>C: OrganizacaoResponse
+                C-->>A: 201 OrganizacaoResponse
+                A-->>P: cadastro recebido
+                P-->>U: abre o login com "Cadastro recebido. Sua organização será analisada antes de poder publicar.", o e-mail do responsável preenchido e o foco em "Senha", sem abrir sessão
+            end
         end
+        Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
     end
 ```
 
@@ -91,3 +106,20 @@ violação de unicidade do e-mail vira 409, não 500 (RS-23).
 O `UsuarioService.criarUsuario` é o mesmo nos dois cadastros e aponta o campo `dataNascimento`. O
 `OrganizacaoService.cadastrar` repassa esse erro com o prefixo `responsavel.`, para que todas as
 chaves de `campos` deste endpoint sigam o caminho do corpo enviado.
+
+Na tela (`CadastroOrganizacaoPage`, fatia 2, salvo o e-mail conferido), sem mudar a chamada. As
+regras dos dados do responsável são as mesmas do [UC-01](UC-01-cadastrar-cidadao.md), com os
+mesmos componentes:
+
+| Regra | Na `CadastroOrganizacaoPage` | Critério | Onde |
+|---|---|---|---|
+| Senha com mostrar e ocultar | "Senha" e "Confirmar senha" são o `Input` com `type="password"` e o botão "Mostrar senha" | RNF-09 / CA-1 | fatia 2 |
+| Envio sem clique duplo | o botão de envio é o `Button` com `carregando` do envio até a resposta | RNF-09 / CA-2 | fatia 2 |
+| Campos obrigatórios | todos os campos com `obrigatorio`, salvo o link da organização, que é opcional | RNF-09 / CA-3 | fatia 2 |
+| Confirmar senha | campo obrigatório "Confirmar senha", com `autocomplete="new-password"`; "As senhas não são iguais." ou "As senhas são iguais." enquanto digita; diferente ao enviar, "As senhas não são iguais." como erro do campo; vazio, "Confirme a senha."; a API não é chamada; o valor não entra em `dados` | RF-03 / CA-8, RF-01 / CA-12 | fatia 2 |
+| Data de nascimento | "Dia", "Mês" e "Ano", com `inputmode="numeric"`; data que não existe ou ano com dois dígitos mostra "Informe uma data válida." sem chamar a API | RF-03 / CA-8, RF-01 / CA-13, RNF-10 / CA-9 | fatia 2 |
+| Dica da senha | a `dica` exata "Mínimo de 8 caracteres, com letras e números."; com 73 caracteres, "A senha pode ter até 72 caracteres." sem chamar a API | RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 | fatia 2 |
+| Links | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-03 / CA-7 | fatia 2 |
+| Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar." e `state.email` com o e-mail do responsável; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta | RF-03 / CA-9, RS-33 | fatia 2 |
+| Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |
+| E-mail conferido | na `LoginPage`, junto da mensagem, o e-mail do responsável e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha." | RF-03 / CA-10 | fatia 6 |

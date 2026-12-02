@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-7), RF-17 (CA-1 a CA-3) |
+| Requisitos | RF-15 (CA-1 a CA-9), RF-17 (CA-1 a CA-3); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
 | Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-26 |
-| Endpoint | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&page=&size=` |
+| Endpoint | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&page=&size=`; `GET /api/oportunidades/cidades?termo=` (sugestões de cidade, fatia 4) |
 | Perfil | público |
 | Página | `BuscaPage` |
 
@@ -18,6 +18,13 @@ mais distante. A resposta não traz dado de nenhum usuário: da organização, s
 atalho "Oportunidades para mulheres" da `HomePage` abre esta página com
 `publicoPrioritario=MULHERES` (RF-17 / CA-2).
 
+Planejamento das lacunas (2026-12-02; fatia 4). O cartão ganha o **local** (ou "Online") e o
+**início** (RF-15 / CA-6). A tela mostra 20 itens por página, com "Anterior" e "Próxima"
+(RNF-10 / CA-12). O campo de cidade ganha **sugestões**, que vêm de um endpoint novo (diagrama
+2), e o botão "Limpar filtros" (RF-15 / CA-8 e CA-9).
+
+## 1. Buscar, com filtros e paginação
+
 ```mermaid
 sequenceDiagram
     actor U as Pessoa
@@ -28,7 +35,8 @@ sequenceDiagram
     participant S as OportunidadeService
     participant ROP as OportunidadeRepository
     participant DB as MySQL
-    U->>P: escolhe os filtros e busca
+    U->>P: abre a busca, escolhe filtros, troca de página ou escolhe "Limpar filtros"
+    Note over P: "Limpar filtros" esvazia os três filtros e busca de novo, e trocar de página mantém os filtros
     P->>A: get("/api/oportunidades", parametros)
     A->>SEG: GET /api/oportunidades
     SEG->>C: buscar(cidade, categoriaId, publicoPrioritario, pageable)
@@ -43,8 +51,10 @@ sequenceDiagram
         A-->>P: página de oportunidades
         alt nenhum resultado
             P-->>U: "Nenhuma oportunidade encontrada. Tente mudar os filtros."
-        else há resultados
-            P-->>U: um cartão por oportunidade, com o selo "Para mulheres" quando o público é MULHERES
+        else há resultados em uma só página
+            P-->>U: um cartão por oportunidade, sem paginação
+        else há resultados em mais de uma página
+            P-->>U: os cartões da página, "Página 1 de 2" e os botões "Anterior" e "Próxima"
         end
     end
 ```
@@ -56,6 +66,78 @@ sequenceDiagram
 
 `size` acima de 50 é atendido com 50; sem parâmetros, a página tem 20 itens; o `sort` do cliente
 é ignorado, e a ordem é sempre a do prazo (RS-26). Texto com
-aspas ou comandos SQL no filtro de cidade é tratado como texto e devolve lista vazia (RS-18). O
-cartão mostra título, nome da organização, categoria, público prioritário, modalidade, cidade e
-UF, prazo e vagas (RF-15 / CA-6); o selo "Para mulheres" é texto, não só cor (RF-17 / CA-3).
+aspas ou comandos SQL no filtro de cidade é tratado como texto e devolve lista vazia (RS-18).
+
+Na tela (`BuscaPage`):
+
+| Regra | Como | Critério |
+|---|---|---|
+| Cartão | título, nome da organização, categoria, público prioritário, modalidade, cidade e UF, local, início, prazo e vagas. Quando a modalidade é `ONLINE`, `local` vem nulo e o cartão mostra "Online" no lugar do endereço. Público e modalidade aparecem com os textos de tela, e as datas, como "31/12/2026" e "05/01/2027 às 14:00" | RF-15 / CA-6, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
+| Selo | "Para mulheres" quando o público é `MULHERES`; é texto, não só cor | RF-17 / CA-1, CA-3 |
+| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página envia `page` e mantém os filtros. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
+| Limpar filtros | o botão só aparece com algum filtro aplicado; acionado, esvazia cidade, categoria e público e busca de novo, sem parâmetros | RF-15 / CA-9 |
+| Carregando e erro | "Carregando...", anunciado por leitor de tela, enquanto a API não responde; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de novo" | RNF-10 / CA-8 |
+
+## 2. Sugestões de cidade
+
+Endpoint novo, **público**: `GET /api/oportunidades/cidades?termo=`. Devolve até 10 nomes de
+cidade, em ordem alfabética, tirados só das oportunidades disponíveis e abertas (o mesmo filtro da
+busca, RS-14) e que **começam** com o termo. A comparação usa o agrupamento da coluna
+`oportunidade.cidade`, o mesmo do filtro da busca: "rec" encontra "Recife" e "sao" encontra "São
+Paulo", e toda sugestão escolhida encontra resultado na busca. O termo tem de 2 a 80 caracteres,
+como o filtro `cidade`: com um só caractere, a tela não chama a API e não mostra lista. A resposta
+é uma lista de textos, sem dado de pessoa nem de organização.
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant P as BuscaPage
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as OportunidadeController
+    participant S as OportunidadeService
+    participant ROP as OportunidadeRepository
+    participant DB as MySQL
+    U->>P: digita no campo de cidade
+    alt menos de 2 caracteres
+        P-->>U: nenhuma lista, sem chamar a API
+    else 2 caracteres ou mais
+        P->>A: get("/api/oportunidades/cidades", parametros)
+        A->>SEG: GET /api/oportunidades/cidades
+        SEG->>C: sugerirCidades(termo)
+        alt termo ausente ou fora de 2 a 80 caracteres (RS-16)
+            C-->>A: 400 com campos
+        else termo válido
+            C->>S: sugerirCidades(termo)
+            S->>ROP: sugerirCidades(termo, hoje, pageable)
+            ROP->>DB: SELECT DISTINCT cidade de oportunidade disponível e aberta que começa com o termo, ORDER BY cidade, até 10
+            S-->>C: lista de nomes de cidade
+            C-->>A: 200 lista de nomes de cidade
+            A-->>P: sugestões
+            P-->>U: lista de sugestões junto ao campo
+            opt a pessoa escolhe uma sugestão, com clique ou com as setas e Enter
+                P->>P: preenche o campo de cidade
+                P->>A: get("/api/oportunidades", parametros)
+                Note over P,A: segue o diagrama 1, com o filtro cidade
+            end
+        end
+    end
+```
+
+| Resposta | Quando | Critério |
+|---|---|---|
+| 200 | lista com zero a 10 nomes de cidade, em ordem alfabética | RF-15 / CA-8 |
+| 400 `campos.termo` | termo ausente, com 1 caractere ou com mais de 80 | RS-16 |
+
+O termo é tratado como texto: `%` e `_` não funcionam como curinga, e aspas ou comandos SQL não
+mudam a consulta, que é JPQL com parâmetros nomeados (RS-18). O limite de 10 é fixo no service
+(`PageRequest.of(0, 10)`): o cliente não escolhe tamanho nem ordem (RS-26). As sugestões aparecem
+como texto, nunca como HTML (RS-20). A lista de sugestões é operável por teclado e anunciada a
+leitores de tela (RNF-02).
+
+**Operação pública nova.** O par `GET /api/oportunidades/cidades` precisa entrar na lista fechada
+do [RS-09](../../03-seguranca.md#rs-09) antes do código da fatia 4: "operação pública nova exige
+alterar este requisito antes". Ele não se sobrepõe a nenhuma operação protegida
+([ADR-018](../../decisoes/ADR-018-desenho-das-rotas.md)): o caminho só casa com o padrão de
+`GET /api/oportunidades/{id}`, que também é público. Conferir no Context7 antes do código: a
+cláusula `ESCAPE` do `LIKE` em JPQL e o limite de resultados em consulta com `DISTINCT`.
