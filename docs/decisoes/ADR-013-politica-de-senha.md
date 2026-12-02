@@ -1,15 +1,15 @@
-# ADR-013 — Política de senha: tamanho, uma letra e um número
+# ADR-013 — Política de senha: caracteres do teclado, com letra, número e símbolo
 
-- **Situação:** Aceito (Fase 2, 2026-12-01).
-- **Contexto.** RF-01 fixou o mínimo de 8 caracteres e deixou o resto para a Fase 2. O público tem
-  pouca familiaridade digital: regra demais vira senha anotada ou conta abandonada. A recuperação
-  de senha por e-mail não existia e entrou em 2026-12-02 (ADR-029; RS-36 a RS-42).
-- **Decisão.** De 8 caracteres a 72 bytes em UTF-8 (limite do BCrypt), com pelo menos uma letra e
-  um número (RS-02). Sem exigir maiúscula nem símbolo, e sem troca periódica. A mesma regra vale
-  no cadastro, na troca de senha e nas contas criadas pelo ambiente; a adivinhação por tentativa
-  é contida pelo limite do ADR-010.
-- **Alternativas.** Só o tamanho mínimo: aceita `12345678`. Lista de senhas comuns ou vazadas: é
-  o mais recomendado hoje, mas pede uma lista mantida ou um serviço externo. Maiúscula, minúscula,
-  número e símbolo: mais atrito para este público, com pouco ganho.
-- **Consequência.** `senha123` ainda passa (risco RR-8). Cada mensagem de erro diz a regra em uma
-  frase, e o formulário mostra a regra antes de a pessoa errar.
+- **Situação:** Aceito (Fase 2, 2026-12-01); revisado no PR de senhas (2026-12-02), por decisão do usuário.
+- **Contexto.** O público tem pouca familiaridade digital e usa aparelhos variados: a mesma letra
+  acentuada pode virar outros bytes em outro teclado, e o espaço some ao colar. A regra anterior
+  (de 8 caracteres a 72 bytes, todo o Unicode, uma letra e um número) aceitava `senha123`.
+- **Decisão.** De 8 a 72 caracteres, só do `!` ao `~` do ASCII: letras sem acento, números e os 32
+  símbolos da lista da OWASP, com `_` e `-`; sem espaço. Um caractere é um byte: o limite do
+  ADR-022 vale igual, dito em caracteres. Cadastro, troca, redefinição e contas do ambiente exigem
+  letra, número e símbolo; login e "senha atual" conferem só os caracteres (RS-02, RS-03, RS-32).
+- **Alternativas.** Não exigir composição, como recomendam OWASP e NIST: recusada pelo usuário,
+  que quis o símbolo. Manter todo o Unicode: senha que não entra em outro aparelho.
+- **Consequência.** `Senha123!` passa, e o símbolo dá trabalho no celular; o medidor (ADR-032) e o
+  aviso de senha vazada (ADR-033) compensam em parte (RR-8). Senha antiga com acento ou espaço não
+  entra mais (só contas de teste), e `ADMIN_SENHA` ou `DEMO_SENHA` sem símbolo impedem o início (RS-29).

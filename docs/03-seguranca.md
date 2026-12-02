@@ -42,6 +42,15 @@ F12, os riscos RR-4 e RR-17 e a seção 7. Para o aviso do RF-31 / CA-2 entrou a
 denunciou" (`GET /api/denuncias/minha`, só `CIDADAO`): mudaram RS-10, RS-22 e o fluxo F12; a lista
 pública do RS-09 continua com 12 pares.
 
+**PR de senhas (2026-12-02).** Decidido pelo usuário: senha só com caracteres imprimíveis do ASCII,
+sem espaço; letra, número e símbolo onde a senha é definida, e só o conjunto de caracteres no login;
+BCrypt com custo 12; medidor de força, lista de regras e avisos imediatos onde a senha é definida
+(cadastros, troca e redefinição); copiar e recortar impedidos nos campos de senha; e, para a fatia
+6, aviso, não bloqueio, de senha vazada ou igual à anterior, também na redefinição. Mudaram RS-01,
+RS-02, RS-03, RS-17, RS-29 e RS-32, os fluxos F1, F2, F8 e F11 e o risco RR-8; entraram o RS-46 e o RS-47
+(planejado para a fatia 6) e os ADR-031, ADR-032 e ADR-033, e o ADR-013 foi revisto. Os pontos que
+a decisão não dizia estão no [fim da seção 8](#pr-de-senhas-2026-12-02).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -58,7 +67,8 @@ pública do RS-09 continua com 12 pares.
   comprovar um critério de aceitação e um RS: nesse caso leva os dois identificadores.
 - **Camadas.** *Service*: JUnit 5 + Mockito, sem banco: toda regra de negócio tem teste aqui.
   *Controller*: MockMvc com a cadeia de segurança ativa, exercitando a aplicação inteira até o
-  schema `tsugira_test` (decisão do usuário na Fase 4). *Repository*: MySQL real, schema `tsugira_test`. *Inicialização*: teste que sobe o contexto
+  schema `tsugira_test` (decisão do usuário na Fase 4). *Unidade*: JUnit 5 sem Spring nem banco,
+  para regra pura, como o validador de senha. *Repository*: MySQL real, schema `tsugira_test`. *Inicialização*: teste que sobe o contexto
   do Spring. *Componente*, *Página* e *Cliente HTTP*: Vitest + React Testing Library. *Lint*:
   `npm run lint`. *CI*: job `seguranca` de `.github/workflows/ci.yml`. *Revisão*: conferência do
   revisão de segurança no portão de qualidade, usada só onde não cabe teste.
@@ -74,7 +84,8 @@ pública do RS-09 continua com 12 pares.
 | Registro das aprovações | histórico: cada aprovação e cada rejeição vira um registro com data e autor, nunca sobrescrito | RS-15 |
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
-| Senha | de 8 caracteres a 72 bytes, com uma letra e um número; guardada com BCrypt | [ADR-013](decisoes/ADR-013-politica-de-senha.md); RS-01, RS-02 |
+| Senha (revista no PR de senhas, 2026-12-02) | de 8 a 72 caracteres, só do `!` ao `~` do ASCII (letras sem acento, números e símbolos, sem espaço); letra, número e símbolo onde a senha é definida; no login e na "senha atual", só o conjunto de caracteres | [ADR-013](decisoes/ADR-013-politica-de-senha.md); RS-02, RS-03, RS-32 |
+| Guarda da senha (2026-12-02) | BCrypt com custo 12; hash antigo de custo menor continua valendo, sem regravação no login | [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md); RS-01 |
 | Banco | usuário `tsugira_app`, de privilégio mínimo; nunca `root` | [ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md); RS-19 |
 | Idade mínima | 18 anos, validada no backend, com o relógio do servidor | RS-34 |
 | Links externos | só `https` | RS-21 |
@@ -88,6 +99,8 @@ pública do RS-09 continua com 12 pares.
 | Sugestões de cidade (2026-12-02) | operação pública; devolve só uma lista de até 10 nomes de cidade de oportunidades disponíveis e abertas; termo de 2 a 80 caracteres | RS-09 |
 | Denúncias (2026-12-02, desejável) | denunciar não tira nada do ar: só a decisão do `ADMIN`, uma única vez e registrada; uma denúncia por pessoa em cada oportunidade; quem denunciou não aparece para ninguém; ao excluir a conta, a denúncia fica sem o vínculo e sem o comentário; sem limite de quantidade; a organização remover a oportunidade ou excluir a conta não tira a denúncia da fila do `ADMIN` | RS-44, RS-45, RS-22, RS-32; RR-18 |
 | E-mail de contato da página "Ajuda" (2026-12-02) | `CONTATO_EMAIL` do `.env`, que não é segredo, chega ao frontend no build; só variáveis com o prefixo `CONTATO_` chegam lá, e o CI confere que o bundle não leva segredo | RS-27 |
+| Campo de senha e medidor de força (2026-12-02) | copiar e recortar impedidos, colar permitido; medidor `zxcvbn-ts` com dicionário em português, carregado só onde a senha é definida (cadastros, troca e redefinição) e calculado só no navegador | [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md); RS-46 |
+| Senha vazada ou repetida (2026-12-02, fatia 6) | aviso, não bloqueio: Pwned Passwords por k-anonimato no cadastro, na troca e na redefinição, e aviso de nova senha igual à anterior (na redefinição, conferida contra o hash só ao gravar); sem resposta do serviço, segue sem aviso | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); RS-47; RR-8 |
 
 ## 1. Ativos e atores
 
@@ -176,6 +189,10 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | A validação da tela é contornada chamando a API direto: menor de 18, senha fraca, campo gigante | Alto: descumpre o edital e cria contas frágeis | RS-34, RS-02, RS-16 |
 | R | A pessoa nega ter concordado com o uso dos dados | Médio: não há prova do consentimento | RS-31 |
 | I | A resposta, o log ou um vazamento do banco expõe a senha | Alto: a mesma senha costuma servir em outros serviços | RS-01, RS-22, RS-33 |
+| I | Com a senha à mostra, a pessoa a copia (para colar em "Confirmar senha", por exemplo) e ela fica na área de transferência e no histórico dela; no computador compartilhado, quem vem depois cola a senha | Alto: a senha fica com outra pessoa | RS-46 |
+| I | O medidor de força envia a senha para fora, ou a biblioteca vem de outro site e é trocada por uma maliciosa | Alto | RS-46, RS-28; [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md) |
+| S | A pessoa escolhe uma senha que já vazou em outro serviço e está nas listas de quem tenta adivinhar | Alto: tomada de conta | RS-47 (aviso, fatia 6), RS-04; o restante é aceito: RR-8 |
+| D | Senha com acento ou espaço: digitada em outro teclado ou aparelho, vira outros bytes, ou o espaço some ao colar, e a pessoa não entra mais | Médio: a conta fica presa até a redefinição | RS-02 (só caracteres do teclado ASCII, sem espaço) |
 | I | O 409 de e-mail repetido revela quem tem conta | Baixo a médio | Aceito: RR-2 |
 | D | Robô cria contas em massa ou envia corpos enormes | Médio: banco cheio, serviço lento | RS-16; o restante é aceito: RR-3 |
 
@@ -183,7 +200,8 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 
 | STRIDE | O que pode dar errado | Impacto | Mitigação |
 |---|---|---|---|
-| S | Adivinhação de senha por tentativa, inclusive com senhas vazadas de outros serviços | Alto: tomada de conta | RS-04, RS-02 |
+| S | Adivinhação de senha por tentativa, inclusive com senhas vazadas de outros serviços | Alto: tomada de conta | RS-04, RS-02; RS-47 (aviso de senha vazada, fatia 6); o restante é aceito: RR-8 |
+| I | Com a senha à mostra no login, a pessoa a copia, e ela fica na área de transferência do computador compartilhado | Alto | RS-46 |
 | S, T | Token forjado ou adulterado: outro `sub`, `alg: none`, chave fraca | Alto: entra como qualquer pessoa, inclusive `ADMIN` | RS-05, RS-27 |
 | S | Script injetado na página (XSS) copia o token | Alto | RS-07, RS-20 |
 | S | Outro site dispara requisições com o cookie da vítima (CSRF) | Alto: ações em nome da vítima | RS-08, RS-07, RS-24 |
@@ -273,6 +291,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 |---|---|---|---|
 | S | Quem pegou a sessão aberta troca a senha ou exclui a conta | Alto: perda definitiva da conta | RS-32 (senha atual), RS-08 |
 | S | Adivinhar a senha pelos pedidos de "senha atual", fugindo do limite do login | Alto | RS-04 |
+| S | A nova senha é igual à atual, que quem pegou a sessão ou a senha já conhece: a troca não tira ninguém | Médio | RS-47 (aviso, fatia 6); RS-40 derruba as outras sessões |
 | T | Alterar `email`, `dataNascimento` ou `perfil` pela API | Alto: burla a idade mínima ou vira `ADMIN` | RS-12, RS-34 |
 | T | Agir sobre a conta de outra pessoa informando o id dela | Alto | RS-11 |
 | I | "Meus dados" devolve o hash; a senha de confirmação viaja na URL | Alto | RS-22, RS-33 |
@@ -337,6 +356,7 @@ e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na
 | T | O verificador de links do provedor de e-mail abre o endereço antes da pessoa e gasta o token | Médio: a pessoa nunca consegue redefinir | RS-37 e RS-08 (nenhum `GET` consome o token) |
 | S | Outro site faz o navegador da vítima enviar o pedido ou a redefinição (CSRF) | Baixo | RS-08 (as duas operações exigem o token CSRF); RS-39 (a redefinição não cria sessão) |
 | T | A redefinição grava senha fraca ou acima de 72 bytes, fugindo da política do cadastro | Alto | RS-39 (aplica RS-02 e RS-01) |
+| I | O aviso de senha igual à anterior vira teste da senha antiga: quem tem o link experimenta palpites e descobre uma senha que a pessoa pode usar em outros serviços | Médio | RS-47 (a comparação só acontece no envio que grava a senha e gasta o link: um palpite por link, e o palpite vira a senha) |
 | E | Conta desativada pelo `ADMIN` volta a entrar depois de redefinir a senha | Alto: o `ADMIN` perde o meio de barrar um golpe | RS-36 (conta desativada não recebe link), RS-39 (conferido de novo no uso), RS-06 |
 | E | Quem estava dentro da conta, porque sabia a senha antiga ou porque criou a conta com o e-mail de outra pessoa (RR-1), continua agindo depois que a dona redefine a senha | Alto | RS-40 (as sessões abertas caem); [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md) |
 | D | Depois de errar a senha cinco vezes e redefinir, a pessoa continua bloqueada no login | Baixo | RS-39 (a redefinição zera o contador do RS-04) |
@@ -369,8 +389,8 @@ listar e decidir) é pública.
 
 | ID | Requisito | Tema da especificação | Fluxos |
 |---|---|---|---|
-| [RS-01](#rs-01) | Senha guardada só como hash BCrypt | Autenticação | F1, F3, F8, F11 |
-| [RS-02](#rs-02) | Política de senha | Autenticação | F1, F3, F8, F10, F11 |
+| [RS-01](#rs-01) | Senha guardada só como hash BCrypt de custo 12 | Autenticação | F1, F3, F8, F11 |
+| [RS-02](#rs-02) | Política de senha | Autenticação | F1, F2, F3, F8, F10, F11 |
 | [RS-03](#rs-03) | Erro de login genérico | Autenticação | F2 |
 | [RS-04](#rs-04) | Limite de tentativas de senha | Abuso | F2, F8, F11 |
 | [RS-05](#rs-05) | Token curto, assinado e sem dados pessoais | Autenticação | F2 |
@@ -414,62 +434,230 @@ listar e decidir) é pública.
 | [RS-43](#rs-43) | A volta à tela de origem depois do login só aceita caminho interno | Sessão | F2 |
 | [RS-44](#rs-44) | Denúncia sem efeito até a decisão do `ADMIN`, uma por pessoa e decidida uma única vez | Verificação | F12 |
 | [RS-45](#rs-45) | Denúncia pendente só sai da fila pela decisão do `ADMIN` | Verificação | F4, F8, F12 |
+| [RS-46](#rs-46) | A senha digitada não sai do campo, salvo para a API: sem copiar nem recortar, medidor só no navegador | Autenticação | F1, F2, F3, F8, F11 |
+| [RS-47](#rs-47) | Aviso de senha vazada ou igual à anterior, sem bloqueio (planejado, fatia 6) | Autenticação | F1, F2, F3, F8, F11 |
 
-São 45 requisitos, todos em vigor. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02);
-o RS-44, com os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do portão de qualidade, no mesmo
-dia. RS-44 e RS-45 só se aplicam se o RF-31 (desejável) for construído.
+São 47 requisitos. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
+os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do portão de qualidade, no mesmo
+dia; o RS-46 e o RS-47, no PR de senhas, no mesmo dia. RS-44 e RS-45 só se aplicam se o RF-31
+(desejável) for construído. O RS-47 está planejado para a fatia 6, e o diagrama dela decide onde
+roda a consulta; os demais estão em vigor.
 
 ### Autenticação e sessão
 
 #### RS-01
 
-**Senha guardada só como hash BCrypt.** A senha é gravada apenas como hash BCrypt, gerado pelo
-codificador do Spring Security com custo 10 (o padrão) ou maior. O texto da senha nunca é gravado,
-devolvido nem registrado em log.
+**Senha guardada só como hash BCrypt de custo 12.** A senha é gravada apenas como hash BCrypt,
+gerado pelo codificador do Spring Security com custo 12 (decisão do usuário no PR de senhas,
+2026-12-02; antes, 10). Hash de custo menor gravado antes continua valendo: ao conferir, o BCrypt
+lê o custo do próprio hash. Não há regravação no login: o hash muda quando a pessoa troca ou
+redefine a senha ([ADR-031](decisoes/ADR-031-bcrypt-custo-12.md)). O texto da senha nunca é
+gravado, devolvido nem registrado em log.
 
-**Protege:** RF-01, RF-03, RF-05, RNF-05.
+**Protege:** RF-01, RF-03, RF-04, RF-05, RNF-05.
 
 **Verificação:**
 
-  - Service — "RS-01: cadastro grava a senha como hash BCrypt": o valor entregue ao repositório é
-    diferente da senha, tem o formato `$2a$`, `$2b$` ou `$2y$` com custo 10 ou maior, e o
-    codificador confirma que ele corresponde à senha.
-  - Service — "RS-01: troca de senha grava um novo hash BCrypt".
+  - Service (`UsuarioServiceTest`) — "RS-01: cadastro grava a senha como hash BCrypt": o valor
+    entregue ao repositório é diferente da senha, e o codificador confirma que ele corresponde à
+    senha.
+  - Controller (`UsuarioControllerTest`) — "RS-01: o cadastro grava hash BCrypt de custo 12": o
+    hash no banco começa com `$2a$12$`, `$2b$12$` ou `$2y$12$`. É este teste que confere o
+    codificador configurado na aplicação, porque o teste de service usa um codificador próprio.
+  - Controller (`AuthControllerTest`) — "RS-01: senha guardada com custo 10 continua entrando": a
+    conta gravada no teste com hash de custo 10 entra com 200, e o hash no banco não muda.
+  - Service — "RS-01: troca de senha grava um novo hash BCrypt" (fatia 6).
   - A ausência da senha nas respostas é o RS-22; nos logs, o RS-33.
 
 #### RS-02
 
-**Política de senha.** Toda senha tem no mínimo 8 caracteres, no máximo 72 bytes em UTF-8 (limite
-do BCrypt), pelo menos uma letra e pelo menos um número. Não se exige maiúscula nem símbolo, e não
-há troca periódica. A regra é conferida no backend em todo ponto que define senha: cadastro de
-cidadão e de organização, troca de senha, redefinição por e-mail (RS-39) e contas criadas pelo
-ambiente (RS-29). A razão está no [ADR-013](decisoes/ADR-013-politica-de-senha.md).
+**Política de senha.** Revista no PR de senhas (2026-12-02), por decisão do usuário; a razão e as
+alternativas estão no [ADR-013](decisoes/ADR-013-politica-de-senha.md).
 
-Mensagens: "A senha deve ter pelo menos 8 caracteres."; "A senha deve ter pelo menos uma letra e
-um número."; "A senha pode ter até 72 caracteres." A terceira trocou "A senha é longa demais. Use
-uma senha menor." no planejamento das lacunas (RF-01 / CA-7, construída no PR 4): muda só o
-texto. O limite conferido continua sendo de 72 bytes em UTF-8.
+- **Caracteres.** Só os 94 caracteres imprimíveis do ASCII, sem o espaço: do `!` (U+0021) ao `~`
+  (U+007E). São as letras sem acento (`A` a `Z`, `a` a `z`), os algarismos (`0` a `9`) e os 32
+  símbolos da lista da OWASP, `` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``.
+- **Tamanho.** De 8 a 72 caracteres. Só com esses caracteres, cada um ocupa um byte, e 72
+  caracteres são os 72 bytes que o BCrypt lê (ADR-022): conferido o conjunto, o limite é contado
+  em caracteres, no backend e no formulário.
+- **Composição.** Pelo menos uma letra, um algarismo e um símbolo, contra a recomendação da OWASP
+  e do NIST de não exigir composição (decisão do usuário). Não se exige maiúscula, e não há troca
+  periódica.
+- **Onde vale a regra inteira.** No backend, em todo ponto que define senha: cadastro de cidadão e
+  de organização, troca de senha, redefinição por e-mail (RS-39) e contas criadas pelo ambiente
+  (RS-29). O formulário espelha a regra (RS-17).
+- **No login e na "senha atual"** (troca de senha e exclusão da conta) vale só o conjunto de
+  caracteres; tamanho mínimo e composição não são conferidos, e a senha antiga sem símbolo
+  continua entrando. Caractere fora do conjunto é tratado como senha errada (RS-03, RS-32): a conta
+  antiga com senha acentuada ou com espaço não entra mais, nem com a senha certa. Hoje só contas
+  de teste estão nesse caso; depois da fatia 6, a saída é a redefinição (RF-29).
 
-Nota: a mensagem fala em caracteres, e o limite é em bytes. Os dois só coincidem com a regra de
-caracteres do PR de senhas (só ASCII imprimível, sem espaço; decisão do usuário registrada em
-`ESTADO.md`), em que cada caractere ocupa um byte. Até lá, uma senha com acento recebe a mensagem
-com menos de 72 caracteres (o caso de 38 caracteres e 74 bytes da verificação abaixo). O PR de
-senhas reescreve este requisito e o ADR-013 com a regra nova.
+Mensagens, no backend (campo `senha`, uma por vez, nesta ordem) e no formulário:
 
-**Protege:** RF-01, RF-03, RF-05, RNF-05.
+1. Caractere fora do conjunto:
+   - com espaço e com acento: "A senha não pode ter espaços nem acentos.";
+   - só com espaço: "A senha não pode ter espaços.";
+   - só com acento: "A senha não pode ter acentos.";
+   - sem espaço nem acento: "Use só letras sem acento, números e símbolos do teclado."
+
+   *Espaço* é todo caractere com a propriedade Unicode `White_Space` (espaço comum, espaço não
+   separável, tabulação). *Acento* é a letra fora do ASCII que, decomposta na forma NFD, começa por
+   letra ASCII: `á`, `ã`, `ê`, `ü`, `ñ`, `ç` (o `ç` conta como acento). Os demais caracteres fora do
+   conjunto (emoji, `º`, `ª`, `§`, `€`, letra de outro alfabeto) só levam à quarta mensagem quando
+   não há espaço nem acento.
+2. Menos de 8 caracteres: "A senha deve ter pelo menos 8 caracteres."
+3. Mais de 72 caracteres: "A senha pode ter até 72 caracteres." Trocou "A senha é longa demais.
+   Use uma senha menor." (RF-01 / CA-7) e entra no PR de senhas, que vem antes do PR 4.
+4. Sem letra, sem algarismo ou sem símbolo: "A senha deve ter pelo menos uma letra, um número e um
+   símbolo." Trocou "A senha deve ter pelo menos uma letra e um número."
+
+Na tela, o aviso de caractere fora do conjunto aparece ao digitar ou ao colar, sem apagar o
+caractere. Onde a senha é definida (cadastro de cidadão e de organização, troca e redefinição;
+decisão do usuário, PS-6), a lista de regras aparece desde o início, com cada item marcado em
+tempo real, junto do aviso e do medidor (RS-46); os textos da lista e da dica ficam em RF-01,
+RF-03, RF-05 e RF-29. No login, na senha atual da troca e na senha da exclusão da conta (RF-27),
+só o aviso de caractere. No login, a API não é chamada enquanto ele estiver na tela, e a pessoa não
+gasta tentativa (RS-04); na senha atual e na exclusão, a senha que chega à API segue o RS-32.
+
+**Protege:** RF-01, RF-03, RF-04, RF-05, RF-29, RNF-05.
 
 **Verificação:**
 
-  - Controller — "RS-02: cadastro responde 400 quando a senha não cumpre a política", com um caso
-    para cada valor: `1234567` (7 caracteres), `12345678` (sem letra), `abcdefgh` (sem número), 73
-    caracteres sem acento, e 36 vezes `ã` seguido de `a1` (38 caracteres, 74 bytes). Em todos, a
-    resposta indica o campo `senha` e nenhum usuário é criado.
-  - Controller — "RS-02: cadastro aceita senha nos limites": `abcdefg1` e 71 letras mais um número
-    respondem 201. As senhas dos critérios de aceitação (`Tsugira#2026a`, `Travessia#2027`) cumprem
-    a regra.
-  - Controller — "RS-02: troca de senha aplica a mesma política". Na redefinição por e-mail, a
-    política é conferida pelo teste do RS-39.
-  - Componente — "RS-02: o formulário mostra a regra e bloqueia senha fora da política".
+  - Unidade (`SenhaValidaValidatorTest`) — "RS-02: cada um dos 32 símbolos conta como símbolo",
+    parametrizado com `abcdef1` seguido de cada símbolo; "RS-02: espaço, acento e outro caractere
+    recebem a mensagem certa", com os casos de caractere do item seguinte e uma tabulação.
+  - Controller (`UsuarioControllerTest`) — "RS-02: cadastro responde 400 quando a senha não cumpre
+    a política", parametrizado, com a mensagem de cada caso: `Abc#123` (7 caracteres); 73
+    caracteres válidos; `abcdefg#` (sem número); `1234567#` (sem letra); `abcdefg1` (sem símbolo);
+    `Abcd 123#` (espaço); `Abcd`, um espaço não separável e `123#`; `Ação123#` (acento);
+    `Ação 123#` (espaço e acento); `Abcd123#º` (outro caractere). Em todos, a resposta indica o
+    campo `senha`, com a mensagem, e nenhum usuário é criado.
+  - Controller (`UsuarioControllerTest`) — "RS-02: cadastro aceita senha nos limites": `abcdef1#`
+    (8 caracteres) e 72 caracteres válidos respondem 201. As senhas dos critérios de aceitação
+    (`Tsugira#2026a`, `Travessia#2027`) cumprem a regra.
+  - Controller — "RS-02: troca de senha aplica a mesma política" (fatia 6). Na redefinição, o teste
+    do RS-39; no `ADMIN`, o do RS-29; no login e na senha atual, os do RS-03 e do RS-32.
+  - Página (`CadastroCidadaoPage.test.jsx`) — "RS-02: o formulário mostra a regra da senha", com a
+    lista desde o início e cada item marcado ao digitar; "RS-02: o formulário bloqueia senha fora
+    da política", com os casos e as mensagens do teste de controller, sem chamar a API; "RS-02:
+    caractere fora do conjunto mostra o aviso ao digitar e ao colar, sem apagar o caractere", um
+    caso por mensagem; "RS-02: cada um dos 32 símbolos conta como símbolo".
+  - Página (`LoginPage.test.jsx`) — "RS-02: no login, caractere fora do conjunto mostra o aviso e
+    não chama a API"; "RS-02: no login, senha sem símbolo é enviada".
+  - Página — os testes do cadastro de cidadão repetidos no cadastro de organização (fatia 2) e na
+    nova senha da troca e da redefinição (fatia 6); "RS-02: senha atual com caractere fora do
+    conjunto mostra o aviso", na troca e na exclusão da conta (fatia 6).
+
+#### RS-46
+
+**A senha digitada não sai do campo, salvo para a API.** Decisão do usuário (PR de senhas,
+2026-12-02). É requisito de segurança, não só de interface: o público usa muito computador
+compartilhado (telecentro, biblioteca, lan house), em que a área de transferência e o histórico
+dela, que o sistema guarda e às vezes sincroniza entre aparelhos, ficam para a pessoa seguinte. O
+ganho é pequeno, e o custo também.
+
+- Em todo campo de senha (login, cadastro de cidadão e de organização, "Confirmar senha", senha
+  atual, nova senha, redefinição e exclusão da conta), copiar e recortar são impedidos, com a senha
+  oculta e com ela à mostra pelo botão "Mostrar senha", pelo teclado e pelo menu do navegador. A
+  regra fica no componente de campo, em um só lugar.
+- Colar continua permitido em todos os campos de senha, inclusive no login: gerenciadores de senha
+  e quem guarda a senha em outro lugar dependem disso, e impedir colar empurra para senhas curtas.
+- O medidor de força ([ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md)) aparece onde a
+  senha é definida: cadastro de cidadão e de organização, troca e redefinição (PS-6). Calcula no
+  navegador. A biblioteca e os dicionários vêm do próprio site, carregados só nessas telas, e
+  nenhum pacote do medidor que faça requisição entra (como o
+  `@zxcvbn-ts/matcher-pwned`). Digitar a senha não dispara requisição nenhuma; a senha só sai no
+  envio do formulário, para a API. Se o diagrama da fatia 6 levar ao navegador a consulta do RS-47,
+  sai também, e só, o prefixo de 5 caracteres do hash que ela usa.
+- O medidor só informa: não aceita nem recusa senha. Quem decide é o RS-02, no backend.
+- A senha só fica no estado do formulário: nada em `localStorage` nem `sessionStorage`, e o
+  rascunho da sessão expirada não a leva (RS-07); nada em `console` (RS-33).
+
+**Protege:** RF-01, RF-03, RF-04, RF-05, RF-27, RF-29, RNF-05.
+
+**Verificação:**
+
+  - Componente (`Input.test.jsx`) — "RS-46: impede copiar e recortar a senha, oculta ou à mostra":
+    os eventos de copiar e de recortar no campo de senha são cancelados, antes e depois de "Mostrar
+    senha".
+  - Componente (`Input.test.jsx`) — "RS-46: permite colar no campo de senha": o evento de colar não
+    é cancelado.
+  - Componente (`Input.test.jsx`) — "RS-46: campo que não é de senha continua deixando copiar".
+  - Página (`CadastroCidadaoPage.test.jsx`) — "RS-46: digitar a senha no cadastro não faz
+    requisição": com o `apiClient` e o `fetch` simulados, nenhuma chamada até o envio. O mesmo
+    teste nas outras telas onde a senha é definida, quando forem construídas.
+  - Revisão — o medidor é importado só por `import()` dinâmico, nas telas onde a senha é definida;
+    nenhum endereço externo no código dele; os três pacotes passam pelo `npm audit` (RS-28).
+
+#### RS-47
+
+**Aviso de senha vazada ou igual à anterior, sem bloqueio.** **Situação: planejado para a fatia
+6.** Decisão do usuário (PR de senhas, 2026-12-02), com o critério "Senha vazada/comum (HIBP por
+k-anonymity) e reuso da própria senha geram AVISO, não bloqueio."; a redefinição entrou por
+decisão do usuário na PS-7. A razão está no [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md).
+
+- **Onde.** Na senha nova do cadastro de cidadão e de organização (RF-01, RF-03), da troca de
+  senha (RF-05) e da redefinição por e-mail (RF-29).
+- **Senha vazada.** A consulta ao serviço Pwned Passwords usa k-anonimato: calcula o SHA-1 da
+  senha, em hexadecimal maiúsculo, e envia só os 5 primeiros caracteres
+  (`GET https://api.pwnedpasswords.com/range/{5 caracteres}`), com o cabeçalho
+  `Add-Padding: true`. Os 35 restantes são comparados do lado do Tsugira com as linhas da
+  resposta; linha com contagem 0 é preenchimento, não vazamento. Encontrada, aparece "Esta senha
+  aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra."
+- **Igual à atual, na troca.** Nova senha igual à senha atual informada mostra "A nova senha é
+  igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." Essa comparação não depende do serviço.
+- **Igual à anterior, na redefinição** (PS-7). A nova senha é conferida contra o hash gravado, no
+  backend, **só no envio que grava a senha** (PS-8): a senha é gravada, o link é gasto como sempre
+  (RS-37), e a resposta de sucesso diz se a senha é igual à anterior. Como a redefinição não abre
+  sessão (RS-39), o aviso "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro
+  escolher outra." aparece na tela de login seguinte (RF-29 / CA-12), levado pelo estado da
+  navegação, nunca pelo endereço, como o destino do RS-43. Uma conferência antes de gravar, sem
+  gastar o link, deixaria quem tem o link testar palpites contra a senha antiga, que pode servir
+  em outros serviços, e o RS-38 só conta link que não vale. Assim, cada link permite um único
+  palpite, e o palpite vira a senha da conta.
+- **Custo da conferência.** A comparação com o hash gravado é uma conferência BCrypt a mais na
+  redefinição (perto de 400 ms com custo 12, ADR-031), feita uma vez por link, porque ele é de uso
+  único. O RS-38 já limita os pedidos de link, e o volume que sobra é o RR-3.
+- **Aviso, não bloqueio.** Com o aviso na tela, a pessoa pode seguir com a mesma senha, e a
+  operação termina como terminaria sem ele. Nenhum 400 nasce do aviso; a regra do RS-02 continua
+  a única que recusa.
+- **Sem resposta, sem aviso.** Sem resposta em 2 segundos, com erro de rede, status diferente de
+  200 ou corpo fora do formato, segue sem aviso e sem mensagem de erro. O cadastro, a troca e a
+  redefinição nunca esperam mais que isso nem falham por causa do serviço.
+- **Só o prefixo sai.** A senha e o hash inteiro não saem do sistema; prefixo, hash e resposta não
+  são guardados nem vão para log (RS-33). Os testes simulam o serviço: nenhum teste, nem o CI,
+  chama o serviço real.
+- **Onde roda: o diagrama da fatia 6 decide** se a consulta sai do backend (cliente HTTP do próprio
+  Spring) ou do navegador (`crypto.subtle` e `fetch`), sem biblioteca nova. Recomendação deste
+  documento: do backend, porque o serviço não vê o IP da pessoa, o aviso de privacidade (RS-31)
+  não muda e o frontend continua falando só com a própria API (RS-24). Se for do navegador, o
+  aviso de privacidade passa a citar a consulta. A comparação com a senha anterior, na
+  redefinição, é sempre do backend, porque só ele tem o hash.
+
+**Protege:** RF-01, RF-03, RF-05, RF-29, RNF-05.
+
+**Verificação** (a camada de cada teste é fixada pelo diagrama da fatia 6; os nomes não mudam):
+
+  - Service ou Cliente HTTP — "RS-47: a consulta leva só os 5 primeiros caracteres do SHA-1, com
+    preenchimento": com o serviço simulado, o pedido traz no caminho só o prefixo, calculado no
+    próprio teste, e o cabeçalho `Add-Padding: true`; nem a senha nem o hash inteiro aparecem.
+  - Service ou Cliente HTTP — "RS-47: sufixo encontrado gera aviso; linha de contagem 0 não gera".
+  - Service ou Cliente HTTP — "RS-47: sem resposta em 2 segundos, com erro ou com corpo fora do
+    formato, segue sem aviso", com o tempo limite simulado.
+  - Página — "RS-47: com o aviso de senha vazada, o cadastro continua com a mesma senha" (RF-01).
+  - Página — "RS-47: nova senha igual à atual mostra o aviso, e a troca continua" (RF-05).
+  - Controller — "RS-47: na redefinição, nova senha igual à anterior é gravada, o link é gasto e a
+    resposta traz o aviso" (RF-29); "RS-47: na redefinição, senha diferente da anterior não traz o
+    aviso".
+  - Service — "RS-47: na redefinição, a comparação com a senha anterior só acontece junto da
+    gravação": nenhum caminho compara a senha com o hash gravado sem gravar a senha e gastar o link.
+  - Página — "RS-47: depois da redefinição com senha igual à anterior, o login mostra o aviso"
+    (RF-29 / CA-12), com o aviso vindo do estado da navegação; aberta com o aviso no endereço, a
+    página de login não o mostra. O aviso de senha vazada aparece antes do envio, como no cadastro.
+  - Controller, se a consulta for do backend — "RS-47: o cadastro responde 201 com o serviço de
+    senhas vazadas fora do ar".
+  - Revisão — nenhum log com a senha, o prefixo ou a resposta; nenhuma biblioteca nova; nenhum
+    teste chama o serviço real.
 
 #### RS-03
 
@@ -483,8 +671,13 @@ os três casos, fala de "e-mail ou senha" sem apontar qual dos dois está errado
 conta nem recuperar senha conforme o caso. Uma mensagem que mudasse com o motivo da recusa
 descumpriria este requisito.
 
-- O login não valida o formato do e-mail nem aplica a política de senha: e-mail vazio, malformado
-  ou com acento, e senha com mais de 72 bytes, recebem o mesmo 401, nunca 400 nem 500 (RS-16).
+- O login não valida o formato do e-mail nem aplica o tamanho mínimo e a composição da senha:
+  e-mail vazio, malformado ou com acento, senha com mais de 72 bytes e senha com caractere fora do
+  conjunto do RS-02 recebem o mesmo 401, nunca 400 nem 500 (RS-16). As duas últimas nunca chegam
+  ao BCrypt e contam como falha no RS-04, como manda o
+  [ADR-022](decisoes/ADR-022-senha-acima-de-72-bytes.md): a conta antiga com senha acentuada ou
+  com espaço não entra mais, nem com a senha certa (ADR-013). A senha antiga sem símbolo continua
+  entrando. Na tela, o aviso de caractere aparece antes e a API não é chamada (RS-02).
 - A conferência é feita pelo provedor de autenticação padrão do Spring Security; não se escreve
   comparação de senha própria. Quando o e-mail não existe, o provedor gasta o tempo de uma
   conferência de senha, e o tempo de resposta não denuncia a diferença.
@@ -501,6 +694,13 @@ descumpriria este requisito.
     usa uma conta cuja senha tem exatamente 72 bytes e tenta essa senha com um caractere a mais: o
     BCrypt do Spring compara só os 72 primeiros bytes, então a recusa vem antes da conferência
     ([ADR-022](decisoes/ADR-022-senha-acima-de-72-bytes.md)).
+  - Controller (`AuthControllerTest`) — "RS-02, RS-03: no login, senha com caractere fora do
+    conjunto responde o 401 genérico, mesmo sendo a senha certa": a conta é gravada no teste com o
+    hash de `Ação2026#`, e o login com essa senha responde 401 com o corpo dos outros casos.
+  - Controller (`AuthControllerTest`) — "RS-02, RS-03: no login, senha antiga sem símbolo continua
+    entrando": a conta gravada no teste com o hash de `abcdefg1` entra com 200.
+  - Service (`AuthServiceTest`) — "RS-03, RS-04: senha com caractere fora do conjunto conta como
+    falha e não chega ao AuthenticationManager".
   - Revisão — o login usa o provedor padrão. O tempo de resposta não é testado.
 
 #### RS-04
@@ -963,8 +1163,9 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
 **Validação espelhada nos formulários.** Cada formulário aplica as mesmas regras do DTO antes de
 enviar e mostra a mensagem junto ao campo (RNF-02). É uma ajuda para a pessoa: quem decide é o
 backend, e os testes de API chamam a API direto. Formulários: cadastro de cidadão, cadastro de
-organização, login (só os campos obrigatórios: o formato do e-mail não é conferido, RS-16), meus
-dados, troca de senha, exclusão da conta, perfil da organização, rejeição de organização,
+organização, login (só os campos obrigatórios e o conjunto de caracteres da senha do RS-02: o
+formato do e-mail e a composição da senha não são conferidos, RS-16), meus dados, troca de senha
+(na senha atual, só o que o login confere), exclusão da conta (idem), perfil da organização, rejeição de organização,
 categoria, oportunidade e inscrição. Do planejamento das lacunas: "Esqueci minha senha" (só o
 e-mail obrigatório, como no login; RF-29 / CA-1) e a nova senha da redefinição (política do RS-02
 e "Confirmar nova senha", que é conferência só da tela; RF-29 / CA-6). Com o RF-31 (desejável):
@@ -1281,7 +1482,9 @@ job de testes.
 - Na inicialização, o backend cria a conta `ADMIN` com o e-mail e a senha vindos do ambiente, só
   se ainda não existir usuário com esse e-mail. Conta que já existe não é alterada.
 - A senha do `ADMIN` cumpre o RS-02 e é gravada conforme o RS-01. Se não cumprir, o backend não
-  inicia e diz o motivo sem mostrar a senha. Sem as variáveis, nenhum `ADMIN` é criado.
+  inicia e diz o motivo sem mostrar a senha. Sem as variáveis, nenhum `ADMIN` é criado. Desde o PR
+  de senhas, cumprir o RS-02 inclui o símbolo e só caracteres do conjunto: `ADMIN_SENHA` ou
+  `DEMO_SENHA` sem símbolo, ou com acento ou espaço, impede o início.
 - Os dados de demonstração (RNF-08) só são carregados quando ativados de propósito
   (`DEMO_ATIVA=true`), nunca por padrão. As contas deles usam uma senha vinda do ambiente.
 - Nenhuma senha e nenhum hash de senha de qualquer conta vai para o repositório: nem em migração,
@@ -1303,7 +1506,8 @@ job de testes.
 **Verificação:**
 
   - Inicialização — "RS-29: cria o ADMIN a partir do ambiente, com a senha em BCrypt"; "RS-29: não
-    recria nem altera um ADMIN que já existe"; "RS-29: recusa senha de ADMIN fora da política";
+    recria nem altera um ADMIN que já existe"; "RS-29: recusa senha de ADMIN fora da política"
+    (entre os casos, uma sem símbolo e uma com acento);
     "RS-29: sem as variáveis, nenhum ADMIN é criado".
   - Inicialização — "RS-29: os dados de demonstração não são carregados por padrão".
   - Inicialização (PL-13; fatia 6) — "RS-29: com DEMO_ATIVA=true e SMTP
@@ -1391,7 +1595,11 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
 - A pessoa vê e corrige os próprios dados (RF-05) e exclui a própria conta (RF-27).
 - Trocar a senha e excluir a conta exigem a senha atual, conferida no backend. As falhas contam no
   limite do RS-04, e a senha viaja no corpo da requisição (RS-33). Senha atual com mais de 72
-  bytes é tratada como incorreta, nunca como erro interno.
+  bytes ou com caractere fora do conjunto do RS-02 recebe a resposta da senha atual errada (400,
+  "Senha atual incorreta.", no campo `senhaAtual`), na troca e na exclusão, e nunca chega ao
+  BCrypt (ADR-022) nem vira erro interno. **Conta como falha no limite do RS-04**, o mesmo contador
+  do login, pelo e-mail da conta: com o e-mail bloqueado, a resposta é 429. Tamanho mínimo e
+  composição não são conferidos na senha atual.
 - A exclusão acontece em uma única transação. Ao fim, não resta no banco nenhuma linha com o nome,
   o e-mail, o hash ou a data de nascimento da pessoa, nem inscrições dela, nem o registro de um
   pedido de redefinição de senha ainda pendente (RS-37); o e-mail fica livre
@@ -1419,7 +1627,11 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   - Service — "RS-32: a exclusão exige a senha atual" (RF-27 / CA-4); "RS-32: a troca de senha
     exige a senha atual" (RF-05 / CA-4); "RS-32: senha atual acima de 72 bytes é tratada como
     incorreta" (conta com senha de 72 bytes, tentativa com um caractere a mais; ADR-022), com o
-    mesmo corpo do ramo da senha errada ("Senha atual incorreta.").
+    mesmo corpo do ramo da senha errada ("Senha atual incorreta."); "RS-32: senha atual com
+    caractere fora do conjunto é tratada como incorreta" (`UsuarioServiceTest`, fatia 6), na troca
+    e na exclusão, com o mesmo corpo, contando falha e sem chamar o codificador.
+  - Controller — "RS-04, RS-32: cinco senhas atuais com caractere fora do conjunto bloqueiam a troca
+    e a exclusão" (fatia 6): a sexta tentativa responde 429, mesmo com a senha certa.
   - Repository — "RS-32: depois da exclusão não resta dado pessoal do usuário": a linha do usuário
     e as inscrições dele não existem mais, e um novo cadastro com o mesmo e-mail é aceito. O
     registro de redefinição pendente é conferido pelo teste do RS-37.
@@ -2027,7 +2239,7 @@ Cobertura dos temas mínimos de segurança definidos no início do planejamento:
 
 | Tema | Requisitos |
 |---|---|
-| Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06; na redefinição de senha: RS-36, RS-37, RS-39 |
+| Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06; na redefinição de senha: RS-36, RS-37, RS-39; senha no navegador e senhas vazadas: RS-46, RS-47; ADR-013, ADR-031 a ADR-033 |
 | Sessão | RS-07, RS-08, RS-40, RS-43; ADR-009, ADR-030 |
 | Autorização | RS-09, RS-10, RS-11, RS-12 |
 | Verificação | RS-13, RS-14, RS-15, RS-35; na denúncia: RS-44, RS-45 |
@@ -2047,9 +2259,9 @@ Onde cada requisito é comprovado:
 
 | Requisito | Camadas de verificação |
 |---|---|
-| RS-01 | Service |
-| RS-02 | Controller, Componente |
-| RS-03 | Controller, Revisão |
+| RS-01 | Service, Controller |
+| RS-02 | Unidade, Controller, Página |
+| RS-03 | Controller, Service, Revisão |
 | RS-04 | Service, Controller, Página |
 | RS-05 | Service, Controller |
 | RS-06 | Controller |
@@ -2092,6 +2304,8 @@ Onde cada requisito é comprovado:
 | RS-43 | Página, Revisão |
 | RS-44 | Service, Controller, Repository |
 | RS-45 | Service, Repository, Controller |
+| RS-46 | Componente, Página, Revisão |
+| RS-47 | Service ou Cliente HTTP, Página, Controller (se a consulta for do backend), Revisão; fixadas pelo diagrama da fatia 6 |
 
 ## 5. Avaliações pedidas pela Fase 1
 
@@ -2196,7 +2410,7 @@ esquecimento.
 | RR-5 | **Revisto em 2026-12-02.** Dizia: "O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta". Trocar e redefinir a senha passaram a encerrar as outras sessões (RS-40, ADR-030). O que fica: (a) o token não é revogado um a um: "Sair" apaga o cookie do navegador, mas um token que já tenha sido copiado vale até vencer; (b) um token emitido no mesmo segundo da troca ou da redefinição, antes dela, não é derrubado, porque o `iat` é contado em segundos inteiros | (a) Dura 30 minutos e fica em cookie `HttpOnly`, que um script não copia; quem desconfia troca a senha, e as outras sessões caem; desativar e excluir valem na hora (RS-06). (b) Exigiria um login com a senha antiga naquele exato segundo; arredondar o corte para cima recusaria o login seguinte e a sessão nova da troca | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
 | RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas. Os três contadores da redefinição de senha (RS-38) também ficam em memória, com o mesmo teto | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
-| RR-8 | A política de senha não consulta lista de senhas comuns: `senha123` passa | Pediria lista mantida ou serviço externo (ADR-013); o limite de tentativas cobre a adivinhação | Se houver fonte simples e confiável |
+| RR-8 | **Revisto em 2026-12-02.** Dizia: "A política de senha não consulta lista de senhas comuns: `senha123` passa". Com o símbolo obrigatório, `senha123` não passa, mas `Senha123!` passa. A partir da fatia 6, senha vazada gera aviso, não bloqueio (RS-47): quem insiste, ou se cadastra com o serviço fora do ar, grava uma senha vazada | Decisão do usuário ([ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md)): bloquear travaria quem tem pouca familiaridade digital; o medidor de força mostra a senha fraca enquanto a pessoa digita (ADR-032); o limite de tentativas cobre a adivinhação pelo login (RS-04) | Antes de uma implantação pública |
 | RR-9 | **Reaberto em 2026-12-02.** Dizia: "Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha". A primeira parte deixou de valer: a recuperação por e-mail entra na fatia 6 (RF-29, F11, RS-36 a RS-42). O que fica: (a) uma conta desativada continua sem conseguir se excluir sozinha, e também não redefine a senha (RS-36, RS-39); (b) quem perdeu o acesso à caixa de e-mail do cadastro, ou digitou o e-mail errado ao se cadastrar (RR-1), não recupera a conta | (a) A redefinição não pode desfazer a desativação; o pedido de exclusão de conta desativada continua atendido fora do sistema. (b) O e-mail não muda depois do cadastro (RF-05), e outro caminho (pergunta secreta, redefinição pelo `ADMIN`, troca de e-mail sem confirmação) abriria uma via de tomada de conta. Os riscos que a recuperação traz estão em RR-16 e RR-17 | Junto com RR-1 |
 | RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada | Se houver mais de um `ADMIN` |
 | RR-11 | O usuário `tsugira_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
@@ -2326,6 +2540,28 @@ recuperação de senha no escopo. Fica para a construção:
   modelagem UML; a trava da PL-13 (RS-29).
 - `06-rastreabilidade.md`: a linha do RS-45.
 
+**PR de senhas (2026-12-02): o que pede a outros documentos.** Este documento não os edita.
+
+- `02-requisitos.md` (editado em paralelo pela análise de requisitos): a regra "Senha" do
+  vocabulário e os critérios de RF-01, RF-03, RF-04 e RF-05 com o conjunto de caracteres, o
+  símbolo e as mensagens do RS-02, inclusive a regra de espaço, acento e outro caractere; o aviso do
+  RS-47 na fatia 6.
+- Diagramas: `classes.md` (`@SenhaValida` com a regra e as mensagens novas; `PasswordEncoder` com
+  custo 12); UC-01 (lista de regras, aviso de caractere, medidor carregado sob demanda, copiar e
+  recortar impedidos); UC-03 (o caractere fora do conjunto no mesmo ramo da senha acima de 72
+  bytes, e o aviso na tela antes do envio); UC-07 e UC-08 (o mesmo na senha atual, com o aviso
+  imediato). Os diagramas da troca e da redefinição (fatia 6) ganham o medidor, a lista e o aviso
+  de caractere; o da redefinição, também a comparação com o hash só ao gravar e o aviso levado ao
+  login (RS-47). O diagrama da fatia 6 decide onde roda a consulta ao serviço do RS-47.
+- `05-arquitetura.md`: os três pacotes do medidor na lista de dependências do frontend, com versão
+  fixada, e os ADR-031 a ADR-033 na lista de decisões.
+- `06-rastreabilidade.md`: as linhas de RS-01, RS-02, RS-03, RS-29, RS-32, RS-46 e RS-47, com os
+  testes desta revisão.
+- `.env.example`: o comentário de `ADMIN_SENHA` e de `DEMO_SENHA` com a regra nova (símbolo, sem
+  acento nem espaço).
+- Conferir na documentação oficial antes do código: o carregamento sob demanda do Vite, os pacotes
+  do zxcvbn-ts e, se a consulta do RS-47 for do backend, o tempo limite do cliente HTTP do Spring.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -2333,7 +2569,8 @@ já está escrito conforme as respostas. O registro fica para mostrar o que foi 
 foi recomendado e o que foi escolhido. Os pontos PL-1 a PL-8, do planejamento das lacunas, foram
 decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2026-12-02), com
 PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
-correções do portão de qualidade. Nada fica em aberto.
+correções do portão de qualidade. Os pontos PS-1 a PS-8, do PR de senhas, também estão no fim da
+seção. Nada fica em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -2458,3 +2695,33 @@ decididas.
 | PL-11 | Denúncias pendentes quando a organização remove a oportunidade (RF-14) ou exclui a conta (RF-27) | Arquivar as pendentes, sem `ADMIN` e com a data da remoção, como os diagramas desenhavam | Do usuário: continuam `PENDENTE` para o `ADMIN`, com a observação de que a organização removeu a oportunidade; só o `ADMIN` as decide, e com a oportunidade já removida só arquiva (retirar responde 409, RF-31 / CA-14) | RS-45; RS-32; RS-44; F12; RR-4 |
 | PL-12 | E-mail de contato da página "Ajuda" (PR 4) | Um `.env` próprio do frontend, que o isolaria fisicamente dos segredos | Do usuário: `CONTATO_EMAIL` no `.env` da raiz, levado ao frontend pelo Vite (`envDir` na raiz, `envPrefix` só `CONTATO_`); o CI confere que o bundle não leva segredo | RS-27; F10 |
 | PL-13 | Dados de demonstração onde há SMTP | Só revisão do `.env.example` e das instruções | Decisão técnica da coordenação: fora do perfil `dev`, `DEMO_ATIVA=true` com `SMTP_HOST` preenchido impede o backend de iniciar. Na mesma rodada, o executor do RS-36 ficou com 2 threads e fila de 100, fixados em `05-arquitetura.md` | RS-29; RS-36 |
+
+### PR de senhas (2026-12-02)
+
+**Decidido pelo usuário em 2026-12-02:** BCrypt com custo 12, e as senhas antigas continuam
+valendo (RS-01, ADR-031); só caracteres imprimíveis do ASCII, sem espaço (letras sem acento,
+números e os símbolos da lista da OWASP, com `_` e `-`), conferidos no front e no back no
+cadastro, no login e na troca; letra, número e símbolo no cadastro e na troca, contra a
+recomendação da OWASP e do NIST; no login, a composição não é exigida; senhas antigas com acento
+ou espaço deixam de entrar (RS-02, RS-03, ADR-013); medidor de força com `zxcvbn-ts` e dicionário
+em português, carregado só no cadastro (ADR-032); copiar e recortar impedidos nos campos de senha,
+também com a senha à mostra, e colar permitido (RS-46); para a fatia 6, aviso, não bloqueio, de
+senha vazada (Pwned Passwords por k-anonimato) e de senha igual à anterior, sem aviso quando o
+serviço não responde, com o diagrama decidindo se a consulta sai do backend ou do navegador
+(RS-47, ADR-033). No mesmo dia, o usuário respondeu PS-6 e PS-7 (tabela abaixo) e decidiu que a
+senha atual da troca (RF-05) e a senha da exclusão da conta (RF-27) mostram o aviso imediato de
+caractere, como o login, sem a lista; a senha que chega à API segue o RS-32 (RS-02). Os textos dos
+avisos do RS-47 foram ajustados com o usuário (PS-5).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| PS-1 | Regravar no login, com custo 12, o hash de custo menor | Não: só contas de teste têm custo 10, e regravar seria escrita no banco durante a autenticação | Decisão técnica deste documento | RS-01; ADR-031 |
+| PS-2 | Senha com caractere fora do conjunto no login ou na "senha atual", vinda à API | Tratada como a senha acima de 72 bytes (ADR-022): o 401 genérico no login, ou o 400 "Senha atual incorreta." na troca e na exclusão, contando falha no RS-04 e sem chegar ao BCrypt. No login, o aviso aparece antes e nada é enviado, então a pessoa não gasta tentativa | Decisão técnica deste documento; a análise de requisitos alinhou RF-04 / CA-9, RF-05 / CA-9 e RF-27 / CA-8 | RS-03, RS-32 |
+| PS-3 | Mensagens do backend para caractere fora do conjunto, e a ordem das conferências | As mesmas quatro mensagens da tela, com a regra de espaço, acento e outro caractere; ordem: caracteres, mínimo, máximo, composição | Decisão técnica deste documento | RS-02 |
+| PS-4 | Copiar e recortar impedidos: segurança ou só interface | Segurança: a senha não fica na área de transferência de computador compartilhado | Decisão técnica deste documento | RS-46 |
+| PS-5 | Tempo limite e textos do aviso de senha vazada ou repetida | 2 segundos; "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra.", "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra." e, na redefinição, "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra." | Tempo: decisão técnica deste documento, que o diagrama da fatia 6 pode ajustar. Textos: ajustados com o usuário | RS-47 |
+| PS-6 | Medidor de força também na troca (RF-05) e na redefinição (RF-29) | Sim: medidor, lista e avisos imediatos onde a senha é definida (cadastro de cidadão e de organização, troca e redefinição), com o mesmo carregamento sob demanda | Decidido pelo usuário em 2026-12-02 | RS-02, RS-46; ADR-032 |
+| PS-7 | Aviso do RS-47 também na redefinição por e-mail (RF-29), inclusive o de senha igual à anterior, conferida contra o hash gravado | Sim | Decidido pelo usuário em 2026-12-02 | RS-47; ADR-033 |
+| PS-8 | Quando conferir, na redefinição, a nova senha contra o hash gravado | Só no envio que grava a senha e gasta o link, com o aviso mostrado no login seguinte (RF-29 / CA-12): conferir antes de gravar deixaria quem tem o link testar palpites contra a senha antiga. Custa uma conferência BCrypt a mais por link | Decisão técnica deste documento | RS-47; F11 |

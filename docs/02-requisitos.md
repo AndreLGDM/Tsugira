@@ -68,10 +68,20 @@ Regras que valem em vários requisitos:
 - **Link.** Quando informado, é um endereço completo que começa com `https://`, tem nome de
   servidor e até 255 caracteres. Qualquer outro valor, inclusive `http://`, responde 400 com "O
   link deve começar com https://." ([RS-21](03-seguranca.md#rs-21)).
-- **Senha.** De 8 caracteres a 72 bytes em UTF-8, com pelo menos uma letra e pelo menos um
-  número; não se exige maiúscula nem símbolo. Vale em todo ponto que define senha: cadastro de
-  cidadão e de organização e troca de senha ([RS-02](03-seguranca.md#rs-02),
-  [ADR-013](decisoes/ADR-013-politica-de-senha.md)).
+- **Senha.** Aceita só caracteres ASCII imprimíveis sem espaço, os de `!` a `~` (códigos 33 a
+  126): letras sem acento, números e os símbolos da lista da OWASP, inclusive `_` e `-`. Espaço,
+  letra com acento ou cedilha (como `á`, `Ã`, `ê`, `ü`, `ç`) e qualquer outro caractere (como `€`)
+  não são aceitos. Em todo ponto que define senha (cadastro de cidadão e de organização, troca de
+  senha e nova senha do "Esqueci minha senha"), ela tem de 8 a 72 caracteres, com pelo menos uma
+  letra, um número e um símbolo; símbolo é todo caractere aceito que não é letra nem número, e
+  maiúscula não é exigida. Como só há caracteres ASCII, 72 caracteres são 72 bytes. No login e
+  nos campos que só conferem a senha existente ("Senha atual" da troca e a senha da exclusão de
+  conta), só os caracteres são conferidos; tamanho e composição não, para que senhas criadas antes
+  desta regra, sem símbolo, continuem entrando (RF-04 / CA-10). A regra é validada na tela e na API, no
+  cadastro, no login e na troca ([RS-02](03-seguranca.md#rs-02),
+  [ADR-013](decisoes/ADR-013-politica-de-senha.md); mensagens em RF-01 / CA-7, CA-9, CA-15 a CA-17
+  e RF-04 / CA-9). (Regra alterada no PR de senhas: antes, 8 caracteres a 72 bytes em UTF-8, com
+  letra e número, sem exigir símbolo; ver P-21 e P-22.)
 - **E-mail.** No cadastro, tem até 254 caracteres e só caracteres ASCII; é gravado e comparado
   sem espaços nas pontas e em minúsculas. O login não valida o formato do e-mail
   ([RS-16](03-seguranca.md#rs-16)).
@@ -146,10 +156,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 153 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 56 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 160 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 61 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **222** |
+| **Total** | | **32** | **234** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -191,20 +201,25 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   aviso contém a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de
   criar uma nova senha." ([RS-31](03-seguranca.md#rs-31), PL-7; frase acrescentada na fatia 6,
   junto com o RF-29, porque promete o link de redefinição; até lá, o aviso fica como está).
-- **CA-7:** dadas, uma de cada vez, as senhas `12345678` (sem letra), `abcdefgh` (sem número) e
-  uma de 73 caracteres sem acento, quando o cadastro é enviado, então a API responde 400 indicando
-  o campo `senha`, com "A senha deve ter pelo menos uma letra e um número." nos dois primeiros
-  casos e "A senha pode ter até 72 caracteres." no terceiro, e nenhum usuário é criado; dada a senha `abcdefg1`, então a API responde 201. (Mensagem da senha
-  longa alterada no PR 4.)
+- **CA-7:** dadas, uma de cada vez, as senhas `12345678` (sem letra nem símbolo), `abcdefgh` (sem
+  número nem símbolo), `abcdefg1` (sem símbolo) e uma de 73 caracteres que cumpre as demais regras,
+  quando o cadastro é enviado, então a API responde 400 indicando o campo `senha`, com "A senha deve
+  ter pelo menos uma letra, um número e um símbolo." nos três primeiros casos e "A senha pode ter
+  até 72 caracteres." no quarto, e nenhum usuário é criado; dadas, uma de cada vez e com e-mails
+  diferentes, as senhas `abcdef1!`, `abcdef1_` e `abcdef1-`, então a API responde 201. (Mensagem
+  da senha longa alterada no PR 4; símbolo obrigatório no PR de senhas, com a mensagem nova e
+  `abcdefg1` passando a ser recusada.)
 - **CA-8:** dados, um de cada vez, o e-mail `mária@exemplo.com` (com acento) e um e-mail de 255
   caracteres, quando o cadastro é enviado, então a API responde 400 indicando o campo `email` e
   nenhum usuário é criado.
 - **CA-9:** dado o formulário de cadastro na tela, quando é exibido, então a dica do campo de
-  senha é exatamente "Mínimo de 8 caracteres, com letras e números." (com ponto final, RNF-10 /
-  CA-10) e não menciona o limite de 72 bytes; dada uma senha de 73 caracteres sem acento, quando a
-  pessoa envia, então a tela mostra ao lado do campo a mensagem de CA-7, "A senha pode ter até 72
-  caracteres.", e nenhum usuário é criado. (Ponto final e
-  mensagem alterados no PR 4.)
+  senha é exatamente "Mínimo de 8 caracteres, com letras, números e símbolos." (com ponto final,
+  RNF-10 / CA-10), e nem ela nem a lista de CA-15 mencionam o limite de 72 caracteres; dada uma
+  senha de 73 caracteres que cumpre as demais regras, enquanto a pessoa digita nenhum aviso
+  aparece e o campo não corta o que passa de 72; quando a pessoa envia, então a tela mostra ao lado
+  do campo a mensagem de CA-7, "A senha pode ter até 72 caracteres.", e nenhum usuário é criado.
+  (Ponto final e mensagem alterados no PR 4; dica com símbolos e senha longa só como erro no envio,
+  no PR de senhas.)
 - **CA-10 (PR 4):** dado o formulário de cadastro, quando é exibido, então tem o link "Já tem
   conta? Entrar", que leva à tela de login sem enviar nada.
 - **CA-11 (PR 4):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
@@ -216,13 +231,14 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   (13 caracteres) em "Senha", enquanto "Confirmar senha" tem o foco e menos caracteres que "Senha"
   (no teste, `Tsugira#2026`), nenhuma mensagem aparece; quando a pessoa sai de "Confirmar senha" com
   `Tsugira#2026`, ou quando ele chega ao mesmo tamanho da senha com `Tsugira#2026b`, a tela mostra
-  junto a "Confirmar senha", como texto (não só por cor), "As senhas não são iguais."; a partir daí
-  a mensagem acompanha cada alteração e, quando os dois ficam iguais, mostra "As senhas são
-  iguais."; a mensagem é anunciada por leitor de tela sem interromper a digitação
-  (`aria-live="polite"`); enviando com os dois diferentes, "As senhas não são
+  junto a "Confirmar senha", como texto (não só por cor), "As senhas ainda não são iguais."; a
+  partir daí a mensagem acompanha cada alteração, em tempo real, e, quando os dois ficam iguais,
+  mostra "As senhas são iguais."; a mensagem é anunciada por leitor de tela sem interromper a
+  digitação (`aria-live="polite"`); enviando com os dois diferentes, "As senhas ainda não são
   iguais." aparece como erro do campo e a API não é chamada; com "Confirmar senha" vazio, a tela
   mostra "Confirme a senha." e a API não é chamada. A conferência é da tela: a API recebe só a
-  senha (ver P-17). (Momento da conferência e anúncio `polite` definidos em 2026-12-02.)
+  senha (ver P-17). (Momento da conferência e anúncio `polite` definidos em 2026-12-02; mensagem
+  "As senhas ainda não são iguais." no lugar de "As senhas não são iguais." no PR de senhas.)
 - **CA-13 (PR 4):** dado o formulário de cadastro, quando é exibido, então a data de nascimento é
   pedida em três campos, "Dia", "Mês" e "Ano", com teclado numérico (`inputmode="numeric"`) e sem
   calendário nativo; com dia 10, mês 5 e ano 1990, a API recebe a data 1990-05-10; com dia 31, mês
@@ -235,6 +251,49 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda." (PL-8 de
   [`03-seguranca.md`](03-seguranca.md); segunda frase decidida pelo usuário em 2026-12-02), com
   "Ajuda" como link para a página de RF-32.
+- **CA-15 (PR de senhas):** dado o formulário de cadastro, quando é exibido, então logo abaixo do
+  campo "Senha", antes de qualquer digitação, aparece a lista "Pelo menos 8 caracteres", "Letras,
+  números e símbolos" e "Sem espaços ou acentos", com os três itens pendentes; cada item tem um
+  ícone e o estado também em texto para leitor de tela ("Atendido" ou "Pendente"), nunca só por
+  cor; a cada caractere digitado, colado ou apagado, os itens são atualizados: com `tsugira`, só
+  "Sem espaços ou acentos" fica atendido; com `tsugira1`, também "Pelo menos 8 caracteres"; com
+  `Tsugira#2026a`, os três ficam atendidos; com `Tsugirá#2026a`, "Sem espaços ou acentos" volta a
+  pendente. Enviando com `abcdefg1`, a tela mostra junto ao campo "A senha deve ter pelo menos uma
+  letra, um número e um símbolo." e a API não é chamada.
+- **CA-16 (PR de senhas):** dado o campo "Senha" do cadastro, quando a pessoa digita ou cola, uma
+  de cada vez, `Tsugira 2026!`, `Tsugirá#2026`, `Coraçao#2026`, `Tsugirá 2026!` e `Tsugira#2026€`,
+  então, sem esperar que ela saia do campo ou envie, a tela mostra junto ao campo,
+  respectivamente, "A senha não pode ter espaços.", "A senha não pode ter acentos.", "A senha não
+  pode ter acentos." (o `ç` conta como acento), "A senha não pode ter espaços nem acentos." e "Use
+  só letras sem acento, números e símbolos do teclado."; quando há, junto com espaço ou acento,
+  outro caractere não aceito (no teste, `Tsugirá#2026€`), vale a última mensagem. O aviso é
+  anunciado por leitor de tela sem interromper a digitação (`aria-live="polite"`); o caractere não
+  é apagado sozinho: o valor do campo continua exatamente o que foi digitado ou colado; apagando o
+  caractere não aceito, o aviso some; enviando com o aviso na tela, ele aparece como erro do campo
+  e a API não é chamada.
+- **CA-17 (PR de senhas):** dadas, uma de cada vez, as senhas `Tsugira 2026!`, `Tsugirá#2026`,
+  `Tsugirá 2026!` e `Tsugira#2026€`, quando o cadastro é enviado direto à API, sem a tela, então
+  ela responde 400 indicando o campo `senha`, com a mesma mensagem que CA-16 mostra para cada uma,
+  e nenhum usuário é criado.
+- **CA-18 (PR de senhas):** dado o campo "Senha" do cadastro vazio, quando a tela é exibida, então
+  o medidor de força não aparece; quando a pessoa digita, então abaixo da lista de CA-15 aparece,
+  em texto e não só por cor, "Força da senha: fraca" para a nota 0 ou 1 do medidor, "Força da
+  senha: média" para a nota 2 e "Força da senha: forte" para a nota 3 ou 4 (notas de 0 a 4 do
+  `zxcvbn-ts`, simuladas no teste), atualizado a cada alteração; o medidor usa o dicionário em
+  português do Brasil e não impede o envio: uma senha que cumpre a regra "Senha" com força
+  "fraca" é aceita (201). O medidor e o dicionário só são baixados quando abre uma tela que define
+  senha (cadastro e, na fatia 6, a troca de senha de RF-05 / CA-9 e "Criar nova senha" de RF-29 /
+  CA-11): abrir a página inicial ou o login não os baixa.
+- **CA-19 (fatia 6):** critério registrado pelo usuário em 2026-12-02: "Senha vazada/comum (HIBP
+  por k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." Dada uma senha que cumpre
+  a regra "Senha" e que o serviço Pwned Passwords, consultado por k-anonimato (nem a senha nem o
+  resumo completo dela são enviados ao serviço; simulado no teste), informa como vazada, quando a
+  pessoa a usa no cadastro, então a tela mostra "Esta senha aparece em vazamentos de dados
+  conhecidos. Você pode usá-la, mas é mais seguro escolher outra." e o cadastro não é bloqueado:
+  enviado com ela, a API responde 201; quando o serviço não responde (no teste, erro ou tempo
+  esgotado), nenhum aviso aparece e o cadastro segue normalmente (201). Vale também para o
+  responsável no cadastro de organização (RF-03), na troca de senha (RF-05 / CA-10) e em "Criar
+  nova senha" (RF-29 / CA-12), onde também está o aviso de reuso da própria senha.
 
 #### RF-02
 
@@ -299,8 +358,9 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   cadastro de organização tem o link "Já tem conta? Entrar", que leva à tela de login.
 - **CA-8 (fatia 2):** dado o formulário de cadastro de organização, quando é exibido, então os
   dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com a mesma conferência;
-  senhas diferentes não chamam a API) e RF-01 / CA-13 (data de nascimento em dia, mês e
-  ano).
+  senhas diferentes não chamam a API), RF-01 / CA-15, CA-16 e CA-18 (lista de regras, avisos
+  imediatos de caracteres e medidor de força) e RF-01 / CA-13 (data de nascimento em dia, mês e
+  ano). (Lista, avisos e medidor acrescentados no PR de senhas.)
 - **CA-9 (fatia 2):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem de CA-1, o e-mail do responsável preenchido, o campo "Senha" vazio e com o
   foco, e nenhuma sessão é aberta, como em RF-01 / CA-11.
@@ -352,6 +412,21 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   volta ao detalhe (RF-16 / CA-1). Quem entra direto pela tela de login vai para a página inicial; e
   um destino que não é endereço do próprio site (no teste, `https://exemplo.org`) é ignorado e
   leva à página inicial.
+- **CA-9 (PR de senhas):** dada a tela de login, quando é exibida, então o campo "Senha" não tem a
+  lista de regras de RF-01 / CA-15 nem o medidor de RF-01 / CA-18; quando a pessoa digita ou cola
+  `Tsugirá#2026a` em "Senha", então a tela mostra na hora "A senha não pode ter acentos.", sem
+  apagar o caractere (as quatro mensagens e a regra de escolha são as de RF-01 / CA-16); enviando
+  assim, o aviso aparece como erro do campo, a API não é chamada e nenhuma tentativa é contada.
+  Pela API, um login cuja senha tem caractere não aceito recebe o mesmo 401 genérico de senha
+  errada, sem chegar ao BCrypt, e conta como falha no limite de CA-6, como a senha acima de 72
+  bytes ([RS-03](03-seguranca.md#rs-03)): a resposta não revela a regra a quem testa a API.
+- **CA-10 (PR de senhas):** dada uma conta criada antes do PR de senhas (no teste, gravada direto
+  no banco) com a senha `abcdefg1`, que não tem símbolo, quando a pessoa entra com ela, então a API
+  responde 200: no login, tamanho e composição não são conferidos, só os caracteres (CA-9).
+  Consequência aceita pelo usuário: uma conta antiga cuja senha tem espaço ou acento (no teste,
+  `Tsugirá#2026`, gravada direto no banco) não consegue mais entrar: a tela mostra o aviso de CA-9
+  e a API responde o 401 genérico de CA-9. Hoje só contas de teste estão nessa situação; a saída para elas é o
+  "Esqueci minha senha" (RF-29, fatia 6).
 
 #### RF-05
 
@@ -381,9 +456,9 @@ A exclusão da conta é o [RF-27](#rf-27).
   "Senha atual", "Nova senha" e "Confirmar nova senha"; "Nova senha" mostra a mesma dica do campo
   de senha do cadastro (RF-01 / CA-9: o texto vem da mesma fonte e, se a regra "Senha" mudar, muda
   igual no cadastro, aqui e em RF-29 / CA-10); com `Travessia#2027` em "Nova senha" e
-  `Travessia#2028` em "Confirmar nova senha", a tela mostra "As senhas não são iguais." com a
-  conferência de RF-01 / CA-12 (ao sair do campo ou no mesmo tamanho, anúncio `polite`) e, ao
-  enviar, a API não é chamada e a senha não muda.
+  `Travessia#2028` em "Confirmar nova senha", a tela mostra "As senhas ainda não são iguais." com
+  a conferência de RF-01 / CA-12 (ao sair do campo ou no mesmo tamanho, anúncio `polite`) e, ao
+  enviar, a API não é chamada e a senha não muda. (Mensagem alterada no PR de senhas.)
 - **CA-8 (fatia 6):** dada Maria com sessões abertas em dois navegadores, A e B, quando troca a
   senha em "Meus dados" no navegador A (CA-3), então a API responde 200 e as **outras** sessões
   são encerradas ([RS-40](03-seguranca.md#rs-40), PL-2): no navegador A, a pessoa continua logada
@@ -391,6 +466,30 @@ A exclusão da conta é o [RF-27](#rf-27).
   B, a próxima ação responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." (RF-06 /
   CA-7). A redefinição pelo "Esqueci minha senha" continua sem abrir sessão (RF-29 / CA-4,
   [RS-39](03-seguranca.md#rs-39)).
+- **CA-9 (fatia 6; critério registrado no PR de senhas):** dado o formulário de troca de senha,
+  quando é exibido, então "Nova senha" tem o conjunto completo do cadastro: desde o início, a
+  lista de regras de RF-01 / CA-15, marcada em tempo real, os avisos imediatos de caracteres de
+  RF-01 / CA-16, sem apagar o caractere, e o medidor de força de RF-01 / CA-18; "Senha atual", que
+  só confere a senha existente, não tem lista nem medidor e mostra só o aviso imediato de
+  caracteres, como o login (RF-04 / CA-9): com `Tsugirá#2026a` em "Senha atual", a tela mostra na
+  hora "A senha não pode ter acentos." e, ao enviar, o aviso aparece como erro do campo e a API não
+  é chamada; pela API, uma senha atual com caractere não aceito recebe a mesma resposta da senha
+  atual errada (CA-4). Com a senha atual correta e a nova senha `Travessia2027` (sem símbolo), ao enviar, a
+  tela mostra junto a "Nova senha" "A senha deve ter pelo menos uma letra, um número e um
+  símbolo." e a API não é chamada. Enviadas direto à API, uma de cada vez, as novas senhas
+  `Travessia2027`, `Travessiá#2027` e uma de 73 caracteres que cumpre as demais regras, ela
+  responde 400 indicando o campo da nova senha, com as mensagens de RF-01 / CA-7 e CA-16 ("A
+  senha deve ter pelo menos uma letra, um número e um símbolo.", "A senha não pode ter acentos." e
+  "A senha pode ter até 72 caracteres."), e a senha não muda.
+- **CA-10 (fatia 6; critério registrado no PR de senhas):** vale na troca o critério de RF-01 /
+  CA-19, "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram AVISO, não
+  bloqueio.": dada uma nova senha que o serviço Pwned Passwords (simulado no teste) informa como
+  vazada, quando a pessoa troca a senha, então a tela mostra o aviso de RF-01 / CA-19 e a troca
+  não é bloqueada (200); sem resposta do serviço, nenhum aviso aparece e a troca segue (200). Dada
+  a senha atual `Tsugira#2026a`, quando a pessoa informa a mesma `Tsugira#2026a` como nova senha,
+  então a tela mostra "A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro
+  escolher outra." e a troca não é bloqueada: a API responde 200 e entrar com `Tsugira#2026a`
+  continua respondendo 200.
 
 #### RF-06
 
@@ -1131,6 +1230,14 @@ conta vale o seguinte (a razão está no
   rota de exclusão só aceita os perfis `CIDADAO` e `ORGANIZACAO`, RF-06) e nada muda: a conta
   continua existindo e o login dela com a senha correta responde 200; dado um visitante sem login,
   então a API responde 401.
+- **CA-8 (fatia 6; critério registrado no PR de senhas):** dado o campo da senha atual da exclusão
+  de conta, que só confere a senha existente, quando é exibido, então não tem a lista de regras de
+  RF-01 / CA-15 nem o medidor de RF-01 / CA-18; quando a pessoa digita ou cola `Tsugirá#2026a`,
+  então a tela mostra na hora "A senha não pode ter acentos.", sem apagar o caractere (as quatro
+  mensagens e a regra de escolha são as de RF-01 / CA-16), como no login (RF-04 / CA-9); ao
+  enviar, o aviso aparece como erro do campo, a janela de confirmação não abre e a API não é
+  chamada; pela API, uma senha com caractere não aceito recebe a mesma resposta da senha atual
+  errada (CA-4) e a conta continua existindo.
 
 ### Identidade
 
@@ -1242,8 +1349,9 @@ link é escrito no console do backend).
   minha senha".
 - **CA-6:** dado o link de CA-2 dentro da validade, quando a pessoa envia a nova senha `abcdefgh`,
   então a API responde 400 com a mensagem de RF-01 / CA-7, a senha não muda e o link continua
-  valendo; com "Nova senha" e "Confirmar nova senha" diferentes, a tela mostra "As senhas não são
-  iguais." com a conferência de RF-01 / CA-12 e a API não é chamada.
+  valendo; com "Nova senha" e "Confirmar nova senha" diferentes, a tela mostra "As senhas ainda não
+  são iguais." com a conferência de RF-01 / CA-12 e a API não é chamada. (Mensagem da conferência
+  alterada no PR de senhas; a de `abcdefgh` segue a de RF-01 / CA-7, que passou a pedir símbolo.)
 - **CA-7:** dados três pedidos para `maria@exemplo.com` em menos de 60 minutos (relógio fixo),
   quando o quarto é feito, então a API responde 429, a tela de "Esqueci minha senha" mostra "Muitos
   pedidos. Aguarde até 1 hora e tente de novo." e nenhum link é enviado; com
@@ -1269,6 +1377,26 @@ link é escrito no console do backend).
   link. Dada a tela de nova senha aberta sem código no endereço (por exemplo, digitando o endereço
   dela), quando aparece, então mostra "Abra de novo o link que enviamos para o seu e-mail ou peça um
   novo.", com o link "Esqueci minha senha", sem os campos, e a API não é chamada.
+- **CA-11 (fatia 6; critério registrado no PR de senhas):** dada a tela "Criar nova senha" de
+  CA-10, quando é exibida, então "Nova senha" tem o conjunto completo do cadastro: desde o início,
+  a lista de regras de RF-01 / CA-15, marcada em tempo real, os avisos imediatos de caracteres de
+  RF-01 / CA-16, sem apagar o caractere, e o medidor de força de RF-01 / CA-18; com `Travessia2027`
+  (sem símbolo) nos dois campos, ao enviar, a tela mostra junto a "Nova senha" "A senha deve ter
+  pelo menos uma letra, um número e um símbolo." e a API não é chamada. Enviadas direto à API, com
+  o link válido de CA-2, uma de cada vez, as novas senhas `Travessia2027`, `Travessiá#2027` e uma
+  de 73 caracteres que cumpre as demais regras, ela responde 400 com as mensagens de RF-01 / CA-7 e
+  CA-16, a senha não muda e o link continua valendo, como em CA-6.
+- **CA-12 (fatia 6; critério registrado no PR de senhas):** vale em "Criar nova senha" o critério
+  de RF-01 / CA-19, "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram
+  AVISO, não bloqueio.": dada uma nova senha que o serviço Pwned Passwords (simulado no teste)
+  informa como vazada, quando a pessoa a envia com o link válido de CA-2, então a tela mostra o
+  aviso de RF-01 / CA-19 e a redefinição não é bloqueada (200); sem resposta do serviço, nenhum
+  aviso aparece e a redefinição segue (200). Dada Maria com a senha `Tsugira#2026a` e o link válido
+  de CA-2, quando ela informa `Tsugira#2026a` em "Nova senha" e em "Confirmar nova senha" e envia,
+  então a API confere a nova senha contra o hash gravado, responde 200 sem bloquear e indica que a
+  senha é igual à anterior; a tela vai para o login com "Senha alterada. Entre com a nova senha." e
+  também "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.";
+  o link é gasto e entrar com `Tsugira#2026a` responde 200.
 
 #### RF-30
 
@@ -1474,11 +1602,11 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
-| [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3) e conferência manual (CA-4, Fase 6) |
+| [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (4) e RNF-10 (12) têm critérios de aceitação numerados,
-16 ao todo; somados aos 222 dos requisitos funcionais, o documento tem 238 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (12) têm critérios de aceitação numerados,
+17 ao todo; somados aos 234 dos requisitos funcionais, o documento tem 251 critérios de aceitação.
 
 ### RNF-01
 
@@ -1573,7 +1701,7 @@ e todos respeitam RF-10. A forma segura de criar a conta `ADMIN` é definida na 
 
 ### RNF-09
 
-**Regras de interface em todas as telas.** Seis regras valem para toda tela, as que já existem
+**Regras de interface em todas as telas.** Sete regras valem para toda tela, as que já existem
 (login, cadastro, página inicial, "Sobre o nome", cabeçalho e rodapé) e as que vierem. Onde a
 regra já tinha critério em outro requisito, a tabela aponta para ele; os critérios novos estão
 abaixo dela.
@@ -1586,6 +1714,7 @@ abaixo dela.
 | 4 | Mensagem de erro ao lado do campo, em linguagem simples; campos obrigatórios indicados | Erro ligado ao campo: [RNF-02](#rnf-02), RF-01 / CA-3 e RF-02 / CA-6; linguagem: [RNF-03](#rnf-03); obrigatórios: CA-3 |
 | 5 | Área de toque de pelo menos 44 por 44 px no celular | [RNF-01](#rnf-01) |
 | 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-10 (retirar do ar a oportunidade denunciada). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
+| 7 | Campo de senha sem copiar nem recortar, com colar permitido (PR de senhas) | CA-5 |
 
 - **CA-1:** dado qualquer campo de senha do site (login, cadastros e o campo "Confirmar senha"
   deles, troca de senha de RF-05, nova senha de RF-29 e exclusão de conta de RF-27) com `Tsugira#2026a` digitada, quando a tela é exibida, então os
@@ -1609,6 +1738,12 @@ abaixo dela.
   teclado (`Tab`), mostra um contorno de pelo menos 3 px com contraste de pelo menos 3:1 sobre o
   fundo; quando é pressionado, a aparência muda de novo; e, desabilitado, não mostra cursor de
   ponteiro. Conferência manual na Fase 6 (RNF-07).
+- **CA-5 (PR de senhas; cada fatia nas telas que cria):** dado qualquer campo de senha do site (os
+  mesmos de CA-1) com `Tsugira#2026a` digitada, com os caracteres ocultos ou legíveis pelo botão
+  de CA-1, quando a pessoa tenta copiar ou recortar (pelo teclado ou pelo menu do navegador),
+  então nada vai para a área de transferência (o evento é cancelado) e o valor do campo não muda;
+  quando a pessoa cola `Tsugira#2026a` em um campo de senha vazio, inclusive o do login, então o
+  campo passa a ter `Tsugira#2026a`.
 
 ### RNF-10
 
@@ -1702,7 +1837,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   | Vagas | `inputmode="numeric"` |
 
 - **CA-10 (PR 4):** dado cada campo com dica (texto de ajuda junto ao campo), quando é exibido,
-  então a dica termina com ponto final, como "Mínimo de 8 caracteres, com letras e números."
+  então a dica termina com ponto final, como "Mínimo de 8 caracteres, com letras, números e
+  símbolos." (RF-01 / CA-9). Os itens da lista de regras da senha (RF-01 / CA-15) não são dica:
+  são uma lista de conferência e não levam ponto final.
   (RF-01 / CA-9).
 - **CA-11 (fatia 4):** dado um campo de data que ainda use o seletor nativo do navegador (prazo ou
   início da oportunidade), quando o ponteiro passa sobre o ícone do calendário, então o cursor é
@@ -1731,7 +1868,8 @@ Fase 1, e a P-7 foi restringida pelo usuário na Fase 2 (pergunta PA-2 de
 [`03-seguranca.md`](03-seguranca.md)): a coluna "Adotado neste documento" é a decisão que vale.
 P-9 a P-20 foram decididos pelo usuário em 2026-12-02, no planejamento das lacunas (P-14 a P-18
 são os detalhes dessas decisões, confirmados por ele, com ajustes em P-15 e P-16; P-19 e P-20 vêm
-da revisão de usabilidade do mesmo planejamento). Não há pergunta em aberto.
+da revisão de usabilidade do mesmo planejamento). P-21 a P-25 foram decididos pelo usuário em
+2026-12-02 para o PR de senhas. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -1755,3 +1893,8 @@ da revisão de usabilidade do mesmo planejamento). Não há pergunta em aberto.
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-19 | O que acontece com a denúncia pendente quando a organização remove a oportunidade ou exclui a conta? | Continua `PENDENTE` para o `ADMIN`, com a observação "A oportunidade já saiu do ar." (ou, se a organização excluiu a conta, "A organização excluiu a conta, e a oportunidade saiu do ar."), sem data (RF-31 / CA-7); como a oportunidade já saiu do ar, a única decisão é arquivar (antes, era arquivada sem `ADMIN`). A remoção pelo `ADMIN` (RF-18) continua marcando as pendentes como `RETIRADA` | RF-31, RF-14, RF-27 | Decidida pelo usuário em 2026-12-02 |
 | P-20 | Como a pessoa fala com a equipe quando o site não resolve (conta desativada, e-mail errado, organização rejeitada)? | Página pública "Ajuda", com o e-mail da equipe vindo de `CONTATO_EMAIL`, colocado no frontend pelo Vite no build (sem endpoint), como link `mailto:`; sem formulário e sem envio de e-mail pelo sistema; o atendimento é fora do sistema | RF-32, RF-01, RF-03, RF-11 | Decidida pelo usuário em 2026-12-02 |
+| P-21 | Que caracteres a senha aceita? | Só ASCII imprimível sem espaço (`!` a `~`): letras sem acento, números e os símbolos da lista da OWASP, inclusive `_` e `-`, validado na tela e na API no cadastro, no login e na troca; ao digitar ou colar um caractere não aceito, aviso imediato com uma de quatro mensagens (o `ç` conta como acento), sem apagar o caractere. A [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#implement-proper-password-strength-controls) recomenda aceitar todos os caracteres, inclusive Unicode e espaço; a restrição é escolha do usuário. Consequência aceita: senhas antigas com acento ou espaço deixam de entrar (hoje só contas de teste) | RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-22 | A senha precisa ter símbolo? | Sim: pelo menos uma letra, um número e um símbolo onde a senha é definida, com "A senha deve ter pelo menos uma letra, um número e um símbolo."; no login, a composição não é exigida (senhas antigas sem símbolo continuam entrando). Escolha do usuário **contra** a recomendação da [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#implement-proper-password-strength-controls) e do [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b/passwords) de não exigir composição; o registro da decisão fica em [ADR-013](decisoes/ADR-013-politica-de-senha.md) | RF-01, RF-03, RF-04, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-23 | Como a tela ajuda a criar a senha? | Lista "Pelo menos 8 caracteres", "Letras, números e símbolos" e "Sem espaços ou acentos" visível desde o início e marcada em tempo real (ícone e texto); medidor de força com `zxcvbn-ts` e dicionário em português do Brasil, carregado só nas telas que definem senha; senha longa só como erro no envio ("A senha pode ter até 72 caracteres."); "Confirmar senha" com "As senhas são iguais." e "As senhas ainda não são iguais." em tempo real. Na troca de senha e em "Criar nova senha", o conjunto completo do cadastro (lista, avisos imediatos, medidor e confirmação). No login e nos campos que só conferem a senha existente ("Senha atual" da troca e senha da exclusão de conta), sem lista e sem medidor, só o aviso imediato de caracteres; pela tela, a API não é chamada (pela API direto, o login responde o 401 genérico e conta falha, RF-04 / CA-9) | RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-24 | A senha pode ser copiada ou colada? | Copiar e recortar ficam bloqueados em todo campo de senha, também com a senha visível; colar é permitido em todos, inclusive no login | RNF-09 | Decidida pelo usuário em 2026-12-02 |
+| P-25 | O que acontece com senha vazada ou repetida? | Critério exato: "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." Consulta ao Pwned Passwords por k-anonimato no cadastro, na troca e em "Criar nova senha"; sem resposta do serviço, segue sem aviso; na troca, aviso quando a nova senha é igual à atual; na redefinição, aviso quando a nova senha é igual à anterior, conferida contra o hash gravado. Construído na fatia 6 | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
