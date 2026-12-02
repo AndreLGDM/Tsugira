@@ -1,21 +1,27 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
-const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
-// o medidor de força (zxcvbn-ts) é simulado: nota 0 ("fraca") salvo o que o teste puser em medidor.notas
-const medidor = vi.hoisted(() => ({ notas: {} }));
+// o medidor de força (zxcvbn-ts) é simulado: nota 0 ("fraca") salvo o que o teste puser em medidor.notas; a senha que contém
+// um dos dados pessoais recebidos tem nota 1 e o aviso userInputs, como a biblioteca real faz
+const medidor = vi.hoisted(() => ({ notas: {}, chamadas: [] }));
 vi.mock('@zxcvbn-ts/core', () => ({
   ZxcvbnFactory: class {
-    check(senha) {
-      return { score: medidor.notas[senha] ?? 0 };
+    check(senha, dadosPessoais = []) {
+      medidor.chamadas.push([senha, dadosPessoais]);
+      if (dadosPessoais.some((dado) => senha.toLowerCase().includes(dado.toLowerCase()))) {
+        return { score: 1, feedback: { warning: 'userInputs', suggestions: [] } };
+      }
+      return { score: medidor.notas[senha] ?? 0, feedback: { warning: null, suggestions: [] } };
     }
   },
 }));
 vi.mock('@zxcvbn-ts/language-common', () => ({ adjacencyGraphs: {}, dictionary: {} }));
+vi.mock('@zxcvbn-ts/language-en', () => ({ dictionary: {}, translations: {} }));
 vi.mock('@zxcvbn-ts/language-pt-br', () => ({ dictionary: {}, translations: {} }));
 
 import SessaoProvider from '../../SessaoProvider';
@@ -24,7 +30,7 @@ import CadastroCidadaoPage from './CadastroCidadaoPage';
 const ACEITE = 'Li o aviso de privacidade e concordo com o uso dos meus dados.';
 const MSG_IDADE = 'É preciso ter 18 anos ou mais para se cadastrar.';
 const MSG_ACEITE = 'Para criar a conta, marque que você leu o aviso de privacidade.';
-const DICA = 'Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo.';
+const DICA_ANTIGA = 'Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo.';
 const MINIMO = 'A senha deve ter pelo menos 8 caracteres.';
 const MAXIMO = 'A senha pode ter até 72 caracteres.';
 const COMPOSICAO = 'A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo.';
@@ -34,6 +40,9 @@ const ESPACOS_E_ACENTOS = 'A senha não pode ter espaços nem acentos.';
 const OUTRO_CARACTERE = 'Use só letras sem acento, números e símbolos do teclado.';
 const AINDA_DIFERENTES = 'As senhas ainda não são iguais.';
 const IGUAIS = 'As senhas são iguais.';
+const AVISO_COLAR = 'Digite a senha de novo para confirmar.';
+const AVISO_VAZADA = 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.';
+const SENHA_73 = 'Aa1!' + 'b'.repeat(69);
 const SIMBOLOS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Sem espaços ou acentos'];
 
@@ -91,10 +100,26 @@ async function preencherEEnviar(user, dados) {
   await user.click(campo.enviar());
 }
 
+// user.type trata { e [ como teclas especiais: dobrados, viram o próprio caractere
+const literal = (texto) => texto.replace(/[{[]/g, '$&$&');
+
+// promessa que o teste resolve ou rejeita quando quiser: simula a API ainda sem responder
+function adiada() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   medidor.notas = {};
+  medidor.chamadas = [];
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+  authService.consultarVazamento.mockResolvedValue({ vazada: false });
 });
 
 describe('CadastroCidadaoPage', () => {
@@ -220,30 +245,69 @@ describe('CadastroCidadaoPage', () => {
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
   });
 
-  it('RF-01 / CA-9: a dica da senha é exatamente "Mínimo de 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo." e nem ela nem a lista citam o limite de 72', () => {
+  it('RF-01 / CA-9: o campo "Senha" não tem dica em texto (a lista de regras faz esse papel) e a tela não cita o limite de 72', () => {
     renderizar();
 
-    expect(screen.getByText(DICA)).toBeInTheDocument();
-    expect(campo.senha()).toHaveAccessibleDescription(contem(DICA));
-    expect(campo.senha()).not.toHaveAccessibleDescription(/72/);
+    expect(screen.queryByText(DICA_ANTIGA)).not.toBeInTheDocument();
+    expect(campo.senha()).not.toHaveAccessibleDescription(/.+/);
     expect(screen.queryByText(/72/)).not.toBeInTheDocument();
   });
 
-  it('RF-01 / CA-9: senha de 73 caracteres não mostra aviso ao digitar nem é cortada; ao enviar, mostra "A senha pode ter até 72 caracteres." no campo e não chama a API', async () => {
-    const senha73 = 'Aa1!' + 'b'.repeat(69);
+  it.each(['digitada', 'colada'])(
+    'RS-02, RF-01 / CA-9: senha acima de 72 caracteres mostra o aviso na hora e bloqueia o envio, digitada ou colada, sem cortar o texto (%s)',
+    async (modo) => {
+      const user = userEvent.setup();
+      renderizar();
+      await preencher(user, { senha: '', confirmacao: '' });
+
+      if (modo === 'digitada') {
+        await user.type(campo.senha(), SENHA_73);
+      } else {
+        await user.click(campo.senha());
+        await user.paste(SENHA_73);
+      }
+
+      expect(campo.senha()).toHaveValue(SENHA_73);
+      expect(campo.senha()).not.toHaveAttribute('maxlength');
+      expect(campo.senha()).toHaveAccessibleDescription(contem(MAXIMO));
+      expect(screen.getByText(MAXIMO).closest('[aria-live="polite"]')).not.toBeNull();
+      expect(campo.senha()).not.toHaveAttribute('aria-invalid');
+
+      await user.type(campo.confirmacao(), SENHA_73);
+      await user.click(campo.enviar());
+
+      await waitFor(() => expect(campo.senha()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo.senha()).toHaveAccessibleDescription(contem(MAXIMO));
+      expect(campo.senha()).toHaveValue(SENHA_73);
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    },
+  );
+
+  it('RF-01 / CA-9: com 72 caracteres, o aviso não aparece; apagando de 73 para 72, o aviso some', async () => {
     const user = userEvent.setup();
     renderizar();
 
-    await preencher(user, { senha: senha73 });
-
-    expect(campo.senha()).toHaveValue(senha73);
-    expect(campo.senha()).not.toHaveAttribute('maxlength');
+    await user.type(campo.senha(), SENHA_73.slice(0, 72));
     expect(screen.queryByText(MAXIMO)).not.toBeInTheDocument();
 
-    await user.click(campo.enviar());
+    await user.type(campo.senha(), 'b');
+    expect(campo.senha()).toHaveAccessibleDescription(contem(MAXIMO));
 
-    await waitFor(() => expect(campo.senha()).toHaveAccessibleDescription(contem(MAXIMO)));
-    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    await user.keyboard('{Backspace}');
+
+    expect(campo.senha()).toHaveValue(SENHA_73.slice(0, 72));
+    expect(screen.queryByText(MAXIMO)).not.toBeInTheDocument();
+  });
+
+  it('RF-01 / CA-9, CA-16: com caractere não aceito e mais de 72 caracteres, vale a mensagem do caractere', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(campo.senha());
+    await user.paste(SENHA_73 + 'á');
+
+    expect(campo.senha()).toHaveAccessibleDescription(contem(ACENTOS));
+    expect(screen.queryByText(MAXIMO)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -282,9 +346,9 @@ describe('CadastroCidadaoPage', () => {
       await user.clear(campo.senha());
       await user.click(campo.senha());
       await user.paste(senha);
+      // colar em "Confirmar senha" é bloqueado (RNF-09 / CA-5): a confirmação é digitada
       await user.clear(campo.confirmacao());
-      await user.click(campo.confirmacao());
-      await user.paste(senha);
+      await user.type(campo.confirmacao(), literal(senha));
       await user.click(campo.enviar());
 
       await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledTimes(posicao + 1));
@@ -466,7 +530,7 @@ describe('CadastroCidadaoPage', () => {
     await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
   });
 
-  it('RS-46: digitar a senha no cadastro não faz requisição', async () => {
+  it('RS-46: digitar a senha no cadastro não faz requisição; ao sair de "Senha" dentro da regra, só a consulta do RS-47, à própria API', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     try {
       const user = userEvent.setup();
@@ -476,9 +540,15 @@ describe('CadastroCidadaoPage', () => {
       await user.type(campo.senha(), 'Tsugirá 2026!');
       await user.clear(campo.senha());
       await user.type(campo.senha(), 'Tsugira#2026a');
-      await user.type(campo.confirmacao(), 'Tsugira#2026a');
       await screen.findByText(/Força da senha/);
 
+      // enquanto digita, nenhuma chamada
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+
+      await user.type(campo.confirmacao(), 'Tsugira#2026a');
+
+      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
+      expect(authService.consultarVazamento).toHaveBeenCalledWith({ senha: 'Tsugira#2026a' });
       expect(fetch).not.toHaveBeenCalled();
       expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
       expect(usuarioService.buscarEu).toHaveBeenCalledTimes(chamadasDaSessao);
@@ -488,7 +558,33 @@ describe('CadastroCidadaoPage', () => {
     }
   });
 
-  it('RNF-09 / CA-5, RS-46: "Senha" e "Confirmar senha" não deixam copiar nem recortar, e deixam colar', async () => {
+  it('RS-46, RNF-09 / CA-5: no cadastro, colar funciona em Senha e não em Confirmar senha', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(campo.senha());
+    await user.paste('Tsugira#2026a');
+
+    expect(campo.senha()).toHaveValue('Tsugira#2026a');
+    expect(screen.queryByText(AVISO_COLAR)).not.toBeInTheDocument();
+
+    await user.click(campo.confirmacao());
+    await user.paste('Tsugira#2026a');
+
+    expect(campo.confirmacao()).toHaveValue('');
+    expect(await screen.findByText(AVISO_COLAR)).toBeInTheDocument();
+    expect(screen.getByText(AVISO_COLAR).closest('[aria-live="polite"]')).not.toBeNull();
+    expect(fireEvent.paste(campo.confirmacao())).toBe(false);
+    expect(fireEvent.paste(campo.senha())).toBe(true);
+
+    // digitando, o aviso de colar sai e a conferência segue
+    await user.type(campo.confirmacao(), 'Tsugira#2026a');
+
+    expect(screen.queryByText(AVISO_COLAR)).not.toBeInTheDocument();
+    expect(await screen.findByText(IGUAIS)).toBeInTheDocument();
+  });
+
+  it('RNF-09 / CA-5, RS-46: "Senha" e "Confirmar senha" não deixam copiar nem recortar', async () => {
     const user = userEvent.setup();
     renderizar();
     await user.type(campo.senha(), 'Tsugira#2026a');
@@ -497,9 +593,157 @@ describe('CadastroCidadaoPage', () => {
     for (const elemento of [campo.senha(), campo.confirmacao()]) {
       expect(fireEvent.copy(elemento)).toBe(false);
       expect(fireEvent.cut(elemento)).toBe(false);
-      expect(fireEvent.paste(elemento)).toBe(true);
       expect(elemento).toHaveValue('Tsugira#2026a');
     }
+  });
+
+  it('RF-01 / CA-12: "As senhas são iguais." aparece como sucesso, com aparência diferente de "As senhas ainda não são iguais."', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(campo.senha(), 'Tsugira#2026a');
+    await user.type(campo.confirmacao(), 'Tsugira#2026b');
+    const regiao = screen.getByText(AINDA_DIFERENTES).closest('[aria-live="polite"]');
+    const classeDoAlerta = regiao.className;
+
+    await user.keyboard('{Backspace}a');
+
+    expect(await screen.findByText(IGUAIS)).toBeInTheDocument();
+    expect(screen.getByText(IGUAIS).closest('[aria-live="polite"]')).toBe(regiao);
+    expect(regiao.className).not.toBe(classeDoAlerta);
+  });
+
+  it('RF-01 / CA-18: o medidor recebe o nome e o e-mail do formulário como dados pessoais e recalcula quando eles mudam', async () => {
+    medidor.notas = { 'Maria#2026': 4 };
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(campo.senha(), 'Maria#2026');
+    expect(await screen.findByText('Força da senha: forte')).toBeInTheDocument();
+
+    await user.type(campo.nome(), 'Maria Silva');
+
+    expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
+    expect(screen.getByText('Não use seu nome nem seu e-mail na senha.')).toBeInTheDocument();
+    expect(medidor.chamadas.at(-1)).toEqual(['Maria#2026', ['Maria Silva', 'Maria', 'Silva']]);
+
+    await user.type(campo.email(), 'maria@exemplo.com');
+
+    await waitFor(() =>
+      expect(medidor.chamadas.at(-1)).toEqual(['Maria#2026', ['Maria Silva', 'Maria', 'Silva', 'maria@exemplo.com', 'maria']]),
+    );
+  });
+
+  describe('senha vazada (RF-01 / CA-19, RS-47)', () => {
+    it.each([
+      ['Tsugira#2026a', 'dentro da regra', 1],
+      ['abcdefg1', 'item pendente', 0],
+      [SENHA_73, '73 caracteres', 0],
+      ['Tsugirá#2026a', 'caractere fora do conjunto', 0],
+    ])('RS-47: sair do campo Senha com a senha dentro da regra consulta a API; fora da regra, não consulta (%#: %s)', async (senha, _caso, chamadas) => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(campo.senha());
+      await user.paste(senha);
+      await user.tab();
+
+      if (chamadas) {
+        await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
+        // só a senha no corpo: nada de nome nem e-mail
+        expect(authService.consultarVazamento.mock.calls[0]).toEqual([{ senha }]);
+      } else {
+        await act(async () => {});
+        expect(authService.consultarVazamento).not.toHaveBeenCalled();
+      }
+      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+    });
+
+    it('RS-47: com o aviso de senha vazada, o cadastro continua com a mesma senha', async () => {
+      authService.consultarVazamento.mockResolvedValue({ vazada: true });
+      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencher(user, {});
+
+      const aviso = await screen.findByText(AVISO_VAZADA);
+      expect(aviso.closest('[aria-live="polite"]')).not.toBeNull();
+      // abaixo do medidor
+      const forca = screen.getByText(/Força da senha/);
+      expect(forca.compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      await user.click(campo.enviar());
+
+      expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+      expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
+      expect(usuarioService.cadastrarCidadao.mock.calls[0][0].senha).toBe('Tsugira#2026a');
+    });
+
+    it('RS-47: com a senha não encontrada pelo serviço (Tsugira#2026a), nenhum aviso aparece', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await user.tab();
+
+      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledOnce());
+      await act(async () => {});
+      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['erro da API', () => Promise.reject(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'))],
+      ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['sem resposta', () => new Promise(() => {})],
+    ])('RS-47: sem resposta ou com erro da consulta, nenhum aviso aparece e o cadastro segue (%s)', async (_caso, resposta) => {
+      authService.consultarVazamento.mockImplementation(resposta);
+      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencher(user, {});
+      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalled());
+      await act(async () => {});
+
+      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+      expect(screen.queryByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await user.click(campo.enviar());
+
+      expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+      expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
+    });
+
+    it('RS-47: mudar a senha tira o aviso, e a resposta de uma senha anterior é descartada', async () => {
+      authService.consultarVazamento.mockResolvedValue({ vazada: true });
+      const user = userEvent.setup();
+      renderizar();
+
+      // a primeira senha é vazada: o aviso aparece
+      await user.type(campo.senha(), 'Tsugira#2026a');
+      await user.tab();
+      expect(await screen.findByText(AVISO_VAZADA)).toBeInTheDocument();
+
+      // mudar a senha tira o aviso, que só volta depois da próxima saída do campo com uma senha vazada
+      await user.type(campo.senha(), 'b');
+      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+      await user.tab();
+      expect(await screen.findByText(AVISO_VAZADA)).toBeInTheDocument();
+
+      // a resposta "vazada" de uma senha que já mudou chega depois e é descartada
+      const atrasada = adiada();
+      authService.consultarVazamento.mockReturnValueOnce(atrasada.promise);
+      await user.type(campo.senha(), 'c');
+      await user.tab();
+      await waitFor(() => expect(authService.consultarVazamento).toHaveBeenCalledTimes(3));
+      await user.type(campo.senha(), 'd');
+
+      await act(async () => atrasada.resolve({ vazada: true }));
+
+      expect(campo.senha()).toHaveValue('Tsugira#2026abcd');
+      expect(screen.queryByText(AVISO_VAZADA)).not.toBeInTheDocument();
+    });
   });
 
   // "Confirmar senha" é conferência da tela: o valor não vai para a API (RF-01 / CA-12, P-17)

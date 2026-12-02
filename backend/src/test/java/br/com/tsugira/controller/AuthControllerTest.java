@@ -22,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 
+import br.com.tsugira.ServicoDeSenhasVazadasSimulado;
 import br.com.tsugira.TesteDeIntegracao;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -288,5 +289,107 @@ class AuthControllerTest extends TesteDeIntegracao {
         MvcResult resultado = mvc.perform(requisicao).andExpect(status().isNoContent()).andReturn();
 
         assertThat(setCookie(resultado, COOKIE_DE_SESSAO)).contains("Max-Age=0");
+    }
+
+    // ---------- POST /api/auth/senha/vazamento (UC-01, diagrama 3) ----------
+
+    private static final String VAZAMENTO = "/api/auth/senha/vazamento";
+    private static final String SENHA_VAZADA = "Senha123@";
+
+    private MvcResult postarVazamento(String senha) throws Exception {
+        return mvc.perform(post(VAZAMENTO).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(java.util.Map.of("senha", senha)))).andReturn();
+    }
+
+    @Test
+    @DisplayName("RS-47, RF-01 / CA-19: a consulta responde 200 só com o campo vazada")
+    void consultarVazamento_deveResponder200SoComVazada() throws Exception {
+        SENHAS_VAZADAS.responder(200, ServicoDeSenhasVazadasSimulado.linhas(
+                ServicoDeSenhasVazadasSimulado.sufixo(SENHA_VAZADA) + ":52"));
+
+        MvcResult vazada = postarVazamento(SENHA_VAZADA);
+        MvcResult naoVazada = postarVazamento(SENHA);
+
+        assertThat(vazada.getResponse().getStatus()).isEqualTo(200);
+        assertThat(vazada.getResponse().getContentAsString()).isEqualTo("{\"vazada\":true}");
+        assertThat(naoVazada.getResponse().getStatus()).isEqualTo(200);
+        assertThat(naoVazada.getResponse().getContentAsString()).isEqualTo("{\"vazada\":false}");
+        assertThat(SENHAS_VAZADAS.pedidos()).extracting(ServicoDeSenhasVazadasSimulado.Pedido::caminho)
+                .containsExactly("/range/" + ServicoDeSenhasVazadasSimulado.prefixo(SENHA_VAZADA),
+                        "/range/" + ServicoDeSenhasVazadasSimulado.prefixo(SENHA));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+        "abcdefg1|A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo.",
+        "73 caracteres válidos|A senha pode ter até 72 caracteres."
+    })
+    @DisplayName("RS-02, RS-47: a consulta recusa senha fora da política com 400 e não chama o serviço")
+    void consultarVazamento_deveResponder400SemChamarOServico_quandoSenhaForaDaPolitica(String caso, String mensagem)
+            throws Exception {
+        String senha = caso.startsWith("73") ? "Aa1!" + "b".repeat(69) : caso;
+
+        mvc.perform(post(VAZAMENTO).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(java.util.Map.of("senha", senha))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.senha").value(mensagem));
+
+        assertThat(SENHAS_VAZADAS.pedidos()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RS-47, RF-01 / CA-19: com o serviço de senhas vazadas fora do ar, a consulta responde 200 com vazada falso")
+    void consultarVazamento_deveResponderNaoVazada_quandoServicoForaDoAr() throws Exception {
+        SENHAS_VAZADAS.responder(503, ServicoDeSenhasVazadasSimulado.linhas(
+                ServicoDeSenhasVazadasSimulado.sufixo(SENHA_VAZADA) + ":52"));
+
+        MvcResult resultado = postarVazamento(SENHA_VAZADA);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString()).isEqualTo("{\"vazada\":false}");
+    }
+
+    @Test
+    @DisplayName("RS-08: POST sem token CSRF responde 403 e nada muda (consulta de senha vazada: o serviço externo não recebe pedido)")
+    void consultarVazamento_deveResponder403_quandoSemTokenCsrf() throws Exception {
+        mvc.perform(post(VAZAMENTO).contentType(MediaType.APPLICATION_JSON)
+                .content(json(java.util.Map.of("senha", SENHA_VAZADA))))
+                .andExpect(status().isForbidden());
+
+        assertThat(SENHAS_VAZADAS.pedidos()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"sem cookie de sessão", "com cookie de sessão inválido"})
+    @DisplayName("RS-09: a consulta de senha vazada não exige sessão (ADR-016)")
+    void consultarVazamento_deveResponder200_semSessao(String caso) throws Exception {
+        var requisicao = post(VAZAMENTO).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(java.util.Map.of("senha", SENHA)));
+        if (caso.startsWith("com")) {
+            requisicao.cookie(new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido"));
+        }
+
+        mvc.perform(requisicao).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("RS-09: a operação pública é um par verbo e caminho: GET /api/auth/senha/vazamento responde 401 sem sessão")
+    void consultarVazamento_deveResponder401_quandoOutroVerbo() throws Exception {
+        mvc.perform(get(VAZAMENTO)).andExpect(status().isUnauthorized());
+
+        assertThat(SENHAS_VAZADAS.pedidos()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RS-33, RS-47: a consulta com o serviço fora do ar não escreve no log a senha, o hash nem o prefixo")
+    void consultarVazamento_naoDeveEscreverSenhaHashNemPrefixoNoLog(CapturedOutput saida) throws Exception {
+        String senha = "Log#vazada2026v";
+        String hash = ServicoDeSenhasVazadasSimulado.sha1(senha);
+        SENHAS_VAZADAS.responder(503, "");
+
+        postarVazamento(senha);
+
+        assertThat(saida.getAll()).doesNotContain(senha, hash, hash.toLowerCase(),
+                ServicoDeSenhasVazadasSimulado.prefixo(senha), ServicoDeSenhasVazadasSimulado.sufixo(senha));
     }
 }

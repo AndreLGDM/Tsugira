@@ -15,6 +15,10 @@ vi.mock('@zxcvbn-ts/language-common', () => {
   medidor.carregados.push('language-common');
   return { adjacencyGraphs: {}, dictionary: {} };
 });
+vi.mock('@zxcvbn-ts/language-en', () => {
+  medidor.carregados.push('language-en');
+  return { dictionary: {}, translations: {} };
+});
 vi.mock('@zxcvbn-ts/language-pt-br', () => {
   medidor.carregados.push('language-pt-br');
   return { dictionary: {}, translations: {} };
@@ -66,10 +70,10 @@ describe('App, RF-01 / CA-18: pacotes do medidor de força', () => {
     expect(medidor.carregados).toEqual([]);
   });
 
-  it('RF-01 / CA-18: abrir o cadastro baixa os três pacotes do medidor', async () => {
+  it('RF-01 / CA-18: abrir o cadastro baixa os quatro pacotes do medidor', async () => {
     abrir('/cadastro');
 
-    await waitFor(() => expect([...medidor.carregados].sort()).toEqual(['core', 'language-common', 'language-pt-br']));
+    await waitFor(() => expect([...medidor.carregados].sort()).toEqual(['core', 'language-common', 'language-en', 'language-pt-br']));
   });
 });
 

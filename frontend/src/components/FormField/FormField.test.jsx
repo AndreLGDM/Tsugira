@@ -58,4 +58,37 @@ describe('FormField', () => {
     expect(screen.getAllByText('A senha não pode ter acentos.')).toHaveLength(1);
     expect(screen.getByLabelText('Senha')).toHaveAttribute('aria-invalid', 'true');
   });
+
+  // o estilo vem do CSS Module: o teste confere que a aparência muda (classe e ícone), não o nome da classe
+  it('RF-01 / CA-9, CA-12, CA-16, RNF-10 / CA-10: o aviso aparece com ícone de alerta decorativo e aparência diferente da dica', () => {
+    const { container } = render(<FormField id="nome" label="Nome" dica="Como você quer ser chamada." aviso="A senha pode ter até 72 caracteres." />);
+
+    const regiao = container.querySelector('[aria-live="polite"]');
+    const dica = screen.getByText('Como você quer ser chamada.');
+    expect(regiao).toHaveTextContent('A senha pode ter até 72 caracteres.');
+    expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(regiao.className).not.toBe(dica.className);
+  });
+
+  it('RF-01 / CA-12, RNF-09 / CA-5: com sucesso, o aviso aparece com outro ícone e outra aparência que a do alerta', () => {
+    const { container, rerender } = render(<FormField id="confirmacao" label="Confirmar senha" aviso="As senhas ainda não são iguais." />);
+    const regiao = container.querySelector('[aria-live="polite"]');
+    const classeDoAlerta = regiao.className;
+    const iconeDoAlerta = container.querySelector('svg[aria-hidden="true"]').cloneNode(true);
+
+    rerender(<FormField id="confirmacao" label="Confirmar senha" aviso="As senhas são iguais." sucesso />);
+
+    expect(container.querySelector('[aria-live="polite"]')).toBe(regiao);
+    expect(regiao).toHaveTextContent('As senhas são iguais.');
+    expect(screen.getByLabelText('Confirmar senha')).toHaveAccessibleDescription(/As senhas são iguais\./);
+    expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(container.querySelector('svg[aria-hidden="true"]').isEqualNode(iconeDoAlerta)).toBe(false);
+    expect(regiao.className).not.toBe(classeDoAlerta);
+  });
+
+  it('RF-01 / CA-16: sem aviso, não há ícone de alerta nem de sucesso', () => {
+    const { container } = render(<FormField id="nome" label="Nome" sucesso />);
+
+    expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
+  });
 });

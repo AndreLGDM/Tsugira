@@ -1,24 +1,32 @@
 import { render, screen, waitFor } from '@testing-library/react';
 
-// o medidor (zxcvbn-ts) é simulado: a nota de cada senha vem desta tabela (RF-01 / CA-18)
-const medidor = vi.hoisted(() => ({ notas: {}, opcoes: [] }));
+// o medidor (zxcvbn-ts) é simulado: a nota e o retorno de cada senha vêm desta tabela, e cada check é guardado (RF-01 / CA-18, CA-20)
+const medidor = vi.hoisted(() => ({ retornos: {}, opcoes: [], chamadas: [] }));
 vi.mock('@zxcvbn-ts/core', () => ({
   ZxcvbnFactory: class {
     constructor(opcoes) {
       medidor.opcoes.push(opcoes);
     }
 
-    check(senha) {
-      return { score: medidor.notas[senha] ?? 0 };
+    check(senha, dadosPessoais) {
+      medidor.chamadas.push([senha, dadosPessoais]);
+      return medidor.retornos[senha] ?? { score: 0, feedback: { warning: null, suggestions: [] } };
     }
   },
 }));
-vi.mock('@zxcvbn-ts/language-common', () => ({ adjacencyGraphs: { grafo: 'comum' }, dictionary: { comum: ['senha'] } }));
-vi.mock('@zxcvbn-ts/language-pt-br', () => ({ dictionary: { ptBr: ['saudade'] }, translations: { idioma: 'pt-br' } }));
+// os pacotes reais de inglês e pt-br usam as mesmas chaves (commonWords, firstnames...): a simulação também
+vi.mock('@zxcvbn-ts/language-common', () => ({ adjacencyGraphs: { grafo: 'comum' }, dictionary: { passwords: ['123456'] } }));
+vi.mock('@zxcvbn-ts/language-en', () => ({ dictionary: { commonWords: ['password'] }, translations: { idioma: 'en' } }));
+vi.mock('@zxcvbn-ts/language-pt-br', () => ({
+  dictionary: { commonWords: ['saudade', 'fácil', 'coração'] },
+  translations: { idioma: 'pt-br' },
+}));
 
 import RegrasDaSenha from './RegrasDaSenha';
 
 const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Sem espaços ou acentos'];
+const sem = { warning: null, suggestions: [] };
+const retorno = (score, feedback = sem) => ({ score, feedback });
 
 const item = (texto) => {
   const encontrado = screen.getAllByRole('listitem').find((li) => li.textContent.includes(texto));
@@ -32,12 +40,42 @@ const estado = (texto) => {
   return undefined;
 };
 
+// A barra é decorativa (aria-hidden) e tem 3 segmentos; os preenchidos ficam à esquerda e têm a mesma aparência entre si,
+// diferente da dos vazios. O nome da classe vem do CSS Module e não é conferido.
+function barraDaForca(container) {
+  const barras = [...container.querySelectorAll('[aria-hidden="true"]')].filter(
+    (elemento) => elemento.tagName.toLowerCase() !== 'svg' && elemento.children.length === 3,
+  );
+  return barras.length === 1 ? barras[0] : null;
+}
+function segmentosPreenchidos(container) {
+  const barra = barraDaForca(container);
+  if (!barra) throw new Error('barra de 3 segmentos não encontrada');
+  const [primeiro, ...resto] = [...barra.children];
+  return 1 + resto.filter((segmento) => segmento.className === primeiro.className).length;
+}
+
+// espera o medidor simulado calcular esta senha (antes disso, a tela mostra o estado de carregamento)
+const calculou = (senha) => waitFor(() => expect(medidor.chamadas.some(([s]) => s === senha)).toBe(true));
+
 // o componente pode criar o medidor uma vez só por carga da página: as opções guardadas não são apagadas entre os testes
 beforeEach(() => {
-  medidor.notas = {};
+  medidor.retornos = {};
+  medidor.chamadas = [];
 });
 
 describe('RegrasDaSenha', () => {
+  it('RF-01 / CA-18, CA-20: enquanto o medidor carrega, a senha não vazia mostra 1 segmento e "fraca", sem motivo', () => {
+    medidor.retornos = { 'Tsugira#2026a': retorno(4, { warning: 'topTen', suggestions: [] }) };
+
+    // primeiro teste do arquivo: é a primeira montagem, e logo depois dela o import() dos pacotes ainda não terminou
+    const { container } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
+
+    expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
+    expect(segmentosPreenchidos(container)).toBe(1);
+    expect(screen.queryByText('Essa senha é muito comum.')).not.toBeInTheDocument();
+  });
+
   it('RF-01 / CA-15: com a senha vazia, mostra os seis itens, nesta ordem, todos "Pendente", sem ponto final e com ícone decorativo', () => {
     render(<RegrasDaSenha senha="" />);
 
@@ -84,46 +122,56 @@ describe('RegrasDaSenha', () => {
     expect(screen.queryByText(/72/)).not.toBeInTheDocument();
   });
 
-  it('RF-01 / CA-18: com a senha vazia, o medidor não aparece, nem depois de carregado', async () => {
-    const { rerender } = render(<RegrasDaSenha senha="" />);
+  it('RF-01 / CA-18: com a senha vazia, nem barra nem texto de força, nem depois de carregado o medidor', async () => {
+    medidor.retornos = { 'Tsugira#2026a': retorno(4) };
+    const { container, rerender } = render(<RegrasDaSenha senha="" />);
     expect(screen.queryByText(/Força da senha/)).not.toBeInTheDocument();
+    expect(barraDaForca(container)).toBeNull();
 
     rerender(<RegrasDaSenha senha="Tsugira#2026a" />);
-    expect(await screen.findByText(/Força da senha/)).toBeInTheDocument();
+    expect(await screen.findByText('Força da senha: forte')).toBeInTheDocument();
+    expect(barraDaForca(container)).not.toBeNull();
 
     rerender(<RegrasDaSenha senha="" />);
     expect(screen.queryByText(/Força da senha/)).not.toBeInTheDocument();
+    expect(barraDaForca(container)).toBeNull();
   });
 
   it.each([
-    [0, 'Força da senha: fraca'],
-    [1, 'Força da senha: fraca'],
-    [2, 'Força da senha: média'],
-    [3, 'Força da senha: forte'],
-    [4, 'Força da senha: forte'],
-  ])('RF-01 / CA-18: com a nota %i do medidor, mostra "%s" em texto', async (nota, texto) => {
-    medidor.notas = { 'Tsugira#2026a': nota };
+    [0, 'Força da senha: fraca', 1],
+    [1, 'Força da senha: fraca', 1],
+    [2, 'Força da senha: fraca', 1],
+    [3, 'Força da senha: média', 2],
+    [4, 'Força da senha: forte', 3],
+  ])('RF-01 / CA-18: com a nota %i do medidor, mostra "%s" e %i segmento(s) preenchido(s) da barra de 3', async (nota, texto, segmentos) => {
+    medidor.retornos = { 'Tsugira#2026a': retorno(nota) };
 
-    render(<RegrasDaSenha senha="Tsugira#2026a" />);
+    const { container } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
+    await calculou('Tsugira#2026a');
 
     expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(barraDaForca(container).children).toHaveLength(3);
+    expect(segmentosPreenchidos(container)).toBe(segmentos);
   });
 
   it.each([
-    [4, 'cavalocorretobateriagrampo', 'Força da senha: fraca'],
-    [2, 'tsugira2026', 'Força da senha: fraca'],
-    [4, 'Tsugira#2026a', 'Força da senha: forte'],
-  ])('RF-01 / CA-18: com a nota %i e a senha "%s", mostra "%s": com item da lista pendente, a força fica em fraca', async (nota, senha, texto) => {
-    medidor.notas = { [senha]: nota };
+    [4, 'cavalocorretobateriagrampo'],
+    [3, 'tsugira2026'],
+  ])('RF-01 / CA-18, CA-20: com a nota %i e a senha "%s", que deixa item da lista pendente, mostra "fraca", 1 segmento e nenhum motivo', async (nota, senha) => {
+    medidor.retornos = { [senha]: retorno(nota) };
 
-    render(<RegrasDaSenha senha={senha} />);
+    const { container } = render(<RegrasDaSenha senha={senha} />);
+    await calculou(senha);
 
-    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
     expect(screen.getAllByText(/Força da senha/)).toHaveLength(1);
+    expect(segmentosPreenchidos(container)).toBe(1);
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao.textContent.replace('Força da senha: fraca', '').trim()).toBe('');
   });
 
   it('RF-01 / CA-18: a região aria-live="polite" do medidor existe vazia já na montagem e é a mesma que depois recebe o texto', async () => {
-    medidor.notas = { 'Tsugira#2026a': 4 };
+    medidor.retornos = { 'Tsugira#2026a': retorno(4) };
     const { container, rerender } = render(<RegrasDaSenha senha="" />);
 
     const regiao = container.querySelector('[aria-live="polite"]');
@@ -139,33 +187,120 @@ describe('RegrasDaSenha', () => {
   });
 
   it('RF-01 / CA-18: o medidor é atualizado a cada alteração da senha', async () => {
-    medidor.notas = { abc: 0, 'Travessia#2027-longa': 4 };
-    const { rerender } = render(<RegrasDaSenha senha="abc" />);
-    expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
+    medidor.retornos = { 'Abc#1234': retorno(0), 'Travessia#2027-longa': retorno(4) };
+    const { container, rerender } = render(<RegrasDaSenha senha="Abc#1234" />);
+    await calculou('Abc#1234');
+    expect(screen.getByText('Força da senha: fraca')).toBeInTheDocument();
 
     rerender(<RegrasDaSenha senha="Travessia#2027-longa" />);
 
     expect(await screen.findByText('Força da senha: forte')).toBeInTheDocument();
     expect(screen.queryByText('Força da senha: fraca')).not.toBeInTheDocument();
+    expect(segmentosPreenchidos(container)).toBe(3);
   });
 
-  it('RF-01 / CA-18, ADR-032: o medidor usa o dicionário em português do Brasil, junto do comum', async () => {
+  it('RF-01 / CA-18: check recebe os dados pessoais, e mudar os dados pessoais recalcula a nota', async () => {
+    medidor.retornos = { 'Maria#2026': retorno(4) };
+    const { rerender } = render(<RegrasDaSenha senha="Maria#2026" dadosPessoais={['Maria Silva', 'Maria', 'Silva']} />);
+    await calculou('Maria#2026');
+    expect(medidor.chamadas.at(-1)).toEqual(['Maria#2026', ['Maria Silva', 'Maria', 'Silva']]);
+
+    medidor.retornos = { 'Maria#2026': retorno(1, { warning: 'userInputs', suggestions: [] }) };
+    const dados = ['Maria Silva', 'Maria', 'Silva', 'maria@exemplo.com', 'maria'];
+    rerender(<RegrasDaSenha senha="Maria#2026" dadosPessoais={dados} />);
+
+    await waitFor(() => expect(medidor.chamadas.at(-1)).toEqual(['Maria#2026', dados]));
+    expect(await screen.findByText('Força da senha: fraca')).toBeInTheDocument();
+    expect(screen.getByText('Não use seu nome nem seu e-mail na senha.')).toBeInTheDocument();
+  });
+
+  it('RF-01 / CA-18: sem dadosPessoais, check recebe a lista vazia', async () => {
     render(<RegrasDaSenha senha="Tsugira#2026a" />);
 
-    await screen.findByText(/Força da senha/);
-    expect(medidor.opcoes.length).toBeGreaterThan(0);
-    const opcoes = medidor.opcoes.at(-1);
-    expect(opcoes.dictionary).toMatchObject({ ptBr: ['saudade'], comum: ['senha'] });
-    expect(opcoes.translations).toEqual({ idioma: 'pt-br' });
-    expect(opcoes.graphs).toEqual({ grafo: 'comum' });
+    await calculou('Tsugira#2026a');
+    expect(medidor.chamadas.at(-1)).toEqual(['Tsugira#2026a', []]);
   });
 
-  it('RS-46: calcular a força enquanto a senha muda não faz requisição', async () => {
+  describe('motivo da força (RF-01 / CA-20, retorno simulado)', () => {
+    it.each([
+      ['aviso topTen e nota 0', 'Força da senha: fraca', 'Essa senha é muito comum.', retorno(0, { warning: 'topTen', suggestions: [] })],
+      ['aviso userInputs e nota 1', 'Força da senha: fraca', 'Não use seu nome nem seu e-mail na senha.', retorno(1, { warning: 'userInputs', suggestions: [] })],
+      [
+        'sem aviso, sugestões capitalization e anotherWord e nota 2',
+        'Força da senha: fraca',
+        'Use letras maiúsculas também fora do começo.',
+        retorno(2, { warning: null, suggestions: ['capitalization', 'anotherWord'] }),
+      ],
+    ])('RF-01 / CA-20: %s mostra "%s" e, abaixo, "%s"', async (_caso, forca, motivo, simulado) => {
+      medidor.retornos = { 'Tsugira#2026a': simulado };
+
+      const { container } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
+
+      expect(await screen.findByText(motivo)).toBeInTheDocument();
+      expect(screen.getByText(forca)).toBeInTheDocument();
+      // o motivo fica na mesma região anunciada do medidor, depois do texto da força
+      const regiao = container.querySelector('[aria-live="polite"]');
+      expect(regiao).toHaveTextContent(motivo);
+      expect(regiao.textContent.indexOf(forca)).toBeLessThan(regiao.textContent.indexOf(motivo));
+      // textos próprios, não os da tradução da biblioteca
+      expect(medidor.opcoes.at(-1).translations).toBeUndefined();
+    });
+
+    it('RF-01 / CA-20: sem aviso nem sugestão e nota 3, força "média" e nenhum motivo', async () => {
+      medidor.retornos = { 'Tsugira#2026a': retorno(3) };
+
+      const { container } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
+
+      expect(await screen.findByText('Força da senha: média')).toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"]').textContent.trim()).toBe('Força da senha: média');
+    });
+
+    it('RF-01 / CA-20: aviso common e nota 4 com todos os itens atendidos, força "forte" e nenhum motivo', async () => {
+      medidor.retornos = { 'Tsugira#2026a': retorno(4, { warning: 'common', suggestions: ['anotherWord'] }) };
+
+      const { container } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
+
+      expect(await screen.findByText('Força da senha: forte')).toBeInTheDocument();
+      expect(screen.queryByText('Essa senha é muito comum.')).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"]').textContent.trim()).toBe('Força da senha: forte');
+    });
+
+    it('RF-01 / CA-20: com o campo vazio, nenhum motivo', async () => {
+      medidor.retornos = { '': retorno(0, { warning: 'topTen', suggestions: [] }), 'Tsugira#2026a': retorno(0, { warning: 'topTen', suggestions: [] }) };
+      const { container, rerender } = render(<RegrasDaSenha senha="Tsugira#2026a" />);
+      expect(await screen.findByText('Essa senha é muito comum.')).toBeInTheDocument();
+
+      rerender(<RegrasDaSenha senha="" />);
+
+      expect(screen.queryByText('Essa senha é muito comum.')).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
+    });
+  });
+
+  it('RF-01 / CA-18, ADR-032: o medidor usa os dicionários comum, inglês e pt-br, mais as palavras do pt-br sem acento, sem a tradução da biblioteca', async () => {
+    render(<RegrasDaSenha senha="Tsugira#2026a" />);
+
+    await calculou('Tsugira#2026a');
+    expect(medidor.opcoes.length).toBeGreaterThan(0);
+    const opcoes = medidor.opcoes.at(-1);
+    const listas = Object.values(opcoes.dictionary);
+    const temLista = (palavras) => listas.some((lista) => palavras.every((palavra) => lista.includes(palavra)));
+    expect(temLista(['123456'])).toBe(true);
+    expect(temLista(['password'])).toBe(true);
+    expect(temLista(['saudade', 'fácil', 'coração'])).toBe(true);
+    // "fácil" vira facil, numa lista a mais, derivada do pt-br
+    expect(temLista(['facil', 'coracao'])).toBe(true);
+    expect(opcoes.graphs).toEqual({ grafo: 'comum' });
+    expect(opcoes.translations).toBeUndefined();
+  });
+
+  it('RS-46: calcular a força enquanto a senha ou os dados pessoais mudam não faz requisição', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     try {
-      const { rerender } = render(<RegrasDaSenha senha="T" />);
-      for (const senha of ['Ts', 'Tsu', 'Tsugira#2026a']) rerender(<RegrasDaSenha senha={senha} />);
-      await screen.findByText(/Força da senha/);
+      const { rerender } = render(<RegrasDaSenha senha="T" dadosPessoais={['Maria']} />);
+      for (const senha of ['Ts', 'Tsu', 'Tsugira#2026a']) rerender(<RegrasDaSenha senha={senha} dadosPessoais={['Maria']} />);
+      rerender(<RegrasDaSenha senha="Tsugira#2026a" dadosPessoais={['Maria Silva', 'Maria', 'Silva']} />);
+      await calculou('Tsugira#2026a');
 
       expect(fetch).not.toHaveBeenCalled();
     } finally {

@@ -34,4 +34,20 @@ describe('authService', () => {
     expect(apiClient.post).toHaveBeenCalledOnce();
     expect(apiClient.post.mock.calls[0][0]).toBe('/api/auth/logout');
   });
+
+  it('UC-01, RS-47: consultarVazamento(dados) faz post("/api/auth/senha/vazamento", dados), só com a senha, e devolve a resposta', async () => {
+    apiClient.post.mockResolvedValue({ vazada: true });
+
+    await expect(authService.consultarVazamento({ senha: 'Tsugira#2026a' })).resolves.toEqual({ vazada: true });
+
+    expect(apiClient.post).toHaveBeenCalledOnce();
+    expect(apiClient.post.mock.calls[0].slice(0, 2)).toEqual(['/api/auth/senha/vazamento', { senha: 'Tsugira#2026a' }]);
+  });
+
+  it('UC-01, RS-47: consultarVazamento repassa o erro do apiClient', async () => {
+    const erro = Object.assign(new Error('Ocorreu um erro inesperado. Tente de novo mais tarde.'), { status: 500 });
+    apiClient.post.mockRejectedValue(erro);
+
+    await expect(authService.consultarVazamento({ senha: 'Tsugira#2026a' })).rejects.toBe(erro);
+  });
 });

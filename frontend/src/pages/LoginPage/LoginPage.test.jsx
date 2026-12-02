@@ -211,6 +211,72 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(expect.stringContaining(mensagem));
   });
 
+  it.each(['digitada', 'colada'])(
+    'RF-04 / CA-9, RS-02: no login, senha acima de 72 caracteres mostra o aviso e não chama a API (%s)',
+    async (modo) => {
+      const senha73 = 'Aa1!' + 'b'.repeat(69);
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(screen.getByLabelText(/e-mail/i), 'maria@exemplo.com');
+
+      if (modo === 'digitada') {
+        await user.type(screen.getByLabelText(/^Senha/), senha73);
+      } else {
+        await user.click(screen.getByLabelText(/^Senha/));
+        await user.paste(senha73);
+      }
+
+      const senha = screen.getByLabelText(/^Senha/);
+      expect(senha).toHaveValue(senha73);
+      expect(senha).not.toHaveAttribute('maxlength');
+      expect(senha).toHaveAccessibleDescription(/A senha pode ter até 72 caracteres\./);
+      expect(screen.getByText('A senha pode ter até 72 caracteres.').closest('[aria-live="polite"]')).not.toBeNull();
+      expect(senha).not.toHaveAttribute('aria-invalid');
+
+      await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+      await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveAttribute('aria-invalid', 'true'));
+      expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/A senha pode ter até 72 caracteres\./);
+      expect(authService.entrar).not.toHaveBeenCalled();
+    },
+  );
+
+  it('RF-04 / CA-9: no login, com 72 caracteres o aviso não aparece e a senha é enviada', async () => {
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const senha72 = 'Aa1!' + 'b'.repeat(68);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(screen.getByLabelText(/e-mail/i), 'maria@exemplo.com');
+    await user.click(screen.getByLabelText(/^Senha/));
+    await user.paste(senha72);
+
+    expect(screen.queryByText('A senha pode ter até 72 caracteres.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: senha72 });
+  });
+
+  it('RS-46, RNF-09 / CA-5: no login, colar a senha é permitido', async () => {
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(screen.getByLabelText(/e-mail/i), 'maria@exemplo.com');
+    await user.click(screen.getByLabelText(/^Senha/));
+    await user.paste('Tsugira#2026a');
+
+    expect(screen.getByLabelText(/^Senha/)).toHaveValue('Tsugira#2026a');
+    expect(screen.queryByText('Digite a senha de novo para confirmar.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(authService.entrar).toHaveBeenCalledOnce());
+    expect(authService.entrar.mock.calls[0][0]).toEqual({ email: 'maria@exemplo.com', senha: 'Tsugira#2026a' });
+  });
+
   it('RF-04 / CA-10, RS-02: no login, senha sem símbolo é enviada: a tela não confere tamanho nem composição', async () => {
     authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
     const user = userEvent.setup();

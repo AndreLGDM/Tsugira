@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Input from './Input';
 
+const AVISO_COLAR = 'Digite a senha de novo para confirmar.';
+
 describe('Input', () => {
   it('RNF-02: o rótulo associado pelo id dá nome acessível ao campo', () => {
     render(
@@ -141,6 +143,81 @@ describe('Input', () => {
     await user.paste('Tsugira#2026a');
 
     expect(screen.getByLabelText('Senha')).toHaveValue('Tsugira#2026a');
+    expect(screen.queryByText(AVISO_COLAR)).not.toBeInTheDocument();
+  });
+
+  it('RS-46, RNF-09 / CA-5, RF-01 / CA-12: o campo de confirmação impede colar e mostra o aviso', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao />
+      </>,
+    );
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao).not.toBeNull();
+    expect(regiao).toBeEmptyDOMElement();
+    const icones = container.querySelectorAll('svg[aria-hidden="true"]').length;
+
+    expect(fireEvent.paste(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    await user.click(screen.getByLabelText('Confirmar senha'));
+    await user.paste('Tsugira#2026a');
+
+    expect(screen.getByLabelText('Confirmar senha')).toHaveValue('');
+    expect(regiao).toHaveTextContent(AVISO_COLAR);
+    // o aviso vem com ícone decorativo, além do olho do botão de mostrar
+    expect(container.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThan(icones);
+  });
+
+  it('RNF-09 / CA-5: no campo de confirmação, digitar tira o aviso de colar e segue para o onChange de quem usa o campo', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao onChange={onChange} />
+      </>,
+    );
+    fireEvent.paste(screen.getByLabelText('Confirmar senha'));
+    expect(await screen.findByText(AVISO_COLAR)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Confirmar senha'), 'T');
+
+    expect(screen.queryByText(AVISO_COLAR)).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalled();
+    expect(onChange.mock.calls.at(-1)[0].target.value).toBe('T');
+  });
+
+  it('RS-46: onPaste passado ao campo de confirmação não desliga o bloqueio de colar', () => {
+    render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao onPaste={vi.fn()} />
+      </>,
+    );
+
+    expect(fireEvent.paste(screen.getByLabelText('Confirmar senha'))).toBe(false);
+  });
+
+  it('RS-46, RNF-09 / CA-5: o campo de confirmação também impede copiar e recortar, oculto ou à mostra', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Confirmar senha'), 'Tsugira#2026a');
+
+    expect(fireEvent.copy(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Confirmar senha'))).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+
+    expect(fireEvent.copy(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(fireEvent.cut(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(fireEvent.paste(screen.getByLabelText('Confirmar senha'))).toBe(false);
+    expect(screen.getByLabelText('Confirmar senha')).toHaveValue('Tsugira#2026a');
   });
 
   it('RS-46: campo que não é de senha continua deixando copiar e recortar', () => {

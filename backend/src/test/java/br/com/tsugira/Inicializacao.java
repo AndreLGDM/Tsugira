@@ -24,6 +24,7 @@ public final class Inicializacao {
         todas.put("ADMIN_EMAIL", "admin.base@exemplo.com");
         todas.put("ADMIN_SENHA", "Adm1n#" + TesteDeIntegracao.textoAleatorio(12));
         todas.put("DEMO_ATIVA", "false");
+        todas.put("tsugira.pwned-passwords.url", TesteDeIntegracao.SENHAS_VAZADAS.url());
         todas.putAll(variaveis);
         String[] argumentos = todas.entrySet().stream()
                 .map(variavel -> "--" + variavel.getKey() + "=" + variavel.getValue())
