@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 
 import br.com.ponte.dto.LoginRequest;
 import br.com.ponte.dto.UsuarioResumoResponse;
-import br.com.ponte.exception.MuitasTentativasException;
 import br.com.ponte.model.Usuario;
 import br.com.ponte.repository.UsuarioRepository;
 
@@ -35,19 +34,21 @@ public class AuthService {
         if (email.length() > 254) {
             throw new BadCredentialsException("E-mail longo demais");
         }
-        if (tentativaLoginService.estaBloqueado(email)) {
-            throw new MuitasTentativasException();
-        }
-        // o BCrypt corta a senha em 72 bytes e a aceitaria; recusa antes (ADR-022)
-        if (senha.getBytes(StandardCharsets.UTF_8).length > 72) {
-            tentativaLoginService.registrarFalha(email);
-            throw new BadCredentialsException("Senha longa demais");
-        }
-        try {
-            authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, senha));
-        } catch (AuthenticationException e) {
-            tentativaLoginService.registrarFalha(email);
-            throw e;
+        // a conferência roda dentro do contador, que reserva a tentativa antes (ADR-027)
+        boolean conferiu = tentativaLoginService.tentar(email, () -> {
+            // o BCrypt corta a senha em 72 bytes e a aceitaria; recusa antes (ADR-022)
+            if (senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+                return false;
+            }
+            try {
+                authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, senha));
+                return true;
+            } catch (AuthenticationException e) {
+                return false;
+            }
+        });
+        if (!conferiu) {
+            throw new BadCredentialsException("E-mail ou senha inválidos");
         }
         tentativaLoginService.registrarSucesso(email);
         return usuarioRepository.findByEmail(email)
