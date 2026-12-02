@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
+import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
 import SessaoProvider from './SessaoProvider';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
@@ -45,6 +45,8 @@ function Layout() {
         <main ref={principal} className={styles.principal}>
           <Outlet />
         </main>
+        {/* RNF-10 / CA-4: tela nova abre no topo; voltar devolve a posição de antes */}
+        <ScrollRestoration />
         <Footer />
       </div>
     </SessaoProvider>

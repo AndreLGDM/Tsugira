@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import usuarioService from '../../services/usuarioService';
 import Alert from '../../components/Alert/Alert';
 import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
@@ -33,6 +33,7 @@ export default function CadastroCidadaoPage() {
   const [enviando, setEnviando] = useState(false);
   const [emailCriado, setEmailCriado] = useState(null); // com valor, o cadastro foi aceito e a tela vai ao login
   const navigate = useNavigate();
+  const { key } = useLocation();
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
   const [confirmacaoConferida, setConfirmacaoConferida] = useState(false); // RF-01 / CA-12: nunca volta a falso
@@ -154,8 +155,8 @@ export default function CadastroCidadaoPage() {
             <Button type="submit" carregando={enviando}>
               Criar conta
             </Button>
-            {/* RNF-10 / CA-7: volta à tela anterior; com campo alterado, o AvisoDeSaida pergunta antes */}
-            <Button variant="secondary" onClick={() => navigate(-1)}>
+            {/* RNF-10 / CA-7: volta à tela anterior; aberto direto (key 'default', sem tela anterior no app), vai para a página inicial; com campo alterado, o AvisoDeSaida pergunta antes */}
+            <Button variant="secondary" onClick={() => (key === 'default' ? navigate('/') : navigate(-1))}>
               Cancelar
             </Button>
           </div>

@@ -18,6 +18,7 @@ export default function Navbar() {
   const item = usuario && MENU[usuario.perfil];
   const [aberto, setAberto] = useState(false);
   const botao = useRef(null);
+  const menu = useRef(null);
   const idDaLista = useId();
 
   // RNF-10 / CA-1: abaixo de 768 px o menu fica recolhido atrás do botão "Menu"; Esc o fecha e devolve o foco ao botão.
@@ -28,8 +29,16 @@ export default function Navbar() {
       setAberto(false);
       botao.current?.focus();
     };
+    // tocar ou clicar fora do menu (botão incluído: o botão alterna sozinho) o recolhe
+    const aoTocar = (evento) => {
+      if (!menu.current.contains(evento.target)) setAberto(false);
+    };
     document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
+    document.addEventListener('pointerdown', aoTocar);
+    return () => {
+      document.removeEventListener('keydown', aoTeclar);
+      document.removeEventListener('pointerdown', aoTocar);
+    };
   }, [aberto]);
 
   async function aoSair() {
@@ -47,7 +56,7 @@ export default function Navbar() {
           </Link>
           <p className={styles.slogan}>A reconstrução de uma sociedade mais justa.</p>
         </div>
-        <nav aria-label="Principal" className={styles.menu}>
+        <nav ref={menu} aria-label="Principal" className={styles.menu}>
           <button
             ref={botao}
             type="button"

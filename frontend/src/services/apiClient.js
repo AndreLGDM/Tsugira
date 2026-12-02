@@ -1,5 +1,6 @@
+import { MSG_REDE } from '../mensagens';
+
 // Único ponto que fala com a rede (RS-24: caminho relativo; RS-07: nada no armazenamento do navegador).
-const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
 
 class ErroApi extends Error {

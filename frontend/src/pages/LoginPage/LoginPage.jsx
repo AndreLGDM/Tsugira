@@ -10,10 +10,10 @@ import { avisoDaSenha } from '../../regraDaSenha';
 import layout from '../../styles/pagina-formulario.module.css';
 
 export default function LoginPage() {
-  const { entrar, sessaoExpirada, temRascunho } = useSessao();
+  const { entrar, temRascunho } = useSessao();
   const navigate = useNavigate();
   // O estado da navegação vem do próprio frontend (cadastro, ProtectedRoute, SessaoProvider); o endereço nunca é lido (RS-33, RS-43).
-  const { mensagem, email, destino } = useLocation().state ?? {};
+  const { mensagem, email, destino, sessaoExpirada } = useLocation().state ?? {};
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
   const [valores, setValores] = useState({ email: email ?? '', senha: '' });
@@ -55,7 +55,7 @@ export default function LoginPage() {
     try {
       await entrar(valores);
       // RF-04 / CA-8, RS-43: volta à tela de origem, só se o destino for caminho interno; o foco vai para o título dela
-      navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true } });
+      navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true });
     } catch (erro) {
       setErroGeral(erro.message); // 401 e 429 chegam com o texto da API (RF-04 / CA-2 e CA-6)
     } finally {

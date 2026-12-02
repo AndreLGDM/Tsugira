@@ -37,6 +37,7 @@
 /* RF-01 / CA-14: e-mail cadastrado e orientação, logo abaixo da mensagem de conta criada. */
 .conferencia {
   margin: 0 0 var(--espaco-5);
+  overflow-wrap: anywhere; /* e-mail longo quebra linha em 360 px, sem rolagem lateral */
 }
 
 .conferencia p {

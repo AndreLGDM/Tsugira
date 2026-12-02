@@ -1,19 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import apiClient from './services/apiClient';
+import { MSG_REDE } from './mensagens';
 import authService from './services/authService';
 import usuarioService from './services/usuarioService';
 
 const SessaoContext = createContext(null);
 
-const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 
 // RS-07: quem está logado e o rascunho ficam só em memória; o cookie HttpOnly não é lido por ninguém aqui.
 // Precisa ficar dentro do roteador: leva ao login (navigate) quando a sessão vence.
 export default function SessaoProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [carregando, setCarregando] = useState(true);
-  const [sessaoExpirada, setSessaoExpirada] = useState(false);
   const [temRascunho, setTemRascunho] = useState(false);
   const navigate = useNavigate();
   const localizacao = useLocation();
@@ -23,20 +22,22 @@ export default function SessaoProvider({ children }) {
   const rascunho = useRef(null); // { caminho, valores, dono } (RF-06 / CA-8); só um por vez
   const donoDoRascunho = useRef(null);
   const aoVencer = useRef(null);
-  aoVencer.current = () => {
+  aoVencer.current = async () => {
     // trecho comum, seção 3: sem usuário em memória (login errado, recuperação da sessão, visitante) não faz nada
     if (!usuarioAtual.current) return;
     donoDoRascunho.current = usuarioAtual.current.id;
     usuarioAtual.current = null;
-    setUsuario(null);
-    setSessaoExpirada(true);
     const { pathname, search, hash } = localizacao;
-    navigate('/entrar', { state: { destino: `${pathname}${search}${hash}`, sessaoExpirada: true } });
+    // espera a navegação terminar antes de esquecer o usuário: assim a rota protegida não chega a redirecionar ao login sem o state.sessaoExpirada
+    await navigate('/entrar', { state: { destino: `${pathname}${search}${hash}`, sessaoExpirada: true } });
+    setUsuario(null);
   };
 
   // RF-06 / CA-7: o apiClient avisa esta função a cada 401.
   useEffect(() => {
-    apiClient.aoReceber401(() => aoVencer.current());
+    apiClient.aoReceber401(() => {
+      aoVencer.current(); // sem await: o apiClient só avisa
+    });
   }, []);
 
   // UC-05: a cada carga, pergunta ao servidor quem está logado; 401 só significa "visitante".
@@ -72,13 +73,12 @@ export default function SessaoProvider({ children }) {
         } catch {
           // o cookie pode ter sido gravado sem a tela saber quem é: desfaz o login e mostra a falha de rede
           await authService.sair().catch(() => {});
-          throw Object.assign(new Error(MSG_REDE), { status: 0, mensagem: MSG_REDE });
+          throw Object.assign(new Error(MSG_REDE), { status: 0 });
         }
         // RS-07: o rascunho de outra conta nunca aparece para quem entrou agora
         if (rascunho.current && rascunho.current.dono !== eu.id) descartarRascunho();
         usuarioAtual.current = eu;
         setUsuario(eu);
-        setSessaoExpirada(false);
       },
       // UC-04: shortcut: se a rede falhar o cookie continua no navegador, mas a tela já esquece o usuário; o próximo carregamento da página recupera a sessão, trocar por aviso de erro se isso incomodar.
       sair: async () => {
@@ -104,8 +104,8 @@ export default function SessaoProvider({ children }) {
   );
 
   const valor = useMemo(
-    () => ({ usuario, carregando, sessaoExpirada, temRascunho, ...acoes }),
-    [usuario, carregando, sessaoExpirada, temRascunho, acoes],
+    () => ({ usuario, carregando, temRascunho, ...acoes }),
+    [usuario, carregando, temRascunho, acoes],
   );
 
   return <SessaoContext value={valor}>{children}</SessaoContext>;
