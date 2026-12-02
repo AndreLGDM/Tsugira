@@ -33,5 +33,6 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | Fatia | Backend: testes | Linhas em `service` | Linhas em `controller` | Frontend: testes | Linhas no frontend |
 |---|---|---|---|---|---|
 | 1 — Autenticação e cadastro | 139 | 100 % (141/141) | 93,0 % (40/43) | 71 | 99,25 % |
+| PR do nome Tsugira (RF-28) | 139 | 100 % (141/141) | 93,0 % (40/43) | 89 | 99,27 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
