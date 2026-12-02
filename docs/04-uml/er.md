@@ -9,7 +9,10 @@
 > (migração V5, depois da fatia 6), com a situação e o registro da decisão do `ADMIN` (RF-31 /
 > CA-7 a CA-11, decisão do usuário em 2026-12-02). Nenhuma delas existe no banco ainda. No mesmo
 > dia, com a decisão de anonimizar as denúncias de quem exclui a conta (P-16, RF-31 / CA-13,
-> RS-32), `denuncia.usuario_id` passou a aceitar nulo.
+> RS-32), `denuncia.usuario_id` passou a aceitar nulo. Nas correções do `/gate`, com o RS-45,
+> `denuncia.decisor_id` passou a ser nulo só enquanto a denúncia está pendente: a remoção e a
+> exclusão de conta pela organização não mudam denúncia. Nenhuma coluna nova: a oportunidade não
+> guarda data de remoção (opção (a) do usuário).
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular:
@@ -82,7 +85,7 @@ erDiagram
         VARCHAR(500) comentario "opcional; apagado na exclusao da conta de quem denunciou"
         DATETIME criado_em
         VARCHAR(20) situacao "PENDENTE, ARQUIVADA ou RETIRADA"
-        BIGINT decisor_id FK "nulo enquanto pendente e na arquivada pela organizacao"
+        BIGINT decisor_id FK "nulo so enquanto pendente"
         DATETIME decidido_em "nulo enquanto pendente"
     }
     organizacao {
@@ -242,11 +245,12 @@ Decisão do [ADR-014](../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)
 | Remover oportunidade (RF-14, RF-18) | `oportunidade.removida` passa a verdadeiro; as inscrições ficam |
 | Remover categoria (RF-09) | apaga a linha de `categoria`; recusada se houver qualquer oportunidade ligada, mesmo removida |
 | Excluir conta de `CIDADAO` (RF-27) | apaga as linhas de `inscricao` da pessoa, a linha de `redefinicao_senha` (se houver) e a linha de `usuario`; se o RF-31 existir, as linhas de `denuncia` da pessoa, pendentes ou decididas, **ficam**, com `usuario_id` e `comentario` nulos (P-16, RF-31 / CA-13, RS-32) |
-| Excluir conta de `ORGANIZACAO` (RF-27) | marca `removida` em todas as oportunidades da organização; se o RF-31 existir, as denúncias `PENDENTE` delas passam a `ARQUIVADA`, com `decisor_id` nulo e `decidido_em` da exclusão; `organizacao.usuario_id` passa a nulo; apaga a linha de `redefinicao_senha` (se houver) e a linha de `usuario`. A organização e o histórico `decisao_organizacao` ficam |
+| Excluir conta de `ORGANIZACAO` (RF-27) | marca `removida` em todas as oportunidades da organização; se o RF-31 existir, **nenhuma linha de `denuncia` muda**: as `PENDENTE` continuam pendentes, sem `decisor_id` nem `decidido_em`, para o `ADMIN` decidir (RS-45); `organizacao.usuario_id` passa a nulo; apaga a linha de `redefinicao_senha` (se houver) e a linha de `usuario`. A organização e o histórico `decisao_organizacao` ficam |
 | Desativar usuário (RF-25) | `usuario.ativo` passa a falso; nada é apagado. Um pedido de redefinição pendente fica, mas não vale: a conta é conferida de novo na hora do uso (RS-39) |
 | Pedir redefinição de senha (RF-29) | grava ou substitui a linha de `redefinicao_senha` da conta; a senha não muda |
 | Redefinir a senha (RF-29) | apaga a linha de `redefinicao_senha` (é o consumo do token) e, na mesma transação, grava `usuario.senha` e `usuario.senha_alterada_em` |
 | Trocar a senha em "Meus dados" (RF-05) | grava `usuario.senha` e `usuario.senha_alterada_em` |
 | Arquivar denúncia (RF-31 / CA-9, desejável) | grava `situacao` `ARQUIVADA`, `decisor_id` e `decidido_em` na linha de `denuncia`, por uma atualização condicional que só muda a linha ainda `PENDENTE` (RS-44); nada é apagado e a oportunidade não muda |
-| Retirar do ar pela denúncia (RF-31 / CA-10, desejável) | primeiro a denúncia escolhida passa a `RETIRADA`, pela mesma atualização condicional (RS-44); depois, o mesmo da remoção pelo `ADMIN` (RF-18): `oportunidade.removida` passa a verdadeiro, e as demais denúncias `PENDENTE` da oportunidade passam a `RETIRADA`, com o mesmo `decisor_id` e o `decidido_em` da remoção, na mesma transação |
-| Remover oportunidade com denúncia pendente (RF-14, RF-18; com o RF-31) | as denúncias `PENDENTE` da oportunidade passam a `RETIRADA` com o `ADMIN` e o instante, se quem remove é o `ADMIN`; ou a `ARQUIVADA`, com `decisor_id` nulo e a data da remoção, se é a organização dona. Nenhuma denúncia é apagada |
+| Retirar do ar pela denúncia (RF-31 / CA-10, desejável) | primeiro a denúncia escolhida passa a `RETIRADA`, pela mesma atualização condicional (RS-44); depois, o mesmo da remoção pelo `ADMIN` (RF-18): `oportunidade.removida` passa a verdadeiro, e as demais denúncias `PENDENTE` da oportunidade passam a `RETIRADA`, com o mesmo `decisor_id` e o mesmo `decidido_em` da escolhida, na mesma transação |
+| Remover oportunidade com denúncia pendente (RF-14, RF-18; com o RF-31) | se quem remove é o `ADMIN`, as denúncias `PENDENTE` da oportunidade passam a `RETIRADA`, com o `ADMIN` em `decisor_id` e o instante em `decidido_em`; se é a organização dona, **nenhuma denúncia muda** (RS-45). A oportunidade não guarda data de remoção, só `removida`. Nenhuma denúncia é apagada |
+| Retirar do ar pela denúncia oportunidade que a organização já removeu (RF-31 / CA-14, desejável) | nada muda: a atualização condicional da denúncia é desfeita junto com a transação, que termina em 409; a denúncia continua `PENDENTE`. Arquivá-la grava `ARQUIVADA`, `decisor_id` e `decidido_em`, e a oportunidade continua removida |

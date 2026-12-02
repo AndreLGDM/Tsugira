@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Cidadão, Organização |
 | Requisitos | RF-27 (CA-1 a CA-7), RF-06; RF-31 (CA-7 e CA-13, P-16: as denúncias, desejável) |
-| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37 |
+| Segurança | RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37; RS-45 (desejável) |
 | Endpoint | `POST /api/usuarios/eu/exclusao` |
 | Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
 | Página | `MeusDadosPage` |
@@ -24,11 +24,13 @@ da conta de `CIDADAO` **anonimiza** as denúncias da pessoa, pendentes ou decidi
 `DenunciaRepository.anonimizarDoUsuario(usuarioId)`, logo depois das inscrições, põe
 `usuario_id` e `comentario` em nulo, e motivo, situação, quem decidiu e as datas ficam (decisão do
 usuário em 2026-12-02, P-16, RF-31 / CA-13, RS-32). A pendente continua na fila do `ADMIN`, e a
-conta nova criada com o mesmo e-mail não herda vínculo nenhum. A da conta
-de `ORGANIZACAO` arquiva as denúncias pendentes das oportunidades dela, sem `decisor` e com a data
-da exclusão, com `DenunciaRepository.arquivarPendentesDaOrganizacao(organizacaoId, agora)`, logo
-depois de marcar as oportunidades (RF-31 / CA-7). As duas chamadas estão nos blocos `opt` do
-diagrama e só existem no código com o RF-31.
+conta nova criada com o mesmo e-mail não herda vínculo nenhum. A chamada está no bloco `opt` do
+diagrama e só existe no código com o RF-31. A exclusão da conta de `ORGANIZACAO` **não muda
+nenhuma denúncia** ([RS-45](../../03-seguranca.md#rs-45), RF-31 / CA-7): as oportunidades dela
+são marcadas `removida`, e as denúncias pendentes delas continuam `PENDENTE`, sem decisor nem
+data, na lista do `ADMIN`, com a observação de conta excluída
+([UC-40](UC-40-listar-denuncias.md)); só o `ADMIN` as decide, e só arquivando
+([UC-41](UC-41-decidir-denuncia.md), RF-31 / CA-14).
 
 ```mermaid
 sequenceDiagram
@@ -121,10 +123,7 @@ sequenceDiagram
                     RO->>DB: SELECT organizacao WHERE usuario_id = ?
                     S->>ROP: marcarRemovidasPorOrganizacaoId(organizacaoId)
                     ROP->>DB: UPDATE oportunidade SET removida = true WHERE organizacao_id = ?
-                    opt RF-31 construído (desejável, RF-31 / CA-7)
-                        S->>RD: arquivarPendentesDaOrganizacao(organizacaoId, agora)
-                        RD->>DB: UPDATE denuncia SET situacao = ARQUIVADA, decidido_em = ? WHERE situacao = PENDENTE, de oportunidade da organização
-                    end
+                    Note over S,RD: nenhuma escrita em denúncia: as pendentes continuam PENDENTE (RS-45, RF-31 / CA-7)
                     S->>RO: save(organizacao)
                     RO->>DB: UPDATE organizacao SET usuario_id = NULL
                     S->>RR: deleteByUsuarioId(usuarioId)
@@ -145,7 +144,7 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 204 | conta de `CIDADAO` excluída: as inscrições, o pedido de redefinição de senha pendente e a linha do usuário são apagados; o e-mail fica livre e as vagas aceitas são liberadas. Com o RF-31, as denúncias da pessoa continuam, sem vínculo com ela e sem comentário | RF-27 / CA-1 a CA-3, RS-32, RS-37; RF-31 / CA-13 |
-| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível" | RF-27 / CA-6, RS-32, RS-37 |
+| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, RS-32, RS-37; RF-31 / CA-7, RS-45 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta."; a conta e as inscrições continuam | RF-27 / CA-4, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |

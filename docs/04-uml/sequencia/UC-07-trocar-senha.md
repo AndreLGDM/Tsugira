@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização, Admin |
-| Requisitos | RF-05 (CA-3, CA-4, CA-7, CA-8); RNF-09 (CA-1, CA-2) e RNF-10 (CA-4, CA-9), só na tela |
+| Requisitos | RF-05 (CA-3, CA-4, CA-7, CA-8), RF-06 (CA-8, o exemplo de "Meus dados"); RNF-09 (CA-1, CA-2) e RNF-10 (CA-4, CA-7, CA-9), só na tela |
 | Segurança | RS-01, RS-02, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-11, RS-32, RS-33, RS-40 |
 | Endpoint | `PUT /api/usuarios/eu/senha` |
 | Perfil | qualquer perfil autenticado |
@@ -119,9 +119,11 @@ Na tela (`MeusDadosPage`, fatia 6):
 | Regra | Como | Critério |
 |---|---|---|
 | Campos | "Senha atual" (`autocomplete="current-password"`), "Nova senha" e "Confirmar nova senha" (`autocomplete="new-password"`), os três `Input` com `type="password"` | RF-05 / CA-7, RNF-09 / CA-1, RNF-10 / CA-9 |
-| Confirmar nova senha | com valores diferentes, "As senhas não são iguais." enquanto a pessoa digita; ao enviar, a API não é chamada e a senha não muda. O valor não entra em `dados` | RF-05 / CA-7 |
+| Dica da nova senha | "Nova senha" mostra a mesma `dica` do cadastro, "Mínimo de 8 caracteres, com letras e números.", lida da mesma constante do frontend que o cadastro e a `NovaSenhaPage` usam: se a regra "Senha" mudar, muda igual nas três telas | RF-05 / CA-7, RF-01 / CA-9 |
+| Confirmar nova senha | com valores diferentes, "As senhas não são iguais.", com a conferência do UC-01 (ao sair do campo ou no mesmo tamanho da nova senha, anúncio `aria-live="polite"`); ao enviar, a API não é chamada e a senha não muda. O valor não entra em `dados` | RF-05 / CA-7, RF-01 / CA-12 |
 | Sucesso | "Senha alterada.", com o foco na mensagem; o usuário em memória no `SessaoProvider` não muda, e as próximas chamadas já levam o cookie novo | RF-05 / CA-8, RS-40, RNF-10 / CA-4 |
 | Outra sessão da mesma conta | no outro navegador, a próxima chamada protegida responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-05 / CA-8, RF-06 / CA-7 |
+| Sessão vencida com o formulário preenchido | o 401 da troca (ou da edição do nome, UC-06) não abre "Sair sem salvar?"; a página guarda o rascunho com `guardarRascunho`, **sem nenhum campo de senha**; depois de entrar de novo com a mesma conta, "Meus dados" volta com o nome preenchido, as senhas vazias, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo." ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-8, RS-07 |
 
 O cookie novo é emitido pelo controller, e não pelo service, como no login
 ([UC-03](UC-03-entrar.md)): o `UsuarioService.alterarSenha` continua devolvendo `void`. Resta um

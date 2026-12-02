@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-30 (CA-1 a CA-3) |
+| Requisitos | RF-30 (CA-1 a CA-4) |
 | Segurança | nenhum RS próprio: a rota é pública, não há endpoint, o texto é fixo no componente e o caminho não leva dado |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
-| Página | `ComoFuncionaPage`, em `/como-funciona`; o link "Como funciona" fica no `Footer` |
+| Página | `ComoFuncionaPage`, em `/como-funciona`; o link "Como funciona" fica no `Footer` e no conteúdo principal da `HomePage` |
 | Fatia | 6 |
 
 A página explica em poucos passos como buscar, se inscrever e publicar. É **estática**, como a
@@ -35,7 +35,7 @@ sequenceDiagram
     else sessão de CIDADAO, ORGANIZACAO ou ADMIN
         A-->>SP: usuário
     end
-    F-->>U: link "Como funciona"
+    F-->>U: link "Como funciona" (também no main da HomePage, RF-30 / CA-4)
     U->>F: escolhe "Como funciona"
     F->>APP: navega para "/como-funciona"
     APP->>P: rota "/como-funciona", fora do ProtectedRoute
@@ -46,6 +46,7 @@ sequenceDiagram
 | Onde | O que mostra | Critério |
 |---|---|---|
 | `Footer`, com ou sem sessão | link "Como funciona" para `/como-funciona` | RF-30 / CA-1 |
+| `HomePage`, no `main`, sem pedir login | link "Como funciona" para `/como-funciona`, além do link do rodapé | RF-30 / CA-4 |
 | `ComoFuncionaPage`, sem pedir login | título "Como funciona" (`h1`) e as seções (`h2`) "Para quem procura uma oportunidade", "Para organizações" e "Cuidados", cada uma com os passos da tabela do [RF-30](../../02-requisitos.md#rf-30) | RF-30 / CA-1 |
 | `ComoFuncionaPage`, com a API fora do ar ou com sessão de qualquer perfil | o mesmo conteúdo, completo, sem mensagem de erro | RF-30 / CA-2 |
 | Texto da página | não trata de saúde, esporte nem religião nem se dirige a menores de 18 anos | RF-30 / CA-3, RF-10 |

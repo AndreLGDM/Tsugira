@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão |
-| Requisitos | RF-20 (CA-1 a CA-5), RF-16 (CA-3), RF-14 (CA-2), RF-18 (CA-1); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
+| Requisitos | RF-20 (CA-1 a CA-6), RF-16 (CA-3), RF-14 (CA-2), RF-18 (CA-1); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-11, RS-22, RS-26 |
 | Endpoint | `GET /api/inscricoes/minhas?oportunidadeId=&page=&size=` |
 | Perfil | `CIDADAO` |
@@ -76,4 +76,10 @@ consulta e os status não mudam. Com eles, a inscrição `ACEITA` em oportunidad
 Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa Vista."; quando a modalidade é `ONLINE`,
 o fim da frase é "Início em 10/01/2027 às 09:00, online." (RF-20 / CA-5). A data da inscrição
 aparece em dd/mm/aaaa (RNF-10 / CA-5), e a lista segue os estados e a paginação do RNF-10 / CA-8 e
-CA-12.
+CA-12, com a página no endereço (`/minhas-inscricoes?pagina=2`, regra comum do
+[UC-10](UC-10-buscar-oportunidades.md)).
+
+Correções do `/gate` (2026-12-02; fatia 5). A inscrição `RECUSADA` mostra o status "Recusada" e
+"Próximo passo: esta inscrição não foi aceita. Veja outras oportunidades na busca.", com o link
+"Buscar oportunidades", que abre `/oportunidades` sem filtros (RF-20 / CA-6). Só tela: a resposta
+já traz o `status`.

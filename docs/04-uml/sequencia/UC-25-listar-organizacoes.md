@@ -69,7 +69,7 @@ Na tela (`AdminOrganizacoesPage`, fatia 2), sem mudar a chamada (planejamento da
 
 | Regra | Como | Critério |
 |---|---|---|
-| Paginação | `parametros` leva `status` (se escolhido) e `page`; o `size` fica no padrão da API, 20. O `Pagination` mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas, e não aparece com 20 itens ou menos; trocar de página mantém o filtro de status, e trocar o filtro volta à página 1 | RNF-10 / CA-12, RS-26 |
+| Paginação | `parametros` leva `status` (se escolhido) e `page`; o `size` fica no padrão da API, 20. O `Pagination` mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas, e não aparece com 20 itens ou menos; trocar de página mantém o filtro de status, e trocar o filtro volta à página 1. O filtro fica no endereço desde a fatia 2 (`/admin/organizacoes?status=PENDENTE`) e a página, desde a fatia 4 (`&pagina=2`, com `page = pagina - 1`): voltar do navegador, recarregar ou abrir em outra aba mostra o mesmo filtro e a mesma página (regra comum, [UC-10](UC-10-buscar-oportunidades.md)) | RNF-10 / CA-12, RS-26 |
 | Carregando e erro | "Carregando..."; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RNF-10 / CA-8 |
 | Status e data | status com o texto de tela ("Pendente", "Aprovada", "Rejeitada", de `textosDeLista.js`) e data de cadastro em dd/mm/aaaa | RNF-10 / CA-5, CA-6 |
 | Lista vazia, sem filtro | "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar." | RF-08 / CA-10, RNF-10 / CA-8 |

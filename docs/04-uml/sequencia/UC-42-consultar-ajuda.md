@@ -1,0 +1,61 @@
+# UC-42 — Consultar ajuda
+
+| | |
+|---|---|
+| Ator | Visitante e todos os perfis |
+| Requisitos | RF-32 (CA-1 a CA-3); links para a página em RF-01 / CA-14, RF-03 / CA-10 e RF-11 / CA-9 |
+| Segurança | RS-27 (só o prefixo `CONTATO_` chega ao frontend; o CI confere o bundle), RS-20 (texto sem HTML); a rota é pública e não há endpoint |
+| Endpoint | nenhum (só frontend) |
+| Perfil | público |
+| Página | `AjudaPage`, em `/ajuda`; o link "Ajuda" fica no `Footer` |
+| Onde | PR 4 |
+
+A página diz como falar com a equipe do Tsugira e em que casos escrever. É **estática**, como
+"Sobre o nome" ([UC-35](UC-35-consultar-sobre-o-nome.md)) e "Como funciona"
+([UC-38](UC-38-consultar-como-funciona.md)): o texto está no próprio componente, não há
+formulário nem envio de e-mail pelo sistema, e a página não usa serviço nem `apiClient`. O único
+valor de fora é o e-mail da equipe, que o Vite põe no código **no build**, a partir da variável
+`CONTATO_EMAIL` do `.env` da raiz, e que a página lê em `import.meta.env.CONTATO_EMAIL`. O
+`vite.config.js` aponta `envDir` para a raiz do repositório e tem `envPrefix` só `CONTATO_`
+([RS-27](../../03-seguranca.md#rs-27), PL-12): nenhuma outra variável do `.env`, onde estão os
+segredos, chega ao código do navegador. Conferir no Context7 antes do código: `envDir`,
+`envPrefix`, `import.meta.env` e quais variáveis do processo o Vite também expõe.
+
+Construído sem `CONTATO_EMAIL` (ausente ou vazia), a página mostra o texto de reserva, sem link
+`mailto:` e sem mensagem de erro (RF-32 / CA-2). O `mailto:` é montado com o valor do build, que
+não é dado de usuário: por isso não passa pela regra de links do RS-21; aparece como texto, sem
+HTML (RS-20). A recuperação da sessão pelo `SessaoProvider` ([UC-05](UC-05-consultar-proprios-dados.md))
+não muda e não afeta o conteúdo.
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant APP as App
+    participant F as Footer
+    participant P as AjudaPage
+    U->>F: escolhe "Ajuda" no rodapé, ou o link "Ajuda" do login ou de "Minha organização"
+    F->>APP: navega para "/ajuda"
+    APP->>P: rota "/ajuda", fora do ProtectedRoute
+    Note over P: não chama serviço nem apiClient; lê import.meta.env.CONTATO_EMAIL, fixado no build (RS-27)
+    alt build com CONTATO_EMAIL preenchida (RF-32 / CA-1)
+        P-->>U: título "Ajuda", a abertura, "E-mail da equipe:" com o link mailto do e-mail e os três casos
+    else build sem CONTATO_EMAIL, ausente ou vazia (RF-32 / CA-2)
+        P-->>U: título, abertura, os três casos e o texto de reserva no lugar do e-mail, sem link mailto e sem erro
+    end
+```
+
+| Onde | O que mostra | Critério |
+|---|---|---|
+| `Footer`, com ou sem sessão | link "Ajuda" para `/ajuda` | RF-32 / CA-1 |
+| `AjudaPage`, sem pedir login | título "Ajuda" (`h1`), a abertura e os três casos ("Minha conta foi desativada", "Cadastrei o e-mail errado", "Minha organização foi rejeitada e eu discordo"), com os textos exatos da tabela do [RF-32](../../02-requisitos.md#rf-32); nenhum campo de formulário, nenhum botão de envio, nenhuma requisição à API | RF-32 / CA-1 |
+| Com `CONTATO_EMAIL=equipe@tsugira.exemplo` no build | "E-mail da equipe:" seguido do link "equipe@tsugira.exemplo" com `href="mailto:equipe@tsugira.exemplo"` | RF-32 / CA-1, RS-27 |
+| Sem `CONTATO_EMAIL` no build | "O e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde você conheceu o Tsugira.", sem link `mailto:` | RF-32 / CA-2 |
+| Com sessão de qualquer perfil | o mesmo conteúdo | RF-32 / CA-1 |
+| Texto da página | não trata de saúde, esporte nem religião, não se dirige a menores de 18 anos e não pede senha nem documento | RF-32 / CA-3, RF-10 |
+| Links de outras telas | a `LoginPage` (e-mail conferido, RF-01 / CA-14 e RF-03 / CA-10) e a `MinhaOrganizacaoPage` (organização rejeitada, RF-11 / CA-9) levam a `/ajuda` | RF-01 / CA-14, RF-03 / CA-10, RF-11 / CA-9 |
+
+Não há fluxo 400, 401, 403, 404 nem 409: o caso de uso não tem endpoint, e a rota fica fora do
+`ProtectedRoute`. O teste de página monta a `AjudaPage` com e sem o valor de
+`import.meta.env.CONTATO_EMAIL` (no Vitest, o valor é substituído no teste; conferir no Context7
+como). A prova de que o build não leva segredo é o passo do CI do RS-27, descrito em
+[`05-arquitetura.md`](../../05-arquitetura.md#configuração).

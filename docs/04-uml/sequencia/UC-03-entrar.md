@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante (com conta de qualquer perfil) |
-| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-8), RF-06 (CA-7), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1); RNF-09 (CA-1 a CA-3) e RNF-10 (CA-4, CA-9), só na tela |
+| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-8), RF-06 (CA-7, CA-8), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9); RNF-09 (CA-1 a CA-3) e RNF-10 (CA-4, CA-9), só na tela |
 | Segurança | RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-22, RS-33, RS-43 |
 | Endpoint | `POST /api/auth/login` |
 | Perfil | público |
@@ -26,9 +26,11 @@ do perfil.
 
 Planejamento das lacunas (2026-12-02). Depois de entrar, a pessoa **volta à tela de origem**: a
 que tentou abrir sem sessão (RF-04 / CA-8) ou a que usava quando a sessão venceu (RF-06 / CA-7).
-O destino chega à `LoginPage` só pelo estado da navegação (`state.destino`), nunca por parâmetro
-do endereço, e mesmo assim passa por `destinoSeguro` antes de navegar: só caminho interno é
-aceito, e qualquer outra coisa vira `/` ([RS-43](../../03-seguranca.md#rs-43)). O destino não é
+O destino chega à `LoginPage` só pelo estado da navegação (`state.destino`), posto pelo próprio
+frontend; a página não lê a consulta nem o fragmento do endereço para escolher o destino, e
+`/entrar?destino=/minhas-inscricoes`, aberto sem estado, leva à página inicial. Mesmo vindo do
+estado, o destino passa por `destinoSeguro` antes de navegar: só caminho interno é aceito, e
+qualquer outra coisa vira `/` ([RS-43](../../03-seguranca.md#rs-43)). O destino não é
 enviado à API. A mensagem do 401 passou a "E-mail ou senha incorretos. Confira os dados e tente
 de novo." (RF-04 / CA-2, PR 4), a mesma para os três casos do RS-03. A chamada e os status da API
 são os mesmos de antes.
@@ -71,7 +73,7 @@ sequenceDiagram
             S-->>C: MuitasTentativasException
             C-->>A: 429
             A-->>P: erro 429
-            P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo."
+            P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo." e o link "Esqueci minha senha"
         else senha com mais de 72 bytes em UTF-8 (RS-03, ADR-022)
             S->>T: tentar(email, conferencia)
             T->>S: conferencia.getAsBoolean(), com a tentativa reservada
@@ -156,14 +158,18 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 | Regra | Na `LoginPage` | Critério | Onde |
 |---|---|---|---|
 | Volta à tela de origem | depois do 200, a página lê `state.destino`, passa por `destinoSeguro(destino)` e navega pelo roteador para o caminho devolvido. Quem entra direto pela tela de login vai para `/`. O valor nunca é atribuído a `window.location` nem usado como `href` | RF-04 / CA-8, RS-43 | PR 4 |
+| Destino no endereço | ignorado: a página não lê `useSearchParams` nem o fragmento para o destino; aberta como `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, leva a `/` depois do login | RS-43 | PR 4 |
+| Rascunho mantido | se a pessoa chegou aqui pela sessão vencida com um formulário preenchido, entrar com a **mesma** conta devolve a tela de origem com o que foi preenchido (sem as senhas); outra conta descarta o rascunho ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-8 | PR 4 |
 | `destinoSeguro(destino)` | devolve o próprio destino só se ele for **caminho interno**: começa com uma única `/`, não tem `\` nem caractere de controle e, resolvido contra a origem da página, continua na mesma origem. Para `https://exemplo.org`, `//exemplo.org`, `/\exemplo.org`, `javascript:alert(1)`, `data:text/html,x`, texto vazio ou valor ausente, devolve `/`, sem mensagem de erro. Consulta e fragmento do caminho interno são mantidos. É o único lugar da regra | RS-43 | PR 4 |
 | Quem informa o destino | o `ProtectedRoute`, ao levar o visitante ao login; o `SessaoProvider`, quando a sessão vence ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)); e os botões "Inscrever-se" e "Denunciar oportunidade" do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)). Todos passam o caminho atual em `state.destino` | RF-04 / CA-8, RF-16 / CA-1, RF-31 / CA-3 | PR 4; o detalhe, na fatia 4 |
 | Sessão expirada | com `sessaoExpirada` verdadeiro no `SessaoProvider`, a tela mostra "Sua sessão expirou. Entre de novo."; o 401 do próprio login e o de quem nunca entrou não mostram essa mensagem | RF-06 / CA-7 | PR 4 |
 | Erro do login | o 401 mostra "E-mail ou senha incorretos. Confira os dados e tente de novo.", e o foco vai para a mensagem, porque o erro não é de um campo | RF-04 / CA-2, RNF-10 / CA-4 | PR 4 |
 | Depois do cadastro | `state.mensagem` ("Conta criada. Entre para continuar." ou a do cadastro de organização) aparece no topo, `state.email` preenche "E-mail", e "Senha" fica vazia e com o foco | RF-01 / CA-11, RF-03 / CA-9 | PR 4; a organização, na fatia 2 |
-| E-mail conferido | junto da mensagem do cadastro, o e-mail de `state.email` e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha." | RF-01 / CA-14, RF-03 / CA-10 | fatia 6 |
+| E-mail conferido | junto da mensagem do cadastro, o e-mail de `state.email` e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) | RF-01 / CA-14, RF-03 / CA-10 | fatia 6 |
+| Bloqueio por tentativas | junto de "Muitas tentativas. Aguarde 15 minutos e tente de novo." (429), o link "Esqueci minha senha" | RF-04 / CA-6, RF-29 / CA-1 | fatia 6 |
 | Depois da redefinição | `state.mensagem` "Senha alterada. Entre com a nova senha." ([UC-37](UC-37-redefinir-senha.md)) | RF-29 / CA-4 | fatia 6 |
 | Links | "Ainda não tem conta? Criar conta" leva a `/cadastro`; "Cadastrar uma organização", a `/cadastro/organizacao`; "Esqueci minha senha", a `/esqueci-minha-senha`. Nenhum pede login | RF-04 / CA-7, RF-03 / CA-7, RF-29 / CA-1 | PR 4; fatia 2; fatia 6 |
+| "Esqueci minha senha" com o e-mail | o link leva o que está digitado em "E-mail" em `state.email` (nunca no endereço); campo vazio não leva nada ([UC-36](UC-36-pedir-redefinicao-de-senha.md)) | RF-29 / CA-9, RS-33 | fatia 6 |
 | Atributos dos campos | "E-mail" com `type="email"`, `autocomplete="email"` e `inputmode="email"`; "Senha" com `autocomplete="current-password"` | RNF-10 / CA-9 | PR 4 |
 
 Quem chama `PasswordEncoder.matches` é o provedor padrão, por trás do `AuthenticationManager`,

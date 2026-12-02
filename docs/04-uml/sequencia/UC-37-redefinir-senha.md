@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante: pessoa que recebeu o link do [UC-36](UC-36-pedir-redefinicao-de-senha.md) |
-| Requisitos | RF-29 (CA-4 a CA-6, CA-8); RNF-09 (CA-1, CA-2) e RNF-10 (CA-9), só na tela |
+| Requisitos | RF-29 (CA-4 a CA-6, CA-8, CA-10); RNF-09 (CA-1, CA-2) e RNF-10 (CA-7, CA-9), só na tela |
 | Segurança | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41 |
 | Endpoint | `POST /api/auth/senha/redefinicao` |
 | Perfil | público |
@@ -40,8 +40,8 @@ sequenceDiagram
     U->>P: abre o link recebido por e-mail
     P->>P: lê o token do fragmento, guarda só na memória e tira o fragmento da barra de endereço
     Note over P: abrir a página não chama a API (RS-37)
-    alt endereço sem token no fragmento
-        P-->>U: "Este link não vale mais. Peça um novo." e o link "Esqueci minha senha"
+    alt endereço sem token no fragmento (RF-29 / CA-10)
+        P-->>U: "Abra de novo o link que enviamos para o seu e-mail ou peça um novo." e o link "Esqueci minha senha", sem os campos e sem chamar a API
     else token lido
         U->>P: informa a nova senha e a confirmação e envia
         alt senha fora da política, ou confirmação vazia ou diferente (RS-17, P-17)
@@ -145,9 +145,11 @@ Na tela (`NovaSenhaPage`):
 |---|---|---|
 | Token fora da barra de endereço | ao abrir, a página lê o fragmento e navega para o mesmo caminho sem ele, trocando a entrada do histórico; o token fica só em memória, nunca em `localStorage`, `sessionStorage` nem `console` | RF-29 / CA-4, RS-41, RS-07, RS-33 |
 | Token só no corpo | o `apiClient` recebe o token no corpo; o caminho chamado não o contém | RS-41, RS-33 |
-| Campos | "Nova senha" e "Confirmar nova senha", os dois `Input` com `type="password"` e `autocomplete="new-password"`; com valores diferentes, "As senhas não são iguais." enquanto a pessoa digita e ao enviar, sem chamar a API | RF-29 / CA-6, RNF-09 / CA-1, RNF-10 / CA-9 |
+| Ao abrir com token | título "Criar nova senha", "Nova senha" com a mesma `dica` do cadastro (a mesma constante do frontend que o cadastro e a troca de senha usam), "Confirmar nova senha", o botão "Salvar nova senha" e o link "Voltar para entrar"; sem "Cancelar" e sem a janela "Sair sem salvar?". "Voltar para entrar" leva a `/entrar` sem chamar a API e sem gastar o link | RF-29 / CA-10, RF-05 / CA-7, RNF-10 / CA-7 |
+| Campos | "Nova senha" e "Confirmar nova senha", os dois `Input` com `type="password"` e `autocomplete="new-password"`; com valores diferentes, "As senhas não são iguais." com a conferência do UC-01 (ao sair do campo ou no mesmo tamanho, anúncio `aria-live="polite"`) e ao enviar, sem chamar a API | RF-29 / CA-6, RF-01 / CA-12, RNF-09 / CA-1, RNF-10 / CA-9 |
 | Sucesso | a página chama `esquecer()` do `SessaoProvider` e navega para `/entrar` com a mensagem "Senha alterada. Entre com a nova senha." | RF-29 / CA-4, RS-40 |
-| Link que não vale | "Este link não vale mais. Peça um novo." com o link "Esqueci minha senha", que leva a `/esqueci-minha-senha`. Vale também para o endereço aberto sem token, caso em que a API nem é chamada | RF-29 / CA-5 |
+| Link que não vale | resposta 400: "Este link não vale mais. Peça um novo." com o link "Esqueci minha senha", que leva a `/esqueci-minha-senha` | RF-29 / CA-5 |
+| Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
 | 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." | RF-29 / CA-8, RS-38 |
 
 Conferir no Context7 antes do código: a navegação do React Router que troca a entrada do

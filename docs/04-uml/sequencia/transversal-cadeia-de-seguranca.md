@@ -223,6 +223,20 @@ função não faz nada: o 401 do próprio login, o 401 da recuperação da sess�
 (RF-06 / CA-7). O visitante que abre uma tela protegida é levado ao login pelo `ProtectedRoute`,
 sem chamar a API, com o mesmo `state.destino` e sem a mensagem de sessão expirada (RF-04 / CA-8).
 
+**O que estava preenchido não se perde** (RF-06 / CA-8; PR 4, e cada formulário que exige login o
+segue na sua fatia). Quando o 401 chega no envio de um formulário de RNF-10 / CA-7 (por exemplo,
+"Meus dados"), a página, ao receber o erro, entrega os valores ao `SessaoProvider` com
+`guardarRascunho(caminho, valores)` **sem nenhum campo de senha** ("Senha atual", "Nova senha",
+"Confirmar nova senha" e afins nunca entram). O provedor guarda o rascunho **só em memória** (uma
+referência do React, nunca `localStorage` nem `sessionStorage`, [RS-07](../../03-seguranca.md#rs-07)),
+junto com o id do usuário que estava logado; recarregar ou fechar a aba o perde. A ida ao login é
+**forçada**: a janela "Sair sem salvar?" de RNF-10 / CA-7 não a bloqueia. Depois de entrar de novo,
+a página de origem chama `retomarRascunho(caminho)` ao montar: se quem entrou é a **mesma** conta,
+recebe os valores uma única vez, preenche o formulário, não envia nada sozinha e mostra
+"Mantivemos o que você tinha preenchido. Confira e envie de novo."; se é **outra** conta, o
+rascunho é descartado e nenhum valor aparece. `sair()` e `esquecer()` também o descartam. Só um
+rascunho existe por vez: guardar outro substitui o anterior.
+
 ```mermaid
 sequenceDiagram
     actor U as Pessoa
@@ -238,9 +252,12 @@ sequenceDiagram
         A->>SEG: a requisição, com o cookie tsugira_sessao
         SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         A->>SP: chama a função registrada com aoReceber401
-        SP->>SP: há usuário em memória, então esquece o usuário e liga sessaoExpirada
-        SP->>L: navega para "/entrar", com state.destino igual ao caminho atual
+        SP->>SP: há usuário em memória, então guarda o id dele para o rascunho, esquece o usuário e liga sessaoExpirada
+        SP->>L: navega para "/entrar", com state.destino igual ao caminho atual, sem passar pela janela "Sair sem salvar?" (RF-06 / CA-8)
         A-->>PG: erro 401
+        opt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
+            PG->>SP: guardarRascunho(caminho, valores), sem campo de senha
+        end
         L-->>U: "Sua sessão expirou. Entre de novo." e o menu de visitante
     else visitante abre uma tela protegida (RF-04 / CA-8)
         U->>PR: abre "/minhas-inscricoes" sem sessão
@@ -260,7 +277,15 @@ sequenceDiagram
     SP-->>L: usuário
     L->>L: destinoSeguro(destino)
     alt destino é caminho interno (RS-43)
-        L-->>U: a tela de origem, pelo roteador
+        L->>PG: navega para a tela de origem, pelo roteador
+        PG->>SP: retomarRascunho(caminho)
+        alt há rascunho deste caminho e quem entrou é a mesma conta (RF-06 / CA-8)
+            SP-->>PG: os valores, uma única vez, e o rascunho é apagado
+            PG-->>U: o formulário preenchido, campos de senha vazios, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo."
+        else sem rascunho, ou quem entrou é outra conta
+            SP-->>PG: nada, e o rascunho de outra conta é descartado
+            PG-->>U: a tela de origem, sem nenhum valor anterior
+        end
     else sem destino, ou destino que não é caminho interno (RS-43)
         L-->>U: a página inicial
     end
@@ -274,7 +299,11 @@ sequenceDiagram
 | 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |
 | visitante abre tela protegida | login, sem mensagem; depois de entrar, a tela pedida | RF-04 / CA-8 |
 | destino que não é caminho interno (`https://exemplo.org`, `//exemplo.org`, `javascript:alert(1)`) | ignorado: a pessoa vai para `/`, sem mensagem de erro, e a página nunca sai da própria origem | RF-04 / CA-8, RS-43 |
-| quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não ligam `sessaoExpirada`: a mensagem não aparece | RF-06 / CA-7, RF-04 / CA-5 |
+| quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não ligam `sessaoExpirada`: a mensagem não aparece; e descartam o rascunho | RF-06 / CA-7, RF-04 / CA-5 |
+| destino no endereço (`/entrar?destino=/minhas-inscricoes`, aberto sem estado) | ignorado: a `LoginPage` não lê consulta nem fragmento para o destino; depois do login, `/` | RS-43 |
+| 401 no envio de um formulário alterado ("Meus dados" com o nome mudado e a senha atual digitada) | a ida ao login não abre "Sair sem salvar?"; depois de entrar com a mesma conta, "Meus dados" volta com o nome alterado, as senhas vazias, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo." | RF-06 / CA-8, RNF-10 / CA-7 |
+| entrar com outra conta depois da sessão vencida | o rascunho é descartado; nenhum valor da conta anterior aparece | RF-06 / CA-8 |
+| recarregar ou fechar a aba antes de entrar de novo | o rascunho se perde: nunca vai para `localStorage` nem `sessionStorage`; campo de senha nunca é guardado | RF-06 / CA-8, RS-07 |
 
 O destino só existe no **estado da navegação** do React Router (`state.destino`): não vai para o
 endereço, não é enviado à API e não é gravado em `localStorage` nem em `sessionStorage` (RS-07,
@@ -282,5 +311,9 @@ RS-33). A navegação é sempre do roteador, com `navigate`; o valor nunca é at
 `window.location` nem usado como `href` (RS-43). `destinoSeguro` é o único lugar da regra do
 caminho interno, e a `LoginPage` é a única que navega para um destino recebido. Não há endpoint
 novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
-contratos de `aoReceber401`, `sessaoExpirada`, `esquecer` e `destinoSeguro` estão em
-[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem).
+contratos de `aoReceber401`, `sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho` e
+`destinoSeguro` estão em
+[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem). A janela "Sair sem
+salvar?" usa o bloqueio de navegação do React Router (`useBlocker`) e deixa passar a navegação
+feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro; o nome e a forma do
+bloqueio: conferir no Context7 antes do código. Nenhuma biblioteca nova.

@@ -24,7 +24,13 @@
 > `DenunciaRepository` trocou `deleteByUsuarioId` por `anonimizarDoUsuario` e ganhou
 > `decidirSePendente`, e `Denuncia.usuario` passou a aceitar nulo. Para a retirada do ar usar um
 > único instante (RF-31 / CA-10), o `OportunidadeService` ganhou
-> `remover(Long id, Long usuarioId, LocalDateTime instante)` (desejável, UC-18 e UC-41).
+> `remover(Long id, Long usuarioId, LocalDateTime instante)` (desejável, UC-18 e UC-41). Nas
+> **correções do `/gate`** do mesmo PR: saiu `DenunciaRepository.arquivarPendentesDaOrganizacao`
+> (RS-45: operação da organização não grava em denúncia); entraram a consulta "já denunciou"
+> (`DenunciaController.buscarMinha`, `DenunciaService.buscarMinha`, `MinhaDenunciaResponse`,
+> desejável, a aprovar), os campos derivados `oportunidadeRemovida` e `organizacaoExcluiuConta` em
+> `DenunciaResponse`, a `AjudaPage` (RF-32) e, no `SessaoProvider`, `guardarRascunho` e
+> `retomarRascunho` (RF-06 / CA-8).
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -298,8 +304,8 @@ Campos que o planejamento das lacunas acrescentou:
 | `Denuncia` (desejável) | `usuario` é sempre o da sessão; `motivo` é um dos quatro valores de `MotivoDenuncia`; `comentario` é opcional, com até 500 caracteres; `criadoEm` vem do relógio injetado. Uma denúncia por pessoa e por oportunidade | RF-31 | depois da fatia 6 |
 | `Denuncia.usuario` e `Denuncia.comentario` (desejável) | passam a nulo quando quem denunciou exclui a conta, na mesma transação (`DenunciaRepository.anonimizarDoUsuario`); a denúncia continua, com oportunidade, motivo, situação, `decisor` e datas. Denúncia com `usuario` nulo não pertence a ninguém e não impede a conta nova com o mesmo e-mail de denunciar | RF-31 / CA-13, P-16, RS-32, RS-44 | depois da fatia 6 |
 | `Denuncia.situacao` (desejável) | nasce `PENDENTE`; muda uma única vez, para `ARQUIVADA` ou `RETIRADA`, e nunca volta | RF-31 / CA-7, CA-11 | depois da fatia 6 |
-| `Denuncia.decisor` (desejável) | o `ADMIN` que decidiu: o da sessão no UC-41, ou o que removeu a oportunidade pelo RF-18 (UC-18). Nulo enquanto `PENDENTE` e na `ARQUIVADA` pela remoção feita pela organização (RF-14, RF-27): "arquivada sem `ADMIN`" é esse registro, sem campo a mais | RF-31 / CA-7, CA-10 | depois da fatia 6 |
-| `Denuncia.decididoEm` (desejável) | o instante da decisão ou da remoção, do relógio injetado; nulo só enquanto `PENDENTE` | RF-31 / CA-7, CA-9, CA-10 | depois da fatia 6 |
+| `Denuncia.decisor` (desejável) | o `ADMIN` que decidiu: o da sessão no UC-41, ou o que removeu a oportunidade pelo RF-18 (UC-18). **Nulo só enquanto `PENDENTE`**: nenhuma operação da organização grava em denúncia, e a remoção pela organização (RF-14) ou a exclusão da conta dela (RF-27) deixam as pendentes `PENDENTE` (RS-45) | RF-31 / CA-7, CA-10, RS-45 | depois da fatia 6 |
+| `Denuncia.decididoEm` (desejável) | o instante da decisão, do relógio injetado; na retirada (UC-41) e na remoção pelo `ADMIN` (UC-18), o mesmo instante para todas as denúncias que a operação decide; nulo só enquanto `PENDENTE`. A oportunidade não guarda data de remoção (opção (a) do usuário) | RF-31 / CA-7, CA-9, CA-10 | depois da fatia 6 |
 
 ## DTOs de entrada
 
@@ -595,7 +601,13 @@ classDiagram
         +SituacaoDenuncia situacao
         +String decisorNome
         +LocalDateTime decididoEm
+        +boolean oportunidadeRemovida
+        +boolean organizacaoExcluiuConta
         +de(Denuncia denuncia) DenunciaResponse$
+    }
+    class MinhaDenunciaResponse {
+        <<record>>
+        +boolean denunciou
     }
     class InscritoResponse {
         <<record>>
@@ -640,7 +652,9 @@ O que o planejamento das lacunas acrescentou às respostas:
 |---|---|---|---|
 | `local` e `inicio` em `OportunidadeResponse` e em `OportunidadeDetalheResponse` | o cartão e o detalhe mostram o local e o início; `local` nulo é oportunidade `ONLINE`, e a tela escreve "Online" | RF-15 / CA-6, RF-16 / CA-1, RF-11 / CA-7 | fatia 4 |
 | `oportunidadeInicio`, `oportunidadeLocal` e `oportunidadeModalidade` em `InscricaoResponse` | a inscrição `ACEITA` mostra "Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa Vista." ou, se `ONLINE`, "Início em 10/01/2027 às 09:00, online." | RF-20 / CA-5 | fatia 5 |
-| `DenunciaResponse` (desejável) | a lista do `ADMIN`: oportunidade, nome da organização, motivo, comentário, data, situação e, se decidida, o nome de quem decidiu (`decisorNome`, nulo na arquivada pela organização) e a data (`decididoEm`). **Não tem** id, nome nem e-mail de quem denunciou | RF-31 / CA-7, RS-22 | depois da fatia 6 |
+| `DenunciaResponse` (desejável) | a lista do `ADMIN`: oportunidade, nome da organização, motivo, comentário, data, situação e, se decidida, o nome de quem decidiu (`decisorNome`, nulo só na pendente) e a data (`decididoEm`). **Não tem** id, nome nem e-mail de quem denunciou | RF-31 / CA-7, RS-22 | depois da fatia 6 |
+| `oportunidadeRemovida` e `organizacaoExcluiuConta` em `DenunciaResponse` (desejável) | derivados, sem coluna nova: `Oportunidade.removida` e a organização sem usuário (`Organizacao.usuario` nulo, depois da exclusão da conta). A tela mostra a observação de RF-31 / CA-7 na linha com `oportunidadeRemovida` e situação diferente de `RETIRADA`, e a pendente com `oportunidadeRemovida` mostra só "Arquivar" (CA-14). A data da observação depende da pergunta em aberto (a opção (a) não guarda data de remoção) | RF-31 / CA-7, CA-14, RS-45 | depois da fatia 6 |
+| `MinhaDenunciaResponse` (desejável) | só `denunciou`: se o usuário da sessão já denunciou a oportunidade, para o detalhe mostrar "Você já denunciou esta oportunidade." no lugar do botão. Não traz a denúncia nem dado de outra pessoa | RF-31 / CA-2, RS-22 | depois da fatia 6 |
 
 As respostas da redefinição de senha não têm DTO de saída: o 202 do pedido e o 200 da
 redefinição saem sem corpo (RS-36, RS-39), assim como o 200 da troca de senha (RF-05 / CA-8), o
@@ -695,6 +709,7 @@ classDiagram
     }
     class DenunciaController {
         +criar(DenunciaRequest request, Long usuarioId) ResponseEntity~Void~
+        +buscarMinha(Long oportunidadeId, Long usuarioId) ResponseEntity~MinhaDenunciaResponse~
         +listar(Pageable pageable) ResponseEntity~PaginaResponse~DenunciaResponse~~
         +decidir(Long id, DecisaoDenunciaRequest request, Long usuarioId) ResponseEntity~Void~
     }
@@ -776,16 +791,20 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `InscricaoController.alterarStatus` | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | 200 `InscritoResponse` | UC-20 |
 | `IndicadorController.consultar` | `GET /api/indicadores` | público | 200 `IndicadoresResponse` | UC-12 |
 | `DenunciaController.criar` (desejável) | `POST /api/denuncias` | `CIDADAO` | 201, sem corpo | UC-39 |
+| `DenunciaController.buscarMinha` (desejável) | `GET /api/denuncias/minha?oportunidadeId=` | `CIDADAO` | 200 `MinhaDenunciaResponse` | UC-39 (diagrama 2; chamada ao abrir o detalhe, UC-11) |
 | `DenunciaController.listar` (desejável) | `GET /api/denuncias` | `ADMIN` | 200 página de `DenunciaResponse` | UC-40 |
 | `DenunciaController.decidir` (desejável) | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | 200, sem corpo | UC-41 |
 | springdoc (sem controller próprio) | `GET /v3/api-docs` | público | 200 documento OpenAPI, em JSON | — |
 
 São **35 endpoints próprios** nas fatias (os 32 anteriores, os dois da redefinição de senha e o
-das sugestões de cidade) e **38** se o RF-31, desejável, for construído, mais a rota do contrato
-OpenAPI. As operações públicas passam de 9 para **12 pares**: os oito próprios de antes, o do
-contrato OpenAPI, os dois da redefinição de senha, que o [RS-09](../03-seguranca.md#rs-09) já
-lista, e `GET /api/oportunidades/cidades`, que **ainda não está no RS-09** e precisa entrar nele
-antes do código da fatia 4. O par `GET /v3/api-docs` usa o caminho padrão do springdoc. Ele entra
+das sugestões de cidade) e **39** se o RF-31, desejável, for construído (os quatro de denúncia),
+mais a rota do contrato OpenAPI. O RF-32 (página "Ajuda") não tem endpoint. As operações públicas
+passam de 9 para **12 pares**, todos já na lista fechada do [RS-09](../03-seguranca.md#rs-09): os
+oito próprios de antes, o do contrato OpenAPI, os dois da redefinição de senha e
+`GET /api/oportunidades/cidades`, acrescentado ao RS-09 com os diagramas das lacunas, antes do
+código da fatia 4. O RF-31 não acrescenta operação pública: `GET /api/denuncias/minha` é só do
+`CIDADAO` e ainda precisa entrar na tabela de perfis do RS-10 (pendência do `security-architect`).
+O par `GET /v3/api-docs` usa o caminho padrão do springdoc. Ele entra
 na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
 padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
 `/swagger-ui/**`) responde 401, como toda rota fora da lista. Só com
@@ -795,7 +814,8 @@ padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/
 
 Parâmetros de consulta: `status` (UC-25) e `publicoPrioritario` (UC-10) são convertidos para a
 enumeração, e valor inválido responde 400 (RF-15 / CA-7); `cidade` tem de 2 a 80 caracteres
-(RS-16); `oportunidadeId` é obrigatório em UC-19 e opcional em UC-22. Todas as listagens
+(RS-16); `oportunidadeId` é obrigatório em UC-19 e na consulta "já denunciou" (UC-39,
+desejável) e opcional em UC-22. Todas as listagens
 paginadas aceitam `page` e `size`. `termo` (sugestões de cidade, UC-10) é obrigatório e tem de 2 a
 80 caracteres; a resposta não é paginada e traz no máximo 10 nomes.
 
@@ -864,6 +884,7 @@ classDiagram
     }
     class DenunciaService {
         +criar(DenunciaRequest request, Long usuarioId) void
+        +buscarMinha(Long oportunidadeId, Long usuarioId) MinhaDenunciaResponse
         +listar(Pageable pageable) Page~DenunciaResponse~
         +decidir(Long id, DecisaoDenunciaRequest request, Long usuarioId) void
     }
@@ -911,11 +932,10 @@ antes o pedido de redefinição de senha pendente, com
 `RedefinicaoSenhaRepository.deleteByUsuarioId(usuarioId)` (RS-37; fatia 6). Se o RF-31 for
 construído, anonimiza também as denúncias do cidadão, pendentes ou decididas, sem apagá-las:
 `DenunciaRepository.anonimizarDoUsuario(usuarioId)` põe `usuario` e `comentario` em nulo
-(P-16, RF-31 / CA-13, RS-32); e arquiva as denúncias pendentes das
-oportunidades da organização, sem `decisor` e com o instante da exclusão, com
-`DenunciaRepository.arquivarPendentesDaOrganizacao(organizacaoId, agora)` (RF-31 / CA-7). As
-setas `OportunidadeService --> DenunciaRepository` e `UsuarioService --> DenunciaRepository` só
-existem com o RF-31.
+(P-16, RF-31 / CA-13, RS-32). Para a `ORGANIZACAO`, **não grava em denúncia nenhuma**: as
+pendentes das oportunidades dela continuam `PENDENTE` para o `ADMIN` (RS-45, RF-31 / CA-7). As
+setas `OportunidadeService --> DenunciaRepository` (só no caminho do `ADMIN`) e
+`UsuarioService --> DenunciaRepository` (só para o `CIDADAO`) só existem com o RF-31.
 
 Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 
@@ -926,9 +946,10 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `OportunidadeService.atualizar` | a mesma regra de `local`; `inicio` só precisa existir: início no passado é aceito na edição | RF-13, P-15 | fatia 4 |
 | `OportunidadeService.sugerirCidades` | chama `OportunidadeRepository.sugerirCidades(termo, hoje, PageRequest.of(0, 10))` e devolve os nomes como vieram; não consulta nada além das oportunidades disponíveis e abertas | RF-15 / CA-8, RS-14, RS-26 | fatia 4 |
 | `DenunciaService.criar` (desejável) | busca a oportunidade com `findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)`: ausente, `NaoEncontradoException`; a pessoa já denunciou (`existsByUsuarioIdAndOportunidadeId`), `ConflitoException` com "Você já denunciou esta oportunidade."; senão grava com `saveAndFlush`, com o usuário da sessão e `criadoEm` do relógio injetado. A violação da unicidade no banco vira o mesmo 409 | RF-31 / CA-1, CA-2, RS-12, RS-14 | depois da fatia 6 |
-| `DenunciaService.listar` (desejável) | chama `DenunciaRepository.listarParaAnalise` com um `PageRequest` só com número e tamanho (o `sort` do cliente é ignorado): todas as denúncias, as `PENDENTE` primeiro, da mais antiga para a mais nova, e depois as decididas, da decisão mais recente para a mais antiga | RF-31 / CA-7, CA-8, RS-22, RS-26 | depois da fatia 6 |
-| `DenunciaService.decidir` (desejável) | `findById`: ausente, `NaoEncontradoException` (404); a entidade lida só serve para o 404 e para o id da oportunidade, e **não é alterada nem salva**. Lê o relógio injetado **uma única vez** (`agora`) e usa esse mesmo instante em tudo o que grava. Depois, `DenunciaRepository.decidirSePendente(id, situacao, decisor, agora)`, com a `situacao` do pedido e o `ADMIN` da sessão (`getReferenceById(usuarioId)`): 0 linhas, `ConflitoException` com "Esta denúncia já foi analisada." (409), e nada muda, nem a oportunidade; 1 linha e `ARQUIVADA`, termina; 1 linha e `RETIRADA`, só então chama `OportunidadeService.remover(oportunidadeId, usuarioId, agora)`, que remove a oportunidade e passa as **demais** pendentes dela a `RETIRADA` com o mesmo `agora` (RF-31 / CA-10). Uma transação: se a remoção falhar, a decisão é desfeita. De duas decisões simultâneas, uma grava e a outra recebe 409 | RF-31 / CA-9 a CA-11, RF-18 / CA-1, RS-12, RS-44 (PL-10) | depois da fatia 6 |
-| `OportunidadeService.remover` (com o RF-31) | `remover(Long id, Long usuarioId)`, o do controller (UC-18), lê o relógio injetado uma única vez e chama `remover(id, usuarioId, agora)`, na mesma transação. `remover(Long id, Long usuarioId, LocalDateTime instante)` faz o que o primeiro fazia (404, dono, `removida`) e, depois de marcar `removida`, chama `DenunciaRepository.decidirPendentesDaOportunidade(id, situacao, decisor, instante)` com o instante **recebido**, sem ler o relógio: `RETIRADA` com o `ADMIN` como `decisor` quando quem remove é o `ADMIN` (RF-18 direto ou retirada pela denúncia, UC-41, que passa o instante da decisão); `ARQUIVADA` com `decisor` nulo quando é a organização dona. Antes do RF-31 só existe o primeiro, sem relógio | RF-31 / CA-7, CA-10, RF-18 / CA-1 | depois da fatia 6 |
+| `DenunciaService.buscarMinha` (desejável) | chama `DenunciaRepository.existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)`, com o usuário da sessão, e devolve `MinhaDenunciaResponse` com o resultado. Não consulta a oportunidade e não lança `NaoEncontradoException`: oportunidade inexistente dá `denunciou` falso. Denúncia anonimizada não conta (`usuario_id` nulo) | RF-31 / CA-2, CA-13, RS-11, RS-22 | depois da fatia 6 |
+| `DenunciaService.listar` (desejável) | chama `DenunciaRepository.listarParaAnalise` com um `PageRequest` só com número e tamanho (o `sort` do cliente é ignorado): todas as denúncias, as `PENDENTE` primeiro, da mais antiga para a mais nova, e depois as decididas, da decisão mais recente para a mais antiga. Inclui as de oportunidade removida e as de organização sem usuário (RS-45); `DenunciaResponse.de` preenche `oportunidadeRemovida` e `organizacaoExcluiuConta` | RF-31 / CA-7, CA-8, RS-22, RS-26, RS-45 | depois da fatia 6 |
+| `DenunciaService.decidir` (desejável) | `findById`: ausente, `NaoEncontradoException` (404); a entidade lida só serve para o 404 e para o id da oportunidade, e **não é alterada nem salva**. Lê o relógio injetado **uma única vez** (`agora`) e usa esse mesmo instante em tudo o que grava. Depois, `DenunciaRepository.decidirSePendente(id, situacao, decisor, agora)`, com a `situacao` do pedido e o `ADMIN` da sessão (`getReferenceById(usuarioId)`): 0 linhas, `ConflitoException` com "Esta denúncia já foi analisada." (409), e nada muda, nem a oportunidade; 1 linha e `ARQUIVADA`, termina; 1 linha e `RETIRADA`, só então chama `OportunidadeService.remover(oportunidadeId, usuarioId, agora)`, que remove a oportunidade e passa as **demais** pendentes dela a `RETIRADA` com o mesmo `agora` (RF-31 / CA-10). Se a organização já tirou a oportunidade do ar, o `remover` lança `NaoEncontradoException`, e o `decidir` a troca por `ConflitoException` com "Esta oportunidade já saiu do ar. Arquive a denúncia." (409, nunca 404): a transação é desfeita e a denúncia continua `PENDENTE` (RF-31 / CA-14, RS-45). Arquivar essa denúncia segue o caminho comum e responde 200. Uma transação: se a remoção falhar, a decisão é desfeita. De duas decisões simultâneas, uma grava e a outra recebe 409 | RF-31 / CA-9 a CA-11, CA-14, RF-18 / CA-1, RS-12, RS-44 (PL-10), RS-45 | depois da fatia 6 |
+| `OportunidadeService.remover` (com o RF-31) | `remover(Long id, Long usuarioId)`, o do controller (UC-18), lê o relógio injetado uma única vez e chama `remover(id, usuarioId, agora)`, na mesma transação. `remover(Long id, Long usuarioId, LocalDateTime instante)` faz o que o primeiro fazia (404, dono, `removida`) e, depois de marcar `removida`, **só quando quem remove é o `ADMIN`** (RF-18 direto ou retirada pela denúncia, UC-41, que passa o instante da decisão) chama `DenunciaRepository.decidirPendentesDaOportunidade(id, SituacaoDenuncia.RETIRADA, decisor, instante)`, com o `ADMIN` como `decisor` e o instante **recebido**, sem ler o relógio. Quando é a organização dona, **não chama nenhum método de escrita do `DenunciaRepository`** (RS-45). A oportunidade não guarda data de remoção. Antes do RF-31 só existe o primeiro, sem relógio | RF-31 / CA-7, CA-10, RF-18 / CA-1, RS-45 | depois da fatia 6 |
 
 `PasswordEncoder` é o codificador BCrypt do Spring Security, com custo 10 ou maior (RS-01); o
 bean é do `SecurityConfig`. Os únicos pontos que o chamam:
@@ -1140,7 +1161,6 @@ classDiagram
         +listarParaAnalise(Pageable pageable) Page~Denuncia~
         +decidirSePendente(Long id, SituacaoDenuncia situacao, Usuario decisor, LocalDateTime decididoEm) int
         +decidirPendentesDaOportunidade(Long oportunidadeId, SituacaoDenuncia situacao, Usuario decisor, LocalDateTime decididoEm) int
-        +arquivarPendentesDaOrganizacao(Long organizacaoId, LocalDateTime decididoEm) int
         +anonimizarDoUsuario(Long usuarioId) int
     }
     RedefinicaoSenhaRepository ..> RedefinicaoSenha
@@ -1161,10 +1181,9 @@ classDiagram
 | `OportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario` | conta as disponíveis e abertas de um público prioritário (UC-12) |
 | `OportunidadeRepository.sugerirCidades` | nomes de cidade **distintos** das oportunidades com `removida` falso, organização `APROVADA` e `prazo` igual ou posterior a `hoje`, cuja cidade **começa** com `termo`; ordem alfabética; o `pageable` limita a 10. A comparação usa o agrupamento da coluna, o mesmo do filtro `cidade` da busca (sem diferenciar maiúsculas nem acentos). `%` e `_` do termo são tratados como texto, com `ESCAPE` (UC-10; fatia 4) |
 | `RedefinicaoSenhaRepository.consumir` | remoção `@Modifying`: apaga o registro com aquele `tokenHash` **e** com `venceEm` posterior a `agora`; devolve quantas linhas apagou, 0 ou 1. É o consumo atômico do RS-37: de dois usos ao mesmo tempo, só um recebe 1 (UC-37; fatia 6) |
-| `DenunciaRepository.listarParaAnalise` (desejável) | todas as denúncias, com a oportunidade, a organização e o `decisor` carregados; ordem: `PENDENTE` primeiro, por `criadoEm` crescente; depois as decididas, por `decididoEm` decrescente; `id` desempata. A ordem está na consulta e o `sort` do cliente não chega a ela (UC-40, RF-31 / CA-7, RS-26) |
+| `DenunciaRepository.listarParaAnalise` (desejável) | todas as denúncias, com a oportunidade, a organização e o `decisor` carregados; **não filtra** oportunidade com `removida` verdadeiro nem exige que a organização tenha usuário (RS-45), e o `decisor` vem por junção externa, porque é nulo na pendente; ordem: `PENDENTE` primeiro, por `criadoEm` crescente; depois as decididas, por `decididoEm` decrescente; `id` desempata. A ordem está na consulta e o `sort` do cliente não chega a ela (UC-40, RF-31 / CA-7, RS-26) |
 | `DenunciaRepository.decidirSePendente` (desejável) | atualização `@Modifying` condicional, com parâmetros nomeados (RS-18): grava `situacao`, `decisor` e `decididoEm` na denúncia com aquele `id` **e** com `situacao` `PENDENTE`, na mesma instrução; devolve as linhas afetadas, 0 ou 1. É a decisão única do RS-44 (PL-10): de duas decisões ao mesmo tempo na mesma denúncia, só uma recebe 1; 0 é a denúncia já decidida, e o service responde 409 (UC-41; RF-31 / CA-9 a CA-11) |
-| `DenunciaRepository.decidirPendentesDaOportunidade` (desejável) | atualização `@Modifying` em lote: nas denúncias da oportunidade com `situacao` `PENDENTE`, grava `situacao`, `decisor` (pode ser nulo) e `decididoEm`; devolve quantas mudou. Só toca linhas pendentes, então nunca reescreve uma decisão (UC-18, UC-41; RF-31 / CA-7, CA-10, CA-11) |
-| `DenunciaRepository.arquivarPendentesDaOrganizacao` (desejável) | atualização `@Modifying` em lote: nas denúncias pendentes de oportunidades da organização, grava `ARQUIVADA`, `decisor` nulo e `decididoEm`; devolve quantas mudou (UC-08, RF-31 / CA-7) |
+| `DenunciaRepository.decidirPendentesDaOportunidade` (desejável) | atualização `@Modifying` em lote: nas denúncias da oportunidade com `situacao` `PENDENTE`, grava `situacao`, `decisor` e `decididoEm`; devolve quantas mudou. Só é chamada na remoção pelo `ADMIN`, com `RETIRADA` e o `ADMIN` como `decisor` (nunca nulo). Só toca linhas pendentes, então nunca reescreve uma decisão (UC-18, UC-41; RF-31 / CA-10, CA-11) |
 | `DenunciaRepository.anonimizarDoUsuario` (desejável) | atualização `@Modifying` em lote: põe `usuario` e `comentario` em nulo em todas as denúncias da pessoa, pendentes ou decididas; não toca motivo, situação, `decisor` nem datas; devolve quantas mudou. Chamada por `UsuarioService.excluirConta`, antes de apagar o usuário (UC-08; RF-31 / CA-13, P-16, RS-32) |
 
 Consultas derivadas novas: `RedefinicaoSenhaRepository.findByTokenHash`, `findByUsuarioId` e
@@ -1264,12 +1283,12 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as três rotas de `/api/denuncias` (desejável) entram na tabela de perfis | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (a aprovar; o par falta no RS-10) | RS-05, RS-07 a RS-10, RS-23 a RS-25, RS-27 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33) | RS-29, ADR-012 |
-| `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha | RS-02, RS-27, RS-29, RNF-08 |
+| `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha. **Fatia 6 (trava da PL-13):** ligado fora do perfil `dev` com `SMTP_HOST` preenchido, o backend não inicia; lê o perfil ativo pelo `Environment` do Spring, sem método público novo | RS-02, RS-27, RS-29, RNF-08 |
 | `ApiExceptionHandler` | `@RestControllerAdvice`: transforma exceções em `problem+json`, sem rastro, nome de classe, de tabela nem SQL | RS-23 |
 | `SenhaValidaValidator` | validador da anotação `@SenhaValida`: aplica a política do RS-02 e escolhe uma das três mensagens | RS-02 |
 | `ValorDeEnumValidator` | validador da anotação `@ValorDeEnum(enumClass)`: o texto precisa ser o nome de um valor da enumeração | RS-16 |
@@ -1346,10 +1365,13 @@ não é desenhada: a mensagem da página para o `apiClient` é a chamada da tabe
 | `denunciaService` (desejável) | `criar(dados)` | `post("/api/denuncias", dados)` | UC-39 |
 | | `listar(parametros)` | `get("/api/denuncias", parametros)` | UC-40 |
 | | `decidir(id, dados)` | `put("/api/denuncias/{id}/situacao", dados)` | UC-41 |
+| | `buscarMinha(oportunidadeId)` | `get("/api/denuncias/minha", parametros)`, com `parametros` igual a `{ oportunidadeId }` | UC-39 (ao abrir o detalhe, UC-11) |
 
 `dados` da redefinição: `{ email }` no pedido e `{ token, senha }` na redefinição. Os campos
 "Confirmar senha" e "Confirmar nova senha" **nunca** entram em `dados`: são conferência da tela
-(P-17). As páginas "Como funciona" (UC-38) e "Página não encontrada." não têm função de serviço.
+(P-17). As páginas "Como funciona" (UC-38), "Ajuda" (UC-42) e "Página não encontrada." não têm
+função de serviço. Nas listas paginadas, `parametros.page` vem de `pagina - 1`, lido do endereço
+da tela (regra da página no endereço, [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend)).
 
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
 `Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Pagination`,
@@ -1364,19 +1386,20 @@ o título da aba, "Tsugira — A reconstrução de uma sociedade mais justa.".
 
 | Página ou provedor | Quem acessa | UC |
 |---|---|---|
-| `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair`. **Planejamento das lacunas:** oferece também `sessaoExpirada` (booleano) e `esquecer()`, e registra no `apiClient`, com `aoReceber401`, a função da sessão expirada: ver a [tabela abaixo](#sessão-expirada-e-volta-à-tela-de-origem) | UC-03, UC-04, UC-05, UC-37 |
+| `SessaoProvider` | todos; guarda em memória quem está logado e oferece `entrar` e `sair`. **Planejamento das lacunas:** oferece também `sessaoExpirada` (booleano), `esquecer()`, `guardarRascunho(caminho, valores)` e `retomarRascunho(caminho)`, e registra no `apiClient`, com `aoReceber401`, a função da sessão expirada: ver a [tabela abaixo](#sessão-expirada-e-volta-à-tela-de-origem) | UC-03, UC-04, UC-05, UC-37; o rascunho, nos formulários que exigem login (UC-06, UC-07, UC-14, UC-15, UC-17, UC-21, UC-23, UC-28, UC-29, UC-39) |
 | `HomePage` | todos; atalho "Oportunidades para mulheres" leva à `BuscaPage` com o filtro aplicado (RF-17 / CA-2); a marca "TSUGIRA" (`Marca`) e a frase de destaque (`FraseDestaque`) (RF-28 / CA-2) | UC-35 (só a marca e a frase de destaque) |
 | `SobreONomePage` | todos; página estática, sem serviço nem chamada de API: título "Sobre o nome", `FraseDestaque`, as seções "Tsugi", "Ra" e "Reconstruir sem esconder" e o fechamento com a `Marca` e o slogan; não cita ODS (RF-28 / CA-3). Revelar ao rolar: `IntersectionObserver` nativo em um `useLayoutEffect` (`threshold: 0`, `rootMargin: '0px 0px -15% 0px'`); a raiz recebe `data-pronto="true"`, e cada seção e o fechamento (`data-revelar`) recebem `data-visivel="true"` ao entrar na tela e saem da observação; `disconnect` ao desmontar. Sem `IntersectionObserver` ou com `prefers-reduced-motion: reduce`, nada é escondido (RF-28 / CA-5, RNF-02) | UC-35 |
 | `CadastroCidadaoPage` | visitante | UC-01 |
 | `CadastroOrganizacaoPage` | visitante | UC-02 |
-| `LoginPage` | visitante; mostra a mensagem e o e-mail que chegam no estado da navegação e, depois de entrar, volta à tela de origem por `destinoSeguro` | UC-03 |
-| `EsqueciSenhaPage` (fatia 6) | visitante; campo "E-mail" e "Enviar link" | UC-36 |
+| `LoginPage` | visitante; mostra a mensagem e o e-mail que chegam no estado da navegação e, depois de entrar, volta à tela de origem por `destinoSeguro`; o link "Esqueci minha senha" leva o e-mail digitado em `state.email` | UC-03 |
+| `EsqueciSenhaPage` (fatia 6) | visitante; campo "E-mail" (preenchido com `state.email`, se vier) e "Enviar link" | UC-36 |
 | `NovaSenhaPage` (fatia 6) | visitante; lê o token do fragmento, tira-o da barra de endereço e o envia só no corpo | UC-37 |
 | `ComoFuncionaPage` (fatia 6) | todos; página estática, sem serviço nem chamada de API: título "Como funciona" e as seções "Para quem procura uma oportunidade", "Para organizações" e "Cuidados" (RF-30) | UC-38 |
 | `NaoEncontradaPage` (PR 4) | todos; rota `*`: título "Página não encontrada." e o link "Voltar para a página inicial", sem serviço nem chamada de API (RNF-10 / CA-3) | — |
+| `AjudaPage` (PR 4) | todos; rota `/ajuda`; página estática, sem serviço nem chamada de API: título "Ajuda", a abertura, os três casos do RF-32 e o e-mail da equipe lido de `import.meta.env.CONTATO_EMAIL`, fixado no build, como link `mailto:`; sem a variável, o texto de reserva, sem link (RF-32, RS-27) | UC-42 |
 | `MeusDadosPage` | qualquer perfil | UC-05, UC-06, UC-07; UC-08 só para `CIDADAO` e `ORGANIZACAO` |
-| `BuscaPage` | todos; sugestões de cidade, "Limpar filtros" e paginação (fatia 4) | UC-09, UC-10 |
-| `OportunidadeDetalhePage` | todos; "Denunciar oportunidade" só para `CIDADAO` (desejável) | UC-11, UC-21, UC-22 (consulta "já inscrito"), UC-18 (`ADMIN`), UC-39 |
+| `BuscaPage` | todos; sugestões de cidade, "Limpar filtros", paginação e filtros e página no endereço, lidos e escritos com `useSearchParams` (fatia 4) | UC-09, UC-10 |
+| `OportunidadeDetalhePage` | todos; "Denunciar oportunidade" ou "Você já denunciou esta oportunidade." só para `CIDADAO` (desejável) | UC-11, UC-21, UC-22 (consulta "já inscrito"), UC-18 (`ADMIN`), UC-39 (denúncia e consulta "já denunciou") |
 | `IndicadoresPage` | todos | UC-12 |
 | `MinhaOrganizacaoPage` | `ORGANIZACAO` | UC-13, UC-14 |
 | `MinhasOportunidadesPage` | `ORGANIZACAO` | UC-16, UC-18 |
@@ -1390,19 +1413,21 @@ o título da aba, "Tsugira — A reconstrução de uma sociedade mais justa.".
 
 ### Sessão expirada e volta à tela de origem
 
-O que o PR 4 acrescenta ao frontend para RF-04 / CA-8, RF-06 / CA-7 e
-[RS-43](../03-seguranca.md#rs-43). Nada disto chama endpoint novo. O percurso está em
+O que o PR 4 acrescenta ao frontend para RF-04 / CA-8, RF-06 / CA-7 e CA-8 e
+[RS-43](../03-seguranca.md#rs-43). Nada disto chama endpoint novo nem traz biblioteca nova. O percurso está em
 [`sequencia/transversal-cadeia-de-seguranca.md`](sequencia/transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend).
 
 | Peça | Contrato | Requisito |
 |---|---|---|
 | `SessaoProvider`: `sessaoExpirada` | começa falso; passa a verdadeiro quando chega um 401 **com usuário em memória**; volta a falso quando `entrar` conclui com sucesso. `sair()` e `esquecer()` não o ligam | RF-06 / CA-7 |
-| `SessaoProvider`: função registrada com `apiClient.aoReceber401` | sem usuário em memória, não faz nada: é o caso do 401 do próprio login, do 401 da recuperação da sessão (UC-05) e do visitante que nunca entrou. Com usuário em memória: esquece o usuário, liga `sessaoExpirada` e navega para `/entrar` com `state.destino` igual ao caminho atual (caminho, consulta e fragmento) | RF-06 / CA-7, RF-06 / CA-1 |
-| `SessaoProvider`: `esquecer()` | esquece o usuário em memória **sem chamar a API**; usado pela `NovaSenhaPage` depois da redefinição, quando a resposta já apagou o cookie | RS-40, RF-29 / CA-4 |
+| `SessaoProvider`: função registrada com `apiClient.aoReceber401` | sem usuário em memória, não faz nada: é o caso do 401 do próprio login, do 401 da recuperação da sessão (UC-05) e do visitante que nunca entrou. Com usuário em memória: guarda o id dele (dono de um rascunho que vier), esquece o usuário, liga `sessaoExpirada` e navega para `/entrar` com `state.destino` igual ao caminho atual (caminho, consulta e fragmento) e `state.sessaoExpirada` verdadeiro, que a janela "Sair sem salvar?" deixa passar | RF-06 / CA-7, CA-8, RF-06 / CA-1 |
+| `SessaoProvider`: `esquecer()` | esquece o usuário em memória **sem chamar a API**; usado pela `NovaSenhaPage` depois da redefinição, quando a resposta já apagou o cookie. Descarta o rascunho, como `sair()` | RS-40, RF-29 / CA-4, RF-06 / CA-8 |
+| `SessaoProvider`: `guardarRascunho(caminho, valores)` (PR 4) | chamada pela página que recebeu o 401 no envio de um formulário com campo alterado; guarda **um** rascunho, só em memória (referência do React; nunca `localStorage` nem `sessionStorage`), com o caminho, os valores e o id do usuário que estava logado. A página nunca passa campo de senha em `valores`. Um rascunho novo substitui o anterior | RF-06 / CA-8, RS-07 |
+| `SessaoProvider`: `retomarRascunho(caminho)` (PR 4) | chamada pela página ao montar. Devolve os valores **uma única vez**, e os apaga, se há rascunho desse caminho e o usuário logado agora é o mesmo que o guardou; senão devolve nulo e, se o rascunho é de outra conta, o descarta. Com os valores, a página preenche o formulário, não envia nada e mostra "Mantivemos o que você tinha preenchido. Confira e envie de novo." | RF-06 / CA-8 |
 | `ProtectedRoute` | sem usuário, redireciona para `/entrar` (como hoje) e passa a levar `state.destino` com o caminho que a pessoa tentou abrir | RF-04 / CA-8 |
 | `destinoSeguro(destino)` | função única, em `src/destinoSeguro.js`: devolve o destino se ele for caminho interno (começa com uma única `/`, sem `\` e sem caractere de controle, e continua na mesma origem depois de resolvido contra a origem da página); senão devolve `/`. É o único lugar da regra, e todo destino pós-login passa por ela | RS-43 |
-| `LoginPage` | lê `state.destino`, `state.mensagem` e `state.email` de `useLocation()`; depois do 200, navega com `navigate(destinoSeguro(destino), { replace: true })`. Nunca usa `window.location`, `href` nem parâmetro do endereço para o destino | RF-04 / CA-8, RS-43, RS-33 |
-| Estado da navegação | `state.destino` (caminho de volta), `state.mensagem` (aviso de sucesso de outra tela: "Conta criada. Entre para continuar.", "Cadastro recebido. Sua organização será analisada antes de poder publicar.", "Senha alterada. Entre com a nova senha.", "Você saiu da sua conta.", "Sua conta foi excluída.") e `state.email` (e-mail a preencher no login). Nenhum deles vai para o endereço, para o `localStorage` nem para o `sessionStorage` | RF-01 / CA-11, RF-03 / CA-9, RF-04 / CA-5, RS-07, RS-33 |
+| `LoginPage` | lê `state.destino`, `state.mensagem` e `state.email` de `useLocation()`; depois do 200, navega com `navigate(destinoSeguro(destino), { replace: true })`. Nunca usa `window.location`, `href` nem parâmetro do endereço para o destino: não lê `useSearchParams` nem o fragmento, e `/entrar?destino=...` aberto sem estado leva a `/`. O link "Esqueci minha senha" navega para `/esqueci-minha-senha` com `state.email` igual ao que está no campo "E-mail" (vazio, nada) | RF-04 / CA-8, RS-43, RS-33, RF-29 / CA-9 |
+| Estado da navegação | `state.destino` (caminho de volta), `state.mensagem` (aviso de sucesso de outra tela: "Conta criada. Entre para continuar.", "Cadastro recebido. Sua organização será analisada antes de poder publicar.", "Senha alterada. Entre com a nova senha.", "Você saiu da sua conta.", "Sua conta foi excluída."), `state.email` (e-mail a preencher no login ou em "Esqueci minha senha") e `state.sessaoExpirada` (só na ida forçada ao login, para a janela "Sair sem salvar?" não bloqueá-la). Nenhum deles vai para o endereço, para o `localStorage` nem para o `sessionStorage` | RF-01 / CA-11, RF-03 / CA-9, RF-04 / CA-5, RF-06 / CA-8, RF-29 / CA-9, RS-07, RS-33 |
 
 ### Componentes reutilizáveis
 
@@ -1433,11 +1458,11 @@ API; por isso não têm diagrama de sequência, e os testes de componente e de p
 | Componente | O que muda | Critério | Onde |
 |---|---|---|---|
 | `Navbar` | o menu passa a ter **exatamente** os itens da tabela do RNF-10 / CA-1 para o perfil, cada um entrando na fatia indicada lá; "Sobre o nome" sai do cabeçalho e fica só no rodapé. Abaixo de 768 px, os itens ficam atrás do botão "Menu", com `aria-expanded`, que fecha com `Esc` ou ao escolher um item. Enquanto `carregando` do `SessaoProvider` é verdadeiro, a marca e o slogan aparecem com a altura final e os itens do perfil, inclusive "Entrar", não aparecem. Depois de `sair()`, navega para `/` com `state.mensagem` "Você saiu da sua conta." | RNF-10 / CA-1, CA-2; RF-04 / CA-5; RF-28 / CA-6 | PR 4 |
-| `Footer` | links "Sobre o nome" (já existe), "Como funciona" (fatia 6) e "Indicadores" (fatia 4) | RNF-10 / CA-1, RF-30 / CA-1 | PR 4; fatias 4 e 6 |
+| `Footer` | links "Sobre o nome" (já existe), "Ajuda" (PR 4), "Como funciona" (fatia 6) e "Indicadores" (fatia 4) | RNF-10 / CA-1, RF-32 / CA-1, RF-30 / CA-1 | PR 4; fatias 4 e 6 |
 | `Alert` | a mensagem de erro ou de sucesso é anunciada por leitor de tela e pode receber o foco | RNF-10 / CA-4 | PR 4 |
 | `FormField` | a `dica` termina com ponto final; os atributos `autocomplete`, `inputmode` e `type` da tabela do RNF-10 / CA-9 são repassados ao `Input` | RNF-10 / CA-9, CA-10 | PR 4 |
-| `Modal` | a janela "Sair sem salvar? O que você preencheu será perdido.", com "Sair sem salvar" e "Continuar preenchendo", e as confirmações da regra 6 do RNF-09 (RF-08 / CA-9, RF-25 / CA-7, RF-31 / CA-10) | RNF-10 / CA-7, RNF-09 | PR 4; cada confirmação na sua fatia |
-| `Pagination` | props `pagina` e `totalPaginas` (os campos de `PaginaResponse`) e `aoMudar(pagina)`: mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas; não aparece com uma página só | RNF-10 / CA-12 | fatia 2 (primeira lista paginada); a busca, na fatia 4 |
+| `Modal` | a janela "Sair sem salvar? O que você preencheu será perdido.", com "Sair sem salvar" e "Continuar preenchendo", e as confirmações da regra 6 do RNF-09 (RF-08 / CA-9, RF-25 / CA-7, RF-31 / CA-10). A janela "Sair sem salvar?" vem do bloqueio de navegação do React Router (`useBlocker`, conferir no Context7) e **não** bloqueia a navegação com `state.sessaoExpirada` (a ida forçada ao login, RF-06 / CA-8) | RNF-10 / CA-7, RNF-09, RF-06 / CA-8 | PR 4; cada confirmação na sua fatia |
+| `Pagination` | props `pagina` e `totalPaginas` (os campos de `PaginaResponse`) e `aoMudar(pagina)`: mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas; não aparece com uma página só. Não guarda estado: a página que o usa grava `pagina` no endereço (`?pagina=`, contada a partir de 1) e passa o valor lido de lá | RNF-10 / CA-12, RF-15 / CA-10 | fatia 2 (primeira lista paginada); a busca, na fatia 4 |
 | Textos de lista fixa e datas | um módulo por regra, em `src/`: `textosDeLista.js`, com os textos de tela da tabela do RNF-10 / CA-6, e `formatarData.js`, com as datas em "31/12/2026" e "05/01/2027 às 14:00"; nenhuma tela escreve o código da enumeração nem a data em aaaa-mm-dd | RNF-10 / CA-5, CA-6 | PR 4; as datas, a partir da fatia 4 |
 | Estados de lista | "Carregando...", a mensagem de lista vazia do requisito e "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo", em toda página de lista | RNF-10 / CA-8 | cada lista na sua fatia |
 
@@ -1456,19 +1481,25 @@ que implementa cada parte. Nada daqui existe no código ainda.
 | Próximo passo da inscrição | `InscricaoResponse.oportunidadeInicio`, `oportunidadeLocal`, `oportunidadeModalidade` | RF-20 / CA-5 | fatia 5 |
 | Redefinição de senha | `RedefinicaoSenha`, `RedefinicaoSenhaRepository`, `RedefinicaoSenhaService`, `LinkRedefinicaoService`, `LimiteRedefinicaoService`, `EmailSender`, `ConsoleEmailSender`, `SmtpEmailSender`, `PedidoRedefinicaoRequest`, `RedefinicaoSenhaRequest`, `AuthController.pedirRedefinicao`, `AuthController.redefinirSenha`, o segundo construtor de `MuitasTentativasException`, `EsqueciSenhaPage`, `NovaSenhaPage`; endpoints `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` | RF-29, RS-36 a RS-42 | fatia 6 |
 | Corte de sessões | `Usuario.senhaAlteradaEm`; conferência no `UsuarioJwtConverter`; `UsuarioService.alterarSenha` grava o corte, e `UsuarioController.alterarSenha` responde 200 com cookie novo | RS-40, RF-05 / CA-8 | fatia 6 |
-| Como funciona | `ComoFuncionaPage` | RF-30 | fatia 6 |
-| Denúncia (desejável) | `Denuncia` (com `situacao`, `decisor` e `decididoEm`), `MotivoDenuncia`, `SituacaoDenuncia`, `DenunciaRequest`, `DecisaoDenunciaRequest`, `DenunciaResponse`, `DenunciaController`, `DenunciaService`, `DenunciaRepository` (com `decidirSePendente` e `anonimizarDoUsuario`), `OportunidadeService.remover(Long id, Long usuarioId, LocalDateTime instante)`, `denunciaService`, `AdminDenunciasPage`; endpoints `POST /api/denuncias`, `GET /api/denuncias` e `PUT /api/denuncias/{id}/situacao`; a remoção de oportunidade (UC-18) e a exclusão de conta de organização (UC-08) fecham as denúncias pendentes, e a exclusão de conta de cidadão (UC-08) anonimiza as denúncias da pessoa | RF-31 (CA-1 a CA-3, CA-7 a CA-13), RS-44 | depois da fatia 6 |
+| Como funciona | `ComoFuncionaPage`; link no `main` da `HomePage` | RF-30 | fatia 6 |
+| Ajuda | `AjudaPage`, link "Ajuda" no `Footer`; `CONTATO_EMAIL` lido no build (`import.meta.env`) | RF-32, RS-27 | PR 4 |
+| Rascunho na sessão vencida | `SessaoProvider.guardarRascunho`, `SessaoProvider.retomarRascunho`, `state.sessaoExpirada`; "Sair sem salvar?" não bloqueia a ida forçada ao login | RF-06 / CA-8, RS-07 | PR 4; cada formulário na sua fatia |
+| Página no endereço | `BuscaPage` e as listas paginadas com `?pagina=` (e os filtros, na busca), por `useSearchParams` | RF-15 / CA-10, RNF-10 / CA-12 | fatia 4; as listas das fatias 5 e 6 e a do RF-31 já nascem assim |
+| Denúncia (desejável) | `Denuncia` (com `situacao`, `decisor` e `decididoEm`), `MotivoDenuncia`, `SituacaoDenuncia`, `DenunciaRequest`, `DecisaoDenunciaRequest`, `DenunciaResponse` (com `oportunidadeRemovida` e `organizacaoExcluiuConta`), `MinhaDenunciaResponse`, `DenunciaController` (com `buscarMinha`), `DenunciaService` (com `buscarMinha`), `DenunciaRepository` (com `decidirSePendente` e `anonimizarDoUsuario`), `OportunidadeService.remover(Long id, Long usuarioId, LocalDateTime instante)`, `denunciaService` (com `buscarMinha`), `AdminDenunciasPage`; endpoints `POST /api/denuncias`, `GET /api/denuncias/minha`, `GET /api/denuncias` e `PUT /api/denuncias/{id}/situacao`; a remoção de oportunidade **pelo `ADMIN`** (UC-18) fecha as denúncias pendentes como `RETIRADA`; a remoção e a exclusão de conta pela organização não mudam denúncia (RS-45); a exclusão de conta de cidadão (UC-08) anonimiza as denúncias da pessoa | RF-31 (CA-1 a CA-3, CA-7 a CA-14), RS-44, RS-45 | depois da fatia 6 |
 
 Assinaturas que **mudaram** em relação ao contrato da Fase 3: nenhuma. Mudou o comportamento de
 `UsuarioController.alterarSenha` (200 com cookie novo no lugar de 204), de
 `UsuarioService.alterarSenha` e `UsuarioService.excluirConta` (gravam o corte e apagam o pedido de
 redefinição), de `UsuarioJwtConverter.convert` (confere o corte), de `OportunidadeService.criar` e
 `atualizar` (conferem `local` e `inicio`) e do `apiClient` (resposta sem corpo e aviso de 401).
-Se o RF-31 for construído, mudam também `OportunidadeService.remover` e
-`UsuarioService.excluirConta`, que passam a fechar as denúncias pendentes, e o segundo também a
-anonimizar as denúncias do cidadão; `remover(Long id, Long usuarioId)` mantém a assinatura, lê o
-relógio uma vez e delega ao acréscimo `remover(Long id, Long usuarioId, LocalDateTime instante)`.
-Tudo o mais é acréscimo.
+Se o RF-31 for construído, mudam também `OportunidadeService.remover`, que passa a fechar as
+denúncias pendentes quando quem remove é o `ADMIN`, e `UsuarioService.excluirConta`, que passa a
+anonimizar as denúncias do cidadão (para a organização, nenhuma denúncia muda, RS-45);
+`remover(Long id, Long usuarioId)` mantém a assinatura, lê o relógio uma vez e delega ao acréscimo
+`remover(Long id, Long usuarioId, LocalDateTime instante)`. Nas correções do `/gate` saiu
+`DenunciaRepository.arquivarPendentesDaOrganizacao` (RS-45) e entraram `DenunciaController.buscarMinha`,
+`DenunciaService.buscarMinha`, `MinhaDenunciaResponse` e `denunciaService.buscarMinha` (RF-31 / CA-2;
+operação nova, a aprovar). Tudo o mais é acréscimo.
 
 ## Mecanismos do Spring confirmados na Fase 4
 

@@ -1332,10 +1332,11 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   "Decidida por Ana em 30/11/2026"; nenhuma linha mostra nome nem e-mail de quem denunciou. Dada
   uma denúncia pendente de O2, quando a organização dona remove O2 (RF-14) em 2026-12-01, então a
   denúncia continua `PENDENTE`, sem `ADMIN` nem data de decisão, e a lista a mostra entre as
-  pendentes, na mesma ordem, com "Pendente" e a observação "A organização removeu a oportunidade em
-  01/12/2026."; se, em vez disso, a organização exclui a conta (RF-27) em 2026-12-01, a observação
-  é "A organização excluiu a conta em 01/12/2026, e a oportunidade saiu do ar.". A observação
-  continua na linha depois que o `ADMIN` decide (CA-14). (Revisto pelo usuário em 2026-12-02:
+  pendentes, na mesma ordem, com "Pendente" e a observação "A oportunidade já saiu do ar."; se, em
+  vez disso, a organização exclui a conta (RF-27) em 2026-12-01, a observação é "A organização
+  excluiu a conta, e a oportunidade saiu do ar.". A observação não traz data (a oportunidade só
+  guarda que foi removida, sem quando; decisão de 2026-12-02) e aparece em toda denúncia cuja
+  oportunidade saiu do ar, inclusive depois que o `ADMIN` decide (CA-14). (Revisto pelo usuário em 2026-12-02:
   antes, essas denúncias eram arquivadas sem `ADMIN`.)
 - **CA-8:** dado um banco sem denúncias, quando o `ADMIN` abre "Denúncias", então a tela mostra
   "Nenhuma denúncia por enquanto."; com a API ainda sem responder ou com erro, valem

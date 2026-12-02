@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante: pessoa com conta de qualquer perfil (`CIDADAO`, `ORGANIZACAO` ou `ADMIN`, P-18) que não consegue entrar |
-| Requisitos | RF-29 (CA-1 a CA-3, CA-7); RNF-09 (CA-2, CA-3) e RNF-10 (CA-9), só na tela |
+| Requisitos | RF-29 (CA-1 a CA-3, CA-7, CA-9); RNF-09 (CA-2, CA-3) e RNF-10 (CA-9), só na tela |
 | Segurança | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42 |
 | Endpoint | `POST /api/auth/senha/pedido` |
 | Perfil | público |
@@ -15,9 +15,14 @@ conta com aquele e-mail, esteja ela ativa ou desativada (RS-36). Dentro da requi
 `RedefinicaoSenhaService` só normaliza o e-mail (`Usuario.normalizarEmail`), confere os limites
 do [RS-38](../../03-seguranca.md#rs-38) e **agenda** o trabalho: tudo o que depende de a conta
 existir (a consulta ao banco, o token, a gravação e o envio) roda em
-`LinkRedefinicaoService.enviar`, depois de a resposta ser liberada. Por isso o tempo de resposta
-não revela se a conta existe, e uma falha no envio não muda a resposta. O pedido não muda a
-senha. O IP é o da conexão (`HttpServletRequest.getRemoteAddr()`), nunca um cabeçalho. O envio
+`LinkRedefinicaoService.enviar`, **fora da requisição**, em outra thread (`@Async`). A requisição
+não espera esse trabalho, que pode começar antes ou depois de a resposta sair: o tempo de resposta
+não revela se a conta existe porque nada na resposta depende do resultado, e uma falha no envio
+não muda a resposta. O executor tem **2 threads e fila de 100**, nunca ilimitada; com a fila
+cheia, o pedido novo é **descartado em silêncio** pela política de descarte do próprio executor,
+sem fila própria: a resposta continua 202, com o mesmo corpo, e nada vai para o log com o e-mail
+(RS-36, PL-13; números em [`05-arquitetura.md`](../../05-arquitetura.md#configuração)). O pedido
+não muda a senha. O IP é o da conexão (`HttpServletRequest.getRemoteAddr()`), nunca um cabeçalho. O envio
 fica atrás da interface `EmailSender`
 ([ADR-029](../../decisoes/ADR-029-envio-de-email-atras-de-interface.md)).
 
@@ -58,7 +63,8 @@ sequenceDiagram
                     P-->>U: "Muitos pedidos. Aguarde até 1 hora e tente de novo."
                 else dentro dos limites
                     opt e-mail com até 254 caracteres (RS-36)
-                        S->>LS: enviar(email), agendado para depois da resposta
+                        S->>LS: enviar(email), entregue ao executor (@Async), sem esperar
+                        Note over S,LS: fila cheia (100 à espera, 2 threads ocupadas): o executor descarta o pedido em silêncio, e nada muda abaixo
                     end
                     S-->>C: concluído, sem consultar o banco
                     C-->>A: 202, sem corpo
@@ -68,7 +74,7 @@ sequenceDiagram
             end
         end
     end
-    Note over LS,E: depois de a resposta ser liberada, fora da requisição (RS-36)
+    Note over LS,E: fora da requisição, em uma das 2 threads do executor, antes ou depois de a resposta sair (RS-36)
     LS->>RU: findByEmail(email)
     RU->>DB: SELECT usuario WHERE email = ?
     alt e-mail sem conta ou conta desativada (RS-36)
@@ -94,11 +100,12 @@ sequenceDiagram
 |---|---|---|
 | 202, sem corpo | e-mail com conta ativa, sem conta ou de conta desativada: mesmo status, mesmo corpo (vazio) e a mesma mensagem na tela; só a conta ativa recebe o link | RF-29 / CA-2, CA-3, RS-36 |
 | 202, sem corpo | e-mail com mais de 254 caracteres: não entra no contador por e-mail e nada é agendado | RS-36, RS-38 |
+| 202, sem corpo | fila do executor cheia: o pedido é descartado em silêncio, sem envio e sem o e-mail no log; mesmo status e mesmo corpo | RS-36, RS-33 |
 | 400 `campos.email` | e-mail vazio ou ausente; o formato não é conferido, como no login | RF-29 / CA-1, RS-16, RS-36 |
 | 403 | sem o token CSRF; nenhum e-mail é enviado | RS-08 |
 | 429 | quarto pedido para o mesmo e-mail, ou décimo primeiro do mesmo IP, em 60 minutos: "Muitos pedidos. Aguarde até 1 hora e tente de novo."; igual para e-mail com conta e sem conta; nada é agendado | RF-29 / CA-7, RS-38 |
 
-O que roda depois da resposta, em `LinkRedefinicaoService.enviar` (nenhum destes passos muda o
+O que roda fora da requisição, em `LinkRedefinicaoService.enviar` (nenhum destes passos muda o
 que a pessoa recebeu):
 
 | Passo | Regra | Requisito |
@@ -116,8 +123,16 @@ Na tela (`EsqueciSenhaPage`): o campo "E-mail" é `FormField` com `obrigatorio`,
 `carregando` (RNF-09 / CA-2); não há "Cancelar" (RNF-10 / CA-7). A mesma mensagem de sucesso
 aparece nos três casos do 202, e a tela não diz se o e-mail existe.
 
+| Regra | Na `EsqueciSenhaPage` | Critério |
+|---|---|---|
+| Ao abrir | título "Esqueci minha senha", a frase "Informe o e-mail da sua conta. Vamos enviar um link para você criar uma nova senha.", o campo "E-mail", "Enviar link" e o link "Voltar para entrar", que leva a `/entrar` sem chamar a API | RF-29 / CA-1, CA-9 |
+| E-mail vindo do login | vinda da `LoginPage` pelo link "Esqueci minha senha", a página preenche "E-mail" com `state.email` (o que estava digitado no login), nunca com parâmetro do endereço; sem estado, o campo começa vazio | RF-29 / CA-9, RS-33 |
+| Depois do 202 | o campo e o botão dão lugar a "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar." e do link "Voltar para entrar"; o corpo da resposta não muda | RF-29 / CA-2, CA-3, RS-36 |
+
 Conferir no Context7 antes do código (seção 7 de
 [`03-seguranca.md`](../../03-seguranca.md#7-o-que-estes-requisitos-pedem-às-próximas-fases)): a
 execução assíncrona do Spring (`@Async` em um bean separado de quem chama, com `@EnableAsync`),
 que é a razão de `enviar` ficar em `LinkRedefinicaoService` e não no próprio
-`RedefinicaoSenhaService`; e as propriedades de TLS do `spring-boot-starter-mail`.
+`RedefinicaoSenhaService`; as propriedades `spring.task.execution.pool.*` (2 threads, fila de 100)
+e como definir a política de rejeição de descarte; e as propriedades de TLS do
+`spring-boot-starter-mail`.

@@ -69,6 +69,6 @@ Na tela (`MinhasOportunidadesPage`, fatia 4), sem mudar a chamada (planejamento 
 
 | Regra | Como | Critério |
 |---|---|---|
-| Paginação | `parametros` leva só `page` (o `size` fica no padrão da API, 20); o `Pagination` mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas, e não aparece com 20 itens ou menos | RNF-10 / CA-12, RS-26 |
+| Paginação | `parametros` leva só `page` (o `size` fica no padrão da API, 20); o `Pagination` mostra "Página 1 de 2", "Anterior" e "Próxima", desabilitados nas pontas, e não aparece com 20 itens ou menos. A página fica no endereço (`/minhas-oportunidades?pagina=2`, com `page = pagina - 1`): voltar do navegador, recarregar ou abrir em outra aba mostra a mesma página (regra comum, [UC-10](UC-10-buscar-oportunidades.md)) | RNF-10 / CA-12, RS-26 |
 | Carregando, vazia e erro | "Carregando..."; "Você ainda não publicou oportunidades."; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RF-12 / CA-2, RNF-10 / CA-8 |
 | Prazo | em dd/mm/aaaa, pelo `formatarData.js` | RNF-10 / CA-5 |

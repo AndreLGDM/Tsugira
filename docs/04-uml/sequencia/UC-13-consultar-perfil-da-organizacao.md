@@ -46,9 +46,9 @@ sequenceDiagram
         C-->>A: 200 OrganizacaoResponse
         A-->>P: organização
         alt status PENDENTE (RF-11 / CA-9)
-            P-->>U: "Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada."
+            P-->>U: aviso de organização em análise, sem envio de e-mail
         else status REJEITADA (RF-11 / CA-9)
-            P-->>U: "Sua organização não foi aprovada. Veja o motivo e corrija os dados em Minha organização."
+            P-->>U: aviso de organização não aprovada, com o motivo logo abaixo e o link "Ajuda"
         end
         P-->>U: nome, descrição, cidade, UF, link, status e motivo da rejeição; na OportunidadeFormPage, o formulário só com APROVADA
     end
@@ -68,6 +68,6 @@ Na tela, sem mudar a chamada:
 
 | Regra | Como | Critério | Onde |
 |---|---|---|---|
-| Aviso em "Minha organização" | `Alert` no topo da `MinhaOrganizacaoPage`: `PENDENTE`, "Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada."; `REJEITADA`, "Sua organização não foi aprovada. Veja o motivo e corrija os dados em Minha organização."; `APROVADA`, sem aviso | RF-11 / CA-9 | fatia 2 |
-| Aviso em "Nova oportunidade" | a `OportunidadeFormPage` mostra o mesmo aviso **no lugar** do formulário, sem nenhum campo, quando o status não é `APROVADA` | RF-11 / CA-9 | fatia 4 |
+| Aviso em "Minha organização" | `Alert` no topo da `MinhaOrganizacaoPage`: `PENDENTE`, "Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail."; `REJEITADA`, "Sua organização não foi aprovada. Veja o motivo abaixo, corrija os dados e salve para pedir uma nova análise. Se discordar do motivo, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) e o motivo da rejeição logo abaixo; `APROVADA`, sem aviso | RF-11 / CA-9, RF-07 / CA-1 | fatia 2 (o link "Ajuda" funciona desde o PR 4, que cria a página) |
+| Aviso em "Nova oportunidade" | a `OportunidadeFormPage` mostra **no lugar** do formulário, sem nenhum campo: `PENDENTE`, "Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado em Minha organização: não enviamos aviso por e-mail."; `REJEITADA`, "Sua organização não foi aprovada. Veja o motivo em Minha organização, corrija os dados e salve para pedir uma nova análise."; nos dois, "Minha organização" é link para `/minha-organizacao` | RF-11 / CA-9 | fatia 4 |
 | Carregando e erro | "Carregando..." enquanto a resposta não chega; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RNF-10 / CA-8 | fatia 2 |
