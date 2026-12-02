@@ -66,7 +66,7 @@ export default function CadastroCidadaoPage() {
             type="password"
             autoComplete="new-password"
             obrigatorio
-            dica="Use pelo menos 8 caracteres, com uma letra e um número. No máximo 72 caracteres."
+            dica="Mínimo de 8 caracteres, com letras e números"
             value={valores.senha}
             onChange={alterar}
             erro={erros.senha}
