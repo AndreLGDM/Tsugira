@@ -26,13 +26,20 @@
 }
 
 .dica,
-.erro {
+.erro,
+.aviso {
   margin: 0;
   font-size: var(--fonte-pequena);
 }
 
-.dica {
+.dica,
+.aviso {
   color: var(--cor-texto-suave);
+}
+
+/* A região do aviso existe sempre; vazia, não pode somar um espaço a mais entre os campos. */
+.aviso:empty {
+  margin-top: calc(-1 * var(--espaco-1));
 }
 
 .erro {

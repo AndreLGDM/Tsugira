@@ -5,11 +5,14 @@ import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
+import RegrasDaSenha from '../../components/RegrasDaSenha/RegrasDaSenha';
+import { DICA_DA_SENHA, avisoDaConfirmacao, avisoDeCaractere, conferirConfirmacao } from '../../regraDaSenha';
 import validarCadastro from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './CadastroCidadaoPage.module.css';
 
-const INICIAL = { nome: '', email: '', senha: '', dataNascimento: '', aceitePrivacidade: false };
+const CAMPOS = ['nome', 'email', 'senha', 'confirmacao', 'dataNascimento', 'aceitePrivacidade']; // ordem da tela: o foco vai ao primeiro com erro
+const INICIAL = { nome: '', email: '', senha: '', confirmacao: '', dataNascimento: '', aceitePrivacidade: false };
 
 export default function CadastroCidadaoPage() {
   const [valores, setValores] = useState(INICIAL);
@@ -17,20 +20,29 @@ export default function CadastroCidadaoPage() {
   const [erroGeral, setErroGeral] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [criada, setCriada] = useState(false);
+  const [confirmacaoConferida, setConfirmacaoConferida] = useState(false); // RF-01 / CA-12: nunca volta a falso
 
-  const alterar = ({ target }) => setValores({ ...valores, [target.name]: target.type === 'checkbox' ? target.checked : target.value });
+  // ao alterar um campo, o erro dele sai e o aviso volta a acompanhar a digitação
+  const alterar = ({ target }) => {
+    const valor = target.type === 'checkbox' ? target.checked : target.value;
+    setValores({ ...valores, [target.name]: valor });
+    setErros({ ...erros, [target.name]: undefined });
+    if (target.name === 'confirmacao' && valor.length >= valores.senha.length) setConfirmacaoConferida(true);
+  };
 
   async function enviar(evento) {
     evento.preventDefault();
     setErroGeral('');
-    const invalidos = validarCadastro(valores);
+    const confirmacao = conferirConfirmacao(valores.senha, valores.confirmacao);
+    const invalidos = { ...validarCadastro(valores), ...(confirmacao && { confirmacao }) };
     setErros(invalidos);
-    const primeiro = Object.keys(invalidos)[0];
+    const primeiro = CAMPOS.find((nome) => invalidos[nome]);
     if (primeiro) return evento.currentTarget.elements[primeiro].focus();
 
     setEnviando(true);
     try {
-      await usuarioService.cadastrarCidadao(valores); // RS-12: o corpo nunca leva perfil
+      const { confirmacao: _conferencia, ...dados } = valores; // a confirmação é conferência da tela: não vai para a API
+      await usuarioService.cadastrarCidadao(dados); // RS-12: o corpo nunca leva perfil
       setCriada(true);
     } catch (erro) {
       setErroGeral(erro.message);
@@ -66,10 +78,24 @@ export default function CadastroCidadaoPage() {
             type="password"
             autoComplete="new-password"
             obrigatorio
-            dica="Mínimo de 8 caracteres, com letras e números"
+            dica={DICA_DA_SENHA}
             value={valores.senha}
             onChange={alterar}
             erro={erros.senha}
+            aviso={avisoDeCaractere(valores.senha)}
+          />
+          <RegrasDaSenha senha={valores.senha} />
+          <FormField
+            id="confirmacao"
+            label="Confirmar senha"
+            type="password"
+            autoComplete="new-password"
+            obrigatorio
+            value={valores.confirmacao}
+            onChange={alterar}
+            onBlur={() => setConfirmacaoConferida(true)}
+            erro={erros.confirmacao}
+            aviso={avisoDaConfirmacao(valores.senha, valores.confirmacao, confirmacaoConferida)}
           />
           <FormField
             id="dataNascimento"

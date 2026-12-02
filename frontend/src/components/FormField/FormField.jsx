@@ -3,10 +3,14 @@ import styles from './FormField.module.css';
 
 // Rótulo, campo, dica e erro ligados por id: o erro chega ao leitor de tela por aria-describedby.
 // RNF-09 / CA-3: com `obrigatorio`, o rótulo mostra "(obrigatório)" (fora do nome acessível; quem anuncia é o aria-required).
-export default function FormField({ id, label, dica, erro, obrigatorio = false, type = 'text', ...rest }) {
+// RF-01 / CA-16: `aviso` é orientação que não impede o envio. Fica numa região aria-live="polite" que existe sempre (o leitor
+// de tela só anuncia o que muda numa região já presente) e cede o lugar ao erro, para a mensagem não se repetir.
+export default function FormField({ id, label, dica, erro, aviso, obrigatorio = false, type = 'text', ...rest }) {
   const idDica = `${id}-dica`;
   const idErro = `${id}-erro`;
-  const descricao = [dica && idDica, erro && idErro].filter(Boolean).join(' ') || undefined;
+  const idAviso = `${id}-aviso`;
+  const avisoVisivel = !erro && aviso;
+  const descricao = [dica && idDica, erro && idErro, avisoVisivel && idAviso].filter(Boolean).join(' ') || undefined;
   const campo = (
     <Input
       id={id}
@@ -55,6 +59,9 @@ export default function FormField({ id, label, dica, erro, obrigatorio = false, 
           {erro}
         </p>
       )}
+      <p id={idAviso} className={styles.aviso} aria-live="polite">
+        {avisoVisivel || null}
+      </p>
     </div>
   );
 }

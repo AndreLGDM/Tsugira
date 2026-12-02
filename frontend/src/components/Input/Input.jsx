@@ -18,10 +18,13 @@ export default function Input({ type = 'text', ...rest }) {
   if (type === 'checkbox') return <input type="checkbox" className={styles.caixa} {...rest} />;
   if (type !== 'password') return <input type={type} className={styles.campo} {...rest} />;
 
+  // RS-46, RNF-09 / CA-5: copiar e recortar são cancelados, com a senha oculta ou à mostra; colar continua permitido.
+  const bloquear = (evento) => evento.preventDefault();
+
   // RNF-09 / CA-1: o botão só troca o tipo do campo; não envia o formulário nem mexe no valor.
   return (
     <div className={styles.senha}>
-      <input type={senhaVisivel ? 'text' : 'password'} className={`${styles.campo} ${styles.campoSenha}`} {...rest} />
+      <input type={senhaVisivel ? 'text' : 'password'} className={`${styles.campo} ${styles.campoSenha}`} onCopy={bloquear} onCut={bloquear} {...rest} />
       <button type="button" className={styles.olho} aria-label={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setSenhaVisivel(!senhaVisivel)}>
         <Olho riscado={senhaVisivel} />
       </button>

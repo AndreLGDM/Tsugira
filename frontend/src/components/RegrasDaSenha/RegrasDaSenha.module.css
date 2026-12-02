@@ -1,0 +1,70 @@
+.regras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fonte-pequena);
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.icone {
+  flex: none;
+}
+
+.pendente {
+  color: var(--cor-texto-suave);
+}
+
+.atendido {
+  color: var(--cor-sucesso);
+  font-weight: var(--peso-forte);
+}
+
+/* Só para leitor de tela. */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Medidor: o texto diz a força; a barra colorida reforça, sem ser a única informação. */
+.forca {
+  margin: 0;
+  padding-left: var(--espaco-3);
+  border-left: 0.25rem solid var(--cor-borda-campo);
+  font-size: var(--fonte-pequena);
+  font-weight: var(--peso-forte);
+}
+
+.nota0,
+.nota1 {
+  border-left-color: var(--cor-erro);
+  color: var(--cor-erro);
+}
+
+.nota2 {
+  border-left-color: var(--cor-ouro);
+  color: var(--cor-texto);
+}
+
+.nota3,
+.nota4 {
+  border-left-color: var(--cor-sucesso);
+  color: var(--cor-sucesso);
+}
