@@ -1,11 +1,12 @@
-import Input from '../Input/Input';
+import Input, { IconeDoAviso } from '../Input/Input';
 import styles from './FormField.module.css';
 
 // Rótulo, campo, dica e erro ligados por id: o erro chega ao leitor de tela por aria-describedby.
 // RNF-09 / CA-3: com `obrigatorio`, o rótulo mostra "(obrigatório)" (fora do nome acessível; quem anuncia é o aria-required).
 // RF-01 / CA-16: `aviso` é orientação que não impede o envio. Fica numa região aria-live="polite" que existe sempre (o leitor
 // de tela só anuncia o que muda numa região já presente) e cede o lugar ao erro, para a mensagem não se repetir.
-export default function FormField({ id, label, dica, erro, aviso, obrigatorio = false, type = 'text', ...rest }) {
+// Aparece com ícone e cor de alerta; com `sucesso`, de sucesso (RF-01 / CA-12).
+export default function FormField({ id, label, dica, erro, aviso, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
   const idDica = `${id}-dica`;
   const idErro = `${id}-erro`;
   const idAviso = `${id}-aviso`;
@@ -59,8 +60,13 @@ export default function FormField({ id, label, dica, erro, aviso, obrigatorio = 
           {erro}
         </p>
       )}
-      <p id={idAviso} className={styles.aviso} aria-live="polite">
-        {avisoVisivel}
+      <p id={idAviso} className={`${styles.aviso} ${sucesso ? styles.sucesso : ''}`} aria-live="polite">
+        {avisoVisivel && (
+          <>
+            <IconeDoAviso sucesso={sucesso} />
+            {avisoVisivel}
+          </>
+        )}
       </p>
     </div>
   );

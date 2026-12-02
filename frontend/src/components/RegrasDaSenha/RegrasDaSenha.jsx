@@ -1,19 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
-import { itensDaRegra, textoDaForca } from '../../regraDaSenha';
+import { itensDaRegra, motivoDaForca, textoDaForca } from '../../regraDaSenha';
 import styles from './RegrasDaSenha.module.css';
 
-// RF-01 / CA-18, ADR-032: os três pacotes do medidor saem do pacote principal (import() dinâmico, o Vite os põe em
+// RF-01 / CA-18, ADR-032: os quatro pacotes do medidor saem do pacote principal (import() dinâmico, o Vite os põe em
 // arquivos à parte) e são baixados uma vez por carga da página, só por quem monta este componente. São arquivos do
 // próprio site: digitar a senha não faz requisição (RS-46).
+// Os pacotes usam as mesmas chaves (commonWords, firstnames...): as listas de mesma chave são somadas, não trocadas.
+const juntar = (...dicionarios) => {
+  const junto = {};
+  for (const dicionario of dicionarios) {
+    for (const [chave, lista] of Object.entries(dicionario)) junto[chave] = (junto[chave] ?? []).concat(lista);
+  }
+  return junto;
+};
+// "fácil" também vale como "facil": quem digita sem acento não escapa do dicionário (PS-14)
+const semAcento = (dicionario) => [...new Set(Object.values(dicionario).flat().map((palavra) => palavra.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))];
+
 let medidorPromessa;
 function carregarMedidor() {
-  medidorPromessa ??= Promise.all([import('@zxcvbn-ts/core'), import('@zxcvbn-ts/language-common'), import('@zxcvbn-ts/language-pt-br')])
+  medidorPromessa ??= Promise.all([import('@zxcvbn-ts/core'), import('@zxcvbn-ts/language-common'), import('@zxcvbn-ts/language-en'), import('@zxcvbn-ts/language-pt-br')])
     .then(
-      ([core, comum, ptBr]) =>
+      ([core, comum, en, ptBr]) =>
+        // sem `translations`: o feedback traz as chaves, que motivoDaForca traduz (RF-01 / CA-20)
         new core.ZxcvbnFactory({
-          translations: ptBr.translations,
           graphs: comum.adjacencyGraphs,
-          dictionary: { ...comum.dictionary, ...ptBr.dictionary },
+          dictionary: { ...juntar(comum.dictionary, en.dictionary, ptBr.dictionary), ptBrSemAcento: semAcento(ptBr.dictionary) },
         }),
     )
     .catch((erro) => {
@@ -32,8 +43,10 @@ function Icone({ atendido }) {
   );
 }
 
-// RF-01 / CA-15 e CA-18: lista de regras marcada em tempo real e medidor de força. Só informam: não impedem o envio.
-export default function RegrasDaSenha({ senha }) {
+const SEM_DADOS = [];
+
+// RF-01 / CA-15, CA-18 e CA-20: lista de regras marcada em tempo real e medidor de força. Só informam: não impedem o envio.
+export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS }) {
   const [medidor, setMedidor] = useState(null);
 
   useEffect(() => {
@@ -46,9 +59,11 @@ export default function RegrasDaSenha({ senha }) {
   }, []);
 
   const itens = itensDaRegra(senha);
-  const score = useMemo(() => (medidor && senha ? medidor.check(senha).score : null), [medidor, senha]);
-  // RF-01 / CA-18: com item da lista pendente, a força nunca passa de "fraca"
-  const nota = score !== null && itens.some((item) => !item.atendido) ? Math.min(score, 1) : score;
+  const resultado = useMemo(() => (medidor && senha ? medidor.check(senha, dadosPessoais) : null), [medidor, senha, dadosPessoais]);
+  // sem o medidor pronto, a nota é 0; com item da lista pendente, nunca passa de "fraca" (2)
+  const nota = !senha ? null : Math.min(resultado?.score ?? 0, itens.some((item) => !item.atendido) ? 2 : 4);
+  const segmentos = nota <= 2 ? 1 : nota - 1;
+  const motivo = nota !== null && nota < 4 && resultado ? motivoDaForca(resultado.feedback) : undefined;
 
   return (
     <div className={styles.regras}>
@@ -61,10 +76,20 @@ export default function RegrasDaSenha({ senha }) {
           </li>
         ))}
       </ul>
-      {/* a região existe sempre: o leitor de tela só anuncia mudança numa região que já estava na página */}
-      <p className={nota === null ? styles.forca : `${styles.forca} ${styles[`nota${nota}`]}`} aria-live="polite">
-        {nota !== null && textoDaForca(nota)}
-      </p>
+      <div className={nota === null ? styles.medidor : `${styles.medidor} ${styles[`nota${nota}`]}`}>
+        {nota !== null && (
+          <div className={styles.barra} aria-hidden="true">
+            {[1, 2, 3].map((posicao) => (
+              <span key={posicao} className={posicao <= segmentos ? `${styles.segmento} ${styles.cheio}` : styles.segmento} />
+            ))}
+          </div>
+        )}
+        {/* a região existe sempre: o leitor de tela só anuncia mudança numa região que já estava na página */}
+        <div className={styles.texto} aria-live="polite">
+          {nota !== null && <p className={styles.forca}>{textoDaForca(nota)}</p>}
+          {motivo && <p className={styles.motivo}>{motivo}</p>}
+        </div>
+      </div>
     </div>
   );
 }

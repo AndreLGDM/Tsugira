@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import authService from '../../services/authService';
 import usuarioService from '../../services/usuarioService';
 import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
+import { IconeDoAviso } from '../../components/Input/Input';
 import RegrasDaSenha from '../../components/RegrasDaSenha/RegrasDaSenha';
-import { DICA_DA_SENHA, avisoDaConfirmacao, avisoDeCaractere, conferirConfirmacao } from '../../regraDaSenha';
+import { avisoDaConfirmacao, avisoDaSenha, conferirConfirmacao, dadosPessoais, validarSenha } from '../../regraDaSenha';
 import validarCadastro from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './CadastroCidadaoPage.module.css';
@@ -21,6 +23,8 @@ export default function CadastroCidadaoPage() {
   const [enviando, setEnviando] = useState(false);
   const [criada, setCriada] = useState(false);
   const [confirmacaoConferida, setConfirmacaoConferida] = useState(false); // RF-01 / CA-12: nunca volta a falso
+  const [senhaVazada, setSenhaVazada] = useState(null); // RS-47: a senha que a consulta disse vazada
+  const dadosDoMedidor = useMemo(() => dadosPessoais(valores.nome, valores.email), [valores.nome, valores.email]);
 
   // ao alterar um campo, o erro dele sai e o aviso volta a acompanhar a digitação
   const alterar = ({ target }) => {
@@ -28,8 +32,20 @@ export default function CadastroCidadaoPage() {
     setValores({ ...valores, [target.name]: valor });
     // RF-01 / CA-12: mudar a senha também tira o erro da confirmação, e a mensagem volta a acompanhar em tempo real
     setErros({ ...erros, [target.name]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
+    if (target.name === 'senha') setSenhaVazada(null);
     if (target.name === 'confirmacao' && valor.length >= valores.senha.length) setConfirmacaoConferida(true);
   };
+
+  // RF-01 / CA-19, RS-47: ao sair de "Senha" dentro da regra, pergunta à API se ela já vazou. É só aviso: erro ou demora não mostram nada.
+  // A resposta vale só enquanto a senha do campo for a consultada (senhaVazada é comparada com ela na hora de mostrar).
+  function consultarVazamento() {
+    const { senha } = valores;
+    if (validarSenha(senha)) return;
+    authService.consultarVazamento({ senha }).then(
+      ({ vazada }) => vazada && setSenhaVazada(senha),
+      () => {},
+    );
+  }
 
   async function enviar(evento) {
     evento.preventDefault();
@@ -79,19 +95,30 @@ export default function CadastroCidadaoPage() {
             type="password"
             autoComplete="new-password"
             obrigatorio
-            dica={DICA_DA_SENHA}
             value={valores.senha}
             onChange={alterar}
+            onBlur={consultarVazamento}
             erro={erros.senha}
-            aviso={avisoDeCaractere(valores.senha)}
+            aviso={avisoDaSenha(valores.senha)}
           />
-          <RegrasDaSenha senha={valores.senha} />
+          <RegrasDaSenha senha={valores.senha} dadosPessoais={dadosDoMedidor} />
+          {/* a região existe sempre: o leitor de tela só anuncia mudança numa região que já estava na página */}
+          <p className={styles.vazada} aria-live="polite">
+            {senhaVazada === valores.senha && (
+              <>
+                <IconeDoAviso />
+                Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.
+              </>
+            )}
+          </p>
           <FormField
             id="confirmacao"
             label="Confirmar senha"
             type="password"
             autoComplete="new-password"
             obrigatorio
+            confirmacao
+            sucesso={valores.confirmacao === valores.senha}
             value={valores.confirmacao}
             onChange={alterar}
             onBlur={() => setConfirmacaoConferida(true)}

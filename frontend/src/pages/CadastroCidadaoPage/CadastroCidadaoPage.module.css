@@ -21,3 +21,12 @@
   align-items: center;
   min-height: var(--alvo-toque);
 }
+
+/* RS-47: aviso de senha vazada, com a aparência dos avisos de campo; vazio, não soma espaço ao espaçamento do formulário. */
+.vazada {
+  composes: aviso from '../../components/Input/Input.module.css';
+}
+
+.vazada:empty {
+  margin-top: calc(-1 * var(--espaco-5));
+}

@@ -5,7 +5,7 @@ import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
-import { avisoDeCaractere } from '../../regraDaSenha';
+import { avisoDaSenha } from '../../regraDaSenha';
 import layout from '../../styles/pagina-formulario.module.css';
 
 export default function LoginPage() {
@@ -26,8 +26,8 @@ export default function LoginPage() {
     evento.preventDefault();
     setErroGeral('');
     // RS-16: o login só confere se os campos foram preenchidos, nunca o formato do e-mail.
-    // RS-02, RF-04 / CA-9: na senha, só o conjunto de caracteres; tamanho e composição não (senhas antigas continuam entrando).
-    const avisoSenha = avisoDeCaractere(valores.senha);
+    // RS-02, RF-04 / CA-9: na senha, só o conjunto de caracteres e o máximo de 72; mínimo e composição não (senhas antigas continuam entrando).
+    const avisoSenha = avisoDaSenha(valores.senha);
     const invalidos = {};
     if (!valores.email.trim()) invalidos.email = 'Informe o e-mail.';
     if (!valores.senha) invalidos.senha = 'Informe a senha.';
@@ -63,7 +63,7 @@ export default function LoginPage() {
             value={valores.senha}
             onChange={alterar}
             erro={erros.senha}
-            aviso={avisoDeCaractere(valores.senha)}
+            aviso={avisoDaSenha(valores.senha)}
           />
           <Button type="submit" carregando={enviando}>
             Entrar

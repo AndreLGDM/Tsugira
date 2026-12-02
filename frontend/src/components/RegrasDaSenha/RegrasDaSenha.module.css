@@ -43,28 +43,69 @@
   white-space: nowrap;
 }
 
-/* Medidor: o texto diz a força; a barra colorida reforça, sem ser a única informação. */
-.forca {
-  margin: 0;
-  padding-left: var(--espaco-3);
-  border-left: 0.25rem solid var(--cor-borda-campo);
+/* Medidor: a barra de 3 segmentos reforça o texto, que diz a força e o motivo; a cor nunca é a única informação. */
+.medidor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espaco-2) var(--espaco-3);
+}
+
+.barra {
+  display: flex;
+  flex: none;
+  gap: var(--espaco-1);
+  width: 6rem;
+  margin-top: 0.4rem;
+}
+
+.segmento {
+  flex: 1;
+  height: 0.5rem;
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: 0.25rem;
+  background: var(--cor-superficie);
+  transition: background-color var(--duracao-curta);
+}
+
+.cheio {
+  background: currentColor;
+}
+
+.texto {
+  flex: 1;
+  min-width: 9rem;
   font-size: var(--fonte-pequena);
+}
+
+.forca,
+.motivo {
+  margin: 0;
+}
+
+.forca {
   font-weight: var(--peso-forte);
 }
 
+.motivo {
+  color: var(--cor-texto-suave);
+}
+
 .nota0,
-.nota1 {
-  border-left-color: var(--cor-erro);
+.nota1,
+.nota2 {
   color: var(--cor-erro);
 }
 
-.nota2 {
-  border-left-color: var(--cor-ouro);
-  color: var(--cor-texto);
+.nota3 {
+  color: var(--cor-ouro);
 }
 
-.nota3,
 .nota4 {
-  border-left-color: var(--cor-sucesso);
   color: var(--cor-sucesso);
+}
+
+/* O texto da força mantém contraste de 4,5:1; só a barra usa a cor da nota. */
+.nota3 .texto {
+  color: var(--cor-texto);
 }
