@@ -45,6 +45,7 @@ export default function MinhaOrganizacaoPage() {
   const formulario = useRef(null);
   const alerta = useRef(null);
   const h1 = useRef(null);
+  const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const botaoSalvar = useRef(null);
   const devolverFoco = useRef(false); // depois de salvar, o botão volta a valer e recebe o foco que perdeu ao ficar desabilitado
   const [titulo, recusar] = useTituloDoFormulario('Minha organização', erros);
@@ -71,6 +72,12 @@ export default function MinhaOrganizacaoPage() {
       ativo = false;
     };
   }, [tentativa, pathname, retomarRascunho]);
+
+  // RNF-10 / CA-4: depois de "Tentar de novo" o botão some; quando a resposta chega, o foco vai ao título em vez de cair no body
+  useEffect(() => {
+    if (estado === 'pronto' && refazendo.current) h1.current.focus();
+    if (estado !== 'carregando') refazendo.current = false;
+  }, [estado]);
 
   // RNF-10 / CA-4: o rascunho retomado e o erro que não é de um campo recebem o foco
   useEffect(() => {
@@ -145,7 +152,10 @@ export default function MinhaOrganizacaoPage() {
       </h1>
       {/* W3C ARIA22: a região viva já está na página quando o texto entra */}
       <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
-      {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
+      {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => {
+          refazendo.current = true;
+          setTentativa(tentativa + 1);
+        }} />}
       {estado === 'pronto' && (
         <>
           <AvisoDeSaida alterado={alterado} />
