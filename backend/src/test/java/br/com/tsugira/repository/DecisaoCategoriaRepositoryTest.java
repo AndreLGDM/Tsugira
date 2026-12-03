@@ -58,10 +58,12 @@ class DecisaoCategoriaRepositoryTest extends TesteDeIntegracao {
         long admin = inserirAdmin();
         Categoria categoria = new Categoria();
         ReflectionTestUtils.setField(categoria, "nome", "Educação financeira");
+        ReflectionTestUtils.setField(categoria, "chave", "educacaofinanceira");
         categoria = categoriaRepository.saveAndFlush(categoria);
         Long id = (Long) ReflectionTestUtils.getField(categoria, "id");
         decisaoCategoriaRepository.save(registro(id, AcaoCategoria.CRIADA, null, "Educação financeira", null, admin, DEZ_E_MEIA));
         ReflectionTestUtils.setField(categoria, "nome", "Finanças pessoais");
+        ReflectionTestUtils.setField(categoria, "chave", "financaspessoais");
         categoria = categoriaRepository.saveAndFlush(categoria);
         decisaoCategoriaRepository.save(registro(id, AcaoCategoria.RENOMEADA, "Educação financeira", "Finanças pessoais",
                 "Nome mais claro para quem procura.", admin, DEZ_E_MEIA.plusMinutes(5)));
