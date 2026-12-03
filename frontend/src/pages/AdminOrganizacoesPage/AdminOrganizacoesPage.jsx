@@ -2,15 +2,26 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
+import Button from '../../components/Button/Button';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
+import Modal from '../../components/Modal/Modal';
 import Pagination from '../../components/Pagination/Pagination';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
-import OrganizacaoItem from './OrganizacaoItem';
+import CartaoDeOrganizacao from './CartaoDeOrganizacao';
+import LinhaDeOrganizacao from './LinhaDeOrganizacao';
 import styles from './AdminOrganizacoesPage.module.css';
 
 const VAZIA_SEM_FILTRO = 'Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.';
 const VAZIA_COM_FILTRO = 'Nenhuma organização com esse status. Escolha outro status para ver as demais.';
+const COLUNAS = ['Organização', 'Local', 'Status', 'Cadastro', 'Ações'];
+
+// Espelha o RejeicaoRequest do backend (RS-17): de 10 a 500 caracteres, aparados.
+function validarMotivo(motivo) {
+  const texto = motivo.trim();
+  if (!texto) return 'Informe o motivo da rejeição.';
+  return texto.length < 10 || texto.length > 500 ? 'O motivo deve ter de 10 a 500 caracteres.' : undefined;
+}
 
 // UC-25, UC-26, UC-27, RF-08: a lista de organizações para o ADMIN analisar. O filtro de status vai no endereço (?status=);
 // valor que não é um status é ignorado.
@@ -25,6 +36,9 @@ export default function AdminOrganizacoesPage() {
   const [tentativa, setTentativa] = useState(0);
   const [ocupada, setOcupada] = useState(null); // id da organização com aprovação ou rejeição em andamento
   const [erroDaAcao, setErroDaAcao] = useState('');
+  const [expandidas, setExpandidas] = useState({}); // id -> descrição completa à mostra
+  const [rejeicao, setRejeicao] = useState(null); // { id, motivo, erro } da organização com o motivo aberto: uma por vez
+  const [confirmando, setConfirmando] = useState(false); // janela de RF-08 / CA-9, para a organização de `rejeicao`
   const alerta = useRef(null);
 
   useEffect(() => {
@@ -49,6 +63,14 @@ export default function AdminOrganizacoesPage() {
     if (erroDaAcao) alerta.current?.focus();
   }, [erroDaAcao]);
 
+  // o foco vai ao campo do motivo quando ele abre; o cartão e a tabela têm um campo cada, e só um deles aparece
+  useEffect(() => {
+    if (!rejeicao?.id) return;
+    const campos = ['cartao', 'tabela'].map((variante) => document.getElementById(`motivo-${rejeicao.id}-${variante}`)).filter(Boolean);
+    (campos.find((campo) => campo.getClientRects().length) ?? campos[0])?.focus();
+    // depende só do id: roda quando o motivo abre, não a cada letra digitada
+  }, [rejeicao?.id]);
+
   // RNF-10 / CA-12: mudar o filtro volta à página 1
   function mudarStatus({ target }) {
     setParametros(target.value ? { status: target.value } : {});
@@ -71,6 +93,40 @@ export default function AdminOrganizacoesPage() {
       setOcupada(null);
     }
   }
+
+  async function rejeitar() {
+    setConfirmando(false);
+    const { id, motivo } = rejeicao;
+    try {
+      await decidir(id, () => organizacaoService.rejeitar(id, { motivo: motivo.trim() }));
+      setRejeicao(null);
+    } catch (erro) {
+      setRejeicao((atual) => ({ ...atual, erro: erro.campos?.motivo })); // RF-08 / CA-3: o 400 em `motivo` fica junto ao campo
+    }
+  }
+
+  function enviarRejeicao(evento) {
+    evento.preventDefault();
+    const erro = validarMotivo(rejeicao.motivo);
+    setRejeicao({ ...rejeicao, erro });
+    if (erro) return;
+    // RF-08 / CA-9, RNF-09 regra 6: rejeitar organização aprovada pede confirmação; a pendente e a rejeitada, não
+    if (lista.conteudo.find((organizacao) => organizacao.id === rejeicao.id).status === 'APROVADA') setConfirmando(true);
+    else rejeitar();
+  }
+
+  // o estado de uma organização é um só: o cartão e a linha da tabela (uma das duas escondida pelo CSS) o leem daqui
+  const controleDe = ({ id }) => ({
+    ocupada: ocupada === id,
+    expandida: Boolean(expandidas[id]),
+    alternar: () => setExpandidas({ ...expandidas, [id]: !expandidas[id] }),
+    aprovar: () => decidir(id, () => organizacaoService.aprovar(id)).catch(() => {}),
+    abrirRejeicao: () => setRejeicao({ id, motivo: '' }),
+    rejeicao: rejeicao?.id === id ? rejeicao : null,
+    mudarMotivo: (motivo) => setRejeicao({ id, motivo }),
+    enviarRejeicao,
+    fecharRejeicao: () => setRejeicao(null),
+  });
 
   return (
     <div className={styles.pagina}>
@@ -96,28 +152,45 @@ export default function AdminOrganizacoesPage() {
       {estado === 'pronto' && lista.conteudo.length === 0 && <p>{status ? VAZIA_COM_FILTRO : VAZIA_SEM_FILTRO}</p>}
       {estado === 'pronto' && lista.conteudo.length > 0 && (
         <>
-          {/* RF-08 / CA-12: a partir de 768 px cada item vira uma linha de colunas, e este cabeçalho as nomeia (só visual: cada dado leva o próprio rótulo) */}
-          <div className={styles.cabecalho} aria-hidden="true">
-            <span>Organização</span>
-            <span>Local</span>
-            <span>Status</span>
-            <span>Cadastro</span>
-            <span>Ações</span>
-          </div>
-          <ul className={styles.lista}>
+          {/* RF-08 / CA-12: cartões abaixo de 768 px e tabela a partir daí; o CSS esconde (display: none) a que não vale */}
+          <ul className={styles.cartoes}>
             {lista.conteudo.map((organizacao) => (
-              <OrganizacaoItem
-                key={organizacao.id}
-                organizacao={organizacao}
-                ocupada={ocupada === organizacao.id}
-                aoAprovar={() => decidir(organizacao.id, () => organizacaoService.aprovar(organizacao.id)).catch(() => {})}
-                aoRejeitar={(motivo) => decidir(organizacao.id, () => organizacaoService.rejeitar(organizacao.id, { motivo }))}
-              />
+              <CartaoDeOrganizacao key={organizacao.id} organizacao={organizacao} controle={controleDe(organizacao)} />
             ))}
           </ul>
+          <table className={styles.tabela}>
+            <caption className={styles.oculto}>Organizações cadastradas</caption>
+            <thead>
+              <tr>
+                {COLUNAS.map((coluna) => (
+                  <th key={coluna} scope="col">
+                    {coluna}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {lista.conteudo.map((organizacao) => (
+                <LinhaDeOrganizacao key={organizacao.id} organizacao={organizacao} controle={controleDe(organizacao)} />
+              ))}
+            </tbody>
+          </table>
         </>
       )}
       {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
+      {confirmando && (
+        <Modal titulo="Rejeitar organização?" aoFechar={() => setConfirmando(false)}>
+          <p className={styles.confirmacao}>
+            Rejeitar a organização &apos;{lista.conteudo.find((organizacao) => organizacao.id === rejeicao.id).nome}&apos;? As oportunidades dela deixam de aparecer na busca.
+          </p>
+          <div className={styles.botoes}>
+            <Button onClick={rejeitar}>Rejeitar</Button>
+            <Button variant="secondary" onClick={() => setConfirmando(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </Modal>
+      )}
       {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={setPagina} />}
     </div>
   );
