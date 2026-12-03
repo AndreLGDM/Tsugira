@@ -66,7 +66,7 @@ sequenceDiagram
             AV->>AV: proceed()
         end
         N->>H: a localização "/" aparece com state.mensagem, state.focarTitulo e state.saida
-        H-->>U: Toast "Você saiu da sua conta.", anunciado por leitor de tela, sem receber o foco, que o Layout põe no título da página inicial (RNF-10 / CA-15, CA-4)
+        Note over H: logada, a HomePage ainda não mostra state.mensagem
         N->>P: sair(), só agora, com a localização de state.saida em useLocation()
         P->>A: post("/api/auth/logout")
         A->>SEG: POST /api/auth/logout
@@ -82,6 +82,7 @@ sequenceDiagram
         end
         P->>P: esquece o usuário e descarta o rascunho, mesmo com erro (como hoje), sem ir ao login
         P-->>U: menu de visitante na página inicial
+        H-->>U: Toast "Você saiu da sua conta.", agora que não há usuário na sessão,, anunciado por leitor de tela, sem receber o foco, que o Layout põe no título da página inicial (RNF-10 / CA-15, CA-4)
     end
 ```
 
@@ -101,6 +102,6 @@ A mensagem "Você saiu da sua conta." viaja no estado da navegação: o `Navbar`
 foco, que o `Layout` leva ao título da página inicial por `state.focarTitulo` (RNF-10 / CA-15 e a
 troca de tela de RNF-10 / CA-4). Fechado o aviso, sozinho aos 5
 segundos ou por "Fechar aviso", a `HomePage` não o mostra de novo naquela navegação; sair outra
-vez o mostra de novo. Quem saiu por vontade própria não vê "Sua sessão expirou. Entre de
+vez o mostra de novo. Com alguém logado (ou a sessão ainda carregando), a `HomePage` não mostra `state.mensagem`: o aviso só aparece depois que o `sair()` esquece o usuário, e voltar no histórico a uma entrada antiga de saída, logada, não o reabre (RNF-10 / CA-15). Quem saiu por vontade própria não vê "Sua sessão expirou. Entre de
 novo.": a mensagem vem só de `state.sessaoExpirada`, que apenas a ida forçada ao login põe, e
 `sair()` não navega para o login (RF-06 / CA-7).
