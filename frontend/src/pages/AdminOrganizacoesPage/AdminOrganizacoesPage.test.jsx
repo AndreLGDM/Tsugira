@@ -614,3 +614,81 @@ describe('AdminOrganizacoesPage, portão da fatia 2', () => {
     expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
   });
 });
+
+// Terceira rodada do portão da fatia 2
+describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
+  let desligar;
+  beforeEach(() => {
+    desligar = focoComoNoNavegador();
+  });
+  afterEach(() => desligar());
+
+  // W3C ARIA22: o leitor de tela só anuncia mudança numa região viva que já estava na página; uma região que nasce junto com
+  // o texto pode ficar muda. Por isso a mesma região role="status" fica no DOM (vazia depois de carregar) e recebe o texto.
+  it('RNF-10 / CA-8 (W3C ARIA22): a região role="status" continua na página depois de carregar, vazia, e o mesmo nó recebe "Carregando..." ao trocar o filtro', async () => {
+    let responder;
+    organizacaoService.listar
+      .mockReturnValueOnce(
+        new Promise((resolver) => {
+          responder = resolver;
+        }),
+      )
+      .mockReturnValueOnce(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderizar();
+
+    const regiao = await screen.findByRole('status');
+    expect(regiao).toHaveTextContent('Carregando...');
+
+    await act(async () => responder(pagina([TRAVESSIA])));
+    await screen.findAllByText('Coletivo Travessia');
+
+    expect(regiao).toBeInTheDocument();
+    expect(regiao.textContent.trim()).toBe('');
+    expect(screen.getByRole('status')).toBe(regiao);
+
+    await user.selectOptions(filtro(), 'Rejeitada');
+
+    await waitFor(() => expect(regiao).toHaveTextContent('Carregando...'));
+    expect(screen.getByText('Carregando...').closest('[role="status"]')).toBe(regiao);
+  });
+
+  it('RNF-10 / CA-13, RF-08 / CA-3: digitar "abc" no motivo, apagar tudo e sair do campo mostra "Informe o motivo da rejeição."', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
+    const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+    await user.type(campoMotivo, 'abc');
+    await user.clear(campoMotivo);
+
+    await user.tab();
+
+    await waitFor(() => expect(campoMotivo).toHaveAccessibleDescription(contem(MOTIVO_OBRIGATORIO)));
+    expect(campoMotivo).toHaveAttribute('aria-invalid', 'true');
+    expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+  });
+
+  // userEvent.click tira o foco do campo (blur, que valida ao sair e põe a mensagem na tela) antes do clique. No navegador a
+  // mensagem empurra o botão para baixo e o clique pode cair fora dele; o jsdom não tem layout, então aqui o teste garante
+  // que o mesmo clique que tira o foco do campo também tenta o envio.
+  it('RNF-10 / CA-4, CA-13, CA-14, RF-08 / CA-3: com o foco no motivo "curto", um só clique em "Enviar rejeição" tenta o envio: o foco volta ao campo e o título ganha "Erro: "', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
+    const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+    await user.type(campoMotivo, 'curto');
+    expect(campoMotivo).toHaveFocus();
+    expect(document.title).toBe('Organizações · Tsugira');
+
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Enviar rejeição' })));
+
+    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    await waitFor(() => expect(campoMotivo).toHaveFocus());
+    expect(campoMotivo).toHaveAccessibleDescription(/Erro:/);
+    expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+  });
+});

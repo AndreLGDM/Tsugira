@@ -21,7 +21,7 @@ describe('completarLink', () => {
 });
 
 describe('validarLink', () => {
-  it.each(['', 'https://exemplo.org', 'https://exemplo.org/contato?email=a@b'])('RS-21: aceita "%s"', (entrada) => {
+  it.each(['', 'https://exemplo.org', 'https://exemplo.org/contato?email=a@b', 'https://exemplo.org/a%20b', 'https://sub.exemplo-org.com.br:8443/x?y=1#z'])('RS-21: aceita "%s"', (entrada) => {
     expect(validarLink(entrada)).toBeUndefined();
   });
 
@@ -38,13 +38,22 @@ describe('validarLink', () => {
   );
 });
 
-// O servidor (LinkValidoValidator, com java.net.URI) recusa estes três; o new URL do navegador aceita todos (ADR-034: a tela
+// O servidor (LinkValidoValidator, com java.net.URI) recusa estes; o new URL do navegador aceita vários deles (ADR-034: a tela
 // espelha a API, que é quem decide)
 describe('validarLink igual ao servidor', () => {
   it.each([
     ['https://exemplo_org.com', 'sublinhado no nome do servidor'],
     ['https://exemplo.org/a|b', 'caractere que o java.net.URI recusa'],
     ['https://ação.org.br', 'nome do servidor com acento'],
+    ['https://exemplo..org', 'rótulo vazio no nome do servidor'],
+    ['https://-exemplo.org', 'rótulo que começa com hífen'],
+    ['https://exemplo-.org', 'rótulo que termina com hífen'],
+    ['https://exemplo.org/%zz', '% sem dois dígitos hexadecimais'],
+    ['https://exemplo.org/%', '% sozinho no fim'],
+    ['https://exemplo.org/[x]', 'colchetes no caminho'],
+    ['https://exemplo.org/#a#b', 'segundo # no fragmento'],
+    ['https://.', 'nome do servidor só com ponto'],
+    ['https://exemplo.org/a\\b', 'barra invertida no caminho'],
   ])('RS-21 / LK-2: recusa "%s" (%s), como o servidor', (entrada) => {
     expect(validarLink(entrada)).toBe(INVALIDO);
   });
