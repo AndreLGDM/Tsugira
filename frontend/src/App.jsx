@@ -5,9 +5,12 @@ import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
+import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
+import CadastroOrganizacaoPage from './pages/CadastroOrganizacaoPage/CadastroOrganizacaoPage';
 import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
+import MinhaOrganizacaoPage from './pages/MinhaOrganizacaoPage/MinhaOrganizacaoPage';
 import NaoEncontradaPage from './pages/NaoEncontradaPage/NaoEncontradaPage';
 import SobreONomePage from './pages/SobreONomePage/SobreONomePage';
 import layout from './styles/pagina-formulario.module.css';
@@ -16,12 +19,13 @@ import styles from './App.module.css';
 // Marcador das telas de fatias futuras (docs/05-arquitetura.md, "Rotas do frontend"): só a proteção da rota existe agora.
 const emBreve = (
   <div className={layout.pagina}>
+    <title>Em breve · Tsugira</title>
     <p>Esta área será liberada em breve.</p>
   </div>
 );
 
-function protegida(perfil) {
-  return <ProtectedRoute perfis={[perfil]}>{emBreve}</ProtectedRoute>;
+function protegida(perfil, tela = emBreve) {
+  return <ProtectedRoute perfis={[perfil]}>{tela}</ProtectedRoute>;
 }
 
 // Elemento da rota raiz: o SessaoProvider fica dentro do roteador (navega ao login quando a sessão vence) e envolve cabeçalho, página e rodapé.
@@ -59,21 +63,20 @@ const rotas = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/cadastro', element: <CadastroCidadaoPage /> },
+      { path: '/cadastro/organizacao', element: <CadastroOrganizacaoPage /> },
       { path: '/entrar', element: <LoginPage /> },
       { path: '/sobre-o-nome', element: <SobreONomePage /> },
       { path: '/ajuda', element: <AjudaPage /> },
       { path: '/minhas-inscricoes', element: protegida('CIDADAO') },
       { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO') },
-      { path: '/admin/organizacoes', element: protegida('ADMIN') },
+      { path: '/minha-organizacao', element: protegida('ORGANIZACAO', <MinhaOrganizacaoPage />) },
+      { path: '/admin/organizacoes', element: protegida('ADMIN', <AdminOrganizacoesPage />) },
       { path: '*', element: <NaoEncontradaPage /> },
     ],
   },
 ];
 
 export default function App() {
-  useEffect(() => {
-    document.title = 'Tsugira — A reconstrução de uma sociedade mais justa.';
-  }, []);
   // useBlocker (AvisoDeSaida) exige roteador de dados; o roteador é criado uma vez por montagem do App
   const [roteador] = useState(() => createBrowserRouter(rotas));
   return <RouterProvider router={roteador} />;

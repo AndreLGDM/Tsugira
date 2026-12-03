@@ -6,16 +6,20 @@ import Marca from '../Marca/Marca';
 import styles from './Navbar.module.css';
 
 // RF-04 / CA-1: o menu vem do perfil. É conforto: quem garante o acesso é a API (RS-10).
+// RNF-10 / CA-1: "Administração" abre a primeira tela de administração e lista as demais (as outras fatias acrescentam itens em `filhos`).
 const MENU = {
-  CIDADAO: { to: '/minhas-inscricoes', texto: 'Minhas inscrições' },
-  ORGANIZACAO: { to: '/minhas-oportunidades', texto: 'Minhas oportunidades' },
-  ADMIN: { to: '/admin/organizacoes', texto: 'Administração' },
+  CIDADAO: [{ to: '/minhas-inscricoes', texto: 'Minhas inscrições' }],
+  ORGANIZACAO: [
+    { to: '/minhas-oportunidades', texto: 'Minhas oportunidades' },
+    { to: '/minha-organizacao', texto: 'Minha organização' },
+  ],
+  ADMIN: [{ to: '/admin/organizacoes', texto: 'Administração', filhos: [{ to: '/admin/organizacoes', texto: 'Organizações' }] }],
 };
 
 export default function Navbar() {
   const { usuario, carregando, sair } = useSessao();
   const navigate = useNavigate();
-  const item = usuario && MENU[usuario.perfil];
+  const itens = usuario && MENU[usuario.perfil];
   const [aberto, setAberto] = useState(false);
   const botao = useRef(null);
   const menu = useRef(null);
@@ -83,13 +87,26 @@ export default function Navbar() {
                 </li>
               </>
             )}
-            {item && (
+            {itens && (
               <>
-                <li>
-                  <NavLink to={item.to} className={styles.link}>
-                    {item.texto}
-                  </NavLink>
-                </li>
+                {itens.map(({ to, texto, filhos }) => (
+                  <li key={texto} className={filhos ? styles.grupo : undefined}>
+                    <NavLink to={to} className={styles.link}>
+                      {texto}
+                    </NavLink>
+                    {filhos && (
+                      <ul className={styles.submenu}>
+                        {filhos.map((filho) => (
+                          <li key={filho.texto}>
+                            <NavLink to={filho.to} className={styles.link}>
+                              {filho.texto}
+                            </NavLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
                 <li>
                   <Button variant="secondary" onClick={aoSair}>
                     Sair

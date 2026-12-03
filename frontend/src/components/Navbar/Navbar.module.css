@@ -122,6 +122,14 @@
   color: var(--cor-sobre-primaria);
 }
 
+/* Item com subitens: os subitens ficam recuados sob ele no celular e na mesma linha a partir de 768 px. */
+.submenu {
+  margin: 0;
+  padding: 0 0 0 var(--espaco-4);
+  border-left: 2px solid var(--cor-ouro);
+  list-style: none;
+}
+
 /* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
 .cta {
   display: inline-flex;
@@ -179,6 +187,13 @@
     gap: var(--espaco-1) var(--espaco-4);
     padding: 0;
     background: none;
+  }
+
+  .grupo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espaco-1) var(--espaco-4);
   }
 
   .marca {
