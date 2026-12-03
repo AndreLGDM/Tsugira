@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,14 +39,18 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.jayway.jsonpath.JsonPath;
 
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.service.TokenService;
 
 /**
- * Endpoints 10, 11, 12, 14, 15 e 16 de 05-arquitetura.md (fatia 2), pela aplicação inteira, com a
- * cadeia de segurança ativa e o schema tsugira_test (UC-02, UC-13, UC-14, UC-25, UC-26, UC-27).
+ * Endpoints de organização de 05-arquitetura.md (fatia 2), pela aplicação inteira, com a cadeia de
+ * segurança ativa e o schema tsugira_test (UC-02, UC-13, UC-14, UC-25, UC-26, UC-27, UC-43, UC-44).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class OrganizacaoControllerTest extends TesteDeIntegracao {
@@ -63,6 +68,15 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_LINK_HTTP = "Endereços com http:// não são aceitos. Use um que comece com https://.";
     private static final String MENSAGEM_LINK_INVALIDO = "Digite um endereço válido, como https://exemplo.org.";
     private static final long ID_INEXISTENTE = 999_999_999L;
+    private static final String OBSERVACAO = "Telefone e e-mail conferidos com a coordenadora.";
+    private static final String MENSAGEM_SEM_CONFERENCIA = "Marque pelo menos um item conferido.";
+    private static final String MENSAGEM_FORA_DA_LISTA = "Escolha uma das opções da lista.";
+    private static final String MENSAGEM_SEM_OBSERVACAO = "Escreva uma observação sobre a aprovação.";
+    private static final String MENSAGEM_TAMANHO_OBSERVACAO = "A observação deve ter de 10 a 500 caracteres.";
+    private static final String MENSAGEM_SEM_VERSAO = "Informe a versão dos dados conferidos.";
+    private static final String MENSAGEM_VERSAO = "Os dados da organização mudaram. Confira de novo.";
+    /** Marca, nos casos parametrizados, o campo que não vai no corpo. */
+    private static final Object AUSENTE = new Object();
 
     @Autowired
     private TokenService tokenService;
@@ -100,9 +114,13 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
 
     /** Conta gravada direto no banco; a senha não é usada, porque a sessão vem do TokenService. */
     private long inserirUsuario(String email, String perfil) {
+        return inserirUsuario("Pessoa Fictícia", email, perfil);
+    }
+
+    private long inserirUsuario(String nome, String email, String perfil) {
         jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
-                + "VALUES ('Pessoa Fictícia', ?, ?, ?, ?, true, NOW())",
-                email, "x".repeat(60), "ADMIN".equals(perfil) ? null : "1990-05-10", perfil);
+                + "VALUES (?, ?, ?, ?, ?, true, NOW())",
+                nome, email, "x".repeat(60), "ADMIN".equals(perfil) ? null : "1990-05-10", perfil);
         return jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
     }
 
@@ -134,6 +152,30 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         return jdbc.queryForObject("SELECT COUNT(*) FROM decisao_organizacao", Long.class);
     }
 
+    private long contarConferencias() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM decisao_conferencia", Long.class);
+    }
+
+    /** A decisão mais recente gravada para a organização, com todas as colunas. */
+    private Map<String, Object> ultimaDecisaoNoBanco(long organizacaoId) {
+        return jdbc.queryForMap("SELECT * FROM decisao_organizacao WHERE organizacao_id = ? ORDER BY id DESC LIMIT 1",
+                organizacaoId);
+    }
+
+    private List<String> conferenciasDaUltimaDecisao(long organizacaoId) {
+        return jdbc.queryForList("SELECT conferencia FROM decisao_conferencia WHERE decisao_id = "
+                + "(SELECT MAX(id) FROM decisao_organizacao WHERE organizacao_id = ?) ORDER BY conferencia",
+                String.class, organizacaoId);
+    }
+
+    /** Decisão gravada direto no banco, para os casos que a API não monta (organização sem responsável). */
+    private void inserirDecisao(long organizacaoId, String decisao, String motivo, String observacao, long autorId,
+            LocalDateTime decididoEm) {
+        jdbc.update("INSERT INTO decisao_organizacao (organizacao_id, decisao, motivo, observacao, autor_id, decidido_em, "
+                + "nome, descricao, cidade, uf, link) VALUES (?, ?, ?, ?, ?, ?, 'Grupo Sem Responsável', ?, 'Olinda', 'PE', ?)",
+                organizacaoId, decisao, motivo, observacao, autorId, decididoEm, DESCRICAO_ANTIGA, LINK_ANTIGO);
+    }
+
     private List<Decisao> historico(long organizacaoId) {
         return jdbc.query("SELECT decisao, motivo, autor_id, decidido_em FROM decisao_organizacao "
                 + "WHERE organizacao_id = ? ORDER BY id",
@@ -160,6 +202,44 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("motivo", texto);
         return corpo;
+    }
+
+    /** Corpo do AprovacaoRequest (UC-26), com um item conferido. */
+    private static Map<String, Object> aprovacao(long versao, String observacao, String... conferencias) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("conferencias", conferencias.length == 0 ? List.of("CONTATO") : Arrays.asList(conferencias));
+        corpo.put("observacao", observacao);
+        corpo.put("versao", versao);
+        return corpo;
+    }
+
+    private static Map<String, Object> aprovacao(long versao) {
+        return aprovacao(versao, OBSERVACAO);
+    }
+
+    private MockHttpServletRequestBuilder aprovar(Cookie sessao, long id, Object corpo) {
+        return post("/api/organizacoes/{id}/aprovacao", id).cookie(sessao).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(corpo));
+    }
+
+    private ResultActions consultarAnalise(Cookie sessao, long id) throws Exception {
+        return mvc.perform(get("/api/organizacoes/{id}/analise", id).cookie(sessao));
+    }
+
+    /** A versão que o ADMIN vê na consulta de análise e devolve na aprovação (UC-44, UC-26). */
+    private long versaoNaAnalise(Cookie admin, long id) throws Exception {
+        MvcResult resultado = consultarAnalise(admin, id).andExpect(status().isOk()).andReturn();
+        return ((Number) JsonPath.read(resultado.getResponse().getContentAsString(), "$.versao")).longValue();
+    }
+
+    /** O caminho da tela: consulta de análise e aprovação com a versão lida nela. */
+    private void aprovarComAVersaoDaAnalise(Cookie admin, long id, String observacao, String... conferencias) throws Exception {
+        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id), observacao, conferencias)))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions listarDecisoes(Cookie sessao, long id) throws Exception {
+        return mvc.perform(get("/api/organizacoes/{id}/decisoes", id).cookie(sessao));
     }
 
     // ---------- POST /api/organizacoes (UC-02) ----------
@@ -350,6 +430,22 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.campos['responsavel.dataNascimento']").value(MENSAGEM_IDADE));
 
         assertThat(contarUsuarios()).isZero();
+        assertThat(contarOrganizacoes()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-5, RS-34: cadastro de organização de menor de 18 com e-mail já cadastrado responde 400, não 409")
+    void cadastrar_deveResponder400NaIdade_quandoMenorDe18ComEmailJaCadastrado() throws Exception {
+        inserirUsuario("maria@exemplo.com", "CIDADAO");
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "responsavel").put("dataNascimento", hoje().minusYears(18).plusDays(1).toString());
+
+        mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos['responsavel.dataNascimento']").value(MENSAGEM_IDADE))
+                .andExpect(jsonPath("$.campos['responsavel.email']").doesNotExist());
+
+        assertThat(contarUsuarios()).isEqualTo(1);
         assertThat(contarOrganizacoes()).isZero();
     }
 
@@ -794,12 +890,14 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     // ---------- POST /api/organizacoes/{id}/aprovacao (UC-26) ----------
 
     @Test
-    @DisplayName("RF-08 / CA-2, RS-15, RS-12: aprovar responde 200 com APROVADA e grava no histórico a decisão, a data do servidor e o ADMIN da sessão")
+    @DisplayName("RF-08 / CA-2: aprovar com um item conferido, a observação e a versão lida na consulta de análise responde 200 e APROVADA")
     void aprovar_deveResponder200ERegistrarDecisao_quandoPendente() throws Exception {
         long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
         long admin = inserirUsuario("ana.admin@exemplo.com", "ADMIN");
+        Cookie sessao = sessaoDe(admin);
+        long versao = versaoNaAnalise(sessao, id);
 
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", id).cookie(sessaoDe(admin)).with(comTokenCsrf()))
+        mvc.perform(aprovar(sessao, id, aprovacao(versao, OBSERVACAO, "CONTATO")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.status").value("APROVADA"));
@@ -811,6 +909,8 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         assertThat(historico.get(0).motivo()).isNull();
         assertThat(historico.get(0).autorId()).isEqualTo(admin);
         assertThat(historico.get(0).decididoEm()).isCloseTo(LocalDateTime.now(relogio), within(1, ChronoUnit.SECONDS));
+        assertThat(ultimaDecisaoNoBanco(id).get("observacao")).isEqualTo(OBSERVACAO);
+        assertThat(conferenciasDaUltimaDecisao(id)).containsExactly("CONTATO");
     }
 
     @Test
@@ -819,10 +919,10 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "REJEITADA", MOTIVO);
         Cookie admin = sessaoDoAdmin();
 
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", id).cookie(admin).with(comTokenCsrf()))
+        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.motivoRejeicao").doesNotExist());
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", id).cookie(admin).with(comTokenCsrf()))
+        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id))))
                 .andExpect(status().isOk());
 
         assertThat(organizacaoNoBanco(id).get("motivo_rejeicao")).isNull();
@@ -830,13 +930,14 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RF-08 / CA-7: aprovar organização que não existe responde 404 e nada é gravado")
+    @DisplayName("RF-08 / CA-7: aprovar organização que não existe, com conferências e observação válidas, responde 404")
     void aprovar_deveResponder404_quandoOrganizacaoNaoExiste() throws Exception {
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", ID_INEXISTENTE).cookie(sessaoDoAdmin()).with(comTokenCsrf()))
+        mvc.perform(aprovar(sessaoDoAdmin(), ID_INEXISTENTE, aprovacao(0)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
         assertThat(contarDecisoes()).isZero();
+        assertThat(contarConferencias()).isZero();
     }
 
     @Test
@@ -844,11 +945,239 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     void aprovar_deveResponder404_quandoResponsavelExcluiuAConta() throws Exception {
         long id = inserirOrganizacao(null, "Grupo Sem Responsável", "PENDENTE", null);
 
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", id).cookie(sessaoDoAdmin()).with(comTokenCsrf()))
+        mvc.perform(aprovar(sessaoDoAdmin(), id, aprovacao(0)))
                 .andExpect(status().isNotFound());
 
         assertThat(organizacaoNoBanco(id).get("status")).isEqualTo("PENDENTE");
         assertThat(contarDecisoes()).isZero();
+    }
+
+    private static Map<String, Object> aprovacaoCom(String campo, Object valor) {
+        Map<String, Object> corpo = aprovacao(0);
+        if (valor == AUSENTE) {
+            corpo.remove(campo);
+        } else {
+            corpo.put(campo, valor);
+        }
+        return corpo;
+    }
+
+    /** Caso, corpo (nulo = sem corpo), campo com erro (nulo = 400 sem campos) e mensagem (UC-26, tabela de respostas). */
+    static Stream<Arguments> aprovacoesInvalidas() {
+        return Stream.of(
+                Arguments.of("sem corpo", null, null, null),
+                Arguments.of("conferencias ausente", aprovacaoCom("conferencias", AUSENTE), "conferencias", MENSAGEM_SEM_CONFERENCIA),
+                Arguments.of("conferencias null", aprovacaoCom("conferencias", null), "conferencias", MENSAGEM_SEM_CONFERENCIA),
+                Arguments.of("conferencias []", aprovacaoCom("conferencias", List.of()), "conferencias", MENSAGEM_SEM_CONFERENCIA),
+                Arguments.of("conferencias [TELEFONE]", aprovacaoCom("conferencias", List.of("TELEFONE")), "conferencias",
+                        MENSAGEM_FORA_DA_LISTA),
+                Arguments.of("conferencias [CONTATO, TELEFONE]", aprovacaoCom("conferencias", List.of("CONTATO", "TELEFONE")),
+                        "conferencias", MENSAGEM_FORA_DA_LISTA),
+                Arguments.of("conferencias [CONTATO, CNPJ_CONFERIDO]",
+                        aprovacaoCom("conferencias", List.of("CONTATO", "CNPJ_CONFERIDO")), "conferencias", MENSAGEM_FORA_DA_LISTA),
+                Arguments.of("conferencias [null]", aprovacaoCom("conferencias", Arrays.asList((String) null)), "conferencias",
+                        MENSAGEM_FORA_DA_LISTA),
+                Arguments.of("observacao ausente", aprovacaoCom("observacao", AUSENTE), "observacao", MENSAGEM_SEM_OBSERVACAO),
+                Arguments.of("observacao vazia", aprovacaoCom("observacao", ""), "observacao", MENSAGEM_SEM_OBSERVACAO),
+                Arguments.of("observacao com 12 espaços", aprovacaoCom("observacao", " ".repeat(12)), "observacao",
+                        MENSAGEM_SEM_OBSERVACAO),
+                Arguments.of("observacao Conferido", aprovacaoCom("observacao", "Conferido"), "observacao",
+                        MENSAGEM_TAMANHO_OBSERVACAO),
+                Arguments.of("observacao Conferido entre espaços", aprovacaoCom("observacao", "  Conferido  "), "observacao",
+                        MENSAGEM_TAMANHO_OBSERVACAO),
+                Arguments.of("observacao com 501 caracteres", aprovacaoCom("observacao", "o".repeat(501)), "observacao",
+                        MENSAGEM_TAMANHO_OBSERVACAO),
+                Arguments.of("versao ausente", aprovacaoCom("versao", AUSENTE), "versao", MENSAGEM_SEM_VERSAO),
+                Arguments.of("versao null", aprovacaoCom("versao", null), "versao", MENSAGEM_SEM_VERSAO),
+                Arguments.of("versao abc", aprovacaoCom("versao", "abc"), null, null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("aprovacoesInvalidas")
+    @DisplayName("RF-08 / CA-13, CA-14, CA-15, CA-23, RS-15, RS-16: aprovação com conferências, observação ou versão inválidas responde 400 e nada é gravado")
+    void aprovar_deveResponder400ENadaGravar_quandoCorpoInvalido(String caso, Map<String, Object> corpo, String campo,
+            String mensagem) throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        MockHttpServletRequestBuilder pedido = corpo == null
+                // como a aprovação era antes da fatia 2: sem corpo nenhum
+                ? post("/api/organizacoes/{id}/aprovacao", id).cookie(sessaoDoAdmin()).with(comTokenCsrf())
+                : aprovar(sessaoDoAdmin(), id, corpo);
+
+        ResultActions resposta = mvc.perform(pedido)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        if (campo == null) {
+            resposta.andExpect(jsonPath("$.campos").doesNotExist());
+        } else {
+            resposta.andExpect(jsonPath("$.campos." + campo).value(mensagem));
+        }
+
+        assertThat(organizacaoNoBanco(id).get("status")).isEqualTo("PENDENTE");
+        assertThat(contarDecisoes()).isZero();
+        assertThat(contarConferencias()).isZero();
+    }
+
+    @Test
+    @DisplayName("RS-16: sem conferência e com a observação em branco, os dois erros saem juntos na mesma resposta")
+    void aprovar_deveResponderOsDoisCampos_quandoSemConferenciaEObservacaoEmBranco() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        Map<String, Object> corpo = aprovacao(0);
+        corpo.put("conferencias", List.of());
+        corpo.put("observacao", "");
+
+        mvc.perform(aprovar(sessaoDoAdmin(), id, corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.conferencias").value(MENSAGEM_SEM_CONFERENCIA))
+                .andExpect(jsonPath("$.campos.observacao").value(MENSAGEM_SEM_OBSERVACAO));
+
+        assertThat(contarDecisoes()).isZero();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"SITE_OU_REDE_SOCIAL", "CONTATO", "DESCRICAO_COMPATIVEL", "NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO"})
+    @DisplayName("RF-08 / CA-15, CA-19, RS-15: cada conferência da lista, sozinha, aprova")
+    void aprovar_deveAprovar_comCadaConferenciaSozinha(String conferencia) throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+
+        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id), OBSERVACAO, conferencia)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADA"));
+
+        assertThat(conferenciasDaUltimaDecisao(id)).containsExactly(conferencia);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-15, CA-14, RS-15: conferência repetida conta uma vez e a observação é gravada sem os espaços das pontas")
+    void aprovar_deveGravarConferenciaUmaVezEObservacaoAparada() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+
+        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id), "  Tudo certo  ", "CONTATO", "CONTATO")))
+                .andExpect(status().isOk());
+
+        assertThat(conferenciasDaUltimaDecisao(id)).containsExactly("CONTATO");
+        assertThat(ultimaDecisaoNoBanco(id).get("observacao")).isEqualTo("Tudo certo");
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-16, RS-15, RS-12: a aprovação grava o ADMIN da sessão e o relógio do servidor, mesmo com autor e data no corpo")
+    void aprovar_deveIgnorarCamposDeControleDoCorpo() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        long admin = inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN");
+        Cookie sessao = sessaoDe(admin);
+        Map<String, Object> corpo = aprovacao(versaoNaAnalise(sessao, id), "Site e telefone conferidos com a coordenadora.",
+                "SITE_OU_REDE_SOCIAL", "CONTATO");
+        corpo.put("autorId", 424242);
+        corpo.put("decididoEm", "2000-01-01T00:00:00");
+        corpo.put("decisao", "REJEITADA");
+        corpo.put("status", "REJEITADA");
+        // a cópia vem do banco, nunca do corpo (RF-08 / CA-24)
+        corpo.put("nome", "Nome Forjado pelo Cliente");
+        corpo.put("descricao", "Descrição forjada pelo cliente, com texto suficiente.");
+        corpo.put("cidade", "Cidade Forjada");
+        corpo.put("uf", "SP");
+        corpo.put("link", "https://forjado.example");
+
+        mvc.perform(aprovar(sessao, id, corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADA"));
+
+        assertThat(contarDecisoes()).isEqualTo(1);
+        Map<String, Object> decisao = ultimaDecisaoNoBanco(id);
+        assertThat(decisao.get("decisao")).isEqualTo("APROVADA");
+        assertThat(((Number) decisao.get("autor_id")).longValue()).isEqualTo(admin);
+        assertThat((LocalDateTime) decisao.get("decidido_em")).isCloseTo(LocalDateTime.now(relogio), within(1, ChronoUnit.SECONDS));
+        assertThat(decisao.get("observacao")).isEqualTo("Site e telefone conferidos com a coordenadora.");
+        assertThat(decisao.get("nome")).isEqualTo("Coletivo Travessia");
+        assertThat(decisao.get("descricao")).isEqualTo(DESCRICAO_ANTIGA);
+        assertThat(decisao.get("cidade")).isEqualTo("Olinda");
+        assertThat(decisao.get("uf")).isEqualTo("PE");
+        assertThat(decisao.get("link")).isEqualTo(LINK_ANTIGO);
+        // só as duas marcadas, sem as outras duas (cenários da fatia 2)
+        assertThat(conferenciasDaUltimaDecisao(id)).containsExactly("CONTATO", "SITE_OU_REDE_SOCIAL");
+        Map<String, Object> organizacao = organizacaoNoBanco(id);
+        assertThat(organizacao.get("status")).isEqualTo("APROVADA");
+        assertThat(organizacao.get("nome")).isEqualTo("Coletivo Travessia");
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-23, RS-15: aprovação com a versão que o ADMIN não viu responde 409 e nada é gravado")
+    void aprovar_deveResponder409_quandoAOrganizacaoMudouDepoisDaConsulta() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        long versaoVista = versaoNaAnalise(admin, id);
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao("Coletivo Travessia"))).andExpect(status().isOk());
+
+        mvc.perform(aprovar(admin, id, aprovacao(versaoVista)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_VERSAO));
+
+        assertThat(organizacaoNoBanco(id).get("status")).isEqualTo("PENDENTE");
+        assertThat(contarDecisoes()).isZero();
+        assertThat(contarConferencias()).isZero();
+        // com a versão nova, a aprovação passa
+        assertThat(versaoNaAnalise(admin, id)).isGreaterThan(versaoVista);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-23, RS-15: o pedido de aprovação repetido responde 409 e deixa um só registro")
+    void aprovar_deveResponder409_quandoPedidoRepetido() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        Map<String, Object> corpo = aprovacao(versaoNaAnalise(admin, id));
+
+        mvc.perform(aprovar(admin, id, corpo)).andExpect(status().isOk());
+        mvc.perform(aprovar(admin, id, corpo))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_VERSAO));
+
+        assertThat(contarDecisoes()).isEqualTo(1);
+        assertThat(contarConferencias()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-27: aprovar uma organização aprovada e rejeitar uma rejeitada respondem 200 e acrescentam um registro ao histórico")
+    void decisoes_devemSerAceitas_quandoRepetemOStatusAtual() throws Exception {
+        long aprovada = inserirOrganizacao(inserirUsuario("a@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "APROVADA", null);
+        long rejeitada = inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "REJEITADA",
+                MOTIVO);
+        Cookie admin = sessaoDoAdmin();
+
+        aprovarComAVersaoDaAnalise(admin, aprovada, OBSERVACAO);
+        mvc.perform(rejeitar(admin, rejeitada, motivo("Descrição ainda fora do escopo da plataforma.")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJEITADA"));
+
+        assertThat(historico(aprovada)).extracting(Decisao::decisao).containsExactly("APROVADA");
+        assertThat(historico(rejeitada)).extracting(Decisao::decisao).containsExactly("REJEITADA");
+    }
+
+    @Test
+    @DisplayName("RS-22: conferências, observação e autor da aprovação só aparecem no histórico")
+    void aprovacao_naoDeveExporConferenciasObservacaoNemAutorForaDoHistorico() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDe(inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN"));
+        String observacao = "Observação exclusiva do histórico 4471.";
+
+        String daAprovacao = mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id), observacao, "CONTATO")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String daLista = mvc.perform(get("/api/organizacoes").cookie(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String doPerfil = mvc.perform(get("/api/organizacoes/minha").cookie(sessaoDe(responsavel)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        for (String corpo : List.of(daAprovacao, daLista, doPerfil)) {
+            assertThat(corpo).doesNotContain(observacao, "conferencias", "CONTATO", "Carla Mendes", "autor", "observacao");
+        }
+        listarDecisoes(admin, id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].observacao").value(observacao))
+                .andExpect(jsonPath("$[0].conferencias[0]").value("CONTATO"))
+                .andExpect(jsonPath("$[0].autorNome").value("Carla Mendes"));
     }
 
     // ---------- POST /api/organizacoes/{id}/rejeicao (UC-27) ----------
@@ -954,14 +1283,14 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         Cookie sessao = sessaoDe(admin);
 
         LocalDateTime primeira = LocalDateTime.now(relogio);
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", id).cookie(sessao).with(comTokenCsrf())).andExpect(status().isOk());
+        aprovarComAVersaoDaAnalise(sessao, id, OBSERVACAO);
         relogio.avancar(Duration.ofMinutes(1));
         LocalDateTime segunda = LocalDateTime.now(relogio);
         mvc.perform(rejeitar(sessao, id, motivo(MOTIVO))).andExpect(status().isOk());
         List<Decisao> antesDaTerceira = historico(id);
         relogio.avancar(Duration.ofMinutes(1));
         LocalDateTime terceira = LocalDateTime.now(relogio);
-        mvc.perform(post("/api/organizacoes/{id}/aprovacao", id).cookie(sessao).with(comTokenCsrf())).andExpect(status().isOk());
+        aprovarComAVersaoDaAnalise(sessao, id, "Descrição conferida de novo com a equipe.", "DESCRICAO_COMPATIVEL");
 
         List<Decisao> historico = historico(id);
         assertThat(historico).extracting(Decisao::decisao).containsExactly("APROVADA", "REJEITADA", "APROVADA");
@@ -973,9 +1302,415 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         assertThat(historico.subList(0, 2)).isEqualTo(antesDaTerceira);
     }
 
+    // ---------- GET /api/organizacoes/{id}/decisoes (UC-43) ----------
+
+    @Test
+    @DisplayName("RF-08 / CA-8, CA-17, RS-15, RS-26: o ADMIN lê o histórico do mais recente ao mais antigo")
+    void listarDecisoes_deveResponderDoMaisRecenteAoMaisAntigo_ignorandoPaginacaoEOrdemDoCliente() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        long semDecisoes = inserirOrganizacao(inserirUsuario("joao@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora",
+                "PENDENTE", null);
+        Cookie admin = sessaoDe(inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN"));
+        aprovarComAVersaoDaAnalise(admin, id, OBSERVACAO, "SITE_OU_REDE_SOCIAL", "CONTATO");
+        relogio.avancar(Duration.ofMinutes(1));
+        mvc.perform(rejeitar(admin, id, motivo(MOTIVO))).andExpect(status().isOk());
+        relogio.avancar(Duration.ofMinutes(1));
+        aprovarComAVersaoDaAnalise(admin, id, "Descrição conferida de novo com a equipe.", "DESCRICAO_COMPATIVEL");
+
+        mvc.perform(get("/api/organizacoes/{id}/decisoes", id).cookie(admin)
+                .param("page", "1").param("size", "1").param("sort", "decididoEm,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].decisao").value("APROVADA"))
+                .andExpect(jsonPath("$[0].observacao").value("Descrição conferida de novo com a equipe."))
+                .andExpect(jsonPath("$[0].conferencias.length()").value(1))
+                .andExpect(jsonPath("$[0].conferencias[0]").value("DESCRICAO_COMPATIVEL"))
+                .andExpect(jsonPath("$[0].motivo").doesNotExist())
+                .andExpect(jsonPath("$[0].autorNome").value("Carla Mendes"))
+                .andExpect(jsonPath("$[0].decididoEm").exists())
+                .andExpect(jsonPath("$[0].nome").value("Coletivo Travessia"))
+                .andExpect(jsonPath("$[0].descricao").value(DESCRICAO_ANTIGA))
+                .andExpect(jsonPath("$[0].cidade").value("Olinda"))
+                .andExpect(jsonPath("$[0].uf").value("PE"))
+                .andExpect(jsonPath("$[0].link").value(LINK_ANTIGO))
+                .andExpect(jsonPath("$[1].decisao").value("REJEITADA"))
+                .andExpect(jsonPath("$[1].motivo").value(MOTIVO))
+                .andExpect(jsonPath("$[1].observacao").doesNotExist())
+                .andExpect(jsonPath("$[1].conferencias").isEmpty())
+                .andExpect(jsonPath("$[2].decisao").value("APROVADA"))
+                .andExpect(jsonPath("$[2].observacao").value(OBSERVACAO))
+                .andExpect(jsonPath("$[2].conferencias.length()").value(2));
+
+        listarDecisoes(admin, semDecisoes)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+        listarDecisoes(admin, ID_INEXISTENTE)
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-18, RS-15, RS-10: o histórico responde 403 a quem não é ADMIN e 401 sem sessão")
+    void listarDecisoes_deveResponder403E401_quandoNaoEAdmin() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        long cidadao = inserirUsuario("joana@exemplo.com", "CIDADAO");
+        aprovarComAVersaoDaAnalise(sessaoDoAdmin(), id, OBSERVACAO);
+
+        // a ORGANIZACAO dona do histórico também recebe 403
+        for (Cookie sessao : List.of(sessaoDe(responsavel), sessaoDe(cidadao))) {
+            String corpo = listarDecisoes(sessao, id)
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(corpo).doesNotContain(OBSERVACAO, "CONTATO");
+        }
+        String semSessao = mvc.perform(get("/api/organizacoes/{id}/decisoes", id))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(semSessao).doesNotContain(OBSERVACAO, "CONTATO");
+    }
+
+    static Stream<HttpMethod> verbosDeEscrita() {
+        return Stream.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("verbosDeEscrita")
+    @DisplayName("RF-08 / CA-18, RS-15: o histórico não tem operação de escrita")
+    void historico_naoDeveTerOperacaoDeEscrita(HttpMethod verbo) throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        aprovarComAVersaoDaAnalise(admin, id, OBSERVACAO);
+        Map<String, Object> antes = ultimaDecisaoNoBanco(id);
+
+        mvc.perform(request(verbo, "/api/organizacoes/{id}/decisoes", id).cookie(admin).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(motivo(MOTIVO))))
+                .andExpect(status().isMethodNotAllowed());
+
+        assertThat(contarDecisoes()).isEqualTo(1);
+        assertThat(ultimaDecisaoNoBanco(id)).isEqualTo(antes);
+    }
+
+    @Test
+    @DisplayName("RS-22: o histórico de decisões traz do autor só o nome")
+    void listarDecisoes_deveTrazerDoAutorSoONome() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("Maria Souza", "maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia",
+                "PENDENTE", null);
+        long admin = inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN");
+        Cookie sessao = sessaoDe(admin);
+        aprovarComAVersaoDaAnalise(sessao, id, OBSERVACAO);
+
+        String corpo = listarDecisoes(sessao, id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].autorNome").value("Carla Mendes"))
+                .andExpect(jsonPath("$[0].id").doesNotExist())
+                .andExpect(jsonPath("$[0].autorId").doesNotExist())
+                .andExpect(jsonPath("$[0].autor").doesNotExist())
+                .andExpect(jsonPath("$[0].emailResponsavel").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(corpo).doesNotContain("carla.admin@exemplo.com", "ADMIN", "perfil", "ativo",
+                "maria@exemplo.com", "Maria Souza", "1990-05-10");
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-33, RS-15, RS-32: o ADMIN lê o histórico de organização sem responsável")
+    void listarDecisoes_deveResponder200_quandoResponsavelExcluiuAConta() throws Exception {
+        // a exclusão da conta é da fatia 6: a organização sem responsável é montada direto no banco
+        long id = inserirOrganizacao(null, "Grupo Sem Responsável", "APROVADA", null);
+        long admin = inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN");
+        LocalDateTime agora = LocalDateTime.now(relogio).withNano(0);
+        inserirDecisao(id, "REJEITADA", MOTIVO, null, admin, agora.minusDays(2));
+        inserirDecisao(id, "APROVADA", null, OBSERVACAO, admin, agora.minusDays(1));
+        Cookie sessao = sessaoDe(admin);
+
+        String corpo = listarDecisoes(sessao, id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].decisao").value("APROVADA"))
+                .andExpect(jsonPath("$[0].observacao").value(OBSERVACAO))
+                .andExpect(jsonPath("$[0].autorNome").value("Carla Mendes"))
+                .andExpect(jsonPath("$[0].nome").value("Grupo Sem Responsável"))
+                .andExpect(jsonPath("$[1].decisao").value("REJEITADA"))
+                .andExpect(jsonPath("$[1].motivo").value(MOTIVO))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(corpo).doesNotContain("responsavel", "email", "@exemplo.com");
+        // a organização continua fora da lista (UC-25) e da análise (UC-44)
+        mvc.perform(get("/api/organizacoes").cookie(sessao))
+                .andExpect(content().string(not(containsString("Grupo Sem Responsável"))));
+        consultarAnalise(sessao, id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-24, RS-15: a cópia da decisão não muda quando a organização edita o perfil")
+    void copiaDaDecisao_naoDeveMudar_quandoOrganizacaoEditaOPerfil() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        aprovarComAVersaoDaAnalise(admin, id, OBSERVACAO);
+        // aprovar não muda editadoEm
+        assertThat(organizacaoNoBanco(id).get("editado_em")).isNull();
+        relogio.avancar(Duration.ofDays(8));
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao("Coletivo Travessia")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADA"));
+
+        Map<String, Object> organizacao = organizacaoNoBanco(id);
+        assertThat(organizacao.get("descricao")).isEqualTo(DESCRICAO);
+        assertThat((LocalDateTime) organizacao.get("editado_em"))
+                .isCloseTo(LocalDateTime.now(relogio), within(1, ChronoUnit.SECONDS));
+        Map<String, Object> decisao = ultimaDecisaoNoBanco(id);
+        assertThat(decisao.get("descricao")).isEqualTo(DESCRICAO_ANTIGA);
+        assertThat(decisao.get("cidade")).isEqualTo("Olinda");
+        assertThat(decisao.get("link")).isEqualTo(LINK_ANTIGO);
+        listarDecisoes(admin, id)
+                .andExpect(jsonPath("$[0].descricao").value(DESCRICAO_ANTIGA))
+                .andExpect(jsonPath("$[0].link").value(LINK_ANTIGO));
+    }
+
+    @Test
+    @DisplayName("RS-23: id que não é número no histórico e na consulta de análise responde 400 sem campos")
+    void historicoEAnalise_devemResponder400_quandoIdNaoENumero() throws Exception {
+        Cookie admin = sessaoDoAdmin();
+
+        for (String caminho : List.of("/api/organizacoes/abc/decisoes", "/api/organizacoes/abc/analise")) {
+            mvc.perform(get(caminho).cookie(admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.campos").doesNotExist());
+        }
+    }
+
+    // ---------- GET /api/organizacoes/{id}/analise (UC-44) ----------
+
+    @Test
+    @DisplayName("RF-08 / CA-20: a consulta de análise devolve a descrição, a cidade, a UF, o link, a versão e o e-mail do responsável")
+    void consultarAnalise_deveDevolverOsDadosAVersaoEOEmailDoResponsavel() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("Maria Souza", "ana@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia",
+                "PENDENTE", null);
+
+        String corpo = consultarAnalise(sessaoDoAdmin(), id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizacao.id").value(id))
+                .andExpect(jsonPath("$.organizacao.nome").value("Coletivo Travessia"))
+                .andExpect(jsonPath("$.organizacao.descricao").value(DESCRICAO_ANTIGA))
+                .andExpect(jsonPath("$.organizacao.cidade").value("Olinda"))
+                .andExpect(jsonPath("$.organizacao.uf").value("PE"))
+                .andExpect(jsonPath("$.organizacao.link").value(LINK_ANTIGO))
+                .andExpect(jsonPath("$.organizacao.status").value("PENDENTE"))
+                .andExpect(jsonPath("$.organizacao.criadoEm").exists())
+                .andExpect(jsonPath("$.organizacao.editadoEm").doesNotExist())
+                .andExpect(jsonPath("$.organizacao.ultimaDecisao").doesNotExist())
+                .andExpect(jsonPath("$.organizacao.versao").doesNotExist())
+                .andExpect(jsonPath("$.versao").value(0))
+                .andExpect(jsonPath("$.emailResponsavel").value("ana@exemplo.com"))
+                .andExpect(jsonPath("$.nomesRepetidos").isArray())
+                .andExpect(jsonPath("$.nomesRepetidos").isEmpty())
+                .andExpect(jsonPath("$.responsavel").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        // do responsável, só o e-mail
+        assertThat(corpo).doesNotContain("Maria Souza", "1990-05-10", "dataNascimento", "senha");
+    }
+
+    @Test
+    @DisplayName("RS-48: consulta de análise de organização que não existe ou sem responsável responde 404")
+    void consultarAnalise_deveResponder404_quandoNaoExisteOuSemResponsavel() throws Exception {
+        long comResponsavel = inserirOrganizacao(inserirUsuario("ana@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia",
+                "PENDENTE", null);
+        long semResponsavel = inserirOrganizacao(null, "Grupo Sem Responsável", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        // controle: a rota existe, e o 404 abaixo é o da organização, não o de rota inexistente
+        consultarAnalise(admin, comResponsavel).andExpect(status().isOk());
+
+        consultarAnalise(admin, ID_INEXISTENTE)
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        consultarAnalise(admin, semResponsavel).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-20, RS-48, RS-10: a consulta de análise responde 403 a quem não é ADMIN e 401 sem sessão")
+    void consultarAnalise_deveResponder403E401_quandoNaoEAdmin() throws Exception {
+        long responsavel = inserirUsuario("ana@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        long cidadao = inserirUsuario("joana@exemplo.com", "CIDADAO");
+
+        // a própria organização também recebe 403
+        for (Cookie sessao : List.of(sessaoDe(responsavel), sessaoDe(cidadao))) {
+            String corpo = consultarAnalise(sessao, id)
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(corpo).doesNotContain("ana@exemplo.com");
+        }
+        String semSessao = mvc.perform(get("/api/organizacoes/{id}/analise", id))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(semSessao).doesNotContain("ana@exemplo.com");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("verbosDeEscrita")
+    @DisplayName("RS-08, RS-48: a consulta de análise só tem leitura")
+    void analise_naoDeveTerOperacaoDeEscrita(HttpMethod verbo) throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("ana@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+
+        mvc.perform(request(verbo, "/api/organizacoes/{id}/analise", id).cookie(sessaoDoAdmin()).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(aprovacao(0))))
+                .andExpect(status().isMethodNotAllowed());
+
+        assertThat(organizacaoNoBanco(id).get("status")).isEqualTo("PENDENTE");
+        assertThat(contarDecisoes()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-21: a consulta de análise lista o nome e o status de cada organização de nome igual, e nenhuma para nome único")
+    void consultarAnalise_deveListarAsOrganizacoesDeNomeIgual() throws Exception {
+        inserirOrganizacao(inserirUsuario("a@exemplo.com", "ORGANIZACAO"), "COLETIVO TRAVESSIA", "APROVADA", null);
+        long analisada = inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        // a que ficou sem responsável também conta (CN-6)
+        inserirOrganizacao(null, "coletivo travéssia", "REJEITADA", null);
+        long nomeUnico = inserirOrganizacao(inserirUsuario("c@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia Recife",
+                "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+
+        consultarAnalise(admin, analisada)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nomesRepetidos.length()").value(2))
+                .andExpect(jsonPath("$.nomesRepetidos[0].nome").value("COLETIVO TRAVESSIA"))
+                .andExpect(jsonPath("$.nomesRepetidos[0].status").value("APROVADA"))
+                .andExpect(jsonPath("$.nomesRepetidos[1].nome").value("coletivo travéssia"))
+                .andExpect(jsonPath("$.nomesRepetidos[1].status").value("REJEITADA"))
+                .andExpect(jsonPath("$.nomesRepetidos[0].id").doesNotExist());
+        consultarAnalise(admin, nomeUnico)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nomesRepetidos").isEmpty());
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-25: a lista e a consulta de análise trazem a última decisão, com o motivo quando é uma rejeição")
+    void listaEAnalise_devemTrazerAUltimaDecisao() throws Exception {
+        long responsavel = inserirUsuario("a@exemplo.com", "ORGANIZACAO");
+        long voltouDaRejeicao = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "PENDENTE", null);
+        long aprovada = inserirOrganizacao(inserirUsuario("c@exemplo.com", "ORGANIZACAO"), "Rede Ponte Aberta", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        mvc.perform(rejeitar(admin, voltouDaRejeicao, motivo(MOTIVO))).andExpect(status().isOk());
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao("Coletivo Travessia"))).andExpect(status().isOk());
+        aprovarComAVersaoDaAnalise(admin, aprovada, OBSERVACAO);
+
+        mvc.perform(get("/api/organizacoes").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].status").value("PENDENTE"))
+                .andExpect(jsonPath("$.conteudo[0].motivoRejeicao").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[0].ultimaDecisao.decisao").value("REJEITADA"))
+                .andExpect(jsonPath("$.conteudo[0].ultimaDecisao.motivo").value(MOTIVO))
+                .andExpect(jsonPath("$.conteudo[0].ultimaDecisao.decididoEm").exists())
+                .andExpect(jsonPath("$.conteudo[0].ultimaDecisao.autorNome").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[0].ultimaDecisao.autorId").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[1].ultimaDecisao").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[2].ultimaDecisao.decisao").value("APROVADA"))
+                .andExpect(jsonPath("$.conteudo[2].ultimaDecisao.motivo").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[2].ultimaDecisao.observacao").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[2].ultimaDecisao.conferencias").doesNotExist());
+        consultarAnalise(admin, voltouDaRejeicao)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizacao.ultimaDecisao.decisao").value("REJEITADA"))
+                .andExpect(jsonPath("$.organizacao.ultimaDecisao.motivo").value(MOTIVO));
+    }
+
+    @Test
+    @DisplayName("RS-22, RS-48: o e-mail do responsável só aparece na consulta de análise")
+    void emailDoResponsavel_deveAparecerSoNaConsultaDeAnalise() throws Exception {
+        long responsavel = inserirUsuario("ana@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        long outra = inserirOrganizacao(inserirUsuario("bia@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "PENDENTE",
+                null);
+        Cookie admin = sessaoDoAdmin();
+
+        consultarAnalise(admin, id).andExpect(jsonPath("$.emailResponsavel").value("ana@exemplo.com"));
+        List<String> respostas = List.of(
+                mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id))))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                mvc.perform(rejeitar(admin, outra, motivo(MOTIVO)))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                mvc.perform(get("/api/organizacoes").cookie(admin))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                listarDecisoes(admin, id).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                mvc.perform(get("/api/organizacoes/minha").cookie(sessaoDe(responsavel)))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        for (String corpo : respostas) {
+            assertThat(corpo).doesNotContain("ana@exemplo.com", "bia@exemplo.com", "emailResponsavel");
+        }
+    }
+
+    // ---------- editadoEm (RS-48) ----------
+
+    @Test
+    @DisplayName("RS-48, RS-12: editadoEm e versao no corpo da edição do perfil são ignorados")
+    void atualizarMinha_deveIgnorarEditadoEmEVersaoDoCorpo() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        Map<String, Object> corpo = dadosDaOrganizacao("Coletivo Travessia");
+        corpo.put("editadoEm", "2020-01-01T00:00:00");
+        corpo.put("versao", 999);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.editadoEm").exists())
+                .andExpect(jsonPath("$.editadoEm", not(containsString("2020"))))
+                .andExpect(jsonPath("$.versao").doesNotExist());
+
+        Map<String, Object> gravada = organizacaoNoBanco(id);
+        assertThat((LocalDateTime) gravada.get("editado_em")).isCloseTo(LocalDateTime.now(relogio), within(1, ChronoUnit.SECONDS));
+        assertThat(((Number) gravada.get("versao")).longValue()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-24, RS-48: a lista do ADMIN traz editadoEm, e as respostas públicas não")
+    void listar_deveTrazerEditadoEm_eACadastroPublicoNao() throws Exception {
+        long responsavel = inserirUsuario("a@exemplo.com", "ORGANIZACAO");
+        inserirOrganizacao(responsavel, "Coletivo Travessia", "APROVADA", null);
+        inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "APROVADA", null);
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao("Coletivo Travessia"))).andExpect(status().isOk());
+
+        mvc.perform(get("/api/organizacoes").cookie(sessaoDoAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].editadoEm").exists())
+                .andExpect(jsonPath("$.conteudo[0].versao").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[1].editadoEm").doesNotExist());
+        // a única resposta a um visitante na fatia 2 é a do cadastro: sem editadoEm preenchido nem versão
+        mvc.perform(pedidoDeCadastro(cadastroDaOrganizacao()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.editadoEm").doesNotExist())
+                .andExpect(jsonPath("$.versao").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("RS-33: a aprovação e a consulta de análise não escrevem a observação nem o e-mail do responsável no log")
+    void aprovarEConsultarAnalise_naoDevemEscreverDadosNoLog(CapturedOutput saida) throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("zuleica.log@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE",
+                null);
+        Cookie admin = sessaoDoAdmin();
+        String observacao = "Observação sigilosa Zuleica 7781 conferida.";
+
+        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id), observacao))).andExpect(status().isOk());
+        mvc.perform(aprovar(admin, id, aprovacao(0, "Conferido"))).andExpect(status().isBadRequest());
+
+        assertThat(saida.getAll()).doesNotContain("zuleica.log@exemplo.com", observacao, "Observação sigilosa");
+    }
+
     // ---------- segurança comum aos endpoints protegidos ----------
 
-    /** Verbo, caminho e se a operação recebe corpo, dos endpoints 11, 12, 14, 15 e 16. */
+    /** Verbo e caminho das operações protegidas de organização, com o corpo válido de cada uma. */
     private MockHttpServletRequestBuilder requisicao(String operacao, long organizacaoId) {
         String[] partes = operacao.split(" ", 2);
         MockHttpServletRequestBuilder builder = request(HttpMethod.valueOf(partes[0]),
@@ -984,6 +1719,8 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
             builder.contentType(MediaType.APPLICATION_JSON).content(json(dadosDaOrganizacao("Associação Nova Aurora")));
         } else if (operacao.endsWith("rejeicao")) {
             builder.contentType(MediaType.APPLICATION_JSON).content(json(motivo(MOTIVO)));
+        } else if (operacao.endsWith("aprovacao")) {
+            builder.contentType(MediaType.APPLICATION_JSON).content(json(aprovacao(0)));
         }
         return builder;
     }
@@ -994,7 +1731,9 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 "PUT /api/organizacoes/minha",
                 "GET /api/organizacoes",
                 "POST /api/organizacoes/{id}/aprovacao",
-                "POST /api/organizacoes/{id}/rejeicao");
+                "POST /api/organizacoes/{id}/rejeicao",
+                "GET /api/organizacoes/{id}/decisoes",
+                "GET /api/organizacoes/{id}/analise");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -1024,7 +1763,11 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 Arguments.of("POST /api/organizacoes/{id}/aprovacao", "CIDADAO"),
                 Arguments.of("POST /api/organizacoes/{id}/aprovacao", "ORGANIZACAO"),
                 Arguments.of("POST /api/organizacoes/{id}/rejeicao", "CIDADAO"),
-                Arguments.of("POST /api/organizacoes/{id}/rejeicao", "ORGANIZACAO"));
+                Arguments.of("POST /api/organizacoes/{id}/rejeicao", "ORGANIZACAO"),
+                Arguments.of("GET /api/organizacoes/{id}/decisoes", "CIDADAO"),
+                Arguments.of("GET /api/organizacoes/{id}/decisoes", "ORGANIZACAO"),
+                Arguments.of("GET /api/organizacoes/{id}/analise", "CIDADAO"),
+                Arguments.of("GET /api/organizacoes/{id}/analise", "ORGANIZACAO"));
     }
 
     @ParameterizedTest(name = "{0} com {1}")

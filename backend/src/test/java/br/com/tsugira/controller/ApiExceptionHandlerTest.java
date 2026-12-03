@@ -17,9 +17,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import br.com.tsugira.TesteDeIntegracao;
+import br.com.tsugira.model.Organizacao;
+import br.com.tsugira.service.OrganizacaoService;
 import br.com.tsugira.service.TokenService;
 import br.com.tsugira.service.UsuarioDetailsService;
 import br.com.tsugira.service.UsuarioService;
@@ -35,6 +38,10 @@ class ApiExceptionHandlerTest extends TesteDeIntegracao {
     // só para simular o banco fora do ar na conferência da senha do login
     @MockitoBean
     private UsuarioDetailsService usuarioDetailsService;
+
+    // só para simular a falha de versão na gravação da aprovação (UC-26, RS-15)
+    @MockitoBean
+    private OrganizacaoService organizacaoService;
 
     @Autowired
     private TokenService tokenService;
@@ -107,6 +114,29 @@ class ApiExceptionHandlerTest extends TesteDeIntegracao {
 
             assertThat(corpo).doesNotContain(DETALHES_INTERNOS);
         }
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-23, RS-15, RS-23: a falha de versão na gravação responde 409, não 500")
+    void falhaDeVersao_deveResponder409SemDetalheInterno() throws Exception {
+        // a classe que o Spring lança na trava otimista do JPA é subclasse desta (Context7, spring-orm)
+        when(organizacaoService.aprovar(any(), any(), any()))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Organizacao.class, 30L));
+        jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                + "VALUES ('Carla Mendes', 'carla.admin@exemplo.com', ?, NULL, 'ADMIN', true, NOW())", "x".repeat(60));
+        long admin = jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'carla.admin@exemplo.com'", Long.class);
+        Cookie sessao = new Cookie(COOKIE_DE_SESSAO, tokenService.emitirCookie(admin).getValue());
+
+        String corpo = mvc.perform(post("/api/organizacoes/{id}/aprovacao", 30L).cookie(sessao).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conferencias\": [\"CONTATO\"], \"observacao\": \"Telefone e e-mail conferidos.\", \"versao\": 0}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Os dados da organização mudaram. Confira de novo."))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(corpo).doesNotContain(DETALHES_INTERNOS);
+        assertThat(corpo).doesNotContain("Organizacao", "br.com", "optimistic", "identifier");
     }
 
 }

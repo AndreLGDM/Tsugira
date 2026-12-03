@@ -3,6 +3,7 @@ package br.com.tsugira.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -190,6 +191,21 @@ class UsuarioServiceTest {
                 () -> service.criarUsuario(cadastro("maria@exemplo.com", null), Perfil.CIDADAO));
 
         assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-5, RS-34: no cadastro de organização, a idade é conferida antes do e-mail")
+    void criarUsuario_deveConferirAIdadeAntesDoEmail_quandoOrganizacao() {
+        // o e-mail existe; se fosse conferido primeiro, o erro seria o conflito (UC-02)
+        lenient().when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(true);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(cadastro("maria@exemplo.com", LocalDate.of(2008, 12, 2)), Perfil.ORGANIZACAO));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE);
+        verify(usuarioRepository, never()).existsByEmail(any());
         verify(usuarioRepository, never()).saveAndFlush(any());
     }
 

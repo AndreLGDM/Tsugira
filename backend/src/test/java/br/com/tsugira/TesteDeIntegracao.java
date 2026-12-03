@@ -80,6 +80,7 @@ public abstract class TesteDeIntegracao {
         SENHAS_VAZADAS.limpar();
         jdbc.update("DELETE FROM inscricao");
         jdbc.update("DELETE FROM oportunidade");
+        jdbc.update("DELETE FROM decisao_conferencia");
         jdbc.update("DELETE FROM decisao_organizacao");
         jdbc.update("DELETE FROM organizacao");
         jdbc.update("DELETE FROM usuario");
