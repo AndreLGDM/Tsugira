@@ -8,13 +8,12 @@
 
 - **Fase atual:** 5 — Construção. Fatia 1 (#15), PR de senhas (#21) e PR 4 (base de usabilidade)
   mesclados.
-- **Em andamento:** fatia 2, organizações e aprovação (branch `feat/organizacoes`). O `/gate`
-  terminou verde, e o PR está aberto, esperando a revisão e o merge do usuário. Backend: 429 testes
-  (`service` 98,3 %, `controller` 96,4 %). Frontend: 1058 testes (99,77 % de linhas).
-- **Histórico da branch reescrito** (decisão do usuário): o `55ace37` foi dividido em `test:` e
-  `feat:`, e o commit de estilo da tabela passou a compilar sozinho. A branch de segurança
-  `backup/fatia-2` guarda a branch de antes da reescrita; o conteúdo reescrito ficou idêntico ao
-  dela. Ela pode ser apagada depois do merge.
+- **Fatia 2 concluída** (organizações, aprovação com registro para auditoria e histórico de
+  decisões; branch `feat/organizacoes`). O `/gate` das rodadas 9 e 10 terminou verde, e o PR está
+  aberto, esperando a revisão e o merge do usuário. Backend: 533 testes (`service` 98,6 %,
+  `controller` 96,6 %). Frontend: 1159 testes (99,34 % de linhas).
+- **Histórico da branch reescrito antes do push** para manter a ordem TDD; o conteúdo final é
+  idêntico ao da cópia local `backup/fatia-2-gate9`, que pode ser apagada depois do merge.
 - **Repositório:** `AndreLGDM/tsugira`.
 
 ## Calendário (entrega em 2026-12-14)
@@ -22,7 +21,7 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatia 1 entregue; fatia 2 em construção; faltam as fatias 3 a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 entregues; faltam as fatias 3 a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -37,7 +36,7 @@ Northflank, ADR-037) em **08/12**.
 - **Critério obrigatório de tela:** a skill `criterios-do-andre`.
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
-Situação em 3/12: adiantado. A fatia 2 ficou pronta antes do início previsto da Fase 5.
+Situação em 3/12: adiantado. A fatia 2 ficou pronta, com o PR aberto, antes do início previsto da Fase 5.
 
 ## Entregue na fatia 2
 
@@ -73,7 +72,7 @@ Situação em 3/12: adiantado. A fatia 2 ficou pronta antes do início previsto 
 ## Perguntas em aberto para o usuário
 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
-- Estão no corpo do PR da fatia 2:
+- Estão no corpo do PR da fatia 2 (aviso de privacidade, `Table`, conta de teste, RR-23, CN-7 e o banco do Northflank):
   - o texto do aviso de privacidade para organizações;
   - se o filtro padrão da administração deve ser "Pendente";
   - se o `Table` sai das listas de componentes;
@@ -82,7 +81,10 @@ Situação em 3/12: adiantado. A fatia 2 ficou pronta antes do início previsto 
 ## Próximo passo exato
 
 1. O usuário revisa e mescla o PR da fatia 2.
-2. Depois, `/clear` e `/retomar`, e a fatia 3 (`/feature oportunidades`).
+2. Depois, `/clear`, `/retomar` e `/feature` da fatia 3 (oportunidades). No início da fatia 3, rodar
+   `/graphify . --update` para reextrair os documentos (o cache semântico foi invalidado; o grafo de
+   código está atualizado).
+3. Metas: fatias 3 a 6 até 07/12 e publicação em 08/12 (ADR-037).
 
 ## Bloqueios
 
