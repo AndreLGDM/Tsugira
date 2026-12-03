@@ -842,3 +842,195 @@ describe('CadastroOrganizacaoPage', () => {
     });
   });
 });
+
+// Correções do portão de qualidade da fatia 2
+describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
+  const ESPACOS = 'A senha não pode ter espaços.';
+  const ESPACOS_E_ACENTOS = 'A senha não pode ter espaços nem acentos.';
+  const OUTRO_CARACTERE = 'Use só letras sem acento, números e símbolos do teclado.';
+  const SIMBOLOS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+  const JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
+  const AVISO_PRIVACIDADE =
+    'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). ' +
+    'Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. ' +
+    'Não pedimos documentos, endereço, telefone nem renda. ' +
+    'Você pode corrigir seus dados e excluir sua conta quando quiser, em "Meus dados".';
+  // user.type trata { e [ como teclas especiais: dobrados, viram o próprio caractere
+  const literal = (texto) => texto.replace(/[{[]/g, '$&$&');
+
+  // os mesmos casos do cadastro de cidadão (RS-02): a senha do responsável segue a mesma política
+  it.each([
+    ['Abc#123', '7 caracteres', MINIMO],
+    [SENHA_73, '73 caracteres', MAXIMO],
+    ['abcdefg1', 'sem maiúscula nem símbolo', COMPOSICAO],
+    ['abcdef1!', 'sem maiúscula', COMPOSICAO],
+    ['ABCDEF1!', 'sem minúscula', COMPOSICAO],
+    ['Abcdefg!', 'sem número', COMPOSICAO],
+    ['Abcdefg1', 'sem símbolo', COMPOSICAO],
+    ['12345678', 'sem letra nem símbolo', COMPOSICAO],
+    ['Abcd 123#', 'espaço', ESPACOS],
+    ['Abcd 123#', 'espaço não separável', ESPACOS],
+    ['Ação123#', 'acento', ACENTOS],
+    ['Ação 123#', 'espaço e acento', ESPACOS_E_ACENTOS],
+    ['Abcd123#º', 'outro caractere', OUTRO_CARACTERE],
+  ])('RS-02, RS-17, RF-03 / CA-8: o formulário bloqueia senha do responsável fora da política (%#: %s)', async (senha, _caso, mensagem) => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { senha });
+
+    await waitFor(() => expect(campo.senha()).toHaveAccessibleDescription(contem(mensagem)));
+    expect(campo.senha()).toHaveAttribute('aria-invalid', 'true');
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RS-02: cada um dos 32 símbolos conta como símbolo na senha do responsável', async () => {
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(409, 'Este e-mail já está cadastrado.'));
+    const user = userEvent.setup();
+    renderizar();
+    await preencher(user, { senha: '' });
+
+    for (const [posicao, simbolo] of [...SIMBOLOS].entries()) {
+      const senha = 'Abcdef1' + simbolo;
+      await user.clear(campo.senha());
+      await user.click(campo.senha());
+      await user.paste(senha);
+      // colar em "Confirmar senha" é bloqueado (RNF-09 / CA-5): a confirmação é digitada
+      await user.clear(campo.confirmacao());
+      await user.type(campo.confirmacao(), literal(senha));
+      await user.click(campo.enviar());
+
+      await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledTimes(posicao + 1));
+      expect(organizacaoService.cadastrar.mock.calls[posicao][0].responsavel.senha).toBe(senha);
+    }
+    expect(SIMBOLOS).toHaveLength(32);
+  }, 30000);
+
+  it('RS-31: o aviso de privacidade lista só nome, e-mail e data de nascimento, sem a senha nem a consulta de vazamento (PS-18)', () => {
+    renderizar();
+
+    // o texto exato, com "Meus dados" entre aspas simples ou duplas
+    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar sua conta'));
+    const texto = aviso.textContent.replace(/\s+/g, ' ').trim();
+    expect(texto.replace(/'Meus dados'/, '"Meus dados"')).toBe(AVISO_PRIVACIDADE);
+    expect(texto).not.toMatch(/sua senha/i);
+    expect(texto).not.toMatch(/protegida/i);
+    expect(texto).not.toMatch(/vazamento/i);
+  });
+
+  describe('validação ao sair do campo nos dados da organização (RNF-10 / CA-13)', () => {
+    it.each([
+      ['nomeOrganizacao', 'Nome da organização', 'X', 'a'],
+      ['descricao', 'Descrição', 'curta', ' demais para a análise.'],
+      ['cidade', 'Cidade', 'R', 'e'],
+    ])('RNF-10 / CA-13: "%s" (%s) com "%s" mostra a mensagem ao sair do campo; ficando válido enquanto digita, ela some', async (chave, _rotulo, invalido, complemento) => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo[chave](), invalido);
+
+      await user.tab();
+
+      await waitFor(() => expect(campo[chave]()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo[chave]()).toHaveAccessibleDescription(/Erro:/);
+
+      await user.type(campo[chave](), complemento);
+
+      await waitFor(() => expect(campo[chave]()).not.toHaveAttribute('aria-invalid'));
+      expect(campo[chave]()).not.toHaveAccessibleDescription(/Erro:/);
+      expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+    });
+
+    it('RNF-10 / CA-13: UF escolhida e depois deixada vazia mostra a mensagem ao sair do campo; escolhendo um estado, ela some', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.selectOptions(campo.uf(), 'PE');
+      await user.selectOptions(campo.uf(), '');
+
+      await user.tab();
+
+      await waitFor(() => expect(campo.uf()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo.uf()).toHaveAccessibleDescription(/Erro:/);
+
+      await user.selectOptions(campo.uf(), 'PE');
+
+      await waitFor(() => expect(campo.uf()).not.toHaveAttribute('aria-invalid'));
+      expect(campo.uf()).not.toHaveAccessibleDescription(/Erro:/);
+    });
+
+    it('RNF-10 / CA-13: focar os campos da organização e sair sem digitar não mostra mensagem', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      for (const obter of [campo.nomeOrganizacao, campo.descricao, campo.cidade, campo.uf]) {
+        await user.click(obter());
+      }
+      await user.click(campo.link());
+
+      for (const obter of [campo.nomeOrganizacao, campo.descricao, campo.cidade, campo.uf]) {
+        expect(obter()).not.toHaveAttribute('aria-invalid');
+      }
+    });
+  });
+
+  describe('Cancelar (RNF-10 / CA-7)', () => {
+    it('RNF-10 / CA-7: sem alteração, "Cancelar" volta à tela anterior direto', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, "Cancelar" abre "Sair sem salvar?"; "Continuar preenchendo" fecha e mantém os valores', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.nomeOrganizacao(), 'Coletivo Travessia');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      const dialogo = await screen.findByRole('dialog');
+      expect(dialogo).toHaveTextContent(JANELA);
+      await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(campo.nomeOrganizacao()).toHaveValue('Coletivo Travessia');
+      expect(roteador.state.location.pathname).toBe('/cadastro/organizacao');
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, "Sair sem salvar" volta à tela anterior sem chamar a API', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.email(), 'maria@exemplo.com');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+    });
+  });
+
+  // Nielsen 2: os campos agrupados em duas seções com título; fieldset com legend (papel "group")
+  it('RNF-10: os campos ficam em duas seções com título, "Seus dados" (responsável) e "Dados da organização"', () => {
+    renderizar();
+
+    const seusDados = screen.getByRole('group', { name: 'Seus dados' });
+    const daOrganizacao = screen.getByRole('group', { name: 'Dados da organização' });
+    for (const rotulo of [/^Nome completo/, /^E-mail/, /^Senha/, /^Confirmar senha/, 'Dia', 'Mês', 'Ano']) {
+      expect(within(seusDados).getByLabelText(rotulo)).toBeInTheDocument();
+      expect(within(daOrganizacao).queryByLabelText(rotulo)).not.toBeInTheDocument();
+    }
+    for (const rotulo of [/^Nome da organização/, /^Descrição/, /^Cidade/, /^UF/, /^Link/]) {
+      expect(within(daOrganizacao).getByLabelText(rotulo)).toBeInTheDocument();
+      expect(within(seusDados).queryByLabelText(rotulo)).not.toBeInTheDocument();
+    }
+    expect(depoisNoDocumento(seusDados, daOrganizacao)).toBe(true);
+  });
+});
+
+// `b` vem depois de `a` na ordem do documento
+function depoisNoDocumento(a, b) {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}

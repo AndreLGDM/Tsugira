@@ -427,3 +427,163 @@ describe('MinhaOrganizacaoPage, aviso passageiro (RNF-10 / CA-15)', () => {
     expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
   });
 });
+
+// O jsdom não aplica a "focus fixup rule" do HTML: no navegador, o elemento com foco que fica desabilitado (o "Salvar" com
+// aria-busy, RNF-09 / CA-2) perde o foco para o body. O observador reproduz isso, para o teste ver o que a pessoa vê.
+function focoComoNoNavegador() {
+  const observador = new MutationObserver((registros) => {
+    if (registros.some((registro) => registro.oldValue === null && registro.target === document.activeElement)) document.activeElement.blur();
+  });
+  observador.observe(document.body, { subtree: true, attributeFilter: ['disabled'], attributeOldValue: true });
+  return () => observador.disconnect();
+}
+
+// Correções do portão de qualidade da fatia 2
+describe('MinhaOrganizacaoPage, portão da fatia 2', () => {
+  const JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
+
+  it('RNF-10 / CA-8: "Carregando..." é anunciado por leitor de tela (role="status")', async () => {
+    organizacaoService.buscarMinha.mockReturnValue(new Promise(() => {}));
+    renderizar();
+
+    const carregando = await screen.findByText('Carregando...');
+    expect(carregando.closest('[role="status"]')).not.toBeNull();
+  });
+
+  it('RF-07 / CA-6, RS-35: aprovada, o nome é só leitura (readOnly, não desabilitado), sem "(obrigatório)", com a explicação ligada por aria-describedby', async () => {
+    await aberta('APROVADA');
+
+    const nome = campo.nome();
+    expect(nome).toHaveAttribute('readonly');
+    expect(nome).not.toBeDisabled();
+    expect(nome.labels[0]).not.toHaveTextContent('(obrigatório)');
+    expect(nome).not.toHaveAttribute('aria-required', 'true');
+    const ids = (nome.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    expect(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')).toContain(NOME_BLOQUEADO);
+  });
+
+  describe('foco depois de salvar (RNF-10 / CA-4, CA-15)', () => {
+    let desligar;
+    beforeEach(() => {
+      desligar = focoComoNoNavegador();
+    });
+    afterEach(() => desligar());
+
+    it('RNF-10 / CA-4, CA-15: depois de "Salvar" com sucesso, o foco não cai no body: fica em "Salvar"', async () => {
+      organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { descricao: 'Oficinas gratuitas de documentação, orientação e renda.' }));
+      const user = userEvent.setup();
+      await aberta('APROVADA');
+
+      await user.clear(campo.descricao());
+      await user.type(campo.descricao(), 'Oficinas gratuitas de documentação, orientação e renda.');
+      await user.click(campo.salvar());
+
+      expect(await screen.findByText(ATUALIZADOS)).toBeInTheDocument();
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      expect(campo.salvar()).toHaveFocus();
+    });
+  });
+
+  describe('validação ao sair do campo (RNF-10 / CA-13)', () => {
+    it.each([
+      ['nome', 'Nome da organização', 'X', 'a'],
+      ['descricao', 'Descrição', 'curta', ' demais para a análise.'],
+      ['cidade', 'Cidade', 'R', 'e'],
+    ])('RNF-10 / CA-13: "%s" (%s) trocado por "%s" mostra a mensagem ao sair do campo; ficando válido enquanto digita, ela some', async (chave, _rotulo, invalido, complemento) => {
+      const user = userEvent.setup();
+      await aberta('PENDENTE');
+      await user.clear(campo[chave]());
+      await user.type(campo[chave](), invalido);
+
+      await user.tab();
+
+      await waitFor(() => expect(campo[chave]()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo[chave]()).toHaveAccessibleDescription(/Erro:/);
+
+      await user.type(campo[chave](), complemento);
+
+      await waitFor(() => expect(campo[chave]()).not.toHaveAttribute('aria-invalid'));
+      expect(campo[chave]()).not.toHaveAccessibleDescription(/Erro:/);
+      expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+    });
+
+    it('RNF-10 / CA-13: UF deixada vazia mostra a mensagem ao sair do campo; escolhendo um estado, ela some', async () => {
+      const user = userEvent.setup();
+      await aberta('PENDENTE');
+      await user.selectOptions(campo.uf(), '');
+
+      await user.tab();
+
+      await waitFor(() => expect(campo.uf()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo.uf()).toHaveAccessibleDescription(/Erro:/);
+
+      await user.selectOptions(campo.uf(), 'PE');
+
+      await waitFor(() => expect(campo.uf()).not.toHaveAttribute('aria-invalid'));
+      expect(campo.uf()).not.toHaveAccessibleDescription(/Erro:/);
+    });
+  });
+
+  describe('Cancelar (RNF-10 / CA-7)', () => {
+    // como no cadastro: "Cancelar" volta à tela anterior do app
+    async function abertaDepoisDeOutraTela() {
+      organizacaoService.buscarMinha.mockResolvedValue(organizacao('PENDENTE'));
+      roteador = createMemoryRouter(
+        [
+          {
+            element: (
+              <SessaoProvider>
+                <Outlet />
+              </SessaoProvider>
+            ),
+            children: [
+              { path: '/', element: <h1>Tela anterior</h1> },
+              { path: '/minha-organizacao', element: <MinhaOrganizacaoPage /> },
+            ],
+          },
+        ],
+        { initialEntries: ['/', '/minha-organizacao'], initialIndex: 1 },
+      );
+      render(<RouterProvider router={roteador} />);
+      await screen.findByDisplayValue('Coletivo Travessia');
+    }
+
+    it('RNF-10 / CA-7: sem alteração, "Cancelar" volta à tela anterior direto', async () => {
+      const user = userEvent.setup();
+      await abertaDepoisDeOutraTela();
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, "Cancelar" abre "Sair sem salvar?"; "Continuar preenchendo" fecha e mantém os valores', async () => {
+      const user = userEvent.setup();
+      await abertaDepoisDeOutraTela();
+      await user.type(campo.cidade(), ' e região');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      const dialogo = await screen.findByRole('dialog');
+      expect(dialogo).toHaveTextContent(JANELA);
+      await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(campo.cidade()).toHaveValue('Recife e região');
+      expect(roteador.state.location.pathname).toBe('/minha-organizacao');
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, "Sair sem salvar" volta à tela anterior sem chamar a API', async () => {
+      const user = userEvent.setup();
+      await abertaDepoisDeOutraTela();
+      await user.type(campo.cidade(), ' e região');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+    });
+  });
+});

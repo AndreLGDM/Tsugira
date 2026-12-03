@@ -37,3 +37,15 @@ describe('validarLink', () => {
     },
   );
 });
+
+// O servidor (LinkValidoValidator, com java.net.URI) recusa estes três; o new URL do navegador aceita todos (ADR-034: a tela
+// espelha a API, que é quem decide)
+describe('validarLink igual ao servidor', () => {
+  it.each([
+    ['https://exemplo_org.com', 'sublinhado no nome do servidor'],
+    ['https://exemplo.org/a|b', 'caractere que o java.net.URI recusa'],
+    ['https://ação.org.br', 'nome do servidor com acento'],
+  ])('RS-21 / LK-2: recusa "%s" (%s), como o servidor', (entrada) => {
+    expect(validarLink(entrada)).toBe(INVALIDO);
+  });
+});

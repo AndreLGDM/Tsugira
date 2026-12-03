@@ -491,3 +491,126 @@ describe('AdminOrganizacoesPage, aviso passageiro (RNF-10 / CA-15)', () => {
     expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
   });
 });
+
+// O jsdom não aplica a "focus fixup rule" do HTML: no navegador, o elemento com foco que fica desabilitado (botão com
+// aria-busy, RNF-09 / CA-2) perde o foco para o body. O observador reproduz isso, para o teste ver o que a pessoa vê.
+function focoComoNoNavegador() {
+  const observador = new MutationObserver((registros) => {
+    if (registros.some((registro) => registro.oldValue === null && registro.target === document.activeElement)) document.activeElement.blur();
+  });
+  observador.observe(document.body, { subtree: true, attributeFilter: ['disabled'], attributeOldValue: true });
+  return () => observador.disconnect();
+}
+
+// Correções do portão de qualidade da fatia 2
+describe('AdminOrganizacoesPage, portão da fatia 2', () => {
+  const APROVADA = { ...TRAVESSIA, status: 'APROVADA' };
+  // o cartão e a linha da tabela estão no documento: o foco vale em qualquer um dos dois botões com esse nome
+  async function focoEm(nome) {
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(screen.getAllByRole('button', { name: nome })).toContain(document.activeElement);
+  }
+
+  let desligar;
+  beforeEach(() => {
+    desligar = focoComoNoNavegador();
+  });
+  afterEach(() => desligar());
+
+  it('RNF-10 / CA-8: "Carregando..." é anunciado por leitor de tela (role="status")', async () => {
+    organizacaoService.listar.mockReturnValue(new Promise(() => {}));
+    renderizar();
+
+    const carregando = await screen.findByText('Carregando...');
+    expect(carregando.closest('[role="status"]')).not.toBeNull();
+  });
+
+  it('RNF-10 / CA-4, CA-15, RF-08 / CA-2: depois de Aprovar, o foco não cai no body: vai a "Rejeitar", a ação que restou', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockResolvedValue(APROVADA);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
+
+    await waitFor(() => expect(statusNaLista('Aprovada').length).toBeGreaterThan(0));
+    await focoEm('Rejeitar');
+  });
+
+  it('RNF-10 / CA-4, CA-15, RF-08 / CA-4: depois de Rejeitar com sucesso, o foco não cai no body: vai a "Aprovar", a ação que restou', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    await rejeitarCom(user, MOTIVO);
+
+    await waitFor(() => expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0));
+    await focoEm('Aprovar');
+  });
+
+  it('RNF-10 / CA-4, CA-15, RF-08 / CA-9: depois de confirmar "Rejeitar" na janela, o foco não cai no body: vai a "Aprovar"', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([APROVADA]));
+    organizacaoService.rejeitar.mockResolvedValue({ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    await rejeitarCom(user, MOTIVO);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Rejeitar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0));
+    await focoEm('Aprovar');
+  });
+
+  it('RNF-10 / CA-4, RF-08 / CA-3: "Cancelar" no motivo fecha o campo e devolve o foco a "Rejeitar", que o abriu', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
+    await screen.findAllByLabelText(/^Motivo da rejeição/);
+
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Cancelar' })));
+
+    await waitFor(() => expect(screen.queryAllByLabelText(/^Motivo da rejeição/)).toHaveLength(0));
+    await focoEm('Rejeitar');
+    expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-4, CA-14, RF-08 / CA-3: motivo recusado pela tela leva o foco ao campo "Motivo da rejeição" e põe "Erro: " no título da aba', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    const campoMotivo = await rejeitarCom(user, '');
+
+    await waitFor(() => expect(campoMotivo).toHaveAccessibleDescription(contem(MOTIVO_OBRIGATORIO)));
+    await waitFor(() => expect(campoMotivo).toHaveFocus());
+    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-13: motivo "ab" mostra a mensagem ao sair do campo; ficando válido enquanto digita, ela some', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
+    const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+    await user.type(campoMotivo, 'ab');
+
+    await user.tab();
+
+    await waitFor(() => expect(campoMotivo).toHaveAttribute('aria-invalid', 'true'));
+    expect(campoMotivo).toHaveAccessibleDescription(/Erro:/);
+
+    await user.type(campoMotivo, 'cdefghijk');
+
+    await waitFor(() => expect(campoMotivo).not.toHaveAttribute('aria-invalid'));
+    expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+  });
+});

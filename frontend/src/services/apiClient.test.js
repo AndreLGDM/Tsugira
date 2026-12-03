@@ -187,3 +187,43 @@ describe('apiClient', () => {
     expect(sessionStorage.length).toBe(0);
   });
 });
+
+// classes.md, apiClient: get(caminho, parametros), com `parametros` como o objeto da consulta (fatia 2); UC-25 manda status e page
+describe('apiClient.get com parâmetros (UC-25)', () => {
+  const consultaDa = (n) => new URL(urlDa(n), 'http://localhost').searchParams;
+
+  it('UC-25, RS-24: monta a query string com os parâmetros, no mesmo caminho relativo', async () => {
+    await apiClient.get('/api/organizacoes', { status: 'PENDENTE', page: 1 });
+
+    expect(urlDa(0)).toBe('/api/organizacoes?status=PENDENTE&page=1');
+    expect(initDa(0).method).toBe('GET');
+  });
+
+  it('UC-25: parâmetro undefined, null ou vazio fica fora da consulta, e page 0 continua nela', async () => {
+    await apiClient.get('/api/organizacoes', { status: '', page: 0, size: undefined });
+    await apiClient.get('/api/organizacoes', { status: null, page: 2, size: 20 });
+
+    expect(urlDa(0)).toBe('/api/organizacoes?page=0');
+    expect(urlDa(1)).toBe('/api/organizacoes?page=2&size=20');
+  });
+
+  it('UC-25: com todos os parâmetros vazios, ou sem parâmetros, o caminho vai sem "?"', async () => {
+    await apiClient.get('/api/organizacoes', { status: undefined, page: null, size: '' });
+    await apiClient.get('/api/organizacoes', {});
+    await apiClient.get('/api/usuarios/eu');
+
+    expect(urlDa(0)).toBe('/api/organizacoes');
+    expect(urlDa(1)).toBe('/api/organizacoes');
+    expect(urlDa(2)).toBe('/api/usuarios/eu');
+  });
+
+  it('UC-25: os valores são codificados: "&", "=", "#", espaço e acento não quebram nem acrescentam parâmetros', async () => {
+    await apiClient.get('/api/organizacoes', { status: 'A B&size=999#ç', page: 0 });
+
+    const consulta = consultaDa(0);
+    expect([...consulta.keys()]).toEqual(['status', 'page']);
+    expect(consulta.get('status')).toBe('A B&size=999#ç');
+    expect(consulta.get('page')).toBe('0');
+    expect(urlDa(0)).not.toContain('#');
+  });
+});

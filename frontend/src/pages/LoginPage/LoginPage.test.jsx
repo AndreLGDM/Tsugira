@@ -809,3 +809,15 @@ describe('LoginPage, fatia 2', () => {
     });
   });
 });
+
+// Sugestão aceita no portão da fatia 2: o aviso de tela protegida é informação, não erro (Alert com os tipos que já existem)
+describe('LoginPage, portão da fatia 2', () => {
+  it('RF-06 / CA-9: "Entre para ver esta página." aparece como informação (role="status"), não como erro (role="alert")', () => {
+    renderizar({ pathname: '/entrar', state: { destino: '/minha-organizacao', telaProtegida: true } });
+
+    const mensagem = screen.getByText('Entre para ver esta página.');
+    expect(mensagem.closest('[role="status"]')).not.toBeNull();
+    expect(mensagem.closest('[role="alert"]')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
