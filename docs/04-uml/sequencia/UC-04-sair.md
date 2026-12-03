@@ -82,7 +82,7 @@ sequenceDiagram
         end
         P->>P: esquece o usuário e descarta o rascunho, mesmo com erro (como hoje), sem ir ao login
         P-->>U: menu de visitante na página inicial
-        H-->>U: Toast "Você saiu da sua conta.", agora que não há usuário na sessão,, anunciado por leitor de tela, sem receber o foco, que o Layout põe no título da página inicial (RNF-10 / CA-15, CA-4)
+        H-->>U: Toast "Você saiu da sua conta.", agora que não há usuário na sessão, anunciado por leitor de tela, sem receber o foco, que o Layout põe no título da página inicial (RNF-10 / CA-15, CA-4)
     end
 ```
 
