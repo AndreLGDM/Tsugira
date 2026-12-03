@@ -142,6 +142,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/organizacoes").hasAuthority(Perfil.ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/api/organizacoes/*/aprovacao", "/api/organizacoes/*/rejeicao")
                                 .hasAuthority(Perfil.ADMIN.name())
+                        .requestMatchers("/api/organizacoes/*/decisoes", "/api/organizacoes/*/analise")
+                                .hasAuthority(Perfil.ADMIN.name())
                         .anyRequest().authenticated())
                 // O oauth2ResourceServer() não serve aqui: ele isenta de CSRF toda requisição em que o resolvedor
                 // acha um token, e o token da sessão é um cookie. O filtro entra à mão, com a proteção intacta (RS-08).
