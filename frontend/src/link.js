@@ -16,8 +16,8 @@ export function completarLink(valor) {
 export function validarLink(valor) {
   if (valor === '') return undefined;
   if (valor.startsWith('http://')) return MSG_HTTP;
-  if (!valor.startsWith('https://') || /\s/.test(valor) || valor.length > 255) return MSG_INVALIDO;
-  // Igual ao java.net.URI do servidor: new URL aceita "https://www.gov.br@site-falso.example" (LK-4), "_" e acento no nome do
+  if (!valor.startsWith('https://') || /\s/.test(valor) || /[\u0000-\u001f\u007f-\u009f]/.test(valor) || valor.length > 255) return MSG_INVALIDO;
+  // Igual ao java.net.URI do servidor (que recusa também caracteres de controle, C0, DEL e C1, em qualquer parte): new URL aceita "https://www.gov.br@site-falso.example" (LK-4), "_" e acento no nome do
   // servidor, "|" no caminho e "%zz". Nome do servidor em rótulos de [a-z0-9-] sem hífen nas pontas e sem rótulo vazio, porta
   // opcional; no resto, sem os caracteres que o URI recusa, sem "%" fora de "%XX" e com no máximo um "#". Quando o nome tem
   // ponto, o último rótulo começa com letra; "[" e "]" só são recusados no caminho (antes de "?" e "#"); o "@" é conferido
