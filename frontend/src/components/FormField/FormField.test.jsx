@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import FormField from './FormField';
 
 describe('FormField', () => {
@@ -130,6 +130,38 @@ describe('FormField', () => {
 
       expect(container.querySelector('#email-erro')).toBeEmptyDOMElement();
       expect(screen.getByLabelText('E-mail')).not.toHaveAccessibleDescription(/.+/);
+    });
+  });
+
+  // 4ª rodada do portão (RNF-02, RNF-10 / CA-13): o erro começa com "Erro:" visualmente oculto; o aviso e o balão, não
+  describe('prefixo "Erro:" oculto (RNF-02)', () => {
+    it('RNF-02, RNF-10 / CA-13: o erro começa com "Erro:" com a classe de oculto, e o leitor de tela lê "Erro: O nome deve ter de 2 a 120 caracteres."', () => {
+      const { container } = render(<FormField id="nome" label="Nome" erro="O nome deve ter de 2 a 120 caracteres." />);
+
+      const regiao = container.querySelector('#nome-erro');
+      const prefixo = within(regiao).getByText('Erro:');
+      expect(prefixo.className).toMatch(/oculto/);
+      expect(within(regiao).getByText('O nome deve ter de 2 a 120 caracteres.')).toBeInTheDocument();
+      expect(regiao.textContent.replace(prefixo.textContent, '')).not.toContain('Erro:');
+      expect(screen.getByLabelText('Nome')).toHaveAccessibleDescription('Erro: O nome deve ter de 2 a 120 caracteres.');
+    });
+
+    it('RNF-02: o aviso (e o aviso de sucesso) não tem o prefixo "Erro:"', () => {
+      const { container, rerender } = render(<FormField id="senha" label="Senha" aviso="As senhas ainda não são iguais." />);
+
+      expect(container.querySelector('#senha-aviso')).not.toHaveTextContent('Erro:');
+      expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('As senhas ainda não são iguais.');
+
+      rerender(<FormField id="senha" label="Senha" aviso="As senhas são iguais." sucesso />);
+
+      expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('As senhas são iguais.');
+      expect(screen.queryByText('Erro:')).not.toBeInTheDocument();
+    });
+
+    it('RNF-02: o balão não tem o prefixo "Erro:"', () => {
+      render(<FormField id="senha" label="Senha" balao="Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." />);
+
+      expect(screen.queryByText('Erro:')).not.toBeInTheDocument();
     });
   });
 

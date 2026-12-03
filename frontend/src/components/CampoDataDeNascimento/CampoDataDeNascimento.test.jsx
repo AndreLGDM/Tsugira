@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CampoDataDeNascimento from './CampoDataDeNascimento';
 import FormField from '../FormField/FormField';
@@ -102,7 +102,8 @@ describe('CampoDataDeNascimento', () => {
     ['só "Mês" vazio', { dia: '10', mes: '', ano: '1990' }, 'Informe o mês.', ['mes']],
     ['só "Dia" vazio', { dia: '', mes: '5', ano: '1990' }, 'Informe o dia.', ['dia']],
     ['só "Ano" vazio', { dia: '10', mes: '5', ano: '' }, 'Informe o ano.', ['ano']],
-    ['"Dia" e "Mês" vazios', { dia: '', mes: '', ano: '1990' }, 'Informe a data de nascimento.', ['dia', 'mes']],
+    ['"Dia" e "Mês" vazios', { dia: '', mes: '', ano: '1990' }, 'Informe o dia e o mês.', ['dia', 'mes']],
+    ['os três vazios', { dia: '', mes: '', ano: '' }, 'Informe a data de nascimento.', ['dia', 'mes', 'ano']],
     ['nenhum vazio', { dia: '31', mes: '2', ano: '1990' }, 'Informe uma data válida.', ['dia', 'mes', 'ano']],
     ['nenhum vazio, ano com 2 números', { dia: '10', mes: '5', ano: '90' }, 'Informe o ano com 4 números, como 1990.', ['dia', 'mes', 'ano']],
   ])('RF-01 / CA-13: com erro e %s, aria-invalid="true" fica só nos campos vazios ou, sem vazio, nos três', (_caso, valores, erro, destacados) => {
@@ -123,6 +124,24 @@ describe('CampoDataDeNascimento', () => {
     const iconeDoAviso = outro.querySelector('#nome-aviso svg[aria-hidden="true"]');
     expect(iconeDaData).not.toBeNull();
     expect(iconeDaData.isEqualNode(iconeDoAviso)).toBe(true);
+  });
+
+  // 4ª rodada do portão (RNF-02): a mensagem começa com "Erro:" visualmente oculto, lido só pelo leitor de tela
+  it('RNF-02, RF-01 / CA-13: a mensagem começa com "Erro:" oculto na tela (classe de oculto), que entra na descrição dos campos', () => {
+    const { container } = renderizar({ dia: '31', mes: '2', ano: '1990', erro: 'Informe uma data válida.' });
+
+    const regiao = container.querySelector('#data-nascimento-erro');
+    const prefixo = within(regiao).getByText('Erro:');
+    expect(prefixo.className).toMatch(/oculto/);
+    expect(prefixo).not.toContainElement(within(regiao).getByText('Informe uma data válida.'));
+    expect(regiao.textContent.replace(prefixo.textContent, '')).not.toContain('Erro:');
+    for (const campo of Object.values(campos())) expect(campo).toHaveAccessibleDescription(contem('Erro: Informe uma data válida.'));
+  });
+
+  it('RNF-02: sem erro, não há "Erro:" na região', () => {
+    const { container } = renderizar();
+
+    expect(container.querySelector('#data-nascimento-erro')).not.toHaveTextContent('Erro:');
   });
 
   // ajuste do usuário: o erro no estilo do aviso do FormField (IconeDoAviso, região aria-live="polite" que existe sempre)

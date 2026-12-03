@@ -74,7 +74,9 @@ describe('validarCadastro', () => {
     ['dia vazio com mês e ano', { dia: '' }, 'Informe o dia.'],
     ['mês vazio com dia e ano', { mes: '' }, 'Informe o mês.'],
     ['ano vazio com dia e mês', { ano: '' }, 'Informe o ano.'],
-    ['dia e ano vazios', { dia: '', ano: '' }, MSG_SEM_DATA],
+    ['dia e ano vazios', { dia: '', ano: '' }, 'Informe o dia e o ano.'],
+    ['dia e mês vazios', { dia: '', mes: '' }, 'Informe o dia e o mês.'],
+    ['mês e ano vazios', { mes: '', ano: '' }, 'Informe o mês e o ano.'],
     ['dia com letra', { dia: 'dez' }, MSG_DATA_INVALIDA],
     ['menor de 18 anos (2008-12-02)', { dia: '2', mes: '12', ano: '2008' }, MSG_IDADE],
     ['data futura', { dia: '1', mes: '1', ano: '2027' }, MSG_IDADE],
@@ -132,14 +134,19 @@ describe('validarData', () => {
     expect(validarData(dia, mes, ano)).toBe(mensagem);
   });
 
+  // 4ª rodada do portão de qualidade do PR 4: duas partes vazias têm mensagem própria; só as três dão a mensagem geral
   it.each([
-    ['os três vazios', '', '', ''],
-    ['dia e mês vazios', '', '', '1990'],
-    ['mês e ano vazios', '10', '', ''],
-    ['dia e ano vazios', '', '5', ''],
-    ['dia e mês vazios com o ano "90" (os vazios vêm antes)', '', '', '90'],
-  ])('RF-01 / CA-13: %s dá "Informe a data de nascimento."', (_caso, dia, mes, ano) => {
-    expect(validarData(dia, mes, ano)).toBe(MSG_SEM_DATA);
+    ['dia e mês vazios', 'Informe o dia e o mês.', '', '', '1990'],
+    ['dia e ano vazios', 'Informe o dia e o ano.', '', '5', ''],
+    ['mês e ano vazios', 'Informe o mês e o ano.', '10', '', ''],
+    ['dia e mês vazios com o ano "90" (os vazios vêm antes)', 'Informe o dia e o mês.', '', '', '90'],
+    ['mês e ano vazios com o dia 31 (os vazios vêm antes)', 'Informe o mês e o ano.', '31', '', ''],
+  ])('RF-01 / CA-13: %s dá "%s"', (_caso, mensagem, dia, mes, ano) => {
+    expect(validarData(dia, mes, ano)).toBe(mensagem);
+  });
+
+  it('RF-01 / CA-13: só os três vazios dão "Informe a data de nascimento."', () => {
+    expect(validarData('', '', '')).toBe(MSG_SEM_DATA);
   });
 
   it.each([

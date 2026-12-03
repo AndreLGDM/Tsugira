@@ -545,6 +545,26 @@ describe('CadastroCidadaoPage', () => {
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
   });
 
+  // 4ª rodada do portão (RNF-10 / CA-13): passar por "Confirmar senha" sem digitar não liga a conferência
+  it('RF-01 / CA-12: focar "Confirmar senha" e sair sem digitar, depois digitar a senha e voltar à confirmação digitando "T", não mostra mensagem', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(campo.confirmacao());
+    await user.click(campo.nome());
+    await user.type(campo.senha(), 'Tsugira#2026a');
+    await user.type(campo.confirmacao(), 'T');
+
+    expect(screen.queryByText(AINDA_DIFERENTES)).not.toBeInTheDocument();
+    expect(screen.queryByText(IGUAIS)).not.toBeInTheDocument();
+    expect(campo.confirmacao()).not.toHaveAccessibleDescription(/.+/);
+
+    // saindo agora, com valor, a conferência liga
+    await user.click(campo.nome());
+
+    expect(await screen.findByText(AINDA_DIFERENTES)).toBeInTheDocument();
+  });
+
   it('RF-01 / CA-12: chegando ao tamanho da senha, ainda com o foco, mostra "As senhas ainda não são iguais."', async () => {
     const user = userEvent.setup();
     renderizar();
@@ -1351,17 +1371,20 @@ describe('CadastroCidadaoPage, PR 4', () => {
       for (const obter of [campo.dia, campo.mes, campo.ano]) expect(obter()).not.toHaveAttribute('aria-invalid');
     });
 
-    it('RF-01 / CA-13: com só "Mês" e "Ano" vazios, sair mostra "Informe a data de nascimento."; digitando o mês 5, passa a "Informe o ano.", sem sair de novo', async () => {
+    it('RF-01 / CA-13: com só "Mês" e "Ano" vazios, sair mostra "Informe o mês e o ano."; digitando o mês 5, passa a "Informe o ano.", sem sair de novo', async () => {
       const user = userEvent.setup();
       renderizar();
       await user.type(campo.dia(), '10');
       await sairDoGrupo(user);
-      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_SEM_DATA)));
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem('Informe o mês e o ano.')));
+      expect(campo.mes()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.ano()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
 
       await user.type(campo.mes(), '5');
 
       await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_SO_ANO)));
-      expect(screen.queryByText(MSG_SEM_DATA)).not.toBeInTheDocument();
+      expect(campo.dia()).not.toHaveAccessibleDescription(contem('Informe o mês e o ano.'));
       expect(campo.ano()).toHaveAttribute('aria-invalid', 'true');
       expect(campo.mes()).not.toHaveAttribute('aria-invalid');
     });
@@ -1498,6 +1521,8 @@ describe('CadastroCidadaoPage, PR 4', () => {
       await user.click(campo.email());
 
       await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem(MSG_TAMANHO)));
+      // RNF-02: o leitor de tela lê "Erro:" antes da mensagem
+      expect(campo.nome()).toHaveAccessibleDescription(contem(`Erro: ${MSG_TAMANHO}`));
       expect(campo.nome()).toHaveAttribute('aria-invalid', 'true');
       expect(campo.nome().closest('div').querySelector('#nome-erro svg[aria-hidden="true"]')).not.toBeNull();
 
