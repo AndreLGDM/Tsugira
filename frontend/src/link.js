@@ -19,10 +19,21 @@ export function validarLink(valor) {
   if (!valor.startsWith('https://') || /\s/.test(valor) || valor.length > 255) return MSG_INVALIDO;
   // Igual ao java.net.URI do servidor: new URL aceita "https://www.gov.br@site-falso.example" (LK-4), "_" e acento no nome do
   // servidor, "|" no caminho e "%zz". Nome do servidor em rótulos de [a-z0-9-] sem hífen nas pontas e sem rótulo vazio, porta
-  // opcional; no resto, sem os caracteres que o URI recusa, sem "%" fora de "%XX" e com no máximo um "#".
+  // opcional; no resto, sem os caracteres que o URI recusa, sem "%" fora de "%XX" e com no máximo um "#". Quando o nome tem
+  // ponto, o último rótulo começa com letra; "[" e "]" só são recusados no caminho (antes de "?" e "#"); o "@" é conferido
+  // entre "https://" e a primeira "/" (LK-4), então "https://exemplo.org?x=a@b" é recusado.
   const partes = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.?)(:\d*)?([/?#].*)?$/i.exec(valor.slice('https://'.length));
   const resto = partes?.[6] ?? '';
-  if (!partes || /["<>\\^`{|}[\]]|%(?![0-9a-f]{2})/i.test(resto) || resto.split('#').length > 2) return MSG_INVALIDO;
+  const caminho = resto.split(/[?#]/)[0];
+  if (
+    !partes ||
+    servidorDe(valor.slice('https://'.length)).includes('@') ||
+    /["<>\\^`{|}]|%(?![0-9a-f]{2})/i.test(resto) ||
+    /[[\]]/.test(caminho) ||
+    resto.split('#').length > 2 ||
+    (/\.\d[^.]*\.?$/.test(partes[1]) && !/^(\d{1,3}\.){3}\d{1,3}$/.test(partes[1]))
+  )
+    return MSG_INVALIDO;
   try {
     new URL(valor);
   } catch {
