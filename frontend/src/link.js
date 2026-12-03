@@ -17,10 +17,12 @@ export function validarLink(valor) {
   if (valor === '') return undefined;
   if (valor.startsWith('http://')) return MSG_HTTP;
   if (!valor.startsWith('https://') || /\s/.test(valor) || valor.length > 255) return MSG_INVALIDO;
-  // Igual ao java.net.URI do servidor: new URL aceita "https://www.gov.br@site-falso.example" (LK-4), "_" e acento no nome
-  // do servidor e "|" no caminho. Nome só com [a-z0-9.-], porta opcional; caminho e consulta sem os caracteres que o URI recusa.
-  const partes = /^([a-z0-9.-]+)(:\d*)?([/?#].*)?$/i.exec(valor.slice('https://'.length));
-  if (!partes || /["<>\\^`{|}]/.test(partes[3] ?? '')) return MSG_INVALIDO;
+  // Igual ao java.net.URI do servidor: new URL aceita "https://www.gov.br@site-falso.example" (LK-4), "_" e acento no nome do
+  // servidor, "|" no caminho e "%zz". Nome do servidor em rótulos de [a-z0-9-] sem hífen nas pontas e sem rótulo vazio, porta
+  // opcional; no resto, sem os caracteres que o URI recusa, sem "%" fora de "%XX" e com no máximo um "#".
+  const partes = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.?)(:\d*)?([/?#].*)?$/i.exec(valor.slice('https://'.length));
+  const resto = partes?.[6] ?? '';
+  if (!partes || /["<>\\^`{|}[\]]|%(?![0-9a-f]{2})/i.test(resto) || resto.split('#').length > 2) return MSG_INVALIDO;
   try {
     new URL(valor);
   } catch {
