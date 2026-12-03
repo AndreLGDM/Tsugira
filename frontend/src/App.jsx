@@ -8,6 +8,7 @@ import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AvisosContext } from './components/Toast/Toast';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
+import AdminCategoriasPage from './pages/AdminCategoriasPage/AdminCategoriasPage';
 import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
 import CadastroOrganizacaoPage from './pages/CadastroOrganizacaoPage/CadastroOrganizacaoPage';
@@ -79,6 +80,7 @@ const rotas = [
       { path: '/minhas-inscricoes', element: protegida('CIDADAO') },
       { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO') },
       { path: '/minha-organizacao', element: protegida('ORGANIZACAO', <MinhaOrganizacaoPage />) },
+      { path: '/admin/categorias', element: protegida('ADMIN', <AdminCategoriasPage />) },
       { path: '/admin/organizacoes', element: protegida('ADMIN', <AdminOrganizacoesPage />) },
       { path: '/admin/organizacoes/:id/historico', element: protegida('ADMIN', <HistoricoOrganizacaoPage />) },
       { path: '*', element: <NaoEncontradaPage /> },
