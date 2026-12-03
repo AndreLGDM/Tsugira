@@ -2142,7 +2142,8 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   perfil da organização, "Meus dados", inscrição, denúncia) com um campo alterado, quando a pessoa
   escolhe "Cancelar" ou um link do menu, então abre a janela "Sair sem salvar? O que você
   preencheu será perdido.", com "Sair sem salvar" e "Continuar preenchendo"; "Continuar
-  preenchendo" fecha a janela e mantém os valores; "Sair sem salvar" sai sem chamar a API; sem
+  preenchendo" fecha a janela e mantém os valores; "Sair sem salvar" sai sem chamar a API de
+  dados (quando a janela veio do "Sair" do menu, a saída da conta segue, como no RF-04 / CA-5); sem
   alteração, "Cancelar" volta à tela anterior direto; com alteração, fechar ou recarregar a aba
   dispara o aviso do próprio navegador; depois de salvar com sucesso, não há aviso. A ida para o
   login forçada por sessão expirada não abre essa janela: o que foi preenchido é mantido e volta
