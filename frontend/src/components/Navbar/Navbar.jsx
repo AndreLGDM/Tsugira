@@ -5,6 +5,8 @@ import Button from '../Button/Button';
 import Marca from '../Marca/Marca';
 import styles from './Navbar.module.css';
 
+let pedidos = 0;
+
 // RF-04 / CA-1: o menu vem do perfil. É conforto: quem garante o acesso é a API (RS-10).
 // RNF-10 / CA-1: "Administração" abre a primeira tela de administração e lista as demais (as outras fatias acrescentam itens em `filhos`).
 const MENU = {
@@ -63,7 +65,8 @@ export default function Navbar() {
     // RNF-10 / CA-7: com o menu aberto do celular, o foco vai ao "Menu" antes da janela abrir; é a ele que a janela o devolve,
     // porque o "Sair" some quando o menu recolhe
     if (aberto) botao.current.focus();
-    saindo.current = crypto.randomUUID();
+    // marca única por pedido sem crypto.randomUUID, que só existe em contexto seguro (https ou localhost)
+    saindo.current = `${Date.now()}-${++pedidos}`;
     navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: saindo.current } });
   }
 
