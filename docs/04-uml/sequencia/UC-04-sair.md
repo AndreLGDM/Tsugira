@@ -174,6 +174,7 @@ O servidor não ganhou resposta nova. O que a tela faz com cada resultado do ped
 | "Tentar de novo" com falha | a mesma | o `Alert` continua, de novo com o foco, e o botão volta a ficar liberado | RF-04 / CA-12 |
 | "Tentar de novo" com 204 | o usuário é esquecido e o rascunho é descartado | o `Alert` sai, o menu do perfil some, o foco vai ao título da página inicial e o `Toast` "Você saiu da sua conta." aparece | RF-04 / CA-12, CA-5; RNF-10 / CA-4, CA-15 |
 | outra tela aberta com o `Alert` na tela | a mesma: a pessoa continua logada | o `Alert` sai na mudança de localização, sem chamar a API; "Sair" pode ser escolhido de novo | RF-04 / CA-12 |
+| falha que chega depois de a pessoa abrir outra tela | a mesma: a pessoa continua logada | o `Alert` não aparece: o resultado de um pedido cuja localização já mudou é ignorado para o aviso | RF-04 / CA-12 |
 
 O `Alert` de erro não fecha sozinho (RNF-10 / CA-15): só sai com a nova tentativa que dá certo ou
 com a mudança de localização. O `SessaoProvider` não distingue o 403 do CSRF das outras falhas: os
