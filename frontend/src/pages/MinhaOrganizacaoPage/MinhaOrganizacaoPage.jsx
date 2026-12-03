@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { useSessao } from '../../SessaoProvider';
+import organizacaoService from '../../services/organizacaoService';
+import Alert from '../../components/Alert/Alert';
+import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
+import Button from '../../components/Button/Button';
+import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
+import Card from '../../components/Card/Card';
+import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
+import { STATUS_ORGANIZACAO } from '../../textosDeLista';
+import useCampoDeLink from '../../useCampoDeLink';
+import useTituloDoFormulario from '../../useTituloDoFormulario';
+import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
+import layout from '../../styles/pagina-formulario.module.css';
+import styles from './MinhaOrganizacaoPage.module.css';
+
+// Ordem da tela: o foco vai ao primeiro com erro.
+const CAMPOS = ['nomeOrganizacao', 'descricao', 'cidade', 'uf', 'link'];
+const EM_ANALISE =
+  'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
+const MENSAGEM_DE_RASCUNHO = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
+
+// A API chama o nome de "nome"; na tela ele é "nomeOrganizacao", como no cadastro, para os campos serem os mesmos.
+const daOrganizacao = ({ nome, descricao, cidade, uf, link }) => ({ nomeOrganizacao: nome, descricao, cidade, uf, link: link ?? '' });
+const chaveDaTela = (campo) => (campo === 'nome' ? 'nomeOrganizacao' : campo);
+
+// UC-13, UC-14, RF-07: a situação do cadastro e a edição dos dados da própria organização.
+export default function MinhaOrganizacaoPage() {
+  const { pathname } = useLocation();
+  const { guardarRascunho, retomarRascunho } = useSessao();
+  const [estado, setEstado] = useState('carregando'); // carregando | erro | pronto
+  const [tentativa, setTentativa] = useState(0);
+  const [organizacao, setOrganizacao] = useState(null);
+  const [valores, setValores] = useState(null);
+  const [erros, setErros] = useState({});
+  const [erroGeral, setErroGeral] = useState('');
+  const [mensagem, setMensagem] = useState(''); // sucesso do último envio, ou a do rascunho retomado
+  const [enviando, setEnviando] = useState(false);
+  const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
+  const formulario = useRef(null);
+  const alerta = useRef(null);
+  const [titulo, recusar] = useTituloDoFormulario('Minha organização', erros);
+  const campoDoLink = useCampoDeLink(valores?.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
+
+  // UC-13: a organização é a da sessão; a rota não leva identificador (RS-11)
+  useEffect(() => {
+    let ativo = true;
+    setEstado('carregando');
+    organizacaoService
+      .buscarMinha()
+      .then((minha) => {
+        if (!ativo) return;
+        // RF-06 / CA-8: depois de um 401 no envio, a tela volta preenchida, sem enviar nada
+        const rascunho = retomarRascunho(pathname);
+        setOrganizacao(minha);
+        setValores(rascunho ?? daOrganizacao(minha));
+        setMensagem(rascunho ? MENSAGEM_DE_RASCUNHO : '');
+        setEstado('pronto');
+      })
+      .catch(() => ativo && setEstado('erro'));
+    return () => {
+      ativo = false;
+    };
+  }, [tentativa, pathname, retomarRascunho]);
+
+  // RNF-10 / CA-4: a mensagem de resultado e o erro que não é de um campo recebem o foco
+  useEffect(() => {
+    if (mensagem || erroGeral) alerta.current?.focus();
+  }, [mensagem, erroGeral]);
+
+  // RNF-10 / CA-7: qualquer campo diferente dos dados salvos é "alterado"
+  const original = organizacao && daOrganizacao(organizacao);
+  const diferente = estado === 'pronto' && CAMPOS.some((chave) => valores[chave] !== original[chave]);
+  const alterado = diferente && !guardado;
+
+  const alterar = ({ target }) => {
+    setValores({ ...valores, [target.name]: target.value });
+    setGuardado(false);
+    setErros({ ...erros, [target.name]: undefined });
+    if (target.name === 'link') campoDoLink.aoAlterar(target.value);
+  };
+
+  async function salvar(evento) {
+    evento.preventDefault();
+    setErroGeral('');
+    setMensagem('');
+    campoDoLink.aoEnviar();
+    const invalidos = validarOrganizacao(valores);
+    setErros(invalidos);
+    const focar = (erros) => {
+      const primeiro = CAMPOS.find((chave) => erros[chave]);
+      if (primeiro) {
+        formulario.current.elements[primeiro].focus();
+        recusar();
+      }
+      return Boolean(primeiro);
+    };
+    if (focar(invalidos)) return;
+
+    setEnviando(true);
+    try {
+      const nova = await organizacaoService.atualizarMinha(dadosDaOrganizacao(valores)); // RS-12: sem status, id nem dono
+      // RF-07 / CA-3: salvar uma organização rejeitada a devolve para análise
+      setMensagem(organizacao.status === 'REJEITADA' ? 'Dados enviados para nova análise.' : 'Dados atualizados.');
+      setOrganizacao(nova);
+      setValores(daOrganizacao(nova));
+    } catch (erro) {
+      if (erro.status === 401 && diferente) {
+        guardarRascunho(pathname, valores); // RF-06 / CA-8: sem campo de senha aqui
+        setGuardado(true);
+      }
+      const campos = Object.fromEntries(Object.entries(erro.campos ?? {}).map(([campo, texto]) => [chaveDaTela(campo), texto]));
+      setErros(campos); // RS-17: a mensagem da API fica ao lado de cada campo
+      if (!focar(campos)) setErroGeral(erro.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className={layout.pagina}>
+      <title>{titulo}</title>
+      <h1>Minha organização</h1>
+      {estado === 'carregando' && <p>Carregando...</p>}
+      {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
+      {estado === 'pronto' && (
+        <>
+          <AvisoDeSaida alterado={alterado} />
+          <p className={styles.situacao}>
+            Situação: <strong>{STATUS_ORGANIZACAO[organizacao.status]}</strong>
+          </p>
+          {organizacao.status === 'PENDENTE' && <p className={styles.aviso}>{EM_ANALISE}</p>}
+          {organizacao.status === 'REJEITADA' && (
+            <>
+              <p className={styles.aviso}>
+                Sua organização não foi aprovada. Veja o motivo abaixo, corrija os dados e salve para pedir uma nova análise. Se discordar do motivo, fale
+                com a equipe pela página <Link to="/ajuda">Ajuda</Link>.
+              </p>
+              <p className={styles.motivo}>
+                <strong>Motivo:</strong> {organizacao.motivoRejeicao}
+              </p>
+            </>
+          )}
+          <Card>
+            <form ref={formulario} onSubmit={salvar} noValidate className={layout.formulario}>
+              {mensagem && (
+                <Alert tipo="sucesso" ref={alerta}>
+                  {mensagem}
+                </Alert>
+              )}
+              {erroGeral && (
+                <Alert tipo="erro" ref={alerta}>
+                  {erroGeral}
+                </Alert>
+              )}
+              <CamposDaOrganizacao
+                valores={valores}
+                erros={erros}
+                aoAlterar={alterar}
+                aoSairDoLink={campoDoLink.aoSair}
+                nomeBloqueado={organizacao.status === 'APROVADA'}
+              />
+              <Button type="submit" carregando={enviando}>
+                Salvar
+              </Button>
+            </form>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

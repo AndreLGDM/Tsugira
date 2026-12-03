@@ -1,0 +1,18 @@
+.situacao {
+  margin: 0 0 var(--espaco-4);
+  font-size: var(--fonte-grande);
+}
+
+/* Orientação sobre a análise: faixa de ouro, como o aviso de privacidade; o texto vem sempre por escrito. */
+.aviso {
+  margin: 0 0 var(--espaco-4);
+  padding: var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-ouro);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.motivo {
+  margin: 0 0 var(--espaco-5);
+  overflow-wrap: anywhere; /* motivo longo quebra linha em 360 px, sem rolagem lateral */
+}
