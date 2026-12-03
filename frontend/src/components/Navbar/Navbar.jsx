@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import Button from '../Button/Button';
 import Marca from '../Marca/Marca';
@@ -19,6 +19,8 @@ const MENU = {
 export default function Navbar() {
   const { usuario, carregando, sair } = useSessao();
   const navigate = useNavigate();
+  const local = useLocation();
+  const saindo = useRef(false);
   const itens = usuario && MENU[usuario.perfil];
   const [aberto, setAberto] = useState(false);
   const botao = useRef(null);
@@ -45,11 +47,20 @@ export default function Navbar() {
     };
   }, [aberto]);
 
-  async function aoSair() {
+  // RF-04 / CA-5: o `navigate` não diz se o aviso de saída (useBlocker) o barrou, e "Sair sem salvar" chega depois dele;
+  // por isso a sessão só termina quando a localização da saída aparece. `saindo` vale uma vez: sair barrado e depois navegar
+  // para outro lugar não encerra a sessão, e voltar no histórico a uma entrada antiga de saída também não.
+  useEffect(() => {
+    if (!saindo.current || !local.state?.saida) return;
+    saindo.current = false;
+    sair();
+  }, [local, sair]);
+
+  function aoSair() {
     // RNF-10 / CA-4 e CA-15: focarTitulo leva o foco ao h1 da página inicial; o Toast não leva o foco
     // RF-04 / CA-5: vai à página inicial antes de esquecer o usuário, para a rota protegida não mandar ao login
-    navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true } });
-    await sair();
+    saindo.current = true;
+    navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: true } });
   }
 
   return (
