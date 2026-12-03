@@ -65,6 +65,13 @@
 > ([resumo](#cenários-antecipados-da-fatia-2)). No **portão de qualidade da fatia 2**, entraram
 > `UsuarioService.aparar`, o `@Size(max = 1000)` de `AprovacaoRequest.observacao` e o componente
 > `JanelaDeAprovacao`, que passou a fazer a consulta de análise (última linha do mesmo resumo).
+> Na **fatia 3** (decisões do usuário em 2026-12-03 sobre
+> [`cenarios/fatia-3.md`](../cenarios/fatia-3.md); RF-09 / CA-10 a CA-18, RS-16, RS-49), entraram o
+> histórico das categorias (`DecisaoCategoria`, `AcaoCategoria`, `DecisaoCategoriaRepository`), a
+> normalização do nome (`CategoriaService.normalizarNome`), o motivo ao renomear e ao remover
+> (`RenomeacaoCategoriaRequest`, `RemocaoCategoriaRequest`), o `usuarioId` em `criar`, `atualizar` e
+> `remover` e a remoção por `POST /api/categorias/{id}/remocao`, no lugar de
+> `DELETE /api/categorias/{id}` ([resumo](#o-que-a-fatia-3-acrescentou)).
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -108,9 +115,11 @@ privados e os métodos de configuração (beans). Versões, pacotes e camadas es
 
 ## Enumerações e entidades
 
-As sete entidades e as listas de valores do domínio, mais a `Denuncia`, o `MotivoDenuncia` e a
+As oito entidades e as listas de valores do domínio, mais a `Denuncia`, o `MotivoDenuncia` e a
 `SituacaoDenuncia`, que são **desejáveis** (RF-31, depois da fatia 6). `DecisaoOrganizacao` é o histórico de
-aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções. Desde a fatia 2,
+aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções.
+`DecisaoCategoria` (fatia 3) é o histórico das criações, renomeações e remoções de categoria do
+[RS-49](../03-seguranca.md#rs-49), também só de inserções, com a ação em `AcaoCategoria`. Desde a fatia 2,
 a aprovação guarda também o que o `ADMIN` conferiu (`conferencias`, valores de
 `ConferenciaAprovacao`) e a `observacao` (RF-08 / CA-13 a CA-16). Desde os cenários da fatia 2,
 cada decisão guarda também a cópia de nome, descrição, cidade, UF e link da organização (RF-08 /
@@ -280,6 +289,23 @@ classDiagram
         -Long id
         -String nome
     }
+    class AcaoCategoria {
+        <<enumeration>>
+        CRIADA
+        RENOMEADA
+        REMOVIDA
+    }
+    class DecisaoCategoria {
+        <<entity>>
+        -Long id
+        -Long categoriaId
+        -AcaoCategoria acao
+        -String nomeAnterior
+        -String nomeNovo
+        -String motivo
+        -Long autorId
+        -LocalDateTime decididoEm
+    }
     class Oportunidade {
         <<entity>>
         -Long id
@@ -328,6 +354,7 @@ classDiagram
     DecisaoOrganizacao --> StatusOrganizacao
     DecisaoOrganizacao --> ConferenciaAprovacao
     DecisaoOrganizacao --> Uf
+    DecisaoCategoria --> AcaoCategoria
     Oportunidade --> PublicoPrioritario
     Oportunidade --> Modalidade
     Oportunidade --> Uf
@@ -360,6 +387,26 @@ Campos dos cenários da fatia 2 (decisão do usuário em 2026-12-03):
 | `DecisaoOrganizacao.nome`, `descricao`, `cidade`, `uf` e `link` | a **cópia** dos dados da organização no momento da decisão, na aprovação e na rejeição. O service a monta a partir da entidade `Organizacao` lida na mesma transação, nunca do DTO de entrada; `link` é nulo quando a organização não informou link. No registro gravado antes desta regra, os cinco são nulos, e nenhuma migração os preenche (CN-2). Editar o perfil depois não altera a cópia. Não guarda dado do responsável | RF-08 / CA-24, RS-15 |
 | `Organizacao.versao` | `@Version` do JPA: o banco só grava a linha se a versão lida ainda é a gravada, e a soma 1 a cada gravação (toda edição aceita do perfil e toda mudança de status). Nasce 0. Sai só no `AnaliseOrganizacaoResponse`; a aprovação a recebe de volta no `AprovacaoRequest` e a compara, sem nunca gravá-la. É a única entidade com `@Version` | RF-08 / CA-23, RS-15 |
 | `Organizacao.editadoEm` | data e hora, pelo relógio injetado, da última edição aceita do perfil (`atualizarMinha`). Nulo no cadastro; gravado em **toda** edição aceita, em qualquer status, mesmo com valores iguais aos gravados (CN-1); a edição recusada não o grava, e aprovar e rejeitar não o alteram. Sai no `OrganizacaoResponse`, nunca em resposta pública | RF-08 / CA-24, RS-48 |
+
+Campos da fatia 3 (decisão do usuário em 2026-12-03; [RS-49](../03-seguranca.md#rs-49)). A
+`DecisaoCategoria` não tem relacionamento com `Categoria` nem com `Usuario`: guarda os dois ids
+como números, como `DecisaoOrganizacao.autorId`. Nenhum campo dela vem do DTO, exceto o `motivo`.
+
+| Campo | Regra | Requisito |
+|---|---|---|
+| `Categoria.nome` | gravado sempre **normalizado** por `CategoriaService.normalizarNome`: de 3 a 60 caracteres, com pelo menos uma letra, único sem diferenciar maiúsculas nem acentos (o agrupamento da coluna). A entidade continua só com `id` e `nome`, sem `versao` | RF-09 / CA-14, CA-15, RS-16 |
+| `DecisaoCategoria.categoriaId` | o id da categoria, **copiado como número**, sem `@ManyToOne`: o registro continua guardado depois que a categoria é apagada | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.acao` | a da operação chamada: `CRIADA` em `criar`, `RENOMEADA` em `atualizar`, `REMOVIDA` em `remover`; gravada como texto | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.nomeAnterior` | o nome que estava gravado, **lido da entidade `Categoria`** na mesma transação, antes da mudança; nulo em `CRIADA` | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.nomeNovo` | o nome normalizado que foi gravado; nulo em `REMOVIDA` | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.motivo` | o `motivo` do pedido, **como veio**, sem aparar, de 10 a 500 caracteres; nulo em `CRIADA` | RF-09 / CA-11, RS-49 |
+| `DecisaoCategoria.autorId` | o `usuarioId` da sessão, nunca um valor do corpo | RS-12, RS-49 |
+| `DecisaoCategoria.decididoEm` | data e hora do relógio injetado (`Clock`) | RS-34, RS-49 |
+
+O registro nunca é alterado nem apagado, e nenhuma resposta da API o traz. As seis categorias dos
+dados iniciais não têm registro (CT-3). Nesta fatia, a entidade `Oportunidade` é construída só
+com o que `OportunidadeRepository.existsByCategoriaId` precisa (`id` e `categoria`); os demais
+campos e métodos do diagrama entram na fatia 4.
 
 Campos que o planejamento das lacunas acrescentou:
 
@@ -451,6 +498,15 @@ classDiagram
         <<record>>
         +String nome
     }
+    class RenomeacaoCategoriaRequest {
+        <<record>>
+        +String nome
+        +String motivo
+    }
+    class RemocaoCategoriaRequest {
+        <<record>>
+        +String motivo
+    }
     class OportunidadeRequest {
         <<record>>
         +String titulo
@@ -534,7 +590,10 @@ por requisito; as demais são escritas na Fase 5, em português.
 | `AprovacaoRequest` (fatia 2; RF-08 / CA-13 a CA-15, RS-15, RS-16) | `conferencias` | `@NotEmpty`: ausente, `null` ou `[]`, "Marque pelo menos um item conferido."; e `@ValorDeEnum(ConferenciaAprovacao.class)` **sobre o conjunto inteiro**, pelo [`ValoresDeEnumValidator`](#segurança-inicialização-e-erros): item nulo ou fora de `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL` e `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (a quarta, dos cenários da fatia 2), mesmo junto de um válido, "Escolha uma das opções da lista.", em `campos.conferencias`. As duas regras nunca falham juntas (o conjunto nulo ou vazio é válido para a segunda): uma mensagem por caso. O tipo é `Set<String>`, e não `Set<ConferenciaAprovacao>`: com a enumeração no tipo, o Jackson recusaria o valor desconhecido antes da validação, e o 400 viria sem `campos`. O `Set` desfaz a repetição: `["CONTATO", "CONTATO"]` é aceito e vale um item (CA-15) |
 | | `observacao` | `@NotBlank`: ausente, vazia ou só de espaços, "Escreva uma observação sobre a aprovação." E, desde o portão de qualidade da fatia 2, `@Size(max = 1000)`, **só com o máximo**: mais de 1000 caracteres, contados como chegaram, antes do corte das pontas, "A observação deve ter de 10 a 500 caracteres.", em `campos.observacao`, sem chamar o service. É o teto do texto que o servidor aceita aparar, não a regra de tamanho: o tamanho, de 10 a 500, continua contado no service, depois de aparar as pontas, com a mesma mensagem ([regra do `aprovar`](#services)). **Sem** `min` e sem `max = 500` no DTO: contariam os espaços das pontas, e o `min`, com o valor vazio, falharia junto do `@NotBlank`, com duas mensagens para o mesmo campo. O `max` sozinho aceita o valor vazio; as duas regras só falham juntas com mais de 1000 caracteres só de espaços, e a resposta traz uma mensagem só em `campos.observacao` (o `ApiExceptionHandler` guarda uma por campo). A tela envia a observação já aparada e validada: só quem chama a API direto encontra o teto, inclusive com um texto que, aparado, caberia em 500 |
 | | `versao` (cenários da fatia 2; RF-08 / CA-23, RS-15) | `@NotNull`: ausente ou `null`, "Informe a versão dos dados conferidos.", em `campos.versao`. O tipo é `Long`: valor que não é número (`"abc"`) é recusado pelo Jackson antes da validação, com o 400 sem `campos`. É o número que veio em `AnaliseOrganizacaoResponse.versao`; o service só o compara com a versão gravada ([regra do `aprovar`](#services)) e nunca o grava. A rejeição não tem este campo (CN-3) |
-| `CategoriaRequest` | `nome` | obrigatório, 3 a 60 |
+| `CategoriaRequest` (criar; fatia 3: RF-09 / CA-14, CA-15, RS-16) | `nome` | no DTO, só o **valor bruto**: `@NotNull`, "Informe o nome da categoria.", e `@Size(max = 200)`, "O nome deve ter de 3 a 60 caracteres.", contados como chegaram, sem normalizar; as duas regras nunca falham juntas. O record **não** apara nem normaliza no construtor (CT-6): a normalização roda depois desta validação, no service, que confere o que falta sobre o nome normalizado, com `CampoInvalidoException` em `campos.nome`: vazio, "Informe o nome da categoria."; fora de 3 a 60, "O nome deve ter de 3 a 60 caracteres."; sem letra, "Escreva o nome com pelo menos uma letra." ([regra do `criar`](#services)). **Sem** `@NotBlank` e sem `min` no DTO: com 201 espaços, o `@NotBlank` falharia junto do `@Size`, e a mensagem tem de ser a do tamanho (CA-15); o nome em branco é o que fica vazio depois de normalizado (`"   "`, só U+200B), e quem o reconhece é o service. O DTO só tem `nome`: `motivo`, autor ou data no corpo da criação são ignorados (RS-12) |
+| `RenomeacaoCategoriaRequest` (renomear; fatia 3: RF-09 / CA-11, RS-49) | `nome` | igual ao de `CategoriaRequest` |
+| | `motivo` | `@NotBlank`: ausente, `null`, vazio ou só de espaços, "Informe o motivo."; e `@Size(max = 500)`, **só com o máximo**: mais de 500 caracteres no valor bruto, "O motivo deve ter de 10 a 500 caracteres.", em `campos.motivo`. O mínimo de 10, também no valor bruto, **sem aparar**, é conferido no service, com a mesma mensagem, por `CampoInvalidoException` ([regra do `atualizar`](#services)): com `min = 10` no DTO, o motivo vazio falharia nas duas regras, e a resposta poderia trazer a mensagem de tamanho no lugar de "Informe o motivo." (o `ApiExceptionHandler` guarda uma por campo). É o desenho de `AprovacaoRequest.observacao`. As duas regras do DTO só falham juntas com mais de 500 caracteres só de espaços. O valor não é aparado nem normalizado, não passa por expressão regular e é gravado como veio |
+| `RemocaoCategoriaRequest` (remover; fatia 3: RF-09 / CA-11, RS-49) | `motivo` | igual ao de `RenomeacaoCategoriaRequest`; o mínimo de 10 é conferido na [regra do `remover`](#services) |
 | `OportunidadeRequest` | `titulo` | obrigatório, 5 a 120 |
 | | `descricao` | obrigatória, 20 a 2000 |
 | | `categoriaId` | obrigatório; a existência é conferida no service |
@@ -568,7 +627,9 @@ e `dataNascimento` (RF-05 / CA-5), `status` (RF-07 / CA-5), o dono da oportunida
 (RF-11 / CA-6), o dono e o `status` da inscrição (RS-12) e o autor, a data, a decisão e o
 `status` enviados com a aprovação (RF-08 / CA-16, RS-12) não têm efeito; desde os cenários da
 fatia 2, também o `nome`, a `descricao`, a `cidade`, a `uf` e o `link` enviados com a aprovação (a
-cópia vem do banco) e o `editadoEm` e a `versao` enviados com a edição do perfil (RS-15, RS-48).
+cópia vem do banco) e o `editadoEm` e a `versao` enviados com a edição do perfil (RS-15, RS-48);
+desde a fatia 3, o autor, a data, a ação, o nome anterior e o id enviados ao criar, renomear ou
+remover categoria, e o `motivo` enviado na criação (RS-12, RS-49).
 Não existe regra
 global que recuse campos desconhecidos; o `perfil` do cadastro é recusado porque é um campo
 **declarado**, com `@Null` (ADR-015).
@@ -846,9 +907,9 @@ classDiagram
     }
     class CategoriaController {
         +listar() ResponseEntity~List~CategoriaResponse~~
-        +criar(CategoriaRequest request) ResponseEntity~CategoriaResponse~
-        +atualizar(Long id, CategoriaRequest request) ResponseEntity~CategoriaResponse~
-        +remover(Long id) ResponseEntity~Void~
+        +criar(CategoriaRequest request, Long usuarioId) ResponseEntity~CategoriaResponse~
+        +atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) ResponseEntity~CategoriaResponse~
+        +remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) ResponseEntity~Void~
     }
     class OportunidadeController {
         +buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, Pageable pageable) ResponseEntity~PaginaResponse~OportunidadeResponse~~
@@ -929,9 +990,9 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `OrganizacaoController.listarDecisoes` (fatia 2) | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` | 200 lista de `DecisaoResponse`, sem paginação; 200 também para organização sem responsável (ADR-036) | UC-43 |
 | `OrganizacaoController.consultarAnalise` (fatia 2, cenários) | `GET /api/organizacoes/{id}/analise` | `ADMIN` | 200 `AnaliseOrganizacaoResponse` | UC-44 |
 | `CategoriaController.listar` | `GET /api/categorias` | público | 200 lista de `CategoriaResponse` | UC-09 |
-| `CategoriaController.criar` | `POST /api/categorias` | `ADMIN` | 201 `CategoriaResponse` | UC-28 |
-| `CategoriaController.atualizar` | `PUT /api/categorias/{id}` | `ADMIN` | 200 `CategoriaResponse` | UC-29 |
-| `CategoriaController.remover` | `DELETE /api/categorias/{id}` | `ADMIN` | 204 | UC-30 |
+| `CategoriaController.criar` | `POST /api/categorias` | `ADMIN` | 201 `CategoriaResponse`; corpo `CategoriaRequest` | UC-28 |
+| `CategoriaController.atualizar` | `PUT /api/categorias/{id}` | `ADMIN` | 200 `CategoriaResponse`; desde a fatia 3, recebe o corpo `RenomeacaoCategoriaRequest`, com `nome` e `motivo` | UC-29 |
+| `CategoriaController.remover` | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir e responde 405) | `ADMIN` | 204, sem corpo; recebe o corpo `RemocaoCategoriaRequest`, com `motivo` | UC-30 |
 | `OportunidadeController.buscar` | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | 200 página de `OportunidadeResponse` | UC-10 |
 | `OportunidadeController.sugerirCidades` | `GET /api/oportunidades/cidades?termo=` | público (par acrescentado ao RS-09 com os diagramas das lacunas) | 200 lista de nomes de cidade, até 10 | UC-10 |
 | `OportunidadeController.detalhar` | `GET /api/oportunidades/{id}` | público | 200 `OportunidadeDetalheResponse` | UC-11 |
@@ -968,6 +1029,12 @@ sessão do `ADMIN`, essas chamadas respondem 405, pelo Spring MVC (RS-15). **Cen
 (2026-12-03):** entrou `GET /api/organizacoes/{id}/analise`
 (`OrganizacaoController.consultarAnalise`), só do `ADMIN`: são **38 endpoints próprios** (42 com
 os do RF-31), e os pares públicos continuam 13. O caminho também só tem `GET` (RS-48).
+**Fatia 3 (2026-12-03):** a remoção de categoria trocou de rota, de `DELETE /api/categorias/{id}`
+para `POST /api/categorias/{id}/remocao` (`CategoriaController.remover`), só do `ADMIN`, com
+regra de perfil própria no `SecurityConfig`: os endpoints continuam **38** (42 com os do RF-31) e
+os pares públicos, 13. Nenhum método atende `DELETE` em `/api/categorias/{id}`: com a sessão do
+`ADMIN` e o token CSRF, a chamada responde 405, pelo Spring MVC, e nada é removido (RS-49). O
+histórico das categorias não tem rota nenhuma.
 O par `GET /v3/api-docs` usa o caminho padrão do springdoc. Ele entra
 na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
 padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
@@ -1029,9 +1096,10 @@ classDiagram
     }
     class CategoriaService {
         +listar() List~CategoriaResponse~
-        +criar(CategoriaRequest request) CategoriaResponse
-        +atualizar(Long id, CategoriaRequest request) CategoriaResponse
-        +remover(Long id) void
+        +criar(CategoriaRequest request, Long usuarioId) CategoriaResponse
+        +atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) CategoriaResponse
+        +remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) void
+        ~normalizarNome(String nome) String$
     }
     class OportunidadeService {
         +buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, Pageable pageable) Page~OportunidadeResponse~
@@ -1078,6 +1146,7 @@ classDiagram
     OrganizacaoService --> UsuarioService
     CategoriaService --> CategoriaRepository
     CategoriaService --> OportunidadeRepository
+    CategoriaService --> DecisaoCategoriaRepository
     OportunidadeService --> OportunidadeRepository
     OportunidadeService --> OrganizacaoRepository
     OportunidadeService --> CategoriaRepository
@@ -1111,6 +1180,22 @@ para o nome (RF-01 / CA-21), e `OrganizacaoService.aprovar`, para a observação
 `OrganizacaoService --> UsuarioService`, que já existia. Não é método público nem tem rota: está
 no diagrama porque outro service o chama.
 
+`CategoriaService.normalizarNome(String nome)` é a normalização do nome da categoria, **num lugar
+só** (fatia 3; [RS-16](../03-seguranca.md#rs-16), RF-09 / CA-14). É **estático e de pacote** (`~` e
+`$` no diagrama), sem classe utilitária: fica no próprio `CategoriaService`, que é o único que o
+usa, em `criar` e em `atualizar`, e os testes de unidade do RS-16 o chamam do mesmo pacote
+(`CategoriaServiceTest`). Recebe o nome já validado pelo DTO (não nulo, com até 200 caracteres) e
+devolve o texto normalizado, nos três passos do RS-16, nesta ordem: (1) a tabulação, as quebras
+de linha e os espaços do Unicode viram espaço comum (U+0020); (2) saem os caracteres de controle e
+de formato (categorias `Cc` e `Cf`) e os da lista fechada de invisíveis do RS-16; (3) as pontas
+são aparadas e os espaços seguidos viram um só. Não troca letras, não tira acentos, não muda
+maiúsculas e não converte para a forma composta (NFC). Roda em tempo linear no tamanho do texto:
+as expressões são classes de caracteres simples, sem quantificador aninhado nem alternativas
+sobrepostas. **Não** valida: vazio, tamanho e letra são conferidos por `criar` e `atualizar`,
+sobre o resultado. A tabela de caracteres é a do RS-16 e não é repetida aqui. Não é método
+público nem tem rota: está no diagrama porque é a função única que o RS-16 exige e que os testes
+chamam pelo nome.
+
 `UsuarioService.excluirConta` não tem regra de perfil: a rota só aceita `CIDADAO` e
 `ORGANIZACAO`, e o `ADMIN` é barrado com 403 no `SecurityConfig`, antes do controller
 (RF-27 / CA-7, RS-10). O service trata os dois perfis que chegam: apaga as inscrições do cidadão,
@@ -1139,6 +1224,10 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `OrganizacaoService.listar` (mudou nos cenários da fatia 2) | depois de ler a página, chama `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(organizacaoIds)` **uma vez**, com os ids da página (página vazia, não chama), e monta cada item com `OrganizacaoResponse.de(organizacao, ultimaDecisao)`: uma consulta a mais por página, nunca uma por organização. A assinatura, o filtro e a ordem não mudam | RF-08 / CA-24, CA-25, RS-22, RS-26, RS-48 | fatia 2 |
 | `OrganizacaoService.rejeitar` (mudou nos cenários da fatia 2) | o registro da rejeição leva a cópia de `nome`, `descricao`, `cidade`, `uf` e `link` da entidade lida. Não recebe nem compara versão (CN-3), e `editadoEm` não muda. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` | RF-08 / CA-24, RS-15 | fatia 2 |
 | `OrganizacaoService.atualizarMinha` (mudou nos cenários da fatia 2) | em toda edição aceita, grava `editadoEm` com o instante do relógio injetado, antes do `save`, em qualquer status e mesmo com valores iguais aos gravados (CN-1); a edição recusada (o nome de organização aprovada, RS-35) lança a exceção antes e não o grava. Não acrescenta registro ao histórico. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` | RF-08 / CA-24, RS-12, RS-15, RS-48 | fatia 2 |
+| `CategoriaService.criar` (mudou na fatia 3: ganhou o `usuarioId`) | uma transação. Chama `normalizarNome(request.nome())` e confere o resultado, nesta ordem, lançando `CampoInvalidoException` com o campo `nome` e sem chamar repositório: vazio, "Informe o nome da categoria."; menos de 3 ou mais de 60 caracteres, "O nome deve ter de 3 a 60 caracteres."; nenhuma letra (categoria `L` do Unicode, de qualquer alfabeto, com ou sem acento), "Escreva o nome com pelo menos uma letra.". Depois, `CategoriaRepository.existsByNomeIgnoreCase(nome)`, com o nome normalizado: verdadeiro, `ConflitoException("Já existe uma categoria com este nome.")` (409). Senão grava com `saveAndFlush(categoria)`; a `DataIntegrityViolationException` da chave única `uk_categoria_nome` (dois pedidos ao mesmo tempo) vira a mesma `ConflitoException`, como em `UsuarioService.criarUsuario`, e nada mais é gravado. Por fim, `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `CRIADA`, `categoriaId` da categoria gravada, `nomeNovo` igual ao nome gravado, `autorId` igual ao `usuarioId` da sessão e `decididoEm` do relógio injetado, sem `nomeAnterior` nem `motivo`. Se essa gravação falhar, a exceção não é tratada: a transação é desfeita, a categoria não é criada e a resposta é o 500 do RS-23. Devolve `CategoriaResponse.de(categoria)` | RF-09 / CA-1 a CA-3, CA-10, CA-12, CA-14 a CA-16, RS-12, RS-16, RS-23, RS-49 | fatia 3 |
+| `CategoriaService.atualizar` (mudou na fatia 3: ganhou o `RenomeacaoCategoriaRequest` e o `usuarioId`) | uma transação. `CategoriaRepository.findById(id)`: ausente, `NaoEncontradoException` (404). Normaliza e confere o nome como em `criar` (os mesmos três 400, campo `nome`). Depois confere o motivo **como veio**, sem aparar: `request.motivo()` com menos de 10 caracteres, `CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.")` (o vazio e o que passa de 500 já foram recusados pelo DTO). Nome normalizado **igual** ao gravado (`equals`, caractere por caractere): devolve `CategoriaResponse.de(categoria)` sem gravar, sem consultar nome repetido e sem registro (200). Senão, `existsByNomeIgnoreCaseAndIdNot(nome, id)`: verdadeiro, `ConflitoException("Já existe uma categoria com este nome.")`; a mudança só de maiúsculas e minúsculas passa, porque a consulta exclui a própria categoria. Guarda o nome que estava na entidade, troca o nome e grava com `saveAndFlush(categoria)`, com a mesma conversão da `DataIntegrityViolationException` em `ConflitoException`. Por fim, `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `RENOMEADA`, `nomeAnterior` lido da entidade antes da troca (nunca do pedido), `nomeNovo` gravado, `motivo` como veio, `autorId` da sessão e `decididoEm` do relógio. Falha nessa gravação: transação desfeita, nome antigo, 500 | RF-09 / CA-5, CA-9 a CA-18, RS-12, RS-16, RS-23, RS-49 | fatia 3 |
+| `CategoriaService.remover` (mudou na fatia 3: ganhou o `RemocaoCategoriaRequest` e o `usuarioId`) | uma transação. `CategoriaRepository.findById(id)`: ausente, `NaoEncontradoException` (404). Motivo com menos de 10 caracteres, contados como veio: `CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.")`. `OportunidadeRepository.existsByCategoriaId(id)` verdadeiro, mesmo com a oportunidade removida (ADR-014): `ConflitoException("Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria.")` (409). Senão, `CategoriaRepository.delete(categoria)` e `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `REMOVIDA`, `nomeAnterior` lido da entidade, `motivo` como veio, `autorId` da sessão e `decididoEm` do relógio, sem `nomeNovo`. Falha nessa gravação: transação desfeita, a categoria continua, 500. Os registros anteriores da categoria não são lidos nem tocados | RF-09 / CA-6, CA-7, CA-9 a CA-12, CA-17, RS-12, RS-16, RS-49 | fatia 3 |
+| `CategoriaService.listar` (não mudou) | `CategoriaRepository.findAllByOrderByNomeAsc()`, e cada item por `CategoriaResponse.de(categoria)`: só `id` e `nome`, sem nada do histórico | RF-09 / CA-4, RS-22, RS-49 | fatia 3 |
 | `DenunciaService.criar` (desejável) | busca a oportunidade com `findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)`: ausente, `NaoEncontradoException`; a pessoa já denunciou (`existsByUsuarioIdAndOportunidadeId`), `ConflitoException` com "Você já denunciou esta oportunidade."; senão grava com `saveAndFlush`, com o usuário da sessão e `criadoEm` do relógio injetado. A violação da unicidade no banco vira o mesmo 409 | RF-31 / CA-1, CA-2, RS-12, RS-14 | depois da fatia 6 |
 | `DenunciaService.buscarMinha` (desejável) | chama `DenunciaRepository.existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)`, com o usuário da sessão, e devolve `MinhaDenunciaResponse` com o resultado. Não consulta a oportunidade e não lança `NaoEncontradoException`: oportunidade inexistente dá `denunciou` falso. Denúncia anonimizada não conta (`usuario_id` nulo) | RF-31 / CA-2, CA-13, RS-11, RS-22 | depois da fatia 6 |
 | `DenunciaService.listar` (desejável) | chama `DenunciaRepository.listarParaAnalise` com um `PageRequest` só com número e tamanho (o `sort` do cliente é ignorado): todas as denúncias, as `PENDENTE` primeiro, da mais antiga para a mais nova, e depois as decididas, da decisão mais recente para a mais antiga. Inclui as de oportunidade removida e as de organização sem usuário (RS-45); `DenunciaResponse.de` preenche `oportunidadeRemovida` e `organizacaoExcluiuConta` | RF-31 / CA-7, CA-8, RS-22, RS-26, RS-45 | depois da fatia 6 |
@@ -1359,6 +1448,9 @@ classDiagram
         +existsByNomeIgnoreCase(String nome) boolean
         +existsByNomeIgnoreCaseAndIdNot(String nome, Long id) boolean
     }
+    class DecisaoCategoriaRepository {
+        <<interface>>
+    }
     class OportunidadeRepository {
         <<interface>>
         +buscarDisponiveisAbertas(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, LocalDate hoje, Pageable pageable) Page~Oportunidade~
@@ -1435,6 +1527,18 @@ organização, da mais recente à mais antiga, com o `id` decrescente como desem
 no mesmo segundo saem na ordem inversa da gravação). Não declara método de atualização nem de
 remoção: o histórico só recebe inserções (RS-15). Desde os cenários da fatia 2, declara também a
 consulta JPQL `buscarUltimasPorOrganizacao` (tabela acima), só de leitura.
+
+`DecisaoCategoriaRepository` (fatia 3; [RS-49](../03-seguranca.md#rs-49)) é o repositório do
+histórico das categorias: `JpaRepository` de `DecisaoCategoria`, **sem método declarado**. O único
+método dele que os diagramas usam é o `save` herdado, em UC-28, UC-29 e UC-30, sempre com um
+registro novo: nenhum service lê, altera ou apaga registro, e não há consulta declarada porque a
+leitura do histórico ainda não existe. `CategoriaRepository` não declara método novo: UC-28 e UC-29
+gravam com o `saveAndFlush` herdado (antes, `save`), para a recusa da chave única aparecer dentro
+da operação; UC-29 e UC-30 usam o `findById` herdado, e UC-30, o `delete`. Os nomes
+`existsByNomeIgnoreCase` e `existsByNomeIgnoreCaseAndIdNot` continuam: quem iguala maiúsculas e
+acentos na consulta é o agrupamento da coluna `categoria.nome`, e o argumento é sempre o nome
+normalizado. Nesta fatia, `OportunidadeRepository` nasce só com
+`existsByCategoriaId(Long categoriaId)`; os outros métodos do diagrama entram na fatia 4.
 
 `OrganizacaoRepository.findByNomeAndIdNotOrderByIdAsc(String nome, Long id)` (fatia 2, cenários) é
 a busca de nome repetido do [RS-48](../03-seguranca.md#rs-48): consulta derivada, com parâmetro,
@@ -1546,7 +1650,7 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação. **Fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/decisoes`, só `ADMIN` (RS-10, RS-15); a lista de pares públicos não muda. **Cenários da fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/analise`, só `ADMIN` (RS-10, RS-48); de novo, a lista de pares públicos não muda | RS-05, RS-07 a RS-10, RS-15, RS-23 a RS-25, RS-27, RS-47, RS-48 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação. **Fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/decisoes`, só `ADMIN` (RS-10, RS-15); a lista de pares públicos não muda. **Cenários da fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/analise`, só `ADMIN` (RS-10, RS-48); de novo, a lista de pares públicos não muda. **Fatia 3 (2026-12-03):** as regras das categorias passam a existir no código: o par público `GET /api/categorias`, que já está entre os 13 do RS-09, e, na tabela de perfis, só `ADMIN` em `POST /api/categorias`, em `PUT /api/categorias/*` e na regra de caminho nova `POST /api/categorias/*/remocao` (RS-10, RS-49). A regra que cobriria `DELETE /api/categorias/*` não existe: o verbo não tem método, e a chamada com sessão responde 405; sem a regra própria do caminho novo, qualquer conta com sessão removeria categorias | RS-05, RS-07 a RS-10, RS-15, RS-23 a RS-25, RS-27, RS-47, RS-48, RS-49 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
@@ -1578,7 +1682,10 @@ Exceção e resposta:
 Violação de unicidade no banco (e-mail repetido, inscrição repetida) não chega ao tratador como
 erro 500: `UsuarioService.criarUsuario` e `InscricaoService.criar` gravam com `saveAndFlush` e
 convertem a falha em `ConflitoException` (RS-23). `DenunciaService.criar` (desejável) faz o
-mesmo. O link de redefinição que não vale sai como `CampoInvalidoException("token", ...)`: a
+mesmo. Desde a fatia 3, `CategoriaService.criar` e `CategoriaService.atualizar` também, para o
+nome de categoria repetido (RS-16, RF-09 / CA-16). O método que o verbo não atende
+(`DELETE /api/categorias/{id}`, desde a fatia 3) responde 405, "Método não permitido para este
+recurso.", no formato padrão, pelo tratamento que o `ApiExceptionHandler` já herda. O link de redefinição que não vale sai como `CampoInvalidoException("token", ...)`: a
 exceção já existe, e a resposta é o 400 com `campos.token`, igual em todos os casos (RS-37).
 
 ## Frontend: páginas, serviços e chamadas
@@ -1622,9 +1729,9 @@ dela (portão de qualidade da fatia 2).
 | | `listarDecisoes(id)` (fatia 2) | `get("/api/organizacoes/{id}/decisoes")` | UC-43 |
 | | `consultarAnalise(id)` (fatia 2, cenários) | `get("/api/organizacoes/{id}/analise")` | UC-44; chamada pela `JanelaDeAprovacao`, ao abrir a janela de aprovação, em "Tentar de novo" e depois do 409 (UC-26) |
 | `categoriaService` | `listar()` | `get("/api/categorias")` | UC-09 |
-| | `criar(dados)` | `post("/api/categorias", dados)` | UC-28 |
-| | `atualizar(id, dados)` | `put("/api/categorias/{id}", dados)` | UC-29 |
-| | `remover(id)` | `delete("/api/categorias/{id}")` | UC-30 |
+| | `criar(dados)` | `post("/api/categorias", dados)`, com `dados` igual a `{ nome }` | UC-28 |
+| | `atualizar(id, dados)` | `put("/api/categorias/{id}", dados)`, com `dados` igual a `{ nome, motivo }` (o `motivo`, desde a fatia 3) | UC-29 |
+| | `remover(id, dados)` (fatia 3; antes, `remover(id)`) | `post("/api/categorias/{id}/remocao", dados)`, com `dados` igual a `{ motivo }`; no lugar de `delete("/api/categorias/{id}")`, que deixou de existir | UC-30 |
 | `oportunidadeService` | `buscar(parametros)` | `get("/api/oportunidades", parametros)` | UC-10 |
 | | `sugerirCidades(termo)` | `get("/api/oportunidades/cidades", parametros)`, com `parametros` igual a `{ termo }` | UC-10 |
 | | `detalhar(id)` | `get("/api/oportunidades/{id}")` | UC-11 |
@@ -1688,7 +1795,7 @@ da página inicial é "Tsugira — A reconstrução de uma sociedade mais justa.
 | `AdminOrganizacoesPage` | `ADMIN`; abaixo de 768 px, cada organização em um cartão, com a descrição resumida em até 3 linhas pelo CSS (`line-clamp`) e, quando a descrição tem mais de 160 caracteres, o botão "Ver descrição completa" (`aria-expanded="false"`), que tira o corte e passa a "Mostrar menos" (`aria-expanded="true"`); com 160 caracteres ou menos, sem botão. A página decide pelo tamanho do texto, não pelo layout, e por isso o teste roda no jsdom; a partir de 768 px, tabela (RF-08 / CA-12; marcação e CSS da página, sem componente nem chamada nova: [UC-25](sequencia/UC-25-listar-organizacoes.md)). **Fatia 2 (RNF-10 / CA-15):** depois do 200 de aprovar ou de rejeitar, mostra "Organização aprovada." ou "Organização rejeitada." num [`Toast`](#componentes-reutilizáveis), sem `focus()`; tira o aviso ao começar uma nova ação e o monta de novo com o resultado, e o `aoFechar` o tira. O erro de uma ação continua no `Alert`, com o foco, e o do motivo, junto ao campo (o lugar do aviso e o do erro mudaram nos cenários da fatia 2: itens 4 e 5, adiante). **Fatia 2 (aprovação com registro, RF-08 / CA-19; decisão do usuário em 2026-12-03):** "Aprovar" deixa de chamar a API direto e abre a janela "Aprovar a organização 'Nome'", um [`Modal`](#componentes-reutilizáveis) com o `fieldset` "O que você conferiu?" (quatro caixas, com os textos e a ordem de `CONFERENCIA_APROVACAO`), o `FormField` "Observação" (`type="textarea"`, com a dica, o contador "0 de 500 caracteres (mínimo 10)" e o aviso do RS-30, aprovado pelo usuário em 2026-12-03, AU-3) e os botões "Aprovar" e "Cancelar". A função `validarAprovacao(conferencias, observacao)`, de `validarDecisao.js`, na pasta da página, devolve `{ conferencias, observacao }` só com as mensagens que valem, as mesmas do servidor, e é a única regra da janela: usada ao sair do grupo ou do campo e no envio (RS-17, RNF-10 / CA-13). No mesmo arquivo fica `validarMotivo(motivo)`, a regra do motivo da rejeição, usada pela página: devolve "Informe o motivo da rejeição." para o motivo em branco, "O motivo deve ter de 10 a 500 caracteres." para o que, sem os espaços das pontas, sai desse tamanho, e nada para o válido (RF-08 / CA-3, CA-26; [UC-27](sequencia/UC-27-rejeitar-organizacao.md)). Válido, chama `organizacaoService.aprovar(id, { conferencias, observacao })`, com a observação aparada; com o 400, mostra `campos.conferencias` e `campos.observacao` junto de cada um; "Cancelar" e `Esc` fecham sem requisição e sem "Sair sem salvar?". Cada organização ganha a ação "Ver histórico", um `Link` para `/admin/organizacoes/{id}/historico` com `state.nome`, no cartão e na linha da tabela ([UC-26](sequencia/UC-26-aprovar-organizacao.md), [UC-43](sequencia/UC-43-consultar-historico-de-decisoes.md)). **Cenários da fatia 2 (decisões do usuário em 2026-12-03; RF-08 / CA-20 a CA-32):** (1) o filtro e a página vêm do endereço, com `useSearchParams`: sem `status`, o filtro é "Pendente" e a lista é pedida com `status` `PENDENTE`; "Todos" é `status=TODOS` no endereço e nenhum `status` na chamada; `pagina` já fica no endereço nesta fatia. (2) A janela de aprovação é o componente `JanelaDeAprovacao`, da linha seguinte: é ele que, ao abrir, chama `organizacaoService.consultarAnalise(id)`, mostra o que ela devolve acima do grupo e guarda a `versao`; a página continua sendo quem chama `organizacaoService.aprovar(id, { conferencias, observacao, versao })`, pela prop `aoAprovar`. (3) Com o 409 da aprovação, a `JanelaDeAprovacao` mostra a mensagem dentro da janela, com o foco, chama `consultarAnalise(id)` de novo, desmarca as caixas e mantém a observação. (4) Depois do 200 de aprovar ou de rejeitar, chama `organizacaoService.listar(parametros)` de novo, com o mesmo filtro e a mesma página, em vez de trocar o item pela resposta; o `Toast` do resultado é renderizado no lugar, abaixo da linha ou do cartão (ou do título da lista, se a organização saiu dela), e o foco vai para "Ver histórico" (ou para o título). (5) O erro de uma ação aparece dentro da linha ou do cartão, ou dentro da janela, nunca no topo da página. (6) Com o 401 no envio da aprovação ou da rejeição, não chama `guardarRascunho`: a ida ao login não guarda caixas, observação nem motivo. (7) Cada linha e cada cartão mostram, pelos campos `editadoEm` e `ultimaDecisao` do item, "Editada depois da aprovação em …" e "Última decisão: Rejeitada em … — …", e o link com o nome do servidor em destaque; os botões aparecem conforme o status, com o nome da organização no nome acessível, e o bloqueio de envio é por organização ([UC-25](sequencia/UC-25-listar-organizacoes.md), [UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)) | UC-25, UC-26, UC-27, UC-44; a entrada do UC-43 |
 | `JanelaDeAprovacao` (fatia 2, portão de qualidade; componente de `frontend/src/pages/AdminOrganizacoesPage/`, não é página nem componente reutilizável) | `ADMIN`, dentro da `AdminOrganizacoesPage`, que só o monta enquanto a janela está aberta. **Props:** `JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar })`, exportado por padrão de `JanelaDeAprovacao.jsx`. `organizacao` é o item da lista escolhido, do qual usa `id` e `nome`. `aoAprovar(dados)` é da página: chama `organizacaoService.aprovar(id, dados)` e devolve a promessa do pedido, que rejeita com o erro do `apiClient`; no sucesso, é a página que fecha a janela. `aoFechar(recarregar)` fecha a janela, sem requisição e sem "Sair sem salvar?"; com `recarregar` verdadeiro (a organização não foi encontrada), a página pede a lista de novo. **Chama a API:** `organizacaoService.consultarAnalise(organizacao.id)`, uma vez ao abrir, de novo em "Tentar de novo" e depois do 409 da aprovação, e nenhuma outra chamada; é o único componente que não é página nem provedor e chama um serviço. Renderiza o `Modal` "Aprovar a organização 'Nome'", com os dados a conferir, o grupo, o campo "Observação" e os botões descritos na linha acima; valida com `validarAprovacao`, de `validarDecisao.js`, e entrega a `aoAprovar` os `dados` `{ conferencias, observacao, versao }`, com a observação aparada e a `versao` da última consulta. Sem arquivo de teste próprio: é exercitado por `AdminOrganizacoesPage.test.jsx` | UC-26, UC-44 |
 | `HistoricoOrganizacaoPage` (fatia 2) | `ADMIN`; rota `/admin/organizacoes/:id/historico`. Lê o `id` com `useParams`, chama `organizacaoService.listarDecisoes(id)` ao montar e mostra as decisões na ordem da resposta: "Aprovada" ou "Rejeitada" (`STATUS_ORGANIZACAO`), a data e a hora (`formatarData`), "por" e o nome de quem decidiu, as conferências com os textos de `CONFERENCIA_APROVACAO` e a observação, ou o motivo, tudo como texto (RS-20). Título "Histórico de decisões"; com `state.nome` em `useLocation()`, mostra o nome da organização abaixo do título, e sem ele (endereço aberto direto ou em outra aba), só o título: não há chamada para buscar o nome. Estados de lista do RNF-10 / CA-8, com "Nenhuma decisão registrada ainda."; com o 404, "Organização não encontrada." num `Alert`, sem "Tentar de novo". Só leitura: sem ação de editar nem de remover; o link "Voltar para Organizações" leva a `/admin/organizacoes`. **Cenários da fatia 2:** as decisões ficam numa lista ordenada (`<ol>`), cada item com um título ("Aprovada em 01/12/2026 às 10:30, por Carla Mendes"), as conferências numa `<ul>` e, quando o registro tem a cópia, o bloco "Dados analisados" (nome, descrição, cidade e UF e link), tudo como texto: o link da cópia não é clicável (RF-08 / CA-17, CA-24; CN-5). A página abre também para a organização sem responsável, pelo endereço (RF-08 / CA-33) | UC-43 |
-| `AdminCategoriasPage` | `ADMIN` | UC-09, UC-28, UC-29, UC-30 |
+| `AdminCategoriasPage` (fatia 3) | `ADMIN`; rota `/admin/categorias`, com o item "Categorias" no menu do `ADMIN` (`Navbar`). **Chama a API** só por `categoriaService`: `listar()` ao montar, depois de cada 201, 200 ou 204, depois de falha de rede num envio e ao fechar a janela que mostrou o 404; `criar(dados)`, `atualizar(id, dados)` e `remover(id, dados)` no envio das janelas. Mostra as categorias na ordem da resposta, com "Editar" e "Remover" em cada uma e "Nova categoria" abaixo do título; estados de lista do RNF-10 / CA-8, com "Nenhuma categoria cadastrada. Use 'Nova categoria' para criar a primeira.". **Janelas:** um `Modal` só para criar e editar ("Nova categoria" ou "Editar a categoria 'X'"), com o aviso de RF-10 / CA-3 (`Alert`) e o campo "Nome"; ao editar, também o aviso "As oportunidades desta categoria vão mostrar o nome novo." e o campo "Motivo"; e o `Modal` "Remover a categoria 'X'?", com o campo "Motivo" e "Cancelar", que não chama a API (RF-09 / CA-8, CA-13). Uma janela aberta por vez. **Validação espelhada (RS-17):** nome obrigatório, de 3 a 60 caracteres contados depois de aparar as pontas e de reduzir espaços seguidos, com pelo menos uma letra; motivo obrigatório, de 10 a 500 caracteres; com erro, a mensagem aparece junto ao campo e a API não é chamada. O teto de 200 e a retirada de caracteres invisíveis são só do servidor: o 400 e o 409 dele aparecem junto ao campo. Nome exibido sempre como texto (RS-20). O resultado de cada ação aparece num `Toast` no lugar; o 409 da remoção e o 404, num `Alert` dentro da janela, só com "Fechar". Usa só componentes que já existem (`Modal`, `FormField`, `Input`, `Button`, `Alert`, `Toast`, `ErroAoCarregar`): **nenhum componente reutilizável novo**. Textos e foco: tabelas "Na tela" de UC-28, UC-29 e UC-30 e [`cenarios/fatia-3.md`](../cenarios/fatia-3.md) | UC-09, UC-28, UC-29, UC-30 |
 | `AdminUsuariosPage` | `ADMIN` | UC-31, UC-32 |
 | `AdminDenunciasPage` (desejável) | `ADMIN` | UC-40, UC-41 |
 
@@ -2083,6 +2190,50 @@ da saída que falha, a ordem do "Sair" e a chave `state.saiu`, no lugar de `stat
 | Cadastro de organização e perfil | `state.destino` igual a `/minha-organizacao` e a mensagem nova do 201; "Dados enviados para nova análise." como aviso fixo, e o botão "Salvar e pedir nova análise" | RF-03 / CA-1, CA-9; RF-07 / CA-3 |
 | Só apresentação | os dois modos e o tempo do `Toast` (prop `noLugar`), o contador de caracteres, o nome do servidor do link em ASCII, o anúncio do total da lista, o foco depois da decisão e os nomes acessíveis dos botões: só a [tabela de componentes](#componentes-reutilizáveis) | RNF-10 / CA-15; RF-03 / CA-11, CA-12; RF-08 / CA-22, CA-26 a CA-29, CA-31 |
 | Portão de qualidade da fatia 2 (2026-12-03) | **Backend:** `UsuarioService.aparar(String texto)`, estático e de pacote, chamado por `criarUsuario` e por `OrganizacaoService.aprovar` ([services](#services)); `@Size(max = 1000)` em `AprovacaoRequest.observacao`, com "A observação deve ter de 10 a 500 caracteres.", conferido antes do corte ([DTOs de entrada](#dtos-de-entrada)). **Frontend:** o componente `JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar })`, que chama `organizacaoService.consultarAnalise(id)`; `validarAprovacao(conferencias, observacao)` e `validarMotivo(motivo)` em `validarDecisao.js`, na pasta da `AdminOrganizacoesPage` ([páginas](#frontend-páginas-serviços-e-chamadas)). Nenhum endpoint, nenhuma tabela e nenhuma outra assinatura mudam | RF-08 / CA-3, CA-14, CA-19, CA-20, CA-23, CA-26; RS-15, RS-16, RS-17 |
+
+## O que a fatia 3 acrescentou
+
+Resumo do que as decisões do usuário de 2026-12-03, sobre os riscos de
+[`cenarios/fatia-3.md`](../cenarios/fatia-3.md), acrescentam ao contrato das categorias (RF-09 /
+CA-1, CA-6, CA-7 e CA-9 alterados e CA-10 a CA-18 novos; [RS-49](../03-seguranca.md#rs-49), novo;
+RS-08, RS-10, RS-12, RS-16, RS-17, RS-22 e RS-23 com a parte das categorias). O total de
+endpoints não muda (38; 42 com os do RF-31): a remoção troca de rota. Uma tabela nova,
+`decisao_categoria` ([`er.md`](er.md)), na migração `V2_2`. Os percursos estão em
+[UC-28](sequencia/UC-28-criar-categoria.md), [UC-29](sequencia/UC-29-editar-categoria.md) e
+[UC-30](sequencia/UC-30-remover-categoria.md); [UC-09](sequencia/UC-09-listar-categorias.md) não
+mudou.
+
+| O que | Classes, métodos e campos | Requisito |
+|---|---|---|
+| Histórico das categorias, só de inserção | enumeração `AcaoCategoria` (`CRIADA`, `RENOMEADA`, `REMOVIDA`); entidade `DecisaoCategoria` (`id`, `categoriaId`, `acao`, `nomeAnterior`, `nomeNovo`, `motivo`, `autorId`, `decididoEm`), sem relacionamento com `Categoria`; `DecisaoCategoriaRepository`, sem método declarado, usado só pelo `save` herdado; a seta `CategoriaService --> DecisaoCategoriaRepository`. Gravado na mesma transação de criar, renomear e remover; sem rota, sem DTO de saída e sem leitura | RF-09 / CA-10, CA-12; RS-49 |
+| Autor e data do servidor | `usuarioId` em `CategoriaController.criar`, `atualizar` e `remover` e nos métodos de mesmo nome do `CategoriaService`; `decididoEm` do `Clock` injetado no service | RS-06, RS-12, RS-49 |
+| Nome normalizado | `CategoriaService.normalizarNome(String nome) String`, estático e de pacote, chamado por `criar` e por `atualizar` depois da validação do DTO; no `CategoriaRequest` e no `RenomeacaoCategoriaRequest`, `nome` com `@NotNull` e `@Size(max = 200)` no valor bruto; vazio, tamanho de 3 a 60 e letra conferidos no service, com `CampoInvalidoException` | RF-09 / CA-14, CA-15; RS-16 |
+| Motivo ao renomear e ao remover | records `RenomeacaoCategoriaRequest(String nome, String motivo)` e `RemocaoCategoriaRequest(String motivo)`; `motivo` com `@NotBlank` e `@Size(max = 500)` no DTO e o mínimo de 10 no service, no valor bruto, sem aparar | RF-09 / CA-11, CA-13; RS-16, RS-49 |
+| Corrida pelo nome | `saveAndFlush(categoria)` em `criar` e em `atualizar`, com a `DataIntegrityViolationException` da chave `uk_categoria_nome` virando `ConflitoException` (409) | RF-09 / CA-16; RS-16, RS-23 |
+| Mesmo nome | em `atualizar`, o nome normalizado idêntico ao gravado responde 200 sem gravar nem registrar; a mudança só de maiúsculas grava e registra `RENOMEADA` | RF-09 / CA-18; RS-49 |
+| Remoção por `POST` | `CategoriaController.remover(Long id, RemocaoCategoriaRequest request, Long usuarioId)`, em `POST /api/categorias/{id}/remocao`, 204; `DELETE /api/categorias/{id}` deixa de existir (405); regra de perfil própria no `SecurityConfig`; 409 com o texto novo | RF-09 / CA-6, CA-7, CA-9; RS-08, RS-10, RS-49 |
+| Frontend | `categoriaService.remover(id, dados)`, com `post("/api/categorias/{id}/remocao", dados)` no lugar de `delete`; `categoriaService.atualizar(id, dados)` com `motivo` em `dados`; a `AdminCategoriasPage`, que pede a lista de novo depois de cada ação. Nenhum componente reutilizável novo | RF-09 / CA-1, CA-5, CA-6, CA-13, CA-17; RS-17, RS-20 |
+| Construído só no mínimo | a entidade `Oportunidade` (com `id` e `categoria`) e o `OportunidadeRepository`, só com `existsByCategoriaId(Long categoriaId) boolean`; o resto do diagrama dos dois entra na fatia 4 | RF-09 / CA-7 |
+| Só apresentação | a janela única de criar e editar, o `Toast` no lugar com o foco, os nomes acessíveis ("Editar Inclusão digital"), o anúncio "6 categorias.", a tabela a partir de 768 px e os cartões abaixo, a lista vazia e o item "Categorias" do menu: só a linha da [`AdminCategoriasPage`](#frontend-páginas-serviços-e-chamadas) e as tabelas "Na tela" | itens 3, 4, 8 a 11 e 14 de `cenarios/fatia-3.md` |
+
+Assinaturas da fatia 3, como estão nos diagramas:
+
+- `CategoriaController.listar() ResponseEntity<List<CategoriaResponse>>` (não mudou)
+- `CategoriaController.criar(CategoriaRequest request, Long usuarioId) ResponseEntity<CategoriaResponse>`
+- `CategoriaController.atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) ResponseEntity<CategoriaResponse>`
+- `CategoriaController.remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) ResponseEntity<Void>`
+- `CategoriaService.listar() List<CategoriaResponse>` (não mudou)
+- `CategoriaService.criar(CategoriaRequest request, Long usuarioId) CategoriaResponse`
+- `CategoriaService.atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) CategoriaResponse`
+- `CategoriaService.remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) void`
+- `CategoriaService.normalizarNome(String nome) String` (estático, de pacote)
+- `CategoriaRepository.findAllByOrderByNomeAsc() List<Categoria>`,
+  `existsByNomeIgnoreCase(String nome) boolean` e
+  `existsByNomeIgnoreCaseAndIdNot(String nome, Long id) boolean` (não mudaram); herdados em uso:
+  `findById`, `saveAndFlush` e `delete`
+- `DecisaoCategoriaRepository`: só o `save` herdado
+- `OportunidadeRepository.existsByCategoriaId(Long categoriaId) boolean`
+- `CategoriaResponse.de(Categoria categoria) CategoriaResponse` (não mudou: só `id` e `nome`)
 
 ## Mecanismos do Spring confirmados na Fase 4
 

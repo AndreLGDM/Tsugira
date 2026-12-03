@@ -128,7 +128,7 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-27 | [`UC-27-rejeitar-organizacao.md`](UC-27-rejeitar-organizacao.md) | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` |
 | UC-28 | [`UC-28-criar-categoria.md`](UC-28-criar-categoria.md) | `POST /api/categorias` | `ADMIN` |
 | UC-29 | [`UC-29-editar-categoria.md`](UC-29-editar-categoria.md) | `PUT /api/categorias/{id}` | `ADMIN` |
-| UC-30 | [`UC-30-remover-categoria.md`](UC-30-remover-categoria.md) | `DELETE /api/categorias/{id}` | `ADMIN` |
+| UC-30 | [`UC-30-remover-categoria.md`](UC-30-remover-categoria.md) | `POST /api/categorias/{id}/remocao` | `ADMIN` |
 | UC-31 | [`UC-31-listar-usuarios.md`](UC-31-listar-usuarios.md) | `GET /api/usuarios` | `ADMIN` |
 | UC-32 | [`UC-32-desativar-ou-reativar-usuario.md`](UC-32-desativar-ou-reativar-usuario.md) | `PUT /api/usuarios/{id}/situacao` | `ADMIN` |
 | UC-33 | [`UC-33-criar-admin-na-inicializacao.md`](UC-33-criar-admin-na-inicializacao.md) | nenhum (inicialização) | — |
@@ -356,3 +356,22 @@ O prazo de 20 segundos do `apiClient` (RNF-10 / CA-16) está na tabela geral aci
 modos e o tempo do `Toast`, o contador de caracteres, o nome do servidor do link, o anúncio do
 total e o foco depois da decisão são apresentação: ficam nas tabelas "Na tela" e na lista de
 componentes de `classes.md`.
+
+### Fatia 3 — categorias
+
+Em 2026-12-03, com as decisões do usuário sobre os riscos de
+[`../../cenarios/fatia-3.md`](../../cenarios/fatia-3.md): RF-09 / CA-1, CA-6, CA-7 e CA-9 alterados
+e CA-10 a CA-18 novos; RS-49, novo; RS-08, RS-10, RS-12, RS-16, RS-17, RS-22 e RS-23 com a parte
+das categorias. Nenhum caso de uso novo e nenhum endpoint a mais: a remoção **troca** de rota, de
+`DELETE /api/categorias/{id}` para `POST /api/categorias/{id}/remocao`.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-28`](UC-28-criar-categoria.md) | `criar(request, usuarioId)`; o DTO confere só o teto de 200 no valor bruto; `normalizarNome(nome)` e os 400 de vazio, tamanho e letra, no service; `saveAndFlush(categoria)` e a recusa da chave única virando 409; participante novo `DecisaoCategoriaRepository`, com `save(decisaoCategoria)` do registro `CRIADA`, na mesma transação; o 500 que desfaz tudo; a lista pedida de novo depois do 201 | RF-09 / CA-1, CA-3, CA-10, CA-12, CA-14 a CA-16; RS-12, RS-16, RS-23, RS-49 | fatia 3 |
+| [`UC-29`](UC-29-editar-categoria.md) | `atualizar(id, request, usuarioId)`, com `{ nome, motivo }` no corpo; 400 de `campos.motivo`; o nome normalizado idêntico ao gravado responde 200 sem gravar nem registrar, e a mudança só de maiúsculas grava e registra; `saveAndFlush(categoria)` e o 409 da corrida; o registro `RENOMEADA`, com o nome anterior lido da categoria; a lista pedida de novo depois do 200 | RF-09 / CA-5, CA-10 a CA-18; RS-12, RS-16, RS-23, RS-49 | fatia 3 |
+| [`UC-30`](UC-30-remover-categoria.md) | rota nova, `POST /api/categorias/{id}/remocao`, com `post("/api/categorias/{id}/remocao", dados)` no lugar de `delete("/api/categorias/{id}")`; `remover(id, request, usuarioId)`; 400 de `campos.motivo`; 409 com o texto novo de RF-09 / CA-7; o registro `REMOVIDA`; 405 na rota antiga; a lista pedida de novo depois do 204 | RF-09 / CA-6, CA-7, CA-9 a CA-13, CA-17; RS-08, RS-10, RS-12, RS-16, RS-49 | fatia 3 |
+
+[`UC-09`](UC-09-listar-categorias.md) não mudou: a lista continua pública, em ordem alfabética,
+só com `id` e `nome`. A janela única de criar e editar, o `Toast` no lugar, os nomes acessíveis
+dos botões, o anúncio do total, a lista vazia e o item "Categorias" do menu são apresentação:
+ficam nas tabelas "Na tela" e em [`../classes.md`](../classes.md#o-que-a-fatia-3-acrescentou).

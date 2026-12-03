@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-09 (CA-6 a CA-9) |
-| Segurança | RS-06, RS-08, RS-09, RS-10 |
-| Endpoint | `DELETE /api/categorias/{id}` |
+| Requisitos | RF-09 (CA-6 a CA-13, CA-17) |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-49 |
+| Endpoint | `POST /api/categorias/{id}/remocao`; depois do 204, `GET /api/categorias` ([UC-09](UC-09-listar-categorias.md)) |
 | Perfil | `ADMIN` |
 | Página | `AdminCategoriasPage` |
 
@@ -14,6 +14,23 @@ conferência conta **toda** oportunidade vinculada, inclusive a que foi removida
 oportunidade é só uma marca e a linha continua ligada à categoria
 ([ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)). A tela confirma antes
 em uma janela; "Cancelar" não chama a API (RF-09 / CA-8).
+
+Fatia 3 (decisões do usuário em 2026-12-03, sobre [`cenarios/fatia-3.md`](../../cenarios/fatia-3.md)):
+
+- **Rota nova (RS-49, CT-1).** A remoção leva um motivo, e por isso é
+  `POST /api/categorias/{id}/remocao`, com `{ "motivo": "..." }` no corpo JSON, no
+  `RemocaoCategoriaRequest`, respondendo 204. **`DELETE /api/categorias/{id}` deixa de existir**:
+  nenhum método do `CategoriaController` atende esse verbo, e o Spring MVC responde 405, em
+  `application/problem+json`, sem remover nada. O frontend chama `post`, e não `delete`. O caminho
+  novo tem regra de perfil própria no `SecurityConfig` (RS-10).
+- **Motivo obrigatório (RS-49, RF-09 / CA-11).** Validado como veio, sem aparar nem normalizar, de
+  10 a 500 caracteres, e gravado assim. O DTO confere a presença e o teto de 500; o mínimo de 10
+  é conferido no service ([`classes.md`](../classes.md#dtos-de-entrada)).
+- **Histórico (RS-49, RF-09 / CA-10 e CA-12).** Na mesma transação que apaga a categoria, um
+  registro `REMOVIDA` em `decisao_categoria`, com o nome anterior **lido da categoria**, o motivo,
+  o `usuarioId` da sessão e a data e a hora do `Clock`, sem nome novo. O registro não tem chave
+  estrangeira para `categoria`: ele e os anteriores da mesma categoria continuam guardados e
+  iguais depois que a linha dela é apagada.
 
 ```mermaid
 sequenceDiagram
@@ -25,51 +42,90 @@ sequenceDiagram
     participant S as CategoriaService
     participant RC as CategoriaRepository
     participant ROP as OportunidadeRepository
+    participant RD as DecisaoCategoriaRepository
     participant DB as MySQL
-    U->>P: escolhe remover uma categoria
-    P-->>U: janela "Remover a categoria 'nome'?"
-    alt escolhe Cancelar
+    U->>P: escolhe "Remover" em uma categoria
+    P-->>U: janela "Remover a categoria 'Educação financeira'?", com o campo "Motivo"
+    alt escolhe "Cancelar"
         P-->>U: fecha a janela, sem chamar a API
-    else confirma
-        P->>A: delete("/api/categorias/{id}")
-        A->>SEG: DELETE /api/categorias/{id}
+    else informa o motivo e confirma
+        P->>A: post("/api/categorias/{id}/remocao", dados)
+        A->>SEG: POST /api/categorias/{id}/remocao
         alt sem sessão ou sessão inválida (RS-06, RS-09)
             SEG-->>A: 401
         else perfil diferente de ADMIN (RS-10)
             SEG-->>A: 403
         else autorizado
-            SEG->>C: remover(id)
-            C->>S: remover(id)
-            S->>RC: findById(id)
-            RC->>DB: SELECT categoria WHERE id = ?
-            alt categoria inexistente
-                S-->>C: NaoEncontradoException
-                C-->>A: 404
-            else há oportunidade vinculada
-                S->>ROP: existsByCategoriaId(id)
-                ROP->>DB: SELECT oportunidade WHERE categoria_id = ?
-                S-->>C: ConflitoException
-                C-->>A: 409
-                A-->>P: erro 409
-                P-->>U: "Esta categoria tem oportunidades vinculadas e não pode ser removida."
-            else sucesso
-                S->>ROP: existsByCategoriaId(id)
-                ROP->>DB: SELECT oportunidade WHERE categoria_id = ?
-                S->>RC: delete(categoria)
-                RC->>DB: DELETE categoria WHERE id = ?
-                S-->>C: concluído
-                C-->>A: 204
-                A-->>P: removida
-                P-->>U: a categoria some da tabela e do filtro
+            SEG->>C: remover(id, request, usuarioId)
+            alt requisição sem corpo, ou motivo ausente, em branco ou com mais de 500 caracteres (RS-16, RS-49)
+                C-->>A: 400 com campos (sem corpo, 400 no formato padrão, sem campos)
+            else DTO válido
+                C->>S: remover(id, request, usuarioId)
+                S->>RC: findById(id)
+                RC->>DB: SELECT categoria WHERE id = ?
+                alt categoria inexistente
+                    S-->>C: NaoEncontradoException
+                    C-->>A: 404
+                    A-->>P: erro 404
+                    P-->>U: "A categoria 'Educação financeira' não existe mais. Ela pode ter sido removida há pouco."
+                else motivo com menos de 10 caracteres (RS-16, RS-49)
+                    S-->>C: CampoInvalidoException
+                    C-->>A: 400 com campos
+                else categoria encontrada e motivo válido
+                    S->>ROP: existsByCategoriaId(id)
+                    ROP->>DB: SELECT oportunidade WHERE categoria_id = ?
+                    alt há oportunidade vinculada, mesmo removida
+                        S-->>C: ConflitoException
+                        C-->>A: 409
+                        A-->>P: erro 409
+                        P-->>U: "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria."
+                    else nenhuma oportunidade vinculada
+                        S->>RC: delete(categoria)
+                        RC->>DB: DELETE categoria WHERE id = ?
+                        S->>RD: save(decisaoCategoria)
+                        RD->>DB: INSERT decisao_categoria com REMOVIDA, id da categoria, nome anterior, motivo, id do ADMIN e data e hora
+                        S-->>C: concluído
+                        C-->>A: 204
+                        A-->>P: removida
+                        P->>A: get("/api/categorias")
+                        A-->>P: a lista, já sem a categoria (UC-09)
+                        P-->>U: fecha a janela e mostra "Categoria 'Educação financeira' removida." no lugar da linha
+                    end
+                end
             end
         end
     end
 ```
 
+Ordem dentro de `CategoriaService.remover(id, request, usuarioId)`: `findById` (404); motivo com
+menos de 10 caracteres, contados no valor bruto (400, por `CampoInvalidoException`, campo
+`motivo`); `OportunidadeRepository.existsByCategoriaId` (409); `delete`; registro.
+
 | Resposta | Quando | Critério |
 |---|---|---|
-| 204 | categoria sem oportunidades | RF-09 / CA-6 |
+| 204 | categoria sem oportunidades e motivo válido: a linha é apagada e o histórico ganha um registro `REMOVIDA`; sem corpo; `GET /api/categorias` deixa de trazê-la | RF-09 / CA-6, CA-10, RS-49 |
+| 400 `campos.motivo` | `motivo` ausente, vazio ou só com espaços: "Informe o motivo."; com menos de 10 ou com mais de 500 caracteres no valor bruto: "O motivo deve ter de 10 a 500 caracteres."; com 10 e com 500, é aceito | RF-09 / CA-11, RS-16, RS-49 |
+| 400 | requisição sem corpo ou com corpo malformado: formato padrão, sem `campos` | RS-23, RS-49 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
-| 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-09 / CA-9, RS-10 |
-| 404 | identificador de categoria que não existe | RF-09 / CA-9 |
-| 409 | "Esta categoria tem oportunidades vinculadas e não pode ser removida."; a categoria continua existindo | RF-09 / CA-7 |
+| 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-09 / CA-9, RS-10, RS-08 |
+| 404 | identificador de categoria que não existe, com o corpo válido no DTO | RF-09 / CA-9, CA-17 |
+| 405 | `DELETE /api/categorias/{id}`, a rota antiga: "Método não permitido para este recurso.", em `application/problem+json`; nada é removido e o histórico não ganha registro | RS-49, RS-23 |
+| 409 | "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria."; a categoria continua existindo | RF-09 / CA-7 |
+| 500 | a gravação do registro do histórico falhou: a transação inteira é desfeita e a categoria não é removida; corpo no formato padrão, sem detalhe interno | RF-09 / CA-12, RS-23, RS-49 |
+
+Em toda recusa (400, 401, 403, 404, 405, 409), a categoria continua existindo e o histórico não
+ganha registro (RF-09 / CA-11, RS-49). O motivo viaja só no corpo, nunca no endereço, e não vai
+para o log (RS-49).
+
+Na tela (`AdminCategoriasPage`, fatia 3; itens 1 e 4 a 7 de
+[`cenarios/fatia-3.md`](../../cenarios/fatia-3.md)). É apresentação: fica aqui só o que tem texto
+ou chamada à API.
+
+| Regra | Como | Critério |
+|---|---|---|
+| Janela | um `Modal` "Remover a categoria 'Educação financeira'?", com o campo obrigatório "Motivo" e a dica "De 10 a 500 caracteres. Fica no histórico das categorias."; "Cancelar" não chama a API | RF-09 / CA-6, CA-8, CA-13 |
+| Validação espelhada | motivo obrigatório, de 10 a 500 caracteres; com erro, a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
+| 400 | a mensagem da API aparece junto ao campo "Motivo", com o foco nele | RF-09 / CA-11 |
+| Sucesso | a página pede a lista de novo e mostra "Categoria 'Educação financeira' removida." num `Toast` no lugar da linha, com o foco no "Editar" do item seguinte, ou do anterior, ou em "Nova categoria" se a lista ficou vazia | RF-09 / CA-6 |
+| 409 e 404 | a janela mostra o texto num `Alert`, com o foco, e só o botão "Fechar"; depois do 404, ao fechar, a página pede a lista de novo e o foco vai para o título da página | RF-09 / CA-7, CA-17 |
+| Falha de rede, 5xx ou 20 s sem resposta | a página pede a lista de novo e a janela mostra que não foi possível confirmar a remoção, pedindo para conferir na lista antes de tentar de novo | RNF-10 / CA-16 |
