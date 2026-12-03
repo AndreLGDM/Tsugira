@@ -47,6 +47,7 @@ export default function AdminOrganizacoesPage() {
   const motivoMudado = useRef(false); // RNF-10 / CA-13: o motivo é conferido ao sair só depois de a pessoa mudá-lo, mesmo que o tenha apagado
   const h1 = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
+  const tentarDeNovo = useRef(null);
   const [titulo, recusar] = useTituloDoFormulario('Organizações', { motivo: rejeicao?.erro }); // RNF-10 / CA-14
 
   useEffect(() => {
@@ -66,9 +67,10 @@ export default function AdminOrganizacoesPage() {
     };
   }, [status, pagina, tentativa]);
 
-  // RNF-10 / CA-4: depois de "Tentar de novo" o botão some; quando a resposta chega, o foco vai ao título em vez de cair no body
+  // RNF-10 / CA-4: depois de "Tentar de novo" o botão some; quando a resposta chega, o foco vai ao título (ou ao novo "Tentar de novo", se falhou) em vez de cair no body
   useEffect(() => {
     if (estado === 'pronto' && refazendo.current) h1.current.focus();
+    if (estado === 'erro' && refazendo.current) tentarDeNovo.current.focus();
     if (estado !== 'carregando') refazendo.current = false;
   }, [estado]);
 
@@ -193,7 +195,7 @@ export default function AdminOrganizacoesPage() {
       )}
       {/* W3C ARIA22: a região viva já está na página quando o texto entra */}
       <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
-      {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => {
+      {estado === 'erro' && <ErroAoCarregar botao={tentarDeNovo} aoTentarDeNovo={() => {
           refazendo.current = true;
           setTentativa(tentativa + 1);
         }} />}
