@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-07 (CA-2 a CA-6) |
+| Requisitos | RF-07 (CA-2 a CA-6); RNF-10 (CA-15), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-17, RS-21, RS-35 |
 | Endpoint | `PUT /api/organizacoes/minha` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
@@ -64,14 +64,14 @@ sequenceDiagram
                 S-->>C: OrganizacaoResponse
                 C-->>A: 200 OrganizacaoResponse
                 A-->>P: organização
-                P-->>U: "Dados enviados para nova análise."
+                P-->>U: Toast "Dados enviados para nova análise.", sem tirar o foco do lugar (RNF-10 / CA-15)
             else status PENDENTE, ou APROVADA com o mesmo nome
                 S->>RO: save(organizacao)
                 RO->>DB: UPDATE organizacao SET dados, sem mudar o status
                 S-->>C: OrganizacaoResponse
                 C-->>A: 200 OrganizacaoResponse
                 A-->>P: organização
-                P-->>U: "Dados atualizados."
+                P-->>U: Toast "Dados atualizados.", sem tirar o foco do lugar (RNF-10 / CA-15)
             end
         end
     end
@@ -94,7 +94,11 @@ pelo LinkValidoValidator" continua valendo para quem chama a API sem a tela.
 | 403 | perfil `CIDADAO` ou `ADMIN`; ou sem o token CSRF | RS-10, RS-08 |
 
 A página decide entre "Dados enviados para nova análise." e "Dados atualizados." comparando o
-status que tinha antes de salvar com o da resposta.
+status que tinha antes de salvar com o da resposta. Desde 2026-12-03 (decisão do usuário, RNF-10 /
+CA-15), as duas aparecem num `Toast`, o aviso passageiro
+([contrato](../classes.md#componentes-reutilizáveis)): anunciado por leitor de tela, sem tirar o
+foco do lugar, fechado sozinho em 5 segundos ou por "Fechar aviso". As mensagens de erro continuam
+junto ao campo ou no `Alert`, com o foco (RNF-10 / CA-4).
 
 Na tela (`MinhaOrganizacaoPage`, fatia 2), o campo do link se comporta como na linha "Link
 completado" da tabela "Na tela" do [UC-02](UC-02-cadastrar-organizacao.md): completa ao sair do

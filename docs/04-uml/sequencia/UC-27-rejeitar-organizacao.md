@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-3 a CA-9), RF-10; RNF-09 (regra 6), só na tela |
+| Requisitos | RF-08 (CA-3 a CA-9), RF-10; RNF-09 (regra 6) e RNF-10 (CA-15), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20 |
 | Endpoint | `POST /api/organizacoes/{id}/rejeicao` |
 | Perfil | `ADMIN` |
@@ -66,7 +66,7 @@ sequenceDiagram
                     S-->>C: OrganizacaoResponse
                     C-->>A: 200 OrganizacaoResponse
                     A-->>P: organização rejeitada
-                    P-->>U: o status passa a Rejeitada
+                    P-->>U: o status passa a Rejeitada, e um Toast mostra "Organização rejeitada.", sem tirar o foco do lugar (RNF-10 / CA-15)
                 end
             end
         end
@@ -75,6 +75,11 @@ sequenceDiagram
 
 A janela só abre quando o status mostrado na lista é `APROVADA`; o nome entre aspas é o da
 organização escolhida. Ela é o `Modal` da regra 6 do RNF-09.
+
+O resultado da rejeição aparece num `Toast`, o aviso passageiro (fatia 2, decisão do usuário em
+2026-12-03; RNF-10 / CA-15; [contrato](../classes.md#componentes-reutilizáveis)): anunciado por
+leitor de tela, sem tirar o foco do lugar, fechado sozinho em 5 segundos ou por "Fechar aviso". O
+erro do motivo continua junto ao campo, e o erro da ação, no `Alert`, com o foco (RNF-10 / CA-4).
 
 | Resposta | Quando | Critério |
 |---|---|---|

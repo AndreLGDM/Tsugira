@@ -636,8 +636,9 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
 - **CA-4:** dado um usuário desativado pelo `ADMIN` (RF-25), quando tenta entrar com a senha
   correta, então a API responde 401 e ele não entra.
 - **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então a tela volta à página
-  inicial sem o menu do perfil e mostra "Você saiu da sua conta.", e abrir "Minhas inscrições"
-  leva à tela de login. (Mensagem acrescentada no PR 4.)
+  inicial sem o menu do perfil e mostra "Você saiu da sua conta." num aviso passageiro (RNF-10 /
+  CA-15), e abrir "Minhas inscrições" leva à tela de login. (Mensagem acrescentada no PR 4; aviso
+  passageiro na fatia 2, decisão do usuário em 2026-12-03.)
 - **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
   `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
@@ -1924,10 +1925,10 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-14) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-15) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (14) têm critérios de aceitação numerados,
-19 ao todo; somados aos 239 dos requisitos funcionais, o documento tem 258 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (15) têm critérios de aceitação numerados,
+20 ao todo; somados aos 239 dos requisitos funcionais, o documento tem 259 critérios de aceitação.
 
 ### RNF-01
 
@@ -2115,7 +2116,8 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   erro ("Nome"); quando o erro não é de um campo (por exemplo, o 401 de RF-04 / CA-2), o foco vai
   para a mensagem de erro. Dado um envio com sucesso, quando a tela muda, então o foco vai para o
   título principal da nova tela (exceção: o campo "Senha" de RF-01 / CA-11); quando a tela não
-  muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso.
+  muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso,
+  exceto quando ela é um aviso passageiro (CA-15): aí o foco fica onde estava.
   Mensagens de erro e de sucesso são anunciadas por leitor de tela.
 - **CA-5 (PR 4; início na fatia 4):** dada a data 2026-12-31, quando aparece em qualquer tela
   (prazo, data da inscrição, data de cadastro da organização, denúncia), então é mostrada como
@@ -2213,6 +2215,19 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   "Erro: " ("Erro: Criar conta · Tsugira") e o mantém até os erros serem corrigidos (digitando
   "Ana" em "Nome", a mensagem some, como em CA-13, e o título volta a "Criar conta · Tsugira") ou
   até a tela mudar, quando passa ao título da nova tela, sem o prefixo.
+- **CA-15 (fatia 2; decisão do usuário em 2026-12-03; vale para toda tela, existente e nova):** a
+  mensagem de sucesso passageiro ("Você saiu da sua conta.", RF-04 / CA-5; "Dados atualizados." e
+  "Dados enviados para nova análise.", RF-07; e o resultado de aprovar ou rejeitar uma organização,
+  RF-08) aparece num aviso passageiro, anunciado pelo leitor de tela (`aria-live="polite"`), sem
+  tirar o foco do lugar. Ele mostra uma barra embaixo, que diminui até sumir, e fecha sozinho depois
+  de 5 segundos (no teste, com relógio simulado: aos 4,9 s continua; aos 5 s some). A contagem pausa
+  enquanto o mouse está sobre o aviso ou enquanto ele tem o foco, e volta quando o mouse sai ou o
+  foco sai. O botão de fechar, com o rótulo acessível "Fechar aviso", fecha na hora e leva o foco ao
+  título principal da tela. Depois de "Sair", a troca de tela segue CA-4: o foco vai ao título
+  principal da página inicial, e o aviso não o recebe. Com
+  `prefers-reduced-motion: reduce`, a barra não anima, mas o aviso fecha do mesmo jeito em 5
+  segundos. Erros, avisos que exigem ação e as mensagens que orientam o próximo passo ("Conta criada.
+  Entre para continuar.", "Cadastro recebido…", RF-01 / CA-11, RF-03 / CA-9) continuam fixos.
 
 ## Fora do escopo
 

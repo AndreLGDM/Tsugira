@@ -68,7 +68,8 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-39 |
 | Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12; RF-15 / CA-10 |
 | Formulário de cadastro ou de edição com campo alterado | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido."; nenhuma das duas respostas chama a API. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7 |
-| Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela | RNF-10 / CA-4 |
+| Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela; o sucesso passageiro (linha abaixo) não leva o foco | RNF-10 / CA-4 |
+| Sucesso passageiro, em toda tela (fatia 2) | "Você saiu da sua conta." (UC-04), "Dados atualizados." e "Dados enviados para nova análise." (UC-14) e "Organização aprovada." e "Organização rejeitada." (UC-26, UC-27) aparecem num `Toast`: anunciado por leitor de tela (`aria-live="polite"`), sem tirar o foco do lugar, com uma barra que diminui, fechado sozinho em 5 segundos (a contagem pausa com o mouse em cima ou com o foco dentro dele) ou pelo botão "Fechar aviso"; com `prefers-reduced-motion: reduce`, a barra não anima e o aviso fecha do mesmo jeito. Erros, avisos que exigem ação e as mensagens do login depois do cadastro continuam no `Alert`. Sem chamada de API e sem diagrama próprio: aparece na última mensagem dos quatro diagramas, e o contrato está em [`../classes.md`](../classes.md#componentes-reutilizáveis) | RNF-10 / CA-15, CA-4; RF-04 / CA-5 |
 | Formulário de cadastro ou de edição, ao sair de um campo com algo digitado | a página valida só esse campo com a **mesma função do envio** (no cadastro de cidadão, `validarCadastro(valores)[campo]`; a data, `validarData(dia, mes, ano)`) e mostra a mensagem junto a ele, como erro do campo, com o ícone dos avisos; campo vazio ao sair não mostra nada; com a mensagem na tela, cada mudança recalcula e mostra a próxima ou nenhuma. Não chama a API. O login, a busca, "Esqueci minha senha" e "Criar nova senha" validam só no envio | RNF-10 / CA-13 |
 | Datas e valores de lista fixa, em qualquer tela | datas em "31/12/2026" e "05/01/2027 às 14:00"; valores de enumeração com o texto de tela, nunca com o código. A API continua recebendo e devolvendo os códigos e as datas no formato ISO | RNF-10 / CA-5, CA-6 |
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
@@ -278,7 +279,8 @@ saiu, e nenhuma resposta da API mudou.
 
 Fatia 2, 2026-12-03, decisões do usuário: o RS-21 revisto
 ([ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md)), com RF-03 / CA-3 e RF-11 / CA-5
-reescritos, e os critérios novos RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14.
+reescritos, e os critérios novos RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 e
+CA-15 (o aviso passageiro, com RF-04 / CA-5 e RNF-10 / CA-4 revistos).
 Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repository mudou.
 
 | Arquivo | O que mudou | Requisito | Onde |
@@ -290,7 +292,12 @@ Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repos
 | [`transversal`](transversal-cadeia-de-seguranca.md) | seção 3: o `ProtectedRoute` leva `state.telaProtegida`, e o login do visitante que abriu uma tela protegida mostra a mensagem | RF-06 / CA-9 | fatia 2 |
 | [`UC-25`](UC-25-listar-organizacoes.md) | linha "Cartões abaixo de 768 px" na tabela "Na tela" | RF-08 / CA-12 | fatia 2 |
 | [`UC-35`](UC-35-consultar-sobre-o-nome.md) | o título da aba da página inicial passa a ser definido pela `HomePage`, e o de `/sobre-o-nome`, pela `SobreONomePage` | RNF-10 / CA-14, RF-28 / CA-1 | fatia 2 |
+| [`UC-04`](UC-04-sair.md) | "Você saiu da sua conta." passa do `Alert` com o foco ao `Toast`, sem tirar o foco do lugar: a mensagem da `HomePage` no diagrama, o parágrafo da fatia 2 e a nota final | RF-04 / CA-5, RNF-10 / CA-4, CA-15 | fatia 2 |
+| [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | "Dados atualizados." e "Dados enviados para nova análise." num `Toast`: as duas mensagens de sucesso do diagrama e a nota depois da tabela de respostas | RF-07 / CA-3, RNF-10 / CA-15 | fatia 2 |
+| [`UC-26`](UC-26-aprovar-organizacao.md) e [`UC-27`](UC-27-rejeitar-organizacao.md) | o resultado num `Toast`, "Organização aprovada." e "Organização rejeitada.": a mensagem de sucesso do diagrama e a nota final | RF-08 / CA-2, CA-4, RNF-10 / CA-15 | fatia 2 |
 
 O título da aba (RNF-10 / CA-14) e os cartões da lista de organizações (RF-08 / CA-12) não têm
 mensagem entre camadas a desenhar: ficam nas tabelas "Na tela", na tabela geral acima e em
-[`../classes.md`](../classes.md#o-que-a-fatia-2-acrescentou).
+[`../classes.md`](../classes.md#o-que-a-fatia-2-acrescentou). O aviso passageiro (RNF-10 / CA-15)
+também não: o `Toast` não é participante de nenhum diagrama, só o nome do componente em que a
+página mostra a mensagem de sucesso.

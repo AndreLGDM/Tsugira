@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização, Admin |
-| Requisitos | RF-04 (CA-5); RNF-10 (CA-4), só na tela |
+| Requisitos | RF-04 (CA-5); RNF-10 (CA-4, CA-15), só na tela |
 | Segurança | RS-07, RS-08, RS-09 |
 | Endpoint | `POST /api/auth/logout` |
 | Perfil | público |
@@ -19,8 +19,14 @@ conta." (RF-04 / CA-5; a mensagem é do PR 4). "Sair" não é ação destrutiva 
 
 PR 4: o `Navbar` navega para `/` com `state.mensagem` **antes** de chamar `sair()`, como já faz
 hoje sem a mensagem, para a rota protegida em que a pessoa estava não levar ao login quando o
-usuário é esquecido. A `HomePage` lê `state.mensagem` de `useLocation()` e a mostra num `Alert` de
-sucesso, com o foco nele. `sair()` descarta o rascunho e não navega para o login.
+usuário é esquecido. A `HomePage` lê `state.mensagem` de `useLocation()` e a mostra na tela.
+`sair()` descarta o rascunho e não navega para o login.
+
+Fatia 2 (decisão do usuário em 2026-12-03; RF-04 / CA-5 e RNF-10 / CA-4 revistos, RNF-10 / CA-15):
+a mensagem aparece num `Toast`, o aviso passageiro
+([contrato](../classes.md#componentes-reutilizáveis)), e não mais num `Alert` com o foco. Ele é
+anunciado por leitor de tela (`aria-live="polite"`), não tira o foco do lugar e fecha sozinho em 5
+segundos ou pelo botão "Fechar aviso". A chamada e as respostas não mudam.
 
 ```mermaid
 sequenceDiagram
@@ -34,7 +40,7 @@ sequenceDiagram
     participant TK as TokenService
     U->>N: escolhe Sair
     N->>H: navigate("/", { state: { mensagem: "Você saiu da sua conta." } })
-    H-->>U: Alert de sucesso "Você saiu da sua conta.", com o foco nele (RNF-10 / CA-4)
+    H-->>U: Toast "Você saiu da sua conta.", anunciado por leitor de tela, sem tirar o foco do lugar (RNF-10 / CA-15)
     N->>P: sair()
     P->>A: post("/api/auth/logout")
     A->>SEG: POST /api/auth/logout
@@ -61,7 +67,9 @@ Depois de sair, abrir "Minhas inscrições" leva à tela de login: a rota é pro
 `ProtectedRoute`, e a chamada à API, se feita, responde 401 (RF-04 / CA-5, RF-06 / CA-1).
 
 A mensagem "Você saiu da sua conta." viaja no estado da navegação: o `Navbar` navega para `/` com
-`state.mensagem`, e a `HomePage` a mostra como aviso de sucesso, anunciado por leitor de tela, com
-o foco nela (RNF-10 / CA-4). Quem saiu por vontade própria não vê "Sua sessão expirou. Entre de
+`state.mensagem`, e a `HomePage` a mostra num `Toast`, anunciado por leitor de tela e sem o foco
+(RNF-10 / CA-15; a exceção do aviso passageiro em RNF-10 / CA-4). Fechado o aviso, sozinho aos 5
+segundos ou por "Fechar aviso", a `HomePage` não o mostra de novo naquela navegação; sair outra
+vez o mostra de novo. Quem saiu por vontade própria não vê "Sua sessão expirou. Entre de
 novo.": a mensagem vem só de `state.sessaoExpirada`, que apenas a ida forçada ao login põe, e
 `sair()` não navega para o login (RF-06 / CA-7).

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-2, CA-6, CA-7, CA-8), RF-10 |
+| Requisitos | RF-08 (CA-2, CA-6, CA-7, CA-8), RF-10; RNF-10 (CA-15), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15 |
 | Endpoint | `POST /api/organizacoes/{id}/aprovacao` |
 | Perfil | `ADMIN` |
@@ -50,7 +50,7 @@ sequenceDiagram
             S-->>C: OrganizacaoResponse
             C-->>A: 200 OrganizacaoResponse
             A-->>P: organização aprovada
-            P-->>U: o status passa a Aprovada
+            P-->>U: o status passa a Aprovada, e um Toast mostra "Organização aprovada.", sem tirar o foco do lugar (RNF-10 / CA-15)
         end
     end
 ```
@@ -64,3 +64,8 @@ sequenceDiagram
 
 Aprovar uma organização que já está aprovada também responde 200 e acrescenta um registro: toda
 decisão fica registrada. O histórico não tem tela nem endpoint.
+
+Na tela (fatia 2, decisão do usuário em 2026-12-03; RNF-10 / CA-15), o resultado aparece num
+`Toast`, o aviso passageiro ([contrato](../classes.md#componentes-reutilizáveis)): anunciado por
+leitor de tela, sem tirar o foco do lugar, fechado sozinho em 5 segundos ou por "Fechar aviso". O
+erro da ação (404, falha de rede ou 5xx) continua no `Alert`, com o foco (RNF-10 / CA-4).
