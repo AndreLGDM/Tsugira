@@ -1674,6 +1674,47 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (rodada 9)', () => {
     expect(organizacaoService.listar.mock.calls.map(([parametros]) => parametros.page)).toEqual([8, 1]);
   });
 
+  // /gate rodada 10: a troca de página no endereço levava o foco ao "Página X de Y" da lista antiga; com 21, o Pagination sai e o
+  // foco cai no body; com 41, fica em "Página 2 de 2", no fim da lista
+  it.each([21, 41])(
+    'RF-08 / CA-28, CA-32, RNF-10 / CA-4: depois de decidir o último item da última página, o foco termina no título, com o aviso abaixo dele, e nunca no body (%s)',
+    async (total) => {
+      const ultima = Math.floor((total - 1) / 20); // índice da página com o único item
+      const restantes = Array.from({ length: total - 1 }, (_, i) => organizacao(i + 1));
+      const fatia = (page) => restantes.slice(page * 20, page * 20 + 20);
+      let aprovada = false;
+      organizacaoService.listar.mockImplementation(async ({ page = 0 } = {}) => {
+        if (!aprovada) {
+          const extra = { numero: page, totalPaginas: ultima + 1, totalElementos: total };
+          return page === ultima ? pagina([TRAVESSIA], extra) : pagina(fatia(page), extra);
+        }
+        return pagina(page >= ultima ? [] : fatia(page), { numero: page, totalPaginas: ultima, totalElementos: total - 1 });
+      });
+      organizacaoService.aprovar.mockImplementation(async () => {
+        aprovada = true;
+        return { ...TRAVESSIA, status: 'APROVADA' };
+      });
+      const user = userEvent.setup();
+      renderizar(`/admin/organizacoes?pagina=${ultima + 1}`);
+      expect(await screen.findByText(`Página ${ultima + 1} de ${ultima + 1}`)).toBeInTheDocument();
+
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela);
+      await enviarAprovacao(user, janela);
+
+      // a lista nova (a última página que existe) já está na tela
+      const primeiraDaNova = `Organização ${(ultima - 1) * 20 + 1}`;
+      expect(primeiro(await screen.findAllByText(primeiraDaNova))).toBeInTheDocument();
+      expect(screen.queryByText(`Página ${ultima + 1} de ${ultima + 1}`)).not.toBeInTheDocument();
+      const titulo = screen.getByRole('heading', { level: 1, name: TITULO });
+      await waitFor(() => expect(titulo).toHaveFocus());
+      expect(document.activeElement).not.toBe(document.body);
+      const aviso = primeiro(await screen.findAllByText(APROVADA_MSG));
+      expect(segue(titulo, aviso)).toBe(true);
+      expect(historicos(primeiraDaNova).some((link) => segue(aviso, link))).toBe(true);
+    },
+  );
+
   describe('foco depois de Tentar de novo na janela de aprovação (RNF-10 / CA-4; RF-08 / CA-20)', () => {
     async function janelaComFalha(user) {
       organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
