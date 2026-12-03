@@ -44,6 +44,7 @@ export default function AdminOrganizacoesPage() {
   const [aviso, setAviso] = useState(''); // RNF-10 / CA-15: resultado da última decisão, num Toast sem foco; nova decisão o tira e o monta de novo, e os 5 s recomeçam
   const [foco, setFoco] = useState(null); // id-base do botão ou campo que recebe o foco depois da próxima atualização
   const alerta = useRef(null);
+  const motivoMudado = useRef(false); // RNF-10 / CA-13: o motivo é conferido ao sair só depois de a pessoa mudá-lo, mesmo que o tenha apagado
   const h1 = useRef(null);
   const [titulo, recusar] = useTituloDoFormulario('Organizações', { motivo: rejeicao?.erro }); // RNF-10 / CA-14
 
@@ -52,7 +53,7 @@ export default function AdminOrganizacoesPage() {
     setEstado('carregando');
     // RS-26: nenhum `sort` do cliente; a ordem é do servidor. `page` conta a partir de 0 na API.
     organizacaoService
-      .listar({ ...(status && { status }), page: pagina - 1 })
+      .listar({ status, page: pagina - 1 })
       .then((resultado) => {
         if (!ativo) return;
         setLista(resultado);
@@ -140,13 +141,17 @@ export default function AdminOrganizacoesPage() {
     alternar: () => setExpandidas({ ...expandidas, [id]: !expandidas[id] }),
     aprovar: () => decidir(id, () => organizacaoService.aprovar(id), 'rejeitar').catch(() => {}),
     abrirRejeicao: () => {
+      motivoMudado.current = false;
       setRejeicao({ id, motivo: '' });
       setFoco(`motivo-${id}`);
     },
     rejeicao: rejeicao?.id === id ? rejeicao : null,
     // RNF-10 / CA-13: com mensagem na tela, ela é recalculada a cada letra; ao sair do campo, só se algo foi digitado
-    mudarMotivo: (motivo) => setRejeicao({ id, motivo, erro: rejeicao.erro && validarMotivo(motivo) }),
-    sairDoMotivo: () => rejeicao.motivo && setRejeicao({ ...rejeicao, erro: validarMotivo(rejeicao.motivo) }),
+    mudarMotivo: (motivo) => {
+      motivoMudado.current = true;
+      setRejeicao({ id, motivo, erro: rejeicao.erro && validarMotivo(motivo) });
+    },
+    sairDoMotivo: () => motivoMudado.current && setRejeicao({ ...rejeicao, erro: validarMotivo(rejeicao.motivo) }),
     enviarRejeicao,
     fecharRejeicao: () => {
       setRejeicao(null);
@@ -175,7 +180,8 @@ export default function AdminOrganizacoesPage() {
           {erroDaAcao}
         </Alert>
       )}
-      {estado === 'carregando' && <p role="status">Carregando...</p>}
+      {/* W3C ARIA22: a região viva já está na página quando o texto entra */}
+      <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
       {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
       {estado === 'pronto' && lista.conteudo.length === 0 && <p>{status ? VAZIA_COM_FILTRO : VAZIA_SEM_FILTRO}</p>}
       {estado === 'pronto' && lista.conteudo.length > 0 && (

@@ -11,7 +11,9 @@ export default function useValidacaoAoSair(valores, erros, setErros, validar) {
       if (erros[target.name]) setErros((atuais) => ({ ...atuais, [target.name]: validar({ ...valores, [target.name]: target.value })[target.name] }));
     },
     aoSair: ({ target }) => {
-      if (mudados.current.has(target.name)) setErros((atuais) => ({ ...atuais, [target.name]: validar(valores)[target.name] }));
+      // só acrescenta mensagem: apagar a do servidor (RS-17) ao tirar o foco do campo, depois de um envio recusado, não cabe aqui
+      const mensagem = mudados.current.has(target.name) && validar(valores)[target.name];
+      if (mensagem) setErros((atuais) => ({ ...atuais, [target.name]: mensagem }));
     },
   };
 }

@@ -143,7 +143,8 @@ export default function MinhaOrganizacaoPage() {
       <h1 ref={h1} tabIndex="-1">
         Minha organização
       </h1>
-      {estado === 'carregando' && <p role="status">Carregando...</p>}
+      {/* W3C ARIA22: a região viva já está na página quando o texto entra */}
+      <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
       {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
       {estado === 'pronto' && (
         <>
