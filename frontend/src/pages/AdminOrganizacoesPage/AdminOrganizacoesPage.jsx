@@ -158,7 +158,11 @@ export default function AdminOrganizacoesPage() {
       motivoMudado.current = true;
       setRejeicao({ id, motivo, erro: rejeicao.erro && validarMotivo(motivo) });
     },
-    sairDoMotivo: () => motivoMudado.current && setRejeicao({ ...rejeicao, erro: validarMotivo(rejeicao.motivo) }),
+    // só acrescenta mensagem: o 400 do servidor (RS-17) não some ao tirar o foco do campo
+    sairDoMotivo: () => {
+      const erro = motivoMudado.current && validarMotivo(rejeicao.motivo);
+      if (erro) setRejeicao({ ...rejeicao, erro });
+    },
     enviarRejeicao,
     fecharRejeicao: () => {
       setRejeicao(null);
