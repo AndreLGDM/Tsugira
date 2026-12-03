@@ -56,7 +56,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | sempre que a sessão é de `ORGANIZACAO`: dados, `status` e `motivoRejeicao` | RF-07 / CA-1, RF-08 / CA-4 |
+| 200 | sempre que a sessão é de `ORGANIZACAO`: dados, `status` e `motivoRejeicao`. Desde os cenários da fatia 2, o `OrganizacaoResponse` traz também `editadoEm` (nulo se o perfil nunca foi editado) e `ultimaDecisao`, que aqui vem sempre nula: só a lista do `ADMIN` e a consulta de análise a preenchem (RS-22, RS-48). A tela não mostra nenhum dos dois | RF-07 / CA-1, RF-08 / CA-4 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RF-06, RS-10 |
 

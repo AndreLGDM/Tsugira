@@ -6,6 +6,12 @@
 > início da oportunidade, e entrou o diagrama 6, da redefinição de senha. No **PR de senhas**
 > (2026-12-02, documentos), o diagrama 1 passou a citar a regra revista da senha e o diagrama 6
 > ganhou a comparação com a senha anterior, depois de o link ser gasto, e o aviso no login (RS-47).
+> Na **fatia 2** (2026-12-03, decisão do usuário), o diagrama 2 ganhou a conferência e a
+> observação da aprovação, com o caminho do 400 (RF-08 / CA-13 a CA-16, RS-15). Nos **cenários
+> antecipados da fatia 2** (2026-12-03, decisões do usuário), o diagrama 2 ganhou a consulta de
+> análise ao abrir a aprovação, a conferência da versão, com o caminho do 409, a cópia dos dados em
+> cada decisão e a data da edição (RF-08 / CA-20 a CA-25, RS-15, RS-48), e o diagrama 1, o texto
+> novo de "Cadastro recebido" (RF-03 / CA-1).
 
 Os fluxos de negócio principais, com as decisões e os caminhos de erro. Cada losango é uma
 decisão; cada caixa que termina em um código HTTP é um caminho de erro em que **nada é gravado**.
@@ -46,7 +52,7 @@ flowchart TD
     gravaOrg["Grava a Organizacao com status PENDENTE, na mesma transação"]
     ok["201"]
     fimCidadao(["Abre o login, sem sessão, com o e-mail preenchido: Conta criada. Entre para continuar."])
-    fimOrg(["Abre o login, sem sessão, com o e-mail preenchido: Cadastro recebido. Sua organização será analisada antes de poder publicar."])
+    fimOrg(["Abre o login, sem sessão, com o e-mail preenchido: Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar. Depois do login, abre Minha organização"])
 
     inicio --> preenche --> tela
     tela -- "não" --> erroTela --> preenche
@@ -69,10 +75,25 @@ flowchart TD
 
 Do cadastro até a organização poder publicar (UC-02, UC-25, UC-26, UC-27 e UC-14; RF-03, RF-07 e
 RF-08). Só o `ADMIN` leva uma organização a `APROVADA`, e cada decisão acrescenta um registro ao
-histórico ([RS-15](../03-seguranca.md#rs-15)). O `ADMIN` pode decidir de novo a qualquer momento,
+histórico ([RS-15](../03-seguranca.md#rs-15)). Desde a fatia 2 (decisão do usuário em 2026-12-03),
+a aprovação exige pelo menos um item conferido e uma observação de 10 a 500 caracteres, que ficam
+no registro (RF-08 / CA-13 a CA-16); o `ADMIN` lê o histórico em
+[UC-43](sequencia/UC-43-consultar-historico-de-decisoes.md), que só consulta e por isso não está
+no diagrama. O `ADMIN` pode decidir de novo a qualquer momento,
 inclusive rejeitar uma organização já aprovada: as oportunidades dela saem do ar na hora
 (RF-08 / CA-5). A organização rejeitada que corrige os dados volta para `PENDENTE`; a aprovada
 edita os dados sem nova análise, mas não muda o nome ([RS-35](../03-seguranca.md#rs-35)).
+
+Cenários da fatia 2 (decisões do usuário em 2026-12-03). Ao abrir a aprovação, a tela consulta os
+dados de análise ([UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)) e envia, com as
+conferências, a versão que recebeu: se a organização mudou depois da consulta, a aprovação
+responde 409 e nada é gravado, e a tela consulta de novo, desmarca as conferências e mantém a
+observação (RF-08 / CA-23). A rejeição não leva versão. Toda decisão guarda a cópia de nome,
+descrição, cidade, UF e link, e toda edição aceita do perfil grava a data e a hora em `editadoEm`
+(RF-08 / CA-16, CA-24; [RS-48](../03-seguranca.md#rs-48)). O 409 da gravação que perde a corrida
+para outra (em aprovar, rejeitar ou editar) não está no diagrama: é o mesmo desfecho, tratado num
+lugar só (`ApiExceptionHandler.tratarConflitoDeVersao`, em
+[`classes.md`](classes.md#segurança-inicialização-e-erros)).
 
 ```mermaid
 flowchart TD
@@ -86,24 +107,33 @@ flowchart TD
     decisao{"Aprovar ou rejeitar?"}
     motivo{"Motivo informado, de 10 a 500 caracteres?"}
     e400["400: Informe o motivo da rejeição."]
+    conferido{"Pelo menos um item conferido, todos da lista, e observação de 10 a 500 caracteres?"}
+    e400aprova["400 em conferencias, em observacao ou em versao"]
+    analise["Consulta de análise: dados, versão, e-mail do responsável, aviso de nome repetido e última decisão"]
+    versao{"A versão enviada é a gravada?"}
+    e409["409: Os dados da organização mudaram. Confira de novo."]
     aprova["Status APROVADA e motivo apagado"]
     rejeita["Status REJEITADA e motivo gravado"]
-    historico["Acrescenta DecisaoOrganizacao: decisão, data e hora, id do ADMIN e motivo"]
+    historico["Acrescenta DecisaoOrganizacao: decisão, data e hora e id do ADMIN, a cópia de nome, descrição, cidade, UF e link, com as conferências e a observação na aprovação, ou o motivo na rejeição"]
     aprovada(["APROVADA: publica e gerencia inscrições"])
     rejeitada(["REJEITADA: oportunidades fora do ar, sem acesso aos inscritos"])
     edita["Responsável edita o perfil da organização"]
     nome{"Está APROVADA e o nome enviado é diferente do gravado?"}
     e400nome["400 em nome: O nome não pode ser alterado depois da aprovação."]
     estava{"Estava REJEITADA?"}
-    mantem["Grava os dados e mantém o status"]
-    volta["Grava os dados, apaga o motivo e volta para PENDENTE"]
+    mantem["Grava os dados e editadoEm e mantém o status"]
+    volta["Grava os dados e editadoEm, apaga o motivo e volta para PENDENTE"]
 
     cadastro --> pendente --> lista --> perfilAdmin
     perfilAdmin -- "não" --> e403
     perfilAdmin -- "sim" --> existe
     existe -- "não" --> e404
     existe -- "sim" --> decisao
-    decisao -- "aprovar" --> aprova --> historico
+    decisao -- "aprovar" --> analise --> conferido
+    conferido -- "não" --> e400aprova
+    conferido -- "sim" --> versao
+    versao -- "não" --> e409 --> analise
+    versao -- "sim" --> aprova --> historico
     decisao -- "rejeitar" --> motivo
     motivo -- "não" --> e400
     motivo -- "sim" --> rejeita --> historico

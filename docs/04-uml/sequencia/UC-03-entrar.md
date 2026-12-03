@@ -77,11 +77,21 @@ mensagem só com essa chave. O login aberto pelo menu, por um link, pelo endere�
 do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)) não a tem, e a ida por sessão expirada
 mostra só a mensagem dela. (2) Quando o envio do login termina em erro, qualquer um (401, 429,
 falha de rede ou 5xx), a mensagem do cadastro ("Conta criada. Entre para continuar." ou "Cadastro
-recebido. Sua organização será analisada antes de poder publicar.") e "Entre para ver esta
+recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha
+organização, depois de entrar.") e "Entre para ver esta
 página." somem, e fica só o erro do login; não voltam enquanto a pessoa está nesta tela. "E-mail"
 continua preenchido e o e-mail conferido continua na tela (RF-04 / CA-11, RF-06 / CA-9). A recusa
 feita só na tela (campo em branco ou aviso da senha), que não chama a API, não as tira. A chamada
 e as respostas da API não mudam.
+
+Cenários da fatia 2 (decisão do usuário em 2026-12-03; RF-03 / CA-1 e CA-9), só na tela. O
+cadastro de organização ([UC-02](UC-02-cadastrar-organizacao.md)) passou a abrir o login também
+com `state.destino` igual a `/minha-organizacao`: depois de entrar, o responsável vai para "Minha
+organização", pelo mesmo caminho da volta à tela de origem (`destinoSeguro(destino)`, RS-43), sem
+regra nova na `LoginPage`. Esse `state` não leva `state.telaProtegida`, e por isso a tela mostra
+só a mensagem do cadastro, não "Entre para ver esta página.". O cadastro de cidadão continua sem
+destino e leva à página inicial. O prazo de 20 s do `apiClient` (RNF-10 / CA-16) vale aqui como
+falha de rede: a mesma mensagem e o botão liberado.
 
 ```mermaid
 sequenceDiagram
@@ -245,6 +255,7 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 
 | Regra | Na `LoginPage` | Critério | Onde |
 |---|---|---|---|
+| Destino depois do cadastro de organização (cenários da fatia 2) | o cadastro de organização abre o login com `state.destino` igual a `/minha-organizacao`; depois do 200, a regra da linha abaixo leva o responsável a "Minha organização". Sem `state.telaProtegida`, a tela não mostra "Entre para ver esta página." | RF-03 / CA-9, RS-43 | fatia 2 |
 | Volta à tela de origem | depois do 200, a página lê `state.destino`, passa por `destinoSeguro(destino)` e navega pelo roteador para o caminho devolvido, com `navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })`. Quem entra direto pela tela de login vai para `/`. O valor nunca é atribuído a `window.location` nem usado como `href` | RF-04 / CA-8, RS-43 | PR 4 |
 | Foco depois de entrar | `state.focarTitulo` faz o `Layout` da rota raiz pôr o foco no `h1` do `main` da tela de destino ([`../classes.md`](../classes.md#o-que-o-pr-4-base-de-usabilidade-acrescentou)); tela sem `h1` (o marcador "Esta área será liberada em breve.") não recebe foco | RNF-10 / CA-4 | PR 4 |
 | Destino no endereço | ignorado: a página não lê `useSearchParams` nem o fragmento para o destino; aberta como `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, leva a `/` depois do login | RS-43 | PR 4 |
@@ -255,7 +266,7 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 | Erro do login | o 401 mostra "E-mail ou senha incorretos. Confira os dados e tente de novo.", e o foco vai para a mensagem, porque o erro não é de um campo | RF-04 / CA-2, RNF-10 / CA-4 | PR 4 |
 | Depois do cadastro | `state.mensagem` ("Conta criada. Entre para continuar." ou a do cadastro de organização) aparece no topo, `state.email` preenche "E-mail", e "Senha" fica vazia e com o foco, posto com `focus({ preventScroll: true })` para a mensagem continuar visível em 360 px | RF-01 / CA-11, RF-03 / CA-9 | PR 4; a organização, na fatia 2 |
 | E-mail conferido | com `state.email` (só os cadastros o põem), junto de `state.mensagem`: o e-mail de `state.email` como texto e a frase exata do RF-01 / CA-14 ("Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda."), com "Ajuda" como `Link` para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)); sem `state.email`, nada disso aparece. O e-mail vem só do estado da navegação, nunca do endereço (RS-33) | RF-01 / CA-14; RF-03 / CA-10 | PR 4 (passou da fatia 6); o cadastro de organização, que também põe `state.email`, ganha o mesmo texto quando existir (RF-03 / CA-10, fatia 2) |
-| Mensagens somem no erro do envio | quando o `entrar` rejeita, com qualquer erro do envio (401, 429, falha de rede ou 5xx), a página deixa de mostrar `state.mensagem` ("Conta criada. Entre para continuar." ou "Cadastro recebido. Sua organização será analisada antes de poder publicar.") e "Entre para ver esta página." (linha abaixo) e mostra só o erro do login (no 401, "E-mail ou senha incorretos. Confira os dados e tente de novo."); as duas não voltam enquanto a pessoa está nesta tela. "E-mail" continua preenchido, e o e-mail conferido (linha acima) continua, porque ajuda a notar um e-mail digitado errado no cadastro: ele depende de `state.email`, não da mensagem. A recusa feita só na tela (campo em branco ou aviso da senha, sem chamar a API) não as tira | RF-04 / CA-11, RF-06 / CA-9 | fatia 2 (decisão do usuário em 2026-12-03; os demais erros e a segunda mensagem, detalhados no mesmo dia) |
+| Mensagens somem no erro do envio | quando o `entrar` rejeita, com qualquer erro do envio (401, 429, falha de rede ou 5xx), a página deixa de mostrar `state.mensagem` ("Conta criada. Entre para continuar." ou "Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.") e "Entre para ver esta página." (linha abaixo) e mostra só o erro do login (no 401, "E-mail ou senha incorretos. Confira os dados e tente de novo."); as duas não voltam enquanto a pessoa está nesta tela. "E-mail" continua preenchido, e o e-mail conferido (linha acima) continua, porque ajuda a notar um e-mail digitado errado no cadastro: ele depende de `state.email`, não da mensagem. A recusa feita só na tela (campo em branco ou aviso da senha, sem chamar a API) não as tira | RF-04 / CA-11, RF-06 / CA-9 | fatia 2 (decisão do usuário em 2026-12-03; os demais erros e a segunda mensagem, detalhados no mesmo dia) |
 | Veio de uma tela protegida | com `state.telaProtegida` verdadeiro, posto só pelo `ProtectedRoute` junto de `state.destino`, a tela mostra a mensagem exata "Entre para ver esta página."; aberta pelo menu "Entrar", por um link, pelo endereço ou pelos botões do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)), não mostra; com `state.sessaoExpirada`, mostra só a mensagem de sessão expirada. Some quando o envio do login termina em erro (linha acima). A chave vem só do estado da navegação, nunca do endereço | RF-06 / CA-9 | fatia 2 (decisão do usuário em 2026-12-03) |
 | Bloqueio por tentativas | junto de "Muitas tentativas. Aguarde 15 minutos e tente de novo." (429), o link "Esqueci minha senha" | RF-04 / CA-6, RF-29 / CA-1 | fatia 6 |
 | Depois da redefinição | `state.mensagem` "Senha alterada. Entre com a nova senha." ([UC-37](UC-37-redefinir-senha.md)); com `state.aviso` (senha igual à anterior), também "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.". Os dois vêm só do estado da navegação: aberta com o aviso no endereço, a página não o mostra | RF-29 / CA-4, CA-12, RS-47 | fatia 6 |

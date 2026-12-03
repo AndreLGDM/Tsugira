@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-07 (CA-2 a CA-6); RNF-10 (CA-15), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-17, RS-21, RS-35 |
+| Requisitos | RF-07 (CA-2 a CA-6), RF-08 (CA-24); RF-03 (CA-11, CA-12) e RNF-10 (CA-4, CA-15, CA-16), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-17, RS-21, RS-23, RS-35, RS-48 |
 | Endpoint | `PUT /api/organizacoes/minha` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
 | Página | `MinhaOrganizacaoPage` |
@@ -23,6 +23,18 @@ regra do [UC-02](UC-02-cadastrar-organizacao.md): ao sair dele e no envio, `comp
 `validarLink`, de `src/link.js` ([contrato](../classes.md#regra-do-link-no-frontend)); o link
 recusado na tela não chega à API. O servidor não completa nada e responde 400 em `campos.link`
 com a mesma mensagem que a tela daria.
+
+Cenários da fatia 2 (decisão do usuário em 2026-12-03; RS-48, RS-15). **Toda edição aceita grava
+`editadoEm`**, com a data e a hora do relógio injetado, em qualquer status e mesmo que os valores
+enviados sejam iguais aos gravados (CN-1); a edição recusada (400) não o grava. É com ele que a
+lista do `ADMIN` avisa "Editada depois da aprovação em …" (RF-08 / CA-24,
+[UC-25](UC-25-listar-organizacoes.md)). `editadoEm` e `versao` não são campos do
+`OrganizacaoRequest`: enviados no corpo, são ignorados (RS-12). Como toda edição aceita grava a
+linha, toda edição muda a `versao` da organização, e a aprovação feita com a versão antiga
+responde 409 ([UC-26](UC-26-aprovar-organizacao.md)). A edição que perde a corrida para outra
+gravação da mesma organização (uma decisão do `ADMIN` no mesmo instante) também responde 409, e
+não 500. A edição não acrescenta registro ao histórico nem altera as cópias que as decisões
+guardaram. A assinatura e a rota não mudaram.
 
 ```mermaid
 sequenceDiagram
@@ -60,18 +72,21 @@ sequenceDiagram
                 P-->>U: "O nome não pode ser alterado depois da aprovação."
             else status REJEITADA
                 S->>RO: save(organizacao)
-                RO->>DB: UPDATE organizacao SET dados, status = PENDENTE, motivo_rejeicao = NULL
+                RO->>DB: UPDATE organizacao SET dados, editado_em = agora, status = PENDENTE, motivo_rejeicao = NULL, versao = versao + 1 WHERE id = ? AND versao = ?
                 S-->>C: OrganizacaoResponse
                 C-->>A: 200 OrganizacaoResponse
                 A-->>P: organização
-                P-->>U: Toast "Dados enviados para nova análise.", sem tirar o foco do lugar (RNF-10 / CA-15)
+                P-->>U: aviso fixo "Dados enviados para nova análise." junto do botão, com o foco, o status "Pendente" e o botão de volta a "Salvar" (RF-07 / CA-3)
             else status PENDENTE, ou APROVADA com o mesmo nome
                 S->>RO: save(organizacao)
-                RO->>DB: UPDATE organizacao SET dados, sem mudar o status
+                RO->>DB: UPDATE organizacao SET dados, editado_em = agora, sem mudar o status, versao = versao + 1 WHERE id = ? AND versao = ?
                 S-->>C: OrganizacaoResponse
                 C-->>A: 200 OrganizacaoResponse
                 A-->>P: organização
-                P-->>U: Toast "Dados atualizados.", sem tirar o foco do lugar (RNF-10 / CA-15)
+                P-->>U: Toast "Dados atualizados." junto do botão de salvar, sem receber o foco (RNF-10 / CA-15)
+            else outra gravação mudou a organização entre a leitura e a gravação (RS-15)
+                S-->>C: OptimisticLockingFailureException, e nada é gravado
+                C-->>A: 409 "Os dados da organização mudaram. Confira de novo.", pelo ApiExceptionHandler
             end
         end
     end
@@ -92,13 +107,28 @@ pelo LinkValidoValidator" continua valendo para quem chama a API sem a tela.
 | 400 `campos.nome` | `APROVADA` com outro nome: "O nome não pode ser alterado depois da aprovação."; nem o nome nem a descrição mudam | RF-07 / CA-6, RS-35 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN`; ou sem o token CSRF | RS-10, RS-08 |
+| 409 | a gravação perdeu a corrida para outra gravação da mesma organização (falha de versão): "Os dados da organização mudaram. Confira de novo."; nada é gravado, nem `editadoEm` | RS-15, RS-23 |
+
+Em todo 200, `editadoEm` passa a ser o instante do servidor, e a resposta o traz; em todo 400 e no
+409, ele fica como estava (RS-48). `editadoEm` de 2020 e `versao` 999 acrescentados a um corpo
+válido não têm efeito: a resposta é 200, e `editadoEm` é o do servidor (RS-12).
 
 A página decide entre "Dados enviados para nova análise." e "Dados atualizados." comparando o
-status que tinha antes de salvar com o da resposta. Desde 2026-12-03 (decisão do usuário, RNF-10 /
-CA-15), as duas aparecem num `Toast`, o aviso passageiro
-([contrato](../classes.md#componentes-reutilizáveis)): anunciado por leitor de tela, sem tirar o
-foco do lugar, fechado sozinho em 5 segundos ou por "Fechar aviso". As mensagens de erro continuam
-junto ao campo ou no `Alert`, com o foco (RNF-10 / CA-4).
+status que tinha antes de salvar com o da resposta. "Dados atualizados." aparece num `Toast`, o
+aviso passageiro ([contrato](../classes.md#componentes-reutilizáveis)), renderizado no lugar,
+junto do botão de salvar: anunciado por leitor de tela, sem receber o foco, fechado sozinho no
+tempo calculado pelo texto ou por "Fechar aviso" (RNF-10 / CA-15). **"Dados enviados para nova
+análise." deixou de ser passageiro** (cenários da fatia 2, decisão do usuário em 2026-12-03;
+RF-07 / CA-3): é um aviso fixo junto do botão, que não fecha sozinho e recebe o foco, porque
+orienta o próximo passo; fica até a pessoa sair da tela ou salvar de novo. Enquanto a organização
+está `REJEITADA`, o botão de envio se chama "Salvar e pedir nova análise"; com `PENDENTE` ou
+`APROVADA`, "Salvar". As mensagens de erro continuam junto ao campo ou no `Alert`, com o foco
+(RNF-10 / CA-4); o 409 e a falta de resposta em 20 s (RNF-10 / CA-16) são erros da ação, no
+`Alert`, com o que foi preenchido mantido.
+
+O campo "Descrição" tem o contador "0 de 1000 caracteres (mínimo 20)" e o campo "Link", a dica de
+RF-03 / CA-12, pelos mesmos `CamposDaOrganizacao` do cadastro
+([UC-02](UC-02-cadastrar-organizacao.md)); são apresentação.
 
 Na tela (`MinhaOrganizacaoPage`, fatia 2), o campo do link se comporta como na linha "Link
 completado" da tabela "Na tela" do [UC-02](UC-02-cadastrar-organizacao.md): completa ao sair do

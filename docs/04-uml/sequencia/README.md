@@ -28,7 +28,14 @@
 > UC-03, UC-14, UC-15, UC-17, UC-25, UC-35 e o trecho comum, sem endpoint novo: o link completado
 > na tela, com duas mensagens de recusa, e quatro critérios de tela
 > ([lista](#o-que-a-fatia-2-mudou)). No mesmo dia, o UC-04 ganhou o ramo da saída que falha e o
-> diagrama 2, do "Tentar de novo" (RF-04 / CA-12), também sem endpoint novo.
+> diagrama 2, do "Tentar de novo" (RF-04 / CA-12), também sem endpoint novo. Ainda na fatia 2, com
+> a **aprovação com registro para auditoria** (decisão do usuário em 2026-12-03), UC-26 ganhou o
+> corpo `AprovacaoRequest` e os 400 de RF-08 / CA-13 a CA-15, entrou UC-43
+> (`GET /api/organizacoes/{id}/decisoes`, endpoint novo, só `ADMIN`) e mudaram UC-25 e UC-34.
+> Nos **cenários antecipados da fatia 2** (2026-12-03, decisões do usuário sobre os riscos de
+> `docs/cenarios/fatia-2.md`), entrou UC-44 (`GET /api/organizacoes/{id}/analise`, endpoint novo,
+> só `ADMIN`) e mudaram UC-02, UC-03, UC-04, UC-13, UC-14, UC-25, UC-26, UC-27, UC-34 e UC-43
+> ([lista](#cenários-antecipados-da-fatia-2)).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -62,15 +69,16 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Requisição que chega sem o cookie `XSRF-TOKEN` e passa pela proteção CSRF | a resposta, qualquer que seja o status, traz `Set-Cookie XSRF-TOKEN`, gravado pelo `CsrfCookieFilter` | RS-08, [ADR-021](../../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | Operação protegida sem sessão, com token inválido ou vencido, ou de usuário inativo ou excluído | 401; se havia cookie, ele é apagado | RS-05, RS-06, RS-07, RS-09 |
 | Operação protegida com token emitido antes da última troca ou redefinição de senha da conta | 401, com o cookie apagado ([trecho comum](transversal-cadeia-de-seguranca.md), diagrama 1) | RS-40 |
-| 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão expirou. Entre de novo." (com rascunho guardado, "Sua sessão expirou. Entre de novo para continuar de onde parou."); depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem. No envio de um formulário alterado, a ida ao login não abre "Sair sem salvar?", e o que foi preenchido (sem senhas) volta depois de entrar com a mesma conta, só em memória ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-1, CA-7, CA-8; RF-04 / CA-8; RS-07; RS-43 |
+| 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão expirou. Entre de novo." (com rascunho guardado, "Sua sessão expirou. Entre de novo para continuar de onde parou."); depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem. No envio de um formulário alterado, a ida ao login não abre "Sair sem salvar?", e o que foi preenchido (sem senhas) volta depois de entrar com a mesma conta, só em memória ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)). **Exceção (cenários da fatia 2):** a aprovação e a rejeição de organização não guardam rascunho; depois de entrar, o `ADMIN` volta à lista, recarregada, sem janela aberta ([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)) | RF-06 / CA-1, CA-7, CA-8; RF-04 / CA-8; RF-08 / CA-30; RS-07; RS-43 |
 | Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino` e, desde a fatia 2, `state.telaProtegida`, e a `LoginPage` mostra "Entre para ver esta página."; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RF-06 / CA-9, RS-43 |
 | Campo de link, em qualquer formulário (fatia 2) | ao sair do campo e no envio, `completarLink` põe `https://` no texto sem `:`, sem espaço e com ponto e sem `@` no nome de servidor, e `validarLink` confere o resultado (o endereço com `@` antes da primeira `/` depois de `https://` é recusado na tela e no servidor, LK-4); o link recusado mostra a mensagem junto ao campo e não chega à API. O servidor não completa nada (`LinkValidoValidator`): 400 no campo do link, com "Endereços com http:// não são aceitos. Use um que comece com https://." para o que começa com `http://` e "Digite um endereço válido, como https://exemplo.org." para o resto. Está desenhado em [UC-02](UC-02-cadastrar-organizacao.md) e vale para UC-14, UC-15 e UC-17 | RS-21, RS-17, RF-03 / CA-3, RF-11 / CA-5 |
 | Título da aba, em toda tela (fatia 2) | cada página define o seu, "Nome da tela · Tsugira", com o nome igual ao título principal, sem ponto final; a página inicial mantém "Tsugira — A reconstrução de uma sociedade mais justa."; só depois de um envio recusado com erro de campo, o prefixo "Erro: ", até os erros serem corrigidos ou a tela mudar; tela sem título principal próprio tem "Carregando · Tsugira", "Sem permissão · Tsugira" ou "Em breve · Tsugira"; o `<title>` estático de `index.html` sai. Sem chamada de API e sem diagrama próprio: o contrato está em [`../classes.md`](../classes.md#componentes-reutilizáveis) | RNF-10 / CA-14 |
 | Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-39 |
-| Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12; RF-15 / CA-10 |
-| Formulário de cadastro ou de edição com campo alterado | "Cancelar", os links do menu e o "Sair" do menu abrem "Sair sem salvar? O que você preencheu será perdido."; com "Cancelar" e com os links, nenhuma das duas respostas chama a API. Com o "Sair" do menu ([UC-04](UC-04-sair.md)), "Continuar preenchendo" não chama a API e mantém a sessão, e "Sair sem salvar" segue a saída, com `POST /api/auth/logout`. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7; RF-04 / CA-5 |
+| Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas; a primeira a seguir a regra é a de organizações do `ADMIN`, na fatia 2, com `status` e `pagina` no endereço ([UC-25](UC-25-listar-organizacoes.md)) | RNF-10 / CA-8, CA-12; RF-15 / CA-10; RF-08 / CA-32 |
+| Formulário de cadastro ou de edição com campo alterado | "Cancelar", os links do menu e o "Sair" do menu abrem "Sair sem salvar? O que você preencheu será perdido."; com "Cancelar" e com os links, nenhuma das duas respostas chama a API. Com o "Sair" do menu ([UC-04](UC-04-sair.md)), a pergunta vem **antes** do pedido (desde os cenários da fatia 2, quem a abre é o `Navbar`, porque a navegação só acontece depois do 204): "Continuar preenchendo" não chama a API e mantém a sessão, e "Sair sem salvar" segue a saída, com `POST /api/auth/logout`. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7; RF-04 / CA-5 |
+| Chamada sem resposta em 20 segundos, em toda tela (cenários da fatia 2) | o `apiClient` cancela a chamada (`AbortSignal.timeout(20000)`) e rejeita como a falha de rede, com `status` 0 e "Não foi possível conectar. Verifique sua internet e tente de novo."; a tela trata como trata a falha de rede: o botão sai de "carregando", o que foi preenchido continua e a lista mostra "Tentar de novo". O servidor pode ter concluído a operação: por isso as listas são pedidas de novo depois de uma decisão, e a repetição de uma aprovação responde 409 ([UC-26](UC-26-aprovar-organizacao.md)). Não é redesenhado em cada arquivo | RNF-10 / CA-16; RNF-09 / CA-2 |
 | Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela; o sucesso passageiro (linha abaixo) não leva o foco | RNF-10 / CA-4 |
-| Sucesso passageiro, em toda tela (fatia 2) | "Você saiu da sua conta." (UC-04), "Dados atualizados." e "Dados enviados para nova análise." (UC-14) e "Organização aprovada." e "Organização rejeitada." (UC-26, UC-27) aparecem num `Toast`: anunciado por leitor de tela (`aria-live="polite"`), sem tirar o foco do lugar, com uma barra que diminui, fechado sozinho em 5 segundos (a contagem pausa com o mouse em cima ou com o foco dentro dele) ou pelo botão "Fechar aviso"; com `prefers-reduced-motion: reduce`, a barra não anima e o aviso fecha do mesmo jeito. Erros, avisos que exigem ação e as mensagens do login depois do cadastro continuam no `Alert`. Sem chamada de API e sem diagrama próprio: aparece na última mensagem dos quatro diagramas, e o contrato está em [`../classes.md`](../classes.md#componentes-reutilizáveis) | RNF-10 / CA-15, CA-4; RF-04 / CA-5 |
+| Sucesso passageiro, em toda tela (fatia 2) | "Você saiu da sua conta." (UC-04), "Dados atualizados." (UC-14), "Organização aprovada." (UC-26, depois de a janela de aprovação fechar) e "Organização rejeitada." (UC-27) aparecem num `Toast`: anunciado por leitor de tela (`aria-live="polite"`), sem receber o foco, com uma barra que diminui, fechado sozinho (a contagem pausa com o mouse em cima ou com o foco dentro dele) ou pelo botão "Fechar aviso"; com `prefers-reduced-motion: reduce`, a barra não anima e o aviso fecha do mesmo jeito. **Cenários da fatia 2 (só apresentação):** o tempo é calculado pelo texto, entre 3 e 6 segundos (eram sempre 5); o resultado de navegação ("Você saiu da sua conta.") vai no contêiner abaixo do cabeçalho, e o resultado de uma ação numa lista ou num formulário é renderizado no lugar, junto da ação; "Dados enviados para nova análise." (UC-14) deixou de ser passageiro e é aviso fixo, com o foco. Erros, avisos que exigem ação e as mensagens do login depois do cadastro continuam no `Alert`. Sem chamada de API e sem diagrama próprio: aparece na última mensagem dos quatro diagramas, e o contrato está em [`../classes.md`](../classes.md#componentes-reutilizáveis) | RNF-10 / CA-15, CA-4; RF-04 / CA-5 |
 | Formulário de cadastro ou de edição, ao sair de um campo com algo digitado | a página valida só esse campo com a **mesma função do envio** (no cadastro de cidadão, `validarCadastro(valores)[campo]`; a data, `validarData(dia, mes, ano)`) e mostra a mensagem junto a ele, como erro do campo, com o ícone dos avisos; campo vazio ao sair não mostra nada; com a mensagem na tela, cada mudança recalcula e mostra a próxima ou nenhuma. Não chama a API. O login, a busca, "Esqueci minha senha" e "Criar nova senha" validam só no envio | RNF-10 / CA-13 |
 | Datas e valores de lista fixa, em qualquer tela | datas em "31/12/2026" e "05/01/2027 às 14:00"; valores de enumeração com o texto de tela, nunca com o código. A API continua recebendo e devolvendo os códigos e as datas no formato ISO | RNF-10 / CA-5, CA-6 |
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
@@ -132,12 +140,15 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-40 (desejável) | [`UC-40-listar-denuncias.md`](UC-40-listar-denuncias.md) | `GET /api/denuncias` | `ADMIN` |
 | UC-41 (desejável) | [`UC-41-decidir-denuncia.md`](UC-41-decidir-denuncia.md) | `PUT /api/denuncias/{id}/situacao` | `ADMIN` |
 | UC-42 | [`UC-42-consultar-ajuda.md`](UC-42-consultar-ajuda.md) | nenhum (só frontend) | público |
+| UC-43 (fatia 2) | [`UC-43-consultar-historico-de-decisoes.md`](UC-43-consultar-historico-de-decisoes.md) | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` |
+| UC-44 (fatia 2) | [`UC-44-consultar-analise-da-organizacao.md`](UC-44-consultar-analise-da-organizacao.md) | `GET /api/organizacoes/{id}/analise` | `ADMIN` |
 
 UC-35, UC-38 e UC-42 são páginas estáticas: o diagrama deles só tem participantes do frontend, sem
 controller, service, repository nem `MySQL`.
 
-São 42 casos de uso e 36 endpoints nas fatias (os 32 anteriores, os dois da redefinição de senha,
-o das sugestões de cidade e, desde o PR de senhas, o da consulta de senha vazada), 40 com os
+São 44 casos de uso e 38 endpoints nas fatias (os 32 anteriores, os dois da redefinição de senha,
+o das sugestões de cidade, desde o PR de senhas, o da consulta de senha vazada e, desde a fatia
+2, o do histórico de decisões e o da consulta de análise da organização), 42 com os
 quatro do RF-31, que é desejável. O RF-32 não tem
 endpoint. A lista final, com o requisito, a fatia de
 construção e a rota do contrato OpenAPI (`GET /v3/api-docs`), está em
@@ -282,7 +293,11 @@ Fatia 2, 2026-12-03, decisões do usuário: o RS-21 revisto
 ([ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md)), com RF-03 / CA-3 e RF-11 / CA-5
 reescritos, e os critérios novos RF-04 / CA-11 e CA-12 (a falha ao sair), RF-06 / CA-9, RF-08 /
 CA-12 e RNF-10 / CA-14 e CA-15 (o aviso passageiro, com RF-04 / CA-5 e RNF-10 / CA-4 revistos).
-Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repository mudou.
+Até a aprovação com registro para auditoria, nenhum endpoint entrou ou saiu, e nenhum método de
+controller, service ou repository mudou. A aprovação com registro (decisão do usuário em
+2026-12-03; RF-08 / CA-2, CA-7 e CA-8 alterados, CA-13 a CA-19 novos; RS-15 reescrito) está nas
+quatro últimas linhas da tabela: um endpoint novo, `GET /api/organizacoes/{id}/decisoes`, e as
+assinaturas de `aprovar` alteradas.
 
 | Arquivo | O que mudou | Requisito | Onde |
 |---|---|---|---|
@@ -299,9 +314,43 @@ Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repos
 | [`UC-03`](UC-03-entrar.md) | só texto: a falha de `authService.sair()` é ignorada apenas no `entrar`, e não mais "como em `sair()`" (parágrafo do PR 4 e a mensagem do `logout` no diagrama) | RF-04 / CA-12 | fatia 2 |
 | [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | "Dados atualizados." e "Dados enviados para nova análise." num `Toast`: as duas mensagens de sucesso do diagrama e a nota depois da tabela de respostas | RF-07 / CA-3, RNF-10 / CA-15 | fatia 2 |
 | [`UC-26`](UC-26-aprovar-organizacao.md) e [`UC-27`](UC-27-rejeitar-organizacao.md) | o resultado num `Toast`, "Organização aprovada." e "Organização rejeitada.": a mensagem de sucesso do diagrama e a nota final | RF-08 / CA-2, CA-4, RNF-10 / CA-15 | fatia 2 |
+| [`UC-26`](UC-26-aprovar-organizacao.md) | aprovação com registro: o `post` leva `dados` (`{ conferencias, observacao }`); `aprovar(id, request, usuarioId)` no controller e no service (eram `aprovar(id, usuarioId)`); a janela de aprovação com "Cancelar" e a validação na tela antes da chamada; os 400 de `campos.conferencias` e de `campos.observacao` (DTO), o 400 sem corpo e o 400 do tamanho da observação aparada (service, depois do 404); o `INSERT` de `decisao_conferencia`; tabela de respostas nova e tabela "Na tela" com a janela (RF-08 / CA-19) e o aviso do RS-30 (aprovado pelo usuário em 2026-12-03, AU-3). Saiu a frase "O histórico não tem tela nem endpoint." | RF-08 / CA-2, CA-7, CA-8, CA-13 a CA-16, CA-19; RS-12, RS-15, RS-16, RS-17, RS-22, RS-30 | fatia 2 |
+| [`UC-43`](UC-43-consultar-historico-de-decisoes.md) | arquivo novo: `GET /api/organizacoes/{id}/decisoes`, com `listarDecisoes(id)`, `existsById(id)`, `findByOrganizacaoIdOrderByDecididoEmDescIdDesc(id)` e `findAllById(autorIds)`; 401, 403 (inclusive a organização dona), 404 e o 405 das operações de escrita; a tela `HistoricoOrganizacaoPage` | RF-08 / CA-17, CA-18; RS-10, RS-15, RS-20, RS-22, RS-26 | fatia 2 |
+| [`UC-25`](UC-25-listar-organizacoes.md) | só a tabela "Na tela": a ação "Ver histórico" de cada organização, que leva ao UC-43, e "Aprovar" passa a abrir a janela do UC-26 | RF-08 / CA-17, CA-19 | fatia 2 |
+| [`UC-34`](UC-34-carregar-dados-de-demonstracao.md) | a mensagem do `DemoInicializador` ao `OrganizacaoService` passa a `aprovar(id, request, usuarioId)`, com o `AprovacaoRequest` montado no código | RF-08 / CA-13, CA-14, RS-15 | fatia 2 |
 
 O título da aba (RNF-10 / CA-14) e os cartões da lista de organizações (RF-08 / CA-12) não têm
 mensagem entre camadas a desenhar: ficam nas tabelas "Na tela", na tabela geral acima e em
 [`../classes.md`](../classes.md#o-que-a-fatia-2-acrescentou). O aviso passageiro (RNF-10 / CA-15)
 também não: o `Toast` não é participante de nenhum diagrama, só o nome do componente em que a
 página mostra a mensagem de sucesso.
+
+### Cenários antecipados da fatia 2
+
+Segunda passada, 2026-12-03, com as decisões do usuário sobre os riscos de
+[`../../cenarios/fatia-2.md`](../../cenarios/fatia-2.md): RF-08 / CA-2, CA-10, CA-12, CA-16, CA-17
+e CA-19 alterados e CA-20 a CA-33 novos; RF-03 / CA-1, CA-9, CA-11 e CA-12; RF-04 / CA-5 e CA-12;
+RF-07 / CA-3; RF-27 / CA-6; RNF-09 / CA-2; RNF-10 / CA-12, CA-15 e CA-16; RS-15 revisto e RS-48,
+novo. Um endpoint novo, `GET /api/organizacoes/{id}/analise`. Onde esta tabela e a de cima
+divergem, vale esta: o `Toast` não dura mais sempre 5 segundos, o aviso da saída que falha tem
+outro texto, o "Sair" não navega mais antes do pedido (`state.saida` saiu), a janela de aprovação
+tem quatro caixas e o aviso do RS-30 foi aprovado pelo usuário.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-44`](UC-44-consultar-analise-da-organizacao.md) | arquivo novo: `GET /api/organizacoes/{id}/analise`, com `consultarAnalise(id)`, `findByIdAndUsuarioIsNotNull(id)`, `buscarUltimasPorOrganizacao(organizacaoIds)` e `findByNomeAndIdNotOrderByIdAsc(nome, id)`; 401, 403 e 404; o `AnaliseOrganizacaoResponse`, com os dados, a `versao`, o e-mail do responsável, os nomes repetidos e a última decisão | RF-08 / CA-20, CA-21, CA-23, CA-25; RS-10, RS-22, RS-30, RS-48 | fatia 2 |
+| [`UC-26`](UC-26-aprovar-organizacao.md) | a janela chama a consulta de análise ao abrir; o `post` leva também `versao`; 400 de `campos.versao`; 409 quando a versão enviada não é a gravada (pelo service) e quando a gravação perde a corrida (pelo `ApiExceptionHandler`), com a janela recarregando os dados, desmarcando as caixas e mantendo a observação; o `INSERT` da decisão com a cópia dos dados; a quarta conferência; a lista pedida de novo depois do 200; o 401 sem rascunho; o resultado junto da organização | RF-08 / CA-2, CA-16, CA-19 a CA-23, CA-28 a CA-30; RS-15, RS-23, RS-48 | fatia 2 |
+| [`UC-27`](UC-27-rejeitar-organizacao.md) | a decisão guarda a cópia dos dados; sem versão no corpo; 409 só pela falha de versão na gravação; a lista pedida de novo depois do 200; o 401 sem rascunho; tabela "Na tela" nova (dica e contador do motivo, quem tem "Rejeitar") | RF-08 / CA-24, CA-26 a CA-30; RS-15, RS-23 | fatia 2 |
+| [`UC-25`](UC-25-listar-organizacoes.md) | o service chama `buscarUltimasPorOrganizacao(organizacaoIds)` uma vez por página, e cada item traz `editadoEm` e `ultimaDecisao`; na tela, o filtro "Pendente" por padrão, `status` e `pagina` no endereço, as três mensagens de lista vazia, "Editada depois da aprovação", "Última decisão", o link com o nome do servidor e as ações por status | RF-08 / CA-10, CA-22, CA-24, CA-25, CA-27, CA-31, CA-32; RS-21, RS-48 | fatia 2 |
+| [`UC-43`](UC-43-consultar-historico-de-decisoes.md) | cada decisão traz a cópia dos dados analisados, mostrada como texto, com o link não clicável; o histórico da organização sem responsável responde 200; lista ordenada com título por decisão | RF-08 / CA-17, CA-24, CA-33; RF-27 / CA-6; RS-15, RS-32 | fatia 2 |
+| [`UC-04`](UC-04-sair.md) | reescrito: "Sair" mostra "Saindo..." e não navega; o `sair()` do `SessaoProvider` navega para `/` depois do 204, com `state.saiu`, e só então esquece o usuário; "Sair sem salvar?" é aberta pelo `Navbar`, antes do pedido, com `formularioAlterado`; o aviso da falha tem texto novo, fica fixo e persiste ao navegar; "Tentar de novo" segue o mesmo caminho do "Sair" | RF-04 / CA-5, CA-12; RNF-10 / CA-7, CA-16 | fatia 2 |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) e [`UC-03`](UC-03-entrar.md) | texto novo de "Cadastro recebido" e `state.destino` igual a `/minha-organizacao`; no servidor, a idade é conferida antes do e-mail (400, não 409); contador da descrição e dica do link | RF-03 / CA-1, CA-9, CA-11, CA-12; RF-02 / CA-5; RS-34 | fatia 2 |
+| [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | toda edição aceita grava `editadoEm`; 409 quando a gravação perde a corrida; "Dados enviados para nova análise." como aviso fixo, com o foco; o botão "Salvar e pedir nova análise" | RF-07 / CA-3; RF-08 / CA-24; RS-15, RS-48 | fatia 2 |
+| [`UC-13`](UC-13-consultar-perfil-da-organizacao.md) | só a linha do 200: o `OrganizacaoResponse` traz `editadoEm` e `ultimaDecisao` nula | RS-22, RS-48 | fatia 2 |
+| [`UC-34`](UC-34-carregar-dados-de-demonstracao.md) | o `DemoInicializador` chama `consultarAnalise(id)` antes de `aprovar`, para ler a `versao` | RS-15 | fatia 2 |
+
+O prazo de 20 segundos do `apiClient` (RNF-10 / CA-16) está na tabela geral acima e em
+[`../classes.md`](../classes.md#cenários-antecipados-da-fatia-2), sem diagrama próprio. Os dois
+modos e o tempo do `Toast`, o contador de caracteres, o nome do servidor do link, o anúncio do
+total e o foco depois da decisão são apresentação: ficam nas tabelas "Na tela" e na lista de
+componentes de `classes.md`.

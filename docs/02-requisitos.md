@@ -957,8 +957,8 @@ guarda nome, e-mail nem outro dado pessoal dele.
   nome, descrição, cidade, UF, link e data de cadastro.
 - **CA-2 (alterado na fatia 2):** dada uma organização `PENDENTE`, quando o `ADMIN` a aprova
   marcando "Contato confirmado" (`conferencias` com `CONTATO`) e com a `observacao` "Telefone e
-  e-mail conferidos com a coordenadora.", e com a versão dos dados que ela tinha quando a lista foi
-  carregada (CA-23), então a API responde 200, o status passa a `APROVADA` e
+  e-mail conferidos com a coordenadora.", e com a versão dos dados que a janela de aprovação recebeu
+  (consulta de análise; CA-23), então a API responde 200, o status passa a `APROVADA` e
   a organização consegue criar oportunidades (RF-11 / CA-1). (Decisão do usuário em 2026-12-03:
   antes, aprovar não pedia conferências nem observação; a versão foi acrescentada no mesmo dia,
   item 3 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md).)
@@ -1133,7 +1133,7 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 - **CA-23 (fatia 2; decisão do usuário em 2026-12-03; item 3):** dada a lista do `ADMIN`
   carregada com a organização `PENDENTE` "Associação Nova Aurora", quando o responsável edita a
   descrição (RF-07) e só depois o `ADMIN` a aprova, com conferências e observação válidas e a
-  versão dos dados que a lista trouxe, então a API responde 409 com "Os dados da organização
+  versão dos dados que a janela de aprovação recebeu (consulta de análise, RS-48), então a API responde 409 com "Os dados da organização
   mudaram. Confira de novo.", o status continua `PENDENTE` e o histórico não ganha registro; sem a
   versão no corpo, a API responde 400 e nada muda. Na tela, a mensagem aparece dentro da janela,
   junto dos botões, e recebe o foco (como em CA-29); a janela continua aberta e passa a mostrar os
