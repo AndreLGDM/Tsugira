@@ -11,9 +11,9 @@ import styles from './AdminCategoriasPage.module.css';
 
 const VAZIA = "Nenhuma categoria cadastrada. Use 'Nova categoria' para criar a primeira.";
 const TEXTO_DO_RESULTADO = {
-  criar: (nome) => `Categoria '${nome}' criada.`,
-  editar: (nome) => `Nome alterado para '${nome}'.`,
-  remover: (nome) => `Categoria '${nome}' removida.`,
+  criar: (nome) => `Categoria "${nome}" criada.`,
+  editar: (nome) => `Nome alterado para "${nome}".`,
+  remover: (nome) => `Categoria "${nome}" removida.`,
 };
 
 // UC-09, UC-28, UC-29, UC-30, RF-09: a lista de categorias do ADMIN, com criar, editar e remover em janelas.
@@ -70,6 +70,7 @@ export default function AdminCategoriasPage() {
     if (!foco) return;
     if (foco === 'titulo') h1.current.focus();
     else if (foco === 'nova') nova.current.focus();
+    else if (foco === 'tentar') tentarDeNovo.current.focus();
     else {
       const elementos = ['cartao', 'tabela'].map((variante) => document.getElementById(`${foco}-${variante}`)).filter(Boolean);
       (elementos.find((elemento) => elemento.getClientRects().length) ?? elementos[0])?.focus();
@@ -101,7 +102,8 @@ export default function AdminCategoriasPage() {
       throw erro;
     }
     const antes = lista.map(({ id }) => id);
-    const novas = ((await carregar(true)) ?? []).map(({ id }) => id);
+    const recarregada = await carregar(true);
+    const novas = (recarregada ?? []).map(({ id }) => id);
     let depoisDe = modo === 'criar' ? resposta.id : categoria.id; // o aviso e o foco vão com a linha
     let alvo = depoisDe;
     if (modo === 'remover') {
@@ -112,21 +114,24 @@ export default function AdminCategoriasPage() {
       alvo = antes.slice(posicao + 1).find((id) => novas.includes(id)) ?? depoisDe;
     }
     fechar();
+    // RNF-10 / CA-4, CA-8: a ação deu certo, mas a lista não voltou: o aviso fica abaixo de "Nova categoria", junto do erro de carga, e o foco vai a "Tentar de novo"
+    if (!recarregada) depoisDe = null;
     setAviso({ depoisDe, texto: TEXTO_DO_RESULTADO[modo](resposta?.nome ?? categoria.nome) });
-    setFoco(alvo === null ? 'nova' : `editar-${alvo}`);
+    setFoco(!recarregada ? 'tentar' : alvo === null ? 'nova' : `editar-${alvo}`);
   }
 
-  function abrirNova() {
+  // RNF-10 / CA-15, critério 2: o aviso da ação anterior some quando outra janela abre
+  function abrirJanela(nova) {
     setAviso(null);
-    setJanela({ modo: 'criar' });
+    setJanela(nova);
   }
 
   const itemDe = (categoria) => ({
     categoria,
     aviso: aviso?.depoisDe === categoria.id ? aviso.texto : undefined,
     fecharAviso: () => setAviso(null),
-    abrirEdicao: () => setJanela({ modo: 'editar', categoria }),
-    abrirRemocao: () => setJanela({ modo: 'remover', categoria }),
+    abrirEdicao: () => abrirJanela({ modo: 'editar', categoria }),
+    abrirRemocao: () => abrirJanela({ modo: 'remover', categoria }),
   });
 
   return (
@@ -136,7 +141,7 @@ export default function AdminCategoriasPage() {
         Categorias
       </h1>
       <div className={styles.nova}>
-        <Button ref={nova} onClick={abrirNova}>
+        <Button ref={nova} onClick={() => abrirJanela({ modo: 'criar' })}>
           Nova categoria
         </Button>
       </div>
