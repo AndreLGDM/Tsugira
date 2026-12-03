@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import FraseDestaque from '../../components/FraseDestaque/FraseDestaque';
 import Marca from '../../components/Marca/Marca';
 import Toast from '../../components/Toast/Toast';
+import { useSessao } from '../../SessaoProvider';
 import styles from './HomePage.module.css';
 
 // Cacos de uma peça quebrada e os fios de ouro que os unem (Kintsugi). Decoração: o SVG some do leitor de tela.
@@ -21,7 +22,9 @@ export default function HomePage() {
   const { key, state } = useLocation();
   const [fechada, setFechada] = useState(null);
   const titulo = useRef(null);
-  const mensagem = fechada === key ? undefined : state?.mensagem;
+  // RNF-10 / CA-15: logada, a mensagem de uma saída antiga (entrada do histórico) não vale; só aparece quando a sessão já terminou
+  const sessao = useSessao(); // null fora do SessaoProvider (testes da página)
+  const mensagem = fechada === key || sessao?.carregando || sessao?.usuario ? undefined : state?.mensagem;
   // "Fechar aviso" leva o foco ao título; o fechamento automático não mexe nele
   const fechar = (clique) => {
     setFechada(key);
