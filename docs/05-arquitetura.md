@@ -75,7 +75,7 @@ flowchart TB
     subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
         direction TB
         paginas["pages: 22 telas, uma pasta por tela (23 com a AdminDenunciasPage, desejável)"]
-        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Toast, Pagination, ProtectedRoute, Marca, FraseDestaque, RegrasDaSenha"]
+        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Modal, Alert, Toast, Pagination, ProtectedRoute, Marca, FraseDestaque, RegrasDaSenha"]
         sessao["SessaoProvider: quem está logado, só em memória"]
         consulta["useConsultaDeVazamento: consulta de senha vazada na pausa e ao sair do campo, mapa só em memória"]
         servicos["services: um arquivo por recurso"]
@@ -207,7 +207,7 @@ frontend/
     ├── textosDeLista.js     # PR 4: textos de tela das listas fixas (RNF-10 / CA-6)
     ├── regraDaSenha.js      # PR de senhas: avisos, regra, lista, força, motivo e dados pessoais da senha (RS-02, RS-17)
     ├── useConsultaDeVazamento.js # PR de senhas (PS-16): consulta de senha vazada na pausa de 500 ms e ao sair do campo, uma resposta por senha e uma única nova tentativa depois de falha (PS-17), com os mapas só na memória da tela (RS-47)
-    ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Table, Modal,
+    ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Modal,
     │                        # Alert, Pagination, ProtectedRoute, Marca, FraseDestaque,
     │                        # RegrasDaSenha (PR de senhas: lista de regras, medidor e motivo),
     │                        # Modal, AvisoDeSaida e CampoDataDeNascimento (PR 4),

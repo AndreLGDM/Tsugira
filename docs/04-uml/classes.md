@@ -1651,7 +1651,7 @@ função de serviço. Nas listas paginadas, `parametros.page` vem de `pagina - 1
 da tela (regra da página no endereço, [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend)).
 
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
-`Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Toast`, `Pagination`,
+`Card`, `Button`, `Input`, `FormField`, `Modal`, `Alert`, `Toast`, `Pagination`,
 `ProtectedRoute`, `Marca`, `FraseDestaque`, `RegrasDaSenha`) não chamam a API (a consulta de senha vazada é chamada pelo hook [`useConsultaDeVazamento`](#consulta-de-senha-vazada-no-frontend), que a página usa, e não pelo `RegrasDaSenha` nem pelo `FormField`); os que têm comportamento fixado por
 requisito estão na [tabela de componentes](#componentes-reutilizáveis), e os demais seguem
 as regras de interface (RNF-09). Os caminhos do React
@@ -2055,7 +2055,7 @@ registro, o que a última linha da tabela lista. Mudou o comportamento de `Prote
 `SessaoProvider.sair` (não ignora mais a falha do pedido),
 `LoginPage`, `HomePage`, `App`, `AdminOrganizacoesPage`, `MinhaOrganizacaoPage` e, com o título,
 de toda página. O componente `Table` não foi criado nesta fatia: a tabela da lista de organizações
-é marcação da própria `AdminOrganizacoesPage`. A regra do `link` no servidor continua
+é marcação da própria `AdminOrganizacoesPage`. Como nenhuma tela o usa, o `Table` saiu das listas de componentes (decisão do usuário, 2026-12-03, PR #23). A regra do `link` no servidor continua
 só `https://`, com nome de servidor e até 255 caracteres, e ganhou a recusa do `@` antes da
 primeira `/` (LK-4); as mensagens eram uma e são duas.
 
