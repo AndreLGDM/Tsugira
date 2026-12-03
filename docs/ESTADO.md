@@ -9,7 +9,7 @@
 - **Fase atual:** 5 — Construção. Fatia 1 mesclada (PR #15); PR de senhas mesclado (#21).
 - **Em andamento:** PR 4, base de usabilidade (branch `feat/base-de-usabilidade`), aberto e
   aguardando revisão e merge do usuário. Backend 281 testes (`service` 97,8 %, `controller`
-  93,5 %); frontend 643 testes (99,55 % de linhas). Pendente do PR 4: RF-03 / CA-10 ficou para a
+  93,5 %); frontend 741 testes (99,58 % de linhas). Pendente do PR 4: RF-03 / CA-10 ficou para a
   fatia 2; o 4º caso da Ajuda (RF-32, e-mail de nova senha) e `esquecer()` para a fatia 6;
   `formatarData` para a fatia 4. Perguntas ao usuário no corpo do PR (aviso "Entre para ver esta
   página." e `document.title` por página).
@@ -108,3 +108,9 @@ as demais variáveis ele acrescenta a partir do `.env.example`).
 - Deixados para a fatia que precisar: `AcessoNegadoException`, tratamento de
   `HandlerMethodValidationException`, `apiClient.get(caminho, parametros)`, rota `*`.
 - O PATH de uma sessão antiga pode não enxergar `gh` e `mysql`; usar o caminho completo.
+- **Regra nova do `ux-reviewer` (todo `/gate`):** comparar com GOV.UK, NN/g e Baymard e preencher o
+  formulário completo, errado e certo, pelo Playwright.
+- **Sugestões da revisão de experiência não feitas (PR 4):** S3, o login mantém "Conta criada" junto
+  do erro 401; S4, senha vazia no envio diz "pelo menos 8 caracteres" em vez de "Informe a senha.";
+  S5, colar `01/05/90` ou `1990-05-01` aproveita só parte; S6, sem resumo de erros nem "Erro:" no
+  título da página. Safari e iPhone não foram testados.
