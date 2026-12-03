@@ -1,6 +1,6 @@
 # ADR-035 — Publicação numa máquina virtual da Oracle Cloud, plano Always Free
 
-- **Situação:** Aceito por decisão do usuário em 2026-12-03. A execução fica para a Fase 8.
+- **Situação:** Substituído pelo ADR-037 em 2026-12-03 (o cadastro na Oracle no Brasil exige CNPJ). Era: aceito por decisão do usuário em 2026-12-03.
 - **Contexto.** O cookie de sessão exige que frontend e API fiquem no mesmo host (ADR-009). A publicação precisa ser gratuita até a avaliação e depois dela.
 - **Decisão.** Uma máquina virtual Always Free da Oracle Cloud roda backend, MySQL e frontend juntos, no mesmo endereço e com HTTPS.
   A infraestrutura é configurada pelo servidor MCP oficial da Oracle (`oci-cloud-mcp-server`, via `uvx`), autenticado por `~/.oci/config`. Nenhum MCP de terceiros.

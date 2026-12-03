@@ -26,8 +26,8 @@
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
-**Meta do usuário (2026-12-03):** fatias 3 a 6 prontas até **07/12** e publicação na Oracle
-Cloud em **08/12**.
+**Meta do usuário (2026-12-03):** fatias 3 a 6 prontas até **07/12** e publicação (Netlify +
+Northflank, ADR-037) em **08/12**.
 
 **Modo de trabalho (2026-12-03):**
 - **Por fatia:** cenários e resumo do plano, uma única aprovação do usuário, construção sem
@@ -63,8 +63,9 @@ Situação em 3/12: adiantado. A fatia 2 ficou pronta antes do início previsto 
 - **Mudança só de apresentação** (inclusive um componente novo, como o `Toast`) entra no máximo na
   lista de componentes de `classes.md`, sem diagrama de sequência nem matriz.
 - **Sucesso passageiro vai num `Toast`.** Erros e avisos que pedem ação ficam fixos num `Alert`.
-- **Publicação, Fase 8 (ADR-035):** uma máquina virtual Oracle Cloud Always Free, configurada pelo
-  MCP oficial da Oracle, com confirmação do usuário a cada recurso criado. Nada antes da Fase 8.
+- **Publicação, Fase 8 (ADR-037, substitui o ADR-035):** frontend no Netlify com proxy de `/api/*`;
+  API e MySQL 8.4 no Northflank (Developer Sandbox, US Central). Dockerfile, `netlify.toml` e perfil
+  de produção só em 08/12; nenhum recurso criado sem confirmação; o usuário digita o `.env` no painel.
 - Esqueci minha senha (fluxo completo), o RF-05 com confirmação e a página "Como funciona": fatia 6.
   Paginação e filtro de cidade: fatia 4. Próximo passo depois da inscrição: fatia 5.
 - Fase 6: S5 (colar uma data em outro formato) e o resumo de erros no topo dos formulários.
