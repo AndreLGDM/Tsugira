@@ -58,3 +58,23 @@ describe('validarLink igual ao servidor', () => {
     expect(validarLink(entrada)).toBe(INVALIDO);
   });
 });
+
+// Quarta rodada do portão da fatia 2: o java.net.URI aceita colchetes na consulta e no fragmento (só o caminho os recusa),
+// exige que o último rótulo de um nome com pontos comece com letra e o servidor recusa "@" antes da primeira "/" (LK-4)
+describe('validarLink igual ao servidor (quarta rodada)', () => {
+  it.each([
+    ['https://exemplo.org/busca?filtro[cidade]=pelotas', 'colchetes na consulta'],
+    ['https://exemplo.org/#a[1]', 'colchetes no fragmento'],
+  ])('RS-21: aceita "%s" (%s), como o servidor', (entrada) => {
+    expect(validarLink(entrada)).toBeUndefined();
+  });
+
+  it.each([
+    ['https://a.1b', 'último rótulo começa com algarismo'],
+    ['https://exemplo.1a', 'último rótulo começa com algarismo'],
+    ['https://1.2.3', 'só algarismos, sem ser um IPv4 completo'],
+    ['https://exemplo.org?x=a@b', '"@" antes da primeira "/" (LK-4)'],
+  ])('RS-21 / LK-2, LK-4: recusa "%s" (%s), como o servidor', (entrada) => {
+    expect(validarLink(entrada)).toBe(INVALIDO);
+  });
+});

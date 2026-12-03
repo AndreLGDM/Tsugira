@@ -577,3 +577,87 @@ describe('App, fatia 2', () => {
     expect(html).not.toMatch(/<title[\s>]/i);
   });
 });
+
+// Quarta rodada do portão da fatia 2 (B3): "Sair" no menu com o formulário de Minha organização alterado passa pelo aviso de
+// saída antes de encerrar a sessão; "Continuar preenchendo" não pode encerrá-la
+describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF-10 / CA-7)', () => {
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const cidade = () => screen.getByLabelText(/^Cidade/);
+
+  async function abertaComCidadeAlterada(user) {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    organizacaoService.buscarMinha.mockResolvedValue({
+      id: 7,
+      nome: 'Coletivo Travessia',
+      descricao: 'Oficinas gratuitas de documentação e renda.',
+      cidade: 'Recife',
+      uf: 'PE',
+      link: null,
+      status: 'PENDENTE',
+      motivoRejeicao: null,
+      criadoEm: '2026-12-01T10:00:00',
+    });
+    abrir('/minha-organizacao');
+    await screen.findByDisplayValue('Coletivo Travessia');
+    await user.clear(cidade());
+    await user.type(cidade(), 'Olinda');
+  }
+
+  it('RF-04 / CA-5, RNF-10 / CA-7: com a cidade alterada, "Sair" abre "Sair sem salvar?"; "Continuar preenchendo" não encerra a sessão, mantém o menu do perfil e a cidade', async () => {
+    const user = userEvent.setup();
+    await abertaComCidadeAlterada(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(/Sair sem salvar\?/);
+    await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(authService.sair).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/minha-organizacao');
+    expect(screen.getByRole('link', { name: 'Minha organização' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
+    expect(cidade()).toHaveValue('Olinda');
+  });
+
+  it('RF-04 / CA-5, RNF-10 / CA-7: com a cidade alterada, "Sair" e depois "Sair sem salvar" encerra a sessão e vai à página inicial com "Você saiu da sua conta."', async () => {
+    const user = userEvent.setup();
+    await abertaComCidadeAlterada(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(authService.sair).toHaveBeenCalledOnce());
+    expect(await screen.findByRole('status')).toHaveTextContent('Você saiu da sua conta.');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-5: sem alteração em Minha organização, "Sair" sai direto, sem "Sair sem salvar?"', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    organizacaoService.buscarMinha.mockResolvedValue({
+      id: 7,
+      nome: 'Coletivo Travessia',
+      descricao: 'Oficinas gratuitas de documentação e renda.',
+      cidade: 'Recife',
+      uf: 'PE',
+      link: null,
+      status: 'PENDENTE',
+      motivoRejeicao: null,
+      criadoEm: '2026-12-01T10:00:00',
+    });
+    const user = userEvent.setup();
+    abrir('/minha-organizacao');
+    await screen.findByDisplayValue('Coletivo Travessia');
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(authService.sair).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('status')).toHaveTextContent('Você saiu da sua conta.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

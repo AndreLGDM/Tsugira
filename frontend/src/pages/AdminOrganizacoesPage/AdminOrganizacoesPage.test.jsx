@@ -692,3 +692,35 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
     expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
   });
 });
+
+// Quarta rodada do portão da fatia 2
+describe('AdminOrganizacoesPage, portão da fatia 2 (quarta rodada)', () => {
+  it('RS-17, RNF-10 / CA-13, RF-08 / CA-3: o 400 da API em campos.motivo continua junto ao motivo depois de focar o campo e sair dele sem mudar', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.rejeitar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { motivo: 'Mensagem do servidor sobre o motivo.' }));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+    const campoMotivo = await rejeitarCom(user, MOTIVO);
+    await waitFor(() => expect(campoMotivo).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o motivo.')));
+
+    await user.click(campoMotivo);
+    await user.tab();
+
+    expect(campoMotivo).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o motivo.'));
+    expect(campoMotivo).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RNF-10 / CA-4, CA-8: depois de "Tentar de novo" e de a lista chegar, o foco não fica no body: vai ao título principal', async () => {
+    organizacaoService.listar.mockRejectedValueOnce(erroApi(0, 'Não foi possível conectar.')).mockResolvedValueOnce(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(CARREGAR_FALHOU);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await screen.findAllByText('Coletivo Travessia');
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
+  });
+});

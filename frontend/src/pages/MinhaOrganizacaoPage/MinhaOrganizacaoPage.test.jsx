@@ -638,3 +638,34 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (terceira rodada)', () => {
     expect(screen.getByRole('status')).toBe(regiao);
   });
 });
+
+// Quarta rodada do portão da fatia 2
+describe('MinhaOrganizacaoPage, portão da fatia 2 (quarta rodada)', () => {
+  it('RS-17, RNF-10 / CA-13: o 400 da API em campos.cidade continua junto à Cidade, com aria-invalid, depois de focar o campo e sair dele sem mudar', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { cidade: 'Mensagem do servidor sobre a cidade.' }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+    await user.type(campo.cidade(), ' Centro');
+    await user.click(campo.salvar());
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a cidade.')));
+
+    await user.click(campo.cidade());
+    await user.tab();
+
+    expect(campo.cidade()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a cidade.'));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RNF-10 / CA-4, CA-8: depois de "Tentar de novo" e de os dados chegarem, o foco não fica no body: vai ao título principal', async () => {
+    organizacaoService.buscarMinha.mockRejectedValueOnce(erroApi(0, 'Não foi possível conectar.')).mockResolvedValueOnce(organizacao('PENDENTE'));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(CARREGAR_FALHOU);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await screen.findByDisplayValue('Coletivo Travessia');
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
+  });
+});
