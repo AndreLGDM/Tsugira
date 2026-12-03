@@ -394,8 +394,10 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // enquanto o botão mostra Saindo... o aviso ainda está na tela: espera o próprio aviso sair, depois do 204
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saindo...' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
     // diagrama 2 reescrito: a navegação é a do sair() do SessaoProvider, depois do 204, com state.saiu

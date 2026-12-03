@@ -21,7 +21,8 @@ const NAO_APROVADA =
   'Sua organização não foi aprovada. Veja o motivo abaixo, corrija os dados e salve para pedir uma nova análise. Se discordar do motivo, fale com a equipe pela página Ajuda.';
 const MOTIVO = 'Descrição insuficiente para a análise.';
 const NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
-const NOVA_ANALISE = 'Dados enviados para nova análise.';
+// RF-07 / CA-3 (ajuste do /gate da fatia 2): o aviso fixo da nova análise diz também o que vem depois
+const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação.';
 const ATUALIZADOS = 'Dados atualizados.';
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 const MANTIVEMOS = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
@@ -191,7 +192,7 @@ describe('MinhaOrganizacaoPage', () => {
     );
   });
 
-  it('RF-07 / CA-3, RS-15: rejeitada, salvar os dados corrigidos mostra "Dados enviados para nova análise." e o status "Pendente"', async () => {
+  it('RF-07 / CA-3, RS-15: rejeitada, salvar os dados corrigidos mostra "Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação." e o status "Pendente"', async () => {
     organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { descricao: 'Oficinas gratuitas de documentos e de renda para adultos.' }));
     const user = userEvent.setup();
     await aberta('REJEITADA');
@@ -203,7 +204,9 @@ describe('MinhaOrganizacaoPage', () => {
 
     expect(await screen.findByText(NOVA_ANALISE)).toBeInTheDocument();
     expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
-    expect(screen.getByText(textoCompleto(EM_ANALISE))).toBeInTheDocument();
+    expect(screen.getByText(/Pendente/)).toBeInTheDocument();
+    // o aviso de situação do topo diria a mesma coisa: fica fora enquanto o aviso da nova análise está na tela
+    expect(screen.queryByText(textoCompleto(EM_ANALISE))).not.toBeInTheDocument();
   });
 
   it('RS-12, RF-07 / CA-5: pendente, salvar mostra "Dados atualizados." e o corpo não leva status, id nem dono', async () => {
@@ -699,7 +702,7 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (quinta rodada)', () => {
 describe('MinhaOrganizacaoPage, cenários da fatia 2', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('RF-07 / CA-3: com a organização rejeitada, o botão se chama Salvar e pedir nova análise; depois de salvar, Dados enviados para nova análise. fica num aviso fixo, com o foco, e o botão volta a Salvar', async () => {
+  it('RF-07 / CA-3: com a organização rejeitada, o botão se chama Salvar e pedir nova análise; depois de salvar, Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação. fica num aviso fixo logo abaixo do botão, com o foco, sem o aviso de situação do topo, e o botão volta a Salvar', async () => {
     // o relógio simulado anda junto com o real; o salto mostra que o aviso não fecha sozinho
     vi.useFakeTimers({ shouldAdvanceTime: true });
     organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { descricao: 'Oficinas gratuitas de documentos e de renda para adultos.' }));
@@ -718,12 +721,18 @@ describe('MinhaOrganizacaoPage, cenários da fatia 2', () => {
     expect(aviso).not.toBeNull();
     await waitFor(() => expect(aviso).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+    // o status passou a "Pendente" e o botão voltou a "Salvar"
+    const salvar = screen.getByRole('button', { name: 'Salvar' });
+    expect(screen.queryByRole('button', { name: 'Salvar e pedir nova análise' })).not.toBeInTheDocument();
+    // logo abaixo do botão: no documento, o aviso vem depois dele, sem nenhum campo entre os dois
+    expect(depois(salvar, aviso)).toBe(true);
+    const camposEntre = [...document.querySelectorAll('input, textarea, select')].filter((elemento) => depois(salvar, elemento) && depois(elemento, aviso));
+    expect(camposEntre).toHaveLength(0);
+    // uma mensagem só: o aviso de situação do topo diria a mesma coisa
+    expect(screen.queryByText(textoCompleto(EM_ANALISE))).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(10000));
     expect(screen.getByText(NOVA_ANALISE)).toBeInTheDocument();
-    // o status passou a "Pendente" e o botão voltou a "Salvar"
-    expect(screen.getByText(textoCompleto(EM_ANALISE))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Salvar e pedir nova análise' })).not.toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(EM_ANALISE))).not.toBeInTheDocument();
   });
 
   it.each(['PENDENTE', 'APROVADA'])('RF-07 / CA-3: com a organização %s, o botão se chama Salvar', async (status) => {
