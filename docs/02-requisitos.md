@@ -905,13 +905,18 @@ ver P-7).
   texto válido, então a API responde 200 e o status continua `APROVADA`.
 - **CA-3:** dada uma organização `REJEITADA`, quando o responsável corrige os dados e salva,
   então a API responde 200, o status volta para `PENDENTE` e a tela mostra "Dados enviados para
-  nova análise." (Fatia 2; decisão do usuário em 2026-12-03, item 19 de
-  [`cenarios/fatia-2.md`](cenarios/fatia-2.md):) enquanto a organização está `REJEITADA`, o botão
-  de envio do perfil se chama "Salvar e pedir nova análise" (com `PENDENTE` ou `APROVADA`,
-  "Salvar"); depois de salvar, "Dados enviados para nova análise." aparece num aviso fixo junto do
-  botão, que não fecha sozinho e recebe o foco (RNF-10 / CA-4), no lugar do aviso passageiro de
-  RNF-10 / CA-15, porque orienta o próximo passo; o status mostrado passa a "Pendente", o botão
-  volta a "Salvar" e o aviso continua até a pessoa sair da tela ou salvar de novo.
+  nova análise. Você poderá publicar oportunidades depois da aprovação." (Fatia 2; decisão do
+  usuário em 2026-12-03, item 19 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md):) enquanto a
+  organização está `REJEITADA`, o botão de envio do perfil se chama "Salvar e pedir nova análise"
+  (com `PENDENTE` ou `APROVADA`, "Salvar"); depois de salvar, "Dados enviados para nova análise.
+  Você poderá publicar oportunidades depois da aprovação." aparece num aviso fixo junto do botão,
+  logo abaixo dele, que não fecha sozinho e recebe o foco (RNF-10 / CA-4), no lugar do aviso
+  passageiro de RNF-10 / CA-15, porque orienta o próximo passo; o status mostrado passa a
+  "Pendente", o botão volta a "Salvar" e o aviso continua até a pessoa sair da tela ou salvar de
+  novo. Enquanto esse aviso está na tela, o aviso de situação do topo, "Sua organização está em
+  análise…" (RF-11 / CA-9), não aparece, para não haver duas mensagens dizendo a mesma coisa; ao
+  recarregar a página, volta só o aviso de situação do topo. (Posição, texto e aviso único:
+  ajuste do /gate da fatia 2, 2026-12-03.)
 - **CA-4:** dada uma edição com o nome vazio, quando é enviada, então a API responde 400 e nada
   muda.
 - **CA-5:** dada uma organização `PENDENTE`, quando o responsável envia uma edição que tenta
@@ -1022,6 +1027,12 @@ guarda nome, e-mail nem outro dado pessoal dele.
   500 caracteres." no mesmo campo; nos dois casos o status continua `PENDENTE` e o histórico não
   ganha registro. Nos limites, `"  Tudo certo  "` (10 caracteres sem as pontas) e um texto de 500
   caracteres são aceitos (200), e a observação é gravada sem os espaços das pontas ("Tudo certo").
+  Uma observação com mais de 1000 caracteres brutos, contados antes de tirar os espaços das pontas
+  (no teste, "Tudo certo" precedido de 991 espaços, 1001 caracteres brutos e 10 sem as pontas), é
+  recusada já na validação do pedido, antes de aparar: a API responde 400 com a mesma mensagem, "A
+  observação deve ter de 10 a 500 caracteres.", no campo `observacao`, o status continua
+  `PENDENTE` e o histórico não ganha registro ([RS-16](03-seguranca.md#rs-16); ajuste do /gate da
+  fatia 2, 2026-12-03).
   Na tela, as mesmas mensagens aparecem junto ao campo "Observação" e a API não é chamada (CA-19).
 - **CA-15 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização `PENDENTE` "Coletivo
   Travessia", quando o `ADMIN` a aprova com `conferencias` `["CONTATO", "CNPJ_CONFERIDO"]` e uma
@@ -1096,7 +1107,10 @@ guarda nome, e-mail nem outro dado pessoal dele.
   API; um 400 da API mostra a mensagem junto ao campo indicado. "Cancelar" ou `Esc` fecha a janela
   sem nenhuma requisição e descarta o que foi preenchido, sem o aviso de RNF-10 / CA-7 (como no
   motivo da rejeição); a organização continua `PENDENTE`, o foco volta ao botão "Aprovar" dela e,
-  reaberta, a janela vem vazia. Aprovar uma organização `REJEITADA` abre a mesma janela.
+  reaberta, a janela vem vazia. Durante o envio da aprovação, enquanto a API não responde (RNF-09
+  / CA-2), "Cancelar" e `Esc` ficam sem efeito e a janela continua aberta, como na janela de
+  rejeitar uma organização `APROVADA` (CA-9); com a resposta, voltam a funcionar (ajuste do /gate
+  da fatia 2, 2026-12-03). Aprovar uma organização `REJEITADA` abre a mesma janela.
 
 Os critérios CA-20 a CA-33 vêm dos riscos de [`cenarios/fatia-2.md`](cenarios/fatia-2.md) e foram
 decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de lá.
@@ -1163,7 +1177,11 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
   precisa corrigir, em linguagem simples." e o contador "0 de 500 caracteres (mínimo 10)", com o
   comportamento do contador da observação (CA-19): ligado ao campo por `aria-describedby`, sem
   `aria-live`, e sem impedir digitar além de 500; com "Fora do escopo" digitado, mostra "14 de 500
-  caracteres (mínimo 10)".
+  caracteres (mínimo 10)". Durante o envio da rejeição, enquanto a API não responde (RNF-09 /
+  CA-2), "Cancelar" e `Esc` ficam sem efeito e o campo do motivo continua aberto, como na janela de
+  CA-9. Com o campo do motivo já aberto e "Fora do escopo" digitado, escolher de novo o "Rejeitar"
+  da linha ou do cartão, o que abriu o campo, mantém o texto e leva o foco ao campo. (Envio e novo clique: ajuste do /gate da fatia 2,
+  2026-12-03.)
 - **CA-27 (fatia 2; decisão do usuário em 2026-12-03; itens 20 e 27):** dada a lista com o filtro
   "Todos" e as organizações "Coletivo Travessia" `APROVADA`, "Associação Nova Aurora" `REJEITADA`
   e "Grupo Mulheres em Rede" `PENDENTE`, quando é exibida, então a primeira tem "Rejeitar" e "Ver
@@ -1212,8 +1230,7 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 - **CA-32 (fatia 2; decisão do usuário em 2026-12-03; item 24):** dadas 25 organizações
   `PENDENTE`, quando o `ADMIN` vai para a página 2 ("Página 2 de 2", RNF-10 / CA-12), escolhe "Ver
   histórico" numa delas e volta pelo botão voltar do navegador, então a lista abre na página 2 com
-  o filtro "Pendente"; recarregar ou abrir o mesmo endereço em outra aba também traz a página 2.
-  (Antes, a página da lista do `ADMIN` ia para o endereço só na fatia 4.)
+  o filtro "Pendente"; recarregar ou abrir o mesmo endereço em outra aba também traz a página 2.  (Antes, a página da lista do `ADMIN` ia para o endereço só na fatia 4.)
 - **CA-33 (fatia 2; decisão do usuário em 2026-12-03; item 7):** dada a organização "Coletivo
   Travessia", com as três decisões de CA-17, cujo responsável excluiu a conta (RF-27 / CA-6),
   quando o `ADMIN` pede o histórico pelo identificador dela, então a API responde 200 com as três
@@ -2555,7 +2572,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
     nas três larguras na Fase 6 (RNF-07).
   - **Fixos:** erros (por exemplo, "Sua conta continua aberta neste computador…", RF-04 / CA-12),
     avisos que exigem ação e as mensagens que orientam o próximo passo ("Conta criada. Entre para
-    continuar.", "Cadastro recebido…", "Dados enviados para nova análise.", RF-01 / CA-11, RF-03 /
+    continuar.", "Cadastro recebido…", "Dados enviados para nova análise…", RF-01 / CA-11, RF-03 /
     CA-9, RF-07 / CA-3) continuam fixos.
 
   (Antes da revisão: 5 segundos para toda mensagem, aviso no topo da página, região de anúncio

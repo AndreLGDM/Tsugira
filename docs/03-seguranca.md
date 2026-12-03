@@ -1127,10 +1127,10 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
     "RS-07: token no cabeçalho Authorization não autentica".
   - Cliente HTTP — "RS-07: o apiClient envia as credenciais e não grava nada no armazenamento do
     navegador".
-  - Página/Componente — "RS-07: o rascunho fica só em memória e não guarda senha": confere que
+  - Página/Componente — "RS-07, RF-06 / CA-8: o rascunho fica só em memória: nada vai para localStorage, sessionStorage nem cookie": confere que
     nada vai ao armazenamento do navegador nem ao estado do histórico, que nenhum campo de senha
     é guardado e que o rascunho some ao `sair()` e ao `esquecer()`.
-  - Componente — "RS-07: entrar com outra conta descarta o rascunho no próprio entrar": com um
+  - Componente — "RS-07, RF-06 / CA-8: entrar com outra conta descarta o rascunho no próprio entrar": com um
     rascunho da conta A, `entrar` com a conta B zera `temRascunho` logo depois do login, antes de
     qualquer página montar, e `retomarRascunho` passa a não devolver nada (o que cobre também a
     conta B sem perfil para a tela de destino, cuja página nunca monta). Entrar de novo com a conta A mantém o rascunho.
@@ -1526,7 +1526,7 @@ leva (RR-4).
     com a mesma organização lida duas vezes, a segunda gravação, feita depois da primeira, falha,
     e a linha fica com os valores da primeira. Prova que a `Organizacao` tem `@Version` e que o
     banco recusa a gravação atrasada.
-  - Controller — "RS-15: aprovar e rejeitar respondem 403 a quem não é ADMIN" (RF-08 / CA-6).
+  - Controller — "RS-10, RF-08 / CA-6, RS-15: responde 403 para perfil sem permissão e nada muda" (RF-08 / CA-6).
   - Controller — "RS-15, RS-16: aprovação com conferências, observação ou versão inválidas
     responde 400 e nada é gravado" (renomeado: ganhou a versão), parametrizado: sem corpo (como a
     aprovação era antes); `conferencias` ausente, `null`, `[]`, `["TELEFONE"]`, `["CONTATO",

@@ -7,7 +7,7 @@
 | Segurança | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48 |
 | Endpoint | `GET /api/organizacoes/{id}/analise` |
 | Perfil | `ADMIN` |
-| Página | `AdminOrganizacoesPage` (a janela de aprovação do [UC-26](UC-26-aprovar-organizacao.md)) |
+| Página | `JanelaDeAprovacao`, componente da `AdminOrganizacoesPage` (a janela de aprovação do [UC-26](UC-26-aprovar-organizacao.md)) |
 
 A janela de aprovação mostra o que o `ADMIN` precisa para conferir, e é esta consulta que a
 preenche (cenários da fatia 2, decisão do usuário em 2026-12-03; RS-48, CN-6). Ela devolve **uma**
@@ -23,6 +23,7 @@ excluiu a conta, responde 404, como a aprovação.
 sequenceDiagram
     actor U as Admin
     participant P as AdminOrganizacoesPage
+    participant J as JanelaDeAprovacao
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as OrganizacaoController
@@ -31,8 +32,9 @@ sequenceDiagram
     participant RD as DecisaoOrganizacaoRepository
     participant DB as MySQL
     U->>P: escolhe Aprovar em uma organização
-    P-->>U: a janela de aprovação abre com "Carregando..." e o botão "Aprovar" desabilitado
-    P->>A: get("/api/organizacoes/{id}/analise")
+    P->>J: monta a janela, com organizacao, aoAprovar e aoFechar
+    J-->>U: a janela de aprovação abre com "Carregando..." e o botão "Aprovar" desabilitado
+    J->>A: get("/api/organizacoes/{id}/analise")
     A->>SEG: GET /api/organizacoes/{id}/analise
     alt sem sessão ou sessão inválida (RS-06, RS-09)
         SEG-->>A: 401
@@ -46,8 +48,8 @@ sequenceDiagram
         alt não existe, ou o responsável excluiu a conta
             S-->>C: NaoEncontradoException
             C-->>A: 404
-            A-->>P: erro 404
-            P-->>U: "Organização não encontrada." dentro da janela, sem o formulário
+            A-->>J: erro 404
+            J-->>U: "Organização não encontrada." dentro da janela, sem o formulário
         else existe
             RO->>DB: SELECT usuario do responsável, pela associação usuario da organização lida
             S->>RD: buscarUltimasPorOrganizacao(organizacaoIds)
@@ -56,8 +58,8 @@ sequenceDiagram
             RO->>DB: SELECT organizacao WHERE nome = ? AND id diferente de ? ORDER BY id
             S-->>C: AnaliseOrganizacaoResponse
             C-->>A: 200 AnaliseOrganizacaoResponse
-            A-->>P: dados de análise
-            P-->>U: descrição completa, cidade e UF, link com o nome do servidor em destaque, "E-mail informado no cadastro (não confirmado): ana@exemplo.com", o aviso de nome repetido e a última decisão, acima do grupo "O que você conferiu?"
+            A-->>J: dados de análise
+            J-->>U: descrição completa, cidade e UF, link com o nome do servidor em destaque, "E-mail informado no cadastro (não confirmado): ana@exemplo.com", o aviso de nome repetido e a última decisão, acima do grupo "O que você conferiu?"
         end
     end
 ```
@@ -84,17 +86,21 @@ RS-48). A `ultimaDecisao` traz só a decisão, a data e a hora e o motivo: confe
 e autor continuam saindo só no histórico (RS-15, AU-1). O e-mail não vai para o log nem para a
 URL (RS-33): viaja só no corpo da resposta.
 
-Na tela (`AdminOrganizacoesPage`, fatia 2). A chamada é feita quando a janela abre e, de novo,
-depois do 409 da aprovação ([UC-26](UC-26-aprovar-organizacao.md)); a janela nunca usa os dados
-da linha da lista, que podem estar velhos:
+Na tela (`JanelaDeAprovacao`, dentro da `AdminOrganizacoesPage`; fatia 2). Quem faz a chamada é a
+`JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar })`, com
+`organizacaoService.consultarAnalise(organizacao.id)`
+([contrato](../classes.md#frontend-páginas-serviços-e-chamadas); portão de qualidade da fatia 2:
+antes, o diagrama a mostrava saindo da página): quando a janela abre e, de novo, depois do 409 da
+aprovação ([UC-26](UC-26-aprovar-organizacao.md)); a janela nunca usa os dados da linha da lista,
+que podem estar velhos, e da `organizacao` recebida só usa o `id` e o `nome`:
 
 | Regra | Como | Critério |
 |---|---|---|
 | Carregando e erro | "Carregando..." dentro da janela, com "Aprovar" desabilitado; falha de rede, 5xx ou falta de resposta em 20 s: "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo", que refaz a chamada, e "Cancelar" | RNF-10 / CA-8, CA-16 |
-| Organização que não existe mais | com o 404, "Organização não encontrada." num `Alert`, dentro da janela, sem o formulário; ao fechar, a página recarrega a lista ([UC-25](UC-25-listar-organizacoes.md)) | RS-48 |
+| Organização que não existe mais | com o 404, "Organização não encontrada." num `Alert`, dentro da janela, sem o formulário; ao fechar, a janela chama `aoFechar(recarregar)` com `recarregar` verdadeiro, e a página recarrega a lista ([UC-25](UC-25-listar-organizacoes.md)) | RS-48 |
 | Dados a conferir | acima do grupo "O que você conferiu?": a descrição completa, a cidade e a UF e o link, tudo como texto (RS-20) | RF-08 / CA-20 |
 | Link | o nome do servidor em destaque, em ASCII, lido com o `URL` do navegador (`https://аррӏе.com` mostra `xn--80ak6aa92e.com`), seguido do endereço completo, que só vira link se começar com `https://`, e o aviso "Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site."; sem link, "Esta organização não informou link." junto da primeira caixa, "Site ou rede social conferido". É só apresentação | RF-08 / CA-20, CA-22, RS-21 |
 | E-mail do responsável | "E-mail informado no cadastro (não confirmado): ana@exemplo.com", como texto, sem link `mailto:` (CN-8) | RF-08 / CA-20, RS-48 |
 | Nome repetido | com `nomesRepetidos` não vazia: "Já existe outra organização com este nome: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de aprovar."; com mais de uma, todas, separadas por vírgula, cada uma com o status pelo texto de `STATUS_ORGANIZACAO`; lista vazia, sem aviso. O aviso não impede aprovar | RF-08 / CA-21, RS-48 |
 | Última decisão | com `organizacao.ultimaDecisao.decisao` igual a `REJEITADA`: "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo da plataforma." (data por `formatarData`); sem decisão, ou com a última sendo aprovação, a linha não aparece | RF-08 / CA-25, RNF-10 / CA-5 |
-| Versão | a página guarda `versao` desta resposta e a envia na aprovação; não a mostra | RF-08 / CA-23, RS-15 |
+| Versão | a `JanelaDeAprovacao` guarda `versao` desta resposta e a entrega à página em `aoAprovar(dados)`, que a envia na aprovação; não a mostra | RF-08 / CA-23, RS-15 |

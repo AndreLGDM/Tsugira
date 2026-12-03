@@ -52,7 +52,8 @@ As mensagens são os nomes reais dos métodos e das rotas.
 - **Página e `apiClient`.** A página chama a função do serviço do recurso (tabela em
   [`../classes.md`](../classes.md#frontend-páginas-serviços-e-chamadas)), que faz uma chamada ao
   `apiClient`. A função do serviço não é desenhada: a mensagem da página para o `apiClient` já é
-  a chamada.
+  a chamada. Em UC-26 e UC-44, quem faz a consulta de análise é a `JanelaDeAprovacao`, componente
+  da pasta da `AdminOrganizacoesPage`, desenhada como participante entre a página e o `apiClient`.
 - **`usuarioId`** é sempre o usuário da sessão, entregue pela cadeia de segurança, nunca um valor
   enviado pelo cliente (RS-06, RS-11).
 - **Fluxos alternativos** ficam em blocos `alt` e `else`, na ordem em que o sistema responde. A
@@ -348,6 +349,7 @@ tem quatro caixas e o aviso do RS-30 foi aprovado pelo usuário.
 | [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | toda edição aceita grava `editadoEm`; 409 quando a gravação perde a corrida; "Dados enviados para nova análise." como aviso fixo, com o foco; o botão "Salvar e pedir nova análise" | RF-07 / CA-3; RF-08 / CA-24; RS-15, RS-48 | fatia 2 |
 | [`UC-13`](UC-13-consultar-perfil-da-organizacao.md) | só a linha do 200: o `OrganizacaoResponse` traz `editadoEm` e `ultimaDecisao` nula | RS-22, RS-48 | fatia 2 |
 | [`UC-34`](UC-34-carregar-dados-de-demonstracao.md) | o `DemoInicializador` chama `consultarAnalise(id)` antes de `aprovar`, para ler a `versao` | RS-15 | fatia 2 |
+| [`UC-26`](UC-26-aprovar-organizacao.md) e [`UC-44`](UC-44-consultar-analise-da-organizacao.md) | portão de qualidade: participante novo `JanelaDeAprovacao`, entre a página e o `apiClient`, que faz a consulta de análise (ao abrir e depois do 409) no lugar da página; a página continua enviando a aprovação, por `aoAprovar(dados)`. No UC-26, também o participante `UsuarioService`, com `aparar(observacao)` depois do 404 e antes da contagem de 10 a 500, e o 400 de `campos.observacao` para mais de 1000 caracteres, pelo `@Size(max = 1000)` do DTO, antes do service | RF-08 / CA-14, CA-19, CA-20, CA-23; RS-15, RS-16, RS-17 | fatia 2 |
 
 O prazo de 20 segundos do `apiClient` (RNF-10 / CA-16) está na tabela geral acima e em
 [`../classes.md`](../classes.md#cenários-antecipados-da-fatia-2), sem diagrama próprio. Os dois
