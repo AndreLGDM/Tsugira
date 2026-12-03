@@ -155,7 +155,7 @@ describe('App', () => {
   });
 
   it('RF-28 / CA-1: na página inicial, o cabeçalho mostra a marca "TSUGIRA" e o slogan, e o título da aba é o exato', async () => {
-    document.title = '';
+    document.querySelectorAll('title').forEach((t) => t.remove());
     abrir('/');
 
     const cabecalho = await screen.findByRole('banner');
@@ -556,7 +556,7 @@ describe('App, fatia 2', () => {
   });
 
   it('RNF-10 / CA-14: o App não atribui document.title: sem tela, nenhum título é posto por ele', async () => {
-    document.title = '';
+    document.querySelectorAll('title').forEach((t) => t.remove());
     usuarioService.buscarEu.mockReturnValue(new Promise(() => {}));
     abrir('/minhas-inscricoes');
 
@@ -566,7 +566,7 @@ describe('App, fatia 2', () => {
   });
 
   it('RNF-10 / CA-14: o index.html não tem <title> estático (o React 19 acrescentaria um segundo)', () => {
-    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const html = readFileSync('index.html', 'utf8');
 
     expect(html).not.toMatch(/<title[\s>]/i);
   });
