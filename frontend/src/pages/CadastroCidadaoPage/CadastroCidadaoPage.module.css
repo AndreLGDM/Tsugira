@@ -1,21 +1,3 @@
-.aviso {
-  padding: var(--espaco-4);
-  border-left: 0.25rem solid var(--cor-ouro);
-  border-radius: var(--raio);
-  background: var(--cor-fundo);
-}
-
-.aviso h2 {
-  margin: 0 0 var(--espaco-2);
-  font-size: var(--fonte-grande);
-}
-
-/* RF-01 / CA-6: o aviso de privacidade é lido em 16 px, não no tamanho pequeno dos textos de apoio. */
-.aviso p {
-  margin: 0;
-  font-size: 1rem;
-}
-
 /* Enviar e cancelar: empilhados no celular, lado a lado a partir de 768 px. */
 .acoes {
   display: flex;

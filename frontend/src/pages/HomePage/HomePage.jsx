@@ -25,6 +25,7 @@ export default function HomePage() {
 
   return (
     <div>
+      <title>Tsugira — A reconstrução de uma sociedade mais justa.</title>
       {mensagem && (
         <div className={styles.aviso}>
           <Alert tipo="sucesso" ref={aviso}>

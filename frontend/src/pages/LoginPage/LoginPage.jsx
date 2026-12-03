@@ -7,19 +7,22 @@ import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
 import destinoSeguro from '../../destinoSeguro';
 import { avisoDaSenha } from '../../regraDaSenha';
+import useTituloDoFormulario from '../../useTituloDoFormulario';
 import layout from '../../styles/pagina-formulario.module.css';
 
 export default function LoginPage() {
   const { entrar, temRascunho } = useSessao();
   const navigate = useNavigate();
   // O estado da navegação vem do próprio frontend (cadastro, ProtectedRoute, SessaoProvider); o endereço nunca é lido (RS-33, RS-43).
-  const { mensagem, email, destino, sessaoExpirada } = useLocation().state ?? {};
+  const { mensagem, email, destino, sessaoExpirada, telaProtegida } = useLocation().state ?? {};
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
   const [valores, setValores] = useState({ email: email ?? '', senha: '' });
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [recusado, setRecusado] = useState(false); // RF-04 / CA-11: a API ou a rede recusou o envio
+  const [titulo, recusarNaTela] = useTituloDoFormulario('Entrar', erros);
 
   // RF-01 / CA-11: vindo do cadastro, a pessoa só precisa digitar a senha.
   useEffect(() => {
@@ -50,7 +53,10 @@ export default function LoginPage() {
     else if (avisoSenha) invalidos.senha = avisoSenha;
     setErros(invalidos);
     const primeiro = Object.keys(invalidos)[0];
-    if (primeiro) return evento.currentTarget.elements[primeiro].focus();
+    if (primeiro) {
+      recusarNaTela();
+      return evento.currentTarget.elements[primeiro].focus();
+    }
 
     setEnviando(true);
     try {
@@ -58,6 +64,7 @@ export default function LoginPage() {
       // RF-04 / CA-8, RS-43: volta à tela de origem, só se o destino for caminho interno; o foco vai para o título dela
       navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true });
     } catch (erro) {
+      setRecusado(true);
       setErroGeral(erro.message); // 401 e 429 chegam com o texto da API (RF-04 / CA-2 e CA-6)
     } finally {
       setEnviando(false); // RNF-09 / CA-2: depois de sucesso ou erro, o botão volta a ficar disponível
@@ -66,13 +73,16 @@ export default function LoginPage() {
 
   return (
     <div className={layout.pagina}>
+      <title>{titulo}</title>
       <h1>Entrar</h1>
       {sessaoExpirada && (
         <Alert tipo="erro">
           {temRascunho ? 'Sua sessão expirou. Entre de novo para continuar de onde parou.' : 'Sua sessão expirou. Entre de novo.'}
         </Alert>
       )}
-      {mensagem && <Alert tipo="sucesso">{mensagem}</Alert>}
+      {/* RF-04 / CA-11, RF-06 / CA-9: depois de uma recusa do envio, as mensagens de chegada somem; o e-mail conferido continua */}
+      {telaProtegida && !sessaoExpirada && !recusado && <Alert tipo="erro">Entre para ver esta página.</Alert>}
+      {mensagem && !recusado && <Alert tipo="sucesso">{mensagem}</Alert>}
       {mensagem && email && (
         <div className={layout.conferencia}>
           <p>
@@ -110,6 +120,9 @@ export default function LoginPage() {
       </Card>
       <p className={layout.alternativa}>
         Ainda não tem conta? <Link to="/cadastro">Criar conta</Link>
+      </p>
+      <p className={layout.alternativa}>
+        Representa uma organização? <Link to="/cadastro/organizacao">Cadastrar uma organização</Link>
       </p>
     </div>
   );

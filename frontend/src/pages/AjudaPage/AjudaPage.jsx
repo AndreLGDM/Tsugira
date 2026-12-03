@@ -18,6 +18,7 @@ const CONTATO = import.meta.env.CONTATO_EMAIL;
 export default function AjudaPage() {
   return (
     <div className={layout.pagina}>
+      <title>Ajuda · Tsugira</title>
       <h1>Ajuda</h1>
       <p>
         Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua
