@@ -153,6 +153,22 @@ describe('App', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
   });
 
+  // RNF-10 / CA-15, regra 12 de interface: o aviso aparece no topo, logo abaixo do cabeçalho, onde ficou o "Sair";
+  // no DOM ele fica num contêiner entre o <header> e o <main>, nunca dentro da página
+  it('RNF-10 / CA-15: o Toast de Sair fica no contêiner de avisos, logo depois do cabeçalho e antes do conteúdo principal', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/minhas-inscricoes');
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    const mensagem = await screen.findByRole('status');
+    const avisos = screen.getByRole('banner').nextElementSibling;
+    expect(avisos).toContainElement(mensagem);
+    expect(avisos.nextElementSibling).toBe(screen.getByRole('main'));
+    expect(screen.getByRole('main')).not.toContainElement(mensagem);
+  });
+
   it('RF-06 / CA-6: CIDADAO que abre uma página de administração vê "Você não tem permissão para acessar esta página."', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     abrir('/admin/organizacoes');
