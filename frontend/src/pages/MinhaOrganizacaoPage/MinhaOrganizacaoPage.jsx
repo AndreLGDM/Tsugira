@@ -22,6 +22,7 @@ import styles from './MinhaOrganizacaoPage.module.css';
 const CAMPOS = ['nomeOrganizacao', 'descricao', 'cidade', 'uf', 'link'];
 const EM_ANALISE =
   'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
+const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação.';
 const MENSAGEM_DE_RASCUNHO = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
 
 // A API chama o nome de "nome"; na tela ele é "nomeOrganizacao", como no cadastro, para os campos serem os mesmos.
@@ -38,7 +39,8 @@ export default function MinhaOrganizacaoPage() {
   const [valores, setValores] = useState(null);
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
-  const [mensagem, setMensagem] = useState(''); // a do rascunho retomado e a da nova análise orientam o próximo passo: ficam no Alert, com o foco
+  const [mensagem, setMensagem] = useState(''); // a do rascunho retomado orienta o próximo passo: fica no Alert do topo do formulário, com o foco
+  const [novaAnalise, setNovaAnalise] = useState(false); // RF-07 / CA-3: o aviso fixo logo abaixo do botão, com o foco; sai o aviso de situação do topo
   const [sucesso, setSucesso] = useState(''); // RNF-10 / CA-15: "Dados atualizados.", num Toast sem foco, junto do botão
   const [enviando, setEnviando] = useState(false);
   const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
@@ -83,8 +85,8 @@ export default function MinhaOrganizacaoPage() {
 
   // RNF-10 / CA-4: o rascunho retomado e o erro que não é de um campo recebem o foco
   useEffect(() => {
-    if (mensagem || erroGeral) alerta.current?.focus();
-  }, [mensagem, erroGeral]);
+    if (mensagem || erroGeral || novaAnalise) alerta.current?.focus();
+  }, [mensagem, erroGeral, novaAnalise]);
 
   // RNF-10 / CA-4: o foco que o "Salvar" desabilitado perdeu volta a ele quando o envio termina bem
   useEffect(() => {
@@ -111,6 +113,7 @@ export default function MinhaOrganizacaoPage() {
     evento.preventDefault();
     setErroGeral('');
     setMensagem('');
+    setNovaAnalise(false);
     setSucesso('');
     campoDoLink.aoEnviar();
     const invalidos = validarOrganizacao(valores);
@@ -129,12 +132,12 @@ export default function MinhaOrganizacaoPage() {
     try {
       const nova = await organizacaoService.atualizarMinha(dadosDaOrganizacao(valores)); // RS-12: sem status, id nem dono
       // RF-07 / CA-3: salvar uma organização rejeitada a devolve para análise; o aviso fica fixo até a pessoa salvar de novo ou sair da tela
-      const novaAnalise = organizacao.status === 'REJEITADA';
-      if (novaAnalise) setMensagem('Dados enviados para nova análise.');
+      const reenviada = organizacao.status === 'REJEITADA';
+      if (reenviada) setNovaAnalise(true);
       else setSucesso('Dados atualizados.');
       setOrganizacao(nova);
       setValores(daOrganizacao(nova));
-      devolverFoco.current = !novaAnalise; // com a nova análise, o foco fica no aviso
+      devolverFoco.current = !reenviada; // com a nova análise, o foco fica no aviso
     } catch (erro) {
       if (erro.status === 401 && diferente) {
         guardarRascunho(pathname, valores); // RF-06 / CA-8: sem campo de senha aqui
@@ -166,7 +169,7 @@ export default function MinhaOrganizacaoPage() {
           <p className={styles.situacao}>
             Situação: <strong>{STATUS_ORGANIZACAO[organizacao.status]}</strong>
           </p>
-          {organizacao.status === 'PENDENTE' && <p className={styles.aviso}>{EM_ANALISE}</p>}
+          {organizacao.status === 'PENDENTE' && !novaAnalise && <p className={styles.aviso}>{EM_ANALISE}</p>}
           {organizacao.status === 'REJEITADA' && (
             <>
               <p className={styles.aviso}>
@@ -204,6 +207,11 @@ export default function MinhaOrganizacaoPage() {
                 </Button>
                 <BotaoCancelar />
               </div>
+              {novaAnalise && (
+                <Alert tipo="sucesso" ref={alerta}>
+                  {NOVA_ANALISE}
+                </Alert>
+              )}
               {/* regra 12 de interface: o resultado do salvar aparece junto do botão, sem cobrir nada */}
               {sucesso && (
                 <Toast noLugar aoFechar={() => setSucesso('')}>

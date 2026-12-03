@@ -70,6 +70,11 @@ export default function AdminOrganizacoesPage() {
       .listar({ ...(filtro !== 'TODOS' && { status: filtro }), page: pagina - 1 })
       .then((resultado) => {
         if (meu !== pedido.current) return null;
+        // RF-08 / CA-32: a página deixou de existir (última decisão dela, ou endereço além da última): vai à última, sem nova entrada no histórico
+        if (resultado.conteudo.length === 0 && pagina > 1 && resultado.totalPaginas > 0) {
+          irPara(filtro, resultado.totalPaginas, true);
+          return resultado;
+        }
         setLista(resultado);
         setEstado('pronto');
         return resultado;
@@ -109,8 +114,8 @@ export default function AdminOrganizacoesPage() {
   }, [foco]);
 
   // o endereço guarda o filtro e a página (RF-08 / CA-31, CA-32); mudar o filtro volta à página 1 (RNF-10 / CA-12)
-  function irPara(novoFiltro, novaPagina) {
-    setParametros({ status: novoFiltro, ...(novaPagina > 1 && { pagina: novaPagina }) });
+  function irPara(novoFiltro, novaPagina, replace = false) {
+    setParametros({ status: novoFiltro, ...(novaPagina > 1 && { pagina: novaPagina }) }, { replace });
     if (novoFiltro !== filtro) {
       setLista(null); // o total de páginas era do filtro anterior
       setEstado('carregando');
@@ -192,8 +197,11 @@ export default function AdminOrganizacoesPage() {
     alternar: () => setExpandidas({ ...expandidas, [id]: !expandidas[id] }),
     abrirAprovacao: () => setAprovando({ id, nome }),
     abrirRejeicao: () => {
-      motivoMudado.current = false;
-      setRejeicao({ id, motivo: '' });
+      // RF-08 / CA-26: com o campo já aberto para esta organização, o motivo digitado fica e só o foco volta ao campo
+      if (rejeicao?.id !== id) {
+        motivoMudado.current = false;
+        setRejeicao({ id, motivo: '' });
+      }
       setFoco(`motivo-${id}`);
     },
     rejeicao: rejeicao?.id === id ? rejeicao : null,

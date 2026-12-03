@@ -6,7 +6,8 @@ const FOCAVEIS = 'a[href], button:not(:disabled), input:not(:disabled), select:n
 // RNF-02, RNF-10 / CA-7: janela que prende o foco, fecha com Esc e devolve o foco a quem a abriu.
 // A página só a monta enquanto ela deve aparecer; `aoFechar` é o que acontece com Esc (o mesmo de "cancelar").
 // shortcut: <div role="dialog"> com foco tratado à mão, porque o jsdom dos testes não tem <dialog>.showModal(); trocar pelo nativo se isso mudar.
-export default function Modal({ titulo, aoFechar, children }) {
+// `refDoTitulo` (opcional) deixa quem a usa pôr o foco no título depois de "Tentar de novo" (RNF-10 / CA-4); `ref` chega como prop (React 19).
+export default function Modal({ titulo, aoFechar, refDoTitulo, children }) {
   const janela = useRef(null);
   const idDoTitulo = useId();
 
@@ -37,7 +38,7 @@ export default function Modal({ titulo, aoFechar, children }) {
   return (
     <div className={styles.fundo}>
       <div ref={janela} role="dialog" aria-modal="true" aria-labelledby={idDoTitulo} tabIndex="-1" className={styles.janela} onKeyDown={aoTeclar}>
-        <h2 id={idDoTitulo} className={styles.titulo}>
+        <h2 id={idDoTitulo} ref={refDoTitulo} tabIndex="-1" className={styles.titulo}>
           {titulo}
         </h2>
         {children}

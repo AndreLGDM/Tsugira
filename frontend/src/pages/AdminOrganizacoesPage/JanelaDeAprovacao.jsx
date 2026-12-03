@@ -49,6 +49,9 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
   const [enviando, setEnviando] = useState(false);
   const formulario = useRef(null);
   const alerta = useRef(null);
+  const titulo = useRef(null);
+  const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
+  const tentarDeNovo = useRef(null);
   const mudou = useRef({ conferencias: false, observacao: false }); // RNF-10 / CA-13: só confere ao sair o que a pessoa mexeu
 
   // Depois do 409 a consulta refaz sem tirar o formulário da tela (`silenciosa`): a observação e o foco ficam onde estão.
@@ -65,9 +68,23 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
     consultar();
   }, []);
 
+  // RNF-10 / CA-4: depois de "Tentar de novo" o botão some; o foco fica no título da janela enquanto carrega (e quando o conteúdo chega)
+  // e vai ao novo "Tentar de novo" se falhar outra vez, em vez de cair no body
+  useEffect(() => {
+    if (!refazendo.current) return;
+    if (consulta.estado === 'carregando') titulo.current.focus();
+    else {
+      if (consulta.estado === 'erro') tentarDeNovo.current.focus();
+      refazendo.current = false;
+    }
+  }, [consulta.estado]);
+
   useEffect(() => {
     if (falha) alerta.current?.focus();
   }, [falha]);
+
+  // RF-08 / CA-19: com o envio em andamento, Cancelar e Esc não fecham a janela
+  const fechar = (recarregar) => !enviando && aoFechar(recarregar);
 
   const alternar = (codigo) => {
     mudou.current.conferencias = true;
@@ -131,10 +148,18 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
 
   const { estado, analise } = consulta;
   return (
-    <Modal titulo={`Aprovar a organização '${organizacao.nome}'`} aoFechar={() => aoFechar(estado === 'naoEncontrada')}>
+    <Modal titulo={`Aprovar a organização '${organizacao.nome}'`} refDoTitulo={titulo} aoFechar={() => fechar(estado === 'naoEncontrada')}>
       {/* a região viva já está na janela quando o texto entra */}
       <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
-      {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => consultar()} />}
+      {estado === 'erro' && (
+        <ErroAoCarregar
+          botao={tentarDeNovo}
+          aoTentarDeNovo={() => {
+            refazendo.current = true;
+            consultar();
+          }}
+        />
+      )}
       {estado === 'naoEncontrada' && <Alert tipo="erro">Organização não encontrada.</Alert>}
       {estado === 'pronto' && <DadosParaConferir analise={analise} />}
       {estado === 'pronto' && (
@@ -189,7 +214,7 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
             <Button type="submit" carregando={enviando}>
               Aprovar
             </Button>
-            <Button variant="secondary" onClick={() => aoFechar(false)}>
+            <Button variant="secondary" disabled={enviando} onClick={() => fechar(false)}>
               Cancelar
             </Button>
           </div>

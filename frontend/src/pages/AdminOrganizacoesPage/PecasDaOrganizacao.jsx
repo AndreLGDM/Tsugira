@@ -116,7 +116,7 @@ export function FormularioDeRejeicao({ organizacao, controle, variante }) {
         <Button type="submit" carregando={controle.ocupada}>
           Enviar rejeição
         </Button>
-        <Button variant="secondary" onClick={controle.fecharRejeicao}>
+        <Button variant="secondary" disabled={controle.ocupada} onClick={controle.fecharRejeicao}>
           Cancelar
         </Button>
       </div>
