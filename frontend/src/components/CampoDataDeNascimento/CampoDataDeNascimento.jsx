@@ -1,25 +1,53 @@
-import Input from '../Input/Input';
+import Input, { IconeDoAviso } from '../Input/Input';
 import styles from './CampoDataDeNascimento.module.css';
 
+// [nome, rótulo, autocomplete, tamanho máximo, campo seguinte, campo anterior]
 const CAMPOS = [
-  ['dia', 'Dia', 'bday-day', 2],
-  ['mes', 'Mês', 'bday-month', 2],
-  ['ano', 'Ano', 'bday-year', 4],
+  ['dia', 'Dia', 'bday-day', 2, 'mes', undefined],
+  ['mes', 'Mês', 'bday-month', 2, 'ano', 'dia'],
+  ['ano', 'Ano', 'bday-year', 4, undefined, 'mes'],
 ];
 
+const DATA_INTEIRA = /^(\d{2})\/(\d{2})\/(\d{4})$|^(\d{2})(\d{2})(\d{4})$/;
+
 // RF-01 / CA-13, RNF-10 / CA-9 e CA-10: dia, mês e ano em campos de texto com teclado numérico, sem calendário nativo.
-// Não valida nem monta a data: isso é de validarCadastro e montarData. `erro` vale para os três campos.
-export default function CampoDataDeNascimento({ dia, mes, ano, onChange, erro }) {
-  // só algarismos, até o tamanho do campo, ao digitar e ao colar; o que sobra é descartado antes do onChange
-  const limpar = (limite) => (evento) => {
-    evento.target.value = evento.target.value.replace(/[^0-9]/g, '').slice(0, limite);
-    onChange(evento);
-  };
+// Só algarismos, até o tamanho do campo, ao digitar e ao colar. Não valida nem monta a data: isso é de validarData e
+// montarData. A página recebe sempre os três valores em `aoMudar({ dia, mes, ano })` e, ao sair do grupo, `aoSairDoGrupo()`.
+export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDoGrupo, erro }) {
   const valores = { dia, mes, ano };
   const descricao = ['data-nascimento-dica', erro && 'data-nascimento-erro'].filter(Boolean).join(' ');
+  const focar = (nome) => document.getElementById(nome).focus();
+
+  const alterar = (nome, limite, seguinte) => (evento) => {
+    const limpo = evento.target.value.replace(/[^0-9]/g, '').slice(0, limite);
+    aoMudar({ ...valores, [nome]: limpo });
+    // o foco só avança na passagem de menos de 2 algarismos para 2
+    if (seguinte && limpo.length === 2 && valores[nome].length < 2) focar(seguinte);
+  };
+
+  // dd/mm/aaaa ou ddmmaaaa, em qualquer campo, preenche os três; outro texto segue a regra do campo
+  const colar = (evento) => {
+    const [d, m, a] = (DATA_INTEIRA.exec(evento.clipboardData.getData('text').trim()) ?? []).slice(1).filter(Boolean);
+    if (!a) return;
+    evento.preventDefault();
+    aoMudar({ dia: d, mes: m, ano: a });
+  };
+
+  // Backspace em campo vazio volta ao anterior, sem apagar nada
+  const teclar = (nome, anterior) => (evento) => {
+    if (evento.key === 'Backspace' && anterior && valores[nome] === '') {
+      evento.preventDefault();
+      focar(anterior);
+    }
+  };
+
+  // passar de um campo para outro do grupo não conta; só o foco que vai para fora (ou para lugar nenhum)
+  const sair = (evento) => {
+    if (!evento.currentTarget.contains(evento.relatedTarget)) aoSairDoGrupo();
+  };
 
   return (
-    <fieldset className={styles.grupo}>
+    <fieldset className={styles.grupo} onBlur={sair}>
       <legend className={styles.legenda}>
         Data de nascimento
         <span className={styles.obrigatorio} aria-hidden="true">
@@ -28,7 +56,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, onChange, erro })
         </span>
       </legend>
       <div className={styles.campos}>
-        {CAMPOS.map(([nome, rotulo, autocomplete, limite]) => (
+        {CAMPOS.map(([nome, rotulo, autocomplete, limite, seguinte, anterior]) => (
           <div key={nome} className={`${styles.campo} ${styles[nome]}`}>
             <label htmlFor={nome}>{rotulo}</label>
             <Input
@@ -40,7 +68,9 @@ export default function CampoDataDeNascimento({ dia, mes, ano, onChange, erro })
               aria-invalid={erro ? 'true' : undefined}
               aria-describedby={descricao}
               value={valores[nome]}
-              onChange={limpar(limite)}
+              onChange={alterar(nome, limite, seguinte)}
+              onPaste={colar}
+              onKeyDown={teclar(nome, anterior)}
             />
           </div>
         ))}
@@ -48,11 +78,15 @@ export default function CampoDataDeNascimento({ dia, mes, ano, onChange, erro })
       <p id="data-nascimento-dica" className={styles.dica}>
         Só para confirmar que você tem 18 anos ou mais.
       </p>
-      {erro && (
-        <p id="data-nascimento-erro" className={styles.erro}>
-          {erro}
-        </p>
-      )}
+      {/* a região existe sempre (vazia sem erro): o leitor de tela só anuncia o que muda numa região já presente */}
+      <p id="data-nascimento-erro" className={styles.erro} aria-live="polite">
+        {erro && (
+          <>
+            <IconeDoAviso />
+            {erro}
+          </>
+        )}
+      </p>
     </fieldset>
   );
 }

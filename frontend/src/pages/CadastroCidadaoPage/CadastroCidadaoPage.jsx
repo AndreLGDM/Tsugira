@@ -10,7 +10,7 @@ import FormField from '../../components/FormField/FormField';
 import RegrasDaSenha from '../../components/RegrasDaSenha/RegrasDaSenha';
 import { AVISO_DE_SENHA_VAZADA, avisoDaConfirmacao, avisoDaSenha, conferirConfirmacao, dadosPessoais } from '../../regraDaSenha';
 import useConsultaDeVazamento from '../../useConsultaDeVazamento';
-import validarCadastro, { montarData } from './validacao';
+import validarCadastro, { montarData, validarData } from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './CadastroCidadaoPage.module.css';
 
@@ -58,10 +58,18 @@ export default function CadastroCidadaoPage() {
     const valor = target.type === 'checkbox' ? target.checked : target.value;
     setValores({ ...valores, [target.name]: valor });
     // RF-01 / CA-12: mudar a senha também tira o erro da confirmação, e a mensagem volta a acompanhar em tempo real
-    const campoDoErro = ['dia', 'mes', 'ano'].includes(target.name) ? 'dataNascimento' : target.name;
-    setErros({ ...erros, [campoDoErro]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
+    setErros({ ...erros, [target.name]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
     if (target.name === 'confirmacao' && valor.length >= valores.senha.length) setConfirmacaoConferida(true);
   };
+
+  // RF-01 / CA-13: a data guarda os três valores juntos; a mensagem só sai quando a data fica válida, não a cada tecla
+  const alterarData = (data) => {
+    setValores({ ...valores, ...data });
+    if (erros.dataNascimento && !validarData(data.dia, data.mes, data.ano)) setErros({ ...erros, dataNascimento: undefined });
+  };
+
+  // RF-01 / CA-13: a mesma validação do envio, ao sair do grupo
+  const sairDaData = () => setErros((atuais) => ({ ...atuais, dataNascimento: validarData(valores.dia, valores.mes, valores.ano) }));
 
   async function enviar(evento) {
     evento.preventDefault();
@@ -133,7 +141,7 @@ export default function CadastroCidadaoPage() {
             erro={erros.confirmacao}
             aviso={avisoDaConfirmacao(valores.senha, valores.confirmacao, confirmacaoConferida)}
           />
-          <CampoDataDeNascimento dia={valores.dia} mes={valores.mes} ano={valores.ano} onChange={alterar} erro={erros.dataNascimento} />
+          <CampoDataDeNascimento dia={valores.dia} mes={valores.mes} ano={valores.ano} aoMudar={alterarData} aoSairDoGrupo={sairDaData} erro={erros.dataNascimento} />
           <div className={styles.aviso}>
             <h2>Aviso de privacidade</h2>
             <p>
