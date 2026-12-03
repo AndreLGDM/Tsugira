@@ -768,3 +768,102 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
     expect(authService.sair).not.toHaveBeenCalled();
   });
 });
+
+// Sexta rodada do portão da fatia 2 (ux B1): o 401 numa tela protegida que chama a API leva ao login com a mensagem de sessão
+// expirada (RF-06 / CA-7), e não com "Entre para ver esta página." (CA-9): a rota protegida que ficou para trás não pode
+// trocar a entrada do login por uma com `telaProtegida`. O serviço simulado chama o apiClient de verdade, com o fetch
+// respondendo 401, para o aviso chegar ao SessaoProvider como no navegador.
+describe('App, fatia 2: sessão expirada numa tela protegida que chama a API (RF-06 / CA-7, CA-9)', () => {
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
+  const MSG_EXPIRADA_COM_RASCUNHO = 'Sua sessão expirou. Entre de novo para continuar de onde parou.';
+  const MSG_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+  const MSG_TELA_PROTEGIDA = 'Entre para ver esta página.';
+  const TRAVESSIA = {
+    id: 7,
+    nome: 'Coletivo Travessia',
+    descricao: 'Oficinas gratuitas de documentação e renda.',
+    cidade: 'Recife',
+    uf: 'PE',
+    link: null,
+    status: 'PENDENTE',
+    motivoRejeicao: null,
+    criadoEm: '2026-12-01T10:00:00',
+  };
+
+  function apiResponde401() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: 401, detail: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }),
+        ),
+      ),
+    );
+  }
+
+  it('RF-06 / CA-7, CA-8, CA-9: ORGANIZACAO altera a cidade em Minha organização, Salvar volta 401 e o login mostra a sessão expirada com rascunho, não "Entre para ver esta página."', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    organizacaoService.buscarMinha.mockResolvedValue(TRAVESSIA);
+    organizacaoService.atualizarMinha.mockImplementation((dados) => apiClient.put('/api/organizacoes/minha', dados));
+    const user = userEvent.setup();
+    abrir('/minha-organizacao');
+    await screen.findByDisplayValue('Coletivo Travessia');
+    const cidade = screen.getByLabelText(/^Cidade/);
+    await user.clear(cidade);
+    await user.type(cidade, 'Olinda');
+    apiResponde401();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText(MSG_EXPIRADA_COM_RASCUNHO)).toBeInTheDocument();
+    // a rota protegida não troca depois a entrada do login: a mensagem continua a de CA-7
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText(MSG_EXPIRADA_COM_RASCUNHO)).toBeInTheDocument();
+    expect(screen.queryByText(MSG_TELA_PROTEGIDA)).not.toBeInTheDocument();
+    expect(window.history.state?.usr).toEqual(expect.objectContaining({ sessaoExpirada: true }));
+    expect(window.history.state?.usr?.telaProtegida).toBeUndefined();
+  });
+
+  it('RF-06 / CA-7, CA-9: ADMIN em Organizações, "Aprovar" volta 401 e o login mostra a sessão expirada sem rascunho, não "Entre para ver esta página."', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    organizacaoService.listar.mockResolvedValue({ conteudo: [TRAVESSIA], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
+    organizacaoService.aprovar.mockImplementation((id) => apiClient.put(`/api/admin/organizacoes/${id}/aprovar`));
+    const user = userEvent.setup();
+    abrir('/admin/organizacoes');
+    const [aprovar] = await screen.findAllByRole('button', { name: 'Aprovar' });
+    apiResponde401();
+
+    await user.click(aprovar);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText(MSG_EXPIRADA)).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText(MSG_EXPIRADA)).toBeInTheDocument();
+    expect(screen.queryByText(MSG_EXPIRADA_COM_RASCUNHO)).not.toBeInTheDocument();
+    expect(screen.queryByText(MSG_TELA_PROTEGIDA)).not.toBeInTheDocument();
+    expect(window.history.state?.usr).toEqual(expect.objectContaining({ sessaoExpirada: true }));
+    expect(window.history.state?.usr?.telaProtegida).toBeUndefined();
+  });
+});
+
+// Sexta rodada do portão da fatia 2 (ux, risco): aberto por http fora de localhost (por exemplo, pelo celular na rede local),
+// o navegador não é um contexto seguro e não oferece crypto.randomUUID (só crypto.getRandomValues); "Sair" tem de funcionar
+// mesmo assim
+describe('App, fatia 2: Sair num navegador sem crypto.randomUUID (RF-04 / CA-5)', () => {
+  it('RF-04 / CA-5: sem crypto.randomUUID (contexto não seguro), "Sair" encerra a sessão e vai à página inicial com "Você saiu da sua conta."', async () => {
+    const original = globalThis.crypto;
+    vi.stubGlobal('crypto', { getRandomValues: (vetor) => original.getRandomValues(vetor) });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/ajuda');
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Você saiu da sua conta.');
+    await waitFor(() => expect(authService.sair).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
+  });
+});
