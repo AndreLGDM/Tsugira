@@ -13,8 +13,8 @@
   (`service` 98,3 %, `controller` 96,4 %). Frontend: 1058 testes (99,77 % de linhas).
 - **Histórico da branch reescrito** (decisão do usuário): o `55ace37` foi dividido em `test:` e
   `feat:`, e o commit de estilo da tabela passou a compilar sozinho. A branch de segurança
-  `backup/fatia-2` guarda o estado anterior, com o mesmo conteúdo final. Ela pode ser apagada
-  depois do merge.
+  `backup/fatia-2` guarda a branch de antes da reescrita; o conteúdo reescrito ficou idêntico ao
+  dela. Ela pode ser apagada depois do merge.
 - **Repositório:** `AndreLGDM/tsugira`.
 
 ## Calendário (entrega em 2026-12-14)
