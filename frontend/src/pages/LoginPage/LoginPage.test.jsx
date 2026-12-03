@@ -345,6 +345,20 @@ describe('LoginPage', () => {
       expect(await screen.findByText(SESSAO_EXPIRADA)).toBeInTheDocument();
     });
 
+    it('RNF-10 / CA-4: aberta com state.sessaoExpirada, põe o foco em "E-mail" e mostra "Sua sessão expirou. Entre de novo."', async () => {
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+
+      await waitFor(() => expect(screen.getByLabelText(/^E-mail/)).toHaveFocus());
+      expect(screen.getByText(SESSAO_EXPIRADA)).toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-4: depois do 401 com a pessoa logada, o login de sessão expirada abre com o foco em "E-mail"', async () => {
+      await sessaoVencida();
+
+      expect(await screen.findByText(SESSAO_EXPIRADA)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText(/^E-mail/)).toHaveFocus());
+    });
+
     it('RF-06 / CA-7: depois de uma sessão expirada, voltar ao login por um link do menu (sem state.sessaoExpirada) não mostra a mensagem', async () => {
       const user = userEvent.setup();
       await sessaoVencida();

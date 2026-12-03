@@ -28,15 +28,19 @@ function Sonda() {
   const { usuario, temRascunho, entrar, sair, guardarRascunho, retomarRascunho } = useSessao();
   const [erro, setErro] = useState(null);
   const [retomado, setRetomado] = useState('ainda não');
+  const [saida, setSaida] = useState('nenhuma');
   return (
     <div>
       <p>Usuário: {usuario ? usuario.nome : 'nenhum'}</p>
       <p>Nascimento: {usuario?.dataNascimento ?? 'sem data'}</p>
       <p>Rascunho: {temRascunho ? 'sim' : 'não'}</p>
       <p>Retomado: {retomado}</p>
+      <p>Saída: {saida}</p>
       {erro && <p>Erro do entrar: {erro.message} (status {erro.status})</p>}
       <button type="button" onClick={() => entrar(CREDENCIAIS).catch(setErro)}>Entrar</button>
-      <button type="button" onClick={() => sair()}>Sair agora</button>
+      <button type="button" onClick={() => sair().then(() => setSaida('resolvida'), (e) => setSaida(`rejeitada (status ${e.status})`))}>
+        Sair agora
+      </button>
       <button type="button" onClick={() => guardarRascunho('/meus-dados', RASCUNHO)}>Guardar rascunho</button>
       <button type="button" onClick={() => setRetomado(JSON.stringify(retomarRascunho('/meus-dados')))}>Retomar rascunho</button>
       <button type="button" onClick={() => setRetomado(JSON.stringify(retomarRascunho('/outra-tela')))}>Retomar outro caminho</button>
@@ -131,6 +135,54 @@ describe('SessaoProvider', () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  // UC-04, fatia 2: sair() espera o pedido e só depois do 204 esquece o usuário; se ele falha, rejeita e nada muda
+  describe('saída que falha (RF-04 / CA-12)', () => {
+    it.each([
+      ['falha de rede', erroApi(0, MSG_REDE)],
+      ['erro 500', erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')],
+    ])('RF-04 / CA-12: com o pedido de saída rejeitado, sair() rejeita e mantém o usuário e o rascunho (%s)', async (_caso, erro) => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      authService.sair.mockRejectedValue(erro);
+      const user = userEvent.setup();
+      renderizar('/meus-dados');
+      await screen.findByText('Usuário: Maria Souza');
+      await clicar(user, 'Guardar rascunho');
+      await screen.findByText('Rascunho: sim');
+
+      await clicar(user, 'Sair agora');
+
+      expect(await screen.findByText(`Saída: rejeitada (status ${erro.status})`)).toBeInTheDocument();
+      expect(authService.sair).toHaveBeenCalledOnce();
+      expect(screen.getByText('Usuário: Maria Souza')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+      await clicar(user, 'Retomar rascunho');
+      expect(await screen.findByText(`Retomado: ${JSON.stringify(RASCUNHO)}`)).toBeInTheDocument();
+    });
+
+    it('RF-04 / CA-12: sair() só esquece o usuário e o rascunho depois que o pedido de saída dá certo', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      let confirmar;
+      authService.sair.mockReturnValue(new Promise((resolve) => (confirmar = resolve)));
+      const user = userEvent.setup();
+      renderizar('/meus-dados');
+      await screen.findByText('Usuário: Maria Souza');
+      await clicar(user, 'Guardar rascunho');
+
+      await clicar(user, 'Sair agora');
+
+      expect(authService.sair).toHaveBeenCalledOnce();
+      expect(screen.getByText('Usuário: Maria Souza')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+      expect(screen.getByText('Saída: nenhuma')).toBeInTheDocument();
+
+      await act(async () => confirmar(undefined));
+
+      expect(await screen.findByText('Saída: resolvida')).toBeInTheDocument();
+      expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: não')).toBeInTheDocument();
+    });
   });
 
   describe('entrar (UC-03, decisão (a) do PR 4)', () => {

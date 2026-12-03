@@ -27,7 +27,7 @@ vi.mock('@zxcvbn-ts/language-pt-br', () => {
   return { dictionary: {}, translations: {} };
 });
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import App from './App';
 // o apiClient é o de verdade: o 401 de uma chamada qualquer chega ao SessaoProvider pela função de aoReceber401 (RF-06 / CA-7)
 import apiClient from './services/apiClient';
@@ -429,6 +429,28 @@ describe('App, PR 4 (base de usabilidade)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
     expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument();
   });
+
+  it('RNF-10 / CA-4: com a pessoa logada, o 401 de uma chamada qualquer leva ao login de sessão expirada com o foco em "E-mail"', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/minhas-inscricoes');
+    await screen.findByRole('button', { name: 'Sair' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: 401, detail: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }),
+        ),
+      ),
+    );
+
+    await act(async () => {
+      await apiClient.get('/api/inscricoes/minhas').catch(() => {});
+    });
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText(MSG_SESSAO_EXPIRADA)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/^E-mail/)).toHaveFocus());
+  });
 });
 
 const SLOGAN = 'A reconstrução de uma sociedade mais justa.';
@@ -575,6 +597,16 @@ describe('App, fatia 2', () => {
     const html = readFileSync('index.html', 'utf8');
 
     expect(html).not.toMatch(/<title[\s>]/i);
+  });
+
+  it('Ícone da aba: o index.html tem <link rel="icon"> apontando para um arquivo que existe em public/', () => {
+    const documento = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
+    const icone = documento.querySelector('head link[rel~="icon"]');
+
+    expect(icone, 'o index.html não tem <link rel="icon">').not.toBeNull();
+    const caminho = icone.getAttribute('href');
+    expect(caminho).toMatch(/^\/[^/]/);
+    expect(existsSync(`public${caminho}`), `public${caminho} não existe`).toBe(true);
   });
 });
 
@@ -865,5 +897,37 @@ describe('App, fatia 2: Sair num navegador sem crypto.randomUUID (RF-04 / CA-5)'
     expect(await screen.findByRole('status')).toHaveTextContent('Você saiu da sua conta.');
     await waitFor(() => expect(authService.sair).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
+  });
+});
+
+// UC-04, fatia 2: a saída que falha, com a HomePage de verdade (o Navbar.test.jsx não a monta)
+describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
+  it('RF-04 / CA-12: com a saída rejeitada, a página inicial não mostra Você saiu da sua conta.; depois de Tentar de novo com sucesso, mostra o aviso passageiro, com o foco no título', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    authService.sair
+      .mockRejectedValueOnce(erroApi(0, 'Não foi possível conectar. Verifique sua internet e tente de novo.'))
+      .mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    abrir('/minhas-inscricoes');
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível sair agora. Verifique sua conexão e tente de novo.');
+    expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    const mensagem = await screen.findByRole('status');
+    expect(mensagem).toHaveTextContent('Você saiu da sua conta.');
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
+    expect(mensagem).not.toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+    expect(authService.sair).toHaveBeenCalledTimes(2);
   });
 });
