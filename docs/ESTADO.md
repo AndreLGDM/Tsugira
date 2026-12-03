@@ -6,22 +6,18 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatia 1 (#15), PR de senhas (#21) e PR 4 (base de usabilidade)
+- **Fase atual:** 5 — Construção. Fatias 1 (#15) e 2 (#23), PR de senhas (#21) e PR 4 (#22)
   mesclados.
-- **Fatia 2 concluída** (organizações, aprovação com registro para auditoria e histórico de
-  decisões; branch `feat/organizacoes`). O `/gate` das rodadas 9 e 10 terminou verde, e o PR está
-  aberto, esperando a revisão e o merge do usuário. Backend: 533 testes (`service` 98,6 %,
-  `controller` 96,6 %). Frontend: 1159 testes (99,34 % de linhas).
-- **Histórico da branch reescrito antes do push** para manter a ordem TDD; o conteúdo final é
-  idêntico ao da cópia local `backup/fatia-2-gate9`, que pode ser apagada depois do merge.
-- **Repositório:** `AndreLGDM/tsugira`.
+- **Fatia 3 (categorias, CRUD 1) concluída** na branch `feat/categorias`. O PR está aberto e
+  aguarda a conferência visual e o merge do usuário.
+- **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
 
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 entregues; faltam as fatias 3 a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 mescladas, fatia 3 em PR; faltam as fatias 4 a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -34,22 +30,13 @@ Northflank, ADR-037) em **08/12**.
 - **No `/gate`:** cada revisor lista tudo na primeira rodada, e as correções vão num lote só.
 - **Depois do contrato:** `test-writer`, `backend-dev` e `frontend-dev` trabalham em paralelo.
 - **Critério obrigatório de tela:** a skill `criterios-do-andre`.
+- **Teste no navegador antes do PR é de Claude** (desde a fatia 3): Playwright MCP em 360 e
+  1280 px, fluxos novos de ponta a ponta, resumo e capturas no PR (passo 1a do `/gate`).
+- **Grafo:** só `graphify update .` em cada fatia; a reextração dos documentos fica para o fim da
+  fatia 6.
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
-Situação em 3/12: adiantado. A fatia 2 ficou pronta, com o PR aberto, antes do início previsto da Fase 5.
-
-## Entregue na fatia 2
-
-- Cadastro de organização, com o link completado com `https://` (RF-03, ADR-034). "Minha
-  organização" (RF-07) e a aprovação e rejeição pelo `ADMIN`, com motivo (RF-08). A lista da
-  administração vira tabela a partir de 768 px e cartões abaixo disso.
-- Título "Nome · Tsugira" em cada tela, com "Erro:" na frente quando há erro. O `Toast` mostra o
-  sucesso passageiro. "Entre para ver esta página." aparece no login. "Conta criada" some quando há
-  erro no login (RF-04 / CA-11).
-- **RF-04 / CA-12** (decisão do usuário): quando a saída falha, a pessoa continua logada e vê "Não
-  foi possível sair agora. Verifique sua conexão e tente de novo.", com "Tentar de novo".
-- O foco vai ao campo E-mail depois que a sessão expira. A aba ganhou ícone (favicon). O ícone dos
-  avisos fica numa coluna ao lado do texto e nunca sozinho numa linha.
+Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto da Fase 5.
 
 ## Decisões do usuário
 
@@ -68,22 +55,28 @@ Situação em 3/12: adiantado. A fatia 2 ficou pronta, com o PR aberto, antes do
 - Esqueci minha senha (fluxo completo), o RF-05 com confirmação e a página "Como funciona": fatia 6.
   Paginação e filtro de cidade: fatia 4. Próximo passo depois da inscrição: fatia 5.
 - Fase 6: S5 (colar uma data em outro formato) e o resumo de erros no topo dos formulários.
+- **Respostas ao PR #23 (2026-12-03):** o aviso de privacidade da organização fala dos dados da
+  organização e do responsável, para análise e publicação (texto no RS-31); o `Table` sai das
+  listas; a conta de teste do `ux-reviewer` pode ser apagada.
 
 ## Perguntas em aberto para o usuário
 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
-- Estão no corpo do PR da fatia 2 (aviso de privacidade, `Table`, conta de teste, RR-23, CN-7 e o banco do Northflank):
-  - o texto do aviso de privacidade para organizações;
-  - se o filtro padrão da administração deve ser "Pendente";
-  - se o `Table` sai das listas de componentes;
-  - apagar a conta de teste `ux.revisor.1796277894@exemplo.com`.
+- RR-23, CN-7 e o aceite do RR-24 (corrida na remoção, fatia 4): aguardam resposta; seguir sem eles.
+
+## Pendências do usuário
+
+1. **Recriar a versão 2.2 no `tsugira_dev`** (a `V2_2` mudou; o MySQL 8 não tem `DROP COLUMN IF EXISTS`
+   e a `V2_2` antiga não criava a coluna `chave`):
+   `mysql -u tsugira_app -p tsugira_dev -e "DROP TABLE decisao_categoria; DELETE FROM flyway_schema_history WHERE version = '2.2';"`
+2. **Depois do item 1**, apagar a conta de teste do `ux-reviewer` com o script local já corrigido.
+3. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
+   terminal local (não saiu da máquina).
 
 ## Próximo passo exato
 
-1. O usuário revisa e mescla o PR da fatia 2.
-2. Depois, `/clear`, `/retomar` e `/feature` da fatia 3 (oportunidades). No início da fatia 3, rodar
-   `/graphify . --update` para reextrair os documentos (o cache semântico foi invalidado; o grafo de
-   código está atualizado).
+1. Conferir e mesclar o PR da fatia 3.
+2. Depois do merge: `/clear`, `/retomar` e `/feature oportunidades` (fatia 4).
 3. Metas: fatias 3 a 6 até 07/12 e publicação em 08/12 (ADR-037).
 
 ## Bloqueios
@@ -92,7 +85,7 @@ Nenhum.
 
 ## Pendências técnicas conhecidas
 
-- **Sugestões do `/gate` da fatia 2 que não foram feitas** (estão no corpo do PR):
+- **Sugestões do `/gate` da fatia 2 que não foram feitas** (estão no corpo do PR #23):
   - a mensagem de saída é a mesma para falha de rede e erro 500, e diz "conexão" onde o resto da
     tela diz "internet";
   - não há caminho de ajuda quando a saída continua falhando;
@@ -100,6 +93,10 @@ Nenhum.
   - o favicon existe só em SVG;
   - o efeito `refazendo` está duplicado em duas páginas;
   - a tela recusa IPv6 e portas acima de 65535, o que é mais rígido que a API.
+- **Da fatia 3** (lista completa no corpo do PR): normalização de nome para organização e
+  oportunidade (fatia 4); registro de remover oportunidade e desativar usuário (fatias 4 e 6);
+  rejeição de organização no padrão destrutivo (fatia 4); teto de 100 categorias (Fase 6, se sobrar
+  prazo).
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright

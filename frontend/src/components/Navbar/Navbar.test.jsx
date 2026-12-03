@@ -282,6 +282,36 @@ describe('Navbar, fatia 2', () => {
   });
 });
 
+// Fatia 3 (cenários, item 11): "Categorias" entra no menu "Administração", ao lado de "Organizações"
+describe('Navbar, fatia 3', () => {
+  it('RF-09, RNF-10 / CA-1: ADMIN vê "Categorias", em "Administração" junto de "Organizações", que leva a /admin/categorias', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...usuario('ADMIN'), dataNascimento: null });
+    renderizar();
+
+    const categorias = await screen.findByRole('link', { name: 'Categorias' });
+    expect(categorias).toHaveAttribute('href', '/admin/categorias');
+    const organizacoes = screen.getByRole('link', { name: 'Organizações' });
+    // os dois no mesmo submenu de "Administração"
+    expect(categorias.closest('ul')).toBe(organizacoes.closest('ul'));
+    expect(categorias.closest('ul').closest('li')).toHaveTextContent('Administração');
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-06 / CA-6, RF-09: %s não vê "Categorias"', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(screen.queryByRole('link', { name: 'Categorias' })).not.toBeInTheDocument();
+  });
+
+  it('RF-09: visitante não vê "Categorias"', async () => {
+    renderizar();
+
+    await screen.findByRole('link', { name: 'Entrar' });
+    expect(screen.queryByRole('link', { name: 'Categorias' })).not.toBeInTheDocument();
+  });
+});
+
 
 // UC-04, fatia 2: o pedido de saída falhou (diagrama 1, ramo da falha, e diagrama 2)
 describe('Navbar, saída que falha (RF-04 / CA-12)', () => {

@@ -1,0 +1,119 @@
+/* A lista usa a largura toda do conteúdo: de 768 px para cima ela é uma tabela. */
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+  max-width: var(--largura-conteudo);
+}
+
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+/* "Nova categoria" ocupa a largura toda no celular (alvo de toque grande) e o tamanho do texto a partir de 768 px. */
+.nova {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--espaco-5);
+}
+
+/* RF-09 / CA-4: abaixo de 768 px, um cartão por categoria, empilhados. */
+.cartoes {
+  display: grid;
+  gap: var(--espaco-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartao {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  border-left: 0.375rem solid var(--cor-ouro);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+}
+
+.nome {
+  margin: 0;
+  overflow-wrap: anywhere; /* nome longo quebra linha em 360 px, sem rolagem lateral */
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+}
+
+.acoes,
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+/* A janela de criar, editar e remover: botões empilhados no celular, lado a lado a partir de 768 px. */
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.botoes {
+  flex-direction: column;
+  margin-top: var(--espaco-2);
+}
+
+.confirmacao {
+  margin: 0;
+}
+
+/* A tabela só aparece a partir de 768 px; escondida por display: none, ela também sai da árvore de acessibilidade. */
+.tabela {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .nova {
+    align-items: flex-start;
+  }
+
+  .botoes {
+    flex-direction: row;
+  }
+
+  .cartoes {
+    display: none;
+  }
+
+  .tabela {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .tabela th,
+  .tabela td {
+    padding: var(--espaco-3);
+    border-bottom: 1px solid var(--cor-borda);
+    overflow-wrap: anywhere;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .tabela thead th {
+    border-bottom: 2px solid var(--cor-borda);
+  }
+
+  .tabela thead th:nth-child(2) {
+    width: 19rem;
+  }
+
+  /* o nome é o cabeçalho da linha: sem o negrito padrão, com o fio de ouro dos cartões */
+  .celulaDoNome {
+    border-left: 0.375rem solid var(--cor-ouro);
+    font-weight: var(--peso-normal);
+  }
+
+  /* o aviso de resultado, na linha de baixo, pertence à categoria de cima: sem o fio entre as duas */
+  .tabela tr:has(+ tr > td[colspan]) > * {
+    border-bottom: 0;
+  }
+}

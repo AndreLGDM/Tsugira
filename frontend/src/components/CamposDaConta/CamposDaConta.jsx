@@ -5,10 +5,16 @@ import RegrasDaSenha from '../RegrasDaSenha/RegrasDaSenha';
 import Secao from '../Secao/Secao';
 import styles from './CamposDaConta.module.css';
 
+const AVISO_DO_CIDADAO =
+  'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). Quando você se ' +
+  'inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. Não pedimos documentos, endereço, ' +
+  'telefone nem renda. Você pode corrigir seus dados e excluir sua conta quando quiser, em "Meus dados".';
+
 // Campos da conta (RF-01, RF-03 / CA-8) do hook useFormularioDeConta, na ordem da tela. Os `children` (os campos
 // da organização, no cadastro dela) entram entre a data de nascimento e o aviso de privacidade.
 // Com `titulo`, os campos da conta ficam numa seção com esse título. `dicaDoEmail`: orientação do campo E-mail (RF-03).
-export default function CamposDaConta({ conta, titulo, dicaDoEmail, children }) {
+// `avisoDePrivacidade`: o texto do aviso (RS-31); sem ele, vale o do cadastro de cidadão.
+export default function CamposDaConta({ conta, titulo, dicaDoEmail, avisoDePrivacidade = AVISO_DO_CIDADAO, children }) {
   const { valores, erros, alterar, sairDoCampo, alterarData, sairDaData, sairDaConfirmacao, confirmacaoConferida, vazada, consultarAoSair, dadosDoMedidor } = conta;
   const dados = (
     <>
@@ -51,11 +57,7 @@ export default function CamposDaConta({ conta, titulo, dicaDoEmail, children }) 
       {children}
       <div className={styles.aviso}>
         <h2>Aviso de privacidade</h2>
-        <p>
-          Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). Quando você se
-          inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. Não pedimos documentos, endereço,
-          telefone nem renda. Você pode corrigir seus dados e excluir sua conta quando quiser, em &quot;Meus dados&quot;.
-        </p>
+        <p>{avisoDePrivacidade}</p>
       </div>
       <FormField
         id="aceitePrivacidade"

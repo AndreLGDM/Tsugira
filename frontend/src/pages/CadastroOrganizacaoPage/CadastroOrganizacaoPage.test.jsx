@@ -858,11 +858,15 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
   const OUTRO_CARACTERE = 'Use só letras sem acento, números e símbolos do teclado.';
   const SIMBOLOS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
   const JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
+  // decisão do usuário (2026-12-03, PR #23): o aviso fala dos dados da organização e do responsável, para análise e publicação
   const AVISO_PRIVACIDADE =
-    'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). ' +
-    'Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. ' +
+    'Para criar a conta da organização, guardamos o nome, o e-mail e a data de nascimento da pessoa responsável ' +
+    '(a data só para confirmar que ela tem 18 anos ou mais) e o nome, a descrição, a cidade, a UF e o link da organização. ' +
+    'A equipe do Tsugira usa esses dados para analisar o cadastro e pode escrever para o e-mail da pessoa responsável para confirmar o contato. ' +
+    'Depois da aprovação, o nome e a descrição da organização aparecem para o público junto das oportunidades que ela publicar. ' +
+    'Os dados da pessoa responsável não são publicados. ' +
     'Não pedimos documentos, endereço, telefone nem renda. ' +
-    'Você pode corrigir seus dados e excluir sua conta quando quiser, em "Meus dados".';
+    'Você pode corrigir os dados da organização em "Minha organização" e os seus em "Meus dados".';
   // user.type trata { e [ como teclas especiais: dobrados, viram o próprio caractere
   const literal = (texto) => texto.replace(/[{[]/g, '$&$&');
 
@@ -914,13 +918,14 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
     expect(SIMBOLOS).toHaveLength(32);
   }, 30000);
 
-  it('RS-31: o aviso de privacidade lista só nome, e-mail e data de nascimento, sem a senha nem a consulta de vazamento (PS-18)', () => {
+  it('RS-31: o aviso de privacidade fala dos dados da organização e do responsável, para análise e publicação, sem inscrição em oportunidade, senha nem consulta de vazamento (PS-18)', () => {
     renderizar();
 
-    // o texto exato, com "Meus dados" entre aspas simples ou duplas
-    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar sua conta'));
+    // o texto exato, com "Minha organização" e "Meus dados" entre aspas simples ou duplas
+    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar a conta da organização'));
     const texto = aviso.textContent.replace(/\s+/g, ' ').trim();
-    expect(texto.replace(/'Meus dados'/, '"Meus dados"')).toBe(AVISO_PRIVACIDADE);
+    expect(texto.replace(/'(Minha organização|Meus dados)'/g, '"$1"')).toBe(AVISO_PRIVACIDADE);
+    expect(texto).not.toMatch(/inscreve/i);
     expect(texto).not.toMatch(/sua senha/i);
     expect(texto).not.toMatch(/protegida/i);
     expect(texto).not.toMatch(/vazamento/i);

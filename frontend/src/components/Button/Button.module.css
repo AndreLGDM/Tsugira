@@ -78,3 +78,20 @@
     transform: rotate(360deg);
   }
 }
+
+/* Ação destrutiva (remover, rejeitar, excluir): vermelho de erro com texto branco (6,5:1); sem o fio de ouro, que é do botão principal. */
+.danger {
+  border-color: var(--cor-erro);
+  background: var(--cor-erro);
+  color: var(--cor-sobre-primaria);
+}
+
+.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cor-erro) 80%, black);
+  background: color-mix(in srgb, var(--cor-erro) 80%, black);
+  transform: translateY(-1px);
+}
+
+.danger:active:not(:disabled) {
+  transform: translateY(1px);
+}

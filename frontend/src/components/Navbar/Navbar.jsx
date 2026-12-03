@@ -18,7 +18,16 @@ const MENU = {
     { to: '/minhas-oportunidades', texto: 'Minhas oportunidades' },
     { to: '/minha-organizacao', texto: 'Minha organização' },
   ],
-  ADMIN: [{ to: '/admin/organizacoes', texto: 'Administração', filhos: [{ to: '/admin/organizacoes', texto: 'Organizações' }] }],
+  ADMIN: [
+    {
+      to: '/admin/organizacoes',
+      texto: 'Administração',
+      filhos: [
+        { to: '/admin/organizacoes', texto: 'Organizações' },
+        { to: '/admin/categorias', texto: 'Categorias' },
+      ],
+    },
+  ],
 };
 
 export default function Navbar() {

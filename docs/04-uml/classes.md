@@ -65,6 +65,19 @@
 > ([resumo](#cenários-antecipados-da-fatia-2)). No **portão de qualidade da fatia 2**, entraram
 > `UsuarioService.aparar`, o `@Size(max = 1000)` de `AprovacaoRequest.observacao` e o componente
 > `JanelaDeAprovacao`, que passou a fazer a consulta de análise (última linha do mesmo resumo).
+> Na **fatia 3** (decisões do usuário em 2026-12-03 sobre
+> [`cenarios/fatia-3.md`](../cenarios/fatia-3.md); RF-09 / CA-10 a CA-18, RS-16, RS-49), entraram o
+> histórico das categorias (`DecisaoCategoria`, `AcaoCategoria`, `DecisaoCategoriaRepository`), a
+> normalização do nome (`CategoriaService.normalizarNome`), o motivo ao renomear e ao remover
+> (`RenomeacaoCategoriaRequest`, `RemocaoCategoriaRequest`), o `usuarioId` em `criar`, `atualizar` e
+> `remover` e a remoção por `POST /api/categorias/{id}/remocao`, no lugar de
+> `DELETE /api/categorias/{id}` ([resumo](#o-que-a-fatia-3-acrescentou)). Ainda na fatia 3,
+> **depois do teste do usuário** (2026-12-03; RF-09 / CA-19 e CA-6, CA-8 e CA-13 revistos), o nome
+> repetido passou a ser conferido por uma chave só de letras: entraram `Categoria.chave`,
+> `CategoriaService.chaveDe` e `CategoriaRepository.findByChave`, e saíram
+> `existsByNomeIgnoreCase` e `existsByNomeIgnoreCaseAndIdNot`; o 409 passou a trazer o nome da
+> categoria que já existe; e a janela de remover ganhou o texto novo e o botão destrutivo
+> (`Button` com `variant="danger"`).
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -108,9 +121,11 @@ privados e os métodos de configuração (beans). Versões, pacotes e camadas es
 
 ## Enumerações e entidades
 
-As sete entidades e as listas de valores do domínio, mais a `Denuncia`, o `MotivoDenuncia` e a
+As oito entidades e as listas de valores do domínio, mais a `Denuncia`, o `MotivoDenuncia` e a
 `SituacaoDenuncia`, que são **desejáveis** (RF-31, depois da fatia 6). `DecisaoOrganizacao` é o histórico de
-aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções. Desde a fatia 2,
+aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções.
+`DecisaoCategoria` (fatia 3) é o histórico das criações, renomeações e remoções de categoria do
+[RS-49](../03-seguranca.md#rs-49), também só de inserções, com a ação em `AcaoCategoria`. Desde a fatia 2,
 a aprovação guarda também o que o `ADMIN` conferiu (`conferencias`, valores de
 `ConferenciaAprovacao`) e a `observacao` (RF-08 / CA-13 a CA-16). Desde os cenários da fatia 2,
 cada decisão guarda também a cópia de nome, descrição, cidade, UF e link da organização (RF-08 /
@@ -279,6 +294,24 @@ classDiagram
         <<entity>>
         -Long id
         -String nome
+        -String chave
+    }
+    class AcaoCategoria {
+        <<enumeration>>
+        CRIADA
+        RENOMEADA
+        REMOVIDA
+    }
+    class DecisaoCategoria {
+        <<entity>>
+        -Long id
+        -Long categoriaId
+        -AcaoCategoria acao
+        -String nomeAnterior
+        -String nomeNovo
+        -String motivo
+        -Long autorId
+        -LocalDateTime decididoEm
     }
     class Oportunidade {
         <<entity>>
@@ -328,6 +361,7 @@ classDiagram
     DecisaoOrganizacao --> StatusOrganizacao
     DecisaoOrganizacao --> ConferenciaAprovacao
     DecisaoOrganizacao --> Uf
+    DecisaoCategoria --> AcaoCategoria
     Oportunidade --> PublicoPrioritario
     Oportunidade --> Modalidade
     Oportunidade --> Uf
@@ -360,6 +394,27 @@ Campos dos cenários da fatia 2 (decisão do usuário em 2026-12-03):
 | `DecisaoOrganizacao.nome`, `descricao`, `cidade`, `uf` e `link` | a **cópia** dos dados da organização no momento da decisão, na aprovação e na rejeição. O service a monta a partir da entidade `Organizacao` lida na mesma transação, nunca do DTO de entrada; `link` é nulo quando a organização não informou link. No registro gravado antes desta regra, os cinco são nulos, e nenhuma migração os preenche (CN-2). Editar o perfil depois não altera a cópia. Não guarda dado do responsável | RF-08 / CA-24, RS-15 |
 | `Organizacao.versao` | `@Version` do JPA: o banco só grava a linha se a versão lida ainda é a gravada, e a soma 1 a cada gravação (toda edição aceita do perfil e toda mudança de status). Nasce 0. Sai só no `AnaliseOrganizacaoResponse`; a aprovação a recebe de volta no `AprovacaoRequest` e a compara, sem nunca gravá-la. É a única entidade com `@Version` | RF-08 / CA-23, RS-15 |
 | `Organizacao.editadoEm` | data e hora, pelo relógio injetado, da última edição aceita do perfil (`atualizarMinha`). Nulo no cadastro; gravado em **toda** edição aceita, em qualquer status, mesmo com valores iguais aos gravados (CN-1); a edição recusada não o grava, e aprovar e rejeitar não o alteram. Sai no `OrganizacaoResponse`, nunca em resposta pública | RF-08 / CA-24, RS-48 |
+
+Campos da fatia 3 (decisão do usuário em 2026-12-03; [RS-49](../03-seguranca.md#rs-49)). A
+`DecisaoCategoria` não tem relacionamento com `Categoria` nem com `Usuario`: guarda os dois ids
+como números, como `DecisaoOrganizacao.autorId`. Nenhum campo dela vem do DTO, exceto o `motivo`.
+
+| Campo | Regra | Requisito |
+|---|---|---|
+| `Categoria.nome` | gravado sempre **normalizado** por `CategoriaService.normalizarNome`: de 3 a 60 caracteres, com pelo menos uma letra; é o nome exibido, como o `ADMIN` o escreveu. A unicidade é conferida pela `chave` (linha seguinte); a chave única `uk_categoria_nome`, da V1, continua no banco. A entidade não tem `versao` | RF-09 / CA-14, CA-15, RS-16 |
+| `Categoria.chave` (depois do teste do usuário, 2026-12-03) | a chave de unicidade do nome: o resultado de `CategoriaService.chaveDe(nome)` sobre o nome normalizado, sem acentos, em minúsculas e só com letras ("Inclusão digital" tem a chave "inclusaodigital"). Gravada pelo service junto do nome, em `criar` e em `atualizar`, e nunca vinda do DTO; nunca vazia, porque o nome válido tem pelo menos uma letra. Coluna `categoria.chave`, com o índice único `uk_categoria_chave` ([`er.md`](er.md)). **Não** sai em nenhuma resposta: o `CategoriaResponse` continua só com `id` e `nome` | RF-09 / CA-19, CA-16, RS-12, RS-16, RS-22 |
+| `DecisaoCategoria.categoriaId` | o id da categoria, **copiado como número**, sem `@ManyToOne`: o registro continua guardado depois que a categoria é apagada | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.acao` | a da operação chamada: `CRIADA` em `criar`, `RENOMEADA` em `atualizar`, `REMOVIDA` em `remover`; gravada como texto | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.nomeAnterior` | o nome que estava gravado, **lido da entidade `Categoria`** na mesma transação, antes da mudança; nulo em `CRIADA` | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.nomeNovo` | o nome normalizado que foi gravado; nulo em `REMOVIDA` | RF-09 / CA-10, RS-49 |
+| `DecisaoCategoria.motivo` | o `motivo` do pedido, **como veio**, sem aparar, de 10 a 500 caracteres; nulo em `CRIADA` | RF-09 / CA-11, RS-49 |
+| `DecisaoCategoria.autorId` | o `usuarioId` da sessão, nunca um valor do corpo | RS-12, RS-49 |
+| `DecisaoCategoria.decididoEm` | data e hora do relógio injetado (`Clock`) | RS-34, RS-49 |
+
+O registro nunca é alterado nem apagado, e nenhuma resposta da API o traz. As seis categorias dos
+dados iniciais não têm registro (CT-3). Nesta fatia, a entidade `Oportunidade` é construída só
+com o que `OportunidadeRepository.existsByCategoriaId` precisa (`id` e `categoria`); os demais
+campos e métodos do diagrama entram na fatia 4.
 
 Campos que o planejamento das lacunas acrescentou:
 
@@ -451,6 +506,15 @@ classDiagram
         <<record>>
         +String nome
     }
+    class RenomeacaoCategoriaRequest {
+        <<record>>
+        +String nome
+        +String motivo
+    }
+    class RemocaoCategoriaRequest {
+        <<record>>
+        +String motivo
+    }
     class OportunidadeRequest {
         <<record>>
         +String titulo
@@ -534,7 +598,10 @@ por requisito; as demais são escritas na Fase 5, em português.
 | `AprovacaoRequest` (fatia 2; RF-08 / CA-13 a CA-15, RS-15, RS-16) | `conferencias` | `@NotEmpty`: ausente, `null` ou `[]`, "Marque pelo menos um item conferido."; e `@ValorDeEnum(ConferenciaAprovacao.class)` **sobre o conjunto inteiro**, pelo [`ValoresDeEnumValidator`](#segurança-inicialização-e-erros): item nulo ou fora de `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL` e `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (a quarta, dos cenários da fatia 2), mesmo junto de um válido, "Escolha uma das opções da lista.", em `campos.conferencias`. As duas regras nunca falham juntas (o conjunto nulo ou vazio é válido para a segunda): uma mensagem por caso. O tipo é `Set<String>`, e não `Set<ConferenciaAprovacao>`: com a enumeração no tipo, o Jackson recusaria o valor desconhecido antes da validação, e o 400 viria sem `campos`. O `Set` desfaz a repetição: `["CONTATO", "CONTATO"]` é aceito e vale um item (CA-15) |
 | | `observacao` | `@NotBlank`: ausente, vazia ou só de espaços, "Escreva uma observação sobre a aprovação." E, desde o portão de qualidade da fatia 2, `@Size(max = 1000)`, **só com o máximo**: mais de 1000 caracteres, contados como chegaram, antes do corte das pontas, "A observação deve ter de 10 a 500 caracteres.", em `campos.observacao`, sem chamar o service. É o teto do texto que o servidor aceita aparar, não a regra de tamanho: o tamanho, de 10 a 500, continua contado no service, depois de aparar as pontas, com a mesma mensagem ([regra do `aprovar`](#services)). **Sem** `min` e sem `max = 500` no DTO: contariam os espaços das pontas, e o `min`, com o valor vazio, falharia junto do `@NotBlank`, com duas mensagens para o mesmo campo. O `max` sozinho aceita o valor vazio; as duas regras só falham juntas com mais de 1000 caracteres só de espaços, e a resposta traz uma mensagem só em `campos.observacao` (o `ApiExceptionHandler` guarda uma por campo). A tela envia a observação já aparada e validada: só quem chama a API direto encontra o teto, inclusive com um texto que, aparado, caberia em 500 |
 | | `versao` (cenários da fatia 2; RF-08 / CA-23, RS-15) | `@NotNull`: ausente ou `null`, "Informe a versão dos dados conferidos.", em `campos.versao`. O tipo é `Long`: valor que não é número (`"abc"`) é recusado pelo Jackson antes da validação, com o 400 sem `campos`. É o número que veio em `AnaliseOrganizacaoResponse.versao`; o service só o compara com a versão gravada ([regra do `aprovar`](#services)) e nunca o grava. A rejeição não tem este campo (CN-3) |
-| `CategoriaRequest` | `nome` | obrigatório, 3 a 60 |
+| `CategoriaRequest` (criar; fatia 3: RF-09 / CA-14, CA-15, RS-16) | `nome` | no DTO, só o **valor bruto**: `@NotNull`, "Informe o nome da categoria.", e `@Size(max = 200)`, "O nome deve ter de 3 a 60 caracteres.", contados como chegaram, sem normalizar; as duas regras nunca falham juntas. O record **não** apara nem normaliza no construtor (CT-6): a normalização roda depois desta validação, no service, que confere o que falta sobre o nome normalizado, com `CampoInvalidoException` em `campos.nome`: vazio, "Informe o nome da categoria."; fora de 3 a 60, "O nome deve ter de 3 a 60 caracteres."; sem letra, "Escreva o nome com pelo menos uma letra." ([regra do `criar`](#services)). **Sem** `@NotBlank` e sem `min` no DTO: com 201 espaços, o `@NotBlank` falharia junto do `@Size`, e a mensagem tem de ser a do tamanho (CA-15); o nome em branco é o que fica vazio depois de normalizado (`"   "`, só U+200B), e quem o reconhece é o service. O DTO só tem `nome`: `motivo`, autor ou data no corpo da criação são ignorados (RS-12) |
+| `RenomeacaoCategoriaRequest` (renomear; fatia 3: RF-09 / CA-11, RS-49) | `nome` | igual ao de `CategoriaRequest` |
+| | `motivo` | `@NotBlank`: ausente, `null`, vazio ou só de espaços, "Informe o motivo."; e `@Size(max = 500)`, **só com o máximo**: mais de 500 caracteres no valor bruto, "O motivo deve ter de 10 a 500 caracteres.", em `campos.motivo`. O mínimo de 10, também no valor bruto, **sem aparar**, é conferido no service, com a mesma mensagem, por `CampoInvalidoException` ([regra do `atualizar`](#services)): com `min = 10` no DTO, o motivo vazio falharia nas duas regras, e a resposta poderia trazer a mensagem de tamanho no lugar de "Informe o motivo." (o `ApiExceptionHandler` guarda uma por campo). É o desenho de `AprovacaoRequest.observacao`. As duas regras do DTO só falham juntas com mais de 500 caracteres só de espaços. O valor não é aparado nem normalizado, não passa por expressão regular e é gravado como veio |
+| `RemocaoCategoriaRequest` (remover; fatia 3: RF-09 / CA-11, RS-49) | `motivo` | igual ao de `RenomeacaoCategoriaRequest`; o mínimo de 10 é conferido na [regra do `remover`](#services) |
 | `OportunidadeRequest` | `titulo` | obrigatório, 5 a 120 |
 | | `descricao` | obrigatória, 20 a 2000 |
 | | `categoriaId` | obrigatório; a existência é conferida no service |
@@ -568,7 +635,9 @@ e `dataNascimento` (RF-05 / CA-5), `status` (RF-07 / CA-5), o dono da oportunida
 (RF-11 / CA-6), o dono e o `status` da inscrição (RS-12) e o autor, a data, a decisão e o
 `status` enviados com a aprovação (RF-08 / CA-16, RS-12) não têm efeito; desde os cenários da
 fatia 2, também o `nome`, a `descricao`, a `cidade`, a `uf` e o `link` enviados com a aprovação (a
-cópia vem do banco) e o `editadoEm` e a `versao` enviados com a edição do perfil (RS-15, RS-48).
+cópia vem do banco) e o `editadoEm` e a `versao` enviados com a edição do perfil (RS-15, RS-48);
+desde a fatia 3, o autor, a data, a ação, o nome anterior e o id enviados ao criar, renomear ou
+remover categoria, e o `motivo` enviado na criação (RS-12, RS-49).
 Não existe regra
 global que recuse campos desconhecidos; o `perfil` do cadastro é recusado porque é um campo
 **declarado**, com `@Null` (ADR-015).
@@ -846,9 +915,9 @@ classDiagram
     }
     class CategoriaController {
         +listar() ResponseEntity~List~CategoriaResponse~~
-        +criar(CategoriaRequest request) ResponseEntity~CategoriaResponse~
-        +atualizar(Long id, CategoriaRequest request) ResponseEntity~CategoriaResponse~
-        +remover(Long id) ResponseEntity~Void~
+        +criar(CategoriaRequest request, Long usuarioId) ResponseEntity~CategoriaResponse~
+        +atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) ResponseEntity~CategoriaResponse~
+        +remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) ResponseEntity~Void~
     }
     class OportunidadeController {
         +buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, Pageable pageable) ResponseEntity~PaginaResponse~OportunidadeResponse~~
@@ -929,9 +998,9 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `OrganizacaoController.listarDecisoes` (fatia 2) | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` | 200 lista de `DecisaoResponse`, sem paginação; 200 também para organização sem responsável (ADR-036) | UC-43 |
 | `OrganizacaoController.consultarAnalise` (fatia 2, cenários) | `GET /api/organizacoes/{id}/analise` | `ADMIN` | 200 `AnaliseOrganizacaoResponse` | UC-44 |
 | `CategoriaController.listar` | `GET /api/categorias` | público | 200 lista de `CategoriaResponse` | UC-09 |
-| `CategoriaController.criar` | `POST /api/categorias` | `ADMIN` | 201 `CategoriaResponse` | UC-28 |
-| `CategoriaController.atualizar` | `PUT /api/categorias/{id}` | `ADMIN` | 200 `CategoriaResponse` | UC-29 |
-| `CategoriaController.remover` | `DELETE /api/categorias/{id}` | `ADMIN` | 204 | UC-30 |
+| `CategoriaController.criar` | `POST /api/categorias` | `ADMIN` | 201 `CategoriaResponse`; corpo `CategoriaRequest` | UC-28 |
+| `CategoriaController.atualizar` | `PUT /api/categorias/{id}` | `ADMIN` | 200 `CategoriaResponse`; desde a fatia 3, recebe o corpo `RenomeacaoCategoriaRequest`, com `nome` e `motivo` | UC-29 |
+| `CategoriaController.remover` | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir e responde 405) | `ADMIN` | 204, sem corpo; recebe o corpo `RemocaoCategoriaRequest`, com `motivo` | UC-30 |
 | `OportunidadeController.buscar` | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | 200 página de `OportunidadeResponse` | UC-10 |
 | `OportunidadeController.sugerirCidades` | `GET /api/oportunidades/cidades?termo=` | público (par acrescentado ao RS-09 com os diagramas das lacunas) | 200 lista de nomes de cidade, até 10 | UC-10 |
 | `OportunidadeController.detalhar` | `GET /api/oportunidades/{id}` | público | 200 `OportunidadeDetalheResponse` | UC-11 |
@@ -968,6 +1037,12 @@ sessão do `ADMIN`, essas chamadas respondem 405, pelo Spring MVC (RS-15). **Cen
 (2026-12-03):** entrou `GET /api/organizacoes/{id}/analise`
 (`OrganizacaoController.consultarAnalise`), só do `ADMIN`: são **38 endpoints próprios** (42 com
 os do RF-31), e os pares públicos continuam 13. O caminho também só tem `GET` (RS-48).
+**Fatia 3 (2026-12-03):** a remoção de categoria trocou de rota, de `DELETE /api/categorias/{id}`
+para `POST /api/categorias/{id}/remocao` (`CategoriaController.remover`), só do `ADMIN`, com
+regra de perfil própria no `SecurityConfig`: os endpoints continuam **38** (42 com os do RF-31) e
+os pares públicos, 13. Nenhum método atende `DELETE` em `/api/categorias/{id}`: com a sessão do
+`ADMIN` e o token CSRF, a chamada responde 405, pelo Spring MVC, e nada é removido (RS-49). O
+histórico das categorias não tem rota nenhuma.
 O par `GET /v3/api-docs` usa o caminho padrão do springdoc. Ele entra
 na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
 padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
@@ -1029,9 +1104,11 @@ classDiagram
     }
     class CategoriaService {
         +listar() List~CategoriaResponse~
-        +criar(CategoriaRequest request) CategoriaResponse
-        +atualizar(Long id, CategoriaRequest request) CategoriaResponse
-        +remover(Long id) void
+        +criar(CategoriaRequest request, Long usuarioId) CategoriaResponse
+        +atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) CategoriaResponse
+        +remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) void
+        ~normalizarNome(String nome) String$
+        ~chaveDe(String nome) String$
     }
     class OportunidadeService {
         +buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario, Pageable pageable) Page~OportunidadeResponse~
@@ -1078,6 +1155,7 @@ classDiagram
     OrganizacaoService --> UsuarioService
     CategoriaService --> CategoriaRepository
     CategoriaService --> OportunidadeRepository
+    CategoriaService --> DecisaoCategoriaRepository
     OportunidadeService --> OportunidadeRepository
     OportunidadeService --> OrganizacaoRepository
     OportunidadeService --> CategoriaRepository
@@ -1111,6 +1189,49 @@ para o nome (RF-01 / CA-21), e `OrganizacaoService.aprovar`, para a observação
 `OrganizacaoService --> UsuarioService`, que já existia. Não é método público nem tem rota: está
 no diagrama porque outro service o chama.
 
+`CategoriaService.normalizarNome(String nome)` é a normalização do nome da categoria, **num lugar
+só** (fatia 3; [RS-16](../03-seguranca.md#rs-16), RF-09 / CA-14). É **estático e de pacote** (`~` e
+`$` no diagrama), sem classe utilitária: fica no próprio `CategoriaService`, que é o único que o
+usa, em `criar` e em `atualizar`, e os testes de unidade do RS-16 o chamam do mesmo pacote
+(`CategoriaServiceTest`). Recebe o nome já validado pelo DTO (não nulo, com até 200 caracteres) e
+devolve o texto normalizado, nos três passos do RS-16, nesta ordem: (1) a tabulação, as quebras
+de linha e os espaços do Unicode viram espaço comum (U+0020); (2) saem os caracteres de controle e
+de formato (categorias `Cc` e `Cf`) e os da lista fechada de invisíveis do RS-16; (3) as pontas
+são aparadas e os espaços seguidos viram um só. Não troca letras, não tira acentos, não muda
+maiúsculas e não converte para a forma composta (NFC). Roda em tempo linear no tamanho do texto:
+é **um laço só, por pontos de código**, sem expressão regular, que faz os três passos numa
+passada (o RS-16 aceita o laço, como o do `UsuarioService.aparar`); quem decide se um caractere é
+espaço ou invisível são duas funções privadas, com as faixas da tabela do RS-16 e as categorias
+`Cc` e `Cf` do próprio Java. **Não** valida: vazio, tamanho e letra são conferidos por `criar` e
+`atualizar`, sobre o resultado, com o tamanho contado em pontos de código e a letra pela
+categoria `L` do Unicode, também sem expressão regular. A tabela de caracteres é a do RS-16 e não
+é repetida aqui. Não é método público nem tem rota: está no diagrama porque é a função única que
+o RS-16 exige e que os testes chamam pelo nome.
+
+`CategoriaService.chaveDe(String nome)` é a chave de unicidade do nome da categoria, **num lugar
+só** (depois do teste do usuário, 2026-12-03; RF-09 / CA-19, [RS-16](../03-seguranca.md#rs-16)).
+Como `normalizarNome`, é **estático e de pacote** (`~` e `$` no diagrama), sem classe utilitária,
+chamado por `criar` e por `atualizar` e, pelo nome, pelos testes de unidade do mesmo pacote
+(`CategoriaServiceTest`). Recebe o nome **já normalizado e validado** (de 3 a 60 caracteres, com
+pelo menos uma letra) e devolve a chave, em quatro passos, nesta ordem:
+
+| Passo | O que faz | Exemplo |
+|---|---|---|
+| 1 | decompõe as letras acentuadas: `Normalizer.normalize(nome, Normalizer.Form.NFD)` | "ã" vira "a" seguido de U+0303 |
+| 2 | retira as marcas (`\p{M}`) | "Inclusão" vira "Inclusao" |
+| 3 | passa para minúsculas: `toLowerCase(Locale.ROOT)` | "Inclusao Digital" vira "inclusao digital" |
+| 4 | mantém **só as letras** (`\p{L}`): saem os dígitos, os espaços, a pontuação e os símbolos | "inclusao digital 2026!" vira "inclusaodigital" |
+
+"Inclusão digital", "InclusaoDigital", "inclusao-digital", "INCLUSÃO DIGITAL!", "Inclusão.Digital",
+"Inclusão digital 2" e "Inclusão Digital 2026" têm a mesma chave, "inclusaodigital"; "Educação
+financeira" tem a chave "educacaofinanceira", diferente de "educacao". A chave nunca fica vazia,
+porque o nome válido tem pelo menos uma letra. As duas trocas (passos 2 e 4) usam uma classe de
+caracteres simples cada uma, sem grupo quantificado nem alternativas: tempo linear, sobre um nome
+que já tem no máximo 60 caracteres. `Normalizer` e `Locale` são do próprio Java (`java.text` e
+`java.util`): nenhuma dependência nova. **Não** consulta o banco nem lança exceção; quem compara é
+`CategoriaRepository.findByChave`. Não é método público nem tem rota: está no diagrama porque é a
+função única da regra e os testes a chamam pelo nome.
+
 `UsuarioService.excluirConta` não tem regra de perfil: a rota só aceita `CIDADAO` e
 `ORGANIZACAO`, e o `ADMIN` é barrado com 403 no `SecurityConfig`, antes do controller
 (RF-27 / CA-7, RS-10). O service trata os dois perfis que chegam: apaga as inscrições do cidadão,
@@ -1139,6 +1260,10 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `OrganizacaoService.listar` (mudou nos cenários da fatia 2) | depois de ler a página, chama `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(organizacaoIds)` **uma vez**, com os ids da página (página vazia, não chama), e monta cada item com `OrganizacaoResponse.de(organizacao, ultimaDecisao)`: uma consulta a mais por página, nunca uma por organização. A assinatura, o filtro e a ordem não mudam | RF-08 / CA-24, CA-25, RS-22, RS-26, RS-48 | fatia 2 |
 | `OrganizacaoService.rejeitar` (mudou nos cenários da fatia 2) | o registro da rejeição leva a cópia de `nome`, `descricao`, `cidade`, `uf` e `link` da entidade lida. Não recebe nem compara versão (CN-3), e `editadoEm` não muda. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` | RF-08 / CA-24, RS-15 | fatia 2 |
 | `OrganizacaoService.atualizarMinha` (mudou nos cenários da fatia 2) | em toda edição aceita, grava `editadoEm` com o instante do relógio injetado, antes do `save`, em qualquer status e mesmo com valores iguais aos gravados (CN-1); a edição recusada (o nome de organização aprovada, RS-35) lança a exceção antes e não o grava. Não acrescenta registro ao histórico. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` | RF-08 / CA-24, RS-12, RS-15, RS-48 | fatia 2 |
+| `CategoriaService.criar` (mudou na fatia 3: ganhou o `usuarioId`) | uma transação. Chama `normalizarNome(request.nome())` e confere o resultado, nesta ordem, lançando `CampoInvalidoException` com o campo `nome` e sem chamar repositório: vazio, "Informe o nome da categoria."; menos de 3 ou mais de 60 caracteres, "O nome deve ter de 3 a 60 caracteres."; nenhuma letra (categoria `L` do Unicode, de qualquer alfabeto, com ou sem acento), "Escreva o nome com pelo menos uma letra.". Depois calcula `chaveDe(nome)`, com o nome normalizado, e chama `CategoriaRepository.findByChave(chave)`: presente, `ConflitoException` com `Já existe a categoria "<nome da existente>".` (409), em que o nome é o da categoria encontrada, lido da entidade, entre aspas duplas. Senão grava, com o nome e a chave, com `saveAndFlush(categoria)`; a `DataIntegrityViolationException` da chave única `uk_categoria_chave`, ou da `uk_categoria_nome` (dois pedidos ao mesmo tempo), vira `ConflitoException("Já existe uma categoria com este nome.")`, **sem o nome**, porque depois da recusa do banco a transação não pode mais ler a categoria existente; como em `UsuarioService.criarUsuario`, nada mais é gravado. Por fim, `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `CRIADA`, `categoriaId` da categoria gravada, `nomeNovo` igual ao nome gravado, `autorId` igual ao `usuarioId` da sessão e `decididoEm` do relógio injetado, sem `nomeAnterior` nem `motivo`. Se essa gravação falhar, a exceção não é tratada: a transação é desfeita, a categoria não é criada e a resposta é o 500 do RS-23. Devolve `CategoriaResponse.de(categoria)` | RF-09 / CA-1 a CA-3, CA-10, CA-12, CA-14 a CA-16, CA-19, RS-12, RS-16, RS-23, RS-49 | fatia 3 |
+| `CategoriaService.atualizar` (mudou na fatia 3: ganhou o `RenomeacaoCategoriaRequest` e o `usuarioId`) | uma transação. `CategoriaRepository.findById(id)`: ausente, `NaoEncontradoException` (404). Normaliza e confere o nome como em `criar` (os mesmos três 400, campo `nome`). Depois confere o motivo **como veio**, sem aparar: `request.motivo()` com menos de 10 caracteres, `CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.")` (o vazio e o que passa de 500 já foram recusados pelo DTO). Nome normalizado **igual** ao gravado (`equals`, caractere por caractere): devolve `CategoriaResponse.de(categoria)` sem gravar, sem consultar nome repetido e sem registro (200). Senão calcula `chaveDe(nome)` e chama `findByChave(chave)`: presente com **id diferente**, `ConflitoException` com `Já existe a categoria "<nome da existente>".` (409), com o nome da outra categoria, lido da entidade; presente com o **próprio id** (só a grafia mudou: maiúsculas, acentos, espaços, pontuação ou dígitos), segue, como quando ninguém tem a chave. Guarda o nome que estava na entidade, troca o nome e a chave e grava com `saveAndFlush(categoria)`, com a mesma conversão da `DataIntegrityViolationException` em `ConflitoException("Já existe uma categoria com este nome.")`, sem o nome. Por fim, `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `RENOMEADA`, `nomeAnterior` lido da entidade antes da troca (nunca do pedido), `nomeNovo` gravado, `motivo` como veio, `autorId` da sessão e `decididoEm` do relógio. Falha nessa gravação: transação desfeita, nome antigo, 500 | RF-09 / CA-2, CA-5, CA-9 a CA-19, RS-12, RS-16, RS-23, RS-49 | fatia 3 |
+| `CategoriaService.remover` (mudou na fatia 3: ganhou o `RemocaoCategoriaRequest` e o `usuarioId`) | uma transação. `CategoriaRepository.findById(id)`: ausente, `NaoEncontradoException` (404). Motivo com menos de 10 caracteres, contados como veio: `CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.")`. `OportunidadeRepository.existsByCategoriaId(id)` verdadeiro, mesmo com a oportunidade removida (ADR-014): `ConflitoException("Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria.")` (409). Senão, `CategoriaRepository.delete(categoria)` e `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `REMOVIDA`, `nomeAnterior` lido da entidade, `motivo` como veio, `autorId` da sessão e `decididoEm` do relógio, sem `nomeNovo`. Falha nessa gravação: transação desfeita, a categoria continua, 500. Os registros anteriores da categoria não são lidos nem tocados | RF-09 / CA-6, CA-7, CA-9 a CA-12, CA-17, RS-12, RS-16, RS-49 | fatia 3 |
+| `CategoriaService.listar` (não mudou) | `CategoriaRepository.findAllByOrderByNomeAsc()`, e cada item por `CategoriaResponse.de(categoria)`: só `id` e `nome`, sem nada do histórico | RF-09 / CA-4, RS-22, RS-49 | fatia 3 |
 | `DenunciaService.criar` (desejável) | busca a oportunidade com `findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)`: ausente, `NaoEncontradoException`; a pessoa já denunciou (`existsByUsuarioIdAndOportunidadeId`), `ConflitoException` com "Você já denunciou esta oportunidade."; senão grava com `saveAndFlush`, com o usuário da sessão e `criadoEm` do relógio injetado. A violação da unicidade no banco vira o mesmo 409 | RF-31 / CA-1, CA-2, RS-12, RS-14 | depois da fatia 6 |
 | `DenunciaService.buscarMinha` (desejável) | chama `DenunciaRepository.existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)`, com o usuário da sessão, e devolve `MinhaDenunciaResponse` com o resultado. Não consulta a oportunidade e não lança `NaoEncontradoException`: oportunidade inexistente dá `denunciou` falso. Denúncia anonimizada não conta (`usuario_id` nulo) | RF-31 / CA-2, CA-13, RS-11, RS-22 | depois da fatia 6 |
 | `DenunciaService.listar` (desejável) | chama `DenunciaRepository.listarParaAnalise` com um `PageRequest` só com número e tamanho (o `sort` do cliente é ignorado): todas as denúncias, as `PENDENTE` primeiro, da mais antiga para a mais nova, e depois as decididas, da decisão mais recente para a mais antiga. Inclui as de oportunidade removida e as de organização sem usuário (RS-45); `DenunciaResponse.de` preenche `oportunidadeRemovida` e `organizacaoExcluiuConta` | RF-31 / CA-7, CA-8, RS-22, RS-26, RS-45 | depois da fatia 6 |
@@ -1356,8 +1481,10 @@ classDiagram
     class CategoriaRepository {
         <<interface>>
         +findAllByOrderByNomeAsc() List~Categoria~
-        +existsByNomeIgnoreCase(String nome) boolean
-        +existsByNomeIgnoreCaseAndIdNot(String nome, Long id) boolean
+        +findByChave(String chave) Optional~Categoria~
+    }
+    class DecisaoCategoriaRepository {
+        <<interface>>
     }
     class OportunidadeRepository {
         <<interface>>
@@ -1435,6 +1562,24 @@ organização, da mais recente à mais antiga, com o `id` decrescente como desem
 no mesmo segundo saem na ordem inversa da gravação). Não declara método de atualização nem de
 remoção: o histórico só recebe inserções (RS-15). Desde os cenários da fatia 2, declara também a
 consulta JPQL `buscarUltimasPorOrganizacao` (tabela acima), só de leitura.
+
+`DecisaoCategoriaRepository` (fatia 3; [RS-49](../03-seguranca.md#rs-49)) é o repositório do
+histórico das categorias: `JpaRepository` de `DecisaoCategoria`, **sem método declarado**. O único
+método dele que os diagramas usam é o `save` herdado, em UC-28, UC-29 e UC-30, sempre com um
+registro novo: nenhum service lê, altera ou apaga registro, e não há consulta declarada porque a
+leitura do histórico ainda não existe. `CategoriaRepository`: UC-28 e UC-29 gravam com o
+`saveAndFlush` herdado (antes, `save`), para a recusa da chave única aparecer dentro da operação;
+UC-29 e UC-30 usam o `findById` herdado, e UC-30, o `delete`. **Depois do teste do usuário
+(2026-12-03; RF-09 / CA-19):** `findByChave(String chave)` é a única consulta de nome repetido,
+uma consulta derivada, com parâmetro (RS-18), que devolve a categoria com aquela chave, ou vazio;
+no máximo uma, pela chave única `uk_categoria_chave`. O argumento é sempre o resultado de
+`CategoriaService.chaveDe`. Devolve a entidade, e não um booleano, porque o service precisa do
+`nome` dela para a mensagem do 409 e do `id` para saber, na renomeação, se é a própria categoria.
+**Saíram** `existsByNomeIgnoreCase(String nome)` e `existsByNomeIgnoreCaseAndIdNot(String nome,
+Long id)`: nenhum diagrama os chama mais. A comparação usa o agrupamento da coluna
+`categoria.chave`, o mesmo do índice único ([`er.md`](er.md#agrupamentos-collation)); por isso o
+teste dele roda no MySQL real. Nesta fatia, `OportunidadeRepository` nasce só com
+`existsByCategoriaId(Long categoriaId)`; os outros métodos do diagrama entram na fatia 4.
 
 `OrganizacaoRepository.findByNomeAndIdNotOrderByIdAsc(String nome, Long id)` (fatia 2, cenários) é
 a busca de nome repetido do [RS-48](../03-seguranca.md#rs-48): consulta derivada, com parâmetro,
@@ -1546,7 +1691,7 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação. **Fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/decisoes`, só `ADMIN` (RS-10, RS-15); a lista de pares públicos não muda. **Cenários da fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/analise`, só `ADMIN` (RS-10, RS-48); de novo, a lista de pares públicos não muda | RS-05, RS-07 a RS-10, RS-15, RS-23 a RS-25, RS-27, RS-47, RS-48 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação. **Fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/decisoes`, só `ADMIN` (RS-10, RS-15); a lista de pares públicos não muda. **Cenários da fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/analise`, só `ADMIN` (RS-10, RS-48); de novo, a lista de pares públicos não muda. **Fatia 3 (2026-12-03):** as regras das categorias passam a existir no código: o par público `GET /api/categorias`, que já está entre os 13 do RS-09, e, na tabela de perfis, só `ADMIN` em `POST /api/categorias`, em `PUT /api/categorias/*` e na regra de caminho nova `POST /api/categorias/*/remocao` (RS-10, RS-49). A regra que cobriria `DELETE /api/categorias/*` não existe: o verbo não tem método, e a chamada com sessão responde 405; sem a regra própria do caminho novo, qualquer conta com sessão removeria categorias | RS-05, RS-07 a RS-10, RS-15, RS-23 a RS-25, RS-27, RS-47, RS-48, RS-49 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
@@ -1578,7 +1723,10 @@ Exceção e resposta:
 Violação de unicidade no banco (e-mail repetido, inscrição repetida) não chega ao tratador como
 erro 500: `UsuarioService.criarUsuario` e `InscricaoService.criar` gravam com `saveAndFlush` e
 convertem a falha em `ConflitoException` (RS-23). `DenunciaService.criar` (desejável) faz o
-mesmo. O link de redefinição que não vale sai como `CampoInvalidoException("token", ...)`: a
+mesmo. Desde a fatia 3, `CategoriaService.criar` e `CategoriaService.atualizar` também, para o
+nome de categoria repetido (RS-16, RF-09 / CA-16). O método que o verbo não atende
+(`DELETE /api/categorias/{id}`, desde a fatia 3) responde 405, "Método não permitido para este
+recurso.", no formato padrão, pelo tratamento que o `ApiExceptionHandler` já herda. O link de redefinição que não vale sai como `CampoInvalidoException("token", ...)`: a
 exceção já existe, e a resposta é o 400 com `campos.token`, igual em todos os casos (RS-37).
 
 ## Frontend: páginas, serviços e chamadas
@@ -1622,9 +1770,9 @@ dela (portão de qualidade da fatia 2).
 | | `listarDecisoes(id)` (fatia 2) | `get("/api/organizacoes/{id}/decisoes")` | UC-43 |
 | | `consultarAnalise(id)` (fatia 2, cenários) | `get("/api/organizacoes/{id}/analise")` | UC-44; chamada pela `JanelaDeAprovacao`, ao abrir a janela de aprovação, em "Tentar de novo" e depois do 409 (UC-26) |
 | `categoriaService` | `listar()` | `get("/api/categorias")` | UC-09 |
-| | `criar(dados)` | `post("/api/categorias", dados)` | UC-28 |
-| | `atualizar(id, dados)` | `put("/api/categorias/{id}", dados)` | UC-29 |
-| | `remover(id)` | `delete("/api/categorias/{id}")` | UC-30 |
+| | `criar(dados)` | `post("/api/categorias", dados)`, com `dados` igual a `{ nome }` | UC-28 |
+| | `atualizar(id, dados)` | `put("/api/categorias/{id}", dados)`, com `dados` igual a `{ nome, motivo }` (o `motivo`, desde a fatia 3) | UC-29 |
+| | `remover(id, dados)` (fatia 3; antes, `remover(id)`) | `post("/api/categorias/{id}/remocao", dados)`, com `dados` igual a `{ motivo }`; no lugar de `delete("/api/categorias/{id}")`, que deixou de existir | UC-30 |
 | `oportunidadeService` | `buscar(parametros)` | `get("/api/oportunidades", parametros)` | UC-10 |
 | | `sugerirCidades(termo)` | `get("/api/oportunidades/cidades", parametros)`, com `parametros` igual a `{ termo }` | UC-10 |
 | | `detalhar(id)` | `get("/api/oportunidades/{id}")` | UC-11 |
@@ -1651,7 +1799,7 @@ função de serviço. Nas listas paginadas, `parametros.page` vem de `pagina - 1
 da tela (regra da página no endereço, [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend)).
 
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
-`Card`, `Button`, `Input`, `FormField`, `Table`, `Modal`, `Alert`, `Toast`, `Pagination`,
+`Card`, `Button`, `Input`, `FormField`, `Modal`, `Alert`, `Toast`, `Pagination`,
 `ProtectedRoute`, `Marca`, `FraseDestaque`, `RegrasDaSenha`) não chamam a API (a consulta de senha vazada é chamada pelo hook [`useConsultaDeVazamento`](#consulta-de-senha-vazada-no-frontend), que a página usa, e não pelo `RegrasDaSenha` nem pelo `FormField`); os que têm comportamento fixado por
 requisito estão na [tabela de componentes](#componentes-reutilizáveis), e os demais seguem
 as regras de interface (RNF-09). Os caminhos do React
@@ -1688,7 +1836,10 @@ da página inicial é "Tsugira — A reconstrução de uma sociedade mais justa.
 | `AdminOrganizacoesPage` | `ADMIN`; abaixo de 768 px, cada organização em um cartão, com a descrição resumida em até 3 linhas pelo CSS (`line-clamp`) e, quando a descrição tem mais de 160 caracteres, o botão "Ver descrição completa" (`aria-expanded="false"`), que tira o corte e passa a "Mostrar menos" (`aria-expanded="true"`); com 160 caracteres ou menos, sem botão. A página decide pelo tamanho do texto, não pelo layout, e por isso o teste roda no jsdom; a partir de 768 px, tabela (RF-08 / CA-12; marcação e CSS da página, sem componente nem chamada nova: [UC-25](sequencia/UC-25-listar-organizacoes.md)). **Fatia 2 (RNF-10 / CA-15):** depois do 200 de aprovar ou de rejeitar, mostra "Organização aprovada." ou "Organização rejeitada." num [`Toast`](#componentes-reutilizáveis), sem `focus()`; tira o aviso ao começar uma nova ação e o monta de novo com o resultado, e o `aoFechar` o tira. O erro de uma ação continua no `Alert`, com o foco, e o do motivo, junto ao campo (o lugar do aviso e o do erro mudaram nos cenários da fatia 2: itens 4 e 5, adiante). **Fatia 2 (aprovação com registro, RF-08 / CA-19; decisão do usuário em 2026-12-03):** "Aprovar" deixa de chamar a API direto e abre a janela "Aprovar a organização 'Nome'", um [`Modal`](#componentes-reutilizáveis) com o `fieldset` "O que você conferiu?" (quatro caixas, com os textos e a ordem de `CONFERENCIA_APROVACAO`), o `FormField` "Observação" (`type="textarea"`, com a dica, o contador "0 de 500 caracteres (mínimo 10)" e o aviso do RS-30, aprovado pelo usuário em 2026-12-03, AU-3) e os botões "Aprovar" e "Cancelar". A função `validarAprovacao(conferencias, observacao)`, de `validarDecisao.js`, na pasta da página, devolve `{ conferencias, observacao }` só com as mensagens que valem, as mesmas do servidor, e é a única regra da janela: usada ao sair do grupo ou do campo e no envio (RS-17, RNF-10 / CA-13). No mesmo arquivo fica `validarMotivo(motivo)`, a regra do motivo da rejeição, usada pela página: devolve "Informe o motivo da rejeição." para o motivo em branco, "O motivo deve ter de 10 a 500 caracteres." para o que, sem os espaços das pontas, sai desse tamanho, e nada para o válido (RF-08 / CA-3, CA-26; [UC-27](sequencia/UC-27-rejeitar-organizacao.md)). Válido, chama `organizacaoService.aprovar(id, { conferencias, observacao })`, com a observação aparada; com o 400, mostra `campos.conferencias` e `campos.observacao` junto de cada um; "Cancelar" e `Esc` fecham sem requisição e sem "Sair sem salvar?". Cada organização ganha a ação "Ver histórico", um `Link` para `/admin/organizacoes/{id}/historico` com `state.nome`, no cartão e na linha da tabela ([UC-26](sequencia/UC-26-aprovar-organizacao.md), [UC-43](sequencia/UC-43-consultar-historico-de-decisoes.md)). **Cenários da fatia 2 (decisões do usuário em 2026-12-03; RF-08 / CA-20 a CA-32):** (1) o filtro e a página vêm do endereço, com `useSearchParams`: sem `status`, o filtro é "Pendente" e a lista é pedida com `status` `PENDENTE`; "Todos" é `status=TODOS` no endereço e nenhum `status` na chamada; `pagina` já fica no endereço nesta fatia. (2) A janela de aprovação é o componente `JanelaDeAprovacao`, da linha seguinte: é ele que, ao abrir, chama `organizacaoService.consultarAnalise(id)`, mostra o que ela devolve acima do grupo e guarda a `versao`; a página continua sendo quem chama `organizacaoService.aprovar(id, { conferencias, observacao, versao })`, pela prop `aoAprovar`. (3) Com o 409 da aprovação, a `JanelaDeAprovacao` mostra a mensagem dentro da janela, com o foco, chama `consultarAnalise(id)` de novo, desmarca as caixas e mantém a observação. (4) Depois do 200 de aprovar ou de rejeitar, chama `organizacaoService.listar(parametros)` de novo, com o mesmo filtro e a mesma página, em vez de trocar o item pela resposta; o `Toast` do resultado é renderizado no lugar, abaixo da linha ou do cartão (ou do título da lista, se a organização saiu dela), e o foco vai para "Ver histórico" (ou para o título). (5) O erro de uma ação aparece dentro da linha ou do cartão, ou dentro da janela, nunca no topo da página. (6) Com o 401 no envio da aprovação ou da rejeição, não chama `guardarRascunho`: a ida ao login não guarda caixas, observação nem motivo. (7) Cada linha e cada cartão mostram, pelos campos `editadoEm` e `ultimaDecisao` do item, "Editada depois da aprovação em …" e "Última decisão: Rejeitada em … — …", e o link com o nome do servidor em destaque; os botões aparecem conforme o status, com o nome da organização no nome acessível, e o bloqueio de envio é por organização ([UC-25](sequencia/UC-25-listar-organizacoes.md), [UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)) | UC-25, UC-26, UC-27, UC-44; a entrada do UC-43 |
 | `JanelaDeAprovacao` (fatia 2, portão de qualidade; componente de `frontend/src/pages/AdminOrganizacoesPage/`, não é página nem componente reutilizável) | `ADMIN`, dentro da `AdminOrganizacoesPage`, que só o monta enquanto a janela está aberta. **Props:** `JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar })`, exportado por padrão de `JanelaDeAprovacao.jsx`. `organizacao` é o item da lista escolhido, do qual usa `id` e `nome`. `aoAprovar(dados)` é da página: chama `organizacaoService.aprovar(id, dados)` e devolve a promessa do pedido, que rejeita com o erro do `apiClient`; no sucesso, é a página que fecha a janela. `aoFechar(recarregar)` fecha a janela, sem requisição e sem "Sair sem salvar?"; com `recarregar` verdadeiro (a organização não foi encontrada), a página pede a lista de novo. **Chama a API:** `organizacaoService.consultarAnalise(organizacao.id)`, uma vez ao abrir, de novo em "Tentar de novo" e depois do 409 da aprovação, e nenhuma outra chamada; é o único componente que não é página nem provedor e chama um serviço. Renderiza o `Modal` "Aprovar a organização 'Nome'", com os dados a conferir, o grupo, o campo "Observação" e os botões descritos na linha acima; valida com `validarAprovacao`, de `validarDecisao.js`, e entrega a `aoAprovar` os `dados` `{ conferencias, observacao, versao }`, com a observação aparada e a `versao` da última consulta. Sem arquivo de teste próprio: é exercitado por `AdminOrganizacoesPage.test.jsx` | UC-26, UC-44 |
 | `HistoricoOrganizacaoPage` (fatia 2) | `ADMIN`; rota `/admin/organizacoes/:id/historico`. Lê o `id` com `useParams`, chama `organizacaoService.listarDecisoes(id)` ao montar e mostra as decisões na ordem da resposta: "Aprovada" ou "Rejeitada" (`STATUS_ORGANIZACAO`), a data e a hora (`formatarData`), "por" e o nome de quem decidiu, as conferências com os textos de `CONFERENCIA_APROVACAO` e a observação, ou o motivo, tudo como texto (RS-20). Título "Histórico de decisões"; com `state.nome` em `useLocation()`, mostra o nome da organização abaixo do título, e sem ele (endereço aberto direto ou em outra aba), só o título: não há chamada para buscar o nome. Estados de lista do RNF-10 / CA-8, com "Nenhuma decisão registrada ainda."; com o 404, "Organização não encontrada." num `Alert`, sem "Tentar de novo". Só leitura: sem ação de editar nem de remover; o link "Voltar para Organizações" leva a `/admin/organizacoes`. **Cenários da fatia 2:** as decisões ficam numa lista ordenada (`<ol>`), cada item com um título ("Aprovada em 01/12/2026 às 10:30, por Carla Mendes"), as conferências numa `<ul>` e, quando o registro tem a cópia, o bloco "Dados analisados" (nome, descrição, cidade e UF e link), tudo como texto: o link da cópia não é clicável (RF-08 / CA-17, CA-24; CN-5). A página abre também para a organização sem responsável, pelo endereço (RF-08 / CA-33) | UC-43 |
-| `AdminCategoriasPage` | `ADMIN` | UC-09, UC-28, UC-29, UC-30 |
+| `AdminCategoriasPage` (fatia 3) | `ADMIN`; rota `/admin/categorias`, com o item "Categorias" no menu do `ADMIN` (`Navbar`). **Chama a API** só por `categoriaService`: `listar()` ao montar, depois de cada 201, 200 ou 204, depois de falha de rede num envio e ao fechar a janela que mostrou o 404; `criar(dados)`, `atualizar(id, dados)` e `remover(id, dados)` no envio das janelas. Mostra as categorias na ordem da resposta, com "Editar" e "Remover" em cada uma e "Nova categoria" abaixo do título; estados de lista do RNF-10 / CA-8, com "Nenhuma categoria cadastrada. Use 'Nova categoria' para criar a primeira.". **Janelas:** as três são o componente `JanelaDeCategoria`, da linha seguinte, que renderiza o `Modal`. Criar e editar ("Nova categoria" ou `Editar a categoria "X"`), com o aviso de RF-10 / CA-3 (`Alert`) e o campo "Nome"; ao editar, também o aviso "As oportunidades desta categoria vão mostrar o nome novo." e o campo "Motivo". Remover é a própria confirmação, sem segunda janela (texto revisto pelo usuário em 2026-12-03, depois de testar a fatia): o título `Remover a categoria "X"?`, com o nome entre aspas duplas; o texto "A categoria deixará de aparecer na lista e no filtro da busca. Esta ação não pode ser desfeita."; o campo "Motivo", que recebe o foco ao abrir; o botão principal "Remover categoria", com o estilo destrutivo (`Button` com `variant="danger"`); e "Cancelar". "Cancelar" e `Esc` não chamam a API (RF-09 / CA-6, CA-8, CA-13). Uma janela aberta por vez. **Validação espelhada (RS-17), em `regrasDaCategoria.js`:** nome obrigatório, de 3 a 60 caracteres, contados em pontos de código (como o servidor conta) depois de aparar as pontas e de reduzir espaços seguidos, com pelo menos uma letra; motivo obrigatório, de 10 a 500 caracteres; com erro, a mensagem aparece junto ao campo e a API não é chamada. A tela envia o nome **como foi digitado**: não tira caracteres invisíveis, não confere o teto de 200 e não calcula a chave do nome repetido. Isso é só do servidor, e o 400 e o 409 dele aparecem junto ao campo; o 409 de nome repetido traz o nome da categoria que já existe (`Já existe a categoria "Inclusão digital".`). Nome exibido sempre como texto (RS-20), também no título das janelas e na mensagem do 409. O resultado de cada ação aparece num `Toast` no lugar; o 409 da remoção e o 404, num `Alert` dentro da janela, só com "Fechar". Usa só componentes reutilizáveis que já existem (`Modal`, `FormField`, `Input`, `Button`, `Alert`, `Toast`, `ErroAoCarregar`): **nenhum componente reutilizável novo**; o `Button` ganhou o valor `danger` de `variant`, só de estilo ([componentes](#componentes-reutilizáveis)). As peças da pasta da página estão nas três linhas seguintes. Textos e foco: tabelas "Na tela" de UC-28, UC-29 e UC-30 e [`cenarios/fatia-3.md`](../cenarios/fatia-3.md) | UC-09, UC-28, UC-29, UC-30 **Rodada 2 do `/gate` (apresentação):** foco inicial no Nome ao abrir criar e editar e no Motivo ao abrir remover; `autocapitalize="sentences"` em Nome e Motivo; nome igual ao atual mostra no campo "O nome é igual ao atual. Mude o nome ou escolha Cancelar." sem chamar a API; depois de 404 ou 409 o título passa a `Não foi possível remover a categoria "X"` (ou `alterar`); falha sem confirmação: "Não foi possível confirmar se a categoria foi criada. Feche esta janela e confira na lista antes de tentar de novo." (alterada, removida); sucesso com a lista que não recarrega: o aviso fica abaixo de "Nova categoria" e o foco vai a "Tentar de novo"; todos os nomes entre aspas duplas; o contador usa a prop `contagem` do `FormField` |
+| `JanelaDeCategoria` (fatia 3; componente de `frontend/src/pages/AdminCategoriasPage/`, não é página nem componente reutilizável) | `ADMIN`, dentro da `AdminCategoriasPage`, que só o monta enquanto uma janela está aberta. **Props:** `JanelaDeCategoria({ modo, categoria, erros, setErros, aoRecusar, aoEnviar, aoFechar })`, exportado por padrão de `JanelaDeCategoria.jsx`. `modo` é `criar`, `editar` ou `remover`; `categoria` é o item da lista escolhido, do qual usa `id` e `nome`, e não existe ao criar. `erros` e `setErros` são as mensagens dos campos, que ficam na página, para o título da aba ganhar "Erro: "; `aoRecusar()` avisa a página de um envio recusado por erro de campo. `aoEnviar(dados)` é da página: chama `categoriaService.criar(dados)`, `atualizar(id, dados)` ou `remover(id, dados)` e devolve a promessa do pedido, que rejeita com o erro do `apiClient`; no sucesso, é a página que fecha a janela. `aoFechar(recarregar)` fecha a janela, sem requisição; com `recarregar` verdadeiro (a categoria não existe mais), a página pede a lista de novo. **Não chama a API**: nos diagramas de UC-28, UC-29 e UC-30, a mensagem para o `apiClient` sai da `AdminCategoriasPage`. Renderiza o `Modal` com o título, os avisos, os campos e os botões de cada modo, descritos na linha acima; valida com `validarCategoria`, de `regrasDaCategoria.js`, ao sair do campo e no envio, e entrega a `aoEnviar` os `dados`: `{ nome }` ao criar, `{ nome, motivo }` ao editar e `{ motivo }` ao remover, com o nome e o motivo como foram digitados. No modo `remover`, põe o foco no campo "Motivo" depois que o `Modal` monta, sem prop nova no `Modal`. Mostra o 400 e o 409 de nome junto ao campo, e o 404, o 409 da remoção e a falha sem confirmação num `Alert` dentro da janela. Com o envio em andamento, "Cancelar" e `Esc` não fecham a janela. Sem arquivo de teste próprio: é exercitado por `AdminCategoriasPage.test.jsx` | UC-28, UC-29, UC-30 |
+| `CartaoDeCategoria` e `LinhaDeCategoria` (fatia 3; exportados por nome de `CategoriaNaLista.jsx`, na pasta da `AdminCategoriasPage`; só apresentação) | uma categoria da lista, como cartão (abaixo de 768 px) ou como linha da tabela (a partir daí); a página renderiza os dois e o CSS esconde o que não vale. **Props**, as mesmas nos dois: `{ categoria, aviso, fecharAviso, abrirEdicao, abrirRemocao }`. Mostram o `nome` como texto (RS-20), os botões "Editar" e "Remover", com o nome da categoria no nome acessível ("Editar Inclusão digital") e ids `editar-{id}-cartao`, `editar-{id}-tabela`, `remover-{id}-cartao` e `remover-{id}-tabela`, pelos quais a página devolve o foco, e, com `aviso`, o `Toast` no lugar, que chama `fecharAviso` ao fechar. Não chamam a API nem guardam estado. Sem arquivo de teste próprio | UC-09; a entrada de UC-29 e de UC-30 |
+| `regrasDaCategoria.js` (fatia 3; módulo da pasta da `AdminCategoriasPage`) | as regras da tela, num lugar só, como `validarDecisao.js` na fatia 2. `validarCategoria({ nome, motivo }, modo)` devolve `{ nome, motivo }` só com as mensagens que valem, as mesmas do servidor: com `modo` `criar`, confere só o nome; com `remover`, só o motivo; com `editar`, os dois. Nome: vazio depois de aparado, "Informe o nome da categoria."; fora de 3 a 60, contados em pontos de código sobre o resultado de `normalizarNome`, "O nome deve ter de 3 a 60 caracteres."; sem letra, "Escreva o nome com pelo menos uma letra.". Motivo, no valor bruto, sem aparar: em branco, "Informe o motivo."; fora de 10 a 500, "O motivo deve ter de 10 a 500 caracteres.". `normalizarNome(nome)` apara as pontas e reduz os espaços seguidos a um, só para a tela contar o tamanho e conferir a letra: **não** tira caracteres invisíveis, e o resultado **não** é enviado à API. `semConfirmacao(erro)` é verdadeiro para `status` 0 (falha de rede ou 20 s sem resposta) e para 5xx, quando não se sabe se o servidor gravou (RF-09 / CA-16). Não chama a API. Sem arquivo de teste próprio: é exercitado por `AdminCategoriasPage.test.jsx` | UC-28, UC-29, UC-30 |
 | `AdminUsuariosPage` | `ADMIN` | UC-31, UC-32 |
 | `AdminDenunciasPage` (desejável) | `ADMIN` | UC-40, UC-41 |
 
@@ -1727,8 +1878,8 @@ prop do componente é repassado ao elemento indicado.
 | `Navbar` | nenhuma | a marca (`Marca`, em um `Link` para `/`), o slogan e o menu, que vem do perfil (RF-04 / CA-1; não mudou). **Novo:** os links do menu ("Sobre o nome", "Entrar", "Criar conta" e o item do perfil) são `NavLink` do React Router, e o link da página atual recebe `aria-current="page"`, posto pelo próprio `NavLink`. Esse link fica com o sublinhado dourado, o mesmo do hover e do foco (classe `.sublinhado` de `styles/efeitos.module.css`). "Criar conta" é o botão de destaque, em coral, o único de cor viva do cabeçalho; na página atual ele ganha um contorno dourado no lugar do sublinhado. O link da marca não recebe `aria-current` | `App` | RF-28 / CA-1, CA-4; RNF-09 / CA-4; RNF-02 |
 | `Input` | `type` (padrão `text`), **`confirmacao`** (teste do PR de senhas; booleano, padrão falso, só com `type="password"`); o resto vai para o `input` | campo simples. **Novo, com `type="password"`:** estado interno `senhaVisivel`, que começa falso, e, ao lado do campo, um botão com `type="button"`, ícone de olho com `aria-hidden="true"` (SVG do próprio componente, sem biblioteca de ícones) e `aria-label` "Mostrar senha" quando `senhaVisivel` é falso ou "Ocultar senha" quando é verdadeiro, sem `aria-pressed`. Acionar o botão inverte `senhaVisivel` e troca o `type` do `input` entre `password` e `text`; o valor não muda e o formulário não é enviado. Não há prop nova: todo campo de senha do site ganha o botão. **PR de senhas, com `type="password"`:** o `input` recebe `onCopy` e `onCut` que chamam `preventDefault()`, com a senha oculta ou à mostra (o bloqueio segue o `type` recebido, não o `type` exibido), e não cancela `onPaste`; sem prop nova, todo campo de senha do site ganha o bloqueio. Campo que não é de senha continua deixando copiar. O componente não corta o valor (sem `maxLength`). **Teste do PR de senhas, com `type="password"` e `confirmacao`:** o `input` recebe também `onPaste` com `preventDefault()` (o valor não muda), e o componente passa a mostrar, logo abaixo do campo, "Digite a senha de novo para confirmar.", com `IconeDoAviso` e cor de alerta, iguais aos do `aviso` do `FormField`, num elemento `aria-live="polite"` que existe sempre (vazio sem aviso); o aviso sai no próximo `onChange`, que segue para quem passou o `onChange`. Como o bloqueio de copiar e recortar, o de colar não é desligado por um `onPaste` passado de fora. Sem `confirmacao`, colar continua permitido | `FormField` | RNF-09 / CA-1, CA-5; RF-01 / CA-12; RS-46 |
 | `IconeDoAviso` (exportado por `Input.jsx`; teste do PR de senhas) | `sucesso` (booleano, padrão falso) | SVG próprio, sem biblioteca de ícones, com `aria-hidden="true"`, de 20 px, do mesmo tamanho e alinhamento dos ícones da lista do `RegrasDaSenha`: círculo com "!" dentro (alerta), ou a marca de confirmação com `sucesso` (revisto após o segundo teste do usuário: o "!" solto parecia um caractere). Um só desenho para os avisos do `Input` (colar na confirmação) e do `FormField` (`aviso`, com ou sem `sucesso`, e, desde a PS-16, o `balao` de senha vazada, que antes ficava na `CadastroCidadaoPage`); o estado também está no texto, nunca só no ícone ou na cor. |
-| `Button` | `variant` (padrão `primary`), `type` (padrão `button`), `children`, **`carregando`** (novo; booleano, padrão falso); o resto vai para o `button` | com `carregando`: `disabled`, `aria-busy="true"` e um indicador visual de carregamento feito no CSS; o texto não muda, e o nome acessível continua o mesmo. Sem `carregando`: o atributo `aria-busy` não existe, e `disabled` só vale se for passado | o envio de `LoginPage` e de `CadastroCidadaoPage`; todo botão que envia formulário à API; desde a fatia 2, o "Tentar de novo" da saída que falhou, no `Navbar` (RF-04 / CA-12) | RNF-09 / CA-2 |
-| `FormField` | `id`, `label`, `dica`, `erro`, `type` (padrão `text`), **`obrigatorio`** (novo; booleano, padrão falso), `aviso`, `sucesso`, **`balao`** (PS-16; texto, opcional); o resto vai para o `Input` | rótulo associado ao campo; `dica` e `erro` ligados a ele por `aria-describedby`, e `aria-invalid` quando há `erro` (RNF-02). **Novo, com `obrigatorio`:** o rótulo ganha, depois do texto, um `span` com `aria-hidden="true"` e o texto "(obrigatório)", e o campo recebe `aria-required="true"`. Sem `obrigatorio`, nenhum dos dois. **PR de senhas, prop `aviso`** (texto, opcional): a mensagem que acompanha a digitação, sem esperar o envio, em um elemento com `aria-live="polite"` que existe sempre (vazio sem aviso), para o leitor de tela anunciar a mudança sem interromper; ligado ao campo por `aria-describedby`; não liga `aria-invalid`. Com `erro`, o `aviso` não aparece, para a mesma mensagem não se repetir. **Teste do PR de senhas:** o `aviso` aparece com o `IconeDoAviso` de alerta e a cor de alerta, com aparência diferente da `dica`; com a prop nova **`sucesso`** (booleano, padrão falso), o mesmo `aviso` aparece com ícone e cor de sucesso. O estado vem também pelo ícone e pelo texto, não só pela cor. **Consulta na pausa (PS-16), prop `balao`** (texto, opcional): logo abaixo do campo, depois do `erro` e do `aviso` do próprio campo, uma região com `aria-live="polite"` e id `{id}-balao` que existe sempre (vazia e sem ocupar espaço quando não há texto, como a do `aviso`); com texto, ela mostra o balão: a seta para cima, apontando o campo (desenho do CSS, sem texto), o `IconeDoAviso` de alerta e o texto, com a cor de alerta, sempre visível (não depende de passar o mouse nem do foco), no fluxo da página, sem posição absoluta ou fixa, sem se sobrepor ao campo nem ao que vem abaixo em 360, 768 e 1280 px. Com texto, o id da região entra no `aria-describedby` do campo, depois de `dica`, `erro` e `aviso`; sem texto, não entra. Não liga `aria-invalid` e não depende de `erro` | os formulários de `LoginPage` e de `CadastroCidadaoPage`; todo formulário; `aviso`: "Senha" e "Confirmar senha" dos cadastros, "Senha" do login, os três campos da troca, a senha da exclusão e os dois campos de "Criar nova senha"; `sucesso`: "Confirmar senha" e "Confirmar nova senha", com "As senhas são iguais."; `balao`: o campo da senha nova das quatro telas que definem senha ("Senha" dos cadastros, "Nova senha" da troca e de "Criar nova senha"), com `AVISO_DE_SENHA_VAZADA` quando o `useConsultaDeVazamento` dá `vazada` verdadeiro | RNF-09 / CA-3; RNF-10 / CA-10; RNF-02; RF-01 / CA-9, CA-12, CA-16, CA-19; RF-05 / CA-10; RF-29 / CA-12; RS-02, RS-47 |
+| `Button` | `variant` (padrão `primary`; também `secondary` e, desde a fatia 3, `danger`), `type` (padrão `button`), `children`, **`carregando`** (novo; booleano, padrão falso); o resto vai para o `button` | com `carregando`: `disabled`, `aria-busy="true"` e um indicador visual de carregamento feito no CSS; o texto não muda, e o nome acessível continua o mesmo. Sem `carregando`: o atributo `aria-busy` não existe, e `disabled` só vale se for passado. **Fatia 3 (decisão do usuário em 2026-12-03; só apresentação):** `variant="danger"` é o estilo da ação destrutiva, uma classe a mais no CSS do componente, com o contraste do RNF-02; não muda comportamento, atributo nem nome acessível, e a ação continua dita no texto do botão ("Remover categoria"), nunca só pela cor | o envio de `LoginPage` e de `CadastroCidadaoPage`; todo botão que envia formulário à API; desde a fatia 2, o "Tentar de novo" da saída que falhou, no `Navbar` (RF-04 / CA-12); `danger`: o "Remover categoria" da janela de remover da `AdminCategoriasPage` (RF-09 / CA-6) | RNF-09 / CA-2; RF-09 / CA-6 |
+| `FormField` | `id`, `label`, `dica`, `erro`, `type` (padrão `text`), **`obrigatorio`** (novo; booleano, padrão falso), `aviso`, `sucesso`, **`balao`** (PS-16; texto, opcional), **`contagem`** (fatia 3, rodada 2 do `/gate`; função que recebe o valor e devolve o número que o contador de `limite` mostra; sem ela, conta o valor aparado); o resto vai para o `Input` | rótulo associado ao campo; `dica` e `erro` ligados a ele por `aria-describedby`, e `aria-invalid` quando há `erro` (RNF-02). **Novo, com `obrigatorio`:** o rótulo ganha, depois do texto, um `span` com `aria-hidden="true"` e o texto "(obrigatório)", e o campo recebe `aria-required="true"`. Sem `obrigatorio`, nenhum dos dois. **PR de senhas, prop `aviso`** (texto, opcional): a mensagem que acompanha a digitação, sem esperar o envio, em um elemento com `aria-live="polite"` que existe sempre (vazio sem aviso), para o leitor de tela anunciar a mudança sem interromper; ligado ao campo por `aria-describedby`; não liga `aria-invalid`. Com `erro`, o `aviso` não aparece, para a mesma mensagem não se repetir. **Teste do PR de senhas:** o `aviso` aparece com o `IconeDoAviso` de alerta e a cor de alerta, com aparência diferente da `dica`; com a prop nova **`sucesso`** (booleano, padrão falso), o mesmo `aviso` aparece com ícone e cor de sucesso. O estado vem também pelo ícone e pelo texto, não só pela cor. **Consulta na pausa (PS-16), prop `balao`** (texto, opcional): logo abaixo do campo, depois do `erro` e do `aviso` do próprio campo, uma região com `aria-live="polite"` e id `{id}-balao` que existe sempre (vazia e sem ocupar espaço quando não há texto, como a do `aviso`); com texto, ela mostra o balão: a seta para cima, apontando o campo (desenho do CSS, sem texto), o `IconeDoAviso` de alerta e o texto, com a cor de alerta, sempre visível (não depende de passar o mouse nem do foco), no fluxo da página, sem posição absoluta ou fixa, sem se sobrepor ao campo nem ao que vem abaixo em 360, 768 e 1280 px. Com texto, o id da região entra no `aria-describedby` do campo, depois de `dica`, `erro` e `aviso`; sem texto, não entra. Não liga `aria-invalid` e não depende de `erro` | os formulários de `LoginPage` e de `CadastroCidadaoPage`; todo formulário; `aviso`: "Senha" e "Confirmar senha" dos cadastros, "Senha" do login, os três campos da troca, a senha da exclusão e os dois campos de "Criar nova senha"; `sucesso`: "Confirmar senha" e "Confirmar nova senha", com "As senhas são iguais."; `balao`: o campo da senha nova das quatro telas que definem senha ("Senha" dos cadastros, "Nova senha" da troca e de "Criar nova senha"), com `AVISO_DE_SENHA_VAZADA` quando o `useConsultaDeVazamento` dá `vazada` verdadeiro | RNF-09 / CA-3; RNF-10 / CA-10; RNF-02; RF-01 / CA-9, CA-12, CA-16, CA-19; RF-05 / CA-10; RF-29 / CA-12; RS-02, RS-47 |
 | `RegrasDaSenha` (PR de senhas) | `senha` (texto), **`dadosPessoais`** (teste do PR de senhas; lista de textos, padrão vazia), **`vazada`** (PS-16; booleano, padrão falso) | logo abaixo do campo onde a senha é **definida**. A lista de `itensDaRegra(senha)`: "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços", sem ponto final, cada um marcado em tempo real a cada `senha` nova, cada um com ícone (`aria-hidden="true"`) e o estado em texto, "Atendido" ou "Pendente", nunca só por cor. **PR 4:** o item com `naoAtendido` verdadeiro mostra "Não atendido", com ícone de erro (um X, `aria-hidden="true"`, diferente do círculo de "Pendente") e a cor de erro, no lugar de "Pendente"; a nota continua limitada a 2 com ele. **Medidor (revisto no teste do PR de senhas):** com `senha` vazia, nem barra nem texto; desde o primeiro caractere, abaixo da lista, uma barra de 3 segmentos (`aria-hidden="true"`, com 3 filhos: os preenchidos à esquerda, todos com a mesma classe, e os vazios com outra) e, ao lado, `textoDaForca(nota)`, numa região `aria-live="polite"` sempre presente: 1 segmento com "fraca" (nota 0 a 2), 2 com "média" (3) e 3 com "forte" (4). Enquanto algum item de `itensDaRegra(senha)` estiver pendente, ou a senha tiver mais de 72 caracteres (o aviso de `avisoDaSenha`), a nota usada é no máximo 2 ("fraca"), para o medidor não contradizer a lista nem o aviso; enquanto o medidor não está pronto, ou se o carregamento falhar, a nota usada é 0 (1 segmento e "fraca"), e o formulário funciona. Abaixo da barra, na mesma região, `motivoDaForca(feedback, sequence)` quando a força mostrada não é "forte" e o medidor está pronto; se a senha contém, sem diferenciar maiúsculas, algum item de `dadosPessoais` com 3 caracteres ou mais, o componente passa `{ warning: "userInputs", suggestions: [] }` no lugar do `feedback` da biblioteca, que pode ter reconhecido o mesmo trecho como nome comum (RF-01 / CA-20). **Com `vazada` verdadeiro** (o balão de senha vazada na tela, PS-16), o motivo não aparece, qualquer que seja o retorno da biblioteca; a lista, a barra e o texto da força continuam iguais (RF-01 / CA-20). **O medidor é carregado só aqui** (opções do `ZxcvbnFactory` v4: sem `translations`, para o `feedback` trazer as chaves dos avisos e das sugestões, que `motivoDaForca` traduz; `graphs` = `adjacencyGraphs` do comum; `dictionary` com o comum, o inglês, o pt-br e um dicionário a mais com as palavras do pt-br sem acento; a nota e o retorno vêm de `check(senha, dadosPessoais)`, com `score` e `feedback`): ao montar, o componente faz `import()` de `@zxcvbn-ts/core`, `@zxcvbn-ts/language-common`, `@zxcvbn-ts/language-en` e `@zxcvbn-ts/language-pt-br`, uma vez por carga da página; quando chegam, deriva das listas do dicionário pt-br, na mesma ordem, uma lista única com todas as palavras sem acento e sem repetição (`normalize('NFD')` sem as marcas de acento: "fácil" vira `facil` com a posição de "fácil"), sem pacote nem arquivo novo (PS-14), e passa a calcular a nota a cada `senha` ou `dadosPessoais` novos. Nenhum pacote que faça requisição (como `@zxcvbn-ts/matcher-pwned`); nenhuma chamada de rede além do `import()` dos arquivos do próprio site. Não decide nada: não aceita nem recusa senha, e não chama a API | `CadastroCidadaoPage`, `CadastroOrganizacaoPage` (fatia 2), `MeusDadosPage` ("Nova senha") e `NovaSenhaPage` (fatia 6, sem `dadosPessoais`), as quatro com `vazada` do `useConsultaDeVazamento`; nunca `LoginPage` nem `HomePage` | RF-01 / CA-15, CA-18, CA-20; RF-03 / CA-8; RF-05 / CA-9; RF-29 / CA-11; RS-46; [ADR-032](../decisoes/ADR-032-medidor-de-forca-da-senha.md) |
 
 A aparência não é contrato de classe: cursor, retorno em hover, foco e clique (RNF-09 / CA-4),
@@ -2055,7 +2206,7 @@ registro, o que a última linha da tabela lista. Mudou o comportamento de `Prote
 `SessaoProvider.sair` (não ignora mais a falha do pedido),
 `LoginPage`, `HomePage`, `App`, `AdminOrganizacoesPage`, `MinhaOrganizacaoPage` e, com o título,
 de toda página. O componente `Table` não foi criado nesta fatia: a tabela da lista de organizações
-é marcação da própria `AdminOrganizacoesPage`. A regra do `link` no servidor continua
+é marcação da própria `AdminOrganizacoesPage`. Como nenhuma tela o usa, o `Table` saiu das listas de componentes (decisão do usuário, 2026-12-03, PR #23). A regra do `link` no servidor continua
 só `https://`, com nome de servidor e até 255 caracteres, e ganhou a recusa do `@` antes da
 primeira `/` (LK-4); as mensagens eram uma e são duas.
 
@@ -2083,6 +2234,58 @@ da saída que falha, a ordem do "Sair" e a chave `state.saiu`, no lugar de `stat
 | Cadastro de organização e perfil | `state.destino` igual a `/minha-organizacao` e a mensagem nova do 201; "Dados enviados para nova análise." como aviso fixo, e o botão "Salvar e pedir nova análise" | RF-03 / CA-1, CA-9; RF-07 / CA-3 |
 | Só apresentação | os dois modos e o tempo do `Toast` (prop `noLugar`), o contador de caracteres, o nome do servidor do link em ASCII, o anúncio do total da lista, o foco depois da decisão e os nomes acessíveis dos botões: só a [tabela de componentes](#componentes-reutilizáveis) | RNF-10 / CA-15; RF-03 / CA-11, CA-12; RF-08 / CA-22, CA-26 a CA-29, CA-31 |
 | Portão de qualidade da fatia 2 (2026-12-03) | **Backend:** `UsuarioService.aparar(String texto)`, estático e de pacote, chamado por `criarUsuario` e por `OrganizacaoService.aprovar` ([services](#services)); `@Size(max = 1000)` em `AprovacaoRequest.observacao`, com "A observação deve ter de 10 a 500 caracteres.", conferido antes do corte ([DTOs de entrada](#dtos-de-entrada)). **Frontend:** o componente `JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar })`, que chama `organizacaoService.consultarAnalise(id)`; `validarAprovacao(conferencias, observacao)` e `validarMotivo(motivo)` em `validarDecisao.js`, na pasta da `AdminOrganizacoesPage` ([páginas](#frontend-páginas-serviços-e-chamadas)). Nenhum endpoint, nenhuma tabela e nenhuma outra assinatura mudam | RF-08 / CA-3, CA-14, CA-19, CA-20, CA-23, CA-26; RS-15, RS-16, RS-17 |
+
+## O que a fatia 3 acrescentou
+
+Resumo do que as decisões do usuário de 2026-12-03, sobre os riscos de
+[`cenarios/fatia-3.md`](../cenarios/fatia-3.md), acrescentam ao contrato das categorias (RF-09 /
+CA-1, CA-6, CA-7 e CA-9 alterados e CA-10 a CA-18 novos; [RS-49](../03-seguranca.md#rs-49), novo;
+RS-08, RS-10, RS-12, RS-16, RS-17, RS-22 e RS-23 com a parte das categorias). O total de
+endpoints não muda (38; 42 com os do RF-31): a remoção troca de rota. Uma tabela nova,
+`decisao_categoria` ([`er.md`](er.md)), na migração `V2_2`. Os percursos estão em
+[UC-28](sequencia/UC-28-criar-categoria.md), [UC-29](sequencia/UC-29-editar-categoria.md) e
+[UC-30](sequencia/UC-30-remover-categoria.md); [UC-09](sequencia/UC-09-listar-categorias.md) não
+mudou. **Depois do teste do usuário** (2026-12-03, no mesmo PR): o RF-09 / CA-19, novo, e os
+textos revistos de CA-2, CA-6, CA-8, CA-13, CA-14, CA-16 e CA-18; a mesma `V2_2` passou a criar
+também a coluna `categoria.chave` e o índice único `uk_categoria_chave`. As linhas "Nome repetido
+pela chave" e "Janela de remover" são dessa rodada, e a de "Corrida pelo nome" foi revista.
+
+| O que | Classes, métodos e campos | Requisito |
+|---|---|---|
+| Histórico das categorias, só de inserção | enumeração `AcaoCategoria` (`CRIADA`, `RENOMEADA`, `REMOVIDA`); entidade `DecisaoCategoria` (`id`, `categoriaId`, `acao`, `nomeAnterior`, `nomeNovo`, `motivo`, `autorId`, `decididoEm`), sem relacionamento com `Categoria`; `DecisaoCategoriaRepository`, sem método declarado, usado só pelo `save` herdado; a seta `CategoriaService --> DecisaoCategoriaRepository`. Gravado na mesma transação de criar, renomear e remover; sem rota, sem DTO de saída e sem leitura | RF-09 / CA-10, CA-12; RS-49 |
+| Autor e data do servidor | `usuarioId` em `CategoriaController.criar`, `atualizar` e `remover` e nos métodos de mesmo nome do `CategoriaService`; `decididoEm` do `Clock` injetado no service | RS-06, RS-12, RS-49 |
+| Nome normalizado | `CategoriaService.normalizarNome(String nome) String`, estático e de pacote, chamado por `criar` e por `atualizar` depois da validação do DTO; no `CategoriaRequest` e no `RenomeacaoCategoriaRequest`, `nome` com `@NotNull` e `@Size(max = 200)` no valor bruto; vazio, tamanho de 3 a 60 e letra conferidos no service, com `CampoInvalidoException` | RF-09 / CA-14, CA-15; RS-16 |
+| Motivo ao renomear e ao remover | records `RenomeacaoCategoriaRequest(String nome, String motivo)` e `RemocaoCategoriaRequest(String motivo)`; `motivo` com `@NotBlank` e `@Size(max = 500)` no DTO e o mínimo de 10 no service, no valor bruto, sem aparar | RF-09 / CA-11, CA-13; RS-16, RS-49 |
+| Nome repetido pela chave (depois do teste do usuário) | campo `Categoria.chave`; `CategoriaService.chaveDe(String nome) String`, estático e de pacote (NFD, sem marcas, minúsculas, só letras); `CategoriaRepository.findByChave(String chave) Optional<Categoria>`, no lugar de `existsByNomeIgnoreCase` e de `existsByNomeIgnoreCaseAndIdNot`, que saíram; o 409 com `Já existe a categoria "<nome da existente>".`. Coluna `categoria.chave VARCHAR(180) NOT NULL` e índice único `uk_categoria_chave`, na `V2_2`, com as chaves das seis categorias da V2 | RF-09 / CA-2, CA-14, CA-19; RS-16 |
+| Corrida pelo nome | `saveAndFlush(categoria)` em `criar` e em `atualizar`, com a `DataIntegrityViolationException` da chave `uk_categoria_chave` (ou da `uk_categoria_nome`, que continua) virando `ConflitoException("Já existe uma categoria com este nome.")` (409), sem o nome da existente | RF-09 / CA-16; RS-16, RS-23 |
+| Mesmo nome | em `atualizar`, o nome normalizado idêntico ao gravado responde 200 sem gravar nem registrar; a mudança só de grafia (a mesma chave, da própria categoria) grava e registra `RENOMEADA` | RF-09 / CA-18, CA-19; RS-49 |
+| Remoção por `POST` | `CategoriaController.remover(Long id, RemocaoCategoriaRequest request, Long usuarioId)`, em `POST /api/categorias/{id}/remocao`, 204; `DELETE /api/categorias/{id}` deixa de existir (405); regra de perfil própria no `SecurityConfig`; 409 com o texto novo | RF-09 / CA-6, CA-7, CA-9; RS-08, RS-10, RS-49 |
+| Frontend | `categoriaService.remover(id, dados)`, com `post("/api/categorias/{id}/remocao", dados)` no lugar de `delete`; `categoriaService.atualizar(id, dados)` com `motivo` em `dados`; a `AdminCategoriasPage`, que pede a lista de novo depois de cada ação, com as peças da pasta dela: `JanelaDeCategoria`, `CartaoDeCategoria` e `LinhaDeCategoria` (em `CategoriaNaLista.jsx`) e `regrasDaCategoria.js` (`validarCategoria`, `normalizarNome` e `semConfirmacao`). A tela envia o nome como foi digitado. Nenhum componente reutilizável novo | RF-09 / CA-1, CA-5, CA-6, CA-13, CA-17; RS-17, RS-20 |
+| Janela de remover (depois do teste do usuário; só apresentação) | o título `Remover a categoria "X"?`, o texto da consequência com "Esta ação não pode ser desfeita.", o botão "Remover categoria", o foco no "Motivo" ao abrir e `Esc` sem requisição; no `Button`, o valor `danger` de `variant`. Nenhuma chamada, rota nem assinatura muda: só a linha da `AdminCategoriasPage`, a do `Button` e a tabela "Na tela" de UC-30 | RF-09 / CA-6, CA-8, CA-13 |
+| Construído só no mínimo | a entidade `Oportunidade` (com `id` e `categoria`) e o `OportunidadeRepository`, só com `existsByCategoriaId(Long categoriaId) boolean`; o resto do diagrama dos dois entra na fatia 4 | RF-09 / CA-7 |
+| Só apresentação | a janela única de criar e editar, o `Toast` no lugar com o foco, os nomes acessíveis ("Editar Inclusão digital"), o anúncio "6 categorias.", a tabela a partir de 768 px e os cartões abaixo, a lista vazia e o item "Categorias" do menu: só a linha da [`AdminCategoriasPage`](#frontend-páginas-serviços-e-chamadas) e as tabelas "Na tela" | itens 3, 4, 8 a 11 e 14 de `cenarios/fatia-3.md` |
+
+Assinaturas da fatia 3, como estão nos diagramas:
+
+- `CategoriaController.listar() ResponseEntity<List<CategoriaResponse>>` (não mudou)
+- `CategoriaController.criar(CategoriaRequest request, Long usuarioId) ResponseEntity<CategoriaResponse>`
+- `CategoriaController.atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) ResponseEntity<CategoriaResponse>`
+- `CategoriaController.remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) ResponseEntity<Void>`
+- `CategoriaService.listar() List<CategoriaResponse>` (não mudou)
+- `CategoriaService.criar(CategoriaRequest request, Long usuarioId) CategoriaResponse`
+- `CategoriaService.atualizar(Long id, RenomeacaoCategoriaRequest request, Long usuarioId) CategoriaResponse`
+- `CategoriaService.remover(Long id, RemocaoCategoriaRequest request, Long usuarioId) void`
+- `CategoriaService.normalizarNome(String nome) String` (estático, de pacote)
+- `CategoriaService.chaveDe(String nome) String` (estático, de pacote; depois do teste do usuário)
+- `CategoriaRepository.findAllByOrderByNomeAsc() List<Categoria>` (não mudou) e
+  `CategoriaRepository.findByChave(String chave) Optional<Categoria>` (depois do teste do
+  usuário); herdados em uso: `findById`, `saveAndFlush` e `delete`. **Saíram:**
+  `existsByNomeIgnoreCase(String nome) boolean` e
+  `existsByNomeIgnoreCaseAndIdNot(String nome, Long id) boolean`
+- `Categoria.chave` (`String`), gravada pelo service; fora do `CategoriaResponse`
+- `DecisaoCategoriaRepository`: só o `save` herdado
+- `OportunidadeRepository.existsByCategoriaId(Long categoriaId) boolean`
+- `CategoriaResponse.de(Categoria categoria) CategoriaResponse` (não mudou: só `id` e `nome`)
 
 ## Mecanismos do Spring confirmados na Fase 4
 
