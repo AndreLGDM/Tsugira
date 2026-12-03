@@ -57,7 +57,15 @@
 
 /* RF-01 / CA-13: vazia, a região guarda a altura de uma linha; a mensagem que chega ao sair da data não empurra a caixa de aceite
    e o botão, e o clique feito logo depois não se perde. */
-.erro:empty {
+.erro.erro:empty {
+  /* classe dobrada: vence o .aviso:empty do Input, que punha margem negativa e fazia o conteúdo descer 4 px */
   min-height: 1lh;
   margin-top: 0;
+}
+
+/* abaixo de 480 px, "É preciso ter 18 anos ou mais..." e a mensagem do ano quebram em duas linhas */
+@media (max-width: 479px) {
+  .erro.erro:empty {
+    min-height: 2lh;
+  }
 }
