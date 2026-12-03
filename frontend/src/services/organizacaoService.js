@@ -6,6 +6,8 @@ export default {
   buscarMinha: () => apiClient.get('/api/organizacoes/minha'),
   atualizarMinha: (dados) => apiClient.put('/api/organizacoes/minha', dados),
   listar: (parametros) => apiClient.get('/api/organizacoes', parametros),
-  aprovar: (id) => apiClient.post(`/api/organizacoes/${id}/aprovacao`),
+  aprovar: (id, dados) => apiClient.post(`/api/organizacoes/${id}/aprovacao`, dados),
   rejeitar: (id, dados) => apiClient.post(`/api/organizacoes/${id}/rejeicao`, dados),
+  listarDecisoes: (id) => apiClient.get(`/api/organizacoes/${id}/decisoes`),
+  consultarAnalise: (id) => apiClient.get(`/api/organizacoes/${id}/analise`),
 };

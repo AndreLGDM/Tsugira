@@ -1,6 +1,7 @@
 import { MSG_REDE } from '../mensagens';
 
 // Único ponto que fala com a rede (RS-24: caminho relativo; RS-07: nada no armazenamento do navegador).
+const PRAZO_MS = 20000;
 const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
 
 class ErroApi extends Error {
@@ -34,6 +35,7 @@ async function requisitar(metodo, caminho, corpo) {
       method: metodo,
       headers: cabecalhos,
       credentials: 'same-origin',
+      signal: AbortSignal.timeout(PRAZO_MS), // RNF-10 / CA-16: sem resposta em 20 s o pedido cai no catch como falha de rede
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
