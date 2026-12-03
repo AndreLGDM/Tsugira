@@ -17,6 +17,9 @@ public class Categoria {
     // sempre normalizado por CategoriaService.normalizarNome (RS-16)
     private String nome;
 
+    // nome sem acento, maiúscula, dígito, espaço nem pontuação: a unicidade vem daqui (RS-16)
+    private String chave;
+
     public Long getId() {
         return id;
     }
@@ -27,5 +30,9 @@ public class Categoria {
 
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public void setChave(String chave) {
+        this.chave = chave;
     }
 }

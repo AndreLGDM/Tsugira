@@ -1,8 +1,11 @@
 package br.com.tsugira.service;
 
 import java.time.Clock;
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,8 @@ import br.com.tsugira.repository.OportunidadeRepository;
 public class CategoriaService {
 
     private static final String NOME_REPETIDO = "Já existe uma categoria com este nome.";
+    private static final Pattern MARCAS = Pattern.compile("\\p{M}");
+    private static final Pattern NAO_LETRAS = Pattern.compile("\\P{L}");
     private static final String CATEGORIA_EM_USO = "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. "
             + "Se o nome não serve mais, edite a categoria.";
 
@@ -50,11 +55,11 @@ public class CategoriaService {
     @Transactional
     public CategoriaResponse criar(CategoriaRequest request, Long usuarioId) {
         String nome = nomeValido(request.nome());
-        if (categoriaRepository.existsByNomeIgnoreCase(nome)) {
-            throw new ConflitoException(NOME_REPETIDO);
-        }
+        String chave = chaveDe(nome);
+        categoriaRepository.findByChave(chave).ifPresent(CategoriaService::recusarRepetida);
         Categoria categoria = new Categoria();
         categoria.setNome(nome);
+        categoria.setChave(chave);
         categoria = gravar(categoria);
         registrar(AcaoCategoria.CRIADA, categoria.getId(), null, nome, null, usuarioId);
         return CategoriaResponse.de(categoria);
@@ -69,10 +74,11 @@ public class CategoriaService {
         if (nome.equals(nomeAnterior)) { // RF-09 / CA-18: nada a gravar nem a registrar
             return CategoriaResponse.de(categoria);
         }
-        if (categoriaRepository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
-            throw new ConflitoException(NOME_REPETIDO);
-        }
+        String chave = chaveDe(nome);
+        categoriaRepository.findByChave(chave).filter(outra -> !outra.getId().equals(id))
+                .ifPresent(CategoriaService::recusarRepetida);
         categoria.setNome(nome);
+        categoria.setChave(chave);
         categoria = gravar(categoria);
         registrar(AcaoCategoria.RENOMEADA, id, nomeAnterior, nome, request.motivo(), usuarioId);
         return CategoriaResponse.de(categoria);
@@ -111,6 +117,16 @@ public class CategoriaService {
             }
         }
         return texto.toString();
+    }
+
+    /** Chave de unicidade (RF-09 / CA-19): sem acento, em minúsculas e só com letras. Recebe o nome já normalizado. */
+    static String chaveDe(String nome) {
+        String semMarcas = MARCAS.matcher(Normalizer.normalize(nome, Normalizer.Form.NFD)).replaceAll("");
+        return NAO_LETRAS.matcher(semMarcas.toLowerCase(Locale.ROOT)).replaceAll("");
+    }
+
+    private static void recusarRepetida(Categoria existente) {
+        throw new ConflitoException("Já existe a categoria \"" + existente.getNome() + "\".");
     }
 
     // passo 1 da tabela do RS-16: U+0020, tabulação e quebras (U+0009 a U+000D, U+0085) e os espaços do Unicode
