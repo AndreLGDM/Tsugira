@@ -61,3 +61,24 @@
 - **AU-3:** junto da observação, o aviso "Não escreva dados pessoais do responsável, como nome,
   e-mail, telefone ou documento: este registro continua guardado mesmo que a organização exclua a
   conta.". Aguarda o aceite.
+
+## Decisões do usuário (2026-12-03)
+
+"Siga as recomendações", com estes detalhes:
+
+- **Fazer agora:** itens 1 a 28 e 31 a 32, como recomendados, com os ajustes abaixo.
+- **Item 4:** o ADMIN vê o e-mail do responsável marcado como "não confirmado", para escrever à
+  organização antes de marcar "Contato confirmado".
+- **Item 5:** quarta conferência, "Não se apresenta como órgão público", além do aviso de nome
+  igual.
+- **Item 7:** um ADR registra a exceção ao RF-27 / CA-6. O histórico de decisões continua
+  acessível porque trata da organização, e os dados pessoais do responsável continuam
+  anonimizados.
+- **Item 18:** o Toast sobrepõe o conteúdo, mas não pode cobrir botões nem campos. Resultado de
+  navegação aparece abaixo do cabeçalho, e a página abre espaço se ali ele cobrir um controle.
+  Resultado de ação no meio de uma lista ou de um formulário aparece junto da ação.
+- **Tempo do Toast:** 2 s mais 1 s a cada 6 palavras, entre 3 s e 6 s, com a barra no mesmo tempo
+  ("Você saiu da sua conta." fica em 3 s). Continuam a pausa com o mouse ou o foco e o botão de
+  fechar.
+- **RR-22 e AU-3:** aprovados.
+- **Itens 29 e 30:** ficam para a Fase 6.
