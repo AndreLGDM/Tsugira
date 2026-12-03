@@ -92,6 +92,47 @@ describe('FormField', () => {
     expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
   });
 
+  // RNF-10 / CA-13 (revisão de experiência do PR 4): o erro com o ícone de alerta, numa região {id}-erro com aria-live="polite"
+  // sempre presente, para a mensagem mostrada ao sair do campo ser anunciada
+  describe('erro com ícone em região aria-live (RNF-10 / CA-13)', () => {
+    it('RNF-10 / CA-13: a região {id}-erro existe sempre, com aria-live="polite", vazia e fora do aria-describedby sem erro', () => {
+      const { container } = render(<FormField id="nome" label="Nome" dica="Como está no seu documento." />);
+
+      const regiao = container.querySelector('#nome-erro');
+      expect(regiao).not.toBeNull();
+      expect(regiao).toHaveAttribute('aria-live', 'polite');
+      expect(regiao).toBeEmptyDOMElement();
+      expect(screen.getByLabelText('Nome').getAttribute('aria-describedby').split(' ')).not.toContain('nome-erro');
+      expect(screen.getByLabelText('Nome')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RNF-10 / CA-13: o erro chega na mesma região, com o ícone de alerta decorativo dos avisos, ligado ao campo e marcando-o como inválido', () => {
+      const { container, rerender } = render(<FormField id="nome" label="Nome" />);
+      const regiao = container.querySelector('#nome-erro');
+
+      rerender(<FormField id="nome" label="Nome" erro="O nome deve ter de 2 a 120 caracteres." />);
+
+      expect(container.querySelector('#nome-erro')).toBe(regiao);
+      expect(regiao).toHaveTextContent('O nome deve ter de 2 a 120 caracteres.');
+      const campo = screen.getByLabelText('Nome');
+      expect(campo).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.getAttribute('aria-describedby').split(' ')).toContain('nome-erro');
+      const { container: comAviso } = render(<FormField id="outro" label="Outro" aviso="Um aviso qualquer." />);
+      const iconeDoErro = regiao.querySelector('svg[aria-hidden="true"]');
+      expect(iconeDoErro).not.toBeNull();
+      expect(iconeDoErro.isEqualNode(comAviso.querySelector('#outro-aviso svg[aria-hidden="true"]'))).toBe(true);
+    });
+
+    it('RNF-10 / CA-13: tirando o erro, a região fica vazia e sai do aria-describedby', () => {
+      const { container, rerender } = render(<FormField id="email" label="E-mail" erro="Informe o e-mail." />);
+
+      rerender(<FormField id="email" label="E-mail" />);
+
+      expect(container.querySelector('#email-erro')).toBeEmptyDOMElement();
+      expect(screen.getByLabelText('E-mail')).not.toHaveAccessibleDescription(/.+/);
+    });
+  });
+
   describe('balão (RF-01 / CA-19, RS-47, PS-16)', () => {
     const BALAO = 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.';
 

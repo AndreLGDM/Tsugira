@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CampoDataDeNascimento from './CampoDataDeNascimento';
+import FormField from '../FormField/FormField';
 
 const DICA = 'Só para confirmar que você tem 18 anos ou mais.';
 const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -94,6 +95,34 @@ describe('CampoDataDeNascimento', () => {
       expect(campo).toHaveAccessibleDescription(contem('Informe uma data válida.'));
       expect(campo).toHaveAccessibleDescription(contem(DICA));
     }
+  });
+
+  // revisão de experiência: com erro, o destaque vai só para os campos vazios; sem campo vazio, para os três
+  it.each([
+    ['só "Mês" vazio', { dia: '10', mes: '', ano: '1990' }, 'Informe o mês.', ['mes']],
+    ['só "Dia" vazio', { dia: '', mes: '5', ano: '1990' }, 'Informe o dia.', ['dia']],
+    ['só "Ano" vazio', { dia: '10', mes: '5', ano: '' }, 'Informe o ano.', ['ano']],
+    ['"Dia" e "Mês" vazios', { dia: '', mes: '', ano: '1990' }, 'Informe a data de nascimento.', ['dia', 'mes']],
+    ['nenhum vazio', { dia: '31', mes: '2', ano: '1990' }, 'Informe uma data válida.', ['dia', 'mes', 'ano']],
+    ['nenhum vazio, ano com 2 números', { dia: '10', mes: '5', ano: '90' }, 'Informe o ano com 4 números, como 1990.', ['dia', 'mes', 'ano']],
+  ])('RF-01 / CA-13: com erro e %s, aria-invalid="true" fica só nos campos vazios ou, sem vazio, nos três', (_caso, valores, erro, destacados) => {
+    renderizar({ ...valores, erro });
+
+    for (const [nome, campo] of Object.entries(campos())) {
+      if (destacados.includes(nome)) expect(campo).toHaveAttribute('aria-invalid', 'true');
+      else expect(campo).not.toHaveAttribute('aria-invalid');
+      expect(campo).toHaveAccessibleDescription(contem(erro));
+    }
+  });
+
+  it('RF-01 / CA-13, RNF-10 / CA-13: o ícone da mensagem da data é o mesmo ícone de alerta dos avisos dos outros campos', () => {
+    const { container } = renderizar({ dia: '31', mes: '2', ano: '1990', erro: 'Informe uma data válida.' });
+    const { container: outro } = render(<FormField id="nome" label="Nome" aviso="Um aviso qualquer." />);
+
+    const iconeDaData = container.querySelector('#data-nascimento-erro svg[aria-hidden="true"]');
+    const iconeDoAviso = outro.querySelector('#nome-aviso svg[aria-hidden="true"]');
+    expect(iconeDaData).not.toBeNull();
+    expect(iconeDaData.isEqualNode(iconeDoAviso)).toBe(true);
   });
 
   // ajuste do usuário: o erro no estilo do aviso do FormField (IconeDoAviso, região aria-live="polite" que existe sempre)
@@ -240,6 +269,39 @@ describe('CampoDataDeNascimento', () => {
       expect(recebidos.at(-1)).toEqual({ dia: '07', mes: '12', ano: '2000' });
     });
 
+    // revisão de experiência: o campo que recebe o foco no avanço fica com o conteúdo selecionado, e o que se digita o substitui
+    it('RF-01 / CA-13: com "02" em "Mês", completar "Dia" com "10" leva o foco a "Mês" com "02" selecionado, e digitar "05" deixa "05"', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '', mes: '02', ano: '' });
+
+      await user.click(campos().dia);
+      await user.keyboard('10');
+
+      expect(campos().mes).toHaveFocus();
+      expect([campos().mes.selectionStart, campos().mes.selectionEnd]).toEqual([0, 2]);
+
+      await user.keyboard('05');
+
+      expect(campos().mes).toHaveValue('05');
+      expect(recebidos.at(-1)).toEqual({ dia: '10', mes: '05', ano: '' });
+    });
+
+    it('RF-01 / CA-13: com "90" em "Ano", completar "Mês" leva o foco a "Ano" com "90" selecionado, e digitar "1990" deixa "1990"', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '10', mes: '', ano: '90' });
+
+      await user.click(campos().mes);
+      await user.keyboard('05');
+
+      expect(campos().ano).toHaveFocus();
+      expect([campos().ano.selectionStart, campos().ano.selectionEnd]).toEqual([0, 2]);
+
+      await user.keyboard('1990');
+
+      expect(campos().ano).toHaveValue('1990');
+      expect(recebidos.at(-1)).toEqual({ dia: '10', mes: '05', ano: '1990' });
+    });
+
     it('RF-01 / CA-13: com "Dia" já com 2 algarismos, voltar a ele e digitar não leva o foco para "Mês" (só a passagem de menos de 2 para 2 avança)', async () => {
       const user = userEvent.setup();
       montar({ dia: '07', mes: '', ano: '' });
@@ -308,6 +370,11 @@ describe('CampoDataDeNascimento', () => {
       ['Mês', '07122000'],
       ['Ano', '07122000'],
       ['Dia', '  07/12/2000  '],
+      // revisão de experiência: dia e mês com 1 ou 2 algarismos, separados por /, -, . ou espaço
+      ['Dia', '7/12/2000'],
+      ['Mês', '07-12-2000'],
+      ['Ano', '07.12.2000'],
+      ['Dia', '07 12 2000'],
     ])('RF-01 / CA-13: colar em "%s" o texto "%s" preenche os três numa só chamada de aoMudar, com o foco onde estava', async (rotulo, colado) => {
       const user = userEvent.setup();
       montar();
@@ -323,6 +390,21 @@ describe('CampoDataDeNascimento', () => {
       expect(alvo).toHaveFocus();
     });
 
+    it.each([
+      ['7/1/2000', { dia: '07', mes: '01', ano: '2000' }],
+      ['7-1-2000', { dia: '07', mes: '01', ano: '2000' }],
+      ['07.1.2000', { dia: '07', mes: '01', ano: '2000' }],
+      ['7 12 2000', { dia: '07', mes: '12', ano: '2000' }],
+    ])('RF-01 / CA-13: colar "%s" põe zero à esquerda no dia e no mês de 1 algarismo, numa só chamada de aoMudar', async (colado, esperado) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().mes);
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([esperado]);
+    });
+
     it('RF-01 / CA-13: colar a data inteira substitui o que já havia nos três campos', async () => {
       const user = userEvent.setup();
       montar({ dia: '1', mes: '1', ano: '19' });
@@ -335,7 +417,8 @@ describe('CampoDataDeNascimento', () => {
 
     it.each([
       ['Dia', '10/05/19', { dia: '10', mes: '', ano: '' }],
-      ['Dia', '7/12/2000', { dia: '71', mes: '', ano: '' }],
+      ['Dia', '7/12/20', { dia: '71', mes: '', ano: '' }],
+      ['Dia', '123/12/2000', { dia: '12', mes: '', ano: '' }],
       ['Ano', '1990-05-10', { dia: '', mes: '', ano: '1990' }],
     ])('RF-01 / CA-13: colar em "%s" o texto "%s", que não é dd/mm/aaaa nem ddmmaaaa, segue a regra do campo', async (rotulo, colado, esperado) => {
       const user = userEvent.setup();

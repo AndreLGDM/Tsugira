@@ -70,8 +70,11 @@ describe('validarCadastro', () => {
     ['29 de fevereiro de 2023, ano não bissexto', { dia: '29', mes: '2', ano: '2023' }, MSG_DATA_INVALIDA],
     ['31 de abril, mês de 30 dias', { dia: '31', mes: '4', ano: '1990' }, MSG_DATA_INVALIDA],
     ['mês 13', { mes: '13' }, MSG_DATA_INVALIDA],
-    // ajuste do usuário do PR 4: algum campo vazio, e não só os três, dá "Informe a data de nascimento."
-    ['dia vazio com mês e ano', { dia: '' }, MSG_SEM_DATA],
+    // revisão de experiência do PR 4: uma mensagem por parte vazia; o envio usa as mesmas
+    ['dia vazio com mês e ano', { dia: '' }, 'Informe o dia.'],
+    ['mês vazio com dia e ano', { mes: '' }, 'Informe o mês.'],
+    ['ano vazio com dia e mês', { ano: '' }, 'Informe o ano.'],
+    ['dia e ano vazios', { dia: '', ano: '' }, MSG_SEM_DATA],
     ['dia com letra', { dia: 'dez' }, MSG_DATA_INVALIDA],
     ['menor de 18 anos (2008-12-02)', { dia: '2', mes: '12', ano: '2008' }, MSG_IDADE],
     ['data futura', { dia: '1', mes: '1', ano: '2027' }, MSG_IDADE],
@@ -120,12 +123,21 @@ describe('validarData', () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([
+    ['só o dia vazio', '', '5', '1990', 'Informe o dia.'],
+    ['só o mês vazio', '10', '', '1990', 'Informe o mês.'],
+    ['só o ano vazio', '10', '5', '', 'Informe o ano.'],
+    ['só o dia vazio e o ano "90" (o vazio vem antes)', '', '5', '90', 'Informe o dia.'],
+    ['só o mês vazio e o dia 31 (o vazio vem antes)', '31', '', '1990', 'Informe o mês.'],
+  ])('RF-01 / CA-13: %s dá a mensagem só daquela parte', (_caso, dia, mes, ano, mensagem) => {
+    expect(validarData(dia, mes, ano)).toBe(mensagem);
+  });
+
+  it.each([
     ['os três vazios', '', '', ''],
-    ['só o dia vazio', '', '5', '1990'],
-    ['só o mês vazio', '10', '', '1990'],
-    ['só o ano vazio', '10', '5', ''],
     ['dia e mês vazios', '', '', '1990'],
-    ['algum vazio e o ano "90" (o vazio vem antes)', '', '5', '90'],
+    ['mês e ano vazios', '10', '', ''],
+    ['dia e ano vazios', '', '5', ''],
+    ['dia e mês vazios com o ano "90" (os vazios vêm antes)', '', '', '90'],
   ])('RF-01 / CA-13: %s dá "Informe a data de nascimento."', (_caso, dia, mes, ano) => {
     expect(validarData(dia, mes, ano)).toBe(MSG_SEM_DATA);
   });
