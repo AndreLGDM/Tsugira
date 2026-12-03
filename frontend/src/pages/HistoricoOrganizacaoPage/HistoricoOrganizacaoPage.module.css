@@ -1,0 +1,65 @@
+/* A lista de decisões do histórico: um cartão por decisão, do mais recente ao mais antigo (RF-08 / CA-17). */
+.nome {
+  margin: calc(-1 * var(--espaco-3)) 0 var(--espaco-5);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  overflow-wrap: anywhere; /* nome longo quebra linha em 360 px, sem rolagem lateral */
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decisao {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-4);
+  border-left: 0.375rem solid var(--cor-ouro);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+  overflow-wrap: anywhere;
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+}
+
+.texto {
+  margin: 0;
+}
+
+.decisao ul {
+  margin: 0;
+  padding-left: var(--espaco-5);
+}
+
+/* O bloco "Dados analisados" é registro: um recuo e a cor suave o separam da decisão. */
+.subtitulo {
+  margin: var(--espaco-3) 0 var(--espaco-1);
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-base);
+}
+
+.dados {
+  display: grid;
+  gap: var(--espaco-1);
+  margin: 0;
+}
+
+.dados dt {
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+  font-weight: var(--peso-forte);
+}
+
+.dados dd {
+  margin: 0;
+}

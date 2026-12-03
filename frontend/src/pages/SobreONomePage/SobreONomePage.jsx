@@ -54,6 +54,7 @@ export default function SobreONomePage() {
 
   return (
     <div className={styles.pagina} ref={raiz}>
+      <title>Sobre o nome · Tsugira</title>
       <div className={styles.linha} aria-hidden="true" />
       <div className={styles.abertura}>
         <h1>Sobre o nome</h1>

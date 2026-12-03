@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useLocation } from 'react-router';
-import Alert from '../../components/Alert/Alert';
 import FraseDestaque from '../../components/FraseDestaque/FraseDestaque';
 import Marca from '../../components/Marca/Marca';
+import Toast from '../../components/Toast/Toast';
+import { useSessao } from '../../SessaoProvider';
 import styles from './HomePage.module.css';
 
 // Cacos de uma peça quebrada e os fios de ouro que os unem (Kintsugi). Decoração: o SVG some do leitor de tela.
@@ -16,28 +17,28 @@ const CACOS = [
 
 // Só a casca da fatia 1: a busca de oportunidades entra nas fatias seguintes.
 export default function HomePage() {
-  // RF-04 / CA-5: depois de "Sair", a Navbar traz a mensagem pelo estado da navegação; ela é anunciada e recebe o foco.
-  const mensagem = useLocation().state?.mensagem;
-  const aviso = useRef(null);
-  useEffect(() => {
-    aviso.current?.focus();
-  }, [mensagem]);
+  // RF-04 / CA-5, RNF-10 / CA-15: depois de "Sair", a mensagem chega pelo estado da navegação e vai num Toast, que não leva o foco.
+  // Fechado o aviso, guardo o `key` desta localização: uma nova chegada (sair de novo) o mostra outra vez.
+  const { key, state } = useLocation();
+  const [fechada, setFechada] = useState(null);
+  // RNF-10 / CA-15: logada, a mensagem de uma saída antiga (entrada do histórico) não vale; só aparece quando a sessão já terminou
+  const sessao = useSessao(); // null fora do SessaoProvider (testes da página)
+  const mensagem = fechada === key || sessao?.carregando || sessao?.usuario ? undefined : state?.mensagem;
+  const fechar = () => {
+    setFechada(key);
+  };
 
   return (
     <div>
-      {mensagem && (
-        <div className={styles.aviso}>
-          <Alert tipo="sucesso" ref={aviso}>
-            {mensagem}
-          </Alert>
-        </div>
-      )}
+      <title>Tsugira — A reconstrução de uma sociedade mais justa.</title>
       <section className={styles.hero}>
         <div className={styles.texto}>
           <div className={styles.marca}>
             <Marca />
           </div>
-          <h1>Oportunidades gratuitas para recomeçar</h1>
+          <h1 tabIndex="-1">
+            Oportunidades gratuitas para recomeçar
+          </h1>
           <p className={styles.apoio}>
             Documentação, orientação jurídica, cursos, inclusão digital e renda em um só lugar, publicados por organizações verificadas.
           </p>
@@ -59,6 +60,7 @@ export default function HomePage() {
       <section className={styles.destaque}>
         <FraseDestaque />
       </section>
+      <Toast aoFechar={fechar}>{mensagem}</Toast>
     </div>
   );
 }

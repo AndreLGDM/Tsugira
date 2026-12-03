@@ -28,15 +28,19 @@ function Sonda() {
   const { usuario, temRascunho, entrar, sair, guardarRascunho, retomarRascunho } = useSessao();
   const [erro, setErro] = useState(null);
   const [retomado, setRetomado] = useState('ainda não');
+  const [saida, setSaida] = useState('nenhuma');
   return (
     <div>
       <p>Usuário: {usuario ? usuario.nome : 'nenhum'}</p>
       <p>Nascimento: {usuario?.dataNascimento ?? 'sem data'}</p>
       <p>Rascunho: {temRascunho ? 'sim' : 'não'}</p>
       <p>Retomado: {retomado}</p>
+      <p>Saída: {saida}</p>
       {erro && <p>Erro do entrar: {erro.message} (status {erro.status})</p>}
       <button type="button" onClick={() => entrar(CREDENCIAIS).catch(setErro)}>Entrar</button>
-      <button type="button" onClick={() => sair()}>Sair agora</button>
+      <button type="button" onClick={() => sair().then(() => setSaida('resolvida'), (e) => setSaida(`rejeitada (status ${e.status})`))}>
+        Sair agora
+      </button>
       <button type="button" onClick={() => guardarRascunho('/meus-dados', RASCUNHO)}>Guardar rascunho</button>
       <button type="button" onClick={() => setRetomado(JSON.stringify(retomarRascunho('/meus-dados')))}>Retomar rascunho</button>
       <button type="button" onClick={() => setRetomado(JSON.stringify(retomarRascunho('/outra-tela')))}>Retomar outro caminho</button>
@@ -131,6 +135,145 @@ describe('SessaoProvider', () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  // UC-04, fatia 2: sair() espera o pedido e só depois do 204 esquece o usuário; se ele falha, rejeita e nada muda
+  describe('saída que falha (RF-04 / CA-12)', () => {
+    it.each([
+      ['falha de rede', erroApi(0, MSG_REDE)],
+      ['erro 500', erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')],
+    ])('RF-04 / CA-12: com o pedido de saída rejeitado, sair() rejeita, não navega e mantém o usuário e o rascunho (%s)', async (_caso, erro) => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      authService.sair.mockRejectedValue(erro);
+      const user = userEvent.setup();
+      renderizar('/meus-dados');
+      await screen.findByText('Usuário: Maria Souza');
+      await clicar(user, 'Guardar rascunho');
+      await screen.findByText('Rascunho: sim');
+
+      await clicar(user, 'Sair agora');
+
+      expect(await screen.findByText(`Saída: rejeitada (status ${erro.status})`)).toBeInTheDocument();
+      expect(authService.sair).toHaveBeenCalledOnce();
+      // UC-04, cenários da fatia 2: sem o 204, nenhuma navegação
+      expect(screen.getByText('Local: /meus-dados')).toBeInTheDocument();
+      expect(estadoDaNavegacao()).toBeNull();
+      expect(screen.getByText('Usuário: Maria Souza')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+      await clicar(user, 'Retomar rascunho');
+      expect(await screen.findByText(`Retomado: ${JSON.stringify(RASCUNHO)}`)).toBeInTheDocument();
+    });
+
+    it('RF-04 / CA-12: sair() só esquece o usuário e o rascunho depois que o pedido de saída dá certo', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      let confirmar;
+      authService.sair.mockReturnValue(new Promise((resolve) => (confirmar = resolve)));
+      const user = userEvent.setup();
+      renderizar('/meus-dados');
+      await screen.findByText('Usuário: Maria Souza');
+      await clicar(user, 'Guardar rascunho');
+
+      await clicar(user, 'Sair agora');
+
+      expect(authService.sair).toHaveBeenCalledOnce();
+      expect(screen.getByText('Usuário: Maria Souza')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+      expect(screen.getByText('Saída: nenhuma')).toBeInTheDocument();
+
+      await act(async () => confirmar(undefined));
+
+      expect(await screen.findByText('Saída: resolvida')).toBeInTheDocument();
+      expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: não')).toBeInTheDocument();
+    });
+  });
+
+  // UC-04 reescrito (cenários da fatia 2): primeiro o pedido, depois a navegação, feita pelo sair() depois do 204
+  describe('sair() depois da resposta (RF-04 / CA-5, cenários da fatia 2)', () => {
+    // guarda quem estava na sessão a cada vez que a página inicial é desenhada
+    function ChegadaNaInicial({ registro }) {
+      const { pathname } = useLocation();
+      const { usuario } = useSessao();
+      if (pathname === '/') registro.push(usuario ? usuario.nome : 'nenhum');
+      return null;
+    }
+
+    it('RF-04 / CA-5: sair() navega para a página inicial com Você saiu da sua conta. depois do 204 e só então esquece o usuário e o rascunho', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      let confirmar;
+      authService.sair.mockReturnValue(new Promise((resolve) => (confirmar = resolve)));
+      const registro = [];
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={['/meus-dados']}>
+          <SessaoProvider>
+            <Sonda />
+            <ChegadaNaInicial registro={registro} />
+            <Routes>
+              <Route path="*" element={<Local />} />
+            </Routes>
+          </SessaoProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByText('Usuário: Maria Souza');
+      await clicar(user, 'Guardar rascunho');
+
+      await clicar(user, 'Sair agora');
+
+      // pedido pendente: a tela não muda
+      expect(screen.getByText('Local: /meus-dados')).toBeInTheDocument();
+      expect(registro).toEqual([]);
+
+      await act(async () => confirmar(undefined));
+
+      expect(await screen.findByText('Local: /')).toBeInTheDocument();
+      expect(estadoDaNavegacao()).toEqual({ mensagem: 'Você saiu da sua conta.', focarTitulo: true, saiu: true });
+      // a página inicial foi desenhada com o usuário ainda na sessão: a navegação veio antes de esquecê-lo
+      expect(registro[0]).toBe('Maria Souza');
+      expect(await screen.findByText('Saída: resolvida')).toBeInTheDocument();
+      expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
+      expect(screen.getByText('Rascunho: não')).toBeInTheDocument();
+      expect(registro.at(-1)).toBe('nenhum');
+      expect(authService.sair).toHaveBeenCalledOnce();
+    });
+
+    function SondaDoFormulario() {
+      const { formularioAlterado, marcarFormularioAlterado } = useSessao();
+      return (
+        <>
+          <p>Formulário alterado: {formularioAlterado === true ? 'sim' : formularioAlterado === false ? 'não' : String(formularioAlterado)}</p>
+          <button type="button" onClick={() => marcarFormularioAlterado(true)}>
+            Marcar alterado
+          </button>
+          <button type="button" onClick={() => marcarFormularioAlterado(false)}>
+            Desmarcar
+          </button>
+        </>
+      );
+    }
+
+    it('RF-04 / CA-5, RNF-10 / CA-7: formularioAlterado começa falso e segue marcarFormularioAlterado', async () => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={['/minha-organizacao']}>
+          <SessaoProvider>
+            <SondaDoFormulario />
+          </SessaoProvider>
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByText('Formulário alterado: não')).toBeInTheDocument();
+
+      await clicar(user, 'Marcar alterado');
+      expect(screen.getByText('Formulário alterado: sim')).toBeInTheDocument();
+
+      await clicar(user, 'Desmarcar');
+      expect(screen.getByText('Formulário alterado: não')).toBeInTheDocument();
+      // não guarda valores de formulário nem chama a API
+      expect(authService.sair).not.toHaveBeenCalled();
+      expect(apiClient.post).not.toHaveBeenCalled();
+    });
   });
 
   describe('entrar (UC-03, decisão (a) do PR 4)', () => {
@@ -281,8 +424,11 @@ describe('SessaoProvider', () => {
       await clicar(user, 'Sair agora');
 
       await waitFor(() => expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument());
-      expect(screen.getByText('Local: /minhas-inscricoes?pagina=2#topo')).toBeInTheDocument();
-      expect(estadoDaNavegacao()).toBeNull();
+      // UC-04: sair navega para a página inicial, nunca para o login nem como sessão expirada
+      expect(screen.getByText('Local: /')).toBeInTheDocument();
+      expect(screen.queryByText(/Local: \/entrar/)).not.toBeInTheDocument();
+      expect(estadoDaNavegacao()).not.toHaveProperty('sessaoExpirada');
+      expect(estadoDaNavegacao()).toEqual(expect.objectContaining({ saiu: true }));
     });
   });
 

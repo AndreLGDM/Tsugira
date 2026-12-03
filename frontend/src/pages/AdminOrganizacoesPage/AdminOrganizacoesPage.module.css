@@ -1,0 +1,240 @@
+/* A lista usa a largura toda do conteúdo: de 768 px para cima ela é uma tabela. */
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+  max-width: var(--largura-conteudo);
+}
+
+.filtro {
+  max-width: 20rem;
+  margin-bottom: var(--espaco-5);
+}
+
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+/* RF-08 / CA-12: abaixo de 768 px, um cartão por organização, empilhados. */
+.cartoes {
+  display: grid;
+  gap: var(--espaco-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartao {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-4);
+  border-left: 0.375rem solid var(--cor-ouro);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+}
+
+.principal {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.nome {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+}
+
+/* no cartão (360 px), o nome longo quebra onde for preciso; na tabela, só quebra palavra que não cabe sozinha na coluna */
+.cartao .nome {
+  overflow-wrap: anywhere;
+}
+
+.descricao,
+.link,
+.campo {
+  margin: 0;
+  overflow-wrap: anywhere; /* texto e endereço longos quebram linha em 360 px, sem rolagem lateral */
+}
+
+.rotulo {
+  margin-right: var(--espaco-1);
+  color: var(--cor-texto-suave);
+  font-weight: var(--peso-forte);
+}
+
+/* Descrição em até 3 linhas; só o texto acima de 160 caracteres é resumido, e ele tem o botão para ler tudo. */
+.resumida {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.alternar {
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-2);
+  border: 0;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--cor-primaria);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.alternar:hover {
+  background: var(--cor-coral-suave);
+  color: var(--cor-primaria-escura);
+}
+
+.alternar:active {
+  background: var(--cor-coral);
+  color: var(--cor-sobre-coral);
+}
+
+/* RF-08 / CA-22: o nome do servidor em destaque, depois o endereço e o aviso de que o link sai do Tsugira. */
+.link {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-1);
+}
+
+.servidor {
+  font-size: var(--fonte-base);
+}
+
+.link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+}
+
+.saida {
+  color: var(--cor-texto-suave);
+}
+
+/* O status vem sempre escrito; a cor só reforça. */
+.status {
+  display: inline-block;
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio);
+  background: var(--cor-coral-suave);
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+}
+
+.status[data-status='APROVADA'] {
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+}
+
+.status[data-status='REJEITADA'] {
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+}
+
+/* "Ver histórico" é link, mas ao lado dos botões tem o mesmo alvo de toque de 44 px. */
+.historico {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-2);
+  font-weight: var(--peso-forte);
+}
+
+.acoes,
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+.rejeicao {
+  display: grid;
+  gap: var(--espaco-3);
+  max-width: 40rem;
+}
+
+.confirmacao {
+  margin: 0 0 var(--espaco-5);
+}
+
+/* A tabela só aparece a partir de 768 px; escondida por display: none, ela também sai da árvore de acessibilidade. */
+.tabela {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .cartoes {
+    display: none;
+  }
+
+  .tabela {
+    display: table;
+    width: 100%;
+    table-layout: fixed; /* endereço e texto longos quebram linha dentro da coluna (só na descrição e no link), sem rolagem lateral */
+    border-collapse: collapse;
+  }
+
+  .tabela th,
+  .tabela td {
+    padding: var(--espaco-3);
+    border-bottom: 1px solid var(--cor-borda);
+    overflow-wrap: break-word;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .tabela thead th {
+    border-bottom: 2px solid var(--cor-borda);
+  }
+
+  .tabela thead th:nth-child(1) {
+    width: 30%;
+  }
+
+  .tabela thead th:nth-child(2) {
+    width: 16%;
+  }
+
+  .tabela thead th:nth-child(3) {
+    width: 17%;
+  }
+
+  .tabela thead th:nth-child(4) {
+    width: 18%;
+  }
+
+  .tabela thead th:nth-child(5) {
+    width: 19%;
+  }
+
+  /* o nome é o cabeçalho da linha: sem o negrito padrão, com o fio de ouro dos cartões */
+  .celulaDoNome {
+    border-left: 0.375rem solid var(--cor-ouro);
+    font-weight: var(--peso-normal);
+  }
+
+  .celulaDoNome .nome {
+    font-size: var(--fonte-base); /* na coluna estreita de 768 px, "Empreendedorismo" cabe sem partir */
+  }
+
+  .celulaDoNome .nome,
+  .celulaDoNome .alternar {
+    display: block; /* não uma regra para todos os filhos: ela desfaria o display do corte em 3 linhas (.resumida) */
+  }
+
+  .acoes {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* a linha de baixo (erro, motivo, aviso) pertence à organização de cima: sem o fio entre as duas */
+  .tabela tr:has(+ tr > td[colspan]) > * {
+    border-bottom: 0;
+  }
+}

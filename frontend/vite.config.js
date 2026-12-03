@@ -13,6 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // os formulários digitam dezenas de campos com userEvent; com a cobertura ligada (v8) um teste passa de 5 s sem estar quebrado
+    testTimeout: 15000,
     globals: true, // o cleanup automático da Testing Library depende de afterEach global
     setupFiles: ['./src/setupTests.js'],
     coverage: {

@@ -2,12 +2,15 @@ package br.com.tsugira.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -194,6 +197,21 @@ class UsuarioServiceTest {
     }
 
     @Test
+    @DisplayName("RF-02 / CA-5, RS-34: no cadastro de organização, a idade é conferida antes do e-mail")
+    void criarUsuario_deveConferirAIdadeAntesDoEmail_quandoOrganizacao() {
+        // o e-mail existe; se fosse conferido primeiro, o erro seria o conflito (UC-02)
+        lenient().when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(true);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(cadastro("maria@exemplo.com", LocalDate.of(2008, 12, 2)), Perfil.ORGANIZACAO));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE);
+        verify(usuarioRepository, never()).existsByEmail(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     @DisplayName("RF-01 / CA-21: o nome é gravado e devolvido sem os espaços do início e do fim")
     void criarUsuario_deveGravarNomeAparado_quandoNomeTemEspacosNasPontas() {
         when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
@@ -273,5 +291,16 @@ class UsuarioServiceTest {
         assertThat(resposta.email()).isEqualTo("maria@exemplo.com");
         assertThat(resposta.dataNascimento()).isEqualTo(LocalDate.of(1990, 5, 10));
         assertThat(resposta.perfil()).isEqualTo(Perfil.CIDADAO);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-14: aparar corta espaços e U+00A0 das pontas em tempo linear")
+    void aparar_deveCortarSoAsPontasEmTempoLinear() {
+        assertThat(UsuarioService.aparar("  \tTudo  certo conferido  \n")).isEqualTo("Tudo  certo conferido");
+
+        // 100 000 espaços no meio: um corte com retrocesso quadrático passaria de 1 s
+        String meio = " ".repeat(100_000);
+        String aparado = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> UsuarioService.aparar("  x" + meio + "x  "));
+        assertThat(aparado).isEqualTo("x" + meio + "x");
     }
 }

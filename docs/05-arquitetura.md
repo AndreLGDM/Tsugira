@@ -29,9 +29,32 @@
 > endpoints e contagem não mudaram. Com a **falha da consulta** (PS-17, no mesmo PR), o hook passou
 > a permitir uma única nova tentativa depois de falha, e o endpoint 40 passou a responder 503 com o
 > serviço externo fora do ar (`ConsultaDeVazamentoIndisponivelException`); a contagem não mudou.
+> Na **fatia 2** (2026-12-03, decisões do usuário), o link passou a ser completado na tela, com
+> duas mensagens de recusa ([ADR-034](decisoes/ADR-034-link-completado-na-tela.md): `src/link.js`
+> e `LinkValidoValidator`, sem dependência nova), e entraram quatro critérios de tela (RF-04 /
+> CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14); com os dois que o PR 4 criou sem contar
+> (RF-01 / CA-21 e RNF-10 / CA-13), a contagem passou a 258 critérios, 31 deles na fatia 2. A
+> recontagem também pôs RF-01 / CA-14 no PR 4 e RF-03 / CA-10 na fatia 2: os dois saíram da fatia 6
+> em 2026-12-02 e ainda eram somados nela. No mesmo dia entrou o aviso passageiro (RNF-10 / CA-15,
+> o componente `Toast`, sem dependência nova; RF-04 / CA-5 e RNF-10 / CA-4 revistos): eram 259
+> critérios, 32 deles na fatia 2. Ainda no mesmo dia entrou o RF-04 / CA-12 (a saída que falha
+> mantém a sessão e mostra o aviso de erro com "Tentar de novo", sem dependência nem endpoint
+> novos): eram 260 critérios, 33 deles na fatia 2. O componente `Table`, previsto para a fatia 2, não foi criado: a
+> tabela da lista de organizações é marcação da `AdminOrganizacoesPage`. Por fim, com a
+> **aprovação com registro para auditoria** (decisão do usuário em 2026-12-03; RF-08 / CA-13 a
+> CA-19, RS-15), entraram o endpoint 41 (`GET /api/organizacoes/{id}/decisoes`), a tela
+> `HistoricoOrganizacaoPage`, a migração `V2_1` (coluna `decisao_organizacao.observacao` e tabela
+> `decisao_conferencia`) e o corpo da aprovação, sem dependência nova: eram 267 critérios, 40 deles
+> na fatia 2. Com os **cenários antecipados da fatia 2** (decisões do usuário em 2026-12-03 sobre
+> os riscos de [`cenarios/fatia-2.md`](cenarios/fatia-2.md); RF-08 / CA-20 a CA-33, RS-15 revisto,
+> RS-48), entraram o endpoint 42 (`GET /api/organizacoes/{id}/analise`), a versão na aprovação
+> (409 quando os dados mudaram), a cópia dos dados em cada decisão, a data da edição do perfil, o
+> prazo de 20 s no `apiClient` e a saída que só navega depois da resposta; a `V2_1` ganhou
+> `organizacao.versao`, `organizacao.editado_em` e as cinco colunas da cópia. Sem dependência
+> nova: são **284 critérios, 57 deles na fatia 2**.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
-exatas de cada tecnologia, as variáveis de configuração, os 36 endpoints das fatias (40 com os
+exatas de cada tecnologia, as variáveis de configuração, os 38 endpoints das fatias (42 com os
 quatro do RF-31, desejável) e a ordem em que o sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
 em [`04-uml/classes.md`](04-uml/classes.md), e o passo a passo de cada operação, em
 [`04-uml/sequencia/`](04-uml/sequencia/README.md). Os requisitos vêm de
@@ -52,7 +75,7 @@ flowchart TB
     subgraph navegador["Navegador: frontend React (porta 5173 no desenvolvimento)"]
         direction TB
         paginas["pages: 22 telas, uma pasta por tela (23 com a AdminDenunciasPage, desejável)"]
-        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Pagination, ProtectedRoute, Marca, FraseDestaque, RegrasDaSenha"]
+        componentes["components: Navbar, Footer, Card, Button, Input, FormField, Table, Modal, Alert, Toast, Pagination, ProtectedRoute, Marca, FraseDestaque, RegrasDaSenha"]
         sessao["SessaoProvider: quem está logado, só em memória"]
         consulta["useConsultaDeVazamento: consulta de senha vazada na pausa e ao sair do campo, mapa só em memória"]
         servicos["services: um arquivo por recurso"]
@@ -75,7 +98,7 @@ flowchart TB
         service --> repository
     end
     banco[("MySQL 8.4: schemas tsugira_dev e tsugira_test, usuário tsugira_app")]
-    flyway["Flyway: migrações V1 e V2; V3 e V4 planejadas (V5 com o RF-31)"]
+    flyway["Flyway: migrações V1 e V2; V2_1 na fatia 2; V3 e V4 planejadas (V5 com o RF-31)"]
     smtp["Servidor SMTP do ambiente, com TLS (fatia 6; no perfil dev, o console)"]
     pwned["Serviço Pwned Passwords, por HTTPS (PR de senhas)"]
     cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie tsugira_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
@@ -90,7 +113,7 @@ O que cada camada faz, e o que ela não faz:
 | Camada | Responsabilidade | Não faz |
 |---|---|---|
 | Páginas e componentes | exibem dados, espelham a validação dos formulários (RS-17) e escondem o que o perfil não pode ver | não decidem acesso: quem decide é o backend (RS-10) |
-| `apiClient` | único ponto de rede: caminho relativo, credenciais, cabeçalho CSRF, erro no formato `status`, mensagem e `campos` | não guarda nada no navegador (RS-07) |
+| `apiClient` | único ponto de rede: caminho relativo, credenciais, cabeçalho CSRF, erro no formato `status`, mensagem e `campos`; desde os cenários da fatia 2, prazo de 20 s por chamada (`AbortSignal.timeout(20000)`, do navegador), que vira a falha de rede, com `status` 0 (RNF-10 / CA-16) | não guarda nada no navegador (RS-07) |
 | Cadeia de segurança | CORS de uma origem (RS-24), CSRF (RS-08), sessão pelo cookie (RS-05 a RS-07), lista fechada de operações públicas (RS-09), perfil por rota (RS-10) | não confere o dono do registro: isso é do service |
 | Controller | recebe e valida o DTO (`@Valid`), chama o service e devolve o DTO de saída | não tem regra de negócio nem devolve entidade (RS-22) |
 | Service | regras de negócio, dono do registro (RS-11), organização aprovada (RS-13), transações, ordem fixa das listagens (RS-26) | não recebe a requisição nem devolve `ResponseEntity` |
@@ -131,10 +154,16 @@ backend/
     │   │                           # DecisaoOrganizacaoRepository, CategoriaRepository,
     │   │                           # OportunidadeRepository, InscricaoRepository;
     │   │                           # RedefinicaoSenhaRepository (fatia 6); DenunciaRepository (desejável)
-    │   ├── model/                  # as 7 entidades e as 6 enumerações (8 e 8 com o RF-31)
-    │   ├── dto/                    # os 17 records de entrada e os 13 de saída (19 e 15 com o RF-31)
+    │   ├── model/                  # as 7 entidades e as 7 enumerações (8 e 9 com o RF-31);
+    │   │                           # a 7ª enumeração é ConferenciaAprovacao (fatia 2)
+    │   ├── dto/                    # os 18 records de entrada e os 17 de saída (20 e 19 com o RF-31);
+    │   │                           # na fatia 2, AprovacaoRequest, DecisaoResponse,
+    │   │                           # UltimaDecisaoResponse, AnaliseOrganizacaoResponse e
+    │   │                           # NomeRepetidoResponse
     │   ├── validation/             # SenhaValida, SenhaValidaValidator, ValorDeEnum,
-    │   │                           # ValorDeEnumValidator
+    │   │                           # ValorDeEnumValidator; na fatia 2, LinkValido e
+    │   │                           # LinkValidoValidator (RS-21, ADR-034) e
+    │   │                           # ValoresDeEnumValidator (RF-08 / CA-15)
     │   └── exception/              # CampoInvalidoException, NaoEncontradoException,
     │                               # ConflitoException, AcessoNegadoException,
     │                               # MuitasTentativasException,
@@ -142,6 +171,8 @@ backend/
     ├── main/resources/
     │   ├── application.properties
     │   └── db/migration/           # V1 (as seis tabelas) e V2 (as seis categorias iniciais);
+    │                               # V2_1 (fatia 2: observação, conferências e cópia dos dados
+    │                               # da decisão; versão e data da edição da organização);
     │                               # planejadas: V3 (fatia 4), V4 (fatia 6), V5 (desejável)
     └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
@@ -160,7 +191,7 @@ usado por quatro telas. O `apiClient` usa o `fetch` do navegador: não há bibli
 
 ```
 frontend/
-├── index.html
+├── index.html               # desde a fatia 2, sem <title>: cada tela renderiza o seu (RNF-10 / CA-14)
 ├── package.json
 ├── vite.config.js           # proxy de /api para http://localhost:8080, configuração do Vitest e,
 │                            # no PR 4, envDir na raiz e envPrefix só CONTATO_ (RS-27)
@@ -172,13 +203,15 @@ frontend/
     │                        # sessão expirada e rascunho (guardarRascunho, retomarRascunho, temRascunho); esquecer, na fatia 6
     ├── destinoSeguro.js     # PR 4: a única regra do destino depois do login (RS-43)
     ├── formatarData.js      # fatia 4: datas em dd/mm/aaaa e "às hh:mm" (RNF-10 / CA-5)
+    ├── link.js              # fatia 2: completarLink e validarLink, a regra do link na tela (RS-21, ADR-034)
     ├── textosDeLista.js     # PR 4: textos de tela das listas fixas (RNF-10 / CA-6)
     ├── regraDaSenha.js      # PR de senhas: avisos, regra, lista, força, motivo e dados pessoais da senha (RS-02, RS-17)
     ├── useConsultaDeVazamento.js # PR de senhas (PS-16): consulta de senha vazada na pausa de 500 ms e ao sair do campo, uma resposta por senha e uma única nova tentativa depois de falha (PS-17), com os mapas só na memória da tela (RS-47)
     ├── components/          # Navbar, Footer, Card, Button, Input, FormField, Table, Modal,
     │                        # Alert, Pagination, ProtectedRoute, Marca, FraseDestaque,
     │                        # RegrasDaSenha (PR de senhas: lista de regras, medidor e motivo),
-    │                        # Modal, AvisoDeSaida e CampoDataDeNascimento (PR 4): uma
+    │                        # Modal, AvisoDeSaida e CampoDataDeNascimento (PR 4),
+    │                        # Toast (fatia 2: aviso passageiro, RNF-10 / CA-15): uma
     │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
     │   ├── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
@@ -205,7 +238,36 @@ O contrato dos componentes que um requisito fixa (`Marca`, `FraseDestaque`, `Inp
 pelos testes do RS-43, em `LoginPage.test.jsx`, e o `useConsultaDeVazamento.js`, pelos testes de
 tela do RS-47, em `CadastroCidadaoPage.test.jsx`, com o relógio simulado do Vitest. O contrato do
 `regraDaSenha.js` está em [`classes.md`](04-uml/classes.md#regra-da-senha-no-frontend), e o do
-hook, em [`classes.md`](04-uml/classes.md#consulta-de-senha-vazada-no-frontend).
+hook, em [`classes.md`](04-uml/classes.md#consulta-de-senha-vazada-no-frontend). O `link.js`
+(fatia 2) tem duas funções puras, `completarLink` e `validarLink`, sem biblioteca: usa o `URL` do
+navegador. Como o `destinoSeguro.js`, é comprovado pelos testes de página, os do RS-21, em
+`CadastroOrganizacaoPage.test.jsx`; o contrato está em
+[`classes.md`](04-uml/classes.md#regra-do-link-no-frontend).
+
+**Título da aba (RNF-10 / CA-14, fatia 2).** Cada página renderiza o próprio `<title>`, que o
+React 19 leva ao `<head>`: "Nome da tela · Tsugira" e, só depois de um envio recusado com erro de
+campo, "Erro: Nome da tela · Tsugira". A `HomePage` renderiza o título de RF-28 / CA-1, e o `App`
+deixa de atribuir `document.title`. O `<title>` estático de `frontend/index.html` **sai**: o React
+acrescenta o `<title>` do componente ao `<head>` sem tirar o que já está lá, e com dois títulos o
+resultado não é definido (documentação do React, conferida no Context7 em 2026-12-03). O filho do
+`<title>` é uma só string, um template literal. As telas sem `h1` próprio têm nome fixo:
+"Carregando · Tsugira" e "Sem permissão · Tsugira", no `ProtectedRoute`, e "Em breve · Tsugira",
+no marcador `emBreve` do `App.jsx`. Nenhuma biblioteca nova e nenhum componente novo; o contrato
+está na [tabela do RNF-10](04-uml/classes.md#componentes-reutilizáveis) de `classes.md`.
+
+**Aviso passageiro (RNF-10 / CA-15, fatia 2).** O sucesso que não pede ação ("Você saiu da sua
+conta.", "Dados atualizados." e o resultado de aprovar ou
+rejeitar uma organização) aparece no componente `Toast({ aoFechar, children })`: anunciado por
+leitor de tela (`aria-live="polite"`), sem receber o foco, fechado sozinho no tempo calculado pelo
+texto (2 s mais 1 s a cada 6 palavras, entre 3 e 6 s; eram sempre 5 s até os cenários da fatia 2)
+ou pelo botão "Fechar aviso", com a contagem pausada enquanto o mouse está em cima ou o foco está
+dentro dele. O resultado de navegação vai no contêiner abaixo do cabeçalho, e o de uma ação numa
+lista ou num formulário é renderizado no lugar, junto da ação (prop `noLugar`). "Dados enviados
+para nova análise." deixou de ser passageiro: é aviso fixo, com o foco (RF-07 / CA-3). A contagem é um temporizador do JavaScript e a barra que diminui é animação do CSS:
+com movimento reduzido a barra não anima (regra global abaixo) e o aviso fecha do mesmo jeito. O
+`Alert` continua para erros, avisos que exigem ação e as mensagens do login depois do cadastro.
+Nenhuma biblioteca nova; o contrato está na
+[tabela do RNF-10](04-uml/classes.md#componentes-reutilizáveis) de `classes.md`.
 
 **Movimento reduzido (RNF-02).** Quem desliga o movimento é um só lugar, `styles/global.css`:
 dentro de `@media (prefers-reduced-motion: reduce)`, `animation` e `transition` valem `none` para
@@ -256,7 +318,8 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | `MinhasOportunidadesPage` | `/minhas-oportunidades` | `ORGANIZACAO` |
 | `OportunidadeFormPage` | `/minhas-oportunidades/nova` e `/minhas-oportunidades/:id/editar` | `ORGANIZACAO` |
 | `InscricoesOportunidadePage` | `/minhas-oportunidades/:id/inscricoes` | `ORGANIZACAO` |
-| `AdminOrganizacoesPage` | `/admin/organizacoes` | `ADMIN` |
+| `AdminOrganizacoesPage` | `/admin/organizacoes`, com o filtro e a página na consulta (`?status=&pagina=`, já na fatia 2; sem `status`, o filtro é "Pendente", e "Todos" é `status=TODOS`, valor só da tela) | `ADMIN` |
+| `HistoricoOrganizacaoPage` (fatia 2) | `/admin/organizacoes/:id/historico` | `ADMIN` |
 | `AdminCategoriasPage` | `/admin/categorias` | `ADMIN` |
 | `AdminUsuariosPage` | `/admin/usuarios` | `ADMIN` |
 | `EsqueciSenhaPage` (fatia 6) | `/esqueci-minha-senha` | visitante |
@@ -280,8 +343,9 @@ o endereço é a fonte do estado, lido e escrito com `useSearchParams` do React 
 documentação oficial da biblioteca). Mudar um filtro ou "Limpar filtros" volta à página 1; valor inválido na consulta é
 ignorado (página 1, filtro vazio); página além da última mostra a última, com `pagina` trocado no
 endereço sem entrada nova no histórico; voltar do navegador e abrir o endereço em outra aba mostram a
-mesma lista. Vale para `BuscaPage`, `MinhasOportunidadesPage` e `AdminOrganizacoesPage` (a
-página, na fatia 4; o `?status=` da `AdminOrganizacoesPage` já na fatia 2) e, nascendo assim, para
+mesma lista. Vale para `BuscaPage` e `MinhasOportunidadesPage` (na fatia 4), para a
+`AdminOrganizacoesPage` (o `?status=` e, desde os cenários antecipados, também a página, já na
+fatia 2: RF-08 / CA-31 e CA-32) e, nascendo assim, para
 `MinhasInscricoesPage`, `InscricoesOportunidadePage`, `AdminUsuariosPage` e `AdminDenunciasPage`.
 A API não muda: a página converte `pagina` em `page` (`pagina - 1`).
 
@@ -452,8 +516,9 @@ Propriedades do `application.properties` que um requisito fixa:
 
 ## Banco de dados
 
-O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas hoje, sete com
-`redefinicao_senha` (fatia 6) e oito com `denuncia` (desejável), chaves e restrições nomeadas.
+O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas na V1, sete com
+`decisao_conferencia` (fatia 2), oito com `redefinicao_senha` (fatia 6) e nove com `denuncia`
+(desejável), chaves e restrições nomeadas.
 Esta fase fechou as duas pendências que ele trazia.
 
 - **Agrupamentos.** `usuario.email` usa `utf8mb4_bin`, que compara byte a byte, com a restrição
@@ -469,6 +534,7 @@ Esta fase fechou as duas pendências que ele trazia.
 
   | Migração | O que cria | Fatia |
   |---|---|---|
+  | V2_1 (versão 2.1; decisão do usuário em 2026-12-03) | `decisao_organizacao.observacao VARCHAR(500) NULL` e a tabela `decisao_conferencia` (`conferencia VARCHAR(40)`), sem `UPDATE` nas linhas que já existem (RF-08 / CA-13 a CA-17, RS-15, AU-4). Com os cenários da fatia 2, também `organizacao.versao BIGINT NOT NULL DEFAULT 0`, `organizacao.editado_em DATETIME NULL` e, em `decisao_organizacao`, a cópia dos dados analisados: `nome`, `descricao`, `cidade`, `uf` e `link`, todas `NULL` e sem preencher os registros antigos (RF-08 / CA-23, CA-24, RS-15, RS-48, CN-2). O arquivo é `V2_1__<descricao>.sql`: a versão 2.1 fica entre a V2 e a V3, e as planejadas não mudam de número | 2 |
   | V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` (RF-11 / CA-7, CA-8) | 4 |
   | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40) | 6 |
   | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
@@ -491,10 +557,11 @@ pública ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 ## Endpoints
 
-Os 36 endpoints das fatias e os 4 do RF-31 (desejável), copiados da tabela de rotas de
+Os 38 endpoints das fatias e os 4 do RF-31 (desejável), copiados da tabela de rotas de
 [`classes.md`](04-uml/classes.md#controllers); nenhum foi acrescentado aqui. Os de número 33 a 39
-entraram no planejamento das lacunas (o 39 nas correções do portão de qualidade), e o 40, depois
-do teste do PR de senhas pelo usuário; a numeração não foi refeita. O RF-32 (página "Ajuda") não
+entraram no planejamento das lacunas (o 39 nas correções do portão de qualidade), o 40, depois
+do teste do PR de senhas pelo usuário, o 41, na fatia 2, com a aprovação com registro para
+auditoria, e o 42, também na fatia 2, com os cenários antecipados; a numeração não foi refeita. O RF-32 (página "Ajuda") não
 tem endpoint. "Público" são as operações da lista fechada do RS-09, sempre como par
 (verbo, caminho). Todo `POST`, `PUT` e `DELETE` exige o cabeçalho CSRF (RS-08), e valem para todos
 RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
@@ -513,11 +580,11 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 9 | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | `UsuarioController.alterarSituacao` | UC-32 | RF-25 | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22 | 6 |
 | 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 | 2 |
 | 11 | `GET /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.buscarMinha` | UC-13 | RF-07 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22 | 2 |
-| 12 | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.atualizarMinha` | UC-14 | RF-07 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-21, RS-35 | 2 |
+| 12 | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.atualizarMinha` | UC-14 | RF-07, RF-08 (CA-24) | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-21, RS-23, RS-35, RS-48 | 2 |
 | 13 | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | `OrganizacaoController.listarMinhasOportunidades` | UC-16 | RF-12 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-26 | 4 |
-| 14 | `GET /api/organizacoes?status=` | `ADMIN` | `OrganizacaoController.listar` | UC-25 | RF-08 | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26 | 2 |
-| 15 | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | `OrganizacaoController.aprovar` | UC-26 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15 | 2 |
-| 16 | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | `OrganizacaoController.rejeitar` | UC-27 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20 | 2 |
+| 14 | `GET /api/organizacoes?status=` | `ADMIN` | `OrganizacaoController.listar` | UC-25 | RF-08 | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26, RS-48 | 2 |
+| 15 | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | `OrganizacaoController.aprovar` | UC-26 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15, RS-16, RS-17, RS-20, RS-22, RS-23, RS-30, RS-33, RS-48 | 2 |
+| 16 | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | `OrganizacaoController.rejeitar` | UC-27 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23 | 2 |
 | 17 | `GET /api/categorias` | público | `CategoriaController.listar` | UC-09 | RF-09, RF-10 | RS-09, RS-20, RS-22, RS-26 | 3 |
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-16, RS-20 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-16, RS-20 | 3 |
@@ -542,6 +609,8 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23, RS-44, RS-45 | desejável, depois da 6 |
 | 39 | `GET /api/denuncias/minha?oportunidadeId=` | `CIDADAO` | `DenunciaController.buscarMinha` | UC-39 (consulta ao abrir o detalhe, UC-11) | RF-31 (CA-2), RF-06 | RS-06, RS-09, RS-10, RS-11, RS-16, RS-22 | desejável, depois da 6 |
 | 40 | `POST /api/auth/senha/vazamento` | público | `AuthController.consultarVazamento` | UC-01 (diagrama 3); também chamado de UC-02, UC-07 e UC-37 | RF-01 (CA-19), RF-03, RF-05, RF-29 | RS-02, RS-08, RS-09, RS-33, RS-47 | PR de senhas |
+| 41 | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` | `OrganizacaoController.listarDecisoes` | UC-43 | RF-08 (CA-17, CA-18, CA-24, CA-33), RF-27 (CA-6) | RS-06, RS-09, RS-10, RS-15, RS-20, RS-22, RS-26, RS-32, RS-33 | 2 |
+| 42 | `GET /api/organizacoes/{id}/analise` | `ADMIN` | `OrganizacaoController.consultarAnalise` | UC-44; chamada pela janela de aprovação do UC-26 | RF-08 (CA-20, CA-21, CA-23, CA-25) | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48 | 2 |
 | — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
 
 São doze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34, 35 e 40) e o contrato
@@ -556,9 +625,15 @@ ar, com o detalhe fixo "A consulta de senha vazada está indisponível agora."
 em 2026-12-02, RF-01 / CA-19; antes, 200 com `vazada` falso).
 As listagens paginadas (8, 13, 14, 21, 27, 30 e 37) aceitam `page` e `size`, com 20 por página
 sem parâmetro e no máximo 50, e o `sort` do cliente é ignorado (RS-26); as sugestões de cidade
-(35) têm limite fixo de 10, sem `page`, `size` nem `sort`. Nenhuma rota leva dado pessoal no
-caminho nem na consulta (RS-33): o e-mail do pedido, o token da redefinição e a senha da consulta
-de senha vazada vão no corpo.
+(35) têm limite fixo de 10, sem `page`, `size` nem `sort`; o histórico de decisões (41) não é
+paginado, vem do registro mais recente ao mais antigo e ignora `page`, `size` e `sort`. O 41 é só
+leitura: `POST`, `PUT` e `DELETE` no mesmo caminho respondem 405 (RS-15). O 42, a consulta de
+análise, é o único endpoint que devolve o e-mail de outra pessoa (o do responsável pela
+organização), só ao `ADMIN` e uma organização por vez (RS-22, RS-48); não tem parâmetros de
+consulta. Nenhuma rota leva dado
+pessoal no
+caminho nem na consulta (RS-33): o e-mail do pedido, o token da redefinição, a senha da consulta
+de senha vazada e a observação da aprovação vão no corpo.
 UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35, UC-38 e UC-42 também
 não têm: são páginas estáticas do frontend.
 
@@ -571,7 +646,18 @@ denúncias pendentes da oportunidade **só quando quem remove é o `ADMIN`**, se
 (RF-31 / CA-10); removida pela organização, nenhuma denúncia muda (RS-45, RF-31 / CA-7). O 7
 (excluir a conta) passa a anonimizar as denúncias do cidadão, que ficam sem vínculo e sem
 comentário, também sem mudar a resposta (RF-31 / CA-13, RS-32); a exclusão da conta da
-organização não muda nenhuma denúncia (RS-45).
+organização não muda nenhuma denúncia (RS-45). **Fatia 2 (decisão do usuário em 2026-12-03):** o
+15, a aprovação, que não tinha corpo, passa a exigir o `AprovacaoRequest` (`conferencias` e
+`observacao`) e a responder 400 sem ele ou com ele inválido; a resposta de sucesso continua o
+`OrganizacaoResponse`, sem campo novo (RF-08 / CA-13 a CA-16, RS-15). **Cenários da fatia 2
+(decisões do usuário em 2026-12-03):** o 15 passa a exigir também `versao` no corpo (400 sem ela)
+e a responder **409** com "Os dados da organização mudaram. Confira de novo." quando a versão
+enviada não é a gravada; o 12 (editar o perfil), o 15 e o 16 (rejeitar) respondem o mesmo 409
+quando a gravação perde a corrida para outra gravação da mesma organização, no lugar de um 500
+(RS-15, RS-23); o 16 não leva versão. O `OrganizacaoResponse` ganha `editadoEm` e `ultimaDecisao`,
+esta preenchida só no 14 (a lista do `ADMIN`) e no 42; o `DecisaoResponse` do 41 ganha a cópia
+dos dados analisados; e o 41 responde 200 também para a organização sem responsável (RF-08 /
+CA-23 a CA-25 e CA-33, RS-48, ADR-036).
 
 Chamadas do frontend acrescentadas, com a mesma grafia da
 [tabela de chamadas](04-uml/classes.md#frontend-páginas-serviços-e-chamadas):
@@ -586,6 +672,9 @@ Chamadas do frontend acrescentadas, com a mesma grafia da
 | `denunciaService.listar(parametros)` | `get("/api/denuncias", parametros)` | 37 | desejável |
 | `denunciaService.decidir(id, dados)` | `put("/api/denuncias/{id}/situacao", dados)` | 38 | desejável |
 | `denunciaService.buscarMinha(oportunidadeId)` | `get("/api/denuncias/minha", parametros)`, com `parametros` igual a `{ oportunidadeId }` | 39 | desejável |
+| `organizacaoService.aprovar(id, dados)` (alterada: era `aprovar(id)`) | `post("/api/organizacoes/{id}/aprovacao", dados)`, com `dados` igual a `{ conferencias, observacao, versao }` (`versao` desde os cenários da fatia 2) | 15 | 2 |
+| `organizacaoService.listarDecisoes(id)` | `get("/api/organizacoes/{id}/decisoes")` | 41 | 2 |
+| `organizacaoService.consultarAnalise(id)` | `get("/api/organizacoes/{id}/analise")`; chamada ao abrir a janela de aprovação e depois do 409 | 42 | 2 |
 
 ## Backlog de fatias verticais
 
@@ -602,22 +691,37 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | PR da identidade visual, após o PR do nome | Marca TSUGIRA, texto novo de "Sobre o nome" e regras de interface (fora das seis fatias) | UC-35; a tela de UC-01 e de UC-03 | nenhum | 4 (RNF-09; o CA-4 é conferência manual na Fase 6); o RF-28 revisto | 1, PR do nome |
 | PR do logo, após o PR da identidade visual | Rachadura da marca entre TSUGI e RA e dica do campo de senha (fora das seis fatias) | UC-35; a tela de UC-01 | nenhum | 1 (RF-01 / CA-9); o RF-28 / CA-1 revisto | 1, PR da identidade visual |
 | PR de senhas, após o planejamento das lacunas | Política de senha revista, BCrypt de custo 12, "Confirmar senha", lista de regras, medidor de força com motivo, avisos imediatos, bloqueio de copiar e recortar (e de colar na confirmação) e, depois do teste do usuário, consulta de senha vazada pelo backend (fora das seis fatias) | a tela e o 400 de UC-01, e o diagrama 3 de UC-01; a tela e o 401 de UC-03 | 40, novo; mudam o comportamento de 1 e 3 | 10 (RF-01 / CA-12, CA-15 a CA-20, RF-04 / CA-9 e CA-10, RNF-09 / CA-5); os textos revistos de RF-01 / CA-7 e CA-9 e o RNF-09 / CA-1 revisto | 1, PR do logo |
-| PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada com o rascunho mantido, volta à tela de origem e página "Ajuda" (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; UC-42; seção 3 do trecho comum | nenhum | 21 (RNF-10 / CA-1 a CA-10, RF-01 / CA-10, CA-11 e CA-13, RF-04 / CA-7 e CA-8, RF-06 / CA-7 e CA-8, RF-28 / CA-6, RF-32 / CA-1 a CA-3); os textos revistos de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
-| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27; depois UC-13, UC-14 | 10, 11, 12, 14, 15, 16 | 26 | 1, PR 4 |
+| PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada com o rascunho mantido, volta à tela de origem e página "Ajuda" (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; UC-42; seção 3 do trecho comum | nenhum | 24 (RNF-10 / CA-1 a CA-10 e CA-13, RF-01 / CA-10, CA-11, CA-13, CA-14 e CA-21, RF-04 / CA-7 e CA-8, RF-06 / CA-7 e CA-8, RF-28 / CA-6, RF-32 / CA-1 a CA-3); os textos revistos de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
+| 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27, UC-43 (histórico de decisões), UC-44 (consulta de análise); depois UC-13, UC-14; a tela de UC-03, de UC-04 e de UC-35 (critérios de 2026-12-03) | 10, 11, 12, 14, 15, 16, 41 e 42 | 57 (os 26 de antes; RF-03 / CA-10, que veio da fatia 6; desde 2026-12-03, RF-04 / CA-11 e CA-12, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 e CA-15; com a aprovação com registro para auditoria, RF-08 / CA-13 a CA-19; e, com os cenários antecipados, RF-08 / CA-20 a CA-33, RF-03 / CA-11 e CA-12 e RNF-10 / CA-16); o texto reescrito de RF-03 / CA-3, os revistos de RF-04 / CA-5 e CA-12, RNF-10 / CA-4, CA-12 e CA-15, RF-02 / CA-5, RF-03 / CA-1 e CA-9, RF-07 / CA-3, RF-27 / CA-6 e RNF-09 / CA-2, e os alterados de RF-08 / CA-2, CA-7, CA-8, CA-10, CA-12, CA-16, CA-17 e CA-19 | 1, PR 4 |
 | 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 12 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 51 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 44 | 1, 2, 4 |
-| 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 44 | todas |
+| 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 42 (eram 44 com RF-01 / CA-14 e RF-03 / CA-10, que passaram ao PR 4 e à fatia 2) | todas |
 | Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08, UC-11 e UC-18 | 36 a 39 | 11 | todas |
 
-Os 252 critérios de aceitação (235 dos RF e 17 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
+Os 284 critérios de aceitação (263 dos RF e 21 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
 no PR da identidade visual, 1 no PR do logo, 10 no PR de senhas (RF-01 / CA-12 e CA-15 a CA-20,
 RF-04 / CA-9 e CA-10 e RNF-09 / CA-5; o CA-19, a senha vazada, veio da fatia 6, e o CA-20, o
-motivo da força, é novo, os dois depois do teste do usuário), 21 no PR 4 (com RF-06 / CA-8, o
-rascunho mantido, e RF-32 / CA-1 a CA-3, a página "Ajuda"), 26 na fatia 2 (com RF-08 / CA-10 e
-CA-11, as mensagens de lista vazia), 12 na 3, 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
+motivo da força, é novo, os dois depois do teste do usuário), 24 no PR 4 (com RF-06 / CA-8, o
+rascunho mantido, RF-32 / CA-1 a CA-3, a página "Ajuda", e os três que só entraram nesta soma na
+recontagem da fatia 2: RF-01 / CA-14, o e-mail conferido, que veio da fatia 6, e os dois que o
+próprio PR 4 criou, RF-01 / CA-21, o nome aparado, e RNF-10 / CA-13, a validação ao sair do
+campo), 57 na fatia 2 (com os dezessete dos cenários antecipados, decididos pelo usuário em
+2026-12-03: RF-08 / CA-20 a CA-33, o que o `ADMIN` vê e o que a aprovação confere, RF-03 / CA-11
+e CA-12, o contador da descrição e a dica do link, e RNF-10 / CA-16, o prazo de 20 s; com os
+sete da aprovação com registro para auditoria, RF-08 / CA-13 a
+CA-19, decididos pelo usuário em 2026-12-03: as conferências e a observação obrigatórias, o
+registro com autor e data do servidor, a leitura do histórico só pelo `ADMIN` e a janela de
+aprovação; com RF-08 / CA-10 e
+CA-11, as mensagens de lista vazia, RF-03 / CA-10, o e-mail conferido depois do cadastro de
+organização, que veio da fatia 6, e os seis de 2026-12-03: RF-04 / CA-11, a mensagem do
+cadastro que some no erro do login; RF-04 / CA-12, a saída que falha, com a sessão mantida e o
+aviso de erro com "Tentar de novo"; RF-06 / CA-9, "Entre para ver esta página."; RF-08 / CA-12, os
+cartões da lista de organizações; RNF-10 / CA-14, o título da aba; e RNF-10 / CA-15, o aviso
+passageiro), 12 na 3, 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
 CA-11, a cidade aplicada só pela pessoa), 44
-na 5 (com RF-20 / CA-6, o próximo passo da recusada), 44 na 6 (com RF-29 / CA-9 e CA-10, RF-30 /
+na 5 (com RF-20 / CA-6, o próximo passo da recusada), 42 na 6 (sem RF-01 / CA-14 e RF-03 /
+CA-10, que saíram dela em 2026-12-02 e continuavam somados até a recontagem da fatia 2; com RF-29 / CA-9 e CA-10, RF-30 /
 CA-4 e, do PR de senhas, RF-05 / CA-9 e CA-10, RF-27 / CA-8 e RF-29 / CA-11 e CA-12) e 11 no
 item desejável depois dela (com RF-31 / CA-13, a anonimização, e CA-14, a
 oportunidade que a organização tirou do ar), mais RF-10 / CA-5, que é conferência manual na
@@ -626,7 +730,18 @@ Fase 7. Cada critério conta na fatia que o conclui; os do RNF-10 que valem para
 repete o teste nas suas telas; do mesmo jeito, o RNF-09 / CA-5 (copiar e recortar, e colar na
 confirmação) e o RF-01 / CA-19 (senha vazada) contam no PR de senhas, e as fatias 2 e 6 repetem
 o teste nos campos de senha que criam. RF-11 / CA-9 e RNF-10 /
-CA-12 começam na fatia 2 e contam na 4. Os 9 critérios que o planejamento das lacunas reescreveu,
+CA-12 começam na fatia 2 e contam na 4. O RNF-10 / CA-14 (título da aba) nasce na fatia 2, que o
+aplica a todas as telas que já existem, e conta nela; as fatias seguintes o repetem nas telas que
+criam. O RNF-10 / CA-15 (aviso passageiro) segue a mesma regra: nasce e conta na fatia 2, com o
+`Toast` e as três telas que já têm sucesso passageiro, e as fatias seguintes o repetem nas telas
+que criam; RF-04 / CA-5 e RNF-10 / CA-4, revistos por ele, continuam contados na fatia 1 e no PR 4.
+O RNF-10 / CA-16 (prazo de 20 s) nasce e conta na fatia 2, no `apiClient`, e vale para todas as
+telas sem teste repetido em cada uma. Os critérios que os cenários antecipados só reescreveram
+(RF-02 / CA-5, RF-04 / CA-5, RF-27 / CA-6, RNF-09 / CA-2 e RNF-10 / CA-12, entre outros)
+continuam contados onde já estavam; o RF-08 / CA-33 conta na fatia 2, pela API, e a tela que
+leva a ele, o filtro "Conta excluída", é da fatia 6.
+RF-03 / CA-3 e RF-11 / CA-5, reescritos em 2026-12-03 (link completado na tela), continuam
+contados nas fatias 2 e 4. Os 9 critérios que o planejamento das lacunas reescreveu,
 os 7 que o PR de senhas reescreveu (RF-01 / CA-7, CA-9 e CA-12, RF-03 / CA-8, RF-05 / CA-7,
 RF-29 / CA-6 e RNF-10 / CA-10) e os que o teste do usuário reescreveu (RF-01 / CA-9, CA-12,
 CA-15, CA-16, CA-18 e CA-19, RF-03 / CA-8, RF-04 / CA-9, RF-05 / CA-7, CA-9 e CA-10, RF-27 /
@@ -786,7 +901,7 @@ módulos que as fatias 2 a 6 usam.
 A janela "Sair sem salvar?" usa o `useBlocker` do React Router, que só funciona com roteador de
 dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança "must be used within a
 data router" (conferido na documentação oficial da biblioteca). Por isso este PR migra o `App` de `<BrowserRouter>` para
-`createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`, sem biblioteca nova. O
+`createBrowserRouter` + `RouterProvider` (de `react-router/dom`, que liga o `flushSync` do `react-dom`), do mesmo pacote `react-router`, sem biblioteca nova. O
 `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
 `<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
@@ -802,13 +917,13 @@ O `Pagination` não entra aqui: nasce na fatia 2, com a primeira lista paginada.
 
 | | |
 |---|---|
-| Ordem | essenciais: UC-02, UC-25, UC-26, UC-27; importantes: UC-13, UC-14 |
-| RF | RF-03 (inclusive CA-7 a CA-10: links, "Confirmar senha", data em três campos (com o `CampoDataDeNascimento` do PR 4), login com o e-mail preenchido e, desde o PR 4, o e-mail conferido com o link "Ajuda", que a `LoginPage` já mostra com `state.email`; pelo CA-8, revisto no PR de senhas e no teste do usuário, também a lista de regras, os avisos imediatos, o medidor de força com o motivo e o aviso de senha vazada de RF-01 / CA-9, CA-15, CA-16 e CA-18 a CA-20), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada; CA-10 e CA-11: lista vazia sem filtro e com filtro de status), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas; RNF-09 / CA-5 repetido nos dois campos de senha da `CadastroOrganizacaoPage` |
-| RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-33 a RS-35, RS-46 (o teste "RS-46: digitar a senha no cadastro só chama a consulta do RS-47, depois da pausa" repetido no cadastro de organização) e RS-47 (os testes de tela (a), (c), (g) e (h) da consulta de senha vazada repetidos no cadastro de organização; os demais comprovam o hook, que é o mesmo) |
-| Endpoints | 10, 11, 12, 14, 15, 16; a `CadastroOrganizacaoPage` também chama o 40, do PR de senhas |
-| Sequências | [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md) |
-| Telas | `CadastroOrganizacaoPage` (com `RegrasDaSenha` e `dadosPessoais`, `avisoDaSenha`, `avisoDaConfirmacao`, `conferirConfirmacao`, "Confirmar senha" com `confirmacao` e `sucesso`, o `useConsultaDeVazamento` com o `balao` em "Senha" e `vazada` no `RegrasDaSenha`, e o mesmo `validarCadastro` nos dados do responsável, sem regra de senha própria), `AdminOrganizacoesPage`, `MinhaOrganizacaoPage` (com o aviso de organização não aprovada); componentes `Table`, `Pagination` (nasce aqui), e a confirmação do `Modal`; `organizacaoService`; o link "Cadastrar uma organização" na `LoginPage` e na `CadastroCidadaoPage` |
-| Banco | nenhuma migração: `organizacao` e `decisao_organizacao` já estão na V1 |
+| Ordem | essenciais: UC-02, UC-25, UC-44, UC-26, UC-27, UC-43; importantes: UC-13, UC-14 |
+| RF | RF-03 (inclusive CA-7 a CA-10: links, "Confirmar senha", data em três campos (com o `CampoDataDeNascimento` do PR 4), login com o e-mail preenchido e, desde o PR 4, o e-mail conferido com o link "Ajuda", que a `LoginPage` já mostra com `state.email`; pelo CA-8, revisto no PR de senhas e no teste do usuário, também a lista de regras, os avisos imediatos, o medidor de força com o motivo e o aviso de senha vazada de RF-01 / CA-9, CA-15, CA-16 e CA-18 a CA-20), RF-02 (CA-5), RF-08 (inclusive CA-9: confirmação antes de rejeitar organização aprovada; CA-10 e CA-11: lista vazia sem filtro e com filtro de status), RF-07, RF-10 (a moderação por rejeição); RF-11 / CA-9 em "Minha organização"; RNF-10 / CA-12 (primeira lista paginada) e as regras do RNF-10 nas telas novas; RNF-09 / CA-5 repetido nos dois campos de senha da `CadastroOrganizacaoPage`. **Decisões do usuário de 2026-12-03:** RF-03 / CA-3 reescrito (link completado na tela e duas mensagens de recusa, [ADR-034](decisoes/ADR-034-link-completado-na-tela.md); a mesma regra vale no link de "Minha organização", RF-07); RF-04 / CA-11 (no login, a mensagem do cadastro some em qualquer erro do envio, 401, 429, falha de rede ou 5xx, e o e-mail conferido continua); RF-06 / CA-9 ("Entre para ver esta página." quando o `ProtectedRoute` leva ao login; a sessão expirada tem precedência, e a mensagem some no erro do envio); RF-08 / CA-12 (cartões abaixo de 768 px, com "Ver descrição completa" e "Mostrar menos" quando a descrição tem mais de 160 caracteres); RNF-10 / CA-14 (título da aba em toda tela, com o prefixo "Erro: " só depois do envio recusado); RNF-10 / CA-15 (o sucesso passageiro num aviso que fecha sozinho em 5 segundos e não leva o foco, o `Toast`; com ele, RF-04 / CA-5 e RNF-10 / CA-4 revistos, na `HomePage`, na `MinhaOrganizacaoPage` e na `AdminOrganizacoesPage`); RF-04 / CA-12 (a saída que falha, por rede ou 5xx, mantém a sessão e mostra "Não foi possível sair agora. Verifique sua conexão e tente de novo." com "Tentar de novo", no `Navbar`; "Você saiu da sua conta." só depois que o servidor confirma); **aprovação com registro para auditoria** (RF-08 / CA-13 a CA-19, com CA-2, CA-7 e CA-8 alterados: aprovar exige pelo menos um item conferido e uma observação de 10 a 500 caracteres, gravados no histórico com o `ADMIN` da sessão e a data do servidor; o `ADMIN` lê o histórico, que ninguém altera; a aprovação é feita numa janela, e o histórico tem tela própria). **Cenários antecipados (decisões do usuário em 2026-12-03 sobre os riscos de [`cenarios/fatia-2.md`](cenarios/fatia-2.md)):** RF-08 / CA-20 a CA-33 (a janela mostra os dados, o e-mail não confirmado, o aviso de nome repetido, o destino do link e a última decisão; a aprovação leva a versão e responde 409 quando os dados mudaram; cada decisão guarda a cópia dos dados; "Editada depois da aprovação"; dica e contador do motivo; ações por status; lista recarregada e foco depois da decisão; erros dentro da linha ou da janela; sem rascunho no 401; filtro "Pendente" por padrão, com o filtro e a página no endereço; histórico da organização sem responsável); RF-03 / CA-11 e CA-12 (contador da descrição e dica do link) e CA-1 e CA-9 revistos (mensagem nova e destino "Minha organização"); RF-07 / CA-3 revisto (aviso fixo e "Salvar e pedir nova análise"); RF-04 / CA-5 e CA-12 revistos ("Saindo...", a navegação depois da resposta e o aviso "Sua conta continua aberta neste computador. …", que persiste ao navegar, no lugar de "Não foi possível sair agora."); RNF-10 / CA-15 revisto (tempo pelo texto, de 3 a 6 s, e dois lugares, no lugar dos 5 segundos fixos) e CA-16 (prazo de 20 s); RNF-09 / CA-2 (bloqueio por organização). São 57 critérios: RF-02 / CA-5, RF-03 / CA-1 a CA-12, RF-04 / CA-11 e CA-12, RF-06 / CA-9, RF-07 / CA-1 a CA-6, RF-08 / CA-1 a CA-4 e CA-6 a CA-33 e RNF-10 / CA-14 a CA-16 |
+| RS | RS-01, RS-02, RS-06, RS-08 a RS-17, RS-20 a RS-23, RS-26, RS-30, RS-31, RS-32 (só o histórico da organização sem responsável, ADR-036), RS-33 a RS-35, RS-48 (cenários antecipados), RS-46 (o teste "RS-46: digitar a senha no cadastro só chama a consulta do RS-47, depois da pausa" repetido no cadastro de organização) e RS-47 (os testes de tela (a), (c), (g) e (h) da consulta de senha vazada repetidos no cadastro de organização; os demais comprovam o hook, que é o mesmo) |
+| Endpoints | 10, 11, 12, 14, 15, 16 e, com a aprovação com registro, o 41 (novo); com os cenários antecipados, o 42 (novo); o 15 passa a receber o `AprovacaoRequest`, com `versao`, e a responder 409; o 12 e o 16 passam a responder 409 na falha de versão; a `CadastroOrganizacaoPage` também chama o 40, do PR de senhas |
+| Sequências | [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md), [`UC-43`](04-uml/sequencia/UC-43-consultar-historico-de-decisoes.md), [`UC-44`](04-uml/sequencia/UC-44-consultar-analise-da-organizacao.md); as mensagens `consultarAnalise` e `aprovar` de [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md), que é da fatia 6; pelos critérios de 2026-12-03, a tela de [`UC-03`](04-uml/sequencia/UC-03-entrar.md), de [`UC-04`](04-uml/sequencia/UC-04-sair.md) (o aviso passageiro e a falha ao sair, com o diagrama 2) e de [`UC-35`](04-uml/sequencia/UC-35-consultar-sobre-o-nome.md) e a seção 3 do [trecho comum](04-uml/sequencia/transversal-cadeia-de-seguranca.md) |
+| Telas | `CadastroOrganizacaoPage` (com `RegrasDaSenha` e `dadosPessoais`, `avisoDaSenha`, `avisoDaConfirmacao`, `conferirConfirmacao`, "Confirmar senha" com `confirmacao` e `sucesso`, o `useConsultaDeVazamento` com o `balao` em "Senha" e `vazada` no `RegrasDaSenha`, e o mesmo `validarCadastro` nos dados do responsável, sem regra de senha própria), `AdminOrganizacoesPage` (abaixo de 768 px, um cartão por organização, com a descrição resumida em até 3 linhas pelo CSS (`line-clamp`) e, quando ela tem mais de 160 caracteres, "Ver descrição completa" ou "Mostrar menos"; a partir de 768 px, tabela: marcação e CSS da página, RF-08 / CA-12), `MinhaOrganizacaoPage` (com o aviso de organização não aprovada); componentes `Toast` e `Pagination` (nascem aqui), e a confirmação do `Modal`; `organizacaoService`; o link "Cadastrar uma organização" na `LoginPage` e na `CadastroCidadaoPage`. **Desde 2026-12-03:** o módulo `src/link.js` (`completarLink` e `validarLink`) no campo do link da `CadastroOrganizacaoPage` e da `MinhaOrganizacaoPage`; no backend, `LinkValido` e `LinkValidoValidator`; a `LoginPage` com "Entre para ver esta página." (`state.telaProtegida`, posto pelo `ProtectedRoute`) e sem ela nem a mensagem do cadastro depois de um erro do envio (401, 429, falha de rede ou 5xx); o título da aba em **todas** as páginas, as que já existem (`HomePage`, `LoginPage`, `CadastroCidadaoPage`, `SobreONomePage`, `AjudaPage`, `NaoEncontradaPage`) e as desta fatia: o `<title>` do React 19 dentro de cada página, sem biblioteca nova, o `App` sem `document.title` e o `index.html` sem `<title>`; "Carregando · Tsugira" e "Sem permissão · Tsugira" no `ProtectedRoute` e "Em breve · Tsugira" no marcador `emBreve` do `App.jsx`; o aviso passageiro `Toast({ aoFechar, children })` (RNF-10 / CA-15) na `HomePage` ("Você saiu da sua conta.", no lugar do `Alert` com o foco), na `MinhaOrganizacaoPage` ("Dados atualizados." e "Dados enviados para nova análise.") e na `AdminOrganizacoesPage` ("Organização aprovada." e "Organização rejeitada."); pela falha ao sair (RF-04 / CA-12), o `SessaoProvider.sair()` sem ignorar a falha do pedido e o `Navbar` com o `Alert` de erro e o `Button` "Tentar de novo", sem componente, método público nem chamada de API novos. O componente `Table` não é criado: a tabela da lista de organizações é marcação da `AdminOrganizacoesPage`. **Aprovação com registro para auditoria:** na `AdminOrganizacoesPage`, a janela de aprovação (o `Modal`, com o `fieldset` "O que você conferiu?", o campo "Observação" com contador e o aviso do RS-30, aprovado pelo usuário em 2026-12-03, AU-3), a função `validarAprovacao(conferencias, observacao)` e a ação "Ver histórico"; a página nova `HistoricoOrganizacaoPage`, em `/admin/organizacoes/:id/historico`, atrás do `ProtectedRoute` com o perfil `ADMIN`; `organizacaoService.aprovar(id, dados)` e `organizacaoService.listarDecisoes(id)`; a constante `CONFERENCIA_APROVACAO` em `textosDeLista.js`; no backend, `ConferenciaAprovacao`, `AprovacaoRequest`, `DecisaoResponse`, `ValoresDeEnumValidator`, `OrganizacaoService.listarDecisoes` e a regra de perfil do caminho do histórico no `SecurityConfig`. Sem dependência nova e sem componente reutilizável novo. **Cenários antecipados:** na `AdminOrganizacoesPage`, a consulta de análise ao abrir a janela (`organizacaoService.consultarAnalise(id)`), a quarta caixa, a `versao` no envio, o 409 dentro da janela, o filtro "Pendente" por padrão com `status` e `pagina` no endereço, a lista pedida de novo depois da decisão, os avisos "Editada depois da aprovação" e "Última decisão", as ações por status e o erro dentro da linha ou da janela; na `HistoricoOrganizacaoPage`, a lista ordenada e os "Dados analisados"; na `MinhaOrganizacaoPage`, o aviso fixo e "Salvar e pedir nova análise"; na `CadastroOrganizacaoPage`, a mensagem nova e `state.destino`; nos `CamposDaOrganizacao`, o contador e a dica; no `Navbar`, "Saindo...", a janela "Sair sem salvar?" antes do pedido e o aviso de erro que persiste; no `SessaoProvider`, o `sair()` que navega depois do 204 e `formularioAlterado` com `marcarFormularioAlterado(alterado)`; no `AvisoDeSaida`, o aviso ao provedor e a passagem de `state.saiu`; no `Toast`, o tempo pelo texto e a prop `noLugar`; no `apiClient`, o prazo de 20 s. No backend, `OrganizacaoController.consultarAnalise` e `OrganizacaoService.consultarAnalise`, `AnaliseOrganizacaoResponse`, `NomeRepetidoResponse`, `UltimaDecisaoResponse`, `Organizacao.versao` e `Organizacao.editadoEm`, a cópia em `DecisaoOrganizacao`, `OrganizacaoRepository.findByNomeAndIdNotOrderByIdAsc`, `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao`, `ApiExceptionHandler.tratarConflitoDeVersao` e a regra de perfil do caminho da análise no `SecurityConfig`. Sem dependência nova: `@Version` é do JPA, e `AbortSignal.timeout` e `URL`, do navegador |
+| Banco | até a aprovação com registro, nenhuma migração: `organizacao` e `decisao_organizacao` já estão na V1. Com ela, a migração `V2_1`: a coluna `decisao_organizacao.observacao` e a tabela `decisao_conferencia`, sem `UPDATE` nas linhas existentes ([`er.md`](04-uml/er.md#chaves-unicidade-e-índices)). Com os cenários antecipados, a mesma `V2_1` cria também `organizacao.versao` (`BIGINT NOT NULL DEFAULT 0`), `organizacao.editado_em` (`DATETIME NULL`) e, em `decisao_organizacao`, `nome`, `descricao`, `cidade`, `uf` e `link` (todas `NULL`), e `decisao_conferencia.conferencia` tem 40 caracteres |
 | Depende de | fatia 1: `UsuarioService.criarUsuario`, o login e a conta `ADMIN`; PR 4: componentes e módulos do RNF-10 |
 
 RF-08 / CA-5 (rejeitar tira a oportunidade da busca) e a segunda metade de RF-08 / CA-2 (a
@@ -839,7 +954,7 @@ RF-09 / CA-1 e CA-6) e o nome novo na oportunidade (parte de CA-5) são comprova
 | | |
 |---|---|
 | Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10 (com as sugestões de cidade), UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
-| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", CA-10, filtros e página no endereço, e CA-11, cidade aplicada só por "Buscar", `Enter`, sugestão ou escolha de categoria ou público), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca, "Minhas oportunidades" e a página no endereço da lista de organizações) |
+| RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", CA-10, filtros e página no endereço, e CA-11, cidade aplicada só por "Buscar", `Enter`, sugestão ou escolha de categoria ou público), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca e "Minhas oportunidades"; a página no endereço da lista de organizações passou à fatia 2, RF-08 / CA-32) |
 | RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; o RS-09 já tem o par das sugestões de cidade e os testes dele |
 | Endpoints | 13, 21, 22, 23, 24, 25 e 35 |
 | Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md) (diagramas 1 e 2), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md); a chamada do [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md) na `OportunidadeFormPage` |
@@ -1002,6 +1117,9 @@ este documento é corrigido antes de seguir.
 | Teste do PR de senhas pelo usuário (2026-12-02): consulta de senha vazada pelo backend, no PR de senhas, com o endpoint 40 (13º par público), o `RestClient` do Spring, 2 segundos e a propriedade `tsugira.pwned-passwords.url`; medidor com quatro pacotes (entra `@zxcvbn-ts/language-en`), escala 0 a 2, 3 e 4, dados pessoais e motivo; colar bloqueado só na confirmação | [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md) e [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md) (revistos); PS-9 a PS-15 de [`03-seguranca.md`](03-seguranca.md); seções [Configuração](#configuração), [Endpoints](#endpoints) e [PR de senhas](#pr-de-senhas-antes-do-pr-4) |
 | Consulta na pausa (2026-12-02, no mesmo PR): a tela pede a consulta de senha vazada 500 ms depois da última alteração e ao sair do campo, uma vez por senha, pelo hook `src/useConsultaDeVazamento.js`, sem dependência nova; o aviso em balão (`balao` do `FormField`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`) | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md) (revisto); PS-16 e RR-21 de [`03-seguranca.md`](03-seguranca.md); seções [Frontend](#frontend) e [PR de senhas](#pr-de-senhas-antes-do-pr-4) |
 | Falha da consulta (2026-12-02, no mesmo PR): a falha não conta como consultada; o hook guarda só as respostas da operação, conta as tentativas por senha e permite uma única nova tentativa; o serviço externo fora do ar dá 503 (`ConsultaDeVazamentoIndisponivelException`), e não mais 200 com `vazada` falso; RR-21 aceito pelo usuário | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md) (revisto); PS-17 e RR-21 de [`03-seguranca.md`](03-seguranca.md); [`classes.md`](04-uml/classes.md#falha-da-consulta-ps-17) |
+| Link completado na tela (2026-12-03, fatia 2, decisão do usuário): a tela põe `https://` no endereço digitado sem protocolo (texto sem `:`, sem espaço, com ponto e sem `@` no nome de servidor), pelo módulo `src/link.js`; o servidor continua estrito e não completa nada, com duas mensagens de recusa, pelo `LinkValidoValidator`; o endereço com `@` antes da primeira `/` depois de `https://` é recusado na tela e no servidor (LK-4, decidida pelo usuário no mesmo dia); nenhuma dependência nova, porque o Java (`java.net.URI`) e o navegador (`URL`) já sabem ler um endereço | [ADR-034](decisoes/ADR-034-link-completado-na-tela.md); RS-21 e LK-1 a LK-4 de [`03-seguranca.md`](03-seguranca.md); [`classes.md`](04-uml/classes.md#regra-do-link-no-frontend) |
+| Critérios de tela de 2026-12-03 (fatia 2, decisão do usuário): aviso no login de quem veio de uma tela protegida (`state.telaProtegida`), mensagens do login que somem em qualquer erro do envio, cartões na lista de organizações abaixo de 768 px (botão da descrição a partir de 161 caracteres, corte por `line-clamp`) e título da aba por página, com o `<title>` do React 19, sem biblioteca nova, sem o `<title>` estático de `index.html` e com o prefixo "Erro: " só depois do envio recusado | RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 de [`02-requisitos.md`](02-requisitos.md); [`classes.md`](04-uml/classes.md#o-que-a-fatia-2-acrescentou) |
+| Cenários antecipados da fatia 2 (2026-12-03, decisões do usuário): versão da organização pelo `@Version` do JPA, enviada na aprovação (409 quando os dados mudaram), com a falha de versão na gravação tratada num lugar só, o `ApiExceptionHandler`; cópia dos dados em cada decisão, sem preencher os registros antigos; consulta de análise em endpoint próprio (o 42), para o e-mail do responsável não ir na lista; nome repetido pelo agrupamento padrão do MySQL, sem coluna nem biblioteca; última decisão da lista numa consulta só por página; histórico legível depois da exclusão da conta; prazo de 20 s no `apiClient`, com `AbortSignal.timeout`; "Sair" que só navega depois da resposta. Nenhuma dependência nova | [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md); RS-15, RS-48 e CN-1 a CN-9 de [`03-seguranca.md`](03-seguranca.md); [`classes.md`](04-uml/classes.md#cenários-antecipados-da-fatia-2) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
 fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).

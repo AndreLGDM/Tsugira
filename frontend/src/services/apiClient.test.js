@@ -187,3 +187,92 @@ describe('apiClient', () => {
     expect(sessionStorage.length).toBe(0);
   });
 });
+
+// classes.md, apiClient: get(caminho, parametros), com `parametros` como o objeto da consulta (fatia 2); UC-25 manda status e page
+describe('apiClient.get com parâmetros (UC-25)', () => {
+  const consultaDa = (n) => new URL(urlDa(n), 'http://localhost').searchParams;
+
+  it('UC-25, RS-24: monta a query string com os parâmetros, no mesmo caminho relativo', async () => {
+    await apiClient.get('/api/organizacoes', { status: 'PENDENTE', page: 1 });
+
+    expect(urlDa(0)).toBe('/api/organizacoes?status=PENDENTE&page=1');
+    expect(initDa(0).method).toBe('GET');
+  });
+
+  it('UC-25: parâmetro undefined, null ou vazio fica fora da consulta, e page 0 continua nela', async () => {
+    await apiClient.get('/api/organizacoes', { status: '', page: 0, size: undefined });
+    await apiClient.get('/api/organizacoes', { status: null, page: 2, size: 20 });
+
+    expect(urlDa(0)).toBe('/api/organizacoes?page=0');
+    expect(urlDa(1)).toBe('/api/organizacoes?page=2&size=20');
+  });
+
+  it('UC-25: com todos os parâmetros vazios, ou sem parâmetros, o caminho vai sem "?"', async () => {
+    await apiClient.get('/api/organizacoes', { status: undefined, page: null, size: '' });
+    await apiClient.get('/api/organizacoes', {});
+    await apiClient.get('/api/usuarios/eu');
+
+    expect(urlDa(0)).toBe('/api/organizacoes');
+    expect(urlDa(1)).toBe('/api/organizacoes');
+    expect(urlDa(2)).toBe('/api/usuarios/eu');
+  });
+
+  it('UC-25: os valores são codificados: "&", "=", "#", espaço e acento não quebram nem acrescentam parâmetros', async () => {
+    await apiClient.get('/api/organizacoes', { status: 'A B&size=999#ç', page: 0 });
+
+    const consulta = consultaDa(0);
+    expect([...consulta.keys()]).toEqual(['status', 'page']);
+    expect(consulta.get('status')).toBe('A B&size=999#ç');
+    expect(consulta.get('page')).toBe('0');
+    expect(urlDa(0)).not.toContain('#');
+  });
+});
+
+// RNF-10 / CA-16 (cenários da fatia 2; classes.md, apiClient): toda chamada leva signal: AbortSignal.timeout(20000); sem
+// resposta em 20 s, o fetch é cancelado e a chamada rejeita como a falha de rede, com status 0 e MSG_REDE.
+describe('apiClient, prazo de 20 segundos (RNF-10 / CA-16)', () => {
+  const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // o AbortSignal.timeout do jsdom usa o relógio da janela, que o relógio simulado do Vitest não controla (conferido na
+    // fatia 2); este substituto conta no relógio simulado e aborta com o mesmo TimeoutError da plataforma
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controle = new AbortController();
+      setTimeout(() => controle.abort(new DOMException('The operation timed out.', 'TimeoutError')), ms);
+      return controle.signal;
+    });
+    // um servidor que nunca responde: como o fetch do navegador, só rejeita quando o sinal da chamada é abortado
+    fetchMock.mockImplementation(
+      (_caminho, init = {}) =>
+        new Promise((_resolver, rejeitar) => {
+          init.signal?.addEventListener('abort', () => rejeitar(init.signal.reason));
+        }),
+    );
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['get', () => apiClient.get('/api/organizacoes', { status: 'PENDENTE', page: 0 })],
+    ['post', () => apiClient.post('/api/organizacoes/7/rejeicao', { motivo: 'Atuação fora do escopo da plataforma.' })],
+    ['put', () => apiClient.put('/api/organizacoes/minha', { nome: 'Coletivo Travessia' })],
+    ['delete', () => apiClient.delete('/api/recurso-de-teste')],
+  ])('RNF-10 / CA-16: sem resposta em 20 segundos, a chamada é cancelada e rejeita como falha de rede; aos 19,9 s continua esperando (%s)', async (_verbo, chamar) => {
+    let resultado;
+    chamar().then(
+      (valor) => (resultado = { valor }),
+      (erro) => (resultado = { erro }),
+    );
+
+    await vi.advanceTimersByTimeAsync(19900);
+    expect(resultado).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(initDa(0).signal, 'a chamada não leva signal para o fetch').toBeInstanceOf(AbortSignal);
+    expect(initDa(0).signal.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(resultado?.erro, 'aos 20 s a chamada continuava esperando').toBeDefined();
+    expect(resultado.erro.status).toBe(0);
+    expect(resultado.erro.message).toBe(MSG_REDE);
+  });
+});

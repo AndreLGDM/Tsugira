@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Button from './Button';
 
@@ -74,5 +74,35 @@ describe('Button', () => {
     const botao = screen.getByRole('button', { name: 'Entrar' });
     expect(botao).not.toHaveAttribute('aria-busy');
     expect(botao).toBeEnabled();
+  });
+
+  // RNF-10 / CA-13: o mousedown do botão de envio não tira o foco do campo (a mensagem de erro dele empurraria o botão e o
+  // clique se perderia); os demais botões seguem o padrão do navegador
+  it('RNF-10 / CA-13: o mousedown em type="submit" tem o padrão prevenido; em type="button", não', () => {
+    render(
+      <>
+        <Button type="submit">Enviar</Button>
+        <Button>Outra ação</Button>
+      </>,
+    );
+
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Enviar' }))).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Outra ação' }))).toBe(true);
+  });
+
+  it('RNF-10 / CA-13: pressionar o botão de envio não tira o foco do campo que o tinha', async () => {
+    const user = userEvent.setup();
+    render(
+      <form onSubmit={(evento) => evento.preventDefault()}>
+        <label htmlFor="nome-ficticio">Nome</label>
+        <input id="nome-ficticio" />
+        <Button type="submit">Enviar</Button>
+      </form>,
+    );
+    await user.click(screen.getByLabelText('Nome'));
+
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('button', { name: 'Enviar' }) });
+
+    expect(screen.getByLabelText('Nome')).toHaveFocus();
   });
 });

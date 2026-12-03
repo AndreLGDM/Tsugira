@@ -7,13 +7,16 @@ import styles from './FormField.module.css';
 // de tela só anuncia o que muda numa região já presente) e cede o lugar ao erro, para a mensagem não se repetir.
 // Aparece com ícone e cor de alerta; com `sucesso`, de sucesso (RF-01 / CA-12).
 // RF-01 / CA-19, RS-47: `balao` é o aviso de senha vazada, abaixo de tudo, com seta para o campo; mesma região sempre presente.
-export default function FormField({ id, label, dica, erro, aviso, balao, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
+// RF-03 / CA-11: `limite` ([mínimo, máximo]) mostra o contador "N de MAX caracteres (mínimo MIN)" abaixo da dica, contando o valor aparado; ele
+// compõe a descrição do campo, mas não é região viva (anunciaria cada letra) e não impede passar do máximo.
+export default function FormField({ id, label, dica, limite, erro, aviso, balao, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
   const idDica = `${id}-dica`;
+  const idContador = `${id}-contador`;
   const idErro = `${id}-erro`;
   const idAviso = `${id}-aviso`;
   const idBalao = `${id}-balao`;
   const avisoVisivel = !erro && aviso;
-  const descricao = [dica && idDica, erro && idErro, avisoVisivel && idAviso, balao && idBalao].filter(Boolean).join(' ') || undefined;
+  const descricao = [dica && idDica, limite && idContador, erro && idErro, avisoVisivel && idAviso, balao && idBalao].filter(Boolean).join(' ') || undefined;
   const campo = (
     <Input
       id={id}
@@ -55,6 +58,11 @@ export default function FormField({ id, label, dica, erro, aviso, balao, sucesso
       {dica && (
         <p id={idDica} className={styles.dica}>
           {dica}
+        </p>
+      )}
+      {limite && (
+        <p id={idContador} className={styles.dica}>
+          {String(rest.value ?? '').trim().length} de {limite[1]} caracteres (mínimo {limite[0]})
         </p>
       )}
       <p id={idAviso} className={`${styles.aviso} ${sucesso ? styles.sucesso : ''}`} aria-live="polite">

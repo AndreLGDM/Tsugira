@@ -6,6 +6,7 @@ import styles from './NaoEncontradaPage.module.css';
 export default function NaoEncontradaPage() {
   return (
     <div className={layout.pagina}>
+      <title>Página não encontrada · Tsugira</title>
       <h1>Página não encontrada.</h1>
       <p>O endereço que você abriu não existe ou mudou de lugar.</p>
       <Link to="/" className={styles.link}>

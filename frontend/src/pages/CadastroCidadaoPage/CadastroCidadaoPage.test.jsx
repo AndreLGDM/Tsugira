@@ -1907,3 +1907,75 @@ describe('CadastroCidadaoPage, PR 4', () => {
     });
   });
 });
+
+// Fatia 2: o link do cadastro de organização (RF-03 / CA-7) e o título da aba (RNF-10 / CA-14)
+describe('CadastroCidadaoPage, fatia 2', () => {
+  it('RF-03 / CA-7: tem o link "Cadastrar uma organização", para o cadastro de organização, sem pedir login nem enviar nada', () => {
+    renderizar();
+
+    expect(screen.getByRole('link', { name: 'Cadastrar uma organização' })).toHaveAttribute('href', '/cadastro/organizacao');
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-14: o título da aba é "Criar conta · Tsugira", com um só <title>', async () => {
+    renderizar();
+
+    await waitFor(() => expect(document.title).toBe('Criar conta · Tsugira'));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+
+  it('RNF-10 / CA-14: o título ganha Erro: quando o envio é recusado e o perde quando o erro é corrigido (na tela: nome vazio)', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { nome: '' });
+
+    await waitFor(() => expect(document.title).toBe('Erro: Criar conta · Tsugira'));
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+
+    await user.type(campo.nome(), 'Ana');
+
+    await waitFor(() => expect(document.title).toBe('Criar conta · Tsugira'));
+  });
+
+  it('RNF-10 / CA-14: o título ganha Erro: quando o envio é recusado e o perde quando o erro é corrigido (400 da API em campos)', async () => {
+    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { email: 'Mensagem do servidor sobre o e-mail.' }));
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, {});
+
+    await waitFor(() => expect(document.title).toBe('Erro: Criar conta · Tsugira'));
+
+    await user.type(campo.email(), 'r');
+
+    await waitFor(() => expect(document.title).toBe('Criar conta · Tsugira'));
+  });
+
+  it('RNF-10 / CA-14: erro ao sair do campo não põe Erro: no título', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(campo.nome(), 'A');
+    await user.tab();
+
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem('O nome deve ter de 2 a 120 caracteres.')));
+    expect(document.title).toBe('Criar conta · Tsugira');
+  });
+
+  it('RNF-10 / CA-14: depois de o prefixo sair, um erro mostrado ao sair do campo não o põe de volta', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { nome: '' });
+    await waitFor(() => expect(document.title).toBe('Erro: Criar conta · Tsugira'));
+    await user.type(campo.nome(), 'Ana');
+    await waitFor(() => expect(document.title).toBe('Criar conta · Tsugira'));
+
+    await user.clear(campo.email());
+    await user.type(campo.email(), 'maria@');
+    await user.tab();
+
+    await waitFor(() => expect(campo.email()).toHaveAccessibleDescription(/.+/));
+    expect(document.title).toBe('Criar conta · Tsugira');
+  });
+});

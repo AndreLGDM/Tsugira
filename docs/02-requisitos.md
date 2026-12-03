@@ -47,7 +47,7 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | Entidade | Dados | Relações |
 |---|---|---|
 | `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
-| `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição | pertence a um `Usuario`; tem várias `Oportunidade` |
+| `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
 | `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
 | `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80), `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200; ver regra "Local"), `inicio` (data e horário de início) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
 | `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
@@ -62,12 +62,27 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | UF | as 27 siglas das unidades da federação |
 | Motivo da `Denuncia` (RF-31, desejável) | `PEDE_PAGAMENTO`, `PARECE_GOLPE`, `INFORMACAO_FALSA`, `OUTRO` |
 | Situação da `Denuncia` (RF-31, desejável) | `PENDENTE` (inicial), `ARQUIVADA`, `RETIRADA` |
+| Conferência da aprovação (RF-08; fatia 2) | `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL`, `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (o quarto valor, decisão do usuário em 2026-12-03) |
 
 Regras que valem em vários requisitos:
 
 - **Link.** Quando informado, é um endereço completo que começa com `https://`, tem nome de
-  servidor e até 255 caracteres. Qualquer outro valor, inclusive `http://`, responde 400 com "O
-  link deve começar com https://." ([RS-21](03-seguranca.md#rs-21)).
+  servidor e até 255 caracteres. A regra é a mesma para a organização (RF-03, RF-07) e para a
+  oportunidade (RF-11, RF-13). Na tela, um endereço digitado sem protocolo (sem `:`; ver
+  [ADR-034](decisoes/ADR-034-link-completado-na-tela.md)), sem espaços e com ponto no nome (`www.exemplo.org` ou `exemplo.org`) é completado com `https://` ao sair do campo
+  e, se a pessoa enviar sem sair dele, antes do envio; o campo passa a mostrar o valor completado
+  (`https://exemplo.org`). A tela recusa, sem chamar a API, com a mensagem junto ao campo: o
+  endereço que começa com `http://`, com "Endereços com http:// não são aceitos. Use um que comece
+  com https://."; e qualquer outro endereço que, depois de completado, não cumpre a regra (como
+  `javascript:alert(1)`, `exemplo`, um endereço com espaços, com mais de 255 caracteres ou com `@`
+  antes da primeira `/` do nome de servidor, como `https://www.gov.br@site-falso.example` ou o
+  e-mail `maria@exemplo.org`, que não é completado), com
+  "Digite um endereço válido, como https://exemplo.org.". A API não completa nada (defesa no
+  servidor, [RS-21](03-seguranca.md#rs-21)): aceita só o endereço completo da regra e responde 400
+  com a mesma mensagem que a tela daria para aquele valor, a de `http://` para o que começa com
+  `http://` e a de endereço inválido para todo o resto, inclusive o endereço sem esquema
+  (`exemplo.org`). (Fatia 2; decisão do usuário em 2026-12-03. Antes, toda recusa respondia "O
+  link deve começar com https://.")
 - **Senha.** Aceita só caracteres ASCII imprimíveis sem espaço, os de `!` a `~` (códigos 33 a
   126): letras sem acento, números e os símbolos da lista da OWASP, inclusive `_` e `-`. Espaço,
   letra com acento ou cedilha (como `á`, `Ã`, `ê`, `ü`, `ç`) e qualquer outro caractere (como `€`)
@@ -158,10 +173,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 162 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 189 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 61 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **236** |
+| **Total** | | **32** | **263** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -530,7 +545,10 @@ API diretamente, sem passar pela interface.
 - **CA-4:** dada a data de nascimento 2027-01-01 (futura), quando o cadastro é enviado, então a
   API responde 400 e nenhum usuário é criado.
 - **CA-5:** dado um cadastro de organização cujo responsável nasceu em 2008-12-02, quando é
-  enviado, então a API responde 400 e não são criados nem o usuário nem a organização.
+  enviado, então a API responde 400 e não são criados nem o usuário nem a organização. O mesmo vale
+  quando o e-mail desse responsável já está cadastrado: a resposta é o 400 da idade, e não o 409 de
+  RF-03 / CA-4, porque a idade é conferida antes do e-mail. (Fatia 2; item 31 de
+  [`cenarios/fatia-2.md`](cenarios/fatia-2.md), decisão do usuário em 2026-12-03.)
 - **CA-6:** dado o formulário de cadastro na tela com a data de nascimento 2008-12-02, quando a
   pessoa tenta enviar, então a tela mostra "É preciso ter 18 anos ou mais para se cadastrar."
 
@@ -551,13 +569,24 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   cadastro é enviado, então a API responde
   201, o usuário tem perfil `ORGANIZACAO`, a organização tem status `PENDENTE`, a resposta não
   contém a senha nem a data de nascimento do responsável e a tela mostra "Cadastro recebido. Sua
-  organização será analisada antes de poder publicar."
+  organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização,
+  depois de entrar." (Última frase acrescentada na fatia 2; decisão do usuário em 2026-12-03.)
 - **CA-2:** dado um cadastro com descrição da organização de 10 caracteres e UF `XX`, quando é
   enviado, então a API responde 400 indicando os dois campos e não são criados nem o usuário nem
   a organização.
-- **CA-3:** dados, um de cada vez, os links `javascript:alert(1)` e `http://exemplo.org`,
-  quando o cadastro é enviado, então a API responde 400 com a mensagem "O link deve começar com
-  https://." e não são criados nem o usuário nem a organização.
+- **CA-3 (reescrito na fatia 2; decisão do usuário em 2026-12-03):** dado o link `exemplo.org`
+  digitado no formulário, quando a pessoa sai do campo, então o campo passa a mostrar
+  `https://exemplo.org` e, com os demais dados de CA-1, o cadastro enviado é aceito (201) com o
+  link `https://exemplo.org`; o mesmo vale para `www.exemplo.org`, que vira
+  `https://www.exemplo.org`, também quando a pessoa envia sem sair do campo. Dado o link
+  `http://exemplo.org` na tela, quando a pessoa sai do campo ou envia, então a tela mostra junto
+  ao campo "Endereços com http:// não são aceitos. Use um que comece com https://." e a API não é
+  chamada; dado `javascript:alert(1)`, a tela mostra "Digite um endereço válido, como
+  https://exemplo.org." e a API não é chamada. Enviados direto à API, um de cada vez, então
+  `http://exemplo.org` recebe 400 com "Endereços com http:// não são aceitos. Use um que comece com
+  https://.", e `javascript:alert(1)` e `exemplo.org` (sem esquema) recebem 400 com "Digite um
+  endereço válido, como https://exemplo.org.", sempre no campo do link, e em nenhum dos três casos
+  são criados o usuário ou a organização (regra "Link" do vocabulário).
 - **CA-4:** dado um e-mail já cadastrado, quando o cadastro é enviado, então a API responde 409 e
   nenhuma organização é criada.
 - **CA-5:** dado um cadastro de organização com dados válidos sem o aceite do aviso de
@@ -579,12 +608,28 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   2026-12-02.)
 - **CA-9 (fatia 2):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem de CA-1, o e-mail do responsável preenchido, o campo "Senha" vazio e com o
-  foco, e nenhuma sessão é aberta, como em RF-01 / CA-11.
+  foco, e nenhuma sessão é aberta, como em RF-01 / CA-11. Quando o responsável entra com a senha
+  correta nessa tela, então vai para "Minha organização" (RF-07), e não para a página inicial: o
+  cadastro abre o login com esse destino, como a tela protegida de RF-04 / CA-8. (Destino
+  acrescentado na fatia 2; decisão do usuário em 2026-12-03.)
 - **CA-10 (fatia 2, como RF-01 / CA-14, que passou ao PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-9),
   então, junto da mensagem de CA-1, mostra o e-mail cadastrado do responsável e a frase exata
   "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se
   estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link, como em RF-01 /
   CA-14.
+- **CA-11 (fatia 2; decisão do usuário em 2026-12-03):** dado o campo "Descrição" da organização,
+  no cadastro e na edição do perfil (RF-07), quando é exibido vazio, então mostra junto dele o
+  contador "0 de 1000 caracteres (mínimo 20)", ligado ao campo como descrição acessível
+  (`aria-describedby`) e sem `aria-live`, para não falar a cada letra; com "Coletivo de costura"
+  (19 caracteres) digitado, mostra "19 de 1000 caracteres (mínimo 20)"; o contador não impede
+  digitar além de 1000, e o excesso vira o erro de validação do campo. É o mesmo contador da
+  observação da aprovação e do motivo da rejeição (RF-08 / CA-19 e CA-26).
+- **CA-12 (fatia 2; decisão do usuário em 2026-12-03):** dado o campo "Link" da organização, no
+  cadastro e na edição do perfil (RF-07), quando é exibido, então mostra a dica "Pode ser o site ou
+  a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe
+  em branco.", e o campo continua opcional (RNF-09 / CA-3); com `instagram.com/suaorganizacao`
+  digitado, ao sair do campo, ele passa a mostrar `https://instagram.com/suaorganizacao` (regra
+  "Link" do vocabulário).
 
 #### RF-04
 
@@ -611,9 +656,14 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   API responde 401 com a mesma mensagem de CA-2 (a resposta não revela se o e-mail existe).
 - **CA-4:** dado um usuário desativado pelo `ADMIN` (RF-25), quando tenta entrar com a senha
   correta, então a API responde 401 e ele não entra.
-- **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então a tela volta à página
-  inicial sem o menu do perfil e mostra "Você saiu da sua conta.", e abrir "Minhas inscrições"
-  leva à tela de login. (Mensagem acrescentada no PR 4.)
+- **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então, enquanto a API não responde,
+  o item "Sair" mostra "Saindo...", fica desabilitado e indica carregamento (`aria-busy="true"`),
+  e a tela não muda; quando a API confirma a saída, a tela volta à página
+  inicial sem o menu do perfil e mostra "Você saiu da sua conta." num aviso passageiro (RNF-10 /
+  CA-15), e abrir "Minhas inscrições" leva à tela de login. (Mensagem acrescentada no PR 4; aviso
+  passageiro na fatia 2, decisão do usuário em 2026-12-03; "Saindo..." acrescentado na fatia 2,
+  decisão do usuário em 2026-12-03, para a pessoa não ir embora achando que saiu.) Quando a saída
+  falha, vale o CA-12.
 - **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
   `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
@@ -649,6 +699,35 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   `Tsugirá#2026`, gravada direto no banco) não consegue mais entrar: a tela mostra o aviso de CA-9
   e a API responde o 401 genérico de CA-9. Hoje só contas de teste estão nessa situação; a saída para elas é o
   "Esqueci minha senha" (RF-29, fatia 6).
+- **CA-11 (fatia 2; decisão do usuário em 2026-12-03):** dada a tela de login aberta depois de um
+  cadastro aceito, com "Conta criada. Entre para continuar." (RF-01 / CA-11) ou "Cadastro recebido.
+  Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha
+  organização, depois de entrar." (RF-03 / CA-1 e CA-9), quando a pessoa tenta
+  entrar com a senha `errada123` e a API responde 401, então a mensagem de cadastro some e a tela
+  mostra o erro de CA-2, "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o
+  campo "E-mail" ainda preenchido. O mesmo vale para toda recusa do envio pela API ou pela rede
+  (429, 5xx, falha de rede); a recusa feita só na tela, sem chamar a API, não tira a mensagem. O
+  bloco de conferência do e-mail (RF-01 / CA-14, RF-03 / CA-10) continua, porque ajuda a notar um
+  e-mail digitado errado no cadastro.
+- **CA-12 (fatia 2; decisão do usuário em 2026-12-03):** dado um usuário que entrou, quando escolhe
+  "Sair" e a requisição de saída falha (no teste, falha de rede e, em outro caso, resposta 500 da
+  API e, num terceiro, sem resposta em 20 s, RNF-10 / CA-16), então "Saindo..." volta a "Sair",
+  a tela não mostra "Você saiu da sua conta." e mostra, num aviso fixo de erro, que não
+  fecha sozinho (RNF-10 / CA-15), "Sua conta continua aberta neste computador. Tente de novo ou
+  peça ajuda a quem cuida do espaço. A sessão se encerra sozinha em até 30 minutos." com o botão
+  "Tentar de novo"; o usuário continua logado na tela, com o menu do perfil
+  visível, até a API confirmar a saída. O aviso não sugere fechar o navegador, que não encerra a
+  sessão. Quando a pessoa aciona "Tentar de novo", o botão fica
+  desabilitado e indica carregamento (`aria-busy="true"`) até o novo pedido terminar, como em
+  RNF-09 / CA-2; se o novo pedido falha, o aviso de erro continua; se dá certo, a tela segue como
+  no CA-5: o menu do perfil some e aparece o aviso passageiro "Você saiu da sua conta.". Dado o
+  aviso de erro aberto, quando a pessoa navega para outra tela (no teste, abre "Minhas
+  inscrições"), então o aviso **continua visível** na nova tela, com o "Tentar de novo", e a pessoa
+  continua logada; ele só sai quando a saída dá certo (por "Tentar de novo" ou por "Sair" no menu)
+  ou quando a sessão vence e a tela vai para o login de RF-06 / CA-7. (Texto e permanência
+  alterados na fatia 2, decisão do usuário em 2026-12-03, item 1 de
+  [`cenarios/fatia-2.md`](cenarios/fatia-2.md): antes, "Não foi possível sair agora. Verifique sua
+  conexão e tente de novo.", e navegar descartava o aviso.)
 
 #### RF-05
 
@@ -796,6 +875,12 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   preenchido fica só na memória da página, nunca em `localStorage` nem em `sessionStorage`
   ([RS-07](03-seguranca.md#rs-07)): recarregar ou fechar a aba antes de entrar de novo o perde.
   Campo de senha nunca é guardado. Vale para todo formulário de RNF-10 / CA-7 que exige login.
+- **CA-9 (fatia 2; decisão do usuário em 2026-12-03):** dado um visitante sem sessão que abre
+  diretamente o endereço de uma tela protegida (por exemplo, "Minha organização") e é levado ao
+  login (RF-04 / CA-8), quando a tela de login é exibida, então mostra a mensagem exata "Entre para
+  ver esta página."; dado quem abre a tela de login diretamente (pelo menu "Entrar" ou pelo
+  endereço), então essa mensagem não aparece. A ida ao login por sessão expirada (CA-7) mostra só a
+  mensagem de CA-7, não esta.
 
 ### Organizações
 
@@ -820,7 +905,18 @@ ver P-7).
   texto válido, então a API responde 200 e o status continua `APROVADA`.
 - **CA-3:** dada uma organização `REJEITADA`, quando o responsável corrige os dados e salva,
   então a API responde 200, o status volta para `PENDENTE` e a tela mostra "Dados enviados para
-  nova análise."
+  nova análise. Você poderá publicar oportunidades depois da aprovação." (Fatia 2; decisão do
+  usuário em 2026-12-03, item 19 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md):) enquanto a
+  organização está `REJEITADA`, o botão de envio do perfil se chama "Salvar e pedir nova análise"
+  (com `PENDENTE` ou `APROVADA`, "Salvar"); depois de salvar, "Dados enviados para nova análise.
+  Você poderá publicar oportunidades depois da aprovação." aparece num aviso fixo junto do botão,
+  logo abaixo dele, que não fecha sozinho e recebe o foco (RNF-10 / CA-4), no lugar do aviso
+  passageiro de RNF-10 / CA-15, porque orienta o próximo passo; o status mostrado passa a
+  "Pendente", o botão volta a "Salvar" e o aviso continua até a pessoa sair da tela ou salvar de
+  novo. Enquanto esse aviso está na tela, o aviso de situação do topo, "Sua organização está em
+  análise…" (RF-11 / CA-9), não aparece, para não haver duas mensagens dizendo a mesma coisa; ao
+  recarregar a página, volta só o aviso de situação do topo. (Posição, texto e aviso único:
+  ajuste do /gate da fatia 2, 2026-12-03.)
 - **CA-4:** dada uma edição com o nome vazio, quando é enviada, então a API responde 400 e nada
   muda.
 - **CA-5:** dada uma organização `PENDENTE`, quando o responsável envia uma edição que tenta
@@ -840,15 +936,37 @@ ver P-7).
 > público vulnerável contra golpes e contra conteúdo fora das regras do edital.
 
 O `ADMIN` pode aprovar ou rejeitar uma organização em qualquer status, inclusive rejeitar uma que
-já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres. Toda aprovação e toda
-rejeição acrescenta um registro a um histórico de decisões da organização, com data e autor, que
-nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-seguranca.md#rs-15)).
+já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres. A aprovação exige marcar
+pelo menos um item conferido, da lista "Conferência da aprovação" do
+[vocabulário](#vocabulário-do-domínio), e escrever uma observação de 10 a 500 caracteres, contados
+sem os espaços do começo e do fim, que também não são gravados (como no nome, RF-01 / CA-21). Toda
+aprovação e toda rejeição acrescenta um registro a um histórico de decisões da organização, com a
+decisão, a data e a hora e o autor, mais as conferências e a observação (aprovação) ou o motivo
+(rejeição). Nenhum registro é alterado, sobrescrito nem apagado. O histórico é visível só ao
+`ADMIN`, só para leitura, da decisão mais recente para a mais antiga (CA-17 e CA-18). (Fatia 2;
+decisão do usuário em 2026-12-03, para que a aprovação tenha registro para auditoria. Antes, aprovar
+não pedia conferências nem observação, e o histórico não tinha tela nem endpoint,
+[RS-15](03-seguranca.md#rs-15).)
+
+Pelos riscos de [`cenarios/fatia-2.md`](cenarios/fatia-2.md), decididos pelo usuário em
+2026-12-03, cada registro do histórico guarda também uma cópia do nome, da descrição, da cidade,
+da UF e do link da organização naquele momento, e a organização guarda a data da última edição
+(CA-24); a aprovação leva a versão dos dados que o `ADMIN` viu, e o servidor recusa a aprovação
+quando os dados mudaram (CA-23); a janela de aprovação mostra o que o `ADMIN` precisa para
+conferir (CA-20 a CA-22 e CA-25); e o histórico de uma organização cujo responsável excluiu a
+conta continua acessível ao `ADMIN` (CA-33). A cópia é da organização, não do responsável: não
+guarda nome, e-mail nem outro dado pessoal dele.
 
 - **CA-1:** dadas duas organizações `PENDENTE` e uma `APROVADA`, quando o `ADMIN` lista as
   organizações com o filtro de status `PENDENTE`, então recebe exatamente as duas pendentes, com
   nome, descrição, cidade, UF, link e data de cadastro.
-- **CA-2:** dada uma organização `PENDENTE`, quando o `ADMIN` a aprova, então a API responde 200,
-  o status passa a `APROVADA` e a organização consegue criar oportunidades (RF-11 / CA-1).
+- **CA-2 (alterado na fatia 2):** dada uma organização `PENDENTE`, quando o `ADMIN` a aprova
+  marcando "Contato confirmado" (`conferencias` com `CONTATO`) e com a `observacao` "Telefone e
+  e-mail conferidos com a coordenadora.", e com a versão dos dados que a janela de aprovação recebeu
+  (consulta de análise; CA-23), então a API responde 200, o status passa a `APROVADA` e
+  a organização consegue criar oportunidades (RF-11 / CA-1). (Decisão do usuário em 2026-12-03:
+  antes, aprovar não pedia conferências nem observação; a versão foi acrescentada no mesmo dia,
+  item 3 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md).)
 - **CA-3:** dada uma organização `PENDENTE`, quando o `ADMIN` a rejeita sem informar o motivo,
   então a API responde 400 com "Informe o motivo da rejeição." e o status não muda.
 - **CA-4:** dada uma organização `PENDENTE`, quando o `ADMIN` a rejeita com o motivo "Atuação
@@ -859,27 +977,268 @@ nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-segura
   responde 404.
 - **CA-6:** dado um usuário que não é `ADMIN`, quando tenta listar, aprovar ou rejeitar
   organizações, então a API responde 403.
-- **CA-7:** dado um identificador de organização que não existe, quando o `ADMIN` tenta aprová-la,
-  então a API responde 404.
+- **CA-7:** dado um identificador de organização que não existe, quando o `ADMIN` tenta aprová-la
+  com conferências e observação válidas (CA-2), então a API responde 404.
 - **CA-8:** dada uma organização `PENDENTE` e o relógio fixo em 2026-12-01, quando o `ADMIN` a
-  aprova, depois a rejeita com o motivo "Atuação fora do escopo da plataforma." e depois a aprova
-  de novo, então o histórico gravado tem três registros, em ordem, cada um com a decisão, a data e
-  a hora e o identificador do `ADMIN` que decidiu, o da rejeição também com o motivo; e os dois
-  primeiros registros continuam iguais depois da terceira decisão.
+  aprova (com as conferências e a observação de CA-2), depois a rejeita com o motivo "Atuação fora
+  do escopo da plataforma." e depois a aprova de novo, então o histórico gravado tem três
+  registros, em ordem, cada um com a decisão, a data e a hora e o identificador do `ADMIN` que
+  decidiu, os da aprovação também com as conferências e a observação e o da rejeição também com o
+  motivo; e os dois primeiros registros continuam iguais depois da terceira decisão. (Conferências
+  e observação acrescentadas na fatia 2, pela decisão do usuário em 2026-12-03.)
 - **CA-9 (fatia 2):** dada a organização `APROVADA` "Coletivo Travessia", quando o `ADMIN` escolhe
   "Rejeitar" e informa um motivo válido, então, antes de enviar, abre a janela "Rejeitar a
   organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca."; "Rejeitar"
   envia (CA-5) e "Cancelar" não faz nenhuma requisição, e a organização continua `APROVADA`.
   Rejeitar uma organização `PENDENTE` não pede essa confirmação.
 - **CA-10 (fatia 2):** dado um banco sem nenhuma organização cadastrada, quando o `ADMIN` abre
-  "Administração" > "Organizações", então a API responde 200 com a lista vazia e a tela mostra
+  "Administração" > "Organizações", então a lista abre com o filtro "Pendente" (CA-31), a API
+  responde 200 com a lista vazia e a tela mostra "Nenhuma organização esperando análise. Escolha
+  outro status para ver as já analisadas."; quando ele escolhe o filtro "Todos", então a API
+  responde 200 com a lista vazia e a tela mostra
   "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você
-  analisar." (lista vazia de RNF-10 / CA-8; decisão do usuário em 2026-12-02).
+  analisar." (lista vazia de RNF-10 / CA-8; decisão do usuário em 2026-12-02; mensagem do filtro
+  "Pendente" acrescentada na fatia 2, quando "Pendente" passou a ser o filtro padrão, decisão do
+  usuário em 2026-12-03).
 - **CA-11 (fatia 2):** dadas duas organizações `PENDENTE` e nenhuma `REJEITADA`, quando o `ADMIN`
   escolhe o filtro de status "Rejeitada" (RNF-10 / CA-6), então a API responde 200 com a lista vazia
   e a tela mostra "Nenhuma organização com esse status. Escolha outro status para ver as demais."
   (lista vazia de RNF-10 / CA-8), não a mensagem de CA-10; ao escolher "Pendente", a tela mostra as
   duas organizações (decisão do usuário em 2026-12-02).
+- **CA-12 (fatia 2; decisão do usuário em 2026-12-03):** dada a lista de organizações do `ADMIN`
+  em largura menor que 768 px, quando é exibida, então cada organização aparece como um cartão,
+  empilhado um abaixo do outro e não como linha de tabela, com os mesmos dados, avisos e ações da
+  tabela (CA-1, os avisos de CA-22, CA-24 e CA-25 e as ações de CA-27); no cartão, a descrição aparece resumida em até 3 linhas e,
+  quando passa de 160 caracteres, com o botão "Ver descrição completa" (`aria-expanded="false"`), que mostra
+  o texto inteiro e passa a "Mostrar menos" (`aria-expanded="true"`), que a resume de novo; a partir
+  de 768 px, a lista é uma tabela. As larguras e o corte em 3 linhas são conferidos manualmente na
+  Fase 6 (RNF-07).
+- **CA-13 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização `PENDENTE` "Coletivo
+  Travessia", quando o `ADMIN` a aprova sem marcar nenhum item (`conferencias` vazia ou ausente) e
+  com a observação "Telefone e e-mail conferidos com a coordenadora.", então a API responde 400
+  com "Marque pelo menos um item conferido." no campo `conferencias`, o status continua `PENDENTE`
+  e o histórico não ganha registro. Na tela, a mesma mensagem aparece junto ao grupo "O que você
+  conferiu?" e a API não é chamada (CA-19).
+- **CA-14 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização `PENDENTE` "Coletivo
+  Travessia" e a conferência `CONTATO` marcada, quando o `ADMIN` a aprova com a `observacao`
+  ausente, vazia ou só com espaços (`"   "`), então a API responde 400 com "Escreva uma observação
+  sobre a aprovação." no campo `observacao`; com `"  Conferido  "` (9 caracteres sem os espaços
+  das pontas) ou com um texto de 501 caracteres, responde 400 com "A observação deve ter de 10 a
+  500 caracteres." no mesmo campo; nos dois casos o status continua `PENDENTE` e o histórico não
+  ganha registro. Nos limites, `"  Tudo certo  "` (10 caracteres sem as pontas) e um texto de 500
+  caracteres são aceitos (200), e a observação é gravada sem os espaços das pontas ("Tudo certo").
+  Uma observação com mais de 1000 caracteres brutos, contados antes de tirar os espaços das pontas
+  (no teste, "Tudo certo" precedido de 991 espaços, 1001 caracteres brutos e 10 sem as pontas), é
+  recusada já na validação do pedido, antes de aparar: a API responde 400 com a mesma mensagem, "A
+  observação deve ter de 10 a 500 caracteres.", no campo `observacao`, o status continua
+  `PENDENTE` e o histórico não ganha registro ([RS-16](03-seguranca.md#rs-16); ajuste do /gate da
+  fatia 2, 2026-12-03).
+  Na tela, as mesmas mensagens aparecem junto ao campo "Observação" e a API não é chamada (CA-19).
+- **CA-15 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização `PENDENTE` "Coletivo
+  Travessia", quando o `ADMIN` a aprova com `conferencias` `["CONTATO", "CNPJ_CONFERIDO"]` e uma
+  observação válida, então a API responde 400 com "Escolha uma das opções da lista." no campo
+  `conferencias` (a mensagem de valor fora da lista que o projeto já usa,
+  [RS-16](03-seguranca.md#rs-16)), o status continua `PENDENTE` e o histórico não ganha registro:
+  o valor desconhecido não é ignorado, mesmo junto de um válido. Um item repetido
+  (`["CONTATO", "CONTATO"]`) é aceito e gravado uma vez só.
+- **CA-16 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização `PENDENTE` "Coletivo
+  Travessia", o relógio fixo em 2026-12-01 às 10:30 e o `ADMIN` "Carla Mendes" com a sessão
+  aberta, quando ela aprova marcando "Site ou rede social conferido" e "Contato confirmado"
+  (`SITE_OU_REDE_SOCIAL` e `CONTATO`) com a observação "Site e telefone conferidos com a
+  coordenadora.", então a API responde 200, o status passa a `APROVADA` e o histórico ganha
+  exatamente um registro, com a decisão de aprovação, as duas conferências marcadas (sem
+  `DESCRICAO_COMPATIVEL` nem `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`), essa observação, Carla Mendes
+  como autora, a data e a hora 2026-12-01 10:30 e a cópia dos dados da organização (CA-24); autor
+  e data são definidos pelo servidor, e um autor ou uma data enviados no
+  corpo são ignorados ([RS-15](03-seguranca.md#rs-15)). A tela fecha a janela de CA-19 e mostra o
+  aviso passageiro "Organização aprovada." junto da organização, com o foco como em CA-28 (RNF-10
+  / CA-15).
+- **CA-17 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização "Coletivo Travessia"
+  com três decisões, em 2026-11-20 às 09:00 aprovada por "Carla Mendes" com "Contato confirmado" e
+  a observação "Telefone e e-mail conferidos com a coordenadora.", em 2026-11-25 às 14:15 rejeitada
+  por "Bruno Lima" com o motivo "Atuação fora do escopo da plataforma." e em 2026-12-01 às 10:30
+  aprovada por "Carla Mendes" com "Site ou rede social conferido" e "Descrição compatível com as
+  categorias do Tsugira" e a observação "Descrição corrigida pela organização; atuação dentro das
+  categorias.", quando o `ADMIN` escolhe "Ver histórico" nessa organização da lista (CA-1 e
+  CA-12), então a API responde 200 com as três decisões da mais recente para a mais antiga (a de
+  01/12, a de 25/11 e a de 20/11), cada uma com a decisão, a data e a hora e o nome de quem decidiu
+  (só o nome, sem o e-mail), a aprovação com as conferências e a observação e a rejeição com o
+  motivo; e a tela mostra as decisões numa lista ordenada (`<ol>`), nessa ordem, um item por
+  decisão, cada um com um título no formato "Aprovada em 01/12/2026 às 10:30, por Carla Mendes"
+  (ou "Rejeitada em 25/11/2026 às 14:15, por Bruno Lima"; data e hora como em RNF-10 / CA-5),
+  as conferências numa lista (`<ul>`), com os textos de RNF-10 / CA-6, e a observação, ou o
+  motivo, para o leitor de tela navegar decisão por decisão (estrutura acrescentada na fatia 2,
+  decisão do usuário em 2026-12-03, item 25 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md);
+  antes, "Aprovada", a data e "por Carla Mendes" sem título nem lista). Decisões com a
+  mesma data e hora aparecem pela ordem de registro, a última primeiro. Dada a organização
+  `PENDENTE` "Associação Nova Aurora", sem decisões, a API responde 200 com a lista vazia e a tela
+  mostra "Nenhuma decisão registrada ainda."; carregando e erro de rede seguem RNF-10 / CA-8. Dado
+  um identificador de organização que não existe, a API responde 404.
+- **CA-18 (fatia 2; decisão do usuário em 2026-12-03):** dado o histórico de "Coletivo Travessia"
+  (CA-17), quando um usuário `ORGANIZACAO`, mesmo o responsável por ela, ou um `CIDADAO` tenta
+  lê-lo, então a API responde 403; sem login, responde 401; nos dois casos a resposta não traz
+  nenhuma decisão. Nenhum registro do histórico é alterado nem apagado: a API não oferece edição
+  nem remoção de registro (uma tentativa, mesmo do `ADMIN`, deixa os registros como estavam), a
+  tela do histórico não tem ação de editar nem de remover, e editar o perfil da organização
+  (RF-07) ou decidir de novo (CA-8) deixa os registros anteriores iguais.
+- **CA-19 (fatia 2; decisão do usuário em 2026-12-03):** dada a lista de organizações do `ADMIN`
+  com "Coletivo Travessia" `PENDENTE`, quando o `ADMIN` escolhe "Aprovar", então abre a janela
+  "Aprovar a organização 'Coletivo Travessia'" com: um grupo (`fieldset`) de legenda "O que você
+  conferiu?", indicado como obrigatório (RNF-09, regra 4), com as caixas de seleção "Site ou rede
+  social conferido", "Contato confirmado", "Descrição compatível com as categorias do Tsugira" e
+  "Não se apresenta como órgão público", nessa ordem e desmarcadas; o campo obrigatório
+  "Observação", de texto livre
+  (`autocomplete="off"`), com a dica "De 10 a 500 caracteres. Fica no histórico da organização.",
+  o aviso "Não escreva dados pessoais do responsável, como nome, e-mail, telefone ou documento:
+  este registro continua guardado mesmo que a organização exclua a conta."
+  ([RS-30](03-seguranca.md#rs-30), AU-3) e
+  o contador "0 de 500 caracteres (mínimo 10)", que acompanha a digitação contando sem os espaços
+  das pontas ("Conferido" mostra "9 de 500 caracteres (mínimo 10)"), está ligado ao campo como
+  descrição acessível (`aria-describedby`), sem `aria-live`, para não falar a cada letra, e
+  não impede digitar além de 500 (o excesso vira o erro de CA-14); e os botões "Aprovar" e
+  "Cancelar". (Quarta caixa, aviso e mínimo no contador acrescentados na fatia 2, decisão do
+  usuário em 2026-12-03, itens 5, 22 e AU-3 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md).)
+  Acima do grupo, a janela mostra os dados a conferir (CA-20 a CA-22 e CA-25). A validação é ao
+  sair do campo e no envio, como em RNF-10 / CA-13: com "Conferido" na observação, ao sair do campo aparece junto a ele "A observação deve ter de 10 a 500
+  caracteres.", que some ao completar "Conferido ok"; ao desmarcar a única caixa marcada e sair do
+  grupo, aparece junto ao grupo "Marque pelo menos um item conferido.". Enviar sem nenhuma caixa
+  marcada e com a observação vazia mostra as duas mensagens, cada uma junto ao seu campo, leva o
+  foco à primeira caixa do grupo, "Site ou rede social conferido" (RNF-10 / CA-4), e não chama a
+  API; um 400 da API mostra a mensagem junto ao campo indicado. "Cancelar" ou `Esc` fecha a janela
+  sem nenhuma requisição e descarta o que foi preenchido, sem o aviso de RNF-10 / CA-7 (como no
+  motivo da rejeição); a organização continua `PENDENTE`, o foco volta ao botão "Aprovar" dela e,
+  reaberta, a janela vem vazia. Durante o envio da aprovação, enquanto a API não responde (RNF-09
+  / CA-2), "Cancelar" e `Esc` ficam sem efeito e a janela continua aberta, como na janela de
+  rejeitar uma organização `APROVADA` (CA-9); com a resposta, voltam a funcionar (ajuste do /gate
+  da fatia 2, 2026-12-03). Aprovar uma organização `REJEITADA` abre a mesma janela.
+
+Os critérios CA-20 a CA-33 vêm dos riscos de [`cenarios/fatia-2.md`](cenarios/fatia-2.md) e foram
+decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de lá.
+
+- **CA-20 (fatia 2; decisão do usuário em 2026-12-03; item 4):** dada a organização `PENDENTE`
+  "Coletivo Travessia", com cidade "Recife", UF `PE`, o link `https://www.coletivotravessia.org`
+  e o responsável cadastrado com o e-mail `ana@exemplo.com`, quando o `ADMIN` abre a janela de
+  aprovação (CA-19), então, acima do grupo "O que você conferiu?", a janela mostra a descrição
+  completa, a cidade e a UF, o link (como em CA-22) e "E-mail informado no cadastro (não
+  confirmado): ana@exemplo.com", para o `ADMIN` escrever à organização e confirmar o contato antes
+  de marcar "Contato confirmado". Dada uma organização sem link, a janela mostra "Esta organização
+  não informou link." junto da primeira caixa, "Site ou rede social conferido". O e-mail do
+  responsável chega só ao `ADMIN`: a lista de organizações é só dele (CA-6), e nem o histórico
+  (CA-17) nem resposta alguma a outro perfil traz esse e-mail ([RS-22](03-seguranca.md#rs-22),
+  [RS-30](03-seguranca.md#rs-30)).
+- **CA-21 (fatia 2; decisão do usuário em 2026-12-03; item 5):** dada a organização `APROVADA`
+  "Coletivo Travessia" e a organização `PENDENTE` "COLETIVO TRAVÉSSIA", quando o `ADMIN` abre a
+  janela de aprovação da pendente, então a janela mostra, acima do grupo, o aviso "Já existe outra
+  organização com este nome: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de
+  aprovar."; a comparação ignora maiúsculas, minúsculas e acentos e considera todas as
+  organizações cadastradas, em qualquer status, não só as da página aberta (com a outra
+  `REJEITADA`, o aviso diz "(Rejeitada)"; com mais de uma, cita todas, separadas por vírgula).
+  Dada a "Associação Nova Aurora", sem outra de nome igual, o aviso não aparece; a própria
+  organização não conta. O aviso não impede aprovar; a quarta conferência, "Não se apresenta como
+  órgão público" (CA-19), é a declaração do `ADMIN` sobre o nome.
+- **CA-22 (fatia 2; decisão do usuário em 2026-12-03; item 6):** dado o link
+  `https://www.coletivotravessia.org/quem-somos` de uma organização, quando ele aparece na lista do
+  `ADMIN` (linha ou cartão) e na janela de aprovação, então o nome do servidor,
+  "www.coletivotravessia.org", aparece em destaque, seguido do endereço completo, e logo abaixo o
+  aviso "Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site."; dado o link
+  `https://аррӏе.com`, escrito com letras do alfabeto cirílico parecidas com as latinas, então o
+  nome do servidor aparece na forma ASCII, "xn--80ak6aa92e.com", e não com as letras parecidas. É
+  só apresentação: o link gravado não muda.
+- **CA-23 (fatia 2; decisão do usuário em 2026-12-03; item 3):** dada a lista do `ADMIN`
+  carregada com a organização `PENDENTE` "Associação Nova Aurora", quando o responsável edita a
+  descrição (RF-07) e só depois o `ADMIN` a aprova, com conferências e observação válidas e a
+  versão dos dados que a janela de aprovação recebeu (consulta de análise, RS-48), então a API responde 409 com "Os dados da organização
+  mudaram. Confira de novo.", o status continua `PENDENTE` e o histórico não ganha registro; sem a
+  versão no corpo, a API responde 400 e nada muda. Na tela, a mensagem aparece dentro da janela,
+  junto dos botões, e recebe o foco (como em CA-29); a janela continua aberta e passa a mostrar os
+  dados atuais da organização, com a nova descrição, as caixas desmarcadas, porque a conferência
+  anterior foi feita sobre outros dados, e a observação preservada; aprovar de novo envia a versão
+  nova e segue CA-16. A rejeição não leva versão.
+- **CA-24 (fatia 2; decisão do usuário em 2026-12-03; item 2):** dada a organização "Coletivo
+  Travessia" aprovada em 2026-11-20 às 09:00, com o link `https://www.coletivotravessia.org`,
+  quando, em 2026-11-28 às 16:00, o responsável troca a descrição por "Oficinas gratuitas;
+  inscrição com taxa de R$ 20 pelo link." e o link por `https://www.travessia-doacoes.example`
+  (RF-07 / CA-2), então a API responde 200, o status continua `APROVADA` (sem nova análise, P-7),
+  o registro da aprovação de 20/11 continua com o nome, a descrição, a cidade, a UF e o link de
+  20/11, a organização passa a ter "editada em" 2026-11-28 16:00, e a lista do `ADMIN` mostra na
+  linha ou no cartão dela "Editada depois da aprovação em 28/11/2026". Toda decisão, aprovação ou
+  rejeição, grava a cópia dos dados daquele momento. A frase não aparece quando a organização não
+  foi editada depois da última aprovação, nem quando ela está `PENDENTE` ou `REJEITADA`. Só a
+  edição pelo responsável muda "editada em"; aprovar ou rejeitar não muda.
+- **CA-25 (fatia 2; decisão do usuário em 2026-12-03; item 12):** dada a organização "Coletivo
+  Travessia", rejeitada em 2026-11-25 às 14:15 com o motivo "Atuação fora do escopo da
+  plataforma." e de volta a `PENDENTE` depois de corrigir os dados (RF-07 / CA-3), quando o
+  `ADMIN` abre a lista com o filtro "Pendente" e depois a janela de aprovação dela, então a linha
+  ou o cartão e a janela mostram "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo
+  da plataforma."; a mesma linha aparece numa organização `REJEITADA`. Uma organização sem
+  decisões, ou cuja última decisão é uma aprovação, não mostra a linha.
+- **CA-26 (fatia 2; decisão do usuário em 2026-12-03; itens 13 e 23):** dado o campo do motivo da
+  rejeição, quando é exibido, então tem a dica "A organização vai ler este motivo. Diga o que ela
+  precisa corrigir, em linguagem simples." e o contador "0 de 500 caracteres (mínimo 10)", com o
+  comportamento do contador da observação (CA-19): ligado ao campo por `aria-describedby`, sem
+  `aria-live`, e sem impedir digitar além de 500; com "Fora do escopo" digitado, mostra "14 de 500
+  caracteres (mínimo 10)". Durante o envio da rejeição, enquanto a API não responde (RNF-09 /
+  CA-2), "Cancelar" e `Esc` ficam sem efeito e o campo do motivo continua aberto, como na janela de
+  CA-9. Com o campo do motivo já aberto e "Fora do escopo" digitado, escolher de novo o "Rejeitar"
+  da linha ou do cartão, o que abriu o campo, mantém o texto e leva o foco ao campo. (Envio e novo clique: ajuste do /gate da fatia 2,
+  2026-12-03.)
+- **CA-27 (fatia 2; decisão do usuário em 2026-12-03; itens 20 e 27):** dada a lista com o filtro
+  "Todos" e as organizações "Coletivo Travessia" `APROVADA`, "Associação Nova Aurora" `REJEITADA`
+  e "Grupo Mulheres em Rede" `PENDENTE`, quando é exibida, então a primeira tem "Rejeitar" e "Ver
+  histórico", sem "Aprovar"; a segunda tem "Aprovar" e "Ver histórico", sem "Rejeitar"; a terceira
+  tem os três. O nome acessível de cada botão começa pelo rótulo visível e traz o nome da
+  organização: "Aprovar Grupo Mulheres em Rede", "Rejeitar Coletivo Travessia", "Ver histórico de
+  Associação Nova Aurora". Esconder é só da tela: pela API, aprovar uma `APROVADA` ou rejeitar uma
+  `REJEITADA` continua respondendo 200 e acrescentando um registro ao histórico (CA-8).
+- **CA-28 (fatia 2; decisão do usuário em 2026-12-03; item 16):** dada a lista com o filtro "Todos"
+  e "Coletivo Travessia" `PENDENTE`, quando o `ADMIN` a aprova (CA-16) ou a rejeita (CA-4), então a
+  lista é recarregada com o mesmo filtro e a mesma página, o foco vai para o botão "Ver histórico"
+  dessa organização e o aviso passageiro, "Organização aprovada." ou "Organização rejeitada.",
+  aparece junto dela, logo abaixo da linha ou do cartão (RNF-10 / CA-15). Com o filtro "Pendente",
+  em que a organização sai da lista depois da decisão, o foco vai para o título da lista e o aviso
+  aparece logo abaixo dele. O foco nunca fica no `body`.
+- **CA-29 (fatia 2; decisão do usuário em 2026-12-03; itens 11 e 17):** dado o `ADMIN` na lista,
+  quando rejeita a organização `PENDENTE` "Coletivo Travessia" (sem janela, CA-9) e a requisição
+  falha por rede, por resposta 5xx ou por falta de resposta em 20 s (RNF-10 / CA-16), então o erro
+  "Não foi possível rejeitar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de
+  novo." aparece dentro da linha ou do cartão dessa organização e recebe o foco, a página não pula
+  para o topo, o motivo digitado continua no campo e a organização continua `PENDENTE`. Quando a
+  ação foi feita numa janela (a de aprovação, CA-19, ou a de rejeitar uma `APROVADA`, CA-9) e falha
+  do mesmo jeito, então o erro aparece dentro da janela, junto dos botões, "Não foi possível
+  aprovar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo." (ou "Não foi
+  possível rejeitar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo."),
+  e recebe o foco; a janela continua aberta, com as caixas, a observação ou o motivo preservados,
+  e nada vai para um aviso atrás da janela. Os erros de campo (400) continuam junto do campo
+  (CA-13 e CA-14).
+- **CA-30 (fatia 2; decisão do usuário em 2026-12-03; item 26):** dada a janela de aprovação aberta
+  com "Contato confirmado" marcado e a observação "Telefone e e-mail conferidos com a
+  coordenadora." (ou o motivo da rejeição digitado) e a sessão vencida, quando o `ADMIN` envia e a
+  API responde 401, então a tela vai para o login de RF-06 / CA-7 com "Sua sessão expirou. Entre de
+  novo." e não guarda as caixas, a observação nem o motivo, porque as conferências seriam
+  declaradas sobre dados que podem ter mudado (exceção a RF-06 / CA-8); depois de entrar de novo,
+  a tela volta à lista de organizações, recarregada da API, com o mesmo filtro e a mesma página, e
+  sem janela aberta.
+- **CA-31 (fatia 2; decisão do usuário em 2026-12-03; itens 21 e 28):** dado o endereço de
+  "Administração" > "Organizações" sem status, quando a lista abre, então o filtro mostra
+  "Pendente" e a API é chamada com o status `PENDENTE`; escolher "Todos" ou outro status fica no
+  endereço (RNF-10 / CA-12), e voltar ou recarregar mantém a escolha. Dadas 3 organizações
+  `PENDENTE`, quando a lista termina de carregar, ao abrir ou ao trocar o filtro, então a mesma
+  região que anunciou "Carregando..." (RNF-10 / CA-8; `aria-live="polite"`) anuncia "3
+  organizações com status Pendente."; com uma, "1 organização com status Pendente."; com o filtro
+  "Todos" e 5 organizações, "5 organizações no total."; com a lista vazia, anuncia a mensagem de
+  lista vazia (CA-10 e CA-11). O número é o total do filtro, não o da página.
+- **CA-32 (fatia 2; decisão do usuário em 2026-12-03; item 24):** dadas 25 organizações
+  `PENDENTE`, quando o `ADMIN` vai para a página 2 ("Página 2 de 2", RNF-10 / CA-12), escolhe "Ver
+  histórico" numa delas e volta pelo botão voltar do navegador, então a lista abre na página 2 com
+  o filtro "Pendente"; recarregar ou abrir o mesmo endereço em outra aba também traz a página 2.  (Antes, a página da lista do `ADMIN` ia para o endereço só na fatia 4.)
+- **CA-33 (fatia 2; decisão do usuário em 2026-12-03; item 7):** dada a organização "Coletivo
+  Travessia", com as três decisões de CA-17, cujo responsável excluiu a conta (RF-27 / CA-6),
+  quando o `ADMIN` pede o histórico pelo identificador dela, então a API responde 200 com as três
+  decisões, como em CA-17, sem nome nem e-mail do responsável, que continuam anonimizados; a
+  organização não aparece na lista de CA-1, e `ORGANIZACAO`, `CIDADAO` e visitante continuam
+  recebendo 403 e 401 (CA-18). A tela que leva a esse histórico, o filtro "Conta excluída", só
+  para leitura, entra na fatia 6, junto com a exclusão de conta. É a exceção ao RF-27 / CA-6
+  registrada no ADR-036: o histórico trata da organização, não da pessoa.
 
 ### Categorias
 
@@ -971,10 +1330,15 @@ A oportunidade pertence sempre à organização do usuário que a criou.
 - **CA-4:** dados, um de cada vez, título com 4 caracteres, 0 vagas, uma categoria que não
   existe, o público prioritário `CRIANCAS` e a UF `XX`, quando a oportunidade é enviada, então a
   API responde 400 indicando o campo inválido e nada é criado.
-- **CA-5:** dados, um de cada vez, os links `javascript:alert(1)` e `http://exemplo.org/curso`,
-  quando a oportunidade é enviada, então a API responde 400 com "O link deve começar com
-  https://." e nada é criado; dado o link `https://exemplo.org/curso`, então a oportunidade é
-  criada.
+- **CA-5 (construído na fatia 4; texto reescrito na fatia 2, como RF-03 / CA-3; decisão do usuário em 2026-12-03):** dado o
+  link `exemplo.org/curso` digitado no formulário, quando a pessoa sai do campo ou envia, então o
+  campo passa a mostrar `https://exemplo.org/curso` e a oportunidade é criada com esse link; dado
+  o link `https://exemplo.org/curso`, a oportunidade é criada. Enviados direto à API, um de cada
+  vez, `http://exemplo.org/curso` recebe 400 com "Endereços com http:// não são aceitos. Use um que
+  comece com https://.", e `javascript:alert(1)` e `exemplo.org/curso` (sem esquema) recebem 400
+  com "Digite um endereço válido, como https://exemplo.org.", no campo `link`, e nada é criado; na
+  tela, os dois primeiros mostram as mesmas mensagens sem chamar a API (regra "Link" do
+  vocabulário).
 - **CA-6:** dadas as organizações aprovadas A e B, quando A envia a criação informando o
   identificador de B como dona, então a oportunidade criada pertence a A. Ignorar o dono informado
   é o comportamento deste caso, não uma regra global: no cadastro, o campo `perfil` no corpo faz a
@@ -1448,7 +1812,9 @@ conta vale o seguinte (a razão está no
 - **`ORGANIZACAO`:** a `Organizacao` e as oportunidades dela são removidas, com o mesmo efeito de
   RF-14: quem estava inscrito continua vendo a inscrição, com o aviso "Oportunidade
   indisponível". Com o RF-31 construído, as denúncias pendentes dessas oportunidades continuam
-  pendentes para o `ADMIN` (RF-31 / CA-7).
+  pendentes para o `ADMIN` (RF-31 / CA-7). O histórico de decisões da organização (RF-08) continua
+  guardado e acessível ao `ADMIN`, sem dado pessoal do responsável (RF-08 / CA-33; exceção
+  registrada no ADR-036, decisão do usuário em 2026-12-03).
 - **`ADMIN`:** não exclui a própria conta pela interface; a conta vem da implantação (RNF-08).
 
 - **CA-1:** dada a cidadã Maria, com a senha `Tsugira#2026a`, uma inscrição `PENDENTE` em O3 e uma
@@ -1469,7 +1835,11 @@ conta vale o seguinte (a razão está no
 - **CA-6:** dada uma `ORGANIZACAO` aprovada, dona da oportunidade aberta O3 em que João está
   inscrito, quando o responsável exclui a conta, então a API responde 204, O3 some da busca
   pública e o detalhe dela responde 404, a organização deixa de aparecer na lista do `ADMIN`
-  (RF-08) e João vê a inscrição com o aviso "Oportunidade indisponível" (RF-20 / CA-3).
+  (RF-08) e João vê a inscrição com o aviso "Oportunidade indisponível" (RF-20 / CA-3). Exceção:
+  o histórico de decisões dela continua acessível ao `ADMIN` pelo identificador da organização,
+  com resposta 200 e sem nome nem e-mail do responsável (RF-08 / CA-33); o filtro "Conta excluída"
+  da lista do `ADMIN`, que leva a ele pela tela, entra na fatia 6. (Exceção acrescentada na fatia
+  2, decisão do usuário em 2026-12-03, registrada no ADR-036.)
 - **CA-7:** dado o `ADMIN`, quando tenta excluir a própria conta, então a API responde 403 (a
   rota de exclusão só aceita os perfis `CIDADAO` e `ORGANIZACAO`, RF-06) e nada muda: a conta
   continua existindo e o login dela com a senha correta responde 200; dado um visitante sem login,
@@ -1872,10 +2242,10 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 e CA-13) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-16) e conferência manual (CA-11, as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (13) têm critérios de aceitação numerados,
-18 ao todo; somados aos 236 dos requisitos funcionais, o documento tem 254 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (16) têm critérios de aceitação numerados,
+21 ao todo; somados aos 263 dos requisitos funcionais, o documento tem 284 critérios de aceitação.
 
 ### RNF-01
 
@@ -1958,8 +2328,8 @@ As escolhas e versões estão na seção de versões fixadas de [`05-arquitetura
 
 **Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
-na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e a parte de larguras de RNF-10 /
-CA-1, que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e as partes de larguras de RNF-10 /
+CA-1 e de RF-08 / CA-12 (com o corte da descrição em 3 linhas), e a posição do aviso passageiro de RNF-10 / CA-15 (onde aparece e o que não pode cobrir), que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
 de cobertura definidos em [`07-testes.md`](07-testes.md).
 
 ### RNF-08
@@ -1997,7 +2367,14 @@ abaixo dela.
   quando a pessoa aciona "Entrar" duas vezes seguidas, então a API recebe uma única requisição e o
   botão fica desabilitado e indica carregamento (`aria-busy="true"`) até a resposta chegar; quando
   a resposta chega, de sucesso ou de erro (por exemplo, o 401 de RF-04 / CA-2), o botão volta a
-  ficar disponível. O mesmo vale para todo botão que envia dados à API.
+  ficar disponível. O mesmo vale para todo botão que envia dados à API. Numa lista com ações por
+  item, o bloqueio é por item e nenhuma ação em outro item o desfaz: dada a lista de organizações
+  do `ADMIN` com a API ainda sem responder à rejeição de "Coletivo Travessia" (`PENDENTE`, sem
+  janela, RF-08 / CA-9), quando o `ADMIN` rejeita "Associação Nova Aurora", também `PENDENTE`, e
+  essa resposta chega primeiro, então os botões de
+  "Coletivo Travessia" continuam desabilitados, com `aria-busy="true"`, até a resposta dela
+  chegar, e o histórico dela ganha um registro só. (Fatia 2; decisão do usuário em 2026-12-03,
+  item 9 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md).)
 - **CA-3:** dado o formulário de login, quando é exibido, então os campos "E-mail" e "Senha" têm
   uma indicação visível de obrigatório no rótulo e são anunciados como obrigatórios a leitores de
   tela (`aria-required="true"`); quando é enviado com o e-mail vazio, então "Informe o e-mail."
@@ -2031,8 +2408,9 @@ senhas e antes da fatia 2) e seguidas por cada fatia nas telas que ela cria. Os 
 pertencem a um requisito estão nele: links entre entrar e criar conta (RF-01 / CA-10, RF-04 /
 CA-7), login com o e-mail preenchido após o cadastro (RF-01 / CA-11), data de nascimento em dia,
 mês e ano (RF-01 / CA-13), erro de login que diz o que fazer (RF-04 / CA-2), "Você saiu da sua
-conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8), sessão expirada
-(RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), respiro da
+conta." (RF-04 / CA-5), aviso fixo quando a saída falha (RF-04 / CA-12), volta à tela de origem
+depois de entrar (RF-04 / CA-8), sessão expirada (RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), aviso no
+login de quem veio de uma tela protegida (RF-06 / CA-9, fatia 2), respiro da
 marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 
 - **CA-1 (PR 4; cada fatia acrescenta seus itens):** dado cada perfil, quando o cabeçalho é
@@ -2062,7 +2440,8 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   erro ("Nome"); quando o erro não é de um campo (por exemplo, o 401 de RF-04 / CA-2), o foco vai
   para a mensagem de erro. Dado um envio com sucesso, quando a tela muda, então o foco vai para o
   título principal da nova tela (exceção: o campo "Senha" de RF-01 / CA-11); quando a tela não
-  muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso.
+  muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso,
+  exceto quando ela é um aviso passageiro (CA-15): aí o foco fica onde estava.
   Mensagens de erro e de sucesso são anunciadas por leitor de tela.
 - **CA-5 (PR 4; início na fatia 4):** dada a data 2026-12-31, quando aparece em qualquer tela
   (prazo, data da inscrição, data de cadastro da organização, denúncia), então é mostrada como
@@ -2082,12 +2461,14 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   | Situação do `Usuario` | ativo → "Ativo"; inativo → "Inativo" |
   | Motivo da `Denuncia` | `PEDE_PAGAMENTO` → "Pede pagamento"; `PARECE_GOLPE` → "Parece golpe"; `INFORMACAO_FALSA` → "Informação falsa"; `OUTRO` → "Outro" |
   | Situação da `Denuncia` | `PENDENTE` → "Pendente"; `ARQUIVADA` → "Arquivada"; `RETIRADA` → "Oportunidade retirada do ar" |
+  | Conferência da aprovação (fatia 2) | `SITE_OU_REDE_SOCIAL` → "Site ou rede social conferido"; `CONTATO` → "Contato confirmado"; `DESCRICAO_COMPATIVEL` → "Descrição compatível com as categorias do Tsugira"; `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` → "Não se apresenta como órgão público" |
 
 - **CA-7 (PR 4):** dado um formulário de cadastro ou de edição (cadastros, categoria, oportunidade,
   perfil da organização, "Meus dados", inscrição, denúncia) com um campo alterado, quando a pessoa
   escolhe "Cancelar" ou um link do menu, então abre a janela "Sair sem salvar? O que você
   preencheu será perdido.", com "Sair sem salvar" e "Continuar preenchendo"; "Continuar
-  preenchendo" fecha a janela e mantém os valores; "Sair sem salvar" sai sem chamar a API; sem
+  preenchendo" fecha a janela e mantém os valores; "Sair sem salvar" sai sem chamar a API de
+  dados (quando a janela veio do "Sair" do menu, a saída da conta segue, como no RF-04 / CA-5); sem
   alteração, "Cancelar" volta à tela anterior direto; com alteração, fechar ou recarregar a aba
   dispara o aviso do próprio navegador; depois de salvar com sucesso, não há aviso. A ida para o
   login forçada por sessão expirada não abre essa janela: o que foi preenchido é mantido e volta
@@ -2132,7 +2513,8 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   tela mostra a última página ("Página 2 de 2"); trocar de página mantém os filtros; mudar um filtro volta à página 1; os filtros e a página ficam no endereço da
   tela, de modo que voltar de um item aberto pelo botão voltar do navegador, recarregar ou abrir o
   endereço em outra aba traz os mesmos filtros e a mesma página (RF-15 / CA-10; na lista de
-  organizações do `ADMIN`, o filtro de status já fica no endereço na fatia 2, e a página, na 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
+  organizações do `ADMIN`, o filtro de status e a página já ficam no endereço na fatia 2, RF-08 /
+  CA-31 e CA-32; antes, a página ia para o endereço na fatia 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
   na fatia 4, a busca, "Minhas oportunidades" e a lista de organizações do `ADMIN` (fatia 2); as
   listas das fatias seguintes já nascem com ela.
 - **CA-13 (PR 4; cada formulário na sua fatia):** dado um formulário de cadastro ou de edição (o
@@ -2148,6 +2530,63 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   caracteres."; digitando até ficar "Ana", a mensagem some; focar "E-mail" e sair sem digitar não
   mostra mensagem. O login, a busca, "Esqueci minha senha" e "Criar nova senha" ficam de fora e
   validam só no envio. (Decisão do usuário em 2026-12-02, no PR 4.)
+- **CA-14 (fatia 2; decisão do usuário em 2026-12-03; vale para toda tela, existente e nova):**
+  dada qualquer tela, quando é exibida, então o título da aba do navegador é "Nome da tela ·
+  Tsugira", com o ponto médio (U+00B7) entre espaços e o nome da tela igual ao título principal,
+  sem ponto final (no teste, o cadastro de cidadão tem "Criar conta · Tsugira" e a tela de
+  `/pagina-que-nao-existe`, "Página não encontrada · Tsugira"); as telas sem título principal usam
+  "Carregando · Tsugira", "Sem permissão · Tsugira" e "Em breve · Tsugira"; a página inicial mantém
+  o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)). Dado
+  um formulário cujo envio é recusado com erros de campo, na tela ou pela API (no teste, o cadastro
+  de cidadão enviado com o nome vazio e os demais campos válidos), então o título ganha o prefixo
+  "Erro: " ("Erro: Criar conta · Tsugira") e o mantém até os erros serem corrigidos (digitando
+  "Ana" em "Nome", a mensagem some, como em CA-13, e o título volta a "Criar conta · Tsugira") ou
+  até a tela mudar, quando passa ao título da nova tela, sem o prefixo.
+- **CA-15 (fatia 2; decisão do usuário em 2026-12-03; vale para toda tela, existente e nova;
+  tempo, posição e região revistos pelo usuário no mesmo dia, itens 10 e 18 de
+  [`cenarios/fatia-2.md`](cenarios/fatia-2.md)):** a
+  mensagem de sucesso passageiro ("Você saiu da sua conta.", RF-04 / CA-5; "Dados atualizados.",
+  RF-07; e o resultado de aprovar ou rejeitar uma organização, RF-08 / CA-28) aparece num aviso
+  passageiro, sem tirar o foco do lugar.
+  - **Anúncio:** a página tem, desde que abre, uma região `role="status"` permanente e vazia; só o
+    texto do aviso entra nela e sai dela, para que o leitor de tela anuncie a mensagem (a região
+    nascer junto com o texto pode não ser anunciada; técnica
+    [ARIA22 do W3C](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22), WCAG 4.1.3). No teste,
+    a região existe antes do aviso e continua na página depois que ele some.
+  - **Tempo:** o aviso fica na tela 2 segundos mais 1 segundo a cada 6 palavras (contadas pelos
+    espaços, de forma proporcional), nunca menos de 3 nem mais de 6 segundos, e a barra embaixo
+    diminui até sumir nesse mesmo tempo. No teste, com relógio simulado: "Você saiu da sua conta."
+    (5 palavras, 2,83 s pela conta) fica 3 s, e aos 2,9 s continua e aos 3 s some; uma mensagem de
+    18 palavras fica 5 s; uma de 30, 6 s. A contagem pausa enquanto o mouse está sobre o aviso ou
+    enquanto ele tem o foco, e volta quando o mouse sai ou o foco sai. O botão de fechar, com o
+    rótulo acessível "Fechar aviso", fecha na hora e leva o foco ao título principal da tela.
+    Depois de "Sair", a troca de tela segue CA-4: o foco vai ao título principal da página
+    inicial, e o aviso não o recebe. Com `prefers-reduced-motion: reduce`, a barra não anima, mas
+    o aviso fecha no mesmo tempo.
+  - **Posição:** o aviso sobrepõe o conteúdo, sem deslocar a página, mas nunca cobre o menu,
+    botões nem campos. O resultado de navegação ("Você saiu da sua conta.") aparece logo abaixo do
+    cabeçalho, alinhado à direita a partir de 768 px e com a largura total abaixo disso; quando ali
+    ele cobriria um controle, a página abre espaço para ele. O resultado de uma ação no meio de uma
+    lista ou de um formulário (aprovar, rejeitar, salvar) aparece junto da ação: logo abaixo da
+    linha ou do cartão (RF-08 / CA-28) ou do botão de salvar. A posição é conferida manualmente
+    nas três larguras na Fase 6 (RNF-07).
+  - **Fixos:** erros (por exemplo, "Sua conta continua aberta neste computador…", RF-04 / CA-12),
+    avisos que exigem ação e as mensagens que orientam o próximo passo ("Conta criada. Entre para
+    continuar.", "Cadastro recebido…", "Dados enviados para nova análise…", RF-01 / CA-11, RF-03 /
+    CA-9, RF-07 / CA-3) continuam fixos.
+
+  (Antes da revisão: 5 segundos para toda mensagem, aviso no topo da página, região de anúncio
+  criada junto com o texto, e "Dados enviados para nova análise." como aviso passageiro.)
+- **CA-16 (fatia 2; decisão do usuário em 2026-12-03, item 8 de
+  [`cenarios/fatia-2.md`](cenarios/fatia-2.md); vale para toda tela, existente e nova):** dada
+  qualquer chamada da tela à API (envio de formulário, carga de lista, aprovar, rejeitar, sair),
+  quando a API não responde em 20 segundos, então a chamada é cancelada e tratada como falha de
+  rede (no teste, com relógio simulado: aos 19,9 s continua esperando; aos 20 s desiste): o botão
+  volta a ficar disponível (RNF-09 / CA-2), o que foi preenchido continua nos campos e a tela
+  mostra, junto do formulário, a mensagem de falha de rede "Não foi possível conectar. Verifique
+  sua internet e tente de novo."; nas listas, vale a mensagem com "Tentar de novo" de CA-8; no
+  "Sair", o aviso de RF-04 / CA-12; na lista e na janela de organizações do `ADMIN`, os erros de
+  RF-08 / CA-29. Nenhuma chamada fica esperando sem fim.
 
 ## Fora do escopo
 

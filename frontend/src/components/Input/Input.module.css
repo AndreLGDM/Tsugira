@@ -98,3 +98,14 @@
   /* centraliza os 20 px do ícone na primeira linha do texto (line-height 1,5 da fonte pequena) */
   margin-top: calc((1lh - 20px) / 2);
 }
+
+/* RF-07 / CA-6: campo que só se lê (nome da organização aprovada): fundo da página e borda tracejada, sem o hover de campo editável. */
+.campo[readonly] {
+  border-style: dashed;
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+}
+
+.campo[readonly]:hover {
+  border-color: var(--cor-borda-campo);
+}

@@ -10,16 +10,26 @@
 > CA-7 a CA-11, decisão do usuário em 2026-12-02). Nenhuma delas existe no banco ainda. Em
 > `denuncia`, `usuario_id` aceita nulo (denúncia anonimizada, RF-31 / CA-13) e `decisor_id` é nulo
 > só enquanto a denúncia está pendente (RS-45); a oportunidade não guarda data de remoção (opção
-> (a) do usuário).
+> (a) do usuário). Na **fatia 2** (2026-12-03, decisão do usuário: aprovação com registro para
+> auditoria), entraram a coluna `decisao_organizacao.observacao` e a tabela `decisao_conferencia`
+> (migração `V2_1`, no mesmo PR do código; RF-08 / CA-13 a CA-17, RS-15). Com os **cenários
+> antecipados da fatia 2** (decisões do usuário em 2026-12-03), a mesma `V2_1` passou a criar
+> também `organizacao.versao`, `organizacao.editado_em` e as cinco colunas da cópia em
+> `decisao_organizacao` (`nome`, `descricao`, `cidade`, `uf` e `link`), e
+> `decisao_conferencia.conferencia` passou a `VARCHAR(40)`, para caber a quarta conferência
+> (RF-08 / CA-19, CA-23, CA-24; RS-15, RS-48).
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
-uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular:
+uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular. A
+única exceção é `decisao_conferencia`, que não tem entidade própria: é a tabela da coleção
+`DecisaoOrganizacao.conferencias`.
 
 | Tabela | Entidade |
 |---|---|
 | `usuario` | `Usuario` |
 | `organizacao` | `Organizacao` |
 | `decisao_organizacao` | `DecisaoOrganizacao` |
+| `decisao_conferencia` (fatia 2) | a coleção `conferencias` de `DecisaoOrganizacao`, com valores de `ConferenciaAprovacao` |
 | `categoria` | `Categoria` |
 | `oportunidade` | `Oportunidade` |
 | `inscricao` | `Inscricao` |
@@ -28,13 +38,23 @@ uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e n
 
 ## Diagrama
 
-Sete tabelas ligadas por chave estrangeira (RNF-06), e a oitava, `denuncia`, se o RF-31 for
-construído. Um usuário de perfil `ORGANIZACAO` responde
+Oito tabelas ligadas por chave estrangeira (RNF-06), e a nona, `denuncia`, se o RF-31 for
+construído (eram sete e oito até a fatia 2, que acrescentou `decisao_conferencia`). Um usuário de
+perfil `ORGANIZACAO` responde
 por uma organização; a organização publica oportunidades, cada uma em uma categoria; o cidadão
 se inscreve, no máximo uma vez em cada oportunidade; cada aprovação ou rejeição do `ADMIN` vira
-uma linha de `decisao_organizacao`, que nunca é alterada (RS-15). Os únicos dados pessoais são
+uma linha de `decisao_organizacao`, que nunca é alterada (RS-15). Desde a fatia 2, a aprovação
+guarda também a `observacao` do `ADMIN` e, em `decisao_conferencia`, uma linha para cada item que
+ele conferiu; essas linhas também só recebem inserção, nunca alteração nem remoção (RS-15). Desde
+os cenários da fatia 2, cada linha de `decisao_organizacao` guarda ainda a cópia de nome,
+descrição, cidade, UF e link da organização no momento da decisão, e `organizacao` tem `versao`,
+que o banco confere em toda gravação, e `editado_em`, a data da última edição do perfil (RS-15,
+RS-48). A cópia é dado da organização: o e-mail do responsável só existe em `usuario.email`
+(RS-30). Os
+únicos dados pessoais são
 os de `usuario` (RS-30): não há coluna para documento, endereço, telefone, renda, raça, gênero,
-deficiência ou orientação sexual. `redefinicao_senha` guarda o pedido de redefinição pendente de
+deficiência ou orientação sexual. A `observacao` é texto livre do `ADMIN` sobre a organização; a
+tela avisa para não escrever nela dados pessoais do responsável (RS-30). `redefinicao_senha` guarda o pedido de redefinição pendente de
 uma conta, no máximo um, só com o hash do token e o vencimento: nenhum dado pessoal e nenhum
 token em claro (RS-37). `oportunidade.local` é o endereço do **lugar da oportunidade**, não de
 uma pessoa. `denuncia` liga o cidadão à oportunidade denunciada, no máximo uma vez, e o
@@ -53,6 +73,7 @@ erDiagram
     oportunidade ||--o{ inscricao : "recebe"
     organizacao ||--o{ decisao_organizacao : "tem no historico"
     usuario ||--o{ decisao_organizacao : "decide como ADMIN"
+    decisao_organizacao ||--o{ decisao_conferencia : "registra o que foi conferido"
     usuario ||--o| redefinicao_senha : "tem pendente"
     usuario |o--o{ denuncia : "faz"
     oportunidade ||--o{ denuncia : "recebe"
@@ -97,14 +118,26 @@ erDiagram
         VARCHAR(20) status
         VARCHAR(500) motivo_rejeicao "opcional"
         DATETIME criado_em
+        DATETIME editado_em "nula ate a primeira edicao do perfil"
+        BIGINT versao "controle de concorrencia, padrao 0"
     }
     decisao_organizacao {
         BIGINT id PK
         BIGINT organizacao_id FK
         VARCHAR(20) decisao
         VARCHAR(500) motivo "so na rejeicao"
+        VARCHAR(500) observacao "so na aprovacao, nula na rejeicao e na aprovacao anterior a regra"
         BIGINT autor_id FK
         DATETIME decidido_em
+        VARCHAR(120) nome "copia, nula no registro anterior a regra"
+        VARCHAR(1000) descricao "copia, nula no registro anterior a regra"
+        VARCHAR(80) cidade "copia, nula no registro anterior a regra"
+        CHAR(2) uf "copia, nula no registro anterior a regra"
+        VARCHAR(255) link "copia, nula tambem quando a organizacao nao tinha link"
+    }
+    decisao_conferencia {
+        BIGINT decisao_id PK, FK
+        VARCHAR(40) conferencia PK "SITE_OU_REDE_SOCIAL, CONTATO, DESCRICAO_COMPATIVEL ou NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO"
     }
     categoria {
         BIGINT id PK
@@ -139,7 +172,9 @@ erDiagram
 
 ## Chaves, unicidade e índices
 
-Toda tabela tem `id BIGINT AUTO_INCREMENT PRIMARY KEY`. Chaves estrangeiras e restrições de
+Toda tabela tem `id BIGINT AUTO_INCREMENT PRIMARY KEY`, menos `decisao_conferencia`, cuja chave
+primária é o par (`decisao_id`, `conferencia`): a mesma conferência não se repete na mesma
+decisão. Chaves estrangeiras e restrições de
 unicidade são nomeadas. Todas as colunas são `NOT NULL`,
 salvo as marcadas como opcionais ou nulas no diagrama.
 
@@ -153,6 +188,8 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | `fk_organizacao_usuario` | `organizacao.usuario_id` → `usuario.id` | responsável pela organização |
 | `fk_decisao_organizacao_organizacao` | `decisao_organizacao.organizacao_id` → `organizacao.id` | histórico da organização |
 | `fk_decisao_organizacao_autor` | `decisao_organizacao.autor_id` → `usuario.id` | o `ADMIN` que decidiu |
+| `pk_decisao_conferencia` (fatia 2) | `decisao_conferencia (decisao_id, conferencia)` | chave primária composta: cada conferência aparece no máximo uma vez em cada decisão (RF-08 / CA-15) |
+| `fk_decisao_conferencia_decisao` (fatia 2) | `decisao_conferencia.decisao_id` → `decisao_organizacao.id` | a decisão a que a conferência pertence; sem cascata, como as demais |
 | `fk_oportunidade_organizacao` | `oportunidade.organizacao_id` → `organizacao.id` | dona da oportunidade |
 | `fk_oportunidade_categoria` | `oportunidade.categoria_id` → `categoria.id` | impede remover categoria em uso (RF-09 / CA-7) |
 | `fk_inscricao_usuario` | `inscricao.usuario_id` → `usuario.id` | dono da inscrição |
@@ -175,6 +212,7 @@ Colunas novas e migrações planejadas. As migrações são da etapa de banco de
 
 | Migração | O que cria | Observação | Onde |
 |---|---|---|---|
+| V2_1 (versão 2.1 do Flyway) | `decisao_organizacao.observacao VARCHAR(500) NULL` e a tabela `decisao_conferencia` (`decisao_id BIGINT NOT NULL`, `conferencia VARCHAR(40) NOT NULL`, `pk_decisao_conferencia` e `fk_decisao_conferencia_decisao`). **Cenários da fatia 2:** também `organizacao.versao BIGINT NOT NULL DEFAULT 0`, `organizacao.editado_em DATETIME NULL` e, em `decisao_organizacao`, a cópia `nome VARCHAR(120) NULL`, `descricao VARCHAR(1000) NULL`, `cidade VARCHAR(80) NULL`, `uf CHAR(2) NULL` e `link VARCHAR(255) NULL`, com os tipos das colunas de `organizacao` | a coluna nasce nula e a migração **não tem `UPDATE`**: aprovação e rejeição já gravadas ficam como estão, sem observação e sem conferências (AU-4), e também **sem cópia**: preencher com os dados de hoje registraria como analisado o que ninguém analisou (CN-2). As organizações que já existem ficam com `versao` 0, pelo valor padrão, e `editado_em` nulo. `conferencia` tem 40 caracteres porque `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` tem 35 (era `VARCHAR(30)` na primeira versão do contrato, antes da quarta conferência; a `V2_1` ainda não tinha sido aplicada). A versão 2.1 fica entre a V2, já aplicada, e a V3, já planejada: assim V3, V4 e V5 não são renumeradas em nenhum documento | fatia 2 |
 | V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` | a tabela `oportunidade` não tem linhas antes da fatia 4, então `inicio` nasce `NOT NULL` sem valor padrão; se houver linha, a migração precisa de um valor para as existentes | fatia 4 |
 | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` | a coluna nasce nula: conta que nunca trocou a senha não tem corte (RS-40) | fatia 6 |
 | V5 (desejável) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério da etapa de banco de dados | depois da fatia 6 |
@@ -197,6 +235,7 @@ texto fica com esse padrão, salvo uma.
 | `usuario.email` | `utf8mb4_bin`, declarado na coluna | compara byte a byte: `maria@` e `mária@` são e-mails diferentes, e `ｍaria@` (letra de largura cheia) também, na busca e na unicidade | RS-04, RS-16 |
 | `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo" | RF-15 / CA-2, CA-3 |
 | `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a unicidade | RF-09 / CA-2 |
+| `organizacao.nome` (cenários da fatia 2) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria e **sem unicidade** | na busca de nome repetido (`OrganizacaoRepository.findByNomeAndIdNotOrderByIdAsc`), "COLETIVO TRAVÉSSIA" encontra "Coletivo Travessia"; nome repetido não é recusado, só avisado ao `ADMIN` | RF-08 / CA-21, RS-48 |
 
 Para o e-mail, `utf8mb4_bin` foi preferido a `utf8mb4_0900_as_ci` ([ADR-024](../decisoes/ADR-024-email-com-agrupamento-binario.md); revisão de segurança da
 Fase 4): o `as_ci` diferencia acentos, mas ignora largura e formas de compatibilidade do Unicode,
@@ -214,9 +253,21 @@ confere os dois comportamentos no MySQL real.
 
 ## Regras que o banco precisa respeitar
 
-- **Listas de valores** (`perfil`, `status`, `decisao`, `publico_prioritario`, `modalidade`, `uf`
+- **Listas de valores** (`perfil`, `status`, `decisao`, `publico_prioritario`, `modalidade`, `uf`,
+  desde a fatia 2, `decisao_conferencia.conferencia`
   e, se o RF-31 for construído, `denuncia.motivo` e `denuncia.situacao`) são gravadas como texto,
   com o nome do valor da enumeração.
+- **Histórico de decisões.** `decisao_organizacao` e `decisao_conferencia` só recebem `INSERT`:
+  nenhum método de repositório, migração ou rotina as altera ou apaga (RS-15). Vale também para a
+  cópia de nome, descrição, cidade, UF e link: editar o perfil muda `organizacao` e deixa as cópias
+  como estavam, e a exclusão da conta da organização não apaga o histórico, que o `ADMIN` continua
+  lendo (RS-32, ADR-036).
+- **Versão da organização.** `organizacao.versao` é o `@Version` do JPA: toda gravação da linha
+  é `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`, e a que não encontra a
+  versão lida falha, sem gravar nada (RS-15). A aprovação só vale para a versão que o `ADMIN`
+  viu.
+- **Edição datada.** `organizacao.editado_em` só é gravada pela edição do perfil
+  (`OrganizacaoService.atualizarMinha`); aprovar e rejeitar não a alteram (RS-48).
 - **Token de redefinição.** O banco guarda só `token_hash`; o token em claro nunca é gravado em
   coluna, log nem migração (RS-37).
 - **Comparação do e-mail.** `usuario.email` é comparado de forma exata: `maria@` e `mária@` são
@@ -243,7 +294,7 @@ Decisão do [ADR-014](../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)
 | Remover oportunidade (RF-14, RF-18) | `oportunidade.removida` passa a verdadeiro; as inscrições ficam |
 | Remover categoria (RF-09) | apaga a linha de `categoria`; recusada se houver qualquer oportunidade ligada, mesmo removida |
 | Excluir conta de `CIDADAO` (RF-27) | apaga as linhas de `inscricao` da pessoa, a linha de `redefinicao_senha` (se houver) e a linha de `usuario`; se o RF-31 existir, as linhas de `denuncia` da pessoa, pendentes ou decididas, **ficam**, com `usuario_id` e `comentario` nulos (P-16, RF-31 / CA-13, RS-32) |
-| Excluir conta de `ORGANIZACAO` (RF-27) | marca `removida` em todas as oportunidades da organização; se o RF-31 existir, **nenhuma linha de `denuncia` muda**: as `PENDENTE` continuam pendentes, sem `decisor_id` nem `decidido_em`, para o `ADMIN` decidir (RS-45); `organizacao.usuario_id` passa a nulo; apaga a linha de `redefinicao_senha` (se houver) e a linha de `usuario`. A organização e o histórico `decisao_organizacao` ficam |
+| Excluir conta de `ORGANIZACAO` (RF-27) | marca `removida` em todas as oportunidades da organização; se o RF-31 existir, **nenhuma linha de `denuncia` muda**: as `PENDENTE` continuam pendentes, sem `decisor_id` nem `decidido_em`, para o `ADMIN` decidir (RS-45); `organizacao.usuario_id` passa a nulo; apaga a linha de `redefinicao_senha` (se houver) e a linha de `usuario`. A organização e o histórico `decisao_organizacao` ficam, com a `observacao`, as linhas de `decisao_conferencia` de cada aprovação e a cópia dos dados analisados (RS-15, RS-30); o `ADMIN` continua lendo esse histórico pelo identificador da organização, sem nome nem e-mail do responsável (RF-08 / CA-33, RF-27 / CA-6, RS-32, [ADR-036](../decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)) |
 | Desativar usuário (RF-25) | `usuario.ativo` passa a falso; nada é apagado. Um pedido de redefinição pendente fica, mas não vale: a conta é conferida de novo na hora do uso (RS-39) |
 | Pedir redefinição de senha (RF-29) | grava ou substitui a linha de `redefinicao_senha` da conta; a senha não muda |
 | Redefinir a senha (RF-29) | apaga a linha de `redefinicao_senha` (é o consumo do token) e, na mesma transação, grava `usuario.senha` e `usuario.senha_alterada_em` |

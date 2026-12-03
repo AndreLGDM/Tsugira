@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+// de react-router/dom: só ele liga o flushSync do react-dom, que o navigate da sessão vencida usa (SessaoProvider)
+import { RouterProvider } from 'react-router/dom';
 import SessaoProvider from './SessaoProvider';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
+import { AvisosContext } from './components/Toast/Toast';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
+import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
+import CadastroOrganizacaoPage from './pages/CadastroOrganizacaoPage/CadastroOrganizacaoPage';
+import HistoricoOrganizacaoPage from './pages/HistoricoOrganizacaoPage/HistoricoOrganizacaoPage';
 import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
+import MinhaOrganizacaoPage from './pages/MinhaOrganizacaoPage/MinhaOrganizacaoPage';
 import NaoEncontradaPage from './pages/NaoEncontradaPage/NaoEncontradaPage';
 import SobreONomePage from './pages/SobreONomePage/SobreONomePage';
 import layout from './styles/pagina-formulario.module.css';
@@ -16,17 +23,19 @@ import styles from './App.module.css';
 // Marcador das telas de fatias futuras (docs/05-arquitetura.md, "Rotas do frontend"): só a proteção da rota existe agora.
 const emBreve = (
   <div className={layout.pagina}>
+    <title>Em breve · Tsugira</title>
     <p>Esta área será liberada em breve.</p>
   </div>
 );
 
-function protegida(perfil) {
-  return <ProtectedRoute perfis={[perfil]}>{emBreve}</ProtectedRoute>;
+function protegida(perfil, tela = emBreve) {
+  return <ProtectedRoute perfis={[perfil]}>{tela}</ProtectedRoute>;
 }
 
 // Elemento da rota raiz: o SessaoProvider fica dentro do roteador (navega ao login quando a sessão vence) e envolve cabeçalho, página e rodapé.
 function Layout() {
   const principal = useRef(null);
+  const [avisos, setAvisos] = useState(null); // elemento do contêiner de avisos, entregue aos Toasts pelo contexto
   const { key, state } = useLocation();
 
   // RNF-10 / CA-4: depois de entrar, o foco vai para o título (h1) da tela de destino; tela sem h1 não recebe foco.
@@ -42,8 +51,12 @@ function Layout() {
     <SessaoProvider>
       <div className={styles.aplicacao}>
         <Navbar />
+        {/* regra 12 de interface: os Toasts aparecem aqui, logo abaixo do cabeçalho, e não dentro da página */}
+        <div ref={setAvisos} className={styles.avisos} />
         <main ref={principal} className={styles.principal}>
-          <Outlet />
+          <AvisosContext value={avisos}>
+            <Outlet />
+          </AvisosContext>
         </main>
         {/* RNF-10 / CA-4: tela nova abre no topo; voltar devolve a posição de antes */}
         <ScrollRestoration />
@@ -59,21 +72,21 @@ const rotas = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/cadastro', element: <CadastroCidadaoPage /> },
+      { path: '/cadastro/organizacao', element: <CadastroOrganizacaoPage /> },
       { path: '/entrar', element: <LoginPage /> },
       { path: '/sobre-o-nome', element: <SobreONomePage /> },
       { path: '/ajuda', element: <AjudaPage /> },
       { path: '/minhas-inscricoes', element: protegida('CIDADAO') },
       { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO') },
-      { path: '/admin/organizacoes', element: protegida('ADMIN') },
+      { path: '/minha-organizacao', element: protegida('ORGANIZACAO', <MinhaOrganizacaoPage />) },
+      { path: '/admin/organizacoes', element: protegida('ADMIN', <AdminOrganizacoesPage />) },
+      { path: '/admin/organizacoes/:id/historico', element: protegida('ADMIN', <HistoricoOrganizacaoPage />) },
       { path: '*', element: <NaoEncontradaPage /> },
     ],
   },
 ];
 
 export default function App() {
-  useEffect(() => {
-    document.title = 'Tsugira — A reconstrução de uma sociedade mais justa.';
-  }, []);
   // useBlocker (AvisoDeSaida) exige roteador de dados; o roteador é criado uma vez por montagem do App
   const [roteador] = useState(() => createBrowserRouter(rotas));
   return <RouterProvider router={roteador} />;

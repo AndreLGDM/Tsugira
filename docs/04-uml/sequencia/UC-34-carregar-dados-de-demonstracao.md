@@ -78,8 +78,10 @@ sequenceDiagram
             DI->>SO: cadastrar(request)
             SO->>DB: INSERT usuario e INSERT organizacao com status PENDENTE
         end
-        DI->>SO: aprovar(id, usuarioId)
-        SO->>DB: UPDATE organizacao e INSERT decisao_organizacao
+        DI->>SO: consultarAnalise(id)
+        SO-->>DI: AnaliseOrganizacaoResponse, de onde sai a versao
+        DI->>SO: aprovar(id, request, usuarioId)
+        SO->>DB: UPDATE organizacao, INSERT decisao_organizacao e INSERT decisao_conferencia
         DI->>SO: rejeitar(id, request, usuarioId)
         SO->>DB: UPDATE organizacao e INSERT decisao_organizacao
         loop para cada oportunidade de demonstração
@@ -104,7 +106,15 @@ sequenceDiagram
 | a inicialização falha com mensagem clara | a carga foi ativada sem a conta `ADMIN` | RS-29 |
 | dados carregados | carga ativada, `ADMIN` existente e banco sem os dados | RNF-08 |
 
-Nas chamadas `aprovar` e `rejeitar`, `usuarioId` é o id do `ADMIN` lido por `findByEmail`; em
+Nas chamadas `aprovar` e `rejeitar`, `usuarioId` é o id do `ADMIN` lido por `findByEmail`. Desde
+a fatia 2 (aprovação com registro para auditoria, 2026-12-03), o `request` do `aprovar` é um
+`AprovacaoRequest` montado no código, com pelo menos uma conferência da lista e uma observação
+fictícia de 10 a 500 caracteres, sem dado pessoal: a chamada direta ao service não passa pelo Bean
+Validation, e a aprovação de demonstração fica no histórico como qualquer outra
+([UC-26](UC-26-aprovar-organizacao.md), RS-15). Desde os cenários da fatia 2, o `AprovacaoRequest`
+leva também a `versao`, que o inicializador lê com `OrganizacaoService.consultarAnalise(id)`
+([UC-44](UC-44-consultar-analise-da-organizacao.md)), a mesma consulta da janela de aprovação, em
+vez de supor o número; a decisão de demonstração guarda a cópia dos dados como qualquer outra. Em
 `OportunidadeService.criar`, é o id do responsável pela organização aprovada; em
 `InscricaoService.criar`, o do cidadão de demonstração. As gravações no MySQL estão resumidas: o
 caminho completo de cada service é o do caso de uso correspondente (UC-01, UC-02, UC-26, UC-27,

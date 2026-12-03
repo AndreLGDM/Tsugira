@@ -1,0 +1,82 @@
+/* RF-08 / CA-19, CA-20: a janela de aprovação. Os dados a conferir vêm acima do grupo, num bloco de fundo suave. */
+.dados {
+  display: grid;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-ouro);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+  overflow-wrap: anywhere; /* descrição, link e e-mail longos quebram linha em 360 px, sem rolagem lateral */
+}
+
+.dados p {
+  margin: 0;
+}
+
+.repetido {
+  font-weight: var(--peso-forte);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legenda {
+  composes: rotulo from '../../components/FormField/FormField.module.css';
+  margin-bottom: var(--espaco-1);
+  padding: 0;
+}
+
+.obrigatorio {
+  composes: obrigatorio from '../../components/FormField/FormField.module.css';
+}
+
+/* Caixa e texto lado a lado; o alvo de toque inteiro tem 44 px de altura. */
+.caixa {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-toque);
+}
+
+.caixa label {
+  padding-top: 0.5rem;
+}
+
+.semLink {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
+.erro {
+  composes: aviso from '../../components/Input/Input.module.css';
+}
+
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+.botoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+@media (min-width: 768px) {
+  .botoes {
+    flex-direction: row;
+  }
+}

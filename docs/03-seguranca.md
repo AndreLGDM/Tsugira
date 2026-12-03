@@ -84,6 +84,44 @@ a queda") que, quando o serviço não responde, responde fora do formato, com st
 200 ou estoura o tempo, a operação responde 503 com uma mensagem fixa, e não mais 200 com
 `{"vazada": false}`; a tela trata o 503 como falha. Mudaram também o STRIDE do fluxo F1 e o RR-20.
 
+**Link completado na tela (2026-12-03, fatia 2).** O usuário decidiu que, nos formulários, o
+endereço digitado sem protocolo (`exemplo.org`, `www.exemplo.org`) é completado com `https://` ao
+sair do campo e antes do envio, e que a recusa passa a ter duas mensagens, uma para `http://` e
+outra para endereço inválido, no lugar da mensagem única de antes. A regra do servidor não mudou:
+ele aceita só o endereço completo com `https://` e não completa nada. Mudaram o RS-21, os fluxos
+F3 e F4 e o item 1 da PA-3; entrou o [ADR-034](decisoes/ADR-034-link-completado-na-tela.md). RS-16
+e RS-17 não mudam. No mesmo dia, em resposta à LK-4, o usuário decidiu recusar o endereço com `@`
+antes da primeira `/` (`https://www.gov.br@site-falso.example`), no servidor e na tela: mudaram
+também o RS-21 e o fluxo F9. Os pontos que a decisão não dizia (LK-1 a LK-4) estão no
+[fim da seção 8](#link-completado-na-tela-2026-12-03).
+
+**Registro de auditoria da aprovação (2026-12-03, fatia 2).** O usuário decidiu que aprovar uma
+organização passa a exigir registro para auditoria: pelo menos uma conferência marcada
+(`SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL`) e uma observação de 10 a 500
+caracteres, guardadas no histórico de decisões com o autor e a data e a hora; e que o histórico,
+que não tinha tela nem endpoint, passa a ser lido pelo `ADMIN` em
+`GET /api/organizacoes/{id}/decisoes`. Mudaram o RS-15, o fluxo F3, o RS-10, o RS-16, o RS-17, o
+RS-20, o RS-22, o RS-26, o RS-30, o RS-33 e a PA-5; entrou o RR-22. Não há RS novo, e a lista de
+operações públicas do RS-09 continua com 13 pares. Os pontos que a decisão não dizia (AU-1 a
+AU-5) estão na [seção 8](#registro-de-auditoria-da-aprovação-2026-12-03).
+
+**Cenários antecipados da fatia 2 (2026-12-03).** O usuário decidiu os riscos de
+[`cenarios/fatia-2.md`](cenarios/fatia-2.md) ("Siga as recomendações") e aprovou o RR-22 e a AU-3.
+Para a segurança, muda o seguinte: cada decisão guarda uma cópia de nome, descrição, cidade, UF e
+link daquele momento, e a organização ganha `editadoEm` (item 2); a aprovação leva a `versao` que
+o `ADMIN` viu, e versão diferente responde 409 (item 3); o `ADMIN` vê o e-mail do responsável,
+marcado como não confirmado, só na consulta que alimenta a janela de aprovação (item 4); a lista
+de conferências ganha `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`, e a janela avisa nome igual ao de
+outra organização (item 5); o nome do servidor do link aparece em destaque, em ASCII (item 6); e o
+histórico de decisões continua legível pelo `ADMIN` depois que a organização exclui a conta
+(item 7, [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)). Entraram o
+[RS-48](#rs-48), o ADR-036 e o risco RR-23, que aguarda o aceite; mudaram RS-10, RS-12, RS-15,
+RS-16, RS-20, RS-21, RS-22, RS-30, RS-31, RS-32, RS-33, RS-34 e RS-35, os fluxos F2 e F3, os
+riscos RR-4, RR-10 e RR-22 e a seção 5.1. O RS-07 não muda: o aviso da saída que falha é critério
+de RF-04 / CA-12 (item 1), e nenhum RS trata do prazo de 20 s do `apiClient` (item 8), que o RS-15
+só cita. A lista de operações públicas do RS-09 continua com 13 pares. Os pontos que a decisão não
+dizia (CN-1 a CN-9) estão na [seção 8](#cenários-antecipados-da-fatia-2-2026-12-03).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -114,14 +152,15 @@ a queda") que, quando o serviço não responde, responde fora do formato, com st
 | Autenticação | JWT de 30 minutos, sem renovação, só com `sub`, `iat` e `exp`; o usuário é conferido no banco a cada requisição | [ADR-008](decisoes/ADR-008-autenticacao-jwt.md); RS-05, RS-06 |
 | Onde o token fica | cookie `HttpOnly`, sempre `Secure`, `SameSite=Strict`; proteção CSRF do Spring Security ligada; frontend e API no mesmo host | [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md); RS-07, RS-08, RS-24 |
 | Limite de tentativas | 5 falhas em 15 minutos bloqueiam o e-mail por 15 minutos (429); estado em memória, com teto de 10 000 e-mails; a tentativa é reservada antes da conferência da senha | [ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md); RS-04 |
-| Registro das aprovações | histórico: cada aprovação e cada rejeição vira um registro com data e autor, nunca sobrescrito | RS-15 |
+| Registro das aprovações (revisto na fatia 2, 2026-12-03) | histórico: cada aprovação e cada rejeição vira um registro com data e autor, nunca alterado nem apagado; a aprovação guarda também as conferências marcadas e a observação; só o `ADMIN` lê o histórico, e nenhum endpoint escreve nele. Dos cenários da fatia 2 (2026-12-03): cada registro guarda a cópia dos dados da organização naquele momento; a aprovação só vale para a `versao` que o `ADMIN` viu (409 se mudou); o histórico continua legível depois que a organização exclui a conta | RS-15; [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md) |
+| Análise da organização pelo `ADMIN` (fatia 2, 2026-12-03) | uma consulta só do `ADMIN`, de uma organização por vez, alimenta a janela de aprovação: dados atuais, `versao`, e-mail do responsável marcado como não confirmado e aviso de nome igual; o e-mail não sai em nenhuma outra resposta; toda edição do perfil fica datada (`editadoEm`), e a lista avisa a edição feita depois da aprovação; o nome do servidor do link aparece em destaque, em ASCII | RS-48, RS-21, RS-22, RS-30 |
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
 | Senha (revista no PR de senhas, 2026-12-02) | de 8 a 72 caracteres, só do `!` ao `~` do ASCII (letras sem acento, números e símbolos, sem espaço); maiúscula, minúscula, número e símbolo onde a senha é definida; no login e na "senha atual", só o conjunto de caracteres | [ADR-013](decisoes/ADR-013-politica-de-senha.md); RS-02, RS-03, RS-32 |
 | Guarda da senha (2026-12-02) | BCrypt com custo 12; hash antigo de custo menor continua valendo, sem regravação no login | [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md); RS-01 |
 | Banco | usuário `tsugira_app`, de privilégio mínimo; nunca `root` | [ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md); RS-19 |
 | Idade mínima | 18 anos, validada no backend, com o relógio do servidor | RS-34 |
-| Links externos | só `https` | RS-21 |
+| Links externos (revisto na fatia 2, 2026-12-03) | só `https`; a tela completa com `https://` o endereço digitado sem protocolo; o servidor não completa nada e recusa o que não for `https://` completo, inclusive o endereço com `@` antes da primeira `/`, com uma mensagem para `http://` e outra para endereço inválido | [ADR-034](decisoes/ADR-034-link-completado-na-tela.md); RS-21 |
 | Risco de P-7 | alto; por decisão do usuário, o nome da organização não muda depois da aprovação | [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); RS-35 |
 | Avisos contra golpe | um no detalhe da oportunidade e outro no formulário de inscrição, como critérios de RF-16 e RF-19 | RR-4; seção 8, PA-4 |
 | Exclusão da conta | a confirmação por senha é adequada, com limite de tentativas e senha fora da URL | [seção 5.2](#52-confirmação-por-senha-na-exclusão-da-conta-rf-27); RS-32 |
@@ -247,6 +286,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Script injetado na página (XSS) copia o token | Alto | RS-07, RS-20 |
 | S | Outro site dispara requisições com o cookie da vítima (CSRF) | Alto: ações em nome da vítima | RS-08, RS-07, RS-24 |
 | S | Sessão esquecida aberta em aparelho compartilhado | Alto: quem usa o aparelho em seguida age pela pessoa | RS-05 (30 minutos), RS-07 (sair), RS-32 (senha nas ações críticas) |
+| S | Num computador compartilhado, a saída falha (rede lenta ou fora do ar) e a pessoa vai embora achando que saiu: o cookie continua valendo, mesmo com o navegador fechado, e quem senta em seguida usa a conta, inclusive a do `ADMIN` | Alto | RF-04 / CA-12 (o aviso diz que a conta continua aberta, não some quando a pessoa navega e não manda fechar o navegador, que não encerra a sessão), RS-05 (a sessão acaba sozinha em até 30 minutos, sem renovação), RS-32 (senha nas ações críticas); o que fica: RR-23 |
 | S | O endereço do login traz um destino externo (`https://site-falso.example`, `//site-falso.example`): logo depois de entrar, a pessoa é levada a um site que imita o Tsugira e pede a senha de novo | Alto: a senha é entregue ao golpista | RS-43 (a volta à tela de origem só aceita caminho interno) |
 | I | A mensagem revela se o e-mail existe ou se a conta está desativada; o tempo de resposta revela se o e-mail existe | Médio | RS-03 |
 | I | O tempo de resposta revela que uma conta está desativada, porque essa conferência acontece antes da de senha | Baixo: só expõe contas que o `ADMIN` desativou | Aceito: RR-13 |
@@ -260,13 +300,24 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 
 | STRIDE | O que pode dar errado | Impacto | Mitigação |
 |---|---|---|---|
-| S | Organização falsa se cadastra com nome de entidade conhecida para aplicar golpe | Alto: fraude contra pessoas vulneráveis | RS-13, RS-14, RS-15 (análise humana antes de qualquer publicação) |
+| S | Organização falsa se cadastra com nome de entidade conhecida para aplicar golpe | Alto: fraude contra pessoas vulneráveis | RS-13, RS-14, RS-15 (análise humana antes de qualquer publicação; a conferência `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`), RS-48 (aviso de nome igual ao de outra organização); o que fica: RR-23 |
 | S | Depois de aprovada, a organização troca o nome e passa a se apresentar como outra | Alto: o selo de verificada cobre o que ninguém verificou | RS-35 (o nome não muda depois da aprovação); análise na [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada) |
+| T | Com a organização `PENDENTE`, o responsável troca nome, descrição ou link entre o `ADMIN` abrir a análise e escolher "Aprovar": o nome que ele não viu fica travado com o selo de verificada, e o histórico atribui a ele uma conferência que não fez | Alto | RS-15 (a aprovação leva a `versao` vista; versão diferente responde 409 e nada é gravado) |
+| T, R | Organização já aprovada troca o link por uma página de golpe e a descrição por um pedido de taxa: o status continua `APROVADA`, o `ADMIN` não fica sabendo, e não dá para provar o que ele tinha analisado | Alto | RS-15 (cada decisão guarda a cópia dos dados daquele momento), RS-48 (`editadoEm` e o aviso "Editada depois da aprovação" na lista do `ADMIN`); a edição continua sem nova análise (P-7): o que fica é o RR-4 |
+| S | O link que o `ADMIN` abre para conferir usa domínio parecido, encurtador ou letras de outro alfabeto e leva a uma página que imita o login do Tsugira, para roubar a senha da única conta `ADMIN` | Alto: tomada da conta que aprova | RS-21 (nome do servidor em destaque, em ASCII, com o aviso de que o Tsugira nunca pede a senha em outro site); o que fica: RR-23 |
+| I | O e-mail do responsável, mostrado ao `ADMIN` para o contato, aparece para mais gente (na lista, no histórico, na resposta da aprovação, em página pública) ou é tomado como identidade confirmada | Médio | RS-48 (só na consulta de análise, só para o `ADMIN`, uma organização por vez, com o rótulo "não confirmado"), RS-22, RS-30, RS-33; o que fica: RR-1, RR-23 |
+| R | Depois do golpe, a organização exclui a conta: some da lista do `ADMIN`, e o registro de quem a aprovou e do que foi conferido fica sem leitura; depois ela se cadastra de novo, como se fosse nova | Médio | RS-15 (o histórico de organização sem responsável responde 200 ao `ADMIN`; [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)), RS-48 (o aviso de nome igual conta as organizações sem responsável); a tela que leva até esse histórico chega na fatia 6: RR-23 |
 | S | Script no nome, na descrição ou no link roda no navegador do `ADMIN` que analisa e usa a sessão dele para aprovar | Alto | RS-20, RS-21, RS-07, RS-08 |
+| T | O link chega direto à API, sem passar pela tela: sem protocolo, com `http://`, `javascript:` ou `data:`. Ou a completação da tela, que põe `https://` no endereço digitado sem protocolo, é tratada como se fosse a validação | Alto: link que roda script ou leva a site sem `https` chega à fila de análise do `ADMIN` | RS-21 (o servidor não completa nada e recusa o que não for `https://` completo; a tela só completa texto sem `:`, que não tem esquema) |
 | T | A organização envia `status: APROVADA` ao editar o perfil | Alto | RS-12, RS-15 |
 | E | O cadastro de organização envia `status: APROVADA` ou outro `perfil` no corpo, e a conta já nasce aprovada ou com outro perfil | Alto: publica sem análise, ou vira `ADMIN` | RS-12 |
 | E | Quem não é `ADMIN` chama aprovar ou rejeitar | Alto | RS-10 |
-| R | O `ADMIN` nega ter aprovado uma organização que aplicou golpe | Médio | RS-15 |
+| R | O `ADMIN` nega ter aprovado uma organização que aplicou golpe, ou diz ter conferido o que não conferiu | Médio | RS-15 (cada aprovação guarda o autor, a data e a hora, as conferências marcadas, a observação e a cópia dos dados analisados, e o `ADMIN` lê o histórico); o que fica: RR-22 |
+| T | A aprovação chega direto à API sem conferência nem observação, com conferência fora da lista, ou com outro autor e outra data no corpo: o registro de auditoria nasce vazio ou atribuído a outra pessoa | Médio: o registro deixa de dizer quem aprovou e o que foi conferido | RS-15, RS-16 (corpo inválido responde 400 e nada é gravado), RS-12 (autor e data são do servidor) |
+| T | Um registro do histórico é alterado ou apagado depois de gravado, para esconder uma aprovação indevida | Alto: a auditoria perde o valor | RS-15 (só inserção; nenhum endpoint escreve no histórico); o que fica: RR-22 |
+| I | A organização ou um cidadão lê o histórico: a organização falsa descobre o que foi e o que não foi conferido e quem a analisou; ou a resposta do histórico traz o e-mail do `ADMIN` ou o do responsável | Médio | RS-10 (só o `ADMIN` lê), RS-15, RS-22 (do autor, só o nome; do responsável, nada; conferências e observação só na resposta do histórico) |
+| I | A observação, texto livre, recebe dado pessoal do responsável (nome, telefone) e continua no histórico depois que a organização exclui a conta | Médio | RS-30 (aviso junto do campo), RS-33 (não vai para o log); o que fica: RR-22 |
+| S | Marcação HTML na observação ou no motivo roda no navegador de quem lê o histórico | Baixo: quem escreve e quem lê é o `ADMIN` | RS-20 |
 | I | A fila de análise fica acessível a quem não é `ADMIN`, ou dados do responsável aparecem em página pública | Médio | RS-10, RS-22 |
 | D | Enxurrada de cadastros falsos entope a fila de análise | Médio | RS-26; o restante é aceito: RR-3 |
 
@@ -277,7 +328,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | A organização publica em nome de outra, informando o id da outra como dona | Alto | RS-12 |
 | T | A organização edita ou remove oportunidade alheia trocando o id na URL | Alto | RS-11 |
 | E | Organização `PENDENTE` ou `REJEITADA` publica ou edita chamando a API | Alto: conteúdo sem verificação chega ao público | RS-13, RS-14 |
-| T | Link malicioso (`javascript:`, `http://`) ou texto com HTML e script | Alto | RS-21, RS-20 |
+| T | Link malicioso (`javascript:`, `data:`, `http://`) ou texto com HTML e script, pelo formulário ou direto na API, onde a completação da tela não roda | Alto | RS-21 (quem valida é o servidor; a completação da tela é só ajuda), RS-20 |
 | T | Organização já aprovada publica um golpe: taxa de inscrição, pedido de documentos | Alto | Remoção e rejeição com efeito imediato (RF-18, RF-08, RS-14); aviso contra golpe no detalhe da oportunidade (RF-16); a janela até o `ADMIN` agir é aceita: RR-4 |
 | E | `CIDADAO` cria oportunidade; quem não é dona nem `ADMIN` remove | Alto | RS-10, RS-11 |
 | R | A organização nega ter publicado | Baixo | RS-12 (a dona é sempre a organização da sessão) |
@@ -348,7 +399,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | Injeção de SQL pelos filtros da busca | Alto: leitura ou destruição do banco | RS-18, RS-16 |
 | I | Oportunidade de organização não aprovada ou removida aparece | Alto | RS-14 |
 | I | Resposta pública traz dado de pessoa (responsável, inscritos) | Alto | RS-22 |
-| S | Link de oportunidade leva a site falso; texto com script roda no navegador de todo visitante | Alto | RS-21, RS-20; aviso contra golpe no detalhe da oportunidade (RF-16); o restante é aceito: RR-4 |
+| S | Link de oportunidade leva a site falso, ou disfarça o destino com um nome conhecido antes do `@` (`https://www.gov.br@site-falso.example`); texto com script roda no navegador de todo visitante | Alto | RS-21 (recusa o `@` antes da primeira `/`), RS-20; aviso contra golpe no detalhe da oportunidade (RF-16); o restante é aceito: RR-4 |
 | I | Erro devolve rastro, nome de tabela ou SQL | Baixo | RS-23 |
 | D | `size` enorme ou varredura do catálogo | Médio | RS-26; o restante é aceito: RR-3 |
 | T | A página é exibida dentro de outro site para enganar o clique | Baixo | RS-25; RS-07 (`SameSite=Strict`: dentro de outro site não há sessão) |
@@ -477,10 +528,12 @@ listar e decidir) é pública.
 | [RS-45](#rs-45) | Denúncia pendente só sai da fila pela decisão do `ADMIN` | Verificação | F4, F8, F12 |
 | [RS-46](#rs-46) | A senha digitada não sai do campo, salvo para a API: sem copiar nem recortar, sem colar na confirmação, medidor só no navegador | Autenticação | F1, F2, F3, F8, F11 |
 | [RS-47](#rs-47) | Aviso de senha vazada ou igual à anterior, sem bloqueio, com a consulta pelo backend | Autenticação | F1, F2, F3, F8, F11 |
+| [RS-48](#rs-48) | O `ADMIN` analisa com os dados à vista: e-mail não confirmado, nome repetido e edição datada | Verificação | F3 |
 
-São 47 requisitos. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
+São 48 requisitos. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
 os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do portão de qualidade, no mesmo
-dia; o RS-46 e o RS-47, no PR de senhas, no mesmo dia. RS-44 e RS-45 só se aplicam se o RF-31
+dia; o RS-46 e o RS-47, no PR de senhas, no mesmo dia; o RS-48, com os cenários antecipados da
+fatia 2 (2026-12-03). RS-44 e RS-45 só se aplicam se o RF-31
 (desejável) for construído. O RS-47 vale no cadastro de cidadão desde o PR de senhas e chega às
 outras telas que definem senha com elas (fatias 2 e 6); os demais estão em vigor.
 
@@ -1074,10 +1127,10 @@ estão no [ADR-009](decisoes/ADR-009-token-em-cookie-httponly.md), aceito pelo u
     "RS-07: token no cabeçalho Authorization não autentica".
   - Cliente HTTP — "RS-07: o apiClient envia as credenciais e não grava nada no armazenamento do
     navegador".
-  - Página/Componente — "RS-07: o rascunho fica só em memória e não guarda senha": confere que
+  - Página/Componente — "RS-07, RF-06 / CA-8: o rascunho fica só em memória: nada vai para localStorage, sessionStorage nem cookie": confere que
     nada vai ao armazenamento do navegador nem ao estado do histórico, que nenhum campo de senha
     é guardado e que o rascunho some ao `sair()` e ao `esquecer()`.
-  - Componente — "RS-07: entrar com outra conta descarta o rascunho no próprio entrar": com um
+  - Componente — "RS-07, RF-06 / CA-8: entrar com outra conta descarta o rascunho no próprio entrar": com um
     rascunho da conta A, `entrar` com a conta B zera `temRascunho` logo depois do login, antes de
     qualquer página montar, e `retomarRascunho` passa a não devolver nada (o que cobre também a
     conta B sem perfil para a tela de destino, cuja página nunca monta). Entrar de novo com a conta A mantém o rascunho.
@@ -1198,6 +1251,19 @@ A consulta "já denunciou" (`GET /api/denuncias/minha`, RF-31 / CA-2) é da linh
 oportunidade e consultar se já denunciou" da tabela de RF-06: só `CIDADAO`; `ORGANIZACAO` e `ADMIN`
 recebem 403 e, sem sessão, a resposta é 401 (RS-09).
 
+A leitura do histórico de decisões de uma organização (`GET /api/organizacoes/{id}/decisoes`,
+RF-08; acrescentada na fatia 2 pela decisão do usuário em 2026-12-03) é só do `ADMIN`:
+`CIDADAO` e `ORGANIZACAO` recebem 403, inclusive a organização dona do histórico, e, sem sessão, a
+resposta é 401 (RS-09). A regra de perfil desse caminho entra na configuração de segurança junto
+com a operação: um caminho novo sem regra própria ficaria aberto a qualquer conta com sessão. O
+teste está no [RS-15](#rs-15).
+
+A consulta de análise, que alimenta a janela de aprovação e é a única resposta com o e-mail do
+responsável (RF-08; fatia 2, decisão do usuário em 2026-12-03; [RS-48](#rs-48)), também é só do
+`ADMIN`: `CIDADAO` e `ORGANIZACAO` recebem 403, inclusive a organização consultada, e, sem sessão,
+a resposta é 401. Vale o mesmo cuidado: a regra de perfil entra na configuração de segurança junto
+com a operação. O teste está no RS-48.
+
 **Protege:** RF-06 (CA-2, CA-3), RF-08 (CA-6), RF-09 (CA-9), RF-12 (CA-4), RF-18 (CA-2), RF-19
   (CA-6), RF-25 (CA-5), RF-27 (CA-7), RF-31 (CA-3, CA-12): só o `CIDADAO` denuncia, e só o `ADMIN`
   lista e decide denúncias.
@@ -1240,7 +1306,8 @@ de dono vindo do cliente nunca é usado. Quem não é dono recebe 403 e nada mud
 #### RS-12
 
 **Campos de controle nunca vêm do cliente.** O servidor é quem define `perfil`, situação (ativo ou
-inativo), `status` da organização, data, autor e motivo da decisão, dono da oportunidade, dono e
+inativo), `status` da organização, `editadoEm` e a versão dela (RS-48, RS-15), data e autor da
+decisão e a cópia dos dados que ela guarda (RS-15), dono da oportunidade, dono e
 `status` inicial da inscrição, quem denunciou e a situação inicial da denúncia, quem decidiu a
 denúncia e quando, identificadores e datas de criação. Nenhuma entidade é preenchida
 direto do corpo da requisição. O cadastro público nunca cria `ADMIN`.
@@ -1255,6 +1322,9 @@ Os DTOs de entrada não têm esses campos, com uma única exceção
 - **Nos demais casos, o campo é ignorado.** Os outros DTOs não têm `perfil` nem nenhum outro
   campo de controle. Se o corpo trouxer um deles, o valor é ignorado e o do servidor prevalece.
   Não há regra global que recuse campo desconhecido.
+- **`versao` na aprovação é comparada, nunca gravada.** O corpo da aprovação leva a `versao` que
+  o `ADMIN` viu (RS-15). O servidor só a compara com a versão gravada: ela não define a versão
+  nem nenhum outro campo. Na edição do perfil, `versao` e `editadoEm` no corpo são ignorados.
 
 **Protege:** RF-01 (CA-4), RF-03 (CA-6), RF-05 (CA-5), RF-07 (CA-5), RF-11 (CA-6), RF-19, RF-31.
 
@@ -1272,6 +1342,8 @@ Os DTOs de entrada não têm esses campos, com uma única exceção
     corpo"; "RS-12: a inscrição nasce PENDENTE, mesmo com outro status no corpo".
   - Controller — "RS-12: o cadastro de organização nasce PENDENTE mesmo com status no corpo": a
     resposta é 201, a organização nasce `PENDENTE` e o usuário tem perfil `ORGANIZACAO`.
+  - Controller — a edição do perfil com `editadoEm` e `versao` no corpo: o teste do RS-48 que
+    leva "RS-12" no nome; a aprovação com autor, data, nome e link no corpo: o do RS-15.
   - Controller (RF-31, desejável) — "RS-12: a denúncia pertence a quem está na sessão e nasce
     PENDENTE, mesmo com outro usuário e outra situação no corpo"; "RS-12: a decisão da denúncia
     grava o ADMIN da sessão e o relógio do servidor, mesmo com decisor e data no corpo".
@@ -1321,30 +1393,211 @@ existe, e a inscrição nela também (RF-19 / CA-5), assim como a denúncia (RF-
 
 #### RS-15
 
-**Só o `ADMIN` decide o status; toda decisão fica registrada.**
+**Só o `ADMIN` decide o status; toda decisão fica registrada.** Revisto na fatia 2 pela decisão
+do usuário em 2026-12-03: a aprovação passa a guardar o que foi conferido, e o `ADMIN` passa a ler
+o histórico, que antes não tinha tela nem endpoint
+([AU-1 a AU-5](#registro-de-auditoria-da-aprovação-2026-12-03)). Revisto de novo no mesmo dia,
+com as decisões dele sobre os cenários antecipados da fatia 2: cópia dos dados em cada decisão,
+versão na aprovação, quarta conferência e histórico legível depois da exclusão da conta
+([CN-1 a CN-9](#cenários-antecipados-da-fatia-2-2026-12-03)). O que o `ADMIN` vê antes de decidir
+está no [RS-48](#rs-48).
 
-- Só o `ADMIN` aprova e rejeita (RF-08). A única mudança de status fora dele é automática: a
-  organização `REJEITADA` volta para `PENDENTE` quando o responsável corrige os dados (RF-07 /
-  CA-3). Nenhum caminho que não passe pelo `ADMIN` leva a `APROVADA`.
-- Cada aprovação e cada rejeição acrescenta um registro ao histórico de decisões da organização,
-  com a decisão, a data e a hora, o id do `ADMIN` que decidiu e, na rejeição, o motivo. Esses
-  valores são definidos pelo servidor: relógio injetado e usuário da sessão.
-- Um registro do histórico nunca é alterado nem sobrescrito por uma decisão posterior. O histórico
-  não tem tela nem endpoint: existe para responder quem aprovou o quê, e quando.
+- **Quem decide.** Só o `ADMIN` aprova e rejeita (RF-08). A única mudança de status fora dele é
+  automática: a organização `REJEITADA` volta para `PENDENTE` quando o responsável corrige os
+  dados (RF-07 / CA-3). Nenhum caminho que não passe pelo `ADMIN` leva a `APROVADA` nem acrescenta
+  registro ao histórico.
+- **A aprovação exige o registro do que foi conferido.** O corpo de
+  `POST /api/organizacoes/{id}/aprovacao` traz `conferencias`, uma lista com pelo menos um valor
+  entre `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL` e
+  `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` ("Não se apresenta como órgão público", acrescentada em
+  2026-12-03, item 5 dos cenários); `observacao`, um texto de 10 a 500 caracteres, contados sem
+  os espaços do começo e do fim, que não são gravados; e `versao`, o número da versão da
+  organização que o `ADMIN` viu (item seguinte). Valor repetido na lista conta uma vez. Respondem
+  400, no formato do RS-23 (RS-16): a requisição sem corpo; a lista ausente, vazia, com valor
+  fora desses quatro ou com item nulo; a observação ausente, só de espaços ou fora de 10 a 500
+  caracteres; a `versao` ausente, nula ou que não é número inteiro. Nesses casos a organização
+  continua com o status que tinha e nenhum registro é acrescentado. Não existe aprovação sem esse
+  corpo: a regra é do servidor, e a tela só a espelha (RS-17). A rejeição não muda: pede só o
+  motivo.
+- **A aprovação só vale para os dados que o `ADMIN` viu** (item 3 dos cenários). A `Organizacao`
+  tem um número de versão (`@Version`, do JPA), que muda a cada gravação da linha: em toda edição
+  aceita do perfil (RF-07), porque ela sempre grava `editadoEm` (RS-48), e em toda mudança de
+  status. O `ADMIN` recebe a versão junto com os dados que analisa (RS-48) e a devolve em
+  `versao`. Se ela for diferente da versão gravada, a API responde 409 com "Os dados da
+  organização mudaram. Confira de novo.", no formato do RS-23; a organização continua com o
+  status que tinha e nenhum registro é acrescentado. Conferir a versão e gravar são uma coisa só:
+  uma edição que termina entre a leitura e a gravação da aprovação faz a gravação falhar pela
+  versão, e a resposta é o mesmo 409, nunca 500. A mesma falha, quando quem perde a corrida é a
+  edição do perfil, também responde 409, e não 500. A `versao` do corpo só é comparada, nunca
+  gravada (RS-12). Consequência: o pedido de aprovação repetido (clique em dobro, ou nova
+  tentativa depois que o prazo de 20 s do `apiClient` estourou com o primeiro pedido já gravado)
+  recebe 409 quando o primeiro mudou o status, e não deixa um segundo registro. Na tela, o 409
+  aparece dentro da janela, que recarrega os dados, com a versão nova, e desmarca as
+  conferências: o que estava marcado valia para dados que mudaram (CN-4). A rejeição não leva
+  versão (CN-3).
+- **O que cada registro guarda.** Cada aprovação e cada rejeição acrescenta um registro ao
+  histórico de decisões da organização (`decisao_organizacao`), com a decisão, a data e a hora e o
+  id do `ADMIN` que decidiu; na aprovação, também as conferências marcadas (`decisao_conferencia`,
+  uma linha por conferência) e a observação; na rejeição, o motivo. Cada registro guarda também
+  uma **cópia de nome, descrição, cidade, UF e link** da organização, como estavam gravados no
+  momento da decisão (item 2 dos cenários): é o que permite dizer, depois, o que o `ADMIN` tinha
+  diante de si, mesmo que a organização edite o perfil. Na aprovação, a cópia é a dos dados da
+  `versao` conferida. O registro, a cópia e as conferências dele são gravados na mesma transação
+  que muda o status: ou tudo, ou nada.
+- **Autor, data e cópia são do servidor.** O autor é o usuário da sessão (RS-06), a data e a hora
+  vêm do relógio injetado, e a cópia é lida da linha da organização, na mesma transação. O corpo
+  da aprovação só tem `conferencias`, `observacao` e `versao`: autor, data, decisão, status,
+  nome, descrição, cidade, UF ou link enviados nele são ignorados (RS-12).
+- **Só inserção.** A aplicação nunca altera nem apaga um registro do histórico, nem uma
+  conferência dele, nem a cópia: editar o perfil depois (RF-07) muda a organização e deixa as
+  cópias como estavam. Uma decisão posterior acrescenta outro registro e não toca nos anteriores,
+  e a exclusão da conta da organização (RF-27) também não os apaga. Nenhuma operação escreve no
+  histórico: ele só cresce pela aprovação e pela rejeição. `POST`, `PUT` e `DELETE` em
+  `/api/organizacoes/{id}/decisoes` não têm operação: nem o `ADMIN` passa (405), e nada muda. As
+  aprovações gravadas antes desta regra, sem conferências nem observação, continuam como estão:
+  nenhuma migração as preenche. O mesmo vale para a cópia: registro gravado antes dela fica sem
+  cópia, e nenhuma migração a preenche com os dados de hoje, que não são os que foram analisados
+  (CN-2).
+- **Leitura só pelo `ADMIN`.** `GET /api/organizacoes/{id}/decisoes` devolve o histórico da
+  organização, do registro mais recente ao mais antigo; com a mesma data e hora, o gravado por
+  último vem primeiro. A ordem é fixa no servidor, e a lista não é paginada (RS-26). `CIDADAO` e
+  `ORGANIZACAO`, inclusive a dona do histórico, recebem 403, e o visitante, 401 (RS-09, RS-10);
+  organização que não existe responde 404. É uma operação protegida: a lista de operações públicas
+  do RS-09 não muda.
+- **O histórico continua legível depois que a organização exclui a conta** (item 7 dos cenários;
+  [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md), exceção ao RF-27 /
+  CA-6). Para a organização cujo responsável excluiu a conta, `GET
+  /api/organizacoes/{id}/decisoes` responde 200 ao `ADMIN`, com os registros dela: o 404 fica só
+  para o id que não existe. O histórico trata da organização, e é depois de um golpe que ele mais
+  importa. Aprovar e rejeitar essa organização continuam respondendo 404
+  ([ADR-014](decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)), e ela continua fora da
+  lista do `ADMIN` até a fatia 6, que traz o filtro "Conta excluída", só para leitura.
+- **O que a resposta do histórico traz.** De cada registro: a decisão, a data e a hora, o nome do
+  `ADMIN` que decidiu, as conferências, a observação, o motivo e a cópia de nome, descrição,
+  cidade, UF e link. Do autor, só o nome: nem e-mail, nem id, nem perfil, nem outro dado da conta
+  (RS-22). Do responsável pela organização, nada: nem o nome, nem o e-mail que o `ADMIN` vê na
+  análise (RS-48), com a conta existindo ou excluída. Conferências, observação e autor só saem
+  nessa resposta: a da própria aprovação, o perfil que a organização vê de si mesma (RF-07) e a
+  lista de organizações não os trazem. O motivo da rejeição continua aparecendo para a organização
+  (RF-07 / CA-1).
+- **A observação e a cópia são texto.** A observação é escrita pelo `ADMIN` e exibida só ao
+  `ADMIN`, sempre como texto, como o motivo (RS-20). O servidor a guarda como veio, só sem os
+  espaços das pontas. Não vai para o log nem para URL (RS-33). Junto do campo, a tela avisa para
+  não escrever dado pessoal do responsável (RS-30). Nome, descrição e link da cópia também
+  aparecem como texto, e o link copiado não vira link clicável: é o registro do que foi
+  analisado, e a página para onde ele leva pode ter mudado (CN-5).
 
 Guardar o histórico inteiro, e não só a última decisão, é o que a especificação pede ("toda
-aprovação fica registrada com data e autor") e foi a opção escolhida pelo usuário na PA-5.
+aprovação fica registrada com data e autor") e foi a opção escolhida pelo usuário na PA-5. As
+conferências e a observação respondem ao que a data e o autor não respondiam: o que foi conferido
+antes de dar o selo de verificada a quem vai falar com um público vulnerável. O registro é uma
+declaração do `ADMIN`, não uma prova, e o "só inserção" é garantido pela aplicação, não pelo
+banco: os dois limites estão no RR-22, aceito pelo usuário em 2026-12-03. A cópia mostra o que
+estava gravado no Tsugira quando o `ADMIN` decidiu, não o que havia no site para onde o link
+leva (RR-4).
 
-**Protege:** RF-07 (CA-3, CA-5), RF-08, RNF-05.
+**Protege:** RF-07 (CA-3, CA-5), RF-08, RF-27 (CA-6, com a exceção do ADR-036), RNF-05.
 
 **Verificação:**
 
-  - Service — "RS-15: aprovar registra data e autor"; "RS-15: rejeitar registra data, autor e
-    motivo" (relógio fixo).
+  - Service — "RS-15: aprovar registra data, autor, conferências e observação" (relógio fixo):
+    com `conferencias` `[CONTATO, SITE_OU_REDE_SOCIAL]`, a observação de RF-08 / CA-2 e a `versao`
+    gravada, o registro acrescentado tem a decisão `APROVADA`, a data do relógio, o id do `ADMIN`
+    da sessão, as duas conferências e a observação. "RS-15: rejeitar registra data, autor e
+    motivo" (relógio fixo): o registro não tem conferências nem observação.
+  - Service — "RS-15: aprovar e rejeitar guardam a cópia de nome, descrição, cidade, UF e link"
+    (cenários da fatia 2): o registro acrescentado por cada uma tem os cinco valores da
+    organização lida do repositório, inclusive o link nulo de quem não informou link.
+  - Service — "RS-15: aprovar com versão diferente da gravada é recusado e nada é gravado": com a
+    organização na versão 3 e `versao` 2 no pedido, o service lança o conflito com "Os dados da
+    organização mudaram. Confira de novo.", e nem a organização nem registro algum são gravados.
   - Service — "RS-15: aprovar, rejeitar e aprovar de novo deixam três registros no histórico":
-    os dois primeiros continuam iguais depois da terceira decisão.
-  - Service — "RS-15: editar o perfil nunca resulta em APROVADA".
-  - Controller — "RS-15: aprovar e rejeitar respondem 403 a quem não é ADMIN" (RF-08 / CA-6).
+    os dois primeiros continuam iguais depois da terceira decisão, também nas conferências e na
+    observação (RF-08 / CA-8).
+  - Service — "RS-15: editar o perfil nunca resulta em APROVADA" nem acrescenta registro ao
+    histórico.
+  - Service — "RS-15: o histórico devolve a decisão, a data, o nome do autor, as conferências, a
+    observação, o motivo e a cópia dos dados de cada registro" (renomeado nos cenários da fatia 2:
+    ganhou a cópia): a resposta de uma aprovação e a de uma rejeição têm esses campos e, do
+    autor, só o nome; um registro gravado sem cópia volta sem ela. "RS-15: histórico de
+    organização que não existe responde 404". "RS-15: o histórico de organização sem responsável
+    é devolvido": com a organização sem responsável e dois registros, a resposta traz os dois.
+  - Repository — "RS-15: gravar a organização a partir de uma leitura antiga falha pela versão":
+    com a mesma organização lida duas vezes, a segunda gravação, feita depois da primeira, falha,
+    e a linha fica com os valores da primeira. Prova que a `Organizacao` tem `@Version` e que o
+    banco recusa a gravação atrasada.
+  - Controller — "RS-10, RF-08 / CA-6, RS-15: responde 403 para perfil sem permissão e nada muda" (RF-08 / CA-6).
+  - Controller — "RS-15, RS-16: aprovação com conferências, observação ou versão inválidas
+    responde 400 e nada é gravado" (renomeado: ganhou a versão), parametrizado: sem corpo (como a
+    aprovação era antes); `conferencias` ausente, `null`, `[]`, `["TELEFONE"]`, `["CONTATO",
+    "TELEFONE"]` e `[null]`; `observacao` ausente, `""`, com 12 espaços, com 9 caracteres
+    (`Conferido`), com os mesmos 9 caracteres cercados de espaços e com 501 caracteres; `versao`
+    ausente, `null` e `"abc"`. Em todos, a resposta é 400 no formato do RS-23, a organização
+    continua `PENDENTE` e o histórico continua sem registro.
+  - Controller — "RS-15: cada conferência da lista, sozinha, aprova", parametrizado nos quatro
+    valores, inclusive `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`: a resposta é 200 e o registro tem
+    exatamente essa conferência.
+  - Controller — "RS-15: aprovação com a versão que o ADMIN não viu responde 409 e nada é
+    gravado": o `ADMIN` abre a consulta de análise de uma organização `PENDENTE` e guarda a
+    `versao`; o responsável edita o nome e o link (RF-07); a aprovação com a `versao` guardada
+    responde 409 em `application/problem+json`, com "Os dados da organização mudaram. Confira de
+    novo."; a organização continua `PENDENTE`, com o nome novo, e o histórico continua sem
+    registro. Com a `versao` de uma nova consulta, a aprovação responde 200.
+  - Controller — "RS-15: o pedido de aprovação repetido responde 409 e deixa um só registro":
+    duas aprovações seguidas de uma organização `PENDENTE`, com o mesmo corpo e a mesma `versao`:
+    a primeira responde 200 e a segunda, 409; o histórico tem exatamente um registro.
+  - Controller — "RS-15, RS-23: a falha de versão na gravação responde 409, não 500": com a
+    gravação da organização forçada a falhar pela versão (no teste, um dublê do repositório que
+    lança a falha de trava otimista; a classe da exceção é confirmada no Context7 antes), a
+    aprovação e a edição do perfil respondem 409 em `application/problem+json`, com a mesma
+    mensagem, sem nome de classe nem de tabela, e nenhum registro é acrescentado.
+  - Controller — "RS-15: a cópia da decisão não muda quando a organização edita o perfil": depois
+    de aprovar e de o responsável trocar a descrição e o link, o registro do histórico traz a
+    descrição e o link antigos, e a consulta de análise traz os novos.
+  - Controller — "RS-15: conferência repetida conta uma vez e a observação é gravada sem os
+    espaços das pontas": com `["CONTATO", "CONTATO", "SITE_OU_REDE_SOCIAL"]` e uma observação de
+    500 caracteres cercada de espaços, a resposta é 200 e o registro tem exatamente duas
+    conferências e a observação com 500 caracteres, sem os espaços.
+  - Controller — "RS-15, RS-12: a aprovação grava o ADMIN da sessão e o relógio do servidor, mesmo
+    com autor e data no corpo": com o id de outro usuário como autor, uma data de 2020, `decisao`
+    e `status` `REJEITADA` e, desde os cenários da fatia 2, outro `nome` e outro `link`
+    acrescentados ao corpo válido, a resposta é 200, a organização fica `APROVADA`, com o nome e
+    o link que tinha, e o registro tem o `ADMIN` da sessão, a data do servidor e a cópia com o
+    nome e o link gravados, não os do corpo.
+  - Controller — "RS-15, RS-10: o histórico responde 403 a quem não é ADMIN e 401 sem sessão":
+    `GET /api/organizacoes/{id}/decisoes` responde 403 para `CIDADAO`, para a `ORGANIZACAO` dona do
+    histórico e para outra `ORGANIZACAO`, e 401 sem sessão; nenhum desses corpos contém a
+    observação gravada.
+  - Controller — "RS-15: o ADMIN lê o histórico do mais recente ao mais antigo": depois de
+    aprovar, rejeitar e aprovar de novo, a resposta é 200 com os três registros na ordem inversa
+    da gravação, cada um com a decisão, a data e a hora, o nome do `ADMIN` e a cópia dos dados da
+    organização, os de aprovação com as conferências e a observação e o de rejeição com o motivo;
+    com `page=1`, `size=1` e um `sort` crescente pela data acrescentados à consulta, o corpo é o
+    mesmo (RS-26); com um id que não existe, a resposta é 404.
+  - Controller — "RS-15, RS-32: o ADMIN lê o histórico de organização sem responsável": com uma
+    organização aprovada que ficou sem responsável (na fatia 2, gravada assim pelo próprio teste;
+    na fatia 6, pela exclusão da conta, RF-27 / CA-6), `GET /api/organizacoes/{id}/decisoes`
+    responde 200 ao `ADMIN`, com o registro da aprovação e a cópia; o corpo não contém o nome nem
+    o e-mail que o responsável tinha; aprovar e rejeitar essa organização respondem 404; e um
+    `CIDADAO` e outra `ORGANIZACAO` continuam recebendo 403.
+  - Controller — "RS-15: o histórico não tem operação de escrita": com a sessão do `ADMIN` e o
+    token CSRF, `POST`, `PUT` e `DELETE` em `/api/organizacoes/{id}/decisoes` respondem 405, e o
+    histórico tem os mesmos registros de antes.
+  - Controller — os dois testes do RS-22 sobre o histórico e o do RS-33, que passa a fazer uma
+    aprovação.
+  - Componente — o teste do RS-20 para o histórico de decisões, o do RS-17 para o formulário de
+    aprovação e o do RS-30 para o aviso junto da observação.
+  - Componente — "RS-15: a janela de aprovação envia a versão que recebeu com os dados": a
+    requisição de aprovação leva a `versao` da consulta de análise que preencheu a janela, e não
+    outra. "RS-15: depois do 409 de versão, a janela mostra a mensagem, recarrega os dados e
+    desmarca as conferências": a janela continua aberta, com "Os dados da organização mudaram.
+    Confira de novo." dentro dela, os dados e a `versao` da nova consulta e nenhuma caixa
+    marcada; a observação digitada continua no campo.
+  - Revisão — o repositório do histórico só grava registro novo e lê; nenhum service altera
+    registro lido nem chama exclusão; nenhuma migração faz `UPDATE` ou `DELETE` em
+    `decisao_organizacao` nem em `decisao_conferencia`, nem preenche a cópia de registro antigo;
+    o caminho do histórico tem regra de perfil na configuração de segurança; a cópia é montada
+    no service, a partir da entidade lida, e não do DTO de entrada.
 
 #### RS-35
 
@@ -1356,7 +1609,9 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
   um nome diferente do gravado, a requisição inteira é recusada com 400 e "O nome não pode ser
   alterado depois da aprovação." no campo `nome`, e nada é gravado (RF-07 / CA-6). O mesmo nome
   não é alteração. A regra fica no service, que compara com o nome lido do banco. Descrição,
-  cidade, UF e link continuam editáveis sem nova análise (P-7).
+  cidade, UF e link continuam editáveis sem nova análise (P-7); desde 2026-12-03, a edição fica
+  datada e aparece para o `ADMIN` ([RS-48](#rs-48)), e a cópia guardada na aprovação mostra o
+  que foi analisado (RS-15).
 - Com a organização `PENDENTE` ou `REJEITADA`, o nome é editável: ela ainda vai passar pela
   análise, e a edição da rejeitada a devolve para `PENDENTE` (RF-07 / CA-3).
 - Na tela, o campo do nome aparece bloqueado quando a organização está aprovada, com a explicação
@@ -1375,6 +1630,108 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
   - Componente — "RS-35: o campo do nome aparece bloqueado, com a explicação, para organização
     aprovada".
 
+#### RS-48
+
+**O `ADMIN` analisa com os dados à vista: e-mail não confirmado, nome repetido e edição datada.**
+Acrescentado em 2026-12-03, com as decisões do usuário sobre os cenários antecipados da fatia 2
+(itens 2, 4 e 5 de [`cenarios/fatia-2.md`](cenarios/fatia-2.md)); fica aqui pelo tema, embora o
+número seja o seguinte ao último. O RS-15 cuida do registro da decisão; este cuida do que o
+`ADMIN` enxerga antes de decidir e depois que a organização edita. Nada aqui recusa cadastro,
+edição ou aprovação: são avisos para quem decide.
+
+- **Consulta de análise.** A janela de aprovação é alimentada por uma operação protegida, só do
+  `ADMIN`, que devolve **uma** organização por vez (rota e nomes vêm da Fase 3): os dados atuais
+  (nome, descrição, cidade, UF, link, status, data de cadastro e `editadoEm`), a `versao`
+  (RS-15), o e-mail do responsável e o aviso de nome repetido. `CIDADAO` e `ORGANIZACAO`,
+  inclusive a própria organização, recebem 403, e o visitante, 401 (RS-09, RS-10); organização
+  que não existe, ou cujo responsável excluiu a conta, responde 404, como a aprovação. A janela
+  mostra os dados dessa resposta e envia a `versao` que veio nela. É uma leitura (`GET`): não
+  altera nada (RS-08).
+- **E-mail do responsável: só aqui, só para o `ADMIN`, e "não confirmado"** (item 4). A consulta
+  de análise traz o e-mail do responsável, e a janela o mostra com o rótulo "E-mail informado no
+  cadastro (não confirmado)", para o `ADMIN` escrever à organização antes de marcar "Contato
+  confirmado". O rótulo faz parte da regra: o e-mail não é confirmado no cadastro (RR-1) e não
+  prova quem é a pessoa. Do responsável, só o e-mail: nem nome, nem data de nascimento, nem id.
+  Ele aparece como texto, não como link `mailto:` (CN-8). **Não sai em nenhuma outra resposta:**
+  nem na lista de organizações, nem na resposta da aprovação ou da rejeição, nem no histórico de
+  decisões, nem para a organização, nem em resposta pública; não é copiado para outra tabela e
+  não vai para o log nem para URL (RS-22, RS-30, RS-33). O Tsugira não envia e-mail por causa
+  disso: quem escreve é o `ADMIN`, de fora do sistema (RS-30).
+- **Aviso de nome repetido** (item 5). A consulta de análise diz se existe **outra** organização
+  com o mesmo nome, sem diferenciar maiúsculas de minúsculas nem letra com acento de letra sem
+  acento ("DEFENSORIA PUBLICA DE PE" é o mesmo nome que "Defensoria Pública de PE"), em qualquer
+  status, **inclusive as que ficaram sem responsável** porque a conta foi excluída: é o caso de
+  quem aplica o golpe, exclui a conta e se cadastra de novo (CN-6). A própria organização não
+  conta. Com o aviso, a janela mostra o texto junto do nome, antes das conferências (o texto
+  fica em RF-08). O aviso só existe para o `ADMIN`: o cadastro e a edição não dizem a ninguém que
+  um nome já está em uso, e nome repetido não é recusado, porque duas associações de moradores
+  podem ter o mesmo nome. A comparação é feita na consulta ao banco, com parâmetro (RS-18), pelo
+  agrupamento padrão da coluna, que no MySQL 8 já ignora maiúsculas e acentos, como em
+  `categoria.nome` ([er.md](04-uml/er.md)).
+- **Edição datada** (item 2). A `Organizacao` guarda `editadoEm`: a data e a hora, pelo relógio
+  injetado, da última edição aceita do perfil (RF-07). Nasce nulo no cadastro e é gravado em
+  **toda** edição aceita, em qualquer status, mesmo que os valores enviados sejam iguais aos
+  gravados (CN-1); edição recusada (400) não o grava, e aprovar e rejeitar não o alteram. É
+  campo de controle: `editadoEm` e `versao` enviados no corpo da edição são ignorados (RS-12).
+  `editadoEm` aparece para o `ADMIN`, na lista e na consulta de análise, e pode aparecer no
+  perfil que a organização vê de si mesma; nunca em resposta pública (RS-22).
+- **Aviso de edição depois da aprovação.** Na lista do `ADMIN`, a organização `APROVADA` cujo
+  `editadoEm` é posterior à data da aprovação mais recente aparece com "Editada depois da
+  aprovação em dd/mm/aaaa". O aviso não muda o status nem pede nova análise (P-7): diz ao
+  `ADMIN` onde olhar, e a cópia guardada na aprovação (RS-15) mostra como os dados estavam. As
+  duas datas vêm do servidor; de onde a tela tira a da aprovação é definido na Fase 3.
+- **Link com o destino à vista** (item 6). Na lista e na janela, o link da organização segue o
+  [RS-21](#rs-21): o nome do servidor em destaque, em ASCII, e o aviso de que o link sai do
+  Tsugira.
+
+Os limites destes avisos (o nome só "igual", o endereço do `ADMIN` exposto a quem ele escreve)
+estão no RR-23.
+
+**Protege:** RF-07, RF-08, RNF-04, RNF-05.
+
+**Verificação:**
+
+  - Service — "RS-48: editar o perfil grava editadoEm com o relógio do servidor" (relógio fixo),
+    com a organização `PENDENTE`, `APROVADA` e `REJEITADA`, e também quando os valores enviados
+    são iguais aos gravados. "RS-48: a organização nasce sem editadoEm". "RS-48: edição recusada
+    não grava editadoEm": outro nome em organização aprovada (RS-35) deixa `editadoEm` como
+    estava. "RS-48: aprovar e rejeitar não alteram editadoEm".
+  - Service — "RS-48: a consulta de análise devolve os dados, a versão, o e-mail do responsável
+    e o aviso de nome repetido": do responsável, só o e-mail; o aviso é verdadeiro quando o
+    repositório encontra outra organização com o mesmo nome, e falso quando não encontra.
+    "RS-48: consulta de análise de organização que não existe ou sem responsável responde 404".
+  - Repository — "RS-48: a busca de nome repetido ignora maiúsculas e acentos, conta organização
+    sem responsável e não conta a própria" (MySQL real, porque quem compara é o agrupamento da
+    coluna): com "Defensoria Pública de PE" `REJEITADA` e "Coletivo Travessia" sem responsável,
+    a busca por "DEFENSORIA PUBLICA DE PE" e a por "coletivo travessia", feitas por uma terceira
+    organização, encontram; a busca da própria "Defensoria Pública de PE" pelo seu nome não
+    encontra; e "Defensoria Pública PE", que é outro texto, não encontra.
+  - Controller — "RS-48, RS-10: a consulta de análise responde 403 a quem não é ADMIN e 401 sem
+    sessão": 403 para `CIDADAO`, para a `ORGANIZACAO` consultada e para outra `ORGANIZACAO`, e
+    401 sem sessão; nenhum desses corpos contém o e-mail do responsável. A operação entra também
+    na lista do teste parametrizado do RS-10.
+  - Controller — "RS-48, RS-22: o e-mail do responsável só aparece na consulta de análise": o
+    teste está no RS-22.
+  - Controller — "RS-48, RS-12: editadoEm e versao no corpo da edição do perfil são ignorados":
+    com `editadoEm` de 2020 e `versao` 999 acrescentados a uma edição válida, a resposta é 200,
+    `editadoEm` é o instante do servidor, e a aprovação seguinte, com a `versao` da consulta de
+    análise, responde 200.
+  - Controller — "RS-48: a lista do ADMIN traz editadoEm, e as respostas públicas não": depois de
+    aprovar e de o responsável editar a descrição, o item da organização em `GET
+    /api/organizacoes` tem `editadoEm`; a busca pública e o detalhe de uma oportunidade dela não
+    têm `editadoEm`, `versao` nem o e-mail do responsável, em nenhum nível.
+  - Componente — "RS-48: a janela de aprovação mostra o e-mail do responsável como não
+    confirmado, em texto": o rótulo "E-mail informado no cadastro (não confirmado)" e o e-mail
+    aparecem, e não há elemento `a` com `mailto:`.
+  - Componente — "RS-48: a janela de aprovação mostra o aviso de nome repetido": com o aviso na
+    resposta, o texto aparece junto do nome; sem ele, não aparece.
+  - Componente — "RS-48: a lista do ADMIN avisa a edição feita depois da aprovação": organização
+    `APROVADA` em 2026-12-01 e editada em 2026-12-02 mostra "Editada depois da aprovação em
+    02/12/2026"; a nunca editada, a editada antes da aprovação e a `PENDENTE` editada não mostram.
+  - Revisão — o e-mail do responsável só existe no DTO de saída da consulta de análise; a lista,
+    a aprovação, a rejeição e o histórico usam DTOs sem ele; o caminho da consulta de análise tem
+    regra de perfil na configuração de segurança.
+
 ### Entrada de dados e banco
 
 #### RS-16
@@ -1388,7 +1745,11 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
   PA-3 levou para lá: `email` com até 254 caracteres, só ASCII; `cidade` de 2 a 80 caracteres, no
   cadastro, no filtro da busca e no `termo` das sugestões de cidade; `link` com até 255
   caracteres; `senha` conforme o RS-02; na denúncia (RF-31), `motivo` da lista do vocabulário,
-  `comentario` com até 500 caracteres e, na decisão, `situacao` só `ARQUIVADA` ou `RETIRADA`.
+  `comentario` com até 500 caracteres e, na decisão, `situacao` só `ARQUIVADA` ou `RETIRADA`; na
+  aprovação de organização (RF-08, fatia 2), `conferencias` com pelo menos um valor da lista
+  "Conferência da aprovação" do vocabulário (quatro valores desde 2026-12-03), `observacao` de 10
+  a 500 caracteres, contados sem os espaços das pontas, e `versao` obrigatória, número inteiro
+  (RS-15). Versão bem formada, mas diferente da gravada, não é entrada inválida: responde 409.
 - O e-mail é sempre **normalizado** antes de ser gravado e comparado: sem espaços nas pontas e em
   minúsculas. Normalizar não remove acentos nem troca caracteres.
 - O e-mail só é **validado** (formato, até 254 caracteres, só ASCII) onde ele é definido: no
@@ -1424,6 +1785,7 @@ PA-2; fica aqui pelo tema, embora o número seja o seguinte ao último. A análi
     respondem o mesmo 401.
   - Controller — "RS-16: o cadastro recusa e-mail com acento": `mária@exemplo.com` responde 400.
   - Controller — "RS-16: filtro inválido responde 400".
+  - Controller — a aprovação de organização: o teste do RS-15 que leva "RS-16" no nome.
 
 #### RS-17
 
@@ -1433,6 +1795,8 @@ backend, e os testes de API chamam a API direto. Formulários: cadastro de cidad
 organização, login (só os campos obrigatórios, o conjunto de caracteres e o máximo de 72 da senha do RS-02: o
 formato do e-mail e a composição da senha não são conferidos, RS-16), meus dados, troca de senha
 (na senha atual, só o que o login confere), exclusão da conta (idem), perfil da organização, rejeição de organização,
+aprovação de organização (pelo menos uma conferência marcada e observação de 10 a 500 caracteres
+sem os espaços das pontas; RF-08, fatia 2; RS-15),
 categoria, oportunidade e inscrição. Do planejamento das lacunas: "Esqueci minha senha" (só o
 e-mail obrigatório, como no login; RF-29 / CA-1) e a nova senha da redefinição (política do RS-02
 e "Confirmar nova senha", que é conferência só da tela; RF-29 / CA-6). Com o RF-31 (desejável):
@@ -1490,9 +1854,9 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
 
 - O frontend não usa `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
   `document.write` nem `eval`. Todo texto escrito por usuário (nomes, descrições, títulos,
-  mensagens, motivo de rejeição, categorias, sugestões de cidade, comentário de denúncia) é
-  exibido como texto pelo React. O comentário de denúncia aparece na tela do `ADMIN`, a conta mais
-  valiosa (RF-31).
+  mensagens, motivo de rejeição, observação da aprovação, categorias, sugestões de cidade,
+  comentário de denúncia) é exibido como texto pelo React. O comentário de denúncia aparece na
+  tela do `ADMIN`, a conta mais valiosa (RF-31), e o histórico de decisões também (RS-15).
 - O backend guarda o texto como veio, sem tentar "limpar" HTML: a proteção é na exibição.
 - O frontend não carrega script de terceiros em tempo de execução (CDN, medidor de acessos).
 
@@ -1505,7 +1869,10 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
   - Componente — "RS-20: texto com marcação HTML aparece como texto": com
     `<img src=x onerror=alert(1)>` no título, na descrição, na mensagem e no nome da categoria, o
     texto aparece literal e nenhum elemento `img` é criado. Um teste para o cartão, um para o
-    detalhe, um para a lista de inscrições e um para a lista de organizações do `ADMIN`; com o
+    detalhe, um para a lista de inscrições e um para a lista de organizações do `ADMIN`; na
+    fatia 2, um para o histórico de decisões do `ADMIN` (RS-15), com o valor na observação, no
+    motivo, no nome de quem decidiu e, desde os cenários da fatia 2, no nome e na descrição da
+    cópia, cujo link aparece como texto, sem elemento `a`; com o
     RF-31, um para a lista de denúncias do `ADMIN`, com o valor no comentário, no título e no nome
     da organização.
   - Revisão — `index.html` sem `<script>` apontando para outro site.
@@ -1514,26 +1881,103 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
 
 **Links externos só `https`, com `rel="noopener noreferrer"`.**
 
-- O `link` da `Organizacao` e o da `Oportunidade`, quando informados, são um endereço completo que
-  começa com `https://`, tem nome de servidor e até 255 caracteres. Qualquer outra coisa responde
-  400 com "O link deve começar com https://.": `javascript:`, `data:`, `http://`, endereço sem
-  esquema.
-- O frontend só transforma o valor em link se ele começar com `https://`; caso contrário, não
-  exibe link. O link abre em nova aba (RF-16 / CA-1), com `target="_blank"` e
-  `rel="noopener noreferrer"`.
+- **No servidor, a validação.** O `link` da `Organizacao` e o da `Oportunidade`, quando
+  informados, são um endereço completo que começa com `https://`, tem nome de servidor e até 255
+  caracteres, e não traz `@` antes da primeira `/` que vem depois de `https://` (se não houver
+  essa `/`, em ponto nenhum; LK-4). O servidor **não completa nem corrige nada**: aceita o valor
+  como veio ou responde 400, e nada é gravado. Cada valor recusado recebe uma só mensagem, no campo do link. O começo é
+  comparado como está escrito, em minúsculas: `HTTPS://exemplo.org` e `HTTP://exemplo.org` recebem
+  a mensagem de endereço inválido (LK-2).
+  - Começa com `http://`: "Endereços com http:// não são aceitos. Use um que comece com
+    https://.", mesmo que o valor tenha outro defeito (LK-3).
+  - Qualquer outro: "Digite um endereço válido, como https://exemplo.org.". Entram aqui
+    `javascript:`, `data:`, o endereço sem esquema (`exemplo.org`, `www.exemplo.org`,
+    `//exemplo.org`), `https://` sem nome de servidor, `https://javascript:alert(1)` (depois do
+    nome só cabe uma porta, e `alert(1)` não é porta), o endereço com `@` antes da primeira `/`
+    (`https://www.gov.br@site-falso.example`), o endereço com espaço e o endereço com mais de 255
+    caracteres.
+- **Na tela, uma ajuda, nunca a validação.** Nos formulários com link (cadastro de organização,
+  perfil da organização e oportunidade), ao sair do campo e, se a pessoa enviar sem sair dele,
+  antes do envio, o campo põe `https://` na frente do texto quando ele **não contém `:`**, não tem
+  espaço e, no trecho antes da primeira `/` (o nome de servidor), tem ponto e não tem `@`:
+  `exemplo.org` vira `https://exemplo.org`, e o campo mostra o valor completado. Todo esquema leva
+  `:`; por isso só é completado o texto que não tem esquema nenhum (LK-1). A completação não faz
+  mais nada: não troca `http://` por `https://`, não apaga nem corrige caracteres e não toca em
+  texto com `:` (`javascript:alert(1)` e `data:text/html,x` ficam como foram digitados) nem em
+  texto com `@` antes da primeira `/` (`maria@exemplo.org`, um e-mail no campo errado, fica como
+  foi digitado e recebe a mensagem de endereço inválido; LK-4). Em seguida, o formulário
+  confere o valor pela regra do servidor (RS-17): se não cumprir, mostra junto ao campo a mensagem
+  que a API daria para aquele valor e não chama a API. A regra é uma só para os três formulários.
+- **Na exibição, nada muda.** O frontend só transforma o valor em link se ele começar com
+  `https://`; caso contrário, não exibe link. O link abre em nova aba (RF-16 / CA-1), com
+  `target="_blank"` e `rel="noopener noreferrer"`.
+- **Na análise do `ADMIN`, o destino à vista** (2026-12-03, item 6 dos cenários da fatia 2; só
+  apresentação). Onde o `ADMIN` vê o link de uma organização (lista, cartão e janela de
+  aprovação), a tela mostra em destaque o **nome do servidor** para onde o link leva, na forma
+  ASCII: um nome com letra de outro alfabeto aparece como o navegador o resolve
+  (`https://bücher.example/inscricao` mostra `xn--bcher-kva.example`), e não como foi escrito,
+  porque letras de alfabetos diferentes podem ser idênticas na tela. Junto do link fica o aviso
+  "Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site.". O nome vem do `URL`
+  do próprio navegador, sem biblioteca nova. Valor que não é link pelo item anterior não ganha
+  link nem destaque. **Nada muda no servidor:** o que é aceito e o que é recusado continuam
+  sendo o que este requisito já dizia.
 
-A especificação da Fase 2 exige só `https`, e o usuário confirmou (PA-3, item 1): a regra "Link"
-do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
+A especificação da Fase 2 exige só `https`, e o usuário confirmou (PA-3, item 1). Em 2026-12-03,
+na fatia 2, ele decidiu que a tela completa o `https://` e que a recusa tem duas mensagens
+([ADR-034](decisoes/ADR-034-link-completado-na-tela.md)); a regra "Link" do vocabulário, RF-03 /
+CA-3 e RF-11 / CA-5 dizem o mesmo.
 
-**Protege:** RF-03 (CA-3), RF-07, RF-11 (CA-5), RF-13, RF-16 (CA-1).
+A completação não enfraquece a regra, por três motivos. Ela roda no navegador, e quem ataca chama
+a API direto, onde a regra é a de sempre. Ela só age em texto sem `:`, e sem `:` não existe
+esquema: nenhum `javascript:` ou `data:` ganha `https://` na frente. E o que ela produz começa com
+`https://` e passa pela mesma conferência; na exibição, um valor que começa com `https://` é
+sempre navegação para um site, nunca execução de script. Custo aceito: o endereço com porta ou com
+`:` no caminho, digitado sem protocolo (`exemplo.org:8443`), não é completado; a pessoa vê a
+mensagem de endereço inválido e digita o endereço completo.
+
+O `@` antes da primeira `/` é recusado, no servidor e na tela, por decisão do usuário em
+2026-12-03 (LK-4): o que vem antes dele é um nome de usuário, não o site. O endereço
+`https://www.gov.br@site-falso.example` parece levar a `www.gov.br` e leva a `site-falso.example`,
+um disfarce pronto para a organização falsa. Depois da primeira `/`, o `@` continua aceito
+(`https://exemplo.org/contato?email=a@b`).
+
+O destaque do nome do servidor existe porque a conferência "Site ou rede social conferido" manda
+o `ADMIN` abrir o link de quem ainda não foi verificado: uma página que imita o login do Tsugira,
+num domínio parecido, roubaria a senha da única conta que aprova organizações. O nome em ASCII
+denuncia a letra de outro alfabeto; não denuncia o domínio parecido feito só de letras comuns nem
+o encurtador (RR-23).
+
+**Protege:** RF-03 (CA-3), RF-07, RF-08, RF-11 (CA-5), RF-13, RF-16 (CA-1).
 
 **Verificação:**
 
-  - Controller — "RS-21: responde 400 para link que não é https", com um caso para cada valor:
-    `javascript:alert(1)`, `data:text/html,x`, `http://exemplo.org`, `//exemplo.org`, `https://` e
-    um endereço de 256 caracteres. Vale para organização e para oportunidade.
+  - Controller — "RS-21: responde 400 com a mensagem de endereço inválido", com um caso para cada
+    valor: `exemplo.org`, `www.exemplo.org`, `//exemplo.org`, `javascript:alert(1)`,
+    `data:text/html,x`, `https://`, `https://javascript:alert(1)`,
+    `https://www.gov.br@site-falso.example`, `https://meu site.org`, `HTTPS://exemplo.org` e um
+    endereço `https://` de 256 caracteres. O campo do link traz só
+    "Digite um endereço válido, como https://exemplo.org.", e nada é gravado. Os dois primeiros
+    valores provam que o servidor não completa. Vale para organização e para oportunidade.
+  - Controller — "RS-21: responde 400 com a mensagem de http": `http://exemplo.org` recebe só
+    "Endereços com http:// não são aceitos. Use um que comece com https://.", e nada é gravado.
+    Vale para organização e para oportunidade.
+  - Componente — "RS-21: o campo de link completa com https:// o endereço sem protocolo": com
+    `exemplo.org` e com `www.exemplo.org`, ao sair do campo o valor passa a `https://exemplo.org`
+    e a `https://www.exemplo.org`, sem mensagem de erro; enviando sem sair do campo, a API recebe
+    o valor completado. Cada formulário com link repete o caso de `exemplo.org`.
+  - Componente — "RS-21: o campo de link não completa nem envia endereço recusado", com um caso
+    para cada valor: `http://exemplo.org` mostra a mensagem de `http://`; `javascript:alert(1)`,
+    `data:text/html,x`, `meu site.org` (com espaço), `exemplo.org:8443`, `maria@exemplo.org` e
+    `https://www.gov.br@site-falso.example` mostram a de endereço inválido. Em todos, o campo
+    continua exatamente com o texto digitado, sem nada acrescentado, e a API não é chamada.
   - Componente — "RS-21: o link externo abre em nova aba com rel noopener noreferrer".
   - Componente — "RS-21: valor que não começa com https não vira link".
+  - Componente — "RS-21: o link da organização mostra ao ADMIN o nome do servidor em ASCII e o
+    aviso de saída" (cenários da fatia 2), na lista e na janela de aprovação: com
+    `https://exemplo.org/sobre`, o destaque traz `exemplo.org`; com
+    `https://bücher.example/inscricao`, traz `xn--bcher-kva.example`, e `bücher` não aparece no
+    destaque; nos dois, o aviso "Este link sai do Tsugira. O Tsugira nunca pede sua senha em
+    outro site." aparece junto do link; com `javascript:alert(1)`, não há link nem destaque.
 
 #### RS-22
 
@@ -1544,13 +1988,24 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
 - Cada público recebe só o que os requisitos permitem:
   - a organização vê de cada pessoa inscrita nome, e-mail, mensagem, data e status (RF-23);
   - o `ADMIN` vê dos usuários nome, e-mail, perfil e situação, sem data de nascimento (RF-25), e
-    das organizações só os dados da organização (RF-08 / CA-1);
+    das organizações só os dados da organização (RF-08 / CA-1), com uma exceção, decidida pelo
+    usuário em 2026-12-03: o e-mail do responsável, e só ele, na consulta de análise que alimenta
+    a janela de aprovação, com o rótulo "não confirmado" (RS-48). A lista de organizações, a
+    resposta da aprovação, a da rejeição e o histórico de decisões não o trazem, e a organização
+    e o público nunca o recebem;
+  - o histórico de decisões de uma organização (`GET /api/organizacoes/{id}/decisoes`, RF-08) só
+    volta para o `ADMIN` (RS-10) e traz, de quem decidiu, só o nome: nem e-mail, nem id, nem
+    perfil. Não traz dado do responsável pela organização, com a conta existindo ou excluída
+    ([ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)); a cópia de nome,
+    descrição, cidade, UF e link que cada registro guarda é dado da organização (RS-15).
+    Conferências, observação e autor da aprovação só saem nessa resposta: a da própria aprovação,
+    o perfil que a organização vê de si mesma e a lista de organizações não os trazem (RS-15);
   - a data de nascimento só volta para a própria pessoa, em "Meus dados" (`GET` e `PUT
     /api/usuarios/eu`; RF-05 / CA-1). As respostas de login e de cadastro, de cidadão e de organização, não a trazem
     (RF-03 / CA-1);
   - respostas públicas (busca, sugestões de cidade, detalhe, categorias, indicadores) não trazem
-    dado de nenhum `Usuario`: da organização, só nome e descrição (RF-16), e as sugestões de cidade
-    nem isso (RS-09);
+    dado de nenhum `Usuario`: da organização, só nome e descrição (RF-16), sem `editadoEm` nem
+    `versao` (RS-48), e as sugestões de cidade nem isso (RS-09);
   - quem denunciou não aparece para ninguém (RF-31): a lista de denúncias do `ADMIN` não traz nome,
     e-mail nem id de quem denunciou (RF-31 / CA-7); denunciar responde 201 sem corpo; a consulta
     "já denunciou" (`GET /api/denuncias/minha`, RF-31 / CA-2) devolve ao cidadão só `denunciou`,
@@ -1571,6 +2026,20 @@ do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
     corpo da resposta do login, do cadastro de cidadão e do cadastro de organização não tem o
     campo da data de nascimento, em nenhum nível.
   - Controller — "RS-22: busca, detalhe e indicadores não trazem dados de usuário".
+  - Controller — "RS-22: o histórico de decisões traz do autor só o nome" (fatia 2): o corpo de
+    `GET /api/organizacoes/{id}/decisoes` não contém o e-mail do `ADMIN` nem o nome ou o e-mail do
+    responsável pela organização, e o registro não tem campo de id, perfil ou situação do autor,
+    em nenhum nível.
+  - Controller — "RS-22: conferências, observação e autor da aprovação só aparecem no histórico"
+    (fatia 2): depois de uma aprovação com uma observação reconhecível, feita por um `ADMIN` de
+    nome reconhecível, o corpo da resposta da própria aprovação, o de `GET /api/organizacoes/minha`
+    na sessão da organização e o de `GET /api/organizacoes` na sessão do `ADMIN` não contêm a
+    observação, o campo `conferencias` nem o nome do `ADMIN`.
+  - Controller — "RS-22, RS-48: o e-mail do responsável só aparece na consulta de análise"
+    (cenários da fatia 2): com um responsável de nome e e-mail reconhecíveis, o corpo da consulta
+    de análise, na sessão do `ADMIN`, contém o e-mail e não contém o nome nem a data de
+    nascimento dele; os corpos de `GET /api/organizacoes` (lista do `ADMIN`), da aprovação, da
+    rejeição e de `GET /api/organizacoes/{id}/decisoes` não contêm o e-mail nem o nome.
   - Controller (RF-31, desejável) — "RS-22: a lista de denúncias não traz quem denunciou": o corpo
     não contém o nome, o e-mail nem o id do usuário que denunciou, em nenhum nível; e denunciar
     responde 201 com o corpo vazio.
@@ -1652,7 +2121,10 @@ minhas oportunidades, minhas inscrições, inscrições de uma oportunidade, org
 com o RF-31, denúncias. O tamanho de página padrão é 20 e o máximo é 50; um pedido acima disso é
 atendido com 50. Categorias e indicadores são listas pequenas, mantidas pelo `ADMIN`, e não são
 paginadas. As sugestões de cidade também não: têm o limite fixo de 10 do RS-09, e `page`, `size` e
-`sort` enviados nelas são ignorados.
+`sort` enviados nelas são ignorados. O histórico de decisões de uma organização (RS-15, fatia 2)
+também não é paginado: cada registro nasce de uma decisão do `ADMIN`, e só ele lê a lista; a
+ordem é fixa no servidor, e `page`, `size` e `sort` enviados são ignorados (o teste está no
+RS-15).
 
 **A ordenação é fixa no servidor.** O parâmetro `sort` enviado pelo cliente é ignorado em toda
 listagem paginada e nunca chega à consulta. Sem isso, quem lista poderia ordenar por coluna que a
@@ -1803,7 +2275,26 @@ A denúncia (RF-31, desejável) não cria campo pessoal: o motivo é da lista, e
 livre opcional, como a mensagem da inscrição, com o mesmo aviso sobre dados sensíveis junto do
 campo (RF-19 / CA-7). Quando a pessoa exclui a conta, o comentário é apagado (RS-32).
 
-**Protege:** RNF-04, RF-01, RF-03, RF-19 (CA-7), RF-29, RF-31 (CA-1).
+A observação da aprovação (RF-08, fatia 2) também não cria campo pessoal: é texto livre do
+`ADMIN` sobre a organização, guardado no histórico de decisões (RS-15). Esse histórico continua
+existindo depois que a organização exclui a conta, e nenhum registro dele é apagado; por isso a
+observação não deve levar dado pessoal do responsável. Junto do campo, a tela avisa: "Não escreva
+dados pessoais do responsável, como nome, e-mail, telefone ou documento: este registro continua
+guardado mesmo que a organização exclua a conta." (texto aprovado pelo usuário em 2026-12-03; o
+critério de tela fica em RF-08; AU-3). O aviso orienta, não impede: o que fica é o RR-22, aceito
+no mesmo dia.
+
+Mostrar ao `ADMIN` o e-mail do responsável pela organização (fatia 2, decisão do usuário em
+2026-12-03; [RS-48](#rs-48)) também não cria dado novo: dá mais um uso ao e-mail do cadastro, o
+de a equipe escrever à organização antes de aprovar. A exposição é a menor que atende a esse uso:
+só o e-mail, só para o `ADMIN`, só na consulta de análise de uma organização por vez, com o
+rótulo "não confirmado". Ele não é copiado para o histórico de decisões nem para outra tabela, e
+sai do banco com a conta (RS-32). O `ADMIN` já vê o e-mail de todo usuário na lista de usuários
+(RF-25); o que muda é vê-lo junto da organização em análise. O Tsugira continua sem enviar outro
+e-mail além do link de redefinição: quem escreve é o `ADMIN`, de fora do sistema. O aviso de
+privacidade do cadastro de organização precisa dizer esse uso (RS-31, CN-7).
+
+**Protege:** RNF-04, RF-01, RF-03, RF-08, RF-19 (CA-7), RF-29, RF-31 (CA-1).
 
 **Verificação:**
 
@@ -1816,6 +2307,11 @@ campo (RF-19 / CA-7). Quando a pessoa exclui a conta, o comentário é apagado (
     senha.
   - Componente (RF-31, desejável) — "RS-30: o formulário de denúncia mostra o aviso sobre dados
     sensíveis junto do comentário" (RF-31 / CA-1).
+  - Componente (fatia 2) — "RS-30: o formulário de aprovação mostra o aviso sobre dados pessoais
+    junto da observação": o aviso aparece e está ligado ao campo por `aria-describedby`.
+  - Revisão (cenários da fatia 2) — nenhuma coluna de `organizacao`, de `decisao_organizacao` nem
+    de outra tabela guarda o e-mail do responsável: ele só existe em `usuario.email`. O teste do
+    alcance do e-mail está no RS-22.
 
 #### RS-31
 
@@ -1841,6 +2337,13 @@ campo (RF-19 / CA-7). Quando a pessoa exclui a conta, o comentário é apagado (
   que o e-mail é usado (decisão do usuário na PL-7), com a frase "Usamos seu e-mail para você
   entrar e, se você pedir, para enviar o link de criar uma nova senha." logo depois da primeira.
   Antes da fatia 6 a frase não aparece: até lá o sistema não envia e-mail nenhum.
+- **Só no cadastro de organização (proposto em 2026-12-03; aguarda a confirmação do usuário,
+  CN-7).** Com o RS-48, o e-mail do responsável ganha um uso que o aviso não dizia: a equipe pode
+  escrever para ele durante a análise. O aviso do cadastro de organização ganha a frase "A equipe
+  do Tsugira pode escrever para o seu e-mail para confirmar os dados da organização antes de
+  aprovar o cadastro.", logo depois da primeira (e, a partir da fatia 6, depois da frase do
+  e-mail). O aviso do cadastro de cidadão não muda. Sem a confirmação, o aviso fica como está, e
+  o uso novo do e-mail fica sem ser dito a quem se cadastra.
 - A conta guarda a data e a hora em que foi criada. Como não existe conta sem aceite, essa é a
   data do consentimento.
 
@@ -1864,6 +2367,10 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     teste continua exigindo a ausência das três expressões.
   - Componente — "RS-31: o aviso de privacidade diz para que o e-mail é usado" (fatia 6), no
     cadastro de cidadão e no de organização.
+  - Componente — "RS-31: o aviso do cadastro de organização diz que a equipe pode escrever para o
+    e-mail" (fatia 2; **só depois da confirmação da CN-7**): o aviso contém a frase proposta
+    acima, exata. Com ela, o teste do texto exato (PS-18) passa a esperar, no cadastro de
+    organização, o texto com essa frase; no de cidadão, continua o mesmo.
 
 #### RS-32
 
@@ -1891,6 +2398,18 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   usuário na PL-11). A exclusão da conta de uma `ORGANIZACAO` não arquiva nem altera as denúncias
   das oportunidades dela: as pendentes continuam na fila do `ADMIN` (RS-45). Elas não guardam dado
   pessoal do responsável.
+- **Histórico de decisões da organização que exclui a conta: fica, e o `ADMIN` continua lendo**
+  (decisão do usuário em 2026-12-03;
+  [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md), exceção ao RF-27 /
+  CA-6). A exclusão não apaga nem altera registro do histórico (RS-15), e `GET
+  /api/organizacoes/{id}/decisoes` continua respondendo 200 para essa organização. O que fica são
+  dados da organização (a linha dela, sem responsável,
+  [ADR-014](decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md), e a cópia de nome,
+  descrição, cidade, UF e link de cada decisão) e o que o `ADMIN` escreveu (observação e motivo).
+  Do responsável não fica nada: nome, e-mail, hash e data de nascimento saem com a conta, e o
+  e-mail que o `ADMIN` via na análise (RS-48) nunca foi copiado para essas tabelas. Dois limites:
+  a organização que leva no nome o nome do responsável, e a observação com dado pessoal escrito
+  contra o aviso do RS-30 (RR-22, RR-23).
 - A exclusão encerra a sessão: o cookie é apagado (RS-07) e o token antigo passa a receber 401
   (RS-06).
 - A troca de senha encerra as outras sessões da conta e mantém a que fez a troca, com um cookie
@@ -1919,6 +2438,10 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     denunciaram a mesma oportunidade excluem a conta, as duas denúncias continuam existindo (a
     unicidade do RS-44 aceita a chave nula).
   - Na exclusão da conta da organização, o teste é o do RS-45.
+  - Controller — o histórico de decisões de organização sem responsável: o teste do RS-15 que
+    leva "RS-32" no nome. Na fatia 2, o próprio teste grava a organização sem responsável; na
+    fatia 6, o teste de RF-27 / CA-6 exclui a conta pela API e confere o mesmo: o histórico
+    responde 200 ao `ADMIN`, e o corpo não contém o nome nem o e-mail do responsável excluído.
   - Controller — "RS-32: a exclusão apaga o cookie de sessão"; os testes de RF-27 / CA-1, CA-2 e
     CA-7.
 
@@ -1927,8 +2450,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
 **Nenhum dado pessoal em log nem em URL.**
 
 - Nunca vão para o log: nome, e-mail, data de nascimento, senha, token, cookie, mensagem de
-  inscrição, comentário de denúncia e corpo de requisição. No log, a pessoa é identificada só pelo
-  id.
+  inscrição, comentário de denúncia, observação da aprovação e corpo de requisição. No log, a
+  pessoa é identificada só pelo id.
 - O registro de parâmetros de SQL fica desligado.
 - Senha, e-mail e os demais dados pessoais nunca viajam em URL, nem no caminho nem na consulta: só
   no corpo. Vale para o login, a troca de senha, a confirmação da exclusão da conta, as duas
@@ -1954,7 +2477,9 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     nem a mensagem usados no teste. O mesmo teste faz uma consulta de senha vazada com o serviço
     externo simulado fora do ar, e a saída não contém essa senha, o hash nem o prefixo dela (RS-47).
     Com o RF-31, o mesmo teste envia uma denúncia com comentário, e o comentário também não
-    aparece.
+    aparece. Na fatia 2, o mesmo teste faz uma aprovação de organização (RS-15), e a observação
+    também não aparece; antes dela, abre a consulta de análise (RS-48), e o e-mail do responsável
+    também não aparece.
   - Lint — regra `no-console` do ESLint.
   - Revisão — chamadas de log no diff; lista de endpoints da Fase 4 sem dado pessoal em URL.
 
@@ -1968,6 +2493,10 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   seguinte recebe 400 com "É preciso ter 18 anos ou mais para se cadastrar." Data ausente ou
   futura recebe 400. Em todos os casos de recusa, nada é criado; no cadastro de organização, nem o
   usuário nem a organização.
+- A idade é conferida **antes** de o e-mail ser consultado: o cadastro de organização com
+  responsável menor de 18 anos e e-mail já cadastrado recebe o 400 da idade, não o 409 do e-mail
+  (item 31 dos cenários da fatia 2, 2026-12-03). O diagrama do UC-02 já desenha essa ordem; o
+  teste a fixa, para que a recusa por idade nunca diga se o e-mail tem conta (RR-2).
 - A data de nascimento não muda depois do cadastro (RF-05 / CA-5).
 - A validação da tela é só um espelho (RS-17): os testes desta regra chamam a API direto.
 
@@ -1980,6 +2509,13 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   - Service — "RS-34: recusa data de nascimento ausente ou futura".
   - Controller — "RS-34: o cadastro de cidadão e o de organização respondem 400 para menor de 18 e
     nada é criado" (RF-02 / CA-1 a CA-5).
+  - Service — "RS-34: no cadastro de organização, a idade é conferida antes do e-mail" (cenários
+    da fatia 2): com o relógio em 2026-12-01, o responsável nascido em 2008-12-02 e o e-mail de
+    uma conta que existe, o erro é o de `responsavel.dataNascimento`, e a consulta de e-mail
+    (`existsByEmail`) não é chamada.
+  - Controller — "RS-34: cadastro de organização de menor de 18 com e-mail já cadastrado responde
+    400, não 409": com os mesmos dados, a resposta é 400, `campos` traz só
+    `responsavel.dataNascimento`, e nem usuário nem organização são criados.
   - Controller — "RS-34: a data de nascimento não muda depois do cadastro".
 
 ### Redefinição de senha por e-mail
@@ -2524,11 +3060,11 @@ Cobertura dos temas mínimos de segurança definidos no início do planejamento:
 | Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06; na redefinição de senha: RS-36, RS-37, RS-39; senha no navegador e senhas vazadas: RS-46, RS-47; ADR-013, ADR-031 a ADR-033 |
 | Sessão | RS-07, RS-08, RS-40, RS-43; ADR-009, ADR-030 |
 | Autorização | RS-09, RS-10, RS-11, RS-12 |
-| Verificação | RS-13, RS-14, RS-15, RS-35; na denúncia: RS-44, RS-45 |
+| Verificação | RS-13, RS-14, RS-15, RS-35, RS-48; na denúncia: RS-44, RS-45; ADR-036 |
 | Validação | RS-16, RS-17 |
 | Injeção | RS-18 |
 | Banco | RS-19 |
-| XSS | RS-20, RS-21 |
+| XSS | RS-20, RS-21; ADR-034 |
 | Exposição de dados | RS-22, RS-23, RS-41 |
 | CORS e cabeçalhos | RS-24, RS-25 |
 | Abuso | RS-04, RS-26, RS-38 |
@@ -2555,7 +3091,7 @@ Onde cada requisito é comprovado:
 | RS-12 | Controller |
 | RS-13 | Service, Controller |
 | RS-14 | Repository, Controller |
-| RS-15 | Service, Controller |
+| RS-15 | Service, Repository, Controller, Componente, Revisão |
 | RS-16 | Controller |
 | RS-17 | Componente |
 | RS-18 | Repository, Revisão |
@@ -2588,6 +3124,7 @@ Onde cada requisito é comprovado:
 | RS-45 | Service, Repository, Controller |
 | RS-46 | Componente, Página, Revisão |
 | RS-47 | Service, Controller, Página, Revisão |
+| RS-48 | Service, Repository, Controller, Componente, Revisão |
 
 ## 5. Avaliações pedidas pela Fase 1
 
@@ -2622,6 +3159,14 @@ cadastro.
 
 **O que sobra.** A identidade que o público vê passa a ser sempre a que o `ADMIN` analisou. Resta
 o conteúdo que uma organização já aprovada publica, que continua sendo moderado depois (RR-4).
+
+**Revisto em 2026-12-03 (cenários antecipados da fatia 2, item 2).** "Nada avisa o `ADMIN` da
+troca" deixou de valer por inteiro. A edição do perfil fica datada, e a lista do `ADMIN` mostra
+"Editada depois da aprovação em dd/mm/aaaa" ([RS-48](#rs-48)); cada decisão guarda a cópia de
+nome, descrição, cidade, UF e link daquele momento, que diz o que ele tinha analisado
+([RS-15](#rs-15)); e a aprovação só vale para a versão dos dados que ele viu, o que fecha a troca
+feita com a análise aberta. A edição continua sem nova análise (P-7), e o aviso depende de o
+`ADMIN` olhar a lista: o que fica é o RR-4.
 
 ### 5.2 Confirmação por senha na exclusão da conta (RF-27)
 
@@ -2688,13 +3233,13 @@ esquecimento.
 | RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa. Quem digita o próprio e-mail errado no cadastro não recupera a senha, e o dono do endereço digitado pode assumir a conta pela redefinição | Revisto em 2026-12-02: o envio de e-mail entrou só para a redefinição de senha (RF-29), e confirmar o e-mail no cadastro continua fora da entrega. A conta não dá acesso a nada da dona do e-mail, e a redefinição passa a devolver a conta a ela: a senha de quem a criou deixa de valer e a sessão dele cai (RS-40). Contra o e-mail digitado errado, a partir da fatia 6 a tela de sucesso do cadastro mostra o e-mail e pede para conferir (acréscimo do usuário à PL-8; o critério fica em RF-01) | Se a confirmação do e-mail no cadastro entrar (o envio já existe: ADR-029) |
 | RR-2 | O cadastro responde 409 para e-mail já usado (RF-01 / CA-2) e assim revela quem tem conta | Revisto em 2026-12-02: trocar o 409 por uma resposta única exigiria confirmar o e-mail no cadastro, que continua fora (RR-1). O login não revela (RS-03) e o pedido de redefinição também não (RS-36): a resposta única deles não esconde, sozinha, quem tem conta, mas não abre outro caminho | Junto com RR-1 |
 | RR-3 | Não há limite de taxa geral nem CAPTCHA: cadastros, publicações e inscrições podem ser feitos em massa | O limite existe onde o dano é maior (RS-04, e RS-38 nos pedidos de redefinição de senha); organizações passam por análise; o `ADMIN` desativa contas; CAPTCHA traria serviço externo e barreira de acessibilidade | Antes de uma implantação pública |
-| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4). Se o RF-31 (desejável) for construído, a denúncia (F12, RS-44) avisa o `ADMIN` mais cedo, e a organização não a tira da fila removendo a oportunidade nem excluindo a conta (RS-45), mas não muda o risco: a oportunidade fica no ar até a decisão | Se houver moderação prévia |
+| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir. **Revisto em 2026-12-03 (cenários da fatia 2):** ela também troca a descrição e o link do próprio perfil sem nova análise. A edição fica datada e aparece para o `ADMIN` (RS-48), e a cópia guardada na aprovação mostra o que foi analisado (RS-15); mas o aviso não tira nada do ar, depende de o `ADMIN` olhar a lista, e o conteúdo da página para onde um link leva pode mudar sem o link mudar | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4). Se o RF-31 (desejável) for construído, a denúncia (F12, RS-44) avisa o `ADMIN` mais cedo, e a organização não a tira da fila removendo a oportunidade nem excluindo a conta (RS-45), mas não muda o risco: a oportunidade fica no ar até a decisão | Se houver moderação prévia |
 | RR-5 | **Revisto em 2026-12-02.** Dizia: "O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta". Trocar e redefinir a senha passaram a encerrar as outras sessões (RS-40, ADR-030). O que fica: (a) o token não é revogado um a um: "Sair" apaga o cookie do navegador, mas um token que já tenha sido copiado vale até vencer; (b) um token emitido no mesmo segundo da troca ou da redefinição, antes dela, não é derrubado, porque o `iat` é contado em segundos inteiros | (a) Dura 30 minutos e fica em cookie `HttpOnly`, que um script não copia; quem desconfia troca a senha, e as outras sessões caem; desativar e excluir valem na hora (RS-06). (b) Exigiria um login com a senha antiga naquele exato segundo; arredondar o corte para cima recusaria o login seguinte e a sessão nova da troca | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
 | RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas. Os três contadores da redefinição de senha (RS-38) também ficam em memória, com o mesmo teto | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
 | RR-8 | **Revisto em 2026-12-02.** Dizia: "A política de senha não consulta lista de senhas comuns: `senha123` passa". Com maiúscula, minúscula, número e símbolo obrigatórios, `senha123` não passa, mas `Senha123!` passa. Senha vazada gera aviso, não bloqueio (RS-47; no cadastro de cidadão desde o PR de senhas, nas demais telas que definem senha nas fatias 2 e 6): quem insiste, ou se cadastra com o serviço fora do ar, grava uma senha vazada | Decisão do usuário ([ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md)): bloquear travaria quem tem pouca familiaridade digital; o medidor de força mostra a senha fraca enquanto a pessoa digita (ADR-032); o limite de tentativas cobre a adivinhação pelo login (RS-04) | Antes de uma implantação pública |
 | RR-9 | **Reaberto em 2026-12-02.** Dizia: "Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha". A primeira parte deixou de valer: a recuperação por e-mail entra na fatia 6 (RF-29, F11, RS-36 a RS-42). O que fica: (a) uma conta desativada continua sem conseguir se excluir sozinha, e também não redefine a senha (RS-36, RS-39); (b) quem perdeu o acesso à caixa de e-mail do cadastro, ou digitou o e-mail errado ao se cadastrar (RR-1), não recupera a conta | (a) A redefinição não pode desfazer a desativação; o pedido de exclusão de conta desativada continua atendido fora do sistema. (b) O e-mail não muda depois do cadastro (RF-05), e outro caminho (pergunta secreta, redefinição pelo `ADMIN`, troca de e-mail sem confirmação) abriria uma via de tomada de conta. Os riscos que a recuperação traz estão em RR-16 e RR-17 | Junto com RR-1 |
-| RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada | Se houver mais de um `ADMIN` |
+| RR-10 | A trilha de auditoria cobre só as decisões de aprovar e rejeitar, que ficam em histórico (RS-15): desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor. **Revisto em 2026-12-03 (cenários da fatia 2):** da edição do perfil da organização fica a data da última (`editadoEm`, RS-48) e, pela cópia de cada decisão (RS-15), como os dados estavam quando o `ADMIN` decidiu; as edições feitas entre uma decisão e outra não ficam guardadas uma a uma, nem o que mudou em cada | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada; a edição do perfil é sempre da própria organização (RS-11), e o que importa para o golpe, a diferença entre o que foi aprovado e o que está no ar, aparece comparando a cópia com os dados atuais | Se houver mais de um `ADMIN`, ou se a análise passar a exigir o histórico completo das edições |
 | RR-11 | O usuário `tsugira_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
@@ -2706,6 +3251,8 @@ esquecimento.
 | RR-19 | Com o BCrypt em custo 12 sem regravar hashes antigos (ADR-031, PS-1), a conta com hash de custo 10 responde ao login em cerca de 100 ms, e o e-mail inexistente e a conta de custo 12 em cerca de 400 ms: pelo tempo, dá para saber que um e-mail tem conta antiga | O cadastro já revela qualquer e-mail cadastrado com 409 (RR-2), o que expõe mais do que isso; nenhum hash novo é gravado com custo 10, então o grupo só encolhe; hoje são só contas de teste e o `ADMIN` do banco de desenvolvimento; regravar no login exigiria escrita no banco durante a autenticação e método novo (achado aceito no portão de qualidade do PR de senhas) | Se houver contas reais com hash de custo 10 em produção: desenhar a regravação no login |
 | RR-20 | A consulta de senha vazada (RS-47) é pública e não tem limite de uso próprio: (a) chamadas em massa seguram, cada uma, a requisição por 2 segundos para conectar e 2 entre leituras (o tempo de leitura não limita o total, e o cliente segue redirecionamento de https para https; os dois só pesam se o serviço externo for comprometido ou ficar lento, e entram junto com o limite de uso antes de uma implantação pública) quando o serviço externo demora, e deixam o servidor lento; (b) o volume pode levar o serviço externo a recusar o IP do servidor, e o aviso some para todos, sem erro na tela. **Revisto em 2026-12-02 (PS-16):** com a consulta na pausa da digitação, o volume legítimo já é maior: uma chamada por senha distinta dentro da regra em que a pessoa parou 500 ms, várias por tela para quem digita devagar. **Revisto em 2026-12-02 (PS-17, PS-19):** com o serviço fora do ar, a operação responde 503 e a tela tenta de novo uma vez cada senha: enquanto dura a queda, até duas chamadas por senha, cada uma podendo segurar a requisição pelo tempo limite; (c) qualquer um pode usar o Tsugira como intermediário para consultar senhas no serviço sem mostrar o próprio IP | Decisão técnica deste documento (PS-11), mantida na PS-16. A operação não lê o banco nem revela nada das contas; a resposta é a que o serviço dá a qualquer um, sem chave; cada chamada custa menos que o cadastro público, que tem BCrypt de custo 12 e também não tem limite (RR-3); a falha só tira um aviso, nunca impede o cadastro; um limite por IP cortaria em silêncio o aviso de quem divide o IP de um telecentro, e o contador por IP só nasce na fatia 6 (RS-38). O volume a mais é limitado pela própria tela: só senha dentro da regra, nada enquanto a pessoa digita sem pausa e uma consulta por senha distinta, pelo mapa do RS-47, com no máximo uma nova tentativa depois de falha da operação, inclusive o 503 de serviço fora do ar (PS-17, PS-19), que não insiste com o serviço fora do ar; quem abusa já chamava a API direto, sem a tela | Antes de uma implantação pública, junto com RR-3 (limite de taxa na borda); ou se o log mostrar o serviço recusando as consultas do servidor (status 429 ou 403 seguidos) |
 | RR-21 | **Entrou em 2026-12-02 (PS-16); aceito pelo usuário no mesmo dia ("RR-21 aceito.").** Com a consulta na pausa da digitação, quem digita devagar manda à consulta, em poucos segundos, várias senhas parecidas dentro da regra, em geral começos da senha final, e o serviço externo recebe do mesmo IP do servidor os prefixos de todas. Cada prefixo sozinho é comum a centenas de senhas; juntos, para quem opera o serviço ou lê os registros dele e percebe que vêm da mesma digitação, eles estreitam muito a busca pela senha final, e o k-anonimato daquela senha fica mais fraco | Decisão do usuário (PS-16), para o aviso aparecer sem a pessoa precisar sair do campo; risco aceito por ele em 2026-12-02. O serviço não recebe e-mail, nome, sessão nem o IP da pessoa (RS-47): uma senha descoberta assim não fica ligada a ninguém, e ligá-la a uma conta exigiria também o banco do Tsugira. Só senha dentro da regra é enviada, uma vez cada, ou duas se a primeira falhar (PS-17), e a segunda leva o mesmo prefixo, sem informação nova; quem digita rápido manda só a senha final; sair do campo e voltar a editar já produzia o mesmo efeito, em menor grau | Se a consulta passar a levar qualquer dado da pessoa, se o serviço externo mudar de operador ou passar a exigir chave ligada ao Tsugira, ou antes de uma implantação pública: avaliar voltar a consultar só ao sair do campo ou limitar as consultas por tela |
+| RR-22 | **Entrou em 2026-12-03, com o registro de auditoria da aprovação (AU-2, AU-3); aceito pelo usuário no mesmo dia, nas decisões dos cenários da fatia 2 ("RR-22 e AU-3: aprovados").** O registro da aprovação (RS-15) tem três limites: (a) as conferências e a observação são uma declaração do `ADMIN`: o sistema não comprova que o site foi aberto nem que o contato foi feito; (b) o histórico é "só inserção" pela aplicação, não pelo banco: o `tsugira_app` tem `UPDATE` e `DELETE` em todas as tabelas (RR-11), e quem tiver a credencial do banco altera ou apaga um registro sem deixar marca; (c) a observação é texto livre: o aviso do RS-30 pede para não escrever dado pessoal do responsável, mas nada impede, e o texto continua no histórico depois que a organização exclui a conta | (a) É o que uma análise humana permite registrar: o registro liga a decisão a uma conta autenticada, com data e hora, e passa a dizer o que ela declarou ter conferido. (b) Há uma única conta `ADMIN`, e o banco roda na máquina de quem avalia; tirar `UPDATE` e `DELETE` de uma tabela pediria um segundo usuário de banco, ou gatilhos, que o `tsugira_app` não tem privilégio para criar (ADR-002). (c) Só o `ADMIN` lê o histórico (RS-10, RS-22), e a observação não vai para o log nem para outra resposta (RS-33, RS-15) | Antes de uma implantação pública, ou se houver mais de um `ADMIN`: usuário de banco sem `UPDATE` nem `DELETE` nas tabelas do histórico, e uma forma de tirar da observação um dado pessoal escrito por engano |
+| RR-23 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 2; aguarda o aceite do usuário (CN-9).** Limites do que foi decidido: (a) o `ADMIN` passa a ver o e-mail do responsável na análise (RS-48) e, ao escrever para ele, mostra o próprio endereço a quem pode ser uma organização falsa; se for o `ADMIN_EMAIL`, ela fica sabendo o e-mail de login da única conta `ADMIN` e pode travá-la errando a senha (RR-7) ou mirar nela um e-mail falso (RR-16); (b) o aviso de nome repetido só pega o nome igual, salvo maiúsculas e acentos: "Defensoria Publica - PE" passa sem aviso, e a conferência "Não se apresenta como órgão público" é declaração do `ADMIN`, como as outras (RR-22); (c) o nome do servidor em ASCII denuncia letra de outro alfabeto, mas não o domínio parecido feito só de letras comuns nem o encurtador, e o aviso não impede o `ADMIN` de digitar a senha em outro site; não há segundo fator; (d) a rejeição não leva versão: a cópia dela é a dos dados do momento da gravação, que podem ser diferentes dos que o `ADMIN` viu (CN-3); e aprovar de novo uma organização que já está `APROVADA` não muda o status, de modo que a versão pode continuar a mesma e o pedido repetido deixar dois registros iguais; (e) o histórico de organização que excluiu a conta responde 200, mas nenhuma tela leva a ele antes da fatia 6; e os dados da organização ficam guardados: se ela leva no nome o nome do responsável, o nome fica (ADR-036); (f) a saída que falha num computador compartilhado deixa a sessão aberta por até 30 minutos se a pessoa for embora sem ler o aviso (RF-04 / CA-12) | (a) Decisão do usuário, para "Contato confirmado" ter o que confirmar; o `ADMIN` já vê o e-mail de todo usuário (RF-25); recomendação deste documento: escrever pela caixa da equipe (`CONTATO_EMAIL`), nunca pelo e-mail de login. (b) e (c) São avisos para uma análise humana, não filtros: comparar nomes "parecidos" ou manter lista de domínios confiáveis daria falso alarme ou falsa segurança. (d) A rejeição não dá selo a ninguém, e a organização a desfaz corrigindo os dados (RF-07 / CA-3); o registro em dobro não muda status nem esconde nada, e a tela não oferece "Aprovar" a quem já está aprovada e bloqueia o pedido em andamento (RNF-09 / CA-2). (e) Dados da organização não são dados da pessoa (ADR-014), e é depois do golpe que o registro mais importa. (f) O token dura 30 minutos e não é renovado (RS-05), e as ações críticas pedem a senha (RS-32) | Na fatia 6: o filtro "Conta excluída" na lista do `ADMIN`. Antes de uma implantação pública: segundo fator para o `ADMIN`, limite de tentativas e de cadastros por IP (RR-3, RR-7) e `ADMIN_EMAIL` que não seja previsível nem o endereço usado para escrever às organizações |
 
 ### Condições para uma implantação pública
 
@@ -2729,6 +3276,10 @@ exige, no mínimo:
 - `ADMIN_EMAIL` como caixa real, controlada pela equipe e com segundo fator no provedor (RS-29,
   seção 5.3). Conta com e-mail fictício em domínio que existe entregaria o link de redefinição a
   quem administra esse domínio;
+- conta `ADMIN` com segundo fator, `ADMIN_EMAIL` que não seja previsível (como `admin@...`) nem o
+  endereço usado para escrever às organizações, e limite de tentativas também por IP: é a conta
+  que abre links de quem ainda não foi verificado e que um bloqueio por senha errada tira do ar
+  (RR-7, RR-23);
 - atrás de um proxy, a aplicação enxerga só o IP do proxy, e os limites por IP do RS-38 passam a
   valer para todo mundo junto: o IP do cliente tem de vir do proxy de confiança, e só dele
   (RR-17).
@@ -2740,7 +3291,12 @@ exige, no mínimo:
 - `Usuario` guarda a data de criação da conta (RS-31). Cada decisão de aprovar ou rejeitar vira um
   registro do histórico de decisões, com data, autor e motivo (RS-15). A Fase 3 define o destino
   desse histórico quando a organização exclui a conta (RF-27); ele não guarda dado pessoal do
-  responsável.
+  responsável. Revisto na fatia 2 (2026-12-03): o registro da aprovação guarda também as
+  conferências, em tabela filha, e a observação; o histórico ganha a operação de leitura do
+  `ADMIN`, que entra nos diagramas antes do código; e a observação, por ser texto livre, só não
+  guarda dado pessoal do responsável se o aviso do RS-30 for seguido (RR-22). O destino do
+  histórico na exclusão da conta foi decidido pelo usuário em 2026-12-03: fica, e o `ADMIN`
+  continua lendo ([ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)).
 - A edição do perfil da organização trata o `nome` conforme o status: editável enquanto `PENDENTE`
   ou `REJEITADA`; depois de `APROVADA`, outro nome responde 400 e o campo aparece bloqueado na
   tela, com a explicação (RS-35).
@@ -2930,6 +3486,59 @@ documento não os edita.
   indisponível" e "RS-47: serviço fora do ar responde 503 com o detalhe fixo, sem dados") e o
   caso do 503 nos testes de página (e) e (h).
 
+**Link completado na tela (2026-12-03, fatia 2): o que pede a outros documentos.** Este documento
+não os edita.
+
+- `02-requisitos.md`: a regra "Link" do vocabulário, RF-03 / CA-3 e RF-11 / CA-5 já seguem a
+  decisão. Falta dizer, na regra "Link", que "sem protocolo" é o texto sem `:` (LK-1), para
+  `exemplo.org:8443` não ser lido como endereço a completar, e incluir a recusa do `@` antes da
+  primeira `/` (LK-4), na regra e nos critérios RF-03 / CA-3 e RF-11 / CA-5.
+- Diagramas: a mensagem antiga, única, sai de `classes.md` (campo `link`), do UC-02 (400 em
+  `campos.organizacao.link`) e do UC-15 (400 em `campos.link`), que passam a trazer as duas
+  mensagens e o valor que leva a cada uma; o ramo "link que não é https" de UC-02, UC-14, UC-15 e
+  UC-17 acompanha. Os mesmos quatro ganham o passo da tela: completar ao sair do campo e antes do
+  envio, e recusar sem chamar a API. Se a completação virar função ou componente compartilhado,
+  ele entra no diagrama antes do código.
+- `05-arquitetura.md`: o ADR-034 na lista de decisões. Nenhuma dependência nova: o Java e o
+  navegador já sabem ler um endereço.
+- `06-rastreabilidade.md`: a linha do RS-21 com os dois testes de Controller e os dois de
+  Componente novos; o teste "RS-21: responde 400 para link que não é https" deixa de existir com
+  esse nome.
+- `.claude/skills/security-baseline/SKILL.md`: na linha "XSS", a completação da tela (só texto
+  sem `:` e sem `@`), a recusa do `@` antes da primeira `/` e as duas mensagens; o ADR-034 entre
+  os ADRs da fonte de verdade.
+
+**Cenários antecipados da fatia 2 (2026-12-03): o que pede a outros documentos.** Este documento
+não os edita.
+
+- `02-requisitos.md`: em RF-08, a quarta conferência (vocabulário e CA-19), o campo `versao` no
+  corpo da aprovação e o critério do 409, a consulta de análise com o e-mail "não confirmado", o
+  aviso de nome repetido, com o texto, o aviso "Editada depois da aprovação em dd/mm/aaaa", o
+  destaque do nome do servidor e a cópia dos dados no histórico (CA-17); em RF-07, toda edição
+  aceita grava `editadoEm`; em RF-27 / CA-6, a exceção do ADR-036; em RF-04 / CA-12, o texto novo
+  e o aviso que não some ao navegar; na tabela de RF-06, a linha da consulta de análise, só
+  `ADMIN`; em RF-03, a frase do aviso de privacidade, se a CN-7 for confirmada.
+- Diagramas, antes do código: `Organizacao` com a versão (`@Version`) e `editadoEm`;
+  `DecisaoOrganizacao` com a cópia; `ConferenciaAprovacao` com o quarto valor; `AprovacaoRequest`
+  com `versao`; a consulta de análise como operação nova, com caso de uso e DTO de saída
+  próprios (o único com o e-mail do responsável) e a consulta de nome repetido no repositório;
+  UC-26 com o 409 pelos dois caminhos (versão comparada e falha na gravação) e a janela que
+  recarrega e desmarca as conferências; UC-14 gravando `editadoEm`; UC-43 com a cópia na
+  resposta (o 200 para organização sem responsável já está lá, pelo `existsById`); UC-25 com
+  `editadoEm` e o aviso; UC-34 aprovando com a `versao` lida. Em `er.md`: as colunas novas de
+  `organizacao` e de `decisao_organizacao` e o valor novo de `decisao_conferencia.conferencia`,
+  na mesma migração, que não preenche a cópia de registro antigo.
+- `05-arquitetura.md` e o contrato OpenAPI: o ADR-036 na lista de decisões; a resposta 409 da
+  aprovação; a operação nova. Nenhuma dependência nova: `@Version` é do JPA, e o nome do servidor
+  em ASCII vem do `URL` do navegador.
+- `06-rastreabilidade.md`: a linha nova do RS-48 e os testes novos e renomeados de RS-15, RS-21,
+  RS-22, RS-32 e RS-34.
+- `.claude/skills/security-baseline/SKILL.md`, depois de aprovados estes requisitos: na linha
+  "Verificação", as quatro conferências, a `versao` com o 409, a cópia em cada decisão e o RS-48;
+  na linha "Exposição de dados", o e-mail do responsável só na consulta de análise; na linha
+  "XSS", o nome do servidor em ASCII na análise do `ADMIN`; o ADR-036 entre os ADRs da fonte de
+  verdade; e, na primeira linha, "RS-01 a RS-35", que já estava desatualizado.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -2939,7 +3548,11 @@ decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2
 PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
 correções do portão de qualidade. Os pontos PS-1 a PS-8, do PR de senhas, e PS-9 a PS-19, do
 teste desse PR, também estão no fim da seção. A PS-15 foi decidida (aviso de senha longa também na "Senha atual" e na exclusão), a PS-16 foi decidida pelo usuário (consulta de senha vazada também na pausa da digitação), assim como a PS-17 (falha da consulta não conta como consultada, com uma nova tentativa por senha), a PS-18 (aviso de privacidade sem a senha) e a PS-19 (serviço fora do ar responde 503), e a pergunta sobre o RR-21 foi respondida ("RR-21 aceito."); nada fica em aberto neste
-PR.
+PR. Do link completado na tela (fatia 2, 2026-12-03), os pontos LK-1 a LK-4 estão no
+[fim da seção](#link-completado-na-tela-2026-12-03); a LK-4 foi decidida pelo usuário no mesmo
+dia, e nada fica em aberto. Dos cenários antecipados da fatia 2 (2026-12-03), os pontos CN-1 a
+CN-9 estão no [fim da seção](#cenários-antecipados-da-fatia-2-2026-12-03): **ficam em aberto**,
+à espera do usuário, a CN-4, a CN-5, a CN-7 e o aceite do RR-23 (CN-9), e a pergunta da CN-3.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -2963,8 +3576,9 @@ aceitar o risco.
 **PA-3 — Ajustes em `02-requisitos.md` pedidos por estes requisitos.**
 Este documento não edita aquele. Cinco pontos precisavam ficar iguais nos dois antes da Fase 3:
 
-1. Regra "Link" do vocabulário e mensagem de RF-03 / CA-3: só `https://`, com a mensagem "O link
-   deve começar com https://." (RS-21).
+1. Regra "Link" do vocabulário e mensagem de RF-03 / CA-3: só `https://`, com uma mensagem única
+   de recusa (RS-21). Revisto pelo usuário em 2026-12-03: a regra continua, e a mensagem única deu
+   lugar às duas do RS-21 ([link completado na tela](#link-completado-na-tela-2026-12-03)).
 2. RF-01 e RF-03: o aceite do aviso de privacidade, com o critério de 400 sem o aceite (RS-31).
 3. Vocabulário e RF-01: a regra completa de senha (RS-02) e os limites novos de e-mail, cidade e
    link (RS-16).
@@ -2994,6 +3608,14 @@ risco aceito.
 
 **Decidida pelo usuário em 2026-12-01:** opção (a), histórico de decisões. O RS-15 fica como está,
 e o RR-10 deixou de ter parte condicionada.
+
+**Revista pelo usuário em 2026-12-03 (fatia 2):** continua a opção (a), mas o histórico deixa de
+ser "sem tela nem endpoint": o `ADMIN` passa a lê-lo, e a aprovação passa a guardar as
+conferências e a observação. Ver
+[Registro de auditoria da aprovação](#registro-de-auditoria-da-aprovação-2026-12-03). No mesmo
+dia, com os [cenários antecipados da fatia 2](#cenários-antecipados-da-fatia-2-2026-12-03), cada
+registro passou a guardar a cópia dos dados da organização, e o histórico continua legível
+depois que ela exclui a conta (ADR-036).
 
 ### Respostas da Fase 3 (Q-1 a Q-9)
 
@@ -3135,3 +3757,77 @@ Pontos que a decisão não dizia:
 aceito." O risco de o serviço externo receber, do mesmo IP, os prefixos de senhas parecidas
 digitadas em sequência fica aceito como está no [RR-21](#6-riscos-residuais-aceitos), com os
 gatilhos para rever registrados lá.
+
+### Link completado na tela (2026-12-03)
+
+**Decidido pelo usuário em 2026-12-03, na fatia 2:** na tela, o endereço digitado sem protocolo
+(`www.exemplo.org` ou `exemplo.org`) é completado com `https://` ao sair do campo e antes do
+envio. A recusa fica só para `http://` ("Endereços com http:// não são aceitos. Use um que comece
+com https://.") e para endereço inválido ("Digite um endereço válido, como https://exemplo.org.").
+O servidor continua estrito e não completa nada; a completação é ajuda de uso, nunca a validação,
+e só age em texto sem esquema; `https://javascript:alert(1)` é recusado no servidor. A exibição
+não muda. Vale igual para o link da organização e o da oportunidade (RS-21,
+[ADR-034](decisoes/ADR-034-link-completado-na-tela.md)).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| LK-1 | Como a tela sabe que o texto "não tem esquema" | Não contém `:`. Todo esquema leva `:`, então a conferência não depende de lista de esquemas nem de como cada navegador lê o endereço. Custo: `exemplo.org:8443` e o endereço com `:` no caminho não são completados; a pessoa digita o endereço completo | Decisão técnica deste documento: proteção antes de conveniência | RS-21; ADR-034 |
+| LK-2 | `HTTPS://` e `HTTP://` em maiúsculas | O começo é comparado como está escrito: os dois recebem a mensagem de endereço inválido. A exibição só reconhece `https://` em minúsculas, e um valor aceito que não virasse link seria um erro silencioso | Decisão técnica deste documento | RS-21 |
+| LK-3 | Valor com mais de um defeito, como `http://` com espaço ou com mais de 255 caracteres | Uma só mensagem por valor: a de `http://` sempre que o valor começa com `http://`; a de endereço inválido nos demais, inclusive acima de 255 caracteres | Da análise de requisitos (regra "Link" do vocabulário) | RS-21 |
+| LK-4 | Endereço com usuário antes do nome de servidor, como `https://www.gov.br@site-falso.example`: é `https` e tem nome de servidor, então a regra de hoje aceita, e o link parece levar a `www.gov.br` quando leva a `site-falso.example`. A completação também transforma um e-mail digitado no campo errado (`maria@exemplo.org`) em `https://maria@exemplo.org` | Recusar, no servidor e na tela, o endereço com `@` antes da primeira `/` que vem depois de `https://`, com "Digite um endereço válido, como https://exemplo.org."; a tela não completa o texto com `@` antes da primeira `/`: `maria@exemplo.org` fica como digitado e recebe a mesma mensagem. Detalhe técnico deste documento: sem `/` depois do nome, o `@` é recusado em qualquer ponto do endereço; depois da primeira `/`, continua aceito | Decidido pelo usuário em 2026-12-03, com a recomendação deste documento | RS-21; F9; ADR-034 |
+
+### Registro de auditoria da aprovação (2026-12-03)
+
+**Decidido pelo usuário em 2026-12-03, na fatia 2:** aprovar uma organização passa a exigir
+registro para auditoria. O `ADMIN` marca pelo menos uma conferência ("Site ou rede social
+conferido", `SITE_OU_REDE_SOCIAL`; "Contato confirmado", `CONTATO`; "Descrição compatível com as
+categorias do Tsugira", `DESCRICAO_COMPATIVEL`) e escreve uma observação obrigatória de 10 a 500
+caracteres, sem os espaços das pontas. Conferências, observação, autor e data e hora ficam no
+histórico de decisões (`decisao_organizacao`, só inserções; as conferências na tabela filha
+`decisao_conferencia`). O histórico, que não tinha tela nem endpoint, passa a ser lido pelo
+`ADMIN` em `GET /api/organizacoes/{id}/decisoes`: só leitura, do mais recente ao mais antigo, com
+o nome do autor. A rejeição não muda. As regras estão no [RS-15](#rs-15). No mesmo dia, com os
+[cenários antecipados da fatia 2](#cenários-antecipados-da-fatia-2-2026-12-03), entraram a quarta
+conferência ("Não se apresenta como órgão público", `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`), a
+`versao` no corpo da aprovação e a cópia dos dados em cada registro, e o usuário aprovou o RR-22
+e a AU-3.
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| AU-1 | Quem mais vê conferências, observação e autor | Ninguém além do `ADMIN`, e só na resposta do histórico: a organização dona recebe 403 no histórico, e nem a resposta da aprovação, nem o perfil que ela vê de si mesma, nem a lista de organizações os trazem. Do autor, só o nome, sem e-mail nem id. Uma organização falsa que lesse a observação saberia o que deixou de ser conferido. **Revisto em 2026-12-03 (item 4 dos cenários):** o `ADMIN` passa a ver o e-mail do responsável, mas na consulta de análise, não aqui: o histórico continua sem nenhum dado do responsável (RS-48, CN-6) | Decisão técnica deste documento: proteção antes de conveniência | RS-15, RS-10, RS-22, RS-48; F3 |
+| AU-2 | O que garante o "só inserções" | A aplicação: nenhuma operação altera nem apaga registro, nenhum endpoint escreve no histórico (`POST`, `PUT` e `DELETE` no caminho respondem 405 até ao `ADMIN`) e a exclusão da conta da organização não o apaga. O banco não garante: o `tsugira_app` tem `UPDATE` e `DELETE` | Decisão técnica deste documento; o limite é o RR-22, aceito pelo usuário em 2026-12-03 | RS-15; RR-22 |
+| AU-3 | A observação é texto livre, e o histórico fica depois que a organização exclui a conta: se o `ADMIN` escrever o nome ou o telefone do responsável, sobra um dado pessoal que o RS-32 diz não sobrar | Aviso junto do campo, pedindo para não escrever dado pessoal do responsável (texto no RS-30; o critério de tela fica em RF-08). Apagar a observação na exclusão da conta contrariaria o "só inserções" | Proposta deste documento, **aprovada pelo usuário em 2026-12-03**, com o texto do RS-30 | RS-30; RR-22 |
+| AU-4 | Aprovações gravadas antes desta regra, sem conferências nem observação | Continuam como estão, e o histórico as mostra sem conferências e sem observação. Nenhuma migração preenche valores: seria registrar uma conferência que ninguém declarou | Decisão técnica deste documento | RS-15 |
+| AU-5 | Paginação e ordem do histórico | Não é paginado: cada registro nasce de uma decisão do `ADMIN`, e só ele lê a lista, como nas categorias. A ordem é fixa no servidor, `page`, `size` e `sort` são ignorados, e, com a mesma data e hora, o gravado por último vem primeiro | Decisão técnica deste documento | RS-26, RS-15 |
+
+### Cenários antecipados da fatia 2 (2026-12-03)
+
+**Decidido pelo usuário em 2026-12-03:** "Siga as recomendações" de
+[`cenarios/fatia-2.md`](cenarios/fatia-2.md), com os itens 1 a 28, 31 e 32 feitos agora, os
+detalhes dos itens 4, 5, 7 e 18, e o RR-22 e a AU-3 aprovados. Para a segurança: cópia dos dados
+em cada decisão e `editadoEm` (item 2), `versao` na aprovação com 409 (item 3), e-mail do
+responsável "não confirmado" para o `ADMIN` (item 4), quarta conferência e aviso de nome igual
+(item 5), nome do servidor do link em destaque (item 6) e histórico legível depois da exclusão da
+conta (item 7). As regras estão no [RS-15](#rs-15), no [RS-48](#rs-48), no RS-21, no RS-22, no
+RS-30, no RS-32 e no RS-34, e no
+[ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md). O item 1 (aviso da saída
+que falha) é critério de RF-04 / CA-12 e não mudou o RS-07; o item 8 (prazo de 20 s no
+`apiClient`) não tem RS próprio.
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| CN-1 | Uma edição com os mesmos valores grava `editadoEm`? | Sim: toda edição aceita grava. Comparar campo a campo para decidir seria mais uma regra, e um erro nela esconderia uma edição; o custo é um aviso a mais para o `ADMIN`. Com isso, toda edição aceita muda a versão da organização | Decisão técnica deste documento: proteção antes de conveniência | RS-48, RS-15 |
+| CN-2 | Registros do histórico gravados antes da cópia | Ficam sem cópia, e o histórico os mostra assim. Preencher com os dados de hoje seria registrar como analisado o que ninguém analisou, o mesmo motivo da AU-4 | Decisão técnica deste documento | RS-15 |
+| CN-3 | A rejeição também leva a versão? | Não: a decisão do usuário fala da aprovação, e o corpo da rejeição é critério já aprovado (RF-08 / CA-3, CA-4). A rejeição não dá selo a ninguém, e a organização a desfaz corrigindo os dados. A cópia da rejeição é a dos dados do momento da gravação | Decisão técnica deste documento. **Pergunta ao usuário:** estender a versão à rejeição custa pouco (mesmo mecanismo) e fecharia o item (d) do RR-23 | RS-15; RR-23 |
+| CN-4 | O que a janela faz depois do 409 de versão | Mostra a mensagem dentro da janela, recarrega os dados, com a versão nova, e desmarca as conferências; a observação digitada fica no campo, para o `ADMIN` rever. Manter as caixas marcadas seria declarar conferido o que mudou, o mesmo motivo do item 26 dos cenários | Decisão técnica deste documento, **a confirmar com o usuário**: muda o que a tela faz, e difere do erro de rede, que preserva as caixas (item 11) | RS-15 |
+| CN-5 | O link da cópia, no histórico, é clicável? | Não: aparece como texto. É o registro do que foi analisado, e a página para onde ele leva pode ter mudado; o link atual da organização, com o destino em destaque, está na lista e na janela | Decisão técnica deste documento, **a confirmar com o usuário** | RS-15, RS-20 |
+| CN-6 | De onde sai o e-mail do responsável, e o aviso de nome repetido conta organização sem responsável? | De uma consulta de análise, só do `ADMIN`, de uma organização por vez, e não da lista paginada: na lista, o e-mail de até 50 responsáveis sairia a cada abertura da tela, sem ninguém estar aprovando nada. O aviso conta as organizações sem responsável: é o caso de quem exclui a conta depois do golpe e volta | Decisão técnica deste documento: é o menor alcance que atende ao item 4. Pede uma operação nova, que entra no diagrama antes do código | RS-48, RS-22, RS-30 |
+| CN-7 | O aviso de privacidade diz o uso novo do e-mail? | Proposta: no cadastro de organização, a frase "A equipe do Tsugira pode escrever para o seu e-mail para confirmar os dados da organização antes de aprovar o cadastro." | **A confirmar com o usuário:** muda o texto do aviso que ele aprovou (PS-18) | RS-31 |
+| CN-8 | O e-mail do responsável vira link `mailto:`? | Não: aparece como texto, para copiar. O RS-21 só admite link `https`, e um `mailto:` montado com dado do cadastro pode levar assunto, cópia e texto escolhidos por quem se cadastrou | Decisão técnica deste documento | RS-48, RS-21 |
+| CN-9 | Os limites que as decisões deixam | Reunidos no RR-23: o endereço do `ADMIN` exposto a quem ele escreve, o nome só "igual", o domínio parecido, a rejeição sem versão, o histórico sem tela até a fatia 6 e a saída que falha | **Aguarda o aceite do usuário** | RR-23 |

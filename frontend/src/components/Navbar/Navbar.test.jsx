@@ -1,13 +1,16 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
 
-import SessaoProvider from '../../SessaoProvider';
+import { useEffect } from 'react';
+import SessaoProvider, { useSessao } from '../../SessaoProvider';
+// o apiClient é o de verdade: o teste da sessão vencida pega a função que o SessaoProvider registra com aoReceber401
+import apiClient from '../../services/apiClient';
 import Navbar from './Navbar';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
@@ -242,5 +245,291 @@ describe('Navbar', () => {
 
     expect(await screen.findByText('Página inicial: Você saiu da sua conta.')).toBeInTheDocument();
     expect(authService.sair).toHaveBeenCalledOnce();
+  });
+});
+
+// RNF-10 / CA-1: os itens que entram na fatia 2
+describe('Navbar, fatia 2', () => {
+  it('RNF-10 / CA-1: ORGANIZACAO vê "Minha organização", que leva a /minha-organizacao', async () => {
+    usuarioService.buscarEu.mockResolvedValue(usuario('ORGANIZACAO'));
+    renderizar();
+
+    expect(await screen.findByRole('link', { name: 'Minha organização' })).toHaveAttribute('href', '/minha-organizacao');
+  });
+
+  it('RNF-10 / CA-1: ADMIN vê "Organizações", em "Administração", que leva a /admin/organizacoes', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...usuario('ADMIN'), dataNascimento: null });
+    renderizar();
+
+    expect(await screen.findByText('Administração')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Organizações' })).toHaveAttribute('href', '/admin/organizacoes');
+  });
+
+  it.each(['CIDADAO', 'ADMIN'])('RF-06 / CA-6: %s não vê "Minha organização"', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(screen.queryByRole('link', { name: 'Minha organização' })).not.toBeInTheDocument();
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-06 / CA-6: %s não vê "Organizações"', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(screen.queryByRole('link', { name: 'Organizações' })).not.toBeInTheDocument();
+  });
+});
+
+
+// UC-04, fatia 2: o pedido de saída falhou (diagrama 1, ramo da falha, e diagrama 2)
+describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
+  // cenários da fatia 2: texto novo, aviso fixo que acompanha a pessoa entre as telas
+  const MSG_FALHA_AO_SAIR =
+    'Sua conta continua aberta neste computador. Tente de novo ou peça ajuda a quem cuida do espaço. A sessão se encerra sozinha em até 30 minutos.';
+  const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
+  const FALHAS = [
+    ['falha de rede', erroApi(0, MSG_REDE)],
+    ['erro 500', erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')],
+    // RNF-10 / CA-16: o apiClient trata os 20 s sem resposta como a falha de rede
+    ['sem resposta em 20 s (status 0)', erroApi(0, MSG_REDE)],
+  ];
+
+  // mostra o caminho, o estado e o tipo da última navegação (PUSH, REPLACE ou POP)
+  function Navegacao() {
+    const { pathname, state } = useLocation();
+    const tipo = useNavigationType();
+    return <pre aria-label="Navegação">{JSON.stringify({ pathname, tipo, state: state ?? null })}</pre>;
+  }
+
+  function renderizarLogada() {
+    usuarioService.buscarEu.mockResolvedValue(usuario('CIDADAO'));
+    return render(
+      <MemoryRouter initialEntries={['/minhas-inscricoes']}>
+        <SessaoProvider>
+          <Navbar />
+          <Navegacao />
+          <Routes>
+            <Route path="/" element={<PaginaInicial />} />
+            <Route path="*" element={<p>Outra página</p>} />
+          </Routes>
+        </SessaoProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  const navegacao = () => JSON.parse(screen.getByLabelText('Navegação').textContent);
+
+  // promessa segurada à mão: o teste decide quando o pedido termina
+  function pedidoPendente() {
+    let resolver;
+    let rejeitar;
+    const promessa = new Promise((res, rej) => {
+      resolver = res;
+      rejeitar = rej;
+    });
+    return { promessa, resolver, rejeitar };
+  }
+
+  async function sairComFalha(user) {
+    renderizarLogada();
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent(MSG_FALHA_AO_SAIR);
+    return aviso;
+  }
+
+  it.each(FALHAS)(
+    'RF-04 / CA-12: com a saída rejeitada, Saindo... volta a Sair e aparece Sua conta continua aberta neste computador. com Tentar de novo, com o foco no aviso, e o menu do perfil continua (%s)',
+    async (_caso, erro) => {
+      authService.sair.mockRejectedValueOnce(erro);
+      const user = userEvent.setup();
+
+      const aviso = await sairComFalha(user);
+
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled();
+      await waitFor(() => expect(aviso).toHaveFocus());
+      expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
+      // "Saindo..." voltou a "Sair", liberado
+      expect(screen.getByRole('button', { name: 'Sair' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Saindo...' })).not.toBeInTheDocument();
+      // a tela não mudou
+      expect(navegacao().pathname).toBe('/minhas-inscricoes');
+      expect(screen.queryByText(/Você saiu da sua conta\./)).not.toBeInTheDocument();
+      expect(authService.sair).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('RF-04 / CA-12: Tentar de novo fica desabilitado e com aria-busy até o novo pedido terminar, e o aviso continua se ele falha', async () => {
+    const segundo = pedidoPendente();
+    authService.sair.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockReturnValueOnce(segundo.promessa);
+    const user = userEvent.setup();
+    await sairComFalha(user);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    const tentar = screen.getByRole('button', { name: 'Tentar de novo' });
+    expect(tentar).toBeDisabled();
+    expect(tentar).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
+    await user.click(tentar);
+    expect(authService.sair).toHaveBeenCalledTimes(2);
+
+    await act(async () => segundo.rejeitar(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')));
+
+    const aviso = screen.getByRole('alert');
+    expect(aviso).toHaveTextContent(MSG_FALHA_AO_SAIR);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).not.toHaveAttribute('aria-busy');
+    await waitFor(() => expect(aviso).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(authService.sair).toHaveBeenCalledTimes(2);
+  });
+
+  it('RF-04 / CA-12: Tentar de novo que dá certo tira o aviso e o menu do perfil', async () => {
+    authService.sair.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    await sairComFalha(user);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    // enquanto o botão mostra Saindo... o aviso ainda está na tela: espera o próprio aviso sair, depois do 204
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saindo...' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
+    // diagrama 2 reescrito: a navegação é a do sair() do SessaoProvider, depois do 204, com state.saiu
+    expect(navegacao()).toEqual(expect.objectContaining({ pathname: '/', state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saiu: true } }));
+    expect(authService.sair).toHaveBeenCalledTimes(2);
+  });
+
+  it('RF-04 / CA-12: o aviso de erro continua visível depois de abrir outra tela, com Tentar de novo, e a sessão continua', async () => {
+    authService.sair.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    await sairComFalha(user);
+    // a resposta da falha já chegou: o botão voltou de Saindo... a Sair antes de abrir outra tela
+    await screen.findByRole('button', { name: 'Sair' });
+
+    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    await user.click(screen.getByRole('link', { name: 'Tsugira' }));
+
+    expect(await screen.findByText(/^Página inicial/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
+    // navegar não chama a API
+    expect(authService.sair).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    // enquanto o botão mostra Saindo... o aviso ainda está na tela: espera o próprio aviso sair, depois do 204
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saindo...' })).not.toBeInTheDocument();
+    expect(authService.sair).toHaveBeenCalledTimes(2);
+  });
+
+  it('RF-04 / CA-12: o aviso de erro sai quando a sessão vence', async () => {
+    const registrar = vi.spyOn(apiClient, 'aoReceber401');
+    authService.sair.mockRejectedValueOnce(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await sairComFalha(user);
+
+    const funcaoDo401 = registrar.mock.calls.at(-1)?.[0];
+    expect(typeof funcaoDo401, 'o SessaoProvider não registrou a função do 401').toBe('function');
+    // uma chamada qualquer respondeu 401: a ida forçada ao login esquece o usuário (RF-06 / CA-7)
+    await act(async () => funcaoDo401());
+
+    await waitFor(() => expect(navegacao().pathname).toBe('/entrar'));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    registrar.mockRestore();
+  });
+});
+
+// UC-04 reescrito (cenários da fatia 2): primeiro o pedido, depois a navegação; com formulário alterado, a pergunta vem antes
+describe('Navbar, Sair depois da resposta (RF-04 / CA-5, cenários da fatia 2)', () => {
+  function Navegacao() {
+    const { pathname, state } = useLocation();
+    return <pre aria-label="Navegação">{JSON.stringify({ pathname, state: state ?? null })}</pre>;
+  }
+  const navegacao = () => JSON.parse(screen.getByLabelText('Navegação').textContent);
+
+  // faz o papel do AvisoDeSaida de um formulário alterado na tela
+  function FormularioAlterado() {
+    const { marcarFormularioAlterado } = useSessao();
+    useEffect(() => {
+      marcarFormularioAlterado(true);
+    }, [marcarFormularioAlterado]);
+    return <p>Formulário com a cidade alterada</p>;
+  }
+
+  function renderizarLogada({ comFormularioAlterado = false } = {}) {
+    usuarioService.buscarEu.mockResolvedValue(usuario('CIDADAO'));
+    return render(
+      <MemoryRouter initialEntries={['/minhas-inscricoes']}>
+        <SessaoProvider>
+          <Navbar />
+          <Navegacao />
+          {comFormularioAlterado && <FormularioAlterado />}
+          <Routes>
+            <Route path="/" element={<PaginaInicial />} />
+            <Route path="*" element={<p>Outra página</p>} />
+          </Routes>
+        </SessaoProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('RF-04 / CA-5: ao escolher Sair, o item mostra Saindo..., desabilitado e com aria-busy, e não navega', async () => {
+    let confirmar;
+    authService.sair.mockReturnValue(new Promise((resolve) => (confirmar = resolve)));
+    const user = userEvent.setup();
+    renderizarLogada();
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    const saindo = await screen.findByRole('button', { name: 'Saindo...' });
+    expect(saindo).toBeDisabled();
+    expect(saindo).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    // a tela não muda enquanto o pedido pende
+    expect(navegacao()).toEqual({ pathname: '/minhas-inscricoes', state: null });
+    expect(screen.getByText('Outra página')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
+    await user.click(saindo);
+    expect(authService.sair).toHaveBeenCalledOnce();
+
+    await act(async () => confirmar(undefined));
+
+    expect(await screen.findByText('Página inicial: Você saiu da sua conta.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Saindo...' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-5, RNF-10 / CA-7: com formulário alterado, Sair abre Sair sem salvar? antes do pedido, e Continuar preenchendo não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizarLogada({ comFormularioAlterado: true });
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(/Sair sem salvar\?\s*O que você preencheu será perdido\./);
+    expect(within(dialogo).getByRole('button', { name: 'Sair sem salvar' })).toBeInTheDocument();
+    // a pergunta vem antes do pedido
+    expect(authService.sair).not.toHaveBeenCalled();
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(authService.sair).not.toHaveBeenCalled();
+    expect(navegacao()).toEqual({ pathname: '/minhas-inscricoes', state: null });
+    expect(screen.getByText('Formulário com a cidade alterada')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
   });
 });

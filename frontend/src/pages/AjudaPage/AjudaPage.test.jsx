@@ -106,3 +106,12 @@ describe('AjudaPage', () => {
     expect(texto).not.toMatch(/envie (seu|sua|o|a) (documento|senha|RG|CPF)/i);
   });
 });
+
+describe('AjudaPage, fatia 2', () => {
+  it('RNF-10 / CA-14: o título da aba é "Ajuda · Tsugira", com um só <title>', async () => {
+    await renderizar('equipe@tsugira.exemplo');
+
+    expect(document.title).toBe('Ajuda · Tsugira');
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});

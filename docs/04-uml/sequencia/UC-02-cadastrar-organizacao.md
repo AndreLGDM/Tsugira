@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-03 (CA-1 a CA-10; CA-11 e CA-12, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47 |
 | Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3) |
 | Perfil | público |
@@ -46,6 +46,31 @@ respostas, os mesmos mapas e o mesmo balão (`balao` do `FormField` "Senha", com
 `AVISO_DE_SENHA_VAZADA`, e `vazada` do `RegrasDaSenha`, que oculta o motivo); o envio não espera
 por ela.
 
+Link completado na tela (fatia 2, decisão do usuário em 2026-12-03;
+[ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md), RS-21). Ao sair do campo do link e,
+de novo, no envio, a página passa o texto por `completarLink` e confere o resultado com
+`validarLink`, as duas de `src/link.js` ([contrato](../classes.md#regra-do-link-no-frontend)):
+`exemplo.org` vira `https://exemplo.org` no próprio campo; `http://exemplo.org` e
+`javascript:alert(1)` ficam como foram digitados, com a mensagem junto ao campo, e a API não é
+chamada. O servidor não completa nada: o `LinkValidoValidator` aceita só o endereço completo com
+`https://` e responde 400 com a mesma mensagem que a tela daria para aquele valor (RF-03 / CA-3).
+O endereço com `@` antes da primeira `/` depois de `https://`
+(`https://www.gov.br@site-falso.example`) é recusado na tela e no servidor, com a mensagem de
+endereço inválido, e o e-mail `maria@exemplo.org` não é completado (LK-4, decisão do usuário em
+2026-12-03). A chamada e o formato do corpo não mudam; `dados` leva o link já completado.
+
+Cenários da fatia 2 (decisão do usuário em 2026-12-03), só na tela. (1) A mensagem do 201 ganhou
+a última frase: "Cadastro recebido. Sua organização será analisada antes de poder publicar.
+Acompanhe o resultado em Minha organização, depois de entrar." (RF-03 / CA-1). (2) A navegação
+para o login leva também `state.destino` igual a `/minha-organizacao`: quando o responsável entra
+com a senha correta, vai para "Minha organização", e não para a página inicial, pelo mesmo
+`destinoSeguro` da tela protegida ([UC-03](UC-03-entrar.md); RF-03 / CA-9). (3) O campo
+"Descrição" ganhou o contador "0 de 1000 caracteres (mínimo 20)", e o campo "Link", a dica de
+RF-03 / CA-12; os dois são apresentação. (4) A ordem "idade antes do e-mail", que o diagrama já
+desenhava, passou a ser critério: o responsável menor de 18 anos com e-mail já cadastrado recebe
+o 400 da idade, e `existsByEmail` nem é chamado (RF-02 / CA-5, RS-34). A chamada, o corpo e as
+respostas da API não mudam.
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -59,20 +84,27 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant RO as OrganizacaoRepository
     participant DB as MySQL
+    opt sai do campo do link com texto (RS-21, ADR-034)
+        U->>P: digita o link e sai do campo
+        P->>P: completarLink(link) e validarLink(link completado)
+        P-->>U: o campo mostra o valor completado (exemplo.org vira https://exemplo.org) e, se validarLink devolve mensagem, ela aparece junto ao campo, com o texto como foi digitado
+    end
     U->>P: preenche os dados do responsável e da organização, confirma a senha, marca o aceite e envia
-    P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao) e os campos da organização
+    P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao), completarLink(link), validarLink(link completado) e os demais campos da organização
     alt formulário com erro, senha fora da regra, responsável menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
         P-->>U: mensagem junto ao campo, sem chamar a API (na senha, a primeira regra que falha, como no UC-01)
     else "Confirmar senha" vazio ou diferente de "Senha" (RF-03 / CA-8, RF-01 / CA-12, P-17)
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
+    else link recusado na tela, depois de completado (RF-03 / CA-3, RS-17, RS-21)
+        P-->>U: "Endereços com http:// não são aceitos. Use um que comece com https://." (começa com http://) ou "Digite um endereço válido, como https://exemplo.org." (os demais), junto ao campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão de envio com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
         Note over P: a consulta de senha vazada é feita antes, pelo useConsultaDeVazamento, na pausa de 500 ms ou ao sair de "Senha" (UC-01, diagrama 3), e o balão dela não impede o envio (RS-47)
-        P->>A: post("/api/organizacoes", dados)
+        P->>A: post("/api/organizacoes", dados), com o link completado
         A->>SEG: POST /api/organizacoes
         SEG->>C: cadastrar(request)
-        alt DTO inválido, senha fora da regra, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-02, RS-12, RS-16, RS-21, RS-31)
-            C-->>A: 400 com campos (em campos.responsavel.senha, a mensagem do SenhaValidaValidator)
+        alt DTO inválido, senha fora da regra, sem aceite, link recusado pelo LinkValidoValidator, ou com perfil no topo do corpo ou em responsavel (RS-02, RS-12, RS-16, RS-21, RS-31)
+            C-->>A: 400 com campos (em campos.responsavel.senha, a mensagem do SenhaValidaValidator, e em campos.organizacao.link, a do LinkValidoValidator)
         else DTO válido
             C->>S: cadastrar(request)
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
@@ -99,7 +131,7 @@ sequenceDiagram
                 S-->>C: OrganizacaoResponse
                 C-->>A: 201 OrganizacaoResponse
                 A-->>P: cadastro recebido
-                P-->>U: abre o login com "Cadastro recebido. Sua organização será analisada antes de poder publicar.", o e-mail do responsável preenchido e o foco em "Senha", sem abrir sessão
+                P-->>U: abre o login com "Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.", o e-mail do responsável preenchido, o foco em "Senha" e o destino /minha-organizacao, sem abrir sessão
             end
         end
         Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
@@ -111,11 +143,12 @@ sequenceDiagram
 | 201 | usuário com perfil `ORGANIZACAO` e organização `PENDENTE`; a resposta só tem dados da organização, sem a senha e sem a data de nascimento | RF-03 / CA-1, RS-22 |
 | 400 `campos` | campos fora das regras, com o caminho completo: `organizacao.descricao`, `organizacao.uf` | RF-03 / CA-2, RS-16 |
 | 400 `campos.responsavel.senha` | senha do responsável fora da regra "Senha", com a mesma mensagem e a mesma ordem do UC-01 | RF-03 (regras de RF-01 / CA-7, CA-17), RS-02 |
-| 400 `campos.organizacao.link` | "O link deve começar com https://." | RF-03 / CA-3, RS-21 |
+| 400 `campos.organizacao.link` | o link começa com `http://` (`http://exemplo.org`): "Endereços com http:// não são aceitos. Use um que comece com https://."; nem usuário nem organização são criados | RF-03 / CA-3, RS-21 |
+| 400 `campos.organizacao.link` | qualquer outro link que não é endereço completo com `https://`: sem esquema (`exemplo.org`, que o servidor não completa), `javascript:alert(1)`, `https://` sem nome de servidor, com espaço, com mais de 255 caracteres ou com `@` antes da primeira `/` depois de `https://` (`https://www.gov.br@site-falso.example`, LK-4): "Digite um endereço válido, como https://exemplo.org."; nem usuário nem organização são criados | RF-03 / CA-3, RS-21 |
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
 | 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
 | 400 `campos.responsavel.perfil` | o corpo traz `perfil` dentro de `responsavel`; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
-| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos; nem usuário nem organização são criados | RF-02 / CA-5, RS-34 |
+| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados | RF-02 / CA-5, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | e-mail já cadastrado, também quando a unicidade falha no banco; nenhuma organização é criada | RF-03 / CA-4, RS-23 |
 
@@ -145,7 +178,10 @@ mesmos componentes:
 | Aviso imediato | `aviso={avisoDaSenha(senha)}` no `FormField` "Senha", com as mesmas mensagens do UC-01, com ícone e cor de alerta, sem apagar nem cortar; ao enviar com ele, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-9, CA-16, RS-02 | fatia 2 |
 | Copiar, recortar e colar | o `Input` de "Senha" e de "Confirmar senha" cancela copiar e recortar; colar continua permitido em "Senha" e é bloqueado em "Confirmar senha" (`confirmacao`), com "Digite a senha de novo para confirmar.". Digitar a senha só faz a consulta de senha vazada, depois da pausa de 500 ms ou ao sair do campo (linha abaixo) | RNF-09 / CA-5, RS-46 | fatia 2 |
 | Senha vazada | como no UC-01 (diagrama 3 e as linhas "Senha vazada" da tabela "Na tela"): `useConsultaDeVazamento(senha)` chama `authService.consultarVazamento({ senha })` só com `validarSenha` sem mensagem, 500 ms depois da última alteração de "Senha" ou ao sair dele (`onBlur={consultarAoSair}`), uma resposta por senha e uma única nova tentativa depois de falha (PS-17); com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear o cadastro; erro da consulta, nada | RF-03 (RF-01 / CA-19, CA-20), RS-46, RS-47 | fatia 2 (desde o teste do PR de senhas; antes, fatia 6) |
+| Link completado | ao sair do campo do link e, de novo, no envio: `completarLink(link)` põe `https://` na frente do texto sem `:`, sem espaço e com ponto e sem `@` no nome de servidor (o trecho antes da primeira `/`), e o campo passa a mostrar o valor completado (`exemplo.org` → `https://exemplo.org`; `www.exemplo.org` → `https://www.exemplo.org`), sem mensagem de erro; em seguida `validarLink` confere o valor: `http://exemplo.org` mostra "Endereços com http:// não são aceitos. Use um que comece com https://.", e `javascript:alert(1)`, `data:text/html,x`, `meu site.org`, `exemplo.org:8443`, `maria@exemplo.org` (um e-mail, que não é completado) e `https://www.gov.br@site-falso.example` (com `@` antes da primeira `/` depois de `https://`, LK-4) mostram "Digite um endereço válido, como https://exemplo.org.", junto ao campo, com o texto como foi digitado (sem `https://` na frente) e sem chamar a API. Com a mensagem na tela, cada mudança a recalcula com `validarLink(completarLink(link))`, sem mexer no texto. Campo vazio não mostra nada: o link é opcional. Enviando sem sair do campo, a API recebe o valor completado | RF-03 / CA-3, RS-21, RS-17, RNF-10 / CA-13 | fatia 2 (decisão do usuário em 2026-12-03, ADR-034) |
 | Links | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-03 / CA-7 | fatia 2 |
-| Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar." e `state.email` com o e-mail do responsável; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta | RF-03 / CA-9, RS-33 | fatia 2 |
+| Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.", `state.email` com o e-mail do responsável e `state.destino` igual a `/minha-organizacao`; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco e, depois do login, leva a "Minha organização" por `destinoSeguro(destino)` ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta. A navegação não leva `state.telaProtegida`: "Entre para ver esta página." não aparece | RF-03 / CA-1, CA-9, RS-33, RS-43 | fatia 2 (última frase e destino, cenários da fatia 2) |
+| Contador da descrição | junto do campo "Descrição", "0 de 1000 caracteres (mínimo 20)", ligado ao campo por `aria-describedby` e sem `aria-live`; com "Coletivo de costura", "19 de 1000 caracteres (mínimo 20)"; não impede digitar além de 1000. É o mesmo contador da observação da aprovação e do motivo da rejeição, nos `CamposDaOrganizacao`, que o perfil reusa ([UC-14](UC-14-editar-perfil-da-organizacao.md)). Só apresentação | RF-03 / CA-11 | fatia 2 (cenários da fatia 2) |
+| Dica do link | "Pode ser o site ou a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe em branco."; o campo continua opcional, e `instagram.com/suaorganizacao` vira `https://instagram.com/suaorganizacao` ao sair do campo, pela regra da linha "Link completado". Só apresentação | RF-03 / CA-12, RNF-09 / CA-3 | fatia 2 (cenários da fatia 2) |
 | Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |
 | E-mail conferido | na `LoginPage`, junto da mensagem, o e-mail do responsável e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) | RF-03 / CA-10 | fatia 2 (era 6; a `LoginPage` mostra o texto com `state.email` desde o PR 4) |

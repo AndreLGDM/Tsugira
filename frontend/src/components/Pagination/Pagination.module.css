@@ -1,0 +1,27 @@
+/* Celular: o texto em cima e os dois botões lado a lado, do mesmo tamanho. */
+.paginacao {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-5);
+}
+
+.texto {
+  grid-column: 1 / -1;
+  order: -1;
+  font-weight: var(--peso-forte);
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .paginacao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--espaco-5);
+  }
+
+  .texto {
+    order: 0;
+  }
+}

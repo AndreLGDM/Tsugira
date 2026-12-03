@@ -1,0 +1,72 @@
+/* RNF-10 / CA-15: aviso passageiro no topo, dentro do contêiner de avisos do Layout (largura total no celular, à direita a partir de
+   768 px); a barra diminui no tempo calculado pelo texto (a regra global de movimento reduzido a desliga). */
+/* margem em cima e embaixo: no lugar (noLugar), o aviso não cola no campo ou no cartão ao lado */
+.aviso {
+  display: grid;
+  margin-block: var(--espaco-3);
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid currentColor;
+  border-radius: var(--raio);
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+  box-shadow: var(--sombra);
+}
+
+.mensagem {
+  padding: var(--espaco-3) var(--espaco-4);
+  font-weight: var(--peso-forte);
+}
+
+.mensagem::before {
+  content: '✓';
+  margin-right: var(--espaco-2);
+}
+
+.fechar {
+  min-width: var(--alvo-toque);
+  min-height: var(--alvo-toque);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--fonte-grande);
+  line-height: 1;
+  transition: background var(--duracao-curta);
+}
+
+.fechar:hover {
+  background: var(--cor-sucesso);
+  color: var(--cor-sucesso-fundo);
+}
+
+.fechar:active {
+  background: var(--cor-texto);
+  color: var(--cor-sucesso-fundo);
+}
+
+.barra {
+  grid-column: 1 / -1;
+  height: 0.25rem;
+  background: currentColor;
+  transform-origin: left;
+  animation: diminuir linear forwards; /* a duração vem do componente (animation-duration), igual à da contagem */
+}
+
+.aviso:hover .barra,
+.aviso:focus-within .barra {
+  animation-play-state: paused;
+}
+
+@keyframes diminuir {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (min-width: 768px) {
+  .aviso {
+    max-width: 28rem;
+    margin-left: auto;
+  }
+}

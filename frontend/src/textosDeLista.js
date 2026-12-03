@@ -28,3 +28,11 @@ export const MOTIVO_DENUNCIA = {
 };
 
 export const SITUACAO_DENUNCIA = { PENDENTE: 'Pendente', ARQUIVADA: 'Arquivada', RETIRADA: 'Oportunidade retirada do ar' };
+
+// RF-08 / CA-17, CA-19: a ordem é a das caixas da janela de aprovação e a das conferências no histórico.
+export const CONFERENCIA_APROVACAO = {
+  SITE_OU_REDE_SOCIAL: 'Site ou rede social conferido',
+  CONTATO: 'Contato confirmado',
+  DESCRICAO_COMPATIVEL: 'Descrição compatível com as categorias do Tsugira',
+  NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO: 'Não se apresenta como órgão público',
+};

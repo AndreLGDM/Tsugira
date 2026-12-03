@@ -1,0 +1,62 @@
+import { UFS } from '../../validarOrganizacao';
+import FormField from '../FormField/FormField';
+
+const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
+
+// Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21);
+// `aoSair` confere os outros campos ao sair deles (RNF-10 / CA-13).
+// RF-07 / CA-6: com `nomeBloqueado`, o nome só se lê, com a explicação ligada ao campo (readOnly: continua focável e lido).
+export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, nomeBloqueado = false }) {
+  return (
+    <>
+      <FormField
+        id="nomeOrganizacao"
+        label="Nome da organização"
+        autoComplete="organization"
+        obrigatorio={!nomeBloqueado}
+        readOnly={nomeBloqueado}
+        dica={nomeBloqueado ? MSG_NOME_BLOQUEADO : undefined}
+        value={valores.nomeOrganizacao}
+        onChange={aoAlterar}
+        onBlur={aoSair}
+        erro={erros.nomeOrganizacao}
+      />
+      <FormField
+        id="descricao"
+        label="Descrição"
+        type="textarea"
+        rows="4"
+        autoComplete="off"
+        obrigatorio
+        dica="Conte o que a organização faz, de 20 a 1000 caracteres."
+        limite={[20, 1000]}
+        value={valores.descricao}
+        onChange={aoAlterar}
+        onBlur={aoSair}
+        erro={erros.descricao}
+      />
+      <FormField id="cidade" label="Cidade" autoComplete="address-level2" obrigatorio value={valores.cidade} onChange={aoAlterar} onBlur={aoSair} erro={erros.cidade} />
+      <FormField id="uf" label="UF" type="select" autoComplete="address-level1" obrigatorio value={valores.uf} onChange={aoAlterar} onBlur={aoSair} erro={erros.uf}>
+        <option value="">Escolha o estado</option>
+        {UFS.map((uf) => (
+          <option key={uf} value={uf}>
+            {uf}
+          </option>
+        ))}
+      </FormField>
+      <FormField
+        id="link"
+        label="Link (opcional)"
+        type="url"
+        inputMode="url"
+        autoComplete="url"
+        placeholder="exemplo.org"
+        dica="Pode ser o site ou a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe em branco."
+        value={valores.link}
+        onChange={aoAlterar}
+        onBlur={aoSairDoLink}
+        erro={erros.link}
+      />
+    </>
+  );
+}

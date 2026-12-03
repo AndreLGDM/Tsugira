@@ -8,6 +8,9 @@ export default function Button({ variant = 'primary', type = 'button', carregand
       className={`${styles.button} ${styles[variant]}`}
       disabled={disabled || carregando}
       aria-busy={carregando ? 'true' : undefined}
+      // o clique que sai de um campo faria a mensagem de erro dele empurrar este botão antes do mouseup e o clique se perderia:
+      // sem mudar o foco no mousedown, o campo não "sai" e o envio valida tudo (o foco vai ao primeiro campo com erro)
+      onMouseDown={type === 'submit' ? (evento) => evento.preventDefault() : undefined}
       {...rest}
     >
       {children}

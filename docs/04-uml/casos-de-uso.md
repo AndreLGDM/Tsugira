@@ -6,9 +6,14 @@
 > UC-36 e UC-37 (RF-29), UC-38 (RF-30) e, como **desejáveis**, UC-39 a UC-41 (RF-31). Nas
 > correções do portão de qualidade do mesmo PR entrou UC-42 (RF-32, página "Ajuda"). No **PR de
 > senhas** (2026-12-02, documentos) nenhum caso de uso entrou nem saiu, e nenhum diagrama desta
-> página mudou; só a cobertura do RF-29 no UC-03 cita também o aviso depois da redefinição.
+> página mudou; só a cobertura do RF-29 no UC-03 cita também o aviso depois da redefinição. Na
+> **fatia 2** (2026-12-03, decisão do usuário: aprovação com registro para auditoria), entrou
+> UC-43 (RF-08 / CA-17 e CA-18), no diagrama do Admin. Nos **cenários antecipados da fatia 2**
+> (2026-12-03, decisões do usuário sobre os riscos de `docs/cenarios/fatia-2.md`), entrou UC-44
+> (RF-08 / CA-20, CA-21, CA-23 e CA-25), a consulta que preenche a janela de aprovação, também no
+> diagrama do Admin.
 
-São 42 casos de uso, numerados de UC-01 a UC-42; UC-39 a UC-41 são do RF-31, de prioridade
+São 44 casos de uso, numerados de UC-01 a UC-44; UC-39 a UC-41 são do RF-31, de prioridade
 **desejável**, e só são construídos depois da fatia 6, se houver tempo. Cada um tem
 um arquivo próprio em
 [`sequencia/`](sequencia/README.md) e está ligado aos requisitos funcionais de
@@ -134,7 +139,9 @@ flowchart LR
 
 ## Admin
 
-Equipe da plataforma: analisa organizações, mantém as categorias, remove oportunidade que foge às
+Equipe da plataforma: analisa organizações, registra o que conferiu ao aprovar e consulta o
+histórico de decisões (UC-43, fatia 2), consulta os dados de análise antes de aprovar (UC-44,
+fatia 2), mantém as categorias, remove oportunidade que foge às
 regras do edital e desativa usuários. Não exclui a própria conta (RF-27 / CA-7): por isso UC-08
 não está no diagrama. UC-40 e UC-41, ligados por linha tracejada, são **desejáveis** (RF-31).
 
@@ -150,6 +157,8 @@ flowchart LR
         UC25(["UC-25 Listar organizações"])
         UC26(["UC-26 Aprovar organização"])
         UC27(["UC-27 Rejeitar organização"])
+        UC43(["UC-43 Consultar o histórico de decisões da organização"])
+        UC44(["UC-44 Consultar a análise da organização"])
         UC28(["UC-28 Criar categoria"])
         UC29(["UC-29 Editar categoria"])
         UC30(["UC-30 Remover categoria"])
@@ -168,6 +177,8 @@ flowchart LR
     admin --> UC25
     admin --> UC26
     admin --> UC27
+    admin --> UC43
+    admin --> UC44
     admin --> UC28
     admin --> UC29
     admin --> UC30
@@ -198,7 +209,7 @@ flowchart LR
 |---|---|---|---|---|
 | UC-01 | Cadastrar-se como cidadão | Visitante | RF-01, RF-02 | [`UC-01`](sequencia/UC-01-cadastrar-cidadao.md) |
 | UC-02 | Cadastrar organização | Visitante | RF-03, RF-02 | [`UC-02`](sequencia/UC-02-cadastrar-organizacao.md) |
-| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado; aviso de senha igual à anterior, CA-12); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10) | [`UC-03`](sequencia/UC-03-entrar.md) |
+| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado; aviso de senha igual à anterior, CA-12); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10); RF-06 (aviso "Entre para ver esta página." para quem abriu uma tela protegida sem sessão, CA-9, fatia 2) | [`UC-03`](sequencia/UC-03-entrar.md) |
 | UC-04 | Sair | Cidadão, Organização, Admin | RF-04 | [`UC-04`](sequencia/UC-04-sair.md) |
 | UC-05 | Consultar os próprios dados (e recuperar a sessão) | Cidadão, Organização, Admin | RF-05, RF-04 | [`UC-05`](sequencia/UC-05-consultar-proprios-dados.md) |
 | UC-06 | Editar os próprios dados | Cidadão, Organização, Admin | RF-05 | [`UC-06`](sequencia/UC-06-editar-proprios-dados.md) |
@@ -238,6 +249,19 @@ flowchart LR
 | UC-40 | Listar denúncias (desejável) | Admin | RF-31 | [`UC-40`](sequencia/UC-40-listar-denuncias.md) |
 | UC-41 | Decidir denúncia (desejável): arquivar ou retirar a oportunidade do ar, com a decisão registrada | Admin | RF-31, RF-18; RF-16 (o detalhe da oportunidade retirada responde 404) | [`UC-41`](sequencia/UC-41-decidir-denuncia.md) |
 | UC-42 | Consultar ajuda | Visitante e todos os perfis | RF-32 | [`UC-42`](sequencia/UC-42-consultar-ajuda.md) |
+| UC-43 | Consultar o histórico de decisões da organização (fatia 2) | Admin | RF-08 (CA-17, CA-18, CA-24, CA-33); RF-27 (CA-6) | [`UC-43`](sequencia/UC-43-consultar-historico-de-decisoes.md) |
+| UC-44 | Consultar a análise da organização (fatia 2, cenários): os dados, a versão, o e-mail do responsável, o aviso de nome repetido e a última decisão, ao abrir a janela de aprovação | Admin | RF-08 (CA-20, CA-21, CA-23, CA-25) | [`UC-44`](sequencia/UC-44-consultar-analise-da-organizacao.md) |
+
+Na fatia 2 (decisão do usuário em 2026-12-03), UC-26 mudou sem mudar de nome nem de ator: a
+aprovação passou a exigir o que foi conferido e uma observação, gravados no histórico
+(RF-08 / CA-13 a CA-16, CA-19), e entrou UC-43, a leitura desse histórico.
+
+Nos cenários antecipados da fatia 2 (decisões do usuário em 2026-12-03), UC-26 passou a enviar a
+versão dos dados conferidos e a responder 409 quando eles mudaram (RF-08 / CA-2, CA-23), toda
+decisão passou a guardar a cópia dos dados analisados (CA-16, CA-24), e entrou UC-44, que não é
+uma tela: é a consulta que a janela de aprovação faz ao abrir. UC-04, UC-02, UC-03, UC-14, UC-25 e
+UC-27 mudaram sem mudar de nome nem de ator; o que mudou em cada um está em
+[`sequencia/README.md`](sequencia/README.md).
 
 UC-41 se chamava "Descartar denúncia", que apagava a denúncia; a decisão do usuário de 2026-12-02
 (RF-31 / CA-7 a CA-12) o trocou por "Decidir denúncia", com o mesmo número e o mesmo ator.
@@ -265,9 +289,9 @@ Todo RF tem pelo menos um caso de uso.
 | RF-03 | UC-02; UC-03 (login depois do cadastro, CA-9 e CA-10) |
 | RF-04 | UC-03, UC-04, UC-05; UC-11 (volta ao detalhe depois do login, CA-8) |
 | RF-05 | UC-05, UC-06, UC-07 |
-| RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança |
+| RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança; UC-03 (aviso no login de quem abriu uma tela protegida sem sessão, CA-9, fatia 2) |
 | RF-07 | UC-13, UC-14 |
-| RF-08 | UC-25, UC-26, UC-27 |
+| RF-08 | UC-25, UC-26, UC-27; UC-43 (histórico de decisões, CA-17, CA-18, CA-24 e CA-33, fatia 2); UC-44 (consulta de análise, CA-20, CA-21, CA-23 e CA-25, fatia 2) |
 | RF-09 | UC-09, UC-28, UC-29, UC-30 |
 | RF-10 | UC-09 (categorias iniciais), UC-15 e UC-17 (aviso e lista de públicos), UC-28 e UC-29 (aviso), UC-18, UC-26 e UC-27 (moderação), UC-34 (dados de demonstração) |
 | RF-11 | UC-15; UC-13 (aviso de organização não aprovada, CA-9); UC-17 (regras de local e início, CA-7, CA-8) |
@@ -286,7 +310,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-24 | UC-20 |
 | RF-25 | UC-31, UC-32 |
 | RF-26 | UC-12 |
-| RF-27 | UC-08 |
+| RF-27 | UC-08; UC-43 (o histórico continua legível depois da exclusão da conta da organização, CA-6) |
 | RF-28 | UC-35 |
 | RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha", com o e-mail digitado, e mensagem e aviso de senha igual à anterior depois da redefinição) |
 | RF-30 | UC-38 |

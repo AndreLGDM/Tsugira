@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Organização |
 | Requisitos | RF-13 (CA-1 a CA-6), RF-11 (CA-7, CA-8, nas regras de local e início), RF-10 (CA-2, CA-4), RF-06 (CA-4); RNF-10 (CA-7), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21 |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-17, RS-21 |
 | Endpoint | `PUT /api/oportunidades/{id}` |
 | Perfil | `ORGANIZACAO`, dona do registro e com a organização `APROVADA` |
 | Página | `OportunidadeFormPage` |
@@ -22,6 +22,11 @@ regras do UC-15, **menos uma**: o início no passado só é recusado na publica�
 início continua obrigatório, mas pode ser anterior ao instante do servidor, para a organização
 conseguir corrigir outro campo de uma oportunidade que já começou (RF-13, P-15).
 
+Link completado na tela (decisão do usuário em 2026-12-03, na fatia 2; a página é da fatia 4;
+[ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md), RS-21). O campo do link segue a
+mesma regra do [UC-15](UC-15-criar-oportunidade.md): `completarLink` e `validarLink` ao sair dele e
+no envio, e o `LinkValidoValidator` no servidor, que não completa nada.
+
 ```mermaid
 sequenceDiagram
     actor U as Organização
@@ -35,7 +40,11 @@ sequenceDiagram
     participant RI as InscricaoRepository
     participant DB as MySQL
     U->>P: altera os dados e salva
-    P->>A: put("/api/oportunidades/{id}", dados)
+    P->>P: completarLink(link) e validarLink(link completado), como ao sair do campo do link (UC-02)
+    alt link recusado na tela, depois de completado (RS-17, RS-21)
+        P-->>U: "Endereços com http:// não são aceitos. Use um que comece com https://." (começa com http://) ou "Digite um endereço válido, como https://exemplo.org." (os demais), junto ao campo, sem chamar a API
+    else link vazio ou aceito na tela
+    P->>A: put("/api/oportunidades/{id}", dados), com o link completado
     A->>SEG: PUT /api/oportunidades/{id}
     alt sem sessão ou sessão inválida (RS-06, RS-09)
         SEG-->>A: 401
@@ -43,8 +52,8 @@ sequenceDiagram
         SEG-->>A: 403
     else autorizado
         SEG->>C: atualizar(id, request, usuarioId)
-        alt campos fora das regras, início ausente, valor fora de uma lista ou link que não é https (RS-16, RS-21)
-            C-->>A: 400 com campos
+        alt campos fora das regras, início ausente, valor fora de uma lista ou link recusado pelo LinkValidoValidator (RS-16, RS-21)
+            C-->>A: 400 com campos (em campos.link, a mensagem do LinkValidoValidator)
         else DTO válido
             C->>S: atualizar(id, request, usuarioId)
             S->>ROP: findByIdAndRemovidaFalse(id)
@@ -91,12 +100,19 @@ sequenceDiagram
             end
         end
     end
+    end
 ```
+
+O `else` da conferência do link na tela abre antes do envio e fecha no `end` final: tudo o que
+está entre os dois só acontece com o link vazio ou aceito na tela. O ramo da API "link recusado
+pelo LinkValidoValidator" continua valendo para quem chama a API sem a tela. Na tela, o campo do
+link se comporta como na linha "Link completado" do [UC-15](UC-15-criar-oportunidade.md).
 
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | oportunidade própria atualizada; a busca pública mostra os novos valores | RF-13 / CA-1 |
 | 400 `campos` | 0 vagas, prazo no passado ou outro campo inválido; nada muda | RF-13 / CA-3, RS-16 |
+| 400 `campos.link` | o link começa com `http://`: "Endereços com http:// não são aceitos. Use um que comece com https://."; qualquer outro que não é endereço completo com `https://`, inclusive o sem esquema (`exemplo.org/curso`, que o servidor não completa) e o que tem `@` antes da primeira `/` depois de `https://` (LK-4): "Digite um endereço válido, como https://exemplo.org."; nada muda | RF-13 (regra "Link"), RS-21 |
 | 400 `campos.local` | modalidade `PRESENCIAL` ou `HIBRIDA` sem local, ou local fora de 5 a 200 caracteres; com `ONLINE`, o local enviado é descartado | RF-13, RF-11 / CA-7 |
 | 400 `campos.inicio` | sem início: "Informe a data e o horário de início." Início no passado **é aceito** na edição | RF-13, RF-11 / CA-8, P-15 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |

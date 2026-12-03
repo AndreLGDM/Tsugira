@@ -2,7 +2,7 @@
 .cabecalho {
   --cor-foco: var(--cor-foco-escuro);
   position: relative;
-  z-index: 1;
+  z-index: 3; /* acima do contêiner de avisos (App.module.css), para o menu aberto do celular cobrir o Toast */
   background: var(--cor-vinho-profundo);
   color: var(--cor-sobre-escuro);
 }
@@ -122,6 +122,14 @@
   color: var(--cor-sobre-primaria);
 }
 
+/* Item com subitens: os subitens ficam recuados sob ele no celular e na mesma linha a partir de 768 px. */
+.submenu {
+  margin: 0;
+  padding: 0 0 0 var(--espaco-4);
+  border-left: 2px solid var(--cor-ouro);
+  list-style: none;
+}
+
 /* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
 .cta {
   display: inline-flex;
@@ -154,6 +162,18 @@
   box-shadow: 0 0 0 3px var(--cor-ouro-claro);
 }
 
+/* RF-04 / CA-12: aviso de que a saída falhou, abaixo do conteúdo do cabeçalho; o contorno de foco fica fora do aviso,
+   sobre o vinho escuro, então herda --cor-foco-escuro do .cabecalho (11,4:1). */
+.aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espaco-3);
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: 0 var(--espaco-4) var(--espaco-4);
+}
+
 @keyframes crescer {
   from {
     clip-path: var(--fio-ouro-colapsado);
@@ -181,8 +201,25 @@
     background: none;
   }
 
+  .grupo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espaco-1) var(--espaco-4);
+  }
+
   .marca {
     font-size: 1.75rem;
+  }
+
+  .aviso {
+    flex-direction: row;
+    align-items: center;
+    padding: 0 var(--espaco-5) var(--espaco-4);
+  }
+
+  .aviso > :first-child {
+    flex: 1;
   }
 }
 

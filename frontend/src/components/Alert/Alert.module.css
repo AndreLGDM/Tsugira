@@ -1,12 +1,15 @@
 .alerta {
+  display: flex;
+  gap: var(--espaco-2);
   padding: var(--espaco-3) var(--espaco-4);
   border-left: 0.375rem solid currentColor;
   border-radius: var(--raio);
   font-weight: var(--peso-forte);
 }
 
+/* Ícone em coluna fixa: o texto quebra ao lado dele, nunca deixa o ícone sozinho numa linha. */
 .alerta::before {
-  margin-right: var(--espaco-2);
+  flex: none;
 }
 
 .erro {
@@ -25,4 +28,16 @@
 
 .sucesso::before {
   content: '✓';
+}
+
+/* Informação neutra (orientação, não resultado): fundo da superfície, texto comum e faixa na cor suave. */
+.informativo {
+  border-left-color: var(--cor-texto-suave);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.informativo::before {
+  content: 'i';
+  font-style: italic;
 }

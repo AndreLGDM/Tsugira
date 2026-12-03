@@ -33,6 +33,21 @@ Java + Spring Boot, Spring Data JPA, Flyway, MySQL 8, Spring Security com JWT ·
 React Router, CSS Modules · JUnit 5, Mockito, Vitest, Testing Library ·
 GitHub Actions.
 
+## Próximos passos
+
+Visão de produto para depois do curso. **Nada disto está implementado nem planejado nas fases
+atuais.**
+
+- **Cliente:** uma secretaria estadual ou municipal (assistência social, trabalho ou direitos
+  humanos), que usa o Tsugira para reunir e verificar as oportunidades da sua região.
+- **Vários administradores por secretaria:** um administrador principal cadastra e desativa os
+  demais. Hoje existe uma única conta `ADMIN`, criada na inicialização.
+- **Auditoria das decisões por funcionário:** cada aprovação e rejeição já fica registrada com
+  quem decidiu, quando, o que foi conferido e a observação (RF-08, RS-15). Com vários
+  administradores, esse registro passa a mostrar o trabalho de cada funcionário.
+- **Separação dos dados por secretaria ou região:** cada secretaria vê e analisa só as
+  organizações e oportunidades do seu território.
+
 ## Documentação
 
 | Documento | Conteúdo |

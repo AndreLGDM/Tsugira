@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -43,6 +44,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflitoException.class)
     public ProblemDetail tratarConflito(ConflitoException ex) {
         return problema(HttpStatus.CONFLICT, "Conflito", ex.getMessage());
+    }
+
+    // RS-15: a gravação que perdeu a corrida pela versão; só texto fixo, sem classe nem entidade (RS-23)
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail tratarConflitoDeVersao(OptimisticLockingFailureException ex) {
+        return problema(HttpStatus.CONFLICT, "Conflito", "Os dados da organização mudaram. Confira de novo.");
     }
 
     @ExceptionHandler(MuitasTentativasException.class)

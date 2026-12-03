@@ -73,3 +73,58 @@ describe('ProtectedRoute', () => {
     expect(screen.queryByText(/^Tela de login/)).not.toBeInTheDocument();
   });
 });
+
+// Fatia 2: state.telaProtegida (RF-06 / CA-9) e o título da aba das telas sem h1 próprio (RNF-10 / CA-14)
+describe('ProtectedRoute, fatia 2', () => {
+  function EstadoDoLogin() {
+    const { state } = useLocation();
+    return <pre aria-label="Estado da navegação">{JSON.stringify(state ?? null)}</pre>;
+  }
+
+  function renderizarCom(perfis, caminho = '/minha-organizacao') {
+    return render(
+      <MemoryRouter initialEntries={[caminho]}>
+        <SessaoProvider>
+          <Routes>
+            <Route
+              path="/minha-organizacao"
+              element={
+                <ProtectedRoute perfis={perfis}>
+                  <p>Conteúdo protegido</p>
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/entrar" element={<EstadoDoLogin />} />
+          </Routes>
+        </SessaoProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('RF-06 / CA-9: sem sessão, leva ao login com state.telaProtegida', async () => {
+    usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    renderizarCom(['ORGANIZACAO']);
+
+    const estado = JSON.parse((await screen.findByLabelText('Estado da navegação')).textContent);
+    expect(estado).toEqual({ destino: '/minha-organizacao', telaProtegida: true });
+    expect(estado).not.toHaveProperty('sessaoExpirada');
+  });
+
+  it('RNF-10 / CA-14: Carregando e Sem permissão no título da aba (carregando)', async () => {
+    usuarioService.buscarEu.mockReturnValue(new Promise(() => {}));
+    renderizarCom(['ORGANIZACAO']);
+
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Carregando · Tsugira'));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+
+  it('RNF-10 / CA-14: Carregando e Sem permissão no título da aba (sem permissão)', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    renderizarCom(['ORGANIZACAO']);
+
+    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Sem permissão · Tsugira'));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});
