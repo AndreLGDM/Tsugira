@@ -148,7 +148,7 @@ export default function CadastroCidadaoPage() {
             sucesso={valores.confirmacao === valores.senha}
             value={valores.confirmacao}
             onChange={alterar}
-            onBlur={() => setConfirmacaoConferida(true)}
+            onBlur={({ target }) => target.value && setConfirmacaoConferida(true)}
             erro={erros.confirmacao}
             aviso={avisoDaConfirmacao(valores.senha, valores.confirmacao, confirmacaoConferida)}
           />

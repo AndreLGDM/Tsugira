@@ -38,15 +38,8 @@
   font-weight: var(--peso-forte);
 }
 
-/* Só para leitor de tela. */
 .oculto {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  composes: oculto from '../../styles/efeitos.module.css';
 }
 
 /* Medidor: a barra de 3 segmentos reforça o texto, que diz a força e o motivo; a cor nunca é a única informação. */

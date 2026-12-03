@@ -45,6 +45,10 @@
   margin-top: calc(-1 * var(--espaco-1));
 }
 
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
 /* RNF-10 / CA-13: o erro tem a aparência do aviso, com o mesmo ícone; a região existe sempre. */
 .erro {
   composes: aviso from '../Input/Input.module.css';

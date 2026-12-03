@@ -47,6 +47,17 @@
   composes: dica from '../FormField/FormField.module.css';
 }
 
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
 .erro {
   composes: aviso from '../Input/Input.module.css';
+}
+
+/* RF-01 / CA-13: vazia, a região guarda a altura de uma linha; a mensagem que chega ao sair da data não empurra a caixa de aceite
+   e o botão, e o clique feito logo depois não se perde. */
+.erro:empty {
+  min-height: 1lh;
+  margin-top: 0;
 }

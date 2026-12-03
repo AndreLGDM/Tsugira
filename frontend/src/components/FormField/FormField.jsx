@@ -69,7 +69,8 @@ export default function FormField({ id, label, dica, erro, aviso, balao, sucesso
         {erro && (
           <>
             <IconeDoAviso />
-            {erro}
+            <span className={styles.oculto}>Erro:</span>{' '}
+            <span>{erro}</span>
           </>
         )}
       </p>

@@ -90,7 +90,8 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
         {erro && (
           <>
             <IconeDoAviso />
-            {erro}
+            <span className={styles.oculto}>Erro:</span>{' '}
+            <span>{erro}</span>
           </>
         )}
       </p>
