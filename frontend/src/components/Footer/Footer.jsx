@@ -6,9 +6,14 @@ export default function Footer() {
     <footer className={styles.rodape}>
       <div className={styles.conteudo}>
         <p>Tsugira: oportunidades gratuitas de documentação, orientação jurídica, qualificação e renda, publicadas por organizações verificadas.</p>
-        <Link to="/sobre-o-nome" className={styles.link}>
-          Sobre o nome
-        </Link>
+        <div className={styles.links}>
+          <Link to="/sobre-o-nome" className={styles.link}>
+            Sobre o nome
+          </Link>
+          <Link to="/ajuda" className={styles.link}>
+            Ajuda
+          </Link>
+        </div>
       </div>
     </footer>
   );

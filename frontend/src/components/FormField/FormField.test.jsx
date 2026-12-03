@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import FormField from './FormField';
 
 describe('FormField', () => {
@@ -24,7 +24,7 @@ describe('FormField', () => {
     render(<FormField id="email" label="E-mail" type="email" obrigatorio erro="Informe o e-mail." />);
 
     const campo = screen.getByRole('textbox', { name: 'E-mail' });
-    expect(campo).toHaveAccessibleDescription('Informe o e-mail.');
+    expect(campo).toHaveAccessibleDescription('Erro: Informe o e-mail.');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -90,6 +90,79 @@ describe('FormField', () => {
     const { container } = render(<FormField id="nome" label="Nome" sucesso />);
 
     expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
+  });
+
+  // RNF-10 / CA-13 (revisão de experiência do PR 4): o erro com o ícone de alerta, numa região {id}-erro com aria-live="polite"
+  // sempre presente, para a mensagem mostrada ao sair do campo ser anunciada
+  describe('erro com ícone em região aria-live (RNF-10 / CA-13)', () => {
+    it('RNF-10 / CA-13: a região {id}-erro existe sempre, com aria-live="polite", vazia e fora do aria-describedby sem erro', () => {
+      const { container } = render(<FormField id="nome" label="Nome" dica="Como está no seu documento." />);
+
+      const regiao = container.querySelector('#nome-erro');
+      expect(regiao).not.toBeNull();
+      expect(regiao).toHaveAttribute('aria-live', 'polite');
+      expect(regiao).toBeEmptyDOMElement();
+      expect(screen.getByLabelText('Nome').getAttribute('aria-describedby').split(' ')).not.toContain('nome-erro');
+      expect(screen.getByLabelText('Nome')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RNF-10 / CA-13: o erro chega na mesma região, com o ícone de alerta decorativo dos avisos, ligado ao campo e marcando-o como inválido', () => {
+      const { container, rerender } = render(<FormField id="nome" label="Nome" />);
+      const regiao = container.querySelector('#nome-erro');
+
+      rerender(<FormField id="nome" label="Nome" erro="O nome deve ter de 2 a 120 caracteres." />);
+
+      expect(container.querySelector('#nome-erro')).toBe(regiao);
+      expect(regiao).toHaveTextContent('O nome deve ter de 2 a 120 caracteres.');
+      const campo = screen.getByLabelText('Nome');
+      expect(campo).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.getAttribute('aria-describedby').split(' ')).toContain('nome-erro');
+      const { container: comAviso } = render(<FormField id="outro" label="Outro" aviso="Um aviso qualquer." />);
+      const iconeDoErro = regiao.querySelector('svg[aria-hidden="true"]');
+      expect(iconeDoErro).not.toBeNull();
+      expect(iconeDoErro.isEqualNode(comAviso.querySelector('#outro-aviso svg[aria-hidden="true"]'))).toBe(true);
+    });
+
+    it('RNF-10 / CA-13: tirando o erro, a região fica vazia e sai do aria-describedby', () => {
+      const { container, rerender } = render(<FormField id="email" label="E-mail" erro="Informe o e-mail." />);
+
+      rerender(<FormField id="email" label="E-mail" />);
+
+      expect(container.querySelector('#email-erro')).toBeEmptyDOMElement();
+      expect(screen.getByLabelText('E-mail')).not.toHaveAccessibleDescription(/.+/);
+    });
+  });
+
+  // 4ª rodada do portão (RNF-02, RNF-10 / CA-13): o erro começa com "Erro:" visualmente oculto; o aviso e o balão, não
+  describe('prefixo "Erro:" oculto (RNF-02)', () => {
+    it('RNF-02, RNF-10 / CA-13: o erro começa com "Erro:" com a classe de oculto, e o leitor de tela lê "Erro: O nome deve ter de 2 a 120 caracteres."', () => {
+      const { container } = render(<FormField id="nome" label="Nome" erro="O nome deve ter de 2 a 120 caracteres." />);
+
+      const regiao = container.querySelector('#nome-erro');
+      const prefixo = within(regiao).getByText('Erro:');
+      expect(prefixo.className).toMatch(/oculto/);
+      expect(within(regiao).getByText('O nome deve ter de 2 a 120 caracteres.')).toBeInTheDocument();
+      expect(regiao.textContent.replace(prefixo.textContent, '')).not.toContain('Erro:');
+      expect(screen.getByLabelText('Nome')).toHaveAccessibleDescription('Erro: O nome deve ter de 2 a 120 caracteres.');
+    });
+
+    it('RNF-02: o aviso (e o aviso de sucesso) não tem o prefixo "Erro:"', () => {
+      const { container, rerender } = render(<FormField id="senha" label="Senha" aviso="As senhas ainda não são iguais." />);
+
+      expect(container.querySelector('#senha-aviso')).not.toHaveTextContent('Erro:');
+      expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('As senhas ainda não são iguais.');
+
+      rerender(<FormField id="senha" label="Senha" aviso="As senhas são iguais." sucesso />);
+
+      expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('As senhas são iguais.');
+      expect(screen.queryByText('Erro:')).not.toBeInTheDocument();
+    });
+
+    it('RNF-02: o balão não tem o prefixo "Erro:"', () => {
+      render(<FormField id="senha" label="Senha" balao="Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." />);
+
+      expect(screen.queryByText('Erro:')).not.toBeInTheDocument();
+    });
   });
 
   describe('balão (RF-01 / CA-19, RS-47, PS-16)', () => {

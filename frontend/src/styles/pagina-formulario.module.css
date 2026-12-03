@@ -10,6 +10,7 @@
   margin: 0 0 var(--espaco-5);
 }
 
+
 .pagina h1::after {
   display: block;
   width: 7rem;
@@ -19,6 +20,32 @@
   clip-path: var(--fio-ouro);
   content: '';
   animation: crescer 1s var(--curva-assenta) 0.15s backwards;
+}
+
+/* Frase com um link para a outra tela ("Já tem conta? Entrar"); o link tem alvo de toque de 44 px. */
+.alternativa {
+  margin: var(--espaco-5) 0 0;
+}
+
+.alternativa a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  font-weight: var(--peso-forte);
+}
+
+/* RF-01 / CA-14: e-mail cadastrado e orientação, logo abaixo da mensagem de conta criada. */
+.conferencia {
+  margin: 0 0 var(--espaco-5);
+  overflow-wrap: anywhere; /* e-mail longo quebra linha em 360 px, sem rolagem lateral */
+}
+
+.conferencia p {
+  margin: var(--espaco-2) 0 0;
+}
+
+.conferencia a {
+  font-weight: var(--peso-forte);
 }
 
 .formulario {

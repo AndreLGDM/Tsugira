@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
 // o medidor (zxcvbn-ts) é simulado: a nota e o retorno de cada senha vêm desta tabela, e cada check é guardado (RF-01 / CA-18, CA-20)
 const medidor = vi.hoisted(() => ({ retornos: {}, opcoes: [], chamadas: [] }));
@@ -26,6 +26,9 @@ vi.mock('@zxcvbn-ts/language-pt-br', () => ({
 import RegrasDaSenha from './RegrasDaSenha';
 
 const ITENS = ['Pelo menos 8 caracteres', 'Uma letra maiúscula', 'Uma letra minúscula', 'Um número', 'Um símbolo', 'Só letras sem acento, números e símbolos, sem espaços'];
+const CARACTERES = 'Só letras sem acento, números e símbolos, sem espaços';
+// o desenho de um ícone: os elementos de dentro do SVG, serializados (para comparar formatos, não cores)
+const desenho = (svg) => [...svg.children].map((filho) => new XMLSerializer().serializeToString(filho)).join('');
 const sem = { warning: null, suggestions: [] };
 // sequence: os trechos que a biblioteca reconheceu na senha (pattern e, nos de dicionário, dictionaryName)
 const bruteforce = [{ pattern: 'bruteforce', token: 'Tsugira#2026a' }];
@@ -38,6 +41,7 @@ const item = (texto) => {
 };
 const estado = (texto) => {
   const conteudo = item(texto).textContent;
+  if (conteudo.includes('Não atendido')) return 'Não atendido';
   if (conteudo.includes('Atendido')) return 'Atendido';
   if (conteudo.includes('Pendente')) return 'Pendente';
   return undefined;
@@ -102,9 +106,42 @@ describe('RegrasDaSenha', () => {
   ])('RF-01 / CA-15: com "%s", marca "Atendido" só nos itens cumpridos, em texto', (senha, atendidos) => {
     render(<RegrasDaSenha senha={senha} />);
 
+    // PR 4: o item de caracteres com caractere proibido é "Não atendido", e não "Pendente"
+    const proibido = /[^!-~]/.test(senha);
     for (const texto of ITENS) {
-      expect(estado(texto)).toBe(atendidos.includes(texto) ? 'Atendido' : 'Pendente');
+      const naoCumprido = texto === CARACTERES && proibido ? 'Não atendido' : 'Pendente';
+      expect(estado(texto)).toBe(atendidos.includes(texto) ? 'Atendido' : naoCumprido);
     }
+  });
+
+  it.each(['Tsugirá#2026a', 'TSUGIRá#2026', 'Tsugira 2026!'])(
+    'RF-01 / CA-15: com "%s", o item de caracteres mostra "Não atendido", com ícone e aparência de erro, diferentes de "Pendente" e de "Atendido"',
+    (senha) => {
+      render(<RegrasDaSenha senha={senha} />);
+
+      const naoAtendido = item(CARACTERES);
+      expect(naoAtendido).toHaveTextContent('Não atendido');
+      expect(naoAtendido).not.toHaveTextContent('Pendente');
+      const icone = naoAtendido.querySelector('svg[aria-hidden="true"]');
+      expect(icone).not.toBeNull();
+
+      // um item cumprido e um pendente da mesma senha, para comparar aparência e ícone
+      const atendido = item('Um símbolo');
+      cleanup();
+      render(<RegrasDaSenha senha="" />);
+      const pendente = item(CARACTERES);
+
+      expect(naoAtendido.className).not.toBe(pendente.className);
+      expect(naoAtendido.className).not.toBe(atendido.className);
+      expect(desenho(icone)).not.toBe(desenho(pendente.querySelector('svg[aria-hidden="true"]')));
+      expect(desenho(icone)).not.toBe(desenho(atendido.querySelector('svg[aria-hidden="true"]')));
+    },
+  );
+
+  it('RF-01 / CA-15: com a senha vazia, o item de caracteres é "Pendente", não "Não atendido"', () => {
+    render(<RegrasDaSenha senha="" />);
+
+    expect(estado(CARACTERES)).toBe('Pendente');
   });
 
   it('RF-01 / CA-15: os itens são marcados em tempo real a cada senha nova', () => {
@@ -115,7 +152,7 @@ describe('RegrasDaSenha', () => {
     expect(estado('Uma letra maiúscula')).toBe('Atendido');
 
     rerender(<RegrasDaSenha senha="Tsugira 1" />);
-    expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Pendente');
+    expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Não atendido');
     expect(estado('Um número')).toBe('Atendido');
   });
 

@@ -1,3 +1,14 @@
+/* Só para leitor de tela (composes): o texto continua na árvore de acessibilidade. */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Sublinhado dourado que cresce no hover e no foco: usado por links de navegação (composes). */
 .sublinhado {
   background: linear-gradient(var(--cor-ouro-claro), var(--cor-ouro-claro)) 0 calc(100% - 0.55rem) / 0 3px no-repeat;

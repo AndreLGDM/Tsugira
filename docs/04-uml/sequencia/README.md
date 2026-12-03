@@ -22,6 +22,9 @@
 > diagrama 3 (a consulta de senha vazada, `POST /api/auth/senha/vazamento`, endpoint novo e
 > público), e os mesmos seis arquivos mudaram de novo (lista no fim da mesma seção). Com a
 > consulta na pausa da digitação (PS-16), mudaram UC-01, UC-02, UC-07 e UC-37, sem endpoint novo.
+> No **PR 4** (base de usabilidade, 2026-12-02) mudaram UC-01, UC-03, UC-04, UC-05, UC-42 e o
+> trecho comum, sem endpoint novo; o `entrar` passa a chamar `GET /api/usuarios/eu` depois do login
+> ([lista](#o-que-o-pr-4-mudou)).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -61,6 +64,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12; RF-15 / CA-10 |
 | Formulário de cadastro ou de edição com campo alterado | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido."; nenhuma das duas respostas chama a API. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7 |
 | Depois de um erro ou de um sucesso | o foco vai para o primeiro campo com erro, para a mensagem ou para o título da nova tela | RNF-10 / CA-4 |
+| Formulário de cadastro ou de edição, ao sair de um campo com algo digitado | a página valida só esse campo com a **mesma função do envio** (no cadastro de cidadão, `validarCadastro(valores)[campo]`; a data, `validarData(dia, mes, ano)`) e mostra a mensagem junto a ele, como erro do campo, com o ícone dos avisos; campo vazio ao sair não mostra nada; com a mensagem na tela, cada mudança recalcula e mostra a próxima ou nenhuma. Não chama a API. O login, a busca, "Esqueci minha senha" e "Criar nova senha" validam só no envio | RNF-10 / CA-13 |
 | Datas e valores de lista fixa, em qualquer tela | datas em "31/12/2026" e "05/01/2027 às 14:00"; valores de enumeração com o texto de tela, nunca com o código. A API continua recebendo e devolvendo os códigos e as datas no formato ISO | RNF-10 / CA-5, CA-6 |
 | Operação pública com cookie de sessão inválido | o cookie é ignorado e a operação responde normalmente | RS-09, [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md) |
 | Formulário com erro que a tela já consegue ver | a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
@@ -246,3 +250,20 @@ serviço externo fora do ar, no lugar de 200 com `vazada` falso.
 |---|---|---|---|
 | [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 3: com o Pwned Passwords fora do ar, `VazamentoSenhaService.consultarVazamento` lança `ConsultaDeVazamentoIndisponivelException` e a resposta é 503 pelo `ApiExceptionHandler`, com detalhe fixo; o 200 sai de cada ramo de sucesso; o mapa único dá lugar a `resultados` (só respostas 200), `tentativas` e `pendentes`; ramos novos "consulta pendente da mesma senha" (sem chamada), "duas tentativas com falha" (sem chamada) e, na volta, "falha da consulta" (sem resultado, uma nova tentativa permitida); saem os ramos em que a falha ficava no mapa como não vazada; tabela de respostas com o 503; tabela "Na tela" com a linha "nova tentativa depois de falha" | RF-01 / CA-19; RS-33, RS-47 | PR de senhas |
 | [`UC-02`](UC-02-cadastrar-organizacao.md), [`UC-07`](UC-07-trocar-senha.md), [`UC-37`](UC-37-redefinir-senha.md) | o mesmo hook, com a condição de consulta nova e a nova tentativa depois de falha, inclusive o 503 | RF-03, RF-05 / CA-10, RF-29 / CA-12; RS-47 | fatia 2; fatia 6 |
+
+## O que o PR 4 mudou
+
+Base de usabilidade, 2026-12-02 (RNF-10; RF-01 / CA-10, CA-11, CA-13 a CA-15; RF-04 / CA-2, CA-5,
+CA-7, CA-8; RF-06 / CA-7, CA-8; RF-32; decisões (a) e (b) do usuário). Nenhum endpoint entrou ou
+saiu, e nenhuma resposta da API mudou.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-01`](UC-01-cadastrar-cidadao.md) | diagrama 1: data pelo `CampoDataDeNascimento` e `montarData(dia, mes, ano)` no corpo; nome aparado na tela e em `criarUsuario`, com o ramo novo 400 `campos.nome`; foco no primeiro campo com erro ou na mensagem; depois do 201, `navigate("/entrar", { state })`; diagrama 2: "Não atendido" no item de caracteres; tabelas "Na tela" com `AvisoDeSaida`, nome aparado e o e-mail conferido no PR 4. **Portão de qualidade:** `criarUsuario` apara também o espaço não separável (U+00A0), e o nome só com ele cai no mesmo 400; "Dia", "Mês" e "Ano" só com algarismos (até 2, 2 e 4); "Cancelar" vai para `/` sem tela anterior no app (`location.key === 'default'`). **Ajustes do usuário:** diagrama 1 com três blocos `opt` (sair de "Nome" ou "E-mail" com `sairDoCampo`; sair do grupo da data com `sairDaData` e `validarData`; recálculo a cada mudança em `alterar` e `alterarData`); avanço do foco com seleção, `Backspace`, data inteira colada em vários formatos, mensagem por parte vazia e destaque só nos vazios na tabela "Na tela"; linha nova "Validação ao sair do campo" (RNF-10 / CA-13) | RF-01 / CA-11, CA-13 a CA-15, CA-21, RNF-10 / CA-4, CA-7; decisão (b) | PR 4 |
+| [`UC-03`, `UC-04`](UC-03-entrar.md) | **portão de qualidade:** a `LoginPage` mostra a sessão expirada só com `state.sessaoExpirada`; o `SessaoProvider` não tem mais `sessaoExpirada` | RF-06 / CA-7 | PR 4 |
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | tabela "Na tela": o e-mail conferido no login passa da fatia 6 à 2 | RF-03 / CA-10 | fatia 2 |
+| [`UC-03`](UC-03-entrar.md) | participante novo `SessaoProvider`: o `entrar` chama `get("/api/usuarios/eu")` (`usuarioService.buscarEu()`) depois do 200 e guarda o `UsuarioResponse`; se falhar, nenhuma sessão na tela, `post("/api/auth/logout")` e a mensagem de falha de rede; a API do login não muda; e-mail conferido com o link "Ajuda" passa da fatia 6 ao PR 4; `state.focarTitulo` depois de entrar; foco na mensagem do 401 | RF-01 / CA-14, RF-04 / CA-2, CA-8, RNF-10 / CA-4; decisão (a) | PR 4 |
+| [`UC-04`](UC-04-sair.md) | participante novo `HomePage`; o `Navbar` navega para `/` com `state.mensagem` antes de `sair()`; o rascunho é descartado | RF-04 / CA-5, RF-06 / CA-8, RNF-10 / CA-4 | PR 4 |
+| [`UC-05`](UC-05-consultar-proprios-dados.md) | a mesma chamada também é feita pelo `entrar`, depois do login; o 401 da recuperação passa pela função de `aoReceber401`, que não faz nada sem usuário | RF-06 / CA-7; decisão (a) | PR 4 |
+| [`UC-42`](UC-42-consultar-ajuda.md) | três casos no PR 4; "Não recebo o e-mail para criar uma nova senha", na fatia 6 | RF-32 / CA-1, CA-2 | PR 4; fatia 6 |
+| [`transversal`](transversal-cadeia-de-seguranca.md) | registro de `aoReceber401` ao montar; `navigate` com `state.destino` e `state.sessaoExpirada`; `AvisoDeSaida` e `Layout` nomeados; `esquecer()` passa à fatia 6. **Portão de qualidade:** a mensagem de sessão expirada vem só de `state.sessaoExpirada` (sai o `sessaoExpirada` do `SessaoProvider`); o `Layout` com `<ScrollRestoration />` | RF-04 / CA-8, RF-06 / CA-7, CA-8, RS-43, RNF-10 / CA-4 | PR 4 |

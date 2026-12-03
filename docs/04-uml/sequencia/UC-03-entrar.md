@@ -5,8 +5,8 @@
 | Ator | Visitante (com conta de qualquer perfil) |
 | Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-10), RF-06 (CA-7, CA-8), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9, CA-12); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-9), só na tela |
 | Segurança | RS-02, RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-17, RS-22, RS-33, RS-43, RS-46, RS-47 |
-| Endpoint | `POST /api/auth/login` |
-| Perfil | público |
+| Endpoint | `POST /api/auth/login`; no `entrar`, desde o PR 4, também `GET /api/usuarios/eu` ([UC-05](UC-05-consultar-proprios-dados.md)) e, se ele falhar, `POST /api/auth/logout` ([UC-04](UC-04-sair.md)) |
+| Perfil | público (o `GET /api/usuarios/eu`, com a sessão que o login acabou de abrir) |
 | Página | `LoginPage`, pelo `entrar` do `SessaoProvider` |
 
 A pessoa entra com e-mail e senha, enviados no corpo, nunca na URL (RS-33). O `LoginRequest` não
@@ -21,8 +21,22 @@ conferência é do provedor padrão do Spring Security (`AuthenticationManager`)
 token no cookie `tsugira_sessao` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`,
 `Max-Age=1800`); o corpo é um `UsuarioResumoResponse` (`id`, `nome`, `email`, `perfil` e `ativo`),
 sem token, sem senha e sem a data de nascimento, que só volta em "Meus dados"
-(RF-04 / CA-1, RS-07, RS-22). O `SessaoProvider` guarda esses dados em memória para montar o menu
-do perfil.
+(RF-04 / CA-1, RS-07, RS-22).
+
+PR 4, decisão (a) do usuário (achado da auditoria, revista pelo usuário em 2026-12-02): **a API do
+login não muda**. Quem guarda o usuário da sessão é o `entrar` do `SessaoProvider`, que, depois do
+200 do login, chama `usuarioService.buscarEu()` (`GET /api/usuarios/eu`, o mesmo do
+[UC-05](UC-05-consultar-proprios-dados.md)) e guarda o `UsuarioResponse` dessa resposta, e não o
+corpo do login: assim o usuário em memória tem o mesmo formato depois do login e depois de
+recarregar a página. Se o `buscarEu` falhar depois do 200 (falha de rede, 5xx, ou 401 porque o
+cookie não foi gravado), a entrada é tratada como falha, **sem sessão parcial**: o `entrar` não
+guarda usuário, chama `authService.sair()` para apagar o cookie que o login gravou (a falha desse
+pedido é ignorada, como em `sair()`), e rejeita com a mesma mensagem de falha de rede do
+`apiClient`, "Não foi possível conectar. Verifique sua internet e tente de novo.", que a
+`LoginPage` mostra como o erro do login, com o foco nela. Como ainda não há usuário em memória, o
+401 desse `buscarEu` não leva ao login de sessão expirada (a função de `aoReceber401` não faz nada); o
+rascunho guardado, se houver, fica para a próxima tentativa. RF-04 / CA-1 e RS-22 continuam como
+estão.
 
 Planejamento das lacunas (2026-12-02). Depois de entrar, a pessoa **volta à tela de origem**: a
 que tentou abrir sem sessão (RF-04 / CA-8) ou a que usava quando a sessão venceu (RF-06 / CA-7).
@@ -59,6 +73,7 @@ respostas da API não mudam.
 sequenceDiagram
     actor U as Visitante
     participant P as LoginPage
+    participant SP as SessaoProvider
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as AuthController
@@ -70,7 +85,7 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant DB as MySQL
     participant TK as TokenService
-    Note over P: ao abrir, mostra o que veio no estado da navegação, a mensagem e o e-mail preenchido,<br/>ou "Sua sessão expirou. Entre de novo." quando o SessaoProvider marca sessaoExpirada<br/>(com temRascunho, "Sua sessão expirou. Entre de novo para continuar de onde parou.")
+    Note over P: ao abrir, lê useLocation().state: com state.email (só os cadastros o põem), mostra state.mensagem,<br/>o e-mail cadastrado e a frase do RF-01 / CA-14 com o link "Ajuda" para /ajuda, preenche "E-mail" e põe o foco em "Senha" com focus({ preventScroll: true }) (PR 4);<br/>ou "Sua sessão expirou. Entre de novo." quando state.sessaoExpirada é verdadeiro (posto só pela ida forçada ao login, trecho comum, seção 3)<br/>(com temRascunho do SessaoProvider, "Sua sessão expirou. Entre de novo para continuar de onde parou.")
     loop a cada caractere digitado, colado ou apagado em "Senha" (PR de senhas)
         U->>P: digita, cola ou apaga
         P->>P: avisoDaSenha(senha)
@@ -81,7 +96,8 @@ sequenceDiagram
         P-->>U: "Informe o e-mail.", "Informe a senha." ou o aviso de avisoDaSenha como erro do campo, sem chamar a API e sem contar tentativa
     else campos preenchidos, senha só com caracteres aceitos e até 72 caracteres
     Note over P: botão "Entrar" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
-    P->>A: post("/api/auth/login", credenciais)
+    P->>SP: entrar(credenciais)
+    SP->>A: post("/api/auth/login", credenciais)
     opt segundo acionamento antes da resposta (RNF-09 / CA-2)
         U->>P: aciona "Entrar" de novo
         P-->>U: botão desabilitado, nenhuma chamada nova
@@ -100,7 +116,8 @@ sequenceDiagram
             T-->>S: MuitasTentativasException, sem executar a conferência
             S-->>C: MuitasTentativasException
             C-->>A: 429
-            A-->>P: erro 429
+            A-->>SP: erro 429
+            SP-->>P: rejeita com o erro 429
             P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo." e o link "Esqueci minha senha"
         else senha com caractere fora do conjunto ou com mais de 72 caracteres (RS-02, RS-03, ADR-022)
             S->>T: tentar(email, conferencia)
@@ -124,8 +141,10 @@ sequenceDiagram
             T-->>S: falso, e a reserva virou falha
             S-->>C: AuthenticationException
             C-->>A: 401
-            A-->>P: erro 401
-            P-->>U: "E-mail ou senha incorretos. Confira os dados e tente de novo."
+            A->>SP: chama a função registrada com aoReceber401, que não faz nada sem usuário em memória
+            A-->>SP: erro 401
+            SP-->>P: rejeita com o erro 401
+            P-->>U: "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o foco na mensagem (RNF-10 / CA-4)
         else erro inesperado na conferência (RS-04)
             S->>T: tentar(email, conferencia)
             T->>S: conferencia.getAsBoolean(), com a tentativa reservada
@@ -152,12 +171,28 @@ sequenceDiagram
             C->>TK: emitirCookie(usuarioId)
             TK-->>C: cookie tsugira_sessao com o JWT de 30 minutos
             C-->>A: 200 UsuarioResumoResponse e Set-Cookie tsugira_sessao
-            A-->>P: usuário
-            P->>P: destinoSeguro(destino)
-            alt destino é caminho interno (RS-43)
-                P-->>U: menu do perfil e a tela de origem
-            else sem destino, ou destino que não é caminho interno (RS-43)
-                P-->>U: menu do perfil e a página inicial
+            A-->>SP: UsuarioResumoResponse, que o entrar não guarda (PR 4)
+            SP->>A: get("/api/usuarios/eu"), pelo usuarioService.buscarEu() (PR 4, decisão (a))
+            A->>SEG: GET /api/usuarios/eu, com o cookie novo
+            Note over SEG,DB: o percurso até o MySQL é o do diagrama 1 do UC-05: UsuarioController.buscarEu, UsuarioService.buscarEu, findById
+            alt falha de rede, 5xx, ou 401 porque o cookie não foi gravado (PR 4, sem sessão parcial)
+                SEG-->>A: o erro, ou nada
+                A-->>SP: erro, e no 401 a função de aoReceber401 não faz nada, porque ainda não há usuário em memória
+                SP->>A: post("/api/auth/logout"), pelo authService.sair(), com a falha ignorada (UC-04)
+                Note over SP: não guarda usuário, não navega e o rascunho, se houver, fica
+                SP-->>P: rejeita com "Não foi possível conectar. Verifique sua internet e tente de novo."
+                P-->>U: a mensagem, como erro do login, com o foco nela (RNF-10 / CA-4), e o menu de visitante
+            else 200 UsuarioResponse
+                SEG-->>A: 200 UsuarioResponse
+                A-->>SP: UsuarioResponse
+                SP->>SP: guarda o UsuarioResponse como usuário da sessão e, se o id difere do dono do rascunho, descarta o rascunho
+                SP-->>P: entrar concluído
+                P->>P: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })
+                alt destino é caminho interno (RS-43)
+                    P-->>U: menu do perfil e a tela de origem, com o foco no título dela (RNF-10 / CA-4)
+                else sem destino, ou destino que não é caminho interno (RS-43)
+                    P-->>U: menu do perfil e a página inicial, com o foco no título dela (RNF-10 / CA-4)
+                end
             end
         end
     end
@@ -172,7 +207,7 @@ continua valendo para quem chama a API sem a tela.
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | credenciais corretas de conta ativa; o cookie é gravado e o contador do e-mail é zerado; a resposta não contém a senha nem a data de nascimento | RF-04 / CA-1, RS-05, RS-07, RS-22 |
+| 200 | credenciais corretas de conta ativa; o cookie é gravado e o contador do e-mail é zerado; a resposta não contém a senha nem a data de nascimento. Na tela, desde o PR 4, o `entrar` chama em seguida `GET /api/usuarios/eu` e guarda essa resposta; se ela falhar, nenhuma sessão fica na tela, o cookie é apagado por `POST /api/auth/logout` e a `LoginPage` mostra "Não foi possível conectar. Verifique sua internet e tente de novo." | RF-04 / CA-1, RS-05, RS-07, RS-22; decisão (a) |
 | 200 | conta antiga com senha sem maiúscula nem símbolo (`abcdefg1`): no login, tamanho e composição não são conferidos | RF-04 / CA-10, RS-02, RS-03 |
 | 200 | conta antiga com hash BCrypt de custo 10: o `matches` do provedor lê o custo do próprio hash, e o hash gravado não muda (sem regravação no login) | RS-01, ADR-031 |
 | 401 | e-mail sem conta, senha errada, conta desativada, e-mail vazio ou malformado, senha acima de 72 caracteres, senha com caractere fora do conjunto do RS-02 (mesmo sendo a senha certa, como `Ação2026#` ou `Tsugirá#2026` de conta antiga): mesmo status, mesmo corpo, "E-mail ou senha incorretos. Confira os dados e tente de novo."; os dois últimos casos não chegam ao BCrypt e contam como falha | RF-04 / CA-2 a CA-4, CA-9, CA-10, RS-02, RS-03, RS-16 |
@@ -194,15 +229,16 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 
 | Regra | Na `LoginPage` | Critério | Onde |
 |---|---|---|---|
-| Volta à tela de origem | depois do 200, a página lê `state.destino`, passa por `destinoSeguro(destino)` e navega pelo roteador para o caminho devolvido. Quem entra direto pela tela de login vai para `/`. O valor nunca é atribuído a `window.location` nem usado como `href` | RF-04 / CA-8, RS-43 | PR 4 |
+| Volta à tela de origem | depois do 200, a página lê `state.destino`, passa por `destinoSeguro(destino)` e navega pelo roteador para o caminho devolvido, com `navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })`. Quem entra direto pela tela de login vai para `/`. O valor nunca é atribuído a `window.location` nem usado como `href` | RF-04 / CA-8, RS-43 | PR 4 |
+| Foco depois de entrar | `state.focarTitulo` faz o `Layout` da rota raiz pôr o foco no `h1` do `main` da tela de destino ([`../classes.md`](../classes.md#o-que-o-pr-4-base-de-usabilidade-acrescentou)); tela sem `h1` (o marcador "Esta área será liberada em breve.") não recebe foco | RNF-10 / CA-4 | PR 4 |
 | Destino no endereço | ignorado: a página não lê `useSearchParams` nem o fragmento para o destino; aberta como `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, leva a `/` depois do login | RS-43 | PR 4 |
 | Rascunho mantido | se a pessoa chegou aqui pela sessão vencida com um formulário preenchido, entrar com a **mesma** conta devolve a tela de origem com o que foi preenchido (sem as senhas); outra conta tem o rascunho descartado no próprio `entrar`, mesmo sem perfil para a tela de origem ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-8, RS-07 | PR 4 |
-| `destinoSeguro(destino)` | devolve o próprio destino só se ele for **caminho interno**: começa com uma única `/`, não tem `\` nem caractere de controle e, resolvido contra a origem da página, continua na mesma origem. Para `https://exemplo.org`, `//exemplo.org`, `/\exemplo.org`, `\\exemplo.org`, `javascript:alert(1)`, `data:text/html,x`, uma `/` seguida de tabulação e de `/exemplo.org`, texto vazio ou valor ausente, devolve `/`, sem mensagem de erro. Consulta e fragmento do caminho interno são mantidos. É o único lugar da regra | RS-43 | PR 4 |
+| `destinoSeguro(destino)` | devolve o próprio destino só se ele for **caminho interno**: é texto, começa com uma única `/` (não `//`) e não tem `\` nem caractere de controle; não usa `new URL` nem confere a origem. Para `https://exemplo.org`, `//exemplo.org`, `/\exemplo.org`, `\\exemplo.org`, `javascript:alert(1)`, `data:text/html,x`, uma `/` seguida de tabulação e de `/exemplo.org`, texto vazio ou valor ausente, devolve `/`, sem mensagem de erro. Consulta e fragmento do caminho interno são mantidos. É o único lugar da regra | RS-43 | PR 4 |
 | Quem informa o destino | o `ProtectedRoute`, ao levar o visitante ao login; o `SessaoProvider`, quando a sessão vence ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)); e os botões "Inscrever-se" e "Denunciar oportunidade" do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)). Todos passam o caminho atual em `state.destino` | RF-04 / CA-8, RF-16 / CA-1, RF-31 / CA-3 | PR 4; o detalhe, na fatia 4 |
-| Sessão expirada | com `sessaoExpirada` verdadeiro no `SessaoProvider`, a tela mostra "Sua sessão expirou. Entre de novo." ou, com `temRascunho` verdadeiro (algo preenchido guardado, RF-06 / CA-8), "Sua sessão expirou. Entre de novo para continuar de onde parou."; o 401 do próprio login e o de quem nunca entrou não mostram essa mensagem | RF-06 / CA-7 | PR 4 |
+| Sessão expirada | com `state.sessaoExpirada` verdadeiro em `useLocation()`, posto só pela função de `aoReceber401` do `SessaoProvider` ao levar ao login, a tela mostra "Sua sessão expirou. Entre de novo." ou, com `temRascunho` verdadeiro (algo preenchido guardado, RF-06 / CA-8), "Sua sessão expirou. Entre de novo para continuar de onde parou."; o 401 do próprio login e o de quem nunca entrou não mostram essa mensagem. Depois do portão de qualidade, o `SessaoProvider` não guarda mais `sessaoExpirada`: o login aberto por outro caminho (menu, link ou endereço digitado) não mostra a mensagem, mesmo depois de uma sessão vencida | RF-06 / CA-7 | PR 4 |
 | Erro do login | o 401 mostra "E-mail ou senha incorretos. Confira os dados e tente de novo.", e o foco vai para a mensagem, porque o erro não é de um campo | RF-04 / CA-2, RNF-10 / CA-4 | PR 4 |
-| Depois do cadastro | `state.mensagem` ("Conta criada. Entre para continuar." ou a do cadastro de organização) aparece no topo, `state.email` preenche "E-mail", e "Senha" fica vazia e com o foco | RF-01 / CA-11, RF-03 / CA-9 | PR 4; a organização, na fatia 2 |
-| E-mail conferido | junto da mensagem do cadastro, o e-mail de `state.email` e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) | RF-01 / CA-14, RF-03 / CA-10 | fatia 6 |
+| Depois do cadastro | `state.mensagem` ("Conta criada. Entre para continuar." ou a do cadastro de organização) aparece no topo, `state.email` preenche "E-mail", e "Senha" fica vazia e com o foco, posto com `focus({ preventScroll: true })` para a mensagem continuar visível em 360 px | RF-01 / CA-11, RF-03 / CA-9 | PR 4; a organização, na fatia 2 |
+| E-mail conferido | com `state.email` (só os cadastros o põem), junto de `state.mensagem`: o e-mail de `state.email` como texto e a frase exata do RF-01 / CA-14 ("Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda."), com "Ajuda" como `Link` para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)); sem `state.email`, nada disso aparece. O e-mail vem só do estado da navegação, nunca do endereço (RS-33) | RF-01 / CA-14; RF-03 / CA-10 | PR 4 (passou da fatia 6); o cadastro de organização, que também põe `state.email`, ganha o mesmo texto quando existir (RF-03 / CA-10, fatia 2) |
 | Bloqueio por tentativas | junto de "Muitas tentativas. Aguarde 15 minutos e tente de novo." (429), o link "Esqueci minha senha" | RF-04 / CA-6, RF-29 / CA-1 | fatia 6 |
 | Depois da redefinição | `state.mensagem` "Senha alterada. Entre com a nova senha." ([UC-37](UC-37-redefinir-senha.md)); com `state.aviso` (senha igual à anterior), também "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.". Os dois vêm só do estado da navegação: aberta com o aviso no endereço, a página não o mostra | RF-29 / CA-4, CA-12, RS-47 | fatia 6 |
 | Links | "Ainda não tem conta? Criar conta" leva a `/cadastro`; "Cadastrar uma organização", a `/cadastro/organizacao`; "Esqueci minha senha", a `/esqueci-minha-senha`. Nenhum pede login | RF-04 / CA-7, RF-03 / CA-7, RF-29 / CA-1 | PR 4; fatia 2; fatia 6 |

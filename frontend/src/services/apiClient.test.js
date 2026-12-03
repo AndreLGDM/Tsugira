@@ -20,6 +20,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // a função de aoReceber401 fica guardada no módulo: cada teste parte de uma função que não faz nada
+  apiClient.aoReceber401?.(() => {});
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
@@ -99,12 +101,89 @@ describe('apiClient', () => {
 
   it('RF-04 / CA-2: erro 401 rejeita com o status e a mensagem do servidor', async () => {
     fetchMock.mockResolvedValueOnce(
-      resposta(401, { type: 'about:blank', title: 'Unauthorized', status: 401, detail: 'E-mail ou senha inválidos.' }),
+      resposta(401, { type: 'about:blank', title: 'Unauthorized', status: 401, detail: 'E-mail ou senha incorretos. Confira os dados e tente de novo.' }),
     );
 
     const erro = await apiClient.post('/api/auth/login', { email: 'maria@exemplo.com', senha: 'errada123' }).catch((e) => e);
 
     expect(erro.status).toBe(401);
-    expect(erro.message ?? erro.mensagem).toBe('E-mail ou senha inválidos.');
+    expect(erro.message ?? erro.mensagem).toBe('E-mail ou senha incorretos. Confira os dados e tente de novo.');
+  });
+
+  it.each([
+    [200, 'get', '/api/recurso-de-teste'],
+    [201, 'post', '/api/recurso-de-teste'],
+    [202, 'post', '/api/auth/senha/pedido'],
+  ])('UC-07, UC-36: resposta %i sem corpo resolve com undefined, sem tentar ler JSON', async (status, funcao, caminho) => {
+    fetchMock.mockResolvedValueOnce(resposta(status));
+
+    await expect(apiClient[funcao](caminho, funcao === 'get' ? undefined : { campo: 'valor' })).resolves.toBeUndefined();
+  });
+
+  it('RF-06 / CA-7: com status 401, chama a função registrada com aoReceber401 antes de rejeitar o erro', async () => {
+    const ordem = [];
+    apiClient.aoReceber401(() => ordem.push('função do 401'));
+    fetchMock.mockResolvedValueOnce(resposta(401, { type: 'about:blank', title: 'Não autenticado', status: 401, detail: 'Sessão inválida.' }));
+
+    const erro = await apiClient.get('/api/usuarios/eu').catch((e) => {
+      ordem.push('erro rejeitado');
+      return e;
+    });
+
+    expect(erro.status).toBe(401);
+    expect(ordem).toEqual(['função do 401', 'erro rejeitado']);
+  });
+
+  it.each([
+    [200, { id: 1 }],
+    [204, undefined],
+    [400, { detail: 'Um ou mais campos estão inválidos.', campos: { nome: 'Informe o nome.' } }],
+    [403, { detail: 'Você não tem permissão para esta operação.' }],
+    [429, { detail: 'Muitas tentativas. Aguarde 15 minutos e tente de novo.' }],
+    [500, { detail: 'Ocorreu um erro inesperado. Tente de novo mais tarde.' }],
+  ])('RF-06 / CA-7: com status %i, a função do 401 não é chamada', async (status, corpo) => {
+    const funcao = vi.fn();
+    apiClient.aoReceber401(funcao);
+    fetchMock.mockResolvedValueOnce(resposta(status, corpo));
+
+    await apiClient.post('/api/recurso-de-teste', { campo: 'valor' }).catch(() => {});
+
+    expect(funcao).not.toHaveBeenCalled();
+  });
+
+  it('RF-06 / CA-7: com falha de rede, a função do 401 não é chamada', async () => {
+    const funcao = vi.fn();
+    apiClient.aoReceber401(funcao);
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    const erro = await apiClient.get('/api/usuarios/eu').catch((e) => e);
+
+    expect(erro.status).toBe(0);
+    expect(funcao).not.toHaveBeenCalled();
+  });
+
+  it('RF-06 / CA-7: só existe uma função registrada: registrar outra substitui a anterior', async () => {
+    const primeira = vi.fn();
+    const segunda = vi.fn();
+    apiClient.aoReceber401(primeira);
+    apiClient.aoReceber401(segunda);
+    fetchMock.mockResolvedValueOnce(resposta(401, { detail: 'Sessão inválida.' }));
+
+    await apiClient.delete('/api/recurso-de-teste').catch(() => {});
+
+    expect(primeira).not.toHaveBeenCalled();
+    expect(segunda).toHaveBeenCalledOnce();
+  });
+
+  it('RS-07: registrar a função do 401 e receber o 401 não grava nada no armazenamento do navegador', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    apiClient.aoReceber401(() => {});
+    fetchMock.mockResolvedValueOnce(resposta(401, { detail: 'Sessão inválida.' }));
+
+    await apiClient.get('/api/usuarios/eu').catch(() => {});
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });

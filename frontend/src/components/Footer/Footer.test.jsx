@@ -22,4 +22,10 @@ describe('Footer', () => {
 
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Sobre o nome' })).toHaveAttribute('href', '/sobre-o-nome');
   });
+
+  it('RF-32 / CA-1, RNF-10 / CA-1: o rodapé tem o link "Ajuda" para /ajuda', () => {
+    renderizar();
+
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+  });
 });

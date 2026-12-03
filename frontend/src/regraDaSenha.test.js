@@ -146,6 +146,27 @@ describe('regraDaSenha', () => {
     it('RF-01 / CA-9, CA-15: 73 caracteres contam como "Pelo menos 8 caracteres": o limite de 72 não aparece na lista', () => {
       expect(itensDaRegra(SENHA_72 + 'c')[0].atendido).toBe(true);
     });
+
+    // PR 4: o item de caracteres tem o terceiro estado, "Não atendido", só com caractere proibido
+    it.each([
+      ['', false],
+      ['tsugira', false],
+      ['Tsugira#2026a', false],
+      ['Tsugirá#2026a', true],
+      ['TSUGIRá#2026', true],
+      ['Tsugira 2026!', true],
+      ['Tsugira#2026€', true],
+    ])('RF-01 / CA-15: com "%s", naoAtendido do sexto item é %s e nos outros cinco é sempre falso', (senha, esperado) => {
+      const itens = itensDaRegra(senha);
+
+      expect(itens.map((item) => item.naoAtendido)).toEqual([false, false, false, false, false, esperado]);
+    });
+
+    it('RF-01 / CA-15: com caractere proibido, o sexto item é "Não atendido" e continua não atendido', () => {
+      const sexto = itensDaRegra('Tsugirá#2026a')[5];
+
+      expect(sexto).toEqual({ texto: 'Só letras sem acento, números e símbolos, sem espaços', atendido: false, naoAtendido: true });
+    });
   });
 
   it.each([

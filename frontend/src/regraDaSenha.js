@@ -44,13 +44,15 @@ export function validarSenha(senha) {
 }
 
 export function itensDaRegra(senha) {
+  const naoAtendido = senha !== '' && Boolean(avisoDeCaractere(senha));
   return [
-    { texto: 'Pelo menos 8 caracteres', atendido: tamanho(senha) >= 8 },
-    { texto: 'Uma letra maiúscula', atendido: temMaiuscula(senha) },
-    { texto: 'Uma letra minúscula', atendido: temMinuscula(senha) },
-    { texto: 'Um número', atendido: temNumero(senha) },
-    { texto: 'Um símbolo', atendido: temSimbolo(senha) },
-    { texto: 'Só letras sem acento, números e símbolos, sem espaços', atendido: senha !== '' && !avisoDeCaractere(senha) },
+    { texto: 'Pelo menos 8 caracteres', atendido: tamanho(senha) >= 8, naoAtendido: false },
+    { texto: 'Uma letra maiúscula', atendido: temMaiuscula(senha), naoAtendido: false },
+    { texto: 'Uma letra minúscula', atendido: temMinuscula(senha), naoAtendido: false },
+    { texto: 'Um número', atendido: temNumero(senha), naoAtendido: false },
+    { texto: 'Um símbolo', atendido: temSimbolo(senha), naoAtendido: false },
+    // RF-01 / CA-15: terceiro estado, "Não atendido", só com caractere proibido; vazio fica em "Pendente"
+    { texto: 'Só letras sem acento, números e símbolos, sem espaços', atendido: senha !== '' && !naoAtendido, naoAtendido },
   ];
 }
 

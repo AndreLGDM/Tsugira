@@ -1,0 +1,40 @@
+.contato {
+  margin: var(--espaco-5) 0;
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  composes: sublinhado from '../../styles/efeitos.module.css';
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  text-decoration: underline;
+  color: var(--cor-primaria);
+}
+
+.casos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  margin: 0;
+}
+
+.caso {
+  padding: var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-ouro);
+  background: var(--cor-superficie);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+.caso dt {
+  margin-bottom: var(--espaco-2);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+}
+
+.caso dd {
+  margin: 0;
+}

@@ -5,7 +5,7 @@
 | Vale para | todos os casos de uso com endpoint |
 | Requisitos | RF-04, RF-05 (CA-8), RF-06 |
 | Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
-| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage` e `destinoSeguro` |
+| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) |
 
 Este arquivo não é um caso de uso: é o que o participante `SecurityFilterChain` dos outros
 diagramas faz antes de o controller ser chamado. Fica separado para não ser redesenhado em cada
@@ -214,9 +214,15 @@ protege daqui em diante é o do RS-08 em `SecurityConfigTest`: a primeira respos
 O que acontece na tela quando uma chamada qualquer recebe 401 **com a pessoa logada**: o token
 venceu (30 minutos, RS-05), a conta foi desativada ou excluída (RS-06) ou a senha foi trocada em
 outro lugar (RS-40). O `apiClient` avisa a função que o `SessaoProvider` registrou com
-`aoReceber401`; o provedor esquece o usuário, liga `sessaoExpirada` e leva ao login, com o
-caminho atual em `state.destino`. A `LoginPage` mostra "Sua sessão expirou. Entre de novo." (ou,
-com rascunho guardado, a variante do parágrafo seguinte) e,
+`aoReceber401`; o provedor leva ao login, com o caminho atual em `state.destino` e
+`state.sessaoExpirada` verdadeiro, e só depois que a navegação termina (`await navigate(...)`)
+esquece o usuário: se o esquecesse antes, o `ProtectedRoute` da tela atual redirecionaria ao login
+com o próprio estado, sem `state.sessaoExpirada`. A `LoginPage` mostra "Sua sessão expirou.
+Entre de novo." (ou, com rascunho guardado, a variante do parágrafo seguinte) **só** quando lê
+`state.sessaoExpirada` verdadeiro em `useLocation()`. Depois do portão de qualidade do PR 4, o
+`SessaoProvider` não guarda mais um `sessaoExpirada` próprio: guardado no provedor, ele ficava
+ligado e a mensagem reaparecia quando a pessoa voltava ao login por outro caminho (menu, link ou
+endereço digitado). A `LoginPage`, então,
 depois de a pessoa entrar ([UC-03](UC-03-entrar.md)), volta à tela de origem, com o destino
 conferido por `destinoSeguro` ([RS-43](../../03-seguranca.md#rs-43)). Sem usuário em memória, a
 função não faz nada: o 401 do próprio login, o 401 da recuperação da sessão
@@ -255,15 +261,18 @@ sequenceDiagram
     participant L as LoginPage
     participant A as apiClient
     participant SEG as SecurityFilterChain
+    SP->>A: aoReceber401(funcao), uma vez, ao montar (PR 4)
     alt sessão vencida ou cortada, com a pessoa logada (RF-06 / CA-7)
         U->>PG: usa uma tela, com a sessão já vencida
         PG->>A: qualquer chamada protegida
         A->>SEG: a requisição, com o cookie tsugira_sessao
         SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         A->>SP: chama a função registrada com aoReceber401
-        SP->>SP: há usuário em memória, então guarda o id dele para o rascunho, esquece o usuário e liga sessaoExpirada
-        SP->>L: navega para "/entrar", com state.destino igual ao caminho atual, sem passar pela janela "Sair sem salvar?" (RF-06 / CA-8)
+        SP->>SP: há usuário em memória, então guarda o id dele para o rascunho
+        SP->>L: await navigate("/entrar", { state: { destino, sessaoExpirada: true } }), com destino igual a pathname, search e hash atuais, que o AvisoDeSaida deixa passar (RF-06 / CA-8)
+        SP->>SP: só depois da navegação, setUsuario(null), para o Navigate do ProtectedRoute não levar ao login com outro state
         A-->>PG: erro 401
+        Note over L: lê state.sessaoExpirada verdadeiro em useLocation(): só assim mostra a mensagem de sessão expirada
         alt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
             PG->>SP: guardarRascunho(caminho, valores), sem campo de senha
             SP->>SP: temRascunho passa a verdadeiro
@@ -273,8 +282,8 @@ sequenceDiagram
         end
     else visitante abre uma tela protegida (RF-04 / CA-8)
         U->>PR: abre "/minhas-inscricoes" sem sessão
-        PR->>L: redireciona para "/entrar", com state.destino igual a "/minhas-inscricoes"
-        L-->>U: tela de login, sem mensagem de sessão expirada
+        PR->>L: Navigate para "/entrar" com replace e state.destino igual a "/minhas-inscricoes" (pathname, search e hash)
+        L-->>U: tela de login, sem mensagem de sessão expirada (o estado não tem sessaoExpirada)
     else 401 sem usuário em memória
         PG->>A: login com senha errada, ou a recuperação da sessão
         A->>SEG: a requisição
@@ -285,12 +294,13 @@ sequenceDiagram
     end
     U->>L: informa e-mail e senha e envia
     L->>SP: entrar(credenciais)
-    Note over SP,A: segue o UC-03, e ao concluir com sucesso sessaoExpirada volta a falso
+    Note over SP,A: segue o UC-03
     opt há rascunho e o id da conta que entrou é diferente do dono dele (RF-06 / CA-8, RS-07)
         SP->>SP: descarta o rascunho, e temRascunho volta a falso
     end
-    SP-->>L: usuário
-    L->>L: destinoSeguro(destino)
+    SP-->>L: entrar concluído, com o UsuarioResponse de buscarEu guardado (PR 4; a falha do buscarEu está no UC-03)
+    L->>L: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })
+    Note over L,PG: o Layout de App.jsx tem ScrollRestoration (PR 4): a tela nova abre no topo, e o foco vai ao h1 por state.focarTitulo
     alt destino é caminho interno (RS-43)
         L->>PG: navega para a tela de origem, pelo roteador
         PG->>SP: retomarRascunho(caminho)
@@ -314,7 +324,8 @@ sequenceDiagram
 | 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |
 | visitante abre tela protegida | login, sem mensagem; depois de entrar, a tela pedida | RF-04 / CA-8 |
 | destino que não é caminho interno (`https://exemplo.org`, `//exemplo.org`, `javascript:alert(1)`) | ignorado: a pessoa vai para `/`, sem mensagem de erro, e a página nunca sai da própria origem | RF-04 / CA-8, RS-43 |
-| quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não ligam `sessaoExpirada`: a mensagem não aparece; e descartam o rascunho | RF-06 / CA-7, RF-04 / CA-5 |
+| quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não navegam com `state.sessaoExpirada`: a mensagem não aparece; e descartam o rascunho | RF-06 / CA-7, RF-04 / CA-5 |
+| volta ao login por outro caminho depois de uma sessão vencida (menu, link ou endereço digitado) | sem `state.sessaoExpirada` na navegação, a `LoginPage` não mostra a mensagem de sessão expirada (achado do portão de qualidade do PR 4) | RF-06 / CA-7 |
 | destino no endereço (`/entrar?destino=/minhas-inscricoes`, aberto sem estado) | ignorado: a `LoginPage` não lê consulta nem fragmento para o destino; depois do login, `/` | RS-43 |
 | 401 no envio de um formulário alterado ("Meus dados" com o nome mudado e a senha atual digitada) | a ida ao login não abre "Sair sem salvar?"; depois de entrar com a mesma conta, "Meus dados" volta com o nome alterado, as senhas vazias, nada enviado e "Mantivemos o que você tinha preenchido. Confira e envie de novo." | RF-06 / CA-8, RNF-10 / CA-7 |
 | entrar com outra conta depois da sessão vencida | o `entrar` descarta o rascunho e `temRascunho` volta a falso; nenhum valor da conta anterior aparece, também quando a outra conta não tem perfil para a tela de origem (o `ProtectedRoute` mostra "sem permissão" e a página não monta) | RF-06 / CA-8, RS-07 |
@@ -326,17 +337,24 @@ RS-33). A navegação é sempre do roteador, com `navigate`; o valor nunca é at
 `window.location` nem usado como `href` (RS-43). `destinoSeguro` é o único lugar da regra do
 caminho interno, e a `LoginPage` é a única que navega para um destino recebido. Não há endpoint
 novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
-contratos de `aoReceber401`, `sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`,
+contratos de `aoReceber401`, `state.sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`,
 `temRascunho` e `destinoSeguro` estão em
-[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem). A janela "Sair sem
-salvar?" usa o bloqueio de navegação do React Router (`useBlocker`) e deixa passar a navegação
-feita pelo `SessaoProvider` no 401, que leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
+[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem); `esquecer()` só tem
+quem o chame na fatia 6 (a `NovaSenhaPage`) e nasce com ela. No PR 4 nenhum formulário que exige
+login existe: `guardarRascunho`, `retomarRascunho` e `temRascunho` nascem testados no
+`SessaoProvider.test.jsx` e na `LoginPage.test.jsx`, e cada formulário protegido os usa na sua
+fatia. A janela "Sair sem salvar?" é do componente `AvisoDeSaida`, que usa o bloqueio de navegação
+do React Router (`useBlocker`) e deixa passar a navegação feita pelo `SessaoProvider` no 401, que
+leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
 funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança
 "must be used within a data router" (conferido na documentação oficial da biblioteca). Por isso o PR 4 migra o `App` de
 `<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`.
 O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
-`RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
-`<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`
+`RouterProvider`, no elemento de layout da rota raiz, o componente `Layout` de `App.jsx`: o
+`SessaoProvider` envolve a `Navbar`, o `<Outlet />` das rotas filhas e o `Footer`, e o `Layout`
+também renderiza o `<ScrollRestoration />` do React Router (achado da revisão de experiência do
+PR 4): cada tela nova abre no topo, e voltar e avançar no navegador devolvem a posição de antes;
+ele só funciona com roteador de dados, o que o PR 4 já adota. Só os testes que montam componente com `useBlocker`
 (os das páginas de formulário) passam a usar `createMemoryRouter` + `RouterProvider`; o `App` cria
 o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), para ler o
 endereço ao montar e não na importação, e o `App.test.jsx` continua como está;

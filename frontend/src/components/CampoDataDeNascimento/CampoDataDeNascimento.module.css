@@ -1,0 +1,71 @@
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legenda {
+  composes: rotulo from '../FormField/FormField.module.css';
+  margin-bottom: var(--espaco-1);
+  padding: 0;
+}
+
+.obrigatorio {
+  composes: obrigatorio from '../FormField/FormField.module.css';
+}
+
+.campos {
+  display: flex;
+  gap: var(--espaco-3);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.campo label {
+  font-size: var(--fonte-pequena);
+}
+
+.dia,
+.mes {
+  flex: 0 1 5rem;
+}
+
+.ano {
+  flex: 0 1 7rem;
+}
+
+.dica {
+  composes: dica from '../FormField/FormField.module.css';
+}
+
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+.erro {
+  composes: aviso from '../Input/Input.module.css';
+}
+
+/* RF-01 / CA-13: vazia, a região guarda a altura de uma linha; a mensagem que chega ao sair da data não empurra a caixa de aceite
+   e o botão, e o clique feito logo depois não se perde. */
+.erro.erro:empty {
+  /* classe dobrada: vence o .aviso:empty do Input, que punha margem negativa e fazia o conteúdo descer 4 px */
+  min-height: 1lh;
+  margin-top: 0;
+}
+
+/* abaixo de 480 px, "É preciso ter 18 anos ou mais..." e a mensagem do ano quebram em duas linhas */
+@media (max-width: 479px) {
+  .erro.erro:empty {
+    min-height: 2lh;
+  }
+}

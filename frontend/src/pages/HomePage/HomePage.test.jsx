@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import HomePage from './HomePage';
 
-function renderizar() {
+function renderizar(estado) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/', state: estado }]}>
       <HomePage />
     </MemoryRouter>,
   );
@@ -27,5 +27,20 @@ describe('HomePage', () => {
     renderizar();
 
     expect(screen.getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
+  });
+
+  it('RF-04 / CA-5, RNF-10 / CA-4: com state.mensagem, mostra "Você saiu da sua conta." como sucesso, anunciado e com o foco', async () => {
+    renderizar({ mensagem: 'Você saiu da sua conta.' });
+
+    const mensagem = screen.getByRole('status');
+    expect(mensagem).toHaveTextContent('Você saiu da sua conta.');
+    await waitFor(() => expect(mensagem).toHaveFocus());
+  });
+
+  it('RF-04 / CA-5: sem state.mensagem, nenhuma mensagem aparece', () => {
+    renderizar();
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
   });
 });

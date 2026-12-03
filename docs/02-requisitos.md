@@ -158,10 +158,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 161 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 162 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 61 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **235** |
+| **Total** | | **32** | **236** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -207,7 +207,9 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   do usuário em 2026-12-02). Vale igual para o responsável no cadastro de organização (RF-03). O
   aviso contém a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de
   criar uma nova senha." ([RS-31](03-seguranca.md#rs-31), PL-7; frase acrescentada na fatia 6,
-  junto com o RF-29, porque promete o link de redefinição; até lá, o aviso fica como está).
+  junto com o RF-29, porque promete o link de redefinição; até lá, o aviso fica como está). O
+  texto do aviso tem 16 px, não menor que o corpo do texto (decisão do usuário em
+  2026-12-02, no PR 4).
 - **CA-7:** dadas, uma de cada vez, as senhas `12345678` (sem letra nem símbolo), `abcdefgh` (sem
   maiúscula, número nem símbolo), `abcdefg1` (sem maiúscula nem símbolo), `abcdef1!` (sem
   maiúscula), `ABCDEF1!` (sem minúscula), `Abcdefg!` (sem número), `Abcdefg1` (sem símbolo) e uma
@@ -248,6 +250,8 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   (13 caracteres) em "Senha", enquanto "Confirmar senha" tem o foco e menos caracteres que "Senha"
   (no teste, `Tsugira#2026`), nenhuma mensagem aparece; quando a pessoa sai de "Confirmar senha" com
   `Tsugira#2026`, ou quando ele chega ao mesmo tamanho da senha com `Tsugira#2026b`, a tela mostra
+  (passar por "Confirmar senha" sem digitar nada nele não liga a conferência: ao sair do campo
+  vazio, nenhuma mensagem aparece, como em RNF-10 / CA-13; decisão do usuário em 2026-12-02)
   junto a "Confirmar senha", como texto (não só por cor), "As senhas ainda não são iguais."; a
   partir daí a mensagem acompanha cada alteração, em tempo real, e, quando os dois ficam iguais,
   mostra "As senhas são iguais."; a mensagem é anunciada por leitor de tela sem interromper a
@@ -267,8 +271,36 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   calendário nativo; com dia 10, mês 5 e ano 1990, a API recebe a data 1990-05-10; com dia 31, mês
   2 e ano 1990, a tela mostra "Informe uma data válida." junto à data e a API não é chamada; com o
   ano "90", a tela mostra "Informe o ano com 4 números, como 1990." junto à data e a API não é
-  chamada. (Mensagem do ano com 2 números acrescentada em 2026-12-02.)
-- **CA-14 (fatia 6, junto com o RF-29):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
+  chamada. Ao completar 2 algarismos em "Dia", o foco vai para "Mês"; ao completar 2 em "Mês", vai
+  para "Ano"; no avanço automático, o conteúdo do campo que recebe o foco fica selecionado e o que
+  se digita o substitui (com "02" em "Mês", completar "Dia" com "10" leva o foco a "Mês" com "02"
+  selecionado, e digitar "05" deixa "05"); `Backspace` num campo vazio leva o foco ao campo
+  anterior (de "Ano" para "Mês", de "Mês" para "Dia"). Colar uma data inteira em qualquer dos três
+  campos preenche os três: dia e mês com 1 ou 2 algarismos, separados por `/`, `-`, `.` ou espaço,
+  ou os 8 algarismos juntos; `7/12/2000`, `07/12/2000`, `07-12-2000`, `07.12.2000`, `07 12 2000` e
+  `07122000` dão dia "07", mês "12" e ano "2000" (dia e mês de 1 algarismo ganham zero à
+  esquerda); outro texto colado segue a regra do campo (só algarismos, até 2, 2 e 4, no próprio
+  campo). Quando o foco sai do grupo dos três campos (não a cada tecla, nem ao passar de um campo
+  do grupo para outro) e algo foi digitado em algum deles, a tela mostra junto à data, com o mesmo
+  ícone e estilo dos avisos dos outros campos, a primeira mensagem que se aplicar, nesta ordem:
+  só "Dia" vazio, "Informe o dia."; só "Mês" vazio, "Informe o mês."; só "Ano" vazio, "Informe o
+  ano."; "Dia" e "Mês" vazios, "Informe o dia e o mês."; "Dia" e "Ano" vazios, "Informe o dia e o
+  ano."; "Mês" e "Ano" vazios, "Informe o mês e o ano."; os três vazios, "Informe a data de
+  nascimento."; com o ano "90", "Informe o ano com 4
+  números, como 1990."; com dia 31 e mês 2, "Informe uma data válida."; com menos de 18 anos, "É
+  preciso ter 18 anos ou mais para se cadastrar." (RF-02). Nas mensagens de campo vazio, só os
+  campos vazios ficam destacados (borda de erro e `aria-invalid="true"`); nas outras três, os três
+  campos. Focar o grupo e sair sem digitar não mostra mensagem. Com a mensagem na tela, ela é
+  recalculada a cada mudança, sem esperar sair de novo do grupo: mostra a próxima que se aplicar
+  (no teste, com só "Mês" e "Ano" vazios, "Informe o mês e o ano."; digitando o mês 5,
+  "Informe o ano.") e some quando a data fica válida. O envio continua validando como acima.
+  (Mensagem do ano com 2 números acrescentada em 2026-12-02; avanço
+  automático, colagem da data completa e validação ao sair do grupo decididos pelo usuário em
+  2026-12-02, no PR 4, e revistos no mesmo dia, depois da revisão de experiência: seleção no
+  avanço, mais formatos de colagem, mensagem por parte vazia, validação só depois de digitar e
+  recálculo a cada mudança; com duas partes vazias, a mensagem nomeia as duas, também decidido
+  no mesmo dia.)
+- **CA-14 (PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
   então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
   `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
   link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda." (PL-8 de
@@ -282,14 +314,20 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   os itens são atualizados: com `tsugira`, só "Uma letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços"
   ficam atendidos; com `tsugira1`, também "Pelo menos 8 caracteres" e "Um número"; com
   `Tsugira1`, também "Uma letra maiúscula", e só "Um símbolo" fica pendente; com `Tsugira#2026a`,
-  os seis ficam atendidos; com `Tsugirá#2026a`, "Só letras sem acento, números e símbolos, sem espaços" volta a pendente.
-  Maiúscula e minúscula contam só letras ASCII (`A` a `Z` e `a` a `z`): com `TSUGIRá#2026`, "Uma
-  letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços" ficam pendentes. Enviando com `abcdefg1`, a tela
+  os seis ficam atendidos. O item "Só letras sem acento, números e símbolos, sem espaços" tem um
+  terceiro estado: sem nenhum caractere proibido, fica "Atendido"; com pelo menos um (acento,
+  espaço ou qualquer caractere fora de `!` a `~`), fica "Não atendido", com ícone e cor de erro e o
+  texto "Não atendido" para leitor de tela, nunca só por cor; com o campo vazio, fica "Pendente",
+  como os outros cinco, que só têm "Atendido" e "Pendente". Com `Tsugirá#2026a`, esse item fica
+  "Não atendido". Maiúscula e minúscula contam só letras ASCII (`A` a `Z` e `a` a `z`): com
+  `TSUGIRá#2026`, "Uma letra minúscula" fica pendente e "Só letras sem acento, números e símbolos,
+  sem espaços" fica "Não atendido". Enviando com `abcdefg1`, a tela
   mostra junto ao campo "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número
   e um símbolo." e a API não é chamada. A lista substitui a dica em texto: o campo "Senha" não tem
   dica (CA-9). (Lista de seis itens, com maiúscula e minúscula, decidida pelo usuário em
   2026-12-02; antes, três itens. PR de senhas, revisto após o teste do usuário em 2026-12-02: com
-  a lista na tela, a dica em texto sai.)
+  a lista na tela, a dica em texto sai. Estado "Não atendido" do item de caracteres decidido pelo
+  usuário em 2026-12-02, no PR 4; antes, com caractere proibido o item voltava a pendente.)
 - **CA-16 (PR de senhas):** dado o campo "Senha" do cadastro, quando a pessoa digita ou cola, uma
   de cada vez, `Tsugira 2026!`, `Tsugirá#2026`, `Coraçao#2026`, `Tsugirá 2026!` e `Tsugira#2026€`,
   então, sem esperar que ela saia do campo ou envie, a tela mostra junto ao campo,
@@ -316,7 +354,7 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   não só pela cor. Enquanto o medidor ainda carrega, a barra fica com 1 segmento e o texto
   "Força da senha: fraca". A nota de 0 a 4 do `zxcvbn-ts` vira força assim (notas simuladas no
   teste): 0, 1 ou 2 → fraca; 3 → média; 4 → forte. Enquanto algum item da lista de CA-15 estiver
-  pendente, a força fica no máximo em "fraca", qualquer que seja a nota (no teste,
+  pendente ou não atendido, a força fica no máximo em "fraca", qualquer que seja a nota (no teste,
   `cavalocorretobateriagrampo` com nota 4 simulada mostra "fraca" e 1 segmento), para o medidor
   não contradizer a lista; o mesmo vale com mais de 72 caracteres, enquanto o aviso de CA-9 está
   na tela (no teste, `Tsugira#2026a` seguida de 60 `b`, com nota 4 simulada, mostra "fraca" e 1
@@ -405,8 +443,9 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   texto da sugestão `anotherWord`; sem palavra nenhuma, o da primeira sugestão que não seja
   `anotherWord` e, sem ela, "Essa senha é curta e fácil de adivinhar.". Sem aviso e sem sugestão, nenhum motivo aparece. O motivo segue o que a
   biblioteca devolve: com nota 3 ou 4 ela não devolve aviso nem sugestão, então a força "média"
-  (nota 3) nunca tem motivo, e a força "fraca" que vem de item pendente da lista com nota 3 ou 4
-  também não (os itens pendentes da lista de CA-15 já dizem o que falta).
+  (nota 3) nunca tem motivo, e a força "fraca" que vem de item pendente ou não atendido da lista
+  com nota 3 ou 4 também não (os itens pendentes ou não atendidos da lista de CA-15 já dizem o que
+  falta).
   Com força "forte", com o campo vazio e enquanto o medidor carrega, nenhum motivo aparece. Com o
   balão de senha vazada de CA-19 na tela, nenhum motivo aparece, qualquer que seja o retorno da
   biblioteca; a barra e o texto da força continuam (no teste, com a biblioteca real e o serviço
@@ -461,6 +500,14 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   | Sugestão | `anotherWord` | "Essa senha usa uma palavra comum e um padrão fácil de adivinhar." |
   | Sugestão | `useWords` | "Essa senha é previsível e fácil de adivinhar." |
   | Sugestão | `noNeed` | "Essa senha é previsível e fácil de adivinhar." |
+
+- **CA-21 (PR 4):** dado o cadastro de cidadão, quando é enviado, então os espaços no início e no
+  fim do nome são removidos antes de validar e de gravar, na tela e na API: com o nome
+  "  Maria Souza  " e os demais dados de CA-1, a API responde 201 e a conta é criada com o nome
+  "Maria Souza"; com o nome "  M  " (sobra 1 caractere), a tela mostra junto ao campo "O nome deve
+  ter de 2 a 120 caracteres." e a API não é chamada; enviado direto à API, sem a tela, com o nome
+  "  M  ", ela responde 400 indicando o campo `nome`, com a mesma mensagem, e nenhum usuário é
+  criado. (Critério acrescentado no PR 4, aprovado pelo usuário em 2026-12-02.)
 
 #### RF-02
 
@@ -533,7 +580,7 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-9 (fatia 2):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem de CA-1, o e-mail do responsável preenchido, o campo "Senha" vazio e com o
   foco, e nenhuma sessão é aberta, como em RF-01 / CA-11.
-- **CA-10 (fatia 6, junto com o RF-29):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-9),
+- **CA-10 (fatia 2, como RF-01 / CA-14, que passou ao PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-9),
   então, junto da mensagem de CA-1, mostra o e-mail cadastrado do responsável e a frase exata
   "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se
   estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link, como em RF-01 /
@@ -1795,16 +1842,18 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | Caso "Minha conta foi desativada" | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
 | Caso "Cadastrei o e-mail errado" | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
 | Caso "Minha organização foi rejeitada e eu discordo" | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. |
-| Caso "Não recebo o e-mail para criar uma nova senha" | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. |
+| Caso "Não recebo o e-mail para criar uma nova senha" (fatia 6) | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. |
 
 - **CA-1:** dado o frontend construído com `CONTATO_EMAIL=equipe@tsugira.exemplo`, quando um visitante sem
   login escolhe o link "Ajuda" no rodapé, então a rota muda para `/ajuda` sem pedir login e a página
-  mostra o título, a abertura e os quatro casos com os textos exatos da tabela, e o link
+  mostra o título, a abertura e os três casos do PR 4 com os textos exatos da tabela (o quarto,
+  "Não recebo o e-mail para criar uma nova senha", entra na fatia 6, junto com o RF-29, porque o
+  recurso ainda não existe; decisão do usuário em 2026-12-02), e o link
   "equipe@tsugira.exemplo" com o destino `mailto:equipe@tsugira.exemplo`; a página não tem nenhum
   campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição à API. Logado
   em qualquer perfil, o conteúdo é o mesmo.
 - **CA-2:** dado o frontend construído sem `CONTATO_EMAIL` (ausente ou vazia), quando alguém abre
-  `/ajuda`, então a página mostra o título, a abertura e os quatro casos, e, no lugar do e-mail, "O
+  `/ajuda`, então a página mostra o título, a abertura e os casos de CA-1, e, no lugar do e-mail, "O
   e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde
   você conheceu o Tsugira.", sem nenhum link `mailto:` e sem mensagem de erro.
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
@@ -1823,10 +1872,10 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 e CA-13) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (12) têm critérios de aceitação numerados,
-17 ao todo; somados aos 235 dos requisitos funcionais, o documento tem 252 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (13) têm critérios de aceitação numerados,
+18 ao todo; somados aos 236 dos requisitos funcionais, o documento tem 254 critérios de aceitação.
 
 ### RNF-01
 
@@ -1844,7 +1893,9 @@ de largura.
 **Acessibilidade básica.**
 
 - Todo campo de formulário tem rótulo associado; toda mensagem de erro aparece como texto ligado
-  ao campo, nunca só por cor.
+  ao campo, nunca só por cor, e começa com o prefixo "Erro:", oculto na tela e lido pelo leitor
+  de tela (no teste, o leitor de tela lê a mensagem de RNF-10 / CA-13 como "Erro: O nome deve
+  ter de 2 a 120 caracteres.", e o texto visível não tem "Erro:"; decisão do usuário em 2026-12-02, no PR 4).
 - Tudo é operável por teclado, com foco visível; as janelas de confirmação prendem o foco e
   fecham com `Esc`.
 - Texto e fundo têm contraste mínimo de 4,5:1, inclusive nas cores da identidade visual (vinho,
@@ -2084,6 +2135,19 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   organizações do `ADMIN`, o filtro de status já fica no endereço na fatia 2, e a página, na 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
   na fatia 4, a busca, "Minhas oportunidades" e a lista de organizações do `ADMIN` (fatia 2); as
   listas das fatias seguintes já nascem com ela.
+- **CA-13 (PR 4; cada formulário na sua fatia):** dado um formulário de cadastro ou de edição (o
+  mesmo escopo de CA-7), quando o foco sai de um campo em que algo foi digitado, então a tela
+  valida esse campo e mostra junto a ele a primeira mensagem que se aplicar, no estilo de aviso dos
+  outros campos; um campo nunca preenchido não mostra mensagem ao sair; com a mensagem na tela, ela
+  é recalculada a cada mudança do campo, sem esperar sair de novo: mostra a próxima mensagem que se
+  aplicar ou some quando o valor fica válido; o envio continua validando todos os campos. No
+  cadastro de cidadão, valem assim "Nome", "E-mail", "Confirmar senha" (RF-01 / CA-12) e a data de
+  nascimento, como grupo (RF-01 / CA-13); o campo "Senha" continua com a lista de regras ao vivo
+  (RF-01 / CA-15) e o aviso de mais de 72 caracteres (RF-01 / CA-9), sem mensagem extra ao sair. No
+  teste: com "A" em "Nome", ao sair do campo a tela mostra "O nome deve ter de 2 a 120
+  caracteres."; digitando até ficar "Ana", a mensagem some; focar "E-mail" e sair sem digitar não
+  mostra mensagem. O login, a busca, "Esqueci minha senha" e "Criar nova senha" ficam de fora e
+  validam só no envio. (Decisão do usuário em 2026-12-02, no PR 4.)
 
 ## Fora do escopo
 

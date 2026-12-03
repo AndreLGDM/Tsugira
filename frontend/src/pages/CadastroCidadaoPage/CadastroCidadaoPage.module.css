@@ -10,14 +10,21 @@
   font-size: var(--fonte-grande);
 }
 
+/* RF-01 / CA-6: o aviso de privacidade é lido em 16 px, não no tamanho pequeno dos textos de apoio. */
 .aviso p {
   margin: 0;
-  font-size: var(--fonte-pequena);
+  font-size: 1rem;
 }
 
-/* RNF-01: alvo de toque de 44 px. */
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--alvo-toque);
+/* Enviar e cancelar: empilhados no celular, lado a lado a partir de 768 px. */
+.acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5); /* 12 px deixava "Criar conta" e "Cancelar" grudados */
+}
+
+@media (min-width: 768px) {
+  .acoes {
+    flex-direction: row;
+  }
 }

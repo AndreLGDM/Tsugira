@@ -26,11 +26,11 @@ function carregarMedidor() {
   return medidorPromessa;
 }
 
-// Ícones decorativos: o estado também vem em texto ("Atendido" ou "Pendente") e pelo formato (marca ou círculo vazio).
-function Icone({ atendido }) {
+// Ícones decorativos: o estado também vem em texto ("Atendido", "Pendente" ou "Não atendido") e pelo formato (marca, círculo vazio ou X).
+function Icone({ atendido, naoAtendido }) {
   return (
     <svg className={styles.icone} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {atendido ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <circle cx="12" cy="12" r="7" />}
+      {atendido ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : naoAtendido ? <path d="M6 6l12 12M18 6L6 18" /> : <circle cx="12" cy="12" r="7" />}
     </svg>
   );
 }
@@ -63,11 +63,11 @@ export default function RegrasDaSenha({ senha, dadosPessoais = SEM_DADOS, vazada
   return (
     <div className={styles.regras}>
       <ul className={styles.lista}>
-        {itens.map(({ texto, atendido }) => (
-          <li key={texto} className={atendido ? styles.atendido : styles.pendente}>
-            <Icone atendido={atendido} />
+        {itens.map(({ texto, atendido, naoAtendido }) => (
+          <li key={texto} className={atendido ? styles.atendido : naoAtendido ? styles.naoAtendido : styles.pendente}>
+            <Icone atendido={atendido} naoAtendido={naoAtendido} />
             <span>{texto}</span>
-            <span className={styles.oculto}>{atendido ? ': Atendido' : ': Pendente'}</span>
+            <span className={styles.oculto}>{atendido ? ': Atendido' : naoAtendido ? ': Não atendido' : ': Pendente'}</span>
           </li>
         ))}
       </ul>

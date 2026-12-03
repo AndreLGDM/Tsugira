@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-01 (CA-1 a CA-20), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-01 (CA-1 a CA-21; o CA-21, nome aparado, é a decisão (b) do PR 4), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-13), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47 |
 | Endpoint | `POST /api/usuarios` (diagrama 1); `POST /api/auth/senha/vazamento` (diagrama 3) |
 | Perfil | público (os dois) |
@@ -74,6 +74,36 @@ CA-19): `VazamentoSenhaService.consultarVazamento` lança a exceção nova
 detalhe fixo. Para a tela, o 503 é falha como as demais. A rota, a assinatura do controller e a
 chamada não mudam.
 
+PR 4, base de usabilidade (2026-12-02). A rota, o corpo e as respostas não mudam; muda o que a
+tela e o service fazem com eles. **Nome aparado** (RF-01 / CA-21; decisão (b) do usuário, achado
+da auditoria): o `validarCadastro` confere o nome sem os espaços das pontas (`trim()`, que já
+remove o espaço não separável, U+00A0), a página envia o nome assim, e
+`UsuarioService.criarUsuario` também o apara antes de conferir e de gravar, **inclusive do espaço
+não separável (U+00A0)**, que o `strip()` do Java não remove (achado do portão de qualidade): o
+nome que, aparado, fica com menos de 2 caracteres (no teste, `"  M  "`), e o nome feito só de
+espaços não separáveis, que passa no `@NotBlank`, recebem o mesmo 400 em `campos.nome`, e o nome
+gravado nunca tem espaço nas pontas. A conferência de tamanho do service vem antes da de idade.
+**Data em três campos** (RF-01 / CA-13): o componente novo `CampoDataDeNascimento` mostra "Dia",
+"Mês" e "Ano", que aceitam só algarismos, até 2 em "Dia" e "Mês" e até 4 em "Ano" (o que não é
+algarismo é descartado ao digitar ou colar, e o que passa do tamanho também), avançam o foco
+sozinhos de "Dia" para "Mês" e de "Mês" para "Ano", com o conteúdo do campo seguinte selecionado,
+voltam com `Backspace` em campo vazio e recebem a data inteira colada (`7/12/2000`, `07-12-2000`,
+`07.12.2000`, `07 12 2000` ou `07122000`) em qualquer dos três; ao sair do grupo com algo digitado,
+a mensagem da data aparece pela mesma `validarData(dia, mes, ano)` do envio, agora exportada e com
+uma mensagem por parte vazia (ajustes do usuário no PR 4, RF-01 / CA-13). **Validação ao sair do
+campo** (RNF-10 / CA-13): "Nome" e "E-mail" com algo digitado são validados ao perder o foco, com
+`validarCadastro(valores)[campo]`, a mesma função do envio; com a mensagem na tela, cada mudança a
+recalcula; "Confirmar senha" segue o RF-01 / CA-12, e "Senha", a lista de regras; a função nova `montarData(dia, mes, ano)`, de `validacao.js`, monta a
+`dataNascimento` em `aaaa-mm-dd` que vai no corpo, e o `validarCadastro` passa a receber `dia`,
+`mes` e `ano` no lugar de `dataNascimento`. **Depois do 201** (RF-01 / CA-11): a página navega para
+`/entrar` com a mensagem e o e-mail no estado da navegação, sem a tela intermediária de hoje.
+**Foco** (RNF-10 / CA-4): o erro da tela ou o 400 da API levam o foco ao primeiro campo com erro, e
+o erro sem campo (409, 500, falha de rede), à mensagem. **Sair sem salvar** (RNF-10 / CA-7): o
+botão "Cancelar" e o componente novo `AvisoDeSaida`. **Lista de regras** (RF-01 / CA-15): com
+caractere proibido, o item "Só letras sem acento, números e símbolos, sem espaços" mostra "Não
+atendido", com ícone e cor de erro, no lugar de "Pendente" (campo novo `naoAtendido` de
+`itensDaRegra`). Contratos em [`../classes.md`](../classes.md#o-que-o-pr-4-base-de-usabilidade-acrescentou).
+
 ## Diagrama 1 — envio
 
 O envio não espera a consulta de senha vazada nem depende dela: com o aviso na tela, a chamada e
@@ -90,15 +120,30 @@ sequenceDiagram
     participant PE as PasswordEncoder
     participant RU as UsuarioRepository
     participant DB as MySQL
-    U->>P: preenche os dados, confirma a senha, marca o aceite e envia
+    opt o foco sai de "Nome" ou de "E-mail" com algo digitado (RNF-10 / CA-13, PR 4)
+        U->>P: sai do campo, com o valor não vazio
+        P->>P: sairDoCampo(evento), que guarda em erros[campo] o que validarCadastro(valores)[campo] devolver
+        P-->>U: a mensagem do campo, com o ícone dos avisos e aria-live="polite", ou nenhuma, sem chamar a API
+    end
+    opt o foco sai do grupo "Dia", "Mês" e "Ano" com algo digitado em algum deles (RF-01 / CA-13, PR 4)
+        U->>P: sai do grupo da data, por Tab, clique ou toque fora dele (passar de um campo do grupo a outro não conta)
+        P->>P: sairDaData(), chamada pelo aoSairDoGrupo do CampoDataDeNascimento, que guarda em erros.dataNascimento o que validarData(dia, mes, ano) devolver
+        P-->>U: a primeira mensagem da data que se aplicar, com o ícone dos avisos e aria-live="polite", e o destaque só nos campos vazios ou, sem campo vazio, nos três, sem chamar a API
+    end
+    opt com a mensagem de "Nome", "E-mail" ou da data na tela, a pessoa muda o valor
+        P->>P: alterar(evento) ou alterarData({ dia, mes, ano }) recalcula com validarCadastro(valores)[campo] ou validarData(dia, mes, ano)
+        P-->>U: a próxima mensagem que se aplicar, ou nenhuma quando o valor fica válido
+    end
+    U->>P: preenche os dados, com a data em "Dia", "Mês" e "Ano" do CampoDataDeNascimento, confirma a senha, marca o aceite e envia
     P->>P: validarCadastro(valores) e conferirConfirmacao(senha, confirmacao)
-    alt formulário com erro, senha fora da regra ou acima de 72 caracteres, menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
-        P-->>U: mensagem junto ao campo, sem chamar a API (na senha, a primeira regra que falha, na ordem caracteres, mínimo, máximo, composição)
+    alt formulário com erro, nome aparado fora de 2 a 120 caracteres, data incompleta, inexistente ou com ano sem 4 números, senha fora da regra ou acima de 72 caracteres, menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
+        P-->>U: mensagem junto ao campo (a da data junto aos três campos), com o foco no primeiro campo com erro, sem chamar a API (na senha, a primeira regra que falha, na ordem caracteres, mínimo, máximo, composição)
     else "Confirmar senha" vazio ou diferente de "Senha" (RF-01 / CA-12, P-17)
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão "Criar conta" com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
         Note over P: o balão de senha vazada (diagrama 3), se estiver na tela, não impede o envio (RF-01 / CA-19)
+        Note over P: dados com nome aparado (trim) e dataNascimento igual a montarData(dia, mes, ano), sem confirmacao, dia, mes e ano (PR 4)
         P->>A: post("/api/usuarios", dados)
         opt segundo acionamento antes da resposta (RNF-09 / CA-2)
             U->>P: aciona "Criar conta" de novo
@@ -108,10 +153,15 @@ sequenceDiagram
         SEG->>C: cadastrarCidadao(request)
         alt DTO inválido, senha fora da regra, sem aceite ou com o campo perfil (RS-02, RS-12, RS-16, RS-31)
             C-->>A: 400 com campos (em campos.senha, a mensagem do SenhaValidaValidator)
+            A-->>P: erro 400 com campos
+            P-->>U: a mensagem da API junto a cada campo, com o foco no primeiro campo com erro (RNF-10 / CA-4)
         else DTO válido
             C->>S: cadastrarCidadao(request)
-            S->>S: criarUsuario(request, Perfil.CIDADAO)
-            alt menos de 18 anos na data do servidor, ou data futura (RS-34)
+            S->>S: criarUsuario(request, Perfil.CIDADAO), com o nome aparado nas pontas do espaço comum e do não separável (U+00A0) antes de conferir e de gravar (PR 4)
+            alt nome aparado com menos de 2 caracteres, inclusive o nome só de espaços não separáveis (RF-01 / CA-21)
+                S-->>C: CampoInvalidoException("nome")
+                C-->>A: 400 com campos.nome
+            else menos de 18 anos na data do servidor, ou data futura (RS-34)
                 S-->>C: CampoInvalidoException("dataNascimento")
                 C-->>A: 400 com campos
             else e-mail normalizado já cadastrado
@@ -119,17 +169,20 @@ sequenceDiagram
                 RU->>DB: SELECT usuario WHERE email = ?
                 S-->>C: ConflitoException
                 C-->>A: 409
+                A-->>P: erro 409, sem campos
+                P-->>U: "Este e-mail já está cadastrado.", com o foco na mensagem (RNF-10 / CA-4)
             else sucesso
                 S->>RU: existsByEmail(email)
                 RU->>DB: SELECT usuario WHERE email = ?
                 S->>PE: encode(senha)
                 PE-->>S: hash BCrypt de custo 12
                 S->>RU: saveAndFlush(usuario)
-                RU->>DB: INSERT usuario
+                RU->>DB: INSERT usuario, com o nome aparado
                 S-->>C: UsuarioResumoResponse
                 C-->>A: 201 UsuarioResumoResponse
                 A-->>P: conta criada
-                P-->>U: abre o login com "Conta criada. Entre para continuar.", o e-mail preenchido e o foco em "Senha", sem abrir sessão
+                P->>P: navigate("/entrar", { state: { mensagem: "Conta criada. Entre para continuar.", email } }), sem passar pelo AvisoDeSaida
+                P-->>U: a LoginPage com a mensagem, o e-mail conferido e o foco em "Senha", com focus({ preventScroll: true }) para a mensagem continuar visível em 360 px, sem abrir sessão (UC-03)
             end
         end
         Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
@@ -140,6 +193,7 @@ sequenceDiagram
 |---|---|---|
 | 201 | conta criada com perfil `CIDADAO`, senha em BCrypt de custo 12 e `criadoEm` do relógio do servidor; a resposta traz `id`, `nome`, `email`, `perfil` e `ativo`, sem a senha e sem a data de nascimento; `Abcdef1!`, `Abcdef1_` e `Abcdef1-` são aceitas; também com o aviso de senha vazada na tela | RF-01 / CA-1, CA-7, CA-19, RF-02 / CA-1, RS-01, RS-22, RS-31, RS-47 |
 | 400 `campos` | nome, e-mail ou senha fora das regras | RF-01 / CA-3, CA-7, CA-8, RS-02, RS-16 |
+| 400 `campos.nome` | **PR 4:** o nome passa no `@NotBlank` e no `@Size` mas, aparado do espaço comum e do não separável (U+00A0), tem menos de 2 caracteres (no teste, `"  M  "`, e o nome só com U+00A0): "O nome deve ter de 2 a 120 caracteres.", lançado por `UsuarioService.criarUsuario` como `CampoInvalidoException("nome", ...)`; com `"  Maria Souza  "`, 201 e o nome gravado é `Maria Souza` | RF-01 / CA-21, decisão (b) do usuário, RS-16 |
 | 400 `campos.senha` | uma mensagem por vez, na ordem do RS-02: caractere fora do conjunto ("A senha não pode ter espaços nem acentos.", "A senha não pode ter espaços.", "A senha não pode ter acentos." ou "Use só letras sem acento, números e símbolos do teclado."); "A senha deve ter pelo menos 8 caracteres."; "A senha pode ter até 72 caracteres."; "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." para `12345678`, `abcdefgh`, `abcdefg1`, `abcdef1!` (sem maiúscula), `ABCDEF1!` (sem minúscula), `Abcdefg!` (sem número) e `Abcdefg1` (sem símbolo) | RF-01 / CA-7, CA-17, RS-02 |
 | 400 `campos.perfil` | o corpo traz `perfil` | RF-01 / CA-4, RS-12 |
 | 400 `campos.aceitePrivacidade` | sem o aceite: "Para criar a conta, marque que você leu o aviso de privacidade." | RF-01 / CA-5, RS-31 |
@@ -194,14 +248,14 @@ sequenceDiagram
         alt senha vazia
             R-->>U: a lista, sem barra nem texto de força
         else senha não vazia
-            R-->>U: cada item "Atendido" ou "Pendente", com ícone e texto, a barra de 3 segmentos e, ao lado, textoDaForca(nota): 1 segmento e "fraca" (0 a 2), 2 e "média" (3) ou 3 e "forte" (4)
+            R-->>U: cada item "Atendido" ou "Pendente", com ícone e texto, ou, no item "Só letras sem acento, números e símbolos, sem espaços" com caractere proibido (naoAtendido), "Não atendido" com ícone e cor de erro (PR 4), a barra de 3 segmentos e, ao lado, textoDaForca(nota): 1 segmento e "fraca" (0 a 2), 2 e "média" (3) ou 3 e "forte" (4)
             R-->>U: abaixo da barra, motivoDaForca(feedback, sequence) quando a força não é "forte", a biblioteca devolveu aviso ou sugestão e vazada é falso (sem o balão do diagrama 3, RF-01 / CA-20), e, com um dado pessoal de 3 caracteres ou mais na senha, o feedback passado é o de userInputs
         end
     end
     Note over P,R: alterar "Nome completo" ou "E-mail" também passa dadosPessoais(nome, email) novos ao RegrasDaSenha, que recalcula a nota<br/>nenhuma requisição enquanto digita sem pausa de 500 ms (RS-46), e o medidor só informa, não impede o envio
     loop a cada alteração em "Confirmar senha", e ao sair dele
         U->>I: digita, apaga ou sai do campo
-        I->>P: onChange ou onBlur (conferida passa a verdadeiro ao sair do campo ou ao chegar ao tamanho de "Senha")
+        I->>P: onChange ou onBlur (conferida passa a verdadeiro ao sair do campo com valor, desde a 4ª rodada do portão do PR 4, ou ao chegar ao tamanho de "Senha")
         P->>P: avisoDaConfirmacao(senha, confirmacao, conferida)
         alt confirmação vazia, ou ainda não conferida (com o foco e menos caracteres que "Senha")
             P->>F: sem aviso
@@ -401,22 +455,25 @@ ou a fatia que constrói:
 
 | Regra | Na `CadastroCidadaoPage` | Critério | Onde |
 |---|---|---|---|
-| Confirmar senha | campo obrigatório "Confirmar senha", `Input` com `type="password"`, `autocomplete="new-password"` e `confirmacao`. Enquanto ele tem o foco e menos caracteres que "Senha", nenhuma mensagem aparece; quando a pessoa sai dele, ou quando ele chega ao tamanho da senha, a tela mostra junto dele, como texto, "As senhas ainda não são iguais." (ícone e cor de alerta) ou "As senhas são iguais." (ícone e cor de sucesso, pela prop `sucesso` do `FormField`), e daí em diante a mensagem acompanha cada alteração: `avisoDaConfirmacao(senha, confirmacao, conferida)` a calcula, e a prop `aviso` do `FormField` a mostra (`aria-live="polite"`); `conferida` é estado da página, que passa a verdadeiro ao sair do campo ou ao chegar ao tamanho de "Senha", e campo vazio não mostra aviso. Ao enviar, `conferirConfirmacao(senha, confirmacao)` devolve "Confirme a senha." (vazio) ou "As senhas ainda não são iguais." (diferente), que vira erro do campo, e a API não é chamada. O valor não entra em `dados`. Colar é bloqueado pelo `Input`, com "Digite a senha de novo para confirmar." | RF-01 / CA-12, RNF-09 / CA-1, CA-5 | PR de senhas |
+| Confirmar senha | campo obrigatório "Confirmar senha", `Input` com `type="password"`, `autocomplete="new-password"` e `confirmacao`. Enquanto ele tem o foco e menos caracteres que "Senha", nenhuma mensagem aparece; quando a pessoa sai dele, ou quando ele chega ao tamanho da senha, a tela mostra junto dele, como texto, "As senhas ainda não são iguais." (ícone e cor de alerta) ou "As senhas são iguais." (ícone e cor de sucesso, pela prop `sucesso` do `FormField`), e daí em diante a mensagem acompanha cada alteração: `avisoDaConfirmacao(senha, confirmacao, conferida)` a calcula, e a prop `aviso` do `FormField` a mostra (`aria-live="polite"`); `conferida` é estado da página, que passa a verdadeiro ao sair do campo **com valor** (o `onBlur` só o liga se "Confirmar senha" não está vazio; 4ª rodada do portão do PR 4, RNF-10 / CA-13: focar e sair sem digitar não conta) ou ao chegar ao tamanho de "Senha", e campo vazio não mostra aviso. Ao enviar, `conferirConfirmacao(senha, confirmacao)` devolve "Confirme a senha." (vazio) ou "As senhas ainda não são iguais." (diferente), que vira erro do campo, e a API não é chamada. O valor não entra em `dados`. Colar é bloqueado pelo `Input`, com "Digite a senha de novo para confirmar." | RF-01 / CA-12, RNF-09 / CA-1, CA-5 | PR de senhas |
 | Link para o login | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-01 / CA-10 | PR 4 |
-| Depois do 201 | a página navega para `/entrar` com `state.mensagem` "Conta criada. Entre para continuar." e `state.email` com o e-mail cadastrado; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)). Nenhuma sessão é aberta: abrir uma tela protegida em seguida leva ao login | RF-01 / CA-11 | PR 4 |
-| Data de nascimento | três campos, "Dia", "Mês" e "Ano", com `inputmode="numeric"` e `autocomplete` `bday-day`, `bday-month` e `bday-year`, sem calendário nativo. A página monta `dataNascimento` em `aaaa-mm-dd` (dia 10, mês 5 e ano 1990 viram `1990-05-10`); data que não existe (31 de fevereiro) mostra "Informe uma data válida." e ano com dois dígitos ("90") mostra "Informe o ano com 4 números, como 1990.", as duas junto à data, e a API não é chamada | RF-01 / CA-13, RNF-10 / CA-9 | PR 4 |
-| Foco depois do erro | validação recusada, na tela ou na API: o foco vai para o primeiro campo com erro | RNF-10 / CA-4 | PR 4 |
-| Cancelar e alterações não salvas | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido." quando há campo alterado | RNF-10 / CA-7 | PR 4 |
+| Depois do 201 | a página navega para `/entrar` com `state.mensagem` "Conta criada. Entre para continuar." e `state.email` com o e-mail cadastrado; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)). Sai a tela intermediária de hoje (o estado `criada` e o link "Ir para a tela de entrada"). Nenhuma sessão é aberta: abrir uma tela protegida em seguida leva ao login | RF-01 / CA-11 | PR 4 |
+| Data de nascimento | o `CampoDataDeNascimento` (componente novo) mostra três campos, "Dia", "Mês" e "Ano" (ids e nomes `dia`, `mes` e `ano`), com `inputmode="numeric"` e `autocomplete` `bday-day`, `bday-month` e `bday-year`, sem calendário nativo; "Dia" e "Mês" aceitam só algarismos, até 2, e "Ano" só algarismos, até 4: ao digitar ou colar, o que não é algarismo é descartado e o resto é cortado no tamanho (colar "1a2b3" em "Dia" deixa "12"); agrupados sob "Data de nascimento" com a dica "Só para confirmar que você tem 18 anos ou mais." e uma única mensagem junto à data, com `IconeDoAviso` e cor de alerta, numa região `aria-live="polite"` que existe sempre (o estilo do `aviso` do `FormField`) e reserva a altura de uma linha mesmo vazia, para a mensagem que aparece ao sair do grupo não deslocar o aceite e o botão abaixo (o clique que tirou o foco se perdia); a mensagem começa com "Erro:" visualmente oculto, lido só pelo leitor de tela, como no `FormField`. A mensagem vem de `validarData(dia, mes, ano)` (exportação nova de `validacao.js`; `validarCadastro` a usa para a chave `dataNascimento`, então o envio mostra as mesmas mensagens), nesta ordem: só "Dia" vazio, "Informe o dia."; só "Mês" vazio, "Informe o mês."; só "Ano" vazio, "Informe o ano."; dois vazios, "Informe o dia e o mês.", "Informe o dia e o ano." ou "Informe o mês e o ano."; os três vazios, "Informe a data de nascimento." (4ª rodada do portão de qualidade); ano sem exatamente 4 algarismos ("90"), "Informe o ano com 4 números, como 1990."; `montarData(dia, mes, ano)` sem data (31 de fevereiro, mês 13), "Informe uma data válida."; menor de 18 anos ou data futura, "É preciso ter 18 anos ou mais para se cadastrar.". Em todos, a API não é chamada. **Destaque:** com mensagem e algum campo vazio, só os vazios recebem `aria-invalid="true"` e a borda de erro; sem campo vazio, os três (o componente deduz pelos valores; `validarData` devolve só o texto). **Ajustes do usuário no PR 4:** completar 2 algarismos em "Dia" leva o foco a "Mês", e em "Mês", a "Ano" (só quando o campo passa de menos de 2 para 2), com o conteúdo do campo seguinte selecionado, para o que se digita substituí-lo (com "02" em "Mês", completar "Dia" com "10" e digitar "05" deixa "05"); `Backspace` em campo vazio leva o foco ao anterior ("Ano" → "Mês" → "Dia"), sem apagar nada; colar em qualquer dos três uma data inteira (sem os espaços das pontas: dia e mês com 1 ou 2 algarismos, separados por `/`, `-`, `.` ou espaço, e o ano com 4; ou os 8 algarismos juntos) preenche os três, com zero à esquerda no dia e no mês de 1 algarismo (`7/12/2000`, `07-12-2000`, `07.12.2000`, `07 12 2000` e `07122000` dão "07", "12" e "2000"), e o foco fica onde se colou; outro texto colado segue a regra do campo. **Quando o foco sai do grupo** (Tab, clique ou toque fora; passar de um campo do grupo a outro não conta) **com algo digitado em algum dos três**, a página mostra a mensagem de `validarData`, ou nenhuma; focar o grupo e sair sem digitar não mostra mensagem. Com a mensagem na tela, cada mudança em "Dia", "Mês" ou "Ano" recalcula `validarData` e mostra a próxima mensagem que se aplicar (com só "Mês" e "Ano" vazios, "Informe o mês e o ano."; digitando o mês 5, "Informe o ano.") ou nenhuma quando a data fica válida. Com dia 10, mês 5 e ano 1990, `montarData` devolve `1990-05-10`, que vai em `dataNascimento` no corpo; `dia`, `mes` e `ano` não vão. O erro de data, da tela ou da API (`campos.dataNascimento`), leva o foco a "Dia" | RF-01 / CA-13, RF-02 / CA-6, RNF-10 / CA-4, CA-9, CA-10 | PR 4 |
+| Nome aparado | `validarCadastro` confere o nome com `trim()`: em branco, "Informe o nome."; aparado com menos de 2 ou mais de 120 caracteres, "O nome deve ter de 2 a 120 caracteres." (no teste, `"  M  "` é recusado na tela, sem chamar a API); a página envia o nome aparado (`"  Maria Souza  "` vai como `Maria Souza`); o `trim()` do JavaScript já remove o espaço não separável (U+00A0) | RF-01 / CA-21, decisão (b) do usuário, RS-17 | PR 4 |
+| Validação ao sair do campo | "Nome" e "E-mail" recebem `onBlur={sairDoCampo}`: com o valor não vazio (algo digitado; um campo nunca preenchido, ou esvaziado, não mostra nada ao sair), a página guarda em `erros[campo]` o que `validarCadastro(valores)[campo]` devolver, a mesma regra e as mesmas mensagens do envio (com "A" em "Nome", "O nome deve ter de 2 a 120 caracteres."; focar "E-mail" e sair sem digitar, nada). A mensagem aparece como erro do campo (`aria-invalid`), no estilo dos avisos, com o `IconeDoAviso`, numa região `aria-live="polite"` sempre presente (contrato do `FormField`). Com a mensagem na tela, `alterar` a recalcula a cada mudança de "Nome" ou "E-mail" ("Ana" a tira); os demais campos continuam como antes: "Senha" com a lista de regras e o aviso de mais de 72 caracteres, sem mensagem ao sair; "Confirmar senha" com o RF-01 / CA-12; o aceite, só no envio. Nada chama a API | RNF-10 / CA-13, RF-01 / CA-12 | PR 4 |
+| Atributos dos campos | "Nome completo" com `autocomplete="name"`; "E-mail" com `type="email"`, `autocomplete="email"` e `inputmode="email"`; "Senha" e "Confirmar senha" com `autocomplete="new-password"`; "Dia", "Mês" e "Ano" como na linha da data | RNF-10 / CA-9 | PR 4 |
+| Foco depois do erro | validação recusada, na tela ou na API (400 com `campos`): o foco vai para o primeiro campo com erro, na ordem da tela; erro sem campo (409 "Este e-mail já está cadastrado.", 500, falha de rede): o foco vai para a mensagem (`Alert`) | RNF-10 / CA-4 | PR 4 |
+| Cancelar e alterações não salvas | o botão "Cancelar" volta à tela anterior do app com `navigate(-1)`; sem tela anterior no app (página aberta direto, em aba nova, quando `useLocation().key === 'default'`), vai para `/` com `navigate("/")`, para não sair do site (achado do portão de qualidade). A página passa `alterado` (algum campo diferente do valor inicial) ao `AvisoDeSaida`, que, com `alterado`, bloqueia essa navegação e a dos links do menu e abre "Sair sem salvar? O que você preencheu será perdido.", com "Sair sem salvar" (sai, sem chamar a API) e "Continuar preenchendo" (fecha e mantém os valores), e liga o aviso do navegador ao fechar ou recarregar a aba; sem alteração, "Cancelar" volta direto. A navegação para `/entrar` depois do 201 não é bloqueada | RNF-10 / CA-7 | PR 4 |
 | Link para a organização | "Cadastrar uma organização" leva a `/cadastro/organizacao` sem pedir login | RF-03 / CA-7 | fatia 2 |
 | Aviso de privacidade | o aviso ganha a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha." | RF-01 / CA-6, RS-31 | fatia 6 |
-| E-mail conferido | na `LoginPage`, junto de "Conta criada. Entre para continuar.", aparecem o e-mail cadastrado e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) | RF-01 / CA-14 | fatia 6 |
+| E-mail conferido | na `LoginPage`, junto de "Conta criada. Entre para continuar.", aparecem o e-mail cadastrado e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-03](UC-03-entrar.md), tabela "Na tela"; [UC-42](UC-42-consultar-ajuda.md)) | RF-01 / CA-14 | PR 4 (passou da fatia 6) |
 
 O que o PR de senhas acrescenta à tela (diagramas 2 e 3). Fica nas mesmas peças, para valer igual no
 cadastro de organização (fatia 2), na troca de senha e em "Criar nova senha" (fatia 6):
 
 | Regra | Como | Critério | Onde |
 |---|---|---|---|
-| Lista de regras | logo abaixo de "Senha", o `RegrasDaSenha` mostra desde o início "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços", sem ponto final (não são dica, RNF-10 / CA-10), cada um com ícone (`aria-hidden="true"`) e o estado em texto para leitor de tela, "Atendido" ou "Pendente", marcado em tempo real. Os itens vêm de `itensDaRegra(senha)`: com `tsugira`, atendidos "Uma letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços"; com `tsugira1`, também "Pelo menos 8 caracteres" e "Um número"; com `Tsugira1`, também "Uma letra maiúscula", e só "Um símbolo" pendente; com `Tsugira#2026a`, os seis; com `Tsugirá#2026a`, "Só letras sem acento, números e símbolos, sem espaços" volta a pendente; com `TSUGIRá#2026`, "Uma letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços" pendentes (o `á` não conta como minúscula). Senha vazia: os seis pendentes. Enviando com `abcdefg1`, `abcdef1!` ou `ABCDEF1!`, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto ao campo, sem chamar a API | RF-01 / CA-15 | PR de senhas |
+| Lista de regras | logo abaixo de "Senha", o `RegrasDaSenha` mostra desde o início "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços", sem ponto final (não são dica, RNF-10 / CA-10), cada um com ícone (`aria-hidden="true"`) e o estado em texto para leitor de tela, "Atendido" ou "Pendente", marcado em tempo real. Os itens vêm de `itensDaRegra(senha)`: com `tsugira`, atendidos "Uma letra minúscula" e "Só letras sem acento, números e símbolos, sem espaços"; com `tsugira1`, também "Pelo menos 8 caracteres" e "Um número"; com `Tsugira1`, também "Uma letra maiúscula", e só "Um símbolo" pendente; com `Tsugira#2026a`, os seis; com `Tsugirá#2026a`, "Só letras sem acento, números e símbolos, sem espaços" fica "Não atendido", com ícone e cor de erro (**PR 4**, pelo `naoAtendido` de `itensDaRegra`; antes, voltava a "Pendente"); com `TSUGIRá#2026`, "Uma letra minúscula" pendente e "Só letras sem acento, números e símbolos, sem espaços" "Não atendido" (o `á` não conta como minúscula). Senha vazia: os seis pendentes (vazia não é "Não atendido"). Enviando com `abcdefg1`, `abcdef1!` ou `ABCDEF1!`, "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." junto ao campo, sem chamar a API | RF-01 / CA-15 | PR de senhas |
 | Aviso imediato | a cada alteração, a página passa `aviso={avisoDaSenha(senha)}` ao `FormField` "Senha": `Tsugira 2026!`, "A senha não pode ter espaços."; `Tsugirá#2026` e `Coraçao#2026`, "A senha não pode ter acentos."; `Tsugirá 2026!`, "A senha não pode ter espaços nem acentos."; `Tsugira#2026€` e `Tsugirá#2026€`, "Use só letras sem acento, números e símbolos do teclado."; só caracteres aceitos e mais de 72, "A senha pode ter até 72 caracteres.". O aviso aparece com ícone e cor de alerta, fica em região `aria-live="polite"`, não apaga nem corta nada e some quando o problema é corrigido. Ao enviar com o aviso, `validarSenha` devolve a mesma mensagem, que vira erro do campo, e a API não é chamada; ao alterar o campo de novo, o erro dele é limpo e o aviso volta a acompanhar a digitação | RF-01 / CA-9, CA-16, RS-02 | PR de senhas |
 | Medidor de força | abaixo da lista, desde o primeiro caractere: uma barra de 3 segmentos (`aria-hidden="true"`) e, ao lado, "Força da senha: fraca" (1 segmento, nota 0 a 2), "Força da senha: média" (2 segmentos, nota 3) ou "Força da senha: forte" (3 segmentos, nota 4), por `textoDaForca(nota)`, na região `aria-live="polite"` sempre presente; com a senha vazia, nem barra nem texto; enquanto o medidor carrega, 1 segmento e "fraca". Com item pendente na lista, no máximo "fraca". O `RegrasDaSenha` faz o `import()` dos quatro pacotes ao montar, com os dicionários comum, inglês, pt-br e pt-br sem acento, e passa `dadosPessoais(nome, email)` ao `check`: com o nome "Maria Silva", `Maria#2026` fica "fraca". Não impede o envio: senha que cumpre a regra com força "fraca" é aceita (201). A `HomePage` e a `LoginPage` não o usam | RF-01 / CA-18, ADR-032, RS-46 | PR de senhas |
 | Motivo da força | abaixo da barra, na mesma região, `motivoDaForca(feedback, sequence)`, de `src/regraDaSenha.js`, com o texto próprio da tabela de RF-01 / CA-20 para a chave do aviso ou, sem aviso, pelo trecho reconhecido na `sequence` (senha muito usada, palavra comum ou, sem palavra, a primeira sugestão que não seja `anotherWord` ou "Essa senha é curta e fácil de adivinhar."); nada com força "forte", com a senha vazia, com o medidor carregando ou com o balão de senha vazada (`vazada`, PS-16) | RF-01 / CA-20 | PR de senhas |

@@ -11,3 +11,12 @@ description = "Ids de nó CookieTokenResolver e UC-07 alterarSenha no grafo de c
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = ['''cookietokenresolver''', '''uc_07_trocar_senha_alterarsenha''']
+
+# Valores-sentinela do passo do RS-27 no ci.yml (.env descartável que prova que o bundle não leva
+# segredo): são falsos de propósito e disparam generic-api-key ao lado de JWT_SECRET e DB_PASSWORD.
+# Só valores que começam com SENTINELA- são ignorados; nenhum segredo real tem esse formato.
+[[allowlists]]
+description = "Sentinelas falsas do passo do RS-27 no CI"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''SENTINELA-[A-Z]+-[0-9a-f]{6}''']

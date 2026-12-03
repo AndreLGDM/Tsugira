@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Outlet, RouterProvider, createMemoryRouter, useLocation } from 'react-router';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
@@ -64,7 +64,11 @@ const campo = {
   email: () => screen.getByLabelText(/e-mail/i),
   senha: () => screen.getByLabelText(/^Senha/),
   confirmacao: () => screen.getByLabelText(/^Confirmar senha/),
-  dataNascimento: () => screen.getByLabelText(/data de nascimento/i),
+  // RF-01 / CA-13: a data em três campos, sob a legenda "Data de nascimento"
+  data: () => screen.getByRole('group', { name: 'Data de nascimento' }),
+  dia: () => screen.getByLabelText('Dia'),
+  mes: () => screen.getByLabelText('Mês'),
+  ano: () => screen.getByLabelText('Ano'),
   aceite: () => screen.getByRole('checkbox', { name: ACEITE }),
   enviar: () => screen.getByRole('button', { name: /criar conta/i }),
 };
@@ -72,10 +76,11 @@ const campo = {
 // o botão de mostrar e ocultar de um campo de senha, ao lado dele no Input
 const botaoDoCampo = (elemento, nome) => within(elemento.parentElement).getByRole('button', { name: nome });
 
-// estado de um item da lista de regras, pelo texto: "Atendido" ou "Pendente" (RF-01 / CA-15)
+// estado de um item da lista de regras, pelo texto: "Atendido", "Pendente" ou, no item de caracteres, "Não atendido" (RF-01 / CA-15)
 const estado = (texto) => {
   const item = screen.getAllByRole('listitem').find((li) => li.textContent.includes(texto));
   if (!item) throw new Error(`item "${texto}" não encontrado`);
+  if (item.textContent.includes('Não atendido')) return 'Não atendido';
   if (item.textContent.includes('Atendido')) return 'Atendido';
   if (item.textContent.includes('Pendente')) return 'Pendente';
   return undefined;
@@ -83,25 +88,62 @@ const estado = (texto) => {
 
 const MARIA = { nome: 'Maria Souza', email: 'maria@exemplo.com', senha: 'Tsugira#2026a', dataNascimento: '1990-05-10', aceite: true };
 
-function renderizar() {
-  return render(
-    <MemoryRouter initialEntries={['/cadastro']}>
-      <SessaoProvider>
-        <CadastroCidadaoPage />
-      </SessaoProvider>
-    </MemoryRouter>,
+// a tela de login de mentira mostra o estado da navegação que o cadastro manda (RF-01 / CA-11)
+function TelaDeLogin() {
+  const { state } = useLocation();
+  return (
+    <>
+      <h1>Tela de login</h1>
+      <pre aria-label="Estado da navegação">{JSON.stringify(state ?? null)}</pre>
+    </>
   );
 }
 
+// o AvisoDeSaida usa useBlocker, que só funciona com roteador de dados: createMemoryRouter + RouterProvider (classes.md, Modal).
+// A tela anterior ("/") fica no histórico para o "Cancelar" (navigate(-1)); com `direto`, o cadastro é a primeira entrada
+// (aberto em aba nova: location.key === 'default') e o "Cancelar" vai para "/".
+let roteador;
+function renderizar({ direto = false } = {}) {
+  roteador = createMemoryRouter(
+    [
+      {
+        element: (
+          <SessaoProvider>
+            <Outlet />
+          </SessaoProvider>
+        ),
+        children: [
+          { path: '/', element: <h1>Tela anterior</h1> },
+          { path: '/cadastro', element: <CadastroCidadaoPage /> },
+          { path: '/entrar', element: <TelaDeLogin /> },
+        ],
+      },
+    ],
+    direto ? { initialEntries: ['/cadastro'] } : { initialEntries: ['/', '/cadastro'], initialIndex: 1 },
+  );
+  return render(<RouterProvider router={roteador} />);
+}
+
+const estadoDaNavegacao = () => JSON.parse(screen.getByLabelText('Estado da navegação').textContent);
+const ESTADO_DEPOIS_DO_CADASTRO = { mensagem: 'Conta criada. Entre para continuar.', email: 'maria@exemplo.com' };
+
 // "Confirmar senha" recebe a mesma senha, salvo quando o teste passa confirmacao
+// a data aaaa-mm-dd é digitada em "Dia", "Mês" e "Ano", sem zero à esquerda (1990-05-10 vira 10, 5 e 1990); dia, mes e ano
+// passados pelo teste valem no lugar dela
 async function preencher(user, dados) {
   const { nome, email, senha, dataNascimento, aceite } = { ...MARIA, ...dados };
   const confirmacao = 'confirmacao' in dados ? dados.confirmacao : senha;
+  const [a, m, d] = dataNascimento ? dataNascimento.split('-') : ['', '', ''];
+  const dia = 'dia' in dados ? dados.dia : d && String(Number(d));
+  const mes = 'mes' in dados ? dados.mes : m && String(Number(m));
+  const ano = 'ano' in dados ? dados.ano : a;
   if (nome) await user.type(campo.nome(), nome);
   if (email) await user.type(campo.email(), email);
   if (senha) await user.type(campo.senha(), senha);
   if (confirmacao) await user.type(campo.confirmacao(), confirmacao);
-  if (dataNascimento) await user.type(campo.dataNascimento(), dataNascimento);
+  if (dia) await user.type(campo.dia(), dia);
+  if (mes) await user.type(campo.mes(), mes);
+  if (ano) await user.type(campo.ano(), ano);
   if (aceite) await user.click(campo.aceite());
 }
 
@@ -137,14 +179,16 @@ beforeEach(() => {
 });
 
 describe('CadastroCidadaoPage', () => {
-  it('RF-01 / CA-1, CA-12: cadastro válido envia só os dados do formulário, sem a confirmação da senha, e mostra "Conta criada. Entre para continuar."', async () => {
+  it('RF-01 / CA-1, CA-11, CA-12, CA-13: cadastro válido envia só os dados do formulário, com a data montada e sem a confirmação, e vai ao login com a mensagem e o e-mail', async () => {
     usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, {});
 
-    expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+    expect(estadoDaNavegacao()).toEqual(ESTADO_DEPOIS_DO_CADASTRO);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
     // RS-12: o corpo não leva perfil
     expect(usuarioService.cadastrarCidadao.mock.calls[0][0]).toEqual({
@@ -196,16 +240,26 @@ describe('CadastroCidadaoPage', () => {
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
   });
 
-  // a tela conta o nome como o @Size do backend: sem aparar; só o nome em branco é recusado
-  it('RS-17: nome "  A" (3 caracteres sem aparar) não é recusado pela regra de tamanho e o cadastro é enviado', async () => {
-    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 3, nome: '  A', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+  // PR 4 (decisão (b)): o nome é conferido e enviado sem os espaços das pontas
+  it('RF-01 / CA-21, RS-17: nome "  M  " (1 caractere depois de aparado) mostra "O nome deve ter de 2 a 120 caracteres." no campo e não chama a API', async () => {
     const user = userEvent.setup();
     renderizar();
 
-    await preencherEEnviar(user, { nome: '  A' });
+    await preencherEEnviar(user, { nome: '  M  ' });
+
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem('O nome deve ter de 2 a 120 caracteres.')));
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
+  it('RF-01 / CA-21: nome "  Maria Souza  " é enviado aparado, como "Maria Souza"', async () => {
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 3, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { nome: '  Maria Souza  ' });
 
     await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
-    expect(screen.queryByText('O nome deve ter de 2 a 120 caracteres.')).not.toBeInTheDocument();
+    expect(usuarioService.cadastrarCidadao.mock.calls[0][0].nome).toBe('Maria Souza');
   });
 
   it('RS-17: nome só com espaços mostra "Informe o nome." no campo e não chama a API', async () => {
@@ -489,6 +543,26 @@ describe('CadastroCidadaoPage', () => {
 
     expect(await screen.findByText(AINDA_DIFERENTES)).toBeInTheDocument();
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
+  // 4ª rodada do portão (RNF-10 / CA-13): passar por "Confirmar senha" sem digitar não liga a conferência
+  it('RF-01 / CA-12: focar "Confirmar senha" e sair sem digitar, depois digitar a senha e voltar à confirmação digitando "T", não mostra mensagem', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(campo.confirmacao());
+    await user.click(campo.nome());
+    await user.type(campo.senha(), 'Tsugira#2026a');
+    await user.type(campo.confirmacao(), 'T');
+
+    expect(screen.queryByText(AINDA_DIFERENTES)).not.toBeInTheDocument();
+    expect(screen.queryByText(IGUAIS)).not.toBeInTheDocument();
+    expect(campo.confirmacao()).not.toHaveAccessibleDescription(/.+/);
+
+    // saindo agora, com valor, a conferência liga
+    await user.click(campo.nome());
+
+    expect(await screen.findByText(AINDA_DIFERENTES)).toBeInTheDocument();
   });
 
   it('RF-01 / CA-12: chegando ao tamanho da senha, ainda com o foco, mostra "As senhas ainda não são iguais."', async () => {
@@ -961,7 +1035,8 @@ describe('CadastroCidadaoPage', () => {
       await user.click(campo.enviar());
       await act(async () => {});
 
-      expect(screen.getByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+      expect(estadoDaNavegacao()).toEqual(ESTADO_DEPOIS_DO_CADASTRO);
       expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
       expect(usuarioService.cadastrarCidadao.mock.calls[0][0].senha).toBe('Tsugira#2026a');
     });
@@ -1021,7 +1096,8 @@ describe('CadastroCidadaoPage', () => {
       await user.click(campo.enviar());
       await act(async () => {});
 
-      expect(screen.getByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+      expect(estadoDaNavegacao()).toEqual(ESTADO_DEPOIS_DO_CADASTRO);
       expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
     });
 
@@ -1096,9 +1172,12 @@ describe('CadastroCidadaoPage', () => {
     expect(campo.email()).toBeInTheDocument();
     expect(campo.senha()).toBeInTheDocument();
     expect(campo.confirmacao()).toBeInTheDocument();
-    expect(campo.dataNascimento()).toBeInTheDocument();
+    expect(campo.dia()).toBeInTheDocument();
+    expect(campo.mes()).toBeInTheDocument();
+    expect(campo.ano()).toBeInTheDocument();
     expect(campo.aceite()).toBeInTheDocument();
-    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(6);
+    // a data de nascimento ocupa três campos (RF-01 / CA-13)
+    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(8);
   });
 
   it('carregando: o botão de envio fica desabilitado enquanto espera a resposta', async () => {
@@ -1148,7 +1227,9 @@ describe('CadastroCidadaoPage', () => {
     await user.type(campo.email(), MARIA.email);
     await user.type(campo.senha(), MARIA.senha);
     await user.type(campo.confirmacao(), MARIA.senha);
-    await user.type(campo.dataNascimento(), MARIA.dataNascimento);
+    await user.type(campo.dia(), '10');
+    await user.type(campo.mes(), '5');
+    await user.type(campo.ano(), '1990');
     await user.click(campo.aceite());
 
     await user.dblClick(campo.enviar());
@@ -1168,10 +1249,13 @@ describe('CadastroCidadaoPage', () => {
   it('RNF-09 / CA-3: todos os campos são obrigatórios, com "(obrigatório)" no rótulo e aria-required', () => {
     renderizar();
 
-    for (const obter of [campo.nome, campo.email, campo.senha, campo.confirmacao, campo.dataNascimento, campo.aceite]) {
+    for (const obter of [campo.nome, campo.email, campo.senha, campo.confirmacao, campo.aceite]) {
       expect(obter()).toHaveAttribute('aria-required', 'true');
       expect(obter().labels[0]).toHaveTextContent('(obrigatório)');
     }
+    // a data: a legenda leva "(obrigatório)" e cada um dos três campos, aria-required
+    expect(campo.data().querySelector('legend')).toHaveTextContent('(obrigatório)');
+    for (const obter of [campo.dia, campo.mes, campo.ano]) expect(obter()).toHaveAttribute('aria-required', 'true');
   });
 
   describe('com a data de hoje fixada em 2026-12-01', () => {
@@ -1189,7 +1273,7 @@ describe('CadastroCidadaoPage', () => {
       await preencherEEnviar(user, { dataNascimento: '2008-12-02' });
 
       expect(await screen.findByText(MSG_IDADE)).toBeInTheDocument();
-      expect(campo.dataNascimento()).toHaveAccessibleDescription(contem(MSG_IDADE));
+      expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_IDADE));
       expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
     });
 
@@ -1223,6 +1307,603 @@ describe('CadastroCidadaoPage', () => {
 
       await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
       expect(screen.queryByText(MSG_IDADE)).not.toBeInTheDocument();
+    });
+  });
+});
+
+// PR 4, base de usabilidade (UC-01, tabela "Na tela"; classes.md, "O que o PR 4 acrescentou")
+describe('CadastroCidadaoPage, PR 4', () => {
+  const DICA_DATA = 'Só para confirmar que você tem 18 anos ou mais.';
+  const CRIADA = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true };
+  const JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
+
+  // ajuste do usuário do PR 4 (RF-01 / CA-13; UC-01, diagrama 1): a mensagem da data aparece ao sair do grupo, pela mesma
+  // validarData do envio; não a cada tecla; com ela na tela, some assim que a data fica válida
+  describe('data validada ao sair do grupo (RF-01 / CA-13, ajuste do usuário)', () => {
+    const MSG_SEM_DATA = 'Informe a data de nascimento.';
+    const MSG_ANO = 'Informe o ano com 4 números, como 1990.';
+    const MSG_DATA_INVALIDA = 'Informe uma data válida.';
+    const MSG_DIA = 'Informe o dia.';
+    const MSG_MES = 'Informe o mês.';
+    const MSG_SO_ANO = 'Informe o ano.';
+    const MENSAGENS_DA_DATA = [MSG_DIA, MSG_MES, MSG_SO_ANO, MSG_SEM_DATA, MSG_ANO, MSG_DATA_INVALIDA, MSG_IDADE];
+    const semMensagemDaData = () => MENSAGENS_DA_DATA.forEach((mensagem) => expect(screen.queryByText(mensagem)).not.toBeInTheDocument());
+    // sair do grupo: o foco vai para "Nome completo", fora dele
+    const sairDoGrupo = (user) => user.click(campo.nome());
+
+    it('RF-01 / CA-13: o grupo nunca tocado não mostra mensagem, mesmo passando pelos outros campos', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.nome(), 'Maria Souza');
+      await user.type(campo.email(), 'maria@exemplo.com');
+      await user.click(campo.aceite());
+
+      semMensagemDaData();
+    });
+
+    // revisão de experiência: uma mensagem por parte vazia, com o destaque só nos campos vazios
+    it('RF-01 / CA-13: ao sair do grupo com só "Mês" vazio, mostra "Informe o mês." junto à data, só "Mês" destacado, sem chamar a API', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '10');
+      await user.type(campo.ano(), '1990');
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_MES)));
+      expect(screen.getAllByText(MSG_MES)).toHaveLength(1);
+      expect(campo.mes()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
+      expect(campo.ano()).not.toHaveAttribute('aria-invalid');
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: focar o grupo e sair sem digitar nada não mostra mensagem', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(campo.dia());
+      await user.tab();
+      await sairDoGrupo(user);
+
+      semMensagemDaData();
+      for (const obter of [campo.dia, campo.mes, campo.ano]) expect(obter()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RF-01 / CA-13: com só "Mês" e "Ano" vazios, sair mostra "Informe o mês e o ano."; digitando o mês 5, passa a "Informe o ano.", sem sair de novo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.dia(), '10');
+      await sairDoGrupo(user);
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem('Informe o mês e o ano.')));
+      expect(campo.mes()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.ano()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
+
+      await user.type(campo.mes(), '5');
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_SO_ANO)));
+      expect(campo.dia()).not.toHaveAccessibleDescription(contem('Informe o mês e o ano.'));
+      expect(campo.ano()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.mes()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RF-01 / CA-13: ano "90" e sair mostra a mensagem do ano; trocando para "1990" com a data ainda inválida, passa a "Informe uma data válida."; com a data válida, some', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.dia(), '31');
+      await user.type(campo.mes(), '2');
+      await user.type(campo.ano(), '90');
+      await sairDoGrupo(user);
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_ANO)));
+
+      await user.type(campo.ano(), '{Backspace}{Backspace}1990');
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_DATA_INVALIDA)));
+      expect(screen.queryByText(MSG_ANO)).not.toBeInTheDocument();
+
+      await user.clear(campo.dia());
+      await user.type(campo.dia(), '28');
+
+      semMensagemDaData();
+      for (const obter of [campo.dia, campo.mes, campo.ano]) expect(obter()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RF-01 / CA-13: não valida a cada tecla nem ao passar de um campo do grupo para outro; só ao sair do grupo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '31');
+      await user.type(campo.mes(), '2');
+      await user.click(campo.dia());
+      await user.type(campo.ano(), '1990');
+
+      semMensagemDaData();
+
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_DATA_INVALIDA)));
+    });
+
+    it.each([
+      ['ano "90"', MSG_ANO, { dia: '10', mes: '5', ano: '90' }],
+      ['dia 31 e mês 2', MSG_DATA_INVALIDA, { dia: '31', mes: '2', ano: '1990' }],
+      ['menor de 18 anos (2020)', MSG_IDADE, { dia: '10', mes: '5', ano: '2020' }],
+    ])('RF-01 / CA-13, RF-02 / CA-6: ao sair do grupo com %s, mostra "%s"', async (_caso, mensagem, data) => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), data.dia);
+      await user.type(campo.mes(), data.mes);
+      await user.type(campo.ano(), data.ano);
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(mensagem)));
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: ao sair do grupo com a data válida, nenhuma mensagem aparece', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '10');
+      await user.type(campo.mes(), '5');
+      await user.type(campo.ano(), '1990');
+      await sairDoGrupo(user);
+
+      semMensagemDaData();
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RF-01 / CA-13: com a mensagem na tela, ela some assim que a data fica válida, ainda dentro do grupo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.dia(), '31');
+      await user.type(campo.mes(), '2');
+      await user.type(campo.ano(), '1990');
+      await sairDoGrupo(user);
+      await screen.findByText(MSG_DATA_INVALIDA);
+
+      await user.clear(campo.dia());
+      // recalculada a cada mudança: com o dia vazio, passa a "Informe o dia."
+      expect(await screen.findByText(MSG_DIA)).toBeInTheDocument();
+      expect(screen.queryByText(MSG_DATA_INVALIDA)).not.toBeInTheDocument();
+      await user.type(campo.dia(), '28');
+
+      semMensagemDaData();
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
+      expect(campo.data()).toContainElement(document.activeElement);
+    });
+
+    it('RF-01 / CA-13: o envio com só o mês vazio mostra "Informe o mês.", com o foco em "Dia", e não chama a API', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, { dia: '10', mes: '', ano: '1990' });
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_MES)));
+      expect(campo.dia()).toHaveFocus();
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: colar 07/12/2000 em "Dia" preenche os três campos e a API recebe 2000-12-07', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+      const user = userEvent.setup();
+      renderizar();
+      await preencher(user, { dia: '', mes: '', ano: '' });
+
+      await user.click(campo.dia());
+      await user.paste('07/12/2000');
+
+      expect(campo.dia()).toHaveValue('07');
+      expect(campo.mes()).toHaveValue('12');
+      expect(campo.ano()).toHaveValue('2000');
+
+      await user.click(campo.enviar());
+
+      await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
+      expect(usuarioService.cadastrarCidadao.mock.calls[0][0].dataNascimento).toBe('2000-12-07');
+    });
+  });
+
+  // RNF-10 / CA-13 (revisão de experiência do PR 4): "Nome" e "E-mail" validados ao sair do campo com algo digitado, pela
+  // mesma validarCadastro do envio; com a mensagem na tela, recalculada a cada mudança
+  describe('validação ao sair do campo (RNF-10 / CA-13)', () => {
+    const MSG_TAMANHO = 'O nome deve ter de 2 a 120 caracteres.';
+    const MSG_EMAIL_INVALIDO = 'Informe um e-mail válido, só com letras sem acento, números e símbolos comuns.';
+
+    it('RNF-10 / CA-13: com "A" em "Nome", ao sair do campo mostra "O nome deve ter de 2 a 120 caracteres."; digitando até "Ana", a mensagem some', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.nome(), 'A');
+
+      await user.click(campo.email());
+
+      await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem(MSG_TAMANHO)));
+      // RNF-02: o leitor de tela lê "Erro:" antes da mensagem
+      expect(campo.nome()).toHaveAccessibleDescription(contem(`Erro: ${MSG_TAMANHO}`));
+      expect(campo.nome()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo.nome().closest('div').querySelector('#nome-erro svg[aria-hidden="true"]')).not.toBeNull();
+
+      await user.type(campo.nome(), 'n');
+      // "An" já é válido: a mensagem some na hora, sem sair de novo
+      await waitFor(() => expect(screen.queryByText(MSG_TAMANHO)).not.toBeInTheDocument());
+      await user.type(campo.nome(), 'a');
+
+      expect(campo.nome()).toHaveValue('Ana');
+      expect(campo.nome()).not.toHaveAttribute('aria-invalid');
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RNF-10 / CA-13: com a mensagem de "Nome" na tela, apagar tudo a troca por "Informe o nome." (recalculada, não apagada)', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.nome(), 'A');
+      await user.click(campo.email());
+      await screen.findByText(MSG_TAMANHO);
+
+      await user.clear(campo.nome());
+
+      await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem('Informe o nome.')));
+      expect(screen.queryByText(MSG_TAMANHO)).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-13: e-mail "maria@" e sair mostra a mensagem do e-mail; completando "maria@exemplo.com", some', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.email(), 'maria@');
+
+      await user.click(campo.nome());
+
+      await waitFor(() => expect(campo.email()).toHaveAccessibleDescription(contem(MSG_EMAIL_INVALIDO)));
+
+      await user.type(campo.email(), 'exemplo.com');
+
+      await waitFor(() => expect(screen.queryByText(MSG_EMAIL_INVALIDO)).not.toBeInTheDocument());
+      expect(campo.email()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RNF-10 / CA-13: focar "E-mail" e "Nome" e sair sem digitar não mostra mensagem', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(campo.email());
+      await user.click(campo.nome());
+      await user.click(campo.senha());
+
+      expect(screen.queryByText('Informe o e-mail.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Informe o nome.')).not.toBeInTheDocument();
+      expect(campo.nome()).not.toHaveAttribute('aria-invalid');
+      expect(campo.email()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RNF-10 / CA-13: sair de um campo com mensagem e sem mexer nele não muda a mensagem dos outros campos', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.nome(), 'A');
+      await user.click(campo.email());
+      await screen.findByText(MSG_TAMANHO);
+
+      await user.click(campo.senha());
+
+      expect(screen.getByText(MSG_TAMANHO)).toBeInTheDocument();
+      expect(screen.queryByText('Informe o e-mail.')).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-13: "Senha" não ganha mensagem ao sair do campo (continua com a lista de regras)', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.senha(), 'abc');
+
+      await user.click(campo.nome());
+
+      expect(campo.senha()).not.toHaveAttribute('aria-invalid');
+      expect(document.querySelector('#senha-erro')).toBeEmptyDOMElement();
+    });
+  });
+
+  describe('data de nascimento (RF-01 / CA-13)', () => {
+    it('RF-01 / CA-13, RNF-10 / CA-9: a data é pedida em "Dia", "Mês" e "Ano", com teclado numérico e sem calendário nativo', () => {
+      const { container } = renderizar();
+
+      expect(campo.data()).toBeInTheDocument();
+      expect(container.querySelector('input[type="date"]')).toBeNull();
+      expect(campo.dia()).toHaveAttribute('inputmode', 'numeric');
+      expect(campo.mes()).toHaveAttribute('inputmode', 'numeric');
+      expect(campo.ano()).toHaveAttribute('inputmode', 'numeric');
+      expect(campo.dia()).toHaveAttribute('autocomplete', 'bday-day');
+      expect(campo.mes()).toHaveAttribute('autocomplete', 'bday-month');
+      expect(campo.ano()).toHaveAttribute('autocomplete', 'bday-year');
+    });
+
+    it('RNF-10 / CA-10: a dica da data termina com ponto final: "Só para confirmar que você tem 18 anos ou mais."', () => {
+      renderizar();
+
+      expect(screen.getByText(DICA_DATA)).toBeInTheDocument();
+      expect(campo.dia()).toHaveAccessibleDescription(contem(DICA_DATA));
+    });
+
+    it('RF-01 / CA-13: com dia 10, mês 5 e ano 1990, a API recebe dataNascimento 1990-05-10, sem dia, mes nem ano', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, { dia: '10', mes: '5', ano: '1990' });
+
+      await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
+      const corpo = usuarioService.cadastrarCidadao.mock.calls[0][0];
+      expect(corpo.dataNascimento).toBe('1990-05-10');
+      expect(corpo).not.toHaveProperty('dia');
+      expect(corpo).not.toHaveProperty('mes');
+      expect(corpo).not.toHaveProperty('ano');
+      expect(corpo).not.toHaveProperty('confirmacao');
+    });
+
+    it.each([
+      ['dia 31, mês 2 e ano 1990', { dia: '31', mes: '2', ano: '1990' }, 'Informe uma data válida.'],
+      ['29 de fevereiro de 2023, ano não bissexto', { dia: '29', mes: '2', ano: '2023' }, 'Informe uma data válida.'],
+      ['dia 31 em abril, mês de 30 dias', { dia: '31', mes: '4', ano: '1990' }, 'Informe uma data válida.'],
+      ['ano "90", com 2 números', { dia: '10', mes: '5', ano: '90' }, 'Informe o ano com 4 números, como 1990.'],
+      ['ano "990", com 3 números', { dia: '10', mes: '5', ano: '990' }, 'Informe o ano com 4 números, como 1990.'],
+      ['os três campos vazios', { dia: '', mes: '', ano: '' }, 'Informe a data de nascimento.'],
+    ])('RF-01 / CA-13, RNF-10 / CA-4: %s mostra "%s" junto à data, com o foco em "Dia", e não chama a API', async (_caso, data, mensagem) => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, data);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(mensagem)));
+      expect(screen.getAllByText(mensagem)).toHaveLength(1);
+      expect(campo.dia()).toHaveFocus();
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: 29 de fevereiro de 2000, ano bissexto, é aceito e vai como 2000-02-29', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, { dia: '29', mes: '2', ano: '2000' });
+
+      await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
+      expect(usuarioService.cadastrarCidadao.mock.calls[0][0].dataNascimento).toBe('2000-02-29');
+    });
+
+    it('RNF-10 / CA-4: o erro da API em campos.dataNascimento leva o foco a "Dia"', async () => {
+      usuarioService.cadastrarCidadao.mockRejectedValue(
+        erroApi(400, 'Um ou mais campos estão inválidos.', { dataNascimento: 'É preciso ter 18 anos ou mais para se cadastrar.' }),
+      );
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, {});
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_IDADE)));
+      expect(campo.dia()).toHaveFocus();
+    });
+  });
+
+  describe('foco (RNF-10 / CA-4)', () => {
+    it('RNF-10 / CA-4: com nome vazio e e-mail "maria@", a validação da tela leva o foco a "Nome"', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, { nome: '', email: 'maria@' });
+
+      await waitFor(() => expect(campo.nome()).toHaveFocus());
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RNF-10 / CA-4: o 400 da API leva o foco ao primeiro campo com erro, na ordem da tela', async () => {
+      usuarioService.cadastrarCidadao.mockRejectedValue(
+        erroApi(400, 'Um ou mais campos estão inválidos.', { senha: 'Mensagem do servidor sobre a senha.', email: 'Mensagem do servidor sobre o e-mail.' }),
+      );
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, {});
+
+      await waitFor(() => expect(campo.email()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o e-mail.')));
+      expect(campo.email()).toHaveFocus();
+    });
+
+    it.each([
+      ['409', erroApi(409, 'Este e-mail já está cadastrado.')],
+      ['500', erroApi(500, MSG_INESPERADO)],
+      ['falha de rede', erroApi(0, MSG_REDE)],
+    ])('RNF-10 / CA-4: o erro sem campo (%s) leva o foco à mensagem', async (_caso, erro) => {
+      usuarioService.cadastrarCidadao.mockRejectedValue(erro);
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, {});
+
+      const mensagem = await screen.findByRole('alert');
+      expect(mensagem).toHaveTextContent(erro.message);
+      await waitFor(() => expect(mensagem).toHaveFocus());
+    });
+  });
+
+  describe('login e cadastro ligados (RF-01 / CA-10, CA-11)', () => {
+    it('RF-01 / CA-10: tem o link "Já tem conta? Entrar", que leva ao login sem enviar nada', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      const link = screen.getByRole('link', { name: /Entrar$/ });
+      expect(link).toHaveAttribute('href', '/entrar');
+      expect(link.parentElement).toHaveTextContent(/Já tem conta\?\s*Entrar/);
+
+      await user.click(link);
+
+      expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-11: depois do 201, não mostra mais a tela intermediária de "Ir para a tela de entrada"', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, {});
+
+      expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Ir para a tela de entrada' })).not.toBeInTheDocument();
+      expect(roteador.state.location.pathname).toBe('/entrar');
+    });
+  });
+
+  describe('sair sem salvar (RNF-10 / CA-7)', () => {
+    it('RNF-10 / CA-7: sem alteração, "Cancelar" volta à tela anterior direto', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, "Cancelar" abre "Sair sem salvar?"; "Continuar preenchendo" fecha e mantém os valores', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.nome(), 'Maria Souza');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      const dialogo = await screen.findByRole('dialog');
+      expect(dialogo).toHaveTextContent(JANELA);
+
+      await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(campo.nome()).toHaveValue('Maria Souza');
+      expect(roteador.state.location.pathname).toBe('/cadastro');
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, "Sair sem salvar" volta à tela anterior sem chamar a API', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.email(), 'maria@exemplo.com');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    // portão de qualidade do PR 4: sem tela anterior no app, navigate(-1) sairia do site
+    it('RNF-10 / CA-7: aberto direto (sem tela anterior no app), "Cancelar" vai para a página inicial', async () => {
+      const user = userEvent.setup();
+      renderizar({ direto: true });
+      expect(roteador.state.location.key).toBe('default');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('RNF-10 / CA-7: aberto direto e com um campo alterado, "Sair sem salvar" vai para a página inicial sem chamar a API', async () => {
+      const user = userEvent.setup();
+      renderizar({ direto: true });
+      await user.type(campo.nome(), 'Maria Souza');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+      await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RNF-10 / CA-7: com tela anterior no app, "Cancelar" volta a ela (navigate(-1)) em vez de ir para a página inicial', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      expect(roteador.state.location.key).not.toBe('default');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+      expect(roteador.state.historyAction).toBe('POP');
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, o link "Já tem conta? Entrar" também abre a janela', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.click(campo.aceite());
+
+      await user.click(screen.getByRole('link', { name: /Entrar$/ }));
+
+      expect(await screen.findByRole('dialog')).toHaveTextContent(JANELA);
+      expect(roteador.state.location.pathname).toBe('/cadastro');
+    });
+
+    it('RNF-10 / CA-7: com um campo alterado, fechar ou recarregar a aba dispara o aviso do navegador', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.nome(), 'M');
+
+      const evento = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(evento);
+
+      expect(evento.defaultPrevented).toBe(true);
+    });
+
+    it('RNF-10 / CA-7: depois do 201, a ida para /entrar não abre a janela', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue(CRIADA);
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, {});
+
+      expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('lista de regras e atributos', () => {
+    it.each(['Tsugirá#2026a', 'TSUGIRá#2026', 'Tsugira 2026!'])(
+      'RF-01 / CA-15: com "%s", o item de caracteres mostra "Não atendido", no lugar de "Pendente"',
+      async (senha) => {
+        const user = userEvent.setup();
+        renderizar();
+
+        await user.type(campo.senha(), senha);
+
+        expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Não atendido');
+      },
+    );
+
+    it('RF-01 / CA-15: com "TSUGIRá#2026", "Uma letra minúscula" fica pendente e o item de caracteres, "Não atendido"', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.senha(), 'TSUGIRá#2026');
+
+      expect(estado('Uma letra minúscula')).toBe('Pendente');
+      expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Não atendido');
+    });
+
+    it('RF-01 / CA-15: apagando a senha, o item de caracteres volta a "Pendente"', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.senha(), 'á');
+
+      await user.clear(campo.senha());
+
+      expect(estado('Só letras sem acento, números e símbolos, sem espaços')).toBe('Pendente');
+    });
+
+    it('RNF-10 / CA-9: "Nome completo" com autocomplete name; "E-mail" com type, autocomplete e inputmode de e-mail; as senhas com new-password', () => {
+      renderizar();
+
+      expect(campo.nome()).toHaveAttribute('autocomplete', 'name');
+      expect(campo.email()).toHaveAttribute('type', 'email');
+      expect(campo.email()).toHaveAttribute('autocomplete', 'email');
+      expect(campo.email()).toHaveAttribute('inputmode', 'email');
+      expect(campo.senha()).toHaveAttribute('autocomplete', 'new-password');
+      expect(campo.confirmacao()).toHaveAttribute('autocomplete', 'new-password');
     });
   });
 });

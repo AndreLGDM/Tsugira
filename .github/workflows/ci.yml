@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -81,6 +82,32 @@ jobs:
         run: npm run lint
       - if: hashFiles('frontend/package-lock.json') != ''
         run: npm run coverage
+      # O vite.config.js lê o .env da raiz (envDir) e deixa passar só o prefixo CONTATO_.
+      - if: hashFiles('frontend/package-lock.json') != ''
+        name: "RS-27: o bundle de produção não contém segredo do .env"
+        run: |
+          cat > ../.env <<'EOF'
+          JWT_SECRET=SENTINELA-JWT-8f3a1c
+          DB_PASSWORD=SENTINELA-DB-5d92b7
+          SMTP_PASSWORD=SENTINELA-SMTP-41e6a0
+          ADMIN_SENHA=SENTINELA-ADMIN-c07b39
+          DEMO_SENHA=SENTINELA-DEMO-92d4e8
+          CONTATO_EMAIL=contato-sentinela@exemplo.invalid
+          EOF
+          npm run build
+          falhou=0
+          for achado in JWT_SECRET DB_PASSWORD SMTP_PASSWORD ADMIN_SENHA DEMO_SENHA SENTINELA-; do
+            if grep -rq -- "$achado" dist; then
+              echo "::error::RS-27: '$achado' apareceu no bundle de produção (frontend/dist)."
+              falhou=1
+            fi
+          done
+          if ! grep -rq -- 'contato-sentinela@exemplo.invalid' dist; then
+            echo "::error::RS-27: o CONTATO_EMAIL não apareceu no bundle; a busca não está olhando o lugar certo."
+            falhou=1
+          fi
+          rm -f ../.env
+          exit "$falhou"
       - if: always() && hashFiles('frontend/coverage/coverage-summary.json') != ''
         name: Resumo de cobertura
         run: |

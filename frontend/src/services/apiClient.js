@@ -1,5 +1,6 @@
+import { MSG_REDE } from '../mensagens';
+
 // Único ponto que fala com a rede (RS-24: caminho relativo; RS-07: nada no armazenamento do navegador).
-const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
 
 class ErroApi extends Error {
@@ -15,6 +16,9 @@ function lerTokenCsrf() {
   const par = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='));
   return par ? decodeURIComponent(par.slice('XSRF-TOKEN='.length)) : undefined;
 }
+
+// RF-06 / CA-7: uma só função (a do SessaoProvider) é avisada de todo 401; registrar outra substitui a anterior.
+let quandoReceber401 = () => {};
 
 async function requisitar(metodo, caminho, corpo) {
   const cabecalhos = new Headers();
@@ -36,15 +40,23 @@ async function requisitar(metodo, caminho, corpo) {
     throw new ErroApi(0, MSG_REDE);
   }
 
-  if (resposta.ok) return resposta.status === 204 ? undefined : resposta.json();
+  if (resposta.ok) {
+    // 204 e qualquer 2xx sem corpo (ex.: 202 do pedido de senha) resolvem com undefined, sem tentar ler JSON
+    const texto = await resposta.text();
+    return texto ? JSON.parse(texto) : undefined;
+  }
 
   // application/problem+json (RS-23): só `detail` e `campos` chegam à tela, nunca o erro bruto.
   const problema = await resposta.json().catch(() => ({}));
+  if (resposta.status === 401) quandoReceber401();
   const mensagem = typeof problema.detail === 'string' ? problema.detail : MSG_INESPERADO;
   throw new ErroApi(resposta.status, mensagem, problema.campos);
 }
 
 export default {
+  aoReceber401: (funcao) => {
+    quandoReceber401 = funcao;
+  },
   get: (caminho) => requisitar('GET', caminho),
   post: (caminho, corpo) => requisitar('POST', caminho, corpo),
   put: (caminho, corpo) => requisitar('PUT', caminho, corpo),

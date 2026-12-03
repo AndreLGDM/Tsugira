@@ -1,0 +1,9 @@
+.link {
+  composes: sublinhado from '../../styles/efeitos.module.css';
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  text-decoration: underline;
+  color: var(--cor-primaria);
+  font-weight: var(--peso-forte);
+}

@@ -2,14 +2,14 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
-const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
 vi.mock('@zxcvbn-ts/core', () => {
   medidor.carregados.push('core');
-  return { ZxcvbnFactory: class { check() { return { score: 0 }; } } };
+  return { ZxcvbnFactory: class { check() { return { score: 0, feedback: { warning: null, suggestions: [] }, sequence: [] }; } } };
 });
 vi.mock('@zxcvbn-ts/language-common', () => {
   medidor.carregados.push('language-common');
@@ -25,6 +25,8 @@ vi.mock('@zxcvbn-ts/language-pt-br', () => {
 });
 
 import App from './App';
+// o apiClient é o de verdade: o 401 de uma chamada qualquer chega ao SessaoProvider pela função de aoReceber401 (RF-06 / CA-7)
+import apiClient from './services/apiClient';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
 const CIDADAO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO' };
@@ -46,7 +48,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
   authService.sair.mockResolvedValue(undefined);
+  authService.consultarVazamento.mockResolvedValue({ vazada: false });
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 // A importação de um módulo acontece uma vez por arquivo de teste: este bloco vem antes de qualquer teste que abra
 // /cadastro, e os testes de / e /entrar vêm antes do de /cadastro (o Vitest roda os testes de um arquivo em ordem).
@@ -101,6 +106,8 @@ describe('App', () => {
 
   it('RF-04 / CA-1: depois de entrar, a tela mostra o menu do perfil', async () => {
     authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    // decisão (a) do PR 4: depois do login, o entrar pergunta "quem sou eu" e guarda essa resposta
+    usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockResolvedValueOnce(CIDADAO);
     const user = userEvent.setup();
     abrir('/entrar');
 
@@ -118,7 +125,7 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
   });
 
-  it('RF-04 / CA-5: depois de "Sair", volta à página inicial sem o menu, e "Minhas inscrições" leva ao login', async () => {
+  it('RF-04 / CA-5, RNF-10 / CA-4: depois de "Sair", volta à página inicial sem o menu, com "Você saiu da sua conta." e o foco nela, e "Minhas inscrições" leva ao login', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
@@ -126,6 +133,9 @@ describe('App', () => {
     await user.click(await screen.findByRole('button', { name: 'Sair' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
+    const mensagem = await screen.findByRole('status');
+    expect(mensagem).toHaveTextContent('Você saiu da sua conta.');
+    await waitFor(() => expect(mensagem).toHaveFocus());
     expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
 
     navegarPara('/minhas-inscricoes');
@@ -186,6 +196,228 @@ describe('App', () => {
     await esperarSobreONomeCompleto();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText(/não foi possível conectar/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('App, PR 4 (base de usabilidade)', () => {
+  const MSG_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+  const CONFIRA_O_EMAIL =
+    'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
+
+  async function entrarComoMaria(user) {
+    await user.type(await screen.findByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  }
+
+  // o login responde 200 e o buscarEu do entrar devolve a conta (decisão (a) do PR 4)
+  function loginAceito() {
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+  }
+
+  // achado da revisão de experiência do PR 4: o Layout renderiza <ScrollRestoration />. No jsdom não há rolagem de verdade;
+  // o efeito observável é a chamada a window.scrollTo, que é só o que o ScrollRestoration faz (conferido na documentação da
+  // biblioteca: tela nova, scrollTo(0, 0); voltar, scrollTo(0, posição guardada))
+  describe('rolagem (RNF-10 / CA-4, Layout com ScrollRestoration)', () => {
+    let scrollTo;
+    beforeEach(() => {
+      scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      scrollTo.mockRestore();
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    });
+
+    it('RNF-10 / CA-4: depois de rolar a página inicial, a tela nova (Ajuda, pelo rodapé) abre no topo', async () => {
+      const user = userEvent.setup();
+      abrir('/');
+      const rodape = await screen.findByRole('contentinfo');
+      Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
+      scrollTo.mockClear();
+
+      await user.click(within(rodape).getByRole('link', { name: 'Ajuda' }));
+
+      await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
+    });
+
+    it('RNF-10 / CA-4: voltar no navegador devolve a posição de antes', async () => {
+      const user = userEvent.setup();
+      abrir('/');
+      const rodape = await screen.findByRole('contentinfo');
+      Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
+      await user.click(within(rodape).getByRole('link', { name: 'Ajuda' }));
+      await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      scrollTo.mockClear();
+
+      act(() => window.history.back());
+
+      await waitFor(() => expect(window.location.pathname).toBe('/'));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 600));
+    });
+  });
+
+  it('RNF-10 / CA-3: /pagina-que-nao-existe mostra cabeçalho, rodapé, "Página não encontrada." e o link que volta à página inicial', async () => {
+    const user = userEvent.setup();
+    abrir('/pagina-que-nao-existe');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Voltar para a página inicial' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+  });
+
+  it('RNF-10 / CA-1: o rodapé tem "Sobre o nome" e "Ajuda", e o cabeçalho não tem "Sobre o nome"', async () => {
+    abrir('/');
+
+    const rodape = await screen.findByRole('contentinfo');
+    expect(within(rodape).getByRole('link', { name: 'Sobre o nome' })).toHaveAttribute('href', '/sobre-o-nome');
+    expect(within(rodape).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+    await within(screen.getByRole('banner')).findByRole('link', { name: 'Entrar' });
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Sobre o nome' })).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-2: enquanto a sessão não responde, o cabeçalho mostra a marca e o slogan, sem "Entrar"', async () => {
+    usuarioService.buscarEu.mockReturnValue(new Promise(() => {}));
+    abrir('/');
+
+    const cabecalho = await screen.findByRole('banner');
+    expect(within(cabecalho).getByRole('img', { name: 'Tsugira' })).toBeInTheDocument();
+    expect(within(cabecalho).getByText(SLOGAN)).toBeInTheDocument();
+    expect(within(cabecalho).queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
+  });
+
+  it('RF-32 / CA-1: o visitante escolhe "Ajuda" no rodapé e vê a página sem pedir login', async () => {
+    const user = userEvent.setup();
+    abrir('/');
+
+    await user.click(within(await screen.findByRole('contentinfo')).getByRole('link', { name: 'Ajuda' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+    expect(screen.getByText('Minha conta foi desativada')).toBeInTheDocument();
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])('RF-32 / CA-1: logado como %s, /ajuda mostra o mesmo conteúdo', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
+    abrir('/ajuda');
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(window.location.pathname).toBe('/ajuda');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+    expect(screen.getByText('Cadastrei o e-mail errado')).toBeInTheDocument();
+  });
+
+  it('RF-01 / CA-10: no cadastro, "Já tem conta? Entrar" leva ao login sem enviar nada', async () => {
+    const user = userEvent.setup();
+    abrir('/cadastro');
+
+    await user.click(within(await screen.findByRole('main')).getByRole('link', { name: /Entrar$/ }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+
+  it('RF-04 / CA-7: no login, "Ainda não tem conta? Criar conta" leva ao cadastro de cidadão', async () => {
+    const user = userEvent.setup();
+    abrir('/entrar');
+
+    await user.click(within(await screen.findByRole('main')).getByRole('link', { name: /Criar conta$/ }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/cadastro'));
+  });
+
+  it('RF-01 / CA-11, CA-14: do cadastro aceito ao login com a mensagem, o e-mail e o foco em "Senha"; "Ajuda" leva à AjudaPage; sem sessão aberta', async () => {
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    abrir('/cadastro');
+
+    await user.type(await screen.findByLabelText(/nome/i), 'Maria Souza');
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Confirmar senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText('Dia'), '10');
+    await user.type(screen.getByLabelText('Mês'), '5');
+    await user.type(screen.getByLabelText('Ano'), '1990');
+    await user.click(screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveValue('maria@exemplo.com');
+    expect(screen.getByLabelText(/^Senha/)).toHaveValue('');
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText((_c, el) => el.textContent.replace(/\s+/g, ' ').trim() === CONFIRA_O_EMAIL && el.tagName !== 'MAIN' && !el.contains(screen.getByLabelText(/^Senha/)))).toBeInTheDocument();
+
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Ajuda' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+
+    navegarPara('/minhas-inscricoes');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-04 / CA-8: o visitante que abriu "Minhas inscrições" e foi levado ao login volta a ela depois de entrar', async () => {
+    const user = userEvent.setup();
+    abrir('/minhas-inscricoes');
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    loginAceito();
+
+    await entrarComoMaria(user);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
+  });
+
+  it('RNF-10 / CA-4: quem entra direto pela tela de login vai para a página inicial, com o foco no título dela', async () => {
+    const user = userEvent.setup();
+    abrir('/entrar');
+    await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+    loginAceito();
+
+    await entrarComoMaria(user);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    // reconsulta a cada tentativa: o h1 da tela de login pode ainda estar no DOM logo depois da troca de rota
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
+  });
+
+  it('RF-06 / CA-7: com a pessoa logada, o 401 de uma chamada qualquer leva ao login com "Sua sessão expirou. Entre de novo.", o menu de visitante e, depois de entrar, a tela de origem', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/minhas-inscricoes');
+    await screen.findByRole('button', { name: 'Sair' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: 401, detail: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }),
+        ),
+      ),
+    );
+
+    await act(async () => {
+      await apiClient.get('/api/inscricoes/minhas').catch(() => {});
+    });
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText(MSG_SESSAO_EXPIRADA)).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+
+    loginAceito();
+    await entrarComoMaria(user);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
+    expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument();
   });
 });
 

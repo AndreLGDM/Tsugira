@@ -1,12 +1,14 @@
-import { useEffect } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
 import SessaoProvider from './SessaoProvider';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
+import AjudaPage from './pages/AjudaPage/AjudaPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
 import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
+import NaoEncontradaPage from './pages/NaoEncontradaPage/NaoEncontradaPage';
 import SobreONomePage from './pages/SobreONomePage/SobreONomePage';
 import layout from './styles/pagina-formulario.module.css';
 import styles from './App.module.css';
@@ -22,30 +24,57 @@ function protegida(perfil) {
   return <ProtectedRoute perfis={[perfil]}>{emBreve}</ProtectedRoute>;
 }
 
+// Elemento da rota raiz: o SessaoProvider fica dentro do roteador (navega ao login quando a sessão vence) e envolve cabeçalho, página e rodapé.
+function Layout() {
+  const principal = useRef(null);
+  const { key, state } = useLocation();
+
+  // RNF-10 / CA-4: depois de entrar, o foco vai para o título (h1) da tela de destino; tela sem h1 não recebe foco.
+  useEffect(() => {
+    if (!state?.focarTitulo) return;
+    const titulo = principal.current?.querySelector('h1');
+    if (!titulo) return;
+    titulo.setAttribute('tabindex', '-1');
+    titulo.focus();
+  }, [key, state]);
+
+  return (
+    <SessaoProvider>
+      <div className={styles.aplicacao}>
+        <Navbar />
+        <main ref={principal} className={styles.principal}>
+          <Outlet />
+        </main>
+        {/* RNF-10 / CA-4: tela nova abre no topo; voltar devolve a posição de antes */}
+        <ScrollRestoration />
+        <Footer />
+      </div>
+    </SessaoProvider>
+  );
+}
+
+const rotas = [
+  {
+    element: <Layout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/cadastro', element: <CadastroCidadaoPage /> },
+      { path: '/entrar', element: <LoginPage /> },
+      { path: '/sobre-o-nome', element: <SobreONomePage /> },
+      { path: '/ajuda', element: <AjudaPage /> },
+      { path: '/minhas-inscricoes', element: protegida('CIDADAO') },
+      { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO') },
+      { path: '/admin/organizacoes', element: protegida('ADMIN') },
+      { path: '*', element: <NaoEncontradaPage /> },
+    ],
+  },
+];
+
 export default function App() {
   useEffect(() => {
     document.title = 'Tsugira — A reconstrução de uma sociedade mais justa.';
   }, []);
-
-  return (
-    <BrowserRouter>
-      <SessaoProvider>
-        <div className={styles.aplicacao}>
-          <Navbar />
-          <main className={styles.principal}>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/cadastro" element={<CadastroCidadaoPage />} />
-              <Route path="/entrar" element={<LoginPage />} />
-              <Route path="/sobre-o-nome" element={<SobreONomePage />} />
-              <Route path="/minhas-inscricoes" element={protegida('CIDADAO')} />
-              <Route path="/minhas-oportunidades" element={protegida('ORGANIZACAO')} />
-              <Route path="/admin/organizacoes" element={protegida('ADMIN')} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
-      </SessaoProvider>
-    </BrowserRouter>
-  );
+  // useBlocker (AvisoDeSaida) exige roteador de dados; o roteador é criado uma vez por montagem do App
+  const [roteador] = useState(() => createBrowserRouter(rotas));
+  return <RouterProvider router={roteador} />;
 }
