@@ -173,10 +173,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 189 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 198 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 61 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **263** |
+| **Total** | | **32** | **272** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -1252,8 +1252,22 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 A lista de categorias é pública, porque alimenta o filtro da busca. Criar, editar e remover são
 exclusivos do `ADMIN`.
 
+Pelos riscos de [`cenarios/fatia-3.md`](cenarios/fatia-3.md), decididos pelo usuário em
+2026-12-03: toda criação, renomeação e remoção acrescenta um registro a um histórico das
+categorias, só de inserção, no padrão do histórico de decisões da organização (RF-08), com motivo
+obrigatório ao renomear e ao remover (CA-10 a CA-13); o nome é normalizado antes de validar,
+comparar e gravar (CA-14 e CA-15); renomear para o mesmo nome tem regra própria (CA-18); e os
+conflitos e a categoria que sumiu têm resposta e texto de tela definidos (CA-7, CA-16 e CA-17).
+Como a remoção leva um motivo, ela é pedida por `POST /api/categorias/{id}/remocao`, com
+`{ "motivo": "..." }` no corpo JSON, e não por `DELETE` (sem corpo em `DELETE` nem motivo no
+endereço); renomear continua em `PUT /api/categorias/{id}`. A tela e o endpoint de leitura do
+histórico das categorias ficam para depois; nesta fatia, o histórico é só gravado.
+
 - **CA-1 (criar):** dado o `ADMIN`, quando cria a categoria "Educação financeira", então a API
-  responde 201 e a categoria aparece na tabela de categorias e no filtro da busca pública.
+  responde 201 e a categoria aparece na tabela de categorias e no filtro da busca pública. (Nesta
+  fatia, a evidência é `GET /api/categorias` passar a trazer "Educação financeira"; a parte do
+  filtro da busca é conferida na fatia 4, que constrói a busca. Nota da fatia 3; decisão do
+  usuário em 2026-12-03, item 12 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
 - **CA-2 (criar, duplicada):** dado que existe a categoria "Inclusão digital", quando o `ADMIN`
   tenta criar "inclusão digital", então a API responde 409 e a tela mostra "Já existe uma
   categoria com este nome."
@@ -1267,15 +1281,121 @@ exclusivos do `ADMIN`.
   a exibir "Trabalho e renda".
 - **CA-6 (remover):** dada uma categoria sem oportunidades, quando o `ADMIN` confirma a remoção
   na janela "Remover a categoria 'Educação financeira'?", então a API responde 204 e a categoria
-  some da tabela e do filtro.
-- **CA-7 (remover, em uso):** dada uma categoria com pelo menos uma oportunidade vinculada,
-  quando o `ADMIN` tenta removê-la, então a API responde 409, a tela mostra "Esta categoria tem
-  oportunidades vinculadas e não pode ser removida." e a categoria continua existindo.
+  some da tabela e do filtro. (Nesta fatia, a evidência é `GET /api/categorias` deixar de trazer
+  "Educação financeira"; a parte do filtro da busca é conferida na fatia 4. A remoção é o
+  `POST /api/categorias/{id}/remocao` com um motivo válido no corpo (CA-11), que responde 204.
+  Notas da fatia 3; decisão do usuário em 2026-12-03, item 12 de
+  [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
+- **CA-7 (remover, em uso; texto revisto na fatia 3; decisão do usuário em 2026-12-03):** dada uma
+  categoria com pelo menos uma oportunidade vinculada, inclusive uma oportunidade removida (a
+  remoção de oportunidade é lógica e a linha continua no banco,
+  [ADR-014](decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)), quando o `ADMIN` tenta
+  removê-la (`POST /api/categorias/{id}/remocao`) com um motivo válido (CA-11), então a API
+  responde 409, a tela mostra "Esta categoria
+  tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite
+  a categoria.", a categoria continua existindo e o histórico não ganha registro. (Texto
+  anterior: "Esta categoria tem oportunidades vinculadas e não pode ser removida."; item 6 de
+  [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
 - **CA-8 (remover, desistência):** dada a janela de confirmação aberta, quando o `ADMIN` escolhe
   "Cancelar", então nenhuma requisição de remoção é feita.
 - **CA-9 (permissão e inexistente):** dado um usuário que não é `ADMIN`, quando tenta criar,
   editar ou remover uma categoria, então a API responde 403; e, dado um identificador que não
-  existe, quando o `ADMIN` tenta editar ou remover, então a API responde 404.
+  existe, quando o `ADMIN` tenta editar ou remover, então a API responde 404. (Na fatia 3, remover
+  é o `POST /api/categorias/{id}/remocao`, com motivo válido no corpo; as respostas 403 e 404
+  valem para ele. Decisão do usuário em 2026-12-03.)
+- **CA-10 (histórico; fatia 3; decisão do usuário em 2026-12-03):** dado o relógio fixo em
+  2026-12-01 às 10:30 e o `ADMIN` "Carla Mendes", quando ela cria a categoria "Educação
+  financeira", depois a renomeia para "Finanças pessoais" com o motivo "Nome mais claro para quem
+  procura." e depois a remove com o motivo "Tema já coberto por Empreendedorismo.", então o
+  histórico das categorias tem três registros, nessa ordem, cada um com a ação, a data e a hora e
+  o identificador de Carla: `CRIADA`, sem nome anterior, com o nome novo "Educação financeira" e
+  sem motivo; `RENOMEADA`, com o nome anterior "Educação financeira", o nome novo "Finanças
+  pessoais" e o motivo; e `REMOVIDA`, com o nome anterior "Finanças pessoais", sem nome novo e com
+  o motivo. Os nomes são cópias: os três registros continuam guardados e iguais depois que a
+  categoria é removida. Nenhum registro é alterado nem apagado, e a API não oferece edição nem
+  remoção do histórico. As seis categorias dos dados iniciais (RF-10 / CA-1) não geram registro,
+  porque não são ação de um `ADMIN`. A tela e o endpoint de leitura do histórico ficam para
+  depois; nesta fatia, o critério é verificado pelos testes do serviço e do repositório. (Item 1
+  de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
+- **CA-11 (motivo; fatia 3; decisão do usuário em 2026-12-03):** dada a categoria "Emprego e
+  renda", quando o `ADMIN` a renomeia para "Trabalho e renda" (`PUT /api/categorias/{id}`), ou a
+  remove (`POST /api/categorias/{id}/remocao` com `{ "motivo": "..." }`), com o `motivo`
+  ausente, vazio ou só com espaços (`"   "`), então a API responde 400 com "Informe o motivo." no
+  campo `motivo`; com o motivo "Mudança" (7 caracteres) ou com um texto de 501 caracteres,
+  responde 400 com "O motivo deve ter de 10 a 500 caracteres." no mesmo campo; nos dois casos a
+  categoria continua "Emprego e renda" e o histórico não ganha registro. Nos limites, motivos de
+  10 e de 500 caracteres são aceitos (200 ao renomear, 204 ao remover). O motivo não é aparado:
+  o tamanho é conferido no valor bruto, como chegou, e o valor é gravado assim; por isso "Nome
+  mais claro." precedido de 490 espaços (506 caracteres brutos, 16 sem os espaços) também recebe
+  400 com "O motivo deve ter de 10 a 500 caracteres.". São as regras de tamanho e a mensagem de
+  tamanho do motivo da rejeição de organização (RF-08 / CA-3). Criar não pede
+  motivo. Nenhuma tentativa recusada (400, 403, 404, ou 409 de nome repetido ou de categoria em
+  uso) gera registro. Na tela, as mesmas mensagens aparecem junto ao campo "Motivo" da janela
+  (CA-13).
+- **CA-12 (histórico na mesma gravação; fatia 3; decisão do usuário em 2026-12-03):** dada a
+  categoria "Emprego e renda" e uma falha simulada na gravação do registro do histórico, quando o
+  `ADMIN` a renomeia para "Trabalho e renda" com motivo válido, então a API responde 500 e a
+  categoria continua "Emprego e renda"; com a mesma falha, criar "Educação financeira" não cria a
+  categoria e remover "Emprego e renda" (sem oportunidades) não a remove. A mudança na categoria e
+  o registro do histórico são gravados juntos ou nenhum dos dois.
+- **CA-13 (janelas de editar e de remover; fatia 3; decisão do usuário em 2026-12-03):** dado o
+  `ADMIN` na tela de categorias, quando abre a janela de editar "Emprego e renda", então ela
+  mostra, além do aviso de RF-10 / CA-3 e do campo "Nome", o aviso "As oportunidades desta
+  categoria vão mostrar o nome novo." e o campo obrigatório "Motivo", com a dica "De 10 a 500
+  caracteres. Fica no histórico das categorias."; a janela de remover (CA-6) tem o mesmo campo
+  "Motivo", com a mesma dica; a janela de criar não tem o campo "Motivo".
+- **CA-14 (nome normalizado; fatia 3; decisão do usuário em 2026-12-03):** dada a categoria
+  "Inclusão digital", quando o `ADMIN` tenta criar "Inclusão digital " (espaço no fim), " Inclusão
+  digital" (espaço no começo), "Inclusão  digital" (dois espaços seguidos), "Inclusão digital"
+  com U+00A0 (espaço não separável) entre as palavras ou "Inclusão digital" com U+200B (largura
+  zero) logo depois de "Inclusão", ou renomear outra categoria para um desses nomes, então a API
+  responde 409 com "Já existe uma categoria com este nome." e nada muda. Antes de validar,
+  comparar e gravar, o nome é normalizado: perde os caracteres invisíveis (U+200B a U+200D,
+  U+2060, U+FEFF, U+00AD, as marcas de direção U+202A a U+202E e U+2066 a U+2069 e os caracteres
+  de controle, exceto a tabulação e a quebra de linha, que viram espaço); U+00A0 e os demais
+  espaços Unicode viram espaço comum; as pontas são aparadas; e espaços seguidos viram um só.
+  Assim, criar "  Educação   financeira " responde 201 e grava "Educação financeira", que é o nome
+  devolvido na resposta e na lista. As letras parecidas de outros alfabetos (como o "о" cirílico
+  no lugar do "o" latino) ficam para depois (item 13 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)).
+- **CA-15 (nome inválido depois de normalizado; fatia 3; decisão do usuário em 2026-12-03):** dado
+  o `ADMIN`, quando tenta criar uma categoria, ou renomear uma, com o nome `"   "` ou com um nome
+  só com U+200B, então a API responde 400 com "Informe o nome da categoria." no campo `nome`; com
+  "Ab", com " Ab " ou com 61 caracteres depois de normalizado (CA-3), responde 400 com "O nome deve
+  ter de 3 a 60 caracteres."; com "123", responde 400 com "Escreva o nome com pelo menos uma
+  letra.". O tamanho e a letra são conferidos depois da normalização (CA-14); letra com ou sem
+  acento conta. Antes de normalizar, o valor bruto tem teto de 200 caracteres: um nome com 201
+  caracteres brutos, inclusive um feito só de espaços ou só de U+200B, recebe 400 com "O nome deve
+  ter de 3 a 60 caracteres." no campo `nome`, sem chegar à normalização; já "Educação financeira"
+  precedido de 181 espaços (200 caracteres brutos) é aceito e gravado como "Educação financeira".
+  Em todos os casos de recusa nada é criado nem alterado e o histórico não ganha registro. Nos
+  limites, "Ana" e um nome de 60 caracteres são aceitos. Na tela, a mensagem do 400 aparece junto
+  ao campo "Nome". (Teto do valor bruto: decisão do usuário em 2026-12-03.)
+- **CA-16 (pedidos simultâneos; fatia 3; decisão do usuário em 2026-12-03):** dado que não existe
+  a categoria "Educação financeira", quando dois pedidos de criar "Educação financeira" chegam ao
+  mesmo tempo (clique duplo, duas abas ou nova tentativa depois de a resposta se perder), então um
+  recebe 201 e o outro 409 com "Já existe uma categoria com este nome.", nunca 500, e existem uma
+  categoria e um registro `CRIADA`; da mesma forma, duas renomeações simultâneas de categorias
+  diferentes para "Educação financeira" terminam com uma resposta 200, uma 409 com a mesma
+  mensagem e um registro `RENOMEADA`. No teste, a corrida é simulada pela recusa da chave única do
+  nome no momento de gravar. (Item 5 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
+- **CA-17 (categoria que sumiu; fatia 3; decisão do usuário em 2026-12-03):** dada a janela de
+  editar ou de remover "Educação financeira" aberta e a categoria já removida por outro `ADMIN`,
+  quando o `ADMIN` envia com motivo válido, então a API responde 404 (CA-9), a janela mostra "A
+  categoria 'Educação financeira' não existe mais. Ela pode ter sido removida há pouco." e, ao
+  fechar a janela, a lista é recarregada, já sem a categoria, e o foco vai para o título da
+  página. O histórico não ganha registro. (Item 7 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
+- **CA-18 (renomear para o mesmo nome; fatia 3; decisão do usuário em 2026-12-03):** dada a
+  categoria "inclusão digital", quando o `ADMIN` a renomeia para "Inclusão digital" com o motivo
+  "Corrige a letra maiúscula.", então a API responde 200, a categoria passa a "Inclusão digital",
+  sem 409 (a conferência de nome repetido não compara a categoria com ela mesma), e o histórico
+  ganha um registro `RENOMEADA`, com o nome anterior "inclusão digital" e o nome novo "Inclusão
+  digital"; sem motivo, a resposta é 400 com "Informe o motivo." (CA-11), como em toda
+  renomeação. Qualquer diferença no nome normalizado, mesmo só de maiúsculas e minúsculas, é
+  renomeação. Dada a categoria "Inclusão digital", quando o `ADMIN` a renomeia para "Inclusão
+  digital" ou para " Inclusão  digital " (nome normalizado idêntico ao atual, CA-14) com motivo
+  válido, então a API responde 200 com a categoria como está, nada é gravado e o histórico não
+  ganha registro. O motivo é conferido na validação do pedido, antes da comparação: sem ele, a
+  resposta é 400 também nesse caso.
 
 #### RF-10
 
@@ -2245,7 +2365,7 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-16) e conferência manual (CA-11, as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (16) têm critérios de aceitação numerados,
-21 ao todo; somados aos 263 dos requisitos funcionais, o documento tem 284 critérios de aceitação.
+21 ao todo; somados aos 272 dos requisitos funcionais, o documento tem 293 critérios de aceitação.
 
 ### RNF-01
 
