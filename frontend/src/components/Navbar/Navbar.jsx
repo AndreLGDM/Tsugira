@@ -74,15 +74,20 @@ export default function Navbar() {
       setFalhas((n) => n + 1);
     } finally {
       setSaindo(false);
+      setAberto(false); // no celular o menu ficou aberto para mostrar "Saindo..."; com a resposta, o aviso de falha precisa aparecer
     }
   }
 
-  function aoSair() {
+  function aoSair(evento) {
     // RNF-10 / CA-7: com o menu aberto do celular, o foco vai ao "Menu" antes da janela abrir; é a ele que a janela o devolve,
     // porque o "Sair" some quando o menu recolhe
     if (aberto) botao.current.focus();
-    if (formularioAlterado) setPerguntando(true);
-    else sairDeVez();
+    if (formularioAlterado) {
+      setPerguntando(true);
+      return;
+    }
+    evento.stopPropagation(); // sem a pergunta, o menu não fecha ao escolher "Sair": é nele que "Saindo..." aparece (RNF-10 / CA-16)
+    sairDeVez();
   }
 
   return (

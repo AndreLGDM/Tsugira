@@ -59,7 +59,8 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
     const aviso = caixa.current.getBoundingClientRect();
     const cruza = [...document.querySelectorAll(CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
     if (!cruza) return;
-    destino.style.height = `${aviso.bottom - destino.getBoundingClientRect().top}px`;
+    const folga = Number.parseFloat(getComputedStyle(caixa.current).marginBottom) || 0;
+    destino.style.height = `${aviso.bottom - destino.getBoundingClientRect().top + folga}px`;
     return () => {
       destino.style.height = '';
     };

@@ -1,7 +1,9 @@
 /* RNF-10 / CA-15: aviso passageiro no topo, dentro do contêiner de avisos do Layout (largura total no celular, à direita a partir de
    768 px); a barra diminui no tempo calculado pelo texto (a regra global de movimento reduzido a desliga). */
+/* margem em cima e embaixo: no lugar (noLugar), o aviso não cola no campo ou no cartão ao lado */
 .aviso {
   display: grid;
+  margin-block: var(--espaco-3);
   grid-template-columns: 1fr auto;
   align-items: center;
   overflow: hidden;
