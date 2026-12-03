@@ -39,6 +39,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.util.WebUtils;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import br.com.tsugira.model.Perfil;
 import br.com.tsugira.service.TokenService;
 import br.com.tsugira.service.UsuarioDetailsService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -94,6 +95,7 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/senha/vazamento"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/usuarios"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/organizacoes"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs")));
         if (swaggerLigado) { // perfil dev (ADR-023)
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui.html"));
@@ -136,6 +138,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(operacoesPublicas).permitAll()
                         // o perfil por rota entra com cada fatia; o que não está na lista exige sessão (RS-09)
+                        .requestMatchers("/api/organizacoes/minha").hasAuthority(Perfil.ORGANIZACAO.name())
+                        .requestMatchers(HttpMethod.GET, "/api/organizacoes").hasAuthority(Perfil.ADMIN.name())
+                        .requestMatchers(HttpMethod.POST, "/api/organizacoes/*/aprovacao", "/api/organizacoes/*/rejeicao")
+                                .hasAuthority(Perfil.ADMIN.name())
                         .anyRequest().authenticated())
                 // O oauth2ResourceServer() não serve aqui: ele isenta de CSRF toda requisição em que o resolvedor
                 // acha um token, e o token da sessão é um cookie. O filtro entra à mão, com a proteção intacta (RS-08).
