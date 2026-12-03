@@ -424,8 +424,11 @@ describe('SessaoProvider', () => {
       await clicar(user, 'Sair agora');
 
       await waitFor(() => expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument());
-      expect(screen.getByText('Local: /minhas-inscricoes?pagina=2#topo')).toBeInTheDocument();
-      expect(estadoDaNavegacao()).toBeNull();
+      // UC-04: sair navega para a página inicial, nunca para o login nem como sessão expirada
+      expect(screen.getByText('Local: /')).toBeInTheDocument();
+      expect(screen.queryByText(/Local: \/entrar/)).not.toBeInTheDocument();
+      expect(estadoDaNavegacao()).not.toHaveProperty('sessaoExpirada');
+      expect(estadoDaNavegacao()).toEqual(expect.objectContaining({ saiu: true }));
     });
   });
 

@@ -329,12 +329,15 @@ describe('CadastroOrganizacaoPage', () => {
       const user = userEvent.setup();
       renderizar();
 
-      expect(campo.link()).not.toHaveAttribute('aria-required', 'true');
+      // toBeRequired cobre o atributo required e o aria-required
+      expect(campo.link()).not.toBeRequired();
       expect(campo.link().labels[0]).not.toHaveTextContent('(obrigatório)');
 
       await user.click(campo.link());
       await user.tab();
-      expect(campo.link()).not.toHaveAccessibleDescription(/.+/);
+      // RF-03 / CA-12: a descrição é só a dica, sem mensagem de erro
+      expect(campo.link()).toHaveAccessibleDescription(DICA_LINK);
+      expect(campo.link()).toBeValid();
 
       await preencherEEnviar(user);
 

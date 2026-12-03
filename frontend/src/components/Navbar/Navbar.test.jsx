@@ -407,6 +407,8 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
     authService.sair.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
     await sairComFalha(user);
+    // a resposta da falha já chegou: o botão voltou de Saindo... a Sair antes de abrir outra tela
+    await screen.findByRole('button', { name: 'Sair' });
 
     await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
     await user.click(screen.getByRole('link', { name: 'Tsugira' }));
@@ -421,8 +423,10 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // enquanto o botão mostra Saindo... o aviso ainda está na tela: espera o próprio aviso sair, depois do 204
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saindo...' })).not.toBeInTheDocument();
     expect(authService.sair).toHaveBeenCalledTimes(2);
   });
 
