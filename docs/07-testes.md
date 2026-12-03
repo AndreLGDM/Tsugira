@@ -39,6 +39,7 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | PR de senhas (RF-01, RF-04, RNF-09, RS-01 a RS-03, RS-17, RS-29, RS-46, RS-47) | 272 | 97,8 % (175/179) | 93,5 % (43/46) | 389 | 98,9 % |
 | PR 4, base de usabilidade (RNF-10, RF-01 CA-14 e CA-21, RF-32, RF-06, RS-07, RS-27) | 281 | 97,8 % (175/179) | 93,5 % (43/46) | 741 | 99,58 % |
 | 2 — Organizações e aprovação (RF-03, RF-04 CA-11 e CA-12, RF-06, RF-07, RF-08, RNF-10, RS-09, RS-10, RS-16, RS-17, RS-21, RS-26) | 533 | 98,6 % | 96,6 % | 1159 | 99,34 % |
+| 3 — Categorias (RF-09, RF-10 CA-1 e CA-3, RS-12, RS-16, RS-17, RS-20, RS-22, RS-23, RS-49) | 810 | 98,9 % | 97,0 % | 1265 (42 arquivos) | 99,25 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
 

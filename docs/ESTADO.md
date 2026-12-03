@@ -8,9 +8,8 @@
 
 - **Fase atual:** 5 — Construção. Fatias 1 (#15) e 2 (#23), PR de senhas (#21) e PR 4 (#22)
   mesclados.
-- **Fatia 3 (categorias, CRUD 1) começando** na branch `feat/categorias`. Já entraram nela as
-  respostas do usuário ao PR #23: o aviso de privacidade próprio do cadastro de organização (RS-31)
-  e o `Table` fora das listas de componentes.
+- **Fatia 3 (categorias, CRUD 1) concluída** na branch `feat/categorias`. O PR está aberto e
+  aguarda a conferência visual e o merge do usuário.
 - **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -18,7 +17,7 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 mescladas; faltam as fatias 3 a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 mescladas, fatia 3 em PR; faltam as fatias 4 a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -63,14 +62,22 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 ## Perguntas em aberto para o usuário
 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
-- RR-23 e CN-7 (do PR #23): o usuário responde depois; seguir sem eles.
-- A conta de teste `ux.revisor.1796277894@exemplo.com` ainda existe em `tsugira_dev`: apagar
-  exige a senha do `tsugira_app`, que só o usuário tem.
+- RR-23, CN-7 e o aceite do RR-24 (corrida na remoção, fatia 4): aguardam resposta; seguir sem eles.
+
+## Pendências do usuário
+
+1. **Recriar a versão 2.2 no `tsugira_dev`** (a `V2_2` mudou; o MySQL 8 não tem `DROP COLUMN IF EXISTS`
+   e a `V2_2` antiga não criava a coluna `chave`):
+   `mysql -u tsugira_app -p tsugira_dev -e "DROP TABLE decisao_categoria; DELETE FROM flyway_schema_history WHERE version = '2.2';"`
+2. **Depois do item 1**, apagar a conta de teste do `ux-reviewer` com o script local já corrigido.
+3. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
+   terminal local (não saiu da máquina).
 
 ## Próximo passo exato
 
-1. `/feature categorias` (fatia 3), na branch `feat/categorias`, que já existe.
-2. Metas: fatias 3 a 6 até 07/12 e publicação em 08/12 (ADR-037).
+1. Conferir e mesclar o PR da fatia 3.
+2. Depois do merge: `/clear`, `/retomar` e `/feature oportunidades` (fatia 4).
+3. Metas: fatias 3 a 6 até 07/12 e publicação em 08/12 (ADR-037).
 
 ## Bloqueios
 
@@ -86,6 +93,10 @@ Nenhum.
   - o favicon existe só em SVG;
   - o efeito `refazendo` está duplicado em duas páginas;
   - a tela recusa IPv6 e portas acima de 65535, o que é mais rígido que a API.
+- **Da fatia 3** (lista completa no corpo do PR): normalização de nome para organização e
+  oportunidade (fatia 4); registro de remover oportunidade e desativar usuário (fatias 4 e 6);
+  rejeição de organização no padrão destrutivo (fatia 4); teto de 100 categorias (Fase 6, se sobrar
+  prazo).
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright
