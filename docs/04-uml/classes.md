@@ -1820,7 +1820,7 @@ seção 3 do trecho comum.
 | Sair sem salvar | componente novo `AvisoDeSaida` (prop `alterado`), com `useBlocker` e o componente novo `Modal({ titulo, aoFechar, children })` (foco preso na janela, `Esc` chama `aoFechar`, o foco volta a quem a abriu; teste `Modal.test.jsx`); "Cancelar" da `CadastroCidadaoPage` com `navigate(-1)` quando há tela anterior no app, e `navigate("/")` quando `useLocation().key === 'default'` (aberta direto, em aba nova); o `App` passa a `createBrowserRouter` + `RouterProvider`, com o `Layout` na rota raiz e a rota `*` | RNF-10 / CA-7, RF-06 / CA-8, RNF-02 | PR 4 |
 | Menu e rodapé | `Navbar`: os itens do RNF-10 / CA-1 por perfil, o botão "Menu" com `aria-expanded` abaixo de 768 px (fecha com `Esc`, ao escolher um item ou ao tocar fora dele), "Sobre o nome" só no rodapé, e `navigate("/", { state: { mensagem: "Você saiu da sua conta." } })` antes de `sair()`; `Footer` com "Ajuda"; `HomePage` com `state.mensagem` | RNF-10 / CA-1, CA-2, RF-04 / CA-5, RF-28 / CA-6, RF-32 / CA-1 | PR 4 |
 | Páginas novas | `AjudaPage` (três casos no PR 4), `NaoEncontradaPage` (rota `*`) | RF-32, RNF-10 / CA-3 | PR 4 |
-| Textos de lista fixa | `src/textosDeLista.js` (as oito constantes) | RNF-10 / CA-6 | PR 4; `formatarData(valor)`, em `src/formatarData.js`, na fatia 4 (RNF-10 / CA-5) |
+| Textos de lista fixa | `src/textosDeLista.js` (as oito constantes) | RNF-10 / CA-6 | PR 4; `formatarData(valor)`, em `src/formatarData.js`, na fatia 2, para a data de cadastro da lista de organizações (UC-25; antes, fatia 4; RNF-10 / CA-5 continua contado na fatia 4) |
 
 Nenhuma assinatura de backend mudou. No frontend, `validarCadastro` recebe `dia`, `mes` e `ano` no
 lugar de `dataNascimento`, os itens de `itensDaRegra` ganham `naoAtendido`, e `validarData(dia, mes,
@@ -1833,8 +1833,8 @@ comportamento de `UsuarioService.criarUsuario`, `ApiExceptionHandler.tratarCrede
 `aria-live`) e `App`. Entraram `CampoDataDeNascimento`,
 `AvisoDeSaida`, `Layout`, `Modal`, `AjudaPage`, `NaoEncontradaPage`, `destinoSeguro`, `montarData`,
 `alterarData`, `sairDaData` e `sairDoCampo` (na `CadastroCidadaoPage`), as constantes de `textosDeLista.js` e `MSG_REDE`, em `src/mensagens.js` (usada pelo `apiClient` e
-pelo `SessaoProvider`). Ficaram para depois `formatarData` (fatia 4) e
-`SessaoProvider.esquecer()` (fatia 6). Saiu, no portão de qualidade, o `sessaoExpirada` do
+pelo `SessaoProvider`). Ficou para depois
+`SessaoProvider.esquecer()` (fatia 6); `formatarData` foi adiantado para a fatia 2. Saiu, no portão de qualidade, o `sessaoExpirada` do
 `SessaoProvider`: a `LoginPage` lê `state.sessaoExpirada`.
 
 ## O que a fatia 2 acrescentou
