@@ -50,8 +50,3 @@
 .erro {
   composes: aviso from '../Input/Input.module.css';
 }
-
-/* a região do erro existe sempre; vazia, não soma espaço entre a dica e o próximo campo */
-.erro:empty {
-  margin-top: calc(-1 * var(--espaco-1));
-}
