@@ -148,17 +148,16 @@
   .tabela {
     display: table;
     width: 100%;
-    table-layout: fixed; /* endereço e texto longos quebram linha dentro da coluna, sem rolagem lateral */
+    table-layout: fixed; /* endereço e texto longos quebram linha dentro da coluna (só na descrição e no link), sem rolagem lateral */
     border-collapse: collapse;
   }
 
   .tabela th,
   .tabela td {
-    padding: var(--espaco-3) var(--espaco-4);
+    padding: var(--espaco-3);
     border-bottom: 1px solid var(--cor-borda);
     text-align: left;
     vertical-align: top;
-    overflow-wrap: anywhere;
   }
 
   .tabela thead th {
@@ -166,23 +165,23 @@
   }
 
   .tabela thead th:nth-child(1) {
-    width: 38%;
+    width: 30%;
   }
 
   .tabela thead th:nth-child(2) {
-    width: 14%;
+    width: 16%;
   }
 
   .tabela thead th:nth-child(3) {
-    width: 13%;
+    width: 17%;
   }
 
   .tabela thead th:nth-child(4) {
-    width: 15%;
+    width: 18%;
   }
 
   .tabela thead th:nth-child(5) {
-    width: 20%;
+    width: 19%;
   }
 
   /* o nome é o cabeçalho da linha: sem o negrito padrão, com o fio de ouro dos cartões */
