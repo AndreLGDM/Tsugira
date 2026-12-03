@@ -2,6 +2,7 @@ package br.com.tsugira.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -289,5 +291,16 @@ class UsuarioServiceTest {
         assertThat(resposta.email()).isEqualTo("maria@exemplo.com");
         assertThat(resposta.dataNascimento()).isEqualTo(LocalDate.of(1990, 5, 10));
         assertThat(resposta.perfil()).isEqualTo(Perfil.CIDADAO);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-14: aparar corta espaços e U+00A0 das pontas em tempo linear")
+    void aparar_deveCortarSoAsPontasEmTempoLinear() {
+        assertThat(UsuarioService.aparar("  \tTudo  certo conferido  \n")).isEqualTo("Tudo  certo conferido");
+
+        // 100 000 espaços no meio: um corte com retrocesso quadrático passaria de 1 s
+        String meio = " ".repeat(100_000);
+        String aparado = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> UsuarioService.aparar("  x" + meio + "x  "));
+        assertThat(aparado).isEqualTo("x" + meio + "x");
     }
 }

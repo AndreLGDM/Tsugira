@@ -987,6 +987,11 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                         MENSAGEM_TAMANHO_OBSERVACAO),
                 Arguments.of("observacao com 501 caracteres", aprovacaoCom("observacao", "o".repeat(501)), "observacao",
                         MENSAGEM_TAMANHO_OBSERVACAO),
+                // RS-16: o limite de 1000 vale para o texto bruto, contado antes de aparar
+                Arguments.of("observacao Tudo certo depois de 991 espaços", aprovacaoCom("observacao", " ".repeat(991) + "Tudo certo"),
+                        "observacao", MENSAGEM_TAMANHO_OBSERVACAO),
+                Arguments.of("observacao com 1001 caracteres", aprovacaoCom("observacao", "o".repeat(1001)), "observacao",
+                        MENSAGEM_TAMANHO_OBSERVACAO),
                 Arguments.of("versao ausente", aprovacaoCom("versao", AUSENTE), "versao", MENSAGEM_SEM_VERSAO),
                 Arguments.of("versao null", aprovacaoCom("versao", null), "versao", MENSAGEM_SEM_VERSAO),
                 Arguments.of("versao abc", aprovacaoCom("versao", "abc"), null, null));
