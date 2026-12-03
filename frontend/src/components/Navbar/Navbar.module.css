@@ -2,7 +2,7 @@
 .cabecalho {
   --cor-foco: var(--cor-foco-escuro);
   position: relative;
-  z-index: 1;
+  z-index: 3; /* acima do contêiner de avisos (App.module.css), para o menu aberto do celular cobrir o Toast */
   background: var(--cor-vinho-profundo);
   color: var(--cor-sobre-escuro);
 }

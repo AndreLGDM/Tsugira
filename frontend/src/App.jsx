@@ -6,6 +6,7 @@ import SessaoProvider from './SessaoProvider';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
+import { AvisosContext } from './components/Toast/Toast';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
 import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
@@ -33,6 +34,7 @@ function protegida(perfil, tela = emBreve) {
 // Elemento da rota raiz: o SessaoProvider fica dentro do roteador (navega ao login quando a sessão vence) e envolve cabeçalho, página e rodapé.
 function Layout() {
   const principal = useRef(null);
+  const [avisos, setAvisos] = useState(null); // elemento do contêiner de avisos, entregue aos Toasts pelo contexto
   const { key, state } = useLocation();
 
   // RNF-10 / CA-4: depois de entrar, o foco vai para o título (h1) da tela de destino; tela sem h1 não recebe foco.
@@ -48,8 +50,12 @@ function Layout() {
     <SessaoProvider>
       <div className={styles.aplicacao}>
         <Navbar />
+        {/* regra 12 de interface: os Toasts aparecem aqui, logo abaixo do cabeçalho, e não dentro da página */}
+        <div ref={setAvisos} className={styles.avisos} />
         <main ref={principal} className={styles.principal}>
-          <Outlet />
+          <AvisosContext value={avisos}>
+            <Outlet />
+          </AvisosContext>
         </main>
         {/* RNF-10 / CA-4: tela nova abre no topo; voltar devolve a posição de antes */}
         <ScrollRestoration />

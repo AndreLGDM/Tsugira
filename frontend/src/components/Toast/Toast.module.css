@@ -1,15 +1,9 @@
-/* RNF-10 / CA-15: aviso passageiro no pé da tela; a barra diminui em 5 s (a regra global de movimento reduzido a desliga). */
+/* RNF-10 / CA-15: aviso passageiro no topo, dentro do contêiner de avisos do Layout (largura total no celular, à direita a partir de
+   768 px); a barra diminui em 5 s (a regra global de movimento reduzido a desliga). */
 .aviso {
-  position: fixed;
-  right: var(--espaco-4);
-  bottom: var(--espaco-4);
-  left: var(--espaco-4);
-  z-index: 10;
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  max-width: 28rem;
-  margin: 0 auto;
   overflow: hidden;
   border: 1px solid currentColor;
   border-radius: var(--raio);
@@ -70,9 +64,7 @@
 
 @media (min-width: 768px) {
   .aviso {
-    right: var(--espaco-5);
-    bottom: var(--espaco-5);
-    left: auto;
-    margin: 0;
+    max-width: 28rem;
+    margin-left: auto;
   }
 }
