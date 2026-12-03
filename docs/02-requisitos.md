@@ -250,6 +250,8 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   (13 caracteres) em "Senha", enquanto "Confirmar senha" tem o foco e menos caracteres que "Senha"
   (no teste, `Tsugira#2026`), nenhuma mensagem aparece; quando a pessoa sai de "Confirmar senha" com
   `Tsugira#2026`, ou quando ele chega ao mesmo tamanho da senha com `Tsugira#2026b`, a tela mostra
+  (passar por "Confirmar senha" sem digitar nada nele não liga a conferência: ao sair do campo
+  vazio, nenhuma mensagem aparece, como em RNF-10 / CA-13; decisão do usuário em 2026-12-02)
   junto a "Confirmar senha", como texto (não só por cor), "As senhas ainda não são iguais."; a
   partir daí a mensagem acompanha cada alteração, em tempo real, e, quando os dois ficam iguais,
   mostra "As senhas são iguais."; a mensagem é anunciada por leitor de tela sem interromper a
@@ -282,19 +284,22 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   do grupo para outro) e algo foi digitado em algum deles, a tela mostra junto à data, com o mesmo
   ícone e estilo dos avisos dos outros campos, a primeira mensagem que se aplicar, nesta ordem:
   só "Dia" vazio, "Informe o dia."; só "Mês" vazio, "Informe o mês."; só "Ano" vazio, "Informe o
-  ano."; dois ou três vazios, "Informe a data de nascimento."; com o ano "90", "Informe o ano com 4
+  ano."; "Dia" e "Mês" vazios, "Informe o dia e o mês."; "Dia" e "Ano" vazios, "Informe o dia e o
+  ano."; "Mês" e "Ano" vazios, "Informe o mês e o ano."; os três vazios, "Informe a data de
+  nascimento."; com o ano "90", "Informe o ano com 4
   números, como 1990."; com dia 31 e mês 2, "Informe uma data válida."; com menos de 18 anos, "É
   preciso ter 18 anos ou mais para se cadastrar." (RF-02). Nas mensagens de campo vazio, só os
   campos vazios ficam destacados (borda de erro e `aria-invalid="true"`); nas outras três, os três
   campos. Focar o grupo e sair sem digitar não mostra mensagem. Com a mensagem na tela, ela é
   recalculada a cada mudança, sem esperar sair de novo do grupo: mostra a próxima que se aplicar
-  (no teste, com só "Mês" e "Ano" vazios, "Informe a data de nascimento."; digitando o mês 5,
+  (no teste, com só "Mês" e "Ano" vazios, "Informe o mês e o ano."; digitando o mês 5,
   "Informe o ano.") e some quando a data fica válida. O envio continua validando como acima.
   (Mensagem do ano com 2 números acrescentada em 2026-12-02; avanço
   automático, colagem da data completa e validação ao sair do grupo decididos pelo usuário em
   2026-12-02, no PR 4, e revistos no mesmo dia, depois da revisão de experiência: seleção no
   avanço, mais formatos de colagem, mensagem por parte vazia, validação só depois de digitar e
-  recálculo a cada mudança.)
+  recálculo a cada mudança; com duas partes vazias, a mensagem nomeia as duas, também decidido
+  no mesmo dia.)
 - **CA-14 (PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
   então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
   `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
@@ -1888,7 +1893,9 @@ de largura.
 **Acessibilidade básica.**
 
 - Todo campo de formulário tem rótulo associado; toda mensagem de erro aparece como texto ligado
-  ao campo, nunca só por cor.
+  ao campo, nunca só por cor, e começa com o prefixo "Erro:", oculto na tela e lido pelo leitor
+  de tela (no teste, o leitor de tela lê a mensagem de RNF-10 / CA-13 como "Erro: O nome deve
+  ter de 2 a 120 caracteres.", e o texto visível não tem "Erro:"; decisão do usuário em 2026-12-02, no PR 4).
 - Tudo é operável por teclado, com foco visível; as janelas de confirmação prendem o foco e
   fecham com `Esc`.
 - Texto e fundo têm contraste mínimo de 4,5:1, inclusive nas cores da identidade visual (vinho,
