@@ -2330,6 +2330,16 @@ privacidade do cadastro de organização precisa dizer esse uso (RS-31, CN-7).
   Não pedimos documentos, endereço, telefone nem renda. Você pode corrigir seus dados e excluir
   sua conta quando quiser, em 'Meus dados'." (Decisão do usuário em 2026-12-02, PS-18; antes, a
   primeira frase terminava em "sua data de nascimento (...) e sua senha, que fica protegida.")
+- No cadastro de organização, o aviso fala dos dados da organização e da pessoa responsável, para
+  análise e publicação, e não da inscrição em oportunidade (decisão do usuário em 2026-12-03, PR
+  #23): "Para criar a conta da organização, guardamos o nome, o e-mail e a data de nascimento da
+  pessoa responsável (a data só para confirmar que ela tem 18 anos ou mais) e o nome, a descrição,
+  a cidade, a UF e o link da organização. A equipe do Tsugira usa esses dados para analisar o
+  cadastro e pode escrever para o e-mail da pessoa responsável para confirmar o contato. Depois da
+  aprovação, o nome e a descrição da organização aparecem para o público junto das oportunidades
+  que ela publicar. Os dados da pessoa responsável não são publicados. Não pedimos documentos,
+  endereço, telefone nem renda. Você pode corrigir os dados da organização em 'Minha organização'
+  e os seus em 'Meus dados'."
 - O aviso não menciona a senha nem a consulta de senha vazada (PS-18). A senha fica só como resumo
   BCrypt (RS-01), credencial para entrar, e a consulta do RS-47 não guarda nem compartilha dado
   pessoal. O RS-30 continua listando a senha entre os dados coletados.
