@@ -7,7 +7,7 @@ const PAPEL = { erro: 'alert', sucesso: 'status', informativo: 'status' };
 export default function Alert({ tipo = 'erro', ref, children }) {
   return (
     <div ref={ref} tabIndex="-1" role={PAPEL[tipo]} className={`${styles.alerta} ${styles[tipo]}`}>
-      {children}
+      <span>{children}</span>
     </div>
   );
 }

@@ -422,7 +422,8 @@ describe('MinhaOrganizacaoPage, aviso passageiro (RNF-10 / CA-15)', () => {
     await act(() => roteador.navigate('/outra'));
     await act(() => roteador.navigate('/minha-organizacao'));
 
-    const mantivemos = await screen.findByText(MANTIVEMOS);
+    // o texto fica num <span> dentro do Alert (ícone em coluna fixa); o foco vai ao Alert, o elemento com tabindex
+    const mantivemos = (await screen.findByText(MANTIVEMOS)).closest('[tabindex="-1"]');
     await waitFor(() => expect(mantivemos).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
   });
