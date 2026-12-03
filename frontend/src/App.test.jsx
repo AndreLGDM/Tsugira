@@ -661,3 +661,110 @@ describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+// Quinta rodada do portão da fatia 2: a saída que ficou pendente (Sair barrado e "Continuar preenchendo") não pode encerrar a
+// sessão mais tarde, ao chegar a uma entrada antiga do histórico com `state.saida` (de uma sessão anterior que saiu na mesma aba);
+// a mensagem antiga de saída não reaparece; e, com o menu recolhido do celular, o foco volta ao botão "Menu"
+describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 / CA-5, RNF-10 / CA-7, CA-15)', () => {
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const SAIDA_ANTIGA = { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: true };
+  const cidade = () => screen.getByLabelText(/^Cidade/);
+
+  // o estado no histórico segue o formato do roteador do navegador ({ usr, key, idx }): a entrada anterior é a de uma saída antiga
+  function abrirComSaidaAntigaAntes(caminho) {
+    window.history.pushState({ usr: SAIDA_ANTIGA, key: 'saida-antiga', idx: 0 }, '', '/');
+    window.history.pushState({ usr: null, key: 'atual', idx: 1 }, '', caminho);
+    return render(<App />);
+  }
+
+  async function cidadeAlterada(user) {
+    await screen.findByDisplayValue('Coletivo Travessia');
+    await user.clear(cidade());
+    await user.type(cidade(), 'Olinda');
+  }
+
+  beforeEach(() => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    organizacaoService.buscarMinha.mockResolvedValue({
+      id: 7,
+      nome: 'Coletivo Travessia',
+      descricao: 'Oficinas gratuitas de documentação e renda.',
+      cidade: 'Recife',
+      uf: 'PE',
+      link: null,
+      status: 'PENDENTE',
+      motivoRejeicao: null,
+      criadoEm: '2026-12-01T10:00:00',
+    });
+  });
+
+  const continuaLogada = () => {
+    expect(authService.sair).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Minha organização' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
+  };
+
+  it('RF-04 / CA-5: "Sair" → "Continuar preenchendo", depois Voltar → "Sair sem salvar" até a entrada antiga com a saída: não encerra a sessão e mantém o menu do perfil', async () => {
+    const user = userEvent.setup();
+    abrirComSaidaAntigaAntes('/minha-organizacao');
+    await cidadeAlterada(user);
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    act(() => window.history.back());
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(document.title).toBe(TITULO_ABA));
+    continuaLogada();
+  });
+
+  it('RF-04 / CA-5: "Sair" → "Continuar preenchendo", depois ir a outra tela e voltar no histórico até a entrada antiga com a saída: não encerra a sessão e mantém o menu do perfil', async () => {
+    const user = userEvent.setup();
+    abrirComSaidaAntigaAntes('/minha-organizacao');
+    await cidadeAlterada(user);
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('link', { name: 'Minhas oportunidades' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/minhas-oportunidades'));
+
+    act(() => window.history.go(-2));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(document.title).toBe(TITULO_ABA));
+    continuaLogada();
+  });
+
+  it('RNF-10 / CA-15: logada, voltar no histórico a uma entrada antiga com "Você saiu da sua conta." não mostra o aviso passageiro', async () => {
+    abrirComSaidaAntigaAntes('/ajuda');
+    await screen.findByRole('button', { name: 'Sair' });
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(document.title).toBe(TITULO_ABA));
+    expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    continuaLogada();
+  });
+
+  it('RNF-10 / CA-7, RNF-10 / CA-1: com o menu recolhido do celular, "Sair" → "Continuar preenchendo" devolve o foco ao botão "Menu" (o "Sair" sumiu com o menu)', async () => {
+    const user = userEvent.setup();
+    abrir('/minha-organizacao');
+    await cidadeAlterada(user);
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+    expect(authService.sair).not.toHaveBeenCalled();
+  });
+});

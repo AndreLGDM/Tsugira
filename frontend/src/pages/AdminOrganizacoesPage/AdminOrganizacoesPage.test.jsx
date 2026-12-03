@@ -724,3 +724,19 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (quarta rodada)', () => {
     expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
   });
 });
+
+// Quinta rodada do portão da fatia 2 (ux S2)
+describe('AdminOrganizacoesPage, portão da fatia 2 (quinta rodada)', () => {
+  it('RNF-10 / CA-4, CA-8: quando "Tentar de novo" falha outra vez, o foco vai ao novo "Tentar de novo", não ao body', async () => {
+    organizacaoService.listar.mockRejectedValue(erroApi(0, 'Não foi possível conectar.'));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(CARREGAR_FALHOU);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
+  });
+});

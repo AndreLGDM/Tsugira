@@ -669,3 +669,35 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (quarta rodada)', () => {
     expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
   });
 });
+
+// Quinta rodada do portão da fatia 2
+describe('MinhaOrganizacaoPage, portão da fatia 2 (quinta rodada)', () => {
+  it('RS-17, RNF-10 / CA-13, RS-21: o 400 da API em campos.link continua junto ao Link, com aria-invalid, depois de focar o campo e sair dele sem mudar (link válido para a tela)', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { link: 'Mensagem do servidor sobre o link.' }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+    await user.clear(campo.link());
+    await user.type(campo.link(), 'https://exemplo.org/projetos');
+    await user.click(campo.salvar());
+    await waitFor(() => expect(campo.link()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o link.')));
+
+    await user.click(campo.link());
+    await user.tab();
+
+    expect(campo.link()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o link.'));
+    expect(campo.link()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RNF-10 / CA-4, CA-8: quando "Tentar de novo" falha outra vez, o foco vai ao novo "Tentar de novo", não ao body', async () => {
+    organizacaoService.buscarMinha.mockRejectedValue(erroApi(0, 'Não foi possível conectar.'));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(CARREGAR_FALHOU);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await waitFor(() => expect(organizacaoService.buscarMinha).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
+  });
+});

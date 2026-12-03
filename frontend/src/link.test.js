@@ -78,3 +78,24 @@ describe('validarLink igual ao servidor (quarta rodada)', () => {
     expect(validarLink(entrada)).toBe(INVALIDO);
   });
 });
+
+// Quinta rodada do portão da fatia 2: IPv4 completo como o servidor (code-reviewer) e caracteres de controle fora do nome
+// do servidor (security-reviewer): o java.net.URI recusa C0, DEL e C1 também no caminho e na consulta
+describe('validarLink igual ao servidor (quinta rodada)', () => {
+  it('RS-21: aceita "https://1.2.3.4" (IPv4 completo), como o servidor', () => {
+    expect(validarLink('https://1.2.3.4')).toBeUndefined();
+  });
+
+  it.each([
+    ['https://1.2.3.4.', 'IPv4 com ponto no fim'],
+    ['https://999.1.1.1', 'IPv4 com parte acima de 255'],
+    ['https://exemplo.org/a\u0001', 'caractere de controle U+0001 no caminho'],
+    ['https://exemplo.org/a\u007f', 'caractere de controle U+007F (DEL) no caminho'],
+    ['https://exemplo.org/a\u0085', 'caractere de controle U+0085 (C1) no caminho'],
+    ['https://exemplo.org/?q=\u0001', 'caractere de controle U+0001 na consulta'],
+    ['https://exemplo.org/?q=\u007f', 'caractere de controle U+007F (DEL) na consulta'],
+    ['https://exemplo.org/?q=\u0085', 'caractere de controle U+0085 (C1) na consulta'],
+  ])('RS-21 / LK-2: recusa "%s" (%s), como o servidor', (entrada) => {
+    expect(validarLink(entrada)).toBe(INVALIDO);
+  });
+});
