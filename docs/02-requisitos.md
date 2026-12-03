@@ -270,19 +270,31 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   2 e ano 1990, a tela mostra "Informe uma data válida." junto à data e a API não é chamada; com o
   ano "90", a tela mostra "Informe o ano com 4 números, como 1990." junto à data e a API não é
   chamada. Ao completar 2 algarismos em "Dia", o foco vai para "Mês"; ao completar 2 em "Mês", vai
-  para "Ano"; `Backspace` num campo vazio leva o foco ao campo anterior (de "Ano" para "Mês", de
-  "Mês" para "Dia"). Colar `07/12/2000` ou `07122000` em qualquer dos três campos preenche os três
-  (dia 07, mês 12, ano 2000); outro texto colado segue a regra do campo (só algarismos, até 2, 2 e
-  4, no próprio campo). Quando o foco sai do grupo dos três campos (não a cada tecla, nem ao passar
-  de um campo do grupo para outro), a tela mostra junto à data, no estilo de aviso dos outros
-  campos, a primeira mensagem que se aplicar, nesta ordem: com algum campo vazio, "Informe a data
-  de nascimento."; com o ano "90", "Informe o ano com 4 números, como 1990."; com dia 31 e mês 2,
-  "Informe uma data válida."; com menos de 18 anos, "É preciso ter 18 anos ou mais para se
-  cadastrar." (RF-02). Um grupo nunca tocado não mostra mensagem. Com a mensagem na tela, ela some
-  assim que a data fica válida, a cada mudança, sem esperar sair de novo do grupo. O envio continua
-  validando como acima. (Mensagem do ano com 2 números acrescentada em 2026-12-02; avanço
+  para "Ano"; no avanço automático, o conteúdo do campo que recebe o foco fica selecionado e o que
+  se digita o substitui (com "02" em "Mês", completar "Dia" com "10" leva o foco a "Mês" com "02"
+  selecionado, e digitar "05" deixa "05"); `Backspace` num campo vazio leva o foco ao campo
+  anterior (de "Ano" para "Mês", de "Mês" para "Dia"). Colar uma data inteira em qualquer dos três
+  campos preenche os três: dia e mês com 1 ou 2 algarismos, separados por `/`, `-`, `.` ou espaço,
+  ou os 8 algarismos juntos; `7/12/2000`, `07/12/2000`, `07-12-2000`, `07.12.2000`, `07 12 2000` e
+  `07122000` dão dia "07", mês "12" e ano "2000" (dia e mês de 1 algarismo ganham zero à
+  esquerda); outro texto colado segue a regra do campo (só algarismos, até 2, 2 e 4, no próprio
+  campo). Quando o foco sai do grupo dos três campos (não a cada tecla, nem ao passar de um campo
+  do grupo para outro) e algo foi digitado em algum deles, a tela mostra junto à data, com o mesmo
+  ícone e estilo dos avisos dos outros campos, a primeira mensagem que se aplicar, nesta ordem:
+  só "Dia" vazio, "Informe o dia."; só "Mês" vazio, "Informe o mês."; só "Ano" vazio, "Informe o
+  ano."; dois ou três vazios, "Informe a data de nascimento."; com o ano "90", "Informe o ano com 4
+  números, como 1990."; com dia 31 e mês 2, "Informe uma data válida."; com menos de 18 anos, "É
+  preciso ter 18 anos ou mais para se cadastrar." (RF-02). Nas mensagens de campo vazio, só os
+  campos vazios ficam destacados (borda de erro e `aria-invalid="true"`); nas outras três, os três
+  campos. Focar o grupo e sair sem digitar não mostra mensagem. Com a mensagem na tela, ela é
+  recalculada a cada mudança, sem esperar sair de novo do grupo: mostra a próxima que se aplicar
+  (no teste, com só "Mês" e "Ano" vazios, "Informe a data de nascimento."; digitando o mês 5,
+  "Informe o ano.") e some quando a data fica válida. O envio continua validando como acima.
+  (Mensagem do ano com 2 números acrescentada em 2026-12-02; avanço
   automático, colagem da data completa e validação ao sair do grupo decididos pelo usuário em
-  2026-12-02, no PR 4.)
+  2026-12-02, no PR 4, e revistos no mesmo dia, depois da revisão de experiência: seleção no
+  avanço, mais formatos de colagem, mensagem por parte vazia, validação só depois de digitar e
+  recálculo a cada mudança.)
 - **CA-14 (PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
   então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
   `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
@@ -1855,10 +1867,10 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10 e CA-12) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 e CA-13) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (12) têm critérios de aceitação numerados,
-17 ao todo; somados aos 236 dos requisitos funcionais, o documento tem 253 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (13) têm critérios de aceitação numerados,
+18 ao todo; somados aos 236 dos requisitos funcionais, o documento tem 254 critérios de aceitação.
 
 ### RNF-01
 
@@ -2116,6 +2128,19 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   organizações do `ADMIN`, o filtro de status já fica no endereço na fatia 2, e a página, na 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
   na fatia 4, a busca, "Minhas oportunidades" e a lista de organizações do `ADMIN` (fatia 2); as
   listas das fatias seguintes já nascem com ela.
+- **CA-13 (PR 4; cada formulário na sua fatia):** dado um formulário de cadastro ou de edição (o
+  mesmo escopo de CA-7), quando o foco sai de um campo em que algo foi digitado, então a tela
+  valida esse campo e mostra junto a ele a primeira mensagem que se aplicar, no estilo de aviso dos
+  outros campos; um campo nunca preenchido não mostra mensagem ao sair; com a mensagem na tela, ela
+  é recalculada a cada mudança do campo, sem esperar sair de novo: mostra a próxima mensagem que se
+  aplicar ou some quando o valor fica válido; o envio continua validando todos os campos. No
+  cadastro de cidadão, valem assim "Nome", "E-mail", "Confirmar senha" (RF-01 / CA-12) e a data de
+  nascimento, como grupo (RF-01 / CA-13); o campo "Senha" continua com a lista de regras ao vivo
+  (RF-01 / CA-15) e o aviso de mais de 72 caracteres (RF-01 / CA-9), sem mensagem extra ao sair. No
+  teste: com "A" em "Nome", ao sair do campo a tela mostra "O nome deve ter de 2 a 120
+  caracteres."; digitando até ficar "Ana", a mensagem some; focar "E-mail" e sair sem digitar não
+  mostra mensagem. O login, a busca, "Esqueci minha senha" e "Criar nova senha" ficam de fora e
+  validam só no envio. (Decisão do usuário em 2026-12-02, no PR 4.)
 
 ## Fora do escopo
 
