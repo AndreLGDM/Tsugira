@@ -17,24 +17,23 @@
   flex: 1 0 auto;
 }
 
-/* Regra 12 de interface: avisos passageiros (Toast) logo abaixo do cabeçalho, no fluxo (empurram o conteúdo, não o cobrem no topo) e
-   colados ao topo da janela se a pessoa agiu lá embaixo. Fica abaixo do cabeçalho (z-index 3), que leva o menu aberto do celular. */
+/* Regra 12 de interface: avisos passageiros (Toast) logo abaixo do cabeçalho e colados ao topo da janela se a pessoa agiu lá embaixo.
+   Altura zero: o aviso aparece por cima do conteúdo, sem abrir uma faixa nem empurrar a página. Fica abaixo do cabeçalho (z-index 3),
+   que leva o menu aberto do celular. */
 .avisos {
   position: sticky;
   top: 0;
   z-index: 2;
   width: 100%;
   max-width: var(--largura-conteudo);
+  height: 0;
   margin: 0 auto;
   padding: 0 var(--espaco-4);
   pointer-events: none; /* a faixa vazia ao lado do aviso não bloqueia cliques no conteúdo */
 }
 
-.avisos:not(:empty) {
-  padding-block: var(--espaco-3);
-}
-
 .avisos > * {
+  margin-top: var(--espaco-3);
   pointer-events: auto;
 }
 
