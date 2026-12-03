@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-1, CA-6; CA-10 e CA-11, só na tela), RF-27 (CA-6); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
+| Requisitos | RF-08 (CA-1, CA-6; CA-10 a CA-12, só na tela), RF-27 (CA-6); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26 |
 | Endpoint | `GET /api/organizacoes?status=&page=&size=` |
 | Perfil | `ADMIN` |
@@ -74,6 +74,7 @@ Na tela (`AdminOrganizacoesPage`, fatia 2), sem mudar a chamada (planejamento da
 | Status e data | status com o texto de tela ("Pendente", "Aprovada", "Rejeitada", de `textosDeLista.js`) e data de cadastro em dd/mm/aaaa | RNF-10 / CA-5, CA-6 |
 | Lista vazia, sem filtro | "Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar." | RF-08 / CA-10, RNF-10 / CA-8 |
 | Lista vazia, com filtro de status | "Nenhuma organização com esse status. Escolha outro status para ver as demais.", não a mensagem da lista sem filtro; escolher outro status refaz a chamada com o novo `status` | RF-08 / CA-11, RNF-10 / CA-8 |
+| Cartões abaixo de 768 px (decisão do usuário em 2026-12-03) | em largura menor que 768 px, cada organização aparece como um cartão, empilhado um abaixo do outro e não como linha de tabela, com os mesmos dados e as mesmas ações ("Aprovar", [UC-26](UC-26-aprovar-organizacao.md), e "Rejeitar", [UC-27](UC-27-rejeitar-organizacao.md)); no cartão, a descrição aparece resumida em até 3 linhas, pelo CSS (`line-clamp`), e, quando tem mais de 160 caracteres, com o botão "Ver descrição completa" (`aria-expanded="false"`), que mostra o texto inteiro e passa a "Mostrar menos" (`aria-expanded="true"`), que a resume de novo; com 160 caracteres ou menos, não há botão. A página decide pelo tamanho do texto, não pelo layout, para o teste rodar no jsdom; a partir de 768 px, a lista é uma tabela. É marcação e CSS da página, sem chamada nova; as larguras e o corte em 3 linhas são conferência manual na Fase 6 | RF-08 / CA-12 |
 
 As duas mensagens de lista vazia saem da mesma resposta (200 com a página vazia): a página escolhe
 o texto pelo filtro que ela mesma enviou em `parametros`, sem chamada nova.

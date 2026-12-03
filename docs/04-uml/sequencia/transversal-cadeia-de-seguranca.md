@@ -229,6 +229,9 @@ função não faz nada: o 401 do próprio login, o 401 da recuperação da sess�
 ([UC-05](UC-05-consultar-proprios-dados.md)) e o de quem nunca entrou não mostram a mensagem
 (RF-06 / CA-7). O visitante que abre uma tela protegida é levado ao login pelo `ProtectedRoute`,
 sem chamar a API, com o mesmo `state.destino` e sem a mensagem de sessão expirada (RF-04 / CA-8).
+Desde a fatia 2 (decisão do usuário em 2026-12-03), o `ProtectedRoute` põe também
+`state.telaProtegida` verdadeiro, e a `LoginPage` mostra "Entre para ver esta página."
+(RF-06 / CA-9); a ida por sessão expirada não leva essa chave e mostra só a mensagem dela.
 
 **O que estava preenchido não se perde** (RF-06 / CA-8; PR 4, e cada formulário que exige login o
 segue na sua fatia). Quando o 401 chega no envio de um formulário de RNF-10 / CA-7 (por exemplo,
@@ -280,10 +283,10 @@ sequenceDiagram
         else nenhum formulário alterado
             L-->>U: "Sua sessão expirou. Entre de novo." e o menu de visitante
         end
-    else visitante abre uma tela protegida (RF-04 / CA-8)
+    else visitante abre uma tela protegida (RF-04 / CA-8, RF-06 / CA-9)
         U->>PR: abre "/minhas-inscricoes" sem sessão
-        PR->>L: Navigate para "/entrar" com replace e state.destino igual a "/minhas-inscricoes" (pathname, search e hash)
-        L-->>U: tela de login, sem mensagem de sessão expirada (o estado não tem sessaoExpirada)
+        PR->>L: Navigate para "/entrar" com replace, state.destino igual a "/minhas-inscricoes" (pathname, search e hash) e, desde a fatia 2, state.telaProtegida verdadeiro
+        L-->>U: tela de login com "Entre para ver esta página." (fatia 2), sem mensagem de sessão expirada (o estado não tem sessaoExpirada)
     else 401 sem usuário em memória
         PG->>A: login com senha errada, ou a recuperação da sessão
         A->>SEG: a requisição
@@ -298,7 +301,7 @@ sequenceDiagram
     opt há rascunho e o id da conta que entrou é diferente do dono dele (RF-06 / CA-8, RS-07)
         SP->>SP: descarta o rascunho, e temRascunho volta a falso
     end
-    SP-->>L: entrar concluído, com o UsuarioResponse de buscarEu guardado (PR 4; a falha do buscarEu está no UC-03)
+    SP-->>L: entrar concluído, com o UsuarioResponse de buscarEu guardado (PR 4, e a falha do buscarEu está no UC-03)
     L->>L: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })
     Note over L,PG: o Layout de App.jsx tem ScrollRestoration (PR 4): a tela nova abre no topo, e o foco vai ao h1 por state.focarTitulo
     alt destino é caminho interno (RS-43)
@@ -322,7 +325,7 @@ sequenceDiagram
 | depois de entrar de novo | a pessoa volta à tela em que estava, com caminho, consulta e fragmento | RF-06 / CA-7, RF-04 / CA-8 |
 | 401 do próprio login | só "E-mail ou senha incorretos. Confira os dados e tente de novo."; sem a mensagem de sessão expirada | RF-06 / CA-7, RF-04 / CA-2 |
 | 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |
-| visitante abre tela protegida | login, sem mensagem; depois de entrar, a tela pedida | RF-04 / CA-8 |
+| visitante abre tela protegida | login com "Entre para ver esta página." (fatia 2, pelo `state.telaProtegida` do `ProtectedRoute`; antes, sem mensagem); depois de entrar, a tela pedida | RF-04 / CA-8, RF-06 / CA-9 |
 | destino que não é caminho interno (`https://exemplo.org`, `//exemplo.org`, `javascript:alert(1)`) | ignorado: a pessoa vai para `/`, sem mensagem de erro, e a página nunca sai da própria origem | RF-04 / CA-8, RS-43 |
 | quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não navegam com `state.sessaoExpirada`: a mensagem não aparece; e descartam o rascunho | RF-06 / CA-7, RF-04 / CA-5 |
 | volta ao login por outro caminho depois de uma sessão vencida (menu, link ou endereço digitado) | sem `state.sessaoExpirada` na navegação, a `LoginPage` não mostra a mensagem de sessão expirada (achado do portão de qualidade do PR 4) | RF-06 / CA-7 |
@@ -337,8 +340,8 @@ RS-33). A navegação é sempre do roteador, com `navigate`; o valor nunca é at
 `window.location` nem usado como `href` (RS-43). `destinoSeguro` é o único lugar da regra do
 caminho interno, e a `LoginPage` é a única que navega para um destino recebido. Não há endpoint
 novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
-contratos de `aoReceber401`, `state.sessaoExpirada`, `esquecer`, `guardarRascunho`, `retomarRascunho`,
-`temRascunho` e `destinoSeguro` estão em
+contratos de `aoReceber401`, `state.sessaoExpirada`, `state.telaProtegida`, `esquecer`,
+`guardarRascunho`, `retomarRascunho`, `temRascunho` e `destinoSeguro` estão em
 [`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem); `esquecer()` só tem
 quem o chame na fatia 6 (a `NovaSenhaPage`) e nasce com ela. No PR 4 nenhum formulário que exige
 login existe: `guardarRascunho`, `retomarRascunho` e `temRascunho` nascem testados no

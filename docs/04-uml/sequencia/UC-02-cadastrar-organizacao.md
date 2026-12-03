@@ -46,6 +46,19 @@ respostas, os mesmos mapas e o mesmo balão (`balao` do `FormField` "Senha", com
 `AVISO_DE_SENHA_VAZADA`, e `vazada` do `RegrasDaSenha`, que oculta o motivo); o envio não espera
 por ela.
 
+Link completado na tela (fatia 2, decisão do usuário em 2026-12-03;
+[ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md), RS-21). Ao sair do campo do link e,
+de novo, no envio, a página passa o texto por `completarLink` e confere o resultado com
+`validarLink`, as duas de `src/link.js` ([contrato](../classes.md#regra-do-link-no-frontend)):
+`exemplo.org` vira `https://exemplo.org` no próprio campo; `http://exemplo.org` e
+`javascript:alert(1)` ficam como foram digitados, com a mensagem junto ao campo, e a API não é
+chamada. O servidor não completa nada: o `LinkValidoValidator` aceita só o endereço completo com
+`https://` e responde 400 com a mesma mensagem que a tela daria para aquele valor (RF-03 / CA-3).
+O endereço com `@` antes da primeira `/` depois de `https://`
+(`https://www.gov.br@site-falso.example`) é recusado na tela e no servidor, com a mensagem de
+endereço inválido, e o e-mail `maria@exemplo.org` não é completado (LK-4, decisão do usuário em
+2026-12-03). A chamada e o formato do corpo não mudam; `dados` leva o link já completado.
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -59,20 +72,27 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant RO as OrganizacaoRepository
     participant DB as MySQL
+    opt sai do campo do link com texto (RS-21, ADR-034)
+        U->>P: digita o link e sai do campo
+        P->>P: completarLink(link) e validarLink(link completado)
+        P-->>U: o campo mostra o valor completado (exemplo.org vira https://exemplo.org) e, se validarLink devolve mensagem, ela aparece junto ao campo, com o texto como foi digitado
+    end
     U->>P: preenche os dados do responsável e da organização, confirma a senha, marca o aceite e envia
-    P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao) e os campos da organização
+    P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao), completarLink(link), validarLink(link completado) e os demais campos da organização
     alt formulário com erro, senha fora da regra, responsável menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
         P-->>U: mensagem junto ao campo, sem chamar a API (na senha, a primeira regra que falha, como no UC-01)
     else "Confirmar senha" vazio ou diferente de "Senha" (RF-03 / CA-8, RF-01 / CA-12, P-17)
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
+    else link recusado na tela, depois de completado (RF-03 / CA-3, RS-17, RS-21)
+        P-->>U: "Endereços com http:// não são aceitos. Use um que comece com https://." (começa com http://) ou "Digite um endereço válido, como https://exemplo.org." (os demais), junto ao campo, sem chamar a API
     else formulário válido na tela
         Note over P: botão de envio com carregando, disabled e aria-busy="true" (RNF-09 / CA-2)
         Note over P: a consulta de senha vazada é feita antes, pelo useConsultaDeVazamento, na pausa de 500 ms ou ao sair de "Senha" (UC-01, diagrama 3), e o balão dela não impede o envio (RS-47)
-        P->>A: post("/api/organizacoes", dados)
+        P->>A: post("/api/organizacoes", dados), com o link completado
         A->>SEG: POST /api/organizacoes
         SEG->>C: cadastrar(request)
-        alt DTO inválido, senha fora da regra, sem aceite, link que não é https, ou com perfil no topo do corpo ou em responsavel (RS-02, RS-12, RS-16, RS-21, RS-31)
-            C-->>A: 400 com campos (em campos.responsavel.senha, a mensagem do SenhaValidaValidator)
+        alt DTO inválido, senha fora da regra, sem aceite, link recusado pelo LinkValidoValidator, ou com perfil no topo do corpo ou em responsavel (RS-02, RS-12, RS-16, RS-21, RS-31)
+            C-->>A: 400 com campos (em campos.responsavel.senha, a mensagem do SenhaValidaValidator, e em campos.organizacao.link, a do LinkValidoValidator)
         else DTO válido
             C->>S: cadastrar(request)
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
@@ -111,7 +131,8 @@ sequenceDiagram
 | 201 | usuário com perfil `ORGANIZACAO` e organização `PENDENTE`; a resposta só tem dados da organização, sem a senha e sem a data de nascimento | RF-03 / CA-1, RS-22 |
 | 400 `campos` | campos fora das regras, com o caminho completo: `organizacao.descricao`, `organizacao.uf` | RF-03 / CA-2, RS-16 |
 | 400 `campos.responsavel.senha` | senha do responsável fora da regra "Senha", com a mesma mensagem e a mesma ordem do UC-01 | RF-03 (regras de RF-01 / CA-7, CA-17), RS-02 |
-| 400 `campos.organizacao.link` | "O link deve começar com https://." | RF-03 / CA-3, RS-21 |
+| 400 `campos.organizacao.link` | o link começa com `http://` (`http://exemplo.org`): "Endereços com http:// não são aceitos. Use um que comece com https://."; nem usuário nem organização são criados | RF-03 / CA-3, RS-21 |
+| 400 `campos.organizacao.link` | qualquer outro link que não é endereço completo com `https://`: sem esquema (`exemplo.org`, que o servidor não completa), `javascript:alert(1)`, `https://` sem nome de servidor, com espaço, com mais de 255 caracteres ou com `@` antes da primeira `/` depois de `https://` (`https://www.gov.br@site-falso.example`, LK-4): "Digite um endereço válido, como https://exemplo.org."; nem usuário nem organização são criados | RF-03 / CA-3, RS-21 |
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
 | 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
 | 400 `campos.responsavel.perfil` | o corpo traz `perfil` dentro de `responsavel`; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
@@ -145,6 +166,7 @@ mesmos componentes:
 | Aviso imediato | `aviso={avisoDaSenha(senha)}` no `FormField` "Senha", com as mesmas mensagens do UC-01, com ícone e cor de alerta, sem apagar nem cortar; ao enviar com ele, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-9, CA-16, RS-02 | fatia 2 |
 | Copiar, recortar e colar | o `Input` de "Senha" e de "Confirmar senha" cancela copiar e recortar; colar continua permitido em "Senha" e é bloqueado em "Confirmar senha" (`confirmacao`), com "Digite a senha de novo para confirmar.". Digitar a senha só faz a consulta de senha vazada, depois da pausa de 500 ms ou ao sair do campo (linha abaixo) | RNF-09 / CA-5, RS-46 | fatia 2 |
 | Senha vazada | como no UC-01 (diagrama 3 e as linhas "Senha vazada" da tabela "Na tela"): `useConsultaDeVazamento(senha)` chama `authService.consultarVazamento({ senha })` só com `validarSenha` sem mensagem, 500 ms depois da última alteração de "Senha" ou ao sair dele (`onBlur={consultarAoSair}`), uma resposta por senha e uma única nova tentativa depois de falha (PS-17); com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear o cadastro; erro da consulta, nada | RF-03 (RF-01 / CA-19, CA-20), RS-46, RS-47 | fatia 2 (desde o teste do PR de senhas; antes, fatia 6) |
+| Link completado | ao sair do campo do link e, de novo, no envio: `completarLink(link)` põe `https://` na frente do texto sem `:`, sem espaço e com ponto e sem `@` no nome de servidor (o trecho antes da primeira `/`), e o campo passa a mostrar o valor completado (`exemplo.org` → `https://exemplo.org`; `www.exemplo.org` → `https://www.exemplo.org`), sem mensagem de erro; em seguida `validarLink` confere o valor: `http://exemplo.org` mostra "Endereços com http:// não são aceitos. Use um que comece com https://.", e `javascript:alert(1)`, `data:text/html,x`, `meu site.org`, `exemplo.org:8443`, `maria@exemplo.org` (um e-mail, que não é completado) e `https://www.gov.br@site-falso.example` (com `@` antes da primeira `/` depois de `https://`, LK-4) mostram "Digite um endereço válido, como https://exemplo.org.", junto ao campo, com o texto como foi digitado (sem `https://` na frente) e sem chamar a API. Com a mensagem na tela, cada mudança a recalcula com `validarLink(completarLink(link))`, sem mexer no texto. Campo vazio não mostra nada: o link é opcional. Enviando sem sair do campo, a API recebe o valor completado | RF-03 / CA-3, RS-21, RS-17, RNF-10 / CA-13 | fatia 2 (decisão do usuário em 2026-12-03, ADR-034) |
 | Links | "Já tem conta? Entrar" leva a `/entrar` sem enviar nada | RF-03 / CA-7 | fatia 2 |
 | Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar." e `state.email` com o e-mail do responsável; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta | RF-03 / CA-9, RS-33 | fatia 2 |
 | Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |

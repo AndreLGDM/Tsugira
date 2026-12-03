@@ -84,6 +84,17 @@ a queda") que, quando o serviço não responde, responde fora do formato, com st
 200 ou estoura o tempo, a operação responde 503 com uma mensagem fixa, e não mais 200 com
 `{"vazada": false}`; a tela trata o 503 como falha. Mudaram também o STRIDE do fluxo F1 e o RR-20.
 
+**Link completado na tela (2026-12-03, fatia 2).** O usuário decidiu que, nos formulários, o
+endereço digitado sem protocolo (`exemplo.org`, `www.exemplo.org`) é completado com `https://` ao
+sair do campo e antes do envio, e que a recusa passa a ter duas mensagens, uma para `http://` e
+outra para endereço inválido, no lugar da mensagem única de antes. A regra do servidor não mudou:
+ele aceita só o endereço completo com `https://` e não completa nada. Mudaram o RS-21, os fluxos
+F3 e F4 e o item 1 da PA-3; entrou o [ADR-034](decisoes/ADR-034-link-completado-na-tela.md). RS-16
+e RS-17 não mudam. No mesmo dia, em resposta à LK-4, o usuário decidiu recusar o endereço com `@`
+antes da primeira `/` (`https://www.gov.br@site-falso.example`), no servidor e na tela: mudaram
+também o RS-21 e o fluxo F9. Os pontos que a decisão não dizia (LK-1 a LK-4) estão no
+[fim da seção 8](#link-completado-na-tela-2026-12-03).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -121,7 +132,7 @@ a queda") que, quando o serviço não responde, responde fora do formato, com st
 | Guarda da senha (2026-12-02) | BCrypt com custo 12; hash antigo de custo menor continua valendo, sem regravação no login | [ADR-031](decisoes/ADR-031-bcrypt-custo-12.md); RS-01 |
 | Banco | usuário `tsugira_app`, de privilégio mínimo; nunca `root` | [ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md); RS-19 |
 | Idade mínima | 18 anos, validada no backend, com o relógio do servidor | RS-34 |
-| Links externos | só `https` | RS-21 |
+| Links externos (revisto na fatia 2, 2026-12-03) | só `https`; a tela completa com `https://` o endereço digitado sem protocolo; o servidor não completa nada e recusa o que não for `https://` completo, inclusive o endereço com `@` antes da primeira `/`, com uma mensagem para `http://` e outra para endereço inválido | [ADR-034](decisoes/ADR-034-link-completado-na-tela.md); RS-21 |
 | Risco de P-7 | alto; por decisão do usuário, o nome da organização não muda depois da aprovação | [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada); RS-35 |
 | Avisos contra golpe | um no detalhe da oportunidade e outro no formulário de inscrição, como critérios de RF-16 e RF-19 | RR-4; seção 8, PA-4 |
 | Exclusão da conta | a confirmação por senha é adequada, com limite de tentativas e senha fora da URL | [seção 5.2](#52-confirmação-por-senha-na-exclusão-da-conta-rf-27); RS-32 |
@@ -263,6 +274,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Organização falsa se cadastra com nome de entidade conhecida para aplicar golpe | Alto: fraude contra pessoas vulneráveis | RS-13, RS-14, RS-15 (análise humana antes de qualquer publicação) |
 | S | Depois de aprovada, a organização troca o nome e passa a se apresentar como outra | Alto: o selo de verificada cobre o que ninguém verificou | RS-35 (o nome não muda depois da aprovação); análise na [seção 5.1](#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada) |
 | S | Script no nome, na descrição ou no link roda no navegador do `ADMIN` que analisa e usa a sessão dele para aprovar | Alto | RS-20, RS-21, RS-07, RS-08 |
+| T | O link chega direto à API, sem passar pela tela: sem protocolo, com `http://`, `javascript:` ou `data:`. Ou a completação da tela, que põe `https://` no endereço digitado sem protocolo, é tratada como se fosse a validação | Alto: link que roda script ou leva a site sem `https` chega à fila de análise do `ADMIN` | RS-21 (o servidor não completa nada e recusa o que não for `https://` completo; a tela só completa texto sem `:`, que não tem esquema) |
 | T | A organização envia `status: APROVADA` ao editar o perfil | Alto | RS-12, RS-15 |
 | E | O cadastro de organização envia `status: APROVADA` ou outro `perfil` no corpo, e a conta já nasce aprovada ou com outro perfil | Alto: publica sem análise, ou vira `ADMIN` | RS-12 |
 | E | Quem não é `ADMIN` chama aprovar ou rejeitar | Alto | RS-10 |
@@ -277,7 +289,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | A organização publica em nome de outra, informando o id da outra como dona | Alto | RS-12 |
 | T | A organização edita ou remove oportunidade alheia trocando o id na URL | Alto | RS-11 |
 | E | Organização `PENDENTE` ou `REJEITADA` publica ou edita chamando a API | Alto: conteúdo sem verificação chega ao público | RS-13, RS-14 |
-| T | Link malicioso (`javascript:`, `http://`) ou texto com HTML e script | Alto | RS-21, RS-20 |
+| T | Link malicioso (`javascript:`, `data:`, `http://`) ou texto com HTML e script, pelo formulário ou direto na API, onde a completação da tela não roda | Alto | RS-21 (quem valida é o servidor; a completação da tela é só ajuda), RS-20 |
 | T | Organização já aprovada publica um golpe: taxa de inscrição, pedido de documentos | Alto | Remoção e rejeição com efeito imediato (RF-18, RF-08, RS-14); aviso contra golpe no detalhe da oportunidade (RF-16); a janela até o `ADMIN` agir é aceita: RR-4 |
 | E | `CIDADAO` cria oportunidade; quem não é dona nem `ADMIN` remove | Alto | RS-10, RS-11 |
 | R | A organização nega ter publicado | Baixo | RS-12 (a dona é sempre a organização da sessão) |
@@ -348,7 +360,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | Injeção de SQL pelos filtros da busca | Alto: leitura ou destruição do banco | RS-18, RS-16 |
 | I | Oportunidade de organização não aprovada ou removida aparece | Alto | RS-14 |
 | I | Resposta pública traz dado de pessoa (responsável, inscritos) | Alto | RS-22 |
-| S | Link de oportunidade leva a site falso; texto com script roda no navegador de todo visitante | Alto | RS-21, RS-20; aviso contra golpe no detalhe da oportunidade (RF-16); o restante é aceito: RR-4 |
+| S | Link de oportunidade leva a site falso, ou disfarça o destino com um nome conhecido antes do `@` (`https://www.gov.br@site-falso.example`); texto com script roda no navegador de todo visitante | Alto | RS-21 (recusa o `@` antes da primeira `/`), RS-20; aviso contra golpe no detalhe da oportunidade (RF-16); o restante é aceito: RR-4 |
 | I | Erro devolve rastro, nome de tabela ou SQL | Baixo | RS-23 |
 | D | `size` enorme ou varredura do catálogo | Médio | RS-26; o restante é aceito: RR-3 |
 | T | A página é exibida dentro de outro site para enganar o clique | Baixo | RS-25; RS-07 (`SameSite=Strict`: dentro de outro site não há sessão) |
@@ -1514,24 +1526,79 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
 
 **Links externos só `https`, com `rel="noopener noreferrer"`.**
 
-- O `link` da `Organizacao` e o da `Oportunidade`, quando informados, são um endereço completo que
-  começa com `https://`, tem nome de servidor e até 255 caracteres. Qualquer outra coisa responde
-  400 com "O link deve começar com https://.": `javascript:`, `data:`, `http://`, endereço sem
-  esquema.
-- O frontend só transforma o valor em link se ele começar com `https://`; caso contrário, não
-  exibe link. O link abre em nova aba (RF-16 / CA-1), com `target="_blank"` e
-  `rel="noopener noreferrer"`.
+- **No servidor, a validação.** O `link` da `Organizacao` e o da `Oportunidade`, quando
+  informados, são um endereço completo que começa com `https://`, tem nome de servidor e até 255
+  caracteres, e não traz `@` antes da primeira `/` que vem depois de `https://` (se não houver
+  essa `/`, em ponto nenhum; LK-4). O servidor **não completa nem corrige nada**: aceita o valor
+  como veio ou responde 400, e nada é gravado. Cada valor recusado recebe uma só mensagem, no campo do link. O começo é
+  comparado como está escrito, em minúsculas: `HTTPS://exemplo.org` e `HTTP://exemplo.org` recebem
+  a mensagem de endereço inválido (LK-2).
+  - Começa com `http://`: "Endereços com http:// não são aceitos. Use um que comece com
+    https://.", mesmo que o valor tenha outro defeito (LK-3).
+  - Qualquer outro: "Digite um endereço válido, como https://exemplo.org.". Entram aqui
+    `javascript:`, `data:`, o endereço sem esquema (`exemplo.org`, `www.exemplo.org`,
+    `//exemplo.org`), `https://` sem nome de servidor, `https://javascript:alert(1)` (depois do
+    nome só cabe uma porta, e `alert(1)` não é porta), o endereço com `@` antes da primeira `/`
+    (`https://www.gov.br@site-falso.example`), o endereço com espaço e o endereço com mais de 255
+    caracteres.
+- **Na tela, uma ajuda, nunca a validação.** Nos formulários com link (cadastro de organização,
+  perfil da organização e oportunidade), ao sair do campo e, se a pessoa enviar sem sair dele,
+  antes do envio, o campo põe `https://` na frente do texto quando ele **não contém `:`**, não tem
+  espaço e, no trecho antes da primeira `/` (o nome de servidor), tem ponto e não tem `@`:
+  `exemplo.org` vira `https://exemplo.org`, e o campo mostra o valor completado. Todo esquema leva
+  `:`; por isso só é completado o texto que não tem esquema nenhum (LK-1). A completação não faz
+  mais nada: não troca `http://` por `https://`, não apaga nem corrige caracteres e não toca em
+  texto com `:` (`javascript:alert(1)` e `data:text/html,x` ficam como foram digitados) nem em
+  texto com `@` antes da primeira `/` (`maria@exemplo.org`, um e-mail no campo errado, fica como
+  foi digitado e recebe a mensagem de endereço inválido; LK-4). Em seguida, o formulário
+  confere o valor pela regra do servidor (RS-17): se não cumprir, mostra junto ao campo a mensagem
+  que a API daria para aquele valor e não chama a API. A regra é uma só para os três formulários.
+- **Na exibição, nada muda.** O frontend só transforma o valor em link se ele começar com
+  `https://`; caso contrário, não exibe link. O link abre em nova aba (RF-16 / CA-1), com
+  `target="_blank"` e `rel="noopener noreferrer"`.
 
-A especificação da Fase 2 exige só `https`, e o usuário confirmou (PA-3, item 1): a regra "Link"
-do vocabulário e a mensagem de RF-03 / CA-3 passam a dizer o mesmo.
+A especificação da Fase 2 exige só `https`, e o usuário confirmou (PA-3, item 1). Em 2026-12-03,
+na fatia 2, ele decidiu que a tela completa o `https://` e que a recusa tem duas mensagens
+([ADR-034](decisoes/ADR-034-link-completado-na-tela.md)); a regra "Link" do vocabulário, RF-03 /
+CA-3 e RF-11 / CA-5 dizem o mesmo.
+
+A completação não enfraquece a regra, por três motivos. Ela roda no navegador, e quem ataca chama
+a API direto, onde a regra é a de sempre. Ela só age em texto sem `:`, e sem `:` não existe
+esquema: nenhum `javascript:` ou `data:` ganha `https://` na frente. E o que ela produz começa com
+`https://` e passa pela mesma conferência; na exibição, um valor que começa com `https://` é
+sempre navegação para um site, nunca execução de script. Custo aceito: o endereço com porta ou com
+`:` no caminho, digitado sem protocolo (`exemplo.org:8443`), não é completado; a pessoa vê a
+mensagem de endereço inválido e digita o endereço completo.
+
+O `@` antes da primeira `/` é recusado, no servidor e na tela, por decisão do usuário em
+2026-12-03 (LK-4): o que vem antes dele é um nome de usuário, não o site. O endereço
+`https://www.gov.br@site-falso.example` parece levar a `www.gov.br` e leva a `site-falso.example`,
+um disfarce pronto para a organização falsa. Depois da primeira `/`, o `@` continua aceito
+(`https://exemplo.org/contato?email=a@b`).
 
 **Protege:** RF-03 (CA-3), RF-07, RF-11 (CA-5), RF-13, RF-16 (CA-1).
 
 **Verificação:**
 
-  - Controller — "RS-21: responde 400 para link que não é https", com um caso para cada valor:
-    `javascript:alert(1)`, `data:text/html,x`, `http://exemplo.org`, `//exemplo.org`, `https://` e
-    um endereço de 256 caracteres. Vale para organização e para oportunidade.
+  - Controller — "RS-21: responde 400 com a mensagem de endereço inválido", com um caso para cada
+    valor: `exemplo.org`, `www.exemplo.org`, `//exemplo.org`, `javascript:alert(1)`,
+    `data:text/html,x`, `https://`, `https://javascript:alert(1)`,
+    `https://www.gov.br@site-falso.example`, `https://meu site.org`, `HTTPS://exemplo.org` e um
+    endereço `https://` de 256 caracteres. O campo do link traz só
+    "Digite um endereço válido, como https://exemplo.org.", e nada é gravado. Os dois primeiros
+    valores provam que o servidor não completa. Vale para organização e para oportunidade.
+  - Controller — "RS-21: responde 400 com a mensagem de http": `http://exemplo.org` recebe só
+    "Endereços com http:// não são aceitos. Use um que comece com https://.", e nada é gravado.
+    Vale para organização e para oportunidade.
+  - Componente — "RS-21: o campo de link completa com https:// o endereço sem protocolo": com
+    `exemplo.org` e com `www.exemplo.org`, ao sair do campo o valor passa a `https://exemplo.org`
+    e a `https://www.exemplo.org`, sem mensagem de erro; enviando sem sair do campo, a API recebe
+    o valor completado. Cada formulário com link repete o caso de `exemplo.org`.
+  - Componente — "RS-21: o campo de link não completa nem envia endereço recusado", com um caso
+    para cada valor: `http://exemplo.org` mostra a mensagem de `http://`; `javascript:alert(1)`,
+    `data:text/html,x`, `meu site.org` (com espaço), `exemplo.org:8443`, `maria@exemplo.org` e
+    `https://www.gov.br@site-falso.example` mostram a de endereço inválido. Em todos, o campo
+    continua exatamente com o texto digitado, sem nada acrescentado, e a API não é chamada.
   - Componente — "RS-21: o link externo abre em nova aba com rel noopener noreferrer".
   - Componente — "RS-21: valor que não começa com https não vira link".
 
@@ -2528,7 +2595,7 @@ Cobertura dos temas mínimos de segurança definidos no início do planejamento:
 | Validação | RS-16, RS-17 |
 | Injeção | RS-18 |
 | Banco | RS-19 |
-| XSS | RS-20, RS-21 |
+| XSS | RS-20, RS-21; ADR-034 |
 | Exposição de dados | RS-22, RS-23, RS-41 |
 | CORS e cabeçalhos | RS-24, RS-25 |
 | Abuso | RS-04, RS-26, RS-38 |
@@ -2930,6 +2997,28 @@ documento não os edita.
   indisponível" e "RS-47: serviço fora do ar responde 503 com o detalhe fixo, sem dados") e o
   caso do 503 nos testes de página (e) e (h).
 
+**Link completado na tela (2026-12-03, fatia 2): o que pede a outros documentos.** Este documento
+não os edita.
+
+- `02-requisitos.md`: a regra "Link" do vocabulário, RF-03 / CA-3 e RF-11 / CA-5 já seguem a
+  decisão. Falta dizer, na regra "Link", que "sem protocolo" é o texto sem `:` (LK-1), para
+  `exemplo.org:8443` não ser lido como endereço a completar, e incluir a recusa do `@` antes da
+  primeira `/` (LK-4), na regra e nos critérios RF-03 / CA-3 e RF-11 / CA-5.
+- Diagramas: a mensagem antiga, única, sai de `classes.md` (campo `link`), do UC-02 (400 em
+  `campos.organizacao.link`) e do UC-15 (400 em `campos.link`), que passam a trazer as duas
+  mensagens e o valor que leva a cada uma; o ramo "link que não é https" de UC-02, UC-14, UC-15 e
+  UC-17 acompanha. Os mesmos quatro ganham o passo da tela: completar ao sair do campo e antes do
+  envio, e recusar sem chamar a API. Se a completação virar função ou componente compartilhado,
+  ele entra no diagrama antes do código.
+- `05-arquitetura.md`: o ADR-034 na lista de decisões. Nenhuma dependência nova: o Java e o
+  navegador já sabem ler um endereço.
+- `06-rastreabilidade.md`: a linha do RS-21 com os dois testes de Controller e os dois de
+  Componente novos; o teste "RS-21: responde 400 para link que não é https" deixa de existir com
+  esse nome.
+- `.claude/skills/security-baseline/SKILL.md`: na linha "XSS", a completação da tela (só texto
+  sem `:` e sem `@`), a recusa do `@` antes da primeira `/` e as duas mensagens; o ADR-034 entre
+  os ADRs da fonte de verdade.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -2939,7 +3028,9 @@ decididos em 2026-12-02 e estão no [fim da seção](#planejamento-das-lacunas-2
 PL-9 e PL-10, das denúncias (RF-31, desejável), decididos no mesmo dia, e PL-11 a PL-13, das
 correções do portão de qualidade. Os pontos PS-1 a PS-8, do PR de senhas, e PS-9 a PS-19, do
 teste desse PR, também estão no fim da seção. A PS-15 foi decidida (aviso de senha longa também na "Senha atual" e na exclusão), a PS-16 foi decidida pelo usuário (consulta de senha vazada também na pausa da digitação), assim como a PS-17 (falha da consulta não conta como consultada, com uma nova tentativa por senha), a PS-18 (aviso de privacidade sem a senha) e a PS-19 (serviço fora do ar responde 503), e a pergunta sobre o RR-21 foi respondida ("RR-21 aceito."); nada fica em aberto neste
-PR.
+PR. Do link completado na tela (fatia 2, 2026-12-03), os pontos LK-1 a LK-4 estão no
+[fim da seção](#link-completado-na-tela-2026-12-03); a LK-4 foi decidida pelo usuário no mesmo
+dia, e nada fica em aberto.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -2963,8 +3054,9 @@ aceitar o risco.
 **PA-3 — Ajustes em `02-requisitos.md` pedidos por estes requisitos.**
 Este documento não edita aquele. Cinco pontos precisavam ficar iguais nos dois antes da Fase 3:
 
-1. Regra "Link" do vocabulário e mensagem de RF-03 / CA-3: só `https://`, com a mensagem "O link
-   deve começar com https://." (RS-21).
+1. Regra "Link" do vocabulário e mensagem de RF-03 / CA-3: só `https://`, com uma mensagem única
+   de recusa (RS-21). Revisto pelo usuário em 2026-12-03: a regra continua, e a mensagem única deu
+   lugar às duas do RS-21 ([link completado na tela](#link-completado-na-tela-2026-12-03)).
 2. RF-01 e RF-03: o aceite do aviso de privacidade, com o critério de 400 sem o aceite (RS-31).
 3. Vocabulário e RF-01: a regra completa de senha (RS-02) e os limites novos de e-mail, cidade e
    link (RS-16).
@@ -3135,3 +3227,23 @@ Pontos que a decisão não dizia:
 aceito." O risco de o serviço externo receber, do mesmo IP, os prefixos de senhas parecidas
 digitadas em sequência fica aceito como está no [RR-21](#6-riscos-residuais-aceitos), com os
 gatilhos para rever registrados lá.
+
+### Link completado na tela (2026-12-03)
+
+**Decidido pelo usuário em 2026-12-03, na fatia 2:** na tela, o endereço digitado sem protocolo
+(`www.exemplo.org` ou `exemplo.org`) é completado com `https://` ao sair do campo e antes do
+envio. A recusa fica só para `http://` ("Endereços com http:// não são aceitos. Use um que comece
+com https://.") e para endereço inválido ("Digite um endereço válido, como https://exemplo.org.").
+O servidor continua estrito e não completa nada; a completação é ajuda de uso, nunca a validação,
+e só age em texto sem esquema; `https://javascript:alert(1)` é recusado no servidor. A exibição
+não muda. Vale igual para o link da organização e o da oportunidade (RS-21,
+[ADR-034](decisoes/ADR-034-link-completado-na-tela.md)).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| LK-1 | Como a tela sabe que o texto "não tem esquema" | Não contém `:`. Todo esquema leva `:`, então a conferência não depende de lista de esquemas nem de como cada navegador lê o endereço. Custo: `exemplo.org:8443` e o endereço com `:` no caminho não são completados; a pessoa digita o endereço completo | Decisão técnica deste documento: proteção antes de conveniência | RS-21; ADR-034 |
+| LK-2 | `HTTPS://` e `HTTP://` em maiúsculas | O começo é comparado como está escrito: os dois recebem a mensagem de endereço inválido. A exibição só reconhece `https://` em minúsculas, e um valor aceito que não virasse link seria um erro silencioso | Decisão técnica deste documento | RS-21 |
+| LK-3 | Valor com mais de um defeito, como `http://` com espaço ou com mais de 255 caracteres | Uma só mensagem por valor: a de `http://` sempre que o valor começa com `http://`; a de endereço inválido nos demais, inclusive acima de 255 caracteres | Da análise de requisitos (regra "Link" do vocabulário) | RS-21 |
+| LK-4 | Endereço com usuário antes do nome de servidor, como `https://www.gov.br@site-falso.example`: é `https` e tem nome de servidor, então a regra de hoje aceita, e o link parece levar a `www.gov.br` quando leva a `site-falso.example`. A completação também transforma um e-mail digitado no campo errado (`maria@exemplo.org`) em `https://maria@exemplo.org` | Recusar, no servidor e na tela, o endereço com `@` antes da primeira `/` que vem depois de `https://`, com "Digite um endereço válido, como https://exemplo.org."; a tela não completa o texto com `@` antes da primeira `/`: `maria@exemplo.org` fica como digitado e recebe a mesma mensagem. Detalhe técnico deste documento: sem `/` depois do nome, o `@` é recusado em qualquer ponto do endereço; depois da primeira `/`, continua aceito | Decidido pelo usuário em 2026-12-03, com a recomendação deste documento | RS-21; F9; ADR-034 |

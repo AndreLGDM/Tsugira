@@ -198,7 +198,7 @@ flowchart LR
 |---|---|---|---|---|
 | UC-01 | Cadastrar-se como cidadão | Visitante | RF-01, RF-02 | [`UC-01`](sequencia/UC-01-cadastrar-cidadao.md) |
 | UC-02 | Cadastrar organização | Visitante | RF-03, RF-02 | [`UC-02`](sequencia/UC-02-cadastrar-organizacao.md) |
-| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado; aviso de senha igual à anterior, CA-12); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10) | [`UC-03`](sequencia/UC-03-entrar.md) |
+| UC-03 | Entrar | Visitante | RF-04, RF-29 (link "Esqueci minha senha", com o e-mail digitado; aviso de senha igual à anterior, CA-12); RF-01 e RF-03 (login depois do cadastro: mensagem, e-mail preenchido e aviso do e-mail, RF-01 / CA-11 e CA-14, RF-03 / CA-9 e CA-10); RF-06 (aviso "Entre para ver esta página." para quem abriu uma tela protegida sem sessão, CA-9, fatia 2) | [`UC-03`](sequencia/UC-03-entrar.md) |
 | UC-04 | Sair | Cidadão, Organização, Admin | RF-04 | [`UC-04`](sequencia/UC-04-sair.md) |
 | UC-05 | Consultar os próprios dados (e recuperar a sessão) | Cidadão, Organização, Admin | RF-05, RF-04 | [`UC-05`](sequencia/UC-05-consultar-proprios-dados.md) |
 | UC-06 | Editar os próprios dados | Cidadão, Organização, Admin | RF-05 | [`UC-06`](sequencia/UC-06-editar-proprios-dados.md) |
@@ -265,7 +265,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-03 | UC-02; UC-03 (login depois do cadastro, CA-9 e CA-10) |
 | RF-04 | UC-03, UC-04, UC-05; UC-11 (volta ao detalhe depois do login, CA-8) |
 | RF-05 | UC-05, UC-06, UC-07 |
-| RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança |
+| RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança; UC-03 (aviso no login de quem abriu uma tela protegida sem sessão, CA-9, fatia 2) |
 | RF-07 | UC-13, UC-14 |
 | RF-08 | UC-25, UC-26, UC-27 |
 | RF-09 | UC-09, UC-28, UC-29, UC-30 |

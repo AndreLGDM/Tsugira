@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-28 (CA-1 a CA-5); RNF-02 (o revelar ao rolar não esconde conteúdo) |
+| Requisitos | RF-28 (CA-1 a CA-5); RNF-02 (o revelar ao rolar não esconde conteúdo); RNF-10 (CA-14, o título da aba, fatia 2) |
 | Segurança | nenhum RS próprio: a rota é pública, não há endpoint, o texto é fixo no componente e o caminho não leva dado |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
@@ -36,7 +36,6 @@ sequenceDiagram
     participant F as Footer
     participant P as SobreONomePage
     U->>APP: abre a página inicial "/"
-    APP-->>U: título da aba "Tsugira — A reconstrução de uma sociedade mais justa."
     APP->>SP: carrega a aplicação
     SP->>A: get("/api/usuarios/eu")
     alt API fora do ar
@@ -51,13 +50,13 @@ sequenceDiagram
     end
     N-->>U: marca "TSUGIRA" (Marca), "A reconstrução de uma sociedade mais justa." e o link "Sobre o nome"
     APP->>H: rota "/"
-    H-->>U: marca "TSUGIRA" (Marca) e a frase de destaque (FraseDestaque)
+    H-->>U: título da aba "Tsugira — A reconstrução de uma sociedade mais justa.", marca "TSUGIRA" (Marca) e a frase de destaque (FraseDestaque)
     F-->>U: link "Sobre o nome"
     U->>F: escolhe "Sobre o nome"
     F->>APP: navega para "/sobre-o-nome"
     APP->>P: rota "/sobre-o-nome", fora do ProtectedRoute
     Note over P: não chama serviço nem apiClient
-    P-->>U: título "Sobre o nome", FraseDestaque, seções "Tsugi", "Ra" e "Reconstruir sem esconder" e o fechamento com a Marca e o slogan
+    P-->>U: título da aba "Sobre o nome · Tsugira", título "Sobre o nome", FraseDestaque, seções "Tsugi", "Ra" e "Reconstruir sem esconder" e o fechamento com a Marca e o slogan
     alt navegador sem IntersectionObserver
         Note over P: não põe data-pronto, e nada é escondido
     else navegador com IntersectionObserver
@@ -70,7 +69,8 @@ sequenceDiagram
 
 | Onde | O que mostra | Critério |
 |---|---|---|
-| Título da aba, definido pelo `App` (o `<title>` de `frontend/index.html` leva o mesmo texto) | "Tsugira — A reconstrução de uma sociedade mais justa." | RF-28 / CA-1 |
+| Título da aba da página inicial, definido pela `HomePage` desde a fatia 2 (antes, pelo `App`); o `<title>` estático de `frontend/index.html` sai na mesma fatia, para o documento não ficar com dois títulos | "Tsugira — A reconstrução de uma sociedade mais justa." | RF-28 / CA-1, RNF-10 / CA-14 |
+| Título da aba em `/sobre-o-nome`, definido pela `SobreONomePage` (fatia 2) | "Sobre o nome · Tsugira" | RNF-10 / CA-14 |
 | `Navbar`, com ou sem sessão | a marca "TSUGIRA" (`Marca`, dentro do link para `/`), com "TSUGI" e "RA" separados pelo fio dourado, "A reconstrução de uma sociedade mais justa." e o link "Sobre o nome" para `/sobre-o-nome` | RF-28 / CA-1, CA-4, CA-5 |
 | `HomePage`, dentro do `main` do `App` | a marca "TSUGIRA" (`Marca`, com os mesmos trechos) e "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." (`FraseDestaque`) | RF-28 / CA-2 |
 | `Footer`, com ou sem sessão | link "Sobre o nome" para `/sobre-o-nome` | RF-28 / CA-3, CA-4 |

@@ -24,7 +24,10 @@
 > consulta na pausa da digitação (PS-16), mudaram UC-01, UC-02, UC-07 e UC-37, sem endpoint novo.
 > No **PR 4** (base de usabilidade, 2026-12-02) mudaram UC-01, UC-03, UC-04, UC-05, UC-42 e o
 > trecho comum, sem endpoint novo; o `entrar` passa a chamar `GET /api/usuarios/eu` depois do login
-> ([lista](#o-que-o-pr-4-mudou)).
+> ([lista](#o-que-o-pr-4-mudou)). Na **fatia 2** (2026-12-03, decisões do usuário) mudaram UC-02,
+> UC-03, UC-14, UC-15, UC-17, UC-25, UC-35 e o trecho comum, sem endpoint novo: o link completado
+> na tela, com duas mensagens de recusa, e quatro critérios de tela
+> ([lista](#o-que-a-fatia-2-mudou)).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -59,7 +62,9 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação protegida sem sessão, com token inválido ou vencido, ou de usuário inativo ou excluído | 401; se havia cookie, ele é apagado | RS-05, RS-06, RS-07, RS-09 |
 | Operação protegida com token emitido antes da última troca ou redefinição de senha da conta | 401, com o cookie apagado ([trecho comum](transversal-cadeia-de-seguranca.md), diagrama 1) | RS-40 |
 | 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão expirou. Entre de novo." (com rascunho guardado, "Sua sessão expirou. Entre de novo para continuar de onde parou."); depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem. No envio de um formulário alterado, a ida ao login não abre "Sair sem salvar?", e o que foi preenchido (sem senhas) volta depois de entrar com a mesma conta, só em memória ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-1, CA-7, CA-8; RF-04 / CA-8; RS-07; RS-43 |
-| Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino`; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RS-43 |
+| Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino` e, desde a fatia 2, `state.telaProtegida`, e a `LoginPage` mostra "Entre para ver esta página."; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RF-06 / CA-9, RS-43 |
+| Campo de link, em qualquer formulário (fatia 2) | ao sair do campo e no envio, `completarLink` põe `https://` no texto sem `:`, sem espaço e com ponto e sem `@` no nome de servidor, e `validarLink` confere o resultado (o endereço com `@` antes da primeira `/` depois de `https://` é recusado na tela e no servidor, LK-4); o link recusado mostra a mensagem junto ao campo e não chega à API. O servidor não completa nada (`LinkValidoValidator`): 400 no campo do link, com "Endereços com http:// não são aceitos. Use um que comece com https://." para o que começa com `http://` e "Digite um endereço válido, como https://exemplo.org." para o resto. Está desenhado em [UC-02](UC-02-cadastrar-organizacao.md) e vale para UC-14, UC-15 e UC-17 | RS-21, RS-17, RF-03 / CA-3, RF-11 / CA-5 |
+| Título da aba, em toda tela (fatia 2) | cada página define o seu, "Nome da tela · Tsugira", com o nome igual ao título principal, sem ponto final; a página inicial mantém "Tsugira — A reconstrução de uma sociedade mais justa."; só depois de um envio recusado com erro de campo, o prefixo "Erro: ", até os erros serem corrigidos ou a tela mudar; tela sem título principal próprio tem "Carregando · Tsugira", "Sem permissão · Tsugira" ou "Em breve · Tsugira"; o `<title>` estático de `index.html` sai. Sem chamada de API e sem diagrama próprio: o contrato está em [`../classes.md`](../classes.md#componentes-reutilizáveis) | RNF-10 / CA-14 |
 | Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-39 |
 | Tela de lista | "Carregando..." enquanto a API não responde; a mensagem de lista vazia do requisito; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e "Tentar de novo". Com mais de uma página, o `Pagination` ("Página 1 de 2", "Anterior", "Próxima"), que mantém os filtros. A página (`?pagina=`) e, na busca, os filtros ficam no endereço: voltar do navegador, recarregar ou abrir em outra aba mostra a mesma lista, e mudar um filtro volta à página 1. Está desenhado em UC-10 e vale para as demais listas | RNF-10 / CA-8, CA-12; RF-15 / CA-10 |
 | Formulário de cadastro ou de edição com campo alterado | "Cancelar" e os links do menu abrem "Sair sem salvar? O que você preencheu será perdido."; nenhuma das duas respostas chama a API. A ida forçada ao login por sessão vencida não abre a janela (RF-06 / CA-8) | RNF-10 / CA-7 |
@@ -129,8 +134,9 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 UC-35, UC-38 e UC-42 são páginas estáticas: o diagrama deles só tem participantes do frontend, sem
 controller, service, repository nem `MySQL`.
 
-São 42 casos de uso e 35 endpoints nas fatias (os 32 anteriores, os dois da redefinição de senha
-e o das sugestões de cidade), 39 com os quatro do RF-31, que é desejável. O RF-32 não tem
+São 42 casos de uso e 36 endpoints nas fatias (os 32 anteriores, os dois da redefinição de senha,
+o das sugestões de cidade e, desde o PR de senhas, o da consulta de senha vazada), 40 com os
+quatro do RF-31, que é desejável. O RF-32 não tem
 endpoint. A lista final, com o requisito, a fatia de
 construção e a rota do contrato OpenAPI (`GET /v3/api-docs`), está em
 [`../../05-arquitetura.md`](../../05-arquitetura.md#endpoints).
@@ -267,3 +273,24 @@ saiu, e nenhuma resposta da API mudou.
 | [`UC-05`](UC-05-consultar-proprios-dados.md) | a mesma chamada também é feita pelo `entrar`, depois do login; o 401 da recuperação passa pela função de `aoReceber401`, que não faz nada sem usuário | RF-06 / CA-7; decisão (a) | PR 4 |
 | [`UC-42`](UC-42-consultar-ajuda.md) | três casos no PR 4; "Não recebo o e-mail para criar uma nova senha", na fatia 6 | RF-32 / CA-1, CA-2 | PR 4; fatia 6 |
 | [`transversal`](transversal-cadeia-de-seguranca.md) | registro de `aoReceber401` ao montar; `navigate` com `state.destino` e `state.sessaoExpirada`; `AvisoDeSaida` e `Layout` nomeados; `esquecer()` passa à fatia 6. **Portão de qualidade:** a mensagem de sessão expirada vem só de `state.sessaoExpirada` (sai o `sessaoExpirada` do `SessaoProvider`); o `Layout` com `<ScrollRestoration />` | RF-04 / CA-8, RF-06 / CA-7, CA-8, RS-43, RNF-10 / CA-4 | PR 4 |
+
+## O que a fatia 2 mudou
+
+Fatia 2, 2026-12-03, decisões do usuário: o RS-21 revisto
+([ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md)), com RF-03 / CA-3 e RF-11 / CA-5
+reescritos, e os critérios novos RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14.
+Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repository mudou.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | bloco `opt` da saída do campo do link e ramo "link recusado na tela", com `completarLink` e `validarLink`; o ramo do 400 passa a "link recusado pelo LinkValidoValidator"; tabela de respostas com as duas mensagens de `campos.organizacao.link`; linha "Link completado" na tabela "Na tela" | RF-03 / CA-3, RS-21 | fatia 2 |
+| [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | o mesmo passo da tela antes do envio; o 400 de `campos.link` com as duas mensagens | RF-07 (regra "Link"), RS-21 | fatia 2 |
+| [`UC-15`](UC-15-criar-oportunidade.md) e [`UC-17`](UC-17-editar-oportunidade.md) | o mesmo passo da tela antes do envio; o 400 de `campos.link` com as duas mensagens; no UC-15, a linha "Link completado" na tabela "Na tela" | RF-11 / CA-5, RF-13, RS-21 | fatia 4 |
+| [`UC-03`](UC-03-entrar.md) | nota e linha "Veio de uma tela protegida": "Entre para ver esta página." com `state.telaProtegida`; no ramo do 401, na nota final e na linha nova da tabela "Na tela", `state.mensagem` do cadastro e "Entre para ver esta página." deixam de aparecer em qualquer erro do envio (401, 429, falha de rede ou 5xx) | RF-06 / CA-9, RF-04 / CA-11 | fatia 2 |
+| [`transversal`](transversal-cadeia-de-seguranca.md) | seção 3: o `ProtectedRoute` leva `state.telaProtegida`, e o login do visitante que abriu uma tela protegida mostra a mensagem | RF-06 / CA-9 | fatia 2 |
+| [`UC-25`](UC-25-listar-organizacoes.md) | linha "Cartões abaixo de 768 px" na tabela "Na tela" | RF-08 / CA-12 | fatia 2 |
+| [`UC-35`](UC-35-consultar-sobre-o-nome.md) | o título da aba da página inicial passa a ser definido pela `HomePage`, e o de `/sobre-o-nome`, pela `SobreONomePage` | RNF-10 / CA-14, RF-28 / CA-1 | fatia 2 |
+
+O título da aba (RNF-10 / CA-14) e os cartões da lista de organizações (RF-08 / CA-12) não têm
+mensagem entre camadas a desenhar: ficam nas tabelas "Na tela", na tabela geral acima e em
+[`../classes.md`](../classes.md#o-que-a-fatia-2-acrescentou).

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante (com conta de qualquer perfil) |
-| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-10), RF-06 (CA-7, CA-8), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9, CA-12); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-9), só na tela |
+| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-11), RF-06 (CA-7 a CA-9), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9, CA-12); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-9), só na tela |
 | Segurança | RS-02, RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-17, RS-22, RS-33, RS-43, RS-46, RS-47 |
 | Endpoint | `POST /api/auth/login`; no `entrar`, desde o PR 4, também `GET /api/usuarios/eu` ([UC-05](UC-05-consultar-proprios-dados.md)) e, se ele falhar, `POST /api/auth/logout` ([UC-04](UC-04-sair.md)) |
 | Perfil | público (o `GET /api/usuarios/eu`, com a sessão que o login acabou de abrir) |
@@ -69,6 +69,19 @@ avisos, o envio não chama a API e a pessoa não gasta tentativa com uma senha q
 "Senha" continua permitido: o campo do login não é de confirmação (RS-46). A chamada e as
 respostas da API não mudam.
 
+Fatia 2 (2026-12-03, decisões do usuário), só na tela. (1) Quem chega ao login porque abriu uma
+tela protegida sem sessão vê "Entre para ver esta página." (RF-06 / CA-9): o `ProtectedRoute`
+passa a pôr `state.telaProtegida` verdadeiro junto de `state.destino`, e a `LoginPage` mostra a
+mensagem só com essa chave. O login aberto pelo menu, por um link, pelo endereço ou pelos botões
+do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)) não a tem, e a ida por sessão expirada
+mostra só a mensagem dela. (2) Quando o envio do login termina em erro, qualquer um (401, 429,
+falha de rede ou 5xx), a mensagem do cadastro ("Conta criada. Entre para continuar." ou "Cadastro
+recebido. Sua organização será analisada antes de poder publicar.") e "Entre para ver esta
+página." somem, e fica só o erro do login; não voltam enquanto a pessoa está nesta tela. "E-mail"
+continua preenchido e o e-mail conferido continua na tela (RF-04 / CA-11, RF-06 / CA-9). A recusa
+feita só na tela (campo em branco ou aviso da senha), que não chama a API, não as tira. A chamada
+e as respostas da API não mudam.
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -85,7 +98,8 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant DB as MySQL
     participant TK as TokenService
-    Note over P: ao abrir, lê useLocation().state: com state.email (só os cadastros o põem), mostra state.mensagem,<br/>o e-mail cadastrado e a frase do RF-01 / CA-14 com o link "Ajuda" para /ajuda, preenche "E-mail" e põe o foco em "Senha" com focus({ preventScroll: true }) (PR 4);<br/>ou "Sua sessão expirou. Entre de novo." quando state.sessaoExpirada é verdadeiro (posto só pela ida forçada ao login, trecho comum, seção 3)<br/>(com temRascunho do SessaoProvider, "Sua sessão expirou. Entre de novo para continuar de onde parou.")
+    Note over P: ao abrir, lê useLocation().state: com state.email (só os cadastros o põem), mostra state.mensagem,<br/>o e-mail cadastrado e a frase do RF-01 / CA-14 com o link "Ajuda" para /ajuda, preenche "E-mail" e põe o foco em "Senha" com focus({ preventScroll: true }) (PR 4)<br/>ou "Sua sessão expirou. Entre de novo." quando state.sessaoExpirada é verdadeiro (posto só pela ida forçada ao login, trecho comum, seção 3)<br/>(com temRascunho do SessaoProvider, "Sua sessão expirou. Entre de novo para continuar de onde parou.")
+    Note over P: fatia 2: com state.telaProtegida verdadeiro (posto só pelo ProtectedRoute) e sem state.sessaoExpirada, mostra "Entre para ver esta página." (RF-06 / CA-9)
     loop a cada caractere digitado, colado ou apagado em "Senha" (PR de senhas)
         U->>P: digita, cola ou apaga
         P->>P: avisoDaSenha(senha)
@@ -144,7 +158,7 @@ sequenceDiagram
             A->>SP: chama a função registrada com aoReceber401, que não faz nada sem usuário em memória
             A-->>SP: erro 401
             SP-->>P: rejeita com o erro 401
-            P-->>U: "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o foco na mensagem (RNF-10 / CA-4)
+            P-->>U: "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o foco na mensagem (RNF-10 / CA-4), e state.mensagem do cadastro e "Entre para ver esta página." deixam de aparecer, com "E-mail" preenchido e o e-mail conferido mantidos (RF-04 / CA-11, RF-06 / CA-9, fatia 2)
         else erro inesperado na conferência (RS-04)
             S->>T: tentar(email, conferencia)
             T->>S: conferencia.getAsBoolean(), com a tentativa reservada
@@ -197,6 +211,7 @@ sequenceDiagram
         end
     end
     Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
+    Note over P: fatia 2: em qualquer erro do envio (401, 429, falha de rede ou 5xx), state.mensagem do cadastro e "Entre para ver esta página." deixam de aparecer e não voltam nesta tela, e "E-mail" e o e-mail conferido continuam (RF-04 / CA-11, RF-06 / CA-9)
     end
 ```
 
@@ -234,11 +249,13 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 | Destino no endereço | ignorado: a página não lê `useSearchParams` nem o fragmento para o destino; aberta como `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, leva a `/` depois do login | RS-43 | PR 4 |
 | Rascunho mantido | se a pessoa chegou aqui pela sessão vencida com um formulário preenchido, entrar com a **mesma** conta devolve a tela de origem com o que foi preenchido (sem as senhas); outra conta tem o rascunho descartado no próprio `entrar`, mesmo sem perfil para a tela de origem ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)) | RF-06 / CA-8, RS-07 | PR 4 |
 | `destinoSeguro(destino)` | devolve o próprio destino só se ele for **caminho interno**: é texto, começa com uma única `/` (não `//`) e não tem `\` nem caractere de controle; não usa `new URL` nem confere a origem. Para `https://exemplo.org`, `//exemplo.org`, `/\exemplo.org`, `\\exemplo.org`, `javascript:alert(1)`, `data:text/html,x`, uma `/` seguida de tabulação e de `/exemplo.org`, texto vazio ou valor ausente, devolve `/`, sem mensagem de erro. Consulta e fragmento do caminho interno são mantidos. É o único lugar da regra | RS-43 | PR 4 |
-| Quem informa o destino | o `ProtectedRoute`, ao levar o visitante ao login; o `SessaoProvider`, quando a sessão vence ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)); e os botões "Inscrever-se" e "Denunciar oportunidade" do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)). Todos passam o caminho atual em `state.destino` | RF-04 / CA-8, RF-16 / CA-1, RF-31 / CA-3 | PR 4; o detalhe, na fatia 4 |
+| Quem informa o destino | o `ProtectedRoute`, ao levar o visitante ao login (desde a fatia 2, com `state.telaProtegida` no mesmo estado); o `SessaoProvider`, quando a sessão vence ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)); e os botões "Inscrever-se" e "Denunciar oportunidade" do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)). Todos passam o caminho atual em `state.destino` | RF-04 / CA-8, RF-16 / CA-1, RF-31 / CA-3 | PR 4; o detalhe, na fatia 4 |
 | Sessão expirada | com `state.sessaoExpirada` verdadeiro em `useLocation()`, posto só pela função de `aoReceber401` do `SessaoProvider` ao levar ao login, a tela mostra "Sua sessão expirou. Entre de novo." ou, com `temRascunho` verdadeiro (algo preenchido guardado, RF-06 / CA-8), "Sua sessão expirou. Entre de novo para continuar de onde parou."; o 401 do próprio login e o de quem nunca entrou não mostram essa mensagem. Depois do portão de qualidade, o `SessaoProvider` não guarda mais `sessaoExpirada`: o login aberto por outro caminho (menu, link ou endereço digitado) não mostra a mensagem, mesmo depois de uma sessão vencida | RF-06 / CA-7 | PR 4 |
 | Erro do login | o 401 mostra "E-mail ou senha incorretos. Confira os dados e tente de novo.", e o foco vai para a mensagem, porque o erro não é de um campo | RF-04 / CA-2, RNF-10 / CA-4 | PR 4 |
 | Depois do cadastro | `state.mensagem` ("Conta criada. Entre para continuar." ou a do cadastro de organização) aparece no topo, `state.email` preenche "E-mail", e "Senha" fica vazia e com o foco, posto com `focus({ preventScroll: true })` para a mensagem continuar visível em 360 px | RF-01 / CA-11, RF-03 / CA-9 | PR 4; a organização, na fatia 2 |
 | E-mail conferido | com `state.email` (só os cadastros o põem), junto de `state.mensagem`: o e-mail de `state.email` como texto e a frase exata do RF-01 / CA-14 ("Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda."), com "Ajuda" como `Link` para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)); sem `state.email`, nada disso aparece. O e-mail vem só do estado da navegação, nunca do endereço (RS-33) | RF-01 / CA-14; RF-03 / CA-10 | PR 4 (passou da fatia 6); o cadastro de organização, que também põe `state.email`, ganha o mesmo texto quando existir (RF-03 / CA-10, fatia 2) |
+| Mensagens somem no erro do envio | quando o `entrar` rejeita, com qualquer erro do envio (401, 429, falha de rede ou 5xx), a página deixa de mostrar `state.mensagem` ("Conta criada. Entre para continuar." ou "Cadastro recebido. Sua organização será analisada antes de poder publicar.") e "Entre para ver esta página." (linha abaixo) e mostra só o erro do login (no 401, "E-mail ou senha incorretos. Confira os dados e tente de novo."); as duas não voltam enquanto a pessoa está nesta tela. "E-mail" continua preenchido, e o e-mail conferido (linha acima) continua, porque ajuda a notar um e-mail digitado errado no cadastro: ele depende de `state.email`, não da mensagem. A recusa feita só na tela (campo em branco ou aviso da senha, sem chamar a API) não as tira | RF-04 / CA-11, RF-06 / CA-9 | fatia 2 (decisão do usuário em 2026-12-03; os demais erros e a segunda mensagem, detalhados no mesmo dia) |
+| Veio de uma tela protegida | com `state.telaProtegida` verdadeiro, posto só pelo `ProtectedRoute` junto de `state.destino`, a tela mostra a mensagem exata "Entre para ver esta página."; aberta pelo menu "Entrar", por um link, pelo endereço ou pelos botões do detalhe ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)), não mostra; com `state.sessaoExpirada`, mostra só a mensagem de sessão expirada. Some quando o envio do login termina em erro (linha acima). A chave vem só do estado da navegação, nunca do endereço | RF-06 / CA-9 | fatia 2 (decisão do usuário em 2026-12-03) |
 | Bloqueio por tentativas | junto de "Muitas tentativas. Aguarde 15 minutos e tente de novo." (429), o link "Esqueci minha senha" | RF-04 / CA-6, RF-29 / CA-1 | fatia 6 |
 | Depois da redefinição | `state.mensagem` "Senha alterada. Entre com a nova senha." ([UC-37](UC-37-redefinir-senha.md)); com `state.aviso` (senha igual à anterior), também "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.". Os dois vêm só do estado da navegação: aberta com o aviso no endereço, a página não o mostra | RF-29 / CA-4, CA-12, RS-47 | fatia 6 |
 | Links | "Ainda não tem conta? Criar conta" leva a `/cadastro`; "Cadastrar uma organização", a `/cadastro/organizacao`; "Esqueci minha senha", a `/esqueci-minha-senha`. Nenhum pede login | RF-04 / CA-7, RF-03 / CA-7, RF-29 / CA-1 | PR 4; fatia 2; fatia 6 |

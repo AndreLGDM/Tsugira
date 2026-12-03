@@ -66,8 +66,22 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 Regras que valem em vários requisitos:
 
 - **Link.** Quando informado, é um endereço completo que começa com `https://`, tem nome de
-  servidor e até 255 caracteres. Qualquer outro valor, inclusive `http://`, responde 400 com "O
-  link deve começar com https://." ([RS-21](03-seguranca.md#rs-21)).
+  servidor e até 255 caracteres. A regra é a mesma para a organização (RF-03, RF-07) e para a
+  oportunidade (RF-11, RF-13). Na tela, um endereço digitado sem protocolo (sem `:`; ver
+  [ADR-034](decisoes/ADR-034-link-completado-na-tela.md)), sem espaços e com ponto no nome (`www.exemplo.org` ou `exemplo.org`) é completado com `https://` ao sair do campo
+  e, se a pessoa enviar sem sair dele, antes do envio; o campo passa a mostrar o valor completado
+  (`https://exemplo.org`). A tela recusa, sem chamar a API, com a mensagem junto ao campo: o
+  endereço que começa com `http://`, com "Endereços com http:// não são aceitos. Use um que comece
+  com https://."; e qualquer outro endereço que, depois de completado, não cumpre a regra (como
+  `javascript:alert(1)`, `exemplo`, um endereço com espaços, com mais de 255 caracteres ou com `@`
+  antes da primeira `/` do nome de servidor, como `https://www.gov.br@site-falso.example` ou o
+  e-mail `maria@exemplo.org`, que não é completado), com
+  "Digite um endereço válido, como https://exemplo.org.". A API não completa nada (defesa no
+  servidor, [RS-21](03-seguranca.md#rs-21)): aceita só o endereço completo da regra e responde 400
+  com a mesma mensagem que a tela daria para aquele valor, a de `http://` para o que começa com
+  `http://` e a de endereço inválido para todo o resto, inclusive o endereço sem esquema
+  (`exemplo.org`). (Fatia 2; decisão do usuário em 2026-12-03. Antes, toda recusa respondia "O
+  link deve começar com https://.")
 - **Senha.** Aceita só caracteres ASCII imprimíveis sem espaço, os de `!` a `~` (códigos 33 a
   126): letras sem acento, números e os símbolos da lista da OWASP, inclusive `_` e `-`. Espaço,
   letra com acento ou cedilha (como `á`, `Ã`, `ê`, `ü`, `ç`) e qualquer outro caractere (como `€`)
@@ -555,9 +569,19 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-2:** dado um cadastro com descrição da organização de 10 caracteres e UF `XX`, quando é
   enviado, então a API responde 400 indicando os dois campos e não são criados nem o usuário nem
   a organização.
-- **CA-3:** dados, um de cada vez, os links `javascript:alert(1)` e `http://exemplo.org`,
-  quando o cadastro é enviado, então a API responde 400 com a mensagem "O link deve começar com
-  https://." e não são criados nem o usuário nem a organização.
+- **CA-3 (reescrito na fatia 2; decisão do usuário em 2026-12-03):** dado o link `exemplo.org`
+  digitado no formulário, quando a pessoa sai do campo, então o campo passa a mostrar
+  `https://exemplo.org` e, com os demais dados de CA-1, o cadastro enviado é aceito (201) com o
+  link `https://exemplo.org`; o mesmo vale para `www.exemplo.org`, que vira
+  `https://www.exemplo.org`, também quando a pessoa envia sem sair do campo. Dado o link
+  `http://exemplo.org` na tela, quando a pessoa sai do campo ou envia, então a tela mostra junto
+  ao campo "Endereços com http:// não são aceitos. Use um que comece com https://." e a API não é
+  chamada; dado `javascript:alert(1)`, a tela mostra "Digite um endereço válido, como
+  https://exemplo.org." e a API não é chamada. Enviados direto à API, um de cada vez, então
+  `http://exemplo.org` recebe 400 com "Endereços com http:// não são aceitos. Use um que comece com
+  https://.", e `javascript:alert(1)` e `exemplo.org` (sem esquema) recebem 400 com "Digite um
+  endereço válido, como https://exemplo.org.", sempre no campo do link, e em nenhum dos três casos
+  são criados o usuário ou a organização (regra "Link" do vocabulário).
 - **CA-4:** dado um e-mail já cadastrado, quando o cadastro é enviado, então a API responde 409 e
   nenhuma organização é criada.
 - **CA-5:** dado um cadastro de organização com dados válidos sem o aceite do aviso de
@@ -649,6 +673,15 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   `Tsugirá#2026`, gravada direto no banco) não consegue mais entrar: a tela mostra o aviso de CA-9
   e a API responde o 401 genérico de CA-9. Hoje só contas de teste estão nessa situação; a saída para elas é o
   "Esqueci minha senha" (RF-29, fatia 6).
+- **CA-11 (fatia 2; decisão do usuário em 2026-12-03):** dada a tela de login aberta depois de um
+  cadastro aceito, com "Conta criada. Entre para continuar." (RF-01 / CA-11) ou "Cadastro recebido.
+  Sua organização será analisada antes de poder publicar." (RF-03 / CA-9), quando a pessoa tenta
+  entrar com a senha `errada123` e a API responde 401, então a mensagem de cadastro some e a tela
+  mostra o erro de CA-2, "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o
+  campo "E-mail" ainda preenchido. O mesmo vale para toda recusa do envio pela API ou pela rede
+  (429, 5xx, falha de rede); a recusa feita só na tela, sem chamar a API, não tira a mensagem. O
+  bloco de conferência do e-mail (RF-01 / CA-14, RF-03 / CA-10) continua, porque ajuda a notar um
+  e-mail digitado errado no cadastro.
 
 #### RF-05
 
@@ -796,6 +829,12 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   preenchido fica só na memória da página, nunca em `localStorage` nem em `sessionStorage`
   ([RS-07](03-seguranca.md#rs-07)): recarregar ou fechar a aba antes de entrar de novo o perde.
   Campo de senha nunca é guardado. Vale para todo formulário de RNF-10 / CA-7 que exige login.
+- **CA-9 (fatia 2; decisão do usuário em 2026-12-03):** dado um visitante sem sessão que abre
+  diretamente o endereço de uma tela protegida (por exemplo, "Minha organização") e é levado ao
+  login (RF-04 / CA-8), quando a tela de login é exibida, então mostra a mensagem exata "Entre para
+  ver esta página."; dado quem abre a tela de login diretamente (pelo menu "Entrar" ou pelo
+  endereço), então essa mensagem não aparece. A ida ao login por sessão expirada (CA-7) mostra só a
+  mensagem de CA-7, não esta.
 
 ### Organizações
 
@@ -880,6 +919,14 @@ nunca é sobrescrito. O histórico não tem tela nem endpoint ([RS-15](03-segura
   e a tela mostra "Nenhuma organização com esse status. Escolha outro status para ver as demais."
   (lista vazia de RNF-10 / CA-8), não a mensagem de CA-10; ao escolher "Pendente", a tela mostra as
   duas organizações (decisão do usuário em 2026-12-02).
+- **CA-12 (fatia 2; decisão do usuário em 2026-12-03):** dada a lista de organizações do `ADMIN`
+  em largura menor que 768 px, quando é exibida, então cada organização aparece como um cartão,
+  empilhado um abaixo do outro e não como linha de tabela, com os mesmos dados e as mesmas ações da
+  tabela (CA-1, "Aprovar" e "Rejeitar"); no cartão, a descrição aparece resumida em até 3 linhas e,
+  quando passa de 160 caracteres, com o botão "Ver descrição completa" (`aria-expanded="false"`), que mostra
+  o texto inteiro e passa a "Mostrar menos" (`aria-expanded="true"`), que a resume de novo; a partir
+  de 768 px, a lista é uma tabela. As larguras e o corte em 3 linhas são conferidos manualmente na
+  Fase 6 (RNF-07).
 
 ### Categorias
 
@@ -971,10 +1018,15 @@ A oportunidade pertence sempre à organização do usuário que a criou.
 - **CA-4:** dados, um de cada vez, título com 4 caracteres, 0 vagas, uma categoria que não
   existe, o público prioritário `CRIANCAS` e a UF `XX`, quando a oportunidade é enviada, então a
   API responde 400 indicando o campo inválido e nada é criado.
-- **CA-5:** dados, um de cada vez, os links `javascript:alert(1)` e `http://exemplo.org/curso`,
-  quando a oportunidade é enviada, então a API responde 400 com "O link deve começar com
-  https://." e nada é criado; dado o link `https://exemplo.org/curso`, então a oportunidade é
-  criada.
+- **CA-5 (construído na fatia 4; texto reescrito na fatia 2, como RF-03 / CA-3; decisão do usuário em 2026-12-03):** dado o
+  link `exemplo.org/curso` digitado no formulário, quando a pessoa sai do campo ou envia, então o
+  campo passa a mostrar `https://exemplo.org/curso` e a oportunidade é criada com esse link; dado
+  o link `https://exemplo.org/curso`, a oportunidade é criada. Enviados direto à API, um de cada
+  vez, `http://exemplo.org/curso` recebe 400 com "Endereços com http:// não são aceitos. Use um que
+  comece com https://.", e `javascript:alert(1)` e `exemplo.org/curso` (sem esquema) recebem 400
+  com "Digite um endereço válido, como https://exemplo.org.", no campo `link`, e nada é criado; na
+  tela, os dois primeiros mostram as mesmas mensagens sem chamar a API (regra "Link" do
+  vocabulário).
 - **CA-6:** dadas as organizações aprovadas A e B, quando A envia a criação informando o
   identificador de B como dona, então a oportunidade criada pertence a A. Ignorar o dono informado
   é o comportamento deste caso, não uma regra global: no cadastro, o campo `perfil` no corpo faz a
@@ -1872,10 +1924,10 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 e CA-13) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-14) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (13) têm critérios de aceitação numerados,
-18 ao todo; somados aos 236 dos requisitos funcionais, o documento tem 254 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (14) têm critérios de aceitação numerados,
+19 ao todo; somados aos 239 dos requisitos funcionais, o documento tem 258 critérios de aceitação.
 
 ### RNF-01
 
@@ -1958,8 +2010,8 @@ As escolhas e versões estão na seção de versões fixadas de [`05-arquitetura
 
 **Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
-na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e a parte de larguras de RNF-10 /
-CA-1, que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e as partes de larguras de RNF-10 /
+CA-1 e de RF-08 / CA-12 (com o corte da descrição em 3 linhas), que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
 de cobertura definidos em [`07-testes.md`](07-testes.md).
 
 ### RNF-08
@@ -2032,7 +2084,8 @@ pertencem a um requisito estão nele: links entre entrar e criar conta (RF-01 / 
 CA-7), login com o e-mail preenchido após o cadastro (RF-01 / CA-11), data de nascimento em dia,
 mês e ano (RF-01 / CA-13), erro de login que diz o que fazer (RF-04 / CA-2), "Você saiu da sua
 conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8), sessão expirada
-(RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), respiro da
+(RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), aviso no
+login de quem veio de uma tela protegida (RF-06 / CA-9, fatia 2), respiro da
 marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 
 - **CA-1 (PR 4; cada fatia acrescenta seus itens):** dado cada perfil, quando o cabeçalho é
@@ -2148,6 +2201,18 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   caracteres."; digitando até ficar "Ana", a mensagem some; focar "E-mail" e sair sem digitar não
   mostra mensagem. O login, a busca, "Esqueci minha senha" e "Criar nova senha" ficam de fora e
   validam só no envio. (Decisão do usuário em 2026-12-02, no PR 4.)
+- **CA-14 (fatia 2; decisão do usuário em 2026-12-03; vale para toda tela, existente e nova):**
+  dada qualquer tela, quando é exibida, então o título da aba do navegador é "Nome da tela ·
+  Tsugira", com o ponto médio (U+00B7) entre espaços e o nome da tela igual ao título principal,
+  sem ponto final (no teste, o cadastro de cidadão tem "Criar conta · Tsugira" e a tela de
+  `/pagina-que-nao-existe`, "Página não encontrada · Tsugira"); as telas sem título principal usam
+  "Carregando · Tsugira", "Sem permissão · Tsugira" e "Em breve · Tsugira"; a página inicial mantém
+  o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)). Dado
+  um formulário cujo envio é recusado com erros de campo, na tela ou pela API (no teste, o cadastro
+  de cidadão enviado com o nome vazio e os demais campos válidos), então o título ganha o prefixo
+  "Erro: " ("Erro: Criar conta · Tsugira") e o mantém até os erros serem corrigidos (digitando
+  "Ana" em "Nome", a mensagem some, como em CA-13, e o título volta a "Criar conta · Tsugira") ou
+  até a tela mudar, quando passa ao título da nova tela, sem o prefixo.
 
 ## Fora do escopo
 
