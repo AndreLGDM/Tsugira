@@ -14,8 +14,16 @@ export default function SessaoProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [temRascunho, setTemRascunho] = useState(false);
+  const [formularioAlterado, setFormularioAlterado] = useState(false); // UC-04: o AvisoDeSaida avisa; o Navbar pergunta antes de sair
   const navigate = useNavigate();
   const localizacao = useLocation();
+  const irPara = useRef(navigate); // a função `sair` fica estável: lê o navigate atual daqui
+  irPara.current = navigate;
+  const aoChegar = useRef(null); // resolve a espera do sair() quando a navegação dele chega
+  useEffect(() => {
+    aoChegar.current?.();
+    aoChegar.current = null;
+  }, [localizacao]);
 
   // Referências: a função do 401 é registrada uma vez, então lê sempre o valor atual daqui.
   const usuarioAtual = useRef(null);
@@ -81,13 +89,19 @@ export default function SessaoProvider({ children }) {
         usuarioAtual.current = eu;
         setUsuario(eu);
       },
-      // UC-04 / RF-04 / CA-12: só depois do 204 a tela esquece o usuário; se o pedido falha, sair() rejeita e nada muda (o Navbar avisa).
+      // UC-04 / RF-04 / CA-5, CA-12: primeiro o pedido, depois a navegação, e só então a tela esquece o usuário (a rota protegida em que a
+      // pessoa estava não chega a mandá-la ao login). Se o pedido falha, sair() rejeita e nada muda: o Navbar avisa.
       sair: async () => {
         await authService.sair();
+        // espera a página inicial ser desenhada (o roteador de dados já navega na hora com flushSync; o de memória, dos testes, usa transição)
+        const chegou = new Promise((resolver) => (aoChegar.current = resolver));
+        irPara.current('/', { flushSync: true, state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saiu: true } });
+        await chegou;
         usuarioAtual.current = null;
         setUsuario(null);
         descartarRascunho();
       },
+      marcarFormularioAlterado: setFormularioAlterado,
       // RF-06 / CA-8: a página entrega os valores do formulário (nunca campo de senha) quando o envio volta 401.
       guardarRascunho: (caminho, valores) => {
         rascunho.current = { caminho, valores, dono: usuarioAtual.current?.id ?? donoDoRascunho.current };
@@ -105,8 +119,8 @@ export default function SessaoProvider({ children }) {
   );
 
   const valor = useMemo(
-    () => ({ usuario, carregando, temRascunho, ...acoes }),
-    [usuario, carregando, temRascunho, acoes],
+    () => ({ usuario, carregando, temRascunho, formularioAlterado, ...acoes }),
+    [usuario, carregando, temRascunho, formularioAlterado, acoes],
   );
 
   return <SessaoContext value={valor}>{children}</SessaoContext>;

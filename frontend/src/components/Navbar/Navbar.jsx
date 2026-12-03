@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import Alert from '../Alert/Alert';
+import { JanelaSairSemSalvar } from '../AvisoDeSaida/AvisoDeSaida';
 import Button from '../Button/Button';
 import Marca from '../Marca/Marca';
 import styles from './Navbar.module.css';
 
-let pedidos = 0;
+const MSG_FALHA_AO_SAIR =
+  'Sua conta continua aberta neste computador. Tente de novo ou peça ajuda a quem cuida do espaço. A sessão se encerra sozinha em até 30 minutos.';
 
 // RF-04 / CA-1: o menu vem do perfil. É conforto: quem garante o acesso é a API (RS-10).
 // RNF-10 / CA-1: "Administração" abre a primeira tela de administração e lista as demais (as outras fatias acrescentam itens em `filhos`).
@@ -20,13 +22,11 @@ const MENU = {
 };
 
 export default function Navbar() {
-  const { usuario, carregando, sair } = useSessao();
-  const navigate = useNavigate();
-  const local = useLocation();
-  const saindo = useRef(null); // marca da saída pendente (ou null)
-  // RF-04 / CA-12: { local } da localização em que a saída falhou; o aviso só vale enquanto `local` for a localização atual
-  const [falha, setFalha] = useState(null);
-  const [tentando, setTentando] = useState(false);
+  const { usuario, carregando, formularioAlterado, sair } = useSessao();
+  const [saindo, setSaindo] = useState(false); // pedido de saída pendente: "Sair" mostra "Saindo..." e "Tentar de novo" fica em carregando
+  const [perguntando, setPerguntando] = useState(false); // janela "Sair sem salvar?", antes do pedido
+  // RF-04 / CA-12: quantas saídas falharam; um número (e não um booleano) para o foco voltar ao aviso a cada nova falha
+  const [falhas, setFalhas] = useState(0);
   const aviso = useRef(null);
   const itens = usuario && MENU[usuario.perfil];
   const [aberto, setAberto] = useState(false);
@@ -54,44 +54,35 @@ export default function Navbar() {
     };
   }, [aberto]);
 
-  // RF-04 / CA-5: o `navigate` não diz se o aviso de saída (useBlocker) o barrou, e "Sair sem salvar" chega depois dele;
-  // por isso a sessão só termina quando chega a localização que leva a marca desta saída (`state.saida`), não qualquer uma com
-  // `saida` (o histórico guarda as de saídas antigas). A marca vale para a próxima localização apenas: sair barrado e depois
-  // navegar para outro lugar, ou voltar no histórico, a descarta.
+  // RF-04 / CA-12: o aviso acompanha a pessoa entre as telas e só sai quando não há mais usuário (a saída deu certo ou a sessão venceu)
   useEffect(() => {
-    const marca = saindo.current;
-    saindo.current = null;
-    if (marca && local.state?.saida === marca) sair().catch(() => setFalha({ local }));
-  }, [local, sair]);
+    if (!usuario) setFalhas(0);
+  }, [usuario]);
 
-  // RNF-10 / CA-4: a cada falha o foco vai ao aviso (o aviso não existe se a localização já mudou)
+  // RNF-10 / CA-4: a cada falha o foco vai ao aviso
   useEffect(() => {
-    if (falha) aviso.current?.focus();
-  }, [falha]);
+    if (falhas) aviso.current?.focus();
+  }, [falhas]);
 
-  // RF-04 / CA-12: chama sair() de novo, sem navegar antes; com sucesso o aviso sai com a nova localização
-  async function tentarDeNovo() {
-    setTentando(true);
+  // RF-04 / CA-5: primeiro o pedido; a navegação para a página inicial é do sair() do SessaoProvider, depois do 204
+  async function sairDeVez() {
+    setPerguntando(false);
+    setSaindo(true);
     try {
       await sair();
-      setFalha(null);
-      navigate('/', { replace: true, state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true } });
     } catch {
-      setFalha({ local });
+      setFalhas((n) => n + 1);
     } finally {
-      setTentando(false);
+      setSaindo(false);
     }
   }
 
   function aoSair() {
-    // RNF-10 / CA-4 e CA-15: focarTitulo leva o foco ao h1 da página inicial; o Toast não leva o foco
-    // RF-04 / CA-5: vai à página inicial antes de esquecer o usuário, para a rota protegida não mandar ao login
     // RNF-10 / CA-7: com o menu aberto do celular, o foco vai ao "Menu" antes da janela abrir; é a ele que a janela o devolve,
     // porque o "Sair" some quando o menu recolhe
     if (aberto) botao.current.focus();
-    // marca única por pedido sem crypto.randomUUID, que só existe em contexto seguro (https ou localhost)
-    saindo.current = `${Date.now()}-${++pedidos}`;
-    navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: saindo.current } });
+    if (formularioAlterado) setPerguntando(true);
+    else sairDeVez();
   }
 
   return (
@@ -151,8 +142,8 @@ export default function Navbar() {
                   </li>
                 ))}
                 <li>
-                  <Button variant="secondary" onClick={aoSair}>
-                    Sair
+                  <Button variant="secondary" carregando={saindo} onClick={aoSair}>
+                    {saindo ? 'Saindo...' : 'Sair'}
                   </Button>
                 </li>
               </>
@@ -160,14 +151,15 @@ export default function Navbar() {
           </ul>
         </nav>
       </div>
-      {falha?.local === local && (
+      {falhas > 0 && usuario && (
         <div className={styles.aviso}>
-          <Alert ref={aviso}>Não foi possível sair agora. Verifique sua conexão e tente de novo.</Alert>
-          <Button variant="secondary" carregando={tentando} onClick={tentarDeNovo}>
+          <Alert ref={aviso}>{MSG_FALHA_AO_SAIR}</Alert>
+          <Button variant="secondary" carregando={saindo} onClick={aoSair}>
             Tentar de novo
           </Button>
         </div>
       )}
+      {perguntando && <JanelaSairSemSalvar aoSair={sairDeVez} aoContinuar={() => setPerguntando(false)} />}
     </header>
   );
 }
