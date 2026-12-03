@@ -593,12 +593,20 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (terceira rodada)', () => {
   // W3C ARIA22: o leitor de tela só anuncia mudança numa região viva que já estava na página; uma região que nasce junto com
   // o texto pode ficar muda. Por isso a mesma região role="status" fica no DOM (vazia fora do carregamento) e recebe o texto.
   it('RNF-10 / CA-8 (W3C ARIA22): a região role="status" continua na página depois do erro, vazia, e o mesmo nó recebe "Carregando..." em "Tentar de novo"', async () => {
-    organizacaoService.buscarMinha.mockRejectedValueOnce(erroApi(0, 'Não foi possível conectar.')).mockReturnValueOnce(new Promise(() => {}));
+    let falhar;
+    organizacaoService.buscarMinha
+      .mockReturnValueOnce(
+        new Promise((_resolver, rejeitar) => {
+          falhar = rejeitar;
+        }),
+      )
+      .mockReturnValueOnce(new Promise(() => {}));
     const user = userEvent.setup();
     renderizar();
 
     const regiao = await screen.findByRole('status');
     expect(regiao).toHaveTextContent('Carregando...');
+    await act(async () => falhar(erroApi(0, 'Não foi possível conectar.')));
     expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
 
     expect(regiao).toBeInTheDocument();
@@ -612,11 +620,17 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (terceira rodada)', () => {
   });
 
   it('RNF-10 / CA-8 (W3C ARIA22): depois de carregar os dados, a mesma região role="status" continua na página, vazia', async () => {
-    organizacaoService.buscarMinha.mockResolvedValue(organizacao('PENDENTE'));
+    let responder;
+    organizacaoService.buscarMinha.mockReturnValueOnce(
+      new Promise((resolver) => {
+        responder = resolver;
+      }),
+    );
     renderizar();
 
     const regiao = await screen.findByRole('status');
     expect(regiao).toHaveTextContent('Carregando...');
+    await act(async () => responder(organizacao('PENDENTE')));
     await screen.findByDisplayValue('Coletivo Travessia');
 
     expect(regiao).toBeInTheDocument();
