@@ -252,6 +252,32 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         assertThat(contarOrganizacoes()).isZero();
     }
 
+    /** Um valor abaixo do mínimo e um acima do máximo de cada texto da organização (RS-16). */
+    static Stream<Arguments> textosForaDoTamanho() {
+        return Stream.of(
+                Arguments.of("nome", 1),
+                Arguments.of("nome", 121),
+                Arguments.of("descricao", 1001),
+                Arguments.of("cidade", 1),
+                Arguments.of("cidade", 81));
+    }
+
+    @ParameterizedTest(name = "{0} com {1} caracteres")
+    @MethodSource("textosForaDoTamanho")
+    @DisplayName("RS-16: no cadastro, texto da organização fora do tamanho responde 400 no campo e nada é criado")
+    void cadastrar_deveResponder400NoCampo_quandoTextoForaDoTamanho(String campo, int tamanho) throws Exception {
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "organizacao").put(campo, "a".repeat(tamanho));
+
+        mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos['organizacao." + campo + "']").exists());
+
+        assertThat(contarUsuarios()).isZero();
+        assertThat(contarOrganizacoes()).isZero();
+    }
+
     @Test
     @DisplayName("RF-03 / CA-4, RS-23: e-mail já cadastrado responde 409 em problem+json e nenhuma organização é criada")
     void cadastrar_deveResponder409_quandoEmailJaCadastrado() throws Exception {
@@ -580,6 +606,26 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         assertThat(organizacaoNoBanco(id).get("descricao")).isEqualTo(DESCRICAO_ANTIGA);
     }
 
+    @ParameterizedTest(name = "{0} com {1} caracteres")
+    @MethodSource("textosForaDoTamanho")
+    @DisplayName("RS-16: na edição, texto da organização fora do tamanho responde 400 no campo e nada muda")
+    void atualizarMinha_deveResponder400NoCampo_quandoTextoForaDoTamanho(String campo, int tamanho) throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        Map<String, Object> corpo = dadosDaOrganizacao("Coletivo Travessia");
+        corpo.put(campo, "a".repeat(tamanho));
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos." + campo).exists());
+
+        Map<String, Object> gravada = organizacaoNoBanco(id);
+        assertThat(gravada.get("nome")).isEqualTo("Coletivo Travessia");
+        assertThat(gravada.get("descricao")).isEqualTo(DESCRICAO_ANTIGA);
+        assertThat(gravada.get("cidade")).isEqualTo("Olinda");
+    }
+
     @ParameterizedTest(name = "\"{0}\"")
     @MethodSource("linksInvalidos")
     @DisplayName("RS-21: na edição, responde 400 com a mensagem de endereço inválido em campos.link e o link não muda")
@@ -707,6 +753,20 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.conteudo[0].nome").value("Rede Zabelê"))
                 .andExpect(jsonPath("$.conteudo[1].nome").value("Associação Aurora"))
                 .andExpect(jsonPath("$.conteudo[2].nome").value("Coletivo Mangue"));
+    }
+
+    @ParameterizedTest(name = "sort={0}")
+    @ValueSource(strings = {"usuario.senha", "inexistente,desc"})
+    @DisplayName("RS-26: sort por campo de outra tabela ou inexistente é ignorado: 200 na ordem de id crescente")
+    void listar_deveIgnorarOSort_quandoCampoProibidoOuInexistente(String sort) throws Exception {
+        inserirOrganizacao(inserirUsuario("a@exemplo.com", "ORGANIZACAO"), "Rede Zabelê", "PENDENTE", null);
+        inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Associação Aurora", "PENDENTE", null);
+
+        mvc.perform(get("/api/organizacoes").param("sort", sort).cookie(sessaoDoAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].nome").value("Rede Zabelê"))
+                .andExpect(jsonPath("$.conteudo[1].nome").value("Associação Aurora"))
+                .andExpect(content().string(not(containsString("senha"))));
     }
 
     @Test

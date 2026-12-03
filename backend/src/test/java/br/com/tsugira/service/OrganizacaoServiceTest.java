@@ -192,6 +192,24 @@ class OrganizacaoServiceTest {
         verify(organizacaoRepository, never()).save(any());
     }
 
+    @Test
+    @DisplayName("RF-03 / CA-1, RS-16: o cadastro grava nome, descrição e cidade sem os espaços das pontas")
+    void cadastrar_deveGravarTextosAparados_quandoComEspacosNasPontas() {
+        CadastroUsuarioRequest dadosDoResponsavel = responsavel(LocalDate.of(1990, 5, 10));
+        when(usuarioService.criarUsuario(dadosDoResponsavel, Perfil.ORGANIZACAO)).thenReturn(usuarioResponsavel());
+        saveDevolveOArgumento();
+        OrganizacaoRequest comEspacos = new OrganizacaoRequest("  Coletivo Travessia  ", "  " + DESCRICAO + "  ",
+                "  Recife  ", "PE", "https://exemplo.org");
+
+        OrganizacaoResponse resposta = service.cadastrar(new CadastroOrganizacaoRequest(dadosDoResponsavel, comEspacos, null));
+
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getNome()).isEqualTo("Coletivo Travessia");
+        assertThat(gravada.getDescricao()).isEqualTo(DESCRICAO);
+        assertThat(gravada.getCidade()).isEqualTo("Recife");
+        assertThat(resposta.nome()).isEqualTo("Coletivo Travessia");
+    }
+
     // ---------- buscarMinha (UC-13) ----------
 
     @Test
@@ -276,6 +294,40 @@ class OrganizacaoServiceTest {
         assertThat(gravada.getNome()).isEqualTo("Associação Nova Aurora");
         assertThat(gravada.getStatus()).isEqualTo(StatusOrganizacao.PENDENTE);
         assertThat(resposta.status()).isEqualTo(StatusOrganizacao.PENDENTE);
+    }
+
+    @Test
+    @DisplayName("RF-07 / CA-5, RS-16: a edição grava nome, descrição e cidade sem os espaços das pontas")
+    void atualizarMinha_deveGravarTextosAparados_quandoComEspacosNasPontas() {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+        saveDevolveOArgumento();
+        OrganizacaoRequest comEspacos = new OrganizacaoRequest("  Associação Nova Aurora  ", "  " + DESCRICAO + "  ",
+                "  Recife  ", "PE", "https://exemplo.org");
+
+        OrganizacaoResponse resposta = service.atualizarMinha(comEspacos, ID_DO_RESPONSAVEL);
+
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getNome()).isEqualTo("Associação Nova Aurora");
+        assertThat(gravada.getDescricao()).isEqualTo(DESCRICAO);
+        assertThat(gravada.getCidade()).isEqualTo("Recife");
+        assertThat(resposta.nome()).isEqualTo("Associação Nova Aurora");
+    }
+
+    @Test
+    @DisplayName("RF-07 / CA-2, RS-35: organização APROVADA que envia o mesmo nome com espaços nas pontas é aceita e continua APROVADA com o nome gravado")
+    void atualizarMinha_deveAceitarEManterAprovada_quandoMesmoNomeComEspacosNasPontas() {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.APROVADA, null)));
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.atualizarMinha(dadosDaOrganizacao(" Coletivo Travessia "), ID_DO_RESPONSAVEL);
+
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getNome()).isEqualTo("Coletivo Travessia");
+        assertThat(gravada.getDescricao()).isEqualTo(DESCRICAO);
+        assertThat(gravada.getStatus()).isEqualTo(StatusOrganizacao.APROVADA);
+        assertThat(resposta.status()).isEqualTo(StatusOrganizacao.APROVADA);
     }
 
     // ---------- listar (UC-25) ----------
