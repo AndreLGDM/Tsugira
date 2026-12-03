@@ -22,9 +22,19 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 | fatias 1 e 2 prontas; faltam as fatias 3 a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatia 1 entregue; fatia 2 em construção; faltam as fatias 3 a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
+
+**Meta do usuário (2026-12-03):** fatias 3 a 6 prontas até **07/12** e publicação na Oracle
+Cloud em **08/12**.
+
+**Modo de trabalho (2026-12-03):**
+- **Por fatia:** cenários e resumo do plano, uma única aprovação do usuário, construção sem
+  perguntas, `/gate` e PR.
+- **No `/gate`:** cada revisor lista tudo na primeira rodada, e as correções vão num lote só.
+- **Depois do contrato:** `test-writer`, `backend-dev` e `frontend-dev` trabalham em paralelo.
+- **Critério obrigatório de tela:** a skill `criterios-do-andre`.
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
 Situação em 3/12: adiantado. A fatia 2 ficou pronta antes do início previsto da Fase 5.
