@@ -29,6 +29,7 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair,
         autoComplete="off"
         obrigatorio
         dica="Conte o que a organização faz, de 20 a 1000 caracteres."
+        limite={[20, 1000]}
         value={valores.descricao}
         onChange={aoAlterar}
         onBlur={aoSair}
@@ -50,6 +51,7 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair,
         inputMode="url"
         autoComplete="url"
         placeholder="exemplo.org"
+        dica="Pode ser o site ou a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe em branco."
         value={valores.link}
         onChange={aoAlterar}
         onBlur={aoSairDoLink}

@@ -38,8 +38,8 @@ export default function MinhaOrganizacaoPage() {
   const [valores, setValores] = useState(null);
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
-  const [mensagem, setMensagem] = useState(''); // a do rascunho retomado, que pede ação: fica no Alert, com o foco
-  const [sucesso, setSucesso] = useState(''); // RNF-10 / CA-15: resultado do último envio, num Toast sem foco
+  const [mensagem, setMensagem] = useState(''); // a do rascunho retomado e a da nova análise orientam o próximo passo: ficam no Alert, com o foco
+  const [sucesso, setSucesso] = useState(''); // RNF-10 / CA-15: "Dados atualizados.", num Toast sem foco, junto do botão
   const [enviando, setEnviando] = useState(false);
   const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
   const formulario = useRef(null);
@@ -128,11 +128,13 @@ export default function MinhaOrganizacaoPage() {
     setEnviando(true);
     try {
       const nova = await organizacaoService.atualizarMinha(dadosDaOrganizacao(valores)); // RS-12: sem status, id nem dono
-      // RF-07 / CA-3: salvar uma organização rejeitada a devolve para análise
-      setSucesso(organizacao.status === 'REJEITADA' ? 'Dados enviados para nova análise.' : 'Dados atualizados.');
+      // RF-07 / CA-3: salvar uma organização rejeitada a devolve para análise; o aviso fica fixo até a pessoa salvar de novo ou sair da tela
+      const novaAnalise = organizacao.status === 'REJEITADA';
+      if (novaAnalise) setMensagem('Dados enviados para nova análise.');
+      else setSucesso('Dados atualizados.');
       setOrganizacao(nova);
       setValores(daOrganizacao(nova));
-      devolverFoco.current = true;
+      devolverFoco.current = !novaAnalise; // com a nova análise, o foco fica no aviso
     } catch (erro) {
       if (erro.status === 401 && diferente) {
         guardarRascunho(pathname, valores); // RF-06 / CA-8: sem campo de senha aqui
@@ -198,24 +200,19 @@ export default function MinhaOrganizacaoPage() {
               />
               <div className={layout.acoes}>
                 <Button ref={botaoSalvar} type="submit" carregando={enviando}>
-                  Salvar
+                  {organizacao.status === 'REJEITADA' ? 'Salvar e pedir nova análise' : 'Salvar'}
                 </Button>
                 <BotaoCancelar />
               </div>
+              {/* regra 12 de interface: o resultado do salvar aparece junto do botão, sem cobrir nada */}
+              {sucesso && (
+                <Toast noLugar aoFechar={() => setSucesso('')}>
+                  {sucesso}
+                </Toast>
+              )}
             </form>
           </Card>
         </>
-      )}
-      {/* "Fechar aviso" leva o foco ao título; o fechamento automático não mexe nele */}
-      {sucesso && (
-        <Toast
-          aoFechar={(clique) => {
-            setSucesso('');
-            if (clique) h1.current.focus();
-          }}
-        >
-          {sucesso}
-        </Toast>
       )}
     </div>
   );

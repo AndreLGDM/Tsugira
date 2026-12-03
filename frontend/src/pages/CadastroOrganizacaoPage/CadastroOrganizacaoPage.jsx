@@ -33,7 +33,8 @@ const CAMPOS = [
 ];
 const ORGANIZACAO_INICIAL = { nomeOrganizacao: '', descricao: '', cidade: '', uf: '', link: '' };
 const INICIAL = { ...CONTA_INICIAL, ...ORGANIZACAO_INICIAL };
-const MENSAGEM_DE_CADASTRO_RECEBIDO = 'Cadastro recebido. Sua organização será analisada antes de poder publicar.';
+const MENSAGEM_DE_CADASTRO_RECEBIDO =
+  'Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.';
 
 // "responsavel.email" e "organizacao.uf" da API são os campos "email" e "uf" da tela; só o nome da organização muda de chave.
 const chaveDaTela = (caminho) => (caminho === 'organizacao.nome' ? 'nomeOrganizacao' : caminho.split('.').pop());
@@ -60,7 +61,7 @@ export default function CadastroOrganizacaoPage() {
 
   // RF-03 / CA-9: a ida ao login espera o AvisoDeSaida saber que não há mais alteração (ele roda antes deste efeito)
   useEffect(() => {
-    if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CADASTRO_RECEBIDO, email: emailCriado } });
+    if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CADASTRO_RECEBIDO, email: emailCriado, destino: '/minha-organizacao' } });
   }, [emailCriado, navigate]);
 
   // RF-03 / CA-3, RS-21: o link é completado ao sair do campo e conferido de novo no envio
@@ -117,7 +118,7 @@ export default function CadastroOrganizacaoPage() {
               {erroGeral}
             </Alert>
           )}
-          <CamposDaConta conta={conta} titulo="Seus dados">
+          <CamposDaConta conta={conta} titulo="Seus dados" dicaDoEmail="Use um e-mail diferente do da sua conta de cidadão.">
             <Secao titulo="Dados da organização">
               <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSair={aoSair.aoSair} aoSairDoLink={campoDoLink.aoSair} />
             </Secao>

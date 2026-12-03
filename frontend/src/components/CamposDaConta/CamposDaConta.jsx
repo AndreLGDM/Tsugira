@@ -7,13 +7,13 @@ import styles from './CamposDaConta.module.css';
 
 // Campos da conta (RF-01, RF-03 / CA-8) do hook useFormularioDeConta, na ordem da tela. Os `children` (os campos
 // da organização, no cadastro dela) entram entre a data de nascimento e o aviso de privacidade.
-// Com `titulo`, os campos da conta ficam numa seção com esse título.
-export default function CamposDaConta({ conta, titulo, children }) {
+// Com `titulo`, os campos da conta ficam numa seção com esse título. `dicaDoEmail`: orientação do campo E-mail (RF-03).
+export default function CamposDaConta({ conta, titulo, dicaDoEmail, children }) {
   const { valores, erros, alterar, sairDoCampo, alterarData, sairDaData, sairDaConfirmacao, confirmacaoConferida, vazada, consultarAoSair, dadosDoMedidor } = conta;
   const dados = (
     <>
       <FormField id="nome" label="Nome completo" autoComplete="name" obrigatorio value={valores.nome} onChange={alterar} onBlur={sairDoCampo} erro={erros.nome} />
-      <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio value={valores.email} onChange={alterar} onBlur={sairDoCampo} erro={erros.email} />
+      <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio dica={dicaDoEmail} value={valores.email} onChange={alterar} onBlur={sairDoCampo} erro={erros.email} />
       <FormField
         id="senha"
         label="Senha"
