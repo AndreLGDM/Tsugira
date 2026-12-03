@@ -46,8 +46,9 @@ export default function Navbar() {
   }, [aberto]);
 
   async function aoSair() {
+    // RNF-10 / CA-4 e CA-15: focarTitulo leva o foco ao h1 da página inicial; o Toast não leva o foco
     // RF-04 / CA-5: vai à página inicial antes de esquecer o usuário, para a rota protegida não mandar ao login
-    navigate('/', { state: { mensagem: 'Você saiu da sua conta.' } });
+    navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true } });
     await sair();
   }
 

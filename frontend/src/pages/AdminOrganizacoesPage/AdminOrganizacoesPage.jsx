@@ -7,6 +7,7 @@ import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
 import Modal from '../../components/Modal/Modal';
 import Pagination from '../../components/Pagination/Pagination';
+import Toast from '../../components/Toast/Toast';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import CartaoDeOrganizacao from './CartaoDeOrganizacao';
 import LinhaDeOrganizacao from './LinhaDeOrganizacao';
@@ -39,7 +40,9 @@ export default function AdminOrganizacoesPage() {
   const [expandidas, setExpandidas] = useState({}); // id -> descrição completa à mostra
   const [rejeicao, setRejeicao] = useState(null); // { id, motivo, erro } da organização com o motivo aberto: uma por vez
   const [confirmando, setConfirmando] = useState(false); // janela de RF-08 / CA-9, para a organização de `rejeicao`
+  const [aviso, setAviso] = useState(''); // RNF-10 / CA-15: resultado da última decisão, num Toast sem foco; nova decisão o tira e o monta de novo, e os 5 s recomeçam
   const alerta = useRef(null);
+  const h1 = useRef(null);
 
   useEffect(() => {
     let ativo = true;
@@ -82,9 +85,11 @@ export default function AdminOrganizacoesPage() {
   // a resposta da API substitui a organização na lista; outro erro que não o do campo `motivo` aparece na página
   async function decidir(id, chamada) {
     setErroDaAcao('');
+    setAviso('');
     setOcupada(id);
     try {
       const nova = await chamada();
+      setAviso(nova.status === 'APROVADA' ? 'Organização aprovada.' : 'Organização rejeitada.');
       setLista((atual) => ({ ...atual, conteudo: atual.conteudo.map((organizacao) => (organizacao.id === id ? nova : organizacao)) }));
     } catch (erro) {
       if (!erro.campos?.motivo) setErroDaAcao(erro.message);
@@ -131,7 +136,9 @@ export default function AdminOrganizacoesPage() {
   return (
     <div className={styles.pagina}>
       <title>Organizações · Tsugira</title>
-      <h1>Organizações</h1>
+      <h1 ref={h1} tabIndex="-1">
+        Organizações
+      </h1>
       <div className={styles.filtro}>
         <FormField id="status" label="Status" type="select" value={status} onChange={mudarStatus}>
           <option value="">Todos</option>
@@ -192,6 +199,17 @@ export default function AdminOrganizacoesPage() {
         </Modal>
       )}
       {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={setPagina} />}
+      {/* "Fechar aviso" leva o foco ao título; o fechamento automático não mexe nele */}
+      {aviso && (
+        <Toast
+          aoFechar={(clique) => {
+            setAviso('');
+            if (clique) h1.current.focus();
+          }}
+        >
+          {aviso}
+        </Toast>
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import Button from '../../components/Button/Button';
 import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
+import Toast from '../../components/Toast/Toast';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
@@ -35,11 +36,13 @@ export default function MinhaOrganizacaoPage() {
   const [valores, setValores] = useState(null);
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
-  const [mensagem, setMensagem] = useState(''); // sucesso do último envio, ou a do rascunho retomado
+  const [mensagem, setMensagem] = useState(''); // a do rascunho retomado, que pede ação: fica no Alert, com o foco
+  const [sucesso, setSucesso] = useState(''); // RNF-10 / CA-15: resultado do último envio, num Toast sem foco
   const [enviando, setEnviando] = useState(false);
   const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
   const formulario = useRef(null);
   const alerta = useRef(null);
+  const h1 = useRef(null);
   const [titulo, recusar] = useTituloDoFormulario('Minha organização', erros);
   const campoDoLink = useCampoDeLink(valores?.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
 
@@ -64,7 +67,7 @@ export default function MinhaOrganizacaoPage() {
     };
   }, [tentativa, pathname, retomarRascunho]);
 
-  // RNF-10 / CA-4: a mensagem de resultado e o erro que não é de um campo recebem o foco
+  // RNF-10 / CA-4: o rascunho retomado e o erro que não é de um campo recebem o foco
   useEffect(() => {
     if (mensagem || erroGeral) alerta.current?.focus();
   }, [mensagem, erroGeral]);
@@ -85,6 +88,7 @@ export default function MinhaOrganizacaoPage() {
     evento.preventDefault();
     setErroGeral('');
     setMensagem('');
+    setSucesso('');
     campoDoLink.aoEnviar();
     const invalidos = validarOrganizacao(valores);
     setErros(invalidos);
@@ -102,7 +106,7 @@ export default function MinhaOrganizacaoPage() {
     try {
       const nova = await organizacaoService.atualizarMinha(dadosDaOrganizacao(valores)); // RS-12: sem status, id nem dono
       // RF-07 / CA-3: salvar uma organização rejeitada a devolve para análise
-      setMensagem(organizacao.status === 'REJEITADA' ? 'Dados enviados para nova análise.' : 'Dados atualizados.');
+      setSucesso(organizacao.status === 'REJEITADA' ? 'Dados enviados para nova análise.' : 'Dados atualizados.');
       setOrganizacao(nova);
       setValores(daOrganizacao(nova));
     } catch (erro) {
@@ -121,7 +125,9 @@ export default function MinhaOrganizacaoPage() {
   return (
     <div className={layout.pagina}>
       <title>{titulo}</title>
-      <h1>Minha organização</h1>
+      <h1 ref={h1} tabIndex="-1">
+        Minha organização
+      </h1>
       {estado === 'carregando' && <p>Carregando...</p>}
       {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
       {estado === 'pronto' && (
@@ -167,6 +173,17 @@ export default function MinhaOrganizacaoPage() {
             </form>
           </Card>
         </>
+      )}
+      {/* "Fechar aviso" leva o foco ao título; o fechamento automático não mexe nele */}
+      {sucesso && (
+        <Toast
+          aoFechar={(clique) => {
+            setSucesso('');
+            if (clique) h1.current.focus();
+          }}
+        >
+          {sucesso}
+        </Toast>
       )}
     </div>
   );

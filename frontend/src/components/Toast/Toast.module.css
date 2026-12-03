@@ -1,0 +1,78 @@
+/* RNF-10 / CA-15: aviso passageiro no pé da tela; a barra diminui em 5 s (a regra global de movimento reduzido a desliga). */
+.aviso {
+  position: fixed;
+  right: var(--espaco-4);
+  bottom: var(--espaco-4);
+  left: var(--espaco-4);
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  max-width: 28rem;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid currentColor;
+  border-radius: var(--raio);
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+  box-shadow: var(--sombra);
+}
+
+.mensagem {
+  padding: var(--espaco-3) var(--espaco-4);
+  font-weight: var(--peso-forte);
+}
+
+.mensagem::before {
+  content: '✓';
+  margin-right: var(--espaco-2);
+}
+
+.fechar {
+  min-width: var(--alvo-toque);
+  min-height: var(--alvo-toque);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--fonte-grande);
+  line-height: 1;
+  transition: background var(--duracao-curta);
+}
+
+.fechar:hover {
+  background: var(--cor-sucesso);
+  color: var(--cor-sucesso-fundo);
+}
+
+.fechar:active {
+  background: var(--cor-texto);
+  color: var(--cor-sucesso-fundo);
+}
+
+.barra {
+  grid-column: 1 / -1;
+  height: 0.25rem;
+  background: currentColor;
+  transform-origin: left;
+  animation: diminuir 5s linear forwards;
+}
+
+.aviso:hover .barra,
+.aviso:focus-within .barra {
+  animation-play-state: paused;
+}
+
+@keyframes diminuir {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (min-width: 768px) {
+  .aviso {
+    right: var(--espaco-5);
+    bottom: var(--espaco-5);
+    left: auto;
+    margin: 0;
+  }
+}
