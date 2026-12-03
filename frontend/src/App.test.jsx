@@ -18,6 +18,9 @@ const organizacaoService = vi.hoisted(() => ({
   consultarAnalise: vi.fn(),
 }));
 vi.mock('./services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
+// fatia 3: a tela de categorias do ADMIN chama o categoriaService (classes.md, UC-09 e UC-28 a UC-30)
+const categoriaService = vi.hoisted(() => ({ listar: vi.fn(), criar: vi.fn(), atualizar: vi.fn(), remover: vi.fn() }));
+vi.mock('./services/categoriaService', () => ({ default: categoriaService, ...categoriaService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
 vi.mock('@zxcvbn-ts/core', () => {
@@ -1108,5 +1111,55 @@ describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30,
     await waitFor(() => expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled());
     expect(within(janela).getByRole('checkbox', { name: 'Contato confirmado' })).not.toBeChecked();
     expect(within(janela).getByRole('textbox', { name: /^Observação/ })).toHaveValue('');
+  });
+});
+
+// Fatia 3: a rota /admin/categorias, atrás do ProtectedRoute com perfil ADMIN (RF-09, RF-06 / CA-6, CA-9)
+describe('App, fatia 3: categorias do ADMIN (RF-09)', () => {
+  const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+
+  it('UC-09, RF-09 / CA-4: ADMIN abre /admin/categorias e vê o título, as categorias e o título da aba', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    categoriaService.listar.mockResolvedValue([{ id: 5, nome: 'Empreendedorismo' }, { id: 4, nome: 'Inclusão digital' }]);
+    abrir('/admin/categorias');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Categorias' })).toBeInTheDocument();
+    expect((await screen.findAllByText('Inclusão digital'))[0]).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Categorias · Tsugira'));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+
+  it('RF-09: ADMIN chega a Categorias pelo menu "Administração"', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    organizacaoService.listar.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
+    categoriaService.listar.mockResolvedValue([]);
+    const user = userEvent.setup();
+    abrir('/admin/organizacoes');
+
+    await user.click(await screen.findByRole('link', { name: 'Categorias' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/admin/categorias'));
+    expect(await screen.findByText("Nenhuma categoria cadastrada. Use 'Nova categoria' para criar a primeira.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ['ORGANIZACAO', ORGANIZACAO],
+    ['CIDADAO', CIDADAO],
+  ])('RF-06 / CA-6, RF-09 / CA-9: %s que abre /admin/categorias vê "Você não tem permissão para acessar esta página."', async (_perfil, usuario) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario);
+    abrir('/admin/categorias');
+
+    expect(await screen.findByText(SEM_PERMISSAO)).toBeInTheDocument();
+    expect(categoriaService.listar).not.toHaveBeenCalled();
+  });
+
+  it('RF-06 / CA-9: sem sessão, /admin/categorias leva ao login com "Entre para ver esta página."', async () => {
+    abrir('/admin/categorias');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText('Entre para ver esta página.')).toBeInTheDocument();
+    expect(categoriaService.listar).not.toHaveBeenCalled();
   });
 });
