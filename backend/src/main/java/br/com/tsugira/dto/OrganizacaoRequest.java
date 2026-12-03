@@ -24,4 +24,11 @@ public record OrganizacaoRequest(
 
         @LinkValido
         String link) {
+
+    // RS-16: apara antes da validação, para o tamanho mínimo valer para o que será gravado
+    public OrganizacaoRequest {
+        nome = nome == null ? null : nome.strip();
+        descricao = descricao == null ? null : descricao.strip();
+        cidade = cidade == null ? null : cidade.strip();
+    }
 }
