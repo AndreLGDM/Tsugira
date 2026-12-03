@@ -337,3 +337,93 @@ describe('MinhaOrganizacaoPage', () => {
     expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce();
   });
 });
+
+// RNF-10 / CA-15: o sucesso passageiro vai num aviso que não recebe o foco; o que pede ação continua no Alert, com o foco
+describe('MinhaOrganizacaoPage, aviso passageiro (RNF-10 / CA-15)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const avisoCom = (texto) => screen.getByText(texto).closest('[role="status"]');
+  // o aviso é o elemento que reúne a mensagem, o botão "Fechar aviso" e a barra (classes.md, Toast)
+  const focoForaDoAviso = (texto) => {
+    const mensagem = avisoCom(texto);
+    expect(mensagem).not.toHaveFocus();
+    expect(mensagem.parentElement.contains(document.activeElement)).toBe(false);
+  };
+
+  async function salvarDescricao(user, descricao) {
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), descricao);
+    await user.click(campo.salvar());
+  }
+
+  it('RNF-10 / CA-15: Dados atualizados. aparece num aviso passageiro, sem tirar o foco do lugar, e some aos 5 s', async () => {
+    // o relógio simulado anda junto com o real, para o findBy e o userEvent funcionarem; o salto de 5 s é explícito
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { descricao: 'Oficinas gratuitas de documentação, orientação e renda.' }));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await aberta('APROVADA');
+
+    await salvarDescricao(user, 'Oficinas gratuitas de documentação, orientação e renda.');
+
+    expect(await screen.findByText(ATUALIZADOS)).toBeInTheDocument();
+    expect(avisoCom(ATUALIZADOS)).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+    focoForaDoAviso(ATUALIZADOS);
+
+    act(() => vi.advanceTimersByTime(5000));
+
+    expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-15, RF-07 / CA-3: Dados enviados para nova análise. aparece num aviso passageiro, sem tirar o foco do lugar', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { descricao: 'Oficinas gratuitas de documentos e de renda para adultos.' }));
+    const user = userEvent.setup();
+    await aberta('REJEITADA');
+
+    await salvarDescricao(user, 'Oficinas gratuitas de documentos e de renda para adultos.');
+
+    expect(await screen.findByText(NOVA_ANALISE)).toBeInTheDocument();
+    expect(avisoCom(NOVA_ANALISE)).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+    focoForaDoAviso(NOVA_ANALISE);
+  });
+
+  it('RNF-10 / CA-15: Fechar aviso fecha Dados atualizados. na hora e leva o foco ao título principal da tela', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { descricao: 'Oficinas gratuitas de documentação, orientação e renda.' }));
+    const user = userEvent.setup();
+    await aberta('APROVADA');
+    await salvarDescricao(user, 'Oficinas gratuitas de documentação, orientação e renda.');
+    await screen.findByText(ATUALIZADOS);
+
+    await user.click(screen.getByRole('button', { name: 'Fechar aviso' }));
+
+    expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-15, RF-06 / CA-8: o rascunho retomado e o erro que não é de um campo continuam no Alert, com o foco', async () => {
+    organizacaoService.atualizarMinha
+      .mockRejectedValueOnce(erroApi(500, 'Não foi possível salvar agora. Tente de novo em alguns minutos.'))
+      .mockRejectedValueOnce(erroApi(401, 'Sessão inválida.'));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    // erro que não é de um campo
+    await salvarDescricao(user, 'Descrição alterada antes do erro do servidor.');
+    const erro = await screen.findByRole('alert');
+    expect(erro).toHaveTextContent('Não foi possível salvar agora. Tente de novo em alguns minutos.');
+    await waitFor(() => expect(erro).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+
+    // rascunho retomado (RF-06 / CA-8)
+    await salvarDescricao(user, 'Descrição alterada antes de a sessão vencer.');
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledTimes(2));
+    await act(() => roteador.navigate('/outra'));
+    await act(() => roteador.navigate('/minha-organizacao'));
+
+    const mantivemos = await screen.findByText(MANTIVEMOS);
+    await waitFor(() => expect(mantivemos).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+  });
+});

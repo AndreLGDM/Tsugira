@@ -129,7 +129,9 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
   });
 
-  it('RF-04 / CA-5, RNF-10 / CA-4: depois de "Sair", volta à página inicial sem o menu, com "Você saiu da sua conta." e o foco nela, e "Minhas inscrições" leva ao login', async () => {
+  // RNF-10 / CA-15 revisou RF-04 / CA-5 e RNF-10 / CA-4: a mensagem vai num aviso passageiro, que não recebe o foco;
+  // a troca de tela segue CA-4, com o foco no título principal da página inicial
+  it('RF-04 / CA-5, RNF-10 / CA-15: depois de Sair, volta à página inicial sem o menu, com Você saiu da sua conta. num aviso passageiro, e Minhas inscrições leva ao login', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
@@ -139,7 +141,11 @@ describe('App', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     const mensagem = await screen.findByRole('status');
     expect(mensagem).toHaveTextContent('Você saiu da sua conta.');
-    await waitFor(() => expect(mensagem).toHaveFocus());
+    expect(mensagem).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+    // reconsulta a cada tentativa: o h1 da tela anterior pode ainda estar no DOM logo depois da troca de rota
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
+    expect(mensagem).not.toHaveFocus();
     expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
 
     navegarPara('/minhas-inscricoes');

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 
@@ -387,5 +387,107 @@ describe('AdminOrganizacoesPage', () => {
     expect(primeiro(await screen.findAllByText(contem(link)))).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: contem(link) })).not.toBeInTheDocument();
     expect(document.querySelector('a[href^="javascript"], a[href^="http:"]')).toBeNull();
+  });
+});
+
+// RNF-10 / CA-15: o resultado de aprovar ou rejeitar vai num aviso passageiro, que não recebe o foco;
+// o erro de uma ação continua no Alert, com o foco (RNF-10 / CA-4)
+describe('AdminOrganizacoesPage, aviso passageiro (RNF-10 / CA-15)', () => {
+  const APROVADA_MSG = 'Organização aprovada.';
+  const REJEITADA_MSG = 'Organização rejeitada.';
+
+  afterEach(() => vi.useRealTimers());
+
+  const avisoCom = (texto) => screen.getByText(texto).closest('[role="status"]');
+  // o aviso é o elemento que reúne a mensagem, o botão "Fechar aviso" e a barra (classes.md, Toast)
+  const focoForaDoAviso = (texto) => {
+    const mensagem = avisoCom(texto);
+    expect(mensagem).not.toHaveFocus();
+    expect(mensagem.parentElement.contains(document.activeElement)).toBe(false);
+  };
+
+  it('RNF-10 / CA-15, RF-08 / CA-2: aprovar mostra Organização aprovada. num aviso passageiro, sem tirar o foco do lugar', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
+
+    expect(await screen.findByText(APROVADA_MSG)).toBeInTheDocument();
+    expect(avisoCom(APROVADA_MSG)).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+    focoForaDoAviso(APROVADA_MSG);
+    expect(statusNaLista('Aprovada').length).toBeGreaterThan(0);
+  });
+
+  it('RNF-10 / CA-15, RF-08 / CA-4: rejeitar mostra Organização rejeitada. num aviso passageiro, sem tirar o foco do lugar', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    await rejeitarCom(user, MOTIVO);
+
+    expect(await screen.findByText(REJEITADA_MSG)).toBeInTheDocument();
+    expect(avisoCom(REJEITADA_MSG)).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+    focoForaDoAviso(REJEITADA_MSG);
+    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-15: uma nova decisão com o aviso aberto mostra o resultado dela por mais 5 s', async () => {
+    // o relógio simulado anda junto com o real, para o findBy e o userEvent funcionarem; os saltos são explícitos
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const OUTRA = organizacao(8, { nome: 'Rede Recomeço' });
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA, OUTRA]));
+    organizacaoService.aprovar.mockImplementation(async (id) => ({ ...(id === 7 ? TRAVESSIA : OUTRA), status: 'APROVADA' }));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderizar();
+
+    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
+    await screen.findByText(APROVADA_MSG);
+    act(() => vi.advanceTimersByTime(3000));
+
+    // "Aprovar" some da organização aprovada: o primeiro que sobra é o da outra
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Aprovar' })));
+    await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenLastCalledWith(8));
+    await screen.findByText(APROVADA_MSG);
+
+    // o primeiro aviso fecharia 2 s depois da segunda decisão; o novo conta 5 s a partir dela
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByText(APROVADA_MSG)).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-15: Fechar aviso fecha Organização aprovada. na hora e leva o foco ao título principal da tela', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
+    await screen.findByText(APROVADA_MSG);
+
+    await user.click(screen.getByRole('button', { name: 'Fechar aviso' }));
+
+    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-15, RNF-10 / CA-4: o erro de uma ação continua no Alert, com o foco, sem aviso passageiro', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockRejectedValue(erroApi(404, 'Organização não encontrada.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
+
+    const erro = await screen.findByRole('alert');
+    expect(erro).toHaveTextContent('Organização não encontrada.');
+    await waitFor(() => expect(erro).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
   });
 });

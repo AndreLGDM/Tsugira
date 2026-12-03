@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import HomePage from './HomePage';
 
@@ -29,12 +29,17 @@ describe('HomePage', () => {
     expect(screen.getByRole('img', { name: 'Tsugira' })).toHaveTextContent(/^TSUGIRA$/);
   });
 
-  it('RF-04 / CA-5, RNF-10 / CA-4: com state.mensagem, mostra "Você saiu da sua conta." como sucesso, anunciado e com o foco', async () => {
+  // RNF-10 / CA-15 revisou RF-04 / CA-5 e RNF-10 / CA-4: a mensagem saiu do Alert com o foco e foi para o aviso passageiro
+  it('RF-04 / CA-5, RNF-10 / CA-15: com state.mensagem, mostra Você saiu da sua conta. num aviso passageiro, sem tirar o foco do lugar', () => {
     renderizar({ mensagem: 'Você saiu da sua conta.' });
 
     const mensagem = screen.getByRole('status');
     expect(mensagem).toHaveTextContent('Você saiu da sua conta.');
-    await waitFor(() => expect(mensagem).toHaveFocus());
+    expect(mensagem).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+    // a página não chama focus(): o foco continua onde estava
+    expect(mensagem).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
   });
 
   it('RF-04 / CA-5: sem state.mensagem, nenhuma mensagem aparece', () => {
@@ -52,5 +57,29 @@ describe('HomePage, fatia 2', () => {
 
     await waitFor(() => expect(document.title).toBe('Tsugira — A reconstrução de uma sociedade mais justa.'));
     expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});
+
+describe('HomePage, aviso passageiro (RNF-10 / CA-15)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('RNF-10 / CA-15: o aviso de Você saiu da sua conta. some aos 5 s e com Fechar aviso', () => {
+    vi.useFakeTimers();
+    const { unmount } = renderizar({ mensagem: 'Você saiu da sua conta.' });
+
+    act(() => vi.advanceTimersByTime(4900));
+    expect(screen.getByText('Você saiu da sua conta.')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+
+    unmount();
+    renderizar({ mensagem: 'Você saiu da sua conta.' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }));
+
+    expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
+    // "Fechar aviso" leva o foco ao título principal da tela
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });
