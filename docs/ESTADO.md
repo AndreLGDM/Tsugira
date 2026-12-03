@@ -65,6 +65,14 @@ Situação em 2/12: adiantado (fatia 1, PR de senhas e PR 4 prontos antes do in�
   Nenhum RF nem critério é cortado.
 - Hipóteses H1 a H3 da visão "a validar"; o usuário traz os números. Não inventar estatísticas.
 - ADR-006: quebras de linha em LF pelo `.gitattributes`.
+- **Publicação, Fase 8 (decisão de 2026-12-03, não fazer nada antes; ADR-035):** uma máquina
+  virtual Oracle Cloud Always Free com backend, MySQL e frontend no mesmo endereço (cookie no mesmo
+  host, ADR-009). Sem Netlify, Railway ou Render. Infraestrutura pelo MCP oficial da Oracle
+  (`oci-cloud-mcp-server`, via `uvx`, autenticação em `~/.oci/config`), nada de MCP de terceiros.
+  Dentro da máquina (Java, MySQL, HTTPS, deploy), por SSH, com permissão do usuário a cada passo.
+  Antes de criar qualquer recurso, confirmar com o usuário e conferir que está no Always Free.
+  E-mail da recuperação de senha: SMTP real no `.env` na publicação; link no console no
+  desenvolvimento. O cadastro na Oracle é por conta do usuário.
 
 ## Próximo passo exato
 
