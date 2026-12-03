@@ -1808,10 +1808,9 @@ estão no RR-23.
   caracteres.
 
 **Nome da categoria (fatia 3; decisão do usuário em 2026-12-03, itens 2, 5 e 13 de
-[`cenarios/fatia-3.md`](cenarios/fatia-3.md)).** O nome é normalizado antes de ser validado,
-comparado e gravado. Sem isso, "Inclusão digital " e "Inclusão digital" seriam duas categorias: a
-chave única e a consulta de nome repetido ignoram maiúsculas e acentos, mas não espaços nem
-caracteres sem desenho. Ao criar e ao renomear, o servidor aplica ao nome recebido, nesta ordem:
+[`cenarios/fatia-3.md`](cenarios/fatia-3.md)).** O nome é normalizado antes de ser validado e
+gravado, e o nome repetido é conferido por uma chave tirada dele (item "Chave de unicidade"). Sem
+a normalização, "Inclusão digital " e "Inclusão digital" seriam gravados como nomes diferentes. Ao criar e ao renomear, o servidor aplica ao nome recebido, nesta ordem:
 
 | Passo | O que faz | Caracteres |
 |---|---|---|
@@ -1835,7 +1834,7 @@ caracteres sem desenho. Ao criar e ao renomear, o servidor aplica ao nome recebi
   quantificado, nem alternativas que casem o mesmo texto. Um laço de índices, como o do
   `UsuarioService.aparar`, também atende. O tempo cresce na proporção do tamanho do texto, que o
   teto limita a 200: não existe entrada que faça a expressão retroceder sem fim (ReDoS).
-- **O que vale depois de normalizar.** O resultado é o que se valida, se compara e se grava, e é
+- **O que vale depois de normalizar.** O resultado é o que se valida e se grava (dele sai a chave que se compara), e é
   o nome que as respostas devolvem: de 3 a 60 caracteres e **ao menos uma letra** (categoria
   Unicode `L`, de qualquer alfabeto, com ou sem acento). Nome vazio depois de normalizado, fora
   do tamanho ou sem letra responde 400 no campo `nome`, e nada é gravado (os textos estão em
@@ -1843,14 +1842,28 @@ caracteres sem desenho. Ao criar e ao renomear, o servidor aplica ao nome recebi
   como letras: sem removê-los, um nome em branco passaria na regra da letra.
 - **Um lugar só.** A normalização fica no servidor, numa única função, usada pela criação e pela
   renomeação. Não troca letras, não tira acentos e não muda maiúsculas. A tela espelha só os
-  espaços, o tamanho e a letra (RS-17).
+  espaços, o tamanho e a letra (RS-17) e envia o nome como foi digitado.
+- **Chave de unicidade (decisão do usuário em 2026-12-03, depois de testar a fatia; RF-09 /
+  CA-19).** O nome repetido é conferido por uma chave calculada no servidor, numa única função
+  (`CategoriaService.chaveDe`), sobre o nome já normalizado: decomposição NFD, retirada das marcas
+  (`\p{M}`), minúsculas (`Locale.ROOT`) e **só as letras** (`\p{L}`), sem dígitos, espaços,
+  pontuação nem símbolos. "Inclusão digital", "InclusaoDigital", "inclusao-digital", "INCLUSÃO
+  DIGITAL!", "Inclusão.Digital", "Inclusão digital 2" e "Inclusão Digital 2026" têm a chave
+  "inclusaodigital". Compara chaves inteiras, não trecho contido: com "Educação" (chave
+  "educacao"), "Educação financeira" (chave "educacaofinanceira") é aceita. A chave fica em
+  `categoria.chave` (`VARCHAR(180)`, porque a decomposição pode alongar letras como as do hangul),
+  com o índice único `uk_categoria_chave`; nunca vem do pedido (RS-12) nem sai em resposta
+  (RS-22). A consulta anterior à gravação (`findByChave`) responde 409 com `Já existe a categoria
+  "<nome gravado>".`, exibido como texto (RS-20). As duas expressões de `chaveDe` são classes de
+  caracteres simples, sobre um nome de até 60 caracteres.
 - **O que não cobre.** A lista do passo 2 é fechada (CT-4), e letra parecida de outro alfabeto,
   como o "о" cirílico no lugar do "o" latino, não é tratada: o usuário deixou para depois. A
   regra vale só para o nome da categoria. Os três limites estão no RR-24.
 - **A chave única decide a corrida pelo nome.** Dois pedidos com o mesmo nome que chegam juntos
-  passam os dois pela consulta de nome repetido, e o banco recusa o segundo
-  (`uk_categoria_nome`). Essa recusa responde 409 com "Já existe uma categoria com este nome.",
-  nunca 500, ao criar e ao renomear; a categoria fica como estava e nenhum registro é
+  passam os dois pela consulta da chave (`findByChave`), e o banco recusa o segundo
+  (`uk_categoria_chave`; a `uk_categoria_nome` continua como segunda barreira). Essa recusa
+  responde 409 com "Já existe uma categoria com este nome.", sem o nome, porque depois da recusa
+  do banco a transação não pode mais ler a categoria existente; nunca 500, ao criar e ao renomear; a categoria fica como estava e nenhum registro é
   acrescentado ao histórico (RS-23, RS-49; RF-09 / CA-16). Para isso a gravação é enviada ao
   banco dentro da operação (`saveAndFlush`), como o `UsuarioService` já faz com o e-mail: a
   falha que só aparecesse no fim da transação escaparia da conversão.
@@ -1901,7 +1914,7 @@ caracteres sem desenho. Ao criar e ao renomear, o servidor aplica ao nome recebi
     mesmo nome" (RF-09 / CA-14), parametrizado: com "Inclusão digital" gravada, criar "Inclusão
     digital " (espaço no fim), " Inclusão digital", "Inclusão  digital", o nome com U+00A0 entre
     as palavras, com U+200B depois de "Inclusão", com U+202E no começo e com U+3164 no fim
-    responde 409 com "Já existe uma categoria com este nome."; renomear outra categoria para cada
+    responde 409 com `Já existe a categoria "Inclusão digital".`; renomear outra categoria para cada
     um deles, com motivo válido, também. A lista continua com uma só "Inclusão digital", e o
     histórico não ganha registro.
   - Controller (fatia 3) — "RS-16: o nome da categoria é gravado e devolvido normalizado": criar
@@ -1915,15 +1928,21 @@ caracteres sem desenho. Ao criar e ao renomear, o servidor aplica ao nome recebi
   - Repository (fatia 3) — "RS-16: o banco recusa nome de categoria repetido, com outra caixa, sem
     acento ou com o acento em forma decomposta" (MySQL real, porque quem compara é o agrupamento
     da coluna): com "Inclusão digital" gravada, gravar "INCLUSÃO DIGITAL", "Inclusao digital" e
-    "Inclusão digital" escrito com "a" seguido de U+0303 falha pela chave única. É a última
-    barreira da corrida, e o que dispensa converter o nome para a forma composta (CT-4).
+    "Inclusão digital" escrito com "a" seguido de U+0303 falha pela chave única. É a segunda
+    barreira; a da corrida é `uk_categoria_chave`, e o que dispensa converter o nome para a forma composta (CT-4).
   - Service (fatia 3) — "RS-23, RS-16: a corrida pelo nome da categoria vira conflito, não erro
-    interno" (RF-09 / CA-16): com a consulta de nome repetido dizendo que o nome não existe e a
+    interno" (RF-09 / CA-16): com `findByChave` vazio e a
     gravação falhando pela chave única (no teste, o repositório simulado lança a violação de
     integridade), criar e renomear lançam o conflito com "Já existe uma categoria com este
     nome.", e nenhum registro é gravado no histórico.
-  - Revisão (fatia 3) — as expressões regulares da normalização e da conferência da letra são
-    classes de caracteres simples, sem quantificador aninhado nem alternativas sobrepostas; a
+  - Controller e Service (fatia 3) — os testes do RF-09 / CA-19: "InclusaoDigital",
+    "inclusao-digital", "INCLUSÃO DIGITAL!", "Inclusão.Digital", "Inclusão digital 2" e "Inclusão
+    Digital 2026" respondem 409 com `Já existe a categoria "Inclusão digital".`; com "Educação"
+    gravada, "Educação financeira" é aceita; as seis categorias iniciais têm a chave do nome.
+  - Revisão (fatia 3) — a normalização e a conferência da letra são um laço por pontos de código,
+    sem expressão regular; as duas expressões de `chaveDe` são classes de caracteres simples, sem
+    quantificador aninhado nem alternativas sobrepostas; uma função só para normalizar e uma só
+    para a chave; a
     normalização roda depois da validação do teto de 200, e não no construtor do DTO; há uma
     função só, usada por criar e por renomear; o `motivo` não passa por expressão regular.
 
@@ -4206,9 +4225,9 @@ Pontos que a decisão não dizia:
 | # | Ponto | Decisão | Situação | Onde ficou |
 |---|---|---|---|---|
 | CT-1 | Como remover levando o motivo: a rota era `DELETE /api/categorias/{id}`, sem corpo | `POST /api/categorias/{id}/remocao`, com `{ "motivo": ... }` no corpo JSON, respondendo 204; `DELETE /api/categorias/{id}` deixa de existir. Não é corpo em `DELETE`: o HTTP não define significado para ele, e o proxy da publicação (ADR-037) pode descartá-lo. Não é consulta na URL: o motivo iria para o registro de acesso dos servidores e para o histórico do navegador. É o desenho da exclusão da conta (`POST /api/usuarios/eu/exclusao`). O caminho novo precisa de regra de perfil própria | **Decidido pelo usuário em 2026-12-03**, em correção ao planejamento da fatia | RS-49, RS-08, RS-10 |
-| CT-2 | Renomear para o mesmo nome grava registro? | Mudar só maiúsculas e minúsculas grava `RENOMEADA`; o nome normalizado idêntico ao gravado responde 200 sem gravar nada e sem registro, porque nada mudou | Decisão do orquestrador da fatia 3, seguindo o UC-29 (a conferência exclui a própria categoria) e o RF-09 / CA-18 | RS-49 |
+| CT-2 | Renomear para o mesmo nome grava registro? | Mudar só a grafia, com a mesma chave, grava `RENOMEADA`; o nome normalizado idêntico ao gravado responde 200 sem gravar nada e sem registro, porque nada mudou | Decisão do orquestrador da fatia 3, seguindo o UC-29 (`findByChave` devolve a própria categoria, reconhecida pelo id) e o RF-09 / CA-18 | RS-49 |
 | CT-3 | O que a criação guarda, e as seis categorias iniciais | `CRIADA` guarda só o nome novo, sem motivo: o usuário pediu motivo ao renomear e ao remover, e `motivo` no corpo da criação é ignorado. As categorias iniciais vêm de migração e ficam sem registro: inventar um seria atribuir a ação a quem não a fez, o mesmo motivo da AU-4 | Decisão técnica deste documento | RS-49 |
 | CT-4 | Quais caracteres são "invisíveis" e quais são "espaço" | A tabela do RS-16. Viram espaço a tabulação, as quebras de linha e os espaços do Unicode. Saem os caracteres de controle e de formato (categorias `Cc` e `Cf`, que incluem as marcas de direção U+200E, U+200F e U+061C, fora da lista inicial) e uma lista fechada dos que o Unicode marca como sem desenho; os preenchimentos do hangul entram nela porque são "letras" em branco e passariam na regra da letra. O nome não é convertido para a forma composta (NFC): o agrupamento da coluna já compara como iguais a letra acentuada composta e a decomposta, e o teste de repositório do RS-16 confere isso. Sem biblioteca nova | Decisão técnica deste documento | RS-16; RR-24 |
 | CT-5 | O que conta como "letra" | Qualquer letra do Unicode (categoria `L`), de qualquer alfabeto. Restringir ao alfabeto latino seria a parte do item 13 que o usuário deixou para depois | Decisão técnica deste documento, a partir da decisão do usuário no item 13 | RS-16; RR-24 |
-| CT-6 | Tamanho do valor bruto e custo da normalização | O `nome` recebido tem teto de 200 caracteres (`@Size(max = 200)`), conferido antes de normalizar; o `motivo` é validado como veio, com o próprio teto de 500, ao renomear e ao remover. As expressões regulares da normalização são lineares: classes de caracteres simples, sem quantificador aninhado nem alternativas sobrepostas, com um teste de 200 caracteres hostis dentro de 1 segundo. Motivo: o Tomcat não limita o corpo JSON (o limite dele só vale para formulário), e normalizar com expressão regular um texto sem teto é o risco que a revisão de segurança reprovou na fatia 2. Por isso a normalização não fica no construtor do DTO, que roda antes da validação | **Decidido pelo usuário em 2026-12-03**, em correção ao planejamento da fatia | RS-16, RS-49 |
+| CT-6 | Tamanho do valor bruto e custo da normalização | O `nome` recebido tem teto de 200 caracteres (`@Size(max = 200)`), conferido antes de normalizar; o `motivo` é validado como veio, com o próprio teto de 500, ao renomear e ao remover. A normalização é um laço por pontos de código, sem expressão regular, e as duas expressões da chave são classes de caracteres simples, com um teste de 200 caracteres hostis dentro de 1 segundo. Motivo: o Tomcat não limita o corpo JSON (o limite dele só vale para formulário), e normalizar com expressão regular um texto sem teto é o risco que a revisão de segurança reprovou na fatia 2. Por isso a normalização não fica no construtor do DTO, que roda antes da validação | **Decidido pelo usuário em 2026-12-03**, em correção ao planejamento da fatia | RS-16, RS-49 |
 | CT-7 | Os limites que as decisões deixam | Reunidos no RR-24: letra parecida de outro alfabeto; lista fechada de invisíveis, só no nome da categoria; histórico sem leitura; categoria sem versão; sem teto de quantidade e sem sinal do 403 | **Aguarda o aceite do usuário.** Pergunta junto: o nome da organização, o título e a descrição da oportunidade passam pela mesma normalização, na fatia 4? | RR-24 |

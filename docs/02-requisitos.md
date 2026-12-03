@@ -173,10 +173,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 198 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 199 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 61 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **272** |
+| **Total** | | **32** | **273** |
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -1256,8 +1256,10 @@ Pelos riscos de [`cenarios/fatia-3.md`](cenarios/fatia-3.md), decididos pelo usu
 2026-12-03: toda criação, renomeação e remoção acrescenta um registro a um histórico das
 categorias, só de inserção, no padrão do histórico de decisões da organização (RF-08), com motivo
 obrigatório ao renomear e ao remover (CA-10 a CA-13); o nome é normalizado antes de validar,
-comparar e gravar (CA-14 e CA-15); renomear para o mesmo nome tem regra própria (CA-18); e os
-conflitos e a categoria que sumiu têm resposta e texto de tela definidos (CA-7, CA-16 e CA-17).
+comparar e gravar (CA-14 e CA-15); renomear para o mesmo nome tem regra própria (CA-18); os
+conflitos e a categoria que sumiu têm resposta e texto de tela definidos (CA-7, CA-16 e CA-17);
+e, por decisão do usuário em 2026-12-03 depois de testar a fatia, o nome repetido é conferido por
+uma chave só de letras, sem acentos, maiúsculas, números, espaços nem pontuação (CA-19).
 Como a remoção leva um motivo, ela é pedida por `POST /api/categorias/{id}/remocao`, com
 `{ "motivo": "..." }` no corpo JSON, e não por `DELETE` (sem corpo em `DELETE` nem motivo no
 endereço); renomear continua em `PUT /api/categorias/{id}`. A tela e o endpoint de leitura do
@@ -1269,8 +1271,10 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
   filtro da busca é conferida na fatia 4, que constrói a busca. Nota da fatia 3; decisão do
   usuário em 2026-12-03, item 12 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
 - **CA-2 (criar, duplicada):** dado que existe a categoria "Inclusão digital", quando o `ADMIN`
-  tenta criar "inclusão digital", então a API responde 409 e a tela mostra "Já existe uma
-  categoria com este nome."
+  tenta criar "inclusão digital", então a API responde 409 e a tela mostra `Já existe a
+  categoria "Inclusão digital".`, com o nome da categoria já gravada entre aspas duplas. (Texto
+  revisto na fatia 3; decisão do usuário em 2026-12-03. Texto anterior: "Já existe uma categoria
+  com este nome."; a comparação é pela chave do CA-19.)
 - **CA-3 (criar, inválida):** dado um nome com 2 caracteres ou com 61 caracteres, quando o
   `ADMIN` tenta criar a categoria, então a API responde 400 e nada é criado.
 - **CA-4 (listar):** dadas as categorias "Orientação jurídica", "Empreendedorismo" e "Inclusão
@@ -1279,9 +1283,16 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
 - **CA-5 (atualizar):** dada a categoria "Emprego e renda" com uma oportunidade vinculada, quando
   o `ADMIN` muda o nome para "Trabalho e renda", então a API responde 200 e a oportunidade passa
   a exibir "Trabalho e renda".
-- **CA-6 (remover):** dada uma categoria sem oportunidades, quando o `ADMIN` confirma a remoção
-  na janela "Remover a categoria 'Educação financeira'?", então a API responde 204 e a categoria
-  some da tabela e do filtro. (Nesta fatia, a evidência é `GET /api/categorias` deixar de trazer
+- **CA-6 (remover; texto revisto na fatia 3; decisão do usuário em 2026-12-03):** dada a
+  categoria "Educação financeira" sem oportunidades, quando o `ADMIN` escolhe remover, então abre
+  uma única janela, que é a própria confirmação (não há segunda janela), com o título
+  `Remover a categoria "Educação financeira"?` (o nome entre aspas duplas), o texto "A categoria
+  deixará de aparecer na lista e no filtro da busca. Esta ação não pode ser desfeita.", o campo
+  "Motivo" (CA-13), o botão principal "Remover categoria", com estilo destrutivo (nunca
+  "Confirmar" nem "OK"), e o botão "Cancelar" como opção segura (CA-8); ao abrir, o foco está no
+  campo "Motivo", nunca no botão destrutivo; e, quando ele escolhe "Remover categoria" com motivo
+  válido, a API responde 204 e a categoria some da tabela e do filtro. (Texto anterior: a
+  remoção era confirmada na janela "Remover a categoria 'Educação financeira'?". Nesta fatia, a evidência é `GET /api/categorias` deixar de trazer
   "Educação financeira"; a parte do filtro da busca é conferida na fatia 4. A remoção é o
   `POST /api/categorias/{id}/remocao` com um motivo válido no corpo (CA-11), que responde 204.
   Notas da fatia 3; decisão do usuário em 2026-12-03, item 12 de
@@ -1296,8 +1307,10 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
   a categoria.", a categoria continua existindo e o histórico não ganha registro. (Texto
   anterior: "Esta categoria tem oportunidades vinculadas e não pode ser removida."; item 6 de
   [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
-- **CA-8 (remover, desistência):** dada a janela de confirmação aberta, quando o `ADMIN` escolhe
-  "Cancelar", então nenhuma requisição de remoção é feita.
+- **CA-8 (remover, desistência; texto revisto na fatia 3; decisão do usuário em 2026-12-03):**
+  dada a janela de remover "Educação financeira" aberta (CA-6), com ou sem motivo digitado,
+  quando o `ADMIN` escolhe "Cancelar" ou aperta Esc, então a janela fecha, nenhuma requisição de
+  remoção é feita e a categoria continua na tabela.
 - **CA-9 (permissão e inexistente):** dado um usuário que não é `ADMIN`, quando tenta criar,
   editar ou remover uma categoria, então a API responde 403; e, dado um identificador que não
   existe, quando o `ADMIN` tenta editar ou remover, então a API responde 404. (Na fatia 3, remover
@@ -1342,20 +1355,25 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
   `ADMIN` na tela de categorias, quando abre a janela de editar "Emprego e renda", então ela
   mostra, além do aviso de RF-10 / CA-3 e do campo "Nome", o aviso "As oportunidades desta
   categoria vão mostrar o nome novo." e o campo obrigatório "Motivo", com a dica "De 10 a 500
-  caracteres. Fica no histórico das categorias."; a janela de remover (CA-6) tem o mesmo campo
-  "Motivo", com a mesma dica; a janela de criar não tem o campo "Motivo".
+  caracteres. Fica no histórico das categorias."; a janela de remover (CA-6), que é a própria
+  confirmação, tem o mesmo campo "Motivo", com a mesma dica, e abre com o foco nele, nunca no
+  botão destrutivo "Remover categoria" (texto revisto na fatia 3; decisão do usuário em
+  2026-12-03); a janela de criar não tem o campo "Motivo".
 - **CA-14 (nome normalizado; fatia 3; decisão do usuário em 2026-12-03):** dada a categoria
   "Inclusão digital", quando o `ADMIN` tenta criar "Inclusão digital " (espaço no fim), " Inclusão
   digital" (espaço no começo), "Inclusão  digital" (dois espaços seguidos), "Inclusão digital"
   com U+00A0 (espaço não separável) entre as palavras ou "Inclusão digital" com U+200B (largura
   zero) logo depois de "Inclusão", ou renomear outra categoria para um desses nomes, então a API
-  responde 409 com "Já existe uma categoria com este nome." e nada muda. Antes de validar,
+  responde 409 com `Já existe a categoria "Inclusão digital".` e nada muda (texto revisto na
+  fatia 3; decisão do usuário em 2026-12-03; anterior: "Já existe uma categoria com este
+  nome."). Antes de validar,
   comparar e gravar, o nome é normalizado: perde os caracteres invisíveis (U+200B a U+200D,
   U+2060, U+FEFF, U+00AD, as marcas de direção U+202A a U+202E e U+2066 a U+2069 e os caracteres
   de controle, exceto a tabulação e a quebra de linha, que viram espaço); U+00A0 e os demais
   espaços Unicode viram espaço comum; as pontas são aparadas; e espaços seguidos viram um só.
   Assim, criar "  Educação   financeira " responde 201 e grava "Educação financeira", que é o nome
-  devolvido na resposta e na lista. As letras parecidas de outros alfabetos (como o "о" cirílico
+  devolvido na resposta e na lista. A conferência de nome repetido usa a chave tirada deste nome
+  normalizado (CA-19). As letras parecidas de outros alfabetos (como o "о" cirílico
   no lugar do "o" latino) ficam para depois (item 13 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)).
 - **CA-15 (nome inválido depois de normalizado; fatia 3; decisão do usuário em 2026-12-03):** dado
   o `ADMIN`, quando tenta criar uma categoria, ou renomear uma, com o nome `"   "` ou com um nome
@@ -1376,18 +1394,24 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
   recebe 201 e o outro 409 com "Já existe uma categoria com este nome.", nunca 500, e existem uma
   categoria e um registro `CRIADA`; da mesma forma, duas renomeações simultâneas de categorias
   diferentes para "Educação financeira" terminam com uma resposta 200, uma 409 com a mesma
-  mensagem e um registro `RENOMEADA`. No teste, a corrida é simulada pela recusa da chave única do
-  nome no momento de gravar. (Item 5 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
+  mensagem e um registro `RENOMEADA`. No teste, a corrida é simulada pela recusa do índice único
+  da chave normalizada (CA-19) no momento de gravar. Aqui a mensagem é a genérica, sem o nome,
+  porque a recusa vem do índice único sem que a categoria existente tenha sido lida, e depois da
+  recusa do banco a transação não pode mais consultá-la; quando a conferência anterior à gravação
+  encontra a categoria existente, vale `Já existe a categoria "<nome gravado>".` (CA-2, CA-14 e
+  CA-19). (Item 5 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md). Mensagem da corrida: decisão
+  do orquestrador na fatia 3, em 2026-12-03, ao rever o texto de duplicata.)
 - **CA-17 (categoria que sumiu; fatia 3; decisão do usuário em 2026-12-03):** dada a janela de
   editar ou de remover "Educação financeira" aberta e a categoria já removida por outro `ADMIN`,
   quando o `ADMIN` envia com motivo válido, então a API responde 404 (CA-9), a janela mostra "A
-  categoria 'Educação financeira' não existe mais. Ela pode ter sido removida há pouco." e, ao
+  categoria "Educação financeira" não existe mais. Ela pode ter sido removida há pouco." e, ao
   fechar a janela, a lista é recarregada, já sem a categoria, e o foco vai para o título da
   página. O histórico não ganha registro. (Item 7 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md).)
 - **CA-18 (renomear para o mesmo nome; fatia 3; decisão do usuário em 2026-12-03):** dada a
   categoria "inclusão digital", quando o `ADMIN` a renomeia para "Inclusão digital" com o motivo
   "Corrige a letra maiúscula.", então a API responde 200, a categoria passa a "Inclusão digital",
-  sem 409 (a conferência de nome repetido não compara a categoria com ela mesma), e o histórico
+  sem 409 (a conferência de nome repetido, pela chave do CA-19, não compara a categoria com ela
+  mesma), e o histórico
   ganha um registro `RENOMEADA`, com o nome anterior "inclusão digital" e o nome novo "Inclusão
   digital"; sem motivo, a resposta é 400 com "Informe o motivo." (CA-11), como em toda
   renomeação. Qualquer diferença no nome normalizado, mesmo só de maiúsculas e minúsculas, é
@@ -1396,6 +1420,24 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
   válido, então a API responde 200 com a categoria como está, nada é gravado e o histórico não
   ganha registro. O motivo é conferido na validação do pedido, antes da comparação: sem ele, a
   resposta é 400 também nesse caso.
+- **CA-19 (nome repetido pela chave normalizada; fatia 3; decisão do usuário em 2026-12-03):**
+  a unicidade compara uma chave tirada do nome já normalizado (CA-14): sem acentos (decomposição
+  NFD e retirada das marcas diacríticas), em minúsculas e só com letras, sem números, espaços,
+  pontuação nem símbolos (complemento do usuário em 2026-12-03: os dígitos também são
+  ignorados). Como o CA-15 exige pelo menos uma letra, a chave nunca fica vazia. A chave fica numa coluna própria da categoria, com índice único, o que
+  cobre também a corrida de duas gravações (CA-16); o nome exibido continua como o `ADMIN`
+  digitou, com a normalização do CA-14. Dada a categoria "Inclusão digital", quando o `ADMIN`
+  tenta criar "InclusaoDigital", "inclusao-digital", "INCLUSÃO DIGITAL!", "Inclusão.Digital",
+  "Inclusão digital 2" ou "Inclusão Digital 2026", então a API responde 409 com `Já existe a categoria "Inclusão digital".`, nada é criado e o
+  histórico não ganha registro; quando renomeia outra categoria para "inclusao digital", a API
+  responde 409 com a mesma mensagem e nada muda; quando renomeia a própria "Inclusão digital"
+  para "InclusaoDigital" com motivo válido, a API responde 200, a categoria passa a
+  "InclusaoDigital" e o histórico ganha um registro `RENOMEADA` (a chave é a mesma e a
+  conferência exclui a própria categoria, como no CA-18). Quando o `ADMIN` cria "Educação
+  financeira", a API responde 201 e a categoria é gravada com o nome "Educação financeira" e a
+  chave "educacaofinanceira". A regra compara chaves inteiras, não procura um nome dentro do
+  outro: dada a categoria "Educação", criar "Educação financeira" responde 201, porque as chaves
+  "educacaofinanceira" e "educacao" são diferentes.
 
 #### RF-10
 
@@ -2365,7 +2407,7 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-16) e conferência manual (CA-11, as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (16) têm critérios de aceitação numerados,
-21 ao todo; somados aos 272 dos requisitos funcionais, o documento tem 293 critérios de aceitação.
+21 ao todo; somados aos 273 dos requisitos funcionais, o documento tem 294 critérios de aceitação.
 
 ### RNF-01
 

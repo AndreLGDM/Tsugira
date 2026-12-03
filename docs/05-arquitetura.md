@@ -56,8 +56,13 @@
 > CA-18, RS-49), entraram o histórico das categorias (tabela `decisao_categoria`, migração `V2_2`),
 > a normalização do nome, o motivo ao renomear e ao remover e a remoção por
 > `POST /api/categorias/{id}/remocao` (o endpoint 20 trocou de rota; `DELETE /api/categorias/{id}`
-> deixou de existir). Sem dependência nova e sem endpoint a mais: são **293 critérios, 21 deles na
-> fatia 3**.
+> deixou de existir). Sem dependência nova e sem endpoint a mais: eram 293 critérios, 21 deles na
+> fatia 3. Ainda na fatia 3, **depois do teste do usuário** (2026-12-03; RF-09 / CA-19, novo, e
+> CA-2, CA-6, CA-8, CA-13, CA-14, CA-16 e CA-18 revistos), o nome repetido passou a ser conferido
+> por uma chave só de letras (`categoria.chave`, com o índice único `uk_categoria_chave`, na mesma
+> `V2_2`), o 409 passou a trazer o nome da categoria que já existe e a janela de remover ganhou o
+> texto novo e o botão destrutivo. Sem dependência nova e sem endpoint a mais: são **294
+> critérios, 22 deles na fatia 3**.
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 38 endpoints das fatias (42 com os
@@ -182,7 +187,7 @@ backend/
     │   └── db/migration/           # V1 (as seis tabelas) e V2 (as seis categorias iniciais);
     │                               # V2_1 (fatia 2: observação, conferências e cópia dos dados
     │                               # da decisão; versão e data da edição da organização);
-    │                               # V2_2 (fatia 3: histórico das categorias);
+    │                               # V2_2 (fatia 3: histórico das categorias e chave do nome);
     │                               # planejadas: V3 (fatia 4), V4 (fatia 6), V5 (desejável)
     └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
@@ -545,7 +550,7 @@ Esta fase fechou as duas pendências que ele trazia.
   | Migração | O que cria | Fatia |
   |---|---|---|
   | V2_1 (versão 2.1; decisão do usuário em 2026-12-03) | `decisao_organizacao.observacao VARCHAR(500) NULL` e a tabela `decisao_conferencia` (`conferencia VARCHAR(40)`), sem `UPDATE` nas linhas que já existem (RF-08 / CA-13 a CA-17, RS-15, AU-4). Com os cenários da fatia 2, também `organizacao.versao BIGINT NOT NULL DEFAULT 0`, `organizacao.editado_em DATETIME NULL` e, em `decisao_organizacao`, a cópia dos dados analisados: `nome`, `descricao`, `cidade`, `uf` e `link`, todas `NULL` e sem preencher os registros antigos (RF-08 / CA-23, CA-24, RS-15, RS-48, CN-2). O arquivo é `V2_1__<descricao>.sql`: a versão 2.1 fica entre a V2 e a V3, e as planejadas não mudam de número | 2 |
-  | V2_2 (versão 2.2; decisão do usuário em 2026-12-03) | a tabela `decisao_categoria`, o histórico só de inserção das categorias: `categoria_id` sem chave estrangeira, `acao`, `nome_anterior`, `nome_novo`, `motivo`, `autor_id` (com `fk_decisao_categoria_autor`) e `decidido_em`; só cria a tabela, sem `INSERT`, `UPDATE` nem `DELETE`, e as seis categorias da V2 ficam sem registro (RF-09 / CA-10 a CA-12, RS-49, CT-3). O arquivo é `V2_2__historico_de_categorias.sql`: a versão 2.2 fica entre a `V2_1` e a V3, que continua reservada para a fatia 4 | 3 |
+  | V2_2 (versão 2.2; decisão do usuário em 2026-12-03) | a tabela `decisao_categoria`, o histórico só de inserção das categorias: `categoria_id` sem chave estrangeira, `acao`, `nome_anterior`, `nome_novo`, `motivo`, `autor_id` (com `fk_decisao_categoria_autor`) e `decidido_em`; nela, só cria a tabela, sem `INSERT`, `UPDATE` nem `DELETE`, e as seis categorias da V2 ficam sem registro (RF-09 / CA-10 a CA-12, RS-49, CT-3). **Depois do teste do usuário (2026-12-03):** também a coluna `categoria.chave VARCHAR(180) NOT NULL`, com o índice único `uk_categoria_chave`: a coluna nasce aceitando nulo, um `UPDATE` grava a chave literal de cada uma das seis categorias da V2 e só então vêm o `NOT NULL` e o índice (RF-09 / CA-19, RS-16); `uk_categoria_nome`, da V1, continua. O arquivo é `V2_2__historico_de_categorias.sql`: a versão 2.2 fica entre a `V2_1` e a V3, que continua reservada para a fatia 4 | 3 |
   | V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` (RF-11 / CA-7, CA-8) | 4 |
   | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40) | 6 |
   | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
@@ -599,7 +604,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 17 | `GET /api/categorias` | público | `CategoriaController.listar` | UC-09 | RF-09, RF-10 | RS-09, RS-20, RS-22, RS-26 | 3 |
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
-| 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-49 | 3 |
+| 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 | 3 |
 | 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-26 | 4 |
 | 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22 | 4 |
 | 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21 | 4 |
@@ -679,7 +684,13 @@ exigir o `RenomeacaoCategoriaRequest` (`nome` e `motivo`), responde 400 sem o mo
 200 sem gravar quando o nome normalizado é idêntico ao gravado (RF-09 / CA-11, CA-18). O 18 e o 19
 normalizam o nome antes de validar, comparar e gravar, recusam com 400 o valor bruto com mais de
 200 caracteres e o nome sem letra, e respondem 409, nunca 500, quando o banco recusa o nome
-repetido de dois pedidos simultâneos (RF-09 / CA-14 a CA-16, RS-16, RS-23). O 18, o 19 e o 20
+repetido de dois pedidos simultâneos (RF-09 / CA-14 a CA-16, RS-16, RS-23). Depois do teste do
+usuário (2026-12-03), o 18 e o 19 conferem o nome repetido por uma chave só de letras, sem
+acentos e em minúsculas ("Inclusão digital", "inclusao-digital" e "Inclusão Digital 2026" são a
+mesma categoria; "Educação" e "Educação financeira", não), e o 409 traz o nome da categoria que
+já existe: `Já existe a categoria "Inclusão digital".`; só o 409 da corrida, em que o banco
+recusa a gravação, continua com "Já existe uma categoria com este nome." (RF-09 / CA-2, CA-16,
+CA-19). O 18, o 19 e o 20
 acrescentam, na mesma transação, um registro ao histórico das categorias, que não tem endpoint
 de leitura (RF-09 / CA-10, CA-12, RS-49). As respostas não mudam de forma: `CategoriaResponse`
 continua só com `id` e `nome`.
@@ -720,13 +731,13 @@ fatia a ordem é a que o usuário decidiu: primeiro os requisitos **essenciais**
 | PR de senhas, após o planejamento das lacunas | Política de senha revista, BCrypt de custo 12, "Confirmar senha", lista de regras, medidor de força com motivo, avisos imediatos, bloqueio de copiar e recortar (e de colar na confirmação) e, depois do teste do usuário, consulta de senha vazada pelo backend (fora das seis fatias) | a tela e o 400 de UC-01, e o diagrama 3 de UC-01; a tela e o 401 de UC-03 | 40, novo; mudam o comportamento de 1 e 3 | 10 (RF-01 / CA-12, CA-15 a CA-20, RF-04 / CA-9 e CA-10, RNF-09 / CA-5); os textos revistos de RF-01 / CA-7 e CA-9 e o RNF-09 / CA-1 revisto | 1, PR do logo |
 | PR 4, após o PR de senhas | Base de usabilidade (RNF-10), sessão expirada com o rascunho mantido, volta à tela de origem e página "Ajuda" (fora das seis fatias) | a tela de UC-01, UC-03 e UC-04; UC-42; seção 3 do trecho comum | nenhum | 24 (RNF-10 / CA-1 a CA-10 e CA-13, RF-01 / CA-10, CA-11, CA-13, CA-14 e CA-21, RF-04 / CA-7 e CA-8, RF-06 / CA-7 e CA-8, RF-28 / CA-6, RF-32 / CA-1 a CA-3); os textos revistos de RF-04 / CA-2 e CA-5 | 1, PR de senhas |
 | 2 | Organizações e aprovação | UC-02, UC-25, UC-26, UC-27, UC-43 (histórico de decisões), UC-44 (consulta de análise); depois UC-13, UC-14; a tela de UC-03, de UC-04 e de UC-35 (critérios de 2026-12-03) | 10, 11, 12, 14, 15, 16, 41 e 42 | 57 (os 26 de antes; RF-03 / CA-10, que veio da fatia 6; desde 2026-12-03, RF-04 / CA-11 e CA-12, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 e CA-15; com a aprovação com registro para auditoria, RF-08 / CA-13 a CA-19; e, com os cenários antecipados, RF-08 / CA-20 a CA-33, RF-03 / CA-11 e CA-12 e RNF-10 / CA-16); o texto reescrito de RF-03 / CA-3, os revistos de RF-04 / CA-5 e CA-12, RNF-10 / CA-4, CA-12 e CA-15, RF-02 / CA-5, RF-03 / CA-1 e CA-9, RF-07 / CA-3, RF-27 / CA-6 e RNF-09 / CA-2, e os alterados de RF-08 / CA-2, CA-7, CA-8, CA-10, CA-12, CA-16, CA-17 e CA-19 | 1, PR 4 |
-| 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 21 (os 12 de antes: RF-09 / CA-1 a CA-9, RF-10 / CA-1 e CA-3 e RF-06 / CA-3; e, com os cenários antecipados da fatia 3, RF-09 / CA-10 a CA-18); os textos alterados de RF-09 / CA-1, CA-6, CA-7 e CA-9 | 1, 2 |
+| 3 | Categorias (CRUD 1) | UC-09, UC-28, UC-29, UC-30 | 17 a 20 | 22 (os 12 de antes: RF-09 / CA-1 a CA-9, RF-10 / CA-1 e CA-3 e RF-06 / CA-3; com os cenários antecipados da fatia 3, RF-09 / CA-10 a CA-18; e, depois do teste do usuário, RF-09 / CA-19); os textos alterados de RF-09 / CA-1, CA-6, CA-7 e CA-9 e, depois do teste, os de CA-2, CA-6, CA-8, CA-13, CA-14, CA-16 e CA-18 | 1, 2 |
 | 4 | Oportunidades (CRUD 2) | UC-15, UC-16, UC-17, UC-18, UC-10, UC-11 | 13, 21 a 25 e 35 | 51 | 1, 2, 3 |
 | 5 | Inscrições (CRUD 3) | UC-21, UC-22, UC-23, UC-24, UC-19, UC-20 | 26 a 31 | 44 | 1, 2, 4 |
 | 6 | Usuários, recuperação de senha, "Como funciona" e indicadores | UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; UC-34; por último UC-12 | 5 a 9, 32, 33 e 34 | 42 (eram 44 com RF-01 / CA-14 e RF-03 / CA-10, que passaram ao PR 4 e à fatia 2) | todas |
 | Depois da 6, se houver tempo | Denúncia (RF-31, desejável) | UC-39, UC-40, UC-41; os blocos `opt` de UC-08, UC-11 e UC-18 | 36 a 39 | 11 | todas |
 
-Os 293 critérios de aceitação (272 dos RF e 21 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
+Os 294 critérios de aceitação (273 dos RF e 21 dos RNF) somam 22 na fatia 1, 5 no PR do nome, 4
 no PR da identidade visual, 1 no PR do logo, 10 no PR de senhas (RF-01 / CA-12 e CA-15 a CA-20,
 RF-04 / CA-9 e CA-10 e RNF-09 / CA-5; o CA-19, a senha vazada, veio da fatia 6, e o CA-20, o
 motivo da força, é novo, os dois depois do teste do usuário), 24 no PR 4 (com RF-06 / CA-8, o
@@ -745,10 +756,11 @@ organização, que veio da fatia 6, e os seis de 2026-12-03: RF-04 / CA-11, a me
 cadastro que some no erro do login; RF-04 / CA-12, a saída que falha, com a sessão mantida e o
 aviso de erro com "Tentar de novo"; RF-06 / CA-9, "Entre para ver esta página."; RF-08 / CA-12, os
 cartões da lista de organizações; RNF-10 / CA-14, o título da aba; e RNF-10 / CA-15, o aviso
-passageiro), 21 na 3 (com os nove dos cenários antecipados da fatia 3, decididos pelo usuário em
+passageiro), 22 na 3 (com os nove dos cenários antecipados da fatia 3, decididos pelo usuário em
 2026-12-03: RF-09 / CA-10 a CA-13, o histórico das categorias e o motivo; CA-14 e CA-15, o nome
 normalizado; CA-16, os pedidos simultâneos; CA-17, a categoria que sumiu; e CA-18, renomear para
-o mesmo nome), 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
+o mesmo nome; e com o CA-19, o nome repetido pela chave só de letras, decidido pelo usuário no
+mesmo dia, depois de testar a fatia), 51 na 4 (com RF-15 / CA-10, a busca no endereço, e
 CA-11, a cidade aplicada só pela pessoa), 44
 na 5 (com RF-20 / CA-6, o próximo passo da recusada), 42 na 6 (sem RF-01 / CA-14 e RF-03 /
 CA-10, que saíram dela em 2026-12-02 e continuavam somados até a recontagem da fatia 2; com RF-29 / CA-9 e CA-10, RF-30 /
@@ -965,12 +977,12 @@ desses dois pontos entram na fatia 4.
 | | |
 |---|---|
 | Ordem | UC-09, UC-28, UC-29, UC-30; todos essenciais |
-| RF | RF-09 (CA-1 a CA-18), RF-10 (CA-1, CA-3), RF-06 (CA-3). **Cenários antecipados (decisões do usuário em 2026-12-03 sobre os riscos de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)):** RF-09 / CA-10 a CA-18 (o histórico das categorias, só de inserção, gravado na mesma transação; o motivo obrigatório ao renomear e ao remover, com as janelas; o nome normalizado, com o teto de 200 no valor bruto, o tamanho de 3 a 60 e a letra conferidos depois; os pedidos simultâneos respondendo 409; a categoria que sumiu; e renomear para o mesmo nome) e CA-1, CA-6, CA-7 e CA-9 alterados (a evidência por `GET /api/categorias`, a remoção por `POST /api/categorias/{id}/remocao` e o texto novo do 409). São 21 critérios: RF-09 / CA-1 a CA-18, RF-10 / CA-1 e CA-3 e RF-06 / CA-3 |
+| RF | RF-09 (CA-1 a CA-19), RF-10 (CA-1, CA-3), RF-06 (CA-3). **Cenários antecipados (decisões do usuário em 2026-12-03 sobre os riscos de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)):** RF-09 / CA-10 a CA-18 (o histórico das categorias, só de inserção, gravado na mesma transação; o motivo obrigatório ao renomear e ao remover, com as janelas; o nome normalizado, com o teto de 200 no valor bruto, o tamanho de 3 a 60 e a letra conferidos depois; os pedidos simultâneos respondendo 409; a categoria que sumiu; e renomear para o mesmo nome) e CA-1, CA-6, CA-7 e CA-9 alterados (a evidência por `GET /api/categorias`, a remoção por `POST /api/categorias/{id}/remocao` e o texto novo do 409). **Depois do teste do usuário (2026-12-03):** RF-09 / CA-19, novo (o nome repetido conferido por uma chave só de letras, sem acentos, maiúsculas, dígitos, espaços nem pontuação), e os textos revistos de CA-2, CA-14, CA-16 e CA-18 (o 409 com o nome da categoria que já existe) e de CA-6, CA-8 e CA-13 (a janela de remover). São 22 critérios: RF-09 / CA-1 a CA-19, RF-10 / CA-1 e CA-3 e RF-06 / CA-3 |
 | RS | RS-06, RS-08 a RS-10, RS-12, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-49 |
-| Endpoints | 17, 18, 19, 20; o 20 troca de rota, para `POST /api/categorias/{id}/remocao`, e `DELETE /api/categorias/{id}` deixa de existir (405); o 19 passa a receber o `RenomeacaoCategoriaRequest`, com `motivo`; o 18 e o 19 respondem 409 na corrida pelo nome |
+| Endpoints | 17, 18, 19, 20; o 20 troca de rota, para `POST /api/categorias/{id}/remocao`, e `DELETE /api/categorias/{id}` deixa de existir (405); o 19 passa a receber o `RenomeacaoCategoriaRequest`, com `motivo`; o 18 e o 19 respondem 409 no nome repetido pela chave, com o nome da categoria que já existe, e na corrida pelo nome, com a mensagem sem o nome |
 | Sequências | [`UC-09`](04-uml/sequencia/UC-09-listar-categorias.md), [`UC-28`](04-uml/sequencia/UC-28-criar-categoria.md), [`UC-29`](04-uml/sequencia/UC-29-editar-categoria.md), [`UC-30`](04-uml/sequencia/UC-30-remover-categoria.md) |
-| Telas | `AdminCategoriasPage`, em `/admin/categorias`, com o item "Categorias" no menu do `ADMIN` (`Navbar`); `categoriaService` (`listar()`, `criar(dados)`, `atualizar(id, dados)` e `remover(id, dados)`, este com `post`). Um `Modal` para criar e editar e outro para remover, com o campo "Motivo" ao editar e ao remover; o resultado num `Toast` no lugar; a lista pedida de novo depois de cada ação. Nenhum componente reutilizável novo. No backend, `CategoriaController`, `CategoriaService` (com `normalizarNome`), `CategoriaRepository`, `DecisaoCategoria`, `AcaoCategoria`, `DecisaoCategoriaRepository`, `CategoriaRequest`, `RenomeacaoCategoriaRequest`, `RemocaoCategoriaRequest`, `CategoriaResponse`, e, no `SecurityConfig`, o par público `GET /api/categorias` e as regras de perfil de `POST /api/categorias`, `PUT /api/categorias/*` e `POST /api/categorias/*/remocao`. Sem dependência nova: a normalização usa as classes de caracteres do próprio Java, confirmadas na documentação antes do código |
-| Banco | o teste de RF-10 / CA-1 confere as seis categorias da V2. Migração `V2_2` (`V2_2__historico_de_categorias.sql`): a tabela `decisao_categoria`, sem chave estrangeira para `categoria`, só com `fk_decisao_categoria_autor`, sem `INSERT`, `UPDATE` nem `DELETE` ([`er.md`](04-uml/er.md#chaves-unicidade-e-índices)). A V3 continua reservada para a fatia 4. No teste de repositório de RF-09 / CA-7, a linha de `oportunidade` é inserida por SQL (item 15 dos cenários) |
+| Telas | `AdminCategoriasPage`, em `/admin/categorias`, com o item "Categorias" no menu do `ADMIN` (`Navbar`); `categoriaService` (`listar()`, `criar(dados)`, `atualizar(id, dados)` e `remover(id, dados)`, este com `post`). Um `Modal` para criar e editar e outro para remover, com o campo "Motivo" ao editar e ao remover; o resultado num `Toast` no lugar; a lista pedida de novo depois de cada ação. As peças da pasta da página: `JanelaDeCategoria`, `CartaoDeCategoria` e `LinhaDeCategoria` (em `CategoriaNaLista.jsx`) e `regrasDaCategoria.js` (`validarCategoria`, `normalizarNome`, `semConfirmacao`). A janela de remover é a própria confirmação, com o botão "Remover categoria" no estilo destrutivo (`Button` com `variant="danger"`, o único acréscimo a um componente reutilizável, só de estilo). Nenhum componente reutilizável novo. No backend, `CategoriaController`, `CategoriaService` (com `normalizarNome` e `chaveDe`), `CategoriaRepository` (com `findByChave`), `Categoria` (com `chave`), `DecisaoCategoria`, `AcaoCategoria`, `DecisaoCategoriaRepository`, `CategoriaRequest`, `RenomeacaoCategoriaRequest`, `RemocaoCategoriaRequest`, `CategoriaResponse`, e, no `SecurityConfig`, o par público `GET /api/categorias` e as regras de perfil de `POST /api/categorias`, `PUT /api/categorias/*` e `POST /api/categorias/*/remocao`. Sem dependência nova: a normalização é um laço por pontos de código, com as categorias de caractere do próprio Java, e a chave usa `java.text.Normalizer` e as classes `\p{M}` e `\p{L}`, também do próprio Java |
+| Banco | o teste de RF-10 / CA-1 confere as seis categorias da V2. Migração `V2_2` (`V2_2__historico_de_categorias.sql`): a tabela `decisao_categoria`, sem chave estrangeira para `categoria`, só com `fk_decisao_categoria_autor`, sem `INSERT`, `UPDATE` nem `DELETE` nela; e, depois do teste do usuário, a coluna `categoria.chave VARCHAR(180) NOT NULL`, com o índice único `uk_categoria_chave` e as chaves das seis categorias da V2 gravadas por `UPDATE`, com o valor literal ([`er.md`](04-uml/er.md#chaves-unicidade-e-índices)). A V3 continua reservada para a fatia 4. No teste de repositório de RF-09 / CA-7, a linha de `oportunidade` é inserida por SQL (item 15 dos cenários) |
 | Depende de | fatia 1 (login do `ADMIN`); fatia 2 (a entidade `Organizacao`) |
 
 Remover categoria (UC-30) recusa a que está em uso, e para isso chama

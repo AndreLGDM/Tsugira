@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Admin |
 | Requisitos | RF-09 (CA-6 a CA-13, CA-17) |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-49 |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 |
 | Endpoint | `POST /api/categorias/{id}/remocao`; depois do 204, `GET /api/categorias` ([UC-09](UC-09-listar-categorias.md)) |
 | Perfil | `ADMIN` |
 | Página | `AdminCategoriasPage` |
@@ -12,8 +12,9 @@
 CRUD 1, remover. A categoria só é removida se nenhuma oportunidade apontar para ela. A
 conferência conta **toda** oportunidade vinculada, inclusive a que foi removida: a remoção de
 oportunidade é só uma marca e a linha continua ligada à categoria
-([ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)). A tela confirma antes
-em uma janela; "Cancelar" não chama a API (RF-09 / CA-8).
+([ADR-014](../../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)). A janela de remover é
+a própria confirmação, sem segunda janela; "Cancelar" e `Esc` não chamam a API (RF-09 / CA-6,
+CA-8; texto da janela revisto pelo usuário em 2026-12-03, depois de testar a fatia).
 
 Fatia 3 (decisões do usuário em 2026-12-03, sobre [`cenarios/fatia-3.md`](../../cenarios/fatia-3.md)):
 
@@ -45,10 +46,10 @@ sequenceDiagram
     participant RD as DecisaoCategoriaRepository
     participant DB as MySQL
     U->>P: escolhe "Remover" em uma categoria
-    P-->>U: janela "Remover a categoria 'Educação financeira'?", com o campo "Motivo"
-    alt escolhe "Cancelar"
+    P-->>U: janela Remover a categoria "Educação financeira"?, com a consequência, o campo "Motivo" em foco e os botões "Remover categoria" e "Cancelar"
+    alt escolhe "Cancelar" ou aperta Esc
         P-->>U: fecha a janela, sem chamar a API
-    else informa o motivo e confirma
+    else informa o motivo e escolhe "Remover categoria"
         P->>A: post("/api/categorias/{id}/remocao", dados)
         A->>SEG: POST /api/categorias/{id}/remocao
         alt sem sessão ou sessão inválida (RS-06, RS-09)
@@ -123,9 +124,14 @@ ou chamada à API.
 
 | Regra | Como | Critério |
 |---|---|---|
-| Janela | um `Modal` "Remover a categoria 'Educação financeira'?", com o campo obrigatório "Motivo" e a dica "De 10 a 500 caracteres. Fica no histórico das categorias."; "Cancelar" não chama a API | RF-09 / CA-6, CA-8, CA-13 |
+| Janela | um `Modal` só, que é a própria confirmação (não há segunda janela), com o título `Remover a categoria "Educação financeira"?` (o nome entre aspas duplas, como texto); o texto "A categoria deixará de aparecer na lista e no filtro da busca. Esta ação não pode ser desfeita."; o campo obrigatório "Motivo", com a dica "De 10 a 500 caracteres. Fica no histórico das categorias."; o botão principal "Remover categoria", com o estilo destrutivo (`Button` com `variant="danger"`; nunca "Confirmar" nem "OK"); e "Cancelar", a opção segura | RF-09 / CA-6, CA-13, RS-20 |
+| Foco ao abrir | no campo "Motivo", nunca no botão destrutivo: a `JanelaDeCategoria` põe o foco no campo depois que o `Modal` monta, sem prop nova no `Modal` | RF-09 / CA-6, CA-13 |
+| Desistência | "Cancelar" e `Esc` fecham a janela, com ou sem motivo digitado, sem nenhuma requisição de remoção; a categoria continua na lista | RF-09 / CA-8 |
 | Validação espelhada | motivo obrigatório, de 10 a 500 caracteres; com erro, a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | 400 | a mensagem da API aparece junto ao campo "Motivo", com o foco nele | RF-09 / CA-11 |
 | Sucesso | a página pede a lista de novo e mostra "Categoria 'Educação financeira' removida." num `Toast` no lugar da linha, com o foco no "Editar" do item seguinte, ou do anterior, ou em "Nova categoria" se a lista ficou vazia | RF-09 / CA-6 |
 | 409 e 404 | a janela mostra o texto num `Alert`, com o foco, e só o botão "Fechar"; depois do 404, ao fechar, a página pede a lista de novo e o foco vai para o título da página | RF-09 / CA-7, CA-17 |
 | Falha de rede, 5xx ou 20 s sem resposta | a página pede a lista de novo e a janela mostra que não foi possível confirmar a remoção, pedindo para conferir na lista antes de tentar de novo | RNF-10 / CA-16 |
+
+O nome da categoria, no título da janela e nos avisos, é exibido como texto, nunca como HTML
+(RS-20).
