@@ -1088,3 +1088,25 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
     expect(screen.queryByText(REMOVIDA('Inclusão digital'))).not.toBeInTheDocument();
   });
 });
+
+describe('AdminCategoriasPage, envio sem confirmação com a lista que não recarrega', () => {
+  it.each([
+    ['editar', 'atualizar', (user) => editarCom(user, 'Inclusão digital')],
+    ['remover', 'remover', (user) => removerCom(user, 'Inclusão digital')],
+  ])('RF-09 / CA-16, RNF-10 / CA-4, CA-8: ao %s sem confirmação (falha de rede) e a lista não recarrega, fechar com "Cancelar" leva o foco a "Tentar de novo"', async (modo, metodo, enviar) => {
+    categoriaService.listar.mockResolvedValueOnce(TRES).mockRejectedValue(erroApi(0, MSG_REDE));
+    categoriaService[metodo].mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Inclusão digital');
+
+    const janela = await enviar(user);
+
+    expect(await within(janela).findByText(SEM_CONFIRMACAO[modo])).toBeInTheDocument();
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
+  });
+});
