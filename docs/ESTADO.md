@@ -6,10 +6,10 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatias 1 (#15) e 2 (#23), PR de senhas (#21) e PR 4 (#22)
-  mesclados.
-- **Fatia 3 (categorias, CRUD 1) concluída** na branch `feat/categorias`. O PR está aberto e
-  aguarda a conferência visual e o merge do usuário.
+- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23) e 3 (#24), PR de senhas (#21) e PR 4
+  (#22) mesclados.
+- **Fatia 4 (oportunidades, CRUD 2) em andamento** na branch `feat/oportunidades`: cenários
+  antecipados (`docs/cenarios/fatia-4.md`).
 - **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -17,14 +17,19 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 mescladas, fatia 3 em PR; faltam as fatias 4 a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 3 mescladas; fatia 4 em andamento; faltam 5 e 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
-**Meta do usuário (2026-12-03):** fatias 3 a 6 prontas até **07/12** e publicação (Netlify +
-Northflank, ADR-037) em **08/12**.
+**Meta do usuário (2026-12-03):** fatias 4 a 6 prontas até **07/12** e publicação (Netlify +
+Northflank, ADR-037) em **08/12**; se a 6 fechar antes, publicação de teste.
 
 **Modo de trabalho (2026-12-03):**
+- **Ciclo:** `/gate` verde, teste no navegador sem defeito e CI verde nos três jobs → mensagem
+  curta ao usuário. Merge é dele; ao "mergeado", Claude atualiza a `main`, roda
+  `scripts/limpar-servidores.ps1`, apaga a branch local e começa a próxima fatia (`/feature`).
+  Sem `/clear` entre fatias; o usuário só é chamado por regra de negócio ou segurança não coberta,
+  ou por senha.
 - **Por fatia:** cenários e resumo do plano, uma única aprovação do usuário, construção sem
   perguntas, `/gate` e PR.
 - **No `/gate`:** cada revisor lista tudo na primeira rodada, e as correções vão num lote só.
@@ -66,18 +71,15 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Pendências do usuário
 
-1. **Recriar a versão 2.2 no `tsugira_dev`** (a `V2_2` mudou; o MySQL 8 não tem `DROP COLUMN IF EXISTS`
-   e a `V2_2` antiga não criava a coluna `chave`):
-   `mysql -u tsugira_app -p tsugira_dev -e "DROP TABLE decisao_categoria; DELETE FROM flyway_schema_history WHERE version = '2.2';"`
-2. **Depois do item 1**, apagar a conta de teste do `ux-reviewer` com o script local já corrigido.
-3. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
+1. Apagar a conta de teste do `ux-reviewer` com o script local (a `V2_2` nova já está no
+   `tsugira_dev`).
+2. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
    terminal local (não saiu da máquina).
 
 ## Próximo passo exato
 
-1. Conferir e mesclar o PR da fatia 3.
-2. Depois do merge: `/clear`, `/retomar` e `/feature oportunidades` (fatia 4).
-3. Metas: fatias 3 a 6 até 07/12 e publicação em 08/12 (ADR-037).
+1. Fatia 4: decisão do usuário sobre os cenários e o plano, depois construção até o PR.
+2. Fatias 5 e 6 até 07/12; publicação em 08/12 (ADR-037).
 
 ## Bloqueios
 
