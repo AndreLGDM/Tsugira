@@ -1,5 +1,10 @@
+import { Link } from 'react-router';
+import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import FormField from '../../components/FormField/FormField';
+import Toast from '../../components/Toast/Toast';
+import formatarData from '../../formatarData';
+import { nomeDoServidor } from '../../link';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import styles from './AdminOrganizacoesPage.module.css';
 
@@ -23,19 +28,21 @@ export function Descricao({ organizacao, controle }) {
   );
 }
 
-// RS-21: só https vira link; o resto aparece como texto.
+// RS-21, RF-08 / CA-22: só https vira link. O ADMIN vê antes de clicar o nome do servidor em ASCII (domínio de outro alfabeto não passa
+// por igual) e o aviso de que o link sai do Tsugira; o resto aparece como texto.
 export function LinkDaOrganizacao({ link }) {
-  if (link?.startsWith('https://')) {
-    return (
-      <p className={styles.link}>
-        <a href={link} target="_blank" rel="noopener noreferrer">
-          {link}
-          <span className={styles.oculto}> (abre em outra aba)</span>
-        </a>
-      </p>
-    );
-  }
-  return link ? <p className={styles.link}>{link}</p> : null;
+  if (!link?.startsWith('https://')) return link ? <p className={styles.link}>{link}</p> : null;
+  const servidor = nomeDoServidor(link);
+  return (
+    <div className={styles.link}>
+      {servidor && <strong className={styles.servidor}>{servidor}</strong>}
+      <a href={link} target="_blank" rel="noopener noreferrer">
+        {link}
+        <span className={styles.oculto}> (abre em outra aba)</span>
+      </a>
+      <small className={styles.saida}>Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site.</small>
+    </div>
+  );
 }
 
 // O status vem sempre escrito; a cor só reforça.
@@ -47,26 +54,47 @@ export function Status({ status }) {
   );
 }
 
-// "Aprovar" não aparece para quem já está aprovada, nem "Rejeitar" para quem já está rejeitada.
-// Os ids (`aprovar-1-cartao`, `rejeitar-1-tabela`) deixam a página devolver o foco ao botão que restou, no cartão ou na linha visível.
+// RF-08 / CA-25: "Última decisão: Rejeitada em 25/11/2026 — motivo", só quando a última foi rejeição (só a data, sem a hora).
+export function UltimaDecisao({ ultimaDecisao }) {
+  if (ultimaDecisao?.decisao !== 'REJEITADA') return null;
+  return (
+    <p className={styles.campo}>
+      Última decisão: {STATUS_ORGANIZACAO.REJEITADA} em {formatarData(ultimaDecisao.decididoEm.slice(0, 10))} — {ultimaDecisao.motivo}
+    </p>
+  );
+}
+
+// RF-08 / CA-24, RS-48: o perfil mudou depois da aprovação, e o ADMIN precisa saber.
+export function EditadaDepoisDaAprovacao({ organizacao: { status, editadoEm, ultimaDecisao } }) {
+  if (status !== 'APROVADA' || !editadoEm || !ultimaDecisao || editadoEm <= ultimaDecisao.decididoEm) return null;
+  return <p className={styles.campo}>Editada depois da aprovação em {formatarData(editadoEm.slice(0, 10))}</p>;
+}
+
+// RF-08 / CA-27: o nome acessível começa pelo rótulo visível e traz o nome da organização ("Aprovar Grupo Mulheres em Rede").
+// Os ids (`aprovar-1-cartao`, `rejeitar-1-tabela`) deixam a página devolver o foco ao botão certo, no cartão ou na linha visível.
+// "Aprovar" na PENDENTE e na REJEITADA; "Rejeitar" na PENDENTE e na APROVADA; "Ver histórico" em todas.
 export function Acoes({ organizacao, controle, variante }) {
+  const { id, nome, status } = organizacao;
   return (
     <div className={styles.acoes}>
-      {organizacao.status !== 'APROVADA' && (
-        <Button id={`aprovar-${organizacao.id}-${variante}`} carregando={controle.ocupada} onClick={controle.aprovar}>
+      {status !== 'APROVADA' && (
+        <Button id={`aprovar-${id}-${variante}`} aria-label={`Aprovar ${nome}`} carregando={controle.ocupada} onClick={controle.abrirAprovacao}>
           Aprovar
         </Button>
       )}
-      {organizacao.status !== 'REJEITADA' && (
-        <Button id={`rejeitar-${organizacao.id}-${variante}`} variant="secondary" disabled={controle.ocupada} onClick={controle.abrirRejeicao}>
+      {status !== 'REJEITADA' && (
+        <Button id={`rejeitar-${id}-${variante}`} aria-label={`Rejeitar ${nome}`} variant="secondary" carregando={controle.ocupada} onClick={controle.abrirRejeicao}>
           Rejeitar
         </Button>
       )}
+      <Link id={`historico-${id}-${variante}`} to={`/admin/organizacoes/${id}/historico`} state={{ nome }} aria-label={`Ver histórico de ${nome}`} className={styles.historico}>
+        Ver histórico
+      </Link>
     </div>
   );
 }
 
-// RF-08 / CA-3: o motivo; `variante` ("cartao" ou "tabela") mantém os ids únicos, já que as duas marcações estão no documento.
+// RF-08 / CA-3, CA-26: o motivo; `variante` ("cartao" ou "tabela") mantém os ids únicos, já que as duas marcações estão no documento.
 export function FormularioDeRejeicao({ organizacao, controle, variante }) {
   return (
     <form onSubmit={controle.enviarRejeicao} noValidate className={styles.rejeicao}>
@@ -75,8 +103,10 @@ export function FormularioDeRejeicao({ organizacao, controle, variante }) {
         label="Motivo da rejeição"
         type="textarea"
         rows="3"
+        autoComplete="off"
         obrigatorio
-        dica="De 10 a 500 caracteres. O responsável vê este motivo."
+        dica="A organização vai ler este motivo. Diga o que ela precisa corrigir, em linguagem simples."
+        limite={[10, 500]}
         value={controle.rejeicao.motivo}
         onChange={({ target }) => controle.mudarMotivo(target.value)}
         onBlur={controle.sairDoMotivo}
@@ -91,5 +121,24 @@ export function FormularioDeRejeicao({ organizacao, controle, variante }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+// RF-08 / CA-28, CA-29: o que vem abaixo da organização, no cartão e na linha: o erro da ação, o motivo da rejeição e o aviso do resultado.
+export function Complementos({ organizacao, controle, variante }) {
+  return (
+    <>
+      {controle.erro && (
+        <Alert id={`erro-${organizacao.id}-${variante}`} tipo="erro">
+          {controle.erro}
+        </Alert>
+      )}
+      {controle.rejeicao && <FormularioDeRejeicao organizacao={organizacao} controle={controle} variante={variante} />}
+      {controle.aviso && (
+        <Toast noLugar aoFechar={controle.fecharAviso}>
+          {controle.aviso}
+        </Toast>
+      )}
+    </>
   );
 }

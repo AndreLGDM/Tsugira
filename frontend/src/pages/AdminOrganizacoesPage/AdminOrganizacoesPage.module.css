@@ -96,10 +96,25 @@
   color: var(--cor-sobre-coral);
 }
 
+/* RF-08 / CA-22: o nome do servidor em destaque, depois o endereço e o aviso de que o link sai do Tsugira. */
+.link {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-1);
+}
+
+.servidor {
+  font-size: var(--fonte-base);
+}
+
 .link a {
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-toque);
+}
+
+.saida {
+  color: var(--cor-texto-suave);
 }
 
 /* O status vem sempre escrito; a cor só reforça. */
@@ -120,6 +135,15 @@
 .status[data-status='REJEITADA'] {
   background: var(--cor-erro-fundo);
   color: var(--cor-erro);
+}
+
+/* "Ver histórico" é link, mas ao lado dos botões tem o mesmo alvo de toque de 44 px. */
+.historico {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-2);
+  font-weight: var(--peso-forte);
 }
 
 .acoes,
@@ -207,5 +231,10 @@
   .acoes {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  /* a linha de baixo (erro, motivo, aviso) pertence à organização de cima: sem o fio entre as duas */
+  .tabela tr:has(+ tr > td[colspan]) > * {
+    border-bottom: 0;
   }
 }

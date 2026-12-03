@@ -1,5 +1,5 @@
 import formatarData from '../../formatarData';
-import { Acoes, Descricao, FormularioDeRejeicao, LinkDaOrganizacao, Status } from './PecasDaOrganizacao';
+import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, LinkDaOrganizacao, Status, UltimaDecisao } from './PecasDaOrganizacao';
 import styles from './AdminOrganizacoesPage.module.css';
 
 // RF-08 / CA-12: a organização como cartão, abaixo de 768 px. Os dados e as ações são os da linha da tabela.
@@ -21,8 +21,10 @@ export default function CartaoDeOrganizacao({ organizacao, controle }) {
       <p className={styles.campo}>
         <span className={styles.rotulo}>Cadastro</span> {formatarData(criadoEm)}
       </p>
+      <EditadaDepoisDaAprovacao organizacao={organizacao} />
+      <UltimaDecisao ultimaDecisao={organizacao.ultimaDecisao} />
       <Acoes organizacao={organizacao} controle={controle} variante="cartao" />
-      {controle.rejeicao && <FormularioDeRejeicao organizacao={organizacao} controle={controle} variante="cartao" />}
+      <Complementos organizacao={organizacao} controle={controle} variante="cartao" />
     </li>
   );
 }

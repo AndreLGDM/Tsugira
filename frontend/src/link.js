@@ -12,6 +12,15 @@ export function completarLink(valor) {
   return `https://${valor}`;
 }
 
+// RF-08 / CA-22: o nome do servidor em ASCII (punycode), lido com o URL do navegador; null se o texto não for um endereço.
+export function nomeDoServidor(link) {
+  try {
+    return new URL(link).hostname;
+  } catch {
+    return null;
+  }
+}
+
 // Recebe o valor já completado; devolve a mensagem ou undefined.
 export function validarLink(valor) {
   if (valor === '') return undefined;

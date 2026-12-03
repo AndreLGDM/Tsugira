@@ -1,5 +1,5 @@
 import formatarData from '../../formatarData';
-import { Acoes, Descricao, FormularioDeRejeicao, LinkDaOrganizacao, Status } from './PecasDaOrganizacao';
+import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, LinkDaOrganizacao, Status, UltimaDecisao } from './PecasDaOrganizacao';
 import styles from './AdminOrganizacoesPage.module.css';
 
 // RF-08 / CA-12: a organização como linha da tabela, a partir de 768 px. O nome é o cabeçalho da linha.
@@ -18,16 +18,18 @@ export default function LinhaDeOrganizacao({ organizacao, controle }) {
         </td>
         <td>
           <Status status={status} />
+          <EditadaDepoisDaAprovacao organizacao={organizacao} />
+          <UltimaDecisao ultimaDecisao={organizacao.ultimaDecisao} />
         </td>
         <td>{formatarData(criadoEm)}</td>
         <td>
           <Acoes organizacao={organizacao} controle={controle} variante="tabela" />
         </td>
       </tr>
-      {controle.rejeicao && (
+      {(controle.erro || controle.rejeicao || controle.aviso) && (
         <tr>
           <td colSpan={5}>
-            <FormularioDeRejeicao organizacao={organizacao} controle={controle} variante="tabela" />
+            <Complementos organizacao={organizacao} controle={controle} variante="tabela" />
           </td>
         </tr>
       )}

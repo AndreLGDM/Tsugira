@@ -11,6 +11,7 @@ import AjudaPage from './pages/AjudaPage/AjudaPage';
 import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
 import CadastroOrganizacaoPage from './pages/CadastroOrganizacaoPage/CadastroOrganizacaoPage';
+import HistoricoOrganizacaoPage from './pages/HistoricoOrganizacaoPage/HistoricoOrganizacaoPage';
 import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
 import MinhaOrganizacaoPage from './pages/MinhaOrganizacaoPage/MinhaOrganizacaoPage';
@@ -79,6 +80,7 @@ const rotas = [
       { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO') },
       { path: '/minha-organizacao', element: protegida('ORGANIZACAO', <MinhaOrganizacaoPage />) },
       { path: '/admin/organizacoes', element: protegida('ADMIN', <AdminOrganizacoesPage />) },
+      { path: '/admin/organizacoes/:id/historico', element: protegida('ADMIN', <HistoricoOrganizacaoPage />) },
       { path: '*', element: <NaoEncontradaPage /> },
     ],
   },
