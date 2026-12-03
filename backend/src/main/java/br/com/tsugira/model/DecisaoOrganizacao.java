@@ -1,17 +1,22 @@
 package br.com.tsugira.model;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
@@ -35,9 +40,33 @@ public class DecisaoOrganizacao {
 
     private String motivo;
 
+    // só na aprovação
+    private String observacao;
+
+    @ElementCollection
+    @CollectionTable(name = "decisao_conferencia", joinColumns = @JoinColumn(name = "decisao_id"))
+    @Column(name = "conferencia")
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private Set<ConferenciaAprovacao> conferencias = new HashSet<>();
+
     private Long autorId;
 
     private LocalDateTime decididoEm;
+
+    // cópia dos dados da organização no momento da decisão (RS-15); nula no registro antigo
+    private String nome;
+
+    private String descricao;
+
+    private String cidade;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(length = 2)
+    private Uf uf;
+
+    private String link;
 
     public Organizacao getOrganizacao() {
         return organizacao;
@@ -77,5 +106,61 @@ public class DecisaoOrganizacao {
 
     public void setDecididoEm(LocalDateTime decididoEm) {
         this.decididoEm = decididoEm;
+    }
+
+    public String getObservacao() {
+        return observacao;
+    }
+
+    public void setObservacao(String observacao) {
+        this.observacao = observacao;
+    }
+
+    public Set<ConferenciaAprovacao> getConferencias() {
+        return conferencias;
+    }
+
+    public void setConferencias(Set<ConferenciaAprovacao> conferencias) {
+        this.conferencias = conferencias;
+    }
+
+    public String getNome() {
+        return nome;
+    }
+
+    public void setNome(String nome) {
+        this.nome = nome;
+    }
+
+    public String getDescricao() {
+        return descricao;
+    }
+
+    public void setDescricao(String descricao) {
+        this.descricao = descricao;
+    }
+
+    public String getCidade() {
+        return cidade;
+    }
+
+    public void setCidade(String cidade) {
+        this.cidade = cidade;
+    }
+
+    public Uf getUf() {
+        return uf;
+    }
+
+    public void setUf(Uf uf) {
+        this.uf = uf;
+    }
+
+    public String getLink() {
+        return link;
+    }
+
+    public void setLink(String link) {
+        this.link = link;
     }
 }

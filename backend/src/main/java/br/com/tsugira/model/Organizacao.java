@@ -14,6 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "organizacao")
@@ -48,6 +49,13 @@ public class Organizacao {
     private String motivoRejeicao;
 
     private LocalDateTime criadoEm;
+
+    // nula até a primeira edição do perfil (RS-48)
+    private LocalDateTime editadoEm;
+
+    // trava otimista: a gravação feita a partir de uma leitura antiga falha (RS-15)
+    @Version
+    private Long versao;
 
     public Long getId() {
         return id;
@@ -123,5 +131,21 @@ public class Organizacao {
 
     public void setCriadoEm(LocalDateTime criadoEm) {
         this.criadoEm = criadoEm;
+    }
+
+    public LocalDateTime getEditadoEm() {
+        return editadoEm;
+    }
+
+    public void setEditadoEm(LocalDateTime editadoEm) {
+        this.editadoEm = editadoEm;
+    }
+
+    public Long getVersao() {
+        return versao;
+    }
+
+    public void setVersao(Long versao) {
+        this.versao = versao;
     }
 }

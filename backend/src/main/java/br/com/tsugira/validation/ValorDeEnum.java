@@ -11,7 +11,7 @@ import jakarta.validation.Payload;
 
 /** O texto precisa ser o nome de um valor da enumeração; nulo também é recusado (campo obrigatório, RS-16). */
 @Documented
-@Constraint(validatedBy = ValorDeEnumValidator.class)
+@Constraint(validatedBy = { ValorDeEnumValidator.class, ValoresDeEnumValidator.class })
 @Target({ ElementType.FIELD, ElementType.PARAMETER })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ValorDeEnum {

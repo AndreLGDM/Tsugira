@@ -1,5 +1,7 @@
 package br.com.tsugira.controller;
 
+import java.util.List;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,7 +15,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.tsugira.dto.AnaliseOrganizacaoResponse;
+import br.com.tsugira.dto.AprovacaoRequest;
 import br.com.tsugira.dto.CadastroOrganizacaoRequest;
+import br.com.tsugira.dto.DecisaoResponse;
 import br.com.tsugira.dto.OrganizacaoRequest;
 import br.com.tsugira.dto.OrganizacaoResponse;
 import br.com.tsugira.dto.PaginaResponse;
@@ -57,13 +62,23 @@ public class OrganizacaoController {
 
     @PostMapping("/{id}/aprovacao")
     public ResponseEntity<OrganizacaoResponse> aprovar(@PathVariable Long id,
-            @AuthenticationPrincipal Long usuarioId) {
-        return ResponseEntity.ok(organizacaoService.aprovar(id, usuarioId));
+            @Valid @RequestBody AprovacaoRequest request, @AuthenticationPrincipal Long usuarioId) {
+        return ResponseEntity.ok(organizacaoService.aprovar(id, request, usuarioId));
     }
 
     @PostMapping("/{id}/rejeicao")
     public ResponseEntity<OrganizacaoResponse> rejeitar(@PathVariable Long id,
             @Valid @RequestBody RejeicaoRequest request, @AuthenticationPrincipal Long usuarioId) {
         return ResponseEntity.ok(organizacaoService.rejeitar(id, request, usuarioId));
+    }
+
+    @GetMapping("/{id}/decisoes")
+    public ResponseEntity<List<DecisaoResponse>> listarDecisoes(@PathVariable Long id) {
+        return ResponseEntity.ok(organizacaoService.listarDecisoes(id));
+    }
+
+    @GetMapping("/{id}/analise")
+    public ResponseEntity<AnaliseOrganizacaoResponse> consultarAnalise(@PathVariable Long id) {
+        return ResponseEntity.ok(organizacaoService.consultarAnalise(id));
     }
 }
