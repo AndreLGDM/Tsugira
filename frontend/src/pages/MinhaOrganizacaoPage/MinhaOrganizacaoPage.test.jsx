@@ -1,0 +1,339 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link, Outlet, RouterProvider, createMemoryRouter } from 'react-router';
+
+const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
+const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+const organizacaoService = vi.hoisted(() => ({ buscarMinha: vi.fn(), atualizarMinha: vi.fn() }));
+const apiClient = vi.hoisted(() => ({ aoReceber401: vi.fn(), get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
+vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
+vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
+vi.mock('../../services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
+vi.mock('../../services/apiClient', () => ({ default: apiClient, ...apiClient }));
+
+import SessaoProvider from '../../SessaoProvider';
+import MinhaOrganizacaoPage from './MinhaOrganizacaoPage';
+
+const TITULO = 'Minha organização';
+const EM_ANALISE =
+  'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
+const NAO_APROVADA =
+  'Sua organização não foi aprovada. Veja o motivo abaixo, corrija os dados e salve para pedir uma nova análise. Se discordar do motivo, fale com a equipe pela página Ajuda.';
+const MOTIVO = 'Descrição insuficiente para a análise.';
+const NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
+const NOVA_ANALISE = 'Dados enviados para nova análise.';
+const ATUALIZADOS = 'Dados atualizados.';
+const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
+const MANTIVEMOS = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
+const MSG_HTTP = 'Endereços com http:// não são aceitos. Use um que comece com https://.';
+const MSG_LINK_INVALIDO = 'Digite um endereço válido, como https://exemplo.org.';
+
+const erroApi = (status, mensagem, campos) => Object.assign(new Error(mensagem), { status, mensagem, campos });
+const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+// o texto pode estar dividido em mais de um elemento (o link "Ajuda" no meio): compara o texto do menor elemento que o contém
+const textoCompleto = (texto) => (_conteudo, elemento) =>
+  elemento.textContent.replace(/\s+/g, ' ').trim() === texto &&
+  ![...elemento.children].some((filho) => filho.textContent.replace(/\s+/g, ' ').trim() === texto);
+const depois = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+const RESPONSAVEL = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO', ativo: true };
+const organizacao = (status, extra = {}) => ({
+  id: 7,
+  nome: 'Coletivo Travessia',
+  descricao: 'Oficinas gratuitas de documentação e renda.',
+  cidade: 'Recife',
+  uf: 'PE',
+  link: 'https://exemplo.org',
+  status,
+  motivoRejeicao: status === 'REJEITADA' ? MOTIVO : null,
+  criadoEm: '2026-12-01T10:00:00',
+  ...extra,
+});
+
+// rótulos iguais aos do cadastro de organização (UC-02, UC-14)
+const campo = {
+  nome: () => screen.getByLabelText(/^Nome da organização/),
+  descricao: () => screen.getByLabelText(/^Descrição/),
+  cidade: () => screen.getByLabelText(/^Cidade/),
+  uf: () => screen.getByLabelText(/^UF/),
+  link: () => screen.getByLabelText(/^Link/),
+  salvar: () => screen.getByRole('button', { name: 'Salvar' }),
+};
+
+// a página é de formulário (AvisoDeSaida com useBlocker): roteador de dados, com uma outra tela para sair e voltar
+let roteador;
+function renderizar() {
+  roteador = createMemoryRouter(
+    [
+      {
+        element: (
+          <SessaoProvider>
+            <Outlet />
+          </SessaoProvider>
+        ),
+        children: [
+          { path: '/minha-organizacao', element: <MinhaOrganizacaoPage /> },
+          { path: '/outra', element: <Link to="/minha-organizacao">Voltar para Minha organização</Link> },
+          { path: '/ajuda', element: <h1>Ajuda</h1> },
+        ],
+      },
+    ],
+    { initialEntries: ['/minha-organizacao'] },
+  );
+  return render(<RouterProvider router={roteador} />);
+}
+
+async function aberta(status, extra) {
+  organizacaoService.buscarMinha.mockResolvedValue(organizacao(status, extra));
+  renderizar();
+  await screen.findByDisplayValue('Coletivo Travessia');
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  usuarioService.buscarEu.mockResolvedValue(RESPONSAVEL);
+});
+
+describe('MinhaOrganizacaoPage', () => {
+  it('RNF-10 / CA-8: enquanto a API não responde, mostra "Carregando..."', async () => {
+    organizacaoService.buscarMinha.mockReturnValue(new Promise(() => {}));
+    renderizar();
+
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Nome da organização/)).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-8: com erro de rede, mostra a mensagem e "Tentar de novo", que refaz a chamada e mostra os dados', async () => {
+    organizacaoService.buscarMinha.mockRejectedValueOnce(erroApi(0, 'Não foi possível conectar.')).mockResolvedValueOnce(organizacao('PENDENTE'));
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByDisplayValue('Coletivo Travessia')).toBeInTheDocument();
+    expect(organizacaoService.buscarMinha).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(CARREGAR_FALHOU)).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-14: o título da aba é "Minha organização · Tsugira"', async () => {
+    await aberta('APROVADA');
+
+    expect(screen.getByRole('heading', { level: 1, name: TITULO })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Minha organização · Tsugira'));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+
+  it('RF-07 / CA-1, RF-08 / CA-4, RF-11 / CA-9: rejeitada, mostra os dados, o status "Rejeitada", o aviso com o link "Ajuda" e o motivo logo abaixo', async () => {
+    await aberta('REJEITADA');
+
+    expect(campo.nome()).toHaveValue('Coletivo Travessia');
+    expect(campo.descricao()).toHaveValue('Oficinas gratuitas de documentação e renda.');
+    expect(campo.cidade()).toHaveValue('Recife');
+    expect(campo.uf()).toHaveValue('PE');
+    expect(campo.link()).toHaveValue('https://exemplo.org');
+    expect(screen.getByText(/Rejeitada/)).toBeInTheDocument();
+
+    const aviso = screen.getByText(textoCompleto(NAO_APROVADA));
+    expect(within(aviso).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+    const motivo = screen.getByText(contem(MOTIVO));
+    expect(depois(aviso, motivo)).toBe(true);
+    expect(screen.queryByText(EM_ANALISE)).not.toBeInTheDocument();
+  });
+
+  it('RF-11 / CA-9: pendente, mostra "Sua organização está em análise..." e o status "Pendente"', async () => {
+    await aberta('PENDENTE');
+
+    expect(screen.getByText(textoCompleto(EM_ANALISE))).toBeInTheDocument();
+    expect(screen.getByText(/Pendente/)).toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(NAO_APROVADA))).not.toBeInTheDocument();
+  });
+
+  it('RF-11 / CA-9: aprovada, não mostra aviso de organização não aprovada', async () => {
+    await aberta('APROVADA');
+
+    expect(screen.getByText(/Aprovada/)).toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(EM_ANALISE))).not.toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(NAO_APROVADA))).not.toBeInTheDocument();
+  });
+
+  it('RF-07 / CA-6, RS-35: aprovada, o campo do nome aparece bloqueado, com a explicação ligada a ele', async () => {
+    await aberta('APROVADA');
+
+    expect(campo.nome().disabled || campo.nome().readOnly).toBe(true);
+    expect(campo.nome()).toHaveAccessibleDescription(contem(NOME_BLOQUEADO));
+    // os demais campos continuam editáveis
+    expect(campo.descricao()).toBeEnabled();
+    expect(campo.descricao()).not.toHaveAttribute('readonly');
+  });
+
+  it.each(['PENDENTE', 'REJEITADA'])('RF-07 / CA-6: com a organização %s, o nome é editável', async (status) => {
+    await aberta(status);
+
+    expect(campo.nome()).toBeEnabled();
+    expect(campo.nome()).not.toHaveAttribute('readonly');
+    expect(screen.queryByText(NOME_BLOQUEADO)).not.toBeInTheDocument();
+  });
+
+  it('RF-07 / CA-2, RS-35: aprovada, alterar a descrição envia o mesmo nome e mostra "Dados atualizados."', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { descricao: 'Oficinas gratuitas de documentação, orientação e renda.' }));
+    const user = userEvent.setup();
+    await aberta('APROVADA');
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), 'Oficinas gratuitas de documentação, orientação e renda.');
+    await user.click(campo.salvar());
+
+    expect(await screen.findByText(ATUALIZADOS)).toBeInTheDocument();
+    expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce();
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ nome: 'Coletivo Travessia', descricao: 'Oficinas gratuitas de documentação, orientação e renda.', cidade: 'Recife', uf: 'PE' }),
+    );
+  });
+
+  it('RF-07 / CA-3, RS-15: rejeitada, salvar os dados corrigidos mostra "Dados enviados para nova análise." e o status "Pendente"', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { descricao: 'Oficinas gratuitas de documentos e de renda para adultos.' }));
+    const user = userEvent.setup();
+    await aberta('REJEITADA');
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), 'Oficinas gratuitas de documentos e de renda para adultos.');
+    await user.click(campo.salvar());
+
+    expect(await screen.findByText(NOVA_ANALISE)).toBeInTheDocument();
+    expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
+    expect(screen.getByText(textoCompleto(EM_ANALISE))).toBeInTheDocument();
+  });
+
+  it('RS-12, RF-07 / CA-5: pendente, salvar mostra "Dados atualizados." e o corpo não leva status, id nem dono', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { nome: 'Coletivo Travessia Recife' }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.type(campo.nome(), ' Recife');
+    await user.click(campo.salvar());
+
+    expect(await screen.findByText(ATUALIZADOS)).toBeInTheDocument();
+    const corpo = organizacaoService.atualizarMinha.mock.calls[0][0];
+    expect(corpo.nome).toBe('Coletivo Travessia Recife');
+    ['status', 'id', 'usuarioId', 'motivoRejeicao', 'criadoEm'].forEach((chave) => expect(corpo).not.toHaveProperty(chave));
+  });
+
+  it('RS-17, RF-07 / CA-4: nome vazio mostra o erro no campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.clear(campo.nome());
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(/.+/));
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+  });
+
+  it('RS-17: o 400 da API em campos aparece junto a cada campo', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(
+      erroApi(400, 'Um ou mais campos estão inválidos.', { descricao: 'Mensagem do servidor sobre a descrição.', cidade: 'Mensagem do servidor sobre a cidade.' }),
+    );
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.type(campo.cidade(), ' Antigo');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.descricao()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a descrição.')));
+    expect(campo.cidade()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a cidade.'));
+  });
+
+  it('RF-07 / CA-6, RS-35: o 400 da API em campos.nome mostra "O nome não pode ser alterado depois da aprovação." junto ao nome', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { nome: NOME_BLOQUEADO }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.type(campo.cidade(), ' Centro');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem(NOME_BLOQUEADO)));
+    expect(campo.nome()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RF-11 / CA-5, RS-21: o campo de link completa com https:// o endereço sem protocolo (exemplo.org), e o salvar envia o valor completado', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE'));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', { link: null });
+
+    await user.type(campo.link(), 'exemplo.org');
+    await user.tab();
+
+    expect(campo.link()).toHaveValue('https://exemplo.org');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0].link).toBe('https://exemplo.org');
+  });
+
+  it.each([
+    ['http://exemplo.org', MSG_HTTP],
+    ['javascript:alert(1)', MSG_LINK_INVALIDO],
+  ])('RS-21, RS-17: o link recusado na tela (%s) não é completado nem enviado', async (digitado, mensagem) => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE', { link: null });
+
+    await user.type(campo.link(), digitado);
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.link()).toHaveAccessibleDescription(contem(mensagem)));
+    expect(campo.link()).toHaveValue(digitado);
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: "Salvar" acionado duas vezes faz uma só chamada e fica desabilitado com aria-busy', async () => {
+    organizacaoService.atualizarMinha.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.type(campo.cidade(), ' Centro');
+    await user.dblClick(campo.salvar());
+
+    await waitFor(() => expect(campo.salvar()).toHaveAttribute('aria-busy', 'true'));
+    expect(campo.salvar()).toBeDisabled();
+    expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-10 / CA-9: nome com autocomplete organization, cidade e UF com address-level2 e address-level1, link com url e descrição com off', async () => {
+    await aberta('PENDENTE');
+
+    expect(campo.nome()).toHaveAttribute('autocomplete', 'organization');
+    expect(campo.descricao()).toHaveAttribute('autocomplete', 'off');
+    expect(campo.cidade()).toHaveAttribute('autocomplete', 'address-level2');
+    expect(campo.uf()).toHaveAttribute('autocomplete', 'address-level1');
+    expect(campo.link()).toHaveAttribute('type', 'url');
+    expect(campo.link()).toHaveAttribute('inputmode', 'url');
+    expect(campo.link()).toHaveAttribute('autocomplete', 'url');
+  });
+
+  it('RS-20: nome, descrição e motivo vindos da API aparecem como texto, nunca como HTML', async () => {
+    await aberta('REJEITADA', { motivoRejeicao: '<img src=x onerror="alert(1)"> Motivo com marcação.' });
+
+    expect(screen.getByText(contem('<img src=x onerror="alert(1)"> Motivo com marcação.'))).toBeInTheDocument();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it('RF-06 / CA-8: o 401 ao salvar guarda o que foi preenchido, e de volta à tela com a mesma conta o formulário vem preenchido, sem enviar nada', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), 'Descrição alterada antes de a sessão vencer.');
+    await user.click(campo.salvar());
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+
+    // a ida ao login é do SessaoProvider; aqui a tela sai e volta com a mesma conta
+    await act(() => roteador.navigate('/outra'));
+    await act(() => roteador.navigate('/minha-organizacao'));
+
+    expect(await screen.findByText(MANTIVEMOS)).toBeInTheDocument();
+    await waitFor(() => expect(campo.descricao()).toHaveValue('Descrição alterada antes de a sessão vencer.'));
+    expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce();
+  });
+});

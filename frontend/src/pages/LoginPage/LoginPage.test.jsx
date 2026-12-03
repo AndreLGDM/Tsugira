@@ -638,3 +638,174 @@ function adiada() {
   });
   return { promise, resolve, reject };
 }
+
+// Fatia 2 (decisões do usuário de 2026-12-03): link do cadastro de organização, mensagens que somem no erro do envio,
+// "Entre para ver esta página." e o título da aba
+describe('LoginPage, fatia 2', () => {
+  const CADASTRO_RECEBIDO = 'Cadastro recebido. Sua organização será analisada antes de poder publicar.';
+  const TELA_PROTEGIDA = 'Entre para ver esta página.';
+
+  async function enviarSenha(user, senha) {
+    await user.type(screen.getByLabelText(/^Senha/), senha);
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  }
+
+  it('RF-03 / CA-7: tem o link "Cadastrar uma organização", que leva ao cadastro de organização sem chamar a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    const link = screen.getByRole('link', { name: 'Cadastrar uma organização' });
+    expect(link).toHaveAttribute('href', '/cadastro/organizacao');
+
+    await user.click(link);
+
+    expect(await screen.findByText('Local: /cadastro/organizacao')).toBeInTheDocument();
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-9, CA-10: vindo do cadastro de organização, mostra "Cadastro recebido...", o e-mail preenchido, o foco em "Senha" e o e-mail conferido com "Ajuda"', async () => {
+    renderizar({ pathname: '/entrar', state: { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com' } });
+
+    expect(screen.getByText(CADASTRO_RECEBIDO)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveValue('maria@exemplo.com');
+    expect(screen.getByLabelText(/^Senha/)).toHaveValue('');
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveFocus());
+    const frase = screen.getByText(textoCompleto(CONFIRA_O_EMAIL));
+    expect(within(frase).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [CONTA_CRIADA, 'cadastro de cidadão'],
+    [CADASTRO_RECEBIDO, 'cadastro de organização'],
+  ])('RF-04 / CA-11: depois do 401, a mensagem do cadastro some e o e-mail conferido continua ("%s", %s)', async (mensagem) => {
+    authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { mensagem, email: 'maria@exemplo.com' } });
+    expect(screen.getByText(mensagem)).toBeInTheDocument();
+
+    await enviarSenha(user, 'errada123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(CREDENCIAIS_INCORRETAS);
+    expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveValue('maria@exemplo.com');
+    expect(screen.getByText(textoCompleto(CONFIRA_O_EMAIL))).toBeInTheDocument();
+
+    // a mensagem não volta enquanto a pessoa está na tela, nem ao digitar de novo
+    await user.clear(screen.getByLabelText(/^Senha/));
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [429, MUITAS_TENTATIVAS],
+    [0, MSG_REDE],
+    [500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'],
+  ])('RF-04 / CA-11: a mensagem do cadastro some também no 429 e na falha de rede (status %i)', async (status, erro) => {
+    authService.entrar.mockRejectedValue(erroApi(status, erro));
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { mensagem: CONTA_CRIADA, email: 'maria@exemplo.com' } });
+
+    await enviarSenha(user, 'Tsugira#2026a');
+
+    expect(await screen.findByText(erro)).toBeInTheDocument();
+    expect(screen.queryByText(CONTA_CRIADA)).not.toBeInTheDocument();
+    expect(screen.getByText(textoCompleto(CONFIRA_O_EMAIL))).toBeInTheDocument();
+  });
+
+  it('RF-04 / CA-11: envio recusado na tela, com a senha em branco, não tira a mensagem do cadastro', async () => {
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com' } });
+
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/.+/));
+    expect(authService.entrar).not.toHaveBeenCalled();
+    expect(screen.getByText(CADASTRO_RECEBIDO)).toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: com state.telaProtegida, mostra Entre para ver esta página', () => {
+    renderizar({ pathname: '/entrar', state: { destino: '/minha-organizacao', telaProtegida: true } });
+
+    expect(screen.getByText(TELA_PROTEGIDA)).toBeInTheDocument();
+    expect(screen.queryByText(SESSAO_EXPIRADA)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['aberta direto', '/entrar'],
+    ['só com state.destino (os botões do detalhe)', { pathname: '/entrar', state: { destino: '/oportunidades/3' } }],
+    ['com state.telaProtegida falso', { pathname: '/entrar', state: { destino: '/minha-organizacao', telaProtegida: false } }],
+  ])('RF-06 / CA-9: aberta direto ou só com state.destino, não mostra a mensagem (%s)', (_caso, entrada) => {
+    renderizar(entrada);
+
+    expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: o parâmetro telaProtegida no endereço é ignorado', () => {
+    renderizar('/entrar?telaProtegida=true');
+
+    expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: com state.sessaoExpirada, mostra só a mensagem de sessão expirada', () => {
+    renderizar({ pathname: '/entrar', state: { destino: '/minha-organizacao', sessaoExpirada: true, telaProtegida: true } });
+
+    expect(screen.getByText(SESSAO_EXPIRADA)).toBeInTheDocument();
+    expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: depois de um erro do envio, a mensagem some', async () => {
+    authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { destino: '/minha-organizacao', telaProtegida: true } });
+
+    await entrarCom(user, 'maria@exemplo.com', 'errada123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(CREDENCIAIS_INCORRETAS);
+    expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: com state.telaProtegida, a recusa só na tela (e-mail em branco) não tira a mensagem', async () => {
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { destino: '/minha-organizacao', telaProtegida: true } });
+
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription(/.+/));
+    expect(screen.getByText(TELA_PROTEGIDA)).toBeInTheDocument();
+  });
+
+  describe('título da aba (RNF-10 / CA-14)', () => {
+    it('RNF-10 / CA-14: o título da aba é "Entrar · Tsugira", com um só <title>', async () => {
+      renderizar();
+
+      await waitFor(() => expect(document.title).toBe('Entrar · Tsugira'));
+      expect(document.querySelectorAll('title')).toHaveLength(1);
+    });
+
+    it('RNF-10 / CA-14: envio recusado com erro de campo põe "Erro: "; corrigido o campo, o prefixo sai', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+      await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+      await waitFor(() => expect(document.title).toBe('Erro: Entrar · Tsugira'));
+
+      await user.type(screen.getByRole('textbox', { name: 'E-mail' }), 'maria@exemplo.com');
+
+      await waitFor(() => expect(document.title).toBe('Entrar · Tsugira'));
+    });
+
+    it('RNF-10 / CA-14: o 401 do login, que não é erro de campo, não põe "Erro: " no título', async () => {
+      authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
+      const user = userEvent.setup();
+      renderizar();
+
+      await entrarCom(user, 'maria@exemplo.com', 'errada123');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(CREDENCIAIS_INCORRETAS);
+      expect(document.title).toBe('Entrar · Tsugira');
+    });
+  });
+});

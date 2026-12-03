@@ -5,6 +5,9 @@ const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: 
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
+// fatia 2: as telas de organização chamam o organizacaoService (classes.md), simulado como os outros serviços
+const organizacaoService = vi.hoisted(() => ({ cadastrar: vi.fn(), buscarMinha: vi.fn(), atualizarMinha: vi.fn(), listar: vi.fn(), aprovar: vi.fn(), rejeitar: vi.fn() }));
+vi.mock('./services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
 vi.mock('@zxcvbn-ts/core', () => {
@@ -24,6 +27,7 @@ vi.mock('@zxcvbn-ts/language-pt-br', () => {
   return { dictionary: {}, translations: {} };
 });
 
+import { readFileSync } from 'node:fs';
 import App from './App';
 // o apiClient é o de verdade: o 401 de uma chamada qualquer chega ao SessaoProvider pela função de aoReceber401 (RF-06 / CA-7)
 import apiClient from './services/apiClient';
@@ -438,3 +442,132 @@ async function esperarSobreONomeCompleto() {
   expect(principal.textContent).not.toMatch(/ODS/);
   expect(within(screen.getByRole('banner')).getByText(SLOGAN)).toBeInTheDocument();
 }
+
+// Fatia 2: rotas das telas de organização, "Entre para ver esta página." (RF-06 / CA-9) e o título da aba (RNF-10 / CA-14)
+describe('App, fatia 2', () => {
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
+  const titulos = () => document.querySelectorAll('title');
+
+  it('UC-02: /cadastro/organizacao abre o cadastro de organização sem pedir login', async () => {
+    abrir('/cadastro/organizacao');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro/organizacao');
+  });
+
+  it('RF-03 / CA-7: no login, "Cadastrar uma organização" leva ao cadastro de organização', async () => {
+    const user = userEvent.setup();
+    abrir('/entrar');
+
+    await user.click(await screen.findByRole('link', { name: 'Cadastrar uma organização' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/cadastro/organizacao'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: de /minha-organizacao, sem sessão, ao login com a mensagem "Entre para ver esta página."', async () => {
+    abrir('/minha-organizacao');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText('Entre para ver esta página.')).toBeInTheDocument();
+    expect(screen.queryByText('Sua sessão expirou. Entre de novo.')).not.toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-9: o login aberto pelo menu "Entrar" não mostra "Entre para ver esta página."', async () => {
+    const user = userEvent.setup();
+    abrir('/');
+
+    await user.click(await screen.findByRole('link', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByText('Entre para ver esta página.')).not.toBeInTheDocument();
+  });
+
+  it('UC-13: ORGANIZACAO abre /minha-organizacao e vê o perfil da organização', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    organizacaoService.buscarMinha.mockResolvedValue({
+      id: 7,
+      nome: 'Coletivo Travessia',
+      descricao: 'Oficinas gratuitas de documentação e renda.',
+      cidade: 'Recife',
+      uf: 'PE',
+      link: null,
+      status: 'APROVADA',
+      motivoRejeicao: null,
+      criadoEm: '2026-12-01T10:00:00',
+    });
+    abrir('/minha-organizacao');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Minha organização' })).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Coletivo Travessia')).toBeInTheDocument();
+  });
+
+  it('UC-25, RF-08 / CA-10: ADMIN abre /admin/organizacoes e vê a lista vazia com a orientação', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    organizacaoService.listar.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
+    abrir('/admin/organizacoes');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Organizações' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.'),
+    ).toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-6: ORGANIZACAO que abre /admin/organizacoes vê "Você não tem permissão para acessar esta página."', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    abrir('/admin/organizacoes');
+
+    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    expect(organizacaoService.listar).not.toHaveBeenCalled();
+  });
+
+  it('RF-06 / CA-6: CIDADAO que abre /minha-organizacao vê "Você não tem permissão para acessar esta página."', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/minha-organizacao');
+
+    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    expect(organizacaoService.buscarMinha).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-14: cada tela define o título da aba', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/');
+
+    // a página inicial, com o título de RF-28 / CA-1
+    await waitFor(() => expect(document.title).toBe(TITULO_ABA));
+    expect(titulos()).toHaveLength(1);
+
+    for (const [caminho, titulo] of [
+      ['/cadastro', 'Criar conta · Tsugira'],
+      ['/entrar', 'Entrar · Tsugira'],
+      ['/sobre-o-nome', 'Sobre o nome · Tsugira'],
+      ['/ajuda', 'Ajuda · Tsugira'],
+      ['/pagina-que-nao-existe', 'Página não encontrada · Tsugira'],
+      // marcador emBreve de uma tela de fatia futura, com o perfil certo
+      ['/minhas-inscricoes', 'Em breve · Tsugira'],
+      ['/', TITULO_ABA],
+    ]) {
+      navegarPara(caminho);
+      await waitFor(() => expect(document.title).toBe(titulo));
+      expect(titulos()).toHaveLength(1);
+    }
+  });
+
+  it('RNF-10 / CA-14: o App não atribui document.title: sem tela, nenhum título é posto por ele', async () => {
+    document.title = '';
+    usuarioService.buscarEu.mockReturnValue(new Promise(() => {}));
+    abrir('/minhas-inscricoes');
+
+    // enquanto a sessão carrega, só o ProtectedRoute define o título
+    await waitFor(() => expect(document.title).toBe('Carregando · Tsugira'));
+    expect(titulos()).toHaveLength(1);
+  });
+
+  it('RNF-10 / CA-14: o index.html não tem <title> estático (o React 19 acrescentaria um segundo)', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+    expect(html).not.toMatch(/<title[\s>]/i);
+  });
+});

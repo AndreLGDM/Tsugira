@@ -44,3 +44,13 @@ describe('HomePage', () => {
     expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
   });
 });
+
+describe('HomePage, fatia 2', () => {
+  it('RNF-10 / CA-14, RF-28 / CA-1: a própria página define o título da aba exato, com um só <title>', async () => {
+    document.title = '';
+    renderizar();
+
+    await waitFor(() => expect(document.title).toBe('Tsugira — A reconstrução de uma sociedade mais justa.'));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});

@@ -31,3 +31,12 @@ describe('NaoEncontradaPage', () => {
     expect(await screen.findByText('Página inicial')).toBeInTheDocument();
   });
 });
+
+describe('NaoEncontradaPage, fatia 2', () => {
+  it('RNF-10 / CA-14: o título da aba é "Página não encontrada · Tsugira", sem o ponto final do título principal', () => {
+    renderizar();
+
+    expect(document.title).toBe('Página não encontrada · Tsugira');
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});

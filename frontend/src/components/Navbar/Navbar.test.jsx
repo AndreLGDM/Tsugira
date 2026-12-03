@@ -244,3 +244,37 @@ describe('Navbar', () => {
     expect(authService.sair).toHaveBeenCalledOnce();
   });
 });
+
+// RNF-10 / CA-1: os itens que entram na fatia 2
+describe('Navbar, fatia 2', () => {
+  it('RNF-10 / CA-1: ORGANIZACAO vê "Minha organização", que leva a /minha-organizacao', async () => {
+    usuarioService.buscarEu.mockResolvedValue(usuario('ORGANIZACAO'));
+    renderizar();
+
+    expect(await screen.findByRole('link', { name: 'Minha organização' })).toHaveAttribute('href', '/minha-organizacao');
+  });
+
+  it('RNF-10 / CA-1: ADMIN vê "Organizações", em "Administração", que leva a /admin/organizacoes', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...usuario('ADMIN'), dataNascimento: null });
+    renderizar();
+
+    expect(await screen.findByText('Administração')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Organizações' })).toHaveAttribute('href', '/admin/organizacoes');
+  });
+
+  it.each(['CIDADAO', 'ADMIN'])('RF-06 / CA-6: %s não vê "Minha organização"', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(screen.queryByRole('link', { name: 'Minha organização' })).not.toBeInTheDocument();
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-06 / CA-6: %s não vê "Organizações"', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(screen.queryByRole('link', { name: 'Organizações' })).not.toBeInTheDocument();
+  });
+});

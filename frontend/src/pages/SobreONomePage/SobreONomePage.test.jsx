@@ -161,3 +161,12 @@ describe('SobreONomePage: revelar ao rolar', () => {
     expect(observador.opcoes).toEqual({ threshold: 0, rootMargin: '0px 0px -15% 0px' });
   });
 });
+
+describe('SobreONomePage, fatia 2', () => {
+  it('RNF-10 / CA-14: o título da aba é "Sobre o nome · Tsugira", com um só <title>', () => {
+    renderizar();
+
+    expect(document.title).toBe('Sobre o nome · Tsugira');
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});
