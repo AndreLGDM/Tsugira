@@ -57,7 +57,11 @@ export default {
   aoReceber401: (funcao) => {
     quandoReceber401 = funcao;
   },
-  get: (caminho) => requisitar('GET', caminho),
+  get: (caminho, parametros = {}) => {
+    // UC-25: undefined, null e '' ficam fora da consulta; 0 continua
+    const consulta = new URLSearchParams(Object.entries(parametros).filter(([, v]) => v != null && v !== '')).toString();
+    return requisitar('GET', consulta ? `${caminho}?${consulta}` : caminho);
+  },
   post: (caminho, corpo) => requisitar('POST', caminho, corpo),
   put: (caminho, corpo) => requisitar('PUT', caminho, corpo),
   delete: (caminho) => requisitar('DELETE', caminho),

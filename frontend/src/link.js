@@ -17,8 +17,10 @@ export function validarLink(valor) {
   if (valor === '') return undefined;
   if (valor.startsWith('http://')) return MSG_HTTP;
   if (!valor.startsWith('https://') || /\s/.test(valor) || valor.length > 255) return MSG_INVALIDO;
-  // new URL lê "https://www.gov.br@site-falso.example" sem erro: o "@" antes da primeira "/" é conferido no texto (LK-4)
-  if (servidorDe(valor.slice('https://'.length)).includes('@')) return MSG_INVALIDO;
+  // Igual ao java.net.URI do servidor: new URL aceita "https://www.gov.br@site-falso.example" (LK-4), "_" e acento no nome
+  // do servidor e "|" no caminho. Nome só com [a-z0-9.-], porta opcional; caminho e consulta sem os caracteres que o URI recusa.
+  const partes = /^([a-z0-9.-]+)(:\d*)?([/?#].*)?$/i.exec(valor.slice('https://'.length));
+  if (!partes || /["<>\^`{|}]/.test(partes[3] ?? '')) return MSG_INVALIDO;
   try {
     new URL(valor);
   } catch {
