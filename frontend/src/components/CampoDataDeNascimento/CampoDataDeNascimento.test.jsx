@@ -8,9 +8,45 @@ const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 
 const campos = () => ({ dia: screen.getByLabelText('Dia'), mes: screen.getByLabelText('Mês'), ano: screen.getByLabelText('Ano') });
 
+// sem estado: só o que a página passaria
 function renderizar(props = {}) {
-  return render(<CampoDataDeNascimento dia="" mes="" ano="" onChange={() => {}} {...props} />);
+  return render(<CampoDataDeNascimento dia="" mes="" ano="" aoMudar={() => {}} aoSairDoGrupo={() => {}} {...props} />);
 }
+
+// Com estado, como a CadastroCidadaoPage (alterarData grava os três): aoMudar substitui o onChange e recebe sempre
+// { dia, mes, ano } (classes.md, CampoDataDeNascimento, ajuste do usuário do PR 4). Um botão fora do grupo recebe o foco.
+let recebidos;
+let saidas;
+function ComEstado({ inicial }) {
+  const [valores, setValores] = useState(inicial);
+  return (
+    <>
+      <CampoDataDeNascimento
+        {...valores}
+        aoMudar={(novos) => {
+          recebidos.push(novos);
+          setValores(novos);
+        }}
+        aoSairDoGrupo={() => saidas.push('saiu')}
+      />
+      <button type="button">Fora do grupo</button>
+    </>
+  );
+}
+function montar(inicial = { dia: '', mes: '', ano: '' }) {
+  recebidos = [];
+  saidas = [];
+  render(<ComEstado inicial={inicial} />);
+}
+const LIMITE = { dia: 2, mes: 2, ano: 4 };
+const soAlgarismosNoTamanho = () =>
+  recebidos.forEach((valores) => {
+    expect(Object.keys(valores).sort()).toEqual(['ano', 'dia', 'mes']);
+    for (const [nome, valor] of Object.entries(valores)) {
+      expect(valor).toMatch(/^\d*$/);
+      expect(valor.length).toBeLessThanOrEqual(LIMITE[nome]);
+    }
+  });
 
 // RF-01 / CA-13, RNF-10 / CA-9, CA-10 (classes.md, tabela do RNF-10): três campos sob a legenda, sem calendário nativo.
 describe('CampoDataDeNascimento', () => {
@@ -60,21 +96,26 @@ describe('CampoDataDeNascimento', () => {
     }
   });
 
-  it('RF-01 / CA-13: mostra os valores recebidos e repassa o onChange com o name de cada campo', async () => {
-    const onChange = vi.fn();
-    const user = userEvent.setup();
-    // "Dia" com 1 algarismo: com 2, o tamanho máximo (portão de qualidade do PR 4) impede a digitação
-    renderizar({ dia: '1', mes: '5', ano: '199', onChange });
+  // ajuste do usuário: o erro no estilo do aviso do FormField (IconeDoAviso, região aria-live="polite" que existe sempre)
+  it('RF-01 / CA-13: a região da mensagem (id data-nascimento-erro, aria-live="polite") existe sempre, vazia sem erro e sem ligar aos campos', () => {
+    const { container } = renderizar();
 
-    expect(campos().dia).toHaveValue('1');
-    expect(campos().mes).toHaveValue('5');
-    expect(campos().ano).toHaveValue('199');
+    const regiao = container.querySelector('#data-nascimento-erro');
+    expect(regiao).not.toBeNull();
+    expect(regiao).toHaveAttribute('aria-live', 'polite');
+    expect(regiao).toBeEmptyDOMElement();
+    for (const campo of Object.values(campos())) expect(campo.getAttribute('aria-describedby').split(' ')).not.toContain('data-nascimento-erro');
+  });
 
-    await user.type(campos().ano, '0');
-    await user.type(campos().dia, '0');
-    await user.type(campos().mes, '2');
+  it('RF-01 / CA-13: com erro, a mensagem vem na região aria-live, com o ícone de alerta decorativo do aviso', () => {
+    const { container, rerender } = renderizar();
+    const regiao = container.querySelector('#data-nascimento-erro');
 
-    expect(onChange.mock.calls.map(([evento]) => evento.target.name)).toEqual(['ano', 'dia', 'mes']);
+    rerender(<CampoDataDeNascimento dia="" mes="" ano="" aoMudar={() => {}} aoSairDoGrupo={() => {}} erro="Informe a data de nascimento." />);
+
+    expect(container.querySelector('#data-nascimento-erro')).toBe(regiao);
+    expect(regiao).toHaveTextContent('Informe a data de nascimento.');
+    expect(regiao.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('RF-01 / CA-13: não valida nem monta a data: sem a prop erro, nenhum valor mostra mensagem', () => {
@@ -84,35 +125,37 @@ describe('CampoDataDeNascimento', () => {
     for (const campo of Object.values(campos())) expect(campo).not.toHaveAttribute('aria-invalid');
   });
 
-  // portão de qualidade do PR 4 (classes.md, CampoDataDeNascimento): só algarismos, até 2 em "Dia" e "Mês" e até 4 em "Ano";
-  // o resto é descartado ao digitar ou colar, antes de chamar o onChange
+  describe('aoMudar com os três valores (ajuste do usuário do PR 4)', () => {
+    it('RF-01 / CA-13: mostra os valores recebidos e cada mudança chama aoMudar com { dia, mes, ano }, não um evento', async () => {
+      const aoMudar = vi.fn();
+      const user = userEvent.setup();
+      renderizar({ dia: '1', mes: '5', ano: '199', aoMudar });
+
+      expect(campos().dia).toHaveValue('1');
+      expect(campos().mes).toHaveValue('5');
+      expect(campos().ano).toHaveValue('199');
+
+      await user.type(campos().ano, '0');
+
+      expect(aoMudar).toHaveBeenLastCalledWith({ dia: '1', mes: '5', ano: '1990' });
+    });
+
+    it('RF-01 / CA-13: digitar 10, 5 e 1990 chega à página como { dia: "10", mes: "5", ano: "1990" }', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.type(campos().dia, '10');
+      await user.type(campos().mes, '5');
+      await user.type(campos().ano, '1990');
+
+      expect(recebidos.at(-1)).toEqual({ dia: '10', mes: '5', ano: '1990' });
+      soAlgarismosNoTamanho();
+    });
+  });
+
+  // portão de qualidade do PR 4: só algarismos, até 2 em "Dia" e "Mês" e até 4 em "Ano"; o resto é descartado ao digitar
+  // ou colar, antes de chamar aoMudar
   describe('só algarismos, no tamanho de cada campo', () => {
-    // a página de verdade guarda o valor por target.name, como a CadastroCidadaoPage
-    function ComEstado({ aoMudar }) {
-      const [valores, setValores] = useState({ dia: '', mes: '', ano: '' });
-      return (
-        <CampoDataDeNascimento
-          {...valores}
-          onChange={({ target: { name, value } }) => {
-            aoMudar(name, value);
-            setValores((antes) => ({ ...antes, [name]: value }));
-          }}
-        />
-      );
-    }
-
-    let recebidos;
-    function montar() {
-      recebidos = [];
-      render(<ComEstado aoMudar={(nome, valor) => recebidos.push([nome, valor])} />);
-    }
-    const LIMITE = { dia: 2, mes: 2, ano: 4 };
-    const soAlgarismosNoTamanho = () =>
-      recebidos.forEach(([nome, valor]) => {
-        expect(valor).toMatch(/^\d*$/);
-        expect(valor.length).toBeLessThanOrEqual(LIMITE[nome]);
-      });
-
     it('RF-01 / CA-13: digitar "1a€ 😀0" em "Dia" deixa "10"', async () => {
       const user = userEvent.setup();
       montar();
@@ -125,7 +168,6 @@ describe('CampoDataDeNascimento', () => {
 
     it.each([
       ['1a€ 😀0', '10'],
-      ['10/05/1990', '10'],
       ['1a2b3', '12'],
     ])('RF-01 / CA-13: colar "%s" em "Dia" deixa "%s"', async (colado, esperado) => {
       const user = userEvent.setup();
@@ -138,13 +180,14 @@ describe('CampoDataDeNascimento', () => {
       soAlgarismosNoTamanho();
     });
 
+    // os campos já cheios: com o avanço automático, digitar num campo vazio passaria o resto para o próximo
     it('RF-01 / CA-13: "Dia" e "Mês" ficam com no máximo 2 algarismos e "Ano" com no máximo 4, digitando', async () => {
       const user = userEvent.setup();
-      montar();
+      montar({ dia: '12', mes: '13', ano: '2026' });
 
-      await user.type(campos().dia, '123');
-      await user.type(campos().mes, '1x3y4');
-      await user.type(campos().ano, '20261');
+      await user.type(campos().dia, '3');
+      await user.type(campos().mes, 'x4');
+      await user.type(campos().ano, '1');
 
       expect(campos().dia).toHaveValue('12');
       expect(campos().mes).toHaveValue('13');
@@ -154,7 +197,6 @@ describe('CampoDataDeNascimento', () => {
 
     it.each([
       ['19a90x5', '1990'],
-      ['10/05/1990', '1005'],
       ['  2000 ', '2000'],
     ])('RF-01 / CA-13: colar "%s" em "Ano" deixa "%s"', async (colado, esperado) => {
       const user = userEvent.setup();
@@ -176,6 +218,181 @@ describe('CampoDataDeNascimento', () => {
 
       expect(campos().mes).toHaveValue('05');
       soAlgarismosNoTamanho();
+    });
+  });
+
+  describe('avanço e volta do foco (ajuste do usuário do PR 4)', () => {
+    it('RF-01 / CA-13: ao "Dia" passar a 2 algarismos, o foco vai para "Mês"; ao "Mês" passar a 2, vai para "Ano"', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.keyboard('0');
+      expect(campos().dia).toHaveFocus();
+      await user.keyboard('7');
+      expect(campos().mes).toHaveFocus();
+      await user.keyboard('1');
+      expect(campos().mes).toHaveFocus();
+      await user.keyboard('2');
+      expect(campos().ano).toHaveFocus();
+      await user.keyboard('2000');
+
+      expect(recebidos.at(-1)).toEqual({ dia: '07', mes: '12', ano: '2000' });
+    });
+
+    it('RF-01 / CA-13: com "Dia" já com 2 algarismos, voltar a ele e digitar não leva o foco para "Mês" (só a passagem de menos de 2 para 2 avança)', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '07', mes: '', ano: '' });
+
+      await user.click(campos().dia);
+      await user.keyboard('9');
+
+      expect(campos().dia).toHaveValue('07');
+      expect(campos().dia).toHaveFocus();
+    });
+
+    it('RF-01 / CA-13: "Ano" com 4 algarismos não leva o foco a lugar nenhum', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().ano);
+      await user.keyboard('1990');
+
+      expect(campos().ano).toHaveFocus();
+    });
+
+    it('RF-01 / CA-13: Backspace em "Ano" vazio volta o foco para "Mês", e em "Mês" vazio, para "Dia", sem apagar nada', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '07', mes: '', ano: '' });
+
+      await user.click(campos().ano);
+      await user.keyboard('{Backspace}');
+      expect(campos().mes).toHaveFocus();
+      await user.keyboard('{Backspace}');
+      expect(campos().dia).toHaveFocus();
+
+      expect(campos().dia).toHaveValue('07');
+      expect(recebidos).toEqual([]);
+    });
+
+    it('RF-01 / CA-13: Backspace em campo com valor apaga um algarismo e o foco fica nele', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '07', mes: '12', ano: '' });
+
+      await user.click(campos().mes);
+      await user.keyboard('{Backspace}');
+
+      expect(campos().mes).toHaveValue('1');
+      expect(campos().mes).toHaveFocus();
+      expect(recebidos.at(-1)).toEqual({ dia: '07', mes: '1', ano: '' });
+    });
+
+    it('RF-01 / CA-13: Backspace em "Dia" vazio não faz nada', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.keyboard('{Backspace}');
+
+      expect(campos().dia).toHaveFocus();
+      expect(recebidos).toEqual([]);
+    });
+  });
+
+  describe('data inteira colada (ajuste do usuário do PR 4)', () => {
+    it.each([
+      ['Dia', '07/12/2000'],
+      ['Mês', '07/12/2000'],
+      ['Ano', '07/12/2000'],
+      ['Dia', '07122000'],
+      ['Mês', '07122000'],
+      ['Ano', '07122000'],
+      ['Dia', '  07/12/2000  '],
+    ])('RF-01 / CA-13: colar em "%s" o texto "%s" preenche os três numa só chamada de aoMudar, com o foco onde estava', async (rotulo, colado) => {
+      const user = userEvent.setup();
+      montar();
+      const alvo = screen.getByLabelText(rotulo);
+
+      await user.click(alvo);
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([{ dia: '07', mes: '12', ano: '2000' }]);
+      expect(campos().dia).toHaveValue('07');
+      expect(campos().mes).toHaveValue('12');
+      expect(campos().ano).toHaveValue('2000');
+      expect(alvo).toHaveFocus();
+    });
+
+    it('RF-01 / CA-13: colar a data inteira substitui o que já havia nos três campos', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '1', mes: '1', ano: '19' });
+
+      await user.click(campos().mes);
+      await user.paste('07/12/2000');
+
+      expect(recebidos).toEqual([{ dia: '07', mes: '12', ano: '2000' }]);
+    });
+
+    it.each([
+      ['Dia', '10/05/19', { dia: '10', mes: '', ano: '' }],
+      ['Dia', '7/12/2000', { dia: '71', mes: '', ano: '' }],
+      ['Ano', '1990-05-10', { dia: '', mes: '', ano: '1990' }],
+    ])('RF-01 / CA-13: colar em "%s" o texto "%s", que não é dd/mm/aaaa nem ddmmaaaa, segue a regra do campo', async (rotulo, colado, esperado) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(screen.getByLabelText(rotulo));
+      await user.paste(colado);
+
+      expect(recebidos.at(-1)).toEqual(esperado);
+      soAlgarismosNoTamanho();
+    });
+  });
+
+  describe('saída do grupo (ajuste do usuário do PR 4)', () => {
+    it('RF-01 / CA-13: ir de "Dia" para "Mês" e "Ano", por Tab, pelo avanço automático ou por clique, não chama aoSairDoGrupo', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.keyboard('07');
+      await user.click(campos().ano);
+      await user.click(campos().dia);
+      await user.tab();
+      await user.tab();
+
+      expect(campos().ano).toHaveFocus();
+      expect(saidas).toEqual([]);
+    });
+
+    it('RF-01 / CA-13: o foco sair do grupo por Tab chama aoSairDoGrupo uma vez', async () => {
+      const user = userEvent.setup();
+      montar();
+      await user.click(campos().ano);
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'Fora do grupo' })).toHaveFocus();
+      expect(saidas).toEqual(['saiu']);
+    });
+
+    it('RF-01 / CA-13: clicar fora do grupo (o foco vai para o corpo da página) chama aoSairDoGrupo', async () => {
+      const user = userEvent.setup();
+      montar();
+      await user.click(campos().mes);
+
+      await user.click(document.body);
+
+      expect(saidas).toEqual(['saiu']);
+    });
+
+    it('RF-01 / CA-13: digitar nos campos não chama aoSairDoGrupo', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.type(campos().ano, '19');
+
+      expect(saidas).toEqual([]);
     });
   });
 });

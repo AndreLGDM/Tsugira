@@ -1297,6 +1297,147 @@ describe('CadastroCidadaoPage, PR 4', () => {
   const CRIADA = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true };
   const JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
 
+  // ajuste do usuário do PR 4 (RF-01 / CA-13; UC-01, diagrama 1): a mensagem da data aparece ao sair do grupo, pela mesma
+  // validarData do envio; não a cada tecla; com ela na tela, some assim que a data fica válida
+  describe('data validada ao sair do grupo (RF-01 / CA-13, ajuste do usuário)', () => {
+    const MSG_SEM_DATA = 'Informe a data de nascimento.';
+    const MSG_ANO = 'Informe o ano com 4 números, como 1990.';
+    const MSG_DATA_INVALIDA = 'Informe uma data válida.';
+    const MENSAGENS_DA_DATA = [MSG_SEM_DATA, MSG_ANO, MSG_DATA_INVALIDA, MSG_IDADE];
+    const semMensagemDaData = () => MENSAGENS_DA_DATA.forEach((mensagem) => expect(screen.queryByText(mensagem)).not.toBeInTheDocument());
+    // sair do grupo: o foco vai para "Nome completo", fora dele
+    const sairDoGrupo = (user) => user.click(campo.nome());
+
+    it('RF-01 / CA-13: o grupo nunca tocado não mostra mensagem, mesmo passando pelos outros campos', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.nome(), 'Maria Souza');
+      await user.type(campo.email(), 'maria@exemplo.com');
+      await user.click(campo.aceite());
+
+      semMensagemDaData();
+    });
+
+    it('RF-01 / CA-13: ao sair do grupo com algum campo vazio, mostra "Informe a data de nascimento." junto à data, sem chamar a API', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '10');
+      await user.type(campo.ano(), '1990');
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_SEM_DATA)));
+      expect(screen.getAllByText(MSG_SEM_DATA)).toHaveLength(1);
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: entrar no grupo e sair sem digitar nada também mostra "Informe a data de nascimento."', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(campo.dia());
+      await sairDoGrupo(user);
+
+      expect(await screen.findByText(MSG_SEM_DATA)).toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-13: não valida a cada tecla nem ao passar de um campo do grupo para outro; só ao sair do grupo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '31');
+      await user.type(campo.mes(), '2');
+      await user.click(campo.dia());
+      await user.type(campo.ano(), '1990');
+
+      semMensagemDaData();
+
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_DATA_INVALIDA)));
+    });
+
+    it.each([
+      ['ano "90"', MSG_ANO, { dia: '10', mes: '5', ano: '90' }],
+      ['dia 31 e mês 2', MSG_DATA_INVALIDA, { dia: '31', mes: '2', ano: '1990' }],
+      ['menor de 18 anos (2020)', MSG_IDADE, { dia: '10', mes: '5', ano: '2020' }],
+    ])('RF-01 / CA-13, RF-02 / CA-6: ao sair do grupo com %s, mostra "%s"', async (_caso, mensagem, data) => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), data.dia);
+      await user.type(campo.mes(), data.mes);
+      await user.type(campo.ano(), data.ano);
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(mensagem)));
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: ao sair do grupo com a data válida, nenhuma mensagem aparece', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '10');
+      await user.type(campo.mes(), '5');
+      await user.type(campo.ano(), '1990');
+      await sairDoGrupo(user);
+
+      semMensagemDaData();
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RF-01 / CA-13: com a mensagem na tela, ela some assim que a data fica válida, ainda dentro do grupo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.dia(), '31');
+      await user.type(campo.mes(), '2');
+      await user.type(campo.ano(), '1990');
+      await sairDoGrupo(user);
+      await screen.findByText(MSG_DATA_INVALIDA);
+
+      await user.clear(campo.dia());
+      // ainda inválida (dia vazio): a mensagem fica
+      expect(screen.getByText(MSG_DATA_INVALIDA)).toBeInTheDocument();
+      await user.type(campo.dia(), '28');
+
+      semMensagemDaData();
+      expect(campo.dia()).not.toHaveAttribute('aria-invalid');
+      expect(campo.data()).toContainElement(document.activeElement);
+    });
+
+    it('RF-01 / CA-13: o envio com só o mês vazio mostra "Informe a data de nascimento.", com o foco em "Dia", e não chama a API', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, { dia: '10', mes: '', ano: '1990' });
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_SEM_DATA)));
+      expect(campo.dia()).toHaveFocus();
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-01 / CA-13: colar 07/12/2000 em "Dia" preenche os três campos e a API recebe 2000-12-07', async () => {
+      usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+      const user = userEvent.setup();
+      renderizar();
+      await preencher(user, { dia: '', mes: '', ano: '' });
+
+      await user.click(campo.dia());
+      await user.paste('07/12/2000');
+
+      expect(campo.dia()).toHaveValue('07');
+      expect(campo.mes()).toHaveValue('12');
+      expect(campo.ano()).toHaveValue('2000');
+
+      await user.click(campo.enviar());
+
+      await waitFor(() => expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce());
+      expect(usuarioService.cadastrarCidadao.mock.calls[0][0].dataNascimento).toBe('2000-12-07');
+    });
+  });
+
   describe('data de nascimento (RF-01 / CA-13)', () => {
     it('RF-01 / CA-13, RNF-10 / CA-9: a data é pedida em "Dia", "Mês" e "Ano", com teclado numérico e sem calendário nativo', () => {
       const { container } = renderizar();
