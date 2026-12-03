@@ -25,13 +25,9 @@
   padding-top: 0.5rem;
 }
 
-.dica,
-.erro {
+.dica {
   margin: 0;
   font-size: var(--fonte-pequena);
-}
-
-.dica {
   color: var(--cor-texto-suave);
 }
 
@@ -49,21 +45,9 @@
   margin-top: calc(-1 * var(--espaco-1));
 }
 
+/* RNF-10 / CA-13: o erro tem a aparência do aviso, com o mesmo ícone; a região existe sempre. */
 .erro {
-  color: var(--cor-erro);
-  font-weight: var(--peso-forte);
-  animation: aparecer 0.35s var(--curva-assenta);
-}
-
-.erro::before {
-  content: '! ';
-}
-
-@keyframes aparecer {
-  from {
-    opacity: 0;
-    transform: translateX(-6px);
-  }
+  composes: aviso from '../Input/Input.module.css';
 }
 
 /* RF-01 / CA-19: balão de aviso abaixo do campo, no fluxo da página. A seta para cima (um quadrado girado, só desenho) aponta o

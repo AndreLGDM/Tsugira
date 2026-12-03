@@ -8,7 +8,9 @@ const CAMPOS = [
   ['ano', 'Ano', 'bday-year', 4, undefined, 'mes'],
 ];
 
-const DATA_INTEIRA = /^(\d{2})\/(\d{2})\/(\d{4})$|^(\d{2})(\d{2})(\d{4})$/;
+// dd/mm/aaaa com dia e mês de 1 ou 2 algarismos e separador /, -, . ou espaço, ou ddmmaaaa
+const DATA_INTEIRA = /^([0-9]{1,2})[./ -]([0-9]{1,2})[./ -]([0-9]{4})$|^([0-9]{2})([0-9]{2})([0-9]{4})$/;
+const doisDigitos = (n) => n.padStart(2, '0');
 
 // RF-01 / CA-13, RNF-10 / CA-9 e CA-10: dia, mês e ano em campos de texto com teclado numérico, sem calendário nativo.
 // Só algarismos, até o tamanho do campo, ao digitar e ao colar. Não valida nem monta a data: isso é de validarData e
@@ -16,13 +18,18 @@ const DATA_INTEIRA = /^(\d{2})\/(\d{2})\/(\d{4})$|^(\d{2})(\d{2})(\d{4})$/;
 export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDoGrupo, erro }) {
   const valores = { dia, mes, ano };
   const descricao = ['data-nascimento-dica', erro && 'data-nascimento-erro'].filter(Boolean).join(' ');
+  // com erro, o destaque vai só para os campos vazios; sem campo vazio, para os três
+  const destacar = (nome) => erro && (!valores[nome] || [dia, mes, ano].every(Boolean));
   const focar = (nome) => document.getElementById(nome).focus();
 
   const alterar = (nome, limite, seguinte) => (evento) => {
     const limpo = evento.target.value.replace(/[^0-9]/g, '').slice(0, limite);
     aoMudar({ ...valores, [nome]: limpo });
-    // o foco só avança na passagem de menos de 2 algarismos para 2
-    if (seguinte && limpo.length === 2 && valores[nome].length < 2) focar(seguinte);
+    // o foco só avança na passagem de menos de 2 algarismos para 2; o conteúdo do seguinte fica selecionado, e o que se digita o substitui
+    if (seguinte && limpo.length === 2 && valores[nome].length < 2) {
+      focar(seguinte);
+      document.getElementById(seguinte).select();
+    }
   };
 
   // dd/mm/aaaa ou ddmmaaaa, em qualquer campo, preenche os três; outro texto segue a regra do campo
@@ -30,7 +37,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
     const [d, m, a] = (DATA_INTEIRA.exec(evento.clipboardData.getData('text').trim()) ?? []).slice(1).filter(Boolean);
     if (!a) return;
     evento.preventDefault();
-    aoMudar({ dia: d, mes: m, ano: a });
+    aoMudar({ dia: doisDigitos(d), mes: doisDigitos(m), ano: a });
   };
 
   // Backspace em campo vazio volta ao anterior, sem apagar nada
@@ -65,7 +72,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
               inputMode="numeric"
               autoComplete={autocomplete}
               aria-required="true"
-              aria-invalid={erro ? 'true' : undefined}
+              aria-invalid={destacar(nome) ? 'true' : undefined}
               aria-describedby={descricao}
               value={valores[nome]}
               onChange={alterar(nome, limite, seguinte)}

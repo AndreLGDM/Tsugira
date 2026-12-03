@@ -24,6 +24,7 @@ const CAMPOS = [
   ['aceitePrivacidade', 'aceitePrivacidade'],
 ];
 const INICIAL = { nome: '', email: '', senha: '', confirmacao: '', dia: '', mes: '', ano: '', aceitePrivacidade: false };
+const COM_VALIDACAO_AO_SAIR = ['nome', 'email'];
 const MENSAGEM_DE_CONTA_CRIADA = 'Conta criada. Entre para continuar.';
 
 export default function CadastroCidadaoPage() {
@@ -53,23 +54,33 @@ export default function CadastroCidadaoPage() {
     if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CONTA_CRIADA, email: emailCriado } });
   }, [emailCriado, navigate]);
 
-  // ao alterar um campo, o erro dele sai e o aviso volta a acompanhar a digitação
+  // ao alterar um campo, o erro dele sai e o aviso volta a acompanhar a digitação;
+  // RNF-10 / CA-13: Nome e E-mail com mensagem na tela têm a mensagem recalculada a cada mudança (some quando o valor passa a valer)
   const alterar = ({ target }) => {
     const valor = target.type === 'checkbox' ? target.checked : target.value;
-    setValores({ ...valores, [target.name]: valor });
+    const novos = { ...valores, [target.name]: valor };
+    setValores(novos);
+    const recalculado = COM_VALIDACAO_AO_SAIR.includes(target.name) && erros[target.name] ? validarCadastro(novos)[target.name] : undefined;
     // RF-01 / CA-12: mudar a senha também tira o erro da confirmação, e a mensagem volta a acompanhar em tempo real
-    setErros({ ...erros, [target.name]: undefined, ...(target.name === 'senha' && { confirmacao: undefined }) });
+    setErros({ ...erros, [target.name]: recalculado, ...(target.name === 'senha' && { confirmacao: undefined }) });
     if (target.name === 'confirmacao' && valor.length >= valores.senha.length) setConfirmacaoConferida(true);
   };
 
-  // RF-01 / CA-13: a data guarda os três valores juntos; a mensagem só sai quando a data fica válida, não a cada tecla
-  const alterarData = (data) => {
-    setValores({ ...valores, ...data });
-    if (erros.dataNascimento && !validarData(data.dia, data.mes, data.ano)) setErros({ ...erros, dataNascimento: undefined });
+  // RNF-10 / CA-13: Nome e E-mail com algo digitado são validados ao sair, pela mesma validarCadastro do envio; vazio não é erro de quem só passou
+  const sairDoCampo = ({ target }) => {
+    if (target.value) setErros((atuais) => ({ ...atuais, [target.name]: validarCadastro(valores)[target.name] }));
   };
 
-  // RF-01 / CA-13: a mesma validação do envio, ao sair do grupo
-  const sairDaData = () => setErros((atuais) => ({ ...atuais, dataNascimento: validarData(valores.dia, valores.mes, valores.ano) }));
+  // RF-01 / CA-13: a data guarda os três valores juntos; com mensagem na tela, ela é trocada pela da próxima validação (ou some, se a data vale)
+  const alterarData = (data) => {
+    setValores({ ...valores, ...data });
+    if (erros.dataNascimento) setErros({ ...erros, dataNascimento: validarData(data.dia, data.mes, data.ano) });
+  };
+
+  // RF-01 / CA-13: a mesma validação do envio, ao sair do grupo; só se algo foi digitado (quem só passou pelo grupo não leva mensagem)
+  const sairDaData = () => {
+    if (valores.dia || valores.mes || valores.ano) setErros((atuais) => ({ ...atuais, dataNascimento: validarData(valores.dia, valores.mes, valores.ano) }));
+  };
 
   async function enviar(evento) {
     evento.preventDefault();
@@ -111,8 +122,8 @@ export default function CadastroCidadaoPage() {
               {erroGeral}
             </Alert>
           )}
-          <FormField id="nome" label="Nome completo" autoComplete="name" obrigatorio value={valores.nome} onChange={alterar} erro={erros.nome} />
-          <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio value={valores.email} onChange={alterar} erro={erros.email} />
+          <FormField id="nome" label="Nome completo" autoComplete="name" obrigatorio value={valores.nome} onChange={alterar} onBlur={sairDoCampo} erro={erros.nome} />
+          <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio value={valores.email} onChange={alterar} onBlur={sairDoCampo} erro={erros.email} />
           <FormField
             id="senha"
             label="Senha"

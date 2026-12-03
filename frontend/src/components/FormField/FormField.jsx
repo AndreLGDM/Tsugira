@@ -57,16 +57,19 @@ export default function FormField({ id, label, dica, erro, aviso, balao, sucesso
           {dica}
         </p>
       )}
-      {erro && (
-        <p id={idErro} className={styles.erro}>
-          {erro}
-        </p>
-      )}
       <p id={idAviso} className={`${styles.aviso} ${sucesso ? styles.sucesso : ''}`} aria-live="polite">
         {avisoVisivel && (
           <>
             <IconeDoAviso sucesso={sucesso} />
             {avisoVisivel}
+          </>
+        )}
+      </p>
+      <p id={idErro} className={styles.erro} aria-live="polite">
+        {erro && (
+          <>
+            <IconeDoAviso />
+            {erro}
           </>
         )}
       </p>

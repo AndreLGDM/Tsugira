@@ -24,9 +24,11 @@ export function montarData(dia, mes, ano) {
 
 // Mesma regra do backend, LocalDate.plusYears(18): o 18º aniversário é a data de nascimento + 18 anos,
 // e quem nasceu em 29/02 completa 18 anos no último dia de fevereiro do ano alvo.
-// RF-01 / CA-13: a primeira mensagem que se aplicar (algum campo vazio, ano sem 4 algarismos, data inexistente, menor de 18) ou undefined.
+// RF-01 / CA-13: a primeira mensagem que se aplicar (parte vazia, uma mensagem por parte ou a geral se há mais de uma; ano sem 4 algarismos, data inexistente, menor de 18) ou undefined.
 export function validarData(dia, mes, ano) {
-  if (!dia || !mes || !ano) return MSG_SEM_DATA;
+  const vazias = [dia, mes, ano].filter((parte) => !parte).length;
+  if (vazias > 1) return MSG_SEM_DATA;
+  if (vazias === 1) return !dia ? 'Informe o dia.' : !mes ? 'Informe o mês.' : 'Informe o ano.';
   if (!/^[0-9]{4}$/.test(ano)) return MSG_ANO;
   const dataNascimento = montarData(dia, mes, ano);
   if (!dataNascimento) return MSG_DATA_INVALIDA;
