@@ -93,7 +93,7 @@ public class UsuarioService {
     }
 
     private static boolean ehEspaco(char c) {
-        return Character.isWhitespace(c) || c == ' ';
+        return Character.isWhitespace(c) || c == '\u00A0';
     }
 
     @Transactional(readOnly = true)
