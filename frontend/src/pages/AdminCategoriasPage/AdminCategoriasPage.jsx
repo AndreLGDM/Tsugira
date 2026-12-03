@@ -135,9 +135,11 @@ export default function AdminCategoriasPage() {
       <h1 ref={h1} tabIndex="-1">
         Categorias
       </h1>
-      <Button ref={nova} className={styles.nova} onClick={abrirNova}>
-        Nova categoria
-      </Button>
+      <div className={styles.nova}>
+        <Button ref={nova} onClick={abrirNova}>
+          Nova categoria
+        </Button>
+      </div>
       {aviso?.depoisDe === null && (
         <Toast noLugar aoFechar={() => setAviso(null)}>
           {aviso.texto}

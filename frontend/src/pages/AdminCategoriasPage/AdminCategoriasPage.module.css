@@ -10,7 +10,8 @@
 
 /* "Nova categoria" ocupa a largura toda no celular (alvo de toque grande) e o tamanho do texto a partir de 768 px. */
 .nova {
-  width: 100%;
+  display: flex;
+  flex-direction: column;
   margin-bottom: var(--espaco-5);
 }
 
@@ -70,7 +71,7 @@
 
 @media (min-width: 768px) {
   .nova {
-    width: auto;
+    align-items: flex-start;
   }
 
   .botoes {
@@ -102,7 +103,7 @@
   }
 
   .tabela thead th:nth-child(2) {
-    width: 16rem;
+    width: 19rem;
   }
 
   /* o nome é o cabeçalho da linha: sem o negrito padrão, com o fio de ouro dos cartões */
