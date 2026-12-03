@@ -32,6 +32,9 @@ export default function Input({ type = 'text', confirmacao = false, ...rest }) {
   const [colou, setColou] = useState(false);
 
   if (type === 'checkbox') return <input type="checkbox" className={styles.caixa} {...rest} />;
+  // textarea e select são do mesmo campo de formulário: a aparência e o rótulo vêm do FormField
+  if (type === 'textarea') return <textarea className={styles.campo} {...rest} />;
+  if (type === 'select') return <select className={styles.campo} {...rest} />;
   if (type !== 'password') return <input type={type} className={styles.campo} {...rest} />;
 
   // RS-46, RNF-09 / CA-5: copiar e recortar são cancelados, com a senha oculta ou à mostra; colar também, só na confirmação.
