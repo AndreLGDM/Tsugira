@@ -50,6 +50,10 @@ public abstract class TesteDeIntegracao {
     /** RS-27: chave gerada a cada execução; nenhuma chave fixa no repositório. */
     public static final String CHAVE_JWT = textoAleatorio(48);
 
+    /** As seis categorias inseridas pela migração V2 (RF-10 / CA-1). */
+    protected static final List<String> CATEGORIAS_INICIAIS = List.of("Documentação e cidadania", "Orientação jurídica",
+            "Qualificação profissional", "Inclusão digital", "Empreendedorismo", "Emprego e renda");
+
     protected static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** RS-47: o serviço de senhas vazadas é sempre o simulado, num servidor local. */
@@ -83,6 +87,11 @@ public abstract class TesteDeIntegracao {
         jdbc.update("DELETE FROM decisao_conferencia");
         jdbc.update("DELETE FROM decisao_organizacao");
         jdbc.update("DELETE FROM organizacao");
+        // o histórico das categorias aponta para o autor (fk_decisao_categoria_autor); só o teste o apaga (RS-49)
+        jdbc.update("DELETE FROM decisao_categoria");
+        // as seis categorias da V2 ficam; as que os testes criaram saem (RF-10 / CA-1)
+        jdbc.update("DELETE FROM categoria WHERE nome NOT IN (" + String.join(", ", CATEGORIAS_INICIAIS.stream()
+                .map(nome -> "?").toList()) + ")", CATEGORIAS_INICIAIS.toArray());
         jdbc.update("DELETE FROM usuario");
         // janelas e bloqueios do RS-04 de testes anteriores ficam vencidos
         relogio.avancar(Duration.ofHours(1));

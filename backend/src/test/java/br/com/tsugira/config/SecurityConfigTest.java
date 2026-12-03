@@ -312,6 +312,17 @@ class SecurityConfigTest extends TesteDeIntegracao {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
     }
 
+    @Test
+    @DisplayName("RS-09: GET /api/categorias é público e ignora o cookie de sessão inválido; POST no mesmo caminho exige sessão (UC-09)")
+    void listaDeCategorias_deveSerPublica() throws Exception {
+        mvc.perform(get("/api/categorias")).andExpect(status().isOk());
+        mvc.perform(get("/api/categorias").cookie(new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido")))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/categorias").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\": \"Educação financeira\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
     @ParameterizedTest(name = "GET {0}")
     @ValueSource(strings = {"/v3/api-docs.yaml", "/v3/api-docs/swagger-config", "/swagger-ui/index.html"})
     @DisplayName("RS-09: as demais rotas do springdoc respondem 401 no perfil padrão (ADR-023)")
