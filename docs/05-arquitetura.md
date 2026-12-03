@@ -839,7 +839,7 @@ módulos que as fatias 2 a 6 usam.
 A janela "Sair sem salvar?" usa o `useBlocker` do React Router, que só funciona com roteador de
 dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança "must be used within a
 data router" (conferido na documentação oficial da biblioteca). Por isso este PR migra o `App` de `<BrowserRouter>` para
-`createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`, sem biblioteca nova. O
+`createBrowserRouter` + `RouterProvider` (de `react-router/dom`, que liga o `flushSync` do `react-dom`), do mesmo pacote `react-router`, sem biblioteca nova. O
 `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz: o `SessaoProvider` envolve a `Navbar`, o
 `<Outlet />` das rotas filhas e o `Footer`. Só os testes que montam componente com `useBlocker`

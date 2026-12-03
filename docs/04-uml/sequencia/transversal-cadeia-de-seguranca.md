@@ -272,7 +272,7 @@ sequenceDiagram
         SEG-->>A: 401 e Set-Cookie tsugira_sessao com Max-Age=0
         A->>SP: chama a função registrada com aoReceber401
         SP->>SP: há usuário em memória, então guarda o id dele para o rascunho
-        SP->>L: await navigate("/entrar", { state: { destino, sessaoExpirada: true } }), com destino igual a pathname, search e hash atuais, que o AvisoDeSaida deixa passar (RF-06 / CA-8)
+        SP->>L: await navigate("/entrar", { flushSync: true, state: { destino, sessaoExpirada: true } }) (sem flushSync, o roteador desenha a navegação numa transição, depois do setUsuario(null)), com destino igual a pathname, search e hash atuais, que o AvisoDeSaida deixa passar (RF-06 / CA-8)
         SP->>SP: só depois da navegação, setUsuario(null), para o Navigate do ProtectedRoute não levar ao login com outro state
         A-->>PG: erro 401
         Note over L: lê state.sessaoExpirada verdadeiro em useLocation(): só assim mostra a mensagem de sessão expirada
@@ -351,7 +351,7 @@ do React Router (`useBlocker`) e deixa passar a navegação feita pelo `SessaoPr
 leva `state.sessaoExpirada` verdadeiro. O `useBlocker` só
 funciona com roteador de dados: com o `<BrowserRouter>` atual de `frontend/src/App.jsx` ele lança
 "must be used within a data router" (conferido na documentação oficial da biblioteca). Por isso o PR 4 migra o `App` de
-`<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router`.
+`<BrowserRouter>` para `createBrowserRouter` + `RouterProvider`, do mesmo pacote `react-router` (o `RouterProvider` de `react-router/dom`, que liga o `flushSync` do `react-dom`).
 O `SessaoProvider` (que chama `navigate` no 401), a `Navbar` e o `Footer` ficam dentro do
 `RouterProvider`, no elemento de layout da rota raiz, o componente `Layout` de `App.jsx`: o
 `SessaoProvider` envolve a `Navbar`, o `<Outlet />` das rotas filhas e o `Footer`, e o `Layout`
