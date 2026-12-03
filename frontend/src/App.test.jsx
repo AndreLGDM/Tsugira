@@ -386,8 +386,8 @@ describe('App, PR 4 (base de usabilidade)', () => {
     await entrarComoMaria(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
-    const titulo = await within(screen.getByRole('main')).findByRole('heading', { level: 1 });
-    await waitFor(() => expect(titulo).toHaveFocus());
+    // reconsulta a cada tentativa: o h1 da tela de login pode ainda estar no DOM logo depois da troca de rota
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
   });
 
   it('RF-06 / CA-7: com a pessoa logada, o 401 de uma chamada qualquer leva ao login com "Sua sessão expirou. Entre de novo.", o menu de visitante e, depois de entrar, a tela de origem', async () => {

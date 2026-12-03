@@ -485,7 +485,7 @@ describe('LoginPage', () => {
 
     await entrarCom(user, '', 'Tsugira#2026a');
 
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription('Informe o e-mail.'));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription('Erro: Informe o e-mail.'));
     expect(authService.entrar).not.toHaveBeenCalled();
   });
 

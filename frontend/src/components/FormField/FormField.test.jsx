@@ -24,7 +24,7 @@ describe('FormField', () => {
     render(<FormField id="email" label="E-mail" type="email" obrigatorio erro="Informe o e-mail." />);
 
     const campo = screen.getByRole('textbox', { name: 'E-mail' });
-    expect(campo).toHaveAccessibleDescription('Informe o e-mail.');
+    expect(campo).toHaveAccessibleDescription('Erro: Informe o e-mail.');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
   });
 
