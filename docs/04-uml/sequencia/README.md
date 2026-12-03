@@ -27,7 +27,8 @@
 > ([lista](#o-que-o-pr-4-mudou)). Na **fatia 2** (2026-12-03, decisões do usuário) mudaram UC-02,
 > UC-03, UC-14, UC-15, UC-17, UC-25, UC-35 e o trecho comum, sem endpoint novo: o link completado
 > na tela, com duas mensagens de recusa, e quatro critérios de tela
-> ([lista](#o-que-a-fatia-2-mudou)).
+> ([lista](#o-que-a-fatia-2-mudou)). No mesmo dia, o UC-04 ganhou o ramo da saída que falha e o
+> diagrama 2, do "Tentar de novo" (RF-04 / CA-12), também sem endpoint novo.
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -279,8 +280,8 @@ saiu, e nenhuma resposta da API mudou.
 
 Fatia 2, 2026-12-03, decisões do usuário: o RS-21 revisto
 ([ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md)), com RF-03 / CA-3 e RF-11 / CA-5
-reescritos, e os critérios novos RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 e
-CA-15 (o aviso passageiro, com RF-04 / CA-5 e RNF-10 / CA-4 revistos).
+reescritos, e os critérios novos RF-04 / CA-11 e CA-12 (a falha ao sair), RF-06 / CA-9, RF-08 /
+CA-12 e RNF-10 / CA-14 e CA-15 (o aviso passageiro, com RF-04 / CA-5 e RNF-10 / CA-4 revistos).
 Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repository mudou.
 
 | Arquivo | O que mudou | Requisito | Onde |
@@ -294,6 +295,8 @@ Nenhum endpoint entrou ou saiu, e nenhum método de controller, service ou repos
 | [`UC-35`](UC-35-consultar-sobre-o-nome.md) | o título da aba da página inicial passa a ser definido pela `HomePage`, e o de `/sobre-o-nome`, pela `SobreONomePage` | RNF-10 / CA-14, RF-28 / CA-1 | fatia 2 |
 | [`UC-04`](UC-04-sair.md) | "Você saiu da sua conta." passa do `Alert` com o foco ao `Toast`, sem tirar o foco do lugar: a mensagem da `HomePage` no diagrama, o parágrafo da fatia 2 e a nota final | RF-04 / CA-5, RNF-10 / CA-4, CA-15 | fatia 2 |
 | [`UC-04`](UC-04-sair.md) | portão de qualidade: participante novo `AvisoDeSaida` e bloco `alt` do aviso de saída; o `navigate` leva também `state.focarTitulo` e `state.saida`, e o `Navbar` só chama `sair()` quando a localização com `state.saida` aparece: com formulário alterado, "Continuar preenchendo" não chama a API e "Sair sem salvar" segue a saída; o foco vai ao título da página inicial, e o `Toast` não o recebe | RF-04 / CA-5, RNF-10 / CA-4, CA-7, CA-15 | fatia 2 |
+| [`UC-04`](UC-04-sair.md) | falha ao sair: o `sair()` do `SessaoProvider` só esquece o usuário depois do 204 e rejeita quando o pedido falha (sem resposta, 5xx ou 403), com a sessão mantida; no diagrama 1, o ramo da falha, com o `Alert` de erro "Não foi possível sair agora. Verifique sua conexão e tente de novo." e o botão "Tentar de novo"; diagrama 2, novo: "Tentar de novo" repete o `sair()`, com o botão em `carregando`, e, quando dá certo, o `Navbar` navega para `/` com `replace`, `state.mensagem` e `state.focarTitulo`; ir a outra tela tira o `Alert`; tabela nova do que a tela faz com cada resultado | RF-04 / CA-12, RNF-10 / CA-4, RNF-09 / CA-2 | fatia 2 |
+| [`UC-03`](UC-03-entrar.md) | só texto: a falha de `authService.sair()` é ignorada apenas no `entrar`, e não mais "como em `sair()`" (parágrafo do PR 4 e a mensagem do `logout` no diagrama) | RF-04 / CA-12 | fatia 2 |
 | [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | "Dados atualizados." e "Dados enviados para nova análise." num `Toast`: as duas mensagens de sucesso do diagrama e a nota depois da tabela de respostas | RF-07 / CA-3, RNF-10 / CA-15 | fatia 2 |
 | [`UC-26`](UC-26-aprovar-organizacao.md) e [`UC-27`](UC-27-rejeitar-organizacao.md) | o resultado num `Toast`, "Organização aprovada." e "Organização rejeitada.": a mensagem de sucesso do diagrama e a nota final | RF-08 / CA-2, CA-4, RNF-10 / CA-15 | fatia 2 |
 

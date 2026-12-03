@@ -638,7 +638,7 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
 - **CA-5:** dado um usuário que entrou, quando escolhe "Sair", então a tela volta à página
   inicial sem o menu do perfil e mostra "Você saiu da sua conta." num aviso passageiro (RNF-10 /
   CA-15), e abrir "Minhas inscrições" leva à tela de login. (Mensagem acrescentada no PR 4; aviso
-  passageiro na fatia 2, decisão do usuário em 2026-12-03.)
+  passageiro na fatia 2, decisão do usuário em 2026-12-03.) Quando a saída falha, vale o CA-12.
 - **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
   `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
@@ -683,6 +683,17 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   (429, 5xx, falha de rede); a recusa feita só na tela, sem chamar a API, não tira a mensagem. O
   bloco de conferência do e-mail (RF-01 / CA-14, RF-03 / CA-10) continua, porque ajuda a notar um
   e-mail digitado errado no cadastro.
+- **CA-12 (fatia 2; decisão do usuário em 2026-12-03):** dado um usuário que entrou, quando escolhe
+  "Sair" e a requisição de saída falha (no teste, falha de rede e, em outro caso, resposta 500 da
+  API), então a tela não mostra "Você saiu da sua conta." e mostra, num aviso fixo de erro, que não
+  fecha sozinho (RNF-10 / CA-15), "Não foi possível sair agora. Verifique sua conexão e tente de
+  novo." com o botão "Tentar de novo"; o usuário continua logado na tela, com o menu do perfil
+  visível, até a API confirmar a saída. Quando a pessoa aciona "Tentar de novo", o botão fica
+  desabilitado e indica carregamento (`aria-busy="true"`) até o novo pedido terminar, como em
+  RNF-09 / CA-2; se o novo pedido falha, o aviso de erro continua; se dá certo, a tela segue como
+  no CA-5: o menu do perfil some e aparece o aviso passageiro "Você saiu da sua conta.". Dado o
+  aviso de erro aberto, quando a pessoa navega para outra tela (no teste, abre "Minhas
+  inscrições"), então o aviso é descartado, a pessoa continua logada e pode escolher "Sair" de novo.
 
 #### RF-05
 
@@ -1928,7 +1939,7 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-15) e conferência manual (CA-11 e as larguras de CA-1, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (15) têm critérios de aceitação numerados,
-20 ao todo; somados aos 239 dos requisitos funcionais, o documento tem 259 critérios de aceitação.
+20 ao todo; somados aos 240 dos requisitos funcionais, o documento tem 260 critérios de aceitação.
 
 ### RNF-01
 
@@ -2084,8 +2095,8 @@ senhas e antes da fatia 2) e seguidas por cada fatia nas telas que ela cria. Os 
 pertencem a um requisito estão nele: links entre entrar e criar conta (RF-01 / CA-10, RF-04 /
 CA-7), login com o e-mail preenchido após o cadastro (RF-01 / CA-11), data de nascimento em dia,
 mês e ano (RF-01 / CA-13), erro de login que diz o que fazer (RF-04 / CA-2), "Você saiu da sua
-conta." (RF-04 / CA-5), volta à tela de origem depois de entrar (RF-04 / CA-8), sessão expirada
-(RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), aviso no
+conta." (RF-04 / CA-5), aviso fixo quando a saída falha (RF-04 / CA-12), volta à tela de origem
+depois de entrar (RF-04 / CA-8), sessão expirada (RF-06 / CA-7), o que foi preenchido mantido depois da sessão expirada (RF-06 / CA-8), aviso no
 login de quem veio de uma tela protegida (RF-06 / CA-9, fatia 2), respiro da
 marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 
@@ -2227,7 +2238,8 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   título principal da tela. Depois de "Sair", a troca de tela segue CA-4: o foco vai ao título
   principal da página inicial, e o aviso não o recebe. Com
   `prefers-reduced-motion: reduce`, a barra não anima, mas o aviso fecha do mesmo jeito em 5
-  segundos. Erros, avisos que exigem ação e as mensagens que orientam o próximo passo ("Conta criada.
+  segundos. Erros (por exemplo, "Não foi possível sair agora…", RF-04 / CA-12), avisos que exigem
+  ação e as mensagens que orientam o próximo passo ("Conta criada.
   Entre para continuar.", "Cadastro recebido…", RF-01 / CA-11, RF-03 / CA-9) continuam fixos.
 
 ## Fora do escopo

@@ -31,7 +31,8 @@ corpo do login: assim o usuário em memória tem o mesmo formato depois do login
 recarregar a página. Se o `buscarEu` falhar depois do 200 (falha de rede, 5xx, ou 401 porque o
 cookie não foi gravado), a entrada é tratada como falha, **sem sessão parcial**: o `entrar` não
 guarda usuário, chama `authService.sair()` para apagar o cookie que o login gravou (a falha desse
-pedido é ignorada, como em `sair()`), e rejeita com a mesma mensagem de falha de rede do
+pedido é ignorada, só aqui: o `sair()` do [UC-04](UC-04-sair.md) não a ignora desde o RF-04 /
+CA-12), e rejeita com a mesma mensagem de falha de rede do
 `apiClient`, "Não foi possível conectar. Verifique sua internet e tente de novo.", que a
 `LoginPage` mostra como o erro do login, com o foco nela. Como ainda não há usuário em memória, o
 401 desse `buscarEu` não leva ao login de sessão expirada (a função de `aoReceber401` não faz nada); o
@@ -192,7 +193,7 @@ sequenceDiagram
             alt falha de rede, 5xx, ou 401 porque o cookie não foi gravado (PR 4, sem sessão parcial)
                 SEG-->>A: o erro, ou nada
                 A-->>SP: erro, e no 401 a função de aoReceber401 não faz nada, porque ainda não há usuário em memória
-                SP->>A: post("/api/auth/logout"), pelo authService.sair(), com a falha ignorada (UC-04)
+                SP->>A: post("/api/auth/logout"), pelo authService.sair(), a chamada do UC-04, aqui com a falha ignorada
                 Note over SP: não guarda usuário, não navega e o rascunho, se houver, fica
                 SP-->>P: rejeita com "Não foi possível conectar. Verifique sua internet e tente de novo."
                 P-->>U: a mensagem, como erro do login, com o foco nela (RNF-10 / CA-4), e o menu de visitante
