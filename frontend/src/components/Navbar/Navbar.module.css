@@ -162,6 +162,18 @@
   box-shadow: 0 0 0 3px var(--cor-ouro-claro);
 }
 
+/* RF-04 / CA-12: aviso de que a saída falhou, abaixo do conteúdo do cabeçalho; fundo claro, então o foco volta à cor vinho. */
+.aviso {
+  --cor-foco: var(--cor-primaria);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espaco-3);
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: 0 var(--espaco-4) var(--espaco-4);
+}
+
 @keyframes crescer {
   from {
     clip-path: var(--fio-ouro-colapsado);
@@ -198,6 +210,16 @@
 
   .marca {
     font-size: 1.75rem;
+  }
+
+  .aviso {
+    flex-direction: row;
+    align-items: center;
+    padding: 0 var(--espaco-5) var(--espaco-4);
+  }
+
+  .aviso > :first-child {
+    flex: 1;
   }
 }
 

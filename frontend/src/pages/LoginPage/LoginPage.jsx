@@ -30,6 +30,11 @@ export default function LoginPage() {
     if (email) formulario.current.elements.senha.focus({ preventScroll: true });
   }, [email]);
 
+  // RNF-10 / CA-4: sessão expirada (sem e-mail vindo do cadastro): o foco vai a "E-mail"
+  useEffect(() => {
+    if (sessaoExpirada && !email) formulario.current.elements.email.focus({ preventScroll: true });
+  }, [sessaoExpirada, email]);
+
   // RNF-10 / CA-4: o erro do login não é de um campo; o foco vai para a mensagem.
   useEffect(() => {
     if (erroGeral) alertaDoErro.current?.focus();

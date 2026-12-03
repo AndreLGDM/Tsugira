@@ -81,9 +81,9 @@ export default function SessaoProvider({ children }) {
         usuarioAtual.current = eu;
         setUsuario(eu);
       },
-      // UC-04: shortcut: se a rede falhar o cookie continua no navegador, mas a tela já esquece o usuário; o próximo carregamento da página recupera a sessão, trocar por aviso de erro se isso incomodar.
+      // UC-04 / RF-04 / CA-12: só depois do 204 a tela esquece o usuário; se o pedido falha, sair() rejeita e nada muda (o Navbar avisa).
       sair: async () => {
-        await authService.sair().catch(() => {});
+        await authService.sair();
         usuarioAtual.current = null;
         setUsuario(null);
         descartarRascunho();

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
+import Alert from '../Alert/Alert';
 import Button from '../Button/Button';
 import Marca from '../Marca/Marca';
 import styles from './Navbar.module.css';
@@ -23,6 +24,10 @@ export default function Navbar() {
   const navigate = useNavigate();
   const local = useLocation();
   const saindo = useRef(null); // marca da saída pendente (ou null)
+  // RF-04 / CA-12: { local } da localização em que a saída falhou; o aviso só vale enquanto `local` for a localização atual
+  const [falha, setFalha] = useState(null);
+  const [tentando, setTentando] = useState(false);
+  const aviso = useRef(null);
   const itens = usuario && MENU[usuario.perfil];
   const [aberto, setAberto] = useState(false);
   const botao = useRef(null);
@@ -56,8 +61,26 @@ export default function Navbar() {
   useEffect(() => {
     const marca = saindo.current;
     saindo.current = null;
-    if (marca && local.state?.saida === marca) sair();
+    if (marca && local.state?.saida === marca) sair().catch(() => setFalha({ local }));
   }, [local, sair]);
+
+  // RNF-10 / CA-4: a cada falha o foco vai ao aviso (o aviso não existe se a localização já mudou)
+  useEffect(() => {
+    if (falha) aviso.current?.focus();
+  }, [falha]);
+
+  // RF-04 / CA-12: chama sair() de novo, sem navegar antes; com sucesso o aviso sai com a nova localização
+  async function tentarDeNovo() {
+    setTentando(true);
+    try {
+      await sair();
+      navigate('/', { replace: true, state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true } });
+    } catch {
+      setFalha({ local });
+    } finally {
+      setTentando(false);
+    }
+  }
 
   function aoSair() {
     // RNF-10 / CA-4 e CA-15: focarTitulo leva o foco ao h1 da página inicial; o Toast não leva o foco
@@ -136,6 +159,14 @@ export default function Navbar() {
           </ul>
         </nav>
       </div>
+      {falha?.local === local && (
+        <div className={styles.aviso}>
+          <Alert ref={aviso}>Não foi possível sair agora. Verifique sua conexão e tente de novo.</Alert>
+          <Button variant="secondary" carregando={tentando} onClick={tentarDeNovo}>
+            Tentar de novo
+          </Button>
+        </div>
+      )}
     </header>
   );
 }
