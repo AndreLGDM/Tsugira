@@ -74,6 +74,7 @@ export default function Navbar() {
     setTentando(true);
     try {
       await sair();
+      setFalha(null);
       navigate('/', { replace: true, state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true } });
     } catch {
       setFalha({ local });
