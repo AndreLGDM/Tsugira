@@ -1,5 +1,5 @@
 /* RNF-10 / CA-15: aviso passageiro no topo, dentro do contêiner de avisos do Layout (largura total no celular, à direita a partir de
-   768 px); a barra diminui em 5 s (a regra global de movimento reduzido a desliga). */
+   768 px); a barra diminui no tempo calculado pelo texto (a regra global de movimento reduzido a desliga). */
 .aviso {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -48,7 +48,7 @@
   height: 0.25rem;
   background: currentColor;
   transform-origin: left;
-  animation: diminuir 5s linear forwards;
+  animation: diminuir linear forwards; /* a duração vem do componente (animation-duration), igual à da contagem */
 }
 
 .aviso:hover .barra,

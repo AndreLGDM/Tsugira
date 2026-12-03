@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLocation } from 'react-router';
 import FraseDestaque from '../../components/FraseDestaque/FraseDestaque';
 import Marca from '../../components/Marca/Marca';
@@ -21,14 +21,11 @@ export default function HomePage() {
   // Fechado o aviso, guardo o `key` desta localização: uma nova chegada (sair de novo) o mostra outra vez.
   const { key, state } = useLocation();
   const [fechada, setFechada] = useState(null);
-  const titulo = useRef(null);
   // RNF-10 / CA-15: logada, a mensagem de uma saída antiga (entrada do histórico) não vale; só aparece quando a sessão já terminou
   const sessao = useSessao(); // null fora do SessaoProvider (testes da página)
   const mensagem = fechada === key || sessao?.carregando || sessao?.usuario ? undefined : state?.mensagem;
-  // "Fechar aviso" leva o foco ao título; o fechamento automático não mexe nele
-  const fechar = (clique) => {
+  const fechar = () => {
     setFechada(key);
-    if (clique) titulo.current.focus();
   };
 
   return (
@@ -39,7 +36,7 @@ export default function HomePage() {
           <div className={styles.marca}>
             <Marca />
           </div>
-          <h1 ref={titulo} tabIndex="-1">
+          <h1 tabIndex="-1">
             Oportunidades gratuitas para recomeçar
           </h1>
           <p className={styles.apoio}>
@@ -63,7 +60,7 @@ export default function HomePage() {
       <section className={styles.destaque}>
         <FraseDestaque />
       </section>
-      {mensagem && <Toast aoFechar={fechar}>{mensagem}</Toast>}
+      <Toast aoFechar={fechar}>{mensagem}</Toast>
     </div>
   );
 }

@@ -1,21 +1,21 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './Toast.module.css';
 
-const DURACAO = 5000;
-
-// Contêiner de avisos do Layout, logo abaixo do cabeçalho (regra 12 de interface): o Toast entra nele por portal.
+// Contêiner de avisos do Layout, logo abaixo do cabeçalho (regra 12 de interface): o Toast de navegação entra nele por portal.
 // Fora do Layout (testes das páginas isoladas) o valor é null e o Toast fica onde foi chamado.
 export const AvisosContext = createContext(null);
 
-// RNF-10 / CA-15: sucesso passageiro. Fecha sozinho em 5 s (temporizador do JS, nunca o fim da animação), pausa com o mouse
-// em cima ou o foco no botão e continua de onde parou. Nunca chama focus(). `aoFechar` recebe o evento do clique em "Fechar aviso"
-// e nada no fechamento automático: a página só leva o foco ao título quando a pessoa fechou.
-export default function Toast({ aoFechar, children }) {
-  const [mouse, setMouse] = useState(false);
-  const [foco, setFoco] = useState(false);
-  const pausado = mouse || foco;
-  const restante = useRef(DURACAO);
+const CONTROLES = 'button, a, input, select, textarea';
+
+// 2 s mais 1 s a cada 6 palavras, de 3 a 6 s (RNF-10 / CA-15); a barra usa o mesmo tempo.
+const segundosDe = (texto) => Math.min(6, Math.max(3, 2 + texto.split(/\s+/).filter(Boolean).length / 6));
+
+const seCruzam = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+// Temporizador do JS (nunca o fim da animação). Pausa e continua de onde parou; o `key` do Toast o reinicia a cada mensagem nova.
+function Contagem({ ms, pausado, aoFechar }) {
+  const restante = useRef(ms);
   const ultimo = useRef(aoFechar);
   useEffect(() => {
     ultimo.current = aoFechar;
@@ -30,18 +30,64 @@ export default function Toast({ aoFechar, children }) {
       restante.current -= Date.now() - inicio;
     };
   }, [pausado]);
+  return null;
+}
 
-  const avisos = useContext(AvisosContext);
+// RNF-10 / CA-15: sucesso passageiro. A região `role="status"` existe desde que a tela monta o Toast (vazia, sem `children`): só o texto
+// entra e sai dela (ARIA22). Nunca recebe o foco ao aparecer; "Fechar aviso" leva o foco ao título da tela. `noLugar` renderiza o aviso
+// onde foi montado (resultado de uma ação); sem ele, no contêiner de avisos do Layout (resultado de navegação).
+export default function Toast({ aoFechar, noLugar = false, children }) {
+  const texto = Children.toArray(children).join('');
+  const [mouse, setMouse] = useState(false);
+  const [foco, setFoco] = useState(false);
+  const [textoAnterior, setTextoAnterior] = useState(texto);
+  if (textoAnterior !== texto) {
+    // o aviso pode sumir com o mouse ou o foco em cima, sem mouseleave nem blur: a próxima mensagem começa livre
+    setTextoAnterior(texto);
+    setMouse(false);
+    setFoco(false);
+  }
+
+  const conteiner = useContext(AvisosContext);
+  const destino = noLugar ? null : conteiner;
+  const caixa = useRef(null);
+
+  // Regra 12: o contêiner sobrepõe o conteúdo sem altura; se o aviso cruzar um controle, passa a ocupar a altura dele enquanto está na tela.
+  // shortcut: mede só ao aparecer, não ao girar ou redimensionar a tela, e olha os controles que já estão na página.
+  useLayoutEffect(() => {
+    if (!destino || !texto) return;
+    const aviso = caixa.current.getBoundingClientRect();
+    const cruza = [...document.querySelectorAll(CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
+    if (!cruza) return;
+    destino.style.height = `${aviso.bottom - destino.getBoundingClientRect().top}px`;
+    return () => {
+      destino.style.height = '';
+    };
+  }, [destino, texto]);
+
+  const fechar = () => {
+    aoFechar();
+    const titulo = document.querySelector('h1');
+    if (!titulo) return;
+    if (!titulo.hasAttribute('tabindex')) titulo.setAttribute('tabindex', '-1');
+    titulo.focus();
+  };
+
   const aviso = (
-    <div className={styles.aviso} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)}>
-      <div role="status" aria-live="polite" className={styles.mensagem}>
+    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)}>
+      <div role="status" aria-live="polite" className={texto ? styles.mensagem : undefined}>
         {children}
       </div>
-      <button type="button" aria-label="Fechar aviso" className={styles.fechar} onClick={aoFechar} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}>
-        <span aria-hidden="true">×</span>
-      </button>
-      <div className={styles.barra} aria-hidden="true" />
+      {texto && (
+        <>
+          <button type="button" aria-label="Fechar aviso" className={styles.fechar} onClick={fechar} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}>
+            <span aria-hidden="true">×</span>
+          </button>
+          <div className={styles.barra} style={{ animationDuration: `${segundosDe(texto)}s` }} aria-hidden="true" />
+          <Contagem key={texto} ms={segundosDe(texto) * 1000} pausado={mouse || foco} aoFechar={aoFechar} />
+        </>
+      )}
     </div>
   );
-  return avisos ? createPortal(aviso, avisos) : aviso;
+  return destino ? createPortal(aviso, destino) : aviso;
 }
