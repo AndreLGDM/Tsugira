@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+// de react-router/dom: só ele liga o flushSync do react-dom, que o navigate da sessão vencida usa (SessaoProvider)
+import { RouterProvider } from 'react-router/dom';
 import SessaoProvider from './SessaoProvider';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';

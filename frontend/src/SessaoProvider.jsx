@@ -28,8 +28,9 @@ export default function SessaoProvider({ children }) {
     donoDoRascunho.current = usuarioAtual.current.id;
     usuarioAtual.current = null;
     const { pathname, search, hash } = localizacao;
-    // espera a navegação terminar antes de esquecer o usuário: assim a rota protegida não chega a redirecionar ao login sem o state.sessaoExpirada
-    await navigate('/entrar', { state: { destino: `${pathname}${search}${hash}`, sessaoExpirada: true } });
+    // espera a navegação terminar antes de esquecer o usuário: assim a rota protegida não chega a redirecionar ao login sem o state.sessaoExpirada;
+    // flushSync: o roteador aplica a navegação numa transição, que sem isso é desenhada depois do setUsuario(null)
+    await navigate('/entrar', { flushSync: true, state: { destino: `${pathname}${search}${hash}`, sessaoExpirada: true } });
     setUsuario(null);
   };
 
