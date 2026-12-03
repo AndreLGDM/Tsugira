@@ -33,7 +33,7 @@ mudam.
 Fatia 2, portão de qualidade (RF-04 / CA-5, RNF-10 / CA-7): "Sair" é uma navegação do menu e, com
 um formulário alterado na tela, passa pelo `AvisoDeSaida` como as outras. Por isso o `Navbar` não
 chama mais `sair()` logo depois do `navigate`: a navegação leva `state.saida`, e o `Navbar` só
-chama `sair()` quando a localização com `state.saida` aparece em `useLocation()`. "Continuar
+chama `sair()` quando a localização com `state.saida` igual à marca única do pedido aparece em `useLocation()`. "Continuar
 preenchendo" (`reset()`) deixa a localização como está: `sair()` não é chamado, a API não é
 chamada, a sessão continua e os valores ficam. "Sair sem salvar" (`proceed()`) deixa a navegação
 seguir, e daí em diante o percurso é o de quem sai sem formulário alterado. O pedido de saída vale
@@ -53,7 +53,7 @@ sequenceDiagram
     participant C as AuthController
     participant TK as TokenService
     U->>N: escolhe Sair
-    N->>N: navigate("/", { state: { mensagem: "Você saiu da sua conta.", focarTitulo: true, saida: true } })
+    N->>N: navigate("/", { state: { mensagem: "Você saiu da sua conta.", focarTitulo: true, saida: marca } })
     alt formulário com campo alterado na tela e "Continuar preenchendo" (RNF-10 / CA-7)
         AV-->>U: janela "Sair sem salvar? O que você preencheu será perdido.", com a navegação barrada
         U->>AV: escolhe "Continuar preenchendo"
