@@ -20,7 +20,7 @@ export default function Navbar() {
   const { usuario, carregando, sair } = useSessao();
   const navigate = useNavigate();
   const local = useLocation();
-  const saindo = useRef(false);
+  const saindo = useRef(null); // marca da saída pendente (ou null)
   const itens = usuario && MENU[usuario.perfil];
   const [aberto, setAberto] = useState(false);
   const botao = useRef(null);
@@ -48,19 +48,23 @@ export default function Navbar() {
   }, [aberto]);
 
   // RF-04 / CA-5: o `navigate` não diz se o aviso de saída (useBlocker) o barrou, e "Sair sem salvar" chega depois dele;
-  // por isso a sessão só termina quando a localização da saída aparece. `saindo` vale uma vez: sair barrado e depois navegar
-  // para outro lugar não encerra a sessão, e voltar no histórico a uma entrada antiga de saída também não.
+  // por isso a sessão só termina quando chega a localização que leva a marca desta saída (`state.saida`), não qualquer uma com
+  // `saida` (o histórico guarda as de saídas antigas). A marca vale para a próxima localização apenas: sair barrado e depois
+  // navegar para outro lugar, ou voltar no histórico, a descarta.
   useEffect(() => {
-    if (!saindo.current || !local.state?.saida) return;
-    saindo.current = false;
-    sair();
+    const marca = saindo.current;
+    saindo.current = null;
+    if (marca && local.state?.saida === marca) sair();
   }, [local, sair]);
 
   function aoSair() {
     // RNF-10 / CA-4 e CA-15: focarTitulo leva o foco ao h1 da página inicial; o Toast não leva o foco
     // RF-04 / CA-5: vai à página inicial antes de esquecer o usuário, para a rota protegida não mandar ao login
-    saindo.current = true;
-    navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: true } });
+    // RNF-10 / CA-7: com o menu aberto do celular, o foco vai ao "Menu" antes da janela abrir; é a ele que a janela o devolve,
+    // porque o "Sair" some quando o menu recolhe
+    if (aberto) botao.current.focus();
+    saindo.current = crypto.randomUUID();
+    navigate('/', { state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: saindo.current } });
   }
 
   return (
