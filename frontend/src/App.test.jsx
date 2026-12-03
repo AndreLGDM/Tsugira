@@ -6,7 +6,17 @@ const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consulta
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
 // fatia 2: as telas de organização chamam o organizacaoService (classes.md), simulado como os outros serviços
-const organizacaoService = vi.hoisted(() => ({ cadastrar: vi.fn(), buscarMinha: vi.fn(), atualizarMinha: vi.fn(), listar: vi.fn(), aprovar: vi.fn(), rejeitar: vi.fn() }));
+// cenários da fatia 2: o histórico (UC-43) e a consulta de análise da janela de aprovação (UC-44)
+const organizacaoService = vi.hoisted(() => ({
+  cadastrar: vi.fn(),
+  buscarMinha: vi.fn(),
+  atualizarMinha: vi.fn(),
+  listar: vi.fn(),
+  aprovar: vi.fn(),
+  rejeitar: vi.fn(),
+  listarDecisoes: vi.fn(),
+  consultarAnalise: vi.fn(),
+}));
 vi.mock('./services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
@@ -554,9 +564,8 @@ describe('App, fatia 2', () => {
     abrir('/admin/organizacoes');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Organizações' })).toBeInTheDocument();
-    expect(
-      await screen.findByText('Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.'),
-    ).toBeInTheDocument();
+    // cenários da fatia 2 (RF-08 / CA-31): sem status no endereço, a lista abre com o filtro Pendente
+    expect(await screen.findByText('Nenhuma organização esperando análise. Escolha outro status para ver as já analisadas.')).toBeInTheDocument();
   });
 
   it('RF-06 / CA-6: ORGANIZACAO que abre /admin/organizacoes vê "Você não tem permissão para acessar esta página."', async () => {
@@ -796,7 +805,9 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     await waitFor(() => expect(document.title).toBe(TITULO_ABA));
     expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // a região de anúncio pode existir vazia (W3C ARIA22); o aviso passageiro, não
+    screen.queryAllByRole('status').forEach((regiao) => expect(regiao).toHaveTextContent(''));
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
     continuaLogada();
   });
 
@@ -877,13 +888,20 @@ describe('App, fatia 2: sessão expirada numa tela protegida que chama a API (RF
   it('RF-06 / CA-7, CA-9: ADMIN em Organizações, "Aprovar" volta 401 e o login mostra a sessão expirada sem rascunho, não "Entre para ver esta página."', async () => {
     usuarioService.buscarEu.mockResolvedValue(ADMIN);
     organizacaoService.listar.mockResolvedValue({ conteudo: [TRAVESSIA], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
-    organizacaoService.aprovar.mockImplementation((id) => apiClient.put(`/api/admin/organizacoes/${id}/aprovar`));
+    // cenários da fatia 2: "Aprovar" abre a janela (RF-08 / CA-19), que consulta a análise (UC-44); o envio é que volta 401
+    organizacaoService.consultarAnalise.mockResolvedValue({ organizacao: TRAVESSIA, versao: 0, emailResponsavel: 'ana@exemplo.com', nomesRepetidos: [] });
+    organizacaoService.aprovar.mockImplementation((id, dados) => apiClient.post(`/api/organizacoes/${id}/aprovacao`, dados));
     const user = userEvent.setup();
     abrir('/admin/organizacoes');
-    const [aprovar] = await screen.findAllByRole('button', { name: 'Aprovar' });
+    const [aprovar] = await screen.findAllByRole('button', { name: 'Aprovar Coletivo Travessia' });
+    await user.click(aprovar);
+    const janela = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled());
+    await user.click(within(janela).getByRole('checkbox', { name: 'Contato confirmado' }));
+    await user.type(within(janela).getByRole('textbox', { name: /^Observação/ }), 'Telefone conferido com a coordenadora.');
     apiResponde401();
 
-    await user.click(aprovar);
+    await user.click(within(janela).getByRole('button', { name: 'Aprovar' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
     expect(await screen.findByText(MSG_EXPIRADA)).toBeInTheDocument();
@@ -918,6 +936,9 @@ describe('App, fatia 2: Sair num navegador sem crypto.randomUUID (RF-04 / CA-5)'
 
 // UC-04, fatia 2: a saída que falha, com a HomePage de verdade (o Navbar.test.jsx não a monta)
 describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
+  const MSG_FALHA_AO_SAIR =
+    'Sua conta continua aberta neste computador. Tente de novo ou peça ajuda a quem cuida do espaço. A sessão se encerra sozinha em até 30 minutos.';
+
   it('RF-04 / CA-12: com a saída rejeitada, a página inicial não mostra Você saiu da sua conta.; depois de Tentar de novo com sucesso, mostra o aviso passageiro, com o foco no título', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     authService.sair
@@ -928,8 +949,9 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Sair' }));
 
-    await waitFor(() => expect(window.location.pathname).toBe('/'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível sair agora. Verifique sua conexão e tente de novo.');
+    // cenários da fatia 2 (UC-04 reescrito): a navegação só vem depois do 204; com a falha, a tela não muda
+    expect(await screen.findByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
+    expect(window.location.pathname).toBe('/minhas-inscricoes');
     expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
@@ -945,5 +967,146 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
     expect(authService.sair).toHaveBeenCalledTimes(2);
+  });
+
+  it('RF-04 / CA-12: com a saída rejeitada, abrir Minhas inscrições mantém o aviso de erro e a sessão', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    authService.sair.mockRejectedValueOnce(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
+
+    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
+    await waitFor(() => expect(document.title).toBe('Em breve · Tsugira'));
+    expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
+    expect(authService.sair).toHaveBeenCalledOnce();
+  });
+});
+
+// Cenários da fatia 2 (decisões do usuário em 2026-12-03): a rota do histórico (UC-43), a volta do histórico para a lista
+// (RF-08 / CA-32) e o 401 na janela de aprovação (RF-08 / CA-30)
+describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30, CA-32)', () => {
+  const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const organizacao = (id, extra = {}) => ({
+    id,
+    nome: `Organização ${id}`,
+    descricao: 'Oficinas gratuitas de documentação e renda.',
+    cidade: 'Recife',
+    uf: 'PE',
+    link: null,
+    status: 'PENDENTE',
+    motivoRejeicao: null,
+    criadoEm: '2026-12-01T10:00:00',
+    editadoEm: null,
+    ultimaDecisao: null,
+    ...extra,
+  });
+  const TRAVESSIA = organizacao(7, { nome: 'Coletivo Travessia' });
+
+  it.each([
+    ['ADMIN', ADMIN, true],
+    ['ORGANIZACAO', ORGANIZACAO, false],
+    ['CIDADAO', CIDADAO, false],
+  ])('RF-08 / CA-18: a rota do histórico só abre para o ADMIN (%s)', async (_perfil, usuario, abre) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario);
+    organizacaoService.listarDecisoes.mockResolvedValue([]);
+    abrir('/admin/organizacoes/7/historico');
+
+    if (abre) {
+      expect(await screen.findByRole('heading', { level: 1, name: 'Histórico de decisões' })).toBeInTheDocument();
+      expect(await screen.findByText('Nenhuma decisão registrada ainda.')).toBeInTheDocument();
+      expect(String(organizacaoService.listarDecisoes.mock.calls[0][0])).toBe('7');
+    } else {
+      expect(await screen.findByText(SEM_PERMISSAO)).toBeInTheDocument();
+      expect(organizacaoService.listarDecisoes).not.toHaveBeenCalled();
+    }
+  });
+
+  it('RF-08 / CA-18: sem sessão, a rota do histórico leva ao login com Entre para ver esta página.', async () => {
+    abrir('/admin/organizacoes/7/historico');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText('Entre para ver esta página.')).toBeInTheDocument();
+    expect(organizacaoService.listarDecisoes).not.toHaveBeenCalled();
+  });
+
+  it('RF-08 / CA-32: voltar do histórico abre a lista na mesma página e com o mesmo filtro', async () => {
+    const todas = Array.from({ length: 25 }, (_, i) => organizacao(i + 1, { status: 'REJEITADA', motivoRejeicao: 'Atuação fora do escopo da plataforma.' }));
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    organizacaoService.listar.mockImplementation(async ({ page = 0 } = {}) => ({
+      conteudo: todas.slice(page * 20, page * 20 + 20),
+      pagina: page,
+      tamanho: 20,
+      totalElementos: 25,
+      totalPaginas: 2,
+    }));
+    organizacaoService.listarDecisoes.mockResolvedValue([]);
+    const user = userEvent.setup();
+    abrir('/admin/organizacoes?status=REJEITADA&pagina=2');
+    expect((await screen.findAllByText('Organização 21'))[0]).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('link', { name: 'Ver histórico de Organização 21' })[0]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Histórico de decisões' })).toBeInTheDocument();
+    expect(screen.getByText('Organização 21')).toBeInTheDocument();
+
+    act(() => window.history.back());
+
+    expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Status/)).toHaveDisplayValue('Rejeitada');
+    expect(new URLSearchParams(window.location.search).get('status')).toBe('REJEITADA');
+    expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'REJEITADA', page: 1 }));
+  });
+
+  it('RF-08 / CA-30: depois do 401 na aprovação, o login mostra Sua sessão expirou. Entre de novo. e, depois de entrar, a lista abre sem janela e sem o que foi preenchido', async () => {
+    usuarioService.buscarEu.mockResolvedValueOnce(ADMIN).mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    organizacaoService.listar.mockResolvedValue({ conteudo: [TRAVESSIA], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
+    organizacaoService.consultarAnalise.mockResolvedValue({ organizacao: TRAVESSIA, versao: 0, emailResponsavel: 'ana@exemplo.com', nomesRepetidos: [] });
+    organizacaoService.aprovar.mockImplementation((id, dados) => apiClient.post(`/api/organizacoes/${id}/aprovacao`, dados));
+    const user = userEvent.setup();
+    abrir('/admin/organizacoes');
+    await user.click((await screen.findAllByRole('button', { name: 'Aprovar Coletivo Travessia' }))[0]);
+    let janela = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled());
+    await user.click(within(janela).getByRole('checkbox', { name: 'Contato confirmado' }));
+    await user.type(within(janela).getByRole('textbox', { name: /^Observação/ }), 'Telefone conferido com a coordenadora.');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: 401, detail: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }),
+        ),
+      ),
+    );
+
+    await user.click(within(janela).getByRole('button', { name: 'Aprovar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeInTheDocument();
+    expect(screen.queryByText('Sua sessão expirou. Entre de novo para continuar de onde parou.')).not.toBeInTheDocument();
+
+    authService.entrar.mockResolvedValue({ id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', perfil: 'ADMIN', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    await user.type(screen.getByLabelText(/^E-mail/), 'admin@tsugira.exemplo');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/admin/organizacoes'));
+    expect((await screen.findAllByText('Coletivo Travessia'))[0]).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Telefone conferido com a coordenadora.')).not.toBeInTheDocument();
+    // reaberta, a janela vem vazia
+    await user.click(screen.getAllByRole('button', { name: 'Aprovar Coletivo Travessia' })[0]);
+    janela = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled());
+    expect(within(janela).getByRole('checkbox', { name: 'Contato confirmado' })).not.toBeChecked();
+    expect(within(janela).getByRole('textbox', { name: /^Observação/ })).toHaveValue('');
   });
 });

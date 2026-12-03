@@ -656,7 +656,9 @@ function adiada() {
 // Fatia 2 (decisões do usuário de 2026-12-03): link do cadastro de organização, mensagens que somem no erro do envio,
 // "Entre para ver esta página." e o título da aba
 describe('LoginPage, fatia 2', () => {
-  const CADASTRO_RECEBIDO = 'Cadastro recebido. Sua organização será analisada antes de poder publicar.';
+  // cenários da fatia 2 (RF-03 / CA-1): o texto novo da mensagem do cadastro de organização
+  const CADASTRO_RECEBIDO =
+    'Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.';
   const TELA_PROTEGIDA = 'Entre para ver esta página.';
 
   async function enviarSenha(user, senha) {
@@ -687,6 +689,20 @@ describe('LoginPage, fatia 2', () => {
     const frase = screen.getByText(textoCompleto(CONFIRA_O_EMAIL));
     expect(within(frase).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
     expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  // cenários da fatia 2 (UC-03, linha "Destino depois do cadastro de organização"): o destino passa por destinoSeguro
+  it('RF-03 / CA-9: depois do cadastro de organização, entrar leva a Minha organização', async () => {
+    authService.entrar.mockResolvedValue({ ...RESUMO, perfil: 'ORGANIZACAO' });
+    usuarioService.buscarEu.mockRejectedValueOnce(erroApi(401, 'Sessão inválida.')).mockResolvedValueOnce({ ...CIDADAO, perfil: 'ORGANIZACAO' });
+    const user = userEvent.setup();
+    renderizar({ pathname: '/entrar', state: { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com', destino: '/minha-organizacao' } });
+
+    await enviarSenha(user, 'Tsugira#2026a');
+
+    expect(await screen.findByText('Local: /minha-organizacao')).toBeInTheDocument();
+    expect(screen.getByText('Focar título: sim')).toBeInTheDocument();
+    expect(authService.entrar).toHaveBeenCalledWith({ email: 'maria@exemplo.com', senha: 'Tsugira#2026a' });
   });
 
   it.each([

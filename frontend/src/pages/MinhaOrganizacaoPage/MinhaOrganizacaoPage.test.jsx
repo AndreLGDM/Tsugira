@@ -198,7 +198,8 @@ describe('MinhaOrganizacaoPage', () => {
 
     await user.clear(campo.descricao());
     await user.type(campo.descricao(), 'Oficinas gratuitas de documentos e de renda para adultos.');
-    await user.click(campo.salvar());
+    // cenários da fatia 2 (RF-07 / CA-3): rejeitada, o botão se chama "Salvar e pedir nova análise"
+    await user.click(screen.getByRole('button', { name: 'Salvar e pedir nova análise' }));
 
     expect(await screen.findByText(NOVA_ANALISE)).toBeInTheDocument();
     expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
@@ -356,8 +357,9 @@ describe('MinhaOrganizacaoPage, aviso passageiro (RNF-10 / CA-15)', () => {
     await user.click(campo.salvar());
   }
 
-  it('RNF-10 / CA-15: Dados atualizados. aparece num aviso passageiro, sem tirar o foco do lugar, e some aos 5 s', async () => {
-    // o relógio simulado anda junto com o real, para o findBy e o userEvent funcionarem; o salto de 5 s é explícito
+  // cenários da fatia 2: "Dados atualizados." tem 2 palavras e fica 3 s (2 s mais 1 s a cada 6 palavras, no mínimo 3 s)
+  it('RNF-10 / CA-15: Dados atualizados. aparece num aviso passageiro, sem tirar o foco do lugar, e some no tempo calculado pelo texto', async () => {
+    // o relógio simulado anda junto com o real, para o findBy e o userEvent funcionarem; os saltos são explícitos
     vi.useFakeTimers({ shouldAdvanceTime: true });
     organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { descricao: 'Oficinas gratuitas de documentação, orientação e renda.' }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -370,23 +372,12 @@ describe('MinhaOrganizacaoPage, aviso passageiro (RNF-10 / CA-15)', () => {
     expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
     focoForaDoAviso(ATUALIZADOS);
 
-    act(() => vi.advanceTimersByTime(5000));
+    act(() => vi.advanceTimersByTime(2900));
+    expect(screen.getByText(ATUALIZADOS)).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(100));
 
     expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
-  });
-
-  it('RNF-10 / CA-15, RF-07 / CA-3: Dados enviados para nova análise. aparece num aviso passageiro, sem tirar o foco do lugar', async () => {
-    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { descricao: 'Oficinas gratuitas de documentos e de renda para adultos.' }));
-    const user = userEvent.setup();
-    await aberta('REJEITADA');
-
-    await salvarDescricao(user, 'Oficinas gratuitas de documentos e de renda para adultos.');
-
-    expect(await screen.findByText(NOVA_ANALISE)).toBeInTheDocument();
-    expect(avisoCom(NOVA_ANALISE)).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
-    focoForaDoAviso(NOVA_ANALISE);
   });
 
   it('RNF-10 / CA-15: Fechar aviso fecha Dados atualizados. na hora e leva o foco ao título principal da tela', async () => {
@@ -702,3 +693,77 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (quinta rodada)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
   });
 });
+
+// Cenários da fatia 2 (decisões do usuário em 2026-12-03; UC-14): o botão da organização rejeitada, a mensagem fixa da nova
+// análise, o contador da descrição, a dica do link e o 409 da edição
+describe('MinhaOrganizacaoPage, cenários da fatia 2', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('RF-07 / CA-3: com a organização rejeitada, o botão se chama Salvar e pedir nova análise; depois de salvar, Dados enviados para nova análise. fica num aviso fixo, com o foco, e o botão volta a Salvar', async () => {
+    // o relógio simulado anda junto com o real; o salto mostra que o aviso não fecha sozinho
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { descricao: 'Oficinas gratuitas de documentos e de renda para adultos.' }));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await aberta('REJEITADA');
+
+    const botao = screen.getByRole('button', { name: 'Salvar e pedir nova análise' });
+    expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument();
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), 'Oficinas gratuitas de documentos e de renda para adultos.');
+    await user.click(botao);
+
+    const mensagem = await screen.findByText(NOVA_ANALISE);
+    // aviso fixo (Alert): recebe o foco, sem "Fechar aviso" nem fechamento automático
+    const aviso = mensagem.closest('[tabindex="-1"]');
+    expect(aviso).not.toBeNull();
+    await waitFor(() => expect(aviso).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(10000));
+    expect(screen.getByText(NOVA_ANALISE)).toBeInTheDocument();
+    // o status passou a "Pendente" e o botão voltou a "Salvar"
+    expect(screen.getByText(textoCompleto(EM_ANALISE))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar e pedir nova análise' })).not.toBeInTheDocument();
+  });
+
+  it.each(['PENDENTE', 'APROVADA'])('RF-07 / CA-3: com a organização %s, o botão se chama Salvar', async (status) => {
+    await aberta(status);
+
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar e pedir nova análise' })).not.toBeInTheDocument();
+  });
+
+  it('RF-03 / CA-11, CA-12: a edição do perfil mostra o contador da descrição e a dica do link', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+    const descricao = 'Oficinas gratuitas de documentação e renda.';
+
+    expect(campo.descricao()).toHaveAccessibleDescription(contem(`${descricao.length} de 1000 caracteres (mínimo 20)`));
+    expect(screen.getByText(contem(`${descricao.length} de 1000 caracteres (mínimo 20)`)).closest('[aria-live]')).toBeNull();
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), 'Coletivo de costura');
+
+    expect(campo.descricao()).toHaveAccessibleDescription(contem('19 de 1000 caracteres (mínimo 20)'));
+    expect(campo.link()).toHaveAccessibleDescription(
+      contem('Pode ser o site ou a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe em branco.'),
+    );
+  });
+
+  it('RS-15, RS-23: com o 409 da edição, mostra Os dados da organização mudaram. Confira de novo. e mantém o que foi preenchido', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(erroApi(409, 'Os dados da organização mudaram. Confira de novo.'));
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+    await user.clear(campo.cidade());
+    await user.type(campo.cidade(), 'Olinda');
+
+    await user.click(campo.salvar());
+
+    const erro = await screen.findByRole('alert');
+    expect(erro).toHaveTextContent('Os dados da organização mudaram. Confira de novo.');
+    await waitFor(() => expect(erro).toHaveFocus());
+    expect(campo.cidade()).toHaveValue('Olinda');
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+  });
+});
+

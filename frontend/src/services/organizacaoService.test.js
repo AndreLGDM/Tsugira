@@ -71,14 +71,14 @@ describe('organizacaoService', () => {
     expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/organizacoes', parametros]);
   });
 
-  it('UC-26, RF-08 / CA-2: aprovar(id) faz post("/api/organizacoes/{id}/aprovacao"), sem corpo', async () => {
+  it('UC-26, RF-08 / CA-2, RS-15: aprovar envia as conferências, a observação e a versão no corpo', async () => {
+    const dados = { conferencias: ['SITE_OU_REDE_SOCIAL', 'CONTATO'], observacao: 'Site e telefone conferidos com a coordenadora.', versao: 3 };
     apiClient.post.mockResolvedValue({ ...ORGANIZACAO, status: 'APROVADA' });
 
-    await expect(organizacaoService.aprovar(7)).resolves.toEqual({ ...ORGANIZACAO, status: 'APROVADA' });
+    await expect(organizacaoService.aprovar(7, dados)).resolves.toEqual({ ...ORGANIZACAO, status: 'APROVADA' });
 
     expect(apiClient.post).toHaveBeenCalledOnce();
-    expect(apiClient.post.mock.calls[0][0]).toBe('/api/organizacoes/7/aprovacao');
-    expect(apiClient.post.mock.calls[0][1]).toBeUndefined();
+    expect(apiClient.post.mock.calls[0].slice(0, 2)).toEqual(['/api/organizacoes/7/aprovacao', dados]);
   });
 
   it('UC-27, RF-08 / CA-4: rejeitar(id, dados) faz post("/api/organizacoes/{id}/rejeicao", dados)', async () => {
@@ -89,5 +89,25 @@ describe('organizacaoService', () => {
 
     expect(apiClient.post).toHaveBeenCalledOnce();
     expect(apiClient.post.mock.calls[0].slice(0, 2)).toEqual(['/api/organizacoes/7/rejeicao', dados]);
+  });
+
+  it('UC-43, RF-08 / CA-17: listarDecisoes chama GET /api/organizacoes/{id}/decisoes', async () => {
+    const decisoes = [{ decisao: 'APROVADA', decididoEm: '2026-12-01T10:30:00', autorNome: 'Carla Mendes', conferencias: ['CONTATO'], observacao: 'Telefone conferido com a coordenadora.', motivo: null }];
+    apiClient.get.mockResolvedValue(decisoes);
+
+    await expect(organizacaoService.listarDecisoes(7)).resolves.toEqual(decisoes);
+
+    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(apiClient.get.mock.calls[0][0]).toBe('/api/organizacoes/7/decisoes');
+  });
+
+  it('UC-44, RF-08 / CA-20: consultarAnalise chama GET /api/organizacoes/{id}/analise', async () => {
+    const analise = { organizacao: ORGANIZACAO, versao: 3, emailResponsavel: 'ana@exemplo.com', nomesRepetidos: [] };
+    apiClient.get.mockResolvedValue(analise);
+
+    await expect(organizacaoService.consultarAnalise(7)).resolves.toEqual(analise);
+
+    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(apiClient.get.mock.calls[0][0]).toBe('/api/organizacoes/7/analise');
   });
 });

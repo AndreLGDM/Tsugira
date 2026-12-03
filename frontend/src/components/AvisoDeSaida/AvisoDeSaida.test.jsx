@@ -1,7 +1,23 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, RouterProvider, createMemoryRouter, useNavigate } from 'react-router';
+import { useState } from 'react';
+import { Link, Outlet, RouterProvider, createMemoryRouter, useNavigate } from 'react-router';
+
+// cenários da fatia 2 (UC-04): o AvisoDeSaida avisa o SessaoProvider; os testes o montam dentro dele, como no App
+const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
+const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn() }));
+const apiClient = vi.hoisted(() => ({ aoReceber401: vi.fn(), get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
+vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
+vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
+vi.mock('../../services/apiClient', () => ({ default: apiClient, ...apiClient }));
+
+import SessaoProvider, { useSessao } from '../../SessaoProvider';
 import AvisoDeSaida from './AvisoDeSaida';
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  usuarioService.buscarEu.mockRejectedValue(Object.assign(new Error('Sessão inválida.'), { status: 401 }));
+});
 
 const TEXTO_DA_JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
 
@@ -19,6 +35,10 @@ function Formulario({ alterado }) {
       <button type="button" onClick={() => navigate('/entrar', { state: { destino: '/formulario' } })}>
         Ir ao login sem sessão vencida
       </button>
+      {/* a navegação que o sair() do SessaoProvider faz depois do 204 (UC-04, cenários da fatia 2) */}
+      <button type="button" onClick={() => navigate('/', { flushSync: true, state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saiu: true } })}>
+        Simular saída confirmada
+      </button>
     </>
   );
 }
@@ -27,9 +47,19 @@ function Formulario({ alterado }) {
 function renderizar(alterado) {
   const roteador = createMemoryRouter(
     [
-      { path: '/formulario', element: <Formulario alterado={alterado} /> },
-      { path: '/outra', element: <h1>Outra página</h1> },
-      { path: '/entrar', element: <h1>Tela de login</h1> },
+      {
+        element: (
+          <SessaoProvider>
+            <Outlet />
+          </SessaoProvider>
+        ),
+        children: [
+          { path: '/formulario', element: <Formulario alterado={alterado} /> },
+          { path: '/outra', element: <h1>Outra página</h1> },
+          { path: '/entrar', element: <h1>Tela de login</h1> },
+          { path: '/', element: <h1>Página inicial</h1> },
+        ],
+      },
     ],
     { initialEntries: ['/formulario'] },
   );
@@ -148,5 +178,78 @@ describe('AvisoDeSaida', () => {
     await waitFor(() => expect(janela()).not.toBeInTheDocument());
     expect(roteador.state.location.pathname).toBe('/formulario');
     expect(link).toHaveFocus();
+  });
+
+  it('RF-04 / CA-5: a navegação com state.saiu passa sem a janela Sair sem salvar?', async () => {
+    const user = userEvent.setup();
+    const roteador = renderizar(true);
+
+    await user.click(screen.getByRole('button', { name: 'Simular saída confirmada' }));
+
+    expect(await screen.findByRole('heading', { name: 'Página inicial' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/');
+    expect(janela()).not.toBeInTheDocument();
+  });
+});
+
+// UC-04 reescrito (cenários da fatia 2): o Navbar pergunta "Sair sem salvar?" antes do pedido de saída, lendo o
+// formularioAlterado que o AvisoDeSaida marca no SessaoProvider
+describe('AvisoDeSaida e o SessaoProvider', () => {
+  function SondaDaSessao() {
+    const { formularioAlterado } = useSessao();
+    return <p>Formulário alterado: {formularioAlterado === true ? 'sim' : formularioAlterado === false ? 'não' : String(formularioAlterado)}</p>;
+  }
+
+  function Tela() {
+    const [alterado, setAlterado] = useState(false);
+    const [montado, setMontado] = useState(true);
+    return (
+      <>
+        <SondaDaSessao />
+        {montado && <AvisoDeSaida alterado={alterado} />}
+        <button type="button" onClick={() => setAlterado(true)}>
+          Alterar um campo
+        </button>
+        <button type="button" onClick={() => setAlterado(false)}>
+          Desfazer a alteração
+        </button>
+        <button type="button" onClick={() => setMontado(false)}>
+          Tirar o formulário da tela
+        </button>
+      </>
+    );
+  }
+
+  it('RF-04 / CA-5, RNF-10 / CA-7: avisa o SessaoProvider quando o formulário fica alterado e quando desmonta', async () => {
+    const user = userEvent.setup();
+    const roteador = createMemoryRouter(
+      [
+        {
+          element: (
+            <SessaoProvider>
+              <Outlet />
+            </SessaoProvider>
+          ),
+          children: [{ path: '/formulario', element: <Tela /> }],
+        },
+      ],
+      { initialEntries: ['/formulario'] },
+    );
+    render(<RouterProvider router={roteador} />);
+
+    expect(screen.getByText('Formulário alterado: não')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Alterar um campo' }));
+    await waitFor(() => expect(screen.getByText('Formulário alterado: sim')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Desfazer a alteração' }));
+    await waitFor(() => expect(screen.getByText('Formulário alterado: não')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Alterar um campo' }));
+    await waitFor(() => expect(screen.getByText('Formulário alterado: sim')).toBeInTheDocument());
+
+    // desmontado com o formulário alterado, avisa com false
+    await user.click(screen.getByRole('button', { name: 'Tirar o formulário da tela' }));
+    await waitFor(() => expect(screen.getByText('Formulário alterado: não')).toBeInTheDocument());
   });
 });

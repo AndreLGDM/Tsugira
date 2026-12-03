@@ -31,7 +31,11 @@ import CadastroOrganizacaoPage from './CadastroOrganizacaoPage';
 
 const TITULO = 'Cadastrar organização';
 const ACEITE = 'Li o aviso de privacidade e concordo com o uso dos meus dados.';
-const CADASTRO_RECEBIDO = 'Cadastro recebido. Sua organização será analisada antes de poder publicar.';
+// cenários da fatia 2 (RF-03 / CA-1): a mensagem diz onde acompanhar o resultado
+const CADASTRO_RECEBIDO =
+  'Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.';
+const DICA_EMAIL = 'Use um e-mail diferente do da sua conta de cidadão.';
+const DICA_LINK = 'Pode ser o site ou a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe em branco.';
 const MSG_IDADE = 'É preciso ter 18 anos ou mais para se cadastrar.';
 const MSG_ACEITE = 'Para criar a conta, marque que você leu o aviso de privacidade.';
 const MSG_HTTP = 'Endereços com http:// não são aceitos. Use um que comece com https://.';
@@ -109,7 +113,8 @@ const CRIADA = {
   motivoRejeicao: null,
   criadoEm: '2026-12-01T10:00:00',
 };
-const ESTADO_DEPOIS_DO_CADASTRO = { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com' };
+// RF-03 / CA-9 (cenários da fatia 2): quem entra depois do cadastro vai para "Minha organização"
+const ESTADO_DEPOIS_DO_CADASTRO = { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com', destino: '/minha-organizacao' };
 
 function TelaDeLogin() {
   const { state } = useLocation();
@@ -1034,3 +1039,69 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
 function depoisNoDocumento(a, b) {
   return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
+
+// Cenários da fatia 2 (decisões do usuário em 2026-12-03): mensagem e destino depois do 201, contador da descrição, dica do
+// link e a dica do e-mail do responsável (acréscimo do usuário, só texto de tela)
+describe('CadastroOrganizacaoPage, cenários da fatia 2', () => {
+  it('RF-03 / CA-1, CA-9: depois do 201, abre o login com a mensagem Cadastro recebido, o e-mail do responsável e o destino Minha organização', async () => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user);
+
+    expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+    expect(estadoDaNavegacao()).toEqual({
+      mensagem:
+        'Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.',
+      email: 'maria@exemplo.com',
+      destino: '/minha-organizacao',
+    });
+    // o destino e o e-mail viajam no estado da navegação, nunca no endereço (RS-33)
+    expect(roteador.state.location.search).toBe('');
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-11: o campo Descrição mostra o contador de caracteres, que acompanha a digitação e não impede passar de 1000', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(campo.descricao()).toHaveAccessibleDescription(contem('0 de 1000 caracteres (mínimo 20)'));
+    // o contador não é região viva: anunciaria cada letra
+    expect(screen.getByText(contem('0 de 1000 caracteres (mínimo 20)')).closest('[aria-live]')).toBeNull();
+
+    await user.type(campo.descricao(), 'Coletivo de costura');
+
+    expect(campo.descricao()).toHaveAccessibleDescription(contem('19 de 1000 caracteres (mínimo 20)'));
+
+    await user.clear(campo.descricao());
+    await user.click(campo.descricao());
+    await user.paste('a'.repeat(1001));
+
+    expect(campo.descricao()).toHaveValue('a'.repeat(1001));
+    expect(campo.descricao()).toHaveAccessibleDescription(contem('1001 de 1000 caracteres (mínimo 20)'));
+  });
+
+  it('RF-03 / CA-12: o campo Link mostra a dica e completa instagram.com/suaorganizacao com https://', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(campo.link()).toHaveAccessibleDescription(contem(DICA_LINK));
+    expect(campo.link()).not.toHaveAttribute('aria-required');
+
+    await user.type(campo.link(), 'instagram.com/suaorganizacao');
+    await user.tab();
+
+    expect(campo.link()).toHaveValue('https://instagram.com/suaorganizacao');
+    expect(campo.link()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RF-03: o campo E-mail tem a dica Use um e-mail diferente do da sua conta de cidadão.', () => {
+    renderizar();
+
+    expect(screen.getByText(DICA_EMAIL)).toBeInTheDocument();
+    const ids = (campo.email().getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    expect(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')).toContain(DICA_EMAIL);
+  });
+});
+

@@ -45,8 +45,10 @@ describe('HomePage', () => {
   it('RF-04 / CA-5: sem state.mensagem, nenhuma mensagem aparece', () => {
     renderizar();
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // a região de anúncio do Toast pode existir antes do aviso (RNF-10 / CA-15, cenários da fatia 2), mas vazia
+    screen.queryAllByRole('status').forEach((regiao) => expect(regiao.textContent.trim()).toBe(''));
     expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
   });
 });
 
@@ -63,11 +65,12 @@ describe('HomePage, fatia 2', () => {
 describe('HomePage, aviso passageiro (RNF-10 / CA-15)', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('RNF-10 / CA-15: o aviso de Você saiu da sua conta. some aos 5 s e com Fechar aviso', () => {
+  // cenários da fatia 2: "Você saiu da sua conta." tem 5 palavras e fica 3 s (2 s mais 1 s a cada 6 palavras, no mínimo 3 s)
+  it('RNF-10 / CA-15: o aviso de Você saiu da sua conta. some no tempo calculado pelo texto e com Fechar aviso', () => {
     vi.useFakeTimers();
     const { unmount } = renderizar({ mensagem: 'Você saiu da sua conta.' });
 
-    act(() => vi.advanceTimersByTime(4900));
+    act(() => vi.advanceTimersByTime(2900));
     expect(screen.getByText('Você saiu da sua conta.')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(100));
     expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();

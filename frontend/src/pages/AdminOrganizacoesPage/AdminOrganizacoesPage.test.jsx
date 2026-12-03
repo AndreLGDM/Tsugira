@@ -1,22 +1,56 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { RouterProvider, createMemoryRouter } from 'react-router';
+import { RouterProvider, createMemoryRouter, useLocation, useParams } from 'react-router';
 
-const organizacaoService = vi.hoisted(() => ({ listar: vi.fn(), aprovar: vi.fn(), rejeitar: vi.fn() }));
+const organizacaoService = vi.hoisted(() => ({ listar: vi.fn(), aprovar: vi.fn(), rejeitar: vi.fn(), consultarAnalise: vi.fn() }));
 vi.mock('../../services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
+// RF-08 / CA-30: a página não pode guardar rascunho no 401 da aprovação nem da rejeição; o teste vê o guardarRascunho
+const sessao = vi.hoisted(() => ({
+  usuario: { id: 9, nome: 'Carla Mendes', email: 'carla@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' },
+  carregando: false,
+  temRascunho: false,
+  guardarRascunho: vi.fn(),
+  retomarRascunho: vi.fn(() => null),
+  formularioAlterado: false,
+  marcarFormularioAlterado: vi.fn(),
+}));
+vi.mock('../../SessaoProvider', () => ({ default: ({ children }) => children, useSessao: () => sessao }));
 
 import AdminOrganizacoesPage from './AdminOrganizacoesPage';
 
 const TITULO = 'Organizações';
-const VAZIA_SEM_FILTRO = 'Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.';
+const VAZIA_PENDENTE = 'Nenhuma organização esperando análise. Escolha outro status para ver as já analisadas.';
+const VAZIA_TODOS = 'Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.';
 const VAZIA_COM_FILTRO = 'Nenhuma organização com esse status. Escolha outro status para ver as demais.';
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 const CONFIRMAR_REJEICAO = "Rejeitar a organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca.";
 const MOTIVO_OBRIGATORIO = 'Informe o motivo da rejeição.';
 const MOTIVO = 'Atuação fora do escopo da plataforma.';
+const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
+const APROVADA_MSG = 'Organização aprovada.';
+const REJEITADA_MSG = 'Organização rejeitada.';
+// aprovação com registro (RF-08 / CA-13, CA-14, CA-19; UC-26)
+const CONFERENCIAS = [
+  'Site ou rede social conferido',
+  'Contato confirmado',
+  'Descrição compatível com as categorias do Tsugira',
+  'Não se apresenta como órgão público',
+];
+const MARQUE_UM = 'Marque pelo menos um item conferido.';
+const ESCREVA_OBSERVACAO = 'Escreva uma observação sobre a aprovação.';
+const TAMANHO_OBSERVACAO = 'A observação deve ter de 10 a 500 caracteres.';
+const DICA_OBSERVACAO = 'De 10 a 500 caracteres. Fica no histórico da organização.';
+const AVISO_DADOS_PESSOAIS =
+  'Não escreva dados pessoais do responsável, como nome, e-mail, telefone ou documento: este registro continua guardado mesmo que a organização exclua a conta.';
+const OBSERVACAO = 'Site e telefone conferidos com a coordenadora.';
+const DADOS_MUDARAM = 'Os dados da organização mudaram. Confira de novo.';
+const AVISO_DE_SAIDA = 'Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site.';
+const DICA_MOTIVO = 'A organização vai ler este motivo. Diga o que ela precisa corrigir, em linguagem simples.';
 
 const erroApi = (status, mensagem, campos) => Object.assign(new Error(mensagem), { status, mensagem, campos });
 const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const textoDe = (elemento) => elemento.textContent.replace(/\s+/g, ' ');
+const segue = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 const organizacao = (id, extra = {}) => ({
   id,
@@ -28,15 +62,26 @@ const organizacao = (id, extra = {}) => ({
   status: 'PENDENTE',
   motivoRejeicao: null,
   criadoEm: '2026-12-01T10:00:00',
+  editadoEm: null,
+  ultimaDecisao: null,
   ...extra,
 });
 const TRAVESSIA = organizacao(7, { nome: 'Coletivo Travessia', link: 'https://exemplo.org', criadoEm: '2026-12-31T09:30:00' });
+const AURORA = organizacao(8, { nome: 'Associação Nova Aurora' });
 const pagina = (conteudo, { numero = 0, totalPaginas = conteudo.length ? 1 : 0, totalElementos = conteudo.length } = {}) => ({
   conteudo,
   pagina: numero,
   tamanho: 20,
   totalElementos,
   totalPaginas,
+});
+// UC-44: a consulta de análise devolve a organização atual, a versão, o e-mail do responsável e os nomes repetidos
+const analise = (org = TRAVESSIA, extra = {}) => ({
+  organizacao: { ...org, descricao: 'Oficinas gratuitas de documentação, orientação jurídica e renda para adultos.' },
+  versao: 3,
+  emailResponsavel: 'ana@exemplo.com',
+  nomesRepetidos: [],
+  ...extra,
 });
 
 // abaixo de 768 px, cartões; a partir daí, tabela (RF-08 / CA-12): o jsdom não aplica CSS, e a página pode ter as duas
@@ -45,23 +90,80 @@ const primeiro = (lista) => lista[0];
 // textos de status fora do filtro (o <select> também tem "Pendente", "Aprovada" e "Rejeitada")
 const statusNaLista = (texto) => screen.queryAllByText(texto).filter((elemento) => elemento.tagName !== 'OPTION');
 const filtro = () => screen.getByLabelText(/^Status/);
+const parametrosDoEndereco = () => new URLSearchParams(roteador.state.location.search);
+// RF-08 / CA-27: o nome acessível de cada ação traz o nome da organização
+const botoes = (rotulo, nome = 'Coletivo Travessia') => screen.queryAllByRole('button', { name: `${rotulo} ${nome}` });
+const historicos = (nome = 'Coletivo Travessia') => screen.queryAllByRole('link', { name: `Ver histórico de ${nome}` });
+
+// a tela do histórico, só para ver para onde "Ver histórico" leva e com que estado (UC-43)
+function Historico() {
+  const { id } = useParams();
+  const { state } = useLocation();
+  return (
+    <>
+      <h1>Histórico de decisões</h1>
+      <p>Histórico da organização {id}</p>
+      <p>Nome no estado: {state?.nome ?? 'nenhum'}</p>
+    </>
+  );
+}
 
 let roteador;
 function renderizar(entrada = '/admin/organizacoes') {
-  roteador = createMemoryRouter([{ path: '/admin/organizacoes', element: <AdminOrganizacoesPage /> }], { initialEntries: [entrada] });
+  roteador = createMemoryRouter(
+    [
+      { path: '/admin/organizacoes', element: <AdminOrganizacoesPage /> },
+      { path: '/admin/organizacoes/:id/historico', element: <Historico /> },
+    ],
+    { initialEntries: [entrada] },
+  );
   return render(<RouterProvider router={roteador} />);
 }
 
 // RF-08: o ADMIN escolhe "Rejeitar", informa o motivo e envia
-async function rejeitarCom(user, motivo) {
-  await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
-  const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+async function abrirRejeicao(user, nome = 'Coletivo Travessia') {
+  await user.click(primeiro(await screen.findAllByRole('button', { name: `Rejeitar ${nome}` })));
+  return primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+}
+async function rejeitarCom(user, motivo, nome = 'Coletivo Travessia') {
+  const campoMotivo = await abrirRejeicao(user, nome);
   if (motivo) await user.type(campoMotivo, motivo);
-  await user.click(primeiro(screen.getAllByRole('button', { name: 'Enviar rejeição' })));
+  await user.click(primeiro(screen.getAllByRole('button', { name: /^Enviar rejeição/ })));
   return campoMotivo;
 }
 
-beforeEach(() => vi.resetAllMocks());
+// RF-08 / CA-19: "Aprovar" abre a janela; ela consulta a análise (UC-44) antes de liberar o envio
+async function abrirAprovacao(user, nome = 'Coletivo Travessia') {
+  await user.click(primeiro(await screen.findAllByRole('button', { name: `Aprovar ${nome}` })));
+  const janela = await screen.findByRole('dialog', { name: `Aprovar a organização '${nome}'` });
+  await waitFor(() => expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled());
+  return janela;
+}
+const caixa = (janela, texto) => within(janela).getByRole('checkbox', { name: texto });
+const campoObservacao = (janela) => within(janela).getByRole('textbox', { name: /^Observação/ });
+const grupo = (janela) => within(janela).getByRole('group', { name: /^O que você conferiu\?/ });
+const enviarAprovacao = (user, janela) => user.click(within(janela).getByRole('button', { name: 'Aprovar' }));
+async function preencherAprovacao(user, janela, { marcar = [CONFERENCIAS[0], CONFERENCIAS[1]], observacao = OBSERVACAO } = {}) {
+  for (const texto of marcar) await user.click(caixa(janela, texto));
+  if (observacao) await user.type(campoObservacao(janela), observacao);
+}
+
+// promessa segurada à mão: o teste decide quando a resposta chega
+function pendente() {
+  let resolver;
+  let rejeitar;
+  const promessa = new Promise((res, rej) => {
+    resolver = res;
+    rejeitar = rej;
+  });
+  return { promessa, resolver, rejeitar };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  sessao.retomarRascunho.mockReturnValue(null);
+  organizacaoService.consultarAnalise.mockImplementation(async (id) => analise(id === 8 ? AURORA : TRAVESSIA));
+});
 
 describe('AdminOrganizacoesPage', () => {
   it('RNF-10 / CA-14: o título da aba é "Organizações · Tsugira"', async () => {
@@ -113,15 +215,6 @@ describe('AdminOrganizacoesPage', () => {
     expect(screen.queryByText(/2026-12-31/)).not.toBeInTheDocument();
   });
 
-  it('RF-08 / CA-10: sem organização cadastrada e sem filtro, mostra a orientação de lista vazia', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([]));
-    renderizar();
-
-    expect(await screen.findByText(VAZIA_SEM_FILTRO)).toBeInTheDocument();
-    expect(organizacaoService.listar.mock.calls[0][0]?.status).toBeFalsy();
-    expect(screen.queryByText(VAZIA_COM_FILTRO)).not.toBeInTheDocument();
-  });
-
   it('RF-08 / CA-11: com o filtro "Rejeitada" e nenhuma rejeitada, mostra a mensagem do filtro; com "Pendente", as duas organizações', async () => {
     organizacaoService.listar.mockImplementation(async ({ status } = {}) =>
       status === 'REJEITADA' ? pagina([]) : pagina([organizacao(1), organizacao(2)]),
@@ -133,10 +226,10 @@ describe('AdminOrganizacoesPage', () => {
     await user.selectOptions(filtro(), 'Rejeitada');
 
     expect(await screen.findByText(VAZIA_COM_FILTRO)).toBeInTheDocument();
-    expect(screen.queryByText(VAZIA_SEM_FILTRO)).not.toBeInTheDocument();
+    expect(screen.queryByText(VAZIA_TODOS)).not.toBeInTheDocument();
     expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'REJEITADA', page: 0 }));
     // o filtro fica no endereço (RNF-10 / CA-12)
-    expect(new URLSearchParams(roteador.state.location.search).get('status')).toBe('REJEITADA');
+    expect(parametrosDoEndereco().get('status')).toBe('REJEITADA');
 
     await user.selectOptions(filtro(), 'Pendente');
 
@@ -193,31 +286,6 @@ describe('AdminOrganizacoesPage', () => {
     await waitFor(() => expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'APROVADA', page: 0 })));
   });
 
-  it('RF-08 / CA-2: "Aprovar" chama a aprovação da organização e o status passa a "Aprovada"', async () => {
-    organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA])).mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'APROVADA' }]));
-    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
-    const user = userEvent.setup();
-    renderizar();
-
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
-
-    expect(organizacaoService.aprovar).toHaveBeenCalledOnce();
-    expect(organizacaoService.aprovar).toHaveBeenCalledWith(7);
-    await waitFor(() => expect(statusNaLista('Aprovada').length).toBeGreaterThan(0));
-    expect(statusNaLista('Pendente')).toHaveLength(0);
-  });
-
-  it('erro: a resposta de erro da aprovação (404) aparece na tela', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
-    organizacaoService.aprovar.mockRejectedValue(erroApi(404, 'Organização não encontrada.'));
-    const user = userEvent.setup();
-    renderizar();
-
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
-
-    expect(await screen.findByText('Organização não encontrada.')).toBeInTheDocument();
-  });
-
   it('RF-08 / CA-4: rejeitar organização pendente com motivo envia o motivo, sem confirmação, e o status passa a "Rejeitada"', async () => {
     organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA])).mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO }]));
     organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
@@ -264,13 +332,13 @@ describe('AdminOrganizacoesPage', () => {
     it('RF-08 / CA-9: rejeitar organização aprovada abre a janela de confirmação; "Cancelar" não chama a API e ela continua "Aprovada"', async () => {
       organizacaoService.listar.mockResolvedValue(pagina([APROVADA]));
       const user = userEvent.setup();
-      renderizar();
+      renderizar('/admin/organizacoes?status=TODOS');
       await screen.findAllByText('Coletivo Travessia');
 
       await rejeitarCom(user, MOTIVO);
 
       const janela = await screen.findByRole('dialog');
-      expect(janela.textContent.replace(/\s+/g, ' ')).toContain(CONFIRMAR_REJEICAO);
+      expect(textoDe(janela)).toContain(CONFIRMAR_REJEICAO);
       expect(within(janela).getByRole('button', { name: 'Rejeitar' })).toBeInTheDocument();
 
       await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
@@ -284,7 +352,7 @@ describe('AdminOrganizacoesPage', () => {
       organizacaoService.listar.mockResolvedValueOnce(pagina([APROVADA])).mockResolvedValue(pagina([{ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO }]));
       organizacaoService.rejeitar.mockResolvedValue({ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
       const user = userEvent.setup();
-      renderizar();
+      renderizar('/admin/organizacoes?status=TODOS');
       await screen.findAllByText('Coletivo Travessia');
 
       await rejeitarCom(user, MOTIVO);
@@ -299,7 +367,7 @@ describe('AdminOrganizacoesPage', () => {
     it('RF-08 / CA-9: Esc fecha a janela sem chamar a API', async () => {
       organizacaoService.listar.mockResolvedValue(pagina([APROVADA]));
       const user = userEvent.setup();
-      renderizar();
+      renderizar('/admin/organizacoes?status=TODOS');
       await screen.findAllByText('Coletivo Travessia');
 
       await rejeitarCom(user, MOTIVO);
@@ -350,9 +418,11 @@ describe('AdminOrganizacoesPage', () => {
       renderizar();
 
       await screen.findAllByText('Coletivo Travessia');
-      // duas organizações: pelo menos um "Aprovar" e um "Rejeitar" para cada uma
-      expect(screen.getAllByRole('button', { name: 'Aprovar' }).length).toBeGreaterThanOrEqual(2);
-      expect(screen.getAllByRole('button', { name: 'Rejeitar' }).length).toBeGreaterThanOrEqual(2);
+      // duas organizações pendentes: as ações de cada uma, com o nome dela (RF-08 / CA-27)
+      expect(botoes('Aprovar').length).toBeGreaterThanOrEqual(1);
+      expect(botoes('Rejeitar').length).toBeGreaterThanOrEqual(1);
+      expect(botoes('Aprovar', 'Organização 8').length).toBeGreaterThanOrEqual(1);
+      expect(botoes('Rejeitar', 'Organização 8').length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -390,35 +460,32 @@ describe('AdminOrganizacoesPage', () => {
   });
 });
 
-// RNF-10 / CA-15: o resultado de aprovar ou rejeitar vai num aviso passageiro, que não recebe o foco;
-// o erro de uma ação continua no Alert, com o foco (RNF-10 / CA-4)
+// RNF-10 / CA-15: o resultado de aprovar ou rejeitar vai num aviso passageiro, que não recebe o foco
 describe('AdminOrganizacoesPage, aviso passageiro (RNF-10 / CA-15)', () => {
-  const APROVADA_MSG = 'Organização aprovada.';
-  const REJEITADA_MSG = 'Organização rejeitada.';
-
   afterEach(() => vi.useRealTimers());
 
-  const avisoCom = (texto) => screen.getByText(texto).closest('[role="status"]');
+  const mensagemDoAviso = async (texto) => primeiro(await screen.findAllByText(texto)).closest('[role="status"]');
   // o aviso é o elemento que reúne a mensagem, o botão "Fechar aviso" e a barra (classes.md, Toast)
-  const focoForaDoAviso = (texto) => {
-    const mensagem = avisoCom(texto);
+  const focoForaDoAviso = (mensagem) => {
     expect(mensagem).not.toHaveFocus();
     expect(mensagem.parentElement.contains(document.activeElement)).toBe(false);
   };
 
   it('RNF-10 / CA-15, RF-08 / CA-2: aprovar mostra Organização aprovada. num aviso passageiro, sem tirar o foco do lugar', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA])).mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'APROVADA' }]));
     organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
     const user = userEvent.setup();
-    renderizar();
+    renderizar('/admin/organizacoes?status=TODOS');
+    const janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
 
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
+    await enviarAprovacao(user, janela);
 
-    expect(await screen.findByText(APROVADA_MSG)).toBeInTheDocument();
-    expect(avisoCom(APROVADA_MSG)).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
-    focoForaDoAviso(APROVADA_MSG);
-    expect(statusNaLista('Aprovada').length).toBeGreaterThan(0);
+    const mensagem = await mensagemDoAviso(APROVADA_MSG);
+    expect(mensagem).toHaveAttribute('aria-live', 'polite');
+    expect(primeiro(screen.getAllByRole('button', { name: 'Fechar aviso' }))).toBeInTheDocument();
+    focoForaDoAviso(mensagem);
+    await waitFor(() => expect(statusNaLista('Aprovada').length).toBeGreaterThan(0));
   });
 
   it('RNF-10 / CA-15, RF-08 / CA-4: rejeitar mostra Organização rejeitada. num aviso passageiro, sem tirar o foco do lugar', async () => {
@@ -430,93 +497,56 @@ describe('AdminOrganizacoesPage, aviso passageiro (RNF-10 / CA-15)', () => {
 
     await rejeitarCom(user, MOTIVO);
 
-    expect(await screen.findByText(REJEITADA_MSG)).toBeInTheDocument();
-    expect(avisoCom(REJEITADA_MSG)).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
-    focoForaDoAviso(REJEITADA_MSG);
+    const mensagem = await mensagemDoAviso(REJEITADA_MSG);
+    expect(mensagem).toHaveAttribute('aria-live', 'polite');
+    expect(primeiro(screen.getAllByRole('button', { name: 'Fechar aviso' }))).toBeInTheDocument();
+    focoForaDoAviso(mensagem);
     expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
   });
 
-  it('RNF-10 / CA-15: uma nova decisão com o aviso aberto mostra o resultado dela por mais 5 s', async () => {
+  // cenários da fatia 2: "Organização rejeitada." tem 2 palavras e fica 3 s (2 s mais 1 s a cada 6 palavras, no mínimo 3 s)
+  it('RNF-10 / CA-15: uma nova decisão com o aviso aberto mostra o resultado dela por mais o tempo calculado pelo texto', async () => {
     // o relógio simulado anda junto com o real, para o findBy e o userEvent funcionarem; os saltos são explícitos
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const OUTRA = organizacao(8, { nome: 'Rede Recomeço' });
-    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA, OUTRA]));
-    organizacaoService.aprovar.mockImplementation(async (id) => ({ ...(id === 7 ? TRAVESSIA : OUTRA), status: 'APROVADA' }));
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA, AURORA]));
+    organizacaoService.rejeitar.mockImplementation(async (id) => ({ ...(id === 7 ? TRAVESSIA : AURORA), status: 'REJEITADA', motivoRejeicao: MOTIVO }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderizar();
+    await screen.findAllByText('Coletivo Travessia');
 
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
-    await screen.findByText(APROVADA_MSG);
-    act(() => vi.advanceTimersByTime(3000));
+    await rejeitarCom(user, MOTIVO);
+    await screen.findAllByText(REJEITADA_MSG);
+    act(() => vi.advanceTimersByTime(2000));
 
-    // "Aprovar" some da organização aprovada: o primeiro que sobra é o da outra
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Aprovar' })));
-    await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenLastCalledWith(8));
-    await screen.findByText(APROVADA_MSG);
+    await rejeitarCom(user, MOTIVO, 'Associação Nova Aurora');
+    await waitFor(() => expect(organizacaoService.rejeitar).toHaveBeenLastCalledWith(8, { motivo: MOTIVO }));
+    await screen.findAllByText(REJEITADA_MSG);
 
-    // o primeiro aviso fecharia 2 s depois da segunda decisão; o novo conta 5 s a partir dela
-    act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByText(APROVADA_MSG)).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(1000));
-    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
+    // o primeiro aviso fecharia 1 s depois da segunda decisão; o novo conta 3 s a partir dela
+    act(() => vi.advanceTimersByTime(2900));
+    expect(primeiro(screen.getAllByText(REJEITADA_MSG))).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.queryByText(REJEITADA_MSG)).not.toBeInTheDocument();
   });
 
-  it('RNF-10 / CA-15: Fechar aviso fecha Organização aprovada. na hora e leva o foco ao título principal da tela', async () => {
+  it('RNF-10 / CA-15: Fechar aviso fecha Organização rejeitada. na hora e leva o foco ao título principal da tela', async () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
-    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+    organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
     const user = userEvent.setup();
     renderizar();
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
-    await screen.findByText(APROVADA_MSG);
+    await screen.findAllByText('Coletivo Travessia');
+    await rejeitarCom(user, MOTIVO);
+    await screen.findAllByText(REJEITADA_MSG);
 
-    await user.click(screen.getByRole('button', { name: 'Fechar aviso' }));
+    await user.click(primeiro(screen.getAllByRole('button', { name: 'Fechar aviso' })));
 
-    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
+    expect(screen.queryByText(REJEITADA_MSG)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: TITULO })).toHaveFocus();
-  });
-
-  it('RNF-10 / CA-15, RNF-10 / CA-4: o erro de uma ação continua no Alert, com o foco, sem aviso passageiro', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
-    organizacaoService.aprovar.mockRejectedValue(erroApi(404, 'Organização não encontrada.'));
-    const user = userEvent.setup();
-    renderizar();
-
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
-
-    const erro = await screen.findByRole('alert');
-    expect(erro).toHaveTextContent('Organização não encontrada.');
-    await waitFor(() => expect(erro).toHaveFocus());
-    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
-    expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
   });
 });
 
-// O jsdom não aplica a "focus fixup rule" do HTML: no navegador, o elemento com foco que fica desabilitado (botão com
-// aria-busy, RNF-09 / CA-2) perde o foco para o body. O observador reproduz isso, para o teste ver o que a pessoa vê.
-function focoComoNoNavegador() {
-  const observador = new MutationObserver((registros) => {
-    if (registros.some((registro) => registro.oldValue === null && registro.target === document.activeElement)) document.activeElement.blur();
-  });
-  observador.observe(document.body, { subtree: true, attributeFilter: ['disabled'], attributeOldValue: true });
-  return () => observador.disconnect();
-}
-
 // Correções do portão de qualidade da fatia 2
 describe('AdminOrganizacoesPage, portão da fatia 2', () => {
-  const APROVADA = { ...TRAVESSIA, status: 'APROVADA' };
-  // o cartão e a linha da tabela estão no documento: o foco vale em qualquer um dos dois botões com esse nome
-  async function focoEm(nome) {
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-    expect(screen.getAllByRole('button', { name: nome })).toContain(document.activeElement);
-  }
-
-  let desligar;
-  beforeEach(() => {
-    desligar = focoComoNoNavegador();
-  });
-  afterEach(() => desligar());
-
   it('RNF-10 / CA-8: "Carregando..." é anunciado por leitor de tela (role="status")', async () => {
     organizacaoService.listar.mockReturnValue(new Promise(() => {}));
     renderizar();
@@ -525,58 +555,16 @@ describe('AdminOrganizacoesPage, portão da fatia 2', () => {
     expect(carregando.closest('[role="status"]')).not.toBeNull();
   });
 
-  it('RNF-10 / CA-4, CA-15, RF-08 / CA-2: depois de Aprovar, o foco não cai no body: vai a "Rejeitar", a ação que restou', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
-    organizacaoService.aprovar.mockResolvedValue(APROVADA);
-    const user = userEvent.setup();
-    renderizar();
-
-    await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar' })));
-
-    await waitFor(() => expect(statusNaLista('Aprovada').length).toBeGreaterThan(0));
-    await focoEm('Rejeitar');
-  });
-
-  it('RNF-10 / CA-4, CA-15, RF-08 / CA-4: depois de Rejeitar com sucesso, o foco não cai no body: vai a "Aprovar", a ação que restou', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
-    organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
-    const user = userEvent.setup();
-    renderizar();
-    await screen.findAllByText('Coletivo Travessia');
-
-    await rejeitarCom(user, MOTIVO);
-
-    await waitFor(() => expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0));
-    await focoEm('Aprovar');
-  });
-
-  it('RNF-10 / CA-4, CA-15, RF-08 / CA-9: depois de confirmar "Rejeitar" na janela, o foco não cai no body: vai a "Aprovar"', async () => {
-    organizacaoService.listar.mockResolvedValue(pagina([APROVADA]));
-    organizacaoService.rejeitar.mockResolvedValue({ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
-    const user = userEvent.setup();
-    renderizar();
-    await screen.findAllByText('Coletivo Travessia');
-
-    await rejeitarCom(user, MOTIVO);
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Rejeitar' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0));
-    await focoEm('Aprovar');
-  });
-
   it('RNF-10 / CA-4, RF-08 / CA-3: "Cancelar" no motivo fecha o campo e devolve o foco a "Rejeitar", que o abriu', async () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
     const user = userEvent.setup();
     renderizar();
-    await screen.findAllByText('Coletivo Travessia');
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
-    await screen.findAllByLabelText(/^Motivo da rejeição/);
+    await abrirRejeicao(user);
 
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Cancelar' })));
+    await user.click(primeiro(screen.getAllByRole('button', { name: /^Cancelar/ })));
 
     await waitFor(() => expect(screen.queryAllByLabelText(/^Motivo da rejeição/)).toHaveLength(0));
-    await focoEm('Rejeitar');
+    await waitFor(() => expect(botoes('Rejeitar')).toContain(document.activeElement));
     expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
   });
 
@@ -598,9 +586,7 @@ describe('AdminOrganizacoesPage, portão da fatia 2', () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
     const user = userEvent.setup();
     renderizar();
-    await screen.findAllByText('Coletivo Travessia');
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
-    const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+    const campoMotivo = await abrirRejeicao(user);
     await user.type(campoMotivo, 'ab');
 
     await user.tab();
@@ -617,15 +603,10 @@ describe('AdminOrganizacoesPage, portão da fatia 2', () => {
 
 // Terceira rodada do portão da fatia 2
 describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
-  let desligar;
-  beforeEach(() => {
-    desligar = focoComoNoNavegador();
-  });
-  afterEach(() => desligar());
-
   // W3C ARIA22: o leitor de tela só anuncia mudança numa região viva que já estava na página; uma região que nasce junto com
-  // o texto pode ficar muda. Por isso a mesma região role="status" fica no DOM (vazia depois de carregar) e recebe o texto.
-  it('RNF-10 / CA-8 (W3C ARIA22): a região role="status" continua na página depois de carregar, vazia, e o mesmo nó recebe "Carregando..." ao trocar o filtro', async () => {
+  // o texto pode ficar muda. Por isso a mesma região role="status" fica no DOM e recebe o texto. Desde os cenários da fatia 2
+  // (RF-08 / CA-31), ao terminar a carga ela anuncia o total, em vez de ficar vazia.
+  it('RNF-10 / CA-8 (W3C ARIA22): a região role="status" continua na página depois de carregar, com o total, e o mesmo nó recebe "Carregando..." ao trocar o filtro', async () => {
     let responder;
     organizacaoService.listar
       .mockReturnValueOnce(
@@ -637,15 +618,14 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
     const user = userEvent.setup();
     renderizar();
 
-    const regiao = await screen.findByRole('status');
-    expect(regiao).toHaveTextContent('Carregando...');
+    const regiao = (await screen.findByText('Carregando...')).closest('[role="status"]');
+    expect(regiao).not.toBeNull();
 
     await act(async () => responder(pagina([TRAVESSIA])));
     await screen.findAllByText('Coletivo Travessia');
 
     expect(regiao).toBeInTheDocument();
-    expect(regiao.textContent.trim()).toBe('');
-    expect(screen.getByRole('status')).toBe(regiao);
+    await waitFor(() => expect(regiao).toHaveTextContent('1 organização com status Pendente.'));
 
     await user.selectOptions(filtro(), 'Rejeitada');
 
@@ -657,9 +637,7 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
     const user = userEvent.setup();
     renderizar();
-    await screen.findAllByText('Coletivo Travessia');
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
-    const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+    const campoMotivo = await abrirRejeicao(user);
     await user.type(campoMotivo, 'abc');
     await user.clear(campoMotivo);
 
@@ -677,14 +655,12 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
     const user = userEvent.setup();
     renderizar();
-    await screen.findAllByText('Coletivo Travessia');
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Rejeitar' })));
-    const campoMotivo = primeiro(await screen.findAllByLabelText(/^Motivo da rejeição/));
+    const campoMotivo = await abrirRejeicao(user);
     await user.type(campoMotivo, 'curto');
     expect(campoMotivo).toHaveFocus();
     expect(document.title).toBe('Organizações · Tsugira');
 
-    await user.click(primeiro(screen.getAllByRole('button', { name: 'Enviar rejeição' })));
+    await user.click(primeiro(screen.getAllByRole('button', { name: /^Enviar rejeição/ })));
 
     await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
     await waitFor(() => expect(campoMotivo).toHaveFocus());
@@ -738,5 +714,826 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (quinta rodada)', () => {
     await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
+  });
+});
+
+// Aprovação com registro (decisão do usuário em 2026-12-03; UC-26, UC-44): a janela, as conferências, a observação, a
+// versão e os dados a conferir
+describe('AdminOrganizacoesPage, janela de aprovação (RF-08 / CA-2, CA-13, CA-14, CA-16, CA-19 a CA-21, CA-23)', () => {
+  it('RF-08 / CA-19: Aprovar abre a janela com as quatro caixas desmarcadas, a Observação e os botões Aprovar e Cancelar', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+
+    const janela = await abrirAprovacao(user);
+
+    // as quatro caixas, na ordem de CONFERENCIA_APROVACAO, todas desmarcadas, dentro do grupo "O que você conferiu?"
+    const caixas = within(grupo(janela)).getAllByRole('checkbox');
+    expect(caixas.map((c) => c.labels?.[0]?.textContent.trim() ?? c.getAttribute('aria-label'))).toEqual(CONFERENCIAS);
+    caixas.forEach((c) => expect(c).not.toBeChecked());
+    const observacao = campoObservacao(janela);
+    expect(observacao).toHaveValue('');
+    expect(observacao).toHaveAttribute('autocomplete', 'off');
+    expect(observacao).toHaveAttribute('aria-required', 'true');
+    expect(observacao).toHaveAccessibleDescription(contem(DICA_OBSERVACAO));
+    expect(observacao).toHaveAccessibleDescription(contem('0 de 500 caracteres (mínimo 10)'));
+    expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled();
+    expect(within(janela).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    // abrir a janela não aprova nada
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+    expect(organizacaoService.consultarAnalise).toHaveBeenCalledWith(7);
+  });
+
+  it('RF-08 / CA-19: o contador conta a observação sem os espaços das pontas', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+
+    await user.type(campoObservacao(janela), '  Conferido  ');
+
+    expect(campoObservacao(janela)).toHaveAccessibleDescription(contem('9 de 500 caracteres (mínimo 10)'));
+    // o contador não é região viva: anunciaria cada letra
+    expect(within(janela).getByText(contem('9 de 500 caracteres (mínimo 10)')).closest('[aria-live]')).toBeNull();
+  });
+
+  it('RS-30: o formulário de aprovação mostra o aviso sobre dados pessoais junto da observação', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+
+    const janela = await abrirAprovacao(user);
+
+    expect(campoObservacao(janela)).toHaveAccessibleDescription(contem(AVISO_DADOS_PESSOAIS));
+  });
+
+  it('RF-08 / CA-19: enviar sem nada mostra as duas mensagens, leva o foco à primeira caixa e não chama a API', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(grupo(janela)).toHaveAccessibleDescription(contem(MARQUE_UM)));
+    expect(campoObservacao(janela)).toHaveAccessibleDescription(contem(ESCREVA_OBSERVACAO));
+    await waitFor(() => expect(caixa(janela, CONFERENCIAS[0])).toHaveFocus());
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBe(janela);
+  });
+
+  it('RF-08 / CA-13: desmarcar a única caixa e sair do grupo mostra Marque pelo menos um item conferido.', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await user.click(caixa(janela, CONFERENCIAS[1]));
+    await user.click(caixa(janela, CONFERENCIAS[1]));
+    expect(grupo(janela)).not.toHaveAccessibleDescription(contem(MARQUE_UM));
+
+    await user.click(campoObservacao(janela));
+
+    await waitFor(() => expect(grupo(janela)).toHaveAccessibleDescription(contem(MARQUE_UM)));
+    // marcando de novo, a mensagem é recalculada e some
+    await user.click(caixa(janela, CONFERENCIAS[0]));
+    await waitFor(() => expect(grupo(janela)).not.toHaveAccessibleDescription(contem(MARQUE_UM)));
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['em branco', '   ', ESCREVA_OBSERVACAO],
+    ['com 9 caracteres', 'Conferido', TAMANHO_OBSERVACAO],
+    ['com 501 caracteres', 'a'.repeat(501), TAMANHO_OBSERVACAO],
+  ])('RF-08 / CA-14: a observação em branco e a de 9 ou de 501 caracteres mostram a mensagem junto ao campo, e a de 10 é enviada sem os espaços das pontas (%s)', async (_caso, texto, mensagem) => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await user.click(caixa(janela, CONFERENCIAS[1]));
+    await user.click(campoObservacao(janela));
+    await user.paste(texto);
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(campoObservacao(janela)).toHaveAccessibleDescription(contem(mensagem)));
+    expect(campoObservacao(janela)).toHaveAttribute('aria-invalid', 'true');
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+
+    // a de 10 caracteres, com espaços nas pontas, é enviada aparada
+    await user.clear(campoObservacao(janela));
+    await user.type(campoObservacao(janela), '  Conferida.  ');
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledOnce());
+    expect(organizacaoService.aprovar.mock.calls[0][1].observacao).toBe('Conferida.');
+  });
+
+  it('RS-17: mostra o erro no campo e não chama a API', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await user.click(caixa(janela, CONFERENCIAS[0]));
+    await user.type(campoObservacao(janela), 'curta');
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(campoObservacao(janela)).toHaveAccessibleDescription(contem(TAMANHO_OBSERVACAO)));
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+  });
+
+  it('RF-08 / CA-19: o 400 da API aparece junto ao campo, com a janela aberta', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockRejectedValue(
+      erroApi(400, 'Um ou mais campos estão inválidos.', { conferencias: 'Escolha uma das opções da lista.', observacao: 'Mensagem do servidor sobre a observação.' }),
+    );
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(grupo(janela)).toHaveAccessibleDescription(contem('Escolha uma das opções da lista.')));
+    expect(campoObservacao(janela)).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a observação.'));
+    expect(screen.getByRole('dialog')).toBe(janela);
+    expect(caixa(janela, CONFERENCIAS[0])).toBeChecked();
+    expect(campoObservacao(janela)).toHaveValue(OBSERVACAO);
+  });
+
+  it('RF-08 / CA-19: Cancelar e Esc fecham sem chamar a API, devolvem o foco a Aprovar e a janela reabre vazia', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+
+    let janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
+    await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(botoes('Aprovar')).toContain(document.activeElement));
+    // sem a janela "Sair sem salvar?"
+    expect(screen.queryByText(/Sair sem salvar\?/)).not.toBeInTheDocument();
+
+    janela = await abrirAprovacao(user);
+    CONFERENCIAS.forEach((texto) => expect(caixa(janela, texto)).not.toBeChecked());
+    expect(campoObservacao(janela)).toHaveValue('');
+    await user.type(campoObservacao(janela), OBSERVACAO);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(botoes('Aprovar')).toContain(document.activeElement));
+    janela = await abrirAprovacao(user);
+    expect(campoObservacao(janela)).toHaveValue('');
+
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+    // reaberta, a janela refaz a consulta de análise
+    expect(organizacaoService.consultarAnalise).toHaveBeenCalledTimes(3);
+  });
+
+  it('RF-08 / CA-19: aprovar organização rejeitada abre a mesma janela', async () => {
+    const REJEITADA = { ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO };
+    organizacaoService.listar.mockResolvedValue(pagina([REJEITADA]));
+    organizacaoService.consultarAnalise.mockResolvedValue(analise(REJEITADA));
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=REJEITADA');
+
+    const janela = await abrirAprovacao(user);
+
+    expect(within(grupo(janela)).getAllByRole('checkbox')).toHaveLength(4);
+    expect(campoObservacao(janela)).toBeInTheDocument();
+  });
+
+  it('RF-08 / CA-2: aprovar pela janela envia as conferências e a observação e a organização passa a Aprovada', async () => {
+    organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA])).mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'APROVADA' }]));
+    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+    const janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledOnce());
+    const [id, dados] = organizacaoService.aprovar.mock.calls[0];
+    expect(id).toBe(7);
+    expect([...dados.conferencias].sort()).toEqual(['CONTATO', 'SITE_OU_REDE_SOCIAL']);
+    expect(dados.observacao).toBe(OBSERVACAO);
+    await waitFor(() => expect(statusNaLista('Aprovada').length).toBeGreaterThan(0));
+    expect(statusNaLista('Pendente')).toHaveLength(0);
+  });
+
+  it('RS-15: a janela de aprovação envia a versão que recebeu com os dados', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.consultarAnalise.mockResolvedValueOnce(analise(TRAVESSIA, { versao: 3 })).mockResolvedValueOnce(analise(TRAVESSIA, { versao: 4 }));
+    organizacaoService.aprovar.mockRejectedValueOnce(erroApi(409, DADOS_MUDARAM)).mockResolvedValueOnce({ ...TRAVESSIA, status: 'APROVADA' });
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledOnce());
+    expect(organizacaoService.aprovar.mock.calls[0][1]).toEqual({ conferencias: expect.any(Array), observacao: OBSERVACAO, versao: 3 });
+
+    // depois do 409, a janela consulta de novo e passa a guardar a versão nova
+    await waitFor(() => expect(organizacaoService.consultarAnalise).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(caixa(janela, CONFERENCIAS[0])).not.toBeChecked());
+    await user.click(caixa(janela, CONFERENCIAS[0]));
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledTimes(2));
+    expect(organizacaoService.aprovar.mock.calls[1][1]).toEqual({ conferencias: ['SITE_OU_REDE_SOCIAL'], observacao: OBSERVACAO, versao: 4 });
+  });
+
+  it('RS-15: depois do 409 de versão, a janela mostra a mensagem, recarrega os dados e desmarca as conferências', async () => {
+    const DESCRICAO_NOVA = 'Oficinas de documentação e de renda, agora também aos sábados.';
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.consultarAnalise
+      .mockResolvedValueOnce(analise(TRAVESSIA))
+      .mockResolvedValueOnce({ ...analise(TRAVESSIA, { versao: 4 }), organizacao: { ...TRAVESSIA, descricao: DESCRICAO_NOVA } });
+    organizacaoService.aprovar.mockRejectedValue(erroApi(409, DADOS_MUDARAM));
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
+
+    await enviarAprovacao(user, janela);
+
+    const alerta = await within(janela).findByRole('alert');
+    expect(alerta).toHaveTextContent(DADOS_MUDARAM);
+    await waitFor(() => expect(alerta).toHaveFocus());
+    // os dados atuais, as caixas desmarcadas e a observação mantida
+    expect(await within(janela).findByText(contem(DESCRICAO_NOVA))).toBeInTheDocument();
+    CONFERENCIAS.forEach((texto) => expect(caixa(janela, texto)).not.toBeChecked());
+    expect(campoObservacao(janela)).toHaveValue(OBSERVACAO);
+    expect(screen.getByRole('dialog')).toBe(janela);
+    expect(organizacaoService.consultarAnalise).toHaveBeenCalledTimes(2);
+  });
+
+  it('RF-08 / CA-16: depois do 200, a janela fecha e o Toast mostra Organização aprovada.', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+    const user = userEvent.setup();
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await preencherAprovacao(user, janela);
+
+    await enviarAprovacao(user, janela);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const mensagem = primeiro(await screen.findAllByText(APROVADA_MSG)).closest('[role="status"]');
+    expect(mensagem).toHaveAttribute('aria-live', 'polite');
+    expect(primeiro(screen.getAllByRole('button', { name: 'Fechar aviso' }))).toBeInTheDocument();
+  });
+
+  describe('dados a conferir (RF-08 / CA-20, CA-21; RS-48; UC-44)', () => {
+    it('RF-08 / CA-20: a janela de aprovação mostra a descrição, a cidade e a UF, o link e o e-mail informado no cadastro; sem link, Esta organização não informou link.', async () => {
+      const COM_LINK = { ...TRAVESSIA, link: 'https://www.coletivotravessia.org/oficinas', cidade: 'Olinda', uf: 'PE' };
+      organizacaoService.listar.mockResolvedValue(pagina([COM_LINK, { ...AURORA, link: null }]));
+      organizacaoService.consultarAnalise.mockImplementation(async (id) => (id === 7 ? analise(COM_LINK) : analise({ ...AURORA, link: null }, { emailResponsavel: 'bruno@exemplo.com' })));
+      const user = userEvent.setup();
+      renderizar();
+
+      let janela = await abrirAprovacao(user);
+
+      const texto = textoDe(janela);
+      // a descrição completa vem da consulta, não da linha da lista
+      expect(texto).toContain('Oficinas gratuitas de documentação, orientação jurídica e renda para adultos.');
+      expect(texto).toContain('Olinda');
+      expect(texto).toContain('PE');
+      expect(within(janela).getByRole('link', { name: contem('https://www.coletivotravessia.org/oficinas') })).toHaveAttribute(
+        'href',
+        'https://www.coletivotravessia.org/oficinas',
+      );
+      expect(texto).toContain('E-mail informado no cadastro (não confirmado): ana@exemplo.com');
+      expect(texto).not.toContain('Esta organização não informou link.');
+      await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      janela = await abrirAprovacao(user, 'Associação Nova Aurora');
+
+      expect(textoDe(janela)).toContain('Esta organização não informou link.');
+      expect(textoDe(janela)).toContain('E-mail informado no cadastro (não confirmado): bruno@exemplo.com');
+    });
+
+    it('RS-48: a janela de aprovação mostra o e-mail do responsável como não confirmado, em texto', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+
+      expect(textoDe(janela)).toContain('E-mail informado no cadastro (não confirmado): ana@exemplo.com');
+      // como texto: sem link mailto (CN-8)
+      expect(janela.querySelector('a[href^="mailto:"]')).toBeNull();
+      expect(within(janela).queryByRole('link', { name: contem('ana@exemplo.com') })).not.toBeInTheDocument();
+      // o e-mail só existe na janela, nunca na lista
+      expect(document.body.textContent.split('ana@exemplo.com')).toHaveLength(2);
+    });
+
+    it('RF-08 / CA-20: enquanto a consulta de análise não responde, a janela mostra Carregando..., e no erro, Tentar de novo', async () => {
+      const primeira = pendente();
+      organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+      organizacaoService.consultarAnalise.mockReturnValueOnce(primeira.promessa).mockResolvedValueOnce(analise(TRAVESSIA));
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(primeiro(await screen.findAllByRole('button', { name: 'Aprovar Coletivo Travessia' })));
+      const janela = await screen.findByRole('dialog', { name: "Aprovar a organização 'Coletivo Travessia'" });
+
+      expect(within(janela).getByText('Carregando...')).toBeInTheDocument();
+      const aprovar = within(janela).queryByRole('button', { name: 'Aprovar' });
+      if (aprovar) expect(aprovar).toBeDisabled();
+
+      await act(async () => primeira.rejeitar(erroApi(0, MSG_REDE)));
+
+      expect(await within(janela).findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+      expect(within(janela).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+      await user.click(within(janela).getByRole('button', { name: 'Tentar de novo' }));
+
+      await waitFor(() => expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled());
+      expect(within(grupo(janela)).getAllByRole('checkbox')).toHaveLength(4);
+      expect(organizacaoService.consultarAnalise).toHaveBeenCalledTimes(2);
+      expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'uma',
+        [{ nome: 'Coletivo Travessia', status: 'APROVADA' }],
+        'Já existe outra organização com este nome: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de aprovar.',
+      ],
+      [
+        'duas',
+        [
+          { nome: 'Coletivo Travessia', status: 'APROVADA' },
+          { nome: 'COLETIVO TRAVESSIA', status: 'REJEITADA' },
+        ],
+        'Já existe outra organização com este nome: Coletivo Travessia (Aprovada), COLETIVO TRAVESSIA (Rejeitada). Confira se não é uma imitação antes de aprovar.',
+      ],
+      ['nenhuma', [], null],
+    ])('RS-48: a janela de aprovação mostra o aviso de nome repetido (%s)', async (_caso, nomesRepetidos, aviso) => {
+      organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+      organizacaoService.consultarAnalise.mockResolvedValue(analise(TRAVESSIA, { nomesRepetidos }));
+      organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+
+      if (aviso) expect(textoDe(janela)).toContain(aviso);
+      else expect(textoDe(janela)).not.toContain('Já existe outra organização com este nome');
+      // o aviso não impede aprovar
+      await preencherAprovacao(user, janela);
+      await enviarAprovacao(user, janela);
+      await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledOnce());
+    });
+  });
+});
+
+// Cenários antecipados da fatia 2 (decisões do usuário em 2026-12-03; UC-25, UC-26, UC-27, UC-43, UC-44)
+describe('AdminOrganizacoesPage, cenários da fatia 2', () => {
+  it('RF-08 / CA-10: sem organizações, o filtro Pendente mostra Nenhuma organização esperando análise. e o filtro Todos, Nenhuma organização se cadastrou ainda.', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([]));
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(await screen.findByText(VAZIA_PENDENTE)).toBeInTheDocument();
+    expect(screen.queryByText(VAZIA_TODOS)).not.toBeInTheDocument();
+    expect(organizacaoService.listar.mock.calls[0][0]).toEqual(expect.objectContaining({ status: 'PENDENTE', page: 0 }));
+
+    await user.selectOptions(filtro(), 'Todos');
+
+    expect(await screen.findByText(VAZIA_TODOS)).toBeInTheDocument();
+    expect(screen.queryByText(VAZIA_PENDENTE)).not.toBeInTheDocument();
+    expect(organizacaoService.listar.mock.calls.at(-1)[0]?.status).toBeUndefined();
+  });
+
+  it('RF-08 / CA-31: sem status no endereço, a lista abre com o filtro Pendente e pede status PENDENTE; Todos fica no endereço e chama a API sem status', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+
+    await screen.findAllByText('Coletivo Travessia');
+    expect(filtro()).toHaveDisplayValue('Pendente');
+    expect(organizacaoService.listar).toHaveBeenCalledWith(expect.objectContaining({ status: 'PENDENTE', page: 0 }));
+
+    await user.selectOptions(filtro(), 'Todos');
+
+    await waitFor(() => expect(parametrosDoEndereco().get('status')).toBe('TODOS'));
+    await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
+    expect(organizacaoService.listar.mock.calls[1][0]).not.toHaveProperty('status', expect.anything());
+    expect(organizacaoService.listar.mock.calls[1][0]?.status).toBeUndefined();
+    expect(filtro()).toHaveDisplayValue('Todos');
+  });
+
+  it.each([
+    ['/admin/organizacoes?status=TODOS', 'Todos', undefined],
+    ['/admin/organizacoes?status=APROVADA', 'Aprovada', 'APROVADA'],
+    // valor fora da lista vale como ausente
+    ['/admin/organizacoes?status=QUALQUER', 'Pendente', 'PENDENTE'],
+  ])('RF-08 / CA-31: o filtro vem do endereço (%s)', async (entrada, texto, status) => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    renderizar(entrada);
+
+    await screen.findAllByText('Coletivo Travessia');
+    expect(filtro()).toHaveDisplayValue(texto);
+    expect(organizacaoService.listar.mock.calls[0][0]?.status).toBe(status);
+  });
+
+  it.each([
+    ['/admin/organizacoes', pagina([TRAVESSIA], { totalElementos: 1 }), '1 organização com status Pendente.'],
+    ['/admin/organizacoes', pagina([TRAVESSIA, AURORA, organizacao(9)], { totalElementos: 3 }), '3 organizações com status Pendente.'],
+    // o total do filtro, não o da página
+    [
+      '/admin/organizacoes?status=TODOS',
+      pagina(Array.from({ length: 20 }, (_, i) => organizacao(i + 1)), { totalElementos: 25, totalPaginas: 2 }),
+      '25 organizações no total.',
+    ],
+    ['/admin/organizacoes', pagina([]), VAZIA_PENDENTE],
+  ])('RF-08 / CA-31: ao terminar de carregar, anuncia o total do filtro (%s, %s)', async (entrada, resposta, anuncio) => {
+    const carga = pendente();
+    organizacaoService.listar.mockReturnValue(carga.promessa);
+    renderizar(entrada);
+    const regiao = (await screen.findByText('Carregando...')).closest('[role="status"]');
+
+    await act(async () => carga.resolver(resposta));
+
+    await waitFor(() => expect(regiao).toHaveTextContent(anuncio));
+    expect(regiao).not.toHaveTextContent('Carregando...');
+  });
+
+  it('RF-08 / CA-32: a página fica no endereço, e o endereço com pagina=2 abre a página 2 com o filtro Pendente', async () => {
+    const todas = Array.from({ length: 25 }, (_, i) => organizacao(i + 1));
+    organizacaoService.listar.mockImplementation(async ({ page = 0 } = {}) =>
+      pagina(todas.slice(page * 20, page * 20 + 20), { numero: page, totalPaginas: 2, totalElementos: 25 }),
+    );
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?pagina=2');
+
+    expect(primeiro(await screen.findAllByText('Organização 21'))).toBeInTheDocument();
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+    expect(filtro()).toHaveDisplayValue('Pendente');
+    expect(organizacaoService.listar).toHaveBeenCalledWith(expect.objectContaining({ status: 'PENDENTE', page: 1 }));
+
+    await user.click(screen.getByRole('button', { name: 'Anterior' }));
+
+    await waitFor(() => expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'PENDENTE', page: 0 })));
+    expect(['1', null]).toContain(parametrosDoEndereco().get('pagina'));
+
+    await user.click(screen.getByRole('button', { name: 'Próxima' }));
+
+    await waitFor(() => expect(parametrosDoEndereco().get('pagina')).toBe('2'));
+  });
+
+  it('RF-08 / CA-17: Ver histórico leva ao histórico da organização, no cartão e na tabela', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA, AURORA]));
+    const user = userEvent.setup();
+    renderizar();
+
+    await screen.findAllByText('Coletivo Travessia');
+    const links = historicos();
+    expect(links.length).toBeGreaterThan(0);
+    links.forEach((link) => expect(link).toHaveAttribute('href', '/admin/organizacoes/7/historico'));
+    historicos('Associação Nova Aurora').forEach((link) => expect(link).toHaveAttribute('href', '/admin/organizacoes/8/historico'));
+    // a lista não chama o histórico
+    expect(organizacaoService.listarDecisoes).toBeUndefined();
+
+    await user.click(links.at(-1));
+
+    expect(await screen.findByText('Histórico da organização 7')).toBeInTheDocument();
+    expect(screen.getByText('Nome no estado: Coletivo Travessia')).toBeInTheDocument();
+    // o nome viaja no estado da navegação, nunca no endereço (RS-33)
+    expect(roteador.state.location.search).toBe('');
+  });
+
+  it('RF-08 / CA-27: cada organização mostra só as ações do seu status, com o nome dela no nome acessível de cada botão', async () => {
+    organizacaoService.listar.mockResolvedValue(
+      pagina([
+        organizacao(1, { nome: 'Grupo Mulheres em Rede', status: 'APROVADA' }),
+        organizacao(2, { nome: 'Associação Nova Aurora', status: 'REJEITADA', motivoRejeicao: MOTIVO }),
+        organizacao(3, { nome: 'Coletivo Travessia', status: 'PENDENTE' }),
+      ]),
+    );
+    renderizar('/admin/organizacoes?status=TODOS');
+
+    await screen.findAllByText('Grupo Mulheres em Rede');
+    // APROVADA: "Rejeitar" e "Ver histórico"
+    expect(botoes('Aprovar', 'Grupo Mulheres em Rede')).toHaveLength(0);
+    expect(botoes('Rejeitar', 'Grupo Mulheres em Rede').length).toBeGreaterThan(0);
+    expect(historicos('Grupo Mulheres em Rede').length).toBeGreaterThan(0);
+    // REJEITADA: "Aprovar" e "Ver histórico"
+    expect(botoes('Aprovar', 'Associação Nova Aurora').length).toBeGreaterThan(0);
+    expect(botoes('Rejeitar', 'Associação Nova Aurora')).toHaveLength(0);
+    expect(historicos('Associação Nova Aurora').length).toBeGreaterThan(0);
+    // PENDENTE: as três
+    expect(botoes('Aprovar', 'Coletivo Travessia').length).toBeGreaterThan(0);
+    expect(botoes('Rejeitar', 'Coletivo Travessia').length).toBeGreaterThan(0);
+    expect(historicos('Coletivo Travessia').length).toBeGreaterThan(0);
+    // nenhum botão de ação só com o rótulo
+    expect(screen.queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rejeitar' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['https://www.coletivotravessia.org/oficinas', 'www.coletivotravessia.org'],
+    // domínio com letras de outro alfabeto: o nome do servidor aparece em ASCII (punycode), lido com o URL do navegador
+    ['https://аррӏе.com', 'xn--80ak6aa92e.com'],
+  ])('RS-21: o link da organização mostra ao ADMIN o nome do servidor em ASCII e o aviso de saída (%s)', async (link, servidor) => {
+    const ORG = { ...TRAVESSIA, link };
+    organizacaoService.listar.mockResolvedValue(pagina([ORG]));
+    organizacaoService.consultarAnalise.mockResolvedValue(analise(ORG));
+    const user = userEvent.setup();
+    renderizar();
+
+    // na linha e no cartão
+    expect(primeiro(await screen.findAllByText(servidor))).toBeInTheDocument();
+    expect(primeiro(screen.getAllByRole('link', { name: contem(link) }))).toHaveAttribute('href', link);
+    expect(primeiro(screen.getAllByText(contem(AVISO_DE_SAIDA)))).toBeInTheDocument();
+
+    // na janela de aprovação
+    const janela = await abrirAprovacao(user);
+    expect(within(janela).getByText(servidor)).toBeInTheDocument();
+    expect(within(janela).getByRole('link', { name: contem(link) })).toHaveAttribute('href', link);
+    expect(textoDe(janela)).toContain(AVISO_DE_SAIDA);
+  });
+
+  it('RS-48: a lista do ADMIN avisa a edição feita depois da aprovação', async () => {
+    organizacaoService.listar.mockResolvedValue(
+      pagina([
+        // aprovada em 20/11 e editada em 28/11: com a frase
+        organizacao(1, {
+          nome: 'Grupo Mulheres em Rede',
+          status: 'APROVADA',
+          editadoEm: '2026-11-28T16:00:00',
+          ultimaDecisao: { decisao: 'APROVADA', decididoEm: '2026-11-20T09:00:00', motivo: null },
+        }),
+        // aprovada e nunca editada
+        organizacao(2, { nome: 'Rede Recomeço', status: 'APROVADA', ultimaDecisao: { decisao: 'APROVADA', decididoEm: '2026-11-21T09:00:00', motivo: null } }),
+        // editada antes da aprovação
+        organizacao(3, {
+          nome: 'Associação Nova Aurora',
+          status: 'APROVADA',
+          editadoEm: '2026-11-15T10:00:00',
+          ultimaDecisao: { decisao: 'APROVADA', decididoEm: '2026-11-22T09:00:00', motivo: null },
+        }),
+        // pendente e rejeitada editadas: sem a frase
+        organizacao(4, { nome: 'Coletivo Travessia', status: 'PENDENTE', editadoEm: '2026-11-16T10:00:00' }),
+        organizacao(5, {
+          nome: 'Instituto Ponte',
+          status: 'REJEITADA',
+          editadoEm: '2026-11-17T10:00:00',
+          ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-10T09:00:00', motivo: MOTIVO },
+        }),
+      ]),
+    );
+    renderizar('/admin/organizacoes?status=TODOS');
+
+    await screen.findAllByText('Grupo Mulheres em Rede');
+    const frases = screen.getAllByText(contem('Editada depois da aprovação em'));
+    expect(frases.length).toBeGreaterThan(0);
+    frases.forEach((frase) => expect(textoDe(frase)).toContain('Editada depois da aprovação em 28/11/2026'));
+    for (const data of ['15/11/2026', '16/11/2026', '17/11/2026']) {
+      expect(document.body.textContent).not.toContain(`Editada depois da aprovação em ${data}`);
+    }
+  });
+
+  it('RF-08 / CA-25: a linha e a janela mostram Última decisão: Rejeitada em 25/11/2026 e o motivo; sem decisão ou com aprovação, não', async () => {
+    const ULTIMA = 'Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo da plataforma.';
+    const DE_VOLTA = {
+      ...TRAVESSIA,
+      status: 'PENDENTE',
+      ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-25T14:15:00', motivo: MOTIVO },
+    };
+    organizacaoService.listar.mockResolvedValue(
+      pagina([
+        DE_VOLTA,
+        organizacao(8, { nome: 'Grupo Mulheres em Rede', status: 'APROVADA', ultimaDecisao: { decisao: 'APROVADA', decididoEm: '2026-11-20T09:00:00', motivo: null } }),
+        organizacao(9, { nome: 'Rede Recomeço' }),
+      ]),
+    );
+    organizacaoService.consultarAnalise.mockResolvedValue(analise(DE_VOLTA));
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+
+    await screen.findAllByText('Coletivo Travessia');
+    expect(textoDe(document.body)).toContain(ULTIMA);
+    // só a rejeitada mostra a linha: a da aprovada e a da sem decisão não aparecem
+    screen.getAllByText(/Última decisão:/).forEach((linha) => expect(textoDe(linha)).toContain('Rejeitada em 25/11/2026'));
+    expect(textoDe(document.body)).not.toContain('Última decisão: Aprovada');
+
+    const janela = await abrirAprovacao(user);
+    expect(textoDe(janela)).toContain(ULTIMA);
+  });
+
+  it('RF-08 / CA-26: o motivo da rejeição tem a dica e o contador, que acompanha a digitação', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    const user = userEvent.setup();
+    renderizar();
+
+    const campoMotivo = await abrirRejeicao(user);
+
+    expect(campoMotivo).toHaveAccessibleDescription(contem(DICA_MOTIVO));
+    expect(campoMotivo).toHaveAccessibleDescription(contem('0 de 500 caracteres (mínimo 10)'));
+
+    await user.type(campoMotivo, 'Fora do escopo');
+
+    expect(campoMotivo).toHaveAccessibleDescription(contem('14 de 500 caracteres (mínimo 10)'));
+    expect(primeiro(screen.getAllByText(contem('14 de 500 caracteres (mínimo 10)'))).closest('[aria-live]')).toBeNull();
+  });
+
+  describe('depois de aprovar ou de rejeitar (RF-08 / CA-28)', () => {
+    async function decidir(user, acao) {
+      if (acao === 'aprovar') {
+        const janela = await abrirAprovacao(user);
+        await preencherAprovacao(user, janela);
+        await enviarAprovacao(user, janela);
+      } else {
+        await rejeitarCom(user, MOTIVO);
+      }
+    }
+
+    it.each([
+      ['aprovar', APROVADA_MSG, 'APROVADA'],
+      ['rejeitar', REJEITADA_MSG, 'REJEITADA'],
+    ])(
+      'RF-08 / CA-28: depois de aprovar ou de rejeitar, a lista é pedida de novo com o mesmo filtro e a mesma página, o aviso aparece junto da organização e o foco vai para Ver histórico (%s)',
+      async (acao, mensagem, novoStatus) => {
+        const resposta = (conteudo) => pagina(conteudo, { numero: 1, totalPaginas: 2, totalElementos: 22 });
+        organizacaoService.listar.mockResolvedValueOnce(resposta([TRAVESSIA, AURORA])).mockResolvedValue(resposta([{ ...TRAVESSIA, status: novoStatus }, AURORA]));
+        organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+        organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
+        const user = userEvent.setup();
+        renderizar('/admin/organizacoes?status=TODOS&pagina=2');
+        await screen.findAllByText('Coletivo Travessia');
+
+        await decidir(user, acao);
+
+        await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
+        organizacaoService.listar.mock.calls.forEach(([parametros]) => {
+          expect(parametros).toEqual(expect.objectContaining({ page: 1 }));
+          expect(parametros?.status).toBeUndefined();
+        });
+        // o aviso fica junto da organização: depois de um elemento dela e antes da organização seguinte
+        const aviso = primeiro(await screen.findAllByText(mensagem));
+        expect(historicos().some((link) => segue(link, aviso))).toBe(true);
+        expect(historicos('Associação Nova Aurora').some((link) => segue(aviso, link))).toBe(true);
+        await waitFor(() => expect(historicos()).toContain(document.activeElement));
+      },
+    );
+
+    it('RF-08 / CA-28: com o filtro Pendente, o foco vai para o título da lista e o aviso aparece abaixo dele', async () => {
+      organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA, AURORA])).mockResolvedValue(pagina([AURORA]));
+      organizacaoService.aprovar.mockResolvedValue({ ...TRAVESSIA, status: 'APROVADA' });
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findAllByText('Coletivo Travessia');
+
+      await decidir(user, 'aprovar');
+
+      await waitFor(() => expect(screen.queryAllByText('Coletivo Travessia')).toHaveLength(0));
+      await waitFor(() => expect(document.activeElement.tagName).toMatch(/^H[1-6]$/));
+      const titulo = document.activeElement;
+      const aviso = primeiro(await screen.findAllByText(APROVADA_MSG));
+      expect(segue(titulo, aviso)).toBe(true);
+      expect(historicos('Associação Nova Aurora').some((link) => segue(aviso, link))).toBe(true);
+      expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'PENDENTE', page: 0 }));
+    });
+  });
+
+  describe('erro de uma ação (RF-08 / CA-29; RNF-10 / CA-16)', () => {
+    it.each([
+      ['falha de rede', erroApi(0, MSG_REDE)],
+      ['erro 500', erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')],
+      ['sem resposta em 20 s (status 0)', erroApi(0, MSG_REDE)],
+    ])('RF-08 / CA-29: a falha da rejeição aparece dentro da linha da organização, com o foco, e mantém o motivo (%s)', async (_caso, erro) => {
+      const FALHOU = "Não foi possível rejeitar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo.";
+      organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA, AURORA]));
+      organizacaoService.rejeitar.mockRejectedValue(erro);
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findAllByText('Coletivo Travessia');
+
+      const campoMotivo = await rejeitarCom(user, MOTIVO);
+
+      const alerta = primeiro((await screen.findAllByRole('alert')).filter((a) => textoDe(a).includes(FALHOU)));
+      expect(alerta).toBeDefined();
+      await waitFor(() => expect(screen.getAllByRole('alert')).toContain(document.activeElement));
+      // dentro da linha ou do cartão: depois de um elemento da organização e antes da seguinte
+      expect(historicos().some((link) => segue(link, alerta))).toBe(true);
+      expect(historicos('Associação Nova Aurora').some((link) => segue(alerta, link))).toBe(true);
+      expect(campoMotivo).toHaveValue(MOTIVO);
+      expect(screen.queryByText(REJEITADA_MSG)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'aprovação, falha de rede',
+        'aprovar',
+        erroApi(0, MSG_REDE),
+        "Não foi possível aprovar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo.",
+      ],
+      ['aprovação, 404', 'aprovar', erroApi(404, 'Organização não encontrada.'), 'Organização não encontrada.'],
+      [
+        'rejeição de uma aprovada, erro 500',
+        'rejeitar',
+        erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'),
+        "Não foi possível rejeitar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo.",
+      ],
+    ])(
+      'RF-08 / CA-29: a falha de uma ação feita numa janela aparece dentro da janela, que continua aberta com o que foi preenchido (%s)',
+      async (_caso, acao, erro, mensagem) => {
+        const ORG = acao === 'rejeitar' ? { ...TRAVESSIA, status: 'APROVADA' } : TRAVESSIA;
+        organizacaoService.listar.mockResolvedValue(pagina([ORG]));
+        organizacaoService.aprovar.mockRejectedValue(erro);
+        organizacaoService.rejeitar.mockRejectedValue(erro);
+        const user = userEvent.setup();
+        renderizar('/admin/organizacoes?status=TODOS');
+        await screen.findAllByText('Coletivo Travessia');
+
+        let janela;
+        let campoMotivo;
+        if (acao === 'aprovar') {
+          janela = await abrirAprovacao(user);
+          await preencherAprovacao(user, janela);
+          await enviarAprovacao(user, janela);
+        } else {
+          campoMotivo = await rejeitarCom(user, MOTIVO);
+          janela = await screen.findByRole('dialog');
+          await user.click(within(janela).getByRole('button', { name: 'Rejeitar' }));
+        }
+
+        const alerta = await within(janela).findByRole('alert');
+        expect(alerta).toHaveTextContent(mensagem);
+        await waitFor(() => expect(alerta).toHaveFocus());
+        expect(screen.getByRole('dialog')).toBe(janela);
+        if (acao === 'aprovar') {
+          expect(caixa(janela, CONFERENCIAS[0])).toBeChecked();
+          expect(caixa(janela, CONFERENCIAS[1])).toBeChecked();
+          expect(campoObservacao(janela)).toHaveValue(OBSERVACAO);
+        } else {
+          expect(campoMotivo).toHaveValue(MOTIVO);
+        }
+        // nada vai para um aviso atrás da janela
+        expect(screen.getAllByRole('alert').every((a) => janela.contains(a))).toBe(true);
+      },
+    );
+  });
+
+  it.each(['aprovar', 'rejeitar'])('RF-08 / CA-30: com o 401 na aprovação ou na rejeição, a página não guarda rascunho (%s)', async (acao) => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    organizacaoService.aprovar.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    organizacaoService.rejeitar.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    if (acao === 'aprovar') {
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela);
+      await enviarAprovacao(user, janela);
+      await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledOnce());
+    } else {
+      await rejeitarCom(user, MOTIVO);
+      await waitFor(() => expect(organizacaoService.rejeitar).toHaveBeenCalledOnce());
+    }
+    // dá tempo de a página reagir ao 401 antes de conferir
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(sessao.guardarRascunho).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: a rejeição ainda sem resposta mantém os botões da organização desabilitados quando a de outra termina antes', async () => {
+    const daTravessia = pendente();
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA, AURORA]));
+    organizacaoService.rejeitar.mockImplementation((id) =>
+      id === 7 ? daTravessia.promessa : Promise.resolve({ ...AURORA, status: 'REJEITADA', motivoRejeicao: MOTIVO }),
+    );
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+    await screen.findAllByText('Coletivo Travessia');
+
+    await rejeitarCom(user, MOTIVO);
+    await waitFor(() => expect(organizacaoService.rejeitar).toHaveBeenCalledWith(7, { motivo: MOTIVO }));
+    await rejeitarCom(user, MOTIVO, 'Associação Nova Aurora');
+    await waitFor(() => expect(organizacaoService.rejeitar).toHaveBeenCalledWith(8, { motivo: MOTIVO }));
+    // a resposta da outra chegou e a lista foi pedida de novo
+    await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
+
+    const daOrganizacao = screen.queryAllByRole('button', { name: /Coletivo Travessia/ });
+    expect(daOrganizacao.length).toBeGreaterThan(0);
+    daOrganizacao.forEach((botao) => expect(botao).toBeDisabled());
+    expect(screen.getAllByRole('button').some((botao) => botao.getAttribute('aria-busy') === 'true')).toBe(true);
+
+    await act(async () => daTravessia.resolver({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO }));
+
+    await waitFor(() => expect(screen.getAllByRole('button').some((botao) => botao.getAttribute('aria-busy') === 'true')).toBe(false));
+    // um pedido só por organização: um registro só no histórico de cada uma
+    expect(organizacaoService.rejeitar.mock.calls.filter(([id]) => id === 7)).toHaveLength(1);
+    expect(organizacaoService.rejeitar.mock.calls.filter(([id]) => id === 8)).toHaveLength(1);
   });
 });
