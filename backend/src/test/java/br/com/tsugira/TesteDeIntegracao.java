@@ -54,6 +54,12 @@ public abstract class TesteDeIntegracao {
     protected static final List<String> CATEGORIAS_INICIAIS = List.of("Documentação e cidadania", "Orientação jurídica",
             "Qualificação profissional", "Inclusão digital", "Empreendedorismo", "Emprego e renda");
 
+    /** A chave de cada categoria inicial, gravada pela V2_2 (RF-09 / CA-19). */
+    protected static final Map<String, String> CHAVES_DAS_CATEGORIAS_INICIAIS = Map.of(
+            "Documentação e cidadania", "documentacaoecidadania", "Orientação jurídica", "orientacaojuridica",
+            "Qualificação profissional", "qualificacaoprofissional", "Inclusão digital", "inclusaodigital",
+            "Empreendedorismo", "empreendedorismo", "Emprego e renda", "empregoerenda");
+
     protected static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** RS-47: o serviço de senhas vazadas é sempre o simulado, num servidor local. */
@@ -89,9 +95,12 @@ public abstract class TesteDeIntegracao {
         jdbc.update("DELETE FROM organizacao");
         // o histórico das categorias aponta para o autor (fk_decisao_categoria_autor); só o teste o apaga (RS-49)
         jdbc.update("DELETE FROM decisao_categoria");
-        // as seis categorias da V2 ficam; as que os testes criaram saem (RF-10 / CA-1)
-        jdbc.update("DELETE FROM categoria WHERE nome NOT IN (" + String.join(", ", CATEGORIAS_INICIAIS.stream()
-                .map(nome -> "?").toList()) + ")", CATEGORIAS_INICIAIS.toArray());
+        // as seis categorias da V2 ficam, reconhecidas pela chave, com o nome de volta se um teste só mudou a
+        // grafia (RF-09 / CA-19); as que os testes criaram saem (RF-10 / CA-1)
+        jdbc.update("DELETE FROM categoria WHERE chave NOT IN (?, ?, ?, ?, ?, ?)",
+                CHAVES_DAS_CATEGORIAS_INICIAIS.values().toArray());
+        CHAVES_DAS_CATEGORIAS_INICIAIS.forEach((nome, chave) ->
+                jdbc.update("UPDATE categoria SET nome = ? WHERE chave = ?", nome, chave));
         jdbc.update("DELETE FROM usuario");
         // janelas e bloqueios do RS-04 de testes anteriores ficam vencidos
         relogio.avancar(Duration.ofHours(1));

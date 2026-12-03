@@ -2,7 +2,6 @@ package br.com.tsugira.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -186,12 +185,13 @@ class SecurityConfigTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-08: DELETE sem token CSRF responde 403 e nada muda")
-    void delete_deveResponder403_semTokenCsrf() throws Exception {
+    @DisplayName("RS-08: remoção de categoria sem token CSRF responde 403 e nada muda")
+    void remocao_deveResponder403_semTokenCsrf() throws Exception {
         long categorias = jdbc.queryForObject("SELECT COUNT(*) FROM categoria", Long.class);
         long umaCategoria = jdbc.queryForObject("SELECT MIN(id) FROM categoria", Long.class);
 
-        mvc.perform(delete("/api/categorias/" + umaCategoria)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/categorias/{id}/remocao", umaCategoria).contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("motivo", "Tema já coberto por Empreendedorismo.")))).andExpect(status().isForbidden());
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM categoria", Long.class)).isEqualTo(categorias);
     }

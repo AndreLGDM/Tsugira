@@ -16,8 +16,8 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
     @Autowired
     private OportunidadeRepository oportunidadeRepository;
 
-    private long inserirCategoria(String nome) {
-        jdbc.update("INSERT INTO categoria (nome) VALUES (?)", nome);
+    private long inserirCategoria(String nome, String chave) {
+        jdbc.update("INSERT INTO categoria (nome, chave) VALUES (?, ?)", nome, chave);
         return jdbc.queryForObject("SELECT id FROM categoria WHERE nome = ?", Long.class, nome);
     }
 
@@ -38,7 +38,7 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
     @ValueSource(booleans = {false, true})
     @DisplayName("RF-09 / CA-7: a categoria está em uso com qualquer oportunidade vinculada, mesmo removida (ADR-014)")
     void existsByCategoriaId_deveSerVerdadeiro_comOportunidadeVinculada(boolean removida) {
-        long categoria = inserirCategoria("Educação financeira");
+        long categoria = inserirCategoria("Educação financeira", "educacaofinanceira");
         inserirOportunidade(categoria, removida);
 
         assertThat(oportunidadeRepository.existsByCategoriaId(categoria)).isTrue();
@@ -47,8 +47,8 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RF-09 / CA-6: a categoria sem oportunidades não está em uso, mesmo com oportunidade em outra categoria")
     void existsByCategoriaId_deveSerFalso_semOportunidadeVinculada() {
-        long semUso = inserirCategoria("Educação financeira");
-        inserirOportunidade(inserirCategoria("Finanças pessoais"), false);
+        long semUso = inserirCategoria("Educação financeira", "educacaofinanceira");
+        inserirOportunidade(inserirCategoria("Finanças pessoais", "financaspessoais"), false);
 
         assertThat(oportunidadeRepository.existsByCategoriaId(semUso)).isFalse();
     }

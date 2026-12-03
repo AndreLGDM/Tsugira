@@ -51,7 +51,6 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_SEM_LETRA = "Escreva o nome com pelo menos uma letra.";
     private static final String MENSAGEM_SEM_MOTIVO = "Informe o motivo.";
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
-    private static final String MENSAGEM_REPETIDO = "Já existe uma categoria com este nome.";
     private static final String MENSAGEM_EM_USO = "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. "
             + "Se o nome não serve mais, edite a categoria.";
     private static final String MENSAGEM_405 = "Método não permitido para este recurso.";
@@ -94,9 +93,23 @@ class CategoriaControllerTest extends TesteDeIntegracao {
         return sessaoDe(inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN"));
     }
 
-    private long inserirCategoria(String nome) {
-        jdbc.update("INSERT INTO categoria (nome) VALUES (?)", nome);
+    /** A chave vem escrita no teste, como CategoriaService.chaveDe a calcularia (RF-09 / CA-19). */
+    private long inserirCategoria(String nome, String chave) {
+        jdbc.update("INSERT INTO categoria (nome, chave) VALUES (?, ?)", nome, chave);
         return jdbc.queryForObject("SELECT MAX(id) FROM categoria", Long.class);
+    }
+
+    private String chaveNoBanco(long id) {
+        return jdbc.queryForObject("SELECT chave FROM categoria WHERE id = ?", String.class, id);
+    }
+
+    private long idDe(String nome) {
+        return jdbc.queryForObject("SELECT id FROM categoria WHERE nome = ?", Long.class, nome);
+    }
+
+    /** O 409 da consulta pela chave traz o nome gravado da categoria que já existe (RF-09 / CA-2, CA-19). */
+    private static String jaExiste(String nomeGravado) {
+        return "Já existe a categoria \"" + nomeGravado + "\".";
     }
 
     /** O nome gravado, ou null se a categoria não existe mais. */
@@ -228,7 +241,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
         mvc.perform(criar(sessaoDoAdmin(), corpoComNome("inclusão digital")))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(MENSAGEM_REPETIDO));
+                .andExpect(jsonPath("$.detail").value(jaExiste("Inclusão digital")));
 
         assertThat(contarCategorias()).isEqualTo(categorias);
         assertThat(contarRegistros()).isZero();
@@ -241,9 +254,10 @@ class CategoriaControllerTest extends TesteDeIntegracao {
         long categorias = contarCategorias();
 
         mvc.perform(criar(sessao, corpoComNome("Educação financeira"))).andExpect(status().isCreated());
+        // em sequência, o segundo pedido é pego pela consulta, que traz o nome gravado
         mvc.perform(criar(sessao, corpoComNome("Educação financeira")))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(MENSAGEM_REPETIDO));
+                .andExpect(jsonPath("$.detail").value(jaExiste("Educação financeira")));
 
         assertThat(contarCategorias()).isEqualTo(categorias + 1);
         assertThat(contarRegistros()).isEqualTo(1);
@@ -259,15 +273,15 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @DisplayName("RS-16: nome de categoria com espaço a mais ou caractere invisível é o mesmo nome")
     void criarERenomear_devemResponder409_quandoNomeNormalizadoJaExiste(String variante) throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long outra = inserirCategoria("Educação financeira");
+        long outra = inserirCategoria("Educação financeira", "educacaofinanceira");
         long categorias = contarCategorias();
 
         mvc.perform(criar(sessao, corpoComNome(variante)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(MENSAGEM_REPETIDO));
+                .andExpect(jsonPath("$.detail").value(jaExiste("Inclusão digital")));
         mvc.perform(renomear(sessao, outra, corpoDeRenomeacao(variante, MOTIVO)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(MENSAGEM_REPETIDO));
+                .andExpect(jsonPath("$.detail").value(jaExiste("Inclusão digital")));
 
         assertThat(contarCategorias()).isEqualTo(categorias);
         assertThat(nomesDaListaPublica()).filteredOn(nome -> nome.contains("digital")).containsExactly("Inclusão digital");
@@ -294,7 +308,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     void criarERenomear_devemResponder400_quandoNomeInvalidoDepoisDeNormalizar(String caso, String nome, String mensagem)
             throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long existente = inserirCategoria("Educação financeira");
+        long existente = inserirCategoria("Educação financeira", "educacaofinanceira");
         long categorias = contarCategorias();
 
         mvc.perform(criar(sessao, corpoComNome(nome)))
@@ -326,7 +340,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @DisplayName("RS-16: nome de categoria acima de 200 caracteres no valor bruto responde 400 sem ser normalizado")
     void criarERenomear_devemResponder400_quandoValorBrutoPassaDe200() throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long existente = inserirCategoria("Educação financeira");
+        long existente = inserirCategoria("Educação financeira", "educacaofinanceira");
         long categorias = contarCategorias();
         String anaCom198Espacos = "Ana" + " ".repeat(198);
         String duzentosEUmU200B = "​".repeat(201);
@@ -369,7 +383,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @DisplayName("RF-09 / CA-15, RS-16: nome ausente ou nulo responde 400 com \"Informe o nome da categoria.\" ao criar e ao renomear")
     void criarERenomear_devemResponder400_quandoNomeAusente() throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long existente = inserirCategoria("Educação financeira");
+        long existente = inserirCategoria("Educação financeira", "educacaofinanceira");
         long categorias = contarCategorias();
 
         for (Object nome : new Object[] {AUSENTE, null}) {
@@ -401,7 +415,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @DisplayName("RS-23, RS-49: requisição sem corpo ou com corpo malformado responde 400 no formato padrão, sem campos, e nada muda")
     void escrita_deveResponder400SemCampos_quandoSemCorpoOuMalformado(String operacao, String corpo) throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long existente = inserirCategoria("Educação financeira");
+        long existente = inserirCategoria("Educação financeira", "educacaofinanceira");
         long categorias = contarCategorias();
         String[] partes = operacao.split(" ");
         MockHttpServletRequestBuilder pedido = (partes[0].equals("PUT") ? put(partes[1], existente) : post(partes[1], existente))
@@ -425,7 +439,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RF-09 / CA-5: renomear responde 200 com o nome novo, e a oportunidade vinculada passa a exibi-lo")
     void renomear_deveResponder200EMudarONomeDaOportunidade() throws Exception {
-        long id = inserirCategoria("Renda e ocupação");
+        long id = inserirCategoria("Renda e ocupação", "rendaeocupacao");
         inserirOportunidade(id, false);
 
         mvc.perform(renomear(sessaoDoAdmin(), id, corpoDeRenomeacao("Trabalho e renda", MOTIVO)))
@@ -443,13 +457,14 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @DisplayName("RF-09 / CA-18: mudar só maiúsculas renomeia e registra; o nome normalizado idêntico responde 200 sem gravar; sem motivo, 400")
     void renomear_deveTratarMaiusculasENomeIdentico() throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long minuscula = inserirCategoria("educação financeira");
-        long financas = inserirCategoria("Finanças pessoais");
+        long minuscula = inserirCategoria("educação financeira", "educacaofinanceira");
+        long financas = inserirCategoria("Finanças pessoais", "financaspessoais");
 
         mvc.perform(renomear(sessao, minuscula, corpoDeRenomeacao("Educação financeira", "Corrige a letra maiúscula.")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Educação financeira"));
         assertThat(nomeNoBanco(minuscula)).isEqualTo("Educação financeira");
+        assertThat(chaveNoBanco(minuscula)).isEqualTo("educacaofinanceira");
         assertThat(registros(minuscula)).singleElement().satisfies(registro -> {
             assertThat(registro.get("acao")).isEqualTo("RENOMEADA");
             assertThat(registro.get("nome_anterior")).isEqualTo("educação financeira");
@@ -473,12 +488,12 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RF-09 / CA-2, CA-14: renomear para o nome de outra categoria responde 409 e nada muda")
     void renomear_deveResponder409_quandoOutraCategoriaTemONome() throws Exception {
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
 
         mvc.perform(renomear(sessaoDoAdmin(), id, corpoDeRenomeacao("EMPREENDEDORISMO", MOTIVO)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(MENSAGEM_REPETIDO));
+                .andExpect(jsonPath("$.detail").value(jaExiste("Empreendedorismo")));
 
         assertThat(nomeNoBanco(id)).isEqualTo("Educação financeira");
         assertThat(contarRegistros()).isZero();
@@ -496,6 +511,94 @@ class CategoriaControllerTest extends TesteDeIntegracao {
         mvc.perform(remover(sessao, ID_INEXISTENTE, corpoDeRemocao(MOTIVO)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        assertThat(contarCategorias()).isEqualTo(categorias);
+        assertThat(contarRegistros()).isZero();
+    }
+
+    // ---------- RF-09 / CA-19: nome repetido pela chave ----------
+
+    static Stream<String> grafiasDeInclusaoDigital() {
+        return Stream.of("InclusaoDigital", "inclusao-digital", "INCLUSÃO DIGITAL!", "Inclusão.Digital",
+                "Inclusão digital 2", "Inclusão Digital 2026", "inclusao digital");
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @MethodSource("grafiasDeInclusaoDigital")
+    @DisplayName("RF-09 / CA-19: nome que só difere em acentos, maiúsculas, dígitos, espaços ou pontuação responde 409 com o nome da categoria que já existe")
+    void criarERenomear_devemResponder409ComONomeGravado_quandoChaveJaExiste(String grafia) throws Exception {
+        Cookie sessao = sessaoDoAdmin();
+        long outra = inserirCategoria("Educação financeira", "educacaofinanceira");
+        long categorias = contarCategorias();
+
+        mvc.perform(criar(sessao, corpoComNome(grafia)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(jaExiste("Inclusão digital")));
+        mvc.perform(renomear(sessao, outra, corpoDeRenomeacao(grafia, MOTIVO)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(jaExiste("Inclusão digital")));
+
+        assertThat(contarCategorias()).isEqualTo(categorias);
+        assertThat(nomeNoBanco(outra)).isEqualTo("Educação financeira");
+        assertThat(nomeNoBanco(idDe("Inclusão digital"))).isEqualTo("Inclusão digital");
+        assertThat(contarRegistros()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-09 / CA-19: renomear a própria categoria para \"InclusaoDigital\" responde 200 e registra RENOMEADA")
+    void renomear_deveResponder200_quandoAChaveEDaPropriaCategoria() throws Exception {
+        long inclusao = idDe("Inclusão digital");
+
+        mvc.perform(renomear(sessaoDoAdmin(), inclusao, corpoDeRenomeacao("InclusaoDigital", MOTIVO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(inclusao))
+                .andExpect(jsonPath("$.nome").value("InclusaoDigital"));
+
+        assertThat(nomeNoBanco(inclusao)).isEqualTo("InclusaoDigital");
+        assertThat(chaveNoBanco(inclusao)).isEqualTo("inclusaodigital");
+        assertThat(registros(inclusao)).singleElement().satisfies(registro -> {
+            assertThat(registro.get("acao")).isEqualTo("RENOMEADA");
+            assertThat(registro.get("nome_anterior")).isEqualTo("Inclusão digital");
+            assertThat(registro.get("nome_novo")).isEqualTo("InclusaoDigital");
+        });
+    }
+
+    @Test
+    @DisplayName("RF-09 / CA-19: com Educação gravada, Educação financeira é aceita")
+    void criar_deveAceitarNomeQueContemOutro_quandoAChaveEOutra() throws Exception {
+        inserirCategoria("Educação", "educacao");
+
+        long id = idDaResposta(mvc.perform(criar(sessaoDoAdmin(), corpoComNome("Educação financeira")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Educação financeira"))
+                .andReturn());
+
+        // a regra compara chaves inteiras, não procura um nome dentro do outro
+        assertThat(chaveNoBanco(id)).isEqualTo("educacaofinanceira");
+        assertThat(nomesDaListaPublica()).contains("Educação", "Educação financeira");
+    }
+
+    static Stream<Arguments> categoriasIniciaisEmOutraGrafia() {
+        return Stream.of(
+                Arguments.of("Documentação e cidadania", "documentacaoecidadania", "documentacao e cidadania!"),
+                Arguments.of("Orientação jurídica", "orientacaojuridica", "Orientacao.Juridica"),
+                Arguments.of("Qualificação profissional", "qualificacaoprofissional", "QUALIFICAÇÃO PROFISSIONAL 2"),
+                Arguments.of("Inclusão digital", "inclusaodigital", "InclusaoDigital"),
+                Arguments.of("Empreendedorismo", "empreendedorismo", "empreendedorismo 2026"),
+                Arguments.of("Emprego e renda", "empregoerenda", "emprego-e-renda"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("categoriasIniciaisEmOutraGrafia")
+    @DisplayName("RF-09 / CA-19: as seis categorias iniciais têm a chave do nome")
+    void categoriasIniciais_devemTerAChaveDoNome(String nome, String chave, String outraGrafia) throws Exception {
+        assertThat(chaveNoBanco(idDe(nome))).isEqualTo(chave);
+        long categorias = contarCategorias();
+
+        mvc.perform(criar(sessaoDoAdmin(), corpoComNome(outraGrafia)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(jaExiste(nome)));
 
         assertThat(contarCategorias()).isEqualTo(categorias);
         assertThat(contarRegistros()).isZero();
@@ -529,7 +632,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     void renomearERemover_devemResponder400_quandoMotivoInvalido(String operacao, String caso, Object motivo, String mensagem)
             throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
         MockHttpServletRequestBuilder pedido = operacao.startsWith("PUT")
                 ? renomear(sessao, id, corpoDeRenomeacao("Finanças pessoais", motivo))
                 : remover(sessao, id, corpoDeRemocao(motivo));
@@ -547,7 +650,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @DisplayName("RF-09 / CA-11, RS-49: motivo com 10 e com 500 caracteres é aceito e gravado como veio, sem aparar")
     void renomearERemover_devemAceitarMotivoNosLimites() throws Exception {
         Cookie sessao = sessaoDoAdmin();
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
         String dezComEspacos = " Mudança  ";
         String quinhentos = "Q".repeat(500);
 
@@ -565,7 +668,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RF-09 / CA-6: remover categoria sem oportunidades responde 204 e ela some da lista")
     void remover_deveResponder204ESumirDaLista() throws Exception {
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
 
         mvc.perform(remover(sessaoDoAdmin(), id, corpoDeRemocao("Tema já coberto por Empreendedorismo.")))
                 .andExpect(status().isNoContent());
@@ -580,7 +683,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @ValueSource(booleans = {false, true})
     @DisplayName("RF-09 / CA-7: remover categoria com oportunidade vinculada, mesmo removida, responde 409 e a categoria continua")
     void remover_deveResponder409_quandoHaOportunidadeVinculada(boolean removida) throws Exception {
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
         inserirOportunidade(id, removida);
 
         mvc.perform(remover(sessaoDoAdmin(), id, corpoDeRemocao(MOTIVO)))
@@ -595,7 +698,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RS-49: não existe remoção sem motivo: DELETE em /api/categorias/{id} responde 405 e nada muda")
     void delete_deveResponder405ENadaMudar() throws Exception {
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
 
         mvc.perform(delete("/api/categorias/{id}", id).cookie(sessaoDoAdmin()).with(comTokenCsrf()))
                 .andExpect(status().isMethodNotAllowed())
@@ -650,7 +753,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
         long admin = inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN");
         long outro = inserirUsuario("Pessoa Fictícia", "outra.pessoa@exemplo.com", "CIDADAO");
         Cookie sessao = sessaoDe(admin);
-        long existente = inserirCategoria("Educação financeira");
+        long existente = inserirCategoria("Educação financeira", "educacaofinanceira");
 
         Map<String, Object> renomeacao = corpoDeRenomeacao("Finanças pessoais", MOTIVO);
         renomeacao.put("autorId", outro);
@@ -687,7 +790,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     void respostas_naoDevemTrazerAutorMotivoNemHistorico() throws Exception {
         Cookie sessao = sessaoDe(inserirUsuario("Administradora Reconhecível", "admin.reconhecivel@exemplo.com", "ADMIN"));
         String motivoReconhecivel = "Motivo-reconhecível-7Q2X para o teste.";
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
 
         String resposta = mvc.perform(renomear(sessao, id, corpoDeRenomeacao("Finanças pessoais", motivoReconhecivel)))
                 .andExpect(status().isOk())
@@ -725,7 +828,7 @@ class CategoriaControllerTest extends TesteDeIntegracao {
     @MethodSource("quemNaoPodeMudarCategoria")
     @DisplayName("RS-49, RS-10, RS-08: quem não é ADMIN, ou não envia o token CSRF, não muda categoria nem deixa registro (RF-09 / CA-9, RS-09)")
     void escrita_deveSerRecusada_quandoNaoEAdminOuSemCsrf(String operacao, String quem, int esperado) throws Exception {
-        long id = inserirCategoria("Educação financeira");
+        long id = inserirCategoria("Educação financeira", "educacaofinanceira");
         long categorias = contarCategorias();
         MockHttpServletRequestBuilder pedido = switch (operacao) {
             case "POST /api/categorias" -> post("/api/categorias").content(json(corpoComNome("Finanças pessoais")));

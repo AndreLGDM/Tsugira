@@ -50,8 +50,8 @@ class CategoriaControllerFalhaNoRegistroTest extends TesteDeIntegracao {
         return new Cookie(COOKIE_DE_SESSAO, tokenService.emitirCookie(id).getValue());
     }
 
-    private long inserirCategoria(String nome) {
-        jdbc.update("INSERT INTO categoria (nome) VALUES (?)", nome);
+    private long inserirCategoria(String nome, String chave) {
+        jdbc.update("INSERT INTO categoria (nome, chave) VALUES (?, ?)", nome, chave);
         return jdbc.queryForObject("SELECT MAX(id) FROM categoria", Long.class);
     }
 
@@ -73,8 +73,8 @@ class CategoriaControllerFalhaNoRegistroTest extends TesteDeIntegracao {
         when(decisaoCategoriaRepository.save(any(DecisaoCategoria.class)))
                 .thenThrow(new DataAccessResourceFailureException("falha simulada: SQL insert into decisao_categoria"));
         Cookie sessao = sessaoDoAdmin();
-        long emprego = inserirCategoria("Renda e ocupação");
-        long semUso = inserirCategoria("Finanças pessoais");
+        long emprego = inserirCategoria("Renda e ocupação", "rendaeocupacao");
+        long semUso = inserirCategoria("Finanças pessoais", "financaspessoais");
         long categorias = jdbc.queryForObject("SELECT COUNT(*) FROM categoria", Long.class);
 
         deve500SemDetalheInterno(post("/api/categorias").cookie(sessao)

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -15,6 +14,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -24,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -63,7 +64,10 @@ class CategoriaServiceTest {
     private static final String MENSAGEM_TAMANHO_NOME = "O nome deve ter de 3 a 60 caracteres.";
     private static final String MENSAGEM_SEM_LETRA = "Escreva o nome com pelo menos uma letra.";
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
-    private static final String MENSAGEM_REPETIDO = "Já existe uma categoria com este nome.";
+    /** Na corrida, a recusa do banco não diz qual categoria tem o nome (RF-09 / CA-16). */
+    private static final String MENSAGEM_CORRIDA = "Já existe uma categoria com este nome.";
+    /** Pela consulta, o 409 traz o nome gravado da categoria que já existe (RF-09 / CA-2, CA-19). */
+    private static final String MENSAGEM_INCLUSAO_JA_EXISTE = "Já existe a categoria \"Inclusão digital\".";
     private static final String MENSAGEM_EM_USO = "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. "
             + "Se o nome não serve mais, edite a categoria.";
 
@@ -84,7 +88,7 @@ class CategoriaServiceTest {
 
     // ---------- montagem dos dados (fictícios) ----------
 
-    /** A entidade só tem id e nome (classes.md); o id vem do banco, por isso entra por reflexão. */
+    /** O id vem do banco, por isso entra por reflexão; a chave não importa a quem só lê o nome (classes.md). */
     private static Categoria categoria(Long id, String nome) {
         Categoria categoria = new Categoria();
         ReflectionTestUtils.setField(categoria, "id", id);
@@ -141,23 +145,25 @@ class CategoriaServiceTest {
     // ---------- criar (UC-28) ----------
 
     @Test
-    @DisplayName("RF-09 / CA-1, CA-14, RS-16: criar grava, compara e devolve o nome normalizado")
+    @DisplayName("RF-09 / CA-1, CA-14, CA-19, RS-16: criar grava o nome normalizado e a chave dele, e devolve o nome")
     void criar_deveGravarNomeNormalizado() {
-        when(categoriaRepository.existsByNomeIgnoreCase("Educação financeira")).thenReturn(false);
+        when(categoriaRepository.findByChave("educacaofinanceira")).thenReturn(Optional.empty());
         gravacaoDaCategoriaDevolveId(ID_DA_CATEGORIA);
 
         CategoriaResponse resposta = service.criar(new CategoriaRequest("  Educação   financeira "), ID_DO_ADMIN);
 
         assertThat(resposta.id()).isEqualTo(ID_DA_CATEGORIA);
         assertThat(resposta.nome()).isEqualTo("Educação financeira");
-        assertThat(campo(categoriaGravada(), "nome")).isEqualTo("Educação financeira");
-        verify(categoriaRepository).existsByNomeIgnoreCase("Educação financeira");
+        Categoria gravada = categoriaGravada();
+        assertThat(campo(gravada, "nome")).isEqualTo("Educação financeira");
+        // RF-09 / CA-19: a chave vai junto do nome, para o índice único uk_categoria_chave
+        assertThat(campo(gravada, "chave")).isEqualTo("educacaofinanceira");
     }
 
     @Test
     @DisplayName("RS-49: criar registra a ação CRIADA, com autor, data e nome novo")
     void criar_deveRegistrarAcaoCriada() {
-        when(categoriaRepository.existsByNomeIgnoreCase("Educação financeira")).thenReturn(false);
+        when(categoriaRepository.findByChave("educacaofinanceira")).thenReturn(Optional.empty());
         gravacaoDaCategoriaDevolveId(ID_DA_CATEGORIA);
 
         service.criar(new CategoriaRequest("Educação financeira"), ID_DO_ADMIN);
@@ -175,12 +181,13 @@ class CategoriaServiceTest {
     @Test
     @DisplayName("RF-09 / CA-2: criar com nome que já existe lança conflito e nada é gravado")
     void criar_deveLancarConflito_quandoNomeJaExiste() {
-        when(categoriaRepository.existsByNomeIgnoreCase("inclusão digital")).thenReturn(true);
+        when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(categoria(2L, "Inclusão digital")));
 
         ConflitoException erro = assertThrows(ConflitoException.class,
                 () -> service.criar(new CategoriaRequest("inclusão digital"), ID_DO_ADMIN));
 
-        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_REPETIDO);
+        // o nome na mensagem é o gravado, não o do pedido
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_INCLUSAO_JA_EXISTE);
         verify(categoriaRepository, never()).saveAndFlush(any());
         verifyNoInteractions(decisaoCategoriaRepository);
     }
@@ -215,7 +222,7 @@ class CategoriaServiceTest {
             "Qualificação profissional para trabalho com tecnologia e art"})
     @DisplayName("RF-09 / CA-15, RS-16: criar aceita nome de 3 a 60 caracteres com pelo menos uma letra, de qualquer alfabeto")
     void criar_deveAceitarNome_nosLimites(String nome) {
-        when(categoriaRepository.existsByNomeIgnoreCase(nome)).thenReturn(false);
+        // sem stub, findByChave devolve Optional.empty(): a chave está livre
         gravacaoDaCategoriaDevolveId(ID_DA_CATEGORIA);
 
         CategoriaResponse resposta = service.criar(new CategoriaRequest(nome), ID_DO_ADMIN);
@@ -227,21 +234,21 @@ class CategoriaServiceTest {
     @Test
     @DisplayName("RS-23, RS-16: a corrida pelo nome da categoria vira conflito, não erro interno (criar)")
     void criar_deveLancarConflito_quandoChaveUnicaRecusa() {
-        when(categoriaRepository.existsByNomeIgnoreCase("Educação financeira")).thenReturn(false);
+        when(categoriaRepository.findByChave("educacaofinanceira")).thenReturn(Optional.empty());
         when(categoriaRepository.saveAndFlush(any(Categoria.class)))
-                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uk_categoria_nome'"));
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uk_categoria_chave'"));
 
         ConflitoException erro = assertThrows(ConflitoException.class,
                 () -> service.criar(new CategoriaRequest("Educação financeira"), ID_DO_ADMIN));
 
-        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_REPETIDO);
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_CORRIDA);
         verifyNoInteractions(decisaoCategoriaRepository);
     }
 
     @Test
     @DisplayName("RF-09 / CA-12, RS-49: criar não trata a falha do registro, para a transação ser desfeita")
     void criar_devePropagarFalha_quandoRegistroNaoEGravado() {
-        when(categoriaRepository.existsByNomeIgnoreCase("Educação financeira")).thenReturn(false);
+        when(categoriaRepository.findByChave("educacaofinanceira")).thenReturn(Optional.empty());
         gravacaoDaCategoriaDevolveId(ID_DA_CATEGORIA);
         doThrow(new DataAccessResourceFailureException("falha simulada no histórico"))
                 .when(decisaoCategoriaRepository).save(any(DecisaoCategoria.class));
@@ -265,11 +272,11 @@ class CategoriaServiceTest {
     }
 
     @Test
-    @DisplayName("RF-09 / CA-5, CA-14: renomear grava o nome normalizado e devolve id e nome")
+    @DisplayName("RF-09 / CA-5, CA-14, CA-19: renomear grava o nome normalizado e a chave dele, e devolve id e nome")
     void atualizar_deveGravarNomeNormalizado() {
         Categoria emprego = categoria(ID_DA_CATEGORIA, "Emprego e renda");
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(emprego));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Trabalho e renda", ID_DA_CATEGORIA)).thenReturn(false);
+        when(categoriaRepository.findByChave("trabalhoerenda")).thenReturn(Optional.empty());
         when(categoriaRepository.saveAndFlush(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
 
         CategoriaResponse resposta = service.atualizar(ID_DA_CATEGORIA,
@@ -277,7 +284,9 @@ class CategoriaServiceTest {
 
         assertThat(resposta.id()).isEqualTo(ID_DA_CATEGORIA);
         assertThat(resposta.nome()).isEqualTo("Trabalho e renda");
-        assertThat(campo(categoriaGravada(), "nome")).isEqualTo("Trabalho e renda");
+        Categoria gravada = categoriaGravada();
+        assertThat(campo(gravada, "nome")).isEqualTo("Trabalho e renda");
+        assertThat(campo(gravada, "chave")).isEqualTo("trabalhoerenda");
     }
 
     @Test
@@ -285,7 +294,7 @@ class CategoriaServiceTest {
     void atualizar_deveRegistrarAcaoRenomeada() {
         Categoria emprego = categoria(ID_DA_CATEGORIA, "Emprego e renda");
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(emprego));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Trabalho e renda", ID_DA_CATEGORIA)).thenReturn(false);
+        when(categoriaRepository.findByChave("trabalhoerenda")).thenReturn(Optional.empty());
         when(categoriaRepository.saveAndFlush(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
         // o motivo é gravado como veio, sem aparar (RF-09 / CA-11)
         String motivoComEspacos = "  " + MOTIVO + "  ";
@@ -308,7 +317,8 @@ class CategoriaServiceTest {
     void atualizar_deveRegistrarSoMaiusculas_eIgnorarNomeIdentico() {
         Categoria minuscula = categoria(ID_DA_CATEGORIA, "inclusão digital");
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(minuscula));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Inclusão digital", ID_DA_CATEGORIA)).thenReturn(false);
+        // RF-09 / CA-18: a chave é a da própria categoria (o mesmo id), e não a de outra
+        when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(minuscula));
         when(categoriaRepository.saveAndFlush(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
 
         CategoriaResponse resposta = service.atualizar(ID_DA_CATEGORIA,
@@ -332,7 +342,7 @@ class CategoriaServiceTest {
 
         assertThat(resposta.id()).isEqualTo(ID_DA_CATEGORIA);
         assertThat(resposta.nome()).isEqualTo("Inclusão digital");
-        verify(categoriaRepository, never()).existsByNomeIgnoreCaseAndIdNot(anyString(), anyLong());
+        verify(categoriaRepository, never()).findByChave(anyString());
         verify(categoriaRepository, never()).saveAndFlush(any());
         verifyNoInteractions(decisaoCategoriaRepository);
     }
@@ -369,7 +379,7 @@ class CategoriaServiceTest {
     @DisplayName("RF-09 / CA-11, RS-49: renomear conta o motivo sem aparar: 10 caracteres com espaços nas pontas são aceitos")
     void atualizar_deveAceitarMotivoDe10_contadoSemAparar() {
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria(ID_DA_CATEGORIA, "Emprego e renda")));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Trabalho e renda", ID_DA_CATEGORIA)).thenReturn(false);
+        when(categoriaRepository.findByChave("trabalhoerenda")).thenReturn(Optional.empty());
         when(categoriaRepository.saveAndFlush(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
 
         service.atualizar(ID_DA_CATEGORIA, new RenomeacaoCategoriaRequest("Trabalho e renda", " Mudança  "), ID_DO_ADMIN);
@@ -404,12 +414,12 @@ class CategoriaServiceTest {
     @DisplayName("RF-09 / CA-2, CA-14: renomear para o nome de outra categoria lança conflito e nada é gravado")
     void atualizar_deveLancarConflito_quandoOutraCategoriaTemONome() {
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria(ID_DA_CATEGORIA, "Emprego e renda")));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Inclusão digital", ID_DA_CATEGORIA)).thenReturn(true);
+        when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(categoria(41L, "Inclusão digital")));
 
         ConflitoException erro = assertThrows(ConflitoException.class, () -> service.atualizar(ID_DA_CATEGORIA,
                 new RenomeacaoCategoriaRequest("Inclusão​ digital ", MOTIVO), ID_DO_ADMIN));
 
-        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_REPETIDO);
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_INCLUSAO_JA_EXISTE);
         verify(categoriaRepository, never()).saveAndFlush(any());
         verifyNoInteractions(decisaoCategoriaRepository);
     }
@@ -418,14 +428,14 @@ class CategoriaServiceTest {
     @DisplayName("RS-23, RS-16: a corrida pelo nome da categoria vira conflito, não erro interno (renomear)")
     void atualizar_deveLancarConflito_quandoChaveUnicaRecusa() {
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria(ID_DA_CATEGORIA, "Emprego e renda")));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Educação financeira", ID_DA_CATEGORIA)).thenReturn(false);
+        when(categoriaRepository.findByChave("educacaofinanceira")).thenReturn(Optional.empty());
         when(categoriaRepository.saveAndFlush(any(Categoria.class)))
-                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uk_categoria_nome'"));
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uk_categoria_chave'"));
 
         ConflitoException erro = assertThrows(ConflitoException.class, () -> service.atualizar(ID_DA_CATEGORIA,
                 new RenomeacaoCategoriaRequest("Educação financeira", MOTIVO), ID_DO_ADMIN));
 
-        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_REPETIDO);
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_CORRIDA);
         verifyNoInteractions(decisaoCategoriaRepository);
     }
 
@@ -433,7 +443,7 @@ class CategoriaServiceTest {
     @DisplayName("RF-09 / CA-12, RS-49: renomear não trata a falha do registro, para a transação ser desfeita")
     void atualizar_devePropagarFalha_quandoRegistroNaoEGravado() {
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria(ID_DA_CATEGORIA, "Emprego e renda")));
-        when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Trabalho e renda", ID_DA_CATEGORIA)).thenReturn(false);
+        when(categoriaRepository.findByChave("trabalhoerenda")).thenReturn(Optional.empty());
         when(categoriaRepository.saveAndFlush(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
         doThrow(new DataAccessResourceFailureException("falha simulada no histórico"))
                 .when(decisaoCategoriaRepository).save(any(DecisaoCategoria.class));
@@ -537,12 +547,12 @@ class CategoriaServiceTest {
         Categoria emprego = categoria(ID_DA_CATEGORIA, "Emprego e renda");
         Executable operacao = switch (caso) {
             case "nome repetido ao criar" -> {
-                when(categoriaRepository.existsByNomeIgnoreCase("Inclusão digital")).thenReturn(true);
+                when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(categoria(2L, "Inclusão digital")));
                 yield () -> service.criar(new CategoriaRequest("Inclusão digital"), ID_DO_ADMIN);
             }
             case "nome repetido ao renomear" -> {
                 when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(emprego));
-                when(categoriaRepository.existsByNomeIgnoreCaseAndIdNot("Inclusão digital", ID_DA_CATEGORIA)).thenReturn(true);
+                when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(categoria(2L, "Inclusão digital")));
                 yield () -> service.atualizar(ID_DA_CATEGORIA, new RenomeacaoCategoriaRequest("Inclusão digital", MOTIVO), ID_DO_ADMIN);
             }
             case "categoria inexistente ao renomear" -> {
@@ -566,6 +576,91 @@ class CategoriaServiceTest {
         verify(categoriaRepository, never()).saveAndFlush(any());
         verify(categoriaRepository, never()).delete(any());
         verifyNoInteractions(decisaoCategoriaRepository);
+    }
+
+    // ---------- RF-09 / CA-19: nome repetido pela chave (função única, estática e de pacote) ----------
+
+    @ParameterizedTest(name = "\"{0}\" tem a chave \"{1}\"")
+    @CsvSource(delimiter = '|', textBlock = """
+            Inclusão digital      | inclusaodigital
+            InclusaoDigital       | inclusaodigital
+            inclusao-digital      | inclusaodigital
+            INCLUSÃO DIGITAL!     | inclusaodigital
+            Inclusão.Digital      | inclusaodigital
+            Inclusão digital 2    | inclusaodigital
+            Inclusão Digital 2026 | inclusaodigital
+            Inclusa\u0303o digital | inclusaodigital
+            Educação              | educacao
+            Educação financeira   | educacaofinanceira
+            Orientação jurídica   | orientacaojuridica
+            Дом                   | дом
+            Inf\u043Ermática      | inf\u043Ermatica
+            """)
+    @DisplayName("RF-09 / CA-19: a chave do nome tira acentos, maiúsculas, dígitos, espaços e pontuação")
+    void chaveDe_deveTirarAcentosMaiusculasDigitosEspacosEPontuacao(String nome, String chave) {
+        // o acento decomposto (U+0303) sai como o composto; o "о" cirílico continua letra, diferente do latino (RR-24)
+        assertThat(CategoriaService.chaveDe(nome)).isEqualTo(chave);
+    }
+
+    @Test
+    @DisplayName("RF-09 / CA-19: a chave não depende do idioma padrão da máquina (Locale.ROOT)")
+    void chaveDe_naoDeveDependerDoIdiomaPadrao() {
+        Locale padrao = Locale.getDefault();
+        try {
+            // em turco, "I".toLowerCase() sem Locale.ROOT seria "ı", e a chave mudaria de máquina para máquina
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            assertThat(CategoriaService.chaveDe("INCLUSÃO DIGITAL")).isEqualTo("inclusaodigital");
+        } finally {
+            Locale.setDefault(padrao);
+        }
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"InclusaoDigital", "inclusao-digital", "INCLUSÃO DIGITAL!", "Inclusão.Digital",
+            "Inclusão digital 2", "Inclusão Digital 2026"})
+    @DisplayName("RF-09 / CA-19: criar com a chave de uma categoria que já existe lança conflito com o nome dela")
+    void criar_deveLancarConflitoComONomeGravado_quandoChaveJaExiste(String nome) {
+        when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(categoria(2L, "Inclusão digital")));
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.criar(new CategoriaRequest(nome), ID_DO_ADMIN));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_INCLUSAO_JA_EXISTE);
+        verify(categoriaRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(decisaoCategoriaRepository);
+    }
+
+    @Test
+    @DisplayName("RF-09 / CA-19: renomear para a chave de outra categoria lança conflito com o nome dela, e para a própria chave grava e registra")
+    void atualizar_deveConferirAChave_contraOutraCategoriaEContraAPropria() {
+        long idDaInclusao = 41L;
+        Categoria emprego = categoria(ID_DA_CATEGORIA, "Emprego e renda");
+        Categoria inclusao = categoria(idDaInclusao, "Inclusão digital");
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(emprego));
+        when(categoriaRepository.findById(idDaInclusao)).thenReturn(Optional.of(inclusao));
+        when(categoriaRepository.findByChave("inclusaodigital")).thenReturn(Optional.of(inclusao));
+
+        // outra categoria tem a chave: 409 com o nome dela, nada gravado
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> service.atualizar(ID_DA_CATEGORIA,
+                new RenomeacaoCategoriaRequest("inclusao digital", MOTIVO), ID_DO_ADMIN));
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_INCLUSAO_JA_EXISTE);
+        verify(categoriaRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(decisaoCategoriaRepository);
+
+        // a chave é da própria categoria: só a grafia muda, grava e registra RENOMEADA
+        when(categoriaRepository.saveAndFlush(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
+        CategoriaResponse resposta = service.atualizar(idDaInclusao,
+                new RenomeacaoCategoriaRequest("InclusaoDigital", MOTIVO), ID_DO_ADMIN);
+
+        assertThat(resposta.id()).isEqualTo(idDaInclusao);
+        assertThat(resposta.nome()).isEqualTo("InclusaoDigital");
+        Categoria gravada = categoriaGravada();
+        assertThat(campo(gravada, "nome")).isEqualTo("InclusaoDigital");
+        assertThat(campo(gravada, "chave")).isEqualTo("inclusaodigital");
+        DecisaoCategoria registro = registroGravado();
+        assertThat(campo(registro, "acao")).isEqualTo(AcaoCategoria.RENOMEADA);
+        assertThat(campo(registro, "nomeAnterior")).isEqualTo("Inclusão digital");
+        assertThat(campo(registro, "nomeNovo")).isEqualTo("InclusaoDigital");
     }
 
     // ---------- RS-16: normalização do nome (função única, estática e de pacote) ----------
