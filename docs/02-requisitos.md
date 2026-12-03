@@ -269,7 +269,20 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   calendário nativo; com dia 10, mês 5 e ano 1990, a API recebe a data 1990-05-10; com dia 31, mês
   2 e ano 1990, a tela mostra "Informe uma data válida." junto à data e a API não é chamada; com o
   ano "90", a tela mostra "Informe o ano com 4 números, como 1990." junto à data e a API não é
-  chamada. (Mensagem do ano com 2 números acrescentada em 2026-12-02.)
+  chamada. Ao completar 2 algarismos em "Dia", o foco vai para "Mês"; ao completar 2 em "Mês", vai
+  para "Ano"; `Backspace` num campo vazio leva o foco ao campo anterior (de "Ano" para "Mês", de
+  "Mês" para "Dia"). Colar `07/12/2000` ou `07122000` em qualquer dos três campos preenche os três
+  (dia 07, mês 12, ano 2000); outro texto colado segue a regra do campo (só algarismos, até 2, 2 e
+  4, no próprio campo). Quando o foco sai do grupo dos três campos (não a cada tecla, nem ao passar
+  de um campo do grupo para outro), a tela mostra junto à data, no estilo de aviso dos outros
+  campos, a primeira mensagem que se aplicar, nesta ordem: com algum campo vazio, "Informe a data
+  de nascimento."; com o ano "90", "Informe o ano com 4 números, como 1990."; com dia 31 e mês 2,
+  "Informe uma data válida."; com menos de 18 anos, "É preciso ter 18 anos ou mais para se
+  cadastrar." (RF-02). Um grupo nunca tocado não mostra mensagem. Com a mensagem na tela, ela some
+  assim que a data fica válida, a cada mudança, sem esperar sair de novo do grupo. O envio continua
+  validando como acima. (Mensagem do ano com 2 números acrescentada em 2026-12-02; avanço
+  automático, colagem da data completa e validação ao sair do grupo decididos pelo usuário em
+  2026-12-02, no PR 4.)
 - **CA-14 (PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
   então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
   `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
