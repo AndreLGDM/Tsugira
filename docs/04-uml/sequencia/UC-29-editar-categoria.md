@@ -152,7 +152,7 @@ ou chamada à API.
 | Janela | o mesmo `Modal` da criação, com o título `Editar a categoria "Emprego e renda"`, o aviso de RF-10 / CA-3, o campo "Nome", o aviso "As oportunidades desta categoria vão mostrar o nome novo." e o campo obrigatório "Motivo", com a dica "De 10 a 500 caracteres. Fica no histórico das categorias." | RF-09 / CA-13, RF-10 / CA-3 |
 | Validação espelhada | a do nome, como em [UC-28](UC-28-criar-categoria.md), e a do motivo: obrigatório, de 10 a 500 caracteres; com erro, a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | 400 e 409 | a mensagem da API aparece junto ao campo que ela indica ("Nome" ou "Motivo"; o 409, em "Nome"), com o foco nele; no 409, o texto é o da resposta (`Já existe a categoria "Inclusão digital".` ou, na corrida, "Já existe uma categoria com este nome."), exibido como texto | RF-09 / CA-2, CA-11, CA-15, CA-16, CA-19, RS-20 |
-| Sucesso | a página pede a lista de novo e mostra "Nome alterado para 'Trabalho e renda'." num `Toast` no lugar, junto da linha, com o foco no "Editar" dela | RF-09 / CA-5 |
+| Sucesso | a página pede a lista de novo e mostra `Nome alterado para "Trabalho e renda".` num `Toast` no lugar, junto da linha, com o foco no "Editar" dela | RF-09 / CA-5 |
 | 404 | a janela mostra `A categoria "Educação financeira" não existe mais. Ela pode ter sido removida há pouco.`; ao fechar, a página pede a lista de novo e o foco vai para o título da página | RF-09 / CA-17 |
 | Falha de rede, 5xx ou 20 s sem resposta | a página pede a lista de novo e a janela mostra que não foi possível confirmar a alteração, pedindo para conferir na lista antes de tentar de novo | RF-09 / CA-16, RNF-10 / CA-16 |
 

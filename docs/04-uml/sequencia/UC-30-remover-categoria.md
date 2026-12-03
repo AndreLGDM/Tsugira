@@ -129,7 +129,7 @@ ou chamada à API.
 | Desistência | "Cancelar" e `Esc` fecham a janela, com ou sem motivo digitado, sem nenhuma requisição de remoção; a categoria continua na lista | RF-09 / CA-8 |
 | Validação espelhada | motivo obrigatório, de 10 a 500 caracteres; com erro, a mensagem aparece junto ao campo e a API não é chamada | RS-17 |
 | 400 | a mensagem da API aparece junto ao campo "Motivo", com o foco nele | RF-09 / CA-11 |
-| Sucesso | a página pede a lista de novo e mostra "Categoria 'Educação financeira' removida." num `Toast` no lugar da linha, com o foco no "Editar" do item seguinte, ou do anterior, ou em "Nova categoria" se a lista ficou vazia | RF-09 / CA-6 |
+| Sucesso | a página pede a lista de novo e mostra `Categoria "Educação financeira" removida.` num `Toast` no lugar da linha, com o foco no "Editar" do item seguinte, ou do anterior, ou em "Nova categoria" se a lista ficou vazia | RF-09 / CA-6 |
 | 409 e 404 | a janela mostra o texto num `Alert`, com o foco, e só o botão "Fechar"; depois do 404, ao fechar, a página pede a lista de novo e o foco vai para o título da página | RF-09 / CA-7, CA-17 |
 | Falha de rede, 5xx ou 20 s sem resposta | a página pede a lista de novo e a janela mostra que não foi possível confirmar a remoção, pedindo para conferir na lista antes de tentar de novo | RNF-10 / CA-16 |
 

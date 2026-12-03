@@ -131,7 +131,7 @@ ou chamada à API.
 | Janela | um `Modal` "Nova categoria", com o aviso de RF-10 / CA-3 (`Alert`) e o campo "Nome"; sem campo "Motivo" | RF-09 / CA-13, RF-10 / CA-3 |
 | Validação espelhada | antes de enviar, a tela confere o nome obrigatório, de 3 a 60 caracteres, contados em pontos de código (como o servidor conta) depois de aparar as pontas e de reduzir espaços seguidos, e com pelo menos uma letra (`validarCategoria`, de `regrasDaCategoria.js`); com erro, a mensagem aparece junto ao campo e a API não é chamada. A tela **não** tira caracteres invisíveis, **não** confere o teto de 200 e **não** calcula a chave: envia o nome como foi digitado, e quem normaliza, limita e compara é o servidor | RS-17 |
 | 400 e 409 | a mensagem da API aparece junto ao campo "Nome", com o foco nele; no 409, o texto é o da resposta (`Já existe a categoria "Inclusão digital".` ou, na corrida, "Já existe uma categoria com este nome."), exibido como texto | RF-09 / CA-2, CA-15, CA-16, CA-19, RS-20 |
-| Sucesso | a página pede a lista de novo e mostra "Categoria 'Educação financeira' criada." num `Toast` no lugar, junto da linha nova, com o foco no "Editar" dela | RF-09 / CA-1 |
+| Sucesso | a página pede a lista de novo e mostra `Categoria "Educação financeira" criada.` num `Toast` no lugar, junto da linha nova, com o foco no "Editar" dela | RF-09 / CA-1 |
 | Falha de rede, 5xx ou 20 s sem resposta | a página pede a lista de novo e a janela mostra "Não foi possível confirmar se a categoria foi criada. Confira na lista antes de tentar de novo." | RF-09 / CA-16, RNF-10 / CA-16 |
 
 O nome da categoria é texto escrito pelo `ADMIN` e exibido como texto, nunca como HTML (RS-20).
