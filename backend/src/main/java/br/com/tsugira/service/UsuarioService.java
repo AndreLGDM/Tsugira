@@ -76,9 +76,24 @@ public class UsuarioService {
         }
     }
 
-    /** Tira os espaços das pontas, inclusive o não separável (U+00A0), que o strip() não remove. */
+    /**
+     * Tira os espaços das pontas, inclusive o não separável (U+00A0), que o strip() não remove.
+     * Laço de índices em vez de regex: tempo linear mesmo com milhares de espaços (RS-16).
+     */
     static String aparar(String texto) {
-        return texto.replaceAll("^[\\p{javaWhitespace}\\u00A0]+|[\\p{javaWhitespace}\\u00A0]+$", "");
+        int inicio = 0;
+        int fim = texto.length();
+        while (inicio < fim && ehEspaco(texto.charAt(inicio))) {
+            inicio++;
+        }
+        while (fim > inicio && ehEspaco(texto.charAt(fim - 1))) {
+            fim--;
+        }
+        return texto.substring(inicio, fim);
+    }
+
+    private static boolean ehEspaco(char c) {
+        return Character.isWhitespace(c) || c == ' ';
     }
 
     @Transactional(readOnly = true)

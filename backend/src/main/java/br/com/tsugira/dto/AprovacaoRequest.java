@@ -7,6 +7,7 @@ import br.com.tsugira.validation.ValorDeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
  * Texto, e não a enumeração, para o valor desconhecido chegar à validação e sair em campos.conferencias.
@@ -18,6 +19,7 @@ public record AprovacaoRequest(
         Set<String> conferencias,
 
         @NotBlank(message = "Escreva uma observação sobre a aprovação.")
+        @Size(max = 1000, message = "A observação deve ter de 10 a 500 caracteres.")
         String observacao,
 
         @NotNull(message = "Informe a versão dos dados conferidos.")
