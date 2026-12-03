@@ -39,7 +39,6 @@ const MENSAGEM_DE_CADASTRO_RECEBIDO =
 // "responsavel.email" e "organizacao.uf" da API são os campos "email" e "uf" da tela; só o nome da organização muda de chave.
 const chaveDaTela = (caminho) => (caminho === 'organizacao.nome' ? 'nomeOrganizacao' : caminho.split('.').pop());
 
-// UC-02, RF-03: cadastra o responsável e a organização num só envio; nenhuma sessão é aberta.
 // RS-31, decisão do usuário (2026-12-03, PR #23): dados da organização e do responsável, para análise e publicação
 const AVISO_DE_PRIVACIDADE =
   'Para criar a conta da organização, guardamos o nome, o e-mail e a data de nascimento da pessoa responsável (a data só para confirmar que ela ' +
@@ -48,6 +47,7 @@ const AVISO_DE_PRIVACIDADE =
   'para o público junto das oportunidades que ela publicar. Os dados da pessoa responsável não são publicados. Não pedimos documentos, endereço, ' +
   'telefone nem renda. Você pode corrigir os dados da organização em "Minha organização" e os seus em "Meus dados".';
 
+// UC-02, RF-03: cadastra o responsável e a organização num só envio; nenhuma sessão é aberta.
 export default function CadastroOrganizacaoPage() {
   const conta = useFormularioDeConta(ORGANIZACAO_INICIAL);
   const { valores, setValores, erros, setErros, alterar, validar } = conta;
