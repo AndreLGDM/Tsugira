@@ -81,7 +81,7 @@ export default function LoginPage() {
         </Alert>
       )}
       {/* RF-04 / CA-11, RF-06 / CA-9: depois de uma recusa do envio, as mensagens de chegada somem; o e-mail conferido continua */}
-      {telaProtegida && !sessaoExpirada && !recusado && <Alert tipo="erro">Entre para ver esta página.</Alert>}
+      {telaProtegida && !sessaoExpirada && !recusado && <Alert tipo="informativo">Entre para ver esta página.</Alert>}
       {mensagem && !recusado && <Alert tipo="sucesso">{mensagem}</Alert>}
       {mensagem && email && (
         <div className={layout.conferencia}>

@@ -21,7 +21,7 @@ export default function LinhaDeOrganizacao({ organizacao, controle }) {
         </td>
         <td>{formatarData(criadoEm)}</td>
         <td>
-          <Acoes organizacao={organizacao} controle={controle} />
+          <Acoes organizacao={organizacao} controle={controle} variante="tabela" />
         </td>
       </tr>
       {controle.rejeicao && (

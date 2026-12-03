@@ -3,20 +3,22 @@ import FormField from '../FormField/FormField';
 
 const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
 
-// Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21).
+// Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21);
+// `aoSair` confere os outros campos ao sair deles (RNF-10 / CA-13).
 // RF-07 / CA-6: com `nomeBloqueado`, o nome só se lê, com a explicação ligada ao campo (readOnly: continua focável e lido).
-export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSairDoLink, nomeBloqueado = false }) {
+export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, nomeBloqueado = false }) {
   return (
     <>
       <FormField
         id="nomeOrganizacao"
         label="Nome da organização"
         autoComplete="organization"
-        obrigatorio
+        obrigatorio={!nomeBloqueado}
         readOnly={nomeBloqueado}
         dica={nomeBloqueado ? MSG_NOME_BLOQUEADO : undefined}
         value={valores.nomeOrganizacao}
         onChange={aoAlterar}
+        onBlur={aoSair}
         erro={erros.nomeOrganizacao}
       />
       <FormField
@@ -29,10 +31,11 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSairD
         dica="Conte o que a organização faz, de 20 a 1000 caracteres."
         value={valores.descricao}
         onChange={aoAlterar}
+        onBlur={aoSair}
         erro={erros.descricao}
       />
-      <FormField id="cidade" label="Cidade" autoComplete="address-level2" obrigatorio value={valores.cidade} onChange={aoAlterar} erro={erros.cidade} />
-      <FormField id="uf" label="UF" type="select" autoComplete="address-level1" obrigatorio value={valores.uf} onChange={aoAlterar} erro={erros.uf}>
+      <FormField id="cidade" label="Cidade" autoComplete="address-level2" obrigatorio value={valores.cidade} onChange={aoAlterar} onBlur={aoSair} erro={erros.cidade} />
+      <FormField id="uf" label="UF" type="select" autoComplete="address-level1" obrigatorio value={valores.uf} onChange={aoAlterar} onBlur={aoSair} erro={erros.uf}>
         <option value="">Escolha o estado</option>
         {UFS.map((uf) => (
           <option key={uf} value={uf}>

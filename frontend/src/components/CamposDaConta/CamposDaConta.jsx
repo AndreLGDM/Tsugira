@@ -2,13 +2,15 @@ import { AVISO_DE_SENHA_VAZADA, avisoDaConfirmacao, avisoDaSenha } from '../../r
 import CampoDataDeNascimento from '../CampoDataDeNascimento/CampoDataDeNascimento';
 import FormField from '../FormField/FormField';
 import RegrasDaSenha from '../RegrasDaSenha/RegrasDaSenha';
+import Secao from '../Secao/Secao';
 import styles from './CamposDaConta.module.css';
 
 // Campos da conta (RF-01, RF-03 / CA-8) do hook useFormularioDeConta, na ordem da tela. Os `children` (os campos
 // da organização, no cadastro dela) entram entre a data de nascimento e o aviso de privacidade.
-export default function CamposDaConta({ conta, children }) {
+// Com `titulo`, os campos da conta ficam numa seção com esse título.
+export default function CamposDaConta({ conta, titulo, children }) {
   const { valores, erros, alterar, sairDoCampo, alterarData, sairDaData, sairDaConfirmacao, confirmacaoConferida, vazada, consultarAoSair, dadosDoMedidor } = conta;
-  return (
+  const dados = (
     <>
       <FormField id="nome" label="Nome completo" autoComplete="name" obrigatorio value={valores.nome} onChange={alterar} onBlur={sairDoCampo} erro={erros.nome} />
       <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio value={valores.email} onChange={alterar} onBlur={sairDoCampo} erro={erros.email} />
@@ -41,6 +43,11 @@ export default function CamposDaConta({ conta, children }) {
         aviso={avisoDaConfirmacao(valores.senha, valores.confirmacao, confirmacaoConferida)}
       />
       <CampoDataDeNascimento dia={valores.dia} mes={valores.mes} ano={valores.ano} aoMudar={alterarData} aoSairDoGrupo={sairDaData} erro={erros.dataNascimento} />
+    </>
+  );
+  return (
+    <>
+      {titulo ? <Secao titulo={titulo}>{dados}</Secao> : dados}
       {children}
       <div className={styles.aviso}>
         <h2>Aviso de privacidade</h2>

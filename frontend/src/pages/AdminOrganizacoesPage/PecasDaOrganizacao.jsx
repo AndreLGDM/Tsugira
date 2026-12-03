@@ -48,16 +48,17 @@ export function Status({ status }) {
 }
 
 // "Aprovar" não aparece para quem já está aprovada, nem "Rejeitar" para quem já está rejeitada.
-export function Acoes({ organizacao, controle }) {
+// Os ids (`aprovar-1-cartao`, `rejeitar-1-tabela`) deixam a página devolver o foco ao botão que restou, no cartão ou na linha visível.
+export function Acoes({ organizacao, controle, variante }) {
   return (
     <div className={styles.acoes}>
       {organizacao.status !== 'APROVADA' && (
-        <Button carregando={controle.ocupada} onClick={controle.aprovar}>
+        <Button id={`aprovar-${organizacao.id}-${variante}`} carregando={controle.ocupada} onClick={controle.aprovar}>
           Aprovar
         </Button>
       )}
       {organizacao.status !== 'REJEITADA' && (
-        <Button variant="secondary" disabled={controle.ocupada} onClick={controle.abrirRejeicao}>
+        <Button id={`rejeitar-${organizacao.id}-${variante}`} variant="secondary" disabled={controle.ocupada} onClick={controle.abrirRejeicao}>
           Rejeitar
         </Button>
       )}
@@ -78,6 +79,7 @@ export function FormularioDeRejeicao({ organizacao, controle, variante }) {
         dica="De 10 a 500 caracteres. O responsável vê este motivo."
         value={controle.rejeicao.motivo}
         onChange={({ target }) => controle.mudarMotivo(target.value)}
+        onBlur={controle.sairDoMotivo}
         erro={controle.rejeicao.erro}
       />
       <div className={styles.botoes}>

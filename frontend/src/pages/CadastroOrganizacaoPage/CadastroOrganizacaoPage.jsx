@@ -3,13 +3,16 @@ import { Link, useNavigate } from 'react-router';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
 import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
+import BotaoCancelar from '../../components/BotaoCancelar/BotaoCancelar';
 import Button from '../../components/Button/Button';
 import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
 import Card from '../../components/Card/Card';
+import Secao from '../../components/Secao/Secao';
 import useCampoDeLink from '../../useCampoDeLink';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
+import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import { montarData } from '../CadastroCidadaoPage/validacao';
 import layout from '../../styles/pagina-formulario.module.css';
@@ -62,9 +65,12 @@ export default function CadastroOrganizacaoPage() {
 
   // RF-03 / CA-3, RS-21: o link é completado ao sair do campo e conferido de novo no envio
   const campoDoLink = useCampoDeLink(valores.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
+  // RNF-10 / CA-13: os outros campos da organização são conferidos ao sair; o link tem o comportamento acima
+  const aoSair = useValidacaoAoSair(valores, erros, setErros, validarOrganizacao);
   const alterarCampo = (evento) => {
     alterar(evento);
     if (evento.target.name === 'link') campoDoLink.aoAlterar(evento.target.value);
+    else aoSair.aoAlterar(evento);
   };
 
   async function enviar(evento) {
@@ -111,12 +117,17 @@ export default function CadastroOrganizacaoPage() {
               {erroGeral}
             </Alert>
           )}
-          <CamposDaConta conta={conta}>
-            <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSairDoLink={campoDoLink.aoSair} />
+          <CamposDaConta conta={conta} titulo="Seus dados">
+            <Secao titulo="Dados da organização">
+              <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSair={aoSair.aoSair} aoSairDoLink={campoDoLink.aoSair} />
+            </Secao>
           </CamposDaConta>
-          <Button type="submit" carregando={enviando}>
-            Enviar cadastro
-          </Button>
+          <div className={layout.acoes}>
+            <Button type="submit" carregando={enviando}>
+              Enviar cadastro
+            </Button>
+            <BotaoCancelar />
+          </div>
         </form>
       </Card>
       <p className={layout.alternativa}>

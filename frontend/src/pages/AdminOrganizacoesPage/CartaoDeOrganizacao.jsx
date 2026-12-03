@@ -21,7 +21,7 @@ export default function CartaoDeOrganizacao({ organizacao, controle }) {
       <p className={styles.campo}>
         <span className={styles.rotulo}>Cadastro</span> {formatarData(criadoEm)}
       </p>
-      <Acoes organizacao={organizacao} controle={controle} />
+      <Acoes organizacao={organizacao} controle={controle} variante="cartao" />
       {controle.rejeicao && <FormularioDeRejeicao organizacao={organizacao} controle={controle} variante="cartao" />}
     </li>
   );

@@ -4,6 +4,7 @@ import { useSessao } from '../../SessaoProvider';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
 import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
+import BotaoCancelar from '../../components/BotaoCancelar/BotaoCancelar';
 import Button from '../../components/Button/Button';
 import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
 import Card from '../../components/Card/Card';
@@ -12,6 +13,7 @@ import Toast from '../../components/Toast/Toast';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
+import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './MinhaOrganizacaoPage.module.css';
@@ -43,8 +45,11 @@ export default function MinhaOrganizacaoPage() {
   const formulario = useRef(null);
   const alerta = useRef(null);
   const h1 = useRef(null);
+  const botaoSalvar = useRef(null);
+  const devolverFoco = useRef(false); // depois de salvar, o botão volta a valer e recebe o foco que perdeu ao ficar desabilitado
   const [titulo, recusar] = useTituloDoFormulario('Minha organização', erros);
   const campoDoLink = useCampoDeLink(valores?.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
+  const aoSair = useValidacaoAoSair(valores, erros, setErros, validarOrganizacao); // RNF-10 / CA-13: nome, descrição, cidade e UF
 
   // UC-13: a organização é a da sessão; a rota não leva identificador (RS-11)
   useEffect(() => {
@@ -72,6 +77,14 @@ export default function MinhaOrganizacaoPage() {
     if (mensagem || erroGeral) alerta.current?.focus();
   }, [mensagem, erroGeral]);
 
+  // RNF-10 / CA-4: o foco que o "Salvar" desabilitado perdeu volta a ele quando o envio termina bem
+  useEffect(() => {
+    if (!enviando && devolverFoco.current) {
+      devolverFoco.current = false;
+      botaoSalvar.current?.focus();
+    }
+  }, [enviando]);
+
   // RNF-10 / CA-7: qualquer campo diferente dos dados salvos é "alterado"
   const original = organizacao && daOrganizacao(organizacao);
   const diferente = estado === 'pronto' && CAMPOS.some((chave) => valores[chave] !== original[chave]);
@@ -82,6 +95,7 @@ export default function MinhaOrganizacaoPage() {
     setGuardado(false);
     setErros({ ...erros, [target.name]: undefined });
     if (target.name === 'link') campoDoLink.aoAlterar(target.value);
+    else aoSair.aoAlterar({ target });
   };
 
   async function salvar(evento) {
@@ -109,6 +123,7 @@ export default function MinhaOrganizacaoPage() {
       setSucesso(organizacao.status === 'REJEITADA' ? 'Dados enviados para nova análise.' : 'Dados atualizados.');
       setOrganizacao(nova);
       setValores(daOrganizacao(nova));
+      devolverFoco.current = true;
     } catch (erro) {
       if (erro.status === 401 && diferente) {
         guardarRascunho(pathname, valores); // RF-06 / CA-8: sem campo de senha aqui
@@ -128,7 +143,7 @@ export default function MinhaOrganizacaoPage() {
       <h1 ref={h1} tabIndex="-1">
         Minha organização
       </h1>
-      {estado === 'carregando' && <p>Carregando...</p>}
+      {estado === 'carregando' && <p role="status">Carregando...</p>}
       {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
       {estado === 'pronto' && (
         <>
@@ -164,12 +179,16 @@ export default function MinhaOrganizacaoPage() {
                 valores={valores}
                 erros={erros}
                 aoAlterar={alterar}
+                aoSair={aoSair.aoSair}
                 aoSairDoLink={campoDoLink.aoSair}
                 nomeBloqueado={organizacao.status === 'APROVADA'}
               />
-              <Button type="submit" carregando={enviando}>
-                Salvar
-              </Button>
+              <div className={layout.acoes}>
+                <Button ref={botaoSalvar} type="submit" carregando={enviando}>
+                  Salvar
+                </Button>
+                <BotaoCancelar />
+              </div>
             </form>
           </Card>
         </>

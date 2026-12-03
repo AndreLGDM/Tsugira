@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import usuarioService from '../../services/usuarioService';
 import Alert from '../../components/Alert/Alert';
 import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
+import BotaoCancelar from '../../components/BotaoCancelar/BotaoCancelar';
 import Button from '../../components/Button/Button';
 import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import Card from '../../components/Card/Card';
@@ -10,7 +11,6 @@ import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta'
 import useTituloDoFormulario from '../../useTituloDoFormulario';
 import { montarData } from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
-import styles from './CadastroCidadaoPage.module.css';
 
 // Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco]: o erro da data vai para "Dia".
 const CAMPOS = [
@@ -30,7 +30,6 @@ export default function CadastroCidadaoPage() {
   const [enviando, setEnviando] = useState(false);
   const [emailCriado, setEmailCriado] = useState(null); // com valor, o cadastro foi aceito e a tela vai ao login
   const navigate = useNavigate();
-  const { key } = useLocation();
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
   const [titulo, recusar] = useTituloDoFormulario('Criar conta', erros);
@@ -92,14 +91,11 @@ export default function CadastroCidadaoPage() {
             </Alert>
           )}
           <CamposDaConta conta={conta} />
-          <div className={styles.acoes}>
+          <div className={layout.acoes}>
             <Button type="submit" carregando={enviando}>
               Criar conta
             </Button>
-            {/* RNF-10 / CA-7: volta à tela anterior; aberto direto (key 'default', sem tela anterior no app), vai para a página inicial; com campo alterado, o AvisoDeSaida pergunta antes */}
-            <Button variant="secondary" onClick={() => (key === 'default' ? navigate('/') : navigate(-1))}>
-              Cancelar
-            </Button>
+            <BotaoCancelar />
           </div>
         </form>
       </Card>

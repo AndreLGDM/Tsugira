@@ -9,6 +9,7 @@ import Modal from '../../components/Modal/Modal';
 import Pagination from '../../components/Pagination/Pagination';
 import Toast from '../../components/Toast/Toast';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
+import useTituloDoFormulario from '../../useTituloDoFormulario';
 import CartaoDeOrganizacao from './CartaoDeOrganizacao';
 import LinhaDeOrganizacao from './LinhaDeOrganizacao';
 import styles from './AdminOrganizacoesPage.module.css';
@@ -41,8 +42,10 @@ export default function AdminOrganizacoesPage() {
   const [rejeicao, setRejeicao] = useState(null); // { id, motivo, erro } da organização com o motivo aberto: uma por vez
   const [confirmando, setConfirmando] = useState(false); // janela de RF-08 / CA-9, para a organização de `rejeicao`
   const [aviso, setAviso] = useState(''); // RNF-10 / CA-15: resultado da última decisão, num Toast sem foco; nova decisão o tira e o monta de novo, e os 5 s recomeçam
+  const [foco, setFoco] = useState(null); // id-base do botão ou campo que recebe o foco depois da próxima atualização
   const alerta = useRef(null);
   const h1 = useRef(null);
+  const [titulo, recusar] = useTituloDoFormulario('Organizações', { motivo: rejeicao?.erro }); // RNF-10 / CA-14
 
   useEffect(() => {
     let ativo = true;
@@ -66,13 +69,14 @@ export default function AdminOrganizacoesPage() {
     if (erroDaAcao) alerta.current?.focus();
   }, [erroDaAcao]);
 
-  // o foco vai ao campo do motivo quando ele abre; o cartão e a tabela têm um campo cada, e só um deles aparece
+  // RNF-10 / CA-4: o foco vai ao botão ou ao campo `foco` (id sem a variante) quando ele aparece, abre ou volta a valer, em vez de cair no
+  // body (botão que fica desabilitado perde o foco). O cartão e a tabela têm um elemento cada, e só um deles aparece.
   useEffect(() => {
-    if (!rejeicao?.id) return;
-    const campos = ['cartao', 'tabela'].map((variante) => document.getElementById(`motivo-${rejeicao.id}-${variante}`)).filter(Boolean);
-    (campos.find((campo) => campo.getClientRects().length) ?? campos[0])?.focus();
-    // depende só do id: roda quando o motivo abre, não a cada letra digitada
-  }, [rejeicao?.id]);
+    if (!foco || ocupada !== null) return;
+    const elementos = ['cartao', 'tabela'].map((variante) => document.getElementById(`${foco}-${variante}`)).filter(Boolean);
+    (elementos.find((elemento) => elemento.getClientRects().length) ?? elementos[0])?.focus();
+    setFoco(null);
+  }, [foco, ocupada]);
 
   // RNF-10 / CA-12: mudar o filtro volta à página 1
   function mudarStatus({ target }) {
@@ -83,13 +87,14 @@ export default function AdminOrganizacoesPage() {
   }
 
   // a resposta da API substitui a organização na lista; outro erro que não o do campo `motivo` aparece na página
-  async function decidir(id, chamada) {
+  async function decidir(id, chamada, focoDepois) {
     setErroDaAcao('');
     setAviso('');
     setOcupada(id);
     try {
       const nova = await chamada();
       setAviso(nova.status === 'APROVADA' ? 'Organização aprovada.' : 'Organização rejeitada.');
+      setFoco(`${focoDepois}-${id}`); // fica a ação que restou: depois de aprovar, "Rejeitar"; depois de rejeitar, "Aprovar"
       setLista((atual) => ({ ...atual, conteudo: atual.conteudo.map((organizacao) => (organizacao.id === id ? nova : organizacao)) }));
     } catch (erro) {
       if (!erro.campos?.motivo) setErroDaAcao(erro.message);
@@ -103,10 +108,14 @@ export default function AdminOrganizacoesPage() {
     setConfirmando(false);
     const { id, motivo } = rejeicao;
     try {
-      await decidir(id, () => organizacaoService.rejeitar(id, { motivo: motivo.trim() }));
+      await decidir(id, () => organizacaoService.rejeitar(id, { motivo: motivo.trim() }), 'aprovar');
       setRejeicao(null);
     } catch (erro) {
       setRejeicao((atual) => ({ ...atual, erro: erro.campos?.motivo })); // RF-08 / CA-3: o 400 em `motivo` fica junto ao campo
+      if (erro.campos?.motivo) {
+        setFoco(`motivo-${id}`);
+        recusar();
+      }
     }
   }
 
@@ -114,7 +123,11 @@ export default function AdminOrganizacoesPage() {
     evento.preventDefault();
     const erro = validarMotivo(rejeicao.motivo);
     setRejeicao({ ...rejeicao, erro });
-    if (erro) return;
+    if (erro) {
+      setFoco(`motivo-${rejeicao.id}`);
+      recusar();
+      return;
+    }
     // RF-08 / CA-9, RNF-09 regra 6: rejeitar organização aprovada pede confirmação; a pendente e a rejeitada, não
     if (lista.conteudo.find((organizacao) => organizacao.id === rejeicao.id).status === 'APROVADA') setConfirmando(true);
     else rejeitar();
@@ -125,17 +138,25 @@ export default function AdminOrganizacoesPage() {
     ocupada: ocupada === id,
     expandida: Boolean(expandidas[id]),
     alternar: () => setExpandidas({ ...expandidas, [id]: !expandidas[id] }),
-    aprovar: () => decidir(id, () => organizacaoService.aprovar(id)).catch(() => {}),
-    abrirRejeicao: () => setRejeicao({ id, motivo: '' }),
+    aprovar: () => decidir(id, () => organizacaoService.aprovar(id), 'rejeitar').catch(() => {}),
+    abrirRejeicao: () => {
+      setRejeicao({ id, motivo: '' });
+      setFoco(`motivo-${id}`);
+    },
     rejeicao: rejeicao?.id === id ? rejeicao : null,
-    mudarMotivo: (motivo) => setRejeicao({ id, motivo }),
+    // RNF-10 / CA-13: com mensagem na tela, ela é recalculada a cada letra; ao sair do campo, só se algo foi digitado
+    mudarMotivo: (motivo) => setRejeicao({ id, motivo, erro: rejeicao.erro && validarMotivo(motivo) }),
+    sairDoMotivo: () => rejeicao.motivo && setRejeicao({ ...rejeicao, erro: validarMotivo(rejeicao.motivo) }),
     enviarRejeicao,
-    fecharRejeicao: () => setRejeicao(null),
+    fecharRejeicao: () => {
+      setRejeicao(null);
+      setFoco(`rejeitar-${id}`); // devolve o foco a quem abriu o campo
+    },
   });
 
   return (
     <div className={styles.pagina}>
-      <title>Organizações · Tsugira</title>
+      <title>{titulo}</title>
       <h1 ref={h1} tabIndex="-1">
         Organizações
       </h1>
@@ -154,7 +175,7 @@ export default function AdminOrganizacoesPage() {
           {erroDaAcao}
         </Alert>
       )}
-      {estado === 'carregando' && <p>Carregando...</p>}
+      {estado === 'carregando' && <p role="status">Carregando...</p>}
       {estado === 'erro' && <ErroAoCarregar aoTentarDeNovo={() => setTentativa(tentativa + 1)} />}
       {estado === 'pronto' && lista.conteudo.length === 0 && <p>{status ? VAZIA_COM_FILTRO : VAZIA_SEM_FILTRO}</p>}
       {estado === 'pronto' && lista.conteudo.length > 0 && (
@@ -184,7 +205,6 @@ export default function AdminOrganizacoesPage() {
           </table>
         </>
       )}
-      {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
       {confirmando && (
         <Modal titulo="Rejeitar organização?" aoFechar={() => setConfirmando(false)}>
           <p className={styles.confirmacao}>
@@ -198,6 +218,7 @@ export default function AdminOrganizacoesPage() {
           </div>
         </Modal>
       )}
+      {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
       {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={setPagina} />}
       {/* "Fechar aviso" leva o foco ao título; o fechamento automático não mexe nele */}
       {aviso && (

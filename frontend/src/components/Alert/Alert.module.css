@@ -26,3 +26,15 @@
 .sucesso::before {
   content: '✓';
 }
+
+/* Informação neutra (orientação, não resultado): fundo da superfície, texto comum e faixa na cor suave. */
+.informativo {
+  border-left-color: var(--cor-texto-suave);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.informativo::before {
+  content: 'i';
+  font-style: italic;
+}

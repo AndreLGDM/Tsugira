@@ -1,7 +1,7 @@
 import styles from './Alert.module.css';
 
 // O ícone vem do CSS (::before) e o tipo vira texto para leitor de tela: informação nunca só por cor.
-const PAPEL = { erro: 'alert', sucesso: 'status' };
+const PAPEL = { erro: 'alert', sucesso: 'status', informativo: 'status' };
 
 // RNF-10 / CA-4: tabIndex="-1" e `ref` deixam a página pôr o foco na mensagem (React 19: `ref` chega como prop).
 export default function Alert({ tipo = 'erro', ref, children }) {
