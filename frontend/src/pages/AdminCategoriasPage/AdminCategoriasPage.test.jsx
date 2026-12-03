@@ -25,21 +25,29 @@ const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e t
 const AVISO_EDITAL = 'Não crie categorias de saúde, esporte ou religião: o edital não permite.';
 const AVISO_NOME_NOVO = 'As oportunidades desta categoria vão mostrar o nome novo.';
 const DICA_MOTIVO = 'De 10 a 500 caracteres. Fica no histórico das categorias.';
-const NOME_REPETIDO = 'Já existe uma categoria com este nome.';
+// CA-2, CA-19: o 409 de nome repetido traz o nome da categoria que já existe; a tela mostra o texto da API (critério 14)
+const NOME_REPETIDO = 'Já existe a categoria "Inclusão digital".';
+const NOME_IGUAL = 'O nome é igual ao atual. Mude o nome ou escolha Cancelar.';
+const TEXTO_REMOVER = 'A categoria deixará de aparecer na lista e no filtro da busca. Esta ação não pode ser desfeita.';
 const INFORME_NOME = 'Informe o nome da categoria.';
 const TAMANHO_NOME = 'O nome deve ter de 3 a 60 caracteres.';
 const SEM_LETRA = 'Escreva o nome com pelo menos uma letra.';
 const INFORME_MOTIVO = 'Informe o motivo.';
 const TAMANHO_MOTIVO = 'O motivo deve ter de 10 a 500 caracteres.';
 const EM_USO = 'Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria.';
-const SUMIU = (nome) => `A categoria '${nome}' não existe mais. Ela pode ter sido removida há pouco.`;
-const CRIADA = (nome) => `Categoria '${nome}' criada.`;
-const ALTERADA = (nome) => `Nome alterado para '${nome}'.`;
-const REMOVIDA = (nome) => `Categoria '${nome}' removida.`;
+// nomes entre aspas duplas (RF-09 / CA-2, CA-6, CA-17; decisão do usuário em 2026-12-03)
+const SUMIU = (nome) => `A categoria "${nome}" não existe mais. Ela pode ter sido removida há pouco.`;
+const CRIADA = (nome) => `Categoria "${nome}" criada.`;
+const ALTERADA = (nome) => `Nome alterado para "${nome}".`;
+const REMOVIDA = (nome) => `Categoria "${nome}" removida.`;
+const TITULO_EDITAR = (nome) => `Editar a categoria "${nome}"`;
+const TITULO_REMOVER = (nome) => `Remover a categoria "${nome}"?`;
+const NAO_REMOVEU = (nome) => `Não foi possível remover a categoria "${nome}"`;
+const NAO_ALTEROU = (nome) => `Não foi possível alterar a categoria "${nome}"`;
 const SEM_CONFIRMACAO = {
-  criar: 'Não foi possível confirmar se a categoria foi criada. Confira na lista antes de tentar de novo.',
-  editar: 'Não foi possível confirmar se a categoria foi alterada. Confira na lista antes de tentar de novo.',
-  remover: 'Não foi possível confirmar se a categoria foi removida. Confira na lista antes de tentar de novo.',
+  criar: 'Não foi possível confirmar se a categoria foi criada. Feche esta janela e confira na lista antes de tentar de novo.',
+  editar: 'Não foi possível confirmar se a categoria foi alterada. Feche esta janela e confira na lista antes de tentar de novo.',
+  remover: 'Não foi possível confirmar se a categoria foi removida. Feche esta janela e confira na lista antes de tentar de novo.',
 };
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const MOTIVO_RENOMEAR = 'Nome mais claro para quem procura.';
@@ -66,7 +74,9 @@ const titulo = () => screen.getByRole('heading', { level: 1, name: TITULO });
 const campoNome = (janela) => within(janela).getByRole('textbox', { name: /^Nome/ });
 const campoMotivo = (janela) => within(janela).getByRole('textbox', { name: /^Motivo/ });
 const salvar = (user, janela) => user.click(within(janela).getByRole('button', { name: 'Salvar' }));
-const confirmarRemocao = (user, janela) => user.click(within(janela).getByRole('button', { name: 'Remover' }));
+const botaoRemover = (janela) => within(janela).getByRole('button', { name: 'Remover categoria' });
+const confirmarRemocao = (user, janela) => user.click(botaoRemover(janela));
+const contador = (janela, texto) => within(janela).getByText(texto);
 const aviso = async (texto) => primeiro(await screen.findAllByText(texto));
 
 function renderizar() {
@@ -88,11 +98,11 @@ async function abrirNova(user) {
 }
 async function abrirEdicao(user, nome) {
   await user.click(primeiro(botoes('Editar', nome)));
-  return screen.findByRole('dialog', { name: `Editar a categoria '${nome}'` });
+  return screen.findByRole('dialog', { name: TITULO_EDITAR(nome) });
 }
 async function abrirRemocao(user, nome) {
   await user.click(primeiro(botoes('Remover', nome)));
-  return screen.findByRole('dialog', { name: `Remover a categoria '${nome}'?` });
+  return screen.findByRole('dialog', { name: TITULO_REMOVER(nome) });
 }
 async function criarCom(user, nome) {
   const janela = await abrirNova(user);
@@ -204,7 +214,27 @@ describe('AdminCategoriasPage, lista (UC-09)', () => {
 
     const janela = await abrirEdicao(user, MARCACAO);
 
-    expect(within(janela).getByRole('heading', { name: `Editar a categoria '${MARCACAO}'` })).toBeInTheDocument();
+    expect(within(janela).getByRole('heading', { name: TITULO_EDITAR(MARCACAO) })).toBeInTheDocument();
+    expect(document.querySelector('img, b')).toBeNull();
+  });
+
+  it('RS-20, RF-09 / CA-6: nome com marcação HTML aparece como texto no título da janela de remover e no aviso de removida', async () => {
+    const MARCACAO = '<img src=x onerror=alert(1)><b>Negrito</b>';
+    const CATEGORIA = { id: 8, nome: MARCACAO };
+    categoriaService.listar.mockResolvedValueOnce([CATEGORIA, INCLUSAO]).mockResolvedValue([INCLUSAO]);
+    categoriaService.remover.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText(MARCACAO);
+
+    const janela = await abrirRemocao(user, MARCACAO);
+    expect(within(janela).getByRole('heading', { name: TITULO_REMOVER(MARCACAO) })).toBeInTheDocument();
+    expect(document.querySelector('img, b')).toBeNull();
+
+    await user.type(campoMotivo(janela), MOTIVO_REMOVER);
+    await confirmarRemocao(user, janela);
+
+    expect(await aviso(REMOVIDA(MARCACAO))).toBeInTheDocument();
     expect(document.querySelector('img, b')).toBeNull();
   });
 });
@@ -223,6 +253,116 @@ describe('AdminCategoriasPage, criar (UC-28)', () => {
     expect(within(janela).queryByText(AVISO_NOME_NOVO)).not.toBeInTheDocument();
   });
 
+  it('RF-09 / CA-13, RNF-02: ao abrir "Nova categoria", o foco vai ao campo Nome, que tem autocapitalize="sentences"', async () => {
+    await carregada();
+    const user = userEvent.setup();
+
+    const janela = await abrirNova(user);
+
+    await waitFor(() => expect(campoNome(janela)).toHaveFocus());
+    expect(campoNome(janela)).toHaveAttribute('autocapitalize', 'sentences');
+  });
+
+  it('RS-17, RF-09 / CA-14: envia o nome como foi digitado, com espaços e caracteres invisíveis; quem normaliza é o servidor', async () => {
+    await carregada();
+    categoriaService.criar.mockResolvedValue(INCLUSAO);
+    const user = userEvent.setup();
+    const DIGITADO = '  Inclusão​   digital ';
+    const janela = await abrirNova(user);
+
+    await user.click(campoNome(janela));
+    await user.paste(DIGITADO);
+    await salvar(user, janela);
+
+    await waitFor(() => expect(categoriaService.criar).toHaveBeenCalledOnce());
+    expect(categoriaService.criar).toHaveBeenCalledWith({ nome: DIGITADO });
+  });
+
+  it('RS-17, RF-09 / CA-15: a tela não confere o teto de 200 do valor bruto: 201 espaços antes de "Ana" vão para a API sem erro de tamanho', async () => {
+    await carregada();
+    categoriaService.criar.mockResolvedValue({ id: 9, nome: 'Ana' });
+    const user = userEvent.setup();
+    const DIGITADO = `${' '.repeat(201)}Ana`;
+    const janela = await abrirNova(user);
+
+    await user.click(campoNome(janela));
+    await user.paste(DIGITADO);
+    await salvar(user, janela);
+
+    await waitFor(() => expect(categoriaService.criar).toHaveBeenCalledWith({ nome: DIGITADO }));
+    expect(screen.queryByText(TAMANHO_NOME)).not.toBeInTheDocument();
+  });
+
+  // o servidor conta pontos de código: "𝐀" (U+1D400) é um caractere, embora ocupe duas unidades no JavaScript
+  it.each([
+    ['60 pontos de código, com uma letra fora do plano básico, é aceito', `\u{1D400}${'a'.repeat(59)}`, true],
+    ['61 pontos de código, com uma letra fora do plano básico, é recusado', `\u{1D400}${'a'.repeat(60)}`, false],
+  ])('RS-17, RF-09 / CA-15: nome com %s pela tela', async (_caso, nome, aceito) => {
+    await carregada();
+    categoriaService.criar.mockResolvedValue(EDUCACAO);
+    const user = userEvent.setup();
+    const janela = await abrirNova(user);
+
+    await user.click(campoNome(janela));
+    await user.paste(nome);
+    await salvar(user, janela);
+
+    if (aceito) {
+      await waitFor(() => expect(categoriaService.criar).toHaveBeenCalledWith({ nome }));
+      expect(screen.queryByText(TAMANHO_NOME)).not.toBeInTheDocument();
+    } else {
+      await waitFor(() => expect(campoNome(janela)).toHaveAccessibleDescription(contem(TAMANHO_NOME)));
+      expect(categoriaService.criar).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    ['conta o nome aparado e com os espaços seguidos reduzidos', '  Inclusão   digital  ', '16 de 60 caracteres (mínimo 3)'],
+    ['conta em pontos de código', `\u{1D400}${'a'.repeat(59)}`, '60 de 60 caracteres (mínimo 3)'],
+  ])('RF-09 / CA-15: o contador do Nome %s', async (_caso, nome, texto) => {
+    await carregada();
+    const user = userEvent.setup();
+    const janela = await abrirNova(user);
+
+    await user.click(campoNome(janela));
+    await user.paste(nome);
+
+    expect(contador(janela, texto)).toBeInTheDocument();
+  });
+
+  it('RF-09 / CA-1, RNF-10 / CA-4, CA-8: criada, mas a lista não recarrega: o aviso de criada aparece abaixo de "Nova categoria", junto do erro de carga, e o foco vai a "Tentar de novo"', async () => {
+    categoriaService.listar.mockResolvedValueOnce(TRES).mockRejectedValue(erroApi(0, MSG_REDE));
+    categoriaService.criar.mockResolvedValue(EDUCACAO);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Inclusão digital');
+
+    await criarCom(user, 'Educação financeira');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const mensagem = await aviso(CRIADA('Educação financeira'));
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    const tentar = screen.getByRole('button', { name: 'Tentar de novo' });
+    expect(segue(screen.getByRole('button', { name: 'Nova categoria' }), mensagem)).toBe(true);
+    expect(segue(mensagem, tentar)).toBe(true);
+    await waitFor(() => expect(tentar).toHaveFocus());
+  });
+
+  it.each(['Editar', 'Remover'])('RNF-10 / CA-15, critério 2: ao abrir "%s" de outra categoria, o aviso da criação anterior some', async (acao) => {
+    categoriaService.listar.mockResolvedValueOnce(TRES).mockResolvedValue([EDUCACAO, ...TRES]);
+    categoriaService.criar.mockResolvedValue(EDUCACAO);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Inclusão digital');
+    await criarCom(user, 'Educação financeira');
+    await aviso(CRIADA('Educação financeira'));
+
+    await user.click(primeiro(botoes(acao, 'Inclusão digital')));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryAllByText(CRIADA('Educação financeira'))).toHaveLength(0);
+  });
+
   it('RF-09 / CA-1: salvar envia { nome }, pede a lista de novo, fecha a janela e mostra a categoria nova', async () => {
     categoriaService.listar.mockResolvedValueOnce(TRES).mockResolvedValue([EDUCACAO, ...TRES]);
     categoriaService.criar.mockResolvedValue(EDUCACAO);
@@ -239,7 +379,7 @@ describe('AdminCategoriasPage, criar (UC-28)', () => {
     expect(primeiro(await screen.findAllByText('Educação financeira'))).toBeInTheDocument();
   });
 
-  it('RF-09 / CA-1, RNF-10 / CA-15: depois do 201, "Categoria \'X\' criada." aparece num aviso passageiro junto da linha nova, com o foco no "Editar" dela', async () => {
+  it('RF-09 / CA-1, RNF-10 / CA-15: depois do 201, \'Categoria "X" criada.\' aparece num aviso passageiro junto da linha nova, com o foco no "Editar" dela', async () => {
     categoriaService.listar.mockResolvedValueOnce(TRES).mockResolvedValue([EDUCACAO, ...TRES]);
     categoriaService.criar.mockResolvedValue(EDUCACAO);
     const user = userEvent.setup();
@@ -258,7 +398,7 @@ describe('AdminCategoriasPage, criar (UC-28)', () => {
     expect(botoes('Editar', 'Empreendedorismo').some((botao) => segue(mensagem, botao))).toBe(true);
   });
 
-  it('RF-09 / CA-2: o 409 mostra "Já existe uma categoria com este nome." junto ao campo Nome, com o foco nele, e a janela continua aberta', async () => {
+  it('RF-09 / CA-2, CA-19: o 409 mostra o texto da API, com o nome que já existe, junto ao campo Nome, com o foco nele, e a janela continua aberta', async () => {
     await carregada();
     categoriaService.criar.mockRejectedValue(erroApi(409, NOME_REPETIDO));
     const user = userEvent.setup();
@@ -432,7 +572,7 @@ describe('AdminCategoriasPage, criar (UC-28)', () => {
 });
 
 describe('AdminCategoriasPage, editar (UC-29)', () => {
-  it('RF-09 / CA-13, RF-10 / CA-3: a janela "Editar a categoria \'X\'" tem o aviso do edital, o Nome preenchido, o aviso do nome novo e o Motivo obrigatório com a dica', async () => {
+  it('RF-09 / CA-13, RF-10 / CA-3: a janela \'Editar a categoria "X"\' tem o aviso do edital, o Nome preenchido, o aviso do nome novo e o Motivo obrigatório com a dica', async () => {
     await carregada([EMPREGO, INCLUSAO]);
     const user = userEvent.setup();
 
@@ -445,6 +585,86 @@ describe('AdminCategoriasPage, editar (UC-29)', () => {
     expect(campoMotivo(janela)).toBeRequired();
     expect(campoMotivo(janela)).toHaveAccessibleDescription(contem(DICA_MOTIVO));
     expect(campoMotivo(janela)).toHaveValue('');
+  });
+
+  it('RF-09 / CA-13, RNF-02: ao abrir "Editar", o foco vai ao campo Nome; Nome e Motivo têm autocapitalize="sentences"', async () => {
+    await carregada([EMPREGO, INCLUSAO]);
+    const user = userEvent.setup();
+
+    const janela = await abrirEdicao(user, 'Emprego e renda');
+
+    await waitFor(() => expect(campoNome(janela)).toHaveFocus());
+    expect(campoNome(janela)).toHaveAttribute('autocapitalize', 'sentences');
+    expect(campoMotivo(janela)).toHaveAttribute('autocapitalize', 'sentences');
+  });
+
+  it('RS-17, RF-09 / CA-14: envia o nome como foi digitado, com espaços e caracteres invisíveis, junto do motivo', async () => {
+    await carregada([EMPREGO, INCLUSAO]);
+    categoriaService.atualizar.mockResolvedValue({ ...EMPREGO, nome: 'Trabalho e renda' });
+    const user = userEvent.setup();
+    const DIGITADO = '  Trabalho​   e renda ';
+    const janela = await abrirEdicao(user, 'Emprego e renda');
+
+    await user.clear(campoNome(janela));
+    await user.paste(DIGITADO);
+    await user.type(campoMotivo(janela), MOTIVO_RENOMEAR);
+    await salvar(user, janela);
+
+    await waitFor(() => expect(categoriaService.atualizar).toHaveBeenCalledOnce());
+    expect(categoriaService.atualizar).toHaveBeenCalledWith(6, { nome: DIGITADO, motivo: MOTIVO_RENOMEAR });
+  });
+
+  it.each([
+    ['idêntico', 'Emprego e renda'],
+    ['igual depois de aparar e reduzir os espaços', ' Emprego   e renda '],
+  ])('RF-09 / CA-18: nome %s ao atual mostra junto ao Nome que ele é igual e não chama a API', async (_caso, nome) => {
+    await carregada([EMPREGO, INCLUSAO]);
+    const user = userEvent.setup();
+
+    const janela = await editarCom(user, 'Emprego e renda', { nome });
+
+    await waitFor(() => expect(campoNome(janela)).toHaveAccessibleDescription(contem(NOME_IGUAL)));
+    expect(campoNome(janela)).toHaveAttribute('aria-invalid', 'true');
+    expect(categoriaService.atualizar).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBe(janela);
+  });
+
+  it('RF-09 / CA-18: nome que muda só nas maiúsculas é renomeação e vai para a API', async () => {
+    await carregada([EMPREGO, INCLUSAO]);
+    categoriaService.atualizar.mockResolvedValue({ ...EMPREGO, nome: 'emprego e renda' });
+    const user = userEvent.setup();
+
+    await editarCom(user, 'Emprego e renda', { nome: 'emprego e renda' });
+
+    await waitFor(() => expect(categoriaService.atualizar).toHaveBeenCalledWith(6, { nome: 'emprego e renda', motivo: MOTIVO_RENOMEAR }));
+  });
+
+  it('RF-09 / CA-11: o contador do Motivo conta o valor bruto, com os espaços do fim ("Mudança   " são 10)', async () => {
+    await carregada([EMPREGO, INCLUSAO]);
+    const user = userEvent.setup();
+    const janela = await abrirEdicao(user, 'Emprego e renda');
+
+    await user.type(campoMotivo(janela), 'Mudança   ');
+
+    expect(contador(janela, '10 de 500 caracteres (mínimo 10)')).toBeInTheDocument();
+  });
+
+  it('RF-09 / CA-5, RNF-10 / CA-4, CA-8: alterada, mas a lista não recarrega: o aviso aparece abaixo de "Nova categoria", junto do erro de carga, e o foco vai a "Tentar de novo"', async () => {
+    categoriaService.listar.mockResolvedValueOnce([EMPREGO, INCLUSAO]).mockRejectedValue(erroApi(0, MSG_REDE));
+    categoriaService.atualizar.mockResolvedValue({ ...EMPREGO, nome: 'Trabalho e renda' });
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Emprego e renda');
+
+    await editarCom(user, 'Emprego e renda');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const mensagem = await aviso(ALTERADA('Trabalho e renda'));
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    const tentar = screen.getByRole('button', { name: 'Tentar de novo' });
+    expect(segue(screen.getByRole('button', { name: 'Nova categoria' }), mensagem)).toBe(true);
+    expect(segue(mensagem, tentar)).toBe(true);
+    await waitFor(() => expect(tentar).toHaveFocus());
   });
 
   it('RF-09 / CA-5, CA-11: salvar envia { nome, motivo } para a categoria escolhida e pede a lista de novo', async () => {
@@ -464,7 +684,7 @@ describe('AdminCategoriasPage, editar (UC-29)', () => {
     expect(screen.queryAllByText('Emprego e renda')).toHaveLength(0);
   });
 
-  it('RF-09 / CA-5, RNF-10 / CA-15: depois do 200, "Nome alterado para \'X\'." aparece junto da linha, com o foco no "Editar" dela', async () => {
+  it('RF-09 / CA-5, RNF-10 / CA-15: depois do 200, \'Nome alterado para "X".\' aparece junto da linha, com o foco no "Editar" dela', async () => {
     const TRABALHO = { ...EMPREGO, nome: 'Trabalho e renda' };
     categoriaService.listar.mockResolvedValueOnce([EMPREGO, INCLUSAO, JURIDICA]).mockResolvedValue([INCLUSAO, JURIDICA, TRABALHO]);
     categoriaService.atualizar.mockResolvedValue(TRABALHO);
@@ -482,7 +702,7 @@ describe('AdminCategoriasPage, editar (UC-29)', () => {
     expect(botoes('Editar', 'Orientação jurídica').some((botao) => segue(botao, mensagem))).toBe(true);
   });
 
-  it('RF-09 / CA-2, CA-14: o 409 mostra "Já existe uma categoria com este nome." junto ao Nome, com o foco nele', async () => {
+  it('RF-09 / CA-2, CA-14, CA-19: o 409 mostra o texto da API junto ao Nome, com o foco nele', async () => {
     await carregada([EMPREGO, INCLUSAO]);
     categoriaService.atualizar.mockRejectedValue(erroApi(409, NOME_REPETIDO));
     const user = userEvent.setup();
@@ -570,7 +790,7 @@ describe('AdminCategoriasPage, editar (UC-29)', () => {
     expect(categoriaService.atualizar).not.toHaveBeenCalled();
   });
 
-  it('RF-09 / CA-17: o 404 mostra "A categoria \'X\' não existe mais..." num aviso com o foco e só "Fechar"; ao fechar, a lista é pedida de novo e o foco vai ao título', async () => {
+  it('RF-09 / CA-17: o 404 mostra \'A categoria "X" não existe mais...\' num aviso com o foco e só "Fechar"; ao fechar, a lista é pedida de novo e o foco vai ao título', async () => {
     categoriaService.listar.mockResolvedValueOnce([EDUCACAO, INCLUSAO]).mockResolvedValue([INCLUSAO]);
     categoriaService.atualizar.mockRejectedValue(erroApi(404, 'Categoria não encontrada.'));
     const user = userEvent.setup();
@@ -581,6 +801,7 @@ describe('AdminCategoriasPage, editar (UC-29)', () => {
 
     const alerta = await within(janela).findByRole('alert');
     expect(alerta).toHaveTextContent(SUMIU('Educação financeira'));
+    expect(janela).toHaveAccessibleName(NAO_ALTEROU('Educação financeira'));
     await waitFor(() => expect(alerta).toHaveFocus());
     expect(within(janela).getAllByRole('button')).toHaveLength(1);
 
@@ -625,7 +846,7 @@ describe('AdminCategoriasPage, editar (UC-29)', () => {
 });
 
 describe('AdminCategoriasPage, remover (UC-30)', () => {
-  it('RF-09 / CA-6, CA-13: "Remover" abre a janela "Remover a categoria \'X\'?" com o Motivo obrigatório e a dica', async () => {
+  it('RF-09 / CA-6, CA-13: "Remover" abre a janela \'Remover a categoria "X"?\' com o Motivo obrigatório e a dica', async () => {
     await carregada();
     const user = userEvent.setup();
 
@@ -634,6 +855,50 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
     expect(campoMotivo(janela)).toBeRequired();
     expect(campoMotivo(janela)).toHaveAccessibleDescription(contem(DICA_MOTIVO));
     expect(within(janela).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+
+  it('RF-09 / CA-6, react-components regra 6, critério 13: a janela é a própria confirmação, com a pergunta, a consequência e "Remover categoria" no estilo destrutivo', async () => {
+    await carregada([EDUCACAO, INCLUSAO]);
+    const user = userEvent.setup();
+
+    const janela = await abrirRemocao(user, 'Educação financeira');
+
+    expect(janela).toHaveAccessibleName('Remover a categoria "Educação financeira"?');
+    expect(within(janela).getByText(TEXTO_REMOVER)).toBeInTheDocument();
+    expect(botaoRemover(janela)).toHaveAttribute('type', 'submit');
+    expect(botaoRemover(janela).className).toMatch(/danger/);
+    expect(within(janela).queryByRole('button', { name: /^(Confirmar|OK|Sim|Remover)$/ })).not.toBeInTheDocument();
+    expect(within(janela).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('RF-09 / CA-6, CA-13, critério 13: ao abrir, o foco vai ao Motivo, nunca a "Remover categoria"; o Motivo tem autocapitalize="sentences"', async () => {
+    await carregada();
+    const user = userEvent.setup();
+
+    const janela = await abrirRemocao(user, 'Inclusão digital');
+
+    await waitFor(() => expect(campoMotivo(janela)).toHaveFocus());
+    expect(botaoRemover(janela)).not.toHaveFocus();
+    expect(campoMotivo(janela)).toHaveAttribute('autocapitalize', 'sentences');
+  });
+
+  it('RF-09 / CA-6, RNF-10 / CA-4, CA-8: removida, mas a lista não recarrega: o aviso aparece abaixo de "Nova categoria", junto do erro de carga, e o foco vai a "Tentar de novo"', async () => {
+    categoriaService.listar.mockResolvedValueOnce(TRES).mockRejectedValue(erroApi(0, MSG_REDE));
+    categoriaService.remover.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Inclusão digital');
+
+    await removerCom(user, 'Inclusão digital');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const mensagem = await aviso(REMOVIDA('Inclusão digital'));
+    expect(await screen.findByText(CARREGAR_FALHOU)).toBeInTheDocument();
+    const tentar = screen.getByRole('button', { name: 'Tentar de novo' });
+    expect(segue(screen.getByRole('button', { name: 'Nova categoria' }), mensagem)).toBe(true);
+    expect(segue(mensagem, tentar)).toBe(true);
+    await waitFor(() => expect(tentar).toHaveFocus());
   });
 
   it('RF-09 / CA-8: "Cancelar" e Esc fecham a janela sem nenhuma requisição de remoção, e a categoria continua na lista', async () => {
@@ -671,7 +936,7 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
     await waitFor(() => expect(screen.queryAllByText('Inclusão digital')).toHaveLength(0));
   });
 
-  it('RF-09 / CA-6, RNF-10 / CA-15: depois do 204, "Categoria \'X\' removida." aparece no lugar da linha, com o foco no "Editar" do item seguinte', async () => {
+  it('RF-09 / CA-6, RNF-10 / CA-15: depois do 204, \'Categoria "X" removida.\' aparece no lugar da linha, com o foco no "Editar" do item seguinte', async () => {
     categoriaService.listar.mockResolvedValueOnce(TRES).mockResolvedValue([EMPREENDEDORISMO, JURIDICA]);
     categoriaService.remover.mockResolvedValue(undefined);
     const user = userEvent.setup();
@@ -723,6 +988,7 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
 
     const alerta = await within(janela).findByRole('alert');
     expect(alerta).toHaveTextContent(EM_USO);
+    expect(janela).toHaveAccessibleName(NAO_REMOVEU('Inclusão digital'));
     await waitFor(() => expect(alerta).toHaveFocus());
     expect(within(janela).getAllByRole('button')).toHaveLength(1);
 
@@ -734,7 +1000,7 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
     expect(screen.queryByText(REMOVIDA('Inclusão digital'))).not.toBeInTheDocument();
   });
 
-  it('RF-09 / CA-9, CA-17: o 404 mostra "A categoria \'X\' não existe mais..." com o foco e só "Fechar"; ao fechar, a lista é pedida de novo e o foco vai ao título', async () => {
+  it('RF-09 / CA-9, CA-17: o 404 mostra \'A categoria "X" não existe mais...\' com o foco e só "Fechar"; ao fechar, a lista é pedida de novo e o foco vai ao título', async () => {
     categoriaService.listar.mockResolvedValueOnce([EDUCACAO, INCLUSAO]).mockResolvedValue([INCLUSAO]);
     categoriaService.remover.mockRejectedValue(erroApi(404, 'Categoria não encontrada.'));
     const user = userEvent.setup();
@@ -745,6 +1011,7 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
 
     const alerta = await within(janela).findByRole('alert');
     expect(alerta).toHaveTextContent(SUMIU('Educação financeira'));
+    expect(janela).toHaveAccessibleName(NAO_REMOVEU('Educação financeira'));
     await waitFor(() => expect(alerta).toHaveFocus());
     expect(within(janela).getAllByRole('button')).toHaveLength(1);
 
@@ -787,7 +1054,7 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
     expect(categoriaService.remover).not.toHaveBeenCalled();
   });
 
-  it('RNF-09 / CA-2: enquanto a remoção não termina, "Remover" fica carregando, o clique duplo faz uma chamada só, e "Cancelar" e Esc não fecham a janela', async () => {
+  it('RNF-09 / CA-2: enquanto a remoção não termina, "Remover categoria" fica carregando, o clique duplo faz uma chamada só, e "Cancelar" e Esc não fecham a janela', async () => {
     const envio = pendente();
     await carregada();
     categoriaService.remover.mockReturnValue(envio.promessa);
@@ -795,9 +1062,9 @@ describe('AdminCategoriasPage, remover (UC-30)', () => {
     const janela = await abrirRemocao(user, 'Inclusão digital');
     await user.type(campoMotivo(janela), MOTIVO_REMOVER);
 
-    await user.dblClick(within(janela).getByRole('button', { name: 'Remover' }));
+    await user.dblClick(botaoRemover(janela));
 
-    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Remover' })).toHaveAttribute('aria-busy', 'true'));
+    await waitFor(() => expect(botaoRemover(janela)).toHaveAttribute('aria-busy', 'true'));
     expect(categoriaService.remover).toHaveBeenCalledOnce();
     await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
     await user.keyboard('{Escape}');

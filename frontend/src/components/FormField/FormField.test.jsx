@@ -236,6 +236,21 @@ describe('FormField', () => {
       expect(campo).toHaveAttribute('aria-invalid', 'true');
     });
   });
+
+  describe('contador (RF-03 / CA-11, RF-09 / CA-11, CA-15)', () => {
+    it('RF-03 / CA-11: com limite e sem contagem, conta o valor aparado', () => {
+      render(<FormField id="motivo" label="Motivo" limite={[10, 500]} value="  Mudança  " onChange={() => {}} />);
+
+      expect(screen.getByText('7 de 500 caracteres (mínimo 10)')).toBeInTheDocument();
+    });
+
+    it('RF-09 / CA-11: com contagem, o contador mostra o número que ela devolve para o valor (o Motivo conta o valor bruto)', () => {
+      render(<FormField id="motivo" label="Motivo" limite={[10, 500]} contagem={(valor) => valor.length} value="Mudança   " onChange={() => {}} />);
+
+      expect(screen.getByText('10 de 500 caracteres (mínimo 10)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription(contem('10 de 500 caracteres (mínimo 10)'));
+    });
+  });
 });
 
 // `b` vem depois de `a` na ordem do documento (o que aparece abaixo, no fluxo da página)
