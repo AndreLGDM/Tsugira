@@ -89,5 +89,5 @@ Nenhum.
   - a tela recusa IPv6 e portas acima de 65535, o que é mais rígido que a API.
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
-- **`ux-reviewer` em todo `/gate`:** comparar com GOV.UK, NN/g e Baymard e preencher pelo Playwright
+- **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright
   o formulário inteiro, primeiro errado e depois certo. Safari e iPhone não foram testados.
