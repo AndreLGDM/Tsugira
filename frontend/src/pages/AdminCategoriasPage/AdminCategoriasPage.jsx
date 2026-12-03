@@ -82,6 +82,8 @@ export default function AdminCategoriasPage() {
   function fechar(recarregar = false) {
     setJanela(null);
     setErros({});
+    // RNF-10 / CA-4, CA-8: com a lista em erro, o botão que abriu a janela sumiu: o foco vai a "Tentar de novo"
+    if (estado === 'erro') setFoco('tentar');
     if (recarregar) carregar(true).then(() => setFoco('titulo'));
   }
 
