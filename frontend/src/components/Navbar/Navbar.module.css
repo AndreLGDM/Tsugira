@@ -162,9 +162,9 @@
   box-shadow: 0 0 0 3px var(--cor-ouro-claro);
 }
 
-/* RF-04 / CA-12: aviso de que a saída falhou, abaixo do conteúdo do cabeçalho; fundo claro, então o foco volta à cor vinho. */
+/* RF-04 / CA-12: aviso de que a saída falhou, abaixo do conteúdo do cabeçalho; o contorno de foco fica fora do aviso,
+   sobre o vinho escuro, então herda --cor-foco-escuro do .cabecalho (11,4:1). */
 .aviso {
-  --cor-foco: var(--cor-primaria);
   display: flex;
   flex-direction: column;
   align-items: stretch;
