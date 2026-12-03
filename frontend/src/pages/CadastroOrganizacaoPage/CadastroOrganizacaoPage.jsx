@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import organizacaoService from '../../services/organizacaoService';
+import Alert from '../../components/Alert/Alert';
+import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
+import Button from '../../components/Button/Button';
+import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
+import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
+import Card from '../../components/Card/Card';
+import useCampoDeLink from '../../useCampoDeLink';
+import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
+import useTituloDoFormulario from '../../useTituloDoFormulario';
+import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
+import { montarData } from '../CadastroCidadaoPage/validacao';
+import layout from '../../styles/pagina-formulario.module.css';
+
+// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco]: o erro da data vai para "Dia".
+const CAMPOS = [
+  ['nome', 'nome'],
+  ['email', 'email'],
+  ['senha', 'senha'],
+  ['confirmacao', 'confirmacao'],
+  ['dataNascimento', 'dia'],
+  ['nomeOrganizacao', 'nomeOrganizacao'],
+  ['descricao', 'descricao'],
+  ['cidade', 'cidade'],
+  ['uf', 'uf'],
+  ['link', 'link'],
+  ['aceitePrivacidade', 'aceitePrivacidade'],
+];
+const ORGANIZACAO_INICIAL = { nomeOrganizacao: '', descricao: '', cidade: '', uf: '', link: '' };
+const INICIAL = { ...CONTA_INICIAL, ...ORGANIZACAO_INICIAL };
+const MENSAGEM_DE_CADASTRO_RECEBIDO = 'Cadastro recebido. Sua organização será analisada antes de poder publicar.';
+
+// "responsavel.email" e "organizacao.uf" da API são os campos "email" e "uf" da tela; só o nome da organização muda de chave.
+const chaveDaTela = (caminho) => (caminho === 'organizacao.nome' ? 'nomeOrganizacao' : caminho.split('.').pop());
+
+// UC-02, RF-03: cadastra o responsável e a organização num só envio; nenhuma sessão é aberta.
+export default function CadastroOrganizacaoPage() {
+  const conta = useFormularioDeConta(ORGANIZACAO_INICIAL);
+  const { valores, setValores, erros, setErros, alterar, validar } = conta;
+  const [erroGeral, setErroGeral] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [emailCriado, setEmailCriado] = useState(null); // com valor, o cadastro foi aceito e a tela vai ao login
+  const navigate = useNavigate();
+  const formulario = useRef(null);
+  const alertaDoErro = useRef(null);
+  const [titulo, recusar] = useTituloDoFormulario('Cadastrar organização', erros);
+
+  // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
+  const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
+
+  // RNF-10 / CA-4: o erro que não é de um campo leva o foco à mensagem
+  useEffect(() => {
+    if (erroGeral) alertaDoErro.current?.focus();
+  }, [erroGeral]);
+
+  // RF-03 / CA-9: a ida ao login espera o AvisoDeSaida saber que não há mais alteração (ele roda antes deste efeito)
+  useEffect(() => {
+    if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CADASTRO_RECEBIDO, email: emailCriado } });
+  }, [emailCriado, navigate]);
+
+  // RF-03 / CA-3, RS-21: o link é completado ao sair do campo e conferido de novo no envio
+  const campoDoLink = useCampoDeLink(valores.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
+  const alterarCampo = (evento) => {
+    alterar(evento);
+    if (evento.target.name === 'link') campoDoLink.aoAlterar(evento.target.value);
+  };
+
+  async function enviar(evento) {
+    evento.preventDefault();
+    setErroGeral('');
+    campoDoLink.aoEnviar();
+    const invalidos = { ...validar(), ...validarOrganizacao(valores) };
+    setErros(invalidos);
+    const focar = (erros) => {
+      const primeiro = CAMPOS.find(([chave]) => erros[chave]);
+      if (primeiro) {
+        formulario.current.elements[primeiro[1]].focus();
+        recusar();
+      }
+      return Boolean(primeiro);
+    };
+    if (focar(invalidos)) return undefined;
+
+    setEnviando(true);
+    try {
+      const { nome, email, senha, dia, mes, ano, aceitePrivacidade } = valores;
+      // RS-12: o corpo nunca leva perfil nem status; a confirmação e os três campos da data são da tela
+      const responsavel = { nome: nome.trim(), email: email.trim(), senha, dataNascimento: montarData(dia, mes, ano), aceitePrivacidade };
+      await organizacaoService.cadastrar({ responsavel, organizacao: dadosDaOrganizacao(valores) });
+      setEmailCriado(email.trim());
+    } catch (erro) {
+      const campos = Object.fromEntries(Object.entries(erro.campos ?? {}).map(([caminho, mensagem]) => [chaveDaTela(caminho), mensagem]));
+      setErros(campos); // RS-17: a mensagem da API fica ao lado de cada campo
+      if (!focar(campos)) setErroGeral(erro.message); // sem campo conhecido, a mensagem leva o foco
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className={layout.pagina}>
+      <title>{titulo}</title>
+      <h1>Cadastrar organização</h1>
+      <AvisoDeSaida alterado={alterado} />
+      <Card>
+        <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
+          {erroGeral && (
+            <Alert tipo="erro" ref={alertaDoErro}>
+              {erroGeral}
+            </Alert>
+          )}
+          <CamposDaConta conta={conta}>
+            <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSairDoLink={campoDoLink.aoSair} />
+          </CamposDaConta>
+          <Button type="submit" carregando={enviando}>
+            Enviar cadastro
+          </Button>
+        </form>
+      </Card>
+      <p className={layout.alternativa}>
+        Já tem conta? <Link to="/entrar">Entrar</Link>
+      </p>
+    </div>
+  );
+}

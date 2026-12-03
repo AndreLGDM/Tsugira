@@ -1,0 +1,57 @@
+import { UFS } from '../../validarOrganizacao';
+import FormField from '../FormField/FormField';
+
+const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
+
+// Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21).
+// RF-07 / CA-6: com `nomeBloqueado`, o nome só se lê, com a explicação ligada ao campo (readOnly: continua focável e lido).
+export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSairDoLink, nomeBloqueado = false }) {
+  return (
+    <>
+      <FormField
+        id="nomeOrganizacao"
+        label="Nome da organização"
+        autoComplete="organization"
+        obrigatorio
+        readOnly={nomeBloqueado}
+        dica={nomeBloqueado ? MSG_NOME_BLOQUEADO : undefined}
+        value={valores.nomeOrganizacao}
+        onChange={aoAlterar}
+        erro={erros.nomeOrganizacao}
+      />
+      <FormField
+        id="descricao"
+        label="Descrição"
+        type="textarea"
+        rows="4"
+        autoComplete="off"
+        obrigatorio
+        dica="Conte o que a organização faz, de 20 a 1000 caracteres."
+        value={valores.descricao}
+        onChange={aoAlterar}
+        erro={erros.descricao}
+      />
+      <FormField id="cidade" label="Cidade" autoComplete="address-level2" obrigatorio value={valores.cidade} onChange={aoAlterar} erro={erros.cidade} />
+      <FormField id="uf" label="UF" type="select" autoComplete="address-level1" obrigatorio value={valores.uf} onChange={aoAlterar} erro={erros.uf}>
+        <option value="">Escolha o estado</option>
+        {UFS.map((uf) => (
+          <option key={uf} value={uf}>
+            {uf}
+          </option>
+        ))}
+      </FormField>
+      <FormField
+        id="link"
+        label="Link (opcional)"
+        type="url"
+        inputMode="url"
+        autoComplete="url"
+        placeholder="exemplo.org"
+        value={valores.link}
+        onChange={aoAlterar}
+        onBlur={aoSairDoLink}
+        erro={erros.link}
+      />
+    </>
+  );
+}
