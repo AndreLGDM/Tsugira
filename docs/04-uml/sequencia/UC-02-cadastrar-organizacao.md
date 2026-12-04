@@ -107,6 +107,11 @@ sequenceDiagram
             C-->>A: 400 com campos (em campos.responsavel.senha, a mensagem do SenhaValidaValidator, e em campos.organizacao.link, a do LinkValidoValidator)
         else DTO válido
             C->>S: cadastrar(request)
+            Note over S: fatia 4: nome = TextoNormalizado.normalizar(request.organizacao.nome)
+            alt nome da organização vazio, fora de 2 a 120 caracteres ou sem letra, depois de normalizado (RS-16, RF-03 / CA-13)
+                S-->>C: CampoInvalidoException("organizacao.nome", mensagem)
+                C-->>A: 400 com campos
+            else nome válido
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
             alt responsável com menos de 18 anos (RS-34)
                 SU-->>S: CampoInvalidoException("dataNascimento")
@@ -133,6 +138,7 @@ sequenceDiagram
                 A-->>P: cadastro recebido
                 P-->>U: abre o login com "Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.", o e-mail do responsável preenchido, o foco em "Senha" e o destino /minha-organizacao, sem abrir sessão
             end
+            end
         end
         Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
     end
@@ -142,6 +148,7 @@ sequenceDiagram
 |---|---|---|
 | 201 | usuário com perfil `ORGANIZACAO` e organização `PENDENTE`; a resposta só tem dados da organização, sem a senha e sem a data de nascimento | RF-03 / CA-1, RS-22 |
 | 400 `campos` | campos fora das regras, com o caminho completo: `organizacao.descricao`, `organizacao.uf` | RF-03 / CA-2, RS-16 |
+| 400 `campos.organizacao.nome` (fatia 4) | o nome da organização é normalizado pelo service **depois** da validação do DTO (`TextoNormalizado.normalizar`; o aparo saiu do construtor do `OrganizacaoRequest`). O DTO confere a presença e o teto do valor bruto, 200 caracteres; o service recusa o nome vazio depois de normalizado, o que fica fora de 2 a 120 caracteres e o sem letra ("Escreva o nome com pelo menos uma letra."). A conferência vem antes de `criarUsuario`: nem usuário nem organização são criados. O nome gravado e devolvido é o normalizado | RF-03 / CA-13, RS-16 |
 | 400 `campos.responsavel.senha` | senha do responsável fora da regra "Senha", com a mesma mensagem e a mesma ordem do UC-01 | RF-03 (regras de RF-01 / CA-7, CA-17), RS-02 |
 | 400 `campos.organizacao.link` | o link começa com `http://` (`http://exemplo.org`): "Endereços com http:// não são aceitos. Use um que comece com https://."; nem usuário nem organização são criados | RF-03 / CA-3, RS-21 |
 | 400 `campos.organizacao.link` | qualquer outro link que não é endereço completo com `https://`: sem esquema (`exemplo.org`, que o servidor não completa), `javascript:alert(1)`, `https://` sem nome de servidor, com espaço, com mais de 255 caracteres ou com `@` antes da primeira `/` depois de `https://` (`https://www.gov.br@site-falso.example`, LK-4): "Digite um endereço válido, como https://exemplo.org."; nem usuário nem organização são criados | RF-03 / CA-3, RS-21 |

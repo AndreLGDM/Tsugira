@@ -16,12 +16,13 @@ Fatia 3 (decisões do usuário em 2026-12-03, sobre [`cenarios/fatia-3.md`](../.
 
 - **Nome normalizado (RS-16, RF-09 / CA-14 e CA-15).** O DTO confere só o valor bruto: `nome`
   presente e com até 200 caracteres. Depois dessa validação, o service chama
-  `CategoriaService.normalizarNome(nome)`, a única função de normalização, e é sobre o resultado
+  `TextoNormalizado.normalizar(nome)` (até a fatia 3, `CategoriaService.normalizarNome`; a fatia 4
+  a moveu para a classe comum, sem mudar o que faz), a única função de normalização, e é sobre o resultado
   que ele confere o que falta: não vazio, de 3 a 60 caracteres e com pelo menos uma letra. O nome
   gravado, copiado para o histórico e devolvido é o normalizado; o nome repetido é conferido pela
   chave tirada dele (item seguinte).
 - **Nome repetido pela chave (RF-09 / CA-2, CA-14 e CA-19; decisão do usuário em 2026-12-03,
-  depois de testar a fatia).** O service calcula `CategoriaService.chaveDe(nome)` sobre o nome já
+  depois de testar a fatia).** O service calcula `TextoNormalizado.chaveDeCategoria(nome)` (até a fatia 3, `CategoriaService.chaveDe`) sobre o nome já
   normalizado: sem acentos, em minúsculas e **só com letras**, sem dígitos, espaços, pontuação nem
   símbolos ([`classes.md`](../classes.md#services)). Depois, `CategoriaRepository.findByChave(chave)`:
   se já existe categoria com a mesma chave, a resposta é 409 com `Já existe a categoria
@@ -67,12 +68,12 @@ sequenceDiagram
             C-->>A: 400 com campos (sem corpo, 400 no formato padrão, sem campos)
         else DTO válido
             C->>S: criar(request, usuarioId)
-            S->>S: normalizarNome(nome)
+            S->>S: TextoNormalizado.normalizar(nome)
             alt nome normalizado vazio, fora de 3 a 60 caracteres ou sem letra (RS-16)
                 S-->>C: CampoInvalidoException
                 C-->>A: 400 com campos
             else nome válido
-                S->>S: chaveDe(nome)
+                S->>S: TextoNormalizado.chaveDeCategoria(nome)
                 S->>RC: findByChave(chave)
                 RC->>DB: SELECT categoria WHERE chave = ?
                 alt já existe categoria com esta chave (RF-09 / CA-19)
@@ -102,7 +103,7 @@ sequenceDiagram
 ```
 
 Ordem dentro de `CategoriaService.criar(request, usuarioId)`: normaliza o nome; nome vazio; tamanho
-de 3 a 60; pelo menos uma letra; `chaveDe(nome)`; nome repetido (`findByChave`, 409 com o nome da
+de 3 a 60; pelo menos uma letra; `TextoNormalizado.chaveDeCategoria(nome)`; nome repetido (`findByChave`, 409 com o nome da
 categoria gravada); `saveAndFlush`, com o nome e a chave (409 com a mensagem sem o nome, se o banco
 recusar); registro. Os três 400 do service saem por `CampoInvalidoException`, com o campo `nome`,
 e não chamam nenhum repositório.

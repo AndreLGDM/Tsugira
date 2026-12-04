@@ -65,7 +65,12 @@ sequenceDiagram
             C->>S: atualizarMinha(request, usuarioId)
             S->>RO: findByUsuarioId(usuarioId)
             RO->>DB: SELECT organizacao WHERE usuario_id = ?
-            alt status APROVADA e nome diferente do gravado (RS-35)
+            Note over S: fatia 4: nome = TextoNormalizado.normalizar(request.nome)
+            alt nome vazio, fora de 2 a 120 caracteres ou sem letra, depois de normalizado (RS-16)
+                S-->>C: CampoInvalidoException("nome", mensagem)
+                C-->>A: 400 com campos
+            else status APROVADA e a chave do nome enviado é diferente da chave do nome gravado (RS-35)
+                Note over S: TextoNormalizado.chaveDeComparacao, calculada dos dois lados
                 S-->>C: CampoInvalidoException("nome")
                 C-->>A: 400 com campos
                 A-->>P: erro 400
@@ -77,7 +82,8 @@ sequenceDiagram
                 C-->>A: 200 OrganizacaoResponse
                 A-->>P: organização
                 P-->>U: aviso fixo "Dados enviados para nova análise." junto do botão, com o foco, o status "Pendente" e o botão de volta a "Salvar" (RF-07 / CA-3)
-            else status PENDENTE, ou APROVADA com o mesmo nome
+            else status PENDENTE, ou APROVADA com nome de mesma chave
+                Note over S: APROVADA: o nome gravado não é trocado pelo enviado (RS-35, CO-5)
                 S->>RO: save(organizacao)
                 RO->>DB: UPDATE organizacao SET dados, editado_em = agora, sem mudar o status, versao = versao + 1 WHERE id = ? AND versao = ?
                 S-->>C: OrganizacaoResponse
@@ -105,6 +111,17 @@ pelo LinkValidoValidator" continua valendo para quem chama a API sem a tela.
 | 400 `campos` | nome vazio ou outro campo fora das regras; nada muda | RF-07 / CA-4, RS-16 |
 | 400 `campos.link` | o link começa com `http://`: "Endereços com http:// não são aceitos. Use um que comece com https://."; qualquer outro que não é endereço completo com `https://`, inclusive o sem esquema (`exemplo.org`, que o servidor não completa) e o que tem `@` antes da primeira `/` depois de `https://` (LK-4): "Digite um endereço válido, como https://exemplo.org."; nada muda | RF-07 (regra "Link"), RS-21 |
 | 400 `campos.nome` | `APROVADA` com outro nome: "O nome não pode ser alterado depois da aprovação."; nem o nome nem a descrição mudam | RF-07 / CA-6, RS-35 |
+| 400 `campos.nome` (fatia 4) | nome vazio depois de normalizado, fora de 2 a 120 caracteres ou sem letra ("Escreva o nome com pelo menos uma letra."); o DTO confere antes a presença e o teto do valor bruto, 200 | RF-07 / CA-4, RS-16 |
+
+**Fatia 4 (RS-16, RS-35, CO-5; item 6 de [`cenarios/fatia-4.md`](../../cenarios/fatia-4.md)).** O
+nome é normalizado pelo service depois da validação do DTO, com `TextoNormalizado.normalizar`,
+como no cadastro ([UC-02](UC-02-cadastrar-organizacao.md)). Na organização `APROVADA`, "o mesmo
+nome" passa a ser **a mesma chave**: o service calcula `TextoNormalizado.chaveDeComparacao` do
+nome enviado e do nome gravado, dos dois lados, sem coluna de chave. Com a chave igual ("Coletivo
+Travessia" enviado como "COLETIVO  TRAVESSIA"), a edição é aceita, os demais campos mudam e **o
+nome gravado fica exatamente como estava**: a trava não deixa a grafia mudar depois da aprovação.
+Com a chave diferente, 400 em `campos.nome`, e nada muda. Em `PENDENTE` e `REJEITADA`, o nome
+normalizado é gravado.
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN`; ou sem o token CSRF | RS-10, RS-08 |
 | 409 | a gravação perdeu a corrida para outra gravação da mesma organização (falha de versão): "Os dados da organização mudaram. Confira de novo."; nada é gravado, nem `editadoEm` | RS-15, RS-23 |

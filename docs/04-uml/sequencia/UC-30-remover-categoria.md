@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-09 (CA-6 a CA-13, CA-17) |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 |
+| Requisitos | RF-09 (CA-6 a CA-13, CA-17, CA-20) |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 |
 | Endpoint | `POST /api/categorias/{id}/remocao`; depois do 204, `GET /api/categorias` ([UC-09](UC-09-listar-categorias.md)) |
 | Perfil | `ADMIN` |
 | Página | `AdminCategoriasPage` |
@@ -82,15 +82,22 @@ sequenceDiagram
                         P-->>U: "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria."
                     else nenhuma oportunidade vinculada
                         S->>RC: delete(categoria)
+                        S->>RC: flush()
                         RC->>DB: DELETE categoria WHERE id = ?
-                        S->>RD: save(decisaoCategoria)
-                        RD->>DB: INSERT decisao_categoria com REMOVIDA, id da categoria, nome anterior, motivo, id do ADMIN e data e hora
-                        S-->>C: concluído
-                        C-->>A: 204
-                        A-->>P: removida
-                        P->>A: get("/api/categorias")
-                        A-->>P: a lista, já sem a categoria (UC-09)
-                        P-->>U: fecha a janela e mostra "Categoria 'Educação financeira' removida." no lugar da linha
+                        alt o banco recusa por fk_oportunidade_categoria: uma oportunidade foi publicada na categoria no mesmo instante (RF-09 / CA-20, RS-23)
+                            S-->>C: ConflitoException, com a mesma mensagem do ramo acima
+                            C-->>A: 409
+                            Note over S,DB: nada é apagado e o histórico não ganha registro
+                        else apagada
+                            S->>RD: save(decisaoCategoria)
+                            RD->>DB: INSERT decisao_categoria com REMOVIDA, id da categoria, nome anterior, motivo, id do ADMIN e data e hora
+                            S-->>C: concluído
+                            C-->>A: 204
+                            A-->>P: removida
+                            P->>A: get("/api/categorias")
+                            A-->>P: a lista, já sem a categoria (UC-09)
+                            P-->>U: fecha a janela e mostra "Categoria 'Educação financeira' removida." no lugar da linha
+                        end
                     end
                 end
             end
@@ -100,7 +107,18 @@ sequenceDiagram
 
 Ordem dentro de `CategoriaService.remover(id, request, usuarioId)`: `findById` (404); motivo com
 menos de 10 caracteres, contados no valor bruto (400, por `CampoInvalidoException`, campo
-`motivo`); `OportunidadeRepository.existsByCategoriaId` (409); `delete`; registro.
+`motivo`); `OportunidadeRepository.existsByCategoriaId` (409); `delete` e `flush`; registro.
+
+**Fatia 4 (RF-09 / CA-20, RS-23; item 26 de [`cenarios/fatia-4.md`](../../cenarios/fatia-4.md)).**
+Desde que as organizações publicam, uma oportunidade pode nascer na categoria entre o
+`existsByCategoriaId` e o `delete`. Por isso o `DELETE` é enviado ao banco **dentro** da
+operação, com o `flush()` herdado do `JpaRepository`, logo depois do `delete(categoria)` e antes
+do registro: a recusa da chave estrangeira `fk_oportunidade_categoria` aparece ali, como
+`DataIntegrityViolationException`, e o service a converte em `ConflitoException` com a mensagem de
+RF-09 / CA-7, a mesma do ramo do `existsByCategoriaId`. A resposta é 409, nunca 500; a categoria
+continua existindo e o histórico não ganha registro `REMOVIDA`. Sem o `flush`, a recusa só
+apareceria no fim da transação, fora do service, e sairia como 500. O lado da publicação está em
+[UC-15](UC-15-criar-oportunidade.md) e [UC-17](UC-17-editar-oportunidade.md) (RF-11 / CA-14).
 
 | Resposta | Quando | Critério |
 |---|---|---|
@@ -111,7 +129,7 @@ menos de 10 caracteres, contados no valor bruto (400, por `CampoInvalidoExceptio
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-09 / CA-9, RS-10, RS-08 |
 | 404 | identificador de categoria que não existe, com o corpo válido no DTO | RF-09 / CA-9, CA-17 |
 | 405 | `DELETE /api/categorias/{id}`, a rota antiga: "Método não permitido para este recurso.", em `application/problem+json`; nada é removido e o histórico não ganha registro | RS-49, RS-23 |
-| 409 | "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria."; a categoria continua existindo | RF-09 / CA-7 |
+| 409 | "Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria."; a categoria continua existindo. A mesma resposta quando a recusa vem do banco, pela chave estrangeira, no `flush` (oportunidade publicada no mesmo instante), sem registro no histórico | RF-09 / CA-7, CA-20; RS-23 |
 | 500 | a gravação do registro do histórico falhou: a transação inteira é desfeita e a categoria não é removida; corpo no formato padrão, sem detalhe interno | RF-09 / CA-12, RS-23, RS-49 |
 
 Em toda recusa (400, 401, 403, 404, 405, 409), a categoria continua existindo e o histórico não

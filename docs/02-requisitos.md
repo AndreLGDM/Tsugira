@@ -1965,7 +1965,7 @@ construídos na fatia 4.
 - **CA-8 (voltar):** dado o detalhe de O2 aberto a partir da busca por "Recife" na página 2, quando
   a pessoa escolhe o link "Voltar para os resultados", então volta à busca com "Recife" e "Página 2
   de 2", como o botão voltar do navegador (RF-15 / CA-10); dado o detalhe aberto direto pelo
-  endereço, ou a tela "Oportunidade não encontrada." (CA-5), o link leva a `/busca`, sem filtros.
+  endereço, ou a tela "Oportunidade não encontrada." (CA-5), o link leva a `/oportunidades`, sem filtros.
 - **CA-9 (quem vê "Inscrever-se"):** dado um usuário `ORGANIZACAO` (inclusive a dona) ou `ADMIN`,
   quando abre o detalhe de O2, então o botão "Inscrever-se" não aparece; o visitante sem login vê o
   botão e segue CA-1; o `CIDADAO` só passa a ver o botão na fatia 5 (CA-2 e CA-3).
@@ -2038,7 +2038,7 @@ publicações recentes para o `ADMIN`.
 - **CA-4 (detalhe depois da remoção; fatia 4; item 2):** dado o `ADMIN` no detalhe de O3, quando a
   remoção de CA-1 é aceita (204), então o conteúdo do detalhe dá lugar ao aviso fixo `Oportunidade
   "Curso gratuito de informática básica" removida. Ela não aparece mais na busca.`, que recebe o
-  foco, com o link "Voltar para a busca", que leva a `/busca`; recarregar a página mostra
+  foco, com o link "Voltar para a busca", que leva a `/oportunidades`; recarregar a página mostra
   "Oportunidade não encontrada." (RF-16 / CA-5).
 - **CA-5 (registro; fatia 4; item 1):** dado o relógio fixo em 2026-12-01 às 10:30 e o `ADMIN`
   "Carla Mendes", quando ela remove O3 com o motivo "Oferece atendimento de saúde, o que o edital
