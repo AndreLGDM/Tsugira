@@ -6,10 +6,11 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23) e 3 (#24), PR de senhas (#21) e PR 4
-  (#22) mesclados.
-- **Fatia 4 (oportunidades, CRUD 2) pronta para PR** na branch `feat/oportunidades`: `/gate`
-  verde em 3 rodadas, teste no navegador sem defeito (capturas `docs/img/fatia4-*.png`).
+- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23), 3 (#24) e 4 (#25), PR de senhas (#21)
+  e PR 4 (#22) mesclados.
+- **Fatia 5 (inscrições, CRUD 3) pronta para PR** na branch `feat/inscricoes`: `/gate` verde em 2
+  rodadas, teste no navegador sem defeito (capturas `docs/img/fatia5-*.png`). Com ela, os três
+  CRUDs do edital estão operáveis pela interface.
 - **CNPJ opcional e selo de conferência:** item da fatia 6 (ADR-039, `docs/cenarios/cnpj.md`), com
   5 perguntas ao usuário na abertura da fatia.
 - **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
@@ -19,7 +20,7 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 3 mescladas; fatia 4 em PR; faltam 5 e 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 4 mescladas; fatia 5 em PR; falta a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -28,10 +29,11 @@ Northflank, ADR-037) em **08/12**; se a 6 fechar antes, publicação de teste.
 
 **Modo de trabalho (2026-12-03):**
 - **Ciclo:** `/gate` verde, teste no navegador sem defeito e CI verde nos três jobs → mensagem
-  curta ao usuário. Merge é dele; ao "mergeado", Claude atualiza a `main`, roda
-  `scripts/limpar-servidores.ps1`, apaga a branch local e começa a próxima fatia (`/feature`).
-  Sem `/clear` entre fatias; o usuário só é chamado por regra de negócio ou segurança não coberta,
-  ou por senha.
+  curta ao usuário. Merge é dele. Ao "mergeado" (2026-12-04): `main` atualizada,
+  `scripts/limpar-servidores.ps1`, branch apagada, branch da próxima fatia com este arquivo
+  reescrito, e a resposta é só "pronto para /clear"; a próxima fatia começa na conversa nova pelo
+  `/retomar`, que chama o `/feature` sem perguntar. O usuário só é chamado por regra de negócio ou
+  segurança não coberta, ou por senha.
 - **Por fatia:** cenários e resumo do plano, uma única aprovação do usuário, construção sem
   perguntas, `/gate` e PR.
 - **No `/gate`:** cada revisor lista tudo na primeira rodada, e as correções vão num lote só.
@@ -68,11 +70,11 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Perguntas em aberto para o usuário
 
+- **Fatia 5, no PR:** confirmar a trava com cidade e UF (B15 do `/gate`, decidida por Claude pelo
+  propósito do RF-13 / CA-8) e responder a IN-5 (`docs/03-seguranca.md`: recusar na inicialização
+  `CONTATO_EMAIL` igual a `ADMIN_EMAIL`?).
+
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
-- RR-23, CN-7 e RR-25: aguardam aceite; seguir sem eles. O RR-24 deixou de valer para a
-  oportunidade (trava otimista, ADR-038 item 5).
-- RNF-10 / CA-12: o foco vai para "Página N de M" (fim da lista) e a rolagem para o total (topo);
-  numa lista longa o foco fica fora da tela. Mudar o requisito é decisão do usuário.
 
 ## Pendências do usuário
 
@@ -80,12 +82,15 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
    `tsugira_dev`).
 2. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
    terminal local (não saiu da máquina).
+3. Contas de teste da fatia 5 no `tsugira_dev` (podem ser apagadas): `joana.ux.f5`, `carlos.ux.f5`
+   e `org.ux.f5` (@exemplo.com), com inscrições nas oportunidades de demonstração.
 
 ## Próximo passo exato
 
-1. Fatia 4: CI verde no PR e aviso ao usuário; ao "mergeado", fatia 5 (inscrições, com a trava de
-   local, início e modalidade quando há inscrição aceita).
-2. Fatia 6 (com o CNPJ, ADR-039) até 07/12; publicação em 08/12 (ADR-037).
+1. Fatia 5: CI verde no PR e aviso ao usuário; ao "mergeado", rotina pós-merge (acima) e a
+   branch `feat/usuarios-e-indicadores` com este arquivo apontando a fatia 6.
+2. Fatia 6 (usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
+   até 07/12; publicação em 08/12 (ADR-037).
 
 ## Bloqueios
 
@@ -109,6 +114,12 @@ Nenhum.
   fatias 2 e 3; `MinhasOportunidadesPage` e `AdminOrganizacoesPage` sem `preventScrollReset` na
   paginação; volta da busca perde a rolagem; destaque do botão principal da página inicial;
   `marcarRemovidasPorOrganizacaoId` passa por cima do `@Version` (fatia 6).
+- **Da fatia 5** (lista completa no corpo do PR): rótulo do campo com erro sai do topo a 360 px;
+  foco no `body` enquanto a janela de confirmação envia (o `Button` desativa); aviso de saída que
+  falhou continua no cabeçalho depois de outra pessoa entrar; contagem de pendentes no cartão de
+  Minhas oportunidades e "N inscrições, M aceitas" na janela de remoção (Fase 6); 409 de inscrição
+  repetida e de vagas trazem da API o texto antigo, que a tela troca; `deleteByUsuarioId` no meio
+  de um aceite (fatia 6).
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright
