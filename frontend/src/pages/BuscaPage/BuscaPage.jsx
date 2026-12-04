@@ -12,6 +12,7 @@ import CampoDeCidade from './CampoDeCidade';
 import styles from './BuscaPage.module.css';
 
 const VAZIA = 'Nenhuma oportunidade encontrada. Tente mudar os filtros.';
+const SEM_OPORTUNIDADES = 'Ainda não há oportunidades abertas. Volte mais tarde.';
 const CIDADE_CURTA = 'A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo.';
 
 // RF-15 / CA-13: valor inválido no endereço é ignorado, sem mensagem: a busca é feita sem esse filtro.
@@ -44,6 +45,8 @@ export default function BuscaPage() {
   const campoDeCidade = useRef(null);
   const anuncio = useRef(null);
   const tentarDeNovo = useRef(null);
+  const botaoBuscar = useRef(null);
+  const rolarAoChegar = useRef(false); // a pessoa agiu e espera ver o resultado: a rolagem só vem com a resposta
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const aplicado = Boolean(cidade || categoriaId || publicoPrioritario);
 
@@ -77,12 +80,16 @@ export default function BuscaPage() {
   }, [cidade, categoriaId, publicoPrioritario, pagina, tentativa]);
 
   // RNF-10 / CA-4: depois de "Tentar de novo" o botão some; quando a resposta chega, o foco vai ao botão "Buscar" (ou ao novo "Tentar de novo")
+  // RNF-10 / CA-12: a rolagem até a linha do total espera a resposta, com a lista nova já na tela
   useEffect(() => {
     if (estado === 'erro' && refazendo.current) tentarDeNovo.current.focus();
-    if (estado !== 'carregando') refazendo.current = false;
+    if (estado === 'pronto' && refazendo.current) botaoBuscar.current.focus();
+    if (estado === 'pronto' && rolarAoChegar.current) anuncio.current.scrollIntoView?.({ block: 'start' });
+    if (estado !== 'carregando') {
+      refazendo.current = false;
+      rolarAoChegar.current = false;
+    }
   }, [estado]);
-
-  const rolarAteOResultado = () => anuncio.current?.scrollIntoView?.({ block: 'start' });
 
   function irParaPagina(nova, replace = false) {
     const atuais = Object.fromEntries(parametros);
@@ -102,8 +109,10 @@ export default function BuscaPage() {
     }
     setErroDaCidade(undefined);
     setCampos({ ...novos, cidade: texto });
-    setParametros(Object.fromEntries(Object.entries({ ...novos, cidade: texto }).filter(([, valor]) => valor)));
-    if (rolar && window.matchMedia?.('(max-width: 767px)').matches) rolarAteOResultado();
+    const novoEndereco = new URLSearchParams(Object.entries({ ...novos, cidade: texto }).filter(([, valor]) => valor));
+    // sem mudar o endereço não há nova busca, e a rolagem ficaria pendente para a próxima
+    rolarAoChegar.current = rolar && novoEndereco.toString() !== parametros.toString() && Boolean(window.matchMedia?.('(max-width: 767px)').matches);
+    setParametros(novoEndereco);
   }
 
   const mudarCidade = (texto) => {
@@ -111,12 +120,15 @@ export default function BuscaPage() {
     setErroDaCidade(undefined); // a mensagem some quando a pessoa volta a digitar
   };
   const escolher = (nome) => ({ target }) => aplicar({ ...campos, [nome]: target.value });
-  const limpar = () => aplicar({ cidade: '', categoriaId: '', publicoPrioritario: '' });
+  const limpar = () => {
+    aplicar({ cidade: '', categoriaId: '', publicoPrioritario: '' });
+    campoDeCidade.current.focus(); // o botão que foi clicado some com a nova busca; o foco não pode ir parar no body
+  };
 
   const anunciar = () =>
     estado === 'carregando'
       ? 'Carregando...'
-      : estado === 'pronto' && (lista.totalElementos === 0 ? VAZIA : `${lista.totalElementos} ${lista.totalElementos === 1 ? 'oportunidade encontrada' : 'oportunidades encontradas'}.`);
+      : estado === 'pronto' && (lista.totalElementos === 0 ? (aplicado ? VAZIA : SEM_OPORTUNIDADES) : `${lista.totalElementos} ${lista.totalElementos === 1 ? 'oportunidade encontrada' : 'oportunidades encontradas'}.`);
 
   return (
     <div className={styles.pagina}>
@@ -148,7 +160,9 @@ export default function BuscaPage() {
           ))}
         </FormField>
         <div className={styles.botoes}>
-          <Button type="submit">Buscar</Button>
+          <Button type="submit" ref={botaoBuscar}>
+            Buscar
+          </Button>
           {aplicado && (
             <Button variant="secondary" onClick={limpar}>
               Limpar filtros
@@ -174,7 +188,8 @@ export default function BuscaPage() {
           }}
         />
       )}
-      {estado === 'pronto' && lista.conteudo.length > 0 && (
+      {/* a lista anterior fica na tela enquanto a nova carrega: a página não pisca nem encolhe */}
+      {lista && estado !== 'erro' && lista.conteudo.length > 0 && (
         <ul className={styles.lista}>
           {lista.conteudo.map((oportunidade) => (
             <li key={oportunidade.id}>
@@ -189,8 +204,8 @@ export default function BuscaPage() {
           pagina={pagina}
           totalPaginas={lista.totalPaginas}
           aoMudar={(nova) => {
+            rolarAoChegar.current = true;
             irParaPagina(nova);
-            rolarAteOResultado();
           }}
         />
       )}
