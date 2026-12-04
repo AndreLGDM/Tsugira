@@ -13,6 +13,16 @@ const oportunidadeService = vi.hoisted(() => ({
 vi.mock('../../services/oportunidadeService', () => ({ default: oportunidadeService, ...oportunidadeService }));
 const categoriaService = vi.hoisted(() => ({ listar: vi.fn(), criar: vi.fn(), atualizar: vi.fn(), remover: vi.fn() }));
 vi.mock('../../services/categoriaService', () => ({ default: categoriaService, ...categoriaService }));
+// fatia 5: o CIDADAO confere a própria inscrição (UC-22 com oportunidadeId) e se inscreve (UC-21)
+const inscricaoService = vi.hoisted(() => ({
+  criar: vi.fn(),
+  listarMinhas: vi.fn(),
+  atualizarMensagem: vi.fn(),
+  cancelar: vi.fn(),
+  listarPorOportunidade: vi.fn(),
+  alterarStatus: vi.fn(),
+}));
+vi.mock('../../services/inscricaoService', () => ({ default: inscricaoService, ...inscricaoService }));
 // o perfil de quem abre o detalhe muda por teste (visitante, ORGANIZACAO, ADMIN)
 const sessao = vi.hoisted(() => ({
   usuario: null,
@@ -98,6 +108,7 @@ function renderizar(entradas = ['/oportunidades/3'], indice) {
       { path: '/oportunidades', element: <BuscaPage /> },
       { path: '/oportunidades/:id', element: <OportunidadeDetalhePage /> },
       { path: '/entrar', element: <LoginFalso /> },
+      { path: '/minhas-inscricoes', element: <h1>Minhas inscrições</h1> },
     ],
     { initialEntries: entradas, initialIndex: indice ?? entradas.length - 1 },
   );
@@ -136,6 +147,7 @@ beforeEach(() => {
   sessao.retomarRascunho.mockReturnValue(null);
   categoriaService.listar.mockResolvedValue([]);
   oportunidadeService.sugerirCidades.mockResolvedValue([]);
+  inscricaoService.listarMinhas.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
 });
 
 describe('OportunidadeDetalhePage, carregamento (UC-11)', () => {
@@ -651,5 +663,273 @@ describe('OportunidadeDetalhePage, id da rota que não é número (RS-17, RS-23;
 
     expect(await screen.findByRole('heading', { level: 1, name: NAO_ENCONTRADA })).toBeInTheDocument();
     expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+  });
+});
+
+// fatia 5: textos de RF-16 / CA-11 a CA-13 e RF-19 (revistos pelos cenários da fatia 5) e de UC-11 e UC-21, "Na tela"
+describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; RF-16 / CA-2, CA-3, CA-9, CA-11 a CA-13; RF-19)', () => {
+  const JA_INSCRITO = 'Você já está inscrito nesta oportunidade.';
+  const NAO_CONFERIU = 'Não foi possível conferir sua inscrição.';
+  const ENVIADA = 'Inscrição enviada.';
+  const PROXIMO_PASSO =
+    'Próximo passo: a organização vai analisar sua inscrição. Acompanhe a resposta em Minhas inscrições. A organização vai responder para ana@exemplo.com. Confira também a caixa de spam.';
+  const SEM_CONFIRMACAO = 'Não sabemos se a inscrição foi enviada. Confira em Minhas inscrições.';
+  const GRATUITA_FORMULARIO = 'A inscrição e a oportunidade são gratuitas. Não pague nada a ninguém para participar.';
+  const DADOS_SENSIVEIS = 'Não inclua dados sensíveis, como números de documentos, renda ou endereço completo.';
+  const ORGANIZACAO_VERA = 'A organização verá seu nome, seu e-mail e esta mensagem.';
+  const MENSAGEM_LONGA = 'A mensagem pode ter no máximo 500 caracteres.';
+  const MENSAGEM = 'Tenho interesse no turno da manhã.';
+
+  const vazia = { conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
+  const comInscricao = {
+    conteudo: [
+      {
+        id: 21,
+        oportunidadeId: 3,
+        oportunidadeTitulo: O3.titulo,
+        organizacaoNome: 'Coletivo Travessia',
+        mensagem: MENSAGEM,
+        status: 'PENDENTE',
+        criadoEm: '2026-11-30T10:00:00',
+        oportunidadeDisponivel: true,
+        oportunidadeInicio: O3.inicio,
+        oportunidadeLocal: O3.local,
+        oportunidadeModalidade: 'PRESENCIAL',
+        oportunidadeEditadaEm: null,
+      },
+    ],
+    pagina: 0,
+    tamanho: 20,
+    totalElementos: 1,
+    totalPaginas: 1,
+  };
+  const campoMensagem = () => screen.getByRole('textbox', { name: /^Mensagem/ });
+  const enviarInscricao = () => within(campoMensagem().closest('form')).getAllByRole('button').find((botao) => botao.type === 'submit');
+  const focoEm = (texto) => Boolean(document.activeElement && document.activeElement !== document.body && textoDe(document.activeElement).includes(texto));
+
+  async function comoCidadao({ dados = O3, minhas = vazia, entradas } = {}) {
+    sessao.usuario = CIDADAO;
+    oportunidadeService.detalhar.mockResolvedValue(dados);
+    inscricaoService.listarMinhas.mockResolvedValue(minhas);
+    renderizar(entradas ?? [`/oportunidades/${dados.id}`]);
+    await screen.findByRole('heading', { level: 1, name: dados.titulo });
+    await waitFor(() => expect(inscricaoService.listarMinhas).toHaveBeenCalled());
+  }
+
+  async function abrirFormulario(user) {
+    await user.click(await screen.findByRole('button', { name: 'Inscrever-se' }));
+    return campoMensagem();
+  }
+
+  it('RF-16 / CA-2: CIDADAO sem inscrição: depois do detalhe, confere com listarMinhas({ oportunidadeId }) e "Inscrever-se" abre o formulário, sem ir ao login', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    expect(String(inscricaoService.listarMinhas.mock.calls[0][0].oportunidadeId)).toBe('3');
+    await abrirFormulario(user);
+
+    expect(campoMensagem()).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/oportunidades/3');
+    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+  });
+
+  it('RF-16 / CA-3: CIDADAO já inscrito vê "Você já está inscrito nesta oportunidade." no lugar do botão', async () => {
+    await comoCidadao({ minhas: comInscricao });
+
+    expect(await screen.findByText(JA_INSCRITO)).toBeInTheDocument();
+    expect(inscreverSe()).toBeNull();
+  });
+
+  it('RF-16 / CA-11: enquanto a conferência não responde, a área do botão mostra "Carregando...", sem "Inscrever-se"', async () => {
+    sessao.usuario = CIDADAO;
+    oportunidadeService.detalhar.mockResolvedValue(O3);
+    inscricaoService.listarMinhas.mockReturnValue(new Promise(() => {}));
+    renderizar();
+    await screen.findByRole('heading', { level: 1, name: O3.titulo });
+
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    expect(inscreverSe()).toBeNull();
+    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+  });
+
+  it('RF-16 / CA-11: se a conferência falha, "Tentar de novo" refaz só listarMinhas, sem pedir o detalhe', async () => {
+    sessao.usuario = CIDADAO;
+    oportunidadeService.detalhar.mockResolvedValue(O3);
+    inscricaoService.listarMinhas.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(vazia);
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(await screen.findByText(NAO_CONFERIU)).toBeInTheDocument();
+    expect(inscreverSe()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('button', { name: 'Inscrever-se' })).toBeInTheDocument();
+    expect(inscricaoService.listarMinhas).toHaveBeenCalledTimes(2);
+    expect(oportunidadeService.detalhar).toHaveBeenCalledOnce();
+    expect(screen.queryByText(NAO_CONFERIU)).not.toBeInTheDocument();
+  });
+
+  it('RF-16 / CA-11: inscrito em oportunidade encerrada vê "Inscrições encerradas" e "Você já está inscrito nesta oportunidade." com o link Minhas inscrições', async () => {
+    await comoCidadao({ dados: detalhe({ aberta: false }), minhas: comInscricao });
+
+    expect(await screen.findByText(contem(JA_INSCRITO))).toBeInTheDocument();
+    expect(screen.getByText('Inscrições encerradas')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Minhas inscrições' }).some((link) => link.getAttribute('href') === '/minhas-inscricoes')).toBe(true);
+    expect(inscreverSe()).toBeNull();
+  });
+
+  it.each([
+    ['ORGANIZACAO', ORGANIZACAO],
+    ['ADMIN', ADMIN],
+    ['visitante', null],
+  ])('RF-16 / CA-9: %s não chama listarMinhas', async (_perfil, usuario) => {
+    sessao.usuario = usuario;
+    await aberto();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(inscricaoService.listarMinhas).not.toHaveBeenCalled();
+  });
+
+  it('RF-16 / CA-12: na volta do login, o foco fica em "Inscrever-se"', async () => {
+    await comoCidadao({ entradas: [{ pathname: '/oportunidades/3', state: { focarTitulo: true } }] });
+
+    const botao = await screen.findByRole('button', { name: 'Inscrever-se' });
+    await waitFor(() => expect(botao).toHaveFocus());
+  });
+
+  it('RF-16 / CA-13: aberto de Minhas inscrições, o link de volta é "Voltar para Minhas inscrições" e leva à mesma página da lista', async () => {
+    const user = userEvent.setup();
+    await comoCidadao({ minhas: comInscricao, entradas: [{ pathname: '/oportunidades/3', state: { minhasInscricoes: '?pagina=2' } }] });
+
+    expect(screen.queryByRole('link', { name: 'Voltar para os resultados' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Voltar para Minhas inscrições' }));
+
+    await waitFor(() => expect(roteador.state.location.pathname).toBe('/minhas-inscricoes'));
+    expect(roteador.state.location.search).toBe('?pagina=2');
+  });
+
+  it('RF-19 / CA-8: com o formulário aberto, o aviso contra golpe aparece uma vez só', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+
+    expect(screen.getAllByText(contem(AVISO_GOLPE))).toHaveLength(1);
+    expect(screen.queryByText(contem(GRATUITA_FORMULARIO))).not.toBeInTheDocument();
+  });
+
+  it('RF-19 / CA-7, CA-9, RS-31: o campo Mensagem traz a dica contra dados sensíveis, e o aviso do que a organização verá vem antes do botão de enviar', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+
+    expect(campoMensagem()).toHaveAccessibleDescription(contem(DADOS_SENSIVEIS));
+    const aviso = screen.getByText(ORGANIZACAO_VERA);
+    expect(Boolean(aviso.compareDocumentPosition(enviarInscricao()) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it('RF-19 / CA-1, CA-10, CA-11: depois do 201, o formulário dá lugar ao aviso fixo "Inscrição enviada." com o próximo passo, que recebe o foco', async () => {
+    inscricaoService.criar.mockResolvedValue({ ...comInscricao.conteudo[0] });
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(enviarInscricao());
+
+    await waitFor(() => expect(inscricaoService.criar).toHaveBeenCalledOnce());
+    const dados = inscricaoService.criar.mock.calls[0][0];
+    expect(String(dados.oportunidadeId)).toBe('3');
+    expect(dados.mensagem).toBe(MENSAGEM);
+    const aviso = await screen.findByText(contem(ENVIADA));
+    expect(textoDe(aviso.closest('[role="alert"], [role="status"], section, div'))).toContain(PROXIMO_PASSO);
+    expect(screen.getAllByRole('link', { name: 'Minhas inscrições' }).some((link) => link.getAttribute('href') === '/minhas-inscricoes')).toBe(true);
+    await waitFor(() => expect(focoEm(ENVIADA)).toBe(true));
+    expect(screen.queryByRole('textbox', { name: /^Mensagem/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+  });
+
+  it.each([0, 503])(
+    'RF-19 / CA-12: status %s no envio mostra "Não sabemos se a inscrição foi enviada. Confira em Minhas inscrições." e mantém a mensagem no campo',
+    async (status) => {
+      inscricaoService.criar.mockRejectedValue(erroApi(status, status ? 'Ocorreu um erro inesperado. Tente de novo mais tarde.' : MSG_REDE));
+      const user = userEvent.setup();
+      await comoCidadao();
+
+      await abrirFormulario(user);
+      await user.type(campoMensagem(), MENSAGEM);
+      await user.click(enviarInscricao());
+
+      expect(await screen.findByText(contem(SEM_CONFIRMACAO.split(' Minhas inscrições')[0]))).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: 'Minhas inscrições' }).some((link) => link.getAttribute('href') === '/minhas-inscricoes')).toBe(true);
+      await waitFor(() => expect(focoEm('Não sabemos se a inscrição foi enviada.')).toBe(true));
+      expect(campoMensagem()).toHaveValue(MENSAGEM);
+      expect(enviarInscricao()).toBeEnabled();
+    },
+  );
+
+  it('RF-19 / CA-12: o 409 de inscrição repetida depois de um envio sem confirmação mostra o aviso de inscrição enviada, não um erro', async () => {
+    inscricaoService.criar.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockRejectedValueOnce(erroApi(409, JA_INSCRITO));
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(enviarInscricao());
+    await screen.findByText(contem('Não sabemos se a inscrição foi enviada.'));
+    await user.click(enviarInscricao());
+
+    expect(await screen.findByText(contem(ENVIADA))).toBeInTheDocument();
+    expect(screen.getByText(contem('Próximo passo: a organização vai analisar sua inscrição.'))).toBeInTheDocument();
+    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+    expect(inscricaoService.criar).toHaveBeenCalledTimes(2);
+  });
+
+  it('RF-19 / CA-2: sem envio anterior, o 409 mostra "Você já está inscrito nesta oportunidade."', async () => {
+    inscricaoService.criar.mockRejectedValue(erroApi(409, JA_INSCRITO));
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.click(enviarInscricao());
+
+    expect(await screen.findByText(JA_INSCRITO)).toBeInTheDocument();
+    expect(screen.queryByText(contem(ENVIADA))).not.toBeInTheDocument();
+  });
+
+  it('RF-19 / CA-13, CA-3: o campo mostra "0 de 500 caracteres", colar 520 não corta e o envio mostra o erro sem chamar a API', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    expect(campoMensagem()).toHaveAccessibleDescription(contem('0 de 500 caracteres'));
+    await user.click(campoMensagem());
+    await user.paste('a'.repeat(520));
+
+    expect(campoMensagem()).toHaveValue('a'.repeat(520));
+    expect(campoMensagem()).toHaveAccessibleDescription(contem('520 de 500 caracteres'));
+    await user.click(enviarInscricao());
+
+    await waitFor(() => expect(campoMensagem()).toHaveAccessibleDescription(contem(MENSAGEM_LONGA)));
+    expect(inscricaoService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: enquanto a inscrição não termina, o botão fica carregando e o clique duplo faz uma chamada só', async () => {
+    const envio = pendente();
+    inscricaoService.criar.mockReturnValue(envio.promessa);
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    const botao = enviarInscricao();
+    await user.click(botao);
+    await user.click(botao);
+
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('aria-busy', 'true');
+    expect(inscricaoService.criar).toHaveBeenCalledOnce();
+    await act(async () => envio.resolver({ ...comInscricao.conteudo[0] }));
   });
 });

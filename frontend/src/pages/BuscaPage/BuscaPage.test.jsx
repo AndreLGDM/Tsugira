@@ -28,6 +28,11 @@ const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de
 const CIDADE_CURTA = 'A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo.';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
+// RNF-10 / CA-12 (fatia 5): o título da lista é um título (h1 a h6) com tabIndex="-1"
+const focoNoTituloDaLista = () => {
+  const ativo = document.activeElement;
+  return Boolean(ativo && ativo.matches('h1, h2, h3, h4, h5, h6, [role="heading"]') && ativo.getAttribute('tabindex') === '-1');
+};
 const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 // dados fictícios: as oportunidades O1 a O3 de RF-15, todas de organizações aprovadas
@@ -553,7 +558,7 @@ describe('BuscaPage, filtros e página no endereço (RF-15 / CA-9, CA-10, CA-13;
     expect(cidade()).toHaveValue('');
   });
 
-  it('RNF-10 / CA-12: com 22 resultados, mostra 20, "Página 1 de 2", "Anterior" desabilitado; "Próxima" leva à página 2, põe pagina=2 no endereço e o foco em "Página 2 de 2"', async () => {
+  it('RNF-10 / CA-12: com 22 resultados, mostra 20, "Página 1 de 2", "Anterior" desabilitado; "Próxima" leva à página 2 e põe pagina=2 no endereço', async () => {
     oportunidadeService.buscar.mockImplementation(paginada);
     const user = userEvent.setup();
     renderizar();
@@ -569,7 +574,22 @@ describe('BuscaPage, filtros e página no endereço (RF-15 / CA-9, CA-10, CA-13;
     expect(endereco().get('pagina')).toBe('2');
     expect(paginaDaBusca(ultimaBusca())).toBe(1);
     expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled();
-    await waitFor(() => expect(screen.getByText('Página 2 de 2')).toHaveFocus());
+  });
+
+  // RNF-10 / CA-12 revisto em 2026-12-04 (1º item da fatia 5): o foco vai para o título da lista, que anuncia "Página N de M"
+  it('RNF-10 / CA-12: o título da lista anuncia "Página 2 de 2" e recebe o foco depois de trocar de página', async () => {
+    oportunidadeService.buscar.mockImplementation(paginada);
+    const user = userEvent.setup();
+    renderizar();
+    const navegacao = await screen.findByRole('navigation', { name: 'Paginação' });
+
+    await user.click(within(navegacao).getByRole('button', { name: 'Próxima' }));
+
+    expect(await screen.findByText('Oportunidade 21')).toBeInTheDocument();
+    await waitFor(() => expect(focoNoTituloDaLista()).toBe(true));
+    expect(document.activeElement.textContent.replace(/\s+/g, ' ')).toContain('Página 2 de 2');
+    expect(screen.getByRole('navigation', { name: 'Paginação' })).not.toContainElement(document.activeElement);
+    expect(Boolean(document.activeElement.compareDocumentPosition(screen.getByText('Oportunidade 21')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('RF-15 / CA-10, RNF-10 / CA-12: na página 2, aplicar a cidade volta à página 1, tirando pagina do endereço', async () => {
@@ -721,7 +741,8 @@ describe('BuscaPage, carga, rolagem e foco (RF-15 / CA-9, CA-10; RNF-10 / CA-4, 
     await waitFor(() => expect(screen.queryByText(O1.titulo)).not.toBeInTheDocument());
   });
 
-  it('RNF-10 / CA-12: depois de "Próxima", a tela só rola até a linha do total quando a nova página chega, e o foco termina em "Página 2 de 2"', async () => {
+  // RNF-10 / CA-12 revisto em 2026-12-04: a rolagem vai ao título da lista, levada pela paginação (por scrollIntoView ou pelo próprio foco)
+  it('RNF-10 / CA-12: depois de "Próxima", a tela só rola quando a nova página chega, e o foco termina no título da lista, com "Página 2 de 2"', async () => {
     const segunda = comSegundaPaginaPendente();
     const user = userEvent.setup();
     renderizar();
@@ -734,11 +755,9 @@ describe('BuscaPage, carga, rolagem e foco (RF-15 / CA-9, CA-10; RNF-10 / CA-4, 
     await act(async () => segunda.resolver(await paginada({ page: 1 })));
     await screen.findByText('Oportunidade 21');
 
-    await waitFor(() =>
-      expect(rolagens.some(({ alvo, texto, comNovaLista }) => alvo.getAttribute('role') === 'status' && texto === '22 oportunidades encontradas.' && comNovaLista)).toBe(true),
-    );
+    await waitFor(() => expect(focoNoTituloDaLista()).toBe(true));
+    expect(document.activeElement.textContent.replace(/\s+/g, ' ')).toContain('Página 2 de 2');
     expect(rolagens.every(({ comNovaLista }) => comNovaLista)).toBe(true);
-    await waitFor(() => expect(screen.getByText('Página 2 de 2')).toHaveFocus());
   });
 
   it('RF-15 / CA-11: abaixo de 768 px, "Buscar" só rola até a linha do total quando a resposta chega', async () => {
