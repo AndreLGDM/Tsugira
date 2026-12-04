@@ -15,6 +15,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 /** A coluna gerada chave_ativa (V3) não é mapeada: quem a calcula é o banco (ADR-038). */
 @Entity
@@ -24,6 +25,10 @@ public class Oportunidade {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // trava otimista: edição e remoção lidas antes da outra gravação falham pela versão (RS-50; ADR-038)
+    @Version
+    private Long versao;
 
     @ManyToOne
     private Organizacao organizacao;
@@ -84,6 +89,10 @@ public class Oportunidade {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getVersao() {
+        return versao;
     }
 
     public Organizacao getOrganizacao() {

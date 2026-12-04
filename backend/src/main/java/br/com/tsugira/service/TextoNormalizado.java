@@ -5,8 +5,9 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Normalização e chaves de comparação dos textos (RS-16), num lugar só. Sem estado e sem expressão regular sobre o
- * texto do cliente: laço por code points, em tempo linear.
+ * Normalização e chaves de comparação dos textos (RS-16), num lugar só. Sem estado; a normalização é um laço por
+ * code points, em tempo linear, sem expressão regular sobre o texto do cliente. Só a chave de comparação usa uma,
+ * constante (\p{M}), sobre o texto já decomposto.
  */
 final class TextoNormalizado {
 

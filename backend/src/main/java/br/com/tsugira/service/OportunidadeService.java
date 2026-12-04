@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -56,6 +57,7 @@ public class OportunidadeService {
     private static final String NAO_APROVADA = "Sua organização ainda não foi aprovada para publicar.";
     private static final String CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
     private static final String CIDADE_COM_SIMBOLO = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
+    // a tela depende de o 409 de título começar com "Sua organização já tem" (aqui e em exigirTituloLivre)
     private static final String TITULO_REPETIDO_NA_CORRIDA = "Sua organização já tem uma oportunidade com este título. "
             + "Mude o título ou edite a que já existe.";
     private static final String VAGAS_ABAIXO_DAS_ACEITAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
@@ -186,7 +188,8 @@ public class OportunidadeService {
         String motivo = admin ? motivoDoAdmin(request) : null;
 
         oportunidade.setRemovida(true);
-        oportunidadeRepository.save(oportunidade);
+        // antes do registro: quem perde a corrida de versão não grava registro (RS-50)
+        gravar(oportunidade);
         DecisaoOportunidade registro = new DecisaoOportunidade();
         registro.setOportunidade(oportunidade);
         registro.setAcao(AcaoOportunidade.REMOVIDA);
@@ -220,7 +223,7 @@ public class OportunidadeService {
         }
 
         String descricao = TextoNormalizado.semInvisiveis(request.descricao());
-        if (descricao.isBlank()) {
+        if (TextoNormalizado.normalizar(descricao).isEmpty()) { // isBlank deixa passar o U+00A0
             throw new CampoInvalidoException("descricao", "Informe a descrição.");
         }
         conferirTamanho("descricao", descricao, 20, 2000, "A descrição deve ter de 20 a 2000 caracteres.");
@@ -277,7 +280,8 @@ public class OportunidadeService {
                 .orElseThrow(() -> new CampoInvalidoException("categoriaId", CATEGORIA_REMOVIDA));
     }
 
-    // RS-16: a própria oportunidade, na edição, não conta como repetida
+    // RS-16: a própria oportunidade, na edição, não conta como repetida.
+    // A mensagem mantém o começo "Sua organização já tem": a tela depende dele (ver TITULO_REPETIDO_NA_CORRIDA).
     private void exigirTituloLivre(Long organizacaoId, String chave, Long idDaPropria) {
         oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(organizacaoId, chave)
                 .filter(outra -> !Objects.equals(outra.getId(), idDaPropria))
@@ -305,10 +309,15 @@ public class OportunidadeService {
         oportunidade.setLink(request.link() == null || request.link().isEmpty() ? null : request.link());
     }
 
-    /** RS-23: as duas corridas com o banco viram resposta de regra; o nome da restrição as distingue (ADR-038). */
+    /**
+     * RS-23: as duas corridas com o banco viram resposta de regra; o nome da restrição as distingue (ADR-038).
+     * RS-50: versão mudada entre a leitura e a gravação vira 409.
+     */
     private Oportunidade gravar(Oportunidade oportunidade) {
         try {
             return oportunidadeRepository.saveAndFlush(oportunidade);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ConflitoException("Os dados da oportunidade mudaram. Confira de novo.");
         } catch (DataIntegrityViolationException e) {
             String restricao = e.getCause() instanceof ConstraintViolationException c ? c.getConstraintName() : null;
             if (restricao != null && restricao.contains("uk_oportunidade_organizacao_chave_ativa")) {
@@ -324,7 +333,7 @@ public class OportunidadeService {
     // RS-50: o motivo vale no valor bruto, sem aparar; mais de 500 o DTO já recusou
     private static String motivoDoAdmin(RemocaoOportunidadeRequest request) {
         String motivo = request == null ? null : request.motivo();
-        if (motivo == null || motivo.isBlank()) {
+        if (motivo == null || TextoNormalizado.normalizar(motivo).isEmpty()) {
             throw new CampoInvalidoException("motivo", "Informe o motivo.");
         }
         if (motivo.length() < 10 || motivo.length() > 500) {
