@@ -6,15 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -24,10 +25,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -507,6 +508,50 @@ class CategoriaServiceTest {
     }
 
     @Test
+    @DisplayName("RF-09 / CA-20: remover envia o delete ao banco com flush antes de gravar o registro REMOVIDA")
+    void remover_deveFazerFlushDepoisDoDeleteEAntesDoRegistro() {
+        Categoria educacao = categoria(ID_DA_CATEGORIA, "Educação financeira");
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(educacao));
+        when(oportunidadeRepository.existsByCategoriaId(ID_DA_CATEGORIA)).thenReturn(false);
+
+        service.remover(ID_DA_CATEGORIA, new RemocaoCategoriaRequest(MOTIVO), ID_DO_ADMIN);
+
+        // a recusa da chave estrangeira só aparece dentro da operação se o delete for enviado antes do fim da transação
+        InOrder ordem = inOrder(categoriaRepository, decisaoCategoriaRepository);
+        ordem.verify(categoriaRepository).delete(educacao);
+        ordem.verify(categoriaRepository).flush();
+        ordem.verify(decisaoCategoriaRepository).save(any(DecisaoCategoria.class));
+    }
+
+    @Test
+    @DisplayName("RS-23, RS-49: a remoção de categoria que perde a corrida vira conflito, não erro interno (RF-09 / CA-20)")
+    void remover_deveLancarConflitoSemRegistro_quandoChaveEstrangeiraRecusaNoFlush() {
+        Categoria educacao = categoria(ID_DA_CATEGORIA, "Educação financeira");
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(educacao));
+        // a oportunidade foi publicada depois da consulta: quem recusa é a fk_oportunidade_categoria, no flush
+        when(oportunidadeRepository.existsByCategoriaId(ID_DA_CATEGORIA)).thenReturn(false);
+        doThrow(recusaDaChaveEstrangeiraAoApagar()).when(categoriaRepository).flush();
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.remover(ID_DA_CATEGORIA, new RemocaoCategoriaRequest(MOTIVO), ID_DO_ADMIN));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_EM_USO);
+        verifyNoInteractions(decisaoCategoriaRepository);
+    }
+
+    /** A exceção como o Spring a entrega na recusa real do MySQL (sondada no tsugira_test em 2026-12-03). */
+    private static DataIntegrityViolationException recusaDaChaveEstrangeiraAoApagar() {
+        String mensagemDoBanco = "Cannot delete or update a parent row: a foreign key constraint fails (`tsugira_test`.`oportunidade`, "
+                + "CONSTRAINT `fk_oportunidade_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`id`))";
+        String comando = "could not execute statement [" + mensagemDoBanco + "] [delete from categoria where id=?]";
+        org.hibernate.exception.ConstraintViolationException causa = new org.hibernate.exception.ConstraintViolationException(
+                comando, new SQLIntegrityConstraintViolationException(mensagemDoBanco, "23000", 1451),
+                org.hibernate.exception.ConstraintViolationException.ConstraintKind.FOREIGN_KEY, "fk_oportunidade_categoria");
+        return new DataIntegrityViolationException(comando + "; SQL [delete from categoria where id=?]; constraint "
+                + "[fk_oportunidade_categoria]", causa);
+    }
+
+    @Test
     @DisplayName("RS-49: remover registra a ação REMOVIDA, com autor, data, nome anterior e motivo")
     void remover_deveRegistrarAcaoRemovida() {
         Categoria financas = categoria(ID_DA_CATEGORIA, "Finanças pessoais");
@@ -578,42 +623,7 @@ class CategoriaServiceTest {
         verifyNoInteractions(decisaoCategoriaRepository);
     }
 
-    // ---------- RF-09 / CA-19: nome repetido pela chave (função única, estática e de pacote) ----------
-
-    @ParameterizedTest(name = "\"{0}\" tem a chave \"{1}\"")
-    @CsvSource(delimiter = '|', textBlock = """
-            Inclusão digital      | inclusaodigital
-            InclusaoDigital       | inclusaodigital
-            inclusao-digital      | inclusaodigital
-            INCLUSÃO DIGITAL!     | inclusaodigital
-            Inclusão.Digital      | inclusaodigital
-            Inclusão digital 2    | inclusaodigital
-            Inclusão Digital 2026 | inclusaodigital
-            Inclusa\u0303o digital | inclusaodigital
-            Educação              | educacao
-            Educação financeira   | educacaofinanceira
-            Orientação jurídica   | orientacaojuridica
-            Дом                   | дом
-            Inf\u043Ermática      | inf\u043Ermatica
-            """)
-    @DisplayName("RF-09 / CA-19: a chave do nome tira acentos, maiúsculas, dígitos, espaços e pontuação")
-    void chaveDe_deveTirarAcentosMaiusculasDigitosEspacosEPontuacao(String nome, String chave) {
-        // o acento decomposto (U+0303) sai como o composto; o "о" cirílico continua letra, diferente do latino (RR-24)
-        assertThat(CategoriaService.chaveDe(nome)).isEqualTo(chave);
-    }
-
-    @Test
-    @DisplayName("RF-09 / CA-19: a chave não depende do idioma padrão da máquina (Locale.ROOT)")
-    void chaveDe_naoDeveDependerDoIdiomaPadrao() {
-        Locale padrao = Locale.getDefault();
-        try {
-            // em turco, "I".toLowerCase() sem Locale.ROOT seria "ı", e a chave mudaria de máquina para máquina
-            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
-            assertThat(CategoriaService.chaveDe("INCLUSÃO DIGITAL")).isEqualTo("inclusaodigital");
-        } finally {
-            Locale.setDefault(padrao);
-        }
-    }
+    // ---------- RF-09 / CA-19: nome repetido pela chave (TextoNormalizado.chaveDeCategoria, em TextoNormalizadoTest) ----------
 
     @ParameterizedTest(name = "\"{0}\"")
     @ValueSource(strings = {"InclusaoDigital", "inclusao-digital", "INCLUSÃO DIGITAL!", "Inclusão.Digital",
@@ -663,42 +673,7 @@ class CategoriaServiceTest {
         assertThat(campo(registro, "nomeNovo")).isEqualTo("InclusaoDigital");
     }
 
-    // ---------- RS-16: normalização do nome (função única, estática e de pacote) ----------
-
-    static Stream<Arguments> nomesParaNormalizar() {
-        Stream.Builder<Arguments> casos = Stream.builder();
-        // passo 1: tabulação, quebras de linha e espaços do Unicode viram espaço comum
-        String[] espacos = {"\t", "\n", "\u000B", "\u000C", "\r", "\u0085", " ", " ", " ", " ", " ",
-                " ", " ", " ", " ", "　"};
-        for (String espaco : espacos) {
-            casos.add(Arguments.of(String.format("U+%04X entre as palavras", (int) espaco.charAt(0)),
-                    "Inclusão" + espaco + "digital", "Inclusão digital"));
-        }
-        // passo 2: controle, formato e invisíveis da lista fechada saem, no começo, no meio de uma palavra e no fim
-        String[] invisiveis = {"\u0000", "­", "͏", "؜", "ᅟ", "ᅠ", "឴", "᠋", "᠏",
-                "​", "‍", "‎", "‮", "⁠", "⁦", "⠀", "ㅤ", "︀", "️", "﻿",
-                "ﾠ", "󠄀"};
-        for (String invisivel : invisiveis) {
-            String codigo = String.format("U+%04X", invisivel.codePointAt(0));
-            casos.add(Arguments.of(codigo + " no começo", invisivel + "Inclusão digital", "Inclusão digital"));
-            casos.add(Arguments.of(codigo + " no meio de uma palavra", "Inclu" + invisivel + "são digital", "Inclusão digital"));
-            casos.add(Arguments.of(codigo + " no fim", "Inclusão digital" + invisivel, "Inclusão digital"));
-        }
-        // passo 3, depois do 2: o invisível sai antes de os espaços serem reduzidos
-        casos.add(Arguments.of("U+200B entre espaços", "  Educação​   financeira ", "Educação financeira"));
-        // não troca letras, não tira acentos, não muda maiúsculas e não compõe (NFC)
-        casos.add(Arguments.of("maiúsculas e acentos", "ÁGUA e Luz", "ÁGUA e Luz"));
-        casos.add(Arguments.of("o cirílico continua", "Infоrmática", "Infоrmática"));
-        casos.add(Arguments.of("acento decomposto continua", "Inclusão digital", "Inclusão digital"));
-        return casos.build();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("nomesParaNormalizar")
-    @DisplayName("RS-16: a normalização do nome da categoria troca espaços, remove caracteres invisíveis, apara e reduz")
-    void normalizarNome_deveTrocarEspacosRemoverInvisiveisAparareReduzir(String caso, String nome, String esperado) {
-        assertThat(CategoriaService.normalizarNome(nome)).isEqualTo(esperado);
-    }
+    // ---------- RS-16: normalização do nome (TextoNormalizado.normalizar, em TextoNormalizadoTest) ----------
 
     static Stream<Arguments> nomesHostis() {
         return Stream.of(
@@ -714,10 +689,9 @@ class CategoriaServiceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nomesHostis")
     @DisplayName("RS-16: a normalização do nome da categoria termina em tempo curto com 200 caracteres hostis")
-    void normalizarNome_deveTerminarEmTempoCurto_com200CaracteresHostis(String caso, String nome) {
+    void criar_deveTerminarEmTempoCurto_com200CaracteresHostis(String caso, String nome) {
         assertThat(nome).hasSize(200);
         assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
-            CategoriaService.normalizarNome(nome);
             // pelo criar, a normalização e as conferências de vazio, tamanho e letra rodam juntas
             assertThrows(CampoInvalidoException.class, () -> service.criar(new CategoriaRequest(nome), ID_DO_ADMIN));
         });
