@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-13), RF-17 (CA-1 a CA-3); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
+| Requisitos | RF-15 (CA-1 a CA-13), RF-17 (CA-1 a CA-4); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
 | Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 |
 | Endpoint | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&page=&size=`; `GET /api/oportunidades/cidades?termo=` (sugestões de cidade, fatia 4) |
 | Perfil | público |
-| Página | `BuscaPage` |
+| Página | `BuscaPage`, com o componente `CampoDeCidade`, da pasta dela (o campo de cidade e as sugestões, diagrama 2) |
 
 A busca mostra só oportunidades **disponíveis e abertas**: de organização `APROVADA`, não
 removidas e com prazo igual ou posterior à data do servidor. Esse filtro é feito na consulta ao
@@ -16,7 +16,9 @@ cidade compara o nome inteiro, sem diferenciar maiúsculas, minúsculas nem acen
 JPQL com parâmetros nomeados (RS-18). O resultado é paginado e vem do prazo mais próximo para o
 mais distante. A resposta não traz dado de nenhum usuário: da organização, só o nome (RS-22). O
 atalho "Oportunidades para mulheres" da `HomePage` abre esta página com
-`publicoPrioritario=MULHERES` (RF-17 / CA-2).
+`publicoPrioritario=MULHERES` (RF-17 / CA-2); o link "Buscar oportunidades", que a `HomePage`
+mostra antes dele desde o `/gate` da fatia 4, abre-a sem filtros (RF-17 / CA-4; só navegação, sem
+chamada nova).
 
 Planejamento das lacunas (2026-12-02; fatia 4). O cartão ganha o **local** (ou "Online") e o
 **início** (RF-15 / CA-6). A tela mostra 20 itens por página, com "Anterior" e "Próxima"
@@ -118,8 +120,10 @@ sequenceDiagram
                 P->>P: troca pagina no endereço por totalPaginas, substituindo a entrada do histórico
                 Note over P,DB: a troca do endereço leva à leitura normal da consulta (o passo "lê a consulta do endereço" acima), que faz a segunda requisição, com page = totalPaginas - 1, pelo mesmo percurso até o 200, sem chamada explícita a mais: pagina=9 com 2 páginas são exatamente 2 chamadas a get
                 P-->>U: os cartões da última página e "Página 2 de 2"
-            else nenhum resultado
-                P-->>U: "Nenhuma oportunidade encontrada. Tente mudar os filtros."
+            else nenhum resultado, com algum filtro aplicado
+                P-->>U: "Nenhuma oportunidade encontrada. Tente mudar os filtros." e, logo abaixo, "Limpar filtros"
+            else nenhum resultado, sem filtro aplicado (RF-15 / CA-5)
+                P-->>U: "Ainda não há oportunidades abertas. Volte mais tarde.", sem "Limpar filtros"
             else há resultados em uma só página
                 P-->>U: um cartão por oportunidade, sem paginação
             else há resultados em mais de uma página
@@ -156,8 +160,9 @@ Na tela (`BuscaPage`):
 | Anúncio do resultado (fatia 4) | logo acima da lista, numa região `role="status"`: "2 oportunidades encontradas.", "1 oportunidade encontrada." (o total da busca, `totalElementos`, não o da página); com a lista vazia, a região anuncia a mensagem de lista vazia. Abaixo de 768 px, a aplicação por "Buscar", `Enter` ou sugestão rola a página até essa linha, sem tirar o foco do controle; a escolha de categoria ou de público não rola | RF-15 / CA-12 |
 | Só a última resposta (fatia 4) | categoria e público são aplicados a cada valor escolhido, inclusive a cada passo das setas no seletor, sem mover o foco; com vários pedidos em andamento, a tela mostra só a resposta do último pedido feito, e descarta as que chegam depois dele fora de ordem | RF-15 / CA-11 |
 | Valor inválido no endereço (fatia 4) | `cidade` com 1 ou com mais de 80 caracteres, `publicoPrioritario` fora da lista, `categoriaId` que não é número e `pagina` inválida são ignorados ao ler o endereço: a busca é feita sem esse filtro, o campo ou o seletor fica vazio e nenhuma mensagem de erro aparece; os filtros válidos são aplicados | RF-15 / CA-13 |
-| Lista vazia com filtro (fatia 4) | "Limpar filtros" aparece também logo abaixo da mensagem de lista vazia | RF-15 / CA-9 |
-| Sugestões (fatia 4) | o campo de cidade e a lista seguem o padrão ARIA de caixa de combinação (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant` e a lista com `role="listbox"`), operável por setas, `Enter` e `Esc` | RF-15 / CA-8, RNF-02 |
+| Lista vazia com filtro (fatia 4) | "Nenhuma oportunidade encontrada. Tente mudar os filtros.", e "Limpar filtros" aparece também logo abaixo da mensagem | RF-15 / CA-5, CA-9 |
+| Lista vazia sem filtro (`/gate` da fatia 4) | sem nenhum filtro aplicado e sem oportunidade disponível e aberta: "Ainda não há oportunidades abertas. Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"; a região do anúncio do resultado anuncia essa mensagem | RF-15 / CA-5, CA-12 |
+| Sugestões (fatia 4) | pelo componente `CampoDeCidade`: o campo de cidade e a lista seguem o padrão ARIA de caixa de combinação (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant` e a lista com `role="listbox"`), operável por setas, `Enter` e `Esc` | RF-15 / CA-8, RNF-02 |
 
 ## 2. Sugestões de cidade
 
@@ -169,21 +174,32 @@ Paulo", e toda sugestão escolhida encontra resultado na busca. O termo tem de 2
 como o filtro `cidade`: com um só caractere, a tela não chama a API e não mostra lista. A resposta
 é uma lista de textos, sem dado de pessoa nem de organização.
 
+Quem chama a API aqui é o **`CampoDeCidade`**, componente da pasta da `BuscaPage`
+([contrato](../classes.md#frontend-páginas-serviços-e-chamadas)): ele renderiza o campo e a lista,
+no padrão de caixa de combinação, e chama `oportunidadeService.sugerirCidades(termo)`. O texto do
+campo fica na página, que o recebe por `aoMudar(texto)` e o devolve na prop `valor`; a sugestão
+escolhida volta à página por `aoEscolher(cidade)`, e é a página que aplica a cidade e busca
+(diagrama 1). Só a resposta do último pedido vale; se o pedido falha, o campo fica sem sugestões,
+sem mensagem, e a busca continua valendo.
+
 ```mermaid
 sequenceDiagram
     actor U as Pessoa
     participant P as BuscaPage
+    participant CC as CampoDeCidade
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as OportunidadeController
     participant S as OportunidadeService
     participant ROP as OportunidadeRepository
     participant DB as MySQL
-    U->>P: digita no campo de cidade
-    alt menos de 2 caracteres
-        P-->>U: nenhuma lista, sem chamar a API
+    U->>CC: digita no campo de cidade
+    CC->>P: aoMudar(texto)
+    P-->>CC: valor, o texto do campo
+    alt menos de 2 caracteres, sem os espaços das pontas, ou texto que acabou de vir de uma sugestão escolhida
+        CC-->>U: nenhuma lista, sem chamar a API
     else 2 caracteres ou mais
-        P->>A: get("/api/oportunidades/cidades", parametros)
+        CC->>A: get("/api/oportunidades/cidades", parametros)
         A->>SEG: GET /api/oportunidades/cidades
         SEG->>C: sugerirCidades(termo)
         alt termo ausente ou fora de 2 a 80 caracteres (RS-16)
@@ -195,9 +211,10 @@ sequenceDiagram
             ROP->>DB: SELECT cidade de oportunidade disponível e aberta que começa com o termo, GROUP BY cidade, ORDER BY cidade, até 10
             S-->>C: lista de nomes de cidade
             C-->>A: 200 lista de nomes de cidade
-            A-->>P: sugestões
-            P-->>U: lista de sugestões junto ao campo
+            A-->>CC: sugestões
+            CC-->>U: lista de sugestões junto ao campo
             opt a pessoa escolhe uma sugestão, com clique ou com as setas e Enter
+                CC->>P: aoEscolher(cidade)
                 P->>P: preenche o campo de cidade
                 P->>A: get("/api/oportunidades", parametros)
                 Note over P,A: segue o diagrama 1, com o filtro cidade

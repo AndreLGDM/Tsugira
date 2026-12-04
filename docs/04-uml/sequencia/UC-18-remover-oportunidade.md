@@ -23,6 +23,16 @@ perfil do usuário da sessão no banco: se não é `ADMIN`, confere o dono (RS-1
 confere isso é o service, porque o perfil vem do banco: a dona remove sem corpo, e o motivo que
 ela enviar é ignorado. `DELETE /api/oportunidades/{id}` não tem mais método: responde 405.
 
+**Corridas (rodada 1 do `/gate` da fatia 4, achado de segurança; RS-50, RS-23).** A `Oportunidade`
+tem `versao` (`@Version`, [`classes.md`](../classes.md#o-que-a-fatia-4-acrescentou)). O service
+grava a oportunidade com `saveAndFlush` **antes** de inserir o registro: se outra gravação mudou a
+oportunidade entre a leitura e a gravação (outra remoção no mesmo instante, ou uma edição da
+dona), o `saveAndFlush` falha pela versão, o service responde 409 e **o registro não é
+inserido**. De duas remoções simultâneas, uma responde 204 e deixa o único registro `REMOVIDA`; a
+outra responde 409, e a nova tentativa dela, 404. A remoção que perde para uma edição responde 409
+com a oportunidade ainda disponível: quem removia tenta de novo, e a remoção vale. O cliente não
+envia nem recebe a versão; a rota e a assinatura não mudaram.
+
 ```mermaid
 sequenceDiagram
     actor U as Organização ou Admin
@@ -72,26 +82,35 @@ sequenceDiagram
                 else ADMIN sem corpo, sem motivo, com motivo em branco ou fora de 10 a 500 (RS-50)
                     S-->>C: CampoInvalidoException("motivo", mensagem)
                     C-->>A: 400 com campos.motivo
-                else sucesso
+                else pode remover
                     Note over S: agora = LocalDateTime.now(clock), lido uma única vez
-                    S->>ROP: save(oportunidade)
-                    ROP->>DB: UPDATE oportunidade SET removida = true
-                    Note over S,RDO: registro com o id da oportunidade, AcaoOportunidade.REMOVIDA,<br/>o id e o perfil lidos do banco, agora, a cópia do título<br/>e o motivo (só do ADMIN, nulo quando é a dona)
-                    S->>RDO: save(registro)
-                    RDO->>DB: INSERT decisao_oportunidade
-                    alt a gravação do registro falha
-                        Note over S,DB: a transação é desfeita: a oportunidade continua disponível
-                        C-->>A: 500
-                    else gravado
-                        opt RF-31 construído (desejável, depois da fatia 6) e quem remove é o ADMIN (RF-31 / CA-10)
-                            S->>RD: decidirPendentesDaOportunidade(id, SituacaoDenuncia.RETIRADA, usuario, agora)
-                            RD->>DB: UPDATE denuncia SET situacao = RETIRADA, decisor_id = ?, decidido_em = ? WHERE oportunidade_id = ? AND situacao = PENDENTE
+                    S->>ROP: saveAndFlush(oportunidade)
+                    ROP->>DB: UPDATE oportunidade SET removida = true, versao = versao + 1 WHERE id = ? AND versao = ?
+                    alt outra gravação mudou a oportunidade entre a leitura e a gravação: outra remoção ou uma edição (RS-50, RS-23)
+                        ROP-->>S: OptimisticLockingFailureException, e nada é gravado
+                        Note over S,RDO: o registro não é inserido
+                        S-->>C: ConflitoException
+                        C-->>A: 409
+                        A-->>P: erro 409
+                        P-->>U: "Os dados da oportunidade mudaram. Confira de novo.", num Alert dentro da janela
+                    else oportunidade gravada
+                        Note over S,RDO: registro com o id da oportunidade, AcaoOportunidade.REMOVIDA,<br/>o id e o perfil lidos do banco, agora, a cópia do título<br/>e o motivo (só do ADMIN, nulo quando é a dona)
+                        S->>RDO: save(registro)
+                        RDO->>DB: INSERT decisao_oportunidade
+                        alt a gravação do registro falha
+                            Note over S,DB: a transação é desfeita: a oportunidade continua disponível
+                            C-->>A: 500
+                        else gravado
+                            opt RF-31 construído (desejável, depois da fatia 6) e quem remove é o ADMIN (RF-31 / CA-10)
+                                S->>RD: decidirPendentesDaOportunidade(id, SituacaoDenuncia.RETIRADA, usuario, agora)
+                                RD->>DB: UPDATE denuncia SET situacao = RETIRADA, decisor_id = ?, decidido_em = ? WHERE oportunidade_id = ? AND situacao = PENDENTE
+                            end
+                            Note over S,RD: quem remove é a organização dona: nenhuma escrita em denúncia (RS-45, RF-31 / CA-7)
+                            S-->>C: concluído
+                            C-->>A: 204
+                            A-->>P: removida
+                            P-->>U: aviso do resultado (tabela "Na tela")
                         end
-                        Note over S,RD: quem remove é a organização dona: nenhuma escrita em denúncia (RS-45, RF-31 / CA-7)
-                        S-->>C: concluído
-                        C-->>A: 204
-                        A-->>P: removida
-                        P-->>U: aviso do resultado (tabela "Na tela")
                     end
                 end
             end
@@ -112,10 +131,12 @@ sequenceDiagram
 | 403 | organização que não é a dona; a oportunidade continua disponível | RF-14 / CA-3, RF-18 / CA-2, RF-06 / CA-4, RS-11 |
 | 404 | oportunidade já removida ou identificador que não existe, também para o `ADMIN` com motivo válido | RF-14 / CA-5, RF-18 / CA-5 |
 | 405 | `DELETE /api/oportunidades/{id}`, com sessão: "Método não permitido para este recurso."; nada muda | RS-50 |
+| 409 | a gravação perdeu a corrida para outra gravação da mesma oportunidade (falha de versão): "Os dados da oportunidade mudaram. Confira de novo."; nada é gravado, e **nenhum registro é inserido**. De duas remoções simultâneas, fica um registro `REMOVIDA` só | RS-50, RS-23; RF-14 / CA-6, RF-18 / CA-5 |
 | 500 | falha ao gravar o registro: a transação é desfeita e a oportunidade continua disponível | RF-14 / CA-6, RS-50 |
 
 **Ordem das conferências no service:** a oportunidade (404), o dono (403), o motivo do `ADMIN`
-(400) e só então as duas gravações. Nenhuma resposta 400, 403 ou 404 grava registro (RF-14 /
+(400) e só então as duas gravações, nesta ordem: a oportunidade, com `saveAndFlush` (409 se a
+versão mudou), e depois o registro. Nenhuma resposta 400, 403, 404 ou 409 grava registro (RF-14 /
 CA-6, RF-18 / CA-5).
 
 **O registro (RS-50).** `OportunidadeService.remover(id, request, usuarioId)` monta um
@@ -147,12 +168,13 @@ ficam aqui para os testes de página.
 
 | Situação | O que a tela faz | Critério |
 |---|---|---|
-| a dona escolhe "Remover" no cartão (`MinhasOportunidadesPage`) | `Modal` com o título `Remover a oportunidade "<título>"?`, o texto "Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.", "Remover oportunidade" (`Button` com `variant="danger"`) e "Cancelar"; sem campo de motivo, e o foco inicial fica em "Cancelar" | RF-14 / CA-1 |
+| a dona escolhe "Remover" no cartão (`MinhasOportunidadesPage`) | `Modal` com o título `Remover a oportunidade "<título>"?`, o texto "A oportunidade sai da busca e da sua lista em Minhas oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer." (a primeira frase entrou no `/gate` da fatia 4), "Remover oportunidade" (`Button` com `variant="danger"`) e "Cancelar"; sem campo de motivo, e o foco inicial fica em "Cancelar" | RF-14 / CA-1 |
 | o `ADMIN` escolhe "Remover oportunidade" no detalhe (`OportunidadeDetalhePage`) | `Modal` com o mesmo título, o texto "A oportunidade sai da busca, e a organização verá o motivo em Minhas oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.", o campo obrigatório "Motivo" (`FormField` `textarea`, com a dica "A organização vai ler este motivo. Diga qual regra a oportunidade não cumpre, em linguagem simples. Não escreva dados de outra pessoa, como o nome de quem reclamou." e o contador "0 de 500 caracteres (mínimo 10)"), o texto "Se a organização agiu de má-fé, rejeite-a em Organizações.", "Remover oportunidade" (`variant="danger"`) e "Cancelar"; o foco inicial fica em "Motivo" | RF-18 / CA-1, RS-30 |
 | motivo inválido, na tela ou no 400 | a mensagem junto ao campo "Motivo"; a janela continua aberta, com o texto digitado | RF-18 / CA-3, RS-17 |
 | 204 para a dona | a lista é recarregada (UC-16), na mesma página ou na anterior, se a atual ficou vazia; `Toast` `Oportunidade "<título>" removida.` no lugar do cartão; o foco vai para o cartão vizinho ou para o título da lista | RF-14 / CA-7 |
-| 204 para o `ADMIN` | o conteúdo do detalhe dá lugar ao aviso fixo `Oportunidade "<título>" removida. Ela não aparece mais na busca.`, com o foco, e o link "Voltar para a busca", para a `BuscaPage` (`/oportunidades`), sem filtros | RF-18 / CA-4 |
+| 204 para o `ADMIN` | o conteúdo do detalhe dá lugar ao aviso fixo `Oportunidade "<título>" removida. Ela não aparece mais na busca.`, com o foco, e o link "Voltar para a busca", para a `BuscaPage` (`/oportunidades`), sem filtros; o título principal da tela passa a "Oportunidade removida", e o da aba, a "Oportunidade removida · Tsugira" (`/gate` da fatia 4) | RF-18 / CA-4, RNF-10 / CA-14 |
 | 403 ou 404 | a mensagem da API num `Alert` dentro da janela, só com "Fechar"; ao fechar depois do 404, a tela recarrega | RF-14 / CA-3, CA-5 |
+| 409 (a oportunidade mudou no mesmo instante) | a mensagem da API, "Os dados da oportunidade mudaram. Confira de novo.", num `Alert` dentro da janela, que continua com "Remover oportunidade" e "Cancelar" e com o motivo digitado: se o que mudou foi uma edição, tentar de novo remove; se foi outra remoção, a nova tentativa cai no 404 da linha acima. É o tratamento que a janela já dá à mensagem de erro que não é de campo, 403 nem 404 | RS-50 |
 | falha de rede, 5xx ou 20 s sem resposta | `Alert` dentro da janela: não se sabe se a remoção foi gravada; a pessoa confere na lista antes de tentar de novo | RNF-10 / CA-16 |
 
 Na `OportunidadeDetalhePage`, a ação "Remover oportunidade" só aparece para o `ADMIN` (RF-18 /

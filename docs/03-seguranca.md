@@ -1817,7 +1817,7 @@ início e modalidade com inscrição aceita.
   Como a chave do nome gravado é obtida (coluna calculada a cada gravação do nome, com as
   linhas antigas preenchidas pela mesma função da aplicação, ou cálculo na hora da consulta) é
   definido na Fase 3; uma aproximação em SQL para as linhas antigas não atende. O que este
-  requisito exige é o resultado, conferido pelo teste de repositório abaixo. O valor comparado
+  requisito exige é o resultado, conferido pelo teste de service abaixo (a comparação saiu do banco na fatia 4, ADR-038). O valor comparado
   continua indo à consulta como parâmetro (RS-18), e a chave nunca vem do pedido nem sai em
   resposta (RS-12, RS-22). O resto do item anterior não muda: é só aviso, só para o `ADMIN`, em
   qualquer status, contando as organizações sem responsável e sem contar a própria.
@@ -1877,14 +1877,16 @@ estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no
     e o aviso de nome repetido": do responsável, só o e-mail; o aviso é verdadeiro quando o
     repositório encontra outra organização com o mesmo nome, e falso quando não encontra.
     "RS-48: consulta de análise de organização que não existe ou sem responsável responde 404".
-  - Repository — "RS-48: a busca de nome repetido ignora maiúsculas e acentos, conta organização
+  - Repository (até a fatia 3; na fatia 4 virou "RS-48: a leitura das outras organizações conta a
+    sem responsável e não conta a própria, em qualquer status e em ordem de id (RF-08 / CA-21)") —
+    "RS-48: a busca de nome repetido ignora maiúsculas e acentos, conta organização
     sem responsável e não conta a própria" (MySQL real, porque quem compara é o agrupamento da
     coluna): com "Defensoria Pública de PE" `REJEITADA` e "Coletivo Travessia" sem responsável,
     a busca por "DEFENSORIA PUBLICA DE PE" e a por "coletivo travessia", feitas por uma terceira
     organização, encontram; a busca da própria "Defensoria Pública de PE" pelo seu nome não
     encontra; e "Defensoria Pública PE", que é outro texto, não encontra.
-  - Repository (fatia 4) — "RS-48: a busca de nome repetido compara pela chave, dos dois lados"
-    (MySQL real): com "Defensoria Pública de PE" gravada, a busca feita por outra organização
+  - Service (fatia 4, `OrganizacaoServiceTest`) — "RS-48: a busca de nome repetido compara pela
+    chave, dos dois lados": com "Defensoria Pública de PE" gravada, a busca feita por outra organização
     com "Defensoria  Pública de PE" (dois espaços), "DEFENSORIA-PUBLICA DE P.E." e o nome com
     U+200B no meio encontra; com uma organização gravada como "Coletivo  Travessia" seguido de
     U+200B (como as de antes da fatia 4), a busca por "Coletivo Travessia" encontra; a busca por

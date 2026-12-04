@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-16 (CA-1 a CA-10), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-10 (CA-5, CA-6), só na tela |
+| Requisitos | RF-16 (CA-1 a CA-10), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-10 (CA-5, CA-6, CA-14), só na tela |
 | Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
@@ -87,7 +87,8 @@ O que a página mostra a partir da resposta e da sessão, sem outra regra no bac
 | `editadaEm` não nulo (fatia 4) | "Atualizada em dd/mm/aaaa", pelo `formatarData.js`; na nunca editada, a linha não aparece | RF-16 / CA-10, RF-13 / CA-7 |
 | sempre (fatia 4) | o link "Voltar para os resultados": aberto a partir da busca, volta a ela com os filtros e a página, como o botão voltar do navegador; aberto direto pelo endereço, e na tela "Oportunidade não encontrada.", leva à `BuscaPage` (`/oportunidades`), sem filtros | RF-16 / CA-8, RF-15 / CA-10 |
 | `ORGANIZACAO` (inclusive a dona) ou `ADMIN` (fatia 4) | o botão "Inscrever-se" não aparece; o `CIDADAO` só passa a vê-lo na fatia 5 | RF-16 / CA-9 |
-| `ADMIN`, depois do 204 da remoção (fatia 4) | o conteúdo dá lugar ao aviso fixo `Oportunidade "<título>" removida. Ela não aparece mais na busca.`, com o foco e o link "Voltar para a busca" ([UC-18](UC-18-remover-oportunidade.md)); recarregar mostra "Oportunidade não encontrada." | RF-18 / CA-4 |
+| `ADMIN`, depois do 204 da remoção (fatia 4) | o conteúdo dá lugar ao aviso fixo `Oportunidade "<título>" removida. Ela não aparece mais na busca.`, com o foco e o link "Voltar para a busca" ([UC-18](UC-18-remover-oportunidade.md)); o título principal passa a "Oportunidade removida"; recarregar mostra "Oportunidade não encontrada." | RF-18 / CA-4 |
+| título da aba (`/gate` da fatia 4) | "Carregando · Tsugira" enquanto a API não responde; "<título da oportunidade> · Tsugira" com o detalhe carregado; "Oportunidade não encontrada · Tsugira" no 404; "Oportunidade removida · Tsugira" depois da remoção pelo `ADMIN` | RNF-10 / CA-14, RF-16 / CA-5, RF-18 / CA-4 |
 | `aberta` falso | "Inscrições encerradas", sem botão | RF-16 / CA-4 |
 | sempre (fatia 4) | o local, ou "Online" quando `local` é nulo, e o início como "05/01/2027 às 14:00"; prazo em dd/mm/aaaa; público e modalidade com os textos de tela | RF-16 / CA-1, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
 | visitante, `aberta` verdadeiro | botão "Inscrever-se", que leva ao login com `state.destino` igual ao caminho deste detalhe; depois de entrar, a pessoa volta para cá ([UC-03](UC-03-entrar.md)) | RF-16 / CA-1, RF-04 / CA-8, RS-43 |

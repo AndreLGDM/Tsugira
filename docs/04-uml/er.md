@@ -32,7 +32,10 @@
 > remoções (RF-14 / CA-6, RF-18 / CA-5, [RS-50](../03-seguranca.md#rs-50)). **A frase "a
 > oportunidade não guarda data de remoção (opção (a))" foi revista (CO-4):** a coluna continua não
 > existindo em `oportunidade`, e a data da remoção passa a existir em
-> `decisao_oportunidade.decidido_em`.
+> `decisao_oportunidade.decidido_em`. Na **rodada 1 do `/gate` da fatia 4** (achado de segurança),
+> entrou `oportunidade.versao`, a trava otimista que impede a edição de desfazer uma remoção e
+> duas remoções simultâneas de deixarem dois registros (RS-50); como a V3 já tinha sido aplicada,
+> a coluna vem na migração `V3_1`, no mesmo PR.
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular. A
@@ -203,6 +206,7 @@ erDiagram
         BOOLEAN removida
         DATETIME criada_em
         DATETIME editada_em "nula ate a primeira edicao aceita"
+        BIGINT versao "controle de concorrencia, padrao 0"
     }
     decisao_oportunidade {
         BIGINT id PK
@@ -275,6 +279,7 @@ Colunas novas e migrações planejadas. As migrações são da etapa de banco de
 | V2_1 (versão 2.1 do Flyway) | `decisao_organizacao.observacao VARCHAR(500) NULL` e a tabela `decisao_conferencia` (`decisao_id BIGINT NOT NULL`, `conferencia VARCHAR(40) NOT NULL`, `pk_decisao_conferencia` e `fk_decisao_conferencia_decisao`). **Cenários da fatia 2:** também `organizacao.versao BIGINT NOT NULL DEFAULT 0`, `organizacao.editado_em DATETIME NULL` e, em `decisao_organizacao`, a cópia `nome VARCHAR(120) NULL`, `descricao VARCHAR(1000) NULL`, `cidade VARCHAR(80) NULL`, `uf CHAR(2) NULL` e `link VARCHAR(255) NULL`, com os tipos das colunas de `organizacao` | a coluna nasce nula e a migração **não tem `UPDATE`**: aprovação e rejeição já gravadas ficam como estão, sem observação e sem conferências (AU-4), e também **sem cópia**: preencher com os dados de hoje registraria como analisado o que ninguém analisou (CN-2). As organizações que já existem ficam com `versao` 0, pelo valor padrão, e `editado_em` nulo. `conferencia` tem 40 caracteres porque `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` tem 35 (era `VARCHAR(30)` na primeira versão do contrato, antes da quarta conferência; a `V2_1` ainda não tinha sido aplicada). A versão 2.1 fica entre a V2, já aplicada, e a V3, já planejada: assim V3, V4 e V5 não são renumeradas em nenhum documento | fatia 2 |
 | V2_2 (versão 2.2 do Flyway; `V2_2__historico_de_categorias.sql`) | a tabela `decisao_categoria`: `id BIGINT AUTO_INCREMENT PRIMARY KEY`, `categoria_id BIGINT NOT NULL` (sem chave estrangeira), `acao VARCHAR(20) NOT NULL`, `nome_anterior VARCHAR(60) NULL`, `nome_novo VARCHAR(60) NULL`, `motivo VARCHAR(500) NULL`, `autor_id BIGINT NOT NULL`, com `fk_decisao_categoria_autor`, e `decidido_em DATETIME NOT NULL`. **Depois do teste do usuário (2026-12-03):** também `categoria.chave VARCHAR(180) NOT NULL` (a decomposição NFD pode alongar letras como as do hangul) e o índice único `uk_categoria_chave` | em `decisao_categoria`, só cria a tabela: **sem `INSERT`, `UPDATE` nem `DELETE`**. As seis categorias da V2 ficam sem registro, porque não são ação de um `ADMIN` (RF-09 / CA-10, CT-3). `nome_anterior` e `nome_novo` têm o tamanho de `categoria.nome`, e `motivo`, o do motivo da rejeição. Sem índice próprio: nesta fatia nada lê a tabela. **A coluna `chave`**, em três passos: `ALTER TABLE categoria ADD COLUMN chave`, aceitando nulo; um `UPDATE` por categoria da V2, com a chave **literal** ("documentacaoecidadania", "orientacaojuridica", "qualificacaoprofissional", "inclusaodigital", "empreendedorismo" e "empregoerenda"), porque o SQL não reproduz o `TextoNormalizado.chaveDeCategoria`; e, por fim, `NOT NULL` e `uk_categoria_chave`. É o único `UPDATE` da migração, e é em `categoria`. A versão 2.2 fica entre a `V2_1`, já aplicada, e a V3, reservada para a fatia 4: V3, V4 e V5 não são renumeradas | fatia 3 |
 | V3 | Em `oportunidade`: `local VARCHAR(200) NULL`, `inicio DATETIME NOT NULL`, `criada_em DATETIME NOT NULL`, `editada_em DATETIME NULL`, `chave_titulo VARCHAR(360) NOT NULL`, a coluna gerada `chave_ativa VARCHAR(360) GENERATED ALWAYS AS (IF(removida, NULL, chave_titulo)) VIRTUAL` e o índice único `uk_oportunidade_organizacao_chave_ativa (organizacao_id, chave_ativa)`. A tabela `decisao_oportunidade`: `id BIGINT AUTO_INCREMENT PRIMARY KEY`, `oportunidade_id BIGINT NOT NULL`, com `fk_decisao_oportunidade_oportunidade`, `acao VARCHAR(20) NOT NULL`, `autor_id BIGINT NOT NULL` (sem chave estrangeira), `autor_perfil VARCHAR(20) NOT NULL`, `decidido_em DATETIME NOT NULL`, `titulo VARCHAR(120) NOT NULL` e `motivo VARCHAR(500) NULL` | a tabela `oportunidade` não tem linhas antes da fatia 4 (até aqui nenhum endpoint as cria), então `inicio`, `criada_em` e `chave_titulo` nascem `NOT NULL` sem valor padrão e **a migração não tem `UPDATE`**; se houver linha, a migração precisa de um valor para as existentes, e a chave delas só pode vir de `TextoNormalizado.chaveDeComparacao`, nunca de SQL. `chave_titulo` tem três vezes o tamanho de `titulo`, como `categoria.chave`: a decomposição NFD pode alongar letras como as do hangul. `chave_ativa` é `VIRTUAL` (o InnoDB aceita índice único sobre coluna gerada virtual) e **não é mapeada na entidade**: o JPA só valida as colunas mapeadas e nunca a grava. `decisao_oportunidade` nasce vazia: **sem `INSERT`, `UPDATE` nem `DELETE`** na migração; `titulo` tem o tamanho de `oportunidade.titulo`, e `motivo`, o dos outros motivos. **Nenhuma coluna nova em `organizacao`:** a chave do nome é calculada na hora da comparação (seção [Agrupamentos](#agrupamentos-collation)), então as linhas gravadas antes da fatia 4 não precisam de preenchimento. Índice para a ordem de "Minhas oportunidades" (`organizacao_id`, `criada_em`) fica a critério da etapa de banco de dados | fatia 4 |
+| V3_1 (versão 3.1 do Flyway; `V3_1__versao_da_oportunidade.sql`; rodada 1 do `/gate` da fatia 4) | `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, com uma única instrução: `ALTER TABLE oportunidade ADD COLUMN versao BIGINT NOT NULL DEFAULT 0;` | a mesma forma de `organizacao.versao`, da `V2_1`. Só estrutura: **sem `INSERT`, `UPDATE` nem `DELETE`**; as oportunidades que já existem ficam com `versao` 0, pelo valor padrão, e é por ele que os testes que inserem oportunidade por SQL não precisam informar a coluna. Sem índice. Migração nova, e não uma linha a mais na V3, porque a V3 já foi aplicada no banco de desenvolvimento e uma migração aplicada não é alterada. A versão 3.1 fica entre a V3 e a V4, já planejada: V4 e V5 não são renumeradas | fatia 4 |
 | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` | a coluna nasce nula: conta que nunca trocou a senha não tem corte (RS-40) | fatia 6 |
 | V5 (desejável) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério da etapa de banco de dados | depois da fatia 6 |
 
@@ -335,9 +340,19 @@ confere os dois comportamentos no MySQL real.
   uma linha por remoção aceita, da dona ou do `ADMIN`, gravada na mesma transação em que
   `oportunidade.removida` passa a verdadeiro; se uma das duas gravações falha, nenhuma fica
   (RS-50). Nenhum método de repositório, migração ou rotina a altera ou apaga, e a exclusão da
-  conta de quem removeu não a toca (RS-32). Tentativa recusada (400, 403, 404) não grava linha.
-  É nela, em `decidido_em`, que fica a data da remoção (CO-4). O "só inserção" é garantido pela
-  aplicação, não pelo banco (RR-24).
+  conta de quem removeu não a toca (RS-32). Tentativa recusada (400, 403, 404, 409) não grava
+  linha. É nela, em `decidido_em`, que fica a data da remoção (CO-4). O "só inserção" é garantido
+  pela aplicação, não pelo banco (RR-24).
+- **Versão da oportunidade (fatia 4, rodada 1 do `/gate`).** `oportunidade.versao` é o `@Version`
+  do JPA, como `organizacao.versao`: toda gravação da linha pela aplicação é
+  `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`, e a que não encontra a versão
+  lida falha, sem gravar nada. É o que impede a edição que leu a oportunidade antes de uma
+  remoção de gravar `removida` falso de volta, e o que faz de duas remoções simultâneas uma
+  remoção e um 409, com **uma linha só** em `decisao_oportunidade` (RS-50). Não há restrição
+  única em `decisao_oportunidade` para isso: quem garante é a versão. A versão não sai em
+  resposta nem é lida do pedido (RS-12, RS-22). A atualização em lote
+  `marcarRemovidasPorOrganizacaoId` (UC-08, fatia 6) não passa pelo `@Version`: o contrato dela
+  decide, na fatia 6, se soma 1 à `versao` ([pergunta em aberto](../06-rastreabilidade.md#fatia-4-oportunidades)).
 - **Chave do título (fatia 4).** `oportunidade.chave_titulo` é sempre o resultado de
   `TextoNormalizado.chaveDeComparacao` sobre o `titulo` da mesma linha, gravada pelo
   `OportunidadeService` junto dele, ao publicar e ao editar; nenhuma rotina grava um sem a outra.
