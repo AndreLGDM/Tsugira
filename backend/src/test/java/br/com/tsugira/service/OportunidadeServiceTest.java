@@ -265,7 +265,7 @@ class OportunidadeServiceTest {
         when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria()));
         when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(eq(ID_DA_ORGANIZACAO), anyString()))
                 .thenReturn(Optional.empty());
-        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenAnswer(chamada -> {
+        lenient().when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenAnswer(chamada -> {
             Oportunidade gravada = chamada.getArgument(0);
             ReflectionTestUtils.setField(gravada, "id", ID_DA_OPORTUNIDADE);
             return gravada;

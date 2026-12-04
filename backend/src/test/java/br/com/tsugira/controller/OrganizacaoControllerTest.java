@@ -1479,7 +1479,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-23: id que não é número no histórico e na consulta de análise responde 400 sem campos")
+    @DisplayName("RS-23: id que não é número no histórico e na consulta de análise responde 400 com campos.id \"Valor inválido.\" (fatia 4)")
     void historicoEAnalise_devemResponder400_quandoIdNaoENumero() throws Exception {
         Cookie admin = sessaoDoAdmin();
 
@@ -1487,7 +1487,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
             mvc.perform(get(caminho).cookie(admin))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.campos").doesNotExist());
+                    .andExpect(jsonPath("$.campos.id").value("Valor inválido."));
         }
     }
 
