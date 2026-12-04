@@ -141,7 +141,7 @@ export default function MinhasOportunidadesPage() {
           Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo em <Link to="/minha-organizacao">Minha organização</Link>.
         </Alert>
       )}
-      {aviso && !avisoNaLista && (
+      {aviso && !avisoNaLista && estado !== 'carregando' && ( // o aviso espera a lista: ele fica no lugar do cartão, não acima dela
         <Toast noLugar aoFechar={() => setAviso(null)}>
           {aviso.texto}
         </Toast>

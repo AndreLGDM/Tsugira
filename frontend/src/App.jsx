@@ -9,6 +9,7 @@ import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AvisosContext } from './components/Toast/Toast';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
 import AdminCategoriasPage from './pages/AdminCategoriasPage/AdminCategoriasPage';
+import BuscaPage from './pages/BuscaPage/BuscaPage';
 import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
 import CadastroOrganizacaoPage from './pages/CadastroOrganizacaoPage/CadastroOrganizacaoPage';
@@ -17,6 +18,9 @@ import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
 import MinhaOrganizacaoPage from './pages/MinhaOrganizacaoPage/MinhaOrganizacaoPage';
 import NaoEncontradaPage from './pages/NaoEncontradaPage/NaoEncontradaPage';
+import OportunidadeDetalhePage from './pages/OportunidadeDetalhePage/OportunidadeDetalhePage';
+import OportunidadeFormPage from './pages/OportunidadeFormPage/OportunidadeFormPage';
+import MinhasOportunidadesPage from './pages/MinhasOportunidadesPage/MinhasOportunidadesPage';
 import SobreONomePage from './pages/SobreONomePage/SobreONomePage';
 import layout from './styles/pagina-formulario.module.css';
 import styles from './App.module.css';
@@ -78,7 +82,11 @@ const rotas = [
       { path: '/sobre-o-nome', element: <SobreONomePage /> },
       { path: '/ajuda', element: <AjudaPage /> },
       { path: '/minhas-inscricoes', element: protegida('CIDADAO') },
-      { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO') },
+      { path: '/oportunidades', element: <BuscaPage /> },
+      { path: '/oportunidades/:id', element: <OportunidadeDetalhePage /> },
+      { path: '/minhas-oportunidades', element: protegida('ORGANIZACAO', <MinhasOportunidadesPage />) },
+      { path: '/minhas-oportunidades/nova', element: protegida('ORGANIZACAO', <OportunidadeFormPage />) },
+      { path: '/minhas-oportunidades/:id/editar', element: protegida('ORGANIZACAO', <OportunidadeFormPage />) },
       { path: '/minha-organizacao', element: protegida('ORGANIZACAO', <MinhaOrganizacaoPage />) },
       { path: '/admin/categorias', element: protegida('ADMIN', <AdminCategoriasPage />) },
       { path: '/admin/organizacoes', element: protegida('ADMIN', <AdminOrganizacoesPage />) },
