@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import oportunidadeService from '../../services/oportunidadeService';
 import Alert from '../../components/Alert/Alert';
@@ -10,6 +10,7 @@ import JanelaDeRemocao from '../../components/JanelaDeRemocao/JanelaDeRemocao';
 import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
+import useTituloDoFormulario from '../../useTituloDoFormulario';
 import styles from './OportunidadeDetalhePage.module.css';
 
 const AVISO_GOLPE = 'As oportunidades do Tsugira são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento.';
@@ -19,16 +20,26 @@ const CONFIRA_ENDERECO = 'Antes de ir, confira o endereço e avise alguém de co
 export default function OportunidadeDetalhePage() {
   const { id } = useParams();
   const { state } = useLocation();
+  const navigate = useNavigate();
   const { usuario } = useSessao();
   const [estado, setEstado] = useState('carregando'); // carregando | erro | naoEncontrada | pronto
   const [tentativa, setTentativa] = useState(0);
   const [oportunidade, setOportunidade] = useState(null);
   const [removendo, setRemovendo] = useState(false); // a janela de remoção está aberta
   const [removida, setRemovida] = useState(false); // RF-18 / CA-4: o conteúdo deu lugar ao aviso
+  const [erroDoMotivo, setErroDoMotivo] = useState(); // o erro do motivo na janela do ADMIN, para o título da aba
   const aviso = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const voltar = { pathname: '/oportunidades', search: state?.busca ?? '' }; // aberto a partir da busca, volta a ela com os mesmos filtros e página
+  // RF-16 / CA-8: vindo da busca, volta pelo histórico (a busca com a mesma rolagem), sem empilhar outra entrada dela
+  const voltarPeloHistorico = state?.busca === undefined ? undefined : (evento) => {
+    evento.preventDefault();
+    navigate(-1);
+  };
+  const nomeDaAba =
+    estado === 'carregando' ? 'Carregando' : estado === 'naoEncontrada' ? 'Oportunidade não encontrada' : estado === 'pronto' ? (removida ? 'Oportunidade removida' : oportunidade.titulo) : 'Oportunidade';
+  const [titulo, recusar] = useTituloDoFormulario(nomeDaAba, { motivo: erroDoMotivo }); // RNF-10 / CA-14
 
   useEffect(() => {
     let ativo = true;
@@ -66,7 +77,7 @@ export default function OportunidadeDetalhePage() {
 
   return (
     <div className={styles.pagina}>
-      <title>{oportunidade && estado === 'pronto' ? `${oportunidade.titulo} · Tsugira` : 'Oportunidade · Tsugira'}</title>
+      <title>{titulo}</title>
       <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
       {estado === 'naoEncontrada' && (
         <>
@@ -87,6 +98,7 @@ export default function OportunidadeDetalhePage() {
       )}
       {estado === 'pronto' && removida && (
         <>
+          <h1>Oportunidade removida</h1>
           <Alert tipo="sucesso" ref={aviso}>
             Oportunidade &quot;{oportunidade.titulo}&quot; removida. Ela não aparece mais na busca.
           </Alert>
@@ -98,7 +110,9 @@ export default function OportunidadeDetalhePage() {
       {estado === 'pronto' && !removida && (
         <article>
           <p>
-            <Link to={voltar}>Voltar para os resultados</Link>
+            <Link to={voltar} onClick={voltarPeloHistorico}>
+              Voltar para os resultados
+            </Link>
           </p>
           <h1>{oportunidade.titulo}</h1>
           {oportunidade.publicoPrioritario === 'MULHERES' && <p className={styles.selo}>Para mulheres</p>}
@@ -134,6 +148,8 @@ export default function OportunidadeDetalhePage() {
           oportunidade={oportunidade}
           comMotivo
           aoRemover={remover}
+          aoMudarErro={setErroDoMotivo}
+          aoRecusar={recusar}
           aoFechar={(recarregar) => {
             setRemovendo(false);
             if (recarregar) setTentativa(tentativa + 1); // 404: a oportunidade já não existe, a tela recarrega
