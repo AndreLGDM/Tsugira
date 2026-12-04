@@ -1,0 +1,26 @@
+/* Uma coluna no celular; duas a partir de 768 px. */
+.dados {
+  display: grid;
+  gap: var(--espaco-2) var(--espaco-5);
+  margin: 0;
+}
+
+.linha {
+  min-width: 0;
+}
+
+.linha dt {
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
+.linha dd {
+  margin: 0;
+  overflow-wrap: anywhere; /* título, local e nomes longos quebram linha em 360 px, sem rolagem lateral */
+}
+
+@media (min-width: 768px) {
+  .dados {
+    grid-template-columns: 1fr 1fr;
+  }
+}
