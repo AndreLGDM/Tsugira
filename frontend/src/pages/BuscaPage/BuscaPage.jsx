@@ -7,6 +7,7 @@ import CartaoDeOportunidade from '../../components/CartaoDeOportunidade/CartaoDe
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
 import Pagination from '../../components/Pagination/Pagination';
+import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
 import { PUBLICO_PRIORITARIO } from '../../textosDeLista';
 import CampoDeCidade from './CampoDeCidade';
 import styles from './BuscaPage.module.css';
@@ -46,6 +47,7 @@ export default function BuscaPage() {
   const anuncio = useRef(null);
   const tentarDeNovo = useRef(null);
   const botaoBuscar = useRef(null);
+  const tituloDaLista = useRef(null);
   const rolarAoChegar = useRef(false); // a pessoa agiu e espera ver o resultado: a rolagem só vem com a resposta
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const aplicado = Boolean(cidade || categoriaId || publicoPrioritario);
@@ -189,6 +191,7 @@ export default function BuscaPage() {
         />
       )}
       {/* a lista anterior fica na tela enquanto a nova carrega: a página não pisca nem encolhe */}
+      {lista && estado !== 'erro' && lista.conteudo.length > 0 && <TituloDaLista ref={tituloDaLista} rotulo="Resultados" pagina={pagina} totalPaginas={lista.totalPaginas} />}
       {lista && estado !== 'erro' && lista.conteudo.length > 0 && (
         <ul className={styles.lista}>
           {lista.conteudo.map((oportunidade) => (
@@ -198,15 +201,13 @@ export default function BuscaPage() {
           ))}
         </ul>
       )}
-      {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
+      {/* fica montada enquanto a página carrega: o foco que ela põe no título da lista depende disso */}
       {lista && estado !== 'erro' && (
         <Pagination
           pagina={pagina}
           totalPaginas={lista.totalPaginas}
-          aoMudar={(nova) => {
-            rolarAoChegar.current = true;
-            irParaPagina(nova);
-          }}
+          titulo={tituloDaLista}
+          aoMudar={irParaPagina}
         />
       )}
     </div>

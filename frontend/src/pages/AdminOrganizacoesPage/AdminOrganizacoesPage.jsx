@@ -4,6 +4,7 @@ import organizacaoService from '../../services/organizacaoService';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
 import Pagination from '../../components/Pagination/Pagination';
+import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
 import Toast from '../../components/Toast/Toast';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
@@ -51,6 +52,7 @@ export default function AdminOrganizacoesPage() {
   const [foco, setFoco] = useState(null); // id-base do elemento que recebe o foco depois da próxima atualização
   const motivoMudado = useRef(false); // RNF-10 / CA-13: o motivo é conferido ao sair só depois de a pessoa mudá-lo, mesmo que o tenha apagado
   const h1 = useRef(null);
+  const tituloDaLista = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
   const pedido = useRef(0); // só a resposta do último pedido vale
@@ -256,6 +258,7 @@ export default function AdminOrganizacoesPage() {
           }}
         />
       )}
+      {lista && estado !== 'erro' && lista.conteudo.length > 0 && <TituloDaLista ref={tituloDaLista} rotulo="Organizações" pagina={pagina} totalPaginas={lista.totalPaginas} />}
       {estado === 'pronto' && lista.conteudo.length > 0 && (
         <>
           {/* RF-08 / CA-12: cartões abaixo de 768 px e tabela a partir daí; o CSS esconde (display: none) a que não vale */}
@@ -306,8 +309,8 @@ export default function AdminOrganizacoesPage() {
           aoFechar={fecharJanelaDeRejeicao}
         />
       )}
-      {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
-      {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={(nova) => irPara(filtro, nova)} />}
+      {/* fica montada enquanto a página carrega: o foco que ela põe no título da lista depende disso */}
+      {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={(nova) => irPara(filtro, nova)} titulo={tituloDaLista} />}
     </div>
   );
 }
