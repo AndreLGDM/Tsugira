@@ -1457,7 +1457,7 @@ CA-1 e RF-15 / CA-5. Os demais:
 
 | Divergência | Como o contrato ficou |
 |---|---|
-| RF-16 / CA-8 e RF-18 / CA-4 escrevem `/busca`; a rota aprovada da `BuscaPage` é `/oportunidades` (`05-arquitetura.md`) | vale `/oportunidades`; o texto de `02-requisitos.md` precisa ser acertado |
+| RF-16 / CA-8 e RF-18 / CA-4 escrevem `/busca`; a rota aprovada da `BuscaPage` é `/oportunidades` (`05-arquitetura.md`) | vale `/oportunidades`; `02-requisitos.md` já acertado (04cb52f) |
 | a regra "Chave de comparação" do vocabulário de `02-requisitos.md` cita as sugestões de cidade; o RS-16 e o CO-3 mandam agrupar pelo agrupamento da coluna, com a troca do apóstrofo | vale o RS-16: `GROUP BY` na coluna. O resultado é o mesmo nos casos de RF-15 / CA-8 |
 | o RS-48 chama de "Repository" o teste da comparação pela chave | a comparação é feita no service, na hora da consulta, o que o RS-48 admite; o teste da comparação é de service, e o de repositório cobre a leitura |
 | o RS-50 responde 400 com `campos.motivo` para o `ADMIN` sem corpo; a remoção de categoria, 400 sem `campos` | vale cada requisito no seu endpoint; a diferença vem de o corpo ser opcional na oportunidade |

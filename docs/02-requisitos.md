@@ -3021,7 +3021,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   e sem o seletor nativo do navegador, com o comportamento da data de nascimento (RF-01 / CA-13):
   avanço automático ao completar 2 algarismos em "Dia" e em "Mês" (no início, também ao completar
   4 em "Ano" e 2 em "Hora"), conteúdo selecionado no campo que recebe o foco, `Backspace` em campo
-  vazio volta ao anterior, colagem da data inteira nos formatos de RF-01 / CA-13 e validação do
+  vazio volta ao anterior, colagem da data inteira nos formatos de RF-01 / CA-13 (no início, o foco vai então para "Hora"), colagem do horário em "Hora" ("14:30" ou "14h30" preenche hora e minuto) e validação do
   grupo ao sair dele, só se algo foi digitado (RNF-10 / CA-13). Com dia 31, mês 12 e ano 2026 no
   prazo, a API recebe 2026-12-31; com dia 5, mês 1, ano 2027, hora 14 e minuto 0 no início, a API
   recebe 2027-01-05 14:00. As mensagens de parte da data vazia, de ano com 2 números (no exemplo,

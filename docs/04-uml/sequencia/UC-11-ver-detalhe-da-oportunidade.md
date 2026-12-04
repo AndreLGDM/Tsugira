@@ -101,8 +101,6 @@ O que a página mostra a partir da resposta e da sessão, sem outra regra no bac
 | `publicoPrioritario` é `MULHERES` | selo "Para mulheres" | RF-17 / CA-1 |
 | `link` começa com `https://` | link em nova aba, com `rel="noopener noreferrer"`; qualquer outro valor não vira link. **Fatia 4:** pelo componente `LinkExterno`, o mesmo do link da organização para o `ADMIN`: o nome do servidor em destaque, na forma ASCII (`nomeDoServidor`, de `src/link.js`), o endereço completo e o aviso "Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site."; sem link, nada disso aparece | RF-16 / CA-1, CA-7; RS-21 |
 
-**Onde RF-16 / CA-8 e RF-18 / CA-4 escrevem `/busca`**, o endereço é o da `BuscaPage`,
-`/oportunidades`, sem filtros: é a rota aprovada na Fase 4
-([`05-arquitetura.md`](../../05-arquitetura.md#rotas-do-frontend)), e o detalhe fica abaixo dela,
-em `/oportunidades/:id`. A divergência de grafia está registrada em
-[`06-rastreabilidade.md`](../../06-rastreabilidade.md#fatia-4-oportunidades).
+**Rota da busca em RF-16 / CA-8 e RF-18 / CA-4:** `/oportunidades`, sem filtros, a da `BuscaPage`
+aprovada na Fase 4 ([`05-arquitetura.md`](../../05-arquitetura.md#rotas-do-frontend)); o detalhe
+fica abaixo dela, em `/oportunidades/:id`.

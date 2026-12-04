@@ -2420,7 +2420,7 @@ de tela, sem chamada nova.
 | `OportunidadeDetalhePage` | chama `oportunidadeService.detalhar(id)` e, para o `ADMIN`, `oportunidadeService.remover(id, { motivo })`; regras em [UC-11](sequencia/UC-11-ver-detalhe-da-oportunidade.md) e [UC-18](sequencia/UC-18-remover-oportunidade.md). As chamadas de inscrição e de denúncia não são desta fatia | RF-16, RF-18 |
 | `OportunidadeFormPage` | chama `organizacaoService.buscarMinha()`, `categoriaService.listar()`, `oportunidadeService.detalhar(id)` (na edição), `oportunidadeService.criar(dados)` e `oportunidadeService.atualizar(id, dados)`; regras em [UC-15](sequencia/UC-15-criar-oportunidade.md) e [UC-17](sequencia/UC-17-editar-oportunidade.md) | RF-11, RF-13 |
 | Estado da navegação | `state.mensagem` e `state.oportunidadeId`, postos pela `OportunidadeFormPage` ao voltar para "Minhas oportunidades", e `state.origem`, posto pelo link "Editar" com a página da lista; nunca no endereço nem no armazenamento do navegador | RF-11 / CA-17, RF-13 / CA-10, RS-07 |
-| Rota da busca | a `BuscaPage` fica em `/oportunidades`, como aprovado na Fase 4. Onde RF-16 / CA-8 e RF-18 / CA-4 escrevem `/busca`, o endereço é esse | RF-16 / CA-8, RF-18 / CA-4 |
+| Rota da busca | a `BuscaPage` fica em `/oportunidades`, como aprovado na Fase 4 e escrito em RF-16 / CA-8 e RF-18 / CA-4 | RF-16 / CA-8, RF-18 / CA-4 |
 
 ## Mecanismos do Spring confirmados na Fase 4
 
