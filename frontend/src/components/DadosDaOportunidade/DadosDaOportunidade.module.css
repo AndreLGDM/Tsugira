@@ -1,4 +1,4 @@
-/* Uma coluna no celular; duas a partir de 768 px. */
+/* Uma coluna até 1280 px (os cartões ficam em duas colunas na lista); duas a partir daí. */
 .dados {
   display: grid;
   gap: var(--espaco-2) var(--espaco-5);
@@ -16,10 +16,11 @@
 
 .linha dd {
   margin: 0;
+  line-height: 1.3;
   overflow-wrap: anywhere; /* título, local e nomes longos quebram linha em 360 px, sem rolagem lateral */
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1280px) {
   .dados {
     grid-template-columns: 1fr 1fr;
   }
