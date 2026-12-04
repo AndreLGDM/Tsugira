@@ -29,8 +29,13 @@ div.pagina {
   position: relative;
 }
 
-/* Sugestões logo abaixo do campo, sobre o resto do formulário. */
+/* Sugestões sobrepostas logo abaixo do campo: não ocupam espaço, então nada sobe antes do clique soltar. */
 .sugestoes {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 10;
   margin: 0;
   padding: 0;
   border: 2px solid var(--cor-borda-campo);
