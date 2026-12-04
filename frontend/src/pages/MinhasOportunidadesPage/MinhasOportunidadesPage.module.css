@@ -1,0 +1,50 @@
+/* A lista usa a largura toda do conteúdo: os cartões ficam em duas colunas a partir de 768 px. */
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+  max-width: var(--largura-conteudo);
+}
+
+/* "Nova oportunidade" ocupa a largura toda no celular (alvo de toque grande) e o tamanho do texto a partir de 768 px. */
+.nova {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--espaco-5);
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+}
+
+.acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-4);
+}
+
+.removida {
+  margin: var(--espaco-4) 0 0;
+  overflow-wrap: anywhere; /* o motivo da remoção quebra linha em 360 px, sem rolagem lateral */
+}
+
+@media (min-width: 768px) {
+  .nova {
+    align-items: flex-start;
+  }
+
+  .lista {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .acoes {
+    flex-direction: row;
+  }
+}
