@@ -3034,8 +3034,10 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 - **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
   mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;
   "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; depois de
-  "Próxima" ou "Anterior", o foco do teclado vai para o texto "Página N de M" e a página rola até o
-  topo da lista; dado o endereço com `pagina=9`, quando a busca abre com essas 2 páginas, então a
+  "Próxima" ou "Anterior", o foco do teclado vai para o título da lista de resultados, no topo
+  dela, cujo texto anunciado inclui "Página N de M", e a tela rola até o início da lista (revisto
+  pelo usuário em 2026-12-04, 1º item da fatia 5; antes: foco no texto "Página N de M", junto dos
+  botões); dado o endereço com `pagina=9`, quando a busca abre com essas 2 páginas, então a
   tela mostra a última página ("Página 2 de 2"); trocar de página mantém os filtros; mudar um filtro volta à página 1; os filtros e a página ficam no endereço da
   tela, de modo que voltar de um item aberto pelo botão voltar do navegador, recarregar ou abrir o
   endereço em outra aba traz os mesmos filtros e a mesma página (RF-15 / CA-10; na lista de
