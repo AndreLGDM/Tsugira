@@ -339,6 +339,24 @@ describe('InscricoesOportunidadePage, paginação (RNF-10 / CA-12)', () => {
     expect(segue(document.activeElement, linha('Pessoa 21'))).toBe(true);
   });
 
+  it('RNF-10 / CA-12, RF-24 / CA-1: enquanto o aceite está em andamento, a paginação fica desativada e, depois dele, o foco vai à linha', async () => {
+    inscricaoService.listarPorOportunidade.mockImplementation(paginada);
+    const aceite = pendente();
+    inscricaoService.alterarStatus.mockReturnValue(aceite.promessa);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText('Pessoa 1');
+    const navegacao = screen.getByRole('navigation', { name: 'Paginação' });
+
+    await user.click(aceitar('Pessoa 1'));
+
+    expect(within(navegacao).getByRole('button', { name: 'Próxima' })).toBeDisabled();
+    await act(async () => aceite.resolver({}));
+    await waitFor(() => expect(within(navegacao).getByRole('button', { name: 'Próxima' })).toBeEnabled());
+    expect(endereco().get('pagina')).toBeNull();
+    expect(focoDentro(linha('Pessoa 1'))).toBe(true);
+  });
+
   it('RNF-10 / CA-12: o endereço com pagina=2 abre a página 2', async () => {
     inscricaoService.listarPorOportunidade.mockImplementation(paginada);
     renderizar('/minhas-oportunidades/3/inscricoes?pagina=2');
