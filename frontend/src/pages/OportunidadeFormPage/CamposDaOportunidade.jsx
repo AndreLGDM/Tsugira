@@ -1,9 +1,13 @@
+import Alert from '../../components/Alert/Alert';
 import CampoDeDataEHora from '../../components/CampoDeDataEHora/CampoDeDataEHora';
 import FormField from '../../components/FormField/FormField';
 import { contarPontos, normalizarTexto } from '../../normalizarTexto';
 import { MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
 import { UFS } from '../../validarOrganizacao';
 
+// RF-13 / CA-8: o mesmo texto da API (409), mostrado antes de a pessoa tentar mudar.
+const TRAVA =
+  'Esta oportunidade já tem inscrições aceitas: local, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga.';
 const DICA_PESSOAS = 'Este texto aparece para todas as pessoas. Não escreva telefone nem endereço de uma pessoa.';
 
 // Opções de um seletor a partir de um objeto { CODIGO: texto }.
@@ -15,8 +19,9 @@ const opcoes = (textos) =>
   ));
 
 // RF-11, RF-13: os campos da oportunidade, iguais ao publicar e ao editar. `aoAlterar` e `aoSair` são dos campos de texto e seletores (o nome
-// do campo é a chave do erro); os dois grupos de data têm `aoMudarGrupo(nome, valores)` e `aoSairDoGrupo(nome)`; `aoSairDoLink` completa e confere o link (RS-21).
-export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink }) {
+// do campo é a chave do erro); com `travados` (inscrição aceita, RF-13 / CA-8), modalidade, local e início ficam desativados, com a explicação; os dois grupos de data têm `aoMudarGrupo(nome, valores)` e `aoSairDoGrupo(nome)`; `aoSairDoLink` completa e confere o link (RS-21).
+export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink, travados = false }) {
+  const trava = travados ? { disabled: true, descritoPor: 'trava' } : {};
   return (
     <>
       <FormField
@@ -68,12 +73,18 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         <option value="">Escolha o público</option>
         {opcoes(PUBLICO_PRIORITARIO)}
       </FormField>
+      {travados && (
+        <Alert tipo="informativo" id="trava">
+          {TRAVA}
+        </Alert>
+      )}
       <FormField
         id="modalidade"
         label="Modalidade"
         type="select"
         obrigatorio
         dica="Para oportunidades online, não é preciso informar o endereço."
+        {...trava}
         value={valores.modalidade}
         onChange={aoAlterar}
         onBlur={aoSair}
@@ -100,6 +111,7 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
           obrigatorio
           dica={DICA_PESSOAS}
           autoCapitalize="sentences"
+          {...trava}
           value={valores.local}
           onChange={aoAlterar}
           onBlur={aoSair}
@@ -120,6 +132,8 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         legenda="Início"
         dica="Data e horário em que a oportunidade começa."
         comHora
+        desativado={travados}
+        descritoPor={trava.descritoPor}
         valores={valores.inicio}
         aoMudar={(novos) => aoMudarGrupo('inicio', novos)}
         aoSairDoGrupo={() => aoSairDoGrupo('inicio')}
