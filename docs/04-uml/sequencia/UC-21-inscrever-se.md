@@ -7,7 +7,7 @@
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-23, RS-30, RS-31, RS-33 |
 | Endpoint | `POST /api/inscricoes` |
 | Perfil | `CIDADAO` |
-| Página | `OportunidadeDetalhePage` (formulário de inscrição) |
+| Página | `OportunidadeDetalhePage`, com o componente `InscricaoNoDetalhe`, da pasta dela (formulário de inscrição) |
 
 CRUD 3, criar. O `InscricaoRequest` tem só `oportunidadeId` e `mensagem`: o dono é sempre o
 usuário da sessão e o status inicial é sempre `PENDENTE`, mesmo que o corpo traga outro dono ou
@@ -25,10 +25,24 @@ quando ela vem ausente ou quando, pela conferência de `TextoNormalizado.normali
 (só espaços ou só invisíveis). O limite de 500 continua no DTO, sobre o valor bruto. O mesmo vale
 na edição ([UC-23](UC-23-editar-mensagem-da-inscricao.md)).
 
+**Quem chama a API (rodada 1 do `/gate` da fatia 5).** É o **`InscricaoNoDetalhe`**, componente
+da pasta da `OportunidadeDetalhePage`
+([contrato](../classes.md#frontend-páginas-serviços-e-chamadas)): a página o renderiza para o
+`CIDADAO` ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)), e é ele que mostra "Inscrever-se", o
+formulário e o resultado, e que chama `inscricaoService.criar(dados)`, com `dados` igual a
+`{ oportunidadeId, mensagem }`. O resultado fica no componente: nada volta à página.
+
+O ramo "o banco recusa" é a corrida da inscrição repetida: dois envios da mesma pessoa passam
+juntos pela conferência do service, e o segundo `INSERT` é recusado pelo banco, por
+`uk_inscricao_usuario_oportunidade` ([`er.md`](../er.md)). O service converte essa
+`DataIntegrityViolationException` em `ConflitoException`, com a mensagem da inscrição repetida:
+409, e não 500 (RS-23).
+
 ```mermaid
 sequenceDiagram
     actor U as Cidadão
     participant P as OportunidadeDetalhePage
+    participant I as InscricaoNoDetalhe
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as InscricaoController
@@ -37,16 +51,17 @@ sequenceDiagram
     participant RI as InscricaoRepository
     participant RU as UsuarioRepository
     participant DB as MySQL
-    U->>P: escolhe Inscrever-se
-    P-->>U: formulário com o campo de mensagem e o aviso de dados sensíveis
-    P-->>U: antes do botão de enviar, "A organização verá seu nome, seu e-mail e esta mensagem."
-    U->>P: escreve a mensagem, que é opcional, e envia a inscrição
-    P->>A: post("/api/inscricoes", dados)
+    P->>I: monta o componente para o CIDADAO, com oportunidade, usuario e focarBotao (UC-11)
+    U->>I: escolhe Inscrever-se
+    I-->>U: formulário com o campo de mensagem e o aviso de dados sensíveis
+    I-->>U: antes do botão de enviar, "A organização verá seu nome, seu e-mail e esta mensagem."
+    U->>I: escreve a mensagem, que é opcional, e envia a inscrição
+    I->>A: post("/api/inscricoes", dados)
     A->>SEG: POST /api/inscricoes
     alt sem sessão ou sessão inválida (RS-06, RS-09)
         SEG-->>A: 401
-        A-->>P: erro 401
-        P-->>U: tela de login
+        A-->>I: erro 401
+        I-->>U: tela de login
     else perfil ORGANIZACAO ou ADMIN (RS-10)
         SEG-->>A: 403
     else autorizado
@@ -63,26 +78,34 @@ sequenceDiagram
             else prazo já passou
                 S-->>C: ConflitoException
                 C-->>A: 409
-                A-->>P: erro 409
-                P-->>U: "As inscrições desta oportunidade estão encerradas."
+                A-->>I: erro 409
+                I-->>U: "As inscrições desta oportunidade estão encerradas."
             else a pessoa já está inscrita
                 S->>RI: existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)
                 RI->>DB: SELECT inscricao WHERE usuario_id = ? AND oportunidade_id = ?
                 S-->>C: ConflitoException
                 C-->>A: 409
-                A-->>P: erro 409
-                P-->>U: "Você já está inscrito nesta oportunidade."
-            else sucesso
+                A-->>I: erro 409
+                I-->>U: "Você já está inscrito nesta oportunidade."
+            else pode gravar
                 S->>RI: existsByUsuarioIdAndOportunidadeId(usuarioId, oportunidadeId)
                 RI->>DB: SELECT inscricao WHERE usuario_id = ? AND oportunidade_id = ?
                 S->>RU: getReferenceById(usuarioId)
                 Note over S: mensagem = TextoNormalizado.semInvisiveis(mensagem), ou nulo se ausente ou vazia depois de normalizada (RS-16)
                 S->>RI: saveAndFlush(inscricao)
                 RI->>DB: INSERT inscricao com status PENDENTE
-                S-->>C: InscricaoResponse
-                C-->>A: 201 InscricaoResponse
-                A-->>P: inscrição criada
-                P-->>U: no lugar do formulário, o aviso fixo "Inscrição enviada." com o próximo passo
+                alt o banco recusa por uk_inscricao_usuario_oportunidade (corrida da inscrição repetida, RS-23)
+                    RI-->>S: DataIntegrityViolationException, e nada é gravado
+                    S-->>C: ConflitoException
+                    C-->>A: 409
+                    A-->>I: erro 409
+                    I-->>U: "Você já está inscrito nesta oportunidade."
+                else gravada
+                    S-->>C: InscricaoResponse
+                    C-->>A: 201 InscricaoResponse
+                    A-->>I: inscrição criada
+                    I-->>U: no lugar do formulário, o aviso fixo "Inscrição enviada." com o próximo passo
+                end
             end
         end
     end
@@ -114,8 +137,9 @@ O segundo repete, na hora em que acontece, o que o aviso de privacidade do cadas
 
 ## Na tela
 
-`OportunidadeDetalhePage`, formulário de inscrição (fatia 5; itens 5, 9 e 14 dos cenários).
-Textos e foco são apresentação; ficam aqui para os testes de página. Nenhuma chamada nova.
+`InscricaoNoDetalhe`, dentro da `OportunidadeDetalhePage`: formulário de inscrição (fatia 5;
+itens 5, 9 e 14 dos cenários). Textos e foco são apresentação; ficam aqui para os testes de
+página (`OportunidadeDetalhePage.test.jsx`, que exercita o componente). Nenhuma chamada nova.
 
 | Regra | Como | Critério |
 |---|---|---|

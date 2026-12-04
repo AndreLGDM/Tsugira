@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Cidadão |
 | Requisitos | RF-22 (CA-1 a CA-8), RF-06 (CA-5) |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11 |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-23 |
 | Endpoint | `DELETE /api/inscricoes/{id}` |
 | Perfil | `CIDADAO`, dono da inscrição |
 | Página | `MinhasInscricoesPage` |
@@ -22,6 +22,15 @@ API não muda. Depois do 204, a página pede a lista de novo
 ([UC-22](UC-22-listar-minhas-inscricoes.md)), na mesma página ou na anterior, se a atual ficou
 vazia. O 404 que chega **depois de uma tentativa sem confirmação** (rede ou 20 s sem resposta) é
 tratado pela tela como sucesso: o primeiro pedido já tinha apagado a inscrição.
+
+**Dois cancelamentos ao mesmo tempo (rodada 1 do `/gate` da fatia 5; RS-23, RF-22 / CA-5,
+CA-8).** Quando dois pedidos de cancelamento da mesma inscrição passam juntos pelo `findById`, o
+`DELETE` do segundo não apaga nenhuma linha. O service chama `flush()` logo depois de
+`delete(inscricao)`, para a falha aparecer dentro dele, e converte a
+`OptimisticLockingFailureException` em `NaoEncontradoException`: 404, "Inscrição não
+encontrada.", a mesma resposta da inscrição cancelada antes do pedido, como no
+[UC-20](UC-20-alterar-status-da-inscricao.md), e não 409 nem 500. A rota, a assinatura e as
+demais respostas não mudam.
 
 ```mermaid
 sequenceDiagram
@@ -55,15 +64,22 @@ sequenceDiagram
             else inscrição de outra pessoa (RS-11)
                 S-->>C: AcessoNegadoException
                 C-->>A: 403
-            else sucesso
+            else pode apagar
                 S->>RI: delete(inscricao)
+                S->>RI: flush()
                 RI->>DB: DELETE inscricao WHERE id = ?
-                S-->>C: concluído
-                C-->>A: 204
-                A-->>P: cancelada
-                P->>A: get("/api/inscricoes/minhas", parametros)
-                A-->>P: página de inscrições, a mesma ou a anterior (UC-22)
-                P-->>U: a inscrição some de Minhas inscrições, com "Inscrição cancelada." onde ela estava
+                alt outro pedido cancelou a inscrição ao mesmo tempo (RS-23)
+                    RI-->>S: OptimisticLockingFailureException, nenhuma linha apagada
+                    S-->>C: NaoEncontradoException
+                    C-->>A: 404
+                else apagada
+                    S-->>C: concluído
+                    C-->>A: 204
+                    A-->>P: cancelada
+                    P->>A: get("/api/inscricoes/minhas", parametros)
+                    A-->>P: página de inscrições, a mesma ou a anterior (UC-22)
+                    P-->>U: a inscrição some de Minhas inscrições, com "Inscrição cancelada." onde ela estava
+                end
             end
         end
     end
@@ -75,7 +91,7 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `ORGANIZACAO` ou `ADMIN` | RS-10 |
 | 403 | a inscrição é de outra pessoa; ela continua existindo | RF-22 / CA-4, RF-06 / CA-5, RS-11 |
-| 404 | identificador de inscrição que não existe, inclusive a inscrição já cancelada por um pedido anterior | RF-22 / CA-5, CA-8 |
+| 404 | identificador de inscrição que não existe, inclusive a inscrição já cancelada por um pedido anterior ou por outro pedido ao mesmo tempo (o `DELETE` não apaga linha); a resposta não é 409 nem 500 | RF-22 / CA-5, CA-8; RS-23 |
 
 ## Na tela
 

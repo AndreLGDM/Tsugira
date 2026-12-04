@@ -7,16 +7,17 @@
 | Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
-| Página | `OportunidadeDetalhePage`; também `OportunidadeFormPage`, para carregar a edição |
+| Página | `OportunidadeDetalhePage`, com o componente `InscricaoNoDetalhe`, da pasta dela (a área de inscrição do `CIDADAO`); também `OportunidadeFormPage`, para carregar a edição |
 
 O detalhe só existe para oportunidade **disponível**: a removida e a de organização não aprovada
 respondem 404, igual a um identificador que não existe (RS-14). A oportunidade encerrada continua
 visível, com "Inscrições encerradas" no lugar do botão. A resposta é igual para todos: não diz
 quem está logado nem traz dado de usuário (RS-22,
 [ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md)). Quando quem abre
-a página é um `CIDADAO`, a página faz uma segunda chamada, protegida, para saber se ele já está
+a página é um `CIDADAO`, a tela faz uma segunda chamada, protegida, para saber se ele já está
 inscrito (RF-16 / CA-3): é o [UC-22](UC-22-listar-minhas-inscricoes.md) com o filtro
-`oportunidadeId`. Com o RF-31 construído (desejável), faz também uma terceira, protegida, para
+`oportunidadeId`, feita pelo componente `InscricaoNoDetalhe` (adiante). Com o RF-31 construído
+(desejável), a página faz também uma terceira, protegida, para
 saber se ele já denunciou a oportunidade (RF-31 / CA-2): `GET /api/denuncias/minha`, desenhada no
 [UC-39](UC-39-denunciar-oportunidade.md). O detalhe público não pode trazer esse dado, porque não
 sabe quem está logado (ADR-016).
@@ -45,10 +46,20 @@ a oportunidade tem inscrição aceita, porque o detalhe é público e igual para
 ADR-016). A tela de edição lê esse dado da lista de inscrições, que só a organização dona acessa
 ([UC-17](UC-17-editar-oportunidade.md), [UC-19](UC-19-listar-inscricoes-da-oportunidade.md)).
 
+**Quem faz a conferência (rodada 1 do `/gate` da fatia 5).** Com o detalhe carregado e o perfil
+`CIDADAO`, a `OportunidadeDetalhePage` renderiza o **`InscricaoNoDetalhe`**, componente da pasta
+dela ([contrato](../classes.md#frontend-páginas-serviços-e-chamadas)), e é ele, e não a página,
+que chama `inscricaoService.listarMinhas(parametros)`, com `parametros` igual a
+`{ oportunidadeId }`, ao montar e em "Tentar de novo". É ele também que mostra a área de
+inscrição: "Carregando...", "Inscrever-se", "Você já está inscrito nesta oportunidade." e o
+formulário do [UC-21](UC-21-inscrever-se.md). "Inscrições encerradas" continua na página. O
+componente não devolve nada à página.
+
 ```mermaid
 sequenceDiagram
     actor U as Pessoa
     participant P as OportunidadeDetalhePage
+    participant I as InscricaoNoDetalhe
     participant A as apiClient
     participant SEG as SecurityFilterChain
     participant C as OportunidadeController
@@ -72,9 +83,10 @@ sequenceDiagram
         C-->>A: 200 OportunidadeDetalheResponse
         A-->>P: oportunidade
         opt quem está logado é CIDADAO, com a oportunidade aberta ou encerrada (fatia 5)
-            P-->>U: "Carregando..." na área do botão
-            P->>A: get("/api/inscricoes/minhas", parametros)
-            A-->>P: página com zero ou uma inscrição (UC-22)
+            P->>I: monta o componente, com oportunidade, usuario e focarBotao
+            I-->>U: "Carregando..." na área do botão
+            I->>A: get("/api/inscricoes/minhas", parametros)
+            A-->>I: página com zero ou uma inscrição (UC-22)
         end
         opt quem está logado é CIDADAO e o RF-31 foi construído (desejável)
             P->>A: get("/api/denuncias/minha", parametros)

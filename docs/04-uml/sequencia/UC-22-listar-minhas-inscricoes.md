@@ -7,13 +7,14 @@
 | Segurança | RS-06, RS-09, RS-10, RS-11, RS-14, RS-22, RS-26 |
 | Endpoint | `GET /api/inscricoes/minhas?oportunidadeId=&page=&size=` |
 | Perfil | `CIDADAO` |
-| Página | `MinhasInscricoesPage`; `OportunidadeDetalhePage`, com o filtro `oportunidadeId` |
+| Página | `MinhasInscricoesPage`; `OportunidadeDetalhePage`, pelo componente `InscricaoNoDetalhe`, com o filtro `oportunidadeId` |
 
 CRUD 3, listar pelo cidadão. A consulta filtra sempre pelo usuário da sessão: a rota não recebe
 id de pessoa (RS-11, caso c). Cada item traz o título da oportunidade, o nome da organização, a
 data, o status, a mensagem e `oportunidadeDisponivel`, que é falso quando a oportunidade foi
 removida ou a organização deixou de estar aprovada. O parâmetro opcional `oportunidadeId` reduz
-a lista à inscrição da pessoa naquela oportunidade: é como a `OportunidadeDetalhePage` descobre
+a lista à inscrição da pessoa naquela oportunidade: é como a `OportunidadeDetalhePage` descobre,
+pelo componente `InscricaoNoDetalhe` ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)),
 se mostra "Você já está inscrito nesta oportunidade." (RF-16 / CA-3), sem que o detalhe público
 precise saber quem está logado
 ([ADR-016](../../decisoes/ADR-016-operacao-publica-ignora-cookie-de-sessao.md)).
@@ -97,8 +98,11 @@ CA-5).
 
 ## Na tela
 
-`MinhasInscricoesPage` (fatia 5). Textos, janelas e foco são apresentação; ficam aqui para os
-testes de página. Os textos são os de RF-20, revistos pelos cenários.
+`MinhasInscricoesPage` (fatia 5), que mostra cada inscrição pelo componente `InscricaoNaLista`,
+da pasta dela ([contrato](../classes.md#frontend-páginas-serviços-e-chamadas)); quem chama
+`inscricaoService.listarMinhas(parametros)` continua sendo a página. Textos, janelas e foco são
+apresentação; ficam aqui para os testes de página. Os textos são os de RF-20, revistos pelos
+cenários.
 
 | Regra | Como | Critério |
 |---|---|---|

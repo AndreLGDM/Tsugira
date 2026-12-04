@@ -54,6 +54,9 @@ As mensagens são os nomes reais dos métodos e das rotas.
   `apiClient`. A função do serviço não é desenhada: a mensagem da página para o `apiClient` já é
   a chamada. Em UC-26 e UC-44, quem faz a consulta de análise é a `JanelaDeAprovacao`, componente
   da pasta da `AdminOrganizacoesPage`, desenhada como participante entre a página e o `apiClient`.
+  O mesmo vale para o `CampoDeCidade` (diagrama 2 do UC-10), para o `InscricaoNoDetalhe` (UC-11 e
+  UC-21) e para o `InscricaoNaLista` (UC-23): quando quem chama o serviço é um componente da pasta
+  da página, o participante que fala com o `apiClient` é ele.
 - **`usuarioId`** é sempre o usuário da sessão, entregue pela cadeia de segurança, nunca um valor
   enviado pelo cliente (RS-06, RS-11).
 - **Fluxos alternativos** ficam em blocos `alt` e `else`, na ordem em que o sistema responde. A
@@ -421,14 +424,14 @@ uso novo e nenhum endpoint a mais (38; 42 com os do RF-31); nenhuma migração.
 
 | Arquivo | O que mudou | Requisito | Onde |
 |---|---|---|---|
-| [`UC-11`](UC-11-ver-detalhe-da-oportunidade.md) | a resposta e a consulta do detalhe não mudam; a conferência da própria inscrição também na oportunidade encerrada; na tela, "Carregando..." e "Tentar de novo" na área do botão e "Voltar para Minhas inscrições" | RF-16 / CA-11 a CA-13 | fatia 5 |
-| [`UC-17`](UC-17-editar-oportunidade.md) | a carga da edição chama também `get("/api/inscricoes", parametros)` (UC-19, com `size` 1) e lê `vagasPreenchidas`, no lugar de um campo no detalhe público (RS-22); o ramo da trava deixa de ser "fatia 5" e ganha o texto novo do 409; na tela, local, início e modalidade desativados | RF-13 / CA-8, RS-22 | fatia 5 |
+| [`UC-11`](UC-11-ver-detalhe-da-oportunidade.md) | a resposta e a consulta do detalhe não mudam; a conferência da própria inscrição também na oportunidade encerrada; na tela, "Carregando..." e "Tentar de novo" na área do botão e "Voltar para Minhas inscrições". **Rodada 1 do `/gate`:** o participante `InscricaoNoDetalhe`, que é quem faz a conferência da inscrição | RF-16 / CA-11 a CA-13 | fatia 5 |
+| [`UC-17`](UC-17-editar-oportunidade.md) | a carga da edição chama também `get("/api/inscricoes", parametros)` (UC-19, com `size` 1) e lê `vagasPreenchidas`, no lugar de um campo no detalhe público (RS-22); o ramo da trava deixa de ser "fatia 5" e ganha o texto novo do 409; na tela, local, início e modalidade desativados. **Rodada 1 do `/gate`:** o detalhe e a consulta das inscrições num bloco `par`, porque a página as dispara juntas; a trava passa a incluir `cidade` e `uf`, com o texto novo do 409 e os cinco campos desativados na tela (item B15) | RF-13 / CA-8, RS-22, RS-48 | fatia 5 |
 | [`UC-19`](UC-19-listar-inscricoes-da-oportunidade.md) | resposta `InscricoesOportunidadeResponse` (`vagas`, `vagasPreenchidas`, `inscricoes`), com `countByOportunidadeIdAndStatus`; ordem `criadoEm` crescente; tabela "Na tela"; a `OportunidadeFormPage` passa a chamar o mesmo endpoint na edição | RF-23 / CA-6 a CA-8, RF-13 / CA-8 | fatia 5 |
 | [`UC-20`](UC-20-alterar-status-da-inscricao.md) | `saveAndFlush(inscricao)` no lugar de `save`, com o ramo 404 da inscrição cancelada entre a leitura e a gravação; depois do 200, a página pede a lista de novo; janela de recusar e botões por pessoa | RF-24 / CA-9, CA-10; RF-23 / CA-6; RS-23 | fatia 5 |
-| [`UC-21`](UC-21-inscrever-se.md) | a `mensagem` normalizada pelo service (`TextoNormalizado.semInvisiveis`, vazia vira nula); sai o segundo aviso contra golpe; na tela, o aviso fixo depois do 201, o envio sem confirmação e o 409 de repetida como informação | RF-19 / CA-8, CA-11 a CA-13; RS-16 | fatia 5 |
+| [`UC-21`](UC-21-inscrever-se.md) | a `mensagem` normalizada pelo service (`TextoNormalizado.semInvisiveis`, vazia vira nula); sai o segundo aviso contra golpe; na tela, o aviso fixo depois do 201, o envio sem confirmação e o 409 de repetida como informação. **Rodada 1 do `/gate`:** o participante `InscricaoNoDetalhe`, que é quem envia a inscrição, e o ramo da corrida da inscrição repetida (o banco recusa por `uk_inscricao_usuario_oportunidade`, e a resposta é 409) | RF-19 / CA-2, CA-8, CA-11 a CA-13; RS-16, RS-23 | fatia 5 |
 | [`UC-22`](UC-22-listar-minhas-inscricoes.md) | `oportunidadeEditadaEm` na resposta; início, local, modalidade e `oportunidadeEditadaEm` nulos na oportunidade indisponível; ordem `criadoEm` decrescente; tabela "Na tela" com os textos revistos | RF-20 / CA-3, CA-5 a CA-9; RS-14 | fatia 5 |
-| [`UC-23`](UC-23-editar-mensagem-da-inscricao.md) | a mesma normalização da `mensagem`; na tela, o botão só na pendente em oportunidade disponível e "Mensagem salva." | RF-21 / CA-7, RF-19 / CA-13; RS-16 | fatia 5 |
-| [`UC-24`](UC-24-cancelar-inscricao.md) | depois do 204, a página pede a lista de novo; na tela, a janela revista, "Inscrição cancelada." e o 404 depois de tentativa sem confirmação tratado como sucesso | RF-22 / CA-6 a CA-8 | fatia 5 |
+| [`UC-23`](UC-23-editar-mensagem-da-inscricao.md) | a mesma normalização da `mensagem`; na tela, o botão só na pendente em oportunidade disponível e "Mensagem salva.". **Rodada 1 do `/gate`:** o participante `InscricaoNaLista`, que é quem salva a mensagem e a entrega à página por `aoSalvar(nova)`; `flush()` depois de `save(inscricao)`, com o ramo 404 da inscrição cancelada entre a leitura e a gravação; a `Inscricao` com `@DynamicUpdate` | RF-21 / CA-6, CA-7; RF-19 / CA-13; RS-16, RS-23 | fatia 5 |
+| [`UC-24`](UC-24-cancelar-inscricao.md) | depois do 204, a página pede a lista de novo; na tela, a janela revista, "Inscrição cancelada." e o 404 depois de tentativa sem confirmação tratado como sucesso. **Rodada 1 do `/gate`:** `flush()` depois de `delete(inscricao)`, com o ramo 404 do cancelamento simultâneo | RF-22 / CA-5 a CA-8; RS-23 | fatia 5 |
 
 [`UC-16`](UC-16-listar-minhas-oportunidades.md) não mudou de chamada: ganha só o link "Ver
 inscrições", escondido com a organização fora de `APROVADA` (RF-23 / CA-8). O foco no título da

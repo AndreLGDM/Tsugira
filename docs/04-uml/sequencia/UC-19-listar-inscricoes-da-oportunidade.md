@@ -26,7 +26,7 @@ preenchidas". A ordem é fixada pelo service: `criadoEm` crescente, com o `id` c
 desempate, ou seja, a ordem de chegada; aceitar ou recusar não muda a ordem, porque `criadoEm`
 não muda. A `OportunidadeFormPage` usa a mesma chamada na edição, com
 `{ oportunidadeId, size: 1 }`, só para saber se `vagasPreenchidas` é maior que zero e desativar
-local, início e modalidade ([UC-17](UC-17-editar-oportunidade.md), RF-13 / CA-8): por isso o
+local, cidade, UF, início e modalidade ([UC-17](UC-17-editar-oportunidade.md), RF-13 / CA-8): por isso o
 dado não precisa sair no detalhe público (RS-22).
 
 ```mermaid
