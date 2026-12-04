@@ -471,7 +471,7 @@ valor padrão no código.**
 | `ADMIN_EMAIL` e `ADMIN_SENHA` | conta `ADMIN` criada na inicialização (UC-33); a senha segue a política do RS-02 | nenhum `ADMIN` é criado, e o backend inicia | RS-29 |
 | `DEMO_ATIVA` | `true` liga a carga dos dados de demonstração (UC-34); não é segredo | a carga fica desligada, que é o padrão | RS-29, RNF-08 |
 | `DEMO_SENHA` | senha das contas de demonstração; só é lida quando `DEMO_ATIVA=true`, e segue o RS-02 | com a carga ligada, o backend não inicia | RS-29 |
-| `CONTATO_EMAIL` (PR 4) | e-mail de contato da equipe na página "Ajuda" (RF-32, UC-42); **não é segredo** e é a única variável lida pelo **frontend**, no build do Vite (`import.meta.env.CONTATO_EMAIL`), não pelo backend. Deve ser uma caixa da equipe, não o e-mail pessoal de alguém (RNF-04) | o build continua, e a página mostra o texto de reserva, sem link `mailto:` (RF-32 / CA-2) | RS-27, RF-32 |
+| `CONTATO_EMAIL` (PR 4; lida também pelo backend desde a fatia 6) | e-mail de contato da equipe na página "Ajuda" (RF-32, UC-42); **não é segredo** e é a única variável lida pelo **frontend**, no build do Vite (`import.meta.env.CONTATO_EMAIL`). **Fatia 6 (IN-5, decisão do usuário em 2026-12-04):** o backend também a lê, só no `AdminInicializador`, para conferir que ela **não é igual** a `ADMIN_EMAIL` (as duas pela `Usuario.normalizarEmail`). Deve ser uma caixa da equipe, não o e-mail pessoal de alguém nem o da conta `ADMIN` (RNF-04) | frontend: o build continua, e a página mostra o texto de reserva, sem link `mailto:` (RF-32 / CA-2). Backend: no perfil `dev`, inicia; fora dele, **não inicia**, com "Defina CONTATO_EMAIL."; igual a `ADMIN_EMAIL`, em qualquer perfil, não inicia, com "CONTATO_EMAIL não pode ser igual a ADMIN_EMAIL. Troque CONTATO_EMAIL.", sem mostrar os e-mails (UC-33). O `.env.example` e o job `backend` do CI passam a declará-la | RS-27, RS-29, RF-32 |
 
 - **Não existe `ADMIN_DATA_NASCIMENTO`.** A conta `ADMIN` não tem data de nascimento
   ([ADR-017](decisoes/ADR-017-admin-sem-data-de-nascimento.md)); o nome só aparece naquele ADR,
@@ -493,8 +493,11 @@ valor padrão no código.**
   nova de terceiros.
 - **Executor do envio do link** (fatia 6, RS-36, PL-13). O trabalho de `LinkRedefinicaoService.enviar`
   (`@Async`) roda em um executor de **2 threads** com **fila de 100**, nunca ilimitada; com a fila
-  cheia, o pedido novo é **descartado em silêncio** pela política de descarte do próprio executor,
-  e a resposta continua 202 com o mesmo corpo, sem o e-mail no log (RS-33). Propriedades
+  cheia, o pedido novo é **descartado** pela política de descarte do próprio executor, e a
+  resposta continua 202 com o mesmo corpo. **Desde a fatia 6**, o descarte escreve uma linha de log,
+  sem e-mail nem IP (RS-33), por um `RejectedExecutionHandler` próprio num bean de configuração,
+  fora do contrato de classes; o `LinkRedefinicaoService.enviar` captura qualquer exceção e escreve
+  só o id da conta e o tipo do erro. Propriedades
   `spring.task.execution.pool.core-size=2`, `spring.task.execution.pool.max-size=2` e
   `spring.task.execution.pool.queue-capacity=100`, e a política de rejeição de descarte; os nomes
   das propriedades e o jeito de definir a política: conferir na documentação oficial da biblioteca antes do código. Sem
@@ -543,7 +546,8 @@ Propriedades do `application.properties` que um requisito fixa:
 
 O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas na V1, sete com
 `decisao_conferencia` (fatia 2), oito com `decisao_categoria` (fatia 3), nove com
-`redefinicao_senha` (fatia 6) e dez com `denuncia` (desejável), chaves e restrições nomeadas.
+`decisao_oportunidade` (fatia 4), onze com `redefinicao_senha` e `decisao_usuario` (fatia 6) e
+doze com `denuncia` (desejável), chaves e restrições nomeadas.
 Esta fase fechou as duas pendências que ele trazia.
 
 - **Agrupamentos.** `usuario.email` usa `utf8mb4_bin`, que compara byte a byte, com a restrição
@@ -563,7 +567,7 @@ Esta fase fechou as duas pendências que ele trazia.
   | V2_2 (versão 2.2; decisão do usuário em 2026-12-03) | a tabela `decisao_categoria`, o histórico só de inserção das categorias: `categoria_id` sem chave estrangeira, `acao`, `nome_anterior`, `nome_novo`, `motivo`, `autor_id` (com `fk_decisao_categoria_autor`) e `decidido_em`; nela, só cria a tabela, sem `INSERT`, `UPDATE` nem `DELETE`, e as seis categorias da V2 ficam sem registro (RF-09 / CA-10 a CA-12, RS-49, CT-3). **Depois do teste do usuário (2026-12-03):** também a coluna `categoria.chave VARCHAR(180) NOT NULL`, com o índice único `uk_categoria_chave`: a coluna nasce aceitando nulo, um `UPDATE` grava a chave literal de cada uma das seis categorias da V2 e só então vêm o `NOT NULL` e o índice (RF-09 / CA-19, RS-16); `uk_categoria_nome`, da V1, continua. O arquivo é `V2_2__historico_de_categorias.sql`: a versão 2.2 fica entre a `V2_1` e a V3, que continua reservada para a fatia 4 | 3 |
   | V3 | em `oportunidade`: `local VARCHAR(200) NULL`, `inicio DATETIME NOT NULL` (RF-11 / CA-7, CA-8), `criada_em DATETIME NOT NULL`, `editada_em DATETIME NULL` (RS-48), `chave_titulo VARCHAR(360) NOT NULL`, a coluna gerada `chave_ativa` e o índice único `uk_oportunidade_organizacao_chave_ativa` (RF-11 / CA-13); a tabela `decisao_oportunidade` (RS-50). Detalhe em [`er.md`](04-uml/er.md) | 4 |
   | V3_1 | `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, a trava otimista da oportunidade (RS-50; rodada 1 do `/gate` da fatia 4, ADR-038 item 5). O arquivo é `V3_1__versao_da_oportunidade.sql`, com uma instrução só: a versão 3.1 fica entre a V3, já aplicada, e a V4, que não muda de número | 4 |
-  | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40) | 6 |
+  | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40). **Contrato da fatia 6:** também a tabela `decisao_usuario` (histórico só de inserção das desativações e reativações, `usuario_id` e `autor_id` sem chave estrangeira; RS-51), `organizacao.cnpj CHAR(14) NULL`, sem índice único, e `decisao_organizacao.cnpj CHAR(14) NULL`, a cópia (RS-52). Só estrutura, sem `INSERT`, `UPDATE` nem `DELETE`; `CNPJ_CONFERIDO` cabe no `VARCHAR(40)` de `decisao_conferencia` | 6 |
   | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
 
   `inicio` nasce `NOT NULL` sem valor padrão porque `oportunidade` não tem linhas antes da fatia
@@ -604,20 +608,20 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 6 | `PUT /api/usuarios/eu/senha` | qualquer perfil | `UsuarioController.alterarSenha` | UC-07 | RF-05 | RS-01, RS-02, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-11, RS-32, RS-33, RS-40, RS-47 | 6 |
 | 7 | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` | `UsuarioController.excluirConta` | UC-08 | RF-27, RF-06 | RS-02, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37 | 6 |
 | 8 | `GET /api/usuarios` | `ADMIN` | `UsuarioController.listar` | UC-31 | RF-25 | RS-06, RS-09, RS-10, RS-22, RS-26 | 6 |
-| 9 | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | `UsuarioController.alterarSituacao` | UC-32 | RF-25 | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22 | 6 |
-| 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 | 2 |
-| 11 | `GET /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.buscarMinha` | UC-13 | RF-07 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22 | 2 |
-| 12 | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.atualizarMinha` | UC-14 | RF-07, RF-08 (CA-24) | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-21, RS-23, RS-35, RS-48 | 2 |
+| 9 | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | `UsuarioController.alterarSituacao` | UC-32 | RF-25 | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22, RS-51; desde o contrato da fatia 6, recebe `motivo` e grava o registro em `decisao_usuario` | 6 |
+| 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-52 (fatia 6: `cnpj` opcional no corpo; a resposta não o devolve) | 2 |
+| 11 | `GET /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.buscarMinha` | UC-13; desde a fatia 6, também a `MeusDadosPage` (UC-08) | RF-07, RF-27 (CA-9) | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-52 (fatia 6: `cnpj` na resposta) | 2 |
+| 12 | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.atualizarMinha` | UC-14 | RF-07, RF-08 (CA-24) | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-21, RS-23, RS-35, RS-48, RS-52 (fatia 6: `cnpj` no corpo e na resposta) | 2 |
 | 13 | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | `OrganizacaoController.listarMinhasOportunidades` | UC-16 | RF-12 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-26, RS-50 | 4 |
-| 14 | `GET /api/organizacoes?status=` | `ADMIN` | `OrganizacaoController.listar` | UC-25 | RF-08 | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26, RS-48 | 2 |
-| 15 | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | `OrganizacaoController.aprovar` | UC-26 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15, RS-16, RS-17, RS-20, RS-22, RS-23, RS-30, RS-33, RS-48 | 2 |
-| 16 | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | `OrganizacaoController.rejeitar` | UC-27 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23 | 2 |
+| 14 | `GET /api/organizacoes?status=&contaExcluida=` (`contaExcluida` desde a fatia 6) | `ADMIN` | `OrganizacaoController.listar` | UC-25 | RF-08, RF-27 (CA-6) | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26, RS-48, RS-52 (o `cnpj` em cada item) | 2 |
+| 15 | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | `OrganizacaoController.aprovar` | UC-26 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15, RS-16, RS-17, RS-20, RS-22, RS-23, RS-30, RS-33, RS-48, RS-52; desde a fatia 6, 409 fora de `PENDENTE`, 400 em `conferencias` para `CNPJ_CONFERIDO` sozinho ou sem CNPJ e 409 para CNPJ já conferido | 2 |
+| 16 | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | `OrganizacaoController.rejeitar` | UC-27 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23, RS-52; desde a fatia 6, 409 para a `REJEITADA` | 2 |
 | 17 | `GET /api/categorias` | público | `CategoriaController.listar` | UC-09 | RF-09, RF-10 | RS-09, RS-20, RS-22, RS-26 | 3 |
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 | 3 |
 | 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
-| 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48 | 4 |
+| 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52 (fatia 6: `cnpjConferidoEm`, nunca o número) | 4 |
 | 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido) | 4 |
 | 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido, vagas e, na fatia 5, a trava com inscrição aceita) | 4 |
 | 25 | `POST /api/oportunidades/{id}/remocao` (fatia 4; antes, `DELETE /api/oportunidades/{id}`, que deixou de existir) | `ORGANIZACAO`, `ADMIN` | `OportunidadeController.remover` | UC-18 | RF-14, RF-18, RF-12, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-14, RS-16, RS-22, RS-50 | 4 |
@@ -628,8 +632,8 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 30 | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` | `InscricaoController.listarPorOportunidade` | UC-19 | RF-23 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26 | 5 |
 | 31 | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | `InscricaoController.alterarStatus` | UC-20 | RF-24 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-16, RS-22, RS-23; a inscrição cancelada responde 404, também quando o cancelamento chega entre a leitura e a gravação | 5 |
 | 32 | `GET /api/indicadores` | público | `IndicadorController.consultar` | UC-12 | RF-26 | RS-09, RS-14, RS-18, RS-22, RS-26 | 6 |
-| 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42 | 6 |
-| 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-47 | 6 |
+| 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42; o 429 só pelo e-mail, sem limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)) | 6 |
+| 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-47; desde o ADR-040, sem 429 nem contagem de tentativas por IP | 6 |
 | 35 | `GET /api/oportunidades/cidades?termo=` | público | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-23, RS-26 | 4 |
 | 36 | `POST /api/denuncias` | `CIDADAO` | `DenunciaController.criar` | UC-39 | RF-31, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-22, RS-23, RS-30, RS-33, RS-44 | desejável, depois da 6 |
 | 37 | `GET /api/denuncias` | `ADMIN` | `DenunciaController.listar` | UC-40 | RF-31, RF-06 | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 | desejável, depois da 6 |
@@ -637,7 +641,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 39 | `GET /api/denuncias/minha?oportunidadeId=` | `CIDADAO` | `DenunciaController.buscarMinha` | UC-39 (consulta ao abrir o detalhe, UC-11) | RF-31 (CA-2), RF-06 | RS-06, RS-09, RS-10, RS-11, RS-16, RS-22 | desejável, depois da 6 |
 | 40 | `POST /api/auth/senha/vazamento` | público | `AuthController.consultarVazamento` | UC-01 (diagrama 3); também chamado de UC-02, UC-07 e UC-37 | RF-01 (CA-19), RF-03, RF-05, RF-29 | RS-02, RS-08, RS-09, RS-33, RS-47 | PR de senhas |
 | 41 | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` | `OrganizacaoController.listarDecisoes` | UC-43 | RF-08 (CA-17, CA-18, CA-24, CA-33), RF-27 (CA-6) | RS-06, RS-09, RS-10, RS-15, RS-20, RS-22, RS-26, RS-32, RS-33 | 2 |
-| 42 | `GET /api/organizacoes/{id}/analise` | `ADMIN` | `OrganizacaoController.consultarAnalise` | UC-44; chamada pela janela de aprovação do UC-26 | RF-08 (CA-20, CA-21, CA-23, CA-25) | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48 | 2 |
+| 42 | `GET /api/organizacoes/{id}/analise` | `ADMIN` | `OrganizacaoController.consultarAnalise` | UC-44; chamada pela janela de aprovação do UC-26 | RF-08 (CA-20, CA-21, CA-23, CA-25; na fatia 6, CA-38) | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48, RS-52 (`cnpj` e `cnpjsRepetidos`) | 2 |
 | — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
 
 São doze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34, 35 e 40) e o contrato
@@ -1055,16 +1059,17 @@ essenciais estão construídos.
 | | |
 |---|---|
 | Ordem | importantes: UC-31, UC-32, UC-06, UC-07, UC-08, UC-36, UC-37, UC-38; depois UC-34; por último, o desejável: UC-12 |
-| RF | RF-25 (inclusive CA-7, confirmação antes de desativar), RF-05 (inclusive CA-7, "Confirmar nova senha" e a lista de regras da mesma fonte, sem dica em texto, e CA-8, corte das outras sessões), RF-27, RF-29 (inclusive CA-9, o e-mail levado do login, e CA-10, a tela "Criar nova senha"), RF-30 (inclusive CA-4, o link na página inicial), RF-26; a frase nova do aviso de privacidade (RF-01 / CA-6; o RF-01 / CA-14 passou ao PR 4 e o RF-03 / CA-10, à fatia 2); RF-04 / CA-6 (link "Esqueci minha senha" junto do bloqueio); RNF-08. **Do PR de senhas:** RF-05 / CA-9 (conjunto completo do cadastro em "Nova senha", com o nome e o e-mail da conta no medidor; "Senha atual" só com os avisos de caractere e de senha longa) e CA-10 (balão de senha vazada, pelo mesmo hook do cadastro, e aviso de senha igual à atual, sem bloquear); RF-27 / CA-8 (avisos de caractere e de senha longa na senha da exclusão); RF-29 / CA-10 (sem dica em texto), CA-11 (conjunto completo em "Criar nova senha", sem dados pessoais no medidor) e CA-12 (aviso de senha vazada e de senha igual à anterior, com a resposta `RedefinicaoSenhaResponse` e `state.aviso` no login); os textos revistos de RF-05 / CA-7 e RF-29 / CA-6; RNF-09 / CA-5 repetido nos campos de senha das telas desta fatia. O RF-01 / CA-19 saiu desta fatia: depois do teste do usuário, é do PR de senhas |
-| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-16 a RS-18, RS-22, RS-26, RS-27, RS-29 (com a trava da PL-13), RS-30, RS-32 a RS-34, RS-36 (com o executor de 2 threads e fila de 100) a RS-42; RS-46 (nos campos de senha desta fatia, inclusive "RS-46: digitar a senha no cadastro só chama a consulta do RS-47, depois da pausa" em "Nova senha") e RS-47 (os testes de tela (a), (c), (g) e (h) da consulta repetidos na troca e na redefinição; a senha igual à atual e à anterior) |
-| Endpoints | 5, 6 (agora 200 com cookie novo), 7, 8, 9, 32, 33, 34 (200 com `RedefinicaoSenhaResponse`, desde o PR de senhas); a `MeusDadosPage` e a `NovaSenhaPage` também chamam o 40, do PR de senhas |
-| Sequências | [`UC-06`](04-uml/sequencia/UC-06-editar-proprios-dados.md), [`UC-07`](04-uml/sequencia/UC-07-trocar-senha.md), [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-12`](04-uml/sequencia/UC-12-ver-indicadores.md), [`UC-31`](04-uml/sequencia/UC-31-listar-usuarios.md), [`UC-32`](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md), [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md), [`UC-36`](04-uml/sequencia/UC-36-pedir-redefinicao-de-senha.md), [`UC-37`](04-uml/sequencia/UC-37-redefinir-senha.md), [`UC-38`](04-uml/sequencia/UC-38-consultar-como-funciona.md); diagrama 1 do [trecho comum](04-uml/sequencia/transversal-cadeia-de-seguranca.md) (corte de sessões) |
-| Telas | `AdminUsuariosPage`, `MeusDadosPage` (troca e exclusão com as peças de `src/regraDaSenha.js`, o `RegrasDaSenha` com `dadosPessoais` da conta em "Nova senha", `confirmacao` e `sucesso` em "Confirmar nova senha" e o `useConsultaDeVazamento` com o `balao` em "Nova senha"), `IndicadoresPage`, `EsqueciSenhaPage`, `NovaSenhaPage` (com as mesmas peças, sem `dadosPessoais`, o `useConsultaDeVazamento` com o `balao` e `state.aviso`), `ComoFuncionaPage`; o link "Esqueci minha senha" (também junto do bloqueio) e `state.aviso` na `LoginPage` (o e-mail conferido, com o link "Ajuda", passou ao PR 4); `SessaoProvider.esquecer()`, que só a `NovaSenhaPage` chama (saiu do PR 4); o quarto caso da `AjudaPage`, "Não recebo o e-mail para criar uma nova senha"; o link "Como funciona" no `Footer` e na `HomePage`; `indicadorService`; `authService.pedirRedefinicao` e `redefinirSenha` |
-| Banco | migração **V4** (`redefinicao_senha` e `usuario.senha_alterada_em`); consultas JPQL `marcarRemovidasPorOrganizacaoId`, `contarDisponiveisAbertasPorCategoria`, `contarDisponiveisAbertasPorPublicoPrioritario` e a remoção `consumir`; dados de demonstração pelo `DemoInicializador` |
+| RF | RF-25 (inclusive CA-7, confirmação antes de desativar), RF-05 (inclusive CA-7, "Confirmar nova senha" e a lista de regras da mesma fonte, sem dica em texto, e CA-8, corte das outras sessões), RF-27, RF-29 (inclusive CA-9, o e-mail levado do login, e CA-10, a tela "Criar nova senha"), RF-30 (inclusive CA-4, o link na página inicial), RF-26; a frase nova do aviso de privacidade (RF-01 / CA-6; o RF-01 / CA-14 passou ao PR 4 e o RF-03 / CA-10, à fatia 2); RF-04 / CA-6 (link "Esqueci minha senha" junto do bloqueio); RNF-08. **Do PR de senhas:** RF-05 / CA-9 (conjunto completo do cadastro em "Nova senha", com o nome e o e-mail da conta no medidor; "Senha atual" só com os avisos de caractere e de senha longa) e CA-10 (balão de senha vazada, pelo mesmo hook do cadastro, e aviso de senha igual à atual, sem bloquear); RF-27 / CA-8 (avisos de caractere e de senha longa na senha da exclusão); RF-29 / CA-10 (sem dica em texto), CA-11 (conjunto completo em "Criar nova senha", sem dados pessoais no medidor) e CA-12 (aviso de senha vazada e de senha igual à anterior, com a resposta `RedefinicaoSenhaResponse` e `state.aviso` no login); os textos revistos de RF-05 / CA-7 e RF-29 / CA-6; RNF-09 / CA-5 repetido nos campos de senha das telas desta fatia. O RF-01 / CA-19 saiu desta fatia: depois do teste do usuário, é do PR de senhas. **Cenários da fatia 6 (2026-12-04):** RF-03 / CA-14, RF-05 / CA-11 a CA-13, RF-07 / CA-7, RF-08 / CA-33 a CA-39, RF-16 / CA-14 e CA-15, RF-25 / CA-8 a CA-10, RF-26 / CA-3 a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5, RNF-08 / CA-1; RF-29 / CA-8 foi removido (ADR-040) |
+| RS | RS-01 a RS-04, RS-06 a RS-12, RS-14, RS-15 (decisão só a partir do status certo, fatia 6), RS-16 a RS-18, RS-22, RS-23, RS-26, RS-27, RS-29 (com a trava da PL-13 e, desde o contrato da fatia 6, a IN-5 e a demonstração já carregada), RS-30, RS-32 a RS-34, RS-36 (com o executor de 2 threads e fila de 100) a RS-42 (o RS-38 só por e-mail, ADR-040); RS-50 (o registro `REMOVIDA` na exclusão da organização); RS-51 e RS-52 (contrato da fatia 6); RS-46 (nos campos de senha desta fatia, inclusive "RS-46: digitar a senha no cadastro só chama a consulta do RS-47, depois da pausa" em "Nova senha") e RS-47 (os testes de tela (a), (c), (g) e (h) da consulta repetidos na troca e na redefinição; a senha igual à atual e à anterior) |
+| Endpoints | 5, 6 (agora 200 com cookie novo), 7, 8, 9 (com `motivo` e o registro do RS-51), 32, 33 e 34 (200 com `RedefinicaoSenhaResponse`, desde o PR de senhas; sem IP nem 429 de tentativas, ADR-040); a `MeusDadosPage` e a `NovaSenhaPage` também chamam o 40, do PR de senhas, e a `MeusDadosPage` da `ORGANIZACAO`, o 11. **Contrato da fatia 6 (2026-12-04):** mudam também o 10, o 12, o 22 e o 42 (CNPJ e selo), o 14 (`contaExcluida` e `cnpj`), o 15 e o 16 (decisão só a partir do status certo, `saveAndFlush`, cópia do CNPJ e `CNPJ_CONFERIDO`); nenhum endpoint novo |
+| Sequências | [`UC-06`](04-uml/sequencia/UC-06-editar-proprios-dados.md), [`UC-07`](04-uml/sequencia/UC-07-trocar-senha.md), [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-12`](04-uml/sequencia/UC-12-ver-indicadores.md), [`UC-31`](04-uml/sequencia/UC-31-listar-usuarios.md), [`UC-32`](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md), [`UC-34`](04-uml/sequencia/UC-34-carregar-dados-de-demonstracao.md), [`UC-36`](04-uml/sequencia/UC-36-pedir-redefinicao-de-senha.md), [`UC-37`](04-uml/sequencia/UC-37-redefinir-senha.md), [`UC-38`](04-uml/sequencia/UC-38-consultar-como-funciona.md); diagrama 1 do [trecho comum](04-uml/sequencia/transversal-cadeia-de-seguranca.md) (corte de sessões). **Contrato da fatia 6:** também [`UC-02`](04-uml/sequencia/UC-02-cadastrar-organizacao.md), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md), [`UC-14`](04-uml/sequencia/UC-14-editar-perfil-da-organizacao.md), [`UC-25`](04-uml/sequencia/UC-25-listar-organizacoes.md), [`UC-26`](04-uml/sequencia/UC-26-aprovar-organizacao.md), [`UC-27`](04-uml/sequencia/UC-27-rejeitar-organizacao.md), [`UC-33`](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md) e [`UC-44`](04-uml/sequencia/UC-44-consultar-analise-da-organizacao.md); o resumo por classe está em [o que a fatia 6 acrescentou](04-uml/classes.md#o-que-a-fatia-6-acrescentou) |
+| Telas | `AdminUsuariosPage`, `MeusDadosPage` (troca e exclusão com as peças de `src/regraDaSenha.js`, o `RegrasDaSenha` com `dadosPessoais` da conta em "Nova senha", `confirmacao` e `sucesso` em "Confirmar nova senha" e o `useConsultaDeVazamento` com o `balao` em "Nova senha"), `IndicadoresPage`, `EsqueciSenhaPage`, `NovaSenhaPage` (com as mesmas peças, sem `dadosPessoais`, o `useConsultaDeVazamento` com o `balao` e `state.aviso`), `ComoFuncionaPage`; o link "Esqueci minha senha" (também junto do bloqueio) e `state.aviso` na `LoginPage` (o e-mail conferido, com o link "Ajuda", passou ao PR 4); `SessaoProvider.esquecer()`, que só a `NovaSenhaPage` chama (saiu do PR 4); o quarto caso da `AjudaPage`, "Não recebo o e-mail para criar uma nova senha"; o link "Como funciona" no `Footer` e na `HomePage`; `indicadorService`; `authService.pedirRedefinicao` e `redefinirSenha`. **Contrato da fatia 6:** `JanelaDeDesativacao` (pasta da `AdminUsuariosPage`) e `validarMotivo` em `src/validacao.js`; `src/cnpj.js` (`validarCnpj`, `formatarCnpj`) e o campo "CNPJ" nos `CamposDaOrganizacao`; o selo no `DadosDaOportunidade`; o filtro "Conta excluída", o 409 de "já analisada" e a quinta caixa na `AdminOrganizacoesPage` e na `JanelaDeAprovacao`; `organizacaoService.buscarMinha()` na `MeusDadosPage` da `ORGANIZACAO` ([frontend da fatia 6](04-uml/classes.md#frontend-da-fatia-6)) |
+| Banco | migração **V4** (`redefinicao_senha`, `usuario.senha_alterada_em` e, desde o contrato da fatia 6, `decisao_usuario`, `organizacao.cnpj` e `decisao_organizacao.cnpj`); consultas JPQL `contarDisponiveisAbertasPorCategoria`, `contarDisponiveisAbertasPorPublicoPrioritario` e a remoção `consumir`; derivadas `findByOrganizacaoIdAndRemovidaFalse`, `findByUsuarioIsNull` e `findByCnpjStartingWithAndIdNotOrderByIdAsc`; dados de demonstração pelo `DemoInicializador`. `marcarRemovidasPorOrganizacaoId` saiu do contrato |
 | Depende de | todas as anteriores; a dependência `spring-boot-starter-mail` e as variáveis de SMTP |
 
-- **UC-08** (excluir a conta) apaga inscrições e marca oportunidades: só é possível depois das
-  fatias 4 e 5.
+- **UC-08** (excluir a conta) apaga inscrições e tira as oportunidades do ar, uma a uma, pelo
+  `OportunidadeService.removerDaOrganizacao`, com um registro `REMOVIDA` para cada: só é possível
+  depois das fatias 4 e 5.
 - **UC-34** (dados de demonstração) chama os services de usuários, organizações, oportunidades e
   inscrições: só é possível depois da fatia 5. A classe e os testes dela são desta fatia, antes
   do requisito desejável, porque a entrega depende deles (RNF-08). O conteúdo dos dados (nomes
@@ -1075,7 +1080,9 @@ essenciais estão construídos.
   ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md)), em um executor de 2 threads
   e fila de 100 que descarta o excedente (seção [Configuração](#configuração)). Conferir na
   documentação oficial da biblioteca antes do código: `@Async` com `@Transactional`, `spring.task.execution.pool.*` e a
-  política de descarte, as propriedades `spring.mail.*` e `HttpServletRequest.getRemoteAddr()`.
+  política de descarte, que escreve uma linha de log, e as propriedades `spring.mail.*`. Desde o
+  [ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md), o limite é só por e-mail
+  normalizado: nenhum controller lê o IP, e a redefinição não tem 429.
 - **UC-07** muda de contrato aqui: a troca de senha responde 200 com o cookie novo e grava o corte
   de sessões, conferido pelo `UsuarioJwtConverter` em toda requisição (RS-40).
 - **PR de senhas nesta fatia.** UC-07 e UC-08 conferem a senha atual com
@@ -1092,7 +1099,13 @@ essenciais estão construídos.
 
 **Item acrescentado em 2026-12-04 (ADR-039):** CNPJ opcional no cadastro de organização, com selo
 de conferência na Receita dado pelo ADMIN na aprovação. Riscos e perguntas ao usuário em
-[`cenarios/cnpj.md`](cenarios/cnpj.md); corte mínimo descrito no ADR.
+[`cenarios/cnpj.md`](cenarios/cnpj.md); corte mínimo descrito no ADR. **Contrato (2026-12-04,
+[RS-52](03-seguranca.md#rs-52)):** `organizacao.cnpj` opcional e sem índice único, validado por
+`@CnpjValido` (teto bruto de 30, módulo 11 alfanumérico); `CNPJ_CONFERIDO` na aprovação, que não
+conta sozinho e exige CNPJ gravado; a cópia `decisao_organizacao.cnpj`; o selo calculado a cada
+leitura do detalhe, por `DecisaoOrganizacao.confereCnpj`; o aviso de CNPJ repetido ao `ADMIN`
+(`cnpjsRepetidos`); 409 para CNPJ já conferido em organização com responsável. É o último item da
+fatia e sai dela se, em 2026-12-06, ainda faltar (item 11 dos cenários).
 
 ### Depois da fatia 6, se houver tempo — Denúncia (desejável)
 
@@ -1135,9 +1148,9 @@ persistência (`findById` antes de `decidirSePendente`).
 - **Consulta JPQL própria: o teste de repository vem primeiro.** Os testes de controller
   exercitam a aplicação inteira, até o banco (ver
   [`06-rastreabilidade.md`](06-rastreabilidade.md#como-ler)); para as consultas JPQL próprias
-  (seis nas fatias 4 e 6: `buscarDisponiveisAbertas`, `sugerirCidades`,
-  `marcarRemovidasPorOrganizacaoId`, as duas contagens dos indicadores e `consumir`; mais quatro
-  do RF-31), o teste de repository é escrito e visto falhar antes do teste de controller que
+  (cinco nas fatias 4 e 6: `buscarDisponiveisAbertas`, `sugerirCidades`, as duas contagens dos
+  indicadores e `consumir`; `marcarRemovidasPorOrganizacaoId` saiu no contrato da fatia 6; mais
+  quatro do RF-31), o teste de repository é escrito e visto falhar antes do teste de controller que
   depende delas. Para as demais consultas vale a ordem do ciclo TDD.
 - **Método fora do diagrama: parar.** Diagrama e matriz mudam antes, com aprovação do usuário, e
   entram no mesmo PR do código.

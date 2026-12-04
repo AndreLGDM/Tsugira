@@ -13,8 +13,9 @@
 ([ADR-039](../../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte mínimo; RS-52;
 RF-03 / CA-14).** A parte `organizacao` do corpo (o `OrganizacaoRequest`) ganha o campo opcional
 `cnpj`, conferido pela anotação `@CnpjValido` (`CnpjValidoValidator`, no pacote `validation`, ao
-lado de `@LinkValido`): nulo, vazio ou só de espaços é "sem CNPJ" e passa; qualquer outro valor é
-normalizado por `Organizacao.normalizarCnpj(String cnpj)` (sem espaços, pontos, barra e traço, com
+lado de `@LinkValido`): nulo, vazio ou só de espaços é "sem CNPJ" e passa; o valor bruto com mais
+de 30 caracteres é recusado antes de qualquer outra conta (SG-10 do RS-52, no padrão de teto bruto
+do RS-16); qualquer outro valor é normalizado por `Organizacao.normalizarCnpj(String cnpj)` (sem espaços, pontos, barra e traço, com
 as letras em maiúsculas) e precisa ter 14 posições, as 12 primeiras de `A` a `Z` ou de `0` a `9`,
 as 2 últimas com os dígitos verificadores do módulo 11 (formato alfanumérico da Receita), e não
 pode ter as 14 posições iguais. O `OrganizacaoService.cadastrar` grava o valor **normalizado**
@@ -28,7 +29,7 @@ mas **a resposta deste cadastro não o devolve**: o service responde com
 | Resposta (fatia 6) | Quando | Critério |
 |---|---|---|
 | 201 | sem `cnpj`, ou com `11.222.333/0001-81`, `11222333000181` ou `12.abc.345/01de-35`: grava nulo, `11222333000181` ou `12ABC34501DE35`; o corpo não traz `cnpj`. Com o mesmo CNPJ de outra organização, em qualquer status, o mesmo 201, com o mesmo corpo | RF-03 / CA-14, RS-22, RS-52 |
-| 400 `campos.organizacao.cnpj` | dígito verificador errado (`11.222.333/0001-82`), outro tamanho (`1122233300018`), posições todas iguais (`11.111.111/1111-11`) ou outro caractere (`11.222.333/0001-8!`): "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco."; nem usuário nem organização são criados | RF-03 / CA-14, RS-16, RS-52 |
+| 400 `campos.organizacao.cnpj` | dígito verificador errado (`11.222.333/0001-82`), outro tamanho (`1122233300018`), posições todas iguais (`11.111.111/1111-11`), outro caractere (`11.222.333/0001-8!`) ou mais de 30 caracteres no valor bruto (o formatado cercado de espaços até 30 passa): "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco."; nem usuário nem organização são criados | RF-03 / CA-14, RS-16, RS-52 |
 
 | Na tela (fatia 6) | Como | Critério |
 |---|---|---|

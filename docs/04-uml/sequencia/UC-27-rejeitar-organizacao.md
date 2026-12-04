@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Admin |
 | Requisitos | RF-08 (CA-3 a CA-9, CA-24, CA-26 a CA-30 e, na fatia 6, CA-34 a CA-36), RF-10; RNF-09 (CA-2, regra 6) e RNF-10 (CA-4, CA-15, CA-16), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23 |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23, RS-52 (a cópia do CNPJ no registro; a rejeição tira o selo) |
 | Endpoint | `POST /api/organizacoes/{id}/rejeicao`; depois do 200, `GET /api/organizacoes` ([UC-25](UC-25-listar-organizacoes.md)) |
 | Perfil | `ADMIN` |
 | Página | `AdminOrganizacoesPage` |
@@ -125,8 +125,8 @@ Na tela (`AdminOrganizacoesPage`, fatia 2; cenários da fatia 2, decisão do usu
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | status `REJEITADA`, motivo gravado e um novo registro no histórico, com a cópia de nome, descrição, cidade, UF e link | RF-08 / CA-4, CA-8, CA-24, RS-15 |
-| 200 | organização que estava `APROVADA`: as oportunidades dela saem da busca e o detalhe responde 404 | RF-08 / CA-5, RS-14 |
+| 200 | status `REJEITADA`, motivo gravado e um novo registro no histórico, com a cópia de nome, descrição, cidade, UF, link e, desde a fatia 6, CNPJ | RF-08 / CA-4, CA-8, CA-24, RS-15, RS-52 |
+| 200 | organização que estava `APROVADA`: as oportunidades dela saem da busca e o detalhe responde 404, sem serem apagadas; o selo some, porque a última decisão passa a ser a rejeição | RF-08 / CA-5, CA-35, RS-14, RS-52 |
 | 400 `campos.motivo` | sem motivo: "Informe o motivo da rejeição."; o status não muda | RF-08 / CA-3, RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-08 / CA-6, RS-10, RS-15, RS-08 |

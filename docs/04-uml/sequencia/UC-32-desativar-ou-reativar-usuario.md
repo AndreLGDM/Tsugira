@@ -95,7 +95,8 @@ sequenceDiagram
     end
 ```
 
-`dados` é `{ ativo: false, motivo }` ao desativar, com o motivo sem os espaços das pontas, e
+`dados` é `{ ativo: false, motivo }` ao desativar, com o motivo como foi digitado (a contagem é no
+valor bruto, dos dois lados, como na remoção pelo `ADMIN`), e
 `{ ativo: true }` ao reativar. As duas gravações estão na mesma transação
 (`@Transactional` em `alterarSituacao`): se o `INSERT` do registro falha, o `UPDATE` do usuário é
 desfeito (RF-25 / CA-8). O `motivo` é conferido no service, e não só no DTO, porque só é
@@ -130,7 +131,7 @@ Na tela (`AdminUsuariosPage`, fatia 6). A janela é o componente
 | Regra | Como | Critério |
 |---|---|---|
 | Janela | título `Desativar a conta de "Maria Souza"?`; as linhas "E-mail: maria@exemplo.com" e "Perfil: Cidadão" (texto de `PERFIL`, de `textosDeLista.js`); "Ela não vai conseguir entrar até ser reativada."; para o perfil `ORGANIZACAO`, também "As oportunidades desta organização continuam publicadas. Para tirá-las do ar, rejeite a organização."; o campo obrigatório "Motivo", com a dica "Fica registrado no histórico da conta. De 10 a 500 caracteres." e o contador da rejeição ([UC-27](UC-27-rejeitar-organizacao.md)); "Desativar conta", destrutivo, e "Cancelar". Ao abrir, o foco está no campo "Motivo" | RF-25 / CA-7, RNF-09 (regra 6), RS-20 |
-| Validação na tela | a mesma regra do servidor, por `validarMotivo(motivo)`, de `validarDecisao.js`, com "Informe o motivo." e "O motivo deve ter de 10 a 500 caracteres." junto ao campo, sem chamar a API | RF-25 / CA-7, CA-8, RS-17 |
+| Validação na tela | a mesma regra do servidor, por `validarMotivo(motivo)`, de `src/validacao.js` (a regra do motivo da remoção pelo `ADMIN`, RF-18 / CA-3, que sai de dentro do `JanelaDeRemocao.jsx` para ser usada pelas duas janelas; o `validarMotivo` de `validarDecisao.js`, da rejeição, tem outra mensagem e não é este), com "Informe o motivo." e "O motivo deve ter de 10 a 500 caracteres." junto ao campo, sem chamar a API | RF-25 / CA-7, CA-8, RS-17 |
 | Resultado junto do item | a janela fecha, o item passa a "Inativo" e "Conta de 'Maria Souza' desativada." aparece logo abaixo dele, numa região `role="status"`; o foco volta ao botão do item, que passa a "Reativar". Ao reativar, "Conta de 'Maria Souza' reativada." no mesmo lugar, e o botão volta a "Desativar". A página troca o item pela resposta, sem pedir a lista de novo | RF-25 / CA-9 |
 | Erro do envio | falha de rede, 5xx ou 20 s sem resposta: "Não foi possível desativar a conta de 'Maria Souza'. Verifique sua conexão e tente de novo." num `Alert` dentro da janela, junto dos botões, com o foco; a janela continua aberta, com o motivo preservado. Na reativação, sem janela, a mensagem aparece junto do item | RF-25 / CA-9, RNF-10 / CA-16 |
 | A própria conta | no item do `ADMIN` da sessão (`usuario.id` igual ao da `SessaoProvider`), "Esta é a sua conta." no lugar do botão "Desativar"; o 409 continua na API | RF-25 / CA-10, CA-4 |

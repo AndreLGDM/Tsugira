@@ -85,10 +85,11 @@ responde 409 com "Esta organização já foi analisada.", e a `REJEITADA` não t
 organização já aprovada tira as oportunidades dela do ar na hora
 (RF-08 / CA-5, CA-35). A organização rejeitada só volta para `PENDENTE` quando corrige os dados; a
 aprovada edita os dados sem nova análise, mas não muda o nome ([RS-35](../03-seguranca.md#rs-35)).
-Ainda na fatia 6, a aprovação aceita a conferência `CNPJ_CONFERIDO` só para organização com CNPJ
-e é recusada com 409 quando outra organização já tem o selo sobre o mesmo CNPJ (RF-08 / CA-37,
-CA-39; RS-52); os dois ramos estão no [UC-26](sequencia/UC-26-aprovar-organizacao.md) e não neste
-diagrama.
+Ainda na fatia 6, a aprovação aceita a conferência `CNPJ_CONFERIDO` só para organização com CNPJ,
+não a conta para o mínimo de um item conferido (sozinha, 400 com "Marque pelo menos um item além
+do CNPJ.") e é recusada com 409 quando outra organização com responsável já tem o selo sobre o
+mesmo CNPJ (RF-08 / CA-37, CA-39; RS-52, SG-8 e SG-9); os três ramos estão no
+[UC-26](sequencia/UC-26-aprovar-organizacao.md) e não neste diagrama.
 
 Cenários da fatia 2 (decisões do usuário em 2026-12-03). Ao abrir a aprovação, a tela consulta os
 dados de análise ([UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)) e envia, com as
@@ -97,9 +98,11 @@ responde 409 e nada é gravado, e a tela consulta de novo, desmarca as conferên
 observação (RF-08 / CA-23). A rejeição não leva versão. Toda decisão guarda a cópia de nome,
 descrição, cidade, UF e link, e toda edição aceita do perfil grava a data e a hora em `editadoEm`
 (RF-08 / CA-16, CA-24; [RS-48](../03-seguranca.md#rs-48)). O 409 da gravação que perde a corrida
-para outra (em aprovar, rejeitar ou editar) não está no diagrama: é o mesmo desfecho, tratado num
-lugar só (`ApiExceptionHandler.tratarConflitoDeVersao`, em
-[`classes.md`](classes.md#segurança-inicialização-e-erros)).
+para outra (em aprovar, rejeitar ou editar) não está no diagrama: na edição, é tratado pelo
+`ApiExceptionHandler.tratarConflitoDeVersao` (em
+[`classes.md`](classes.md#segurança-inicialização-e-erros)); desde a fatia 6, em aprovar e
+rejeitar, o `OrganizacaoService` grava com `saveAndFlush` e troca a falha por
+`ConflitoException("Esta organização já foi analisada.")` (UC-26, UC-27).
 
 ```mermaid
 flowchart TD
