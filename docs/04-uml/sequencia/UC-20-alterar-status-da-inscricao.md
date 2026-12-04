@@ -116,8 +116,10 @@ oportunidade removida deixa de existir: por isso o 404, com o status inalterado 
 depois do `findById`, o `UPDATE` do `saveAndFlush` não altera nenhuma linha, e o Hibernate acusa
 a falha, que o Spring entrega como `OptimisticLockingFailureException`; o service a converte em
 `NaoEncontradoException`, com a mesma mensagem da inscrição inexistente. É o mesmo desenho do
-409 de versão do [UC-17](UC-17-editar-oportunidade.md), com outra resposta. A exceção exata que
-chega ao service nesse caso é conferida na documentação oficial (Context7) antes do teste.
+409 de versão do [UC-17](UC-17-editar-oportunidade.md), com outra resposta. Conferido na documentação do
+Hibernate (Context7, 2026-12-04): o `UPDATE` sem linha alterada vira `StaleStateException`, o JPA a entrega como
+`OptimisticLockException` e o Spring a traduz para `ObjectOptimisticLockingFailureException`, que é uma
+`OptimisticLockingFailureException`; o service captura a classe-base, como o diagrama já diz.
 
 ## Na tela
 

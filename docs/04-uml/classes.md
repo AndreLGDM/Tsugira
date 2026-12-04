@@ -1234,6 +1234,7 @@ classDiagram
     InscricaoService --> InscricaoRepository
     InscricaoService --> OportunidadeRepository
     InscricaoService --> UsuarioRepository
+    InscricaoService --> Clock
 ```
 
 `UsuarioService.criarUsuario` é o único caminho de criação de conta pelo cadastro público: **desde
@@ -2456,6 +2457,7 @@ fatia. Um DTO de saída novo, um campo novo em DTO que já existia e o tipo de r
 | Minhas inscrições (itens 1 e 3) | `InscricaoResponse.oportunidadeEditadaEm` (`Oportunidade.editadaEm`; nulo na nunca editada). `InscricaoResponse.de(inscricao)`, com a mesma assinatura: quando `Oportunidade.estaDisponivel()` é falso, `oportunidadeInicio`, `oportunidadeLocal`, `oportunidadeModalidade` e `oportunidadeEditadaEm` saem nulos, em qualquer status; `oportunidadeTitulo`, `organizacaoNome` e `oportunidadeDisponivel` saem sempre. A data da inscrição já era `criadoEm` | RF-20 / CA-3, CA-7; RS-14 |
 | Mensagem normalizada (item 14) | `InscricaoService.criar` e `atualizarMensagem`: `TextoNormalizado.semInvisiveis(mensagem)`; nulo quando ausente ou vazia por `TextoNormalizado.normalizar`. A dependência `InscricaoService ..> TextoNormalizado` é nova; a classe utilitária não muda | RF-19 / CA-13, RS-16 |
 | Inscrição cancelada no meio do aceite (item 29) | `InscricaoService.alterarStatus` grava com `saveAndFlush` (herdado) e converte `OptimisticLockingFailureException` em `NaoEncontradoException`: 404, nunca 500. `criar` já gravava com `saveAndFlush`; `atualizarMensagem` continua com `save` e `cancelar`, com `delete` | RF-22 / CA-1, RS-23 |
+| Relógio injetado | o construtor do `InscricaoService` recebe `Clock` (o mesmo bean do `OportunidadeService`): `criar` compara o prazo com `LocalDate.now(clock)` e grava `criadoEm` com `LocalDateTime.now(clock)`. Lacuna do contrato de 2026-12-04, apontada pelo `test-writer`; nenhum método novo | RF-19 / CA-4 |
 | Entidade | `Inscricao` não ganha campo: `status_alterado_em` não foi criado (item 23; o RR-10 fica reafirmado). `Oportunidade.estaDisponivel()`, que já estava no diagrama, é construído nesta fatia | — |
 | Regras de perfil | `SecurityConfig`: `POST /api/inscricoes`, `GET /api/inscricoes/minhas`, `PUT /api/inscricoes/*` e `DELETE /api/inscricoes/*`, só `CIDADAO`; `GET /api/inscricoes` e `PUT /api/inscricoes/*/status`, só `ORGANIZACAO`. São as regras da tabela de rotas, sem mudança | RS-08 a RS-10 |
 
