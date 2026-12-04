@@ -97,7 +97,10 @@ export default function AdminOrganizacoesPage() {
     if (foco === 'titulo') h1.current.focus();
     else {
       const elementos = ['cartao', 'tabela'].map((variante) => document.getElementById(`${foco}-${variante}`)).filter(Boolean);
-      (elementos.find((elemento) => elemento.getClientRects().length) ?? elementos[0])?.focus();
+      const alvo = elementos.find((elemento) => elemento.getClientRects().length) ?? elementos[0];
+      alvo?.focus();
+      // RNF-10 / CA-15: o aviso da decisão fica abaixo do elemento focado (no cartão, no mesmo item; na tabela, na linha seguinte): a rolagem traz os dois
+      if (foco.startsWith('historico-')) (alvo?.closest('li') ?? alvo?.closest('tr')?.nextElementSibling)?.scrollIntoView?.({ block: 'nearest' });
     }
     setFoco(null);
   }, [foco]);
@@ -130,6 +133,11 @@ export default function AdminOrganizacoesPage() {
       marcar(id, false);
     }
   }
+
+  const fecharRejeicaoAprovada = () => {
+    setRejeitando(null);
+    setErrosDaJanela({}); // o "Erro: " do título da aba sai junto com a janela
+  };
 
   const nomeDe = (id) => lista.conteudo.find((organizacao) => organizacao.id === id).nome;
 
@@ -285,8 +293,8 @@ export default function AdminOrganizacoesPage() {
           erros={errosDaJanela}
           setErros={setErrosDaJanela}
           aoRecusar={recusar}
-          aoRejeitar={(motivo) => rejeitar(rejeitando.id, motivo, () => setRejeitando(null))}
-          aoFechar={() => setRejeitando(null)}
+          aoRejeitar={(motivo) => rejeitar(rejeitando.id, motivo, fecharRejeicaoAprovada)}
+          aoFechar={fecharRejeicaoAprovada}
         />
       )}
       {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}

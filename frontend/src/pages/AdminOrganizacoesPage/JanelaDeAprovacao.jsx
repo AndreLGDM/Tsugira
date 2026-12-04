@@ -9,7 +9,7 @@ import Input, { IconeDoAviso } from '../../components/Input/Input';
 import Modal from '../../components/Modal/Modal';
 import { CONFERENCIA_APROVACAO, STATUS_ORGANIZACAO } from '../../textosDeLista';
 import { UltimaDecisao } from './PecasDaOrganizacao';
-import { validarAprovacao } from './validarDecisao';
+import { mensagemDaFalha, validarAprovacao } from './validarDecisao';
 import styles from './JanelaDeAprovacao.module.css';
 
 const PRIMEIRA = Object.keys(CONFERENCIA_APROVACAO)[0];
@@ -135,12 +135,7 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
       } else if (erro.campos?.conferencias || erro.campos?.observacao) {
         setErros({ conferencias: erro.campos.conferencias, observacao: erro.campos.observacao });
       } else {
-        setFalha({
-          texto:
-            erro.status === 0 || erro.status >= 500
-              ? `Não foi possível aprovar a organização '${organizacao.nome}'. Verifique sua conexão e tente de novo.`
-              : erro.message,
-        });
+        setFalha({ texto: mensagemDaFalha(erro, 'aprovar', organizacao.nome) });
       }
     } finally {
       setEnviando(false);

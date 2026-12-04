@@ -61,7 +61,10 @@ export default function JanelaDeRejeicao({ organizacao, erros, setErros, aoRecus
   return (
     <Modal titulo={`Rejeitar a organização "${organizacao.nome}"?`} aoFechar={fechar}>
       <form onSubmit={enviar} noValidate className={styles.rejeicao}>
-        <p className={styles.confirmacao}>As oportunidades dela deixam de aparecer na busca.</p>
+        <p className={styles.confirmacao}>
+          A organização verá o motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar a organização de novo, elas voltam a
+          aparecer.
+        </p>
         <FormField
           id="motivo"
           ref={campo}
@@ -85,7 +88,7 @@ export default function JanelaDeRejeicao({ organizacao, erros, setErros, aoRecus
             {falha.texto}
           </Alert>
         )}
-        <div className={styles.botoes}>
+        <div className={styles.botoesDaJanela}>
           <Button type="submit" variant="danger" carregando={enviando}>
             Rejeitar organização
           </Button>

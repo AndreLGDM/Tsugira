@@ -131,6 +131,13 @@
   gap: var(--espaco-3);
 }
 
+/* Botões da janela de rejeitar: empilhados na largura toda no celular, lado a lado a partir de 768 px (como na janela de remoção). */
+.botoesDaJanela {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
 .rejeicao {
   display: grid;
   gap: var(--espaco-3);
@@ -147,6 +154,10 @@
 }
 
 @media (min-width: 768px) {
+  .botoesDaJanela {
+    flex-direction: row;
+  }
+
   .cartoes {
     display: none;
   }
