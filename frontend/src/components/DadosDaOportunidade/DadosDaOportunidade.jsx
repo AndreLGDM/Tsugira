@@ -2,6 +2,8 @@ import formatarData from '../../formatarData';
 import { MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
 import styles from './DadosDaOportunidade.module.css';
 
+const SEM_INSCRICAO = ['Prazo para se inscrever', 'Vagas'];
+
 // RNF-10 / CA-5, CA-6: o que o cartão e o detalhe da oportunidade mostram, com os textos de tela (nunca os códigos) e as datas como
 // "31/12/2026" e "05/01/2027 às 14:00". ONLINE vem sem local: a tela mostra "Online" no lugar do endereço (RF-11 / CA-7).
 // RS-20: tudo entra como texto.
@@ -18,7 +20,7 @@ export default function DadosDaOportunidade({ oportunidade: o }) {
     ['Vagas', `${o.vagas} ${o.vagas === 1 ? 'vaga' : 'vagas'} no total`],
   ];
   // RF-12 / CA-3: a removida pelo ADMIN já não aceita inscrição; prazo e vagas não fazem sentido
-  const mostradas = o.removidaPeloAdminEm ? linhas.slice(0, -2) : linhas;
+  const mostradas = o.removidaPeloAdminEm ? linhas.filter(([rotulo]) => !SEM_INSCRICAO.includes(rotulo)) : linhas;
   return (
     <dl className={styles.dados}>
       {mostradas.map(([rotulo, valor]) => (
