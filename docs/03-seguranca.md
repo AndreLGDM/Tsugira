@@ -1877,7 +1877,7 @@ início e modalidade com inscrição aceita.
 - **Com inscrição aceita, local, início e modalidade não mudam** (mesma decisão; **a regra entra
   no contrato na fatia 4 e é construída, com os testes, na fatia 5**, quando a inscrição passa a
   existir). Se a oportunidade tem ao menos uma inscrição `ACEITA` e a edição traz `local`,
-  `inicio` ou `modalidade` diferente do gravado, a requisição inteira responde 409 com "Esta
+  `cidade`, `uf`, `inicio` ou `modalidade` diferente do gravado, a requisição inteira responde 409 com "Esta
   oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não podem mudar.
   Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga." (cidade
   e UF entraram no gate da fatia 5) (texto revisto em RF-13 / CA-8,
