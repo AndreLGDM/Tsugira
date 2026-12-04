@@ -225,7 +225,7 @@ bloqueia a fatia.
 | Nome da categoria (fatia 3, 2026-12-03) | teto de 200 caracteres no valor recebido, conferido antes de normalizar; depois, normalizado no servidor, em tempo linear, antes de validar, comparar e gravar: tabulação, quebra de linha e espaços Unicode viram espaço comum, caracteres invisíveis e marcas de direção saem, as pontas são aparadas e espaços seguidos viram um; depois, 3 a 60 caracteres e ao menos uma letra; a corrida pela chave única responde 409; letra parecida de outro alfabeto fica para depois | RS-16, RS-23; RR-24 |
 | Registro da remoção de oportunidade (fatia 4, 2026-12-03) | remover oportunidade grava, na mesma transação, um registro só de inserção: ação, autor (o usuário da sessão) e perfil dele, data e hora do servidor, cópia do título e motivo; motivo obrigatório para o `ADMIN`, e a dona remove sem motivo; a remoção passa a ser `POST /api/oportunidades/{id}/remocao`, e `DELETE /api/oportunidades/{id}` deixa de existir; a organização dona vê, em "Minhas oportunidades", a data e o motivo da remoção feita pelo `ADMIN`; o registro não impede a exclusão da conta de quem removeu; a tela de leitura do histórico fica para depois | RS-50, RS-08, RS-10, RS-12, RS-22, RS-32; RR-10 revisto; RR-25 |
 | Textos da oportunidade e nome da organização (fatia 4, 2026-12-03) | título, local e cidade da oportunidade e nome da organização: teto no valor bruto, depois a normalização da categoria, o tamanho do vocabulário e ao menos uma letra; cidade só com letras, espaço, hífen e apóstrofo (o comum ou o tipográfico, gravado como o comum); descrição da oportunidade sem caracteres invisíveis, com as quebras de linha; chave de comparação sem acentos, em minúsculas, só com letras e números (só a da categoria ignora os números); título de mesma chave entre as oportunidades disponíveis da mesma organização responde 409, também na corrida; o aviso de nome repetido e a trava do nome comparam pela chave dos dois nomes; prazo e início com teto de 1 ano no futuro; parâmetro de consulta inválido responde 400 com `campos`; a recusa da chave estrangeira da categoria responde 400 ou 409, nunca 500 | RS-16, RS-23, RS-35, RS-48; RR-3, RR-23 e RR-24 revistos; RR-25 |
-| Edição de oportunidade publicada (fatia 4, 2026-12-03) | `criadaEm` e `editadaEm` gravados pelo servidor, com o relógio injetado, e devolvidos no detalhe; com inscrição aceita, local, início e modalidade não mudam (regra no contrato na fatia 4, construída na fatia 5); o link do detalhe mostra o nome do servidor em ASCII e o aviso de saída; a descrição e o local levam a dica sobre dados de pessoas | RS-48, RS-12, RS-22, RS-21, RS-30; RR-25 |
+| Edição de oportunidade publicada (fatia 4, 2026-12-03) | `criadaEm` e `editadaEm` gravados pelo servidor, com o relógio injetado, e devolvidos no detalhe; com inscrição aceita, local, cidade, UF, início e modalidade não mudam (regra no contrato na fatia 4, construída na fatia 5); o link do detalhe mostra o nome do servidor em ASCII e o aviso de saída; a descrição e o local levam a dica sobre dados de pessoas | RS-48, RS-12, RS-22, RS-21, RS-30; RR-25 |
 | Inscrições (fatia 5, 2026-12-04) | `mensagem` com teto de 500 no valor bruto, sem caracteres invisíveis nem marcas de direção, e gravada como ausente quando fica vazia; com a oportunidade indisponível, "Minhas inscrições" não devolve local, início nem modalidade; a inscrição avisa a edição da oportunidade feita depois dela; a lista de inscritos avisa que nome, e-mail e mensagem são informados por quem se inscreve e que o e-mail não é confirmado; ficam como riscos aceitos o status de inscrição sem data, o contorno da trava, o e-mail visível das pendentes e recusadas e a nova inscrição depois da recusa | RS-16, RS-22, RS-48, RS-30; RR-4, RR-10, RR-14, RR-25, RR-26 |
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
@@ -446,7 +446,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | A resposta traz mais do que o permitido (data de nascimento, hash) ou a lista inteira de uma vez | Alto | RS-22, RS-26 |
 | T | A organização altera o status de inscrição de oportunidade alheia | Alto | RS-11 |
 | T | Status inválido, volta para `PENDENTE` ou aceite além das vagas | Médio | RS-16; RF-24 / CA-3 e CA-5; as corridas entre duas aceitações simultâneas e entre editar e aceitar são aceitas: RR-14 |
-| T | A organização contorna a trava de local e início: recusa os aceitos, edita e aceita de novo (fatia 5) | Alto | Aviso de edição depois da inscrição (RS-48); o contorno é aceito: RR-25 (b) |
+| T | A organização contorna a trava de local, cidade, UF e início: recusa os aceitos, edita e aceita de novo (fatia 5) | Alto | Aviso de edição depois da inscrição (RS-48); o contorno é aceito: RR-25 (b) |
 | S | Conta criada com o e-mail de outra pessoa (RR-1) se inscreve com mensagem de falso suporte, pedindo a senha à organização (fatia 5) | Médio | Aviso fixo da lista de inscritos (RS-30); a mensagem aparece como texto (RS-20) |
 | I | A organização publica, recebe inscrições e não aceita ninguém, para colher e-mails: os das pendentes e das recusadas também aparecem (fatia 5) | Médio | Aceito: RR-4; aviso de RF-19 / CA-9 |
 | T | CSRF faz a organização logada aceitar ou recusar inscrições | Médio | RS-08 |
@@ -1874,7 +1874,7 @@ início e modalidade com inscrição aceita.
   dd/mm/aaaa" (o critério de tela fica em RF-16), para quem lê saber que o texto mudou depois de
   publicado. A data diz quando mudou, não o que mudou: a cópia do conteúdo a cada edição ficou
   para depois (RR-25).
-- **Com inscrição aceita, local, início e modalidade não mudam** (mesma decisão; **a regra entra
+- **Com inscrição aceita, local, cidade, UF, início e modalidade não mudam** (mesma decisão; **a regra entra
   no contrato na fatia 4 e é construída, com os testes, na fatia 5**, quando a inscrição passa a
   existir). Se a oportunidade tem ao menos uma inscrição `ACEITA` e a edição traz `local`,
   `cidade`, `uf`, `inicio` ou `modalidade` diferente do gravado, a requisição inteira responde 409 com "Esta
@@ -1942,9 +1942,9 @@ estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no
   - Controller (fatia 4) — as datas da oportunidade no detalhe: o teste do RS-22 que leva "RS-48"
     no nome.
   - Service e Controller (**fatia 5**) — "RS-48: com inscrição aceita, mudar local, início ou
-    modalidade responde 409 e nada é gravado", parametrizado pelos três campos, com a mensagem
+    modalidade responde 409 e nada é gravado", parametrizado pelos cinco campos (local, cidade, UF, início e modalidade), com a mensagem
     exata e sem gravar `editadaEm`; "RS-48: com inscrição aceita, os demais campos continuam
-    editáveis, e enviar o mesmo local, início e modalidade não é alteração"; "RS-48: inscrição
+    editáveis, e enviar o mesmo local, cidade, UF, início e modalidade não é alteração"; "RS-48: inscrição
     pendente ou recusada não trava a edição".
   - Service (fatia 5) — "RS-48: Minhas inscrições traz a data da última edição da oportunidade":
     com a oportunidade editada depois da inscrição (relógio fixo), `oportunidadeEditadaEm` é o
