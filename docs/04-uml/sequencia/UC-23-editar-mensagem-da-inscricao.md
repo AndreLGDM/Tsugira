@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Cidadão |
-| Requisitos | RF-21 (CA-1 a CA-6), RF-06 (CA-5) |
+| Requisitos | RF-21 (CA-1 a CA-7), RF-19 (CA-13), RF-06 (CA-5) |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-16 |
 | Endpoint | `PUT /api/inscricoes/{id}` |
 | Perfil | `CIDADAO`, dono da inscrição |
@@ -14,6 +14,12 @@ campo, então `status` ou dono no corpo não têm efeito (RS-12). O service conf
 é do usuário da sessão (RS-11, caso c). A mensagem só pode ser alterada enquanto a inscrição
 está `PENDENTE` e a oportunidade continua disponível; oportunidade encerrada pelo prazo ainda é
 disponível e não impede a edição.
+
+**Fatia 5 (item 14 de [`cenarios/fatia-5.md`](../../cenarios/fatia-5.md), decisão do usuário em
+2026-12-04; RF-19 / CA-13, RS-16).** A nova mensagem segue a mesma regra do
+[UC-21](UC-21-inscrever-se.md): o service tira os caracteres invisíveis com
+`TextoNormalizado.semInvisiveis` e grava nulo quando ela vem ausente ou fica vazia depois de
+normalizada. Salvar a mensagem vazia apaga a mensagem; não é erro.
 
 ```mermaid
 sequenceDiagram
@@ -57,12 +63,13 @@ sequenceDiagram
                 A-->>P: erro 409
                 P-->>U: "Esta oportunidade não está mais disponível."
             else sucesso
+                Note over S: mensagem = TextoNormalizado.semInvisiveis(mensagem), ou nulo se ausente ou vazia depois de normalizada (RS-16)
                 S->>RI: save(inscricao)
                 RI->>DB: UPDATE inscricao SET mensagem = ?
                 S-->>C: InscricaoResponse
                 C-->>A: 200 InscricaoResponse
                 A-->>P: inscrição atualizada
-                P-->>U: a nova mensagem aparece na lista
+                P-->>U: a nova mensagem aparece na lista, com "Mensagem salva." junto da inscrição
             end
         end
     end
@@ -70,7 +77,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | inscrição própria, `PENDENTE`, em oportunidade disponível; a organização passa a ver a nova mensagem | RF-21 / CA-1 |
+| 200 | inscrição própria, `PENDENTE`, em oportunidade disponível; a organização passa a ver a nova mensagem, gravada sem caracteres invisíveis, ou nula quando só tinha espaços ou invisíveis | RF-21 / CA-1, RF-19 / CA-13, RS-16 |
 | 400 `campos.mensagem` | mais de 500 caracteres; a mensagem anterior permanece | RF-21 / CA-3, RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `ORGANIZACAO` ou `ADMIN` | RS-10 |
@@ -82,3 +89,15 @@ sequenceDiagram
 O status é conferido antes da disponibilidade: uma inscrição `ACEITA` em oportunidade
 indisponível recebe a primeira mensagem. A disponibilidade vem de
 `Oportunidade.estaDisponivel()`.
+
+## Na tela
+
+`MinhasInscricoesPage` (fatia 5; item 13 dos cenários). Apresentação; fica aqui para os testes de
+página. Nenhuma chamada nova: a página troca o item pelo `InscricaoResponse` do 200, sem pedir a
+lista de novo, porque a ordem não muda.
+
+| Regra | Como | Critério |
+|---|---|---|
+| Botão de editar | só na inscrição `PENDENTE` com `oportunidadeDisponivel` verdadeiro; `ACEITA`, `RECUSADA` e a de oportunidade indisponível não o mostram. Os dois 409 continuam valendo para quem chama a API sem a tela e para o status que mudou depois da carga | RF-21 / CA-7, CA-2, CA-4 |
+| Campo | o mesmo de RF-19 / CA-13: contador "0 de 500 caracteres" e o erro de tamanho sem chamar a API | RF-19 / CA-13, RF-21 / CA-3 |
+| Depois do 200 | `Toast` "Mensagem salva." junto da inscrição, e o foco de volta ao botão de editar dela | RF-21 / CA-7, RNF-10 / CA-15 |

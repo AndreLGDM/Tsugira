@@ -33,8 +33,22 @@ nunca muda, e edição recusada não grava nada (RS-48). `removida`, `id`, dona,
 
 **Trava com inscrição aceita (RF-13 / CA-8; contrato na fatia 4, construída e comprovada na
 fatia 5, com as inscrições).** Com pelo menos uma inscrição `ACEITA`, mudar o local, o início ou
-a modalidade responde 409. Usa a mesma contagem das vagas, sem consulta nova. No diagrama, o ramo
-está marcado "fatia 5": na fatia 4 ele não existe no código, porque ainda não há inscrição.
+a modalidade responde 409. Usa a mesma contagem das vagas, sem consulta nova.
+
+**Fatia 5 (item 4 de [`cenarios/fatia-5.md`](../../cenarios/fatia-5.md), decisão do usuário em
+2026-12-04).** A organização deixa de descobrir a trava só pelo 409: ao abrir a edição, a tela
+chama também `inscricaoService.listarPorOportunidade({ oportunidadeId, size: 1 })`
+([UC-19](UC-19-listar-inscricoes-da-oportunidade.md), endpoint 30) e lê `vagasPreenchidas`. Com
+`vagasPreenchidas` maior que zero, local, início e modalidade abrem desativados, com a explicação
+junto deles. Se essa chamada falha (rede, 5xx, 403 ou 404), os três campos ficam editáveis, sem
+mensagem de erro, e a garantia é o 409 do `PUT`, que não muda de contrato: é ele que vale também
+para quem chama a API sem a tela e para a inscrição aceita entre a abertura da tela e o envio. O
+texto do 409 mudou (RF-13 / CA-8).
+
+**Decisão registrada (2026-12-04, no fechamento do contrato; RS-22, minimização).** O dado "há
+inscrição aceita" **não** entra no `OportunidadeDetalheResponse`: o detalhe é público (ADR-016) e
+passaria a dizer a qualquer visitante se alguém já foi aceito. A tela o lê do endpoint 30, que só
+a organização dona e `APROVADA` acessa; nenhum campo, método ou endpoint novo por causa disso.
 
 **Corrida com a remoção (rodada 1 do `/gate` da fatia 4, achado de segurança;
 [RS-50](../../03-seguranca.md#rs-50), RS-14, RS-23).** A `Oportunidade` tem `versao` (`@Version`,
@@ -58,6 +72,15 @@ sequenceDiagram
     participant RC as CategoriaRepository
     participant RI as InscricaoRepository
     participant DB as MySQL
+    U->>P: abre a edição de uma oportunidade própria
+    P->>A: get("/api/oportunidades/{id}")
+    A-->>P: OportunidadeDetalheResponse (UC-11)
+    P->>A: get("/api/inscricoes", parametros)
+    A-->>P: InscricoesOportunidadeResponse, com vagasPreenchidas (UC-19)
+    Note over P: se esta chamada falha, os três campos ficam editáveis e vale o 409 do PUT
+    opt vagasPreenchidas maior que zero (RF-13 / CA-8)
+        P-->>U: local, início e modalidade desativados, com a explicação da trava junto deles
+    end
     U->>P: altera os dados e salva
     P->>P: completarLink(link), validarLink(link completado) e validarOportunidade(valores, hoje, modo)
     alt campo recusado na tela (RS-17, RS-21)
@@ -117,11 +140,11 @@ sequenceDiagram
                     C-->>A: 409
                     A-->>P: erro 409
                     P-->>U: "O número de vagas não pode ser menor que o de inscrições aceitas."
-                else fatia 5: há inscrição ACEITA e o local, o início ou a modalidade mudou (RF-13 / CA-8)
+                else há inscrição ACEITA e o local, o início ou a modalidade mudou (RF-13 / CA-8)
                     S-->>C: ConflitoException
                     C-->>A: 409
                     A-->>P: erro 409
-                    P-->>U: "Esta oportunidade já tem inscrições aceitas. Para mudar local ou data, remova-a e publique outra."
+                    P-->>U: a mensagem da trava, junto do botão de salvar
                 else pode gravar
                     Note over S: editadaEm = LocalDateTime.now(clock), criadaEm não muda, chaveTitulo = chave
                     S->>ROP: saveAndFlush(oportunidade)
@@ -170,13 +193,12 @@ chama sem a tela.
 | 404 | oportunidade removida ou identificador que não existe | RF-13 / CA-5 |
 | 409 | outra oportunidade não removida da organização tem a mesma chave de título: `Sua organização já tem a oportunidade "<título gravado>". Mude o título ou edite a que já existe.`; na corrida, a mensagem genérica do UC-15 | RF-11 / CA-13, RS-16, RS-23 |
 | 409 | "O número de vagas não pode ser menor que o de inscrições aceitas." | RF-13 / CA-4 |
-| 409 (fatia 5) | há inscrição `ACEITA` e o local, o início ou a modalidade mudou: "Esta oportunidade já tem inscrições aceitas. Para mudar local ou data, remova-a e publique outra."; nada muda, e `editadaEm` não é gravado | RF-13 / CA-8, RS-48 |
+| 409 (fatia 5) | há inscrição `ACEITA` e o local, o início ou a modalidade mudou: "Esta oportunidade já tem inscrições aceitas: local, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga." (texto revisto na fatia 5; antes, "... Para mudar local ou data, remova-a e publique outra."); nada muda, e `editadaEm` não é gravado | RF-13 / CA-8, RS-48 |
 | 409 | a gravação perdeu a corrida para outra gravação da mesma oportunidade (falha de versão): "Os dados da oportunidade mudaram. Confira de novo."; nada é gravado, nem `editadaEm`; se a outra gravação foi a remoção, a oportunidade **continua removida**, e a nova tentativa responde 404 | RS-50, RS-14, RS-23; RF-13 / CA-5 |
 
 **Ordem das conferências no service:** a oportunidade (404); a dona (403); o status da
 organização (403); os textos normalizados; o prazo; o início; a categoria; o título repetido; a
-contagem das aceitas, para as vagas e, na fatia 5, para a trava; a gravação, em que o banco
-confere a versão.
+contagem das aceitas, para as vagas e para a trava; a gravação, em que o banco confere a versão.
 
 **Título na edição.** Editar a própria oportunidade sem mudar a chave do título não é conflito:
 quando `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` devolve a própria oportunidade, a
@@ -202,6 +224,7 @@ testes de página):
 |---|---|---|
 | Início no passado | na edição, a tela não recusa o início que já passou; continua recusando o vazio e o que passa do teto | RF-13, P-15 |
 | 409 | a mensagem que começa por "Sua organização já tem" aparece junto ao campo "Título"; as demais (vagas, trava e "Os dados da oportunidade mudaram. Confira de novo."), junto do botão de salvar, com o que foi preenchido mantido | RF-11 / CA-13, RF-13 / CA-4, CA-8; RS-50 |
+| Trava com inscrição aceita (fatia 5) | na edição, depois do detalhe, a página chama `inscricaoService.listarPorOportunidade({ oportunidadeId, size: 1 })` e usa só `vagasPreenchidas` (a inscrição que vem na página não é mostrada nem guardada). Com `vagasPreenchidas` maior que zero, "Local", "Início" e "Modalidade" abrem desativados, com o texto do 409 da trava junto deles, ligado aos três como descrição acessível; com zero, ou se a chamada falhar, ficam ativos, o texto não aparece e nenhum erro é mostrado. Na publicação, a chamada não é feita. O `PUT` leva os três com os valores carregados (campo desativado não sai do corpo), e por isso não é mudança. Os demais campos continuam editáveis | RF-13 / CA-8 |
 | Envio sem confirmação | o `Alert` fixo é "Não sabemos se as alterações foram salvas. Confira em Minhas oportunidades antes de enviar de novo." | RF-11 / CA-16 |
 | Depois do 200 | `navigate` para a página de "Minhas oportunidades" de onde a edição partiu (`state.origem`, posto pelo link "Editar"; sem ele, a página 1), com `state.mensagem` "Alterações salvas." e `state.oportunidadeId`; o `Toast` aparece junto do cartão, que recebe o foco ([UC-16](UC-16-listar-minhas-oportunidades.md)) | RF-13 / CA-10, RNF-10 / CA-15 |
 | 404 ao carregar | "Oportunidade não encontrada.", com o link de volta a "Minhas oportunidades" | RF-13 / CA-5 |

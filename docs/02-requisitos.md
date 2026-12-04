@@ -1765,7 +1765,7 @@ com o prazo ainda aberto.
   perde a vaga." e nada muda. Na tela de edição (texto e tela revistos na fatia 5, item 4 de
   [`cenarios/fatia-5.md`](cenarios/fatia-5.md), decisão do usuário em 2026-12-04; antes, a
   mensagem "... remova-a e publique outra." só aparecia junto do botão de salvar depois do 409),
-  a resposta da oportunidade própria informa se há inscrição `ACEITA`, e os campos local, início e
+  a lista de inscritos da oportunidade (endpoint 30, só a dona) informa as vagas preenchidas, e os campos local, início e
   modalidade já abrem desativados, com essa mesma mensagem junto deles, ligada a eles como
   descrição acessível; sem inscrição `ACEITA`, os três ficam ativos e a mensagem não aparece.
   Na mesma oportunidade, mudar a descrição, o prazo ou o link responde 200 (as vagas
