@@ -4,7 +4,6 @@ import Button from '../../components/Button/Button';
 import FormField from '../../components/FormField/FormField';
 import Toast from '../../components/Toast/Toast';
 import formatarData from '../../formatarData';
-import { nomeDoServidor } from '../../link';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import styles from './AdminOrganizacoesPage.module.css';
 
@@ -25,23 +24,6 @@ export function Descricao({ organizacao, controle }) {
         </button>
       )}
     </>
-  );
-}
-
-// RS-21, RF-08 / CA-22: só https vira link. O ADMIN vê antes de clicar o nome do servidor em ASCII (domínio de outro alfabeto não passa
-// por igual) e o aviso de que o link sai do Tsugira; o resto aparece como texto.
-export function LinkDaOrganizacao({ link }) {
-  if (!link?.startsWith('https://')) return link ? <p className={styles.link}>{link}</p> : null;
-  const servidor = nomeDoServidor(link);
-  return (
-    <div className={styles.link}>
-      {servidor && <strong className={styles.servidor}>{servidor}</strong>}
-      <a href={link} target="_blank" rel="noopener noreferrer">
-        {link}
-        <span className={styles.oculto}> (abre em outra aba)</span>
-      </a>
-      <small className={styles.saida}>Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site.</small>
-    </div>
   );
 }
 

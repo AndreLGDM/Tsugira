@@ -1,5 +1,6 @@
+import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
-import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, LinkDaOrganizacao, Status, UltimaDecisao } from './PecasDaOrganizacao';
+import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, Status, UltimaDecisao } from './PecasDaOrganizacao';
 import styles from './AdminOrganizacoesPage.module.css';
 
 // RF-08 / CA-12: a organização como linha da tabela, a partir de 768 px. O nome é o cabeçalho da linha.
@@ -11,7 +12,7 @@ export default function LinhaDeOrganizacao({ organizacao, controle }) {
         <th scope="row" className={styles.celulaDoNome}>
           <span className={styles.nome}>{nome}</span>
           <Descricao organizacao={organizacao} controle={controle} />
-          <LinkDaOrganizacao link={link} />
+          <LinkExterno link={link} />
         </th>
         <td>
           {cidade}, {uf}

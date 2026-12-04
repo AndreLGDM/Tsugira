@@ -1,3 +1,4 @@
+import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
@@ -7,7 +8,7 @@ import FormField from '../../components/FormField/FormField';
 import Input, { IconeDoAviso } from '../../components/Input/Input';
 import Modal from '../../components/Modal/Modal';
 import { CONFERENCIA_APROVACAO, STATUS_ORGANIZACAO } from '../../textosDeLista';
-import { LinkDaOrganizacao, UltimaDecisao } from './PecasDaOrganizacao';
+import { UltimaDecisao } from './PecasDaOrganizacao';
 import { validarAprovacao } from './validarDecisao';
 import styles from './JanelaDeAprovacao.module.css';
 
@@ -25,7 +26,7 @@ function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepe
       <p>
         {organizacao.cidade}, {organizacao.uf}
       </p>
-      <LinkDaOrganizacao link={organizacao.link} />
+      <LinkExterno link={organizacao.link} />
       <p>E-mail informado no cadastro (não confirmado): {emailResponsavel}</p>
       {nomesRepetidos.length > 0 && (
         <p className={styles.repetido}>

@@ -1,0 +1,26 @@
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+/* O nome do servidor em destaque, depois o endereço e o aviso de que o link sai do Tsugira. */
+.link {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-1);
+  margin: 0;
+  overflow-wrap: anywhere; /* endereço longo quebra linha em 360 px, sem rolagem lateral */
+}
+
+.servidor {
+  font-size: var(--fonte-base);
+}
+
+.link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+}
+
+.saida {
+  color: var(--cor-texto-suave);
+}
