@@ -49,7 +49,7 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Decisões do usuário
 
-- **Fatia 5 (2026-12-04):** trava da edição com cidade e UF confirmada; IN-5 = sim (fatia 6).
+- **Fatia 5 (2026-12-04):** trava da edição com cidade e UF confirmada; IN-5 = sim (fatia 6); REJEITADA só volta por nova análise (fatia 6).
 
 - Fases 0 a 4: registradas em `01-visao.md`, `02-requisitos.md`, `03-seguranca.md` e nos ADR-001 a
   ADR-024. Nome Tsugira (ADR-028).
@@ -81,8 +81,8 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
    `tsugira_dev`).
 2. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
    terminal local (não saiu da máquina).
-3. Contas de teste da fatia 5 no `tsugira_dev` (podem ser apagadas): `joana.ux.f5`, `carlos.ux.f5`
-   e `org.ux.f5` (@exemplo.com), com inscrições nas oportunidades de demonstração.
+3. Contas de teste da fatia 5 no `tsugira_dev`: rodar o script `apagar-contas-teste-f5.sql` que
+   Claude entregou em 2026-12-04, fora do repositório (`joana.ux.f5`, `carlos.ux.f5`, `org.ux.f5`).
 
 ## Próximo passo exato
 
@@ -90,7 +90,12 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
    branch `feat/usuarios-e-indicadores` com este arquivo apontando a fatia 6.
 2. Fatia 6, **primeiro item: IN-5** (decidida em 2026-12-04): a aplicação recusa iniciar com
    `CONTATO_EMAIL` igual a `ADMIN_EMAIL`, erro claro no log sem mostrar os e-mails (RS-29, teste de
-   inicialização). Depois, usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
+   inicialização). **Segundo item: organização REJEITADA** (achado do usuário em 2026-12-04): o
+   ADMIN só aprova ou rejeita organização PENDENTE; com outro status o backend responde 409, e a tela
+   não mostra botão. O único caminho de volta é a organização corrigir os dados e pedir nova análise
+   (volta a PENDENTE). Na lista do ADMIN, as rejeitadas ficam só para consulta, com "Rejeitada em
+   dd/mm/aaaa. Motivo: ...", sem ações. Requisito, diagrama e testes atualizados na fatia.
+   Depois, usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
    até 07/12; publicação em 08/12 (ADR-037).
 
 ## Bloqueios
