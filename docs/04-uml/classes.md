@@ -1217,6 +1217,7 @@ classDiagram
     OportunidadeService --> CategoriaRepository
     OportunidadeService --> InscricaoRepository
     OportunidadeService --> UsuarioRepository
+    OportunidadeService --> DecisaoOportunidadeRepository
     InscricaoService --> InscricaoRepository
     InscricaoService --> OportunidadeRepository
     InscricaoService --> UsuarioRepository
