@@ -29,7 +29,7 @@ export default function MinhasOportunidadesPage() {
   const [statusDaOrganizacao, setStatusDaOrganizacao] = useState(null);
   const [janela, setJanela] = useState(null); // a oportunidade da janela de remoção
   // RF-11 / CA-17, RF-13 / CA-10: a tela de publicar e a de editar chegam com a mensagem e o id da oportunidade no estado da navegação
-  const [aviso, setAviso] = useState(state?.mensagem ? { depoisDe: state.oportunidadeId, texto: state.mensagem } : null); // `depoisDe`: id do cartão, 'ultimo' ou null (acima da lista)
+  const [aviso, setAviso] = useState(state?.mensagem ? { depoisDe: state.oportunidadeId, antes: true, texto: state.mensagem } : null); // `depoisDe`: id do cartão, 'ultimo' ou null (acima da lista); `antes`: o aviso vai acima do cartão
   const [foco, setFoco] = useState(state?.mensagem ? state.oportunidadeId : null); // id do cartão, 'ultimo', 'titulo' ou 'tentar'
   const h1 = useRef(null);
   const tentarDeNovo = useRef(null);
@@ -94,7 +94,9 @@ export default function MinhasOportunidadesPage() {
       const id = foco === 'ultimo' ? lista.conteudo.at(-1)?.id : foco;
       const cartao = document.getElementById(`oportunidade-${id}`);
       (cartao ?? h1.current).focus();
-      cartao?.scrollIntoView?.({ block: 'nearest' }); // o item leva o aviso junto: a rolagem os traz inteiros para a tela
+      // RNF-10 / CA-15: o item leva o aviso junto. Aviso antes do cartão: o topo do item vai ao alto da tela (a 360 px o cartão é mais alto que
+      // ela, e assim o aviso não fica de fora). Aviso depois (último cartão removido): o fim do item vai ao pé da tela, pelo mesmo motivo.
+      cartao?.scrollIntoView?.({ block: aviso?.antes ? 'start' : 'end' });
     }
     setFoco(null);
   }, [foco, estado, lista, pagina]);
