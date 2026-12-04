@@ -2999,7 +2999,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   o grupo todo vazio, no envio, "Informe o prazo de inscrição." ou a mensagem de RF-11 / CA-8; no
   início, com a hora ou o minuto vazios, "Informe a hora e o minuto."; com a hora acima de 23 ou o
   minuto acima de 59, "Informe um horário válido, como 14:30." Data passada e teto de um ano são
-  conferidos pela API (RF-11 / CA-3, CA-8 e CA-12). (Antes: seletor nativo do navegador, com
+  conferidos na tela, antes do envio, e de novo pela API (RF-11 / CA-3, CA-8 e CA-12; UC-15). (Antes: seletor nativo do navegador, com
   cursor de ponteiro sobre o ícone do calendário, conferido manualmente na Fase 6.)
 - **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
   mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;

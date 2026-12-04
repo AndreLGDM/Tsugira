@@ -44,13 +44,11 @@ sequenceDiagram
     participant RO as OrganizacaoRepository
     participant RD as DecisaoOrganizacaoRepository
     participant DB as MySQL
-    U->>P: escolhe Rejeitar e informa o motivo
-    opt organização APROVADA (RF-08 / CA-9)
-        P-->>U: janela "Rejeitar a organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca.", com "Rejeitar" e "Cancelar"
-    end
-    alt escolhe "Cancelar" na janela
-        P-->>U: fecha a janela, sem chamar a API, e a organização continua APROVADA
-    else confirma "Rejeitar", ou a organização é PENDENTE (sem janela)
+    U->>P: escolhe Rejeitar
+    P-->>U: janela única (RF-08 / CA-9, fatia 4) "Rejeitar a organização "Coletivo Travessia"?", com a consequência, o campo "Motivo" com o foco, "Rejeitar organização" (destrutivo) e "Cancelar"
+    alt escolhe "Cancelar" ou Esc
+        P-->>U: fecha a janela, sem chamar a API, e a situação não muda
+    else informa o motivo e escolhe "Rejeitar organização"
         P->>A: post("/api/organizacoes/{id}/rejeicao", dados)
         A->>SEG: POST /api/organizacoes/{id}/rejeicao
         alt sem sessão ou sessão inválida (RS-06, RS-09)
