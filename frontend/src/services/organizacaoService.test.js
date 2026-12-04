@@ -71,6 +71,17 @@ describe('organizacaoService', () => {
     expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/organizacoes', parametros]);
   });
 
+  it('UC-16, RF-12 / CA-1, RS-11: listarMinhasOportunidades(parametros) faz get("/api/organizacoes/minha/oportunidades", parametros), sem id de organização', async () => {
+    const parametros = { page: 1 };
+    const pagina = { conteudo: [], pagina: 1, tamanho: 20, totalElementos: 21, totalPaginas: 2 };
+    apiClient.get.mockResolvedValue(pagina);
+
+    await expect(organizacaoService.listarMinhasOportunidades(parametros)).resolves.toEqual(pagina);
+
+    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/organizacoes/minha/oportunidades', parametros]);
+  });
+
   it('UC-26, RF-08 / CA-2, RS-15: aprovar envia as conferências, a observação e a versão no corpo', async () => {
     const dados = { conferencias: ['SITE_OU_REDE_SOCIAL', 'CONTATO'], observacao: 'Site e telefone conferidos com a coordenadora.', versao: 3 };
     apiClient.post.mockResolvedValue({ ...ORGANIZACAO, status: 'APROVADA' });

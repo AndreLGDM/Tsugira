@@ -1479,7 +1479,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-23: id que não é número no histórico e na consulta de análise responde 400 sem campos")
+    @DisplayName("RS-23: id que não é número no histórico e na consulta de análise responde 400 com campos.id \"Valor inválido.\" (fatia 4)")
     void historicoEAnalise_devemResponder400_quandoIdNaoENumero() throws Exception {
         Cookie admin = sessaoDoAdmin();
 
@@ -1487,7 +1487,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
             mvc.perform(get(caminho).cookie(admin))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.campos").doesNotExist());
+                    .andExpect(jsonPath("$.campos.id").value("Valor inválido."));
         }
     }
 
@@ -1817,5 +1817,119 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         assertThat(gravada.get("nome")).isEqualTo("Coletivo Travessia");
         assertThat(gravada.get("status")).isEqualTo("PENDENTE");
         assertThat(contarDecisoes()).isZero();
+    }
+
+    // ---------- fatia 4: nome da organização normalizado e comparado pela chave (RS-16, RS-35, RS-48) ----------
+
+    private long organizacaoDe(String email) {
+        return jdbc.queryForObject("SELECT o.id FROM organizacao o JOIN usuario u ON u.id = o.usuario_id WHERE u.email = ?",
+                Long.class, email);
+    }
+
+    @Test
+    @DisplayName("RS-16: o nome da organização é gravado e devolvido normalizado no cadastro (RF-03 / CA-13)")
+    void cadastrar_deveGravarONomeNormalizado() throws Exception {
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "organizacao").put("nome", "\u202EColetivo\u00A0\u00A0Tra\u200Bvessia\t");
+
+        mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Coletivo Travessia"));
+
+        assertThat(organizacaoNoBanco(organizacaoDe("maria@exemplo.com")).get("nome")).isEqualTo("Coletivo Travessia");
+    }
+
+    static Stream<Arguments> nomesInvalidosDaOrganizacao() {
+        return Stream.of(
+                Arguments.of("só invisíveis", "\u200B\u202E\uFEFF", "Informe o nome da organização."),
+                Arguments.of("1 letra e invisíveis", "A\u200B\u200B", "O nome deve ter de 2 a 120 caracteres."),
+                Arguments.of("121 letras", "a".repeat(121), "O nome deve ter de 2 a 120 caracteres."),
+                Arguments.of("sem letra", "123 456", "Escreva o nome com pelo menos uma letra."),
+                Arguments.of("bruto com 201 caracteres", " ".repeat(100) + "a".repeat(101), null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nomesInvalidosDaOrganizacao")
+    @DisplayName("RS-16: nome da organização vazio, fora de 2 a 120, sem letra ou acima do teto bruto responde 400 em campos.organizacao.nome, sem criar conta (RF-03 / CA-13)")
+    void cadastrar_deveResponder400_quandoNomeInvalidoDepoisDeNormalizar(String caso, String nome, String mensagem) throws Exception {
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "organizacao").put("nome", nome);
+        long usuarios = contarUsuarios();
+
+        MvcResult resultado = mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos['organizacao.nome']").exists())
+                .andReturn();
+
+        if (mensagem != null) {
+            assertThat((String) JsonPath.read(resultado.getResponse().getContentAsString(), "$.campos['organizacao.nome']"))
+                    .isEqualTo(mensagem);
+        }
+        assertThat(contarUsuarios()).isEqualTo(usuarios);
+        assertThat(contarOrganizacoes()).isZero();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nomesInvalidosDaOrganizacao")
+    @DisplayName("RS-16: nome vazio, fora de 2 a 120, sem letra ou acima do teto bruto depois de normalizado responde 400 em campos.nome na edição, e nada muda (RF-07 / CA-4)")
+    void atualizarMinha_deveResponder400_quandoNomeInvalidoDepoisDeNormalizar(String caso, String nome, String mensagem)
+            throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+
+        MvcResult resultado = mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao(nome)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.nome").exists())
+                .andReturn();
+
+        if (mensagem != null) {
+            assertThat((String) JsonPath.read(resultado.getResponse().getContentAsString(), "$.campos.nome")).isEqualTo(mensagem);
+        }
+        assertThat(organizacaoNoBanco(id).get("nome")).isEqualTo("Coletivo Travessia");
+        assertThat(organizacaoNoBanco(id).get("descricao")).isEqualTo(DESCRICAO_ANTIGA);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"COLETIVO TRAVÉSSIA", "coletivo-travessia", "Coletivo\u200B  Travessia!"})
+    @DisplayName("RS-35: nome de mesma chave em organização aprovada é aceito e o nome gravado não muda (RF-07 / CA-2)")
+    void atualizarMinha_deveAceitarSemMudarONome_quandoAprovadaEnviaNomeDeMesmaChave(String nome) throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "APROVADA", null);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao(nome)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Coletivo Travessia"))
+                .andExpect(jsonPath("$.status").value("APROVADA"));
+
+        assertThat(organizacaoNoBanco(id).get("nome")).isEqualTo("Coletivo Travessia");
+        assertThat(organizacaoNoBanco(id).get("descricao")).isEqualTo(DESCRICAO);
+    }
+
+    @Test
+    @DisplayName("RS-35: em organização aprovada, nome com outro número é outra chave e responde 400 em campos.nome (RF-07 / CA-6)")
+    void atualizarMinha_deveResponder400_quandoAprovadaMudaONumeroDoNome() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "APROVADA", null);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosDaOrganizacao("Coletivo Travessia 2")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.nome").value("O nome não pode ser alterado depois da aprovação."));
+
+        assertThat(organizacaoNoBanco(id).get("nome")).isEqualTo("Coletivo Travessia");
+    }
+
+    @Test
+    @DisplayName("RS-48: o aviso de nome repetido da análise compara pela chave, dos dois lados: hífen, espaços e invisíveis não escondem a repetição, e outro número não é repetição (RF-08 / CA-21)")
+    void consultarAnalise_deveCompararONomePelaChave() throws Exception {
+        inserirOrganizacao(inserirUsuario("a@exemplo.com", "ORGANIZACAO"), "Coletivo-Travessia", "APROVADA", null);
+        long analisada = inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Coletivo  Travessia\u200B", "PENDENTE",
+                null);
+        inserirOrganizacao(inserirUsuario("c@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia 2", "PENDENTE", null);
+
+        consultarAnalise(sessaoDoAdmin(), analisada)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nomesRepetidos.length()").value(1))
+                .andExpect(jsonPath("$.nomesRepetidos[0].nome").value("Coletivo-Travessia"));
     }
 }

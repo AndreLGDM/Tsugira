@@ -47,9 +47,9 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | Entidade | Dados | Relações |
 |---|---|---|
 | `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
-| `Organizacao` | `nome` (2 a 120), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
+| `Organizacao` | `nome` (2 a 120, depois de normalizado; ver regra "Texto normalizado"), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
 | `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
-| `Oportunidade` | `titulo` (5 a 120), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80), `uf`, `prazo` (data limite para se inscrever), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200; ver regra "Local"), `inicio` (data e horário de início) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
+| `Oportunidade` | `titulo` (5 a 120, depois de normalizado), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80; ver regra "Cidade"), `uf`, `prazo` (data limite para se inscrever; ver regra "Prazo e início"), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200, depois de normalizado; ver regra "Local"), `inicio` (data e horário de início; ver regra "Prazo e início"), data e hora da criação e da última edição pela organização (`criadaEm` e `editadaEm`, gravadas pelo servidor; RF-13 / CA-7; fatia 4) e, quando removida, o registro da remoção (RF-14 / CA-6 e RF-18 / CA-5; fatia 4) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
 | `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
 
 | Lista de valores | Valores |
@@ -103,6 +103,32 @@ Regras que valem em vários requisitos:
   sem espaços nas pontas e em minúsculas. O login não valida o formato do e-mail
   ([RS-16](03-seguranca.md#rs-16)).
 - **Cidade.** De 2 a 80 caracteres, no cadastro e no filtro da busca ([RS-16](03-seguranca.md#rs-16)).
+  Na oportunidade (RF-11, RF-13; fatia 4), a cidade é normalizada (regra "Texto normalizado") e
+  aceita só letras, com ou sem acento, espaço, hífen e apóstrofo (`'` ou `’`, que o teclado do
+  celular costuma inserir), como "Recife", "Embu-Guaçu" e "Santa Bárbara d'Oeste"; número ou
+  outro símbolo recebe 400 no campo `cidade`, na API e na tela (RF-11 / CA-11).
+- **Texto normalizado (fatia 4).** O título, o local e a cidade da oportunidade e o nome da
+  organização passam pela normalização do nome da categoria (RF-09 / CA-14) antes de validar,
+  comparar e gravar: perdem os caracteres invisíveis, os espaços Unicode viram espaço comum, as
+  pontas são aparadas e espaços seguidos viram um só. O tamanho é conferido depois da
+  normalização, o valor precisa ter pelo menos uma letra, e o valor bruto tem um teto conferido
+  antes de normalizar, como o nome da categoria (RF-09 / CA-15; o número de cada campo fica no
+  [RS-16](03-seguranca.md#rs-16)). Na descrição da oportunidade, só os caracteres invisíveis
+  saem; quebras de linha e espaços ficam como foram digitados. (Item 6 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md); decisão do usuário em 2026-12-03.)
+- **Chave de comparação (fatia 4).** Onde um nome é comparado com outro (título repetido na
+  mesma organização, RF-11 / CA-13; nome de organização igual, RF-08 / CA-21; trava do nome
+  depois da aprovação, RF-07 / CA-6; sugestões de cidade, RF-15 / CA-8), a comparação usa uma
+  chave tirada do texto já normalizado: sem acentos, em minúsculas e só com letras e números, sem
+  espaços, pontuação nem símbolos. "Coletivo Travessia", "COLETIVO TRAVÉSSIA" e
+  "Coletivo-Travessia" têm a mesma chave; "Turma 1" e "Turma 2" não. Só a chave da categoria
+  ignora também os números (RF-09 / CA-19).
+- **Prazo e início (fatia 4).** O prazo vai de hoje até um ano depois de hoje; o início, do
+  momento atual até o fim do dia um ano depois de hoje (com a data atual 2026-12-01, até
+  2027-12-01). O teto vale na publicação e na edição e é conferido pelo servidor com o relógio
+  dele (RF-11 / CA-12; item 20 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do
+  usuário em 2026-12-03). A recusa de início no passado vale só na publicação (P-15). Na tela, os
+  dois campos seguem o padrão da data de nascimento (RNF-10 / CA-11).
 - **Local.** É o endereço onde a oportunidade acontece, informado pela organização; nunca é
   endereço de uma pessoa (RNF-04). É obrigatório nas modalidades `PRESENCIAL` e `HIBRIDA`. Na
   modalidade `ONLINE` não é pedido, e a tela mostra "Online" no lugar do endereço (RF-11 / CA-7;
@@ -173,10 +199,14 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 199 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 61 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 223 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 66 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **273** |
+| **Total** | | **32** | **302** |
+
+(Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
+CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
+CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -630,6 +660,14 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   em branco.", e o campo continua opcional (RNF-09 / CA-3); com `instagram.com/suaorganizacao`
   digitado, ao sair do campo, ele passa a mostrar `https://instagram.com/suaorganizacao` (regra
   "Link" do vocabulário).
+- **CA-13 (fatia 4; decisão do usuário em 2026-12-03, item 6 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md)):** dado o cadastro de CA-1 com o nome da
+  organização "  Coletivo   Travessia " (espaços nas pontas e repetidos) ou com U+200B logo depois
+  de "Coletivo", quando é enviado, então a API responde 201 e grava "Coletivo Travessia" (regra
+  "Texto normalizado" do vocabulário); com o nome `"   "` ou só com U+200B, responde 400 no campo
+  `nome` e nada é criado; com "123", responde 400 com "Escreva o nome com pelo menos uma letra." no
+  campo `nome`. A mesma normalização vale na edição do perfil (RF-07), e a mensagem do 400 aparece
+  junto ao campo "Nome da organização".
 
 #### RF-04
 
@@ -925,7 +963,10 @@ ver P-7).
   edição com o nome "Associação Nova Aurora" e uma descrição nova válida, então a API responde
   400 com "O nome não pode ser alterado depois da aprovação." no campo `nome` e nada muda (nem o
   nome, nem a descrição); enviar o próprio nome "Coletivo Travessia" não é alteração e segue
-  CA-2. Na tela, enquanto a organização está `APROVADA`, o campo do nome aparece bloqueado, com a
+  CA-2. (Fatia 4; item 6 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md):) a comparação usa a
+  chave do vocabulário, depois da normalização: enviar "COLETIVO TRAVÉSSIA" ou "Coletivo
+  Travessia" com U+200B também não é alteração, segue CA-2 e o nome gravado continua "Coletivo
+  Travessia". Na tela, enquanto a organização está `APROVADA`, o campo do nome aparece bloqueado, com a
   explicação "O nome não pode ser alterado depois da aprovação." junto dele.
 
 #### RF-08
@@ -986,11 +1027,23 @@ guarda nome, e-mail nem outro dado pessoal dele.
   decidiu, os da aprovação também com as conferências e a observação e o da rejeição também com o
   motivo; e os dois primeiros registros continuam iguais depois da terceira decisão. (Conferências
   e observação acrescentadas na fatia 2, pela decisão do usuário em 2026-12-03.)
-- **CA-9 (fatia 2):** dada a organização `APROVADA` "Coletivo Travessia", quando o `ADMIN` escolhe
-  "Rejeitar" e informa um motivo válido, então, antes de enviar, abre a janela "Rejeitar a
-  organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca."; "Rejeitar"
-  envia (CA-5) e "Cancelar" não faz nenhuma requisição, e a organização continua `APROVADA`.
-  Rejeitar uma organização `PENDENTE` não pede essa confirmação.
+- **CA-9 (fatia 2; janela revista na fatia 4, item 5 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do usuário em 2026-12-03):** dada a
+  organização `APROVADA` "Coletivo Travessia", quando o `ADMIN` escolhe "Rejeitar", então abre uma
+  única janela, que é a própria confirmação (não há segunda janela), com o título `Rejeitar a
+  organização "Coletivo Travessia"?` (o nome entre aspas duplas), o texto "A organização verá o
+  motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar
+  a organização de novo, elas voltam a aparecer." (a decisão pode ser revista porque o `ADMIN`
+  aprova em qualquer status; texto ajustado no /gate da fatia 4, critério 13 da skill
+  `criterios-do-andre`, 2026-12-03; antes, "As oportunidades dela deixam de aparecer na busca."), o campo do motivo (com a dica e o contador de CA-26), o botão
+  principal "Rejeitar organização", com estilo destrutivo, e o botão "Cancelar"; ao abrir, o foco
+  está no campo do motivo, nunca no botão destrutivo. "Rejeitar organização" com motivo válido
+  envia (CA-5); com motivo inválido, a mensagem de CA-3 aparece junto ao campo, dentro da janela;
+  "Cancelar" ou `Esc` fecham a janela sem nenhuma requisição, e a organização continua `APROVADA`.
+  Rejeitar uma organização `PENDENTE` não abre janela: o motivo é digitado na linha ou no cartão.
+  (Antes: o motivo era digitado na linha e abria uma segunda janela, "Rejeitar a organização
+  'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca.", com o botão
+  "Rejeitar".)
 - **CA-10 (fatia 2):** dado um banco sem nenhuma organização cadastrada, quando o `ADMIN` abre
   "Administração" > "Organizações", então a lista abre com o filtro "Pendente" (CA-31), a API
   responde 200 com a lista vazia e a tela mostra "Nenhuma organização esperando análise. Escolha
@@ -1130,7 +1183,10 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
   "Coletivo Travessia" e a organização `PENDENTE` "COLETIVO TRAVÉSSIA", quando o `ADMIN` abre a
   janela de aprovação da pendente, então a janela mostra, acima do grupo, o aviso "Já existe outra
   organização com este nome: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de
-  aprovar."; a comparação ignora maiúsculas, minúsculas e acentos e considera todas as
+  aprovar."; a comparação usa a chave do vocabulário (desde a fatia 4, item 6 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md): ignora também espaços, pontuação, símbolos e
+  caracteres invisíveis, de modo que "Coletivo  Travessia" com U+00A0 ou U+200B também gera o
+  aviso; antes, ignorava só maiúsculas, minúsculas e acentos) e considera todas as
   organizações cadastradas, em qualquer status, não só as da página aberta (com a outra
   `REJEITADA`, o aviso diz "(Rejeitada)"; com mais de uma, cita todas, separadas por vírgula).
   Dada a "Associação Nova Aurora", sem outra de nome igual, o aviso não aparece; a própria
@@ -1438,6 +1494,13 @@ histórico das categorias ficam para depois; nesta fatia, o histórico é só gr
   chave "educacaofinanceira". A regra compara chaves inteiras, não procura um nome dentro do
   outro: dada a categoria "Educação", criar "Educação financeira" responde 201, porque as chaves
   "educacaofinanceira" e "educacao" são diferentes.
+- **CA-20 (remoção que perde a corrida; fatia 4; item 26 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do usuário em 2026-12-03):** dada a
+  categoria "Educação financeira" sem oportunidades, quando o `ADMIN` a remove com motivo válido
+  no mesmo momento em que uma organização publica uma oportunidade nela e a publicação grava
+  primeiro (no teste, a recusa da chave estrangeira simulada na remoção), então a API responde 409
+  com o texto de CA-7, nunca 500, a categoria continua existindo e o histórico não ganha registro.
+  O lado da publicação está em RF-11 / CA-14.
 
 #### RF-10
 
@@ -1488,7 +1551,9 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   então a API responde 403 e a tela mostra "Sua organização ainda não foi aprovada para
   publicar."
 - **CA-3:** dado o prazo 2026-11-30 (ontem), quando a oportunidade é enviada, então a API
-  responde 400 com "O prazo deve ser hoje ou uma data futura."
+  responde 400 com "O prazo deve ser hoje ou uma data futura." No formulário, o grupo de dia, mês
+  e ano do prazo (RNF-10 / CA-11) tem a legenda "Prazo para se inscrever", o mesmo texto do cartão
+  (/gate da fatia 4, 2026-12-03).
 - **CA-4:** dados, um de cada vez, título com 4 caracteres, 0 vagas, uma categoria que não
   existe, o público prioritário `CRIANCAS` e a UF `XX`, quando a oportunidade é enviada, então a
   API responde 400 indicando o campo inválido e nada é criado.
@@ -1511,7 +1576,12 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   a API responde 400 indicando o campo `local`; dada a modalidade `ONLINE` sem local, a API
   responde 201 e o cartão e o detalhe mostram "Online" no lugar do endereço. No formulário, o campo
   do local some quando a modalidade escolhida é `ONLINE`; se a requisição trouxer local com
-  `ONLINE`, ele é descartado.
+  `ONLINE`, ele é descartado. (Item 29 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão
+  do usuário em 2026-12-03:) o valor digitado no local fica guardado enquanto o formulário está
+  aberto: com "Rua da Aurora, 100 — Boa Vista" digitado, trocar a modalidade para "Online" e voltar
+  para "Presencial" mostra o campo com o mesmo valor; ele só é descartado no envio com "Online".
+  Junto da modalidade aparece a dica "Para oportunidades online, não é preciso informar o
+  endereço."
 - **CA-8 (fatia 4):** dado o relógio fixo em 2026-12-01 às 10:00, quando a oportunidade é
   publicada sem início, então a API responde 400 indicando o campo `inicio` com "Informe a data e o
   horário de início." e nada é criado; com o início 2026-11-30 às 09:00 ou 2026-12-01 às 09:00 (já
@@ -1531,7 +1601,75 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   pela página Ajuda." (com "Ajuda" como link para RF-32, e o motivo logo abaixo, RF-07 / CA-1), e
   "Nova oportunidade" mostra, no lugar do formulário, "Sua organização não foi aprovada. Veja o
   motivo em Minha organização, corrija os dados e salve para pedir uma nova análise.", com "Minha
-  organização" como link. (Textos revistos em 2026-12-02.)
+  organização" como link. (Textos revistos em 2026-12-02.) Nos dois casos, a tela de "Nova
+  oportunidade" não tem "Cancelar": abaixo do aviso fica o link "Voltar para Minhas oportunidades",
+  que leva a "Minhas oportunidades" (/gate da fatia 4, 2026-12-03).
+
+Os critérios CA-10 a CA-17 vêm dos riscos de [`cenarios/fatia-4.md`](cenarios/fatia-4.md),
+decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
+
+- **CA-10 (texto normalizado; item 6):** dada a publicação de CA-1 com o título "  Curso gratuito
+  de   informática básica " e a cidade "Recife " (ou "Recife" com U+200B no fim), quando é
+  enviada, então a API responde 201 e grava "Curso gratuito de informática básica" e "Recife"; o
+  local passa pela mesma normalização (regra "Texto normalizado" do vocabulário). Com o título só
+  com U+00A0 e U+200B, a API responde 400 com "Informe o título." no campo `titulo`; com o título
+  "12345", 400 com "Escreva o título com pelo menos uma letra."; com a cidade só com U+200B, 400
+  com "Informe a cidade." no campo `cidade`; com a modalidade `PRESENCIAL` e o local só com
+  espaços, 400 com a mensagem de CA-7; em todos os casos nada é criado. Dada a descrição com uma
+  quebra de linha entre dois parágrafos e U+202E no meio de uma palavra, a oportunidade é gravada
+  com a quebra de linha e sem o U+202E. A mesma normalização vale na edição (RF-13).
+- **CA-11 (caracteres da cidade; item 6):** dadas as cidades "Recife 2", "81 99999-0000" e "PIX:
+  Recife", uma de cada vez, quando a oportunidade é enviada à API, então ela responde 400 com "O
+  nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos."
+  no campo `cidade` e nada é criado; na tela, a mesma mensagem aparece junto ao campo ao sair dele
+  (RNF-10 / CA-13) e no envio, sem chamar a API. "Embu-Guaçu", "Santa Bárbara d'Oeste" e "Santa
+  Bárbara d’Oeste" são aceitas (201). Vale também na edição (RF-13).
+- **CA-12 (teto de um ano; item 20):** dado o relógio fixo em 2026-12-01 às 10:00, quando a
+  oportunidade é publicada com o prazo 2027-12-02, então a API responde 400 com "O prazo pode ser
+  de até um ano a partir de hoje. Escolha uma data até 01/12/2027." no campo `prazo` e nada é
+  criado; com o início 2027-12-02 às 00:00, responde 400 com "O início pode ser em até um ano a
+  partir de hoje. Escolha uma data até 01/12/2027." no campo `inicio`; com o prazo 2027-12-01 e o
+  início 2027-12-01 às 23:59, responde 201. Na edição (RF-13), os mesmos valores recebem a mesma
+  recusa, e nada muda, e os limites são aceitos (200). A tela mostra a mensagem do 400 junto ao
+  campo.
+- **CA-13 (título repetido na mesma organização; item 21):** dada a organização A com a
+  oportunidade disponível "Curso gratuito de informática básica" (aberta ou encerrada), quando A
+  publica outra com o título "curso gratuito de informatica basica" ou "Curso gratuito de
+  informática básica!", então a API responde 409 com `Sua organização já tem a oportunidade
+  "Curso gratuito de informática básica". Mude o título ou edite a que já existe.` (com o título
+  gravado entre aspas duplas), nada é criado e a tela mostra a mensagem junto ao campo "Título". O
+  mesmo vale ao editar outra oportunidade de A para esse título (RF-13); editar a própria sem mudar
+  a chave do título não é conflito. A comparação usa a chave do vocabulário: "Curso gratuito de
+  informática básica — turma 2" é aceito (201), porque o número faz parte da chave. Não há conflito
+  com uma oportunidade removida de A nem com uma oportunidade de outra organização. Dois pedidos
+  de A com o mesmo título chegando ao mesmo tempo (clique duplo, duas abas) terminam com um 201 e
+  um 409, nunca 500, e uma oportunidade só; o 409 da corrida traz a mensagem genérica "Sua
+  organização já tem uma oportunidade com este título. Mude o título ou edite a que já existe.",
+  como em RF-09 / CA-16. O teto de oportunidades abertas por organização fica para depois (o
+  número é regra de negócio).
+- **CA-14 (categoria removida durante a publicação; item 26):** dado o formulário de publicar (ou
+  de editar, RF-13) com a categoria "Educação financeira" escolhida e essa categoria removida pelo
+  `ADMIN` antes do envio, inclusive no mesmo instante (no teste, a recusa da chave estrangeira
+  simulada na gravação), quando a organização envia, então a API responde 400 com "A categoria
+  escolhida foi removida. Escolha outra." no campo `categoriaId`, nunca 500, nada é criado nem
+  alterado, e a tela recarrega a lista de categorias, já sem ela, e mostra a mensagem junto ao
+  campo "Categoria". O lado da remoção está em RF-09 / CA-20.
+- **CA-15 (dados de pessoas na descrição e no local; item 23):** dado o formulário de publicar ou
+  de editar, quando é exibido, então os campos "Descrição" e "Local" têm a dica "Este texto aparece
+  para todas as pessoas. Não escreva telefone nem endereço de uma pessoa." Apagar esse texto quando
+  a organização exclui a conta é pergunta para a fatia 6 (RF-27).
+- **CA-16 (envio sem confirmação; item 3):** dado o formulário de CA-1 enviado, com o botão
+  travado durante o envio (RNF-09 / CA-2), quando a rede cai ou a API não responde em 20 s
+  (RNF-10 / CA-16), então o botão volta a ficar disponível, o que foi preenchido continua nos
+  campos e, junto do botão, no lugar da mensagem de falha de rede de RNF-10 / CA-16, aparece o
+  aviso fixo "Não sabemos se a oportunidade foi publicada. Confira em Minhas oportunidades antes de
+  enviar de novo.", com "Minhas oportunidades" como link, e o aviso recebe o foco (RNF-10 / CA-4).
+  Na edição (RF-13), o aviso é "Não sabemos se as alterações foram salvas. Confira em Minhas
+  oportunidades antes de enviar de novo."
+- **CA-17 (depois de publicar; item 12):** dada a organização A com 25 oportunidades, quando ela
+  publica a de CA-1, então a tela vai para "Minhas oportunidades" na página 1, com a nova no
+  primeiro cartão (RF-12 / CA-5), o aviso passageiro `Oportunidade "Curso gratuito de informática
+  básica" publicada.` aparece junto desse cartão (RNF-10 / CA-15) e o foco vai para o cartão.
 
 #### RF-12
 
@@ -1546,10 +1684,40 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   "Encerrada", respectivamente.
 - **CA-2:** dada uma organização sem oportunidades, quando abre "Minhas oportunidades", então a
   tela mostra "Você ainda não publicou oportunidades."
-- **CA-3:** dada uma oportunidade removida (RF-14 ou RF-18), quando a organização abre "Minhas
-  oportunidades", então ela não aparece.
+- **CA-3 (revisto na fatia 4; item 1 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do
+  usuário em 2026-12-03):** dada uma oportunidade removida pela própria organização (RF-14), quando
+  a organização abre "Minhas oportunidades", então ela não aparece. Dada a oportunidade "Curso
+  gratuito de informática básica" removida pelo `ADMIN` em 2026-12-01 com o motivo "Oferece
+  atendimento de saúde, o que o edital não permite" (RF-18), quando a organização abre "Minhas
+  oportunidades", então ela aparece com o título e o selo "Removida" no lugar da situação "Aberta"
+  ou "Encerrada" (o selo é texto, não só cor), sem prazo nem vagas, sem nenhuma ação ("Editar" e
+  "Remover" não aparecem) e, dentro do cartão, o aviso fixo em destaque (RNF-10 / CA-15, "Fixos")
+  "Removida pelo administrador em 01/12/2026. Motivo: Oferece atendimento de saúde, o que o edital
+  não permite."; quando o motivo já termina com ponto, o ponto final do aviso não se repete.
+  (Antes: a removida pelo `ADMIN` também sumia da lista. Selo, aviso fixo e linha sem prazo e
+  vagas: /gate da fatia 4, 2026-12-03.)
 - **CA-4:** dado um `CIDADAO`, quando pede a lista de oportunidades próprias, então a API
   responde 403.
+- **CA-5 (ordem; fatia 4; item 12):** dada a organização A com as oportunidades "Oficina de
+  currículo" (criada em 2026-11-20), "Mutirão de emissão de documentos" (2026-11-25) e "Curso
+  gratuito de informática básica" (2026-11-28), quando ela abre "Minhas oportunidades", então a
+  ordem é a do curso, a do mutirão e a da oficina: a mais recente primeiro, pela data de criação,
+  nas páginas de RNF-10 / CA-12. Editar uma oportunidade não muda a ordem; depois de salvar, a tela
+  volta à mesma página (RF-13 / CA-10).
+- **CA-6 (organização fora de `APROVADA`; fatia 4; item 15):** dada a organização `REJEITADA` (ou
+  `PENDENTE` depois de uma rejeição, RF-07 / CA-3) com duas oportunidades publicadas quando estava
+  `APROVADA`, quando ela abre "Minhas oportunidades", então a tela mostra no topo o aviso fixo
+  "Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo
+  em Minha organização.", com "Minha organização" como link, e os cartões não têm "Editar", mas
+  continuam com "Remover" (P-8). Com a organização `APROVADA`, o aviso não aparece e os cartões
+  têm "Editar" e "Remover". (/gate da fatia 4, 2026-12-03:) o texto acima vale só para a
+  organização `REJEITADA`, a única que tem motivo para ver: quando a rejeitada salva o perfil e
+  volta a `PENDENTE` (RF-07 / CA-3), o motivo é apagado ([`04-uml/classes.md`](04-uml/classes.md)) e "Minha organização" não o mostra mais. Dada a
+  organização `PENDENTE`, recém-cadastrada (sem oportunidades, com a mensagem de CA-2) ou depois de
+  uma rejeição (com as oportunidades antigas), o aviso fixo do topo é "Sua organização está em
+  análise. Depois que ela for aprovada, você poderá publicar e suas oportunidades aparecerão na
+  busca. Acompanhe o resultado em Minha organização.", com "Minha organização" como link e sem
+  "Veja o motivo"; os cartões seguem a mesma regra (sem "Editar", com "Remover").
 
 #### RF-13
 
@@ -1577,6 +1745,37 @@ obrigatório; a recusa de início no passado vale na publicação (RF-11 / CA-8,
 - **CA-6:** dada uma organização que foi rejeitada depois de publicar, quando tenta editar uma
   oportunidade própria, então a API responde 403.
 
+Valem também na edição, desde a fatia 4, RF-11 / CA-10 a CA-14 e CA-16. Os critérios abaixo vêm
+dos itens 7, 12 e 27 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decididos pelo usuário em
+2026-12-03. Ficam para depois a cópia do conteúdo a cada edição e, na Fase 6 (item 25), o texto
+"Já começou em dd/mm/aaaa" no cartão e o aviso na edição da oportunidade cujo início já passou
+com o prazo ainda aberto.
+
+- **CA-7 (datas de criação e de edição; fatia 4):** dado o relógio fixo em 2026-12-01 às 10:00,
+  quando a organização publica a oportunidade de RF-11 / CA-1, então ela é gravada com a criação
+  em 2026-12-01 10:00 e sem data de edição; quando, com o relógio em 2026-12-03 às 15:00, a
+  organização muda as vagas para 40, então a data de edição passa a 2026-12-03 15:00, a de criação
+  não muda e o detalhe mostra "Atualizada em 03/12/2026" (RF-16 / CA-10). As duas datas vêm do
+  relógio do servidor; datas enviadas no corpo são ignoradas (CA-9).
+- **CA-8 (local, início e modalidade com inscrição aceita; contrato na fatia 4, comprovado na
+  fatia 5, junto com as inscrições):** dada uma oportunidade `PRESENCIAL` com uma inscrição
+  `ACEITA`, quando a organização tenta mudar o local, o início ou a modalidade, um de cada vez,
+  então a API responde 409 com "Esta oportunidade já tem inscrições aceitas. Para mudar local ou
+  data, remova-a e publique outra." e nada muda; na tela, a mensagem aparece junto do botão de
+  salvar. Na mesma oportunidade, mudar a descrição, o prazo ou o link responde 200 (as vagas
+  seguem CA-4). Enviar os mesmos valores (o local comparado depois da normalização) não é mudança.
+  Sem inscrição `ACEITA` (só `PENDENTE` ou `RECUSADA`), mudar local, início e modalidade é aceito
+  (200).
+- **CA-9 (campos de controle no corpo; fatia 4):** dada uma oportunidade própria, quando a
+  organização envia a edição com `removida: true`, outro `id`, o identificador de outra
+  organização como dona e datas de criação e de edição no corpo, então a API responde 200 e esses
+  campos são ignorados: a oportunidade continua disponível, com o mesmo identificador, a mesma
+  dona e as datas gravadas pelo servidor ([RS-12](03-seguranca.md#rs-12)).
+- **CA-10 (depois de salvar; fatia 4):** dada a organização na página 2 de "Minhas
+  oportunidades", quando edita uma oportunidade dessa página e salva com sucesso, então a tela
+  volta para "Minhas oportunidades" na página 2, o aviso passageiro "Alterações salvas." aparece
+  junto do cartão dela (RNF-10 / CA-15) e o foco vai para o cartão.
+
 #### RF-14
 
 **Remover oportunidade (CRUD 2).** Ator: `ORGANIZACAO`, dona do registro. Prioridade: essencial.
@@ -1587,10 +1786,26 @@ obrigatório; a recusa de início no passado vale na publicação (RF-11 / CA-8,
 A remoção sempre é permitida, mesmo com inscrições. As pessoas inscritas não perdem o registro:
 a inscrição continua na lista delas, marcada como indisponível.
 
-- **CA-1:** dada uma oportunidade própria sem inscrições, quando a organização confirma a
-  remoção na janela "Remover a oportunidade 'Curso gratuito de informática básica'?", então a
-  API responde 204, a oportunidade some de "Minhas oportunidades" e da busca pública, e o
-  detalhe dela responde 404.
+Desde a fatia 4 (item 1 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do usuário em
+2026-12-03), toda remoção, da dona ou do `ADMIN` (RF-18), acrescenta um registro a um histórico
+só de inserção, gravado junto com a remoção, e é pedida por `POST /api/oportunidades/{id}/remocao`,
+com corpo JSON, como a remoção de categoria (RF-09), e não por `DELETE`. A dona remove sem motivo;
+o motivo é obrigatório só para o `ADMIN` (RF-18 / CA-3). A tela e o endpoint de leitura desse
+histórico ficam para depois; nesta fatia, ele é só gravado, e o que a organização lê é o aviso de
+RF-12 / CA-3.
+
+- **CA-1 (janela revista na fatia 4; item 14):** dada uma oportunidade própria sem inscrições,
+  quando a organização escolhe "Remover" no cartão, então abre uma única janela, que é a própria
+  confirmação, com o título `Remover a oportunidade "Curso gratuito de informática básica"?` (o
+  título entre aspas duplas), o texto "A oportunidade sai da busca e da sua lista em Minhas
+  oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer."
+  (consequência principal acrescentada no /gate da fatia 4, critério 13 da skill
+  `criterios-do-andre`, 2026-12-03), o botão principal "Remover oportunidade", com estilo destrutivo, e o botão
+  "Cancelar"; como a janela da dona não tem campo de motivo, o foco inicial fica em "Cancelar",
+  nunca no botão destrutivo. Quando ela escolhe "Remover oportunidade", então a API responde 204,
+  a oportunidade some de "Minhas oportunidades" e da busca pública, e o detalhe dela responde 404.
+  (Antes: janela "Remover a oportunidade 'Curso gratuito de informática básica'?", sem a
+  consequência.)
 - **CA-2:** dada uma oportunidade própria com duas inscrições, quando a organização a remove,
   então a API responde 204 e cada pessoa inscrita vê a inscrição em "Minhas inscrições" com o
   aviso "Oportunidade indisponível" (RF-20 / CA-3).
@@ -1600,6 +1815,24 @@ a inscrição continua na lista delas, marcada como indisponível.
   nenhuma requisição de remoção é feita.
 - **CA-5:** dada uma oportunidade já removida, quando a organização tenta removê-la de novo,
   então a API responde 404.
+- **CA-6 (registro da remoção; fatia 4; item 1):** dado o relógio fixo em 2026-12-01 às 10:30,
+  quando a responsável pela organização A remove a oportunidade "Curso gratuito de informática
+  básica", então o histórico ganha um registro com a ação de remoção, o identificador e o perfil
+  (`ORGANIZACAO`) de quem removeu, a data e a hora, a cópia do título e nenhum motivo; o corpo da
+  dona não leva motivo e, se levar, ele é ignorado. Com uma falha simulada na gravação do
+  registro, a API responde 500 e a oportunidade continua disponível: a remoção e o registro são
+  gravados juntos ou nenhum dos dois. Nenhum registro é alterado nem apagado, a API não oferece
+  edição nem remoção do histórico, e o registro não impede a exclusão da conta de quem removeu
+  (RF-27; [RS-32](03-seguranca.md#rs-32)). Nenhuma tentativa recusada (403, 404) gera registro.
+- **CA-7 (lista depois de remover; fatia 4; item 13):** dada a organização com 21 oportunidades,
+  na página 2 de "Minhas oportunidades", que tem um só cartão, quando ela remove essa
+  oportunidade, então a lista é recarregada e, como a página 2 ficou vazia, a tela vai para a
+  página 1, o aviso passageiro `Oportunidade "<título>" removida.` aparece no fim da lista e o foco
+  vai para o último cartão dela. Dada a página 1 com 20 cartões, quando ela remove o terceiro,
+  então a lista é recarregada na mesma página, o aviso aparece no lugar do cartão removido e o foco
+  vai para o cartão que passou a ocupar esse lugar (o próximo); removendo o último cartão da
+  página, o foco vai para o anterior. Removendo a única oportunidade, a tela mostra a mensagem de
+  RF-12 / CA-2 e o foco vai para o título da lista. O foco nunca fica no `body`.
 
 #### RF-15
 
@@ -1633,17 +1866,36 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   `MULHERES`, quando a busca é feita, então o resultado é apenas O2.
 - **CA-5:** dado o filtro de cidade "Manaus", quando a busca é feita, então a API responde 200
   com lista vazia e a tela mostra "Nenhuma oportunidade encontrada. Tente mudar os filtros."
+  (Fatia 4; item 28 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md):) com algum filtro aplicado,
+  o botão "Limpar filtros" (CA-9) aparece também logo abaixo dessa mensagem, além do lugar de
+  sempre; sem filtro aplicado, não aparece em nenhum dos dois. (/gate da fatia 4, 2026-12-03:)
+  dado um banco sem nenhuma oportunidade disponível e aberta, quando a busca é feita sem filtro,
+  então a API responde 200 com lista vazia e a tela mostra "Ainda não há oportunidades abertas.
+  Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"; a região de CA-12
+  anuncia essa mensagem.
 - **CA-6:** dado o resultado de CA-1, quando a tela é exibida, então cada oportunidade aparece em
   um cartão com título, nome da organização, categoria, público prioritário, modalidade, cidade e
   UF, local (ou "Online"), início, prazo e vagas, com os textos de tela de RNF-10 / CA-6 e as
-  datas em dd/mm/aaaa (RNF-10 / CA-5). (Local e início acrescentados na fatia 4.)
+  datas em dd/mm/aaaa (RNF-10 / CA-5). (Local e início acrescentados na fatia 4.) As vagas
+  aparecem como total, "30 vagas no total" (com 1, "1 vaga no total"), no cartão e no detalhe
+  (fatia 4; item 30); as vagas restantes ficam para depois.
 - **CA-7:** dado o filtro de público prioritário com o valor `XYZ`, quando a busca é feita, então
-  a API responde 400.
+  a API responde 400. (Fatia 4; item 22:) a resposta indica o parâmetro em `campos`
+  (`publicoPrioritario`), como os erros de campo dos formulários; o mesmo vale para a cidade com 1
+  ou com 81 caracteres pedida direto à API (`campos.cidade`).
 - **CA-8 (fatia 4):** dado o campo de cidade da busca, quando a pessoa digita "rec", então aparece
   uma lista de sugestões com "Recife"; digitando "sao", aparece "São Paulo"; com um só caractere,
   não aparece lista. As sugestões vêm só das cidades de oportunidades disponíveis e abertas.
   Escolher uma sugestão, com clique ou com as setas e `Enter`, preenche o campo e faz a busca: com
-  "Recife", o resultado é o de CA-2.
+  "Recife", o resultado é o de CA-2. (Itens 6 e 17 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md),
+  decisão do usuário em 2026-12-03:) o campo segue o padrão combobox: tem `role="combobox"`,
+  `aria-expanded="true"` com a lista aberta e `"false"` com ela fechada, e `aria-activedescendant`
+  apontando para a sugestão destacada pelas setas; `Esc` fecha a lista sem apagar o que foi
+  digitado; ao abrir ou mudar a lista, uma região `role="status"` anuncia "2 sugestões." (com uma,
+  "1 sugestão."). Cidades de mesma chave (regra "Chave de comparação"), como "Recife" e "RECIFE" em
+  oportunidades diferentes, aparecem como uma sugestão só. A lista tem altura limitada, de modo
+  que, a 360 px e com o teclado do celular aberto, o botão "Buscar" continua visível (conferido no
+  teste no navegador e na Fase 6, RNF-07).
 - **CA-9 (fatia 4):** dados os filtros de CA-4 aplicados, quando a pessoa escolhe "Limpar
   filtros", então os três filtros ficam vazios e o resultado volta a ser o de CA-1 (O1, O3 e O2);
   sem nenhum filtro aplicado, o botão "Limpar filtros" não aparece.
@@ -1671,7 +1923,26 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   escolhe uma categoria ou um público, então a cidade sai do endereço e a busca é feita sem ela.
   Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então a busca é feita e o
   resultado é o de CA-5 ("Nenhuma oportunidade encontrada. Tente mudar os filtros.").
-  (Acrescentado na 2ª rodada do portão de qualidade e revisto na 3ª, 2026-12-02.)
+  (Acrescentado na 2ª rodada do portão de qualidade e revisto na 3ª, 2026-12-02.) (Fatia 4; item
+  16 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md):) a categoria e o público continuam aplicados
+  assim que um valor é escolhido, inclusive a cada passo das setas do teclado no seletor, sem mover
+  o foco nem rolar a página; quando vários pedidos seguidos estão em andamento, a tela mostra só a
+  resposta do último: no teste, escolhendo "Inclusão digital" e logo depois "Empreendedorismo", com
+  a resposta do primeiro pedido chegando por último, a lista mostra o resultado de
+  "Empreendedorismo".
+- **CA-12 (anúncio do resultado; fatia 4; item 11 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md)):** dada a busca aplicada com a cidade "Recife",
+  quando o resultado chega, então logo acima da lista aparece "2 oportunidades encontradas." numa
+  região `role="status"` (com uma, "1 oportunidade encontrada."; com 22 em duas páginas, "22
+  oportunidades encontradas.", o total e não o da página); com a lista vazia, a região anuncia a
+  mensagem de CA-5. Em largura menor que 768 px, quando a busca é aplicada pelo botão "Buscar",
+  pela tecla `Enter` ou pela escolha de uma sugestão, a página rola até essa linha sem tirar o foco
+  do controle usado; a escolha de categoria ou de público não rola a página (CA-11).
+- **CA-13 (valor inválido no endereço; fatia 4; item 22):** dado o endereço da busca com
+  `cidade=R` (1 letra), com uma cidade de 81 caracteres ou com `publicoPrioritario=XYZ`, quando a
+  tela abre, então ela ignora o valor inválido, como já faz com `pagina=abc`: a busca é feita sem
+  esse filtro, o campo ou o seletor correspondente fica vazio e nenhuma mensagem de erro aparece; os
+  demais filtros válidos do endereço são aplicados.
 
 #### RF-16
 
@@ -1685,10 +1956,10 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   aba) e o nome e a descrição da organização; o botão "Inscrever-se" leva à tela de login e,
   depois de entrar, de volta a este detalhe (RF-04 / CA-8). (Local, início e volta ao detalhe
   acrescentados na fatia 4.)
-- **CA-2:** dado um `CIDADAO` que entrou e ainda não se inscreveu em O2, quando abre o detalhe,
-  então o botão "Inscrever-se" abre o formulário de inscrição (RF-19).
-- **CA-3:** dado um `CIDADAO` já inscrito em O2, quando abre o detalhe, então vê "Você já está
-  inscrito nesta oportunidade." no lugar do botão.
+- **CA-2 (fatia 5, com RF-19):** dado um `CIDADAO` que entrou e ainda não se inscreveu em O2,
+  quando abre o detalhe, então o botão "Inscrever-se" abre o formulário de inscrição (RF-19).
+- **CA-3 (fatia 5, com RF-19):** dado um `CIDADAO` já inscrito em O2, quando abre o detalhe, então
+  vê "Você já está inscrito nesta oportunidade." no lugar do botão.
 - **CA-4:** dada a oportunidade encerrada O4, quando qualquer pessoa abre o detalhe, então vê
   "Inscrições encerradas" e não há botão "Inscrever-se".
 - **CA-5:** dada uma oportunidade removida, a oportunidade O5 ou um identificador que não existe,
@@ -1696,7 +1967,33 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   encontrada."
 - **CA-6:** dada qualquer pessoa, com ou sem login, quando abre o detalhe de O2, então a tela
   mostra o aviso contra golpe "As oportunidades do Tsugira são gratuitas: você não precisa pagar
-  nada. Desconfie de quem pedir pagamento, senha ou foto de documento."
+  nada. Desconfie de quem pedir pagamento, senha ou foto de documento." (Fatia 4; item 9 de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do usuário em 2026-12-03:) quando a
+  modalidade é `PRESENCIAL` ou `HIBRIDA`, como em O2, o aviso termina com a frase "Antes de ir,
+  confira o endereço e avise alguém de confiança."; na modalidade `ONLINE`, essa frase não aparece.
+
+Os critérios CA-7 a CA-10 vêm dos itens 7, 8, 18 e 19 de
+[`cenarios/fatia-4.md`](cenarios/fatia-4.md), decididos pelo usuário em 2026-12-03, e são
+construídos na fatia 4.
+
+- **CA-7 (link da oportunidade):** dada uma oportunidade com o link
+  `https://www.coletivotravessia.org/inscricao`, quando o detalhe é exibido, então o nome do
+  servidor, "www.coletivotravessia.org", aparece em destaque, seguido do endereço completo, e logo
+  abaixo o aviso "Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site."; com
+  um link cujo servidor usa letras de outro alfabeto parecidas com as latinas, como
+  `https://аррӏе.com`, o nome do servidor aparece na forma ASCII, "xn--80ak6aa92e.com". É a mesma
+  apresentação do link da organização para o `ADMIN` (RF-08 / CA-22); o link gravado não muda.
+  Sem link, nada disso aparece.
+- **CA-8 (voltar):** dado o detalhe de O2 aberto a partir da busca por "Recife" na página 2, quando
+  a pessoa escolhe o link "Voltar para os resultados", então volta à busca com "Recife" e "Página 2
+  de 2", como o botão voltar do navegador (RF-15 / CA-10); dado o detalhe aberto direto pelo
+  endereço, ou a tela "Oportunidade não encontrada." (CA-5), o link leva a `/oportunidades`, sem filtros.
+- **CA-9 (quem vê "Inscrever-se"):** dado um usuário `ORGANIZACAO` (inclusive a dona) ou `ADMIN`,
+  quando abre o detalhe de O2, então o botão "Inscrever-se" não aparece; o visitante sem login vê o
+  botão e segue CA-1; o `CIDADAO` só passa a ver o botão na fatia 5 (CA-2 e CA-3).
+- **CA-10 (data de atualização):** dada a oportunidade editada em 2026-12-03 (RF-13 / CA-7),
+  quando qualquer pessoa abre o detalhe, então ele mostra "Atualizada em 03/12/2026"; dada uma
+  oportunidade nunca editada, essa linha não aparece.
 
 #### RF-17
 
@@ -1717,6 +2014,12 @@ filtro em si é o de público prioritário de RF-15.
   resultado é apenas O2.
 - **CA-3:** dado o selo de CA-1, quando é lido por um leitor de tela ou visto sem cores, então a
   informação continua disponível como texto (RNF-02).
+- **CA-4 (fatia 4; /gate da fatia 4, 2026-12-03):** dado um visitante na página inicial, em 360 e
+  em 1280 px, quando ela é exibida, então o conteúdo principal (`main`) mostra o link "Buscar
+  oportunidades", com aparência de botão principal, antes do atalho "Oportunidades para mulheres"
+  de CA-2 (antes na leitura e na ordem do `Tab`), sem precisar abrir o "Menu" do cabeçalho
+  (RNF-10 / CA-1); quando o visitante o escolhe, então vai para `/oportunidades`, sem filtros, com
+  o resultado de RF-15 / CA-1.
 
 #### RF-18
 
@@ -1725,13 +2028,59 @@ filtro em si é o de público prioritário de RF-15.
 > Como administrador, quero remover uma oportunidade que trate de saúde, esporte ou religião, que
 > se dirija a menores ou que não seja gratuita, para manter a plataforma dentro das regras.
 
-O `ADMIN` remove, mas não cria nem edita oportunidades. O efeito é o mesmo de RF-14.
+O `ADMIN` remove, mas não cria nem edita oportunidades. Para a busca e para as inscrições, o
+efeito é o mesmo de RF-14. Desde a fatia 4 (item 1 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md),
+decisão do usuário em 2026-12-03), o `ADMIN` informa um motivo obrigatório, a remoção fica no
+histórico de RF-14 e a organização lê a data e o motivo em "Minhas oportunidades" (RF-12 / CA-3).
+O motivo registrado é a prova da moderação depois da publicação (P-2); não há filtro por palavras
+(item 24). Ficam para depois (item 10, Fase 6): a contagem, na janela de aprovação de uma
+organização, das oportunidades que voltam à busca, e a escolha entre o RF-31 e uma lista de
+publicações recentes para o `ADMIN`.
 
-- **CA-1:** dado o `ADMIN` no detalhe de O3, quando escolhe "Remover oportunidade" e confirma na
-  janela, então a API responde 204, O3 some da busca pública e de "Minhas oportunidades" da
-  organização dona, e as inscrições existentes passam a mostrar "Oportunidade indisponível".
+- **CA-1 (janela e efeito revistos na fatia 4; itens 1 e 10):** dado o `ADMIN` no detalhe de O3,
+  quando escolhe "Remover oportunidade", então abre uma única janela, que é a própria confirmação,
+  com o título `Remover a oportunidade "Curso gratuito de informática básica"?`, o texto "A
+  oportunidade sai da busca, e a organização verá o motivo em Minhas oportunidades. Quem se
+  inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.", o campo obrigatório
+  "Motivo", com a dica "A organização vai ler este motivo. Diga qual regra a oportunidade não
+  cumpre, em linguagem simples. Não escreva dados de outra pessoa, como o nome de quem
+  reclamou." (RS-30) e o contador "0 de 500 caracteres (mínimo 10)" (como em RF-08 /
+  CA-26), o texto "Se a organização agiu de má-fé, rejeite-a em Organizações.", o botão principal
+  "Remover oportunidade", com estilo destrutivo, e o botão "Cancelar"; ao abrir, o foco está no
+  campo "Motivo", nunca no botão destrutivo. Quando ele escolhe "Remover oportunidade" com motivo
+  válido, então a API responde 204 (`POST /api/oportunidades/{id}/remocao` com
+  `{ "motivo": "..." }`), O3 some da busca pública, aparece em "Minhas oportunidades" da
+  organização dona com o aviso de RF-12 / CA-3, sem ações, e as inscrições existentes passam a
+  mostrar "Oportunidade indisponível". (Antes: confirmação sem motivo, e O3 sumia também de "Minhas
+  oportunidades".)
 - **CA-2:** dado um `CIDADAO` ou uma `ORGANIZACAO` que não é a dona, quando abre o detalhe de O3,
   então não vê "Remover oportunidade"; e, quando tenta remover pela API, então recebe 403.
+- **CA-3 (motivo; fatia 4):** dado o `ADMIN` removendo O3, quando envia o `motivo` ausente, vazio
+  ou só com espaços (`"   "`), então a API responde 400 com "Informe o motivo." no campo `motivo`;
+  com "Mudança" (7 caracteres) ou com 501 caracteres, responde 400 com "O motivo deve ter de 10 a
+  500 caracteres." no mesmo campo; nos dois casos O3 continua disponível e o histórico não ganha
+  registro. Nos limites, motivos de 10 e de 500 caracteres são aceitos (204). O motivo não é
+  aparado: o tamanho é conferido no valor bruto, como no motivo da categoria (RF-09 / CA-11). Na
+  tela, as mesmas mensagens aparecem junto ao campo "Motivo", dentro da janela, que continua aberta
+  com o texto digitado.
+- **CA-4 (detalhe depois da remoção; fatia 4; item 2):** dado o `ADMIN` no detalhe de O3, quando a
+  remoção de CA-1 é aceita (204), então o conteúdo do detalhe dá lugar ao aviso fixo `Oportunidade
+  "Curso gratuito de informática básica" removida. Ela não aparece mais na busca.`, que recebe o
+  foco, com o link "Voltar para a busca", que leva a `/oportunidades`; recarregar a página mostra
+  "Oportunidade não encontrada." (RF-16 / CA-5). Depois da remoção, o título principal da tela
+  passa a "Oportunidade removida" e o da aba, a "Oportunidade removida · Tsugira" (RNF-10 / CA-14;
+  /gate da fatia 4, 2026-12-03).
+- **CA-5 (registro; fatia 4; item 1):** dado o relógio fixo em 2026-12-01 às 10:30 e o `ADMIN`
+  "Carla Mendes", quando ela remove O3 com o motivo "Oferece atendimento de saúde, o que o edital
+  não permite", então o histórico de RF-14 ganha um registro com a ação de remoção, o identificador
+  e o perfil (`ADMIN`) de Carla, a data e a hora, a cópia do título e o motivo, nas mesmas
+  condições de RF-14 / CA-6 (gravado junto com a remoção ou nenhum dos dois; sem edição nem
+  remoção do registro). Dada O3 já removida, quando o `ADMIN` tenta removê-la de novo com motivo
+  válido, então a API responde 404 e o histórico não ganha registro. Nenhuma tentativa recusada
+  (400, 403, 404) gera registro.
+- **CA-6 (desistência; fatia 4):** dada a janela de CA-1 aberta, com ou sem motivo digitado,
+  quando o `ADMIN` escolhe "Cancelar" ou aperta `Esc`, então a janela fecha, nenhuma requisição é
+  feita e O3 continua disponível.
 
 ### Inscrições
 
@@ -2312,8 +2661,8 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
   tela mostra "Oportunidade retirada do ar.", D1 e D2 passam a `RETIRADA` com a mesma decisão (Ana,
   no mesmo instante) e vão para depois das pendentes com "Oportunidade retirada do ar" e "Decidida
   por Ana em 01/12/2026", O3 é removida com o efeito de
-  RF-18 / CA-1 (some da busca e de "Minhas oportunidades" da organização, e Maria vê "Oportunidade
-  indisponível") e abrir o detalhe de O3 responde 404 (RF-16 / CA-5). Do mesmo modo, dada uma
+  RF-18 / CA-1 (some da busca, aparece em "Minhas oportunidades" da organização como removida pelo
+  administrador, RF-12 / CA-3, e Maria vê "Oportunidade indisponível"; texto ajustado na fatia 4) e abrir o detalhe de O3 responde 404 (RF-16 / CA-5). Do mesmo modo, dada uma
   denúncia pendente de O2, quando o `ADMIN` Ana remove O2 direto pelo detalhe (RF-18 / CA-1), então
   a denúncia passa a `RETIRADA` com Ana e o instante da remoção e aparece entre as decididas com
   "Oportunidade retirada do ar" e "Decidida por Ana em 01/12/2026".
@@ -2404,10 +2753,10 @@ casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-10, CA-12 a CA-16) e conferência manual (CA-11, as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-16; CA-11 desde a fatia 4) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (16) têm critérios de aceitação numerados,
-21 ao todo; somados aos 273 dos requisitos funcionais, o documento tem 294 critérios de aceitação.
+21 ao todo; somados aos 301 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
 
 ### RNF-01
 
@@ -2490,8 +2839,8 @@ As escolhas e versões estão na seção de versões fixadas de [`05-arquitetura
 
 **Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
-na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6, RNF-10 / CA-11 e as partes de larguras de RNF-10 /
-CA-1 e de RF-08 / CA-12 (com o corte da descrição em 3 linhas), e a posição do aviso passageiro de RNF-10 / CA-15 (onde aparece e o que não pode cobrir), que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6 e as partes de larguras de RNF-10 /
+CA-1 e de RF-08 / CA-12 (com o corte da descrição em 3 linhas), a posição do aviso passageiro de RNF-10 / CA-15 (onde aparece e o que não pode cobrir) e a altura da lista de sugestões de cidade de RF-15 / CA-8 (o botão "Buscar" visível a 360 px com o teclado aberto; fatia 4), que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
 de cobertura definidos em [`07-testes.md`](07-testes.md).
 
 ### RNF-08
@@ -2516,7 +2865,7 @@ abaixo dela.
 | 3 | Botão de envio com estado de carregando, bloqueado contra clique duplo | CA-2 |
 | 4 | Mensagem de erro ao lado do campo, em linguagem simples; campos obrigatórios indicados | Erro ligado ao campo: [RNF-02](#rnf-02), RF-01 / CA-3 e RF-02 / CA-6; linguagem: [RNF-03](#rnf-03); obrigatórios: CA-3 |
 | 5 | Área de toque de pelo menos 44 por 44 px no celular | [RNF-01](#rnf-01) |
-| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-10 (retirar do ar a oportunidade denunciada). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
+| 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1 e CA-6, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-10 (retirar do ar a oportunidade denunciada). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
 | 7 | Campo de senha sem copiar nem recortar; colar bloqueado só na confirmação da senha (PR de senhas, revisto após o teste do usuário em 2026-12-02) | CA-5 |
 
 - **CA-1:** dado qualquer campo de senha do site (login, cadastros e o campo "Confirmar senha"
@@ -2652,6 +3001,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   | Senha do login, senha atual (RF-05, RF-27) | `autocomplete="current-password"` |
   | Senha do cadastro, nova senha e confirmações (RF-01, RF-03, RF-05, RF-29) | `autocomplete="new-password"` |
   | Dia, Mês e Ano de nascimento | `autocomplete="bday-day"`, `"bday-month"` e `"bday-year"`; `inputmode="numeric"` |
+  | Dia, Mês, Ano, Hora e Minuto do prazo e do início da oportunidade (CA-11; fatia 4) | `autocomplete="off"`, `inputmode="numeric"` |
   | Nome da organização | `autocomplete="organization"` |
   | Cidade (cadastro da organização) e UF | `autocomplete="address-level2"` e `"address-level1"` |
   | Cidade da busca, que tem sugestões próprias (RF-15 / CA-8) | `autocomplete="off"`, para o preenchimento do navegador não cobrir a lista de sugestões |
@@ -2664,9 +3014,23 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   (RF-01 / CA-15) não são dica: são uma lista de conferência e não levam ponto final; o campo
   "Senha" não tem dica em texto (RF-01 / CA-9). (Exemplo trocado no PR de senhas, revisto após o
   teste do usuário em 2026-12-02, porque a dica da senha saiu.)
-- **CA-11 (fatia 4):** dado um campo de data que ainda use o seletor nativo do navegador (prazo ou
-  início da oportunidade), quando o ponteiro passa sobre o ícone do calendário, então o cursor é
-  de ponteiro e a aparência do ícone muda. Conferência manual na Fase 6 (RNF-07).
+- **CA-11 (fatia 4; reescrito pelo item 4 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md),
+  decisão do usuário em 2026-12-03):** dado o formulário de publicar ou de editar oportunidade,
+  quando é exibido, então o prazo é pedido em três campos, "Dia", "Mês" e "Ano", e o início em
+  cinco, "Dia", "Mês", "Ano", "Hora" e "Minuto", todos com teclado numérico (`inputmode="numeric"`)
+  e sem o seletor nativo do navegador, com o comportamento da data de nascimento (RF-01 / CA-13):
+  avanço automático ao completar 2 algarismos em "Dia" e em "Mês" (no início, também ao completar
+  4 em "Ano" e 2 em "Hora"), conteúdo selecionado no campo que recebe o foco, `Backspace` em campo
+  vazio volta ao anterior, colagem da data inteira nos formatos de RF-01 / CA-13 (no início, o foco vai então para "Hora"), colagem do horário em "Hora" ("14:30" ou "14h30" preenche hora e minuto) e validação do
+  grupo ao sair dele, só se algo foi digitado (RNF-10 / CA-13). Com dia 31, mês 12 e ano 2026 no
+  prazo, a API recebe 2026-12-31; com dia 5, mês 1, ano 2027, hora 14 e minuto 0 no início, a API
+  recebe 2027-01-05 14:00. As mensagens de parte da data vazia, de ano com 2 números (no exemplo,
+  "Informe o ano com 4 números, como 2027.") e de data que não existe são as de RF-01 / CA-13; com
+  o grupo todo vazio, no envio, "Informe o prazo de inscrição." ou a mensagem de RF-11 / CA-8; no
+  início, com a hora ou o minuto vazios, "Informe a hora e o minuto."; com a hora acima de 23 ou o
+  minuto acima de 59, "Informe um horário válido, como 14:30." Data passada e teto de um ano são
+  conferidos na tela, antes do envio, e de novo pela API (RF-11 / CA-3, CA-8 e CA-12; UC-15). (Antes: seletor nativo do navegador, com
+  cursor de ponteiro sobre o ícone do calendário, conferido manualmente na Fase 6.)
 - **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
   mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;
   "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; depois de
@@ -2698,7 +3062,12 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   sem ponto final (no teste, o cadastro de cidadão tem "Criar conta · Tsugira" e a tela de
   `/pagina-que-nao-existe`, "Página não encontrada · Tsugira"); as telas sem título principal usam
   "Carregando · Tsugira", "Sem permissão · Tsugira" e "Em breve · Tsugira"; a página inicial mantém
-  o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)). Dado
+  o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)).
+  No detalhe da oportunidade (RF-16; /gate da fatia 4, 2026-12-03), a aba mostra "Carregando ·
+  Tsugira" enquanto a API não responde, "<título da oportunidade> · Tsugira" com o detalhe
+  carregado, "Oportunidade não encontrada · Tsugira" no 404 (RF-16 / CA-5) e, depois da remoção
+  pelo `ADMIN`, "Oportunidade removida · Tsugira", com o título principal "Oportunidade removida"
+  (RF-18 / CA-4). Dado
   um formulário cujo envio é recusado com erros de campo, na tela ou pela API (no teste, o cadastro
   de cidadão enviado com o nome vazio e os demais campos válidos), então o título ganha o prefixo
   "Erro: " ("Erro: Criar conta · Tsugira") e o mantém até os erros serem corrigidos (digitando

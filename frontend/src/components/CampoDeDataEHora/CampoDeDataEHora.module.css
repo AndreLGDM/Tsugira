@@ -1,0 +1,43 @@
+/* Mesmo visual do CampoDataDeNascimento; aqui só entram a hora e o minuto, que ele não tem. */
+.grupo {
+  composes: grupo from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.legenda {
+  composes: legenda from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.obrigatorio {
+  composes: obrigatorio from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.campos {
+  composes: campos from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.campo {
+  composes: campo from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.dia,
+.mes,
+.hora,
+.minuto {
+  composes: dia from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.ano {
+  composes: ano from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.dica {
+  composes: dica from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.oculto {
+  composes: oculto from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}
+
+.erro {
+  composes: erro from '../CampoDataDeNascimento/CampoDataDeNascimento.module.css';
+}

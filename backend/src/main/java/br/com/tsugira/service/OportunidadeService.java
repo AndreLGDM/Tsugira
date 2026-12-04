@@ -1,0 +1,348 @@
+package br.com.tsugira.service;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.tsugira.dto.MinhaOportunidadeResponse;
+import br.com.tsugira.dto.OportunidadeDetalheResponse;
+import br.com.tsugira.dto.OportunidadeRequest;
+import br.com.tsugira.dto.OportunidadeResponse;
+import br.com.tsugira.dto.RemocaoOportunidadeRequest;
+import br.com.tsugira.exception.AcessoNegadoException;
+import br.com.tsugira.exception.CampoInvalidoException;
+import br.com.tsugira.exception.ConflitoException;
+import br.com.tsugira.exception.NaoEncontradoException;
+import br.com.tsugira.model.AcaoOportunidade;
+import br.com.tsugira.model.Categoria;
+import br.com.tsugira.model.DecisaoOportunidade;
+import br.com.tsugira.model.Modalidade;
+import br.com.tsugira.model.Oportunidade;
+import br.com.tsugira.model.Organizacao;
+import br.com.tsugira.model.Perfil;
+import br.com.tsugira.model.PublicoPrioritario;
+import br.com.tsugira.model.StatusInscricao;
+import br.com.tsugira.model.StatusOrganizacao;
+import br.com.tsugira.model.Uf;
+import br.com.tsugira.model.Usuario;
+import br.com.tsugira.repository.CategoriaRepository;
+import br.com.tsugira.repository.DecisaoOportunidadeRepository;
+import br.com.tsugira.repository.InscricaoRepository;
+import br.com.tsugira.repository.OportunidadeRepository;
+import br.com.tsugira.repository.OrganizacaoRepository;
+import br.com.tsugira.repository.UsuarioRepository;
+
+@Service
+public class OportunidadeService {
+
+    private static final String NAO_ENCONTRADA = "Oportunidade não encontrada.";
+    private static final String ORGANIZACAO_NAO_ENCONTRADA = "Organização não encontrada.";
+    private static final String ACESSO_NEGADO = "Você não tem permissão para realizar esta operação.";
+    private static final String NAO_APROVADA = "Sua organização ainda não foi aprovada para publicar.";
+    private static final String CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
+    private static final String CIDADE_COM_SIMBOLO = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
+    // a tela depende de o 409 de título começar com "Sua organização já tem" (aqui e em exigirTituloLivre)
+    private static final String TITULO_REPETIDO_NA_CORRIDA = "Sua organização já tem uma oportunidade com este título. "
+            + "Mude o título ou edite a que já existe.";
+    private static final String VAGAS_ABAIXO_DAS_ACEITAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
+    private static final String SEM_LOCAL = "Informe o endereço onde a oportunidade acontece.";
+    private static final DateTimeFormatter DATA_DA_TELA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final char APOSTROFO_TIPOGRAFICO = '’';
+
+    private final OportunidadeRepository oportunidadeRepository;
+    private final OrganizacaoRepository organizacaoRepository;
+    private final CategoriaRepository categoriaRepository;
+    private final InscricaoRepository inscricaoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final DecisaoOportunidadeRepository decisaoOportunidadeRepository;
+    private final Clock clock;
+
+    public OportunidadeService(OportunidadeRepository oportunidadeRepository, OrganizacaoRepository organizacaoRepository,
+            CategoriaRepository categoriaRepository, InscricaoRepository inscricaoRepository,
+            UsuarioRepository usuarioRepository, DecisaoOportunidadeRepository decisaoOportunidadeRepository,
+            Clock clock) {
+        this.oportunidadeRepository = oportunidadeRepository;
+        this.organizacaoRepository = organizacaoRepository;
+        this.categoriaRepository = categoriaRepository;
+        this.inscricaoRepository = inscricaoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.decisaoOportunidadeRepository = decisaoOportunidadeRepository;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OportunidadeResponse> buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario,
+            Pageable pageable) {
+        LocalDate hoje = LocalDate.now(clock);
+        // RS-26: a ordem (prazo, id) está na consulta; o sort do cliente não passa
+        Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return oportunidadeRepository
+                .buscarDisponiveisAbertas(comApostrofoComum(cidade), categoriaId, publicoPrioritario, hoje, pagina)
+                .map(o -> OportunidadeResponse.de(o, hoje));
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> sugerirCidades(String termo) {
+        return oportunidadeRepository.sugerirCidades(comApostrofoComum(termo), LocalDate.now(clock), PageRequest.of(0, 10));
+    }
+
+    @Transactional(readOnly = true)
+    public OportunidadeDetalheResponse detalhar(Long id) {
+        // RS-14: removida ou de organização não aprovada não existe para o público
+        Oportunidade oportunidade = oportunidadeRepository
+                .findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)
+                .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADA));
+        return OportunidadeDetalheResponse.de(oportunidade, LocalDate.now(clock));
+    }
+
+    @Transactional
+    public OportunidadeResponse criar(OportunidadeRequest request, Long usuarioId) {
+        // RS-12: a dona é a organização da sessão; RS-13: o status vem do banco
+        Organizacao organizacao = organizacaoRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new NaoEncontradoException(ORGANIZACAO_NAO_ENCONTRADA));
+        exigirAprovada(organizacao);
+        LocalDateTime agora = LocalDateTime.now(clock);
+        Textos textos = conferir(request, agora, true);
+        Categoria categoria = categoria(request.categoriaId());
+        String chave = TextoNormalizado.chaveDeComparacao(textos.titulo());
+        exigirTituloLivre(organizacao.getId(), chave, null);
+
+        Oportunidade oportunidade = new Oportunidade();
+        oportunidade.setOrganizacao(organizacao);
+        oportunidade.setRemovida(false);
+        oportunidade.setCriadaEm(agora);
+        preencher(oportunidade, request, textos, categoria, chave);
+        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MinhaOportunidadeResponse> listarMinhas(Long usuarioId, Pageable pageable) {
+        Organizacao organizacao = organizacaoRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new NaoEncontradoException(ORGANIZACAO_NAO_ENCONTRADA));
+        LocalDate hoje = LocalDate.now(clock);
+        // RS-26: o sort do cliente é descartado
+        Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Order.desc("criadaEm"), Sort.Order.desc("id")));
+        Page<Oportunidade> oportunidades = oportunidadeRepository.listarDaOrganizacao(organizacao.getId(), pagina);
+
+        // uma consulta ao histórico para a página inteira, e só se há removida nela
+        List<Long> removidas = oportunidades.stream().filter(Oportunidade::isRemovida).map(Oportunidade::getId).toList();
+        // com duas remoções da mesma oportunidade (corrida), vale a de menor id
+        Map<Long, DecisaoOportunidade> remocoes = removidas.isEmpty() ? Map.of()
+                : decisaoOportunidadeRepository.findByOportunidadeIdInAndAutorPerfil(removidas, Perfil.ADMIN).stream()
+                        .collect(Collectors.toMap(d -> d.getOportunidade().getId(), Function.identity(),
+                                (a, b) -> a.getId() < b.getId() ? a : b));
+        return oportunidades.map(o -> MinhaOportunidadeResponse.de(o, hoje, remocoes.get(o.getId())));
+    }
+
+    @Transactional
+    public OportunidadeResponse atualizar(Long id, OportunidadeRequest request, Long usuarioId) {
+        Oportunidade oportunidade = oportunidadeRepository.findByIdAndRemovidaFalse(id)
+                .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADA));
+        if (!oportunidade.pertenceA(usuarioId)) { // RS-11
+            throw new AcessoNegadoException(ACESSO_NEGADO);
+        }
+        exigirAprovada(oportunidade.getOrganizacao());
+        LocalDateTime agora = LocalDateTime.now(clock);
+        Textos textos = conferir(request, agora, false);
+        Categoria categoria = categoria(request.categoriaId());
+        String chave = TextoNormalizado.chaveDeComparacao(textos.titulo());
+        exigirTituloLivre(oportunidade.getOrganizacao().getId(), chave, id);
+        if (request.vagas() < inscricaoRepository.countByOportunidadeIdAndStatus(id, StatusInscricao.ACEITA)) {
+            throw new ConflitoException(VAGAS_ABAIXO_DAS_ACEITAS);
+        }
+
+        // só aqui a entidade muda: edição recusada não deixa rastro (RS-48)
+        preencher(oportunidade, request, textos, categoria, chave);
+        oportunidade.setEditadaEm(agora);
+        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate());
+    }
+
+    /** RS-50: a dona remove sem motivo, em qualquer status; o ADMIN remove com motivo. As duas remoções deixam registro. */
+    @Transactional
+    public void remover(Long id, RemocaoOportunidadeRequest request, Long usuarioId) {
+        Oportunidade oportunidade = oportunidadeRepository.findByIdAndRemovidaFalse(id)
+                .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADA));
+        // o perfil vem do banco, nunca do corpo (RS-12)
+        Usuario autor = usuarioRepository.findById(usuarioId).orElseThrow(() -> new AcessoNegadoException(ACESSO_NEGADO));
+        boolean admin = autor.getPerfil() == Perfil.ADMIN;
+        if (!admin && !oportunidade.pertenceA(usuarioId)) { // RS-11
+            throw new AcessoNegadoException(ACESSO_NEGADO);
+        }
+        String motivo = admin ? motivoDoAdmin(request) : null;
+
+        oportunidade.setRemovida(true);
+        // antes do registro: quem perde a corrida de versão não grava registro (RS-50)
+        gravar(oportunidade);
+        DecisaoOportunidade registro = new DecisaoOportunidade();
+        registro.setOportunidade(oportunidade);
+        registro.setAcao(AcaoOportunidade.REMOVIDA);
+        registro.setAutorId(usuarioId);
+        registro.setAutorPerfil(autor.getPerfil());
+        registro.setDecididoEm(LocalDateTime.now(clock));
+        registro.setTitulo(oportunidade.getTitulo());
+        registro.setMotivo(motivo);
+        // a falha daqui não é tratada: a transação desfaz a remoção (RS-50)
+        decisaoOportunidadeRepository.save(registro);
+    }
+
+    private record Textos(String titulo, String descricao, String cidade, String local) {
+    }
+
+    private static void exigirAprovada(Organizacao organizacao) {
+        if (organizacao.getStatus() != StatusOrganizacao.APROVADA) {
+            throw new AcessoNegadoException(NAO_APROVADA);
+        }
+    }
+
+    /** RS-16: normaliza e confere os textos, depois o prazo e o início; o relógio é lido uma vez, por quem chama. */
+    private static Textos conferir(OportunidadeRequest request, LocalDateTime agora, boolean publicando) {
+        String titulo = TextoNormalizado.normalizar(request.titulo());
+        if (titulo.isEmpty()) {
+            throw new CampoInvalidoException("titulo", "Informe o título.");
+        }
+        conferirTamanho("titulo", titulo, 5, 120, "O título deve ter de 5 a 120 caracteres.");
+        if (titulo.codePoints().noneMatch(Character::isLetter)) {
+            throw new CampoInvalidoException("titulo", "Escreva o título com pelo menos uma letra.");
+        }
+
+        String descricao = TextoNormalizado.semInvisiveis(request.descricao());
+        if (TextoNormalizado.normalizar(descricao).isEmpty()) { // isBlank deixa passar o U+00A0
+            throw new CampoInvalidoException("descricao", "Informe a descrição.");
+        }
+        conferirTamanho("descricao", descricao, 20, 2000, "A descrição deve ter de 20 a 2000 caracteres.");
+
+        String cidade = TextoNormalizado.normalizar(request.cidade());
+        if (cidade.isEmpty()) {
+            throw new CampoInvalidoException("cidade", "Informe a cidade.");
+        }
+        conferirTamanho("cidade", cidade, 2, 80, "A cidade deve ter de 2 a 80 caracteres.");
+        if (!cidade.codePoints().allMatch(cp -> Character.isLetter(cp) || cp == ' ' || cp == '-' || cp == '\''
+                || cp == APOSTROFO_TIPOGRAFICO)) {
+            throw new CampoInvalidoException("cidade", CIDADE_COM_SIMBOLO);
+        }
+
+        // com ONLINE o local enviado é descartado, antes de conferir (RF-11 / CA-7)
+        String local = null;
+        if (Modalidade.valueOf(request.modalidade()) != Modalidade.ONLINE) {
+            local = request.local() == null ? "" : TextoNormalizado.normalizar(request.local());
+            if (local.isEmpty()) {
+                throw new CampoInvalidoException("local", SEM_LOCAL);
+            }
+            conferirTamanho("local", local, 5, 200, "O endereço deve ter de 5 a 200 caracteres.");
+        }
+
+        LocalDate hoje = agora.toLocalDate();
+        LocalDate teto = hoje.plusYears(1);
+        if (request.prazo().isBefore(hoje)) {
+            throw new CampoInvalidoException("prazo", "O prazo deve ser hoje ou uma data futura.");
+        }
+        if (request.prazo().isAfter(teto)) {
+            throw new CampoInvalidoException("prazo",
+                    "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até " + DATA_DA_TELA.format(teto) + ".");
+        }
+        // na edição o início no passado é aceito (P-15)
+        if (publicando && request.inicio().isBefore(agora)) {
+            throw new CampoInvalidoException("inicio", "Essa data já passou. Escolha uma data e um horário a partir de agora.");
+        }
+        if (request.inicio().toLocalDate().isAfter(teto)) {
+            throw new CampoInvalidoException("inicio",
+                    "O início pode ser em até um ano a partir de hoje. Escolha uma data até " + DATA_DA_TELA.format(teto) + ".");
+        }
+        return new Textos(titulo, descricao, cidade.replace(APOSTROFO_TIPOGRAFICO, '\''), local);
+    }
+
+    private static void conferirTamanho(String campo, String texto, int minimo, int maximo, String mensagem) {
+        int tamanho = texto.codePointCount(0, texto.length());
+        if (tamanho < minimo || tamanho > maximo) {
+            throw new CampoInvalidoException(campo, mensagem);
+        }
+    }
+
+    private Categoria categoria(Long categoriaId) {
+        return categoriaRepository.findById(categoriaId)
+                .orElseThrow(() -> new CampoInvalidoException("categoriaId", CATEGORIA_REMOVIDA));
+    }
+
+    // RS-16: a própria oportunidade, na edição, não conta como repetida.
+    // A mensagem mantém o começo "Sua organização já tem": a tela depende dele (ver TITULO_REPETIDO_NA_CORRIDA).
+    private void exigirTituloLivre(Long organizacaoId, String chave, Long idDaPropria) {
+        oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(organizacaoId, chave)
+                .filter(outra -> !Objects.equals(outra.getId(), idDaPropria))
+                .ifPresent(outra -> {
+                    throw new ConflitoException("Sua organização já tem a oportunidade \"" + outra.getTitulo()
+                            + "\". Mude o título ou edite a que já existe.");
+                });
+    }
+
+    private static void preencher(Oportunidade oportunidade, OportunidadeRequest request, Textos textos,
+            Categoria categoria, String chave) {
+        oportunidade.setCategoria(categoria);
+        oportunidade.setTitulo(textos.titulo());
+        oportunidade.setChaveTitulo(chave);
+        oportunidade.setDescricao(textos.descricao());
+        oportunidade.setPublicoPrioritario(PublicoPrioritario.valueOf(request.publicoPrioritario()));
+        oportunidade.setModalidade(Modalidade.valueOf(request.modalidade()));
+        oportunidade.setCidade(textos.cidade());
+        oportunidade.setUf(Uf.valueOf(request.uf()));
+        oportunidade.setLocal(textos.local());
+        oportunidade.setInicio(request.inicio());
+        oportunidade.setPrazo(request.prazo());
+        oportunidade.setVagas(request.vagas());
+        // link vazio é o mesmo que sem link
+        oportunidade.setLink(request.link() == null || request.link().isEmpty() ? null : request.link());
+    }
+
+    /**
+     * RS-23: as duas corridas com o banco viram resposta de regra; o nome da restrição as distingue (ADR-038).
+     * RS-50: versão mudada entre a leitura e a gravação vira 409.
+     */
+    private Oportunidade gravar(Oportunidade oportunidade) {
+        try {
+            return oportunidadeRepository.saveAndFlush(oportunidade);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ConflitoException("Os dados da oportunidade mudaram. Confira de novo.");
+        } catch (DataIntegrityViolationException e) {
+            String restricao = e.getCause() instanceof ConstraintViolationException c ? c.getConstraintName() : null;
+            if (restricao != null && restricao.contains("uk_oportunidade_organizacao_chave_ativa")) {
+                throw new ConflitoException(TITULO_REPETIDO_NA_CORRIDA);
+            }
+            if (restricao != null && restricao.contains("fk_oportunidade_categoria")) {
+                throw new CampoInvalidoException("categoriaId", CATEGORIA_REMOVIDA);
+            }
+            throw e;
+        }
+    }
+
+    // RS-50: o motivo vale no valor bruto, sem aparar; mais de 500 o DTO já recusou
+    private static String motivoDoAdmin(RemocaoOportunidadeRequest request) {
+        String motivo = request == null ? null : request.motivo();
+        if (motivo == null || TextoNormalizado.normalizar(motivo).isEmpty()) {
+            throw new CampoInvalidoException("motivo", "Informe o motivo.");
+        }
+        if (motivo.length() < 10 || motivo.length() > 500) {
+            throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
+        }
+        return motivo;
+    }
+
+    private static String comApostrofoComum(String texto) {
+        return texto == null ? null : texto.replace(APOSTROFO_TIPOGRAFICO, '\'');
+    }
+}

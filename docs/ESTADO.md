@@ -2,14 +2,16 @@
 
 > Arquivo curto e sempre reescrito (não é um diário). Ao retomar o trabalho, leia este arquivo primeiro.
 
-**Atualizado em:** 2026-12-03
+**Atualizado em:** 2026-12-04
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatias 1 (#15) e 2 (#23), PR de senhas (#21) e PR 4 (#22)
-  mesclados.
-- **Fatia 3 (categorias, CRUD 1) concluída** na branch `feat/categorias`. O PR está aberto e
-  aguarda a conferência visual e o merge do usuário.
+- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23) e 3 (#24), PR de senhas (#21) e PR 4
+  (#22) mesclados.
+- **Fatia 4 (oportunidades, CRUD 2) pronta para PR** na branch `feat/oportunidades`: `/gate`
+  verde em 3 rodadas, teste no navegador sem defeito (capturas `docs/img/fatia4-*.png`).
+- **CNPJ opcional e selo de conferência:** item da fatia 6 (ADR-039, `docs/cenarios/cnpj.md`), com
+  5 perguntas ao usuário na abertura da fatia.
 - **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -17,14 +19,19 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 e 2 mescladas, fatia 3 em PR; faltam as fatias 4 a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 3 mescladas; fatia 4 em PR; faltam 5 e 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
-**Meta do usuário (2026-12-03):** fatias 3 a 6 prontas até **07/12** e publicação (Netlify +
-Northflank, ADR-037) em **08/12**.
+**Meta do usuário (2026-12-03):** fatias 4 a 6 prontas até **07/12** e publicação (Netlify +
+Northflank, ADR-037) em **08/12**; se a 6 fechar antes, publicação de teste.
 
 **Modo de trabalho (2026-12-03):**
+- **Ciclo:** `/gate` verde, teste no navegador sem defeito e CI verde nos três jobs → mensagem
+  curta ao usuário. Merge é dele; ao "mergeado", Claude atualiza a `main`, roda
+  `scripts/limpar-servidores.ps1`, apaga a branch local e começa a próxima fatia (`/feature`).
+  Sem `/clear` entre fatias; o usuário só é chamado por regra de negócio ou segurança não coberta,
+  ou por senha.
 - **Por fatia:** cenários e resumo do plano, uma única aprovação do usuário, construção sem
   perguntas, `/gate` e PR.
 - **No `/gate`:** cada revisor lista tudo na primeira rodada, e as correções vão num lote só.
@@ -62,22 +69,23 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 ## Perguntas em aberto para o usuário
 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
-- RR-23, CN-7 e o aceite do RR-24 (corrida na remoção, fatia 4): aguardam resposta; seguir sem eles.
+- RR-23, CN-7 e RR-25: aguardam aceite; seguir sem eles. O RR-24 deixou de valer para a
+  oportunidade (trava otimista, ADR-038 item 5).
+- RNF-10 / CA-12: o foco vai para "Página N de M" (fim da lista) e a rolagem para o total (topo);
+  numa lista longa o foco fica fora da tela. Mudar o requisito é decisão do usuário.
 
 ## Pendências do usuário
 
-1. **Recriar a versão 2.2 no `tsugira_dev`** (a `V2_2` mudou; o MySQL 8 não tem `DROP COLUMN IF EXISTS`
-   e a `V2_2` antiga não criava a coluna `chave`):
-   `mysql -u tsugira_app -p tsugira_dev -e "DROP TABLE decisao_categoria; DELETE FROM flyway_schema_history WHERE version = '2.2';"`
-2. **Depois do item 1**, apagar a conta de teste do `ux-reviewer` com o script local já corrigido.
-3. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
+1. Apagar a conta de teste do `ux-reviewer` com o script local (a `V2_2` nova já está no
+   `tsugira_dev`).
+2. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
    terminal local (não saiu da máquina).
 
 ## Próximo passo exato
 
-1. Conferir e mesclar o PR da fatia 3.
-2. Depois do merge: `/clear`, `/retomar` e `/feature oportunidades` (fatia 4).
-3. Metas: fatias 3 a 6 até 07/12 e publicação em 08/12 (ADR-037).
+1. Fatia 4: CI verde no PR e aviso ao usuário; ao "mergeado", fatia 5 (inscrições, com a trava de
+   local, início e modalidade quando há inscrição aceita).
+2. Fatia 6 (com o CNPJ, ADR-039) até 07/12; publicação em 08/12 (ADR-037).
 
 ## Bloqueios
 
@@ -97,6 +105,10 @@ Nenhum.
   oportunidade (fatia 4); registro de remover oportunidade e desativar usuário (fatias 4 e 6);
   rejeição de organização no padrão destrutivo (fatia 4); teto de 100 categorias (Fase 6, se sobrar
   prazo).
+- **Da fatia 4** (lista completa no corpo do PR): `@NotBlank` aceita só U+00A0 nos DTOs das
+  fatias 2 e 3; `MinhasOportunidadesPage` e `AdminOrganizacoesPage` sem `preventScrollReset` na
+  paginação; volta da busca perde a rolagem; destaque do botão principal da página inicial;
+  `marcarRemovidasPorOrganizacaoId` passa por cima do `@Version` (fatia 6).
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright

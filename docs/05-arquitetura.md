@@ -109,7 +109,7 @@ flowchart TB
         service --> repository
     end
     banco[("MySQL 8.4: schemas tsugira_dev e tsugira_test, usuário tsugira_app")]
-    flyway["Flyway: migrações V1 e V2; V2_1 na fatia 2; V2_2 na fatia 3; V3 e V4 planejadas (V5 com o RF-31)"]
+    flyway["Flyway: migrações V1 e V2; V2_1 na fatia 2; V2_2 na fatia 3; V3 e V3_1 na fatia 4; V4 planejada (V5 com o RF-31)"]
     smtp["Servidor SMTP do ambiente, com TLS (fatia 6; no perfil dev, o console)"]
     pwned["Serviço Pwned Passwords, por HTTPS (PR de senhas)"]
     cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie tsugira_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
@@ -160,16 +160,21 @@ backend/
     │   │                           # na fatia 6, RedefinicaoSenhaService, LinkRedefinicaoService,
     │   │                           # LimiteRedefinicaoService, EmailSender, ConsoleEmailSender,
     │   │                           # SmtpEmailSender; no PR de senhas, VazamentoSenhaService;
+    │   │                           # na fatia 4, TextoNormalizado (normalização e chaves, RS-16);
     │   │                           # DenunciaService (desejável)
     │   ├── repository/             # UsuarioRepository, OrganizacaoRepository,
     │   │                           # DecisaoOrganizacaoRepository, CategoriaRepository,
     │   │                           # DecisaoCategoriaRepository (fatia 3),
+    │   │                           # DecisaoOportunidadeRepository (fatia 4),
     │   │                           # OportunidadeRepository, InscricaoRepository;
     │   │                           # RedefinicaoSenhaRepository (fatia 6); DenunciaRepository (desejável)
     │   ├── model/                  # as 8 entidades e as 8 enumerações (9 e 10 com o RF-31);
     │   │                           # a 7ª enumeração é ConferenciaAprovacao (fatia 2); na fatia 3,
-    │   │                           # a entidade DecisaoCategoria e a enumeração AcaoCategoria
+    │   │                           # a entidade DecisaoCategoria e a enumeração AcaoCategoria;
+    │   │                           # na fatia 4, DecisaoOportunidade e AcaoOportunidade
     │   ├── dto/                    # os 20 records de entrada e os 17 de saída (22 e 19 com o RF-31);
+    │   │                           # na fatia 4, RemocaoOportunidadeRequest e
+    │   │                           # MinhaOportunidadeResponse;
     │   │                           # na fatia 2, AprovacaoRequest, DecisaoResponse,
     │   │                           # UltimaDecisaoResponse, AnaliseOrganizacaoResponse e
     │   │                           # NomeRepetidoResponse; na fatia 3,
@@ -188,7 +193,10 @@ backend/
     │                               # V2_1 (fatia 2: observação, conferências e cópia dos dados
     │                               # da decisão; versão e data da edição da organização);
     │                               # V2_2 (fatia 3: histórico das categorias e chave do nome);
-    │                               # planejadas: V3 (fatia 4), V4 (fatia 6), V5 (desejável)
+    │                               # V3 (fatia 4: local, início, datas e chave do título da
+    │                               # oportunidade; histórico das remoções);
+    │                               # V3_1 (fatia 4: versão da oportunidade);
+    │                               # planejadas: V4 (fatia 6), V5 (desejável)
     └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
 
@@ -219,6 +227,7 @@ frontend/
     ├── destinoSeguro.js     # PR 4: a única regra do destino depois do login (RS-43)
     ├── formatarData.js      # fatia 4: datas em dd/mm/aaaa e "às hh:mm" (RNF-10 / CA-5)
     ├── link.js              # fatia 2: completarLink e validarLink, a regra do link na tela (RS-21, ADR-034)
+    ├── normalizarTexto.js   # fatia 4: normalizarTexto e contarPontos, movidas de regrasDaCategoria.js (RS-17)
     ├── textosDeLista.js     # PR 4: textos de tela das listas fixas (RNF-10 / CA-6)
     ├── regraDaSenha.js      # PR de senhas: avisos, regra, lista, força, motivo e dados pessoais da senha (RS-02, RS-17)
     ├── useConsultaDeVazamento.js # PR de senhas (PS-16): consulta de senha vazada na pausa de 500 ms e ao sair do campo, uma resposta por senha e uma única nova tentativa depois de falha (PS-17), com os mapas só na memória da tela (RS-47)
@@ -226,6 +235,7 @@ frontend/
     │                        # Alert, Pagination, ProtectedRoute, Marca, FraseDestaque,
     │                        # RegrasDaSenha (PR de senhas: lista de regras, medidor e motivo),
     │                        # Modal, AvisoDeSaida e CampoDataDeNascimento (PR 4),
+    │                        # CampoDeDataEHora e LinkExterno (fatia 4),
     │                        # Toast (fatia 2: aviso passageiro, RNF-10 / CA-15): uma
     │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
@@ -551,7 +561,8 @@ Esta fase fechou as duas pendências que ele trazia.
   |---|---|---|
   | V2_1 (versão 2.1; decisão do usuário em 2026-12-03) | `decisao_organizacao.observacao VARCHAR(500) NULL` e a tabela `decisao_conferencia` (`conferencia VARCHAR(40)`), sem `UPDATE` nas linhas que já existem (RF-08 / CA-13 a CA-17, RS-15, AU-4). Com os cenários da fatia 2, também `organizacao.versao BIGINT NOT NULL DEFAULT 0`, `organizacao.editado_em DATETIME NULL` e, em `decisao_organizacao`, a cópia dos dados analisados: `nome`, `descricao`, `cidade`, `uf` e `link`, todas `NULL` e sem preencher os registros antigos (RF-08 / CA-23, CA-24, RS-15, RS-48, CN-2). O arquivo é `V2_1__<descricao>.sql`: a versão 2.1 fica entre a V2 e a V3, e as planejadas não mudam de número | 2 |
   | V2_2 (versão 2.2; decisão do usuário em 2026-12-03) | a tabela `decisao_categoria`, o histórico só de inserção das categorias: `categoria_id` sem chave estrangeira, `acao`, `nome_anterior`, `nome_novo`, `motivo`, `autor_id` (com `fk_decisao_categoria_autor`) e `decidido_em`; nela, só cria a tabela, sem `INSERT`, `UPDATE` nem `DELETE`, e as seis categorias da V2 ficam sem registro (RF-09 / CA-10 a CA-12, RS-49, CT-3). **Depois do teste do usuário (2026-12-03):** também a coluna `categoria.chave VARCHAR(180) NOT NULL`, com o índice único `uk_categoria_chave`: a coluna nasce aceitando nulo, um `UPDATE` grava a chave literal de cada uma das seis categorias da V2 e só então vêm o `NOT NULL` e o índice (RF-09 / CA-19, RS-16); `uk_categoria_nome`, da V1, continua. O arquivo é `V2_2__historico_de_categorias.sql`: a versão 2.2 fica entre a `V2_1` e a V3, que continua reservada para a fatia 4 | 3 |
-  | V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` (RF-11 / CA-7, CA-8) | 4 |
+  | V3 | em `oportunidade`: `local VARCHAR(200) NULL`, `inicio DATETIME NOT NULL` (RF-11 / CA-7, CA-8), `criada_em DATETIME NOT NULL`, `editada_em DATETIME NULL` (RS-48), `chave_titulo VARCHAR(360) NOT NULL`, a coluna gerada `chave_ativa` e o índice único `uk_oportunidade_organizacao_chave_ativa` (RF-11 / CA-13); a tabela `decisao_oportunidade` (RS-50). Detalhe em [`er.md`](04-uml/er.md) | 4 |
+  | V3_1 | `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, a trava otimista da oportunidade (RS-50; rodada 1 do `/gate` da fatia 4, ADR-038 item 5). O arquivo é `V3_1__versao_da_oportunidade.sql`, com uma instrução só: a versão 3.1 fica entre a V3, já aplicada, e a V4, que não muda de número | 4 |
   | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40) | 6 |
   | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
 
@@ -597,7 +608,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34 | 2 |
 | 11 | `GET /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.buscarMinha` | UC-13 | RF-07 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22 | 2 |
 | 12 | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.atualizarMinha` | UC-14 | RF-07, RF-08 (CA-24) | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-21, RS-23, RS-35, RS-48 | 2 |
-| 13 | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | `OrganizacaoController.listarMinhasOportunidades` | UC-16 | RF-12 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-26 | 4 |
+| 13 | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | `OrganizacaoController.listarMinhasOportunidades` | UC-16 | RF-12 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-26, RS-50 | 4 |
 | 14 | `GET /api/organizacoes?status=` | `ADMIN` | `OrganizacaoController.listar` | UC-25 | RF-08 | RS-06, RS-09, RS-10, RS-16, RS-20, RS-22, RS-26, RS-48 | 2 |
 | 15 | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | `OrganizacaoController.aprovar` | UC-26 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15, RS-16, RS-17, RS-20, RS-22, RS-23, RS-30, RS-33, RS-48 | 2 |
 | 16 | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | `OrganizacaoController.rejeitar` | UC-27 | RF-08, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23 | 2 |
@@ -605,11 +616,11 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 | 3 |
-| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-26 | 4 |
-| 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22 | 4 |
-| 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21 | 4 |
-| 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21 | 4 |
-| 25 | `DELETE /api/oportunidades/{id}` | `ORGANIZACAO`, `ADMIN` | `OportunidadeController.remover` | UC-18 | RF-14, RF-18, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-14 | 4 |
+| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
+| 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48 | 4 |
+| 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido) | 4 |
+| 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido, vagas e, na fatia 5, a trava com inscrição aceita) | 4 |
+| 25 | `POST /api/oportunidades/{id}/remocao` (fatia 4; antes, `DELETE /api/oportunidades/{id}`, que deixou de existir) | `ORGANIZACAO`, `ADMIN` | `OportunidadeController.remover` | UC-18 | RF-14, RF-18, RF-12, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-14, RS-16, RS-22, RS-50 | 4 |
 | 26 | `POST /api/inscricoes` | `CIDADAO` | `InscricaoController.criar` | UC-21 | RF-19, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-23, RS-30, RS-31, RS-33 | 5 |
 | 27 | `GET /api/inscricoes/minhas?oportunidadeId=` | `CIDADAO` | `InscricaoController.listarMinhas` | UC-22 | RF-20, RF-16 | RS-06, RS-09, RS-10, RS-11, RS-22, RS-26 | 5 |
 | 28 | `PUT /api/inscricoes/{id}` | `CIDADAO` | `InscricaoController.atualizarMensagem` | UC-23 | RF-21, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-16 | 5 |
@@ -619,7 +630,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 32 | `GET /api/indicadores` | público | `IndicadorController.consultar` | UC-12 | RF-26 | RS-09, RS-14, RS-18, RS-22, RS-26 | 6 |
 | 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42 | 6 |
 | 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-47 | 6 |
-| 35 | `GET /api/oportunidades/cidades?termo=` | público | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-26 | 4 |
+| 35 | `GET /api/oportunidades/cidades?termo=` | público | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-23, RS-26 | 4 |
 | 36 | `POST /api/denuncias` | `CIDADAO` | `DenunciaController.criar` | UC-39 | RF-31, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-22, RS-23, RS-30, RS-33, RS-44 | desejável, depois da 6 |
 | 37 | `GET /api/denuncias` | `ADMIN` | `DenunciaController.listar` | UC-40 | RF-31, RF-06 | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 | desejável, depois da 6 |
 | 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23, RS-44, RS-45 | desejável, depois da 6 |
@@ -704,6 +715,7 @@ Chamadas do frontend acrescentadas, com a mesma grafia da
 | `authService.redefinirSenha(dados)` | `post("/api/auth/senha/redefinicao", dados)` | 34 | 6 |
 | `authService.consultarVazamento(dados)` | `post("/api/auth/senha/vazamento", dados)`, com `dados` igual a `{ senha }`; chamada só pelo `useConsultaDeVazamento` (PS-16) | 40 | PR de senhas (o hook, na `CadastroCidadaoPage`); 2 e 6 (o mesmo hook nas outras telas) |
 | `oportunidadeService.sugerirCidades(termo)` | `get("/api/oportunidades/cidades", parametros)`, com `parametros` igual a `{ termo }` | 35 | 4 |
+| `oportunidadeService.remover(id, dados)` (fatia 4; antes, `remover(id)`, com `delete`) | `post("/api/oportunidades/{id}/remocao", dados)`, com `dados` igual a `{ motivo }` para o `ADMIN` e sem corpo para a organização dona | 25 | 4 |
 | `denunciaService.criar(dados)` | `post("/api/denuncias", dados)` | 36 | desejável |
 | `denunciaService.listar(parametros)` | `get("/api/denuncias", parametros)` | 37 | desejável |
 | `denunciaService.decidir(id, dados)` | `put("/api/denuncias/{id}/situacao", dados)` | 38 | desejável |
@@ -1001,16 +1013,23 @@ service, do repositório e do controller, que leem a tabela direto.
 |---|---|
 | Ordem | essenciais: UC-15, UC-16, UC-17, UC-18 (a dona remove), UC-10 (com as sugestões de cidade), UC-11; importantes: selo e atalho de RF-17, e UC-18 pelo `ADMIN` (RF-18) |
 | RF | RF-11 a RF-16 (de RF-16: CA-1, CA-4, CA-5, CA-6; de RF-11: CA-7 e CA-8, local e início, e CA-9 no formulário; de RF-15: CA-8, sugestões de cidade, CA-9, "Limpar filtros", CA-10, filtros e página no endereço, e CA-11, cidade aplicada só por "Buscar", `Enter`, sugestão ou escolha de categoria ou público), RF-17, RF-18, RF-10 (CA-2, CA-4), RF-06 (CA-2, CA-4), RF-08 (CA-5); RNF-10 / CA-11 e CA-12 (busca e "Minhas oportunidades"; a página no endereço da lista de organizações passou à fatia 2, RF-08 / CA-32) |
-| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-22, RS-26; o RS-09 já tem o par das sugestões de cidade e os testes dele |
-| Endpoints | 13, 21, 22, 23, 24, 25 e 35 |
+| RS | RS-06, RS-08 a RS-14, RS-16 a RS-18, RS-20 a RS-23, RS-26, RS-30, RS-32, RS-35, RS-48 e RS-50 (os oito últimos a partir do RS-23, com a parte desta fatia, pelas decisões de 2026-12-03); o RS-09 já tem o par das sugestões de cidade e os testes dele |
+| Endpoints | 13, 21, 22, 23, 24, 25 (agora `POST /api/oportunidades/{id}/remocao`) e 35; mudam de comportamento, sem mudar de rota, o 10 e o 12 (nome da organização normalizado; no 12, a trava do nome pela chave), o 20 (categoria removida em corrida) e o 42 (nome repetido pela chave) |
 | Sequências | [`UC-10`](04-uml/sequencia/UC-10-buscar-oportunidades.md) (diagramas 1 e 2), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md), [`UC-15`](04-uml/sequencia/UC-15-criar-oportunidade.md), [`UC-16`](04-uml/sequencia/UC-16-listar-minhas-oportunidades.md), [`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md); a chamada do [`UC-13`](04-uml/sequencia/UC-13-consultar-perfil-da-organizacao.md) na `OportunidadeFormPage` |
-| Telas | `BuscaPage` (sugestões de cidade, "Limpar filtros", paginação e filtros e página no endereço), `OportunidadeDetalhePage` (ainda sem o formulário de inscrição), `MinhasOportunidadesPage` (paginação), `OportunidadeFormPage` (local, início e o aviso de organização não aprovada), atalho "Oportunidades para mulheres" na `HomePage`; componente `Card`; `oportunidadeService`; módulo `formatarData.js` (RNF-10 / CA-5, que saiu do PR 4) |
-| Banco | migração **V3** (`oportunidade.local` e `oportunidade.inicio`); consultas JPQL `buscarDisponiveisAbertas` e `sugerirCidades` |
+| Telas | `BuscaPage` (sugestões de cidade, "Limpar filtros", paginação, filtros e página no endereço, anúncio do resultado e só a última resposta), `OportunidadeDetalhePage` (ainda sem o formulário de inscrição; "Atualizada em", "Voltar para os resultados" e, para o `ADMIN`, a janela de remoção com motivo), `MinhasOportunidadesPage` (paginação, ordem pela criação, a removida pelo `ADMIN` com data e motivo, o aviso de organização não aprovada e a janela de remoção), `OportunidadeFormPage` (local, início, teto de um ano, dicas e o aviso de organização não aprovada), atalho "Oportunidades para mulheres" na `HomePage`; componentes `Card`, `CampoDeDataEHora` e `LinkExterno` (este, movido de `PecasDaOrganizacao.jsx`); `oportunidadeService`; módulos `formatarData.js` (RNF-10 / CA-5, que saiu do PR 4; já existe desde a fatia 2), `normalizarTexto.js` (movido de `regrasDaCategoria.js`) e `regrasDaOportunidade.js`; `semConfirmacao` passa a `mensagens.js` |
+| Banco | migração **V3**: em `oportunidade`, `local`, `inicio`, `criada_em`, `editada_em`, `chave_titulo`, a coluna gerada `chave_ativa` e o índice único `uk_oportunidade_organizacao_chave_ativa`; a tabela `decisao_oportunidade`, com `fk_decisao_oportunidade_oportunidade` e sem chave estrangeira para `usuario` ([`er.md`](04-uml/er.md)). Migração **V3_1** (rodada 1 do `/gate`): `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, a trava otimista da oportunidade (RS-50). Consultas JPQL `buscarDisponiveisAbertas`, `sugerirCidades` e `listarDaOrganizacao` |
+| Backend novo | `OportunidadeController`, `OportunidadeService`, `TextoNormalizado` (pacote `service`; recebe a normalização e as chaves que estavam no `CategoriaService`), `DecisaoOportunidadeRepository`, `InscricaoRepository` (só a contagem), as entidades `DecisaoOportunidade` e `Inscricao`, a enumeração `AcaoOportunidade` e os records `OportunidadeRequest`, `RemocaoOportunidadeRequest`, `OportunidadeResponse`, `OportunidadeDetalheResponse` e `MinhaOportunidadeResponse`. Nenhuma dependência nova |
 | Depende de | fatias 1, 2 (organização aprovada) e 3 (categorias) |
 
 Editar oportunidade (UC-17) não deixa as vagas ficarem abaixo das inscrições aceitas, e para isso
 chama `InscricaoRepository.countByOportunidadeIdAndStatus`. Por isso **esta fatia cria a entidade
-`Inscricao` e o `InscricaoRepository` só com esse método**; o resto vem na fatia 5. O aviso
+`Inscricao` e o `InscricaoRepository` só com esse método**; o resto vem na fatia 5. A trava de
+local, início e modalidade com inscrição aceita (RF-13 / CA-8) está no contrato do
+[`UC-17`](04-uml/sequencia/UC-17-editar-oportunidade.md), marcada "fatia 5": é construída e
+comprovada com as inscrições, usando essa mesma contagem. A retirada pela denúncia (RF-31) e a
+remoção em lote da exclusão de conta (fatia 6) ainda não gravam o registro do RS-50: a primeira
+depende do CO-8, e a segunda é pergunta em aberto em
+[`06-rastreabilidade.md`](06-rastreabilidade.md#fatia-4-oportunidades). O aviso
 "Oportunidade indisponível" para quem estava inscrito (parte de RF-14 / CA-2 e de RF-18 / CA-1) é
 comprovado na fatia 5.
 
@@ -1069,6 +1088,10 @@ essenciais estão construídos.
   (c), (g) e (h) do RS-47.
 - **UC-12** (indicadores, RF-26) é o último item das seis fatias. O outro requisito desejável, o
   RF-31, fica para depois delas.
+
+**Item acrescentado em 2026-12-04 (ADR-039):** CNPJ opcional no cadastro de organização, com selo
+de conferência na Receita dado pelo ADMIN na aprovação. Riscos e perguntas ao usuário em
+[`cenarios/cnpj.md`](cenarios/cnpj.md); corte mínimo descrito no ADR.
 
 ### Depois da fatia 6, se houver tempo — Denúncia (desejável)
 

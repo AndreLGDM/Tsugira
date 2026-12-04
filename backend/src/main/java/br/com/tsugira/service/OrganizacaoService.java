@@ -59,6 +59,8 @@ public class OrganizacaoService {
     /** RF-02 / CA-5: usuário e organização na mesma transação; qualquer falha desfaz os dois. */
     @Transactional
     public OrganizacaoResponse cadastrar(CadastroOrganizacaoRequest request) {
+        // RS-16: o nome é conferido depois de normalizado e antes de criar o usuário
+        String nome = nomeValido(request.organizacao().nome(), "organizacao.nome");
         Usuario responsavel;
         try {
             // RS-12: o perfil do pedido nunca é lido
@@ -71,7 +73,7 @@ public class OrganizacaoService {
         organizacao.setUsuario(responsavel);
         organizacao.setStatus(StatusOrganizacao.PENDENTE);
         organizacao.setCriadoEm(LocalDateTime.now(clock));
-        preencher(organizacao, request.organizacao());
+        preencher(organizacao, request.organizacao(), nome);
         return OrganizacaoResponse.de(organizacaoRepository.save(organizacao));
     }
 
@@ -83,11 +85,15 @@ public class OrganizacaoService {
     @Transactional
     public OrganizacaoResponse atualizarMinha(OrganizacaoRequest request, Long usuarioId) {
         Organizacao organizacao = daSessao(usuarioId);
-        // RS-35: o status vem do banco; aprovada não troca de nome
-        if (organizacao.getStatus() == StatusOrganizacao.APROVADA && !organizacao.getNome().equals(request.nome())) {
-            throw new CampoInvalidoException("nome", "O nome não pode ser alterado depois da aprovação.");
+        String nome = nomeValido(request.nome(), "nome");
+        // RS-35: o status vem do banco; aprovada aceita o nome de mesma chave, sem trocar o gravado, e recusa outro
+        if (organizacao.getStatus() == StatusOrganizacao.APROVADA) {
+            if (!TextoNormalizado.chaveDeComparacao(nome).equals(TextoNormalizado.chaveDeComparacao(organizacao.getNome()))) {
+                throw new CampoInvalidoException("nome", "O nome não pode ser alterado depois da aprovação.");
+            }
+            nome = organizacao.getNome();
         }
-        preencher(organizacao, request);
+        preencher(organizacao, request, nome);
         // RS-48: toda edição aceita é datada, mesmo com valores iguais aos gravados
         organizacao.setEditadoEm(LocalDateTime.now(clock));
         // RS-15: rejeitada que salva volta para análise; aprovada continua aprovada
@@ -153,8 +159,11 @@ public class OrganizacaoService {
     public AnaliseOrganizacaoResponse consultarAnalise(Long id) {
         Organizacao organizacao = comResponsavel(id);
         DecisaoOrganizacao ultima = ultimasDecisoes(List.of(id)).get(id);
-        return AnaliseOrganizacaoResponse.de(organizacao, ultima,
-                organizacaoRepository.findByNomeAndIdNotOrderByIdAsc(organizacao.getNome(), id));
+        // RS-48: a chave do nome, dos dois lados; a consulta traz as outras de qualquer status e com ou sem responsável
+        String chave = TextoNormalizado.chaveDeComparacao(organizacao.getNome());
+        List<Organizacao> repetidas = organizacaoRepository.findByIdNotOrderByIdAsc(id).stream()
+                .filter(outra -> TextoNormalizado.chaveDeComparacao(outra.getNome()).equals(chave)).toList();
+        return AnaliseOrganizacaoResponse.de(organizacao, ultima, repetidas);
     }
 
     private Organizacao daSessao(Long usuarioId) {
@@ -201,8 +210,24 @@ public class OrganizacaoService {
         return OrganizacaoResponse.de(organizacao);
     }
 
-    private static void preencher(Organizacao organizacao, OrganizacaoRequest dados) {
-        organizacao.setNome(dados.nome());
+    /** RS-16: normaliza o nome e confere vazio, de 2 a 120 caracteres e ao menos uma letra; o DTO só limitou o valor bruto. */
+    private static String nomeValido(String bruto, String campo) {
+        String nome = TextoNormalizado.normalizar(bruto);
+        if (nome.isEmpty()) {
+            throw new CampoInvalidoException(campo, "Informe o nome da organização.");
+        }
+        int tamanho = nome.codePointCount(0, nome.length());
+        if (tamanho < 2 || tamanho > 120) {
+            throw new CampoInvalidoException(campo, "O nome deve ter de 2 a 120 caracteres.");
+        }
+        if (nome.codePoints().noneMatch(Character::isLetter)) {
+            throw new CampoInvalidoException(campo, "Escreva o nome com pelo menos uma letra.");
+        }
+        return nome;
+    }
+
+    private static void preencher(Organizacao organizacao, OrganizacaoRequest dados, String nome) {
+        organizacao.setNome(nome);
         organizacao.setDescricao(dados.descricao());
         organizacao.setCidade(dados.cidade());
         organizacao.setUf(Uf.valueOf(dados.uf()));

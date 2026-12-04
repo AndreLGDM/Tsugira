@@ -89,6 +89,7 @@ public abstract class TesteDeIntegracao {
     void partirDeBancoLimpo() {
         SENHAS_VAZADAS.limpar();
         jdbc.update("DELETE FROM inscricao");
+        jdbc.update("DELETE FROM decisao_oportunidade");
         jdbc.update("DELETE FROM oportunidade");
         jdbc.update("DELETE FROM decisao_conferencia");
         jdbc.update("DELETE FROM decisao_organizacao");

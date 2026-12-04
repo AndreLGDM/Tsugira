@@ -1,3 +1,5 @@
+import { semConfirmacao } from '../../mensagens';
+
 // Espelha o AprovacaoRequest do backend (RS-17): ao menos uma conferência e observação de 10 a 500 caracteres, aparada.
 // Devolve só as mensagens que valem, por campo.
 export function validarAprovacao(conferencias, observacao) {
@@ -15,3 +17,7 @@ export function validarMotivo(motivo) {
   if (!texto) return 'Informe o motivo da rejeição.';
   return texto.length < 10 || texto.length > 500 ? 'O motivo deve ter de 10 a 500 caracteres.' : undefined;
 }
+
+// RF-08 / CA-29: falha de rede, 5xx ou 20 s sem resposta (status 0) viram a mesma frase; o resto (404, 409) usa a mensagem da API.
+export const mensagemDaFalha = (erro, acao, nome) =>
+  semConfirmacao(erro) ? `Não foi possível ${acao} a organização '${nome}'. Verifique sua conexão e tente de novo.` : erro.message;

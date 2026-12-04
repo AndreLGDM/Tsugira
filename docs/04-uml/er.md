@@ -23,7 +23,19 @@
 > `V2_2`, no mesmo PR do código; RF-09 / CA-10 a CA-12, RS-49). Ainda na fatia 3, **depois do
 > teste do usuário** (2026-12-03), a mesma `V2_2` passou a criar também a coluna `categoria.chave`
 > e o índice único `uk_categoria_chave`, a chave só de letras pela qual o nome repetido é
-> conferido (RF-09 / CA-19, RS-16). A V3 continua reservada para a fatia 4.
+> conferido (RF-09 / CA-19, RS-16). Na **fatia 4** (decisões do usuário em 2026-12-03 sobre
+> [`cenarios/fatia-4.md`](../cenarios/fatia-4.md)), a **V3** passou a criar, além de
+> `oportunidade.local` e `oportunidade.inicio`: `oportunidade.criada_em` e `oportunidade.editada_em`
+> (RS-48, RF-13 / CA-7); `oportunidade.chave_titulo`, a coluna gerada `oportunidade.chave_ativa` e
+> o índice único `uk_oportunidade_organizacao_chave_ativa`, que decide a corrida do título repetido
+> (RF-11 / CA-13, RS-16, RS-23); e a tabela `decisao_oportunidade`, o histórico só de inserção das
+> remoções (RF-14 / CA-6, RF-18 / CA-5, [RS-50](../03-seguranca.md#rs-50)). **A frase "a
+> oportunidade não guarda data de remoção (opção (a))" foi revista (CO-4):** a coluna continua não
+> existindo em `oportunidade`, e a data da remoção passa a existir em
+> `decisao_oportunidade.decidido_em`. Na **rodada 1 do `/gate` da fatia 4** (achado de segurança),
+> entrou `oportunidade.versao`, a trava otimista que impede a edição de desfazer uma remoção e
+> duas remoções simultâneas de deixarem dois registros (RS-50); como a V3 já tinha sido aplicada,
+> a coluna vem na migração `V3_1`, no mesmo PR.
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular. A
@@ -38,16 +50,23 @@ uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e n
 | `decisao_conferencia` (fatia 2) | a coleção `conferencias` de `DecisaoOrganizacao`, com valores de `ConferenciaAprovacao` |
 | `categoria` | `Categoria` |
 | `decisao_categoria` (fatia 3) | `DecisaoCategoria`, com a ação em `AcaoCategoria` |
-| `oportunidade` | `Oportunidade` |
+| `oportunidade` | `Oportunidade` (a coluna gerada `chave_ativa` não é mapeada) |
+| `decisao_oportunidade` (fatia 4) | `DecisaoOportunidade`, com a ação em `AcaoOportunidade` e o perfil do autor em `Perfil` |
 | `inscricao` | `Inscricao` |
 | `redefinicao_senha` (fatia 6) | `RedefinicaoSenha` |
 | `denuncia` (desejável, depois da fatia 6) | `Denuncia` |
 
 ## Diagrama
 
-Nove tabelas ligadas por chave estrangeira (RNF-06), e a décima, `denuncia`, se o RF-31 for
-construído (eram sete e oito até a fatia 2, que acrescentou `decisao_conferencia`, e oito e nove
-até a fatia 3, que acrescentou `decisao_categoria`). Um usuário de
+Dez tabelas ligadas por chave estrangeira (RNF-06), e a décima primeira, `denuncia`, se o RF-31
+for construído (eram sete e oito até a fatia 2, que acrescentou `decisao_conferencia`, oito e nove
+até a fatia 3, que acrescentou `decisao_categoria`, e nove e dez até a fatia 4, que acrescentou
+`decisao_oportunidade`). Desde a fatia 4, cada remoção de oportunidade, da dona ou do `ADMIN`,
+vira uma linha de `decisao_oportunidade`, com a ação, o id e o perfil de quem removeu, a data e a
+hora, a cópia do título e o motivo do `ADMIN`; ela se liga a `oportunidade` e **não** se liga a
+`usuario`, para não impedir a exclusão da conta de quem removeu (RS-50). O motivo é texto livre
+do `ADMIN` sobre a oportunidade; a tela avisa para não escrever nele dados de outra pessoa
+(RS-30). Um usuário de
 perfil `ORGANIZACAO` responde
 por uma organização; a organização publica oportunidades, cada uma em uma categoria; o cidadão
 se inscreve, no máximo uma vez em cada oportunidade; cada aprovação ou rejeição do `ADMIN` vira
@@ -86,6 +105,7 @@ erDiagram
     usuario ||--o{ decisao_organizacao : "decide como ADMIN"
     decisao_organizacao ||--o{ decisao_conferencia : "registra o que foi conferido"
     usuario ||--o{ decisao_categoria : "registra como ADMIN"
+    oportunidade ||--o{ decisao_oportunidade : "tem no historico"
     usuario ||--o| redefinicao_senha : "tem pendente"
     usuario |o--o{ denuncia : "faz"
     oportunidade ||--o{ denuncia : "recebe"
@@ -171,6 +191,8 @@ erDiagram
         BIGINT organizacao_id FK
         BIGINT categoria_id FK
         VARCHAR(120) titulo
+        VARCHAR(360) chave_titulo "letras e numeros do titulo, sem acento, em minusculas"
+        VARCHAR(360) chave_ativa "coluna gerada, nula se removida, senao chave_titulo, unica com organizacao_id"
         VARCHAR(2000) descricao
         VARCHAR(30) publico_prioritario
         VARCHAR(20) modalidade
@@ -182,6 +204,19 @@ erDiagram
         INT vagas
         VARCHAR(255) link "opcional"
         BOOLEAN removida
+        DATETIME criada_em
+        DATETIME editada_em "nula ate a primeira edicao aceita"
+        BIGINT versao "controle de concorrencia, padrao 0"
+    }
+    decisao_oportunidade {
+        BIGINT id PK
+        BIGINT oportunidade_id FK
+        VARCHAR(20) acao "REMOVIDA"
+        BIGINT autor_id "numero copiado, sem chave estrangeira"
+        VARCHAR(20) autor_perfil "ORGANIZACAO ou ADMIN, copiado na hora"
+        DATETIME decidido_em "a data da remocao"
+        VARCHAR(120) titulo "copia"
+        VARCHAR(500) motivo "obrigatorio quando o autor e ADMIN, nulo quando e a dona"
     }
     inscricao {
         BIGINT id PK
@@ -207,7 +242,7 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | `chk_usuario_email_minusculo` | `usuario (email)`: `CHECK (email = LOWER(email))` | o e-mail só é gravado em minúsculas; com o agrupamento binário, é o que mantém a unicidade sem depender só do código (RS-16) |
 | `uk_organizacao_usuario` | `organizacao (usuario_id)` | cada usuário representa no máximo uma organização; o MySQL aceita várias linhas com `usuario_id` nulo |
 | `uk_categoria_nome` | `categoria (nome)` | nome único sem diferenciar maiúsculas de minúsculas (RF-09 / CA-2). Vem da V1 e **continua**; desde a chave da linha seguinte, quem confere o nome repetido e decide a corrida é `uk_categoria_chave`, e esta fica como segunda barreira: a recusa de qualquer uma das duas vira o mesmo 409 no `CategoriaService` (RF-09 / CA-16, RS-16) |
-| `uk_categoria_chave` (fatia 3, depois do teste do usuário) | `categoria (chave)` | uma categoria por chave: a chave é o nome sem acentos, em minúsculas e só com letras (`CategoriaService.chaveDe`), então "Inclusão digital", "inclusao-digital" e "Inclusão Digital 2026" não coexistem (RF-09 / CA-19). Decide a corrida entre dois pedidos com a mesma chave: os dois passam por `findByChave`, o banco recusa o segundo, e a recusa vira 409 (RF-09 / CA-16, RS-16, RS-23) |
+| `uk_categoria_chave` (fatia 3, depois do teste do usuário) | `categoria (chave)` | uma categoria por chave: a chave é o nome sem acentos, em minúsculas e só com letras (`TextoNormalizado.chaveDeCategoria`), então "Inclusão digital", "inclusao-digital" e "Inclusão Digital 2026" não coexistem (RF-09 / CA-19). Decide a corrida entre dois pedidos com a mesma chave: os dois passam por `findByChave`, o banco recusa o segundo, e a recusa vira 409 (RF-09 / CA-16, RS-16, RS-23) |
 | `fk_decisao_categoria_autor` (fatia 3) | `decisao_categoria.autor_id` → `usuario.id` | o `ADMIN` que criou, renomeou ou removeu; a conta `ADMIN` não pode ser excluída (RF-27 / CA-7), então a chave nunca impede uma exclusão de conta (RS-49) |
 | nenhuma, de propósito (fatia 3) | `decisao_categoria.categoria_id` | **sem chave estrangeira** para `categoria.id` e sem cascata: remover a categoria apaga a linha dela, e os registros, inclusive o `REMOVIDA`, continuam guardados (RF-09 / CA-10, RS-49) |
 | `uk_inscricao_usuario_oportunidade` | `inscricao (usuario_id, oportunidade_id)` | uma inscrição por pessoa em cada oportunidade (RF-19 / CA-2) |
@@ -218,6 +253,9 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | `fk_decisao_conferencia_decisao` (fatia 2) | `decisao_conferencia.decisao_id` → `decisao_organizacao.id` | a decisão a que a conferência pertence; sem cascata, como as demais |
 | `fk_oportunidade_organizacao` | `oportunidade.organizacao_id` → `organizacao.id` | dona da oportunidade |
 | `fk_oportunidade_categoria` | `oportunidade.categoria_id` → `categoria.id` | impede remover categoria em uso (RF-09 / CA-7) |
+| `uk_oportunidade_organizacao_chave_ativa` (fatia 4) | `oportunidade (organizacao_id, chave_ativa)` | uma oportunidade **não removida** por chave de título em cada organização (RF-11 / CA-13). O MySQL 8 não tem índice parcial; por isso `chave_ativa` é coluna **gerada** (`IF(removida, NULL, chave_titulo)`, `VIRTUAL`): na removida ela é nula, e o índice único aceita várias linhas com nulo, então a removida não conta e remover libera o título. Decide a corrida entre dois pedidos da mesma organização com a mesma chave: os dois passam por `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse`, o banco recusa o segundo, e o `OportunidadeService` reconhece a recusa **pelo nome desta restrição** e responde 409 com a mensagem genérica (RS-16, RS-23) |
+| `fk_decisao_oportunidade_oportunidade` (fatia 4) | `decisao_oportunidade.oportunidade_id` → `oportunidade.id` | a oportunidade removida. **Com chave estrangeira**, ao contrário de `decisao_categoria.categoria_id`: a linha de `oportunidade` nunca é apagada (a remoção é lógica, e a exclusão da conta da organização só marca `removida`, ADR-014), então a chave nunca impede operação nenhuma, garante que o registro aponta para uma oportunidade que existe e serve à junção de "Minhas oportunidades" (RF-12 / CA-3). O índice que o InnoDB cria para ela é o que a leitura do registro usa |
+| nenhuma, de propósito (fatia 4) | `decisao_oportunidade.autor_id` | **sem chave estrangeira** para `usuario.id` (CO-2): quem remove pode ser a responsável pela organização, que pode excluir a própria conta (RF-27), e o registro não pode impedir a exclusão nem ser apagado por ela. Ficam o número e o `autor_perfil` copiados na hora; nome e e-mail nunca são copiados (RS-32, RS-50) |
 | `fk_inscricao_usuario` | `inscricao.usuario_id` → `usuario.id` | dono da inscrição |
 | `fk_inscricao_oportunidade` | `inscricao.oportunidade_id` → `oportunidade.id` | oportunidade da inscrição |
 | `uk_redefinicao_senha_usuario` | `redefinicao_senha (usuario_id)` | no máximo um pedido por conta: um pedido novo substitui o anterior (RS-37) |
@@ -239,8 +277,9 @@ Colunas novas e migrações planejadas. As migrações são da etapa de banco de
 | Migração | O que cria | Observação | Onde |
 |---|---|---|---|
 | V2_1 (versão 2.1 do Flyway) | `decisao_organizacao.observacao VARCHAR(500) NULL` e a tabela `decisao_conferencia` (`decisao_id BIGINT NOT NULL`, `conferencia VARCHAR(40) NOT NULL`, `pk_decisao_conferencia` e `fk_decisao_conferencia_decisao`). **Cenários da fatia 2:** também `organizacao.versao BIGINT NOT NULL DEFAULT 0`, `organizacao.editado_em DATETIME NULL` e, em `decisao_organizacao`, a cópia `nome VARCHAR(120) NULL`, `descricao VARCHAR(1000) NULL`, `cidade VARCHAR(80) NULL`, `uf CHAR(2) NULL` e `link VARCHAR(255) NULL`, com os tipos das colunas de `organizacao` | a coluna nasce nula e a migração **não tem `UPDATE`**: aprovação e rejeição já gravadas ficam como estão, sem observação e sem conferências (AU-4), e também **sem cópia**: preencher com os dados de hoje registraria como analisado o que ninguém analisou (CN-2). As organizações que já existem ficam com `versao` 0, pelo valor padrão, e `editado_em` nulo. `conferencia` tem 40 caracteres porque `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` tem 35 (era `VARCHAR(30)` na primeira versão do contrato, antes da quarta conferência; a `V2_1` ainda não tinha sido aplicada). A versão 2.1 fica entre a V2, já aplicada, e a V3, já planejada: assim V3, V4 e V5 não são renumeradas em nenhum documento | fatia 2 |
-| V2_2 (versão 2.2 do Flyway; `V2_2__historico_de_categorias.sql`) | a tabela `decisao_categoria`: `id BIGINT AUTO_INCREMENT PRIMARY KEY`, `categoria_id BIGINT NOT NULL` (sem chave estrangeira), `acao VARCHAR(20) NOT NULL`, `nome_anterior VARCHAR(60) NULL`, `nome_novo VARCHAR(60) NULL`, `motivo VARCHAR(500) NULL`, `autor_id BIGINT NOT NULL`, com `fk_decisao_categoria_autor`, e `decidido_em DATETIME NOT NULL`. **Depois do teste do usuário (2026-12-03):** também `categoria.chave VARCHAR(180) NOT NULL` (a decomposição NFD pode alongar letras como as do hangul) e o índice único `uk_categoria_chave` | em `decisao_categoria`, só cria a tabela: **sem `INSERT`, `UPDATE` nem `DELETE`**. As seis categorias da V2 ficam sem registro, porque não são ação de um `ADMIN` (RF-09 / CA-10, CT-3). `nome_anterior` e `nome_novo` têm o tamanho de `categoria.nome`, e `motivo`, o do motivo da rejeição. Sem índice próprio: nesta fatia nada lê a tabela. **A coluna `chave`**, em três passos: `ALTER TABLE categoria ADD COLUMN chave`, aceitando nulo; um `UPDATE` por categoria da V2, com a chave **literal** ("documentacaoecidadania", "orientacaojuridica", "qualificacaoprofissional", "inclusaodigital", "empreendedorismo" e "empregoerenda"), porque o SQL não reproduz o `CategoriaService.chaveDe`; e, por fim, `NOT NULL` e `uk_categoria_chave`. É o único `UPDATE` da migração, e é em `categoria`. A versão 2.2 fica entre a `V2_1`, já aplicada, e a V3, reservada para a fatia 4: V3, V4 e V5 não são renumeradas | fatia 3 |
-| V3 | `oportunidade.local VARCHAR(200) NULL` e `oportunidade.inicio DATETIME NOT NULL` | a tabela `oportunidade` não tem linhas antes da fatia 4, então `inicio` nasce `NOT NULL` sem valor padrão; se houver linha, a migração precisa de um valor para as existentes | fatia 4 |
+| V2_2 (versão 2.2 do Flyway; `V2_2__historico_de_categorias.sql`) | a tabela `decisao_categoria`: `id BIGINT AUTO_INCREMENT PRIMARY KEY`, `categoria_id BIGINT NOT NULL` (sem chave estrangeira), `acao VARCHAR(20) NOT NULL`, `nome_anterior VARCHAR(60) NULL`, `nome_novo VARCHAR(60) NULL`, `motivo VARCHAR(500) NULL`, `autor_id BIGINT NOT NULL`, com `fk_decisao_categoria_autor`, e `decidido_em DATETIME NOT NULL`. **Depois do teste do usuário (2026-12-03):** também `categoria.chave VARCHAR(180) NOT NULL` (a decomposição NFD pode alongar letras como as do hangul) e o índice único `uk_categoria_chave` | em `decisao_categoria`, só cria a tabela: **sem `INSERT`, `UPDATE` nem `DELETE`**. As seis categorias da V2 ficam sem registro, porque não são ação de um `ADMIN` (RF-09 / CA-10, CT-3). `nome_anterior` e `nome_novo` têm o tamanho de `categoria.nome`, e `motivo`, o do motivo da rejeição. Sem índice próprio: nesta fatia nada lê a tabela. **A coluna `chave`**, em três passos: `ALTER TABLE categoria ADD COLUMN chave`, aceitando nulo; um `UPDATE` por categoria da V2, com a chave **literal** ("documentacaoecidadania", "orientacaojuridica", "qualificacaoprofissional", "inclusaodigital", "empreendedorismo" e "empregoerenda"), porque o SQL não reproduz o `TextoNormalizado.chaveDeCategoria`; e, por fim, `NOT NULL` e `uk_categoria_chave`. É o único `UPDATE` da migração, e é em `categoria`. A versão 2.2 fica entre a `V2_1`, já aplicada, e a V3, reservada para a fatia 4: V3, V4 e V5 não são renumeradas | fatia 3 |
+| V3 | Em `oportunidade`: `local VARCHAR(200) NULL`, `inicio DATETIME NOT NULL`, `criada_em DATETIME NOT NULL`, `editada_em DATETIME NULL`, `chave_titulo VARCHAR(360) NOT NULL`, a coluna gerada `chave_ativa VARCHAR(360) GENERATED ALWAYS AS (IF(removida, NULL, chave_titulo)) VIRTUAL` e o índice único `uk_oportunidade_organizacao_chave_ativa (organizacao_id, chave_ativa)`. A tabela `decisao_oportunidade`: `id BIGINT AUTO_INCREMENT PRIMARY KEY`, `oportunidade_id BIGINT NOT NULL`, com `fk_decisao_oportunidade_oportunidade`, `acao VARCHAR(20) NOT NULL`, `autor_id BIGINT NOT NULL` (sem chave estrangeira), `autor_perfil VARCHAR(20) NOT NULL`, `decidido_em DATETIME NOT NULL`, `titulo VARCHAR(120) NOT NULL` e `motivo VARCHAR(500) NULL` | a tabela `oportunidade` não tem linhas antes da fatia 4 (até aqui nenhum endpoint as cria), então `inicio`, `criada_em` e `chave_titulo` nascem `NOT NULL` sem valor padrão e **a migração não tem `UPDATE`**; se houver linha, a migração precisa de um valor para as existentes, e a chave delas só pode vir de `TextoNormalizado.chaveDeComparacao`, nunca de SQL. `chave_titulo` tem três vezes o tamanho de `titulo`, como `categoria.chave`: a decomposição NFD pode alongar letras como as do hangul. `chave_ativa` é `VIRTUAL` (o InnoDB aceita índice único sobre coluna gerada virtual) e **não é mapeada na entidade**: o JPA só valida as colunas mapeadas e nunca a grava. `decisao_oportunidade` nasce vazia: **sem `INSERT`, `UPDATE` nem `DELETE`** na migração; `titulo` tem o tamanho de `oportunidade.titulo`, e `motivo`, o dos outros motivos. **Nenhuma coluna nova em `organizacao`:** a chave do nome é calculada na hora da comparação (seção [Agrupamentos](#agrupamentos-collation)), então as linhas gravadas antes da fatia 4 não precisam de preenchimento. Índice para a ordem de "Minhas oportunidades" (`organizacao_id`, `criada_em`) fica a critério da etapa de banco de dados | fatia 4 |
+| V3_1 (versão 3.1 do Flyway; `V3_1__versao_da_oportunidade.sql`; rodada 1 do `/gate` da fatia 4) | `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, com uma única instrução: `ALTER TABLE oportunidade ADD COLUMN versao BIGINT NOT NULL DEFAULT 0;` | a mesma forma de `organizacao.versao`, da `V2_1`. Só estrutura: **sem `INSERT`, `UPDATE` nem `DELETE`**; as oportunidades que já existem ficam com `versao` 0, pelo valor padrão, e é por ele que os testes que inserem oportunidade por SQL não precisam informar a coluna. Sem índice. Migração nova, e não uma linha a mais na V3, porque a V3 já foi aplicada no banco de desenvolvimento e uma migração aplicada não é alterada. A versão 3.1 fica entre a V3 e a V4, já planejada: V4 e V5 não são renumeradas | fatia 4 |
 | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` | a coluna nasce nula: conta que nunca trocou a senha não tem corte (RS-40) | fatia 6 |
 | V5 (desejável) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério da etapa de banco de dados | depois da fatia 6 |
 
@@ -260,10 +299,11 @@ texto fica com esse padrão, salvo uma.
 | Coluna | Agrupamento | Efeito | Requisito |
 |---|---|---|---|
 | `usuario.email` | `utf8mb4_bin`, declarado na coluna | compara byte a byte: `maria@` e `mária@` são e-mails diferentes, e `ｍaria@` (letra de largura cheia) também, na busca e na unicidade | RS-04, RS-16 |
-| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo" | RF-15 / CA-2, CA-3 |
-| `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a chave única `uk_categoria_nome`; a letra acentuada composta e a decomposta ("a" seguido de U+0303) também, e a chave da linha seguinte as iguala do mesmo jeito, o que dispensa converter o nome para a forma composta. Espaços a mais e caracteres invisíveis **não** são igualados pelo agrupamento: quem os tira, antes de gravar, é `CategoriaService.normalizarNome` (fatia 3). Desde a chave da linha seguinte, a conferência de nome repetido não é feita por esta coluna | RF-09 / CA-2, CA-14; RS-16 |
-| `categoria.chave` (fatia 3, depois do teste do usuário) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras (`CategoriaService.chaveDe`), então o agrupamento quase não tem o que igualar. Fica o padrão para a consulta `CategoriaRepository.findByChave` e o índice `uk_categoria_chave` compararem do mesmo jeito: o que a consulta não encontra, o índice não recusa, salvo na corrida entre dois pedidos | RF-09 / CA-19, CA-16; RS-16 |
-| `organizacao.nome` (cenários da fatia 2) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria e **sem unicidade** | na busca de nome repetido (`OrganizacaoRepository.findByNomeAndIdNotOrderByIdAsc`), "COLETIVO TRAVÉSSIA" encontra "Coletivo Travessia"; nome repetido não é recusado, só avisado ao `ADMIN` | RF-08 / CA-21, RS-48 |
+| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo". **Fatia 4:** as sugestões de cidade (`OportunidadeRepository.sugerirCidades`) são **agrupadas** por esta coluna (`GROUP BY`), então "Recife" e "RECIFE" saem uma vez só. O agrupamento não iguala o apóstrofo comum (U+0027) ao tipográfico (U+2019): por isso o `OportunidadeService` troca o U+2019 por U+0027 antes de gravar a cidade e antes de comparar o filtro `cidade` e o `termo` (RS-16, CO-3) | RF-15 / CA-2, CA-3, CA-8; RS-16 |
+| `oportunidade.chave_titulo` e `oportunidade.chave_ativa` (fatia 4) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras e números (`TextoNormalizado.chaveDeComparacao`). Fica o padrão para a consulta `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` e o índice `uk_oportunidade_organizacao_chave_ativa` compararem do mesmo jeito, como em `categoria.chave`: o que a consulta não encontra, o índice não recusa, salvo na corrida | RF-11 / CA-13; RS-16 |
+| `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a chave única `uk_categoria_nome`; a letra acentuada composta e a decomposta ("a" seguido de U+0303) também, e a chave da linha seguinte as iguala do mesmo jeito, o que dispensa converter o nome para a forma composta. Espaços a mais e caracteres invisíveis **não** são igualados pelo agrupamento: quem os tira, antes de gravar, é `TextoNormalizado.normalizar` (fatia 3). Desde a chave da linha seguinte, a conferência de nome repetido não é feita por esta coluna | RF-09 / CA-2, CA-14; RS-16 |
+| `categoria.chave` (fatia 3, depois do teste do usuário) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras (`TextoNormalizado.chaveDeCategoria`), então o agrupamento quase não tem o que igualar. Fica o padrão para a consulta `CategoriaRepository.findByChave` e o índice `uk_categoria_chave` compararem do mesmo jeito: o que a consulta não encontra, o índice não recusa, salvo na corrida entre dois pedidos | RF-09 / CA-19, CA-16; RS-16 |
+| `organizacao.nome` (cenários da fatia 2) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria e **sem unicidade** | **até a fatia 3**, a busca de nome repetido era feita por esta coluna (`OrganizacaoRepository.findByNomeAndIdNotOrderByIdAsc`, que saiu do contrato). **Desde a fatia 4, o agrupamento não participa mais dessa comparação:** "o mesmo nome" é a mesma chave (`TextoNormalizado.chaveDeComparacao`), calculada pelo `OrganizacaoService` **na hora da consulta, dos dois lados**, sobre o nome da organização analisada e sobre o nome gravado de cada uma das outras, lidas por `OrganizacaoRepository.findByIdNotOrderByIdAsc`. Não há coluna de chave em `organizacao`: assim as linhas gravadas antes da fatia 4, com espaço a mais ou caractere invisível, são comparadas pela mesma função, sem preenchimento nem aproximação em SQL. Nome repetido continua não sendo recusado, só avisado ao `ADMIN` | RF-08 / CA-21, RS-48 |
 
 Para o e-mail, `utf8mb4_bin` foi preferido a `utf8mb4_0900_as_ci` ([ADR-024](../decisoes/ADR-024-email-com-agrupamento-binario.md); revisão de segurança da
 Fase 4): o `as_ci` diferencia acentos, mas ignora largura e formas de compatibilidade do Unicode,
@@ -273,7 +313,7 @@ mesma conta. Maiúsculas não são problema: o e-mail é normalizado para minús
 de buscar (`Usuario.normalizarEmail`), e a restrição `chk_usuario_email_minusculo` recusa no banco
 qualquer gravação fora disso. Em `categoria`, duas categorias que só diferem no acento, nas
 maiúsculas, nos espaços, na pontuação ou nos dígitos são recusadas com 409: quem as iguala é a
-chave (`CategoriaService.chaveDe`), conferida pela consulta `findByChave` e garantida pelo índice
+chave (`TextoNormalizado.chaveDeCategoria`), conferida pela consulta `findByChave` e garantida pelo índice
 `uk_categoria_chave`; a chave `uk_categoria_nome` continua, como segunda barreira (RF-09 / CA-19).
 
 A etapa de banco de dados declara o agrupamento do e-mail na migração V1. O teste de repositório do RS-16
@@ -282,7 +322,8 @@ confere os dois comportamentos no MySQL real.
 ## Regras que o banco precisa respeitar
 
 - **Listas de valores** (`perfil`, `status`, `decisao`, `publico_prioritario`, `modalidade`, `uf`,
-  desde a fatia 2, `decisao_conferencia.conferencia`, desde a fatia 3, `decisao_categoria.acao`
+  desde a fatia 2, `decisao_conferencia.conferencia`, desde a fatia 3, `decisao_categoria.acao`,
+  desde a fatia 4, `decisao_oportunidade.acao` e `decisao_oportunidade.autor_perfil`
   e, se o RF-31 for construído, `denuncia.motivo` e `denuncia.situacao`) são gravadas como texto,
   com o nome do valor da enumeração.
 - **Histórico de decisões.** `decisao_organizacao` e `decisao_conferencia` só recebem `INSERT`:
@@ -295,6 +336,31 @@ confere os dois comportamentos no MySQL real.
   e nenhum método de repositório, migração ou rotina a altera ou apaga (RS-49). Renomear de novo e
   remover a categoria não tocam nas linhas anteriores. O "só inserção" é garantido pela aplicação,
   não pelo banco (RR-24).
+- **Histórico das oportunidades (fatia 4).** `decisao_oportunidade` também só recebe `INSERT`:
+  uma linha por remoção aceita, da dona ou do `ADMIN`, gravada na mesma transação em que
+  `oportunidade.removida` passa a verdadeiro; se uma das duas gravações falha, nenhuma fica
+  (RS-50). Nenhum método de repositório, migração ou rotina a altera ou apaga, e a exclusão da
+  conta de quem removeu não a toca (RS-32). Tentativa recusada (400, 403, 404, 409) não grava
+  linha. É nela, em `decidido_em`, que fica a data da remoção (CO-4). O "só inserção" é garantido
+  pela aplicação, não pelo banco (RR-24).
+- **Versão da oportunidade (fatia 4, rodada 1 do `/gate`).** `oportunidade.versao` é o `@Version`
+  do JPA, como `organizacao.versao`: toda gravação da linha pela aplicação é
+  `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`, e a que não encontra a versão
+  lida falha, sem gravar nada. É o que impede a edição que leu a oportunidade antes de uma
+  remoção de gravar `removida` falso de volta, e o que faz de duas remoções simultâneas uma
+  remoção e um 409, com **uma linha só** em `decisao_oportunidade` (RS-50). Não há restrição
+  única em `decisao_oportunidade` para isso: quem garante é a versão. A versão não sai em
+  resposta nem é lida do pedido (RS-12, RS-22). A atualização em lote
+  `marcarRemovidasPorOrganizacaoId` (UC-08, fatia 6) não passa pelo `@Version`: o contrato dela
+  decide, na fatia 6, se soma 1 à `versao` ([pergunta em aberto](../06-rastreabilidade.md#fatia-4-oportunidades)).
+- **Chave do título (fatia 4).** `oportunidade.chave_titulo` é sempre o resultado de
+  `TextoNormalizado.chaveDeComparacao` sobre o `titulo` da mesma linha, gravada pelo
+  `OportunidadeService` junto dele, ao publicar e ao editar; nenhuma rotina grava um sem a outra.
+  `chave_ativa` é calculada pelo banco a partir de `removida` e de `chave_titulo`, e nenhuma
+  instrução a grava. Nenhuma das duas sai em resposta nem é lida do pedido (RS-12, RS-22).
+- **Datas da oportunidade (fatia 4).** `oportunidade.criada_em` é gravada uma vez, na publicação,
+  e `oportunidade.editada_em`, em toda edição aceita, mesmo com valores iguais aos gravados; as
+  duas vêm do relógio do servidor. Edição recusada e remoção não gravam `editada_em` (RS-48).
 - **Versão da organização.** `organizacao.versao` é o `@Version` do JPA: toda gravação da linha
   é `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`, e a que não encontra a
   versão lida falha, sem gravar nada (RS-15). A aprovação só vale para a versão que o `ADMIN`
@@ -314,9 +380,9 @@ confere os dois comportamentos no MySQL real.
   outra: "Documentação e cidadania", "Orientação jurídica", "Qualificação profissional",
   "Inclusão digital", "Empreendedorismo" e "Emprego e renda". Nenhuma trata de saúde, esporte ou
   religião. A `V2_2` grava a chave de cada uma, com o valor literal que o
-  `CategoriaService.chaveDe` daria ao nome (RF-09 / CA-19).
+  `TextoNormalizado.chaveDeCategoria` daria ao nome (RF-09 / CA-19).
 - **Chave da categoria (fatia 3).** `categoria.chave` é sempre o resultado de
-  `CategoriaService.chaveDe` sobre o `nome` da mesma linha, gravada pelo service junto dele, ao
+  `TextoNormalizado.chaveDeCategoria` sobre o `nome` da mesma linha, gravada pelo service junto dele, ao
   criar e ao renomear; nenhuma rotina grava uma sem a outra, e o banco não a calcula (não é coluna
   gerada: o MySQL não tem a decomposição NFD do Java).
 - **Sem senha nem hash em migração.** A conta `ADMIN` e os dados de demonstração são criados pela
@@ -329,7 +395,8 @@ Decisão do [ADR-014](../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)
 | Operação | Efeito no banco |
 |---|---|
 | Cancelar inscrição (RF-22) | apaga a linha de `inscricao` |
-| Remover oportunidade (RF-14, RF-18) | `oportunidade.removida` passa a verdadeiro; as inscrições ficam |
+| Remover oportunidade (RF-14, RF-18) | `oportunidade.removida` passa a verdadeiro; as inscrições ficam. Desde a fatia 4, na mesma transação, **acrescenta** a linha `REMOVIDA` em `decisao_oportunidade`, com o id e o perfil de quem removeu, a data e a hora, a cópia do título e, quando é o `ADMIN`, o motivo; `chave_ativa` passa a nula, e o título fica livre para outra oportunidade da organização (RF-14 / CA-6, RF-18 / CA-5, RS-50) |
+| Publicar ou editar oportunidade (RF-11, RF-13; fatia 4) | grava a linha de `oportunidade`, com o `titulo` e a `chave_titulo`; a publicação grava `criada_em`, e a edição aceita, `editada_em`. Nenhuma linha em `decisao_oportunidade` |
 | Remover categoria (RF-09) | apaga a linha de `categoria`; recusada se houver qualquer oportunidade ligada, mesmo removida. Desde a fatia 3, na mesma transação, **acrescenta** a linha `REMOVIDA` em `decisao_categoria`, e os registros anteriores da categoria **ficam**, iguais, com o número do id e a cópia dos nomes (RF-09 / CA-10, RS-49) |
 | Criar ou renomear categoria (RF-09; fatia 3) | grava a linha de `categoria`, com o `nome` e a `chave`, e, na mesma transação, acrescenta a linha `CRIADA` ou `RENOMEADA` em `decisao_categoria`; renomear para o nome normalizado idêntico não grava nada (RF-09 / CA-18, RS-49) |
 | Excluir conta de `CIDADAO` (RF-27) | apaga as linhas de `inscricao` da pessoa, a linha de `redefinicao_senha` (se houver) e a linha de `usuario`; se o RF-31 existir, as linhas de `denuncia` da pessoa, pendentes ou decididas, **ficam**, com `usuario_id` e `comentario` nulos (P-16, RF-31 / CA-13, RS-32) |
@@ -340,5 +407,5 @@ Decisão do [ADR-014](../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)
 | Trocar a senha em "Meus dados" (RF-05) | grava `usuario.senha` e `usuario.senha_alterada_em` |
 | Arquivar denúncia (RF-31 / CA-9, desejável) | grava `situacao` `ARQUIVADA`, `decisor_id` e `decidido_em` na linha de `denuncia`, por uma atualização condicional que só muda a linha ainda `PENDENTE` (RS-44); nada é apagado e a oportunidade não muda |
 | Retirar do ar pela denúncia (RF-31 / CA-10, desejável) | primeiro a denúncia escolhida passa a `RETIRADA`, pela mesma atualização condicional (RS-44); depois, o mesmo da remoção pelo `ADMIN` (RF-18): `oportunidade.removida` passa a verdadeiro, e as demais denúncias `PENDENTE` da oportunidade passam a `RETIRADA`, com o mesmo `decisor_id` e o mesmo `decidido_em` da escolhida, na mesma transação |
-| Remover oportunidade com denúncia pendente (RF-14, RF-18; com o RF-31) | se quem remove é o `ADMIN`, as denúncias `PENDENTE` da oportunidade passam a `RETIRADA`, com o `ADMIN` em `decisor_id` e o instante em `decidido_em`; se é a organização dona, **nenhuma denúncia muda** (RS-45). A oportunidade não guarda data de remoção, só `removida`. Nenhuma denúncia é apagada |
+| Remover oportunidade com denúncia pendente (RF-14, RF-18; com o RF-31) | se quem remove é o `ADMIN`, as denúncias `PENDENTE` da oportunidade passam a `RETIRADA`, com o `ADMIN` em `decisor_id` e o instante em `decidido_em`; se é a organização dona, **nenhuma denúncia muda** (RS-45). A linha de `oportunidade` não guarda data de remoção, só `removida`: desde a fatia 4, a data fica em `decisao_oportunidade.decidido_em` (CO-4). Nenhuma denúncia é apagada |
 | Retirar do ar pela denúncia oportunidade que a organização já removeu (RF-31 / CA-14, desejável) | nada muda: a atualização condicional da denúncia é desfeita junto com a transação, que termina em 409; a denúncia continua `PENDENTE`. Arquivá-la grava `ARQUIVADA`, `decisor_id` e `decidido_em`, e a oportunidade continua removida |

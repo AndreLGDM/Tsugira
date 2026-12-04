@@ -52,7 +52,6 @@
 }
 
 .descricao,
-.link,
 .campo {
   margin: 0;
   overflow-wrap: anywhere; /* texto e endereço longos quebram linha em 360 px, sem rolagem lateral */
@@ -96,27 +95,6 @@
   color: var(--cor-sobre-coral);
 }
 
-/* RF-08 / CA-22: o nome do servidor em destaque, depois o endereço e o aviso de que o link sai do Tsugira. */
-.link {
-  display: grid;
-  justify-items: start;
-  gap: var(--espaco-1);
-}
-
-.servidor {
-  font-size: var(--fonte-base);
-}
-
-.link a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--alvo-toque);
-}
-
-.saida {
-  color: var(--cor-texto-suave);
-}
-
 /* O status vem sempre escrito; a cor só reforça. */
 .status {
   display: inline-block;
@@ -153,6 +131,13 @@
   gap: var(--espaco-3);
 }
 
+/* Botões da janela de rejeitar: empilhados na largura toda no celular, lado a lado a partir de 768 px (como na janela de remoção). */
+.botoesDaJanela {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
 .rejeicao {
   display: grid;
   gap: var(--espaco-3);
@@ -169,6 +154,10 @@
 }
 
 @media (min-width: 768px) {
+  .botoesDaJanela {
+    flex-direction: row;
+  }
+
   .cartoes {
     display: none;
   }

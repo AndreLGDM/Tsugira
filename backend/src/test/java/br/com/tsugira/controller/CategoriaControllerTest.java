@@ -76,13 +76,13 @@ class CategoriaControllerTest extends TesteDeIntegracao {
         return jdbc.queryForObject("SELECT id FROM organizacao WHERE usuario_id = ?", Long.class, usuarioId);
     }
 
-    /** Oportunidade gravada direto no banco, com as colunas obrigatórias da V1 (a API dela é da fatia 4). */
+    /** Oportunidade gravada direto no banco, com as colunas obrigatórias da V1 e da V3 (a API dela é da fatia 4). */
     private void inserirOportunidade(long categoriaId, boolean removida) {
         long organizacaoId = inserirOrganizacao(inserirUsuario("Maria Souza", "maria@exemplo.com", "ORGANIZACAO"), "APROVADA");
         jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
-                + "cidade, uf, prazo, vagas, link, removida) VALUES (?, ?, 'Oficina de currículo', "
+                + "cidade, uf, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) VALUES (?, ?, 'Oficina de currículo', "
                 + "'Oficina gratuita para montar o primeiro currículo.', 'MULHERES', 'PRESENCIAL', 'Recife', 'PE', "
-                + "'2027-03-01', 20, NULL, ?)", organizacaoId, categoriaId, removida);
+                + "'2027-03-01', 20, NULL, ?, '2027-03-01 09:00:00', NOW(), 'oficinadecurriculo')", organizacaoId, categoriaId, removida);
     }
 
     private Cookie sessaoDe(long usuarioId) {

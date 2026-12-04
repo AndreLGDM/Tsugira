@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-13 (CA-1 a CA-6), RF-11 (CA-7, CA-8, nas regras de local e início), RF-10 (CA-2, CA-4), RF-06 (CA-4); RNF-10 (CA-7), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-17, RS-21 |
+| Requisitos | RF-13 (CA-1 a CA-10), RF-11 (CA-7, CA-8 e CA-10 a CA-14 e CA-16, nas regras que valem na edição), RF-12 (CA-5), RF-10 (CA-2, CA-4), RF-06 (CA-4); RNF-10 (CA-7, CA-11, CA-13, CA-15, CA-16), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-14, RS-16, RS-17, RS-20, RS-21, RS-23, RS-48, RS-50 |
 | Endpoint | `PUT /api/oportunidades/{id}` |
 | Perfil | `ORGANIZACAO`, dona do registro e com a organização `APROVADA` |
 | Página | `OportunidadeFormPage` |
@@ -22,10 +22,29 @@ regras do UC-15, **menos uma**: o início no passado só é recusado na publica�
 início continua obrigatório, mas pode ser anterior ao instante do servidor, para a organização
 conseguir corrigir outro campo de uma oportunidade que já começou (RF-13, P-15).
 
-Link completado na tela (decisão do usuário em 2026-12-03, na fatia 2; a página é da fatia 4;
-[ADR-034](../../decisoes/ADR-034-link-completado-na-tela.md), RS-21). O campo do link segue a
-mesma regra do [UC-15](UC-15-criar-oportunidade.md): `completarLink` e `validarLink` ao sair dele e
-no envio, e o `LinkValidoValidator` no servidor, que não completa nada.
+**Fatia 4 (decisões do usuário em 2026-12-03 sobre
+[`cenarios/fatia-4.md`](../../cenarios/fatia-4.md); RF-13 / CA-7 a CA-10).** Valem na edição a
+normalização dos textos, a regra da cidade, o teto de um ano do prazo e do início, o título
+repetido (a própria oportunidade não conta) e a categoria removida no meio do envio, como no
+[UC-15](UC-15-criar-oportunidade.md), com a gravação por `saveAndFlush`. Toda edição **aceita**
+grava `editadaEm` com o relógio do servidor, mesmo com valores iguais aos gravados; `criadaEm`
+nunca muda, e edição recusada não grava nada (RS-48). `removida`, `id`, dona, `criadaEm` e
+`editadaEm` enviados no corpo são ignorados (RF-13 / CA-9, RS-12).
+
+**Trava com inscrição aceita (RF-13 / CA-8; contrato na fatia 4, construída e comprovada na
+fatia 5, com as inscrições).** Com pelo menos uma inscrição `ACEITA`, mudar o local, o início ou
+a modalidade responde 409. Usa a mesma contagem das vagas, sem consulta nova. No diagrama, o ramo
+está marcado "fatia 5": na fatia 4 ele não existe no código, porque ainda não há inscrição.
+
+**Corrida com a remoção (rodada 1 do `/gate` da fatia 4, achado de segurança;
+[RS-50](../../03-seguranca.md#rs-50), RS-14, RS-23).** A `Oportunidade` tem `versao` (`@Version`,
+[`classes.md`](../classes.md#o-que-a-fatia-4-acrescentou)), como a `Organizacao`. Se outra gravação
+muda a oportunidade entre a leitura e a gravação desta edição (a remoção pelo `ADMIN`, ou outra
+edição da própria organização), o `saveAndFlush` falha pela versão, o service converte a falha em
+409 e **nada é gravado**: a oportunidade removida continua removida e fora da busca, e `editadaEm`
+não muda. Sem a versão, a edição gravava `removida` falso de volta. O cliente não envia nem recebe
+a versão, como na edição do perfil ([UC-14](UC-14-editar-perfil-da-organizacao.md)): `versao` não
+é campo do `OportunidadeRequest` nem das respostas, e a rota e a assinatura não mudaram.
 
 ```mermaid
 sequenceDiagram
@@ -40,19 +59,21 @@ sequenceDiagram
     participant RI as InscricaoRepository
     participant DB as MySQL
     U->>P: altera os dados e salva
-    P->>P: completarLink(link) e validarLink(link completado), como ao sair do campo do link (UC-02)
-    alt link recusado na tela, depois de completado (RS-17, RS-21)
-        P-->>U: "Endereços com http:// não são aceitos. Use um que comece com https://." (começa com http://) ou "Digite um endereço válido, como https://exemplo.org." (os demais), junto ao campo, sem chamar a API
-    else link vazio ou aceito na tela
+    P->>P: completarLink(link), validarLink(link completado) e validarOportunidade(valores, hoje, modo)
+    alt campo recusado na tela (RS-17, RS-21)
+        P-->>U: a mensagem junto ao campo, sem chamar a API
+    else aceito na tela
     P->>A: put("/api/oportunidades/{id}", dados), com o link completado
     A->>SEG: PUT /api/oportunidades/{id}
     alt sem sessão ou sessão inválida (RS-06, RS-09)
         SEG-->>A: 401
+    else sem o token CSRF (RS-08)
+        SEG-->>A: 403
     else perfil diferente de ORGANIZACAO (RS-10)
         SEG-->>A: 403
     else autorizado
         SEG->>C: atualizar(id, request, usuarioId)
-        alt campos fora das regras, início ausente, valor fora de uma lista ou link recusado pelo LinkValidoValidator (RS-16, RS-21)
+        alt campo ausente, acima do teto do valor bruto, valor fora de uma lista ou link recusado pelo LinkValidoValidator (RS-16, RS-21)
             C-->>A: 400 com campos (em campos.link, a mensagem do LinkValidoValidator)
         else DTO válido
             C->>S: atualizar(id, request, usuarioId)
@@ -67,61 +88,120 @@ sequenceDiagram
             else organização dona não está APROVADA (RS-13)
                 S-->>C: AcessoNegadoException
                 C-->>A: 403
-            else prazo anterior à data do servidor
-                S-->>C: CampoInvalidoException("prazo")
+            else título, descrição, cidade ou local fora das regras depois de normalizados (RS-16)
+                Note over S: TextoNormalizado.normalizar em título, cidade e local,<br/>TextoNormalizado.semInvisiveis na descrição
+                S-->>C: CampoInvalidoException(campo, mensagem)
                 C-->>A: 400 com campos
-            else modalidade PRESENCIAL ou HIBRIDA com local ausente ou com menos de 5 caracteres (RF-11 / CA-7)
-                S-->>C: CampoInvalidoException("local")
+            else prazo anterior a hoje ou posterior a hoje mais um ano (RF-13 / CA-3, RF-11 / CA-12)
+                S-->>C: CampoInvalidoException("prazo", mensagem)
                 C-->>A: 400 com campos
-            else categoria inexistente
+            else início posterior ao fim do dia de hoje mais um ano (RF-11 / CA-12)
+                S-->>C: CampoInvalidoException("inicio", mensagem)
+                C-->>A: 400 com campos
+            else categoria inexistente (RF-11 / CA-14)
                 S->>RC: findById(categoriaId)
                 RC->>DB: SELECT categoria WHERE id = ?
-                S-->>C: CampoInvalidoException("categoriaId")
+                S-->>C: CampoInvalidoException("categoriaId", "A categoria escolhida foi removida. Escolha outra.")
                 C-->>A: 400 com campos
-            else vagas abaixo do número de inscrições ACEITA
-                S->>RC: findById(categoriaId)
-                S->>RI: countByOportunidadeIdAndStatus(id, StatusInscricao.ACEITA)
-                RI->>DB: SELECT COUNT inscricao WHERE oportunidade_id = ? AND status = ACEITA
-                S-->>C: ConflitoException
+            else a organização tem outra oportunidade não removida com a mesma chave de título (RF-11 / CA-13)
+                Note over S: chave = TextoNormalizado.chaveDeComparacao(título normalizado)
+                S->>ROP: findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(organizacaoId, chave)
+                ROP->>DB: SELECT oportunidade WHERE organizacao_id = ? AND chave_titulo = ? AND removida = false
+                S-->>C: ConflitoException, com o título gravado
                 C-->>A: 409
-                A-->>P: erro 409
-                P-->>U: "O número de vagas não pode ser menor que o de inscrições aceitas."
-            else sucesso
-                S->>RC: findById(categoriaId)
-                RC->>DB: SELECT categoria WHERE id = ?
+            else sem repetição, ou a encontrada é a própria
                 S->>RI: countByOportunidadeIdAndStatus(id, StatusInscricao.ACEITA)
                 RI->>DB: SELECT COUNT inscricao WHERE oportunidade_id = ? AND status = ACEITA
-                S->>ROP: save(oportunidade)
-                ROP->>DB: UPDATE oportunidade
-                S-->>C: OportunidadeResponse
-                C-->>A: 200 OportunidadeResponse
-                A-->>P: oportunidade atualizada
-                P-->>U: volta a Minhas oportunidades com os novos valores
+                alt vagas abaixo do número de inscrições ACEITA (RF-13 / CA-4)
+                    S-->>C: ConflitoException
+                    C-->>A: 409
+                    A-->>P: erro 409
+                    P-->>U: "O número de vagas não pode ser menor que o de inscrições aceitas."
+                else fatia 5: há inscrição ACEITA e o local, o início ou a modalidade mudou (RF-13 / CA-8)
+                    S-->>C: ConflitoException
+                    C-->>A: 409
+                    A-->>P: erro 409
+                    P-->>U: "Esta oportunidade já tem inscrições aceitas. Para mudar local ou data, remova-a e publique outra."
+                else pode gravar
+                    Note over S: editadaEm = LocalDateTime.now(clock), criadaEm não muda, chaveTitulo = chave
+                    S->>ROP: saveAndFlush(oportunidade)
+                    ROP->>DB: UPDATE oportunidade SET dados, editada_em = agora, versao = versao + 1 WHERE id = ? AND versao = ?
+                    alt outra gravação mudou a oportunidade entre a leitura e a gravação: a remoção pelo ADMIN ou outra edição (RS-50, RS-23)
+                        ROP-->>S: OptimisticLockingFailureException, e nada é gravado
+                        S-->>C: ConflitoException
+                        C-->>A: 409
+                        A-->>P: erro 409
+                        P-->>U: "Os dados da oportunidade mudaram. Confira de novo.", junto do botão de salvar
+                    else o banco recusa por uk_oportunidade_organizacao_chave_ativa (corrida, RS-23)
+                        S-->>C: ConflitoException, com a mensagem genérica
+                        C-->>A: 409
+                    else o banco recusa por fk_oportunidade_categoria (categoria removida no mesmo instante, RS-23)
+                        S-->>C: CampoInvalidoException("categoriaId", "A categoria escolhida foi removida. Escolha outra.")
+                        C-->>A: 400 com campos
+                    else gravada
+                        S-->>C: OportunidadeResponse
+                        C-->>A: 200 OportunidadeResponse
+                        A-->>P: oportunidade atualizada
+                        P-->>U: volta a Minhas oportunidades, na mesma página, com "Alterações salvas."
+                    end
+                end
             end
         end
     end
     end
 ```
 
-O `else` da conferência do link na tela abre antes do envio e fecha no `end` final: tudo o que
-está entre os dois só acontece com o link vazio ou aceito na tela. O ramo da API "link recusado
-pelo LinkValidoValidator" continua valendo para quem chama a API sem a tela. Na tela, o campo do
-link se comporta como na linha "Link completado" do [UC-15](UC-15-criar-oportunidade.md).
+O `else` da conferência na tela abre antes do envio e fecha no `end` final: tudo o que está entre
+os dois só acontece com os campos aceitos na tela. Os ramos da API continuam valendo para quem a
+chama sem a tela.
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | oportunidade própria atualizada; a busca pública mostra os novos valores | RF-13 / CA-1 |
-| 400 `campos` | 0 vagas, prazo no passado ou outro campo inválido; nada muda | RF-13 / CA-3, RS-16 |
-| 400 `campos.link` | o link começa com `http://`: "Endereços com http:// não são aceitos. Use um que comece com https://."; qualquer outro que não é endereço completo com `https://`, inclusive o sem esquema (`exemplo.org/curso`, que o servidor não completa) e o que tem `@` antes da primeira `/` depois de `https://` (LK-4): "Digite um endereço válido, como https://exemplo.org."; nada muda | RF-13 (regra "Link"), RS-21 |
-| 400 `campos.local` | modalidade `PRESENCIAL` ou `HIBRIDA` sem local, ou local fora de 5 a 200 caracteres; com `ONLINE`, o local enviado é descartado | RF-13, RF-11 / CA-7 |
-| 400 `campos.inicio` | sem início: "Informe a data e o horário de início." Início no passado **é aceito** na edição | RF-13, RF-11 / CA-8, P-15 |
+| 200 | oportunidade própria atualizada; a busca pública mostra os novos valores; `editadaEm` gravado, `criadaEm` igual; `removida`, `id`, dona e datas do corpo ignorados | RF-13 / CA-1, CA-7, CA-9; RS-12, RS-48 |
+| 400 `campos` | 0 vagas, prazo no passado ou outro campo inválido, com as respostas e mensagens do [UC-15](UC-15-criar-oportunidade.md) para título, descrição, cidade, local, categoria e teto do valor bruto; nada muda | RF-13 / CA-3, RF-11 / CA-10, CA-11, CA-14; RS-16, RS-23 |
+| 400 `campos.link` | as duas mensagens do `LinkValidoValidator`, como no UC-15; nada muda | RF-13 (regra "Link"), RS-21 |
+| 400 `campos.prazo` | anterior a hoje: "O prazo deve ser hoje ou uma data futura."; posterior a hoje mais um ano: "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." | RF-13 / CA-3, RF-11 / CA-12 |
+| 400 `campos.inicio` | sem início: "Informe a data e o horário de início."; posterior ao fim do dia de hoje mais um ano: "O início pode ser em até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." Início no passado **é aceito** na edição | RF-13, RF-11 / CA-8, CA-12; P-15 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
+| 403 | sem o token CSRF | RS-08 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RS-10 |
 | 403 | a oportunidade é de outra organização; nada muda | RF-13 / CA-2, RF-06 / CA-4, RS-11 |
 | 403 | a organização foi rejeitada depois de publicar | RF-13 / CA-6, RS-13 |
 | 404 | oportunidade removida ou identificador que não existe | RF-13 / CA-5 |
+| 409 | outra oportunidade não removida da organização tem a mesma chave de título: `Sua organização já tem a oportunidade "<título gravado>". Mude o título ou edite a que já existe.`; na corrida, a mensagem genérica do UC-15 | RF-11 / CA-13, RS-16, RS-23 |
 | 409 | "O número de vagas não pode ser menor que o de inscrições aceitas." | RF-13 / CA-4 |
+| 409 (fatia 5) | há inscrição `ACEITA` e o local, o início ou a modalidade mudou: "Esta oportunidade já tem inscrições aceitas. Para mudar local ou data, remova-a e publique outra."; nada muda, e `editadaEm` não é gravado | RF-13 / CA-8, RS-48 |
+| 409 | a gravação perdeu a corrida para outra gravação da mesma oportunidade (falha de versão): "Os dados da oportunidade mudaram. Confira de novo."; nada é gravado, nem `editadaEm`; se a outra gravação foi a remoção, a oportunidade **continua removida**, e a nova tentativa responde 404 | RS-50, RS-14, RS-23; RF-13 / CA-5 |
+
+**Ordem das conferências no service:** a oportunidade (404); a dona (403); o status da
+organização (403); os textos normalizados; o prazo; o início; a categoria; o título repetido; a
+contagem das aceitas, para as vagas e, na fatia 5, para a trava; a gravação, em que o banco
+confere a versão.
+
+**Título na edição.** Editar a própria oportunidade sem mudar a chave do título não é conflito:
+quando `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` devolve a própria oportunidade, a
+edição segue. Mudar só as maiúsculas, os acentos ou a pontuação do título é aceito e gravado.
+
+**Trava (fatia 5).** A mudança é conferida entre o valor gravado e o valor enviado **depois da
+normalização**: enviar o mesmo local com espaços a mais não é mudança. Com `ONLINE`, o local
+enviado é descartado antes da comparação. Só conta inscrição `ACEITA`: com `PENDENTE` ou
+`RECUSADA`, local, início e modalidade mudam (200). Descrição, prazo, link, título, categoria,
+público, cidade e UF não são travados; as vagas seguem RF-13 / CA-4.
 
 A contagem das aceitas é feita sem trava de concorrência
 ([ADR-019](../../decisoes/ADR-019-limite-de-vagas-sem-trava.md)); a corrida entre reduzir as vagas
 e aceitar uma inscrição ao mesmo tempo é o risco aceito RR-14.
+
+## Na tela
+
+`OportunidadeFormPage`, na edição. Vale a tabela "Na tela" do
+[UC-15](UC-15-criar-oportunidade.md), com estas diferenças (apresentação; ficam aqui para os
+testes de página):
+
+| Regra | Como | Critério |
+|---|---|---|
+| Início no passado | na edição, a tela não recusa o início que já passou; continua recusando o vazio e o que passa do teto | RF-13, P-15 |
+| 409 | a mensagem que começa por "Sua organização já tem" aparece junto ao campo "Título"; as demais (vagas, trava e "Os dados da oportunidade mudaram. Confira de novo."), junto do botão de salvar, com o que foi preenchido mantido | RF-11 / CA-13, RF-13 / CA-4, CA-8; RS-50 |
+| Envio sem confirmação | o `Alert` fixo é "Não sabemos se as alterações foram salvas. Confira em Minhas oportunidades antes de enviar de novo." | RF-11 / CA-16 |
+| Depois do 200 | `navigate` para a página de "Minhas oportunidades" de onde a edição partiu (`state.origem`, posto pelo link "Editar"; sem ele, a página 1), com `state.mensagem` "Alterações salvas." e `state.oportunidadeId`; o `Toast` aparece junto do cartão, que recebe o foco ([UC-16](UC-16-listar-minhas-oportunidades.md)) | RF-13 / CA-10, RNF-10 / CA-15 |
+| 404 ao carregar | "Oportunidade não encontrada.", com o link de volta a "Minhas oportunidades" | RF-13 / CA-5 |

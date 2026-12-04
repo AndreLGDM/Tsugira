@@ -22,7 +22,7 @@ Fatia 3 (decisões do usuário em 2026-12-03, sobre [`cenarios/fatia-3.md`](../.
   conferido no service, para que o motivo vazio responda sempre "Informe o motivo."
   ([`classes.md`](../classes.md#dtos-de-entrada)).
 - **Nome normalizado (RS-16, RF-09 / CA-14 e CA-15).** Como na criação: teto de 200 no valor
-  bruto, no DTO; depois, `CategoriaService.normalizarNome(nome)` e as regras de vazio, tamanho e
+  bruto, no DTO; depois, `TextoNormalizado.normalizar(nome)` e as regras de vazio, tamanho e
   letra, no service.
 - **Mesmo nome (RF-09 / CA-18, CT-2).** Nome normalizado **idêntico** ao gravado, caractere por
   caractere: 200 com a categoria como está, sem gravar e sem registro. Qualquer diferença, mesmo
@@ -30,7 +30,7 @@ Fatia 3 (decisões do usuário em 2026-12-03, sobre [`cenarios/fatia-3.md`](../.
   e registra. A conferência de nome repetido não compara a categoria com ela mesma.
 - **Nome repetido pela chave (RF-09 / CA-2, CA-14 e CA-19; decisão do usuário em 2026-12-03,
   depois de testar a fatia).** Com o nome diferente do gravado, o service calcula
-  `CategoriaService.chaveDe(nome)` (sem acentos, em minúsculas e só com letras, como em
+  `TextoNormalizado.chaveDeCategoria(nome)` (sem acentos, em minúsculas e só com letras, como em
   [UC-28](UC-28-criar-categoria.md)) e chama `CategoriaRepository.findByChave(chave)`. Três
   resultados: **outra** categoria tem a chave (id diferente), 409 com `Já existe a categoria
   "<nome gravado>".`, com o nome da outra; a chave é da **própria** categoria (o mesmo id: só a
@@ -75,7 +75,7 @@ sequenceDiagram
                 S-->>C: NaoEncontradoException
                 C-->>A: 404
             else categoria encontrada
-                S->>S: normalizarNome(nome)
+                S->>S: TextoNormalizado.normalizar(nome)
                 alt nome normalizado vazio, fora de 3 a 60 caracteres ou sem letra, ou motivo com menos de 10 caracteres (RS-16, RS-49)
                     S-->>C: CampoInvalidoException
                     C-->>A: 400 com campos
@@ -83,7 +83,7 @@ sequenceDiagram
                     S-->>C: CategoriaResponse, sem gravar e sem registro
                     C-->>A: 200 CategoriaResponse
                 else nome diferente do gravado
-                    S->>S: chaveDe(nome)
+                    S->>S: TextoNormalizado.chaveDeCategoria(nome)
                     S->>RC: findByChave(chave)
                     RC->>DB: SELECT categoria WHERE chave = ?
                     alt outra categoria, de id diferente, já tem esta chave (RF-09 / CA-19)
@@ -115,7 +115,7 @@ sequenceDiagram
 
 Ordem dentro de `CategoriaService.atualizar(id, request, usuarioId)`: `findById` (404); normaliza
 o nome; nome vazio; tamanho de 3 a 60; pelo menos uma letra; motivo com menos de 10 caracteres,
-contados no valor bruto; nome idêntico ao gravado (200 sem gravar); `chaveDe(nome)`; nome repetido
+contados no valor bruto; nome idêntico ao gravado (200 sem gravar); `TextoNormalizado.chaveDeCategoria(nome)`; nome repetido
 (`findByChave`: presente com id diferente, 409 com o nome da categoria gravada; presente com o
 próprio id, segue); `saveAndFlush`, com o nome e a chave (409 com a mensagem sem o nome, se o banco
 recusar); registro. Os 400 do service saem por

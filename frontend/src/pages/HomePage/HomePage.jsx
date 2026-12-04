@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import FraseDestaque from '../../components/FraseDestaque/FraseDestaque';
+import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import Marca from '../../components/Marca/Marca';
 import Toast from '../../components/Toast/Toast';
 import { useSessao } from '../../SessaoProvider';
@@ -15,7 +16,6 @@ const CACOS = [
   { pontos: '55,250 45,150 95,70 150,125 205,175 135,215', cor: 'var(--caco-5)', dx: '-50px', dy: '15px', rot: '8deg' },
 ];
 
-// Só a casca da fatia 1: a busca de oportunidades entra nas fatias seguintes.
 export default function HomePage() {
   // RF-04 / CA-5, RNF-10 / CA-15: depois de "Sair", a mensagem chega pelo estado da navegação e vai num Toast, que não leva o foco.
   // Fechado o aviso, guardo o `key` desta localização: uma nova chegada (sair de novo) o mostra outra vez.
@@ -42,6 +42,14 @@ export default function HomePage() {
           <p className={styles.apoio}>
             Documentação, orientação jurídica, cursos, inclusão digital e renda em um só lugar, publicados por organizações verificadas.
           </p>
+          <div className={styles.acoes}>
+            {/* RF-17 / CA-4: a ação principal da página, antes do atalho */}
+            <LinkComoBotao to="/oportunidades">Buscar oportunidades</LinkComoBotao>
+            {/* RF-17 / CA-2: a busca com o público MULHERES já aplicado */}
+            <Link to="/oportunidades?publicoPrioritario=MULHERES" className={styles.atalho}>
+              Oportunidades para mulheres
+            </Link>
+          </div>
         </div>
         <svg className={styles.cacos} viewBox="0 0 400 360" aria-hidden="true" focusable="false">
           <g className={styles.respira}>

@@ -887,8 +887,10 @@ class OrganizacaoServiceTest {
         rejeicao.setMotivo(MOTIVO);
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(analisada));
         when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(idsIguaisA(ID_DA_ORGANIZACAO))).thenReturn(List.of(rejeicao));
-        when(organizacaoRepository.findByNomeAndIdNotOrderByIdAsc("Coletivo Travessia", ID_DA_ORGANIZACAO))
-                .thenReturn(List.of(imitada, semResponsavel));
+        Organizacao outra = organizacao(15L, StatusOrganizacao.APROVADA, null);
+        outra.setNome("Associação Nova Aurora");
+        // RS-48 (fatia 4): a consulta traz todas as outras, e o service fica só com as de mesma chave
+        when(organizacaoRepository.findByIdNotOrderByIdAsc(ID_DA_ORGANIZACAO)).thenReturn(List.of(imitada, outra, semResponsavel));
 
         AnaliseOrganizacaoResponse analise = service.consultarAnalise(ID_DA_ORGANIZACAO);
 
@@ -915,7 +917,7 @@ class OrganizacaoServiceTest {
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
                 .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
         when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(idsIguaisA(ID_DA_ORGANIZACAO))).thenReturn(List.of());
-        when(organizacaoRepository.findByNomeAndIdNotOrderByIdAsc("Coletivo Travessia", ID_DA_ORGANIZACAO)).thenReturn(List.of());
+        when(organizacaoRepository.findByIdNotOrderByIdAsc(ID_DA_ORGANIZACAO)).thenReturn(List.of());
 
         AnaliseOrganizacaoResponse analise = service.consultarAnalise(ID_DA_ORGANIZACAO);
 
@@ -931,6 +933,134 @@ class OrganizacaoServiceTest {
 
         assertThrows(NaoEncontradoException.class, () -> service.consultarAnalise(ID_DA_ORGANIZACAO));
 
-        verify(organizacaoRepository, never()).findByNomeAndIdNotOrderByIdAsc(any(), any());
+        verify(organizacaoRepository, never()).findByIdNotOrderByIdAsc(any());
+    }
+
+    static Stream<Arguments> nomesDeMesmaChave() {
+        return Stream.of(
+                Arguments.of("Coletivo Travessia", "coletivo-travessia", true),
+                Arguments.of("Coletivo  Travéssia ", "COLETIVO TRAVESSIA", true),
+                Arguments.of("Coletivo\u200B Travessia", "Coletivo Travessia!", true),
+                Arguments.of("Coletivo Travessia", "Coletivo Travessia 2", false),
+                Arguments.of("Coletivo Travessia 1", "Coletivo Travessia 2", false));
+    }
+
+    @ParameterizedTest(name = "\"{0}\" e \"{1}\": repetido {2}")
+    @MethodSource("nomesDeMesmaChave")
+    @DisplayName("RS-48: a busca de nome repetido compara pela chave, dos dois lados (RF-08 / CA-21)")
+    void consultarAnalise_deveCompararPelaChaveDosDoisLados(String nomeDaAnalisada, String nomeDaOutra, boolean repetido) {
+        Organizacao analisada = organizacao(StatusOrganizacao.PENDENTE, null);
+        analisada.setNome(nomeDaAnalisada);
+        Organizacao outra = organizacao(12L, StatusOrganizacao.APROVADA, null);
+        outra.setNome(nomeDaOutra);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(analisada));
+        when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(idsIguaisA(ID_DA_ORGANIZACAO))).thenReturn(List.of());
+        when(organizacaoRepository.findByIdNotOrderByIdAsc(ID_DA_ORGANIZACAO)).thenReturn(List.of(outra));
+
+        AnaliseOrganizacaoResponse analise = service.consultarAnalise(ID_DA_ORGANIZACAO);
+
+        if (repetido) {
+            // o aviso mostra o nome como está gravado na outra organização
+            assertThat(analise.nomesRepetidos()).containsExactly(new NomeRepetidoResponse(nomeDaOutra, StatusOrganizacao.APROVADA));
+        } else {
+            assertThat(analise.nomesRepetidos()).isEmpty();
+        }
+    }
+
+    // ---------- RS-16: nome da organização normalizado (fatia 4) ----------
+
+    private static final String MENSAGEM_NOME_VAZIO = "Informe o nome da organização.";
+    private static final String MENSAGEM_NOME_TAMANHO = "O nome deve ter de 2 a 120 caracteres.";
+    private static final String MENSAGEM_NOME_SEM_LETRA = "Escreva o nome com pelo menos uma letra.";
+
+    static Stream<Arguments> nomesInvalidosDepoisDeNormalizar() {
+        return Stream.of(
+                Arguments.of("só invisíveis", "\u200B\u202E\uFEFF", MENSAGEM_NOME_VAZIO),
+                Arguments.of("só U+00A0", "\u00A0\u00A0\u00A0", MENSAGEM_NOME_VAZIO),
+                Arguments.of("1 letra e invisíveis", "A\u200B\u200B", MENSAGEM_NOME_TAMANHO),
+                Arguments.of("121 letras", "a".repeat(121), MENSAGEM_NOME_TAMANHO),
+                Arguments.of("121 depois de reduzir os espaços", "a".repeat(60) + "   " + "b".repeat(60), MENSAGEM_NOME_TAMANHO),
+                Arguments.of("sem letra", "123 456", MENSAGEM_NOME_SEM_LETRA),
+                Arguments.of("só pontuação", "-- !! --", MENSAGEM_NOME_SEM_LETRA));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nomesInvalidosDepoisDeNormalizar")
+    @DisplayName("RS-16: nome da organização vazio, fora de 2 a 120 ou sem letra depois de normalizado é recusado no cadastro em organizacao.nome, sem criar usuário (RF-03 / CA-13)")
+    void cadastrar_deveRecusarNomeInvalidoDepoisDeNormalizar(String caso, String nome, String mensagem) {
+        CadastroUsuarioRequest dadosDoResponsavel = responsavel(LocalDate.of(1990, 5, 10));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class, () -> service.cadastrar(
+                new CadastroOrganizacaoRequest(dadosDoResponsavel, dadosDaOrganizacao(nome), null)));
+
+        assertThat(erro.getCampo()).isEqualTo("organizacao.nome");
+        assertThat(erro.getMessage()).isEqualTo(mensagem);
+        verify(usuarioService, never()).criarUsuario(any(), any());
+        verify(organizacaoRepository, never()).save(any());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nomesInvalidosDepoisDeNormalizar")
+    @DisplayName("RS-16: nome da organização vazio, fora de 2 a 120 ou sem letra depois de normalizado é recusado na edição em nome, e nada é gravado (RF-07 / CA-4)")
+    void atualizarMinha_deveRecusarNomeInvalidoDepoisDeNormalizar(String caso, String nome, String mensagem) {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizarMinha(dadosDaOrganizacao(nome), ID_DO_RESPONSAVEL));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        assertThat(erro.getMessage()).isEqualTo(mensagem);
+        verify(organizacaoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RS-16: o nome da organização é gravado e devolvido normalizado, no cadastro e na edição (RF-03 / CA-13)")
+    void cadastrarEAtualizar_devemGravarONomeNormalizado() {
+        CadastroUsuarioRequest dadosDoResponsavel = responsavel(LocalDate.of(1990, 5, 10));
+        when(usuarioService.criarUsuario(dadosDoResponsavel, Perfil.ORGANIZACAO)).thenReturn(usuarioResponsavel());
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse cadastrada = service.cadastrar(new CadastroOrganizacaoRequest(dadosDoResponsavel,
+                dadosDaOrganizacao("\u202EColetivo\u00A0\u00A0Tra\u200Bvessia\t"), null));
+
+        assertThat(cadastrada.nome()).isEqualTo("Coletivo Travessia");
+        assertThat(organizacaoGravada().getNome()).isEqualTo("Coletivo Travessia");
+
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+
+        OrganizacaoResponse editada = service.atualizarMinha(dadosDaOrganizacao("Associação\u3000Nova \uFEFFAurora"), ID_DO_RESPONSAVEL);
+
+        assertThat(editada.nome()).isEqualTo("Associação Nova Aurora");
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"COLETIVO TRAVÉSSIA", "coletivo-travessia", "Coletivo\u200B  Travessia!"})
+    @DisplayName("RS-35: nome de mesma chave em organização aprovada é aceito e o nome gravado não muda (RF-07 / CA-2)")
+    void atualizarMinha_deveAceitarSemMudarONome_quandoAprovadaEnviaNomeDeMesmaChave(String nome) {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.APROVADA, null)));
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.atualizarMinha(dadosDaOrganizacao(nome), ID_DO_RESPONSAVEL);
+
+        assertThat(organizacaoGravada().getNome()).isEqualTo("Coletivo Travessia");
+        assertThat(resposta.nome()).isEqualTo("Coletivo Travessia");
+        assertThat(resposta.status()).isEqualTo(StatusOrganizacao.APROVADA);
+    }
+
+    @Test
+    @DisplayName("RS-35: em organização aprovada, nome com outro número é outra chave e é recusado no campo nome (RF-07 / CA-6)")
+    void atualizarMinha_deveRecusar_quandoAprovadaMudaONumeroDoNome() {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.APROVADA, null)));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizarMinha(dadosDaOrganizacao("Coletivo Travessia 2"), ID_DO_RESPONSAVEL));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_NOME_BLOQUEADO);
+        verify(organizacaoRepository, never()).save(any());
     }
 }

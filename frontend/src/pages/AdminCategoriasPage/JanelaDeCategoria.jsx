@@ -4,7 +4,9 @@ import Button from '../../components/Button/Button';
 import FormField from '../../components/FormField/FormField';
 import Modal from '../../components/Modal/Modal';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
-import { contarPontos, normalizarNome, semConfirmacao, validarCategoria } from './regrasDaCategoria';
+import { semConfirmacao } from '../../mensagens';
+import { contarPontos, normalizarTexto } from '../../normalizarTexto';
+import { validarCategoria } from './regrasDaCategoria';
 import styles from './AdminCategoriasPage.module.css';
 
 const AVISO_EDITAL = 'Não crie categorias de saúde, esporte ou religião: o edital não permite.';
@@ -117,7 +119,7 @@ export default function JanelaDeCategoria({ modo, categoria, erros, setErros, ao
               obrigatorio
               dica="É assim que a categoria aparece para quem busca oportunidades."
               limite={[3, 60]}
-              contagem={(valor) => contarPontos(normalizarNome(valor))}
+              contagem={(valor) => contarPontos(normalizarTexto(valor))}
               autoCapitalize="sentences"
               value={valores.nome}
               onChange={mudar}

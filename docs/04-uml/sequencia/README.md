@@ -116,7 +116,7 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-15 | [`UC-15-criar-oportunidade.md`](UC-15-criar-oportunidade.md) | `POST /api/oportunidades` | `ORGANIZACAO` |
 | UC-16 | [`UC-16-listar-minhas-oportunidades.md`](UC-16-listar-minhas-oportunidades.md) | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` |
 | UC-17 | [`UC-17-editar-oportunidade.md`](UC-17-editar-oportunidade.md) | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` |
-| UC-18 | [`UC-18-remover-oportunidade.md`](UC-18-remover-oportunidade.md) | `DELETE /api/oportunidades/{id}` | `ORGANIZACAO`, `ADMIN` |
+| UC-18 | [`UC-18-remover-oportunidade.md`](UC-18-remover-oportunidade.md) | `POST /api/oportunidades/{id}/remocao` (fatia 4; antes, `DELETE /api/oportunidades/{id}`) | `ORGANIZACAO`, `ADMIN` |
 | UC-19 | [`UC-19-listar-inscricoes-da-oportunidade.md`](UC-19-listar-inscricoes-da-oportunidade.md) | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` |
 | UC-20 | [`UC-20-alterar-status-da-inscricao.md`](UC-20-alterar-status-da-inscricao.md) | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` |
 | UC-21 | [`UC-21-inscrever-se.md`](UC-21-inscrever-se.md) | `POST /api/inscricoes` | `CIDADAO` |
@@ -375,3 +375,37 @@ dia); RS-49, novo; RS-08, RS-10, RS-12, RS-16, RS-17, RS-22 e RS-23 com a parte 
 só com `id` e `nome`. A janela única de criar e editar, o `Toast` no lugar, os nomes acessíveis
 dos botões, o anúncio do total, a lista vazia e o item "Categorias" do menu são apresentação:
 ficam nas tabelas "Na tela" e em [`../classes.md`](../classes.md#o-que-a-fatia-3-acrescentou).
+
+### Fatia 4 — oportunidades
+
+Em 2026-12-03, com as decisões do usuário sobre os riscos de
+[`../../cenarios/fatia-4.md`](../../cenarios/fatia-4.md): RF-11 / CA-10 a CA-17, RF-12 / CA-3
+revisto e CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-1 revisto e CA-6 e CA-7, RF-15 / CA-12 e
+CA-13, RF-16 / CA-6 a CA-10, RF-18 / CA-1 revisto e CA-3 a CA-6, RF-03 / CA-13, RF-07 / CA-6,
+RF-08 / CA-21 e RF-09 / CA-20; RS-50, novo; RS-08, RS-10 a RS-12, RS-16, RS-17, RS-20 a RS-23,
+RS-30, RS-32, RS-35 e RS-48 com a parte das oportunidades. Nenhum caso de uso novo e nenhum
+endpoint a mais (38; 42 com os do RF-31): a remoção **troca** de rota, de
+`DELETE /api/oportunidades/{id}` para `POST /api/oportunidades/{id}/remocao`. As funções
+`CategoriaService.normalizarNome` e `CategoriaService.chaveDe` passaram à classe comum
+`TextoNormalizado` (`normalizar` e `chaveDeCategoria`), sem mudar o que fazem.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-02`](UC-02-cadastrar-organizacao.md) | o nome da organização normalizado pelo service, depois do DTO, com o 400 de `campos.organizacao.nome` antes de `criarUsuario` | RF-03 / CA-13, RS-16 | fatia 4 |
+| [`UC-10`](UC-10-buscar-oportunidades.md) | troca do apóstrofo no filtro `cidade` e no `termo`; 400 com `campos` para parâmetro inválido; `sugerirCidades` com `GROUP BY`; na tela, o anúncio do resultado, só a última resposta e o valor inválido do endereço ignorado. **Rodada 1 do `/gate`:** no diagrama 2, quem chama `get("/api/oportunidades/cidades", parametros)` é o participante novo `CampoDeCidade`, que fala com a `BuscaPage` por `aoMudar(texto)` e `aoEscolher(cidade)`; a mensagem da lista vazia sem filtro (RF-15 / CA-5) | RF-15 / CA-5, CA-8, CA-11 a CA-13; RS-16, RS-23 | fatia 4 |
+| [`UC-11`](UC-11-ver-detalhe-da-oportunidade.md) | `criadaEm` e `editadaEm` na resposta; 400 com `campos.id`; na tela, "Atualizada em", `LinkExterno`, "Voltar para os resultados", quem vê "Inscrever-se" e o aviso depois da remoção pelo `ADMIN` | RF-16 / CA-6 a CA-10, RF-18 / CA-4; RS-22, RS-23, RS-48 | fatia 4 |
+| [`UC-14`](UC-14-editar-perfil-da-organizacao.md) | o nome normalizado pelo service; a trava do nome da `APROVADA` pela chave, dos dois lados, sem trocar o nome gravado | RF-07 / CA-6, RS-16, RS-35 | fatia 4 |
+| [`UC-15`](UC-15-criar-oportunidade.md) | teto do valor bruto no DTO e normalização no service; regra da cidade; teto de um ano; `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` e o 409 do título; `saveAndFlush(oportunidade)` no lugar de `save`, com a recusa do índice único virando 409 e a da chave estrangeira, 400; `criadaEm`; a recarga das categorias | RF-11 / CA-10 a CA-17; RS-12, RS-16, RS-23, RS-48 | fatia 4 |
+| [`UC-16`](UC-16-listar-minhas-oportunidades.md) | `listarDaOrganizacao(organizacaoId, pageable)` no lugar de `findByOrganizacaoIdAndRemovidaFalse`; participante novo `DecisaoOportunidadeRepository`, com `findByOportunidadeIdInAndAutorPerfil`; resposta com `MinhaOportunidadeResponse`; ordem pela criação | RF-12 / CA-3, CA-5, CA-6; RS-22, RS-26, RS-50 | fatia 4 |
+| [`UC-17`](UC-17-editar-oportunidade.md) | as mesmas regras do UC-15 na edição; `editadaEm`; o ramo da trava com inscrição aceita, marcado "fatia 5"; `saveAndFlush(oportunidade)`. **Rodada 1 do `/gate`:** o ramo 409 da falha de versão (`Oportunidade.versao`), em que a edição que perde a corrida para a remoção não grava nada | RF-13 / CA-7 a CA-10, RF-11 / CA-10 a CA-14; RS-12, RS-16, RS-23, RS-48, RS-50 | fatia 4; a trava, fatia 5 |
+| [`UC-18`](UC-18-remover-oportunidade.md) | rota nova, com `post("/api/oportunidades/{id}/remocao", dados)` no lugar de `delete("/api/oportunidades/{id}")`; `remover(id, request, usuarioId)`; motivo obrigatório só para o `ADMIN`, conferido no service; participante novo `DecisaoOportunidadeRepository`, com `save(registro)`; 405 na rota antiga; 500 que desfaz tudo. **Rodada 1 do `/gate`:** `saveAndFlush(oportunidade)` no lugar de `save(oportunidade)`, antes do registro, e o ramo 409 da falha de versão, sem registro: de duas remoções simultâneas, fica um registro só | RF-14 / CA-1, CA-6, CA-7; RF-18 / CA-1, CA-3 a CA-6; RS-08, RS-10 a RS-12, RS-16, RS-23, RS-50 | fatia 4 |
+| [`UC-28`](UC-28-criar-categoria.md) e [`UC-29`](UC-29-editar-categoria.md) | só os nomes: `TextoNormalizado.normalizar` e `TextoNormalizado.chaveDeCategoria` | RS-16 | fatia 4 |
+| [`UC-30`](UC-30-remover-categoria.md) | `flush()` depois do `delete(categoria)`; a recusa da chave estrangeira vira 409, sem registro | RF-09 / CA-20, RS-23 | fatia 4 |
+| [`UC-41`](UC-41-decidir-denuncia.md) | só a frase da data de remoção, que agora fica no registro (CO-4) | RS-50 | desejável |
+| [`UC-44`](UC-44-consultar-analise-da-organizacao.md) | `findByIdNotOrderByIdAsc(id)` no lugar de `findByNomeAndIdNotOrderByIdAsc(nome, id)`; a chave calculada dos dois lados, no service | RF-08 / CA-21, RS-48 | fatia 4 |
+
+[`UC-09`](UC-09-listar-categorias.md), [`UC-12`](UC-12-consultar-indicadores.md) e
+[`UC-13`](UC-13-consultar-perfil-da-organizacao.md) não mudaram; o UC-13 passa a ser chamado
+também pela `MinhasOportunidadesPage`. Janelas, textos, foco, `Toast` e os campos de data são
+apresentação: ficam nas tabelas "Na tela" e em
+[`../classes.md`](../classes.md#o-que-a-fatia-4-acrescentou).

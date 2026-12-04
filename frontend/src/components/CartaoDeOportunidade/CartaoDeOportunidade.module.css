@@ -1,0 +1,33 @@
+.titulo {
+  margin: 0 0 var(--espaco-3);
+  overflow-wrap: anywhere; /* título longo quebra linha em 360 px, sem rolagem lateral */
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+}
+
+.titulo a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+}
+
+.selo,
+.situacao {
+  display: inline-block;
+  margin: 0 var(--espaco-2) var(--espaco-3) 0;
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio);
+  font-weight: var(--peso-forte);
+}
+
+/* O selo é sempre escrito; a cor só reforça. */
+.selo {
+  background: var(--cor-coral-suave);
+  color: var(--cor-texto);
+}
+
+.situacao {
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}

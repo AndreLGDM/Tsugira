@@ -1,0 +1,4 @@
+/* Link com cara de botão: sem o sublinhado dos links de texto, e com o texto centrado como no botão. */
+.link {
+  text-decoration: none;
+}

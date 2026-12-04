@@ -81,20 +81,20 @@ class OrganizacaoRepositoryTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RF-08 / CA-21, RS-48: a busca de nome repetido ignora maiúsculas e acentos, conta organização sem responsável e não conta a própria")
-    void findByNomeAndIdNotOrderByIdAsc_deveIgnorarMaiusculasEAcentosEContarSemResponsavel() {
+    @DisplayName("RS-48: a leitura das outras organizações conta a sem responsável e não conta a própria, em qualquer status e em ordem de id (RF-08 / CA-21)")
+    void findByIdNotOrderByIdAsc_deveTrazerAsOutrasInclusiveSemResponsavel() {
         inserirOrganizacao(inserirUsuario("a@exemplo.com"), "DEFENSORIA PUBLICA DE PE", "APROVADA");
         long analisada = inserirOrganizacao(inserirUsuario("b@exemplo.com"), "Defensoria Pública de PE", "PENDENTE");
         inserirOrganizacao(null, "defensoria pública de pe", "REJEITADA");
-        long outroNome = inserirOrganizacao(inserirUsuario("c@exemplo.com"), "Defensoria Pública de PB", "PENDENTE");
+        inserirOrganizacao(inserirUsuario("c@exemplo.com"), "Defensoria Pública de PB", "PENDENTE");
 
-        List<Organizacao> repetidas = organizacaoRepository.findByNomeAndIdNotOrderByIdAsc("Defensoria Pública de PE", analisada);
+        List<Organizacao> outras = organizacaoRepository.findByIdNotOrderByIdAsc(analisada);
 
-        assertThat(repetidas).extracting(Organizacao::getNome)
-                .containsExactly("DEFENSORIA PUBLICA DE PE", "defensoria pública de pe");
-        assertThat(repetidas).extracting(Organizacao::getStatus)
-                .containsExactly(StatusOrganizacao.APROVADA, StatusOrganizacao.REJEITADA);
-        assertThat(organizacaoRepository.findByNomeAndIdNotOrderByIdAsc("Defensoria Pública de PB", outroNome)).isEmpty();
+        // o filtro pela chave do nome é do service (TextoNormalizado.chaveDeComparacao, dos dois lados)
+        assertThat(outras).extracting(Organizacao::getNome)
+                .containsExactly("DEFENSORIA PUBLICA DE PE", "defensoria pública de pe", "Defensoria Pública de PB");
+        assertThat(outras).extracting(Organizacao::getStatus)
+                .containsExactly(StatusOrganizacao.APROVADA, StatusOrganizacao.REJEITADA, StatusOrganizacao.PENDENTE);
     }
 
     @Test

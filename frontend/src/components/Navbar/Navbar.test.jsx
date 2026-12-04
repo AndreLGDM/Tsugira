@@ -64,6 +64,18 @@ describe('Navbar', () => {
     expect(screen.queryByRole('link', { name: 'Administração' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', 'CIDADAO'],
+    ['ORGANIZACAO', 'ORGANIZACAO'],
+    ['ADMIN', 'ADMIN'],
+  ])('RNF-10 / CA-1 (fatia 4): %s vê "Buscar oportunidades", que leva a /oportunidades', async (_caso, perfil) => {
+    if (perfil) usuarioService.buscarEu.mockResolvedValue({ ...usuario(perfil), dataNascimento: perfil === 'ADMIN' ? null : '1990-05-10' });
+    renderizar();
+
+    expect(await screen.findByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
+  });
+
   it('RF-04 / CA-1: ADMIN vê "Administração"', async () => {
     usuarioService.buscarEu.mockResolvedValue({ ...usuario('ADMIN'), dataNascimento: null });
     renderizar();
@@ -131,11 +143,12 @@ describe('Navbar', () => {
     expect(within(cabecalho).queryByRole('link', { name: 'Sobre o nome' })).not.toBeInTheDocument();
   });
 
-  it('RNF-10 / CA-1: o menu do visitante tem exatamente "Entrar" e "Criar conta" (os itens do PR 4)', async () => {
+  // fatia 4: "Buscar oportunidades" entra no menu de todos, na ordem da tabela do RNF-10 / CA-1
+  it('RNF-10 / CA-1: o menu do visitante tem exatamente "Buscar oportunidades", "Entrar" e "Criar conta"', async () => {
     renderizar();
 
     await within(screen.getByRole('banner')).findByRole('link', { name: 'Entrar' });
-    expect(nomesNoMenu()).toEqual(['Entrar', 'Criar conta']);
+    expect(nomesNoMenu()).toEqual(['Buscar oportunidades', 'Entrar', 'Criar conta']);
     expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar');
     expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
   });

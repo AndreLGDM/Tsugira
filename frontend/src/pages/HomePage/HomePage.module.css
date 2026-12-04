@@ -36,6 +36,44 @@
   animation: subir 0.8s var(--curva-assenta) 1.05s backwards;
 }
 
+/* RF-17 / CA-4: os dois links lado a lado quando cabem; em 360 px, um embaixo do outro. */
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-4);
+  margin-top: var(--espaco-5);
+}
+
+/* RF-17 / CA-2: atalho em coral, como o "Criar conta" do cabeçalho; só entra depois do texto de apoio. */
+.atalho {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-5);
+  border-radius: var(--raio);
+  background: var(--cor-coral);
+  color: var(--cor-sobre-coral);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--curva-assenta),
+    box-shadow 0.2s,
+    background-color 0.2s;
+}
+
+.atalho:hover {
+  background: var(--cor-coral-claro);
+  box-shadow: 0 6px 16px var(--sombra-cta);
+  transform: translateY(-2px);
+}
+
+.atalho:active {
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
 .cacos {
   width: 100%;
   max-width: 26rem;

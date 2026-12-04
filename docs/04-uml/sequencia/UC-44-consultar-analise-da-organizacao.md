@@ -54,8 +54,9 @@ sequenceDiagram
             RO->>DB: SELECT usuario do responsável, pela associação usuario da organização lida
             S->>RD: buscarUltimasPorOrganizacao(organizacaoIds)
             RD->>DB: SELECT decisao_organizacao, a mais recente da organização
-            S->>RO: findByNomeAndIdNotOrderByIdAsc(nome, id)
-            RO->>DB: SELECT organizacao WHERE nome = ? AND id diferente de ? ORDER BY id
+            S->>RO: findByIdNotOrderByIdAsc(id)
+            RO->>DB: SELECT organizacao WHERE id diferente de ? ORDER BY id
+            Note over S: fica só com as de mesma TextoNormalizado.chaveDeComparacao do nome,<br/>calculada dos dois lados (RS-48, fatia 4)
             S-->>C: AnaliseOrganizacaoResponse
             C-->>A: 200 AnaliseOrganizacaoResponse
             A-->>J: dados de análise
@@ -66,11 +67,24 @@ sequenceDiagram
 
 `organizacaoIds` leva só o `id` consultado: é a mesma consulta que a lista usa para a página
 inteira ([UC-25](UC-25-listar-organizacoes.md)). O e-mail vem de `organizacao.usuario`, a
-associação da entidade lida; o service só usa o `email` dele. `findByNomeAndIdNotOrderByIdAsc`
-compara o nome pelo agrupamento da coluna (`utf8mb4_0900_ai_ci`, [`er.md`](../er.md)), que não
-diferencia maiúsculas nem acentos, com parâmetro (RS-18), e **não** termina em
-`UsuarioIsNotNull`: conta também a organização que ficou sem responsável, o caso de quem exclui a
-conta depois do golpe e se cadastra de novo (CN-6).
+associação da entidade lida; o service só usa o `email` dele.
+
+**Nome repetido pela chave (fatia 4; RS-48, RF-08 / CA-21; item 6 de
+[`cenarios/fatia-4.md`](../../cenarios/fatia-4.md)).** Até a fatia 3, a consulta era
+`findByNomeAndIdNotOrderByIdAsc(nome, id)`, que comparava pelo agrupamento da coluna e só igualava
+maiúsculas e acentos; ela **saiu do contrato**. Agora o service lê as outras organizações com
+`findByIdNotOrderByIdAsc(id)`, consulta derivada, com parâmetro (RS-18), e fica só com aquelas
+cujo nome tem a mesma `TextoNormalizado.chaveDeComparacao` do nome da organização analisada. A
+chave é calculada **na hora, dos dois lados**, sobre o nome como está gravado: não há coluna de
+chave em `organizacao`, então a organização gravada antes da fatia 4 como "Coletivo  Travessia"
+seguido de U+200B é encontrada por "Coletivo Travessia", sem preenchimento de linhas antigas.
+"Defensoria Pública de PE 2" não é o mesmo nome: o número faz parte da chave. A consulta **não**
+termina em `UsuarioIsNotNull`: conta também a organização que ficou sem responsável, o caso de
+quem exclui a conta depois do golpe e se cadastra de novo (CN-6); a própria organização não
+conta, e a ordem é a do cadastro. A chave nunca vem do pedido nem sai na resposta (RS-12, RS-22).
+Limite conhecido: a consulta lê todas as organizações a cada abertura da janela de aprovação, o
+que serve às centenas de organizações deste projeto; passando disso, a troca é por uma coluna
+`organizacao.chave_nome` gravada pela aplicação.
 
 | Resposta | Quando | Critério |
 |---|---|---|

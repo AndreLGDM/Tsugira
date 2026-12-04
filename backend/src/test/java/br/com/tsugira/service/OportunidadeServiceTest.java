@@ -1,0 +1,1247 @@
+package br.com.tsugira.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.sql.SQLIntegrityConstraintViolationException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import br.com.tsugira.RelogioAjustavel;
+import br.com.tsugira.dto.MinhaOportunidadeResponse;
+import br.com.tsugira.dto.OportunidadeDetalheResponse;
+import br.com.tsugira.dto.OportunidadeRequest;
+import br.com.tsugira.dto.OportunidadeResponse;
+import br.com.tsugira.dto.RemocaoOportunidadeRequest;
+import br.com.tsugira.exception.AcessoNegadoException;
+import br.com.tsugira.exception.CampoInvalidoException;
+import br.com.tsugira.exception.ConflitoException;
+import br.com.tsugira.exception.NaoEncontradoException;
+import br.com.tsugira.model.AcaoOportunidade;
+import br.com.tsugira.model.Categoria;
+import br.com.tsugira.model.DecisaoOportunidade;
+import br.com.tsugira.model.Modalidade;
+import br.com.tsugira.model.Oportunidade;
+import br.com.tsugira.model.Organizacao;
+import br.com.tsugira.model.Perfil;
+import br.com.tsugira.model.PublicoPrioritario;
+import br.com.tsugira.model.StatusInscricao;
+import br.com.tsugira.model.StatusOrganizacao;
+import br.com.tsugira.model.Uf;
+import br.com.tsugira.model.Usuario;
+import br.com.tsugira.repository.CategoriaRepository;
+import br.com.tsugira.repository.DecisaoOportunidadeRepository;
+import br.com.tsugira.repository.InscricaoRepository;
+import br.com.tsugira.repository.OportunidadeRepository;
+import br.com.tsugira.repository.OrganizacaoRepository;
+import br.com.tsugira.repository.UsuarioRepository;
+
+/**
+ * Regras de negócio do OportunidadeService, sem banco (UC-10, UC-11, UC-15, UC-16, UC-17, UC-18;
+ * RF-11 a RF-18, RS-11 a RS-13, RS-16, RS-23, RS-26, RS-48, RS-50). RF-13 / CA-8 (trava com
+ * inscrição aceita) é da fatia 5 e não tem teste aqui.
+ */
+@ExtendWith(MockitoExtension.class)
+class OportunidadeServiceTest {
+
+    // RF-11 / CA-8, CA-12: relógio fixo em 2026-12-01 10:00 (fuso de Brasília)
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 12, 1, 10, 0);
+    private static final LocalDate HOJE = AGORA.toLocalDate();
+    private static final Long ID_DO_ADMIN = 1L;
+    private static final Long ID_DA_RESPONSAVEL = 7L;
+    private static final Long ID_DA_OUTRA_RESPONSAVEL = 8L;
+    private static final Long ID_DO_CIDADAO = 9L;
+    private static final Long ID_DA_ORGANIZACAO = 30L;
+    private static final Long ID_DA_OUTRA_ORGANIZACAO = 31L;
+    private static final Long ID_DA_CATEGORIA = 4L;
+    private static final Long ID_DA_OPORTUNIDADE = 50L;
+    private static final String TITULO = "Curso gratuito de informática básica";
+    private static final String CHAVE_DO_TITULO = "cursogratuitodeinformaticabasica";
+    private static final String DESCRICAO = "Aulas gratuitas de computador para quem nunca usou um, em grupos pequenos.";
+    private static final String LOCAL = "Rua da Aurora, 100 — Boa Vista";
+    private static final String MOTIVO_DO_ADMIN = "Oferece atendimento de saúde, o que o edital não permite";
+
+    private static final String MENSAGEM_NAO_APROVADA = "Sua organização ainda não foi aprovada para publicar.";
+    private static final String MENSAGEM_SEM_TITULO = "Informe o título.";
+    private static final String MENSAGEM_TITULO_SEM_LETRA = "Escreva o título com pelo menos uma letra.";
+    private static final String MENSAGEM_SEM_CIDADE = "Informe a cidade.";
+    private static final String MENSAGEM_CIDADE = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
+    private static final String MENSAGEM_SEM_LOCAL = "Informe o endereço onde a oportunidade acontece.";
+    private static final String MENSAGEM_PRAZO_PASSADO = "O prazo deve ser hoje ou uma data futura.";
+    private static final String MENSAGEM_TETO_PRAZO = "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até 01/12/2027.";
+    private static final String MENSAGEM_INICIO_PASSADO = "Essa data já passou. Escolha uma data e um horário a partir de agora.";
+    private static final String MENSAGEM_TETO_INICIO = "O início pode ser em até um ano a partir de hoje. Escolha uma data até 01/12/2027.";
+    private static final String MENSAGEM_CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
+    private static final String MENSAGEM_TITULO_REPETIDO = "Sua organização já tem a oportunidade \"" + TITULO
+            + "\". Mude o título ou edite a que já existe.";
+    private static final String MENSAGEM_CORRIDA_DO_TITULO = "Sua organização já tem uma oportunidade com este título. "
+            + "Mude o título ou edite a que já existe.";
+    private static final String MENSAGEM_VAGAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
+    private static final String MENSAGEM_SEM_MOTIVO = "Informe o motivo.";
+    private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
+    private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
+    private static final String MENSAGEM_VERSAO_MUDOU = "Os dados da oportunidade mudaram. Confira de novo.";
+    private static final String ESPACO_QUE_NAO_QUEBRA = " ";
+
+    @Mock
+    private OportunidadeRepository oportunidadeRepository;
+
+    @Mock
+    private OrganizacaoRepository organizacaoRepository;
+
+    @Mock
+    private CategoriaRepository categoriaRepository;
+
+    @Mock
+    private InscricaoRepository inscricaoRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private DecisaoOportunidadeRepository decisaoOportunidadeRepository;
+
+    @Spy
+    private RelogioAjustavel relogio = RelogioAjustavel.em(AGORA);
+
+    @InjectMocks
+    private OportunidadeService service;
+
+    // ---------- montagem dos dados (fictícios) ----------
+
+    /** Os campos são os de classes.md; entram por reflexão, sem supor construtor nem setters além dos que já existem. */
+    private static Usuario usuario(Long id, Perfil perfil) {
+        Usuario usuario = new Usuario();
+        ReflectionTestUtils.setField(usuario, "id", id);
+        usuario.setNome("Pessoa Fictícia");
+        usuario.setEmail("pessoa" + id + "@exemplo.com");
+        usuario.setPerfil(perfil);
+        usuario.setAtivo(true);
+        return usuario;
+    }
+
+    private static Organizacao organizacao(Long id, Long responsavelId, StatusOrganizacao status) {
+        Organizacao organizacao = new Organizacao();
+        ReflectionTestUtils.setField(organizacao, "id", id);
+        organizacao.setUsuario(usuario(responsavelId, Perfil.ORGANIZACAO));
+        organizacao.setNome(id.equals(ID_DA_ORGANIZACAO) ? "Coletivo Travessia" : "Associação Nova Aurora");
+        organizacao.setDescricao("Oficinas gratuitas de leitura e escrita.");
+        organizacao.setCidade("Recife");
+        organizacao.setUf(Uf.PE);
+        organizacao.setStatus(status);
+        organizacao.setVersao(0L);
+        return organizacao;
+    }
+
+    private static Organizacao aprovada() {
+        return organizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL, StatusOrganizacao.APROVADA);
+    }
+
+    private static Categoria categoria() {
+        Categoria categoria = new Categoria();
+        ReflectionTestUtils.setField(categoria, "id", ID_DA_CATEGORIA);
+        ReflectionTestUtils.setField(categoria, "nome", "Inclusão digital");
+        ReflectionTestUtils.setField(categoria, "chave", "inclusaodigital");
+        return categoria;
+    }
+
+    private static Oportunidade oportunidade(Long id, Organizacao dona, String titulo) {
+        Oportunidade oportunidade = new Oportunidade();
+        ReflectionTestUtils.setField(oportunidade, "id", id);
+        ReflectionTestUtils.setField(oportunidade, "organizacao", dona);
+        ReflectionTestUtils.setField(oportunidade, "categoria", categoria());
+        ReflectionTestUtils.setField(oportunidade, "titulo", titulo);
+        ReflectionTestUtils.setField(oportunidade, "descricao", DESCRICAO);
+        ReflectionTestUtils.setField(oportunidade, "publicoPrioritario", PublicoPrioritario.PESSOAS_50_MAIS);
+        ReflectionTestUtils.setField(oportunidade, "modalidade", Modalidade.PRESENCIAL);
+        ReflectionTestUtils.setField(oportunidade, "cidade", "Recife");
+        ReflectionTestUtils.setField(oportunidade, "uf", Uf.PE);
+        ReflectionTestUtils.setField(oportunidade, "local", LOCAL);
+        ReflectionTestUtils.setField(oportunidade, "inicio", LocalDateTime.of(2027, 1, 5, 14, 0));
+        ReflectionTestUtils.setField(oportunidade, "prazo", LocalDate.of(2026, 12, 31));
+        ReflectionTestUtils.setField(oportunidade, "vagas", 30);
+        ReflectionTestUtils.setField(oportunidade, "removida", false);
+        ReflectionTestUtils.setField(oportunidade, "chaveTitulo", TextoNormalizado.chaveDeComparacao(titulo));
+        ReflectionTestUtils.setField(oportunidade, "criadaEm", LocalDateTime.of(2026, 11, 20, 9, 0));
+        ReflectionTestUtils.setField(oportunidade, "editadaEm", null);
+        return oportunidade;
+    }
+
+    private static Oportunidade daOrganizacao() {
+        return oportunidade(ID_DA_OPORTUNIDADE, aprovada(), TITULO);
+    }
+
+    private static Object campo(Object objeto, String nome) {
+        return ReflectionTestUtils.getField(objeto, nome);
+    }
+
+    /** O OportunidadeRequest é um record: o teste monta cada pedido a partir do de RF-11 / CA-1. */
+    private static final class Pedido {
+        String titulo = TITULO;
+        String descricao = DESCRICAO;
+        Long categoriaId = ID_DA_CATEGORIA;
+        String publicoPrioritario = "PESSOAS_50_MAIS";
+        String modalidade = "PRESENCIAL";
+        String cidade = "Recife";
+        String uf = "PE";
+        String local = LOCAL;
+        LocalDateTime inicio = LocalDateTime.of(2027, 1, 5, 14, 0);
+        LocalDate prazo = LocalDate.of(2026, 12, 31);
+        Integer vagas = 30;
+        String link = null;
+
+        Pedido com(String campo, Object valor) {
+            switch (campo) {
+                case "titulo" -> titulo = (String) valor;
+                case "descricao" -> descricao = (String) valor;
+                case "modalidade" -> modalidade = (String) valor;
+                case "cidade" -> cidade = (String) valor;
+                case "local" -> local = (String) valor;
+                case "inicio" -> inicio = (LocalDateTime) valor;
+                case "prazo" -> prazo = (LocalDate) valor;
+                case "vagas" -> vagas = (Integer) valor;
+                default -> throw new IllegalArgumentException(campo);
+            }
+            return this;
+        }
+
+        OportunidadeRequest montar() {
+            return new OportunidadeRequest(titulo, descricao, categoriaId, publicoPrioritario, modalidade, cidade, uf, local,
+                    inicio, prazo, vagas, link);
+        }
+    }
+
+    private static OportunidadeRequest pedidoValido() {
+        return new Pedido().montar();
+    }
+
+    private static OportunidadeRequest pedidoCom(String campo, Object valor) {
+        return new Pedido().com(campo, valor).montar();
+    }
+
+    private void sessaoDaOrganizacao(Organizacao organizacao) {
+        when(organizacaoRepository.findByUsuarioId(ID_DA_RESPONSAVEL)).thenReturn(Optional.of(organizacao));
+    }
+
+    /** O caminho de criar até a gravação: categoria existe, ninguém tem o título, o banco devolve o id. */
+    private void criarChegaAGravar() {
+        sessaoDaOrganizacao(aprovada());
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria()));
+        when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(eq(ID_DA_ORGANIZACAO), anyString()))
+                .thenReturn(Optional.empty());
+        lenient().when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenAnswer(chamada -> {
+            Oportunidade gravada = chamada.getArgument(0);
+            ReflectionTestUtils.setField(gravada, "id", ID_DA_OPORTUNIDADE);
+            return gravada;
+        });
+    }
+
+    /** O caminho de editar até a gravação, para a oportunidade da organização da sessão. */
+    private Oportunidade atualizarChegaAGravar() {
+        Oportunidade existente = daOrganizacao();
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(existente));
+        lenient().when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria()));
+        lenient().when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(eq(ID_DA_ORGANIZACAO), anyString()))
+                .thenReturn(Optional.empty());
+        lenient().when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(0L);
+        lenient().when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenAnswer(chamada -> chamada.getArgument(0));
+        return existente;
+    }
+
+    private Oportunidade oportunidadeGravada() {
+        ArgumentCaptor<Oportunidade> gravada = ArgumentCaptor.forClass(Oportunidade.class);
+        verify(oportunidadeRepository).saveAndFlush(gravada.capture());
+        return gravada.getValue();
+    }
+
+    private DecisaoOportunidade registroGravado() {
+        ArgumentCaptor<DecisaoOportunidade> registro = ArgumentCaptor.forClass(DecisaoOportunidade.class);
+        verify(decisaoOportunidadeRepository).save(registro.capture());
+        return registro.getValue();
+    }
+
+    private static void assertCampoInvalido(CampoInvalidoException erro, String campo, String mensagem) {
+        assertThat(erro.getCampo()).isEqualTo(campo);
+        if (mensagem != null) {
+            assertThat(erro.getMessage()).isEqualTo(mensagem);
+        }
+    }
+
+    // A recusa do banco como o Spring a entrega com o MySQL 8 e o Hibernate 7 (sondada no tsugira_test em
+    // 2026-12-03): a mensagem do driver e o nome da restrição na causa do Hibernate.
+
+    private static DataIntegrityViolationException recusaDoBanco(String mensagemDoBanco, String restricao,
+            org.hibernate.exception.ConstraintViolationException.ConstraintKind tipo, int codigo) {
+        String comando = "could not execute statement [" + mensagemDoBanco + "] [insert into oportunidade (...) values (...)]";
+        org.hibernate.exception.ConstraintViolationException causa = new org.hibernate.exception.ConstraintViolationException(
+                comando, new SQLIntegrityConstraintViolationException(mensagemDoBanco, "23000", codigo), tipo, restricao);
+        return new DataIntegrityViolationException(comando + "; SQL [insert into oportunidade (...) values (...)]; constraint ["
+                + restricao + "]", causa);
+    }
+
+    private static DataIntegrityViolationException recusaDoTituloRepetido() {
+        return recusaDoBanco("Duplicate entry '30-" + CHAVE_DO_TITULO + "' for key 'oportunidade.uk_oportunidade_organizacao_chave_ativa'",
+                "oportunidade.uk_oportunidade_organizacao_chave_ativa",
+                org.hibernate.exception.ConstraintViolationException.ConstraintKind.UNIQUE, 1062);
+    }
+
+    private static DataIntegrityViolationException recusaDaCategoriaRemovida() {
+        return recusaDoBanco("Cannot add or update a child row: a foreign key constraint fails (`tsugira_test`.`oportunidade`, "
+                + "CONSTRAINT `fk_oportunidade_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`id`))",
+                "fk_oportunidade_categoria", org.hibernate.exception.ConstraintViolationException.ConstraintKind.FOREIGN_KEY, 1452);
+    }
+
+    private static DataIntegrityViolationException recusaDeOutraRestricao() {
+        return recusaDoBanco("Cannot add or update a child row: a foreign key constraint fails (`tsugira_test`.`oportunidade`, "
+                + "CONSTRAINT `fk_oportunidade_organizacao` FOREIGN KEY (`organizacao_id`) REFERENCES `organizacao` (`id`))",
+                "fk_oportunidade_organizacao", org.hibernate.exception.ConstraintViolationException.ConstraintKind.FOREIGN_KEY, 1452);
+    }
+
+    // ---------- criar (UC-15) ----------
+
+    @Test
+    @DisplayName("RF-11 / CA-1, CA-6, RS-12: publicar grava a oportunidade para a organização da sessão e devolve a resposta")
+    void criar_deveGravarParaAOrganizacaoDaSessao() {
+        criarChegaAGravar();
+
+        OportunidadeResponse resposta = service.criar(pedidoValido(), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(((Organizacao) campo(gravada, "organizacao")).getId()).isEqualTo(ID_DA_ORGANIZACAO);
+        assertThat(campo(gravada, "removida")).isEqualTo(false);
+        assertThat(campo(gravada, "titulo")).isEqualTo(TITULO);
+        assertThat(campo(gravada, "chaveTitulo")).isEqualTo(CHAVE_DO_TITULO);
+        assertThat(campo(gravada, "publicoPrioritario")).isEqualTo(PublicoPrioritario.PESSOAS_50_MAIS);
+        assertThat(campo(gravada, "modalidade")).isEqualTo(Modalidade.PRESENCIAL);
+        assertThat(campo(gravada, "local")).isEqualTo(LOCAL);
+        assertThat(campo(gravada, "inicio")).isEqualTo(LocalDateTime.of(2027, 1, 5, 14, 0));
+        assertThat(campo(gravada, "prazo")).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(campo(gravada, "vagas")).isEqualTo(30);
+        assertThat(resposta.id()).isEqualTo(ID_DA_OPORTUNIDADE);
+        assertThat(resposta.titulo()).isEqualTo(TITULO);
+        assertThat(resposta.organizacaoNome()).isEqualTo("Coletivo Travessia");
+        assertThat(resposta.categoriaNome()).isEqualTo("Inclusão digital");
+        assertThat(resposta.aberta()).isTrue();
+        verify(oportunidadeRepository).findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(ID_DA_ORGANIZACAO, CHAVE_DO_TITULO);
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @Test
+    @DisplayName("RS-48: publicar grava criadaEm e editar grava editadaEm com o relógio do servidor")
+    void criarEAtualizar_devemGravarAsDatasDoRelogio() {
+        criarChegaAGravar();
+
+        service.criar(pedidoValido(), ID_DA_RESPONSAVEL);
+
+        Oportunidade criada = oportunidadeGravada();
+        assertThat(campo(criada, "criadaEm")).isEqualTo(AGORA);
+        assertThat(campo(criada, "editadaEm")).isNull();
+
+        // RF-13 / CA-7: dois dias depois, a edição grava editadaEm e não muda criadaEm
+        relogio.avancar(Duration.ofDays(2).plusHours(5));
+        Oportunidade existente = daOrganizacao();
+        LocalDateTime criadaAntes = (LocalDateTime) campo(existente, "criadaEm");
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(existente));
+        when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(0L);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 40), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(existente, "editadaEm")).isEqualTo(LocalDateTime.of(2026, 12, 3, 15, 0));
+        assertThat(campo(existente, "criadaEm")).isEqualTo(criadaAntes);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = StatusOrganizacao.class, names = {"PENDENTE", "REJEITADA"})
+    @DisplayName("RF-11 / CA-2, RS-13: organização PENDENTE ou REJEITADA não publica e nada é consultado nem gravado")
+    void criar_deveNegar_quandoOrganizacaoNaoAprovada(StatusOrganizacao status) {
+        sessaoDaOrganizacao(organizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL, status));
+
+        AcessoNegadoException erro = assertThrows(AcessoNegadoException.class,
+                () -> service.criar(pedidoValido(), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_NAO_APROVADA);
+        verifyNoInteractions(categoriaRepository, oportunidadeRepository, decisaoOportunidadeRepository);
+    }
+
+    @Test
+    @DisplayName("RS-16: título, cidade e local são gravados normalizados, e a descrição só perde os invisíveis (RF-11 / CA-10)")
+    void criar_deveGravarTextosNormalizados() {
+        criarChegaAGravar();
+        OportunidadeRequest pedido = new Pedido()
+                .com("titulo", "  Curso gratuito de   informática básica ")
+                .com("cidade", "Recife​")
+                .com("local", "  Rua da Aurora, 100 —  Boa Vista ")
+                .com("descricao", "Aulas gratuitas de computador.\nTraga um docu‮mento com foto.")
+                .montar();
+
+        OportunidadeResponse resposta = service.criar(pedido, ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "titulo")).isEqualTo(TITULO);
+        assertThat(campo(gravada, "cidade")).isEqualTo("Recife");
+        assertThat(campo(gravada, "local")).isEqualTo(LOCAL);
+        assertThat(campo(gravada, "descricao")).isEqualTo("Aulas gratuitas de computador.\nTraga um documento com foto.");
+        assertThat(campo(gravada, "chaveTitulo")).isEqualTo(CHAVE_DO_TITULO);
+        assertThat(resposta.titulo()).isEqualTo(TITULO);
+        assertThat(resposta.cidade()).isEqualTo("Recife");
+        assertThat(resposta.local()).isEqualTo(LOCAL);
+    }
+
+    static Stream<Arguments> textosInvalidosDepoisDeNormalizar() {
+        return Stream.of(
+                Arguments.of("título só com U+00A0 e U+200B", "titulo", " ​ ", "titulo", MENSAGEM_SEM_TITULO),
+                Arguments.of("título sem letra", "titulo", "12345", "titulo", MENSAGEM_TITULO_SEM_LETRA),
+                Arguments.of("título com 4 caracteres", "titulo", "Abcd", "titulo", null),
+                Arguments.of("título com 4 caracteres depois de aparar", "titulo", "  Ab​cd  ", "titulo", null),
+                Arguments.of("título com 121 caracteres", "titulo", "a".repeat(121), "titulo", null),
+                Arguments.of("cidade só com U+200B", "cidade", "​", "cidade", MENSAGEM_SEM_CIDADE),
+                Arguments.of("cidade com 1 letra", "cidade", " R ", "cidade", null),
+                Arguments.of("cidade com 81 letras", "cidade", "a".repeat(81), "cidade", null),
+                Arguments.of("local só com espaços", "local", "     ", "local", MENSAGEM_SEM_LOCAL),
+                Arguments.of("local só com invisíveis", "local", "​‮﻿", "local", MENSAGEM_SEM_LOCAL),
+                Arguments.of("local com 4 caracteres", "local", "Ru a", "local", null),
+                Arguments.of("local com 201 caracteres", "local", "a".repeat(201), "local", null),
+                Arguments.of("descrição com 16 caracteres e 10 invisíveis", "descricao", "Oficina gratuita" + "​".repeat(10),
+                        "descricao", null),
+                // code-review da rodada 1 do /gate: o U+00A0 passa no isBlank e enchia o mínimo de 20
+                Arguments.of("descrição só com 20 U+00A0", "descricao", ESPACO_QUE_NAO_QUEBRA.repeat(20), "descricao",
+                        MENSAGEM_SEM_DESCRICAO));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("textosInvalidosDepoisDeNormalizar")
+    @DisplayName("RS-16: título, local, cidade e descrição vazios, fora do tamanho ou sem letra depois de normalizados lançam erro no campo e nada é gravado")
+    void criar_deveRecusarTextoInvalidoDepoisDeNormalizar(String caso, String campo, Object valor, String campoDoErro,
+            String mensagem) {
+        sessaoDaOrganizacao(aprovada());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criar(pedidoCom(campo, valor), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, campoDoErro, mensagem);
+        // os textos são conferidos antes da categoria e do título repetido (ordem de UC-15)
+        verifyNoInteractions(categoriaRepository, oportunidadeRepository, decisaoOportunidadeRepository);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"Recife 2", "81 99999-0000", "PIX: Recife", "Rec.", "Recife_PE"})
+    @DisplayName("RS-16: a cidade da oportunidade só aceita letras, espaço, hífen e apóstrofo (RF-11 / CA-11)")
+    void criar_deveRecusarCidadeComOutrosCaracteres(String cidade) {
+        sessaoDaOrganizacao(aprovada());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criar(pedidoCom("cidade", cidade), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest(name = "\"{0}\" é gravada como \"{1}\"")
+    @MethodSource("cidadesAceitas")
+    @DisplayName("RS-16: o apóstrofo tipográfico da cidade é gravado como apóstrofo comum (RF-11 / CA-11, CO-3)")
+    void criar_deveAceitarCidadeEGravarApostrofoComum(String cidade, String gravada) {
+        criarChegaAGravar();
+
+        OportunidadeResponse resposta = service.criar(pedidoCom("cidade", cidade), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidadeGravada(), "cidade")).isEqualTo(gravada);
+        assertThat(resposta.cidade()).isEqualTo(gravada);
+    }
+
+    static Stream<Arguments> cidadesAceitas() {
+        return Stream.of(
+                Arguments.of("Embu-Guaçu", "Embu-Guaçu"),
+                Arguments.of("Santa Bárbara d'Oeste", "Santa Bárbara d'Oeste"),
+                Arguments.of("Santa Bárbara d’Oeste", "Santa Bárbara d'Oeste"),
+                Arguments.of("  São   Paulo ", "São Paulo"));
+    }
+
+    @Test
+    @DisplayName("RS-16: só a cidade troca o apóstrofo: título e local guardam o apóstrofo como veio")
+    void criar_deveGuardarOApostrofoDoTituloEDoLocalComoVeio() {
+        criarChegaAGravar();
+        OportunidadeRequest pedido = new Pedido()
+                .com("titulo", "Oficina d’Arte para iniciantes")
+                .com("local", "Praça d’Ajuda, 10")
+                .montar();
+
+        service.criar(pedido, ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "titulo")).isEqualTo("Oficina d’Arte para iniciantes");
+        assertThat(campo(gravada, "local")).isEqualTo("Praça d’Ajuda, 10");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"PRESENCIAL", "HIBRIDA"})
+    @DisplayName("RF-11 / CA-7: com PRESENCIAL ou HIBRIDA, o local é obrigatório")
+    void criar_deveExigirLocal_quandoPresencialOuHibrida(String modalidade) {
+        sessaoDaOrganizacao(aprovada());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criar(new Pedido().com("modalidade", modalidade).com("local", null).montar(), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "local", MENSAGEM_SEM_LOCAL);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-7: com ONLINE, o local enviado é descartado e gravado nulo")
+    void criar_deveDescartarLocal_quandoOnline() {
+        criarChegaAGravar();
+
+        OportunidadeResponse resposta = service.criar(new Pedido().com("modalidade", "ONLINE").com("local", "abc").montar(),
+                ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "modalidade")).isEqualTo(Modalidade.ONLINE);
+        assertThat(campo(gravada, "local")).isNull();
+        assertThat(resposta.local()).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-3: prazo anterior a hoje lança erro no campo prazo e nada é gravado")
+    void criar_deveRecusarPrazoNoPassado() {
+        sessaoDaOrganizacao(aprovada());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criar(pedidoCom("prazo", HOJE.minusDays(1)), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "prazo", MENSAGEM_PRAZO_PASSADO);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    static Stream<Arguments> datasAlemDoTeto() {
+        return Stream.of(
+                Arguments.of("criar", "prazo", LocalDate.of(2027, 12, 2), MENSAGEM_TETO_PRAZO),
+                Arguments.of("criar", "inicio", LocalDateTime.of(2027, 12, 2, 0, 0), MENSAGEM_TETO_INICIO),
+                Arguments.of("atualizar", "prazo", LocalDate.of(2027, 12, 2), MENSAGEM_TETO_PRAZO),
+                Arguments.of("atualizar", "inicio", LocalDateTime.of(2027, 12, 2, 0, 0), MENSAGEM_TETO_INICIO));
+    }
+
+    @ParameterizedTest(name = "{0}: {1} {2}")
+    @MethodSource("datasAlemDoTeto")
+    @DisplayName("RS-16: prazo ou início a mais de 1 ano no futuro responde 400 no campo (RF-11 / CA-12)")
+    void criarEAtualizar_devemRecusarDataAlemDoTeto(String operacao, String campo, Object valor, String mensagem) {
+        Executable chamada;
+        if ("criar".equals(operacao)) {
+            sessaoDaOrganizacao(aprovada());
+            chamada = () -> service.criar(pedidoCom(campo, valor), ID_DA_RESPONSAVEL);
+        } else {
+            when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(daOrganizacao()));
+            chamada = () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom(campo, valor), ID_DA_RESPONSAVEL);
+        }
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class, chamada);
+
+        assertCampoInvalido(erro, campo, mensagem);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"criar", "atualizar"})
+    @DisplayName("RF-11 / CA-12: o prazo de hoje mais 1 ano e o início até o fim desse dia são aceitos")
+    void criarEAtualizar_devemAceitarOsLimitesDoTeto(String operacao) {
+        OportunidadeRequest pedido = new Pedido()
+                .com("prazo", LocalDate.of(2027, 12, 1))
+                .com("inicio", LocalDateTime.of(2027, 12, 1, 23, 59))
+                .montar();
+        if ("criar".equals(operacao)) {
+            criarChegaAGravar();
+            assertThatCode(() -> service.criar(pedido, ID_DA_RESPONSAVEL)).doesNotThrowAnyException();
+        } else {
+            atualizarChegaAGravar();
+            assertThatCode(() -> service.atualizar(ID_DA_OPORTUNIDADE, pedido, ID_DA_RESPONSAVEL)).doesNotThrowAnyException();
+        }
+        verify(oportunidadeRepository).saveAndFlush(any(Oportunidade.class));
+    }
+
+    @ParameterizedTest(name = "início {0}")
+    @ValueSource(strings = {"2026-11-30T09:00", "2026-12-01T09:00", "2026-12-01T09:59"})
+    @DisplayName("RF-11 / CA-8, RS-34: publicar com início anterior ao instante do servidor lança erro no campo inicio")
+    void criar_deveRecusarInicioNoPassado(String inicio) {
+        sessaoDaOrganizacao(aprovada());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criar(pedidoCom("inicio", LocalDateTime.parse(inicio)), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "inicio", MENSAGEM_INICIO_PASSADO);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest(name = "início {0}")
+    @ValueSource(strings = {"2026-12-01T10:00", "2026-12-01T11:00"})
+    @DisplayName("RF-11 / CA-8: publicar com início igual ou posterior ao instante do servidor é aceito")
+    void criar_deveAceitarInicioAPartirDeAgora(String inicio) {
+        criarChegaAGravar();
+
+        service.criar(pedidoCom("inicio", LocalDateTime.parse(inicio)), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidadeGravada(), "inicio")).isEqualTo(LocalDateTime.parse(inicio));
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-4, CA-14: categoria que não existe lança erro em categoriaId e nada é gravado")
+    void criar_deveRecusarCategoriaInexistente() {
+        sessaoDaOrganizacao(aprovada());
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.empty());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criar(pedidoValido(), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "categoriaId", MENSAGEM_CATEGORIA_REMOVIDA);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"curso gratuito de informatica basica", "Curso gratuito de informática básica!",
+            "CURSO GRATUITO DE INFORMÁTICA BÁSICA", "Curso-gratuito-de-informática-básica"})
+    @DisplayName("RS-16: título de mesma chave entre as disponíveis da mesma organização responde conflito e nada é gravado (RF-11 / CA-13)")
+    void criar_deveLancarConflitoComOTituloGravado_quandoChaveJaExiste(String titulo) {
+        sessaoDaOrganizacao(aprovada());
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria()));
+        when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(ID_DA_ORGANIZACAO, CHAVE_DO_TITULO))
+                .thenReturn(Optional.of(oportunidade(77L, aprovada(), TITULO)));
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.criar(pedidoCom("titulo", titulo), ID_DA_RESPONSAVEL));
+
+        // o título citado é o gravado, não o do pedido
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TITULO_REPETIDO);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RS-16: a própria oportunidade, a removida, a de outra organização e o título com outro número não contam (RF-11 / CA-13)")
+    void tituloRepetido_deveConsiderarSoAsOutrasDisponiveisDaOrganizacaoDaSessao() {
+        // o número faz parte da chave: "— turma 2" é outra chave, e a consulta não encontra nada
+        criarChegaAGravar();
+        service.criar(pedidoCom("titulo", TITULO + " — turma 2"), ID_DA_RESPONSAVEL);
+        // a removida e a de outra organização ficam fora pela própria consulta: só a organização da sessão, só RemovidaFalse
+        verify(oportunidadeRepository).findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(ID_DA_ORGANIZACAO, CHAVE_DO_TITULO + "turma2");
+        verify(oportunidadeRepository, never()).findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(eq(ID_DA_OUTRA_ORGANIZACAO), anyString());
+        assertThat(campo(oportunidadeGravada(), "chaveTitulo")).isEqualTo(CHAVE_DO_TITULO + "turma2");
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-13: na edição, a própria oportunidade não conta, e mudar só a grafia do título é gravado")
+    void atualizar_deveSeguir_quandoAOportunidadeDeMesmaChaveEAPropria() {
+        Oportunidade existente = atualizarChegaAGravar();
+        when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(ID_DA_ORGANIZACAO, CHAVE_DO_TITULO))
+                .thenReturn(Optional.of(existente));
+
+        OportunidadeResponse resposta = service.atualizar(ID_DA_OPORTUNIDADE,
+                pedidoCom("titulo", "Curso Gratuito de Informática Básica"), ID_DA_RESPONSAVEL);
+
+        assertThat(resposta.titulo()).isEqualTo("Curso Gratuito de Informática Básica");
+        assertThat(campo(oportunidadeGravada(), "chaveTitulo")).isEqualTo(CHAVE_DO_TITULO);
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-13: editar uma oportunidade para o título de outra da mesma organização responde conflito e nada é gravado")
+    void atualizar_deveLancarConflito_quandoOutraOportunidadeTemAChave() {
+        Oportunidade existente = oportunidade(ID_DA_OPORTUNIDADE, aprovada(), "Oficina de currículo");
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(existente));
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria()));
+        when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(ID_DA_ORGANIZACAO, CHAVE_DO_TITULO))
+                .thenReturn(Optional.of(oportunidade(77L, aprovada(), TITULO)));
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("titulo", "curso gratuito de informatica basica"),
+                        ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TITULO_REPETIDO);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "titulo")).isEqualTo("Oficina de currículo");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"criar", "atualizar"})
+    @DisplayName("RS-23, RS-16: a corrida pelo título vira conflito, não erro interno (RF-11 / CA-13)")
+    void gravacao_deveVirarConflitoGenerico_quandoOIndiceUnicoRecusa(String operacao) {
+        Executable chamada;
+        if ("criar".equals(operacao)) {
+            criarChegaAGravar();
+            chamada = () -> service.criar(pedidoValido(), ID_DA_RESPONSAVEL);
+        } else {
+            atualizarChegaAGravar();
+            chamada = () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoValido(), ID_DA_RESPONSAVEL);
+        }
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(recusaDoTituloRepetido());
+
+        ConflitoException erro = assertThrows(ConflitoException.class, chamada);
+
+        // depois da recusa do banco, a transação não lê a outra: a mensagem não cita título
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_CORRIDA_DO_TITULO);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"criar", "atualizar"})
+    @DisplayName("RS-23: categoria removida durante a publicação vira 400 em categoriaId, não erro interno (RF-11 / CA-14)")
+    void gravacao_deveVirarErroEmCategoriaId_quandoAChaveEstrangeiraDaCategoriaRecusa(String operacao) {
+        Executable chamada;
+        if ("criar".equals(operacao)) {
+            criarChegaAGravar();
+            chamada = () -> service.criar(pedidoValido(), ID_DA_RESPONSAVEL);
+        } else {
+            atualizarChegaAGravar();
+            chamada = () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoValido(), ID_DA_RESPONSAVEL);
+        }
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(recusaDaCategoriaRemovida());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class, chamada);
+
+        assertCampoInvalido(erro, "categoriaId", MENSAGEM_CATEGORIA_REMOVIDA);
+    }
+
+    @Test
+    @DisplayName("RS-23: outra recusa do banco não é convertida e segue como erro interno")
+    void gravacao_deveRelancar_quandoARecusaEDeOutraRestricao() {
+        criarChegaAGravar();
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(recusaDeOutraRestricao());
+
+        assertThrows(DataIntegrityViolationException.class, () -> service.criar(pedidoValido(), ID_DA_RESPONSAVEL));
+    }
+
+    // ---------- atualizar (UC-17) ----------
+
+    @Test
+    @DisplayName("RF-13 / CA-5: editar oportunidade removida ou inexistente lança não encontrado e nada é gravado")
+    void atualizar_deveLancarNaoEncontrado_quandoRemovidaOuInexistente() {
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.empty());
+
+        assertThrows(NaoEncontradoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoValido(), ID_DA_RESPONSAVEL));
+
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(categoriaRepository, inscricaoRepository);
+    }
+
+    @Test
+    @DisplayName("RS-11: lança AcessoNegadoException quando a organização não é dona da oportunidade (RF-13 / CA-2)")
+    void atualizar_deveNegar_quandoOrganizacaoNaoForDona() {
+        Oportunidade deOutra = oportunidade(ID_DA_OPORTUNIDADE,
+                organizacao(ID_DA_OUTRA_ORGANIZACAO, ID_DA_OUTRA_RESPONSAVEL, StatusOrganizacao.APROVADA), TITULO);
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(deOutra));
+
+        assertThrows(AcessoNegadoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 40), ID_DA_RESPONSAVEL));
+
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(categoriaRepository, inscricaoRepository);
+        assertThat(campo(deOutra, "vagas")).isEqualTo(30);
+        assertThat(campo(deOutra, "editadaEm")).isNull();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = StatusOrganizacao.class, names = {"PENDENTE", "REJEITADA"})
+    @DisplayName("RS-13: organização dona que deixou de estar aprovada não edita (RF-13 / CA-6)")
+    void atualizar_deveNegar_quandoDonaNaoEstaAprovada(StatusOrganizacao status) {
+        Oportunidade existente = oportunidade(ID_DA_OPORTUNIDADE, organizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL, status), TITULO);
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(existente));
+
+        assertThrows(AcessoNegadoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 40), ID_DA_RESPONSAVEL));
+
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-1: editar grava os novos valores e devolve a oportunidade atualizada")
+    void atualizar_deveGravarOsNovosValores() {
+        atualizarChegaAGravar();
+
+        OportunidadeResponse resposta = service.atualizar(ID_DA_OPORTUNIDADE,
+                new Pedido().com("vagas", 40).com("prazo", LocalDate.of(2027, 1, 15)).montar(), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "vagas")).isEqualTo(40);
+        assertThat(campo(gravada, "prazo")).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(resposta.vagas()).isEqualTo(40);
+        assertThat(resposta.prazo()).isEqualTo(LocalDate.of(2027, 1, 15));
+    }
+
+    @Test
+    @DisplayName("RS-12: a edição nunca muda id, dona, criadaEm nem removida")
+    void atualizar_naoDeveMudarCamposDeControle() {
+        Oportunidade existente = atualizarChegaAGravar();
+        Organizacao dona = (Organizacao) campo(existente, "organizacao");
+        LocalDateTime criadaEm = (LocalDateTime) campo(existente, "criadaEm");
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 40), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "id")).isEqualTo(ID_DA_OPORTUNIDADE);
+        assertThat(campo(gravada, "organizacao")).isSameAs(dona);
+        assertThat(campo(gravada, "criadaEm")).isEqualTo(criadaEm);
+        assertThat(campo(gravada, "removida")).isEqualTo(false);
+    }
+
+    @Test
+    @DisplayName("RF-13, P-15: na edição, o início no passado é aceito")
+    void atualizar_deveAceitarInicioNoPassado() {
+        atualizarChegaAGravar();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("inicio", LocalDateTime.of(2026, 11, 30, 9, 0)), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidadeGravada(), "inicio")).isEqualTo(LocalDateTime.of(2026, 11, 30, 9, 0));
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-3: editar com prazo anterior a hoje lança erro no campo prazo e nada muda")
+    void atualizar_deveRecusarPrazoNoPassado() {
+        Oportunidade existente = daOrganizacao();
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(existente));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("prazo", LocalDate.of(2026, 11, 30)), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "prazo", MENSAGEM_PRAZO_PASSADO);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "prazo")).isEqualTo(LocalDate.of(2026, 12, 31));
+    }
+
+    @Test
+    @DisplayName("RS-16: na edição, os textos também são normalizados e conferidos (RF-11 / CA-10, CA-11)")
+    void atualizar_deveNormalizarEConferirOsTextos() {
+        Oportunidade existente = atualizarChegaAGravar();
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("cidade", "Recife 2"), ID_DA_RESPONSAVEL));
+        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE);
+        assertThat(campo(existente, "cidade")).isEqualTo("Recife");
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("cidade", " Santa Bárbara d’Oeste​ "), ID_DA_RESPONSAVEL);
+        assertThat(campo(oportunidadeGravada(), "cidade")).isEqualTo("Santa Bárbara d'Oeste");
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-7: na edição com ONLINE, o local é descartado e gravado nulo")
+    void atualizar_deveDescartarLocal_quandoOnline() {
+        atualizarChegaAGravar();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("modalidade", "ONLINE").montar(), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidadeGravada(), "local")).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-14: na edição, categoria que não existe lança erro em categoriaId e nada muda")
+    void atualizar_deveRecusarCategoriaInexistente() {
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(daOrganizacao()));
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.empty());
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoValido(), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "categoriaId", MENSAGEM_CATEGORIA_REMOVIDA);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-4: reduzir as vagas abaixo das inscrições aceitas lança conflito e nada muda; igual ao número é aceito")
+    void atualizar_deveConferirAsVagasContraAsInscricoesAceitas() {
+        Oportunidade existente = atualizarChegaAGravar();
+        when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(3L);
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 2), ID_DA_RESPONSAVEL));
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VAGAS);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "vagas")).isEqualTo(30);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 3), ID_DA_RESPONSAVEL);
+        assertThat(campo(oportunidadeGravada(), "vagas")).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("RS-48: edição recusada e remoção não gravam editadaEm")
+    void edicaoRecusadaERemocao_naoDevemGravarEditadaEm() {
+        Oportunidade existente = atualizarChegaAGravar();
+        when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(3L);
+
+        assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 2), ID_DA_RESPONSAVEL));
+        assertThrows(CampoInvalidoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("titulo", "12345"), ID_DA_RESPONSAVEL));
+        assertThat(campo(existente, "editadaEm")).isNull();
+
+        when(usuarioRepository.findById(ID_DA_RESPONSAVEL)).thenReturn(Optional.of(usuario(ID_DA_RESPONSAVEL, Perfil.ORGANIZACAO)));
+        service.remover(ID_DA_OPORTUNIDADE, null, ID_DA_RESPONSAVEL);
+
+        assertThat(campo(existente, "removida")).isEqualTo(true);
+        assertThat(campo(existente, "editadaEm")).isNull();
+    }
+
+    // ---------- remover (UC-18; RS-50) ----------
+
+    private Oportunidade removerEncontra(Oportunidade oportunidade, Usuario quemPede) {
+        when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(oportunidade));
+        when(usuarioRepository.findById(quemPede.getId())).thenReturn(Optional.of(quemPede));
+        // UC-18 (rodada 1 do /gate): a remoção grava a oportunidade com saveAndFlush, por causa da versão
+        lenient().when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenAnswer(chamada -> chamada.getArgument(0));
+        return oportunidade;
+    }
+
+    @Test
+    @DisplayName("RS-50: o ADMIN remover registra a ação REMOVIDA, com autor, perfil ADMIN, data, título e motivo")
+    void remover_peloAdmin_deveMarcarRemovidaERegistrar() {
+        Oportunidade oportunidade = removerEncontra(daOrganizacao(), usuario(ID_DO_ADMIN, Perfil.ADMIN));
+        // o motivo do ADMIN não é aparado nem normalizado (RF-18 / CA-3)
+        String motivo = "  " + MOTIVO_DO_ADMIN + "  ";
+
+        service.remover(ID_DA_OPORTUNIDADE, new RemocaoOportunidadeRequest(motivo), ID_DO_ADMIN);
+
+        assertThat(campo(oportunidade, "removida")).isEqualTo(true);
+        // RS-50: primeiro a oportunidade, com saveAndFlush (409 se a versão mudou), e só depois o registro
+        InOrder ordem = inOrder(oportunidadeRepository, decisaoOportunidadeRepository);
+        ordem.verify(oportunidadeRepository).saveAndFlush(oportunidade);
+        ordem.verify(decisaoOportunidadeRepository).save(any(DecisaoOportunidade.class));
+        DecisaoOportunidade registro = registroGravado();
+        assertThat(campo(registro, "oportunidade")).isSameAs(oportunidade);
+        assertThat(campo(registro, "acao")).isEqualTo(AcaoOportunidade.REMOVIDA);
+        assertThat(campo(registro, "autorId")).isEqualTo(ID_DO_ADMIN);
+        assertThat(campo(registro, "autorPerfil")).isEqualTo(Perfil.ADMIN);
+        assertThat(campo(registro, "decididoEm")).isEqualTo(AGORA);
+        assertThat(campo(registro, "titulo")).isEqualTo(TITULO);
+        assertThat(campo(registro, "motivo")).isEqualTo(motivo);
+    }
+
+    static Stream<Arguments> corposDaDona() {
+        return Stream.of(
+                Arguments.of("sem corpo", null),
+                Arguments.of("corpo vazio", new RemocaoOportunidadeRequest(null)),
+                Arguments.of("com motivo", new RemocaoOportunidadeRequest("Não vamos mais oferecer esta turma.")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("corposDaDona")
+    @DisplayName("RS-50: a dona remover registra a ação REMOVIDA, com autor, perfil ORGANIZACAO, data e título, sem motivo")
+    void remover_pelaDona_deveMarcarRemovidaERegistrarSemMotivo(String caso, RemocaoOportunidadeRequest corpo) {
+        Oportunidade oportunidade = removerEncontra(daOrganizacao(), usuario(ID_DA_RESPONSAVEL, Perfil.ORGANIZACAO));
+
+        service.remover(ID_DA_OPORTUNIDADE, corpo, ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidade, "removida")).isEqualTo(true);
+        DecisaoOportunidade registro = registroGravado();
+        assertThat(campo(registro, "acao")).isEqualTo(AcaoOportunidade.REMOVIDA);
+        assertThat(campo(registro, "autorId")).isEqualTo(ID_DA_RESPONSAVEL);
+        assertThat(campo(registro, "autorPerfil")).isEqualTo(Perfil.ORGANIZACAO);
+        assertThat(campo(registro, "decididoEm")).isEqualTo(AGORA);
+        assertThat(campo(registro, "titulo")).isEqualTo(TITULO);
+        assertThat(campo(registro, "motivo")).isNull();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = StatusOrganizacao.class, names = {"PENDENTE", "REJEITADA"})
+    @DisplayName("RS-13, P-8: a dona remove em qualquer status")
+    void remover_pelaDona_devePermitirEmQualquerStatus(StatusOrganizacao status) {
+        Oportunidade oportunidade = removerEncontra(
+                oportunidade(ID_DA_OPORTUNIDADE, organizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL, status), TITULO),
+                usuario(ID_DA_RESPONSAVEL, Perfil.ORGANIZACAO));
+
+        service.remover(ID_DA_OPORTUNIDADE, null, ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidade, "removida")).isEqualTo(true);
+        verify(decisaoOportunidadeRepository).save(any(DecisaoOportunidade.class));
+    }
+
+    static Stream<Arguments> motivosInvalidosDoAdmin() {
+        return Stream.of(
+                Arguments.of("sem corpo", null, MENSAGEM_SEM_MOTIVO),
+                Arguments.of("motivo ausente", new RemocaoOportunidadeRequest(null), MENSAGEM_SEM_MOTIVO),
+                Arguments.of("motivo vazio", new RemocaoOportunidadeRequest(""), MENSAGEM_SEM_MOTIVO),
+                Arguments.of("motivo só de espaços", new RemocaoOportunidadeRequest("            "), MENSAGEM_SEM_MOTIVO),
+                // code-review da rodada 1 do /gate: o U+00A0 passa no isBlank e enchia o mínimo de 10
+                Arguments.of("motivo só com 10 U+00A0", new RemocaoOportunidadeRequest(ESPACO_QUE_NAO_QUEBRA.repeat(10)),
+                        MENSAGEM_SEM_MOTIVO),
+                Arguments.of("motivo com 9 caracteres", new RemocaoOportunidadeRequest("123456789"), MENSAGEM_TAMANHO_MOTIVO),
+                Arguments.of("motivo curto com espaços nas pontas", new RemocaoOportunidadeRequest(" Golpe "), MENSAGEM_TAMANHO_MOTIVO),
+                Arguments.of("motivo com 501 caracteres", new RemocaoOportunidadeRequest("a".repeat(501)), MENSAGEM_TAMANHO_MOTIVO));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("motivosInvalidosDoAdmin")
+    @DisplayName("RS-50: o ADMIN sem motivo válido não remove nem registra (RF-18 / CA-3)")
+    void remover_peloAdmin_deveRecusarMotivoInvalido(String caso, RemocaoOportunidadeRequest corpo, String mensagem) {
+        Oportunidade oportunidade = removerEncontra(daOrganizacao(), usuario(ID_DO_ADMIN, Perfil.ADMIN));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.remover(ID_DA_OPORTUNIDADE, corpo, ID_DO_ADMIN));
+
+        assertCampoInvalido(erro, "motivo", mensagem);
+        assertThat(campo(oportunidade, "removida")).isEqualTo(false);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        verify(oportunidadeRepository, never()).save(any());
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @Test
+    @DisplayName("RF-18 / CA-3: o motivo do ADMIN vale no valor bruto: 10 caracteres contando os espaços das pontas são aceitos")
+    void remover_peloAdmin_deveContarOMotivoSemAparar() {
+        removerEncontra(daOrganizacao(), usuario(ID_DO_ADMIN, Perfil.ADMIN));
+
+        service.remover(ID_DA_OPORTUNIDADE, new RemocaoOportunidadeRequest(" Golpe!!! "), ID_DO_ADMIN);
+
+        assertThat(campo(registroGravado(), "motivo")).isEqualTo(" Golpe!!! ");
+    }
+
+    static Stream<Arguments> remocoesRecusadas() {
+        return Stream.of(
+                Arguments.of("oportunidade inexistente ou já removida, pela dona", ID_DA_RESPONSAVEL, NaoEncontradoException.class),
+                Arguments.of("oportunidade inexistente ou já removida, pelo ADMIN", ID_DO_ADMIN, NaoEncontradoException.class),
+                Arguments.of("organização que não é a dona", ID_DA_OUTRA_RESPONSAVEL, AcessoNegadoException.class),
+                Arguments.of("CIDADAO", ID_DO_CIDADAO, AcessoNegadoException.class),
+                Arguments.of("ADMIN sem motivo", ID_DO_ADMIN, CampoInvalidoException.class));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("remocoesRecusadas")
+    @DisplayName("RS-50: tentativa recusada não deixa registro (RF-14 / CA-3, CA-5, CA-6; RF-18 / CA-5)")
+    void remover_recusado_naoDeveDeixarRegistro(String caso, Long quemPede, Class<? extends RuntimeException> esperada) {
+        Oportunidade oportunidade = daOrganizacao();
+        if (caso.startsWith("oportunidade inexistente")) {
+            when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.empty());
+        } else {
+            Perfil perfil = quemPede.equals(ID_DO_ADMIN) ? Perfil.ADMIN
+                    : quemPede.equals(ID_DO_CIDADAO) ? Perfil.CIDADAO : Perfil.ORGANIZACAO;
+            removerEncontra(oportunidade, usuario(quemPede, perfil));
+        }
+        RemocaoOportunidadeRequest corpo = caso.equals("ADMIN sem motivo") ? null
+                : new RemocaoOportunidadeRequest(MOTIVO_DO_ADMIN);
+
+        assertThrows(esperada, () -> service.remover(ID_DA_OPORTUNIDADE, corpo, quemPede));
+
+        assertThat(campo(oportunidade, "removida")).isEqualTo(false);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        verify(oportunidadeRepository, never()).save(any());
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @Test
+    @DisplayName("RS-50, RS-23: a falha ao gravar o registro não é tratada, para a transação desfazer a remoção")
+    void remover_devePropagarFalha_quandoRegistroNaoEGravado() {
+        removerEncontra(daOrganizacao(), usuario(ID_DO_ADMIN, Perfil.ADMIN));
+        doThrow(new DataAccessResourceFailureException("falha simulada no histórico"))
+                .when(decisaoOportunidadeRepository).save(any(DecisaoOportunidade.class));
+
+        assertThrows(DataAccessResourceFailureException.class,
+                () -> service.remover(ID_DA_OPORTUNIDADE, new RemocaoOportunidadeRequest(MOTIVO_DO_ADMIN), ID_DO_ADMIN));
+    }
+
+    // ---------- trava otimista (UC-17, UC-18; RS-50, rodada 1 do /gate) ----------
+
+    /** A falha de versão como o Spring Data JPA a entrega no saveAndFlush (subclasse de OptimisticLockingFailureException). */
+    private static ObjectOptimisticLockingFailureException versaoMudou() {
+        return new ObjectOptimisticLockingFailureException(Oportunidade.class, ID_DA_OPORTUNIDADE);
+    }
+
+    @Test
+    @DisplayName("RS-50: edição que leu antes da remoção recebe 409 e a oportunidade continua removida")
+    void atualizar_deveLancarConflito_quandoAVersaoMudouEntreALeituraEAGravacao() {
+        atualizarChegaAGravar();
+        // a remoção gravou primeiro: o saveAndFlush da cópia lida antes falha pela versão, e nada é gravado
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(versaoMudou());
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 40), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VERSAO_MUDOU);
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"ADMIN", "ORGANIZACAO"})
+    @DisplayName("RS-50: duas remoções simultâneas deixam um registro só")
+    void remover_deveLancarConflitoSemRegistrar_quandoOutraGravacaoMudouAVersao(String perfil) {
+        Long quemPede = "ADMIN".equals(perfil) ? ID_DO_ADMIN : ID_DA_RESPONSAVEL;
+        removerEncontra(daOrganizacao(), usuario(quemPede, Perfil.valueOf(perfil)));
+        // a outra remoção (ou uma edição) gravou entre a leitura e a gravação desta
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(versaoMudou());
+        RemocaoOportunidadeRequest corpo = "ADMIN".equals(perfil) ? new RemocaoOportunidadeRequest(MOTIVO_DO_ADMIN) : null;
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.remover(ID_DA_OPORTUNIDADE, corpo, quemPede));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VERSAO_MUDOU);
+        // o registro só é inserido depois do saveAndFlush aceito: a remoção que perde não registra
+        verify(decisaoOportunidadeRepository, never()).save(any());
+    }
+
+    // ---------- listarMinhas (UC-16) ----------
+
+    private static DecisaoOportunidade remocaoPeloAdmin(Long id, Oportunidade oportunidade, LocalDateTime quando, String motivo) {
+        DecisaoOportunidade registro = new DecisaoOportunidade();
+        ReflectionTestUtils.setField(registro, "id", id);
+        ReflectionTestUtils.setField(registro, "oportunidade", oportunidade);
+        ReflectionTestUtils.setField(registro, "acao", AcaoOportunidade.REMOVIDA);
+        ReflectionTestUtils.setField(registro, "autorId", ID_DO_ADMIN);
+        ReflectionTestUtils.setField(registro, "autorPerfil", Perfil.ADMIN);
+        ReflectionTestUtils.setField(registro, "decididoEm", quando);
+        ReflectionTestUtils.setField(registro, "titulo", campo(oportunidade, "titulo"));
+        ReflectionTestUtils.setField(registro, "motivo", motivo);
+        return registro;
+    }
+
+    private static Collection<Long> contem(Long id) {
+        return argThat(ids -> ids != null && ids.contains(id));
+    }
+
+    @Test
+    @DisplayName("RS-26, RF-12 / CA-5: o sort do cliente é descartado e a ordem é a da criação")
+    void listarMinhas_deveDescartarOSortDoClienteEFixarAOrdemDaCriacao() {
+        sessaoDaOrganizacao(aprovada());
+        when(oportunidadeRepository.listarDaOrganizacao(eq(ID_DA_ORGANIZACAO), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.listarMinhas(ID_DA_RESPONSAVEL, PageRequest.of(1, 20, Sort.by("titulo")));
+
+        ArgumentCaptor<Pageable> pedida = ArgumentCaptor.forClass(Pageable.class);
+        verify(oportunidadeRepository).listarDaOrganizacao(eq(ID_DA_ORGANIZACAO), pedida.capture());
+        assertThat(pedida.getValue().getPageNumber()).isEqualTo(1);
+        assertThat(pedida.getValue().getPageSize()).isEqualTo(20);
+        assertThat(pedida.getValue().getSort()).isEqualTo(Sort.by(Sort.Order.desc("criadaEm"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    @DisplayName("RS-11: as listagens próprias só trazem registros do dono (RF-12 / CA-1)")
+    void listarMinhas_deveConsultarSoAOrganizacaoDaSessao() {
+        sessaoDaOrganizacao(aprovada());
+        Oportunidade aberta = daOrganizacao();
+        Oportunidade encerrada = oportunidade(51L, aprovada(), "Oficina de currículo");
+        ReflectionTestUtils.setField(encerrada, "prazo", HOJE.minusDays(1));
+        when(oportunidadeRepository.listarDaOrganizacao(eq(ID_DA_ORGANIZACAO), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(aberta, encerrada)));
+
+        Page<MinhaOportunidadeResponse> pagina = service.listarMinhas(ID_DA_RESPONSAVEL, PageRequest.of(0, 20));
+
+        assertThat(pagina.getContent()).extracting(MinhaOportunidadeResponse::id).containsExactly(ID_DA_OPORTUNIDADE, 51L);
+        assertThat(pagina.getContent()).extracting(MinhaOportunidadeResponse::aberta).containsExactly(true, false);
+        verify(oportunidadeRepository, never()).listarDaOrganizacao(eq(ID_DA_OUTRA_ORGANIZACAO), any());
+        // sem removida na página, o histórico não é lido
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @Test
+    @DisplayName("RS-50: a removida pelo ADMIN vem com a data e o motivo do registro; as não removidas, sem (RF-12 / CA-3)")
+    void listarMinhas_deveTrazerDataEMotivoDaRemocaoPeloAdmin() {
+        sessaoDaOrganizacao(aprovada());
+        Oportunidade disponivel = daOrganizacao();
+        Oportunidade removida = oportunidade(52L, aprovada(), "Mutirão de emissão de documentos");
+        ReflectionTestUtils.setField(removida, "removida", true);
+        LocalDateTime removidaEm = LocalDateTime.of(2026, 12, 1, 9, 30);
+        when(oportunidadeRepository.listarDaOrganizacao(eq(ID_DA_ORGANIZACAO), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(disponivel, removida)));
+        // com a trava otimista (ADR-038) a segunda remoção simultânea recebe 409 e não grava; se houver dois registros, vale o de menor id
+        when(decisaoOportunidadeRepository.findByOportunidadeIdInAndAutorPerfil(contem(52L), eq(Perfil.ADMIN))).thenReturn(List.of(
+                remocaoPeloAdmin(91L, removida, removidaEm.plusSeconds(1), "Motivo do segundo registro, que não vale."),
+                remocaoPeloAdmin(90L, removida, removidaEm, MOTIVO_DO_ADMIN)));
+
+        Page<MinhaOportunidadeResponse> pagina = service.listarMinhas(ID_DA_RESPONSAVEL, PageRequest.of(0, 20));
+
+        MinhaOportunidadeResponse primeiro = pagina.getContent().get(0);
+        MinhaOportunidadeResponse segundo = pagina.getContent().get(1);
+        assertThat(primeiro.removidaPeloAdminEm()).isNull();
+        assertThat(primeiro.motivoRemocao()).isNull();
+        assertThat(segundo.id()).isEqualTo(52L);
+        assertThat(segundo.removidaPeloAdminEm()).isEqualTo(removidaEm);
+        assertThat(segundo.motivoRemocao()).isEqualTo(MOTIVO_DO_ADMIN);
+        // uma consulta ao histórico para a página inteira
+        verify(decisaoOportunidadeRepository).findByOportunidadeIdInAndAutorPerfil(any(), eq(Perfil.ADMIN));
+    }
+
+    // ---------- buscar, sugestões e detalhe (UC-10, UC-11) ----------
+
+    @Test
+    @DisplayName("RS-16: o apóstrofo tipográfico do filtro cidade vira o comum antes da consulta (CO-3)")
+    void buscar_deveTrocarOApostrofoDaCidade() {
+        when(oportunidadeRepository.buscarDisponiveisAbertas(anyString(), any(), any(), any(LocalDate.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.buscar("Santa Bárbara d’Oeste", null, PublicoPrioritario.MULHERES, PageRequest.of(0, 20));
+        service.buscar("Embu-Guaçu", ID_DA_CATEGORIA, null, PageRequest.of(0, 20));
+
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Santa Bárbara d'Oeste"), eq(null),
+                eq(PublicoPrioritario.MULHERES), eq(HOJE), any(Pageable.class));
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Embu-Guaçu"), eq(ID_DA_CATEGORIA), eq(null), eq(HOJE),
+                any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("RS-16: o apóstrofo tipográfico do termo das sugestões vira o comum, e o limite é 10 (RF-15 / CA-8, RS-26)")
+    void sugerirCidades_deveTrocarOApostrofoELimitarA10() {
+        when(oportunidadeRepository.sugerirCidades(anyString(), any(LocalDate.class), any(Pageable.class)))
+                .thenReturn(List.of("Santa Bárbara d'Oeste"));
+
+        List<String> sugestoes = service.sugerirCidades("Santa Bárbara d’");
+
+        assertThat(sugestoes).containsExactly("Santa Bárbara d'Oeste");
+        verify(oportunidadeRepository).sugerirCidades("Santa Bárbara d'", HOJE, PageRequest.of(0, 10));
+    }
+
+    @Test
+    @DisplayName("RF-16 / CA-5, RS-14: o detalhe só existe para oportunidade disponível")
+    void detalhar_deveLancarNaoEncontrado_quandoNaoDisponivel() {
+        when(oportunidadeRepository.findByIdAndRemovidaFalseAndOrganizacaoStatus(ID_DA_OPORTUNIDADE, StatusOrganizacao.APROVADA))
+                .thenReturn(Optional.empty());
+
+        assertThrows(NaoEncontradoException.class, () -> service.detalhar(ID_DA_OPORTUNIDADE));
+    }
+
+    @Test
+    @DisplayName("RF-16 / CA-10, RS-48: o detalhe traz criadaEm e editadaEm da oportunidade")
+    void detalhar_deveTrazerAsDatasDaOportunidade() {
+        Oportunidade editada = daOrganizacao();
+        ReflectionTestUtils.setField(editada, "editadaEm", LocalDateTime.of(2026, 12, 3, 15, 0));
+        when(oportunidadeRepository.findByIdAndRemovidaFalseAndOrganizacaoStatus(ID_DA_OPORTUNIDADE, StatusOrganizacao.APROVADA))
+                .thenReturn(Optional.of(editada));
+
+        OportunidadeDetalheResponse detalhe = service.detalhar(ID_DA_OPORTUNIDADE);
+
+        assertThat(detalhe.criadaEm()).isEqualTo(LocalDateTime.of(2026, 11, 20, 9, 0));
+        assertThat(detalhe.editadaEm()).isEqualTo(LocalDateTime.of(2026, 12, 3, 15, 0));
+        assertThat(detalhe.aberta()).isTrue();
+    }
+}

@@ -1,0 +1,53 @@
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+}
+
+.selo {
+  display: inline-block;
+  margin: 0 0 var(--espaco-3);
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio);
+  background: var(--cor-coral-suave);
+  font-weight: var(--peso-forte);
+}
+
+/* A descrição guarda as quebras de linha de quem escreveu; palavra longa quebra em 360 px. */
+.descricao {
+  margin: var(--espaco-5) 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.atualizada {
+  margin: 0 0 var(--espaco-4);
+  color: var(--cor-texto-suave);
+}
+
+.organizacao {
+  margin: var(--espaco-5) 0;
+  overflow-wrap: anywhere;
+}
+
+.organizacao h2 {
+  margin: 0 0 var(--espaco-2);
+  font-size: var(--fonte-grande);
+}
+
+.acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-5);
+}
+
+.encerrada {
+  margin: 0;
+  font-weight: var(--peso-forte);
+}
+
+@media (min-width: 768px) {
+  .acoes {
+    flex-direction: row;
+    align-items: center;
+  }
+}

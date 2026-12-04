@@ -46,7 +46,11 @@ CA-10; opção (a) do usuário, 2026-12-02): o `DenunciaService` lê o relógio 
 `OportunidadeService.remover(oportunidadeId, usuarioId, agora)`, que não lê o relógio e o usa só
 no fechamento das outras pendentes. A denúncia decidida e as outras pendentes da oportunidade têm
 o mesmo `decididoEm`. A oportunidade **não guarda data de remoção**: só `removida` passa a
-verdadeiro. Não há justificativa: o RF-31 não pede. Tudo acontece em uma transação: se a remoção
+verdadeiro. (Revisto na fatia 4, CO-4: a entidade continua sem esse campo, mas toda remoção
+grava um registro em `decisao_oportunidade`, e é o `decididoEm` dele que guarda a data
+([RS-50](../../03-seguranca.md#rs-50), [UC-18](UC-18-remover-oportunidade.md)). De onde vem o
+motivo desse registro na retirada por denúncia está em aberto, no CO-8, e a sobrecarga
+`remover(oportunidadeId, usuarioId, agora)` é revista quando o RF-31 for construído.) Não há justificativa: o RF-31 não pede. Tudo acontece em uma transação: se a remoção
 da oportunidade falhar, a decisão é desfeita e nenhuma denúncia muda. A resposta é 200 sem corpo;
 como a decisão pode mudar mais de uma linha (as outras denúncias da oportunidade), a página pede a
 lista de novo ([UC-40](UC-40-listar-denuncias.md)).

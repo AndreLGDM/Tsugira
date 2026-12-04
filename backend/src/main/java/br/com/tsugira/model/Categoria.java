@@ -14,7 +14,7 @@ public class Categoria {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // sempre normalizado por CategoriaService.normalizarNome (RS-16)
+    // sempre normalizado por TextoNormalizado.normalizar (RS-16)
     private String nome;
 
     // nome sem acento, maiúscula, dígito, espaço nem pontuação: a unicidade vem daqui (RS-16)

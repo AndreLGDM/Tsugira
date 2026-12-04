@@ -1,0 +1,89 @@
+/* A busca usa a largura toda do conteúdo: a lista vira duas colunas a partir de 768 px. */
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+}
+
+/* O seletor com elemento vence a largura de leitura do .pagina composto, qualquer que seja a ordem das regras. */
+div.pagina {
+  max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4));
+}
+
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+/* Filtros: uma coluna no celular; a partir de 768 px, os três campos lado a lado com os botões embaixo. */
+.filtros {
+  display: grid;
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-5);
+}
+
+.botoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.cidade {
+  position: relative;
+}
+
+/* Sugestões sobrepostas logo abaixo do campo: não ocupam espaço, então nada sobe antes do clique soltar. */
+.sugestoes {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--cor-borda-campo);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+  list-style: none;
+}
+
+.sugestao {
+  display: flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  cursor: pointer;
+}
+
+.sugestao:hover,
+.sugestao[aria-selected='true'] {
+  background: var(--cor-coral-suave);
+  font-weight: var(--peso-forte);
+}
+
+.anuncio {
+  margin-bottom: var(--espaco-4);
+  font-weight: var(--peso-forte);
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .filtros {
+    grid-template-columns: 1fr 1fr 1fr;
+    align-items: start;
+  }
+
+  .botoes {
+    flex-direction: row;
+    grid-column: 1 / -1;
+  }
+
+  .lista {
+    grid-template-columns: 1fr 1fr;
+  }
+}

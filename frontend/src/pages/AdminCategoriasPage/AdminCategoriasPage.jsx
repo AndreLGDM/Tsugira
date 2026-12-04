@@ -6,7 +6,7 @@ import Toast from '../../components/Toast/Toast';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
 import { CartaoDeCategoria, LinhaDeCategoria } from './CategoriaNaLista';
 import JanelaDeCategoria from './JanelaDeCategoria';
-import { semConfirmacao } from './regrasDaCategoria';
+import { semConfirmacao } from '../../mensagens';
 import styles from './AdminCategoriasPage.module.css';
 
 const VAZIA = "Nenhuma categoria cadastrada. Use 'Nova categoria' para criar a primeira.";

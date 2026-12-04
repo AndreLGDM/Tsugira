@@ -323,6 +323,21 @@ class SecurityConfigTest extends TesteDeIntegracao {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("RS-09: busca, detalhe e sugestões de oportunidade são públicos e ignoram o cookie inválido; POST e PUT nos mesmos caminhos exigem sessão (UC-10, UC-11, UC-15, UC-17)")
+    void leiturasDeOportunidade_devemSerPublicas() throws Exception {
+        Cookie invalido = new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido");
+        mvc.perform(get("/api/oportunidades").cookie(invalido)).andExpect(status().isOk());
+        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Re").cookie(invalido)).andExpect(status().isOk());
+        // sem oportunidade gravada, o detalhe público chega ao controller e responde 404, não 401
+        mvc.perform(get("/api/oportunidades/{id}", 999_999_999L).cookie(invalido)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/oportunidades").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/oportunidades/{id}", 1L).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/oportunidades/{id}/remocao", 1L).with(comTokenCsrf())).andExpect(status().isUnauthorized());
+    }
+
     @ParameterizedTest(name = "GET {0}")
     @ValueSource(strings = {"/v3/api-docs.yaml", "/v3/api-docs/swagger-config", "/swagger-ui/index.html"})
     @DisplayName("RS-09: as demais rotas do springdoc respondem 401 no perfil padrão (ADR-023)")

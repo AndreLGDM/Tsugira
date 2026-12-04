@@ -1,3 +1,4 @@
+import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
@@ -7,8 +8,8 @@ import FormField from '../../components/FormField/FormField';
 import Input, { IconeDoAviso } from '../../components/Input/Input';
 import Modal from '../../components/Modal/Modal';
 import { CONFERENCIA_APROVACAO, STATUS_ORGANIZACAO } from '../../textosDeLista';
-import { LinkDaOrganizacao, UltimaDecisao } from './PecasDaOrganizacao';
-import { validarAprovacao } from './validarDecisao';
+import { UltimaDecisao } from './PecasDaOrganizacao';
+import { mensagemDaFalha, validarAprovacao } from './validarDecisao';
 import styles from './JanelaDeAprovacao.module.css';
 
 const PRIMEIRA = Object.keys(CONFERENCIA_APROVACAO)[0];
@@ -25,7 +26,7 @@ function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepe
       <p>
         {organizacao.cidade}, {organizacao.uf}
       </p>
-      <LinkDaOrganizacao link={organizacao.link} />
+      <LinkExterno link={organizacao.link} />
       <p>E-mail informado no cadastro (não confirmado): {emailResponsavel}</p>
       {nomesRepetidos.length > 0 && (
         <p className={styles.repetido}>
@@ -39,12 +40,11 @@ function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepe
 }
 
 // UC-26, UC-44, RF-08 / CA-19: a janela de aprovação. `aoAprovar(dados)` é da página: devolve a promessa do pedido, rejeita com o erro
-// da API e, no sucesso, fecha a janela. `aoFechar(recarregar)` descarta tudo, sem "Sair sem salvar?": a janela vem vazia a cada abertura.
-export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) {
+// da API e, no sucesso, fecha a janela. `erros`, `setErros` e `aoRecusar` são da página, que põe "Erro: " no título da aba (como na janela de rejeição). `aoFechar(recarregar)` descarta tudo, sem "Sair sem salvar?": a janela vem vazia a cada abertura.
+export default function JanelaDeAprovacao({ organizacao, erros, setErros, aoRecusar, aoAprovar, aoFechar }) {
   const [consulta, setConsulta] = useState({ estado: 'carregando' }); // carregando | erro | naoEncontrada | pronto (com `analise`)
   const [conferencias, setConferencias] = useState([]);
   const [observacao, setObservacao] = useState('');
-  const [erros, setErros] = useState({});
   const [falha, setFalha] = useState(null); // { texto }: o objeto novo a cada falha leva o foco ao aviso de novo
   const [enviando, setEnviando] = useState(false);
   const formulario = useRef(null);
@@ -114,6 +114,7 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
     setFalha(null);
     const invalidos = validarAprovacao(conferencias, observacao);
     setErros(invalidos);
+    if (invalidos.conferencias || invalidos.observacao) aoRecusar(); // RNF-10 / CA-14: "Erro: " no título da aba
     if (invalidos.conferencias) return formulario.current.elements[PRIMEIRA].focus();
     if (invalidos.observacao) return formulario.current.elements.observacao.focus();
 
@@ -133,13 +134,9 @@ export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) 
         consultar(true);
       } else if (erro.campos?.conferencias || erro.campos?.observacao) {
         setErros({ conferencias: erro.campos.conferencias, observacao: erro.campos.observacao });
+        aoRecusar();
       } else {
-        setFalha({
-          texto:
-            erro.status === 0 || erro.status >= 500
-              ? `Não foi possível aprovar a organização '${organizacao.nome}'. Verifique sua conexão e tente de novo.`
-              : erro.message,
-        });
+        setFalha({ texto: mensagemDaFalha(erro, 'aprovar', organizacao.nome) });
       }
     } finally {
       setEnviando(false);
