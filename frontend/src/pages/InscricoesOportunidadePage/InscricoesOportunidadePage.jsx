@@ -170,7 +170,7 @@ export default function InscricoesOportunidadePage() {
         </JanelaDeConfirmacao>
       )}
       {/* fica montada enquanto a página carrega: o foco que ela põe no título da lista depende disso */}
-      {lista && estado !== 'erro' && estado !== 'recusado' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={irParaPagina} titulo={tituloDaLista} />}
+      {lista && estado !== 'erro' && estado !== 'recusado' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={irParaPagina} titulo={tituloDaLista} desativada={Boolean(alterando)} />}
     </div>
   );
 }

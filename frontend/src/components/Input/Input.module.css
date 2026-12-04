@@ -116,6 +116,7 @@
   background: var(--cor-desativado);
   color: var(--cor-texto-suave);
   cursor: not-allowed;
+  opacity: 1; /* o navegador esmaece o select desativado */
 }
 
 .campo:disabled:hover {
