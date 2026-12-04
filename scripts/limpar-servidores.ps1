@@ -11,7 +11,8 @@ $alvos = Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='java.ex
     $linha = $_.CommandLine.Replace('/', '\')  # o Git Bash passa caminhos com barra normal
     $contem = { param($pasta) $linha.IndexOf($pasta, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
     if ($_.Name -eq 'node.exe') { return $linha -match 'vite' -and (& $contem $frontend) }
-    return (& $contem $backend)
+    # o spring-boot:run separa a aplicação num java próprio, com classpath num argfile do Temp
+    return (& $contem $backend) -or ($linha -match 'br\.com\.tsugira\.TsugiraApplication')
 }
 
 if (-not $alvos) {
