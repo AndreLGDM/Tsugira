@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import HomePage from './HomePage';
 
@@ -92,5 +93,22 @@ describe('HomePage, fatia 4', () => {
     renderizar();
 
     expect(screen.getByRole('link', { name: 'Oportunidades para mulheres' })).toHaveAttribute('href', '/oportunidades?publicoPrioritario=MULHERES');
+  });
+});
+
+describe('HomePage, /gate da fatia 4', () => {
+  // a aparência de botão principal e as larguras de 360 e 1280 px são de CSS: o jsdom não as aplica (conferidas no navegador)
+  it('RF-17 / CA-4: o conteúdo principal tem o link "Buscar oportunidades" para /oportunidades, sem filtros, antes de "Oportunidades para mulheres" na leitura e no Tab', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    const buscar = screen.getByRole('link', { name: 'Buscar oportunidades' });
+    expect(buscar).toHaveAttribute('href', '/oportunidades');
+    const mulheres = screen.getByRole('link', { name: 'Oportunidades para mulheres' });
+    expect(Boolean(buscar.compareDocumentPosition(mulheres) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    await user.tab();
+    expect(buscar).toHaveFocus();
+    await user.tab();
+    expect(mulheres).toHaveFocus();
   });
 });

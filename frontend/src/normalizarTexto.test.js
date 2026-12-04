@@ -12,8 +12,16 @@ describe('normalizarTexto', () => {
     expect(normalizarTexto(bruto)).toBe(esperado);
   });
 
-  it('RS-17: não tira caracteres invisíveis (isso é do servidor, RS-16)', () => {
-    expect(normalizarTexto('Recife​')).toBe('Recife​');
+  // /gate da fatia 4, rodada 1 (S2): a tela confere o tamanho e o vazio com o mesmo texto que o servidor vai guardar (RS-16, passos 1 a 3)
+  it.each([
+    ['Recife\u200B', 'Recife'],
+    ['Re\uFEFFcife', 'Recife'],
+    ['Re\u00ADci\u2060fe', 'Recife'],
+    ['\u00A0\u200B\u00A0\u200B', ''],
+    ['São\u00A0Paulo', 'São Paulo'],
+    ['Rua\u2007da\u3000Aurora', 'Rua da Aurora'],
+  ])('RS-16, RS-17: como o servidor, troca os espaços do Unicode por espaço e tira os invisíveis: %j vira %j', (bruto, esperado) => {
+    expect(normalizarTexto(bruto)).toBe(esperado);
   });
 });
 

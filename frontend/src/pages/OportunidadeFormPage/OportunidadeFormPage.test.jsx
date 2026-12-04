@@ -838,3 +838,98 @@ describe('OportunidadeFormPage, sair e sessão vencida (RNF-10 / CA-7, RF-06 / C
     expect(oportunidadeService.criar).toHaveBeenCalledOnce();
   });
 });
+
+// /gate da fatia 4, rodada 1
+describe('OportunidadeFormPage, /gate da fatia 4 (RF-11 / CA-3, CA-9, CA-10, CA-11; RF-13 / CA-5; RNF-09 / CA-2; RNF-10 / CA-13)', () => {
+  const VAGAS_FORA = 'O número de vagas deve ser de 1 a 9999.';
+  const INFORME_CIDADE = 'Informe a cidade.';
+
+  it('RF-11 / CA-3: o grupo de dia, mês e ano do prazo tem a legenda "Prazo para se inscrever", o mesmo texto do cartão', async () => {
+    await nova();
+
+    expect(screen.getByRole('group', { name: /^Prazo para se inscrever/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['PENDENTE', EM_ANALISE],
+    ['REJEITADA', NAO_APROVADA],
+  ])('RF-11 / CA-9: organização %s vê, abaixo do aviso, o link "Voltar para Minhas oportunidades" e não "Cancelar"', async (status, texto) => {
+    const user = userEvent.setup();
+    await nova(status, ['/anterior', '/minhas-oportunidades/nova']);
+    const trecho = await screen.findByText(contem(texto.split(' Minha organização')[0]));
+
+    const voltar = screen.getByRole('link', { name: 'Voltar para Minhas oportunidades' });
+    expect(voltar).toHaveAttribute('href', '/minhas-oportunidades');
+    expect(Boolean(trecho.compareDocumentPosition(voltar) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
+    await user.click(voltar);
+    expect(await screen.findByRole('heading', { name: 'Minhas oportunidades' })).toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-13, RF-11 / CA-4: com a mensagem das vagas na tela, colar "25 pessoas" deixa "25" no campo e a mensagem some', async () => {
+    const user = userEvent.setup();
+    await nova();
+    await escrever(user, campo.vagas(), '0');
+    await user.tab();
+    await waitFor(() => expect(campo.vagas()).toHaveAccessibleDescription(contem(VAGAS_FORA)));
+
+    await user.clear(campo.vagas());
+    await user.paste('25 pessoas');
+
+    expect(campo.vagas()).toHaveValue('25');
+    await waitFor(() => expect(campo.vagas()).not.toHaveAccessibleDescription(contem(VAGAS_FORA)));
+    expect(campo.vagas()).not.toHaveAccessibleDescription(contem('Informe o número de vagas.'));
+    expect(campo.vagas()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  // RS-16: o servidor troca os espaços do Unicode por espaço e tira os invisíveis; a tela confere igual (normalizarTexto)
+  it.each([
+    ['título', 'titulo', 'Título', INFORME_TITULO],
+    ['cidade', 'cidade', 'Cidade', INFORME_CIDADE],
+  ])('RS-16, RS-17, RF-11 / CA-10, CA-11: %s só com U+00A0 e U+200B mostra a mensagem de vazio e não chama a API', async (_nome, chave, _rotulo, mensagem) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { [chave]: '\u00A0\u200B\u00A0\u200B' });
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo[chave]()).toHaveAccessibleDescription(contem(mensagem)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  // o servidor aceita só letras (Character.isLetter) e não junta a marca combinante à letra: "São" decomposto (NFD) é recusado lá, e a tela segue
+  it('RF-11 / CA-11: cidade com marca combinante solta ("São Paulo" em NFD) mostra a mesma mensagem do servidor e não chama a API', async () => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { cidade: 'Sa\u0303o Paulo' });
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-09 / CA-2: enquanto o envio não termina, "Cancelar" fica desabilitado', async () => {
+    const envio = pendente();
+    oportunidadeService.criar.mockReturnValue(envio.promessa);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    await waitFor(() => expect(enviar()).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    await act(async () => envio.resolver(CRIADA));
+  });
+
+  it.each(['abc', '12abc', '-1'])('RF-13 / CA-5: com o id "%s" na rota, não chama detalhar e mostra "Oportunidade não encontrada."', async (id) => {
+    organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+    oportunidadeService.detalhar.mockRejectedValue(erroApi(400, 'Requisição inválida.'));
+    renderizar([`/minhas-oportunidades/${id}/editar`]);
+
+    expect(await screen.findByText(NAO_ENCONTRADA)).toBeInTheDocument();
+    expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox', { name: rotulo('Título') })).not.toBeInTheDocument();
+  });
+});

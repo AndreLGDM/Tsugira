@@ -25,7 +25,9 @@ const VAZIA_COM_FILTRO = 'Nenhuma organização com esse status. Escolha outro s
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 // RF-08 / CA-9 (janela revista na fatia 4): uma única janela, que é a própria confirmação, com o motivo dentro dela
 const TITULO_REJEITAR = (nome) => `Rejeitar a organização "${nome}"?`;
-const TEXTO_REJEITAR = 'As oportunidades dela deixam de aparecer na busca.';
+// texto ajustado no /gate da fatia 4: a decisão pode ser revista (critério 13)
+const TEXTO_REJEITAR =
+  'A organização verá o motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar a organização de novo, elas voltam a aparecer.';
 const MOTIVO_OBRIGATORIO = 'Informe o motivo da rejeição.';
 const MOTIVO = 'Atuação fora do escopo da plataforma.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
@@ -1789,5 +1791,52 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (rodada 9)', () => {
       await waitFor(() => expect(within(janela).getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
       expect(screen.getByRole('dialog')).toBe(janela);
     });
+  });
+});
+
+describe('AdminOrganizacoesPage, /gate da fatia 4', () => {
+  const original = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  // B1: o foco vai a "Ver histórico" (CA-28), mas o aviso fica abaixo do cartão; a tela rola até o conjunto para os dois ficarem visíveis
+  it('RF-08 / CA-28, RNF-10 / CA-15: depois de rejeitar com o filtro Todos, a tela rola até a organização junto com "Organização rejeitada.", sem pegar a vizinha', async () => {
+    organizacaoService.listar
+      .mockResolvedValueOnce(pagina([TRAVESSIA, AURORA]))
+      .mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO }, AURORA]));
+    organizacaoService.rejeitar.mockResolvedValue({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+    await screen.findAllByText('Coletivo Travessia');
+
+    await rejeitarCom(user, MOTIVO);
+
+    const aviso = primeiro(await screen.findAllByText(REJEITADA_MSG));
+    await waitFor(() => expect(historicos()).toContain(document.activeElement));
+    const focado = document.activeElement;
+    const vizinha = primeiro(historicos('Associação Nova Aurora'));
+    await waitFor(() =>
+      expect(Element.prototype.scrollIntoView.mock.contexts.some((alvo) => alvo.contains(aviso) && alvo.contains(focado) && !alvo.contains(vizinha))).toBe(true),
+    );
+  });
+
+  it('RNF-10 / CA-14, RF-08 / CA-9: fechar com Esc a janela de rejeitar que mostrava erro no motivo tira o "Erro: " do título da aba', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'APROVADA' }]));
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+    await screen.findAllByText('Coletivo Travessia');
+    await user.click(primeiro(botoes('Rejeitar')));
+    const janela = await screen.findByRole('dialog', { name: TITULO_REJEITAR('Coletivo Travessia') });
+
+    await user.click(within(janela).getByRole('button', { name: 'Rejeitar organização' }));
+    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
   });
 });

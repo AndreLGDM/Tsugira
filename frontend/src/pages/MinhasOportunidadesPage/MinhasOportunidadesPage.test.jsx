@@ -31,8 +31,12 @@ const VAZIA = 'Você ainda não publicou oportunidades.';
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const NAO_APROVADA = 'Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo em Minha organização.';
+// RF-12 / CA-6 (/gate da fatia 4): a PENDENTE não tem motivo para ver
+const EM_ANALISE =
+  'Sua organização está em análise. Depois que ela for aprovada, você poderá publicar e suas oportunidades aparecerão na busca. Acompanhe o resultado em Minha organização.';
 const TITULO_REMOVER = (titulo) => `Remover a oportunidade "${titulo}"?`;
-const TEXTO_REMOVER = "Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.";
+// RF-14 / CA-1 (consequência principal acrescentada no /gate da fatia 4)
+const TEXTO_REMOVER = "A oportunidade sai da busca e da sua lista em Minhas oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.";
 const REMOVIDA = (titulo) => `Oportunidade "${titulo}" removida.`;
 const PUBLICADA = (titulo) => `Oportunidade "${titulo}" publicada.`;
 const SALVAS = 'Alterações salvas.';
@@ -233,13 +237,16 @@ describe('MinhasOportunidadesPage, cartões (RF-12)', () => {
     expect(acoes(CURSO.titulo, 'Remover')).toHaveLength(1);
   });
 
-  it.each(['REJEITADA', 'PENDENTE'])('RF-12 / CA-6: organização %s vê o aviso e os cartões sem Editar, com Remover', async (status) => {
+  it.each([
+    ['REJEITADA', NAO_APROVADA],
+    ['PENDENTE', EM_ANALISE],
+  ])('RF-12 / CA-6: organização %s vê o aviso do seu status e os cartões sem Editar, com Remover', async (status, texto) => {
     await aberta([CURSO, OFICINA], { status });
 
     // "Minha organização" é um <a> dentro do aviso: casa o trecho antes do link e confere a frase inteira no aviso
-    const trecho = await screen.findByText(contem(NAO_APROVADA.split(' Minha organização')[0]));
+    const trecho = await screen.findByText(contem(texto.split(' Minha organização')[0]));
     const aviso = trecho.closest('[role="alert"], [role="status"]') ?? trecho;
-    expect(textoDe(aviso)).toContain(NAO_APROVADA);
+    expect(textoDe(aviso)).toContain(texto);
     expect(within(aviso).getByRole('link', { name: 'Minha organização' })).toHaveAttribute('href', '/minha-organizacao');
     expect(segue(aviso, screen.getByText(CURSO.titulo))).toBe(true);
     for (const { titulo } of [CURSO, OFICINA]) {
@@ -531,5 +538,123 @@ describe('MinhasOportunidadesPage, remoção pela dona (UC-18; RF-14)', () => {
     expect(alerta.textContent).not.toBe('');
     expect(screen.getAllByRole('alert').every((a) => janela.contains(a))).toBe(true);
     expect(screen.queryByText(REMOVIDA(CURSO.titulo))).not.toBeInTheDocument();
+  });
+});
+
+describe('MinhasOportunidadesPage, /gate da fatia 4 (RF-12 / CA-3, CA-6)', () => {
+  it('RF-12 / CA-6: organização PENDENTE, recém-cadastrada e sem oportunidades, vê "está em análise" com o link, sem "Veja o motivo"', async () => {
+    await aberta([], { status: 'PENDENTE' });
+
+    const trecho = await screen.findByText(contem(EM_ANALISE.split(' Minha organização')[0]));
+    const aviso = trecho.closest('[role="alert"], [role="status"]') ?? trecho;
+    expect(textoDe(aviso)).toContain(EM_ANALISE);
+    expect(within(aviso).getByRole('link', { name: 'Minha organização' })).toHaveAttribute('href', '/minha-organizacao');
+    expect(textoDe(document.body)).not.toContain('Veja o motivo');
+    expect(screen.getByText(VAZIA)).toBeInTheDocument();
+  });
+
+  it('RF-12 / CA-3: a removida pelo ADMIN tem o selo "Removida" em texto no lugar de Aberta ou Encerrada, sem prazo nem vagas, e o aviso fixo dentro do cartão', async () => {
+    await aberta([REMOVIDA_PELO_ADMIN, CURSO]);
+
+    const item = screen.getByText(REMOVIDA_PELO_ADMIN.titulo).closest('li');
+    expect(within(item).getByText('Removida')).toBeInTheDocument();
+    expect(textoDe(item)).not.toMatch(/Aberta|Encerrada/);
+    expect(textoDe(item)).not.toMatch(/Prazo para se inscrever|vagas? no total/);
+    expect(textoDe(item)).not.toContain('31/12/2026');
+    // aviso fixo (RNF-10 / CA-15, "Fixos"): um Alert, não um aviso passageiro com "Fechar aviso"
+    const aviso = within(item).getByText(contem('Removida pelo administrador em 01/12/2026.'));
+    expect(aviso.closest('[role="alert"], [role="status"]')).not.toBeNull();
+    expect(item.contains(aviso.closest('[role="alert"], [role="status"]'))).toBe(true);
+    expect(within(item).queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
+    // o cartão ao lado continua com a situação, o prazo e as vagas
+    expect(textoDe(screen.getByText(CURSO.titulo).closest('li'))).toMatch(/Aberta[\s\S]*31\/12\/2026[\s\S]*30 vagas no total/);
+  });
+});
+
+// /gate da fatia 4, rodada 1 (B1): o aviso do resultado fica junto do cartão que recebe o foco, e a tela rola até o conjunto
+describe('MinhasOportunidadesPage, aviso no campo de visão (RNF-10 / CA-15; RF-11 / CA-17, RF-13 / CA-10, RF-14 / CA-7)', () => {
+  const original = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  const itemDe = (titulo) => screen.getByText(titulo).closest('li');
+  // houve rolagem até um elemento que tem o aviso e o cartão em foco, e nenhum dos `outros` (o resto da lista, o título da página)
+  const rolouAteOConjunto = (aviso, focado, outros) =>
+    Element.prototype.scrollIntoView.mock.contexts.some((alvo) => alvo.contains(aviso) && alvo.contains(focado) && outros.every((outro) => !alvo.contains(outro)));
+  const juntoDoFocado = (aviso, focado) => focado.contains(aviso) || segue(aviso, focado);
+
+  it('RF-11 / CA-17, RNF-10 / CA-15: depois de publicar, a tela rola até o cartão novo junto com o aviso "publicada."', async () => {
+    organizacaoService.listarMinhasOportunidades.mockResolvedValue(pagina([CURSO, OFICINA]));
+    renderizar({ pathname: '/minhas-oportunidades', state: { mensagem: PUBLICADA(CURSO.titulo), oportunidadeId: 11 } });
+
+    const aviso = await screen.findByText(PUBLICADA(CURSO.titulo));
+    const curso = itemDe(CURSO.titulo);
+    await waitFor(() => expect(curso === document.activeElement || curso.contains(document.activeElement)).toBe(true));
+    const focado = document.activeElement;
+    expect(juntoDoFocado(aviso, focado)).toBe(true);
+    await waitFor(() => expect(rolouAteOConjunto(aviso, focado, [itemDe(OFICINA.titulo), screen.getByRole('heading', { level: 1 })])).toBe(true));
+  });
+
+  it('RF-13 / CA-10, RNF-10 / CA-15: depois de salvar, a tela rola até o cartão editado junto com "Alterações salvas."', async () => {
+    organizacaoService.listarMinhasOportunidades.mockResolvedValue(pagina([CURSO, OFICINA]));
+    renderizar({ pathname: '/minhas-oportunidades', state: { mensagem: SALVAS, oportunidadeId: 12 } });
+
+    const aviso = await screen.findByText(SALVAS);
+    const oficina = itemDe(OFICINA.titulo);
+    await waitFor(() => expect(oficina === document.activeElement || oficina.contains(document.activeElement)).toBe(true));
+    const focado = document.activeElement;
+    expect(juntoDoFocado(aviso, focado)).toBe(true);
+    await waitFor(() => expect(rolouAteOConjunto(aviso, focado, [itemDe(CURSO.titulo), screen.getByRole('heading', { level: 1 })])).toBe(true));
+  });
+
+  it('RF-14 / CA-7, RNF-10 / CA-15: depois de remover do meio da lista, o aviso fica dentro ou logo antes do cartão que recebe o foco, não depois do anterior, e a tela rola até os dois', async () => {
+    const [a, b, c] = [minha(1, { titulo: 'Primeira' }), minha(2, { titulo: 'Segunda' }), minha(3, { titulo: 'Terceira' })];
+    organizacaoService.listarMinhasOportunidades.mockResolvedValueOnce(pagina([a, b, c])).mockResolvedValue(pagina([a, c]));
+    oportunidadeService.remover.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText('Segunda');
+
+    const janela = await abrirRemocao(user, 'Segunda');
+    await user.click(within(janela).getByRole('button', { name: 'Remover oportunidade' }));
+
+    const aviso = await screen.findByText(REMOVIDA('Segunda'));
+    const terceira = itemDe('Terceira');
+    await waitFor(() => expect(terceira === document.activeElement || terceira.contains(document.activeElement)).toBe(true));
+    const focado = document.activeElement;
+    expect(itemDe('Primeira').contains(aviso)).toBe(false);
+    expect(juntoDoFocado(aviso, focado)).toBe(true);
+    await waitFor(() => expect(rolouAteOConjunto(aviso, focado, [itemDe('Primeira')])).toBe(true));
+  });
+
+  it('RF-14 / CA-7, RNF-10 / CA-15: removendo a única da página 2, a tela rola até o último cartão da página 1 junto com o aviso', async () => {
+    const vinte = Array.from({ length: 20 }, (_, i) => minha(100 - i));
+    const unica = minha(1, { titulo: 'Única da página 2' });
+    let removida = false;
+    organizacaoService.listarMinhasOportunidades.mockImplementation(async ({ page = 0 } = {}) => {
+      if (!removida) return page === 1 ? pagina([unica], { numero: 1, totalPaginas: 2, totalElementos: 21 }) : pagina(vinte, { numero: 0, totalPaginas: 2, totalElementos: 21 });
+      return page === 1 ? pagina([], { numero: 1, totalPaginas: 1, totalElementos: 20 }) : pagina(vinte, { numero: 0, totalPaginas: 1, totalElementos: 20 });
+    });
+    oportunidadeService.remover.mockImplementation(async () => {
+      removida = true;
+    });
+    const user = userEvent.setup();
+    renderizar('/minhas-oportunidades?pagina=2');
+    await screen.findByText(unica.titulo);
+
+    const janela = await abrirRemocao(user, unica.titulo);
+    await user.click(within(janela).getByRole('button', { name: 'Remover oportunidade' }));
+
+    const aviso = await screen.findByText(REMOVIDA(unica.titulo));
+    const ultimo = itemDe('Oportunidade 81');
+    await waitFor(() => expect(ultimo === document.activeElement || ultimo.contains(document.activeElement)).toBe(true));
+    const focado = document.activeElement;
+    expect(juntoDoFocado(aviso, focado)).toBe(true);
+    await waitFor(() => expect(rolouAteOConjunto(aviso, focado, [itemDe('Oportunidade 82')])).toBe(true));
   });
 });

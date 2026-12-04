@@ -554,3 +554,90 @@ describe('OportunidadeDetalhePage, remoção pelo ADMIN (UC-18; RF-18)', () => {
     expect(screen.queryByText(contem(REMOVIDA_ADMIN(O3.titulo)))).not.toBeInTheDocument();
   });
 });
+
+// /gate da fatia 4, rodada 1 (B8): o título da aba acompanha o estado do detalhe
+describe('OportunidadeDetalhePage, título da aba (RNF-10 / CA-14; RF-16 / CA-5; RF-18 / CA-4)', () => {
+  it('RNF-10 / CA-14: enquanto a API não responde, a aba mostra "Carregando · Tsugira"; com o detalhe, "<título> · Tsugira"', async () => {
+    const consulta = pendente();
+    oportunidadeService.detalhar.mockReturnValue(consulta.promessa);
+    renderizar();
+
+    await waitFor(() => expect(document.title).toBe('Carregando · Tsugira'));
+    await act(async () => consulta.resolver(O3));
+    await screen.findByRole('heading', { level: 1, name: O3.titulo });
+    await waitFor(() => expect(document.title).toBe(`${O3.titulo} · Tsugira`));
+  });
+
+  it('RNF-10 / CA-14, RF-16 / CA-5: com o 404, a aba mostra "Oportunidade não encontrada · Tsugira", sem ponto final', async () => {
+    oportunidadeService.detalhar.mockRejectedValue(erroApi(404, NAO_ENCONTRADA));
+    renderizar();
+
+    await screen.findByText(NAO_ENCONTRADA);
+    await waitFor(() => expect(document.title).toBe('Oportunidade não encontrada · Tsugira'));
+  });
+
+  it('RNF-10 / CA-14, RF-18 / CA-4: depois da remoção pelo ADMIN, o título principal passa a "Oportunidade removida" e a aba, a "Oportunidade removida · Tsugira"', async () => {
+    sessao.usuario = ADMIN;
+    oportunidadeService.remover.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await aberto();
+
+    const janela = await abrirRemocao(user);
+    await user.type(campoMotivo(janela), MOTIVO);
+    await user.click(botaoRemover(janela));
+
+    await screen.findByText(contem(REMOVIDA_ADMIN(O3.titulo)));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oportunidade removida' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Oportunidade removida · Tsugira'));
+  });
+
+  it('RNF-10 / CA-14, RF-18 / CA-3: com a janela do ADMIN mostrando erro no motivo, a aba ganha "Erro: "; fechar a janela com Esc tira o prefixo', async () => {
+    sessao.usuario = ADMIN;
+    const user = userEvent.setup();
+    await aberto();
+
+    const janela = await abrirRemocao(user);
+    await user.click(botaoRemover(janela));
+
+    await waitFor(() => expect(campoMotivo(janela)).toHaveAccessibleDescription(contem(INFORME_MOTIVO)));
+    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.title).toBe(`${O3.titulo} · Tsugira`));
+  });
+
+  it('RNF-10 / CA-14, RF-18 / CA-3: corrigir o motivo na janela do ADMIN tira o "Erro: " da aba', async () => {
+    sessao.usuario = ADMIN;
+    const user = userEvent.setup();
+    await aberto();
+
+    const janela = await abrirRemocao(user);
+    await user.click(botaoRemover(janela));
+    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    await user.type(campoMotivo(janela), MOTIVO);
+
+    await waitFor(() => expect(campoMotivo(janela)).not.toHaveAccessibleDescription(contem(INFORME_MOTIVO)));
+    await waitFor(() => expect(document.title).toBe(`${O3.titulo} · Tsugira`));
+  });
+});
+
+// /gate da fatia 4, rodada 1 (B10): voltar pelo histórico, sem empilhar outra entrada da busca
+describe('OportunidadeDetalhePage, voltar pelo histórico (RF-16 / CA-8)', () => {
+  it('RF-16 / CA-8: aberto a partir da busca, "Voltar para os resultados" volta à entrada da busca no histórico (navigate(-1)), sem criar entrada nova', async () => {
+    oportunidadeService.buscar.mockResolvedValue({ conteudo: [O3], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
+    oportunidadeService.detalhar.mockResolvedValue(O3);
+    const user = userEvent.setup();
+    renderizar(['/', '/oportunidades?cidade=Recife'], 1);
+    await user.click(await screen.findByRole('link', { name: contem(O3.titulo) }));
+    await screen.findByRole('heading', { level: 1, name: O3.titulo });
+
+    await user.click(screen.getByRole('link', { name: 'Voltar para os resultados' }));
+
+    await waitFor(() => expect(roteador.state.location.pathname).toBe('/oportunidades'));
+    expect(roteador.state.historyAction).toBe('POP');
+    expect(roteador.state.location.search).toBe('?cidade=Recife');
+    // de volta à busca, o "voltar" seguinte do navegador sai dela (a página inicial), em vez de cair no detalhe ou numa segunda busca
+    await act(async () => roteador.navigate(-1));
+    await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
+  });
+});

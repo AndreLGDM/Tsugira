@@ -21,6 +21,8 @@ import BuscaPage from './BuscaPage';
 
 // textos de docs/02-requisitos.md (RF-15, RF-17, RNF-10) e de UC-10, "Na tela"
 const VAZIA = 'Nenhuma oportunidade encontrada. Tente mudar os filtros.';
+// RF-15 / CA-5 (/gate da fatia 4): a busca sem filtro e sem resultado não manda mudar filtros que a pessoa não aplicou
+const SEM_OPORTUNIDADES = 'Ainda não há oportunidades abertas. Volte mais tarde.';
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const CIDADE_CURTA = 'A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo.';
@@ -100,7 +102,7 @@ async function aberta(conteudo = [O1, O3, O2], entrada) {
   oportunidadeService.buscar.mockResolvedValue(pagina(conteudo));
   renderizar(entrada);
   if (conteudo.length) await screen.findByText(conteudo[0].titulo);
-  else await screen.findAllByText(VAZIA);
+  else await screen.findAllByText(entrada ? VAZIA : SEM_OPORTUNIDADES);
 }
 
 function pendente() {
@@ -141,10 +143,12 @@ describe('BuscaPage, estados da lista (RNF-10 / CA-8)', () => {
     expect(screen.queryByText(CARREGAR_FALHOU)).not.toBeInTheDocument();
   });
 
-  it('RF-15 / CA-5, CA-9: sem filtro e sem resultado, mostra a mensagem de lista vazia e não mostra "Limpar filtros"', async () => {
+  it('RF-15 / CA-5, CA-9, CA-12: sem filtro e sem resultado, a região role="status" anuncia "Ainda não há oportunidades abertas. Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"', async () => {
     await aberta([]);
 
-    expect(screen.getAllByText(VAZIA).length).toBeGreaterThan(0);
+    const mensagens = screen.getAllByText(SEM_OPORTUNIDADES);
+    expect(mensagens.some((elemento) => elemento.closest('[role="status"]'))).toBe(true);
+    expect(screen.queryByText(contem('Tente mudar os filtros.'))).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
   });
 
@@ -612,7 +616,7 @@ describe('BuscaPage, filtros e página no endereço (RF-15 / CA-9, CA-10, CA-13;
     oportunidadeService.buscar.mockResolvedValue(pagina([], { numero: 8, totalPaginas: 0, totalElementos: 0 }));
     renderizar('/oportunidades?pagina=9');
 
-    expect((await screen.findAllByText(VAZIA)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(SEM_OPORTUNIDADES)).length).toBeGreaterThan(0);
     await new Promise((r) => setTimeout(r, 50));
     expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
   });
@@ -659,5 +663,132 @@ describe('BuscaPage, filtros e página no endereço (RF-15 / CA-9, CA-10, CA-13;
     expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
     expect(cidade()).toHaveValue('Recife');
     expect(screen.getByText('Oportunidade 22')).toBeInTheDocument();
+  });
+});
+
+// /gate da fatia 4, rodada 1 (B2 a B4): a lista não pisca durante a carga, a rolagem espera a resposta e o foco nunca cai no body
+describe('BuscaPage, carga, rolagem e foco (RF-15 / CA-9, CA-10; RNF-10 / CA-4, CA-8, CA-12)', () => {
+  let rolagens; // cada chamada a scrollIntoView: o elemento e o que estava na tela naquele momento
+  const original = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    rolagens = [];
+    Element.prototype.scrollIntoView = vi.fn(function rolar() {
+      rolagens.push({ alvo: this, texto: this.textContent, comNovaLista: Boolean(screen.queryByText('Oportunidade 21')) });
+    });
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+    vi.unstubAllGlobals();
+  });
+
+  // a página 1 responde na hora; a 2 espera o teste
+  function comSegundaPaginaPendente() {
+    const segunda = pendente();
+    oportunidadeService.buscar.mockImplementation(({ page = 0 } = {}) => (page === 1 ? segunda.promessa : paginada({ page })));
+    return segunda;
+  }
+
+  it('RNF-10 / CA-12: enquanto a página 2 carrega, a lista da página 1 continua na tela; com a resposta, dá lugar à nova', async () => {
+    const segunda = comSegundaPaginaPendente();
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText('Oportunidade 1');
+
+    await user.click(screen.getByRole('button', { name: 'Próxima' }));
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByText('Oportunidade 1')).toBeInTheDocument();
+    expect(screen.getByText('Oportunidade 20')).toBeInTheDocument();
+    await act(async () => segunda.resolver(await paginada({ page: 1 })));
+    expect(await screen.findByText('Oportunidade 21')).toBeInTheDocument();
+    expect(screen.queryByText('Oportunidade 1')).not.toBeInTheDocument();
+  });
+
+  it('RF-15 / CA-10, CA-11: enquanto uma nova busca carrega, a lista anterior continua na tela', async () => {
+    const nova = pendente();
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina([O1, O3])).mockReturnValueOnce(nova.promessa);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(O1.titulo);
+
+    await user.type(cidade(), 'Recife');
+    await user.click(buscarBotao());
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByText(O1.titulo)).toBeInTheDocument();
+    expect(screen.getByText(O3.titulo)).toBeInTheDocument();
+    await act(async () => nova.resolver(pagina([O3])));
+    await waitFor(() => expect(screen.queryByText(O1.titulo)).not.toBeInTheDocument());
+  });
+
+  it('RNF-10 / CA-12: depois de "Próxima", a tela só rola até a linha do total quando a nova página chega, e o foco termina em "Página 2 de 2"', async () => {
+    const segunda = comSegundaPaginaPendente();
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText('Oportunidade 1');
+
+    await user.click(screen.getByRole('button', { name: 'Próxima' }));
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2));
+    expect(rolagens).toHaveLength(0);
+
+    await act(async () => segunda.resolver(await paginada({ page: 1 })));
+    await screen.findByText('Oportunidade 21');
+
+    await waitFor(() =>
+      expect(rolagens.some(({ alvo, texto, comNovaLista }) => alvo.getAttribute('role') === 'status' && texto === '22 oportunidades encontradas.' && comNovaLista)).toBe(true),
+    );
+    expect(rolagens.every(({ comNovaLista }) => comNovaLista)).toBe(true);
+    await waitFor(() => expect(screen.getByText('Página 2 de 2')).toHaveFocus());
+  });
+
+  it('RF-15 / CA-11: abaixo de 768 px, "Buscar" só rola até a linha do total quando a resposta chega', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((consulta) => ({ matches: consulta.includes('max-width: 767px'), media: consulta, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })),
+    );
+    const nova = pendente();
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina([O1, O3])).mockReturnValueOnce(nova.promessa);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(O1.titulo);
+
+    await user.type(cidade(), 'Recife');
+    await user.click(buscarBotao());
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2));
+    expect(rolagens).toHaveLength(0);
+
+    await act(async () => nova.resolver(pagina([O3])));
+
+    await waitFor(() => expect(rolagens.some(({ alvo, texto }) => alvo.getAttribute('role') === 'status' && texto === '1 oportunidade encontrada.')).toBe(true));
+  });
+
+  // decisão do teste: o foco vai ao campo Cidade, o início do formulário e o próximo passo provável (digitar outra cidade); o total da
+  // nova busca já é anunciado pela região role="status" (RF-15 / CA-12), e o campo não precisa de tabIndex extra
+  it.each([
+    ['ao lado de "Buscar"', 0],
+    ['abaixo da lista vazia', 1],
+  ])('RF-15 / CA-9, RNF-10 / CA-4: "Limpar filtros" %s leva o foco ao campo Cidade, nunca ao body', async (_lugar, indice) => {
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina([])).mockResolvedValue(pagina([O1]));
+    const user = userEvent.setup();
+    renderizar('/oportunidades?cidade=Manaus');
+    await screen.findAllByText(VAZIA);
+
+    await user.click(screen.getAllByRole('button', { name: 'Limpar filtros' })[indice]);
+
+    await screen.findByText(O1.titulo);
+    await waitFor(() => expect(cidade()).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('RNF-10 / CA-4, CA-8: "Tentar de novo" com sucesso leva o foco ao botão "Buscar", não ao body', async () => {
+    oportunidadeService.buscar.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(pagina([O1]));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(CARREGAR_FALHOU);
+
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await screen.findByText(O1.titulo);
+    await waitFor(() => expect(buscarBotao()).toHaveFocus());
   });
 });

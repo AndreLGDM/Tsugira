@@ -209,4 +209,31 @@ describe('CampoDeDataEHora', () => {
 
     expect(screen.queryByText(/Informe/)).not.toBeInTheDocument();
   });
+
+  // /gate da fatia 4, rodada 1 (S3): colar o horário inteiro e, depois de colar a data, seguir para a hora
+  it('RNF-10 / CA-11: colar "14:30" em "Hora" preenche a hora e o minuto', async () => {
+    const user = userEvent.setup();
+    montar({ comHora: true });
+
+    await user.click(campo('Início', 'Hora'));
+    await user.paste('14:30');
+
+    expect(campo('Início', 'Hora')).toHaveValue('14');
+    expect(campo('Início', 'Minuto')).toHaveValue('30');
+    expect(recebidos.at(-1)).toEqual(expect.objectContaining({ hora: '14', minuto: '30' }));
+  });
+
+  it('RNF-10 / CA-11: no início, colar a data inteira em "Dia" preenche dia, mês e ano e leva o foco a "Hora"', async () => {
+    const user = userEvent.setup();
+    montar({ comHora: true });
+
+    await user.click(campo('Início', 'Dia'));
+    await user.paste('05/01/2027');
+
+    expect(campo('Início', 'Dia')).toHaveValue('05');
+    expect(campo('Início', 'Mês')).toHaveValue('01');
+    expect(campo('Início', 'Ano')).toHaveValue('2027');
+    expect(campo('Início', 'Hora')).toHaveFocus();
+  });
 });
+
