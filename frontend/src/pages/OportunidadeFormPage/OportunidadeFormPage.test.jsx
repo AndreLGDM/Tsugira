@@ -124,7 +124,7 @@ const campo = {
 const grupo = (legenda) => screen.getByRole('group', { name: rotulo(legenda) });
 const parte = (legenda, nome) => within(grupo(legenda)).getByLabelText(rotulo(nome));
 // o texto do botão de envio não está no contrato: o teste o acha pelo tipo
-const enviar = () => screen.getAllByRole('button').find((botao) => botao.type === 'submit');
+const enviar = () => screen.queryAllByRole('button').find((botao) => botao.type === 'submit');
 
 // Modalidade, público, categoria e UF podem ser seletor ou grupo de opções: a regra é o valor escolhido
 async function escolher(user, legenda, opcao) {

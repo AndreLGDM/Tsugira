@@ -94,6 +94,7 @@ let roteador;
 function renderizar(entradas = ['/oportunidades/3'], indice) {
   roteador = createMemoryRouter(
     [
+      { path: '/', element: <p>inicio</p> },
       { path: '/oportunidades', element: <BuscaPage /> },
       { path: '/oportunidades/:id', element: <OportunidadeDetalhePage /> },
       { path: '/entrar', element: <LoginFalso /> },

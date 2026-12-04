@@ -1226,7 +1226,8 @@ describe('App, fatia 4: rotas das oportunidades', () => {
     const user = userEvent.setup();
     abrir('/');
 
-    await user.click(await screen.findByRole('link', { name: 'Buscar oportunidades' }));
+    // a página inicial também tem um "Buscar oportunidades" (RF-17 / CA-4): aqui o que se confere é o do menu
+    await user.click(await within(screen.getByRole('navigation')).findByRole('link', { name: 'Buscar oportunidades' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/oportunidades'));
     await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalled());
