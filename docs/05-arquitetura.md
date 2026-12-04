@@ -1089,6 +1089,10 @@ essenciais estão construídos.
 - **UC-12** (indicadores, RF-26) é o último item das seis fatias. O outro requisito desejável, o
   RF-31, fica para depois delas.
 
+**Item acrescentado em 2026-12-04 (ADR-039):** CNPJ opcional no cadastro de organização, com selo
+de conferência na Receita dado pelo ADMIN na aprovação. Riscos e perguntas ao usuário em
+[`cenarios/cnpj.md`](cenarios/cnpj.md); corte mínimo descrito no ADR.
+
 ### Depois da fatia 6, se houver tempo — Denúncia (desejável)
 
 Só é construído se sobrar tempo depois da fatia 6. Nenhum requisito essencial ou importante
