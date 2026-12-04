@@ -43,6 +43,11 @@ export default function OportunidadeDetalhePage() {
 
   useEffect(() => {
     let ativo = true;
+    // RS-17, RS-23: o id vai para o caminho do pedido; o que não for número nunca chega à API (nem como "../")
+    if (!/^[0-9]+$/.test(id)) {
+      setEstado('naoEncontrada');
+      return undefined;
+    }
     setEstado('carregando');
     oportunidadeService
       .detalhar(id)
