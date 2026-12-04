@@ -12,6 +12,8 @@ const CAMPOS = [
 
 // dd/mm/aaaa com dia e mês de 1 ou 2 algarismos e separador /, -, . ou espaço, ou ddmmaaaa
 const DATA_INTEIRA = /^([0-9]{1,2})[./ -]([0-9]{1,2})[./ -]([0-9]{4})$|^([0-9]{2})([0-9]{2})([0-9]{4})$/;
+// hh:mm ou hhhmm ("14h30"), só com `comHora`
+const HORA_INTEIRA = /^([0-9]{1,2})[:h]([0-9]{2})$/;
 const doisDigitos = (n) => n.padStart(2, '0');
 
 // RNF-10 / CA-11: data (e, com `comHora`, horário) em campos de texto com teclado numérico, sem calendário nativo, no padrão do
@@ -35,12 +37,22 @@ export default function CampoDeDataEHora({ nome, legenda, dica, comHora = false,
     }
   };
 
-  // dd/mm/aaaa ou ddmmaaaa, em qualquer campo, preenche dia, mês e ano; outro texto segue a regra do campo
+  // dd/mm/aaaa ou ddmmaaaa, em qualquer campo, preenche dia, mês e ano (e, com hora, o foco segue para ela); hh:mm preenche hora e
+  // minuto; outro texto segue a regra do campo
   const colar = (evento) => {
-    const [d, m, a] = (DATA_INTEIRA.exec(evento.clipboardData.getData('text').trim()) ?? []).slice(1).filter(Boolean);
-    if (!a) return;
-    evento.preventDefault();
-    aoMudar({ ...valores, dia: doisDigitos(d), mes: doisDigitos(m), ano: a });
+    const texto = evento.clipboardData.getData('text').trim();
+    const [d, m, a] = (DATA_INTEIRA.exec(texto) ?? []).slice(1).filter(Boolean);
+    if (a) {
+      evento.preventDefault();
+      aoMudar({ ...valores, dia: doisDigitos(d), mes: doisDigitos(m), ano: a });
+      if (comHora) focar('hora');
+      return;
+    }
+    const [h, min] = comHora ? (HORA_INTEIRA.exec(texto) ?? []).slice(1) : [];
+    if (min) {
+      evento.preventDefault();
+      aoMudar({ ...valores, hora: doisDigitos(h), minuto: min });
+    }
   };
 
   // Backspace em campo vazio volta ao anterior, sem apagar nada
