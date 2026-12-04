@@ -94,7 +94,7 @@ export default function BuscaPage() {
   function irParaPagina(nova, replace = false) {
     const atuais = Object.fromEntries(parametros);
     delete atuais.pagina;
-    setParametros(nova > 1 ? { ...atuais, pagina: nova } : atuais, { replace });
+    setParametros(nova > 1 ? { ...atuais, pagina: nova } : atuais, { replace, preventScrollReset: true });
   }
 
   // RF-15 / CA-10, CA-11: aplica os filtros no endereço, sem `pagina` (volta à página 1). A cidade perde os espaços das pontas; com uma só letra
@@ -112,7 +112,7 @@ export default function BuscaPage() {
     const novoEndereco = new URLSearchParams(Object.entries({ ...novos, cidade: texto }).filter(([, valor]) => valor));
     // sem mudar o endereço não há nova busca, e a rolagem ficaria pendente para a próxima
     rolarAoChegar.current = rolar && novoEndereco.toString() !== parametros.toString() && Boolean(window.matchMedia?.('(max-width: 767px)').matches);
-    setParametros(novoEndereco);
+    setParametros(novoEndereco, { preventScrollReset: true }); // RNF-10 / CA-12: a página fica parada até a resposta; a rolagem até o total vem depois dela
   }
 
   const mudarCidade = (texto) => {
