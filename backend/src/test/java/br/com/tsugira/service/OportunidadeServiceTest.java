@@ -81,7 +81,7 @@ import br.com.tsugira.repository.UsuarioRepository;
 /**
  * Regras de negócio do OportunidadeService, sem banco (UC-10, UC-11, UC-15, UC-16, UC-17, UC-18;
  * RF-11 a RF-18, RS-11 a RS-13, RS-16, RS-23, RS-26, RS-48, RS-50). RF-13 / CA-8 (trava com
- * inscrição aceita) é da fatia 5 e não tem teste aqui.
+ * inscrição aceita) entrou na fatia 5.
  */
 @ExtendWith(MockitoExtension.class)
 class OportunidadeServiceTest {
@@ -123,6 +123,8 @@ class OportunidadeServiceTest {
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
     private static final String MENSAGEM_VERSAO_MUDOU = "Os dados da oportunidade mudaram. Confira de novo.";
+    private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, início e modalidade não "
+            + "podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga.";
     private static final String ESPACO_QUE_NAO_QUEBRA = " ";
 
     @Mock
@@ -894,6 +896,79 @@ class OportunidadeServiceTest {
 
         service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 3), ID_DA_RESPONSAVEL);
         assertThat(campo(oportunidadeGravada(), "vagas")).isEqualTo(3);
+    }
+
+    // ---------- trava com inscrição aceita (UC-17, fatia 5; RF-13 / CA-8, RS-48) ----------
+
+    static Stream<Arguments> camposTravados() {
+        return Stream.of(
+                Arguments.of("local", "Rua do Hospício, 200 — Boa Vista"),
+                Arguments.of("inicio", LocalDateTime.of(2027, 1, 6, 14, 0)),
+                Arguments.of("modalidade", "HIBRIDA"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("camposTravados")
+    @DisplayName("RS-48: com inscrição aceita, mudar local, início ou modalidade responde 409 e nada é gravado")
+    void atualizar_deveLancarConflito_quandoHaAceitaEMudaLocalInicioOuModalidade(String campoTravado, Object valor) {
+        Oportunidade existente = atualizarChegaAGravar();
+        when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(1L);
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom(campoTravado, valor), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TRAVA);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "local")).isEqualTo(LOCAL);
+        assertThat(campo(existente, "inicio")).isEqualTo(LocalDateTime.of(2027, 1, 5, 14, 0));
+        assertThat(campo(existente, "modalidade")).isEqualTo(Modalidade.PRESENCIAL);
+        assertThat(campo(existente, "editadaEm")).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-8: com inscrição aceita, os outros campos são gravados, e o local que só muda de grafia não é mudança")
+    void atualizar_deveGravarOsOutrosCampos_quandoHaAceitaELocalSoMudaDeGrafia() {
+        atualizarChegaAGravar();
+        when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(2L);
+        OportunidadeRequest pedido = new Pedido().com("titulo", "Oficina de currículo para iniciantes")
+                .com("descricao", "Oficina gratuita para montar o primeiro currículo, com computador.")
+                .com("vagas", 40)
+                .com("local", "  Rua da Aurora,   100 — Boa Vista ").montar();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedido, ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "titulo")).isEqualTo("Oficina de currículo para iniciantes");
+        assertThat(campo(gravada, "vagas")).isEqualTo(40);
+        assertThat(campo(gravada, "local")).isEqualTo(LOCAL);
+        assertThat(campo(gravada, "editadaEm")).isEqualTo(AGORA);
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-8: com inscrição aceita e modalidade ONLINE, o local enviado é descartado antes da comparação e não é mudança")
+    void atualizar_deveGravar_quandoHaAceitaOnlineELocalEnviado() {
+        Oportunidade existente = atualizarChegaAGravar();
+        ReflectionTestUtils.setField(existente, "modalidade", Modalidade.ONLINE);
+        ReflectionTestUtils.setField(existente, "local", null);
+        when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(1L);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("modalidade", "ONLINE").com("vagas", 35).montar(), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "local")).isNull();
+        assertThat(campo(gravada, "vagas")).isEqualTo(35);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("camposTravados")
+    @DisplayName("RF-13 / CA-8: sem inscrição aceita, local, início e modalidade mudam")
+    void atualizar_deveGravarLocalInicioEModalidade_quandoNaoHaAceita(String campoTravado, Object valor) {
+        atualizarChegaAGravar();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom(campoTravado, valor), ID_DA_RESPONSAVEL);
+
+        Object esperado = "modalidade".equals(campoTravado) ? Modalidade.valueOf((String) valor) : valor;
+        assertThat(campo(oportunidadeGravada(), campoTravado)).isEqualTo(esperado);
     }
 
     @Test
