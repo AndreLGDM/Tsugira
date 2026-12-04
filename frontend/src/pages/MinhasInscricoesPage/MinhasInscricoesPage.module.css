@@ -1,0 +1,67 @@
+/* A lista usa a largura toda do conteúdo: as inscrições ficam em duas colunas a partir de 768 px. */
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+}
+
+/* O seletor com elemento vence a largura de leitura do .pagina composto, qualquer que seja a ordem das regras. */
+div.pagina {
+  max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4));
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+  overflow-wrap: anywhere; /* título, e-mail e mensagem longos quebram linha em 360 px, sem rolagem lateral */
+}
+
+.titulo {
+  margin: 0 0 var(--espaco-2);
+  font-size: var(--fonte-grande);
+}
+
+.texto {
+  margin: var(--espaco-2) 0 0;
+}
+
+.rotulo {
+  margin: var(--espaco-3) 0 0;
+  font-weight: var(--peso-forte);
+}
+
+.mensagem {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+  margin-top: var(--espaco-3);
+}
+
+/* Botões empilhados no celular, lado a lado a partir de 768 px. */
+.acoes,
+.botoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-4);
+}
+
+@media (min-width: 768px) {
+  .lista {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .acoes,
+  .botoes {
+    flex-direction: row;
+  }
+}
