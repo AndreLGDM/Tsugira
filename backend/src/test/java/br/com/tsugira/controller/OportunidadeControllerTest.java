@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -43,7 +45,7 @@ import br.com.tsugira.service.TokenService;
 
 /**
  * Endpoints de oportunidade (fatia 4), pela aplicação inteira, com a cadeia de segurança ativa e o
- * schema tsugira_test (UC-10, UC-11, UC-15 a UC-18; RF-11 a RF-18; RS-08 a RS-14, RS-16, RS-23, RS-26, RS-48, RS-50).
+ * schema tsugira_test (UC-10, UC-11, UC-15 a UC-18; RF-11 a RF-18; RS-08 a RS-14, RS-16, RS-22, RS-23, RS-26, RS-48, RS-50).
  * RF-13 / CA-8 (trava com inscrição aceita) é da fatia 5 e não tem teste aqui.
  */
 class OportunidadeControllerTest extends TesteDeIntegracao {
@@ -63,6 +65,9 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_TAMANHO_CIDADE = "A cidade deve ter de 2 a 80 caracteres.";
     private static final String MENSAGEM_TAMANHO_TERMO = "O termo deve ter de 2 a 80 caracteres.";
     private static final String VALOR_INVALIDO = "Valor inválido.";
+    private static final String MENSAGEM_SEM_TITULO = "Informe o título.";
+    private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
+    private static final String ESPACO_QUE_NAO_QUEBRA = "\u00A0";
     /** Nomes que não podem aparecer em resposta de erro (RS-23). */
     private static final List<String> DETALHES_INTERNOS = List.of("trace", "exception", "java.", "org.", "SQL", "Exception",
             "PublicoPrioritario", "Long", "NumberFormat", "oportunidade.uk_", "fk_");
@@ -294,6 +299,11 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     static Stream<Arguments> corposInvalidos() {
         return Stream.of(
                 Arguments.of("título só com invisíveis", "titulo", "​​ ", "titulo", "Informe o título."),
+                // RS-16 (security-reviewer, rodada 1 do /gate): os vazios e o sem letra de 03-seguranca.md
+                Arguments.of("título só com U+00A0", "titulo", ESPACO_QUE_NAO_QUEBRA, "titulo", MENSAGEM_SEM_TITULO),
+                Arguments.of("título com três U+3164", "titulo", "\u3164\u3164\u3164", "titulo", MENSAGEM_SEM_TITULO),
+                Arguments.of("título só com U+202E", "titulo", "\u202E", "titulo", MENSAGEM_SEM_TITULO),
+                Arguments.of("título só com hífens", "titulo", "-----", "titulo", "Escreva o título com pelo menos uma letra."),
                 Arguments.of("título sem letra", "titulo", "12345", "titulo", "Escreva o título com pelo menos uma letra."),
                 Arguments.of("título com 4 caracteres depois de normalizar", "titulo", "  Abcd  ", "titulo", null),
                 Arguments.of("título bruto com 201 caracteres", "titulo", "a".repeat(201), "titulo", null),
@@ -306,6 +316,9 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
                 Arguments.of("descrição curta depois de tirar os invisíveis", "descricao", "Oficina gratuita" + "​".repeat(10),
                         "descricao", null),
                 Arguments.of("descrição bruta com 2001 caracteres", "descricao", "a".repeat(2001), "descricao", null),
+                // code-review da rodada 1 do /gate: o U+00A0 passa no isBlank e enchia o mínimo de 20
+                Arguments.of("descrição só com 20 U+00A0", "descricao", ESPACO_QUE_NAO_QUEBRA.repeat(20), "descricao",
+                        MENSAGEM_SEM_DESCRICAO),
                 Arguments.of("link com http", "link", "http://exemplo.org", "link",
                         "Endereços com http:// não são aceitos. Use um que comece com https://."),
                 Arguments.of("vagas zero", "vagas", 0, "vagas", null),
@@ -723,7 +736,13 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         return Stream.of(
                 Arguments.of("sem corpo", null, MENSAGEM_SEM_MOTIVO),
                 Arguments.of("corpo vazio", "{}", MENSAGEM_SEM_MOTIVO),
+                Arguments.of("motivo nulo", corpoDeRemocao(null), MENSAGEM_SEM_MOTIVO),
+                Arguments.of("motivo vazio", corpoDeRemocao(""), MENSAGEM_SEM_MOTIVO),
                 Arguments.of("motivo só de espaços", corpoDeRemocao("           "), MENSAGEM_SEM_MOTIVO),
+                // code-review da rodada 1 do /gate: o U+00A0 passa no isBlank e enchia o mínimo de 10
+                Arguments.of("motivo só com 10 U+00A0", corpoDeRemocao(ESPACO_QUE_NAO_QUEBRA.repeat(10)), MENSAGEM_SEM_MOTIVO),
+                Arguments.of("10 letras e 491 espaços (501 no valor bruto)", corpoDeRemocao("abcdefghij" + " ".repeat(491)),
+                        MENSAGEM_TAMANHO_MOTIVO),
                 Arguments.of("motivo com 9 caracteres", corpoDeRemocao("123456789"), MENSAGEM_TAMANHO_MOTIVO),
                 Arguments.of("motivo com 501 caracteres", corpoDeRemocao("a".repeat(501)), MENSAGEM_TAMANHO_MOTIVO));
     }
@@ -906,6 +925,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         casos.add(Arguments.of("POST /api/oportunidades/{id}/remocao", "sem sessão", 401));
         casos.add(Arguments.of("POST /api/oportunidades/{id}/remocao", "sessão inválida", 401));
         casos.add(Arguments.of("POST /api/oportunidades/{id}/remocao", "dona sem token CSRF", 403));
+        casos.add(Arguments.of("POST /api/oportunidades/{id}/remocao", "ADMIN sem token CSRF", 403));
         return casos.build();
     }
 
@@ -928,6 +948,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
             case "ADMIN" -> pedido.cookie(sessaoDe(inserirUsuario("carla.admin@exemplo.com", "ADMIN"))).with(comTokenCsrf());
             case "sem sessão" -> pedido.with(comTokenCsrf());
             case "sessão inválida" -> pedido.cookie(new Cookie(COOKIE_DE_SESSAO, "nao.e.um.token")).with(comTokenCsrf());
+            case "ADMIN sem token CSRF" -> pedido.cookie(sessaoDe(inserirUsuario("carla.admin@exemplo.com", "ADMIN")));
             default -> pedido.cookie(sessaoDe(responsavel));
         }
 
@@ -951,5 +972,430 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
                 .andExpect(header().doesNotExist("WWW-Authenticate"));
         mvc.perform(get("/api/oportunidades/cidades").param("termo", "Re")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value(endsWith("ecife")));
+    }
+
+    // ---------- rodada 1 do /gate da fatia 4: faltas apontadas pelo security-reviewer ----------
+
+    private static String corpoDe(MvcResult resultado) throws Exception {
+        return resultado.getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static LocalDateTime dataDoCorpo(String corpo, String caminho) {
+        String texto = JsonPath.read(corpo, caminho);
+        return LocalDateTime.parse(texto);
+    }
+
+    private static void pertoDe(Object valor, LocalDateTime esperado) {
+        assertThat((LocalDateTime) valor).isCloseTo(esperado, org.assertj.core.api.Assertions.within(2, ChronoUnit.SECONDS));
+    }
+
+    private List<Number> idsDaBusca() throws Exception {
+        return JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")).andExpect(status().isOk()).andReturn()),
+                "$.conteudo[*].id");
+    }
+
+    private static List<Long> comoLong(List<Number> ids) {
+        return ids.stream().map(Number::longValue).toList();
+    }
+
+    // RS-09
+
+    @Test
+    @DisplayName("RS-09: as sugestões de cidade não exigem sessão")
+    void sugerirCidades_naoDeveExigirSessao_eOPostNoMesmoCaminhoExige() throws Exception {
+        oportunidadeDe(dona());
+
+        mvc.perform(get("/api/oportunidades/cidades").param("termo", "re"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("Recife"));
+        mvc.perform(post("/api/oportunidades/cidades").with(comTokenCsrf()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName("RS-09: as sugestões de cidade são uma lista de até 10 nomes")
+    void sugerirCidades_deveDevolverSoUmaListaDe10Nomes_eIgnorarSizeESort() throws Exception {
+        long organizacao = organizacaoDe(dona());
+        String[] cidades = {"Recife L", "Recife K", "Recife J", "Recife I", "Recife H", "Recife G", "Recife F", "Recife E",
+                "Recife D", "Recife C", "Recife B", "Recife A"};
+        for (int i = 0; i < cidades.length; i++) {
+            inserirOportunidade(organizacao, "Oficina " + i, "oficina" + i, cidades[i], hoje.plusDays(5), false,
+                    LocalDateTime.of(2026, 11, 1, 9, 0));
+        }
+
+        String corpo = corpoDe(mvc.perform(get("/api/oportunidades/cidades").param("termo", "rec"))
+                .andExpect(status().isOk()).andReturn());
+        String comPaginacaoDoCliente = corpoDe(mvc.perform(get("/api/oportunidades/cidades").param("termo", "rec")
+                .param("size", "50").param("sort", "cidade,desc")).andExpect(status().isOk()).andReturn());
+
+        List<Object> nomes = JsonPath.read(corpo, "$");
+        assertThat(nomes).allSatisfy(nome -> assertThat(nome).isInstanceOf(String.class));
+        assertThat(nomes).containsExactly("Recife A", "Recife B", "Recife C", "Recife D", "Recife E", "Recife F", "Recife G",
+                "Recife H", "Recife I", "Recife J");
+        assertThat(comPaginacaoDoCliente).isEqualTo(corpo);
+    }
+
+    // RS-12
+
+    @Test
+    @DisplayName("RS-12: removida, id e organização no corpo da edição são ignorados")
+    void atualizar_deveIgnorarRemovidaIdEOrganizacaoDoCorpo() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        long outraResponsavel = responsavelDe("joana@exemplo.com", "Associação Nova Aurora", "APROVADA");
+        LocalDateTime agora = LocalDateTime.now(relogio);
+        Map<String, Object> corpo = corpoCom("vagas", 40);
+        corpo.put("id", id + 1000);
+        corpo.put("organizacaoId", organizacaoDe(outraResponsavel));
+        corpo.put("removida", true);
+        corpo.put("editadaEm", "2020-01-01T00:00:00");
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.organizacaoNome").value("Coletivo Travessia"));
+
+        Map<String, Object> gravada = linha(id);
+        assertThat(((Number) gravada.get("organizacao_id")).longValue()).isEqualTo(organizacaoDe(responsavel));
+        assertThat(gravada.get("removida")).isEqualTo(false);
+        assertThat(gravada.get("vagas")).isEqualTo(40);
+        pertoDe(gravada.get("editada_em"), agora);
+        assertThat(contarOportunidades()).isEqualTo(1L);
+        assertThat(contarRegistros()).isZero();
+        mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk());
+        assertThat(comoLong(idsDaBusca())).contains(id);
+        mvc.perform(get("/api/organizacoes/minha/oportunidades").cookie(sessaoDe(outraResponsavel)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(0));
+    }
+
+    @Test
+    @DisplayName("RS-50, RS-12: o registro grava o usuário da sessão, o perfil dele e o relógio do servidor, mesmo com autor, perfil, data, ação e título no corpo")
+    void remover_deveIgnorarAutorPerfilDataAcaoETituloDoCorpo() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        long admin = inserirUsuario("carla.admin@exemplo.com", "ADMIN");
+        LocalDateTime agora = LocalDateTime.now(relogio);
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("motivo", MOTIVO_DO_ADMIN);
+        corpo.put("autorId", responsavel);
+        corpo.put("autorPerfil", "ORGANIZACAO");
+        corpo.put("decididoEm", "2020-01-01T00:00:00");
+        corpo.put("acao", "CRIADA");
+        corpo.put("titulo", "Outro título enviado no corpo");
+
+        mvc.perform(remover(sessaoDe(admin), id, json(corpo))).andExpect(status().isNoContent());
+
+        Map<String, Object> registro = jdbc.queryForMap("SELECT * FROM decisao_oportunidade WHERE oportunidade_id = ?", id);
+        assertThat(((Number) registro.get("autor_id")).longValue()).isEqualTo(admin);
+        assertThat(registro.get("autor_perfil")).isEqualTo("ADMIN");
+        assertThat(registro.get("acao")).isEqualTo("REMOVIDA");
+        assertThat(registro.get("titulo")).isEqualTo(TITULO);
+        pertoDe(registro.get("decidido_em"), agora);
+    }
+
+    // RS-14
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"REJEITADA", "PENDENTE"})
+    @DisplayName("RS-14: detalhe responde 404 para oportunidade de organização rejeitada ou pendente (RF-16 / CA-5)")
+    void detalhar_deveResponder404_quandoOrganizacaoRejeitadaOuPendente(String status) throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk());
+        // rejeitada (ou de volta a pendente) depois de publicar
+        jdbc.update("UPDATE organizacao SET status = ? WHERE usuario_id = ?", status, responsavel);
+
+        mvc.perform(get("/api/oportunidades/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        assertThat(idsDaBusca()).isEmpty();
+    }
+
+    // RS-16
+
+    @Test
+    @DisplayName("RS-16: texto acima do teto no valor bruto responde 400 sem ser normalizado")
+    void criar_deveConferirOTetoNoValorBruto() throws Exception {
+        long responsavel = dona();
+
+        mvc.perform(publicar(sessaoDe(responsavel), corpoCom("titulo", "Curso" + " ".repeat(196))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.titulo").exists());
+        assertThat(contarOportunidades()).isZero();
+
+        MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel), corpoCom("titulo", "Curso" + " ".repeat(195))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.titulo").value("Curso"))
+                .andReturn();
+        assertThat(linha(((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue()).get("titulo")).isEqualTo("Curso");
+    }
+
+    @Test
+    @DisplayName("RS-16: título, local e cidade são devolvidos normalizados na edição, no detalhe e na busca (RF-11 / CA-10)")
+    void atualizar_deveDevolverOsTextosNormalizadosNaEdicaoNoDetalheENaBusca() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        Map<String, Object> corpo = corpoValido();
+        corpo.put("titulo", "  Curso​   de informática ");
+        corpo.put("local", "  Rua da Aurora,​  100 ");
+        corpo.put("cidade", " Santa​ Bárbara d’Oeste ");
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Curso de informática"))
+                .andExpect(jsonPath("$.local").value("Rua da Aurora, 100"))
+                .andExpect(jsonPath("$.cidade").value("Santa Bárbara d'Oeste"));
+        mvc.perform(get("/api/oportunidades/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Curso de informática"))
+                .andExpect(jsonPath("$.local").value("Rua da Aurora, 100"))
+                .andExpect(jsonPath("$.cidade").value("Santa Bárbara d'Oeste"));
+        mvc.perform(get("/api/oportunidades"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].titulo").value("Curso de informática"))
+                .andExpect(jsonPath("$.conteudo[0].local").value("Rua da Aurora, 100"))
+                .andExpect(jsonPath("$.conteudo[0].cidade").value("Santa Bárbara d'Oeste"));
+    }
+
+    static Stream<Arguments> cidadesAoPublicarEAoEditar() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("publicar", "editar")) {
+            for (String aceita : List.of("Embu-Guaçu", "Santa Bárbara d'Oeste", "Santa Bárbara d’Oeste")) {
+                casos.add(Arguments.of(operacao, aceita, true));
+            }
+            for (String recusada : List.of("Recife 2", "Rec.", "81 99999-0000", "PIX: Recife")) {
+                casos.add(Arguments.of(operacao, recusada, false));
+            }
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0} \"{1}\": aceita {2}")
+    @MethodSource("cidadesAoPublicarEAoEditar")
+    @DisplayName("RS-16: a cidade da oportunidade só aceita letras, espaço, hífen e apóstrofo (RF-11 / CA-11)")
+    void cidade_deveAceitarSoLetrasEspacoHifenEApostrofo(String operacao, String cidade, boolean aceita) throws Exception {
+        long responsavel = dona();
+        boolean editando = "editar".equals(operacao);
+        long id = editando ? oportunidadeDe(responsavel) : 0L;
+        MockHttpServletRequestBuilder pedido = editando ? editar(sessaoDe(responsavel), id, corpoCom("cidade", cidade))
+                : publicar(sessaoDe(responsavel), corpoCom("cidade", cidade));
+
+        if (aceita) {
+            mvc.perform(pedido)
+                    .andExpect(status().is(editando ? 200 : 201))
+                    .andExpect(jsonPath("$.cidade").value(cidade.replace('’', '\'')));
+        } else {
+            mvc.perform(pedido)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_CIDADE));
+            if (editando) {
+                assertThat(linha(id).get("cidade")).isEqualTo("Recife");
+                assertThat(linha(id).get("editada_em")).isNull();
+            } else {
+                assertThat(contarOportunidades()).isZero();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("RS-16: o apóstrofo tipográfico da cidade é gravado como apóstrofo comum (RF-11 / CA-11, CO-3)")
+    void criar_deveGravarOApostrofoComumEASugestaoSaiUmaVezSo() throws Exception {
+        long responsavel = dona();
+        long comApostrofoComum = inserirOportunidade(organizacaoDe(responsavel), "Oficina de curriculo", "oficinadecurriculo",
+                "Santa Bárbara d'Oeste", hoje.plusDays(10), false, LocalDateTime.of(2026, 11, 1, 9, 0));
+        Map<String, Object> corpo = corpoCom("cidade", "Santa Bárbara d’Oeste");
+        corpo.put("titulo", "Oficina d’Arte para iniciantes");
+
+        MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel), corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cidade").value("Santa Bárbara d'Oeste"))
+                .andExpect(jsonPath("$.titulo").value("Oficina d’Arte para iniciantes"))
+                .andReturn();
+        long publicada = ((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue();
+
+        assertThat(linha(publicada).get("cidade")).isEqualTo("Santa Bárbara d'Oeste");
+        mvc.perform(get("/api/oportunidades/{id}", publicada))
+                .andExpect(jsonPath("$.cidade").value("Santa Bárbara d'Oeste"))
+                .andExpect(jsonPath("$.titulo").value("Oficina d’Arte para iniciantes"));
+        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Santa"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value("Santa Bárbara d'Oeste"));
+        List<Number> encontradas = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")
+                .param("cidade", "Santa Bárbara d’Oeste")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
+        assertThat(comoLong(encontradas)).containsExactlyInAnyOrder(comApostrofoComum, publicada);
+    }
+
+    @Test
+    @DisplayName("RS-16: descrição só de caracteres invisíveis responde 400, e as quebras de linha são devolvidas")
+    void criar_deveRecusarDescricaoInvisivelEDevolverAsQuebras() throws Exception {
+        long responsavel = dona();
+
+        mvc.perform(publicar(sessaoDe(responsavel), corpoCom("descricao", "​".repeat(20))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.descricao").value(MENSAGEM_SEM_DESCRICAO));
+        assertThat(contarOportunidades()).isZero();
+
+        MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel),
+                        corpoCom("descricao", "Linha um da oficina gratuita.\n\nLinha dois‮ com o horário.")))
+                .andExpect(status().isCreated()).andReturn();
+        long id = ((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue();
+
+        mvc.perform(get("/api/oportunidades/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.descricao").value("Linha um da oficina gratuita.\n\nLinha dois com o horário."));
+    }
+
+    // RS-22
+
+    @Test
+    @DisplayName("RS-22, RS-48: o detalhe traz as datas da oportunidade e nada da edição da organização")
+    void detalhar_deveTrazerAsDatasDoServidorSemNadaDaOrganizacaoNemDoResponsavel() throws Exception {
+        long responsavel = dona();
+        // a organização foi editada e tem versão: nada disso pode vazar no detalhe
+        jdbc.update("UPDATE organizacao SET editado_em = '2026-11-25 10:00:00', versao = 7 WHERE usuario_id = ?", responsavel);
+        LocalDateTime publicadaEm = LocalDateTime.now(relogio);
+        MvcResult publicada = mvc.perform(publicar(sessaoDe(responsavel), corpoValido())).andExpect(status().isCreated()).andReturn();
+        long id = ((Number) JsonPath.read(corpoDe(publicada), "$.id")).longValue();
+        relogio.avancar(Duration.ofHours(3));
+        LocalDateTime editadaEm = LocalDateTime.now(relogio);
+        mvc.perform(editar(sessaoDe(responsavel), id, corpoCom("vagas", 40))).andExpect(status().isOk());
+
+        String corpo = corpoDe(mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk()).andReturn());
+
+        pertoDe(dataDoCorpo(corpo, "$.criadaEm"), publicadaEm);
+        pertoDe(dataDoCorpo(corpo, "$.editadaEm"), editadaEm);
+        for (String campo : List.of("editadoEm", "versao", "usuario", "usuarioId", "responsavel", "email")) {
+            assertThat((List<?>) JsonPath.read(corpo, "$.." + campo)).as(campo).isEmpty();
+        }
+        assertThat(corpo).doesNotContain("maria@exemplo.com", "Pessoa Fictícia", "2026-11-25");
+    }
+
+    // RS-50
+
+    @Test
+    @DisplayName("RS-50: remover pela dona e pelo ADMIN deixa um registro cada, com o autor da sessão e o relógio do servidor")
+    void remover_pelaDonaEPeloAdmin_deveRegistrarCadaUmComORelogioDoServidor() throws Exception {
+        long responsavel = dona();
+        long daDona = oportunidadeDe(responsavel);
+        long doAdmin = inserirOportunidade(organizacaoDe(responsavel), "Oficina de currículo", "oficinadecurriculo", "Recife",
+                hoje.plusDays(30), false, LocalDateTime.of(2026, 11, 21, 9, 0));
+        long admin = inserirUsuario("carla.admin@exemplo.com", "ADMIN");
+
+        LocalDateTime primeiro = LocalDateTime.now(relogio);
+        mvc.perform(remover(sessaoDe(responsavel), daDona, null)).andExpect(status().isNoContent()).andExpect(content().string(""));
+        relogio.avancar(Duration.ofMinutes(10));
+        LocalDateTime segundo = LocalDateTime.now(relogio);
+        mvc.perform(remover(sessaoDe(admin), doAdmin, corpoDeRemocao(MOTIVO_DO_ADMIN)))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+        assertThat(contarRegistros()).isEqualTo(2L);
+        Map<String, Object> daOrganizacao = jdbc.queryForMap("SELECT * FROM decisao_oportunidade WHERE oportunidade_id = ?", daDona);
+        assertThat(daOrganizacao.get("acao")).isEqualTo("REMOVIDA");
+        assertThat(((Number) daOrganizacao.get("autor_id")).longValue()).isEqualTo(responsavel);
+        assertThat(daOrganizacao.get("autor_perfil")).isEqualTo("ORGANIZACAO");
+        assertThat(daOrganizacao.get("titulo")).isEqualTo(TITULO);
+        assertThat(daOrganizacao.get("motivo")).isNull();
+        pertoDe(daOrganizacao.get("decidido_em"), primeiro);
+        Map<String, Object> doAdministrador = jdbc.queryForMap("SELECT * FROM decisao_oportunidade WHERE oportunidade_id = ?", doAdmin);
+        assertThat(doAdministrador.get("acao")).isEqualTo("REMOVIDA");
+        assertThat(((Number) doAdministrador.get("autor_id")).longValue()).isEqualTo(admin);
+        assertThat(doAdministrador.get("autor_perfil")).isEqualTo("ADMIN");
+        assertThat(doAdministrador.get("titulo")).isEqualTo("Oficina de currículo");
+        assertThat(doAdministrador.get("motivo")).isEqualTo(MOTIVO_DO_ADMIN);
+        pertoDe(doAdministrador.get("decidido_em"), segundo);
+        for (long id : List.of(daDona, doAdmin)) {
+            mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isNotFound());
+        }
+        assertThat(idsDaBusca()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RS-50, RS-22: a data e o motivo da remoção pelo ADMIN só aparecem para a organização dona")
+    void minhasOportunidades_deveMostrarDataEMotivoSoParaADonaSemIdentificarOAdmin() throws Exception {
+        long responsavelA = dona();
+        long organizacaoA = organizacaoDe(responsavelA);
+        long responsavelB = responsavelDe("joana@exemplo.com", "Associação Nova Aurora", "APROVADA");
+        long daB = inserirOportunidade(organizacaoDe(responsavelB), "Oficina da outra organizacao", "oficinadaoutraorganizacao",
+                "Recife", hoje.plusDays(30), false, LocalDateTime.of(2026, 11, 22, 9, 0));
+        jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                + "VALUES ('Carla Reconhecivel Mendes', 'carla.reconhecivel@exemplo.com', ?, NULL, 'ADMIN', true, NOW())", "x".repeat(60));
+        long admin = jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'carla.reconhecivel@exemplo.com'", Long.class);
+        long removidaPeloAdmin = oportunidadeDe(responsavelA);
+        long removidaPelaDona = inserirOportunidade(organizacaoA, "Oficina de currículo", "oficinadecurriculo", "Recife",
+                hoje.plusDays(30), false, LocalDateTime.of(2026, 11, 21, 9, 0));
+        String motivo = "Motivo reconhecivel: a oferta cobra taxa de matricula, e o edital exige gratuidade.";
+        LocalDateTime agora = LocalDateTime.now(relogio);
+
+        mvc.perform(remover(sessaoDe(admin), removidaPeloAdmin, corpoDeRemocao(motivo))).andExpect(status().isNoContent());
+        mvc.perform(remover(sessaoDe(responsavelA), removidaPelaDona, null)).andExpect(status().isNoContent());
+
+        String daDona = corpoDe(mvc.perform(get("/api/organizacoes/minha/oportunidades").cookie(sessaoDe(responsavelA)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(comoLong(JsonPath.read(daDona, "$.conteudo[*].id"))).containsExactly(removidaPeloAdmin);
+        assertThat((String) JsonPath.read(daDona, "$.conteudo[0].motivoRemocao")).isEqualTo(motivo);
+        pertoDe(dataDoCorpo(daDona, "$.conteudo[0].removidaPeloAdminEm"), agora);
+        assertThat(daDona).doesNotContain("Carla Reconhecivel Mendes", "carla.reconhecivel@exemplo.com");
+        for (String campo : List.of("autorId", "autorPerfil", "autor", "autorNome", "email")) {
+            assertThat((List<?>) JsonPath.read(daDona, "$.." + campo)).as(campo).isEmpty();
+        }
+
+        String daOutra = corpoDe(mvc.perform(get("/api/organizacoes/minha/oportunidades").cookie(sessaoDe(responsavelB)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(comoLong(JsonPath.read(daOutra, "$.conteudo[*].id"))).containsExactly(daB);
+        assertThat(daOutra).doesNotContain(motivo, TITULO);
+        String busca = corpoDe(mvc.perform(get("/api/oportunidades")).andExpect(status().isOk()).andReturn());
+        assertThat(comoLong(JsonPath.read(busca, "$.conteudo[*].id"))).containsExactly(daB);
+        assertThat(busca).doesNotContain(motivo, TITULO);
+        mvc.perform(get("/api/oportunidades/{id}", removidaPeloAdmin)).andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest(name = "{0} caracteres")
+    @ValueSource(ints = {10, 500})
+    @DisplayName("RS-50: o motivo do ADMIN com 10 e com 500 caracteres é aceito (RF-18 / CA-3)")
+    void remover_peloAdmin_deveAceitarMotivoNosLimites(int tamanho) throws Exception {
+        long id = oportunidadeDe(dona());
+        String motivo = "m".repeat(tamanho);
+
+        mvc.perform(remover(sessaoDe(inserirUsuario("carla.admin@exemplo.com", "ADMIN")), id, corpoDeRemocao(motivo)))
+                .andExpect(status().isNoContent());
+
+        assertThat(linha(id).get("removida")).isEqualTo(true);
+        assertThat(jdbc.queryForObject("SELECT motivo FROM decisao_oportunidade WHERE oportunidade_id = ?", String.class, id))
+                .isEqualTo(motivo);
+    }
+
+    @Test
+    @DisplayName("RS-50: não existe remoção sem registro: DELETE em /api/oportunidades/{id} responde 405 também com a sessão do ADMIN, e nada muda")
+    void delete_deveResponder405_tambemParaOAdmin() throws Exception {
+        long id = oportunidadeDe(dona());
+        long admin = inserirUsuario("carla.admin@exemplo.com", "ADMIN");
+
+        mvc.perform(delete("/api/oportunidades/{id}", id).cookie(sessaoDe(admin)).with(comTokenCsrf()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_405));
+
+        assertThat(linha(id).get("removida")).isEqualTo(false);
+        assertThat(contarRegistros()).isZero();
+    }
+
+    // RF-14 / CA-2
+
+    @Test
+    @DisplayName("RF-14 / CA-2: a dona remove a oportunidade com inscrições, responde 204 e as inscrições continuam")
+    void remover_pelaDona_deveResponder204_comInscricoes() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        inscrever("ana@exemplo.com", id, "ACEITA");
+        inscrever("bia@exemplo.com", id, "PENDENTE");
+
+        mvc.perform(remover(sessaoDe(responsavel), id, null)).andExpect(status().isNoContent());
+
+        assertThat(linha(id).get("removida")).isEqualTo(true);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inscricao WHERE oportunidade_id = ?", Long.class, id)).isEqualTo(2L);
+        assertThat(contarRegistros()).isEqualTo(1L);
     }
 }

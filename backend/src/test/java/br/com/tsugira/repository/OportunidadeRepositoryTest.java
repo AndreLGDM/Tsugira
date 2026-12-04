@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,7 +26,8 @@ import br.com.tsugira.model.PublicoPrioritario;
 
 /**
  * Consultas de oportunidade no MySQL real, schema tsugira_test (UC-10, UC-15 a UC-18, UC-30; ADR-014, ADR-038).
- * Os dados entram por SQL, com as colunas da V3; a entidade é lida só pela consulta testada.
+ * Os dados entram por SQL, com as colunas da V3 (e a versao da V3_1, que nasce 0); a entidade é lida só pela consulta
+ * testada, salvo na trava otimista, que grava pela entidade.
  */
 class OportunidadeRepositoryTest extends TesteDeIntegracao {
 
@@ -314,5 +317,64 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         inserirOportunidade(organizacao, "Oficina de curriculo", "Recife", HOJE.plusDays(5), false);
 
         assertThat(oportunidadeRepository.sugerirCidades(termo, HOJE, PageRequest.of(0, 10))).isEmpty();
+    }
+
+    // ---------- RS-14 e RS-09 com organização REJEITADA (rodada 1 do /gate) ----------
+
+    @Test
+    @DisplayName("RS-14: a busca pública não traz oportunidade de organização pendente, rejeitada ou removida")
+    void buscarDisponiveisAbertas_naoDeveTrazerOportunidadeDeOrganizacaoRejeitadaOuPendente() {
+        long aprovada = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long rejeitada = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "REJEITADA");
+        long pendente = inserirOrganizacao("rita@exemplo.com", "Rede Ponte Aberta", "PENDENTE");
+        long disponivel = inserirOportunidade(aprovada, "Oficina disponivel", "Recife", HOJE.plusDays(5), false);
+        inserirOportunidade(aprovada, "Oficina removida", "Recife", HOJE.plusDays(5), true);
+        inserirOportunidade(rejeitada, "Oficina de rejeitada", "Recife", HOJE.plusDays(5), false);
+        inserirOportunidade(pendente, "Oficina de pendente", "Recife", HOJE.plusDays(5), false);
+
+        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, HOJE, PAGINA);
+
+        assertThat(ids(pagina.getContent())).containsExactly(disponivel);
+        assertThat(pagina.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RS-09: as sugestões só trazem cidade de oportunidade disponível e aberta")
+    void sugerirCidades_naoDeveSugerirCidadeQueSoApareceEmOportunidadeIndisponivel() {
+        long aprovada = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long rejeitada = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "REJEITADA");
+        long pendente = inserirOrganizacao("rita@exemplo.com", "Rede Ponte Aberta", "PENDENTE");
+        // a cidade do cadastro da aprovada ("Recife") não tem oportunidade e não é sugerida
+        inserirOportunidade(aprovada, "Oficina aberta", "Maceio", HOJE, false);
+        inserirOportunidade(rejeitada, "Oficina de rejeitada", "Macapa", HOJE.plusDays(5), false);
+        inserirOportunidade(pendente, "Oficina de pendente", "Macae", HOJE.plusDays(5), false);
+        inserirOportunidade(aprovada, "Oficina removida", "Macaiba", HOJE.plusDays(5), true);
+        inserirOportunidade(aprovada, "Oficina encerrada", "Macaubas", HOJE.minusDays(1), false);
+
+        assertThat(oportunidadeRepository.sugerirCidades("mac", HOJE, PageRequest.of(0, 10))).containsExactly("Maceio");
+        assertThat(oportunidadeRepository.sugerirCidades("rec", HOJE, PageRequest.of(0, 10))).isEmpty();
+    }
+
+    // ---------- trava otimista (UC-17, UC-18; RS-50, rodada 1 do /gate) ----------
+
+    @Test
+    @DisplayName("RS-50: edição que leu antes da remoção recebe 409 e a oportunidade continua removida")
+    void saveAndFlush_deveFalharPelaVersao_quandoACopiaLidaAntesDaRemocaoEGravada() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long id = inserirOportunidade(organizacao, "Oficina de curriculo", "Recife", HOJE.plusDays(30), false);
+        // duas leituras, cada uma no seu contexto: a edição da dona e a remoção pelo ADMIN leram a mesma versão
+        Oportunidade daEdicao = oportunidadeRepository.findById(id).orElseThrow();
+        Oportunidade daRemocao = oportunidadeRepository.findById(id).orElseThrow();
+
+        ReflectionTestUtils.setField(daRemocao, "removida", true);
+        oportunidadeRepository.saveAndFlush(daRemocao);
+
+        ReflectionTestUtils.setField(daEdicao, "vagas", 40);
+        assertThrows(OptimisticLockingFailureException.class, () -> oportunidadeRepository.saveAndFlush(daEdicao));
+
+        Map<String, Object> linha = jdbc.queryForMap("SELECT removida, vagas, versao FROM oportunidade WHERE id = ?", id);
+        assertThat(linha.get("removida")).isEqualTo(true);
+        assertThat(linha.get("vagas")).isEqualTo(20);
+        assertThat(((Number) linha.get("versao")).longValue()).isEqualTo(1L);
     }
 }

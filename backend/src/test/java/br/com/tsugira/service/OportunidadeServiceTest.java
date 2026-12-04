@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -44,6 +46,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.RelogioAjustavel;
@@ -118,6 +121,9 @@ class OportunidadeServiceTest {
     private static final String MENSAGEM_VAGAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
     private static final String MENSAGEM_SEM_MOTIVO = "Informe o motivo.";
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
+    private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
+    private static final String MENSAGEM_VERSAO_MUDOU = "Os dados da oportunidade mudaram. Confira de novo.";
+    private static final String ESPACO_QUE_NAO_QUEBRA = " ";
 
     @Mock
     private OportunidadeRepository oportunidadeRepository;
@@ -438,7 +444,10 @@ class OportunidadeServiceTest {
                 Arguments.of("local com 4 caracteres", "local", "Ru a", "local", null),
                 Arguments.of("local com 201 caracteres", "local", "a".repeat(201), "local", null),
                 Arguments.of("descrição com 16 caracteres e 10 invisíveis", "descricao", "Oficina gratuita" + "​".repeat(10),
-                        "descricao", null));
+                        "descricao", null),
+                // code-review da rodada 1 do /gate: o U+00A0 passa no isBlank e enchia o mínimo de 20
+                Arguments.of("descrição só com 20 U+00A0", "descricao", ESPACO_QUE_NAO_QUEBRA.repeat(20), "descricao",
+                        MENSAGEM_SEM_DESCRICAO));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -911,6 +920,8 @@ class OportunidadeServiceTest {
     private Oportunidade removerEncontra(Oportunidade oportunidade, Usuario quemPede) {
         when(oportunidadeRepository.findByIdAndRemovidaFalse(ID_DA_OPORTUNIDADE)).thenReturn(Optional.of(oportunidade));
         when(usuarioRepository.findById(quemPede.getId())).thenReturn(Optional.of(quemPede));
+        // UC-18 (rodada 1 do /gate): a remoção grava a oportunidade com saveAndFlush, por causa da versão
+        lenient().when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenAnswer(chamada -> chamada.getArgument(0));
         return oportunidade;
     }
 
@@ -924,7 +935,10 @@ class OportunidadeServiceTest {
         service.remover(ID_DA_OPORTUNIDADE, new RemocaoOportunidadeRequest(motivo), ID_DO_ADMIN);
 
         assertThat(campo(oportunidade, "removida")).isEqualTo(true);
-        verify(oportunidadeRepository).save(oportunidade);
+        // RS-50: primeiro a oportunidade, com saveAndFlush (409 se a versão mudou), e só depois o registro
+        InOrder ordem = inOrder(oportunidadeRepository, decisaoOportunidadeRepository);
+        ordem.verify(oportunidadeRepository).saveAndFlush(oportunidade);
+        ordem.verify(decisaoOportunidadeRepository).save(any(DecisaoOportunidade.class));
         DecisaoOportunidade registro = registroGravado();
         assertThat(campo(registro, "oportunidade")).isSameAs(oportunidade);
         assertThat(campo(registro, "acao")).isEqualTo(AcaoOportunidade.REMOVIDA);
@@ -980,6 +994,9 @@ class OportunidadeServiceTest {
                 Arguments.of("motivo ausente", new RemocaoOportunidadeRequest(null), MENSAGEM_SEM_MOTIVO),
                 Arguments.of("motivo vazio", new RemocaoOportunidadeRequest(""), MENSAGEM_SEM_MOTIVO),
                 Arguments.of("motivo só de espaços", new RemocaoOportunidadeRequest("            "), MENSAGEM_SEM_MOTIVO),
+                // code-review da rodada 1 do /gate: o U+00A0 passa no isBlank e enchia o mínimo de 10
+                Arguments.of("motivo só com 10 U+00A0", new RemocaoOportunidadeRequest(ESPACO_QUE_NAO_QUEBRA.repeat(10)),
+                        MENSAGEM_SEM_MOTIVO),
                 Arguments.of("motivo com 9 caracteres", new RemocaoOportunidadeRequest("123456789"), MENSAGEM_TAMANHO_MOTIVO),
                 Arguments.of("motivo curto com espaços nas pontas", new RemocaoOportunidadeRequest(" Golpe "), MENSAGEM_TAMANHO_MOTIVO),
                 Arguments.of("motivo com 501 caracteres", new RemocaoOportunidadeRequest("a".repeat(501)), MENSAGEM_TAMANHO_MOTIVO));
@@ -996,6 +1013,7 @@ class OportunidadeServiceTest {
 
         assertCampoInvalido(erro, "motivo", mensagem);
         assertThat(campo(oportunidade, "removida")).isEqualTo(false);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
         verify(oportunidadeRepository, never()).save(any());
         verifyNoInteractions(decisaoOportunidadeRepository);
     }
@@ -1037,6 +1055,7 @@ class OportunidadeServiceTest {
         assertThrows(esperada, () -> service.remover(ID_DA_OPORTUNIDADE, corpo, quemPede));
 
         assertThat(campo(oportunidade, "removida")).isEqualTo(false);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
         verify(oportunidadeRepository, never()).save(any());
         verifyNoInteractions(decisaoOportunidadeRepository);
     }
@@ -1050,6 +1069,45 @@ class OportunidadeServiceTest {
 
         assertThrows(DataAccessResourceFailureException.class,
                 () -> service.remover(ID_DA_OPORTUNIDADE, new RemocaoOportunidadeRequest(MOTIVO_DO_ADMIN), ID_DO_ADMIN));
+    }
+
+    // ---------- trava otimista (UC-17, UC-18; RS-50, rodada 1 do /gate) ----------
+
+    /** A falha de versão como o Spring Data JPA a entrega no saveAndFlush (subclasse de OptimisticLockingFailureException). */
+    private static ObjectOptimisticLockingFailureException versaoMudou() {
+        return new ObjectOptimisticLockingFailureException(Oportunidade.class, ID_DA_OPORTUNIDADE);
+    }
+
+    @Test
+    @DisplayName("RS-50: edição que leu antes da remoção recebe 409 e a oportunidade continua removida")
+    void atualizar_deveLancarConflito_quandoAVersaoMudouEntreALeituraEAGravacao() {
+        atualizarChegaAGravar();
+        // a remoção gravou primeiro: o saveAndFlush da cópia lida antes falha pela versão, e nada é gravado
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(versaoMudou());
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("vagas", 40), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VERSAO_MUDOU);
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"ADMIN", "ORGANIZACAO"})
+    @DisplayName("RS-50: duas remoções simultâneas deixam um registro só")
+    void remover_deveLancarConflitoSemRegistrar_quandoOutraGravacaoMudouAVersao(String perfil) {
+        Long quemPede = "ADMIN".equals(perfil) ? ID_DO_ADMIN : ID_DA_RESPONSAVEL;
+        removerEncontra(daOrganizacao(), usuario(quemPede, Perfil.valueOf(perfil)));
+        // a outra remoção (ou uma edição) gravou entre a leitura e a gravação desta
+        when(oportunidadeRepository.saveAndFlush(any(Oportunidade.class))).thenThrow(versaoMudou());
+        RemocaoOportunidadeRequest corpo = "ADMIN".equals(perfil) ? new RemocaoOportunidadeRequest(MOTIVO_DO_ADMIN) : null;
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.remover(ID_DA_OPORTUNIDADE, corpo, quemPede));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VERSAO_MUDOU);
+        // o registro só é inserido depois do saveAndFlush aceito: a remoção que perde não registra
+        verify(decisaoOportunidadeRepository, never()).save(any());
     }
 
     // ---------- listarMinhas (UC-16) ----------

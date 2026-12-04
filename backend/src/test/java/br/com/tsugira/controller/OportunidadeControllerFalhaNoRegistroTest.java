@@ -102,6 +102,28 @@ class OportunidadeControllerFalhaNoRegistroTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-50: se o registro não é gravado, a oportunidade não é removida, também pelo ADMIN (RF-18 / CA-5, RS-23)")
+    void falhaNoRegistro_deveResponder500EDeixarAOportunidadeDisponivel_quandoQuemRemoveEOAdmin() throws Exception {
+        when(decisaoOportunidadeRepository.save(any(DecisaoOportunidade.class)))
+                .thenThrow(new DataAccessResourceFailureException("falha simulada: SQL insert into decisao_oportunidade"));
+        long id = inserirOportunidade(inserirDona());
+        jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                + "VALUES ('Carla Mendes', 'carla.admin@exemplo.com', ?, NULL, 'ADMIN', true, NOW())", "x".repeat(60));
+        long admin = jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'carla.admin@exemplo.com'", Long.class);
+
+        Object resultado = mvc.perform(post("/api/oportunidades/{id}/remocao", id).cookie(sessaoDe(admin)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("motivo", "Oferece atendimento de saúde, o que o edital não permite"))))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andReturn();
+
+        assertThat(corpo(resultado)).doesNotContain(DETALHES_INTERNOS);
+        assertThat(jdbc.queryForObject("SELECT removida FROM oportunidade WHERE id = ?", Boolean.class, id)).isFalse();
+        mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("RS-23: a categoria removida durante a publicação responde 400 em campos.categoriaId, não 500, e nada é criado (RF-11 / CA-14)")
     void categoriaRemovidaNaGravacao_deveResponder400EmCategoriaId() throws Exception {
         // a conferência ainda encontra a categoria, mas ela já não está no banco quando o INSERT chega
