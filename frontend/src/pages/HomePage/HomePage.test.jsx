@@ -86,3 +86,11 @@ describe('HomePage, aviso passageiro (RNF-10 / CA-15)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });
+
+describe('HomePage, fatia 4', () => {
+  it('RF-17 / CA-2: o atalho "Oportunidades para mulheres" leva à busca com o filtro de público MULHERES aplicado', () => {
+    renderizar();
+
+    expect(screen.getByRole('link', { name: 'Oportunidades para mulheres' })).toHaveAttribute('href', '/oportunidades?publicoPrioritario=MULHERES');
+  });
+});

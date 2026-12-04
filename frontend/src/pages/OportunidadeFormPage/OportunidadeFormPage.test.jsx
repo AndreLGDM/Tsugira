@@ -1,0 +1,840 @@
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { RouterProvider, createMemoryRouter, useLocation } from 'react-router';
+
+const organizacaoService = vi.hoisted(() => ({ buscarMinha: vi.fn(), listarMinhasOportunidades: vi.fn() }));
+vi.mock('../../services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
+const categoriaService = vi.hoisted(() => ({ listar: vi.fn(), criar: vi.fn(), atualizar: vi.fn(), remover: vi.fn() }));
+vi.mock('../../services/categoriaService', () => ({ default: categoriaService, ...categoriaService }));
+const oportunidadeService = vi.hoisted(() => ({
+  buscar: vi.fn(),
+  sugerirCidades: vi.fn(),
+  detalhar: vi.fn(),
+  criar: vi.fn(),
+  atualizar: vi.fn(),
+  remover: vi.fn(),
+}));
+vi.mock('../../services/oportunidadeService', () => ({ default: oportunidadeService, ...oportunidadeService }));
+// a sessão guarda um rascunho só em memória (RF-06 / CA-8): aqui, um objeto simples com guardar e retomar uma vez
+const sessao = vi.hoisted(() => ({
+  usuario: { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' },
+  carregando: false,
+  temRascunho: false,
+  rascunho: null,
+  guardarRascunho: vi.fn(),
+  retomarRascunho: vi.fn(),
+  formularioAlterado: false,
+  marcarFormularioAlterado: vi.fn(),
+}));
+vi.mock('../../SessaoProvider', () => ({ default: ({ children }) => children, useSessao: () => sessao }));
+
+import MinhasOportunidadesPage from '../MinhasOportunidadesPage/MinhasOportunidadesPage';
+import OportunidadeFormPage from './OportunidadeFormPage';
+
+// textos de docs/02-requisitos.md (RF-10, RF-11, RF-13, RNF-10) e de UC-15 e UC-17, "Na tela"
+const AVISO_EDITAL =
+  'Publique apenas oportunidades gratuitas, para pessoas com 18 anos ou mais. Oportunidades de saúde, esporte ou religião não são aceitas e serão removidas.';
+const EM_ANALISE =
+  'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado em Minha organização: não enviamos aviso por e-mail.';
+const NAO_APROVADA = 'Sua organização não foi aprovada. Veja o motivo em Minha organização, corrija os dados e salve para pedir uma nova análise.';
+const NAO_APROVADA_403 = 'Sua organização ainda não foi aprovada para publicar.';
+const DICA_PESSOAS = 'Este texto aparece para todas as pessoas. Não escreva telefone nem endereço de uma pessoa.';
+const DICA_ONLINE = 'Para oportunidades online, não é preciso informar o endereço.';
+const INFORME_TITULO = 'Informe o título.';
+const TITULO_SEM_LETRA = 'Escreva o título com pelo menos uma letra.';
+const CIDADE_SIMBOLOS = 'O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.';
+const INFORME_LOCAL = 'Informe o endereço onde a oportunidade acontece.';
+const INICIO_PASSOU = 'Essa data já passou. Escolha uma data e um horário a partir de agora.';
+const INFORME_PRAZO = 'Informe o prazo de inscrição.';
+const INFORME_HORA = 'Informe a hora e o minuto.';
+const HORA_INVALIDA = 'Informe um horário válido, como 14:30.';
+const ANO_CURTO = 'Informe o ano com 4 números, como 2027.';
+const PRAZO_TETO = 'O prazo pode ser de até um ano a partir de hoje. Escolha uma data até 01/12/2027.';
+const INICIO_TETO = 'O início pode ser em até um ano a partir de hoje. Escolha uma data até 01/12/2027.';
+const TITULO_REPETIDO = (titulo) => `Sua organização já tem a oportunidade "${titulo}". Mude o título ou edite a que já existe.`;
+const CATEGORIA_REMOVIDA = 'A categoria escolhida foi removida. Escolha outra.';
+const VAGAS_ACEITAS = 'O número de vagas não pode ser menor que o de inscrições aceitas.';
+const SEM_CONFIRMACAO_CRIAR = 'Não sabemos se a oportunidade foi publicada. Confira em Minhas oportunidades antes de enviar de novo.';
+const SEM_CONFIRMACAO_EDITAR = 'Não sabemos se as alterações foram salvas. Confira em Minhas oportunidades antes de enviar de novo.';
+const PUBLICADA = (titulo) => `Oportunidade "${titulo}" publicada.`;
+const SALVAS = 'Alterações salvas.';
+const NAO_ENCONTRADA = 'Oportunidade não encontrada.';
+const MANTIVEMOS = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
+const MSG_HTTP = 'Endereços com http:// não são aceitos. Use um que comece com https://.';
+const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
+const SAIR_SEM_SALVAR = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
+
+const erroApi = (status, mensagem, campos) => Object.assign(new Error(mensagem), { status, mensagem, campos });
+const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const textoDe = (elemento) => elemento.textContent.replace(/\s+/g, ' ');
+
+// dados fictícios: a publicação de RF-11 / CA-1, com o relógio da tela em 2026-12-01 às 10:00
+const INCLUSAO = { id: 4, nome: 'Inclusão digital' };
+const EDUCACAO = { id: 7, nome: 'Educação financeira' };
+const CATEGORIAS = [EDUCACAO, INCLUSAO];
+const TITULO = 'Curso gratuito de informática básica';
+const DESCRICAO = 'Aulas de computador para quem nunca usou, com apostila gratuita.'; // 60+ caracteres
+const LOCAL = 'Rua da Aurora, 100 — Boa Vista';
+const organizacao = (status) => ({
+  id: 7,
+  nome: 'Coletivo Travessia',
+  descricao: 'Oficinas gratuitas de documentação e renda.',
+  cidade: 'Recife',
+  uf: 'PE',
+  link: null,
+  status,
+  motivoRejeicao: status === 'REJEITADA' ? 'Descrição insuficiente para a análise.' : null,
+  criadoEm: '2026-12-01T10:00:00',
+});
+const CRIADA = {
+  id: 11,
+  titulo: TITULO,
+  organizacaoNome: 'Coletivo Travessia',
+  categoriaNome: 'Inclusão digital',
+  publicoPrioritario: 'PESSOAS_50_MAIS',
+  modalidade: 'PRESENCIAL',
+  cidade: 'Recife',
+  uf: 'PE',
+  local: LOCAL,
+  inicio: '2027-01-05T14:00:00',
+  prazo: '2026-12-31',
+  vagas: 30,
+  aberta: true,
+};
+const DETALHE = {
+  ...CRIADA,
+  descricao: DESCRICAO,
+  link: null,
+  organizacaoDescricao: 'Oficinas gratuitas de documentação e renda.',
+  categoriaId: 4,
+  criadaEm: '2026-11-28T09:00:00',
+  editadaEm: null,
+};
+
+const rotulo = (texto) => new RegExp(`^${texto}`);
+const campo = {
+  titulo: () => screen.getByRole('textbox', { name: rotulo('Título') }),
+  descricao: () => screen.getByRole('textbox', { name: rotulo('Descrição') }),
+  cidade: () => screen.getByRole('textbox', { name: rotulo('Cidade') }),
+  local: () => screen.queryByRole('textbox', { name: rotulo('Local') }),
+  vagas: () => screen.getByLabelText(rotulo('Vagas')),
+  link: () => screen.getByLabelText(rotulo('Link')),
+  categoria: () => screen.getByRole('combobox', { name: rotulo('Categoria') }),
+};
+const grupo = (legenda) => screen.getByRole('group', { name: rotulo(legenda) });
+const parte = (legenda, nome) => within(grupo(legenda)).getByLabelText(rotulo(nome));
+// o texto do botão de envio não está no contrato: o teste o acha pelo tipo
+const enviar = () => screen.getAllByRole('button').find((botao) => botao.type === 'submit');
+
+// Modalidade, público, categoria e UF podem ser seletor ou grupo de opções: a regra é o valor escolhido
+async function escolher(user, legenda, opcao) {
+  const opcoes = screen.queryByRole('radiogroup', { name: rotulo(legenda) }) ?? screen.queryAllByRole('group', { name: rotulo(legenda) })[0];
+  if (opcoes && within(opcoes).queryAllByRole('radio').length) return user.click(within(opcoes).getByRole('radio', { name: opcao }));
+  return user.selectOptions(screen.getByRole('combobox', { name: rotulo(legenda) }), opcao);
+}
+async function escrever(user, elemento, texto) {
+  await user.clear(elemento);
+  if (texto) {
+    await user.click(elemento);
+    await user.paste(texto);
+  }
+}
+async function data(user, legenda, { dia, mes, ano, hora, minuto }) {
+  for (const [nome, valor] of [
+    ['Dia', dia],
+    ['Mês', mes],
+    ['Ano', ano],
+    ['Hora', hora],
+    ['Minuto', minuto],
+  ]) {
+    if (valor === undefined) continue;
+    const elemento = parte(legenda, nome);
+    await user.clear(elemento);
+    if (valor) await user.type(elemento, valor);
+  }
+}
+const CA1 = {
+  titulo: TITULO,
+  descricao: DESCRICAO,
+  categoria: 'Inclusão digital',
+  publico: 'Pessoas com 50 anos ou mais',
+  modalidade: 'Presencial',
+  cidade: 'Recife',
+  uf: 'PE',
+  local: LOCAL,
+  prazo: { dia: '31', mes: '12', ano: '2026' },
+  inicio: { dia: '05', mes: '01', ano: '2027', hora: '14', minuto: '00' },
+  vagas: '30',
+};
+async function preencher(user, extra = {}) {
+  const v = { ...CA1, ...extra };
+  await escrever(user, campo.titulo(), v.titulo);
+  await escrever(user, campo.descricao(), v.descricao);
+  await escolher(user, 'Categoria', v.categoria);
+  await escolher(user, 'Público', v.publico);
+  await escolher(user, 'Modalidade', v.modalidade);
+  await escrever(user, campo.cidade(), v.cidade);
+  await escolher(user, 'UF', v.uf);
+  if (campo.local()) await escrever(user, campo.local(), v.local);
+  await data(user, 'Prazo', v.prazo);
+  await data(user, 'Início', v.inicio);
+  await escrever(user, campo.vagas(), v.vagas);
+}
+
+// a lista e outras telas, só para ver para onde o formulário leva e com que estado
+function ListaFalsa() {
+  const { state, search } = useLocation();
+  return (
+    <>
+      <h1>Minhas oportunidades</h1>
+      <p>Consulta: {search || 'nenhuma'}</p>
+      <p>Mensagem: {state?.mensagem ?? 'nenhuma'}</p>
+      <p>Oportunidade: {state?.oportunidadeId ?? 'nenhuma'}</p>
+    </>
+  );
+}
+
+let roteador;
+function renderizar(entradas = ['/minhas-oportunidades/nova'], { listaDeVerdade = false } = {}) {
+  roteador = createMemoryRouter(
+    [
+      { path: '/anterior', element: <h1>Tela anterior</h1> },
+      { path: '/minhas-oportunidades', element: listaDeVerdade ? <MinhasOportunidadesPage /> : <ListaFalsa /> },
+      { path: '/minhas-oportunidades/nova', element: <OportunidadeFormPage /> },
+      { path: '/minhas-oportunidades/:id/editar', element: <OportunidadeFormPage /> },
+      { path: '/minha-organizacao', element: <h1>Minha organização</h1> },
+    ],
+    { initialEntries: entradas, initialIndex: entradas.length - 1 },
+  );
+  return render(<RouterProvider router={roteador} />);
+}
+
+async function nova(status = 'APROVADA', entradas) {
+  organizacaoService.buscarMinha.mockResolvedValue(organizacao(status));
+  renderizar(entradas);
+  if (status === 'APROVADA') {
+    await waitFor(() => expect(within(campo.categoria()).getAllByRole('option').map((o) => o.textContent)).toContain('Inclusão digital'));
+  }
+}
+async function edicao(detalhe = DETALHE) {
+  organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+  oportunidadeService.detalhar.mockResolvedValue(detalhe);
+  renderizar([`/minhas-oportunidades/${detalhe.id}/editar`]);
+  await screen.findByDisplayValue(detalhe.titulo);
+  await waitFor(() => expect(campo.categoria()).toHaveDisplayValue('Inclusão digital'));
+}
+
+const dadosEnviados = (mock) => mock.mock.calls.at(-1)?.at(-1);
+
+function pendente() {
+  let resolver;
+  let rejeitar;
+  const promessa = new Promise((res, rej) => {
+    resolver = res;
+    rejeitar = rej;
+  });
+  return { promessa, resolver, rejeitar };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.setSystemTime(new Date(2026, 11, 1, 10, 0));
+  categoriaService.listar.mockResolvedValue(CATEGORIAS);
+  sessao.rascunho = null;
+  sessao.guardarRascunho.mockImplementation((caminho, valores) => {
+    sessao.rascunho = { caminho, valores };
+  });
+  sessao.retomarRascunho.mockImplementation((caminho) => {
+    const guardado = sessao.rascunho;
+    if (guardado?.caminho !== caminho) return null;
+    sessao.rascunho = null;
+    return guardado.valores;
+  });
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe('OportunidadeFormPage, abertura (UC-15, UC-13, UC-09)', () => {
+  it('RNF-10 / CA-8: enquanto o status da organização não chega, mostra "Carregando..." e nenhum campo', async () => {
+    organizacaoService.buscarMinha.mockReturnValue(new Promise(() => {}));
+    renderizar();
+
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: rotulo('Título') })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['PENDENTE', EM_ANALISE],
+    ['REJEITADA', NAO_APROVADA],
+  ])('RF-11 / CA-9: organização %s vê o aviso no lugar do formulário, sem nenhum campo, com "Minha organização" como link', async (status, texto) => {
+    await nova(status);
+
+    const aviso = await screen.findByText(contem(texto.split(' Minha organização')[0]));
+    expect(textoDe(aviso.closest('p, div'))).toContain(texto);
+    expect(screen.getByRole('link', { name: 'Minha organização' })).toHaveAttribute('href', '/minha-organizacao');
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(enviar()).toBeUndefined();
+  });
+
+  it('RF-10 / CA-2, CA-4: a organização aprovada vê o aviso do edital, as categorias da API e só os sete públicos', async () => {
+    await nova();
+
+    expect(screen.getByText(AVISO_EDITAL)).toBeInTheDocument();
+    expect(categoriaService.listar).toHaveBeenCalled();
+    const publico = screen.queryByRole('combobox', { name: rotulo('Público') });
+    const textos = publico
+      ? within(publico).getAllByRole('option').map((o) => o.textContent).filter((t) => t && !/^Escolha|^Selecione/.test(t))
+      : within(screen.getAllByRole('group', { name: rotulo('Público') })[0]).getAllByRole('radio').map((r) => r.labels[0].textContent);
+    expect(textos.map((t) => t.trim())).toEqual(
+      expect.arrayContaining([
+        'Público geral',
+        'Mulheres',
+        'Pessoas com 50 anos ou mais',
+        'Pessoas migrantes',
+        'Pessoas desempregadas',
+        'Pessoas de baixa renda',
+        'Moradores de periferia',
+      ]),
+    );
+    expect(textos.filter((t) => t.trim())).toHaveLength(7);
+  });
+
+  it('RS-30, RF-11 / CA-15: o formulário de oportunidade mostra a dica sobre dados de pessoas junto da descrição e do local', async () => {
+    const user = userEvent.setup();
+    await nova();
+    await escolher(user, 'Modalidade', 'Presencial');
+
+    expect(campo.descricao()).toHaveAccessibleDescription(contem(DICA_PESSOAS));
+    expect(campo.local()).toHaveAccessibleDescription(contem(DICA_PESSOAS));
+  });
+
+  it('RNF-10 / CA-9: título, descrição e local têm autocomplete="off"; vagas, teclado numérico; link, os atributos de endereço', async () => {
+    const user = userEvent.setup();
+    await nova();
+    await escolher(user, 'Modalidade', 'Presencial');
+
+    expect(campo.titulo()).toHaveAttribute('autocomplete', 'off');
+    expect(campo.descricao()).toHaveAttribute('autocomplete', 'off');
+    expect(campo.local()).toHaveAttribute('autocomplete', 'off');
+    expect(campo.vagas()).toHaveAttribute('inputmode', 'numeric');
+    expect(campo.link()).toHaveAttribute('type', 'url');
+    expect(campo.link()).toHaveAttribute('inputmode', 'url');
+    expect(campo.link()).toHaveAttribute('autocomplete', 'url');
+  });
+
+  it('RNF-10 / CA-11: o prazo é pedido em Dia, Mês e Ano, e o início em Dia, Mês, Ano, Hora e Minuto, sem o seletor nativo', async () => {
+    organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+    const { container } = renderizar();
+    await screen.findByRole('group', { name: rotulo('Prazo') });
+
+    for (const nome of ['Dia', 'Mês', 'Ano']) expect(parte('Prazo', nome)).toHaveAttribute('inputmode', 'numeric');
+    for (const nome of ['Dia', 'Mês', 'Ano', 'Hora', 'Minuto']) expect(parte('Início', nome)).toHaveAttribute('inputmode', 'numeric');
+    expect(within(grupo('Prazo')).queryByLabelText(rotulo('Hora'))).not.toBeInTheDocument();
+    expect(container.querySelector('input[type="date"], input[type="datetime-local"], input[type="time"]')).toBeNull();
+  });
+});
+
+describe('OportunidadeFormPage, publicar (UC-15; RF-11)', () => {
+  it('RF-11 / CA-1, RNF-10 / CA-11: envia criar(dados) com os códigos, as datas montadas e o texto como foi digitado', async () => {
+    oportunidadeService.criar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { titulo: `  ${TITULO} ` });
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+    const dados = dadosEnviados(oportunidadeService.criar);
+    expect(dados).toEqual(
+      expect.objectContaining({
+        titulo: `  ${TITULO} `,
+        descricao: DESCRICAO,
+        publicoPrioritario: 'PESSOAS_50_MAIS',
+        modalidade: 'PRESENCIAL',
+        cidade: 'Recife',
+        uf: 'PE',
+        local: LOCAL,
+        prazo: '2026-12-31',
+      }),
+    );
+    expect(Number(dados.categoriaId)).toBe(4);
+    expect(Number(dados.vagas)).toBe(30);
+    expect(dados.inicio).toMatch(/^2027-01-05T14:00(:00)?$/);
+    expect(dados).not.toHaveProperty('organizacaoId');
+  });
+
+  it('RF-11 / CA-17: depois de publicar, vai a Minhas oportunidades, página 1, com o aviso e o id da nova no estado da navegação', async () => {
+    oportunidadeService.criar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    expect(await screen.findByRole('heading', { name: 'Minhas oportunidades' })).toBeInTheDocument();
+    expect(screen.getByText('Consulta: nenhuma')).toBeInTheDocument();
+    expect(screen.getByText(`Mensagem: ${PUBLICADA(TITULO)}`)).toBeInTheDocument();
+    expect(screen.getByText('Oportunidade: 11')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['vazio', '', INFORME_TITULO],
+    ['só com espaços', '    ', INFORME_TITULO],
+    ['sem letra', '12345', TITULO_SEM_LETRA],
+  ])('RS-17, RF-11 / CA-10: título %s mostra o erro no campo e não chama a API', async (_caso, titulo, mensagem) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { titulo });
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.titulo()).toHaveAccessibleDescription(contem(mensagem)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it.each(['Recife 2', '81 99999-0000', 'PIX: Recife'])('RF-11 / CA-11: cidade "%s" mostra a mensagem ao sair do campo e não chama a API', async (cidade) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await escrever(user, campo.cidade(), cidade);
+    await user.tab();
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS)));
+
+    await preencher(user, { cidade });
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it.each(['Embu-Guaçu', "Santa Bárbara d'Oeste", 'Santa Bárbara d’Oeste'])('RF-11 / CA-11: cidade "%s" é aceita ao sair do campo', async (cidade) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await escrever(user, campo.cidade(), cidade);
+    await user.tab();
+
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS));
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RF-11 / CA-7: o Local aparece com Presencial e Híbrida, some com Online e guarda o valor digitado enquanto o formulário está aberto', async () => {
+    const user = userEvent.setup();
+    await nova();
+
+    expect(screen.getByText(DICA_ONLINE)).toBeInTheDocument();
+    await escolher(user, 'Modalidade', 'Presencial');
+    await escrever(user, campo.local(), LOCAL);
+    await escolher(user, 'Modalidade', 'Online');
+    expect(campo.local()).toBeNull();
+    await escolher(user, 'Modalidade', 'Híbrida');
+    expect(campo.local()).toHaveValue(LOCAL);
+    await escolher(user, 'Modalidade', 'Presencial');
+    expect(campo.local()).toHaveValue(LOCAL);
+  });
+
+  it('RF-11 / CA-7: com Online, o local digitado antes é descartado no envio', async () => {
+    oportunidadeService.criar.mockResolvedValue({ ...CRIADA, modalidade: 'ONLINE', local: null });
+    const user = userEvent.setup();
+    await nova();
+
+    await escolher(user, 'Modalidade', 'Presencial');
+    await escrever(user, campo.local(), LOCAL);
+    await preencher(user, { modalidade: 'Online' });
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+    const dados = dadosEnviados(oportunidadeService.criar);
+    expect(dados.modalidade).toBe('ONLINE');
+    expect(dados.local ?? null).toBeFalsy();
+  });
+
+  it.each(['Presencial', 'Híbrida'])('RS-17, RF-11 / CA-7: com %s e sem local, mostra a mensagem no campo e não chama a API', async (modalidade) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { modalidade, local: '   ' });
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.local()).toHaveAccessibleDescription(contem(INFORME_LOCAL)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RS-17, RF-11 / CA-8: na publicação, início que já passou mostra a mensagem junto ao campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { inicio: { dia: '01', mes: '12', ano: '2026', hora: '09', minuto: '00' } });
+    await user.click(enviar());
+
+    await waitFor(() => expect(parte('Início', 'Dia')).toHaveAccessibleDescription(contem(INICIO_PASSOU)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RF-11 / CA-8: início a partir de agora (01/12/2026 às 11:00) é aceito e enviado', async () => {
+    oportunidadeService.criar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { prazo: { dia: '01', mes: '12', ano: '2026' }, inicio: { dia: '01', mes: '12', ano: '2026', hora: '11', minuto: '00' } });
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.criar).inicio).toMatch(/^2026-12-01T11:00(:00)?$/);
+    expect(dadosEnviados(oportunidadeService.criar).prazo).toBe('2026-12-01');
+  });
+
+  it.each([
+    ['o prazo vazio', { prazo: { dia: '', mes: '', ano: '' } }, 'Prazo', INFORME_PRAZO],
+    ['a hora vazia', { inicio: { dia: '05', mes: '01', ano: '2027', hora: '', minuto: '' } }, 'Início', INFORME_HORA],
+    ['a hora 25', { inicio: { dia: '05', mes: '01', ano: '2027', hora: '25', minuto: '00' } }, 'Início', HORA_INVALIDA],
+    ['o ano com 2 números', { prazo: { dia: '31', mes: '12', ano: '27' } }, 'Prazo', ANO_CURTO],
+  ])('RS-17, RNF-10 / CA-11: com %s, a mensagem aparece junto ao grupo e a API não é chamada', async (_caso, extra, legenda, mensagem) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, extra);
+    await user.click(enviar());
+
+    await waitFor(() => expect(parte(legenda, 'Dia')).toHaveAccessibleDescription(contem(mensagem)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['prazo', { prazo: { dia: '02', mes: '12', ano: '2027' } }, 'Prazo', PRAZO_TETO],
+    ['início', { inicio: { dia: '02', mes: '12', ano: '2027', hora: '00', minuto: '00' } }, 'Início', INICIO_TETO],
+  ])('RS-17, RF-11 / CA-12: %s a mais de um ano é recusado na tela com a mesma mensagem do servidor', async (_caso, extra, legenda, mensagem) => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, extra);
+    await user.click(enviar());
+
+    await waitFor(() => expect(parte(legenda, 'Dia')).toHaveAccessibleDescription(contem(mensagem)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RF-11 / CA-12: os limites do teto (prazo 01/12/2027 e início 01/12/2027 às 23:59) são aceitos', async () => {
+    oportunidadeService.criar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { prazo: { dia: '01', mes: '12', ano: '2027' }, inicio: { dia: '01', mes: '12', ano: '2027', hora: '23', minuto: '59' } });
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+  });
+
+  it('RF-11 / CA-12: a mensagem do 400 de prazo e de início aparece junto ao campo', async () => {
+    oportunidadeService.criar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { prazo: PRAZO_TETO, inicio: INICIO_TETO }));
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    await waitFor(() => expect(parte('Prazo', 'Dia')).toHaveAccessibleDescription(contem(PRAZO_TETO)));
+    expect(parte('Início', 'Dia')).toHaveAccessibleDescription(contem(INICIO_TETO));
+  });
+
+  it('RF-11 / CA-13, RS-20: o 409 do título aparece junto ao campo Título, com o título como texto', async () => {
+    const gravado = '<b>Curso</b> gratuito de informática básica';
+    oportunidadeService.criar.mockRejectedValue(erroApi(409, TITULO_REPETIDO(gravado)));
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.titulo()).toHaveAccessibleDescription(contem(TITULO_REPETIDO(gravado))));
+    expect(document.body.querySelector('form b')).toBeNull();
+  });
+
+  it('RF-11 / CA-14: com o 400 da categoria, a lista é recarregada e a mensagem aparece junto ao campo', async () => {
+    categoriaService.listar.mockResolvedValueOnce(CATEGORIAS).mockResolvedValue([INCLUSAO]);
+    oportunidadeService.criar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { categoriaId: CATEGORIA_REMOVIDA }));
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user, { categoria: 'Educação financeira' });
+    await user.click(enviar());
+
+    await waitFor(() => expect(categoriaService.listar).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(campo.categoria()).toHaveAccessibleDescription(contem(CATEGORIA_REMOVIDA)));
+    await waitFor(() => expect(within(campo.categoria()).queryByRole('option', { name: 'Educação financeira' })).not.toBeInTheDocument());
+  });
+
+  it('RF-11 / CA-2: com o 403 da organização não aprovada, mostra "Sua organização ainda não foi aprovada para publicar."', async () => {
+    oportunidadeService.criar.mockRejectedValue(erroApi(403, NAO_APROVADA_403));
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    expect(await screen.findByText(NAO_APROVADA_403)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['falha de rede', erroApi(0, MSG_REDE)],
+    ['erro 500', erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.')],
+  ])('RF-11 / CA-16: %s no envio mostra o aviso de publicação não confirmada e mantém os campos', async (_caso, erro) => {
+    oportunidadeService.criar.mockRejectedValue(erro);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    const aviso = await screen.findByText(contem(SEM_CONFIRMACAO_CRIAR.split(' Minhas oportunidades')[0]));
+    const alerta = aviso.closest('[role="alert"]');
+    expect(alerta).not.toBeNull();
+    expect(textoDe(alerta)).toContain(SEM_CONFIRMACAO_CRIAR);
+    expect(within(alerta).getByRole('link', { name: 'Minhas oportunidades' })).toHaveAttribute('href', '/minhas-oportunidades');
+    await waitFor(() => expect(alerta === document.activeElement || alerta.contains(document.activeElement)).toBe(true));
+    expect(screen.queryByText(MSG_REDE)).not.toBeInTheDocument();
+    expect(enviar()).toBeEnabled();
+    expect(campo.titulo()).toHaveValue(TITULO);
+    expect(campo.cidade()).toHaveValue('Recife');
+  });
+
+  it('RNF-09 / CA-2: enquanto o envio não termina, o botão fica carregando e o clique duplo faz uma chamada só', async () => {
+    const envio = pendente();
+    oportunidadeService.criar.mockReturnValue(envio.promessa);
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    const botao = enviar();
+    await user.dblClick(botao);
+
+    await waitFor(() => expect(botao).toHaveAttribute('aria-busy', 'true'));
+    expect(botao).toBeDisabled();
+    expect(oportunidadeService.criar).toHaveBeenCalledOnce();
+    await act(async () => envio.resolver(CRIADA));
+  });
+
+  it('RF-11 / CA-5, RS-21: "exemplo.org/curso" vira "https://exemplo.org/curso" ao sair do campo e é enviado assim', async () => {
+    oportunidadeService.criar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    await nova();
+
+    await escrever(user, campo.link(), 'exemplo.org/curso');
+    await user.tab();
+    expect(campo.link()).toHaveValue('https://exemplo.org/curso');
+
+    await preencher(user);
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.criar).link).toBe('https://exemplo.org/curso');
+  });
+
+  it('RF-11 / CA-5, RS-21: link com http:// mostra a mensagem no campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await escrever(user, campo.link(), 'http://exemplo.org/curso');
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.link()).toHaveAccessibleDescription(contem(MSG_HTTP)));
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+});
+
+describe('OportunidadeFormPage, editar (UC-17; RF-13)', () => {
+  it('RF-13: carrega a oportunidade com detalhar(id) e preenche os campos, inclusive as datas e a categoria', async () => {
+    await edicao();
+
+    expect(String(oportunidadeService.detalhar.mock.calls[0][0])).toBe('11');
+    expect(campo.titulo()).toHaveValue(TITULO);
+    expect(campo.descricao()).toHaveValue(DESCRICAO);
+    expect(campo.cidade()).toHaveValue('Recife');
+    expect(campo.local()).toHaveValue(LOCAL);
+    expect(parte('Prazo', 'Dia')).toHaveValue('31');
+    expect(parte('Prazo', 'Mês')).toHaveValue('12');
+    expect(parte('Prazo', 'Ano')).toHaveValue('2026');
+    expect(parte('Início', 'Hora')).toHaveValue('14');
+    expect(parte('Início', 'Minuto')).toHaveValue('00');
+    expect(screen.getByText(AVISO_EDITAL)).toBeInTheDocument();
+  });
+
+  it('RF-13 / CA-5: com o 404 ao carregar, mostra "Oportunidade não encontrada." com o link de volta a Minhas oportunidades', async () => {
+    organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+    oportunidadeService.detalhar.mockRejectedValue(erroApi(404, NAO_ENCONTRADA));
+    renderizar(['/minhas-oportunidades/99/editar']);
+
+    expect(await screen.findByText(NAO_ENCONTRADA)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Minhas oportunidades' })).toHaveAttribute('href', '/minhas-oportunidades');
+    expect(screen.queryByRole('textbox', { name: rotulo('Título') })).not.toBeInTheDocument();
+  });
+
+  it('RF-13 / CA-1: salvar envia atualizar(id, dados) com os valores novos', async () => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, vagas: 40 });
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    expect(String(oportunidadeService.atualizar.mock.calls[0][0])).toBe('11');
+    expect(Number(dadosEnviados(oportunidadeService.atualizar).vagas)).toBe(40);
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RF-13, P-15: na edição, o início que já passou não é recusado pela tela', async () => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, vagas: 40 });
+    const user = userEvent.setup();
+    await edicao({ ...DETALHE, inicio: '2026-11-20T09:00:00' });
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    expect(screen.queryByText(INICIO_PASSOU)).not.toBeInTheDocument();
+    expect(dadosEnviados(oportunidadeService.atualizar).inicio).toMatch(/^2026-11-20T09:00(:00)?$/);
+  });
+
+  it('RF-11 / CA-13: na edição, o 409 que começa por "Sua organização já tem" aparece junto ao campo Título', async () => {
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(409, TITULO_REPETIDO('Oficina de currículo')));
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.titulo(), 'Oficina de currículo');
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.titulo()).toHaveAccessibleDescription(contem(TITULO_REPETIDO('Oficina de currículo'))));
+  });
+
+  it('RF-13 / CA-4: o 409 das vagas aparece junto do botão de salvar, não no Título', async () => {
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(409, VAGAS_ACEITAS));
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.vagas(), '2');
+    await user.click(enviar());
+
+    const mensagem = await screen.findByText(VAGAS_ACEITAS);
+    expect(campo.titulo()).not.toHaveAccessibleDescription(contem(VAGAS_ACEITAS));
+    // junto do botão: depois do último campo do formulário, no mesmo formulário do botão
+    expect(Boolean(campo.vagas().compareDocumentPosition(mensagem) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(mensagem.closest('form')).toBe(enviar().closest('form'));
+  });
+
+  it('RF-11 / CA-16: na edição, a falha de rede mostra "Não sabemos se as alterações foram salvas." e mantém os campos', async () => {
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    const aviso = await screen.findByText(contem(SEM_CONFIRMACAO_EDITAR.split(' Minhas oportunidades')[0]));
+    expect(textoDe(aviso.closest('[role="alert"]'))).toContain(SEM_CONFIRMACAO_EDITAR);
+    expect(campo.vagas()).toHaveValue('40');
+    expect(enviar()).toBeEnabled();
+  });
+
+  it('RF-13 / CA-10: depois de salvar, volta à mesma página de Minhas oportunidades com Alterações salvas.', async () => {
+    const editada = { ...DETALHE, id: 80, titulo: 'Oficina de currículo' };
+    const vinte = Array.from({ length: 20 }, (_, i) => ({ ...CRIADA, id: 100 - i, titulo: `Oportunidade ${100 - i}`, removidaPeloAdminEm: null, motivoRemocao: null }));
+    organizacaoService.listarMinhasOportunidades.mockImplementation(async ({ page = 0 } = {}) => ({
+      conteudo: page === 1 ? [{ ...CRIADA, id: 80, titulo: 'Oficina de currículo', removidaPeloAdminEm: null, motivoRemocao: null }] : vinte,
+      pagina: page,
+      tamanho: 20,
+      totalElementos: 21,
+      totalPaginas: 2,
+    }));
+    organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+    oportunidadeService.detalhar.mockResolvedValue(editada);
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, id: 80, titulo: 'Oficina de currículo', vagas: 40 });
+    const user = userEvent.setup();
+    renderizar(['/minhas-oportunidades?pagina=2'], { listaDeVerdade: true });
+    await screen.findByText('Oficina de currículo');
+
+    const item = screen.getByText('Oficina de currículo').closest('li, article');
+    await user.click(within(item).getByRole('link', { name: /^Editar/ }));
+    await screen.findByDisplayValue('Oficina de currículo');
+    await waitFor(() => expect(campo.categoria()).toHaveDisplayValue('Inclusão digital'));
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    expect(await screen.findByText(SALVAS)).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/minhas-oportunidades');
+    expect(new URLSearchParams(roteador.state.location.search).get('pagina')).toBe('2');
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+    const cartao = screen.getByText('Oficina de currículo').closest('li, article');
+    await waitFor(() => expect(cartao === document.activeElement || cartao.contains(document.activeElement)).toBe(true));
+  });
+
+  it('RF-13 / CA-10: sem a página de origem, volta à página 1 com "Alterações salvas." no estado da navegação', async () => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, vagas: 40 });
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    expect(await screen.findByText(`Mensagem: ${SALVAS}`)).toBeInTheDocument();
+    expect(screen.getByText('Consulta: nenhuma')).toBeInTheDocument();
+    expect(screen.getByText('Oportunidade: 11')).toBeInTheDocument();
+  });
+});
+
+describe('OportunidadeFormPage, sair e sessão vencida (RNF-10 / CA-7, RF-06 / CA-8)', () => {
+  it('RNF-10 / CA-7: sem alteração, "Cancelar" volta à tela anterior direto', async () => {
+    const user = userEvent.setup();
+    await nova('APROVADA', ['/anterior', '/minhas-oportunidades/nova']);
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-7: com um campo alterado, "Cancelar" abre "Sair sem salvar?"; "Continuar preenchendo" mantém os valores e "Sair sem salvar" sai sem chamar a API', async () => {
+    const user = userEvent.setup();
+    await nova('APROVADA', ['/anterior', '/minhas-oportunidades/nova']);
+    await escrever(user, campo.titulo(), TITULO);
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    let dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(SAIR_SEM_SALVAR);
+    await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(campo.titulo()).toHaveValue(TITULO);
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    dialogo = await screen.findByRole('dialog');
+    await user.click(within(dialogo).getByRole('button', { name: 'Sair sem salvar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RF-06 / CA-8: o 401 do envio guarda o que foi preenchido; de volta à tela, o formulário vem preenchido, sem enviar nada, com a mensagem', async () => {
+    oportunidadeService.criar.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+    const user = userEvent.setup();
+    await nova();
+
+    await preencher(user);
+    await user.click(enviar());
+
+    await waitFor(() => expect(sessao.guardarRascunho).toHaveBeenCalledOnce());
+    expect(sessao.guardarRascunho.mock.calls[0][0]).toBe('/minhas-oportunidades/nova');
+    expect(JSON.stringify(sessao.guardarRascunho.mock.calls[0][1])).toContain(TITULO);
+
+    // a ida ao login e a volta: a tela monta de novo, com a mesma conta
+    cleanup();
+    await nova();
+
+    expect(await screen.findByText(MANTIVEMOS)).toBeInTheDocument();
+    expect(campo.titulo()).toHaveValue(TITULO);
+    expect(campo.cidade()).toHaveValue('Recife');
+    expect(oportunidadeService.criar).toHaveBeenCalledOnce();
+  });
+});

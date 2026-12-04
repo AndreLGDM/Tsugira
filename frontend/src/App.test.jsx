@@ -16,11 +16,22 @@ const organizacaoService = vi.hoisted(() => ({
   rejeitar: vi.fn(),
   listarDecisoes: vi.fn(),
   consultarAnalise: vi.fn(),
+  listarMinhasOportunidades: vi.fn(),
 }));
 vi.mock('./services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
 // fatia 3: a tela de categorias do ADMIN chama o categoriaService (classes.md, UC-09 e UC-28 a UC-30)
 const categoriaService = vi.hoisted(() => ({ listar: vi.fn(), criar: vi.fn(), atualizar: vi.fn(), remover: vi.fn() }));
 vi.mock('./services/categoriaService', () => ({ default: categoriaService, ...categoriaService }));
+// fatia 4: a busca, o detalhe, Minhas oportunidades e o formulário chamam o oportunidadeService (classes.md, UC-10, UC-11, UC-15 a UC-18)
+const oportunidadeService = vi.hoisted(() => ({
+  buscar: vi.fn(),
+  sugerirCidades: vi.fn(),
+  detalhar: vi.fn(),
+  criar: vi.fn(),
+  atualizar: vi.fn(),
+  remover: vi.fn(),
+}));
+vi.mock('./services/oportunidadeService', () => ({ default: oportunidadeService, ...oportunidadeService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
 vi.mock('@zxcvbn-ts/core', () => {
@@ -756,6 +767,8 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
       motivoRejeicao: null,
       criadoEm: '2026-12-01T10:00:00',
     });
+    // fatia 4: "Minhas oportunidades" deixou de ser marcador e pede a lista ao abrir
+    organizacaoService.listarMinhasOportunidades.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
   });
 
   const continuaLogada = () => {
@@ -1162,4 +1175,114 @@ describe('App, fatia 3: categorias do ADMIN (RF-09)', () => {
     expect(await screen.findByText('Entre para ver esta página.')).toBeInTheDocument();
     expect(categoriaService.listar).not.toHaveBeenCalled();
   });
+});
+
+describe('App, fatia 4: rotas das oportunidades', () => {
+  const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
+  const PAGINA_VAZIA = { conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
+  const APROVADA = {
+    id: 7,
+    nome: 'Coletivo Travessia',
+    descricao: 'Oficinas gratuitas de documentação e renda.',
+    cidade: 'Recife',
+    uf: 'PE',
+    link: null,
+    status: 'APROVADA',
+    motivoRejeicao: null,
+    criadoEm: '2026-12-01T10:00:00',
+  };
+  const DETALHE = {
+    id: 3,
+    titulo: 'Curso gratuito de informática básica',
+    descricao: 'Aulas de computador para quem nunca usou, com apostila gratuita.',
+    link: null,
+    organizacaoNome: 'Coletivo Travessia',
+    organizacaoDescricao: 'Oficinas gratuitas de documentação e renda.',
+    categoriaId: 4,
+    categoriaNome: 'Inclusão digital',
+    publicoPrioritario: 'GERAL',
+    modalidade: 'PRESENCIAL',
+    cidade: 'Recife',
+    uf: 'PE',
+    local: 'Rua da Aurora, 100 — Boa Vista',
+    inicio: '2027-01-05T14:00:00',
+    prazo: '2026-12-31',
+    vagas: 30,
+    aberta: true,
+    criadaEm: '2026-12-01T10:00:00',
+    editadaEm: null,
+  };
+
+  beforeEach(() => {
+    categoriaService.listar.mockResolvedValue([{ id: 4, nome: 'Inclusão digital' }]);
+    oportunidadeService.buscar.mockResolvedValue(PAGINA_VAZIA);
+    oportunidadeService.sugerirCidades.mockResolvedValue([]);
+    oportunidadeService.detalhar.mockResolvedValue(DETALHE);
+    organizacaoService.buscarMinha.mockResolvedValue(APROVADA);
+    organizacaoService.listarMinhasOportunidades.mockResolvedValue(PAGINA_VAZIA);
+  });
+
+  it('UC-10, RNF-10 / CA-1: o visitante escolhe "Buscar oportunidades" no menu e abre a busca em /oportunidades, sem login', async () => {
+    const user = userEvent.setup();
+    abrir('/');
+
+    await user.click(await screen.findByRole('link', { name: 'Buscar oportunidades' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/oportunidades'));
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalled());
+    expect(screen.getByRole('combobox', { name: /^Cidade/ })).toBeInTheDocument();
+  });
+
+  it('RF-17 / CA-2: na página inicial, o atalho "Oportunidades para mulheres" abre a busca com o filtro MULHERES', async () => {
+    const user = userEvent.setup();
+    abrir('/');
+
+    await user.click(await screen.findByRole('link', { name: 'Oportunidades para mulheres' }));
+
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledWith(expect.objectContaining({ publicoPrioritario: 'MULHERES' })));
+    expect(window.location.pathname).toBe('/oportunidades');
+  });
+
+  it('UC-11: /oportunidades/3 abre o detalhe sem login', async () => {
+    abrir('/oportunidades/3');
+
+    expect(await screen.findByRole('heading', { level: 1, name: DETALHE.titulo })).toBeInTheDocument();
+    expect(String(oportunidadeService.detalhar.mock.calls[0][0])).toBe('3');
+  });
+
+  it('UC-16: ORGANIZACAO abre /minhas-oportunidades e vê a lista dela', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    abrir('/minhas-oportunidades');
+
+    expect(await screen.findByText('Você ainda não publicou oportunidades.')).toBeInTheDocument();
+    expect(organizacaoService.listarMinhasOportunidades).toHaveBeenCalled();
+  });
+
+  it('UC-15: ORGANIZACAO abre /minhas-oportunidades/nova e vê o formulário de publicar', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    abrir('/minhas-oportunidades/nova');
+
+    expect(await screen.findByRole('textbox', { name: /^Título/ })).toBeInTheDocument();
+    expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+  });
+
+  it('UC-17: ORGANIZACAO abre /minhas-oportunidades/3/editar e vê o formulário preenchido', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    abrir('/minhas-oportunidades/3/editar');
+
+    expect(await screen.findByDisplayValue(DETALHE.titulo)).toBeInTheDocument();
+    expect(String(oportunidadeService.detalhar.mock.calls[0][0])).toBe('3');
+  });
+
+  it.each(['/minhas-oportunidades', '/minhas-oportunidades/nova', '/minhas-oportunidades/3/editar'])(
+    'RF-06 / CA-6, RS-10: CIDADAO que abre %s vê "Você não tem permissão para acessar esta página."',
+    async (caminho) => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      abrir(caminho);
+
+      expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+      expect(oportunidadeService.criar).not.toHaveBeenCalled();
+      expect(organizacaoService.listarMinhasOportunidades).not.toHaveBeenCalled();
+    },
+  );
 });

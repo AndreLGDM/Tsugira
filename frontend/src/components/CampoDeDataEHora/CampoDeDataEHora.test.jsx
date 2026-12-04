@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import CampoDeDataEHora from './CampoDeDataEHora';
+
+// classes.md, "Frontend da fatia 4": CampoDeDataEHora({ nome, legenda, dica, comHora, valores, aoMudar, aoSairDoGrupo, erro }), no padrão
+// do CampoDataDeNascimento: só algarismos, avanço do foco, colar a data inteira, Backspace volta, aoSairDoGrupo só quando o foco sai
+// do grupo. Não valida nem monta a data (RNF-10 / CA-11; UC-15, "Na tela").
+const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const VAZIO_DATA = { dia: '', mes: '', ano: '' };
+const VAZIO_DATA_E_HORA = { dia: '', mes: '', ano: '', hora: '', minuto: '' };
+const DICA_INICIO = 'Data e horário em que a oportunidade começa.';
+
+const grupo = (legenda) => screen.getByRole('group', { name: contem(legenda) });
+const campo = (legenda, rotulo) => within(grupo(legenda)).getByLabelText(new RegExp(`^${rotulo}`));
+
+let recebidos;
+let saidas;
+// com estado, como a OportunidadeFormPage: aoMudar recebe sempre o objeto inteiro; um botão fora do grupo recebe o foco
+function ComEstado({ comHora = false, inicial }) {
+  const [valores, setValores] = useState(inicial ?? (comHora ? VAZIO_DATA_E_HORA : VAZIO_DATA));
+  return (
+    <>
+      <CampoDeDataEHora
+        nome={comHora ? 'inicio' : 'prazo'}
+        legenda={comHora ? 'Início' : 'Prazo'}
+        dica={comHora ? DICA_INICIO : undefined}
+        comHora={comHora}
+        valores={valores}
+        aoMudar={(novos) => {
+          recebidos.push(novos);
+          setValores(novos);
+        }}
+        aoSairDoGrupo={() => saidas.push('saiu')}
+      />
+      <button type="button">Fora do grupo</button>
+    </>
+  );
+}
+function montar(props) {
+  recebidos = [];
+  saidas = [];
+  return render(<ComEstado {...props} />);
+}
+
+describe('CampoDeDataEHora', () => {
+  it('RNF-10 / CA-11: sem hora, agrupa Dia, Mês e Ano sob a legenda, sem o seletor nativo de data', () => {
+    const { container } = montar();
+
+    const prazo = grupo('Prazo');
+    expect(prazo.tagName).toBe('FIELDSET');
+    for (const rotulo of ['Dia', 'Mês', 'Ano']) expect(prazo).toContainElement(campo('Prazo', rotulo));
+    expect(within(prazo).queryByLabelText(/^Hora/)).not.toBeInTheDocument();
+    expect(within(prazo).queryByLabelText(/^Minuto/)).not.toBeInTheDocument();
+    expect(container.querySelector('input[type="date"], input[type="datetime-local"], input[type="time"]')).toBeNull();
+  });
+
+  it.each([
+    ['Dia', 'inicio-dia'],
+    ['Mês', 'inicio-mes'],
+    ['Ano', 'inicio-ano'],
+    ['Hora', 'inicio-hora'],
+    ['Minuto', 'inicio-minuto'],
+  ])('RNF-10 / CA-9, CA-11: com hora, "%s" tem id "%s", teclado numérico e autocomplete="off"', (rotulo, id) => {
+    montar({ comHora: true });
+
+    const elemento = campo('Início', rotulo);
+    expect(elemento).toHaveAttribute('id', id);
+    expect(elemento).toHaveAttribute('inputmode', 'numeric');
+    expect(elemento).toHaveAttribute('autocomplete', 'off');
+  });
+
+  it('RNF-10 / CA-11: dois grupos na mesma tela não repetem id', () => {
+    recebidos = [];
+    saidas = [];
+    const { container } = render(
+      <>
+        <ComEstado />
+        <ComEstado comHora />
+      </>,
+    );
+
+    const ids = [...container.querySelectorAll('input')].map((elemento) => elemento.id);
+    expect(ids).toEqual(expect.arrayContaining(['prazo-dia', 'prazo-mes', 'prazo-ano', 'inicio-dia', 'inicio-mes', 'inicio-ano', 'inicio-hora', 'inicio-minuto']));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('RNF-10 / CA-11: digitar 05, 01, 2027, 14 e 00 avança o foco de campo em campo e chega à página como o objeto inteiro', async () => {
+    const user = userEvent.setup();
+    montar({ comHora: true });
+
+    await user.click(campo('Início', 'Dia'));
+    await user.keyboard('05');
+    expect(campo('Início', 'Mês')).toHaveFocus();
+    await user.keyboard('01');
+    expect(campo('Início', 'Ano')).toHaveFocus();
+    await user.keyboard('2027');
+    expect(campo('Início', 'Hora')).toHaveFocus();
+    await user.keyboard('14');
+    expect(campo('Início', 'Minuto')).toHaveFocus();
+    await user.keyboard('00');
+
+    expect(recebidos.at(-1)).toEqual({ dia: '05', mes: '01', ano: '2027', hora: '14', minuto: '00' });
+  });
+
+  it('RNF-10 / CA-11: sem hora, aoMudar recebe { dia, mes, ano }', async () => {
+    const user = userEvent.setup();
+    montar();
+
+    await user.type(campo('Prazo', 'Dia'), '31');
+    await user.type(campo('Prazo', 'Mês'), '12');
+    await user.type(campo('Prazo', 'Ano'), '2026');
+
+    expect(recebidos.at(-1)).toEqual({ dia: '31', mes: '12', ano: '2026' });
+  });
+
+  it('RNF-10 / CA-11: só algarismos, até o tamanho de cada campo', async () => {
+    const user = userEvent.setup();
+    montar({ comHora: true });
+
+    await user.type(campo('Início', 'Hora'), '1a€4');
+
+    expect(campo('Início', 'Hora')).toHaveValue('14');
+    recebidos.forEach((valores) => Object.values(valores).forEach((valor) => expect(valor).toMatch(/^\d*$/)));
+  });
+
+  it('RNF-10 / CA-11, RF-01 / CA-13: colar a data inteira em "Dia" preenche dia, mês e ano', async () => {
+    const user = userEvent.setup();
+    montar();
+
+    await user.click(campo('Prazo', 'Dia'));
+    await user.paste('31/12/2026');
+
+    expect(campo('Prazo', 'Dia')).toHaveValue('31');
+    expect(campo('Prazo', 'Mês')).toHaveValue('12');
+    expect(campo('Prazo', 'Ano')).toHaveValue('2026');
+  });
+
+  it('RNF-10 / CA-11: Backspace em campo vazio volta ao campo anterior', async () => {
+    const user = userEvent.setup();
+    montar({ comHora: true, inicial: { dia: '05', mes: '01', ano: '2027', hora: '', minuto: '' } });
+
+    await user.click(campo('Início', 'Hora'));
+    await user.keyboard('{Backspace}');
+
+    expect(campo('Início', 'Ano')).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-11: o conteúdo do campo que recebe o foco pelo avanço fica selecionado', async () => {
+    const user = userEvent.setup();
+    montar({ inicial: { dia: '', mes: '12', ano: '2026' } });
+
+    await user.click(campo('Prazo', 'Dia'));
+    await user.keyboard('31');
+
+    const mes = campo('Prazo', 'Mês');
+    expect(mes).toHaveFocus();
+    expect([mes.selectionStart, mes.selectionEnd]).toEqual([0, 2]);
+  });
+
+  it('RNF-10 / CA-11, CA-13: aoSairDoGrupo só é chamado quando o foco sai do grupo, não entre os campos dele', async () => {
+    const user = userEvent.setup();
+    montar();
+
+    await user.click(campo('Prazo', 'Dia'));
+    await user.click(campo('Prazo', 'Mês'));
+    await user.click(campo('Prazo', 'Ano'));
+    expect(saidas).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Fora do grupo' }));
+
+    expect(saidas).toHaveLength(1);
+  });
+
+  it('RNF-10 / CA-10, CA-11: a dica termina com ponto e descreve os campos; o erro aparece uma vez, ligado a eles', () => {
+    render(
+      <CampoDeDataEHora
+        nome="inicio"
+        legenda="Início"
+        dica={DICA_INICIO}
+        comHora
+        valores={{ dia: '05', mes: '01', ano: '2027', hora: '', minuto: '' }}
+        aoMudar={() => {}}
+        aoSairDoGrupo={() => {}}
+        erro="Informe a hora e o minuto."
+      />,
+    );
+
+    expect(screen.getAllByText('Informe a hora e o minuto.')).toHaveLength(1);
+    for (const rotulo of ['Dia', 'Mês', 'Ano', 'Hora', 'Minuto']) {
+      const elemento = campo('Início', rotulo);
+      expect(elemento).toHaveAccessibleDescription(contem(DICA_INICIO));
+      expect(elemento).toHaveAccessibleDescription(contem('Informe a hora e o minuto.'));
+    }
+    expect(screen.getByText(DICA_INICIO).textContent.trim()).toMatch(/\.$/);
+  });
+
+  it('RNF-10 / CA-11: não valida: sem a prop erro, nenhum valor mostra mensagem', () => {
+    render(
+      <CampoDeDataEHora
+        nome="inicio"
+        legenda="Início"
+        comHora
+        valores={{ dia: '31', mes: '2', ano: '27', hora: '25', minuto: '61' }}
+        aoMudar={() => {}}
+        aoSairDoGrupo={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText(/Informe/)).not.toBeInTheDocument();
+  });
+});

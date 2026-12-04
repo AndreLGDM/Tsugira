@@ -23,7 +23,9 @@ const VAZIA_PENDENTE = 'Nenhuma organização esperando análise. Escolha outro 
 const VAZIA_TODOS = 'Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.';
 const VAZIA_COM_FILTRO = 'Nenhuma organização com esse status. Escolha outro status para ver as demais.';
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
-const CONFIRMAR_REJEICAO = "Rejeitar a organização 'Coletivo Travessia'? As oportunidades dela deixam de aparecer na busca.";
+// RF-08 / CA-9 (janela revista na fatia 4): uma única janela, que é a própria confirmação, com o motivo dentro dela
+const TITULO_REJEITAR = (nome) => `Rejeitar a organização "${nome}"?`;
+const TEXTO_REJEITAR = 'As oportunidades dela deixam de aparecer na busca.';
 const MOTIVO_OBRIGATORIO = 'Informe o motivo da rejeição.';
 const MOTIVO = 'Atuação fora do escopo da plataforma.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
@@ -296,7 +298,7 @@ describe('AdminOrganizacoesPage', () => {
     await rejeitarCom(user, MOTIVO);
 
     // organização pendente não pede a confirmação (RF-08 / CA-9)
-    expect(screen.queryByText(contem("Rejeitar a organização 'Coletivo Travessia'?"))).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(organizacaoService.rejeitar).toHaveBeenCalledOnce());
     expect(organizacaoService.rejeitar).toHaveBeenCalledWith(7, { motivo: MOTIVO });
     await waitFor(() => expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0));
@@ -326,56 +328,82 @@ describe('AdminOrganizacoesPage', () => {
     await waitFor(() => expect(campoMotivo).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o motivo.')));
   });
 
-  describe('confirmação antes de rejeitar organização aprovada (RF-08 / CA-9, RNF-09 regra 6)', () => {
+  describe('janela única ao rejeitar organização aprovada (RF-08 / CA-9, revista na fatia 4; react-components regra 6)', () => {
     const APROVADA = { ...TRAVESSIA, status: 'APROVADA' };
+    const motivoNaJanela = (janela) => within(janela).getByRole('textbox', { name: /^Motivo/ });
+    const botaoRejeitar = (janela) => within(janela).getByRole('button', { name: 'Rejeitar organização' });
 
-    it('RF-08 / CA-9: rejeitar organização aprovada abre a janela de confirmação; "Cancelar" não chama a API e ela continua "Aprovada"', async () => {
+    async function abrirJanelaDeRejeicao(user) {
       organizacaoService.listar.mockResolvedValue(pagina([APROVADA]));
-      const user = userEvent.setup();
       renderizar('/admin/organizacoes?status=TODOS');
       await screen.findAllByText('Coletivo Travessia');
+      await user.click(primeiro(botoes('Rejeitar')));
+      return screen.findByRole('dialog', { name: TITULO_REJEITAR('Coletivo Travessia') });
+    }
 
-      await rejeitarCom(user, MOTIVO);
+    it('RF-08 / CA-9: "Rejeitar" abre uma única janela, que é a própria confirmação: a pergunta com o nome, a consequência, o motivo com a dica e o contador, "Rejeitar organização" destrutivo e "Cancelar"', async () => {
+      const user = userEvent.setup();
+      const janela = await abrirJanelaDeRejeicao(user);
 
-      const janela = await screen.findByRole('dialog');
-      expect(textoDe(janela)).toContain(CONFIRMAR_REJEICAO);
-      expect(within(janela).getByRole('button', { name: 'Rejeitar' })).toBeInTheDocument();
-
-      await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
-
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
-      expect(statusNaLista('Aprovada').length).toBeGreaterThan(0);
+      expect(janela).toHaveAccessibleName(TITULO_REJEITAR('Coletivo Travessia'));
+      expect(within(janela).getByText(TEXTO_REJEITAR)).toBeInTheDocument();
+      expect(motivoNaJanela(janela)).toHaveAccessibleDescription(contem(DICA_MOTIVO));
+      expect(motivoNaJanela(janela)).toHaveAccessibleDescription(contem('0 de 500 caracteres (mínimo 10)'));
+      expect(botaoRejeitar(janela).className).toMatch(/danger/);
+      expect(within(janela).queryByRole('button', { name: /^(Confirmar|OK|Sim|Rejeitar)$/ })).not.toBeInTheDocument();
+      expect(within(janela).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      // o motivo fica só na janela: nenhum campo de motivo na linha ou no cartão
+      expect(screen.getAllByRole('textbox', { name: /^Motivo/ }).every((campo) => janela.contains(campo))).toBe(true);
     });
 
-    it('RF-08 / CA-9: na janela, "Rejeitar" envia a rejeição com o motivo', async () => {
-      organizacaoService.listar.mockResolvedValueOnce(pagina([APROVADA])).mockResolvedValue(pagina([{ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO }]));
+    it('RF-08 / CA-9, critério 13: ao abrir, o foco está no motivo, nunca em "Rejeitar organização"', async () => {
+      const user = userEvent.setup();
+      const janela = await abrirJanelaDeRejeicao(user);
+
+      await waitFor(() => expect(motivoNaJanela(janela)).toHaveFocus());
+      expect(botaoRejeitar(janela)).not.toHaveFocus();
+    });
+
+    it('RF-08 / CA-9, CA-5: "Rejeitar organização" com motivo válido envia a rejeição, sem segunda janela', async () => {
       organizacaoService.rejeitar.mockResolvedValue({ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO });
       const user = userEvent.setup();
-      renderizar('/admin/organizacoes?status=TODOS');
-      await screen.findAllByText('Coletivo Travessia');
+      const janela = await abrirJanelaDeRejeicao(user);
+      organizacaoService.listar.mockResolvedValue(pagina([{ ...APROVADA, status: 'REJEITADA', motivoRejeicao: MOTIVO }]));
 
-      await rejeitarCom(user, MOTIVO);
-      expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Rejeitar' }));
+      await user.type(motivoNaJanela(janela), MOTIVO);
+      await user.click(botaoRejeitar(janela));
 
       await waitFor(() => expect(organizacaoService.rejeitar).toHaveBeenCalledWith(7, { motivo: MOTIVO }));
       expect(organizacaoService.rejeitar).toHaveBeenCalledOnce();
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 
-    it('RF-08 / CA-9: Esc fecha a janela sem chamar a API', async () => {
-      organizacaoService.listar.mockResolvedValue(pagina([APROVADA]));
+    it('RF-08 / CA-9, CA-3, RS-17: com motivo inválido, a mensagem aparece junto ao campo, dentro da janela, e a API não é chamada', async () => {
       const user = userEvent.setup();
-      renderizar('/admin/organizacoes?status=TODOS');
-      await screen.findAllByText('Coletivo Travessia');
+      const janela = await abrirJanelaDeRejeicao(user);
 
-      await rejeitarCom(user, MOTIVO);
-      await screen.findByRole('dialog');
-      await user.keyboard('{Escape}');
+      await user.click(botaoRejeitar(janela));
 
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(motivoNaJanela(janela)).toHaveAccessibleDescription(contem(MOTIVO_OBRIGATORIO)));
       expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBe(janela);
+    });
+
+    it('RF-08 / CA-9: "Cancelar" e Esc fecham a janela sem chamar a API, e a organização continua "Aprovada"', async () => {
+      const user = userEvent.setup();
+      let janela = await abrirJanelaDeRejeicao(user);
+      await user.type(motivoNaJanela(janela), MOTIVO);
+
+      await user.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.click(primeiro(botoes('Rejeitar')));
+      janela = await screen.findByRole('dialog', { name: TITULO_REJEITAR('Coletivo Travessia') });
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
+      expect(statusNaLista('Aprovada').length).toBeGreaterThan(0);
     });
   });
 
@@ -1462,9 +1490,12 @@ describe('AdminOrganizacoesPage, cenários da fatia 2', () => {
           await preencherAprovacao(user, janela);
           await enviarAprovacao(user, janela);
         } else {
-          campoMotivo = await rejeitarCom(user, MOTIVO);
-          janela = await screen.findByRole('dialog');
-          await user.click(within(janela).getByRole('button', { name: 'Rejeitar' }));
+          // RF-08 / CA-9 (fatia 4): a organização aprovada tem o motivo dentro da própria janela
+          await user.click(primeiro(botoes('Rejeitar')));
+          janela = await screen.findByRole('dialog', { name: TITULO_REJEITAR('Coletivo Travessia') });
+          campoMotivo = within(janela).getByRole('textbox', { name: /^Motivo/ });
+          await user.type(campoMotivo, MOTIVO);
+          await user.click(within(janela).getByRole('button', { name: 'Rejeitar organização' }));
         }
 
         const alerta = await within(janela).findByRole('alert');
