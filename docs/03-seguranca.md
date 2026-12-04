@@ -1878,7 +1878,9 @@ início e modalidade com inscrição aceita.
   no contrato na fatia 4 e é construída, com os testes, na fatia 5**, quando a inscrição passa a
   existir). Se a oportunidade tem ao menos uma inscrição `ACEITA` e a edição traz `local`,
   `inicio` ou `modalidade` diferente do gravado, a requisição inteira responde 409 com "Esta
-  oportunidade já tem inscrições aceitas. Para mudar local ou data, remova-a e publique outra.",
+  oportunidade já tem inscrições aceitas: local, início e modalidade não podem mudar. Se remover a
+  oportunidade para publicar outra, quem já foi aceito perde a vaga." (texto revisto em RF-13 / CA-8,
+  cenários da fatia 5),
   no formato do RS-23, e nada é gravado, nem `editadaEm`. O status segue o da redução de vagas
   abaixo das aceitas (RF-13 / CA-4; CO-6). O mesmo valor não é alteração (o `local` é comparado
   depois de normalizado, RS-16), e os demais campos continuam editáveis. Inscrição `PENDENTE`
