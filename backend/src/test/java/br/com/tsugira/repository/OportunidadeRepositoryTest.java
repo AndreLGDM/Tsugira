@@ -1,17 +1,38 @@
 package br.com.tsugira.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.TesteDeIntegracao;
+import br.com.tsugira.model.Oportunidade;
+import br.com.tsugira.model.PublicoPrioritario;
 
-/** A conferência de categoria em uso no MySQL real, schema tsugira_test (UC-30; RF-09 / CA-7, ADR-014). */
+/**
+ * Consultas de oportunidade no MySQL real, schema tsugira_test (UC-10, UC-15 a UC-18, UC-30; ADR-014, ADR-038).
+ * Os dados entram por SQL, com as colunas da V3; a entidade é lida só pela consulta testada.
+ */
 class OportunidadeRepositoryTest extends TesteDeIntegracao {
+
+    private static final LocalDate HOJE = LocalDate.of(2026, 12, 1);
+    private static final PageRequest PAGINA = PageRequest.of(0, 20);
+    // a ordem que o service monta para "Minhas oportunidades" (UC-16)
+    private static final PageRequest PAGINA_DA_ORGANIZACAO = PageRequest.of(0, 20,
+            Sort.by(Sort.Order.desc("criadaEm"), Sort.Order.desc("id")));
 
     @Autowired
     private OportunidadeRepository oportunidadeRepository;
@@ -21,25 +42,65 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         return jdbc.queryForObject("SELECT id FROM categoria WHERE nome = ?", Long.class, nome);
     }
 
-    /** Oportunidade gravada direto no banco, com as colunas obrigatórias da V1 (a API dela é da fatia 4). */
-    private void inserirOportunidade(long categoriaId, boolean removida) {
+    private long inserirUsuario(String email, String perfil) {
         jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
-                + "VALUES ('Maria Souza', 'maria@exemplo.com', ?, '1990-05-10', 'ORGANIZACAO', true, NOW())", "x".repeat(60));
-        jdbc.update("INSERT INTO organizacao (usuario_id, nome, descricao, cidade, uf, link, status, motivo_rejeicao, criado_em) "
-                + "SELECT id, 'Coletivo Travessia', 'Oficinas gratuitas de leitura e escrita.', 'Recife', 'PE', NULL, 'APROVADA', "
-                + "NULL, NOW() FROM usuario WHERE email = 'maria@exemplo.com'");
-        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
-                + "cidade, uf, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) SELECT MAX(id), ?, 'Oficina de currículo', "
-                + "'Oficina gratuita para montar o primeiro currículo.', 'MULHERES', 'PRESENCIAL', 'Recife', 'PE', "
-                + "'2027-03-01', 20, NULL, ?, '2027-03-01 09:00:00', NOW(), 'oficinadecurriculo' FROM organizacao", categoriaId, removida);
+                + "VALUES ('Pessoa Fictícia', ?, ?, '1990-05-10', ?, true, NOW())", email, "x".repeat(60), perfil);
+        return jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
     }
+
+    private long inserirOrganizacao(String email, String nome, String status) {
+        long usuario = inserirUsuario(email, "ORGANIZACAO");
+        jdbc.update("INSERT INTO organizacao (usuario_id, nome, descricao, cidade, uf, link, status, motivo_rejeicao, criado_em) "
+                + "VALUES (?, ?, 'Oficinas gratuitas de leitura e escrita.', 'Recife', 'PE', NULL, ?, NULL, NOW())",
+                usuario, nome, status);
+        return jdbc.queryForObject("SELECT MAX(id) FROM organizacao", Long.class);
+    }
+
+    private long categoriaPadrao() {
+        return jdbc.queryForObject("SELECT MIN(id) FROM categoria", Long.class);
+    }
+
+    /** Uma oportunidade com as colunas obrigatórias da V3; o que importa a cada teste vem nos parâmetros. */
+    private long inserirOportunidade(long organizacaoId, long categoriaId, String titulo, String chave, String cidade,
+            String publico, LocalDate prazo, boolean removida, LocalDateTime criadaEm) {
+        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
+                + "cidade, uf, local, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) "
+                + "VALUES (?, ?, ?, 'Oficina gratuita para montar o primeiro currículo.', ?, 'PRESENCIAL', ?, 'PE', "
+                + "'Rua da Aurora, 100', ?, 20, NULL, ?, '2027-03-01 09:00:00', ?, ?)",
+                organizacaoId, categoriaId, titulo, publico, cidade, prazo, removida, criadaEm, chave);
+        return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
+    }
+
+    private long inserirOportunidade(long organizacaoId, String titulo, String cidade, LocalDate prazo, boolean removida) {
+        return inserirOportunidade(organizacaoId, categoriaPadrao(), titulo, chaveDe(titulo), cidade, "MULHERES", prazo, removida,
+                LocalDateTime.of(2026, 11, 20, 9, 0));
+    }
+
+    /** A chave como a V3 a espera, para títulos sem acento do teste: só letras e dígitos, em minúsculas. */
+    private static String chaveDe(String titulo) {
+        return titulo.toLowerCase().replaceAll("[^a-z0-9]", "");
+    }
+
+    private void inserirRemocao(long oportunidadeId, long autorId, String perfil, String motivo) {
+        jdbc.update("INSERT INTO decisao_oportunidade (oportunidade_id, acao, autor_id, autor_perfil, decidido_em, titulo, motivo) "
+                + "SELECT id, 'REMOVIDA', ?, ?, '2026-11-30 10:00:00', titulo, ? FROM oportunidade WHERE id = ?",
+                autorId, perfil, motivo, oportunidadeId);
+    }
+
+    private static List<Object> ids(List<Oportunidade> oportunidades) {
+        return oportunidades.stream().map(oportunidade -> ReflectionTestUtils.getField(oportunidade, "id")).toList();
+    }
+
+    // ---------- existsByCategoriaId (UC-30) ----------
 
     @ParameterizedTest(name = "oportunidade removida: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("RF-09 / CA-7: a categoria está em uso com qualquer oportunidade vinculada, mesmo removida (ADR-014)")
     void existsByCategoriaId_deveSerVerdadeiro_comOportunidadeVinculada(boolean removida) {
         long categoria = inserirCategoria("Educação financeira", "educacaofinanceira");
-        inserirOportunidade(categoria, removida);
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirOportunidade(organizacao, categoria, "Oficina de curriculo", "oficinadecurriculo", "Recife", "MULHERES",
+                LocalDate.of(2027, 3, 1), removida, LocalDateTime.of(2026, 11, 20, 9, 0));
 
         assertThat(oportunidadeRepository.existsByCategoriaId(categoria)).isTrue();
     }
@@ -48,8 +109,210 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
     @DisplayName("RF-09 / CA-6: a categoria sem oportunidades não está em uso, mesmo com oportunidade em outra categoria")
     void existsByCategoriaId_deveSerFalso_semOportunidadeVinculada() {
         long semUso = inserirCategoria("Educação financeira", "educacaofinanceira");
-        inserirOportunidade(inserirCategoria("Finanças pessoais", "financaspessoais"), false);
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirOportunidade(organizacao, inserirCategoria("Finanças pessoais", "financaspessoais"), "Oficina de curriculo",
+                "oficinadecurriculo", "Recife", "MULHERES", LocalDate.of(2027, 3, 1), false, LocalDateTime.of(2026, 11, 20, 9, 0));
 
         assertThat(oportunidadeRepository.existsByCategoriaId(semUso)).isFalse();
+    }
+
+    // ---------- chave do título: índice único e consulta (UC-15, UC-17) ----------
+
+    @Test
+    @DisplayName("RS-16: o banco recusa a segunda oportunidade não removida com título de mesma chave na mesma organização (RF-11 / CA-13)")
+    void indiceUnico_deveRecusarSegundaOportunidadeDisponivelDeMesmaChave() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirOportunidade(organizacao, "Curso de informatica basica", "Recife", HOJE.plusDays(30), false);
+
+        DataIntegrityViolationException erro = assertThrows(DataIntegrityViolationException.class,
+                () -> inserirOportunidade(organizacao, "CURSO DE INFORMATICA BASICA!", "Recife", HOJE.plusDays(30), false));
+
+        assertThat(erro.getMessage()).contains("uk_oportunidade_organizacao_chave_ativa");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oportunidade", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("RS-16: a removida e a de outra organização não contam para o título, e remover libera o título (RF-11 / CA-13, RF-14)")
+    void indiceUnico_devePermitirMesmaChave_quandoRemovidaOuOutraOrganizacao() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long outra = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "APROVADA");
+        long primeira = inserirOportunidade(organizacao, "Curso de informatica basica", "Recife", HOJE.plusDays(30), false);
+        inserirOportunidade(organizacao, "Curso de informatica basica", "Recife", HOJE.plusDays(30), true);
+        inserirOportunidade(outra, "Curso de informatica basica", "Recife", HOJE.plusDays(30), false);
+
+        jdbc.update("UPDATE oportunidade SET removida = true WHERE id = ?", primeira);
+        inserirOportunidade(organizacao, "Curso de informatica basica", "Recife", HOJE.plusDays(30), false);
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oportunidade", Long.class)).isEqualTo(4L);
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-13: a consulta da chave encontra só a oportunidade não removida da própria organização")
+    void findByOrganizacaoIdAndChaveTituloAndRemovidaFalse_deveIgnorarRemovidaEOutraOrganizacao() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long outra = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "APROVADA");
+        inserirOportunidade(organizacao, "Curso de informatica basica", "Recife", HOJE.plusDays(30), true);
+        inserirOportunidade(outra, "Oficina de curriculo", "Recife", HOJE.plusDays(30), false);
+        long disponivel = inserirOportunidade(organizacao, "Curso de informatica basica", "Recife", HOJE.plusDays(30), false);
+
+        assertThat(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(organizacao, "cursodeinformaticabasica"))
+                .hasValueSatisfying(oportunidade -> assertThat(ReflectionTestUtils.getField(oportunidade, "id")).isEqualTo(disponivel));
+        assertThat(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(organizacao, "oficinadecurriculo")).isEmpty();
+        assertThat(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(outra, "cursodeinformaticabasica")).isEmpty();
+    }
+
+    // ---------- listarDaOrganizacao (UC-16) ----------
+
+    @Test
+    @DisplayName("RS-50: a lista da organização traz as removidas pelo ADMIN e deixa fora as removidas por ela mesma (RF-12 / CA-3)")
+    void listarDaOrganizacao_deveIncluirRemovidaPeloAdminEExcluirRemovidaPelaDona() {
+        long admin = inserirUsuario("admin@exemplo.com", "ADMIN");
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "PENDENTE");
+        long responsavel = jdbc.queryForObject("SELECT usuario_id FROM organizacao WHERE id = ?", Long.class, organizacao);
+        long outra = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "APROVADA");
+        // não exige organização APROVADA nem prazo: a encerrada também aparece
+        long disponivel = inserirOportunidade(organizacao, "Oficina de curriculo", "Recife", HOJE.minusDays(5), false);
+        long removidaPeloAdmin = inserirOportunidade(organizacao, "Mutirao de documentos", "Recife", HOJE.plusDays(5), true);
+        inserirRemocao(removidaPeloAdmin, admin, "ADMIN", "Oferece atendimento de saúde, o que o edital não permite");
+        long removidaPelaDona = inserirOportunidade(organizacao, "Curso de informatica", "Recife", HOJE.plusDays(5), true);
+        inserirRemocao(removidaPelaDona, responsavel, "ORGANIZACAO", null);
+        inserirOportunidade(organizacao, "Removida sem registro", "Recife", HOJE.plusDays(5), true);
+        inserirOportunidade(outra, "Oficina de outra organizacao", "Recife", HOJE.plusDays(5), false);
+
+        Page<Oportunidade> pagina = oportunidadeRepository.listarDaOrganizacao(organizacao, PAGINA_DA_ORGANIZACAO);
+
+        assertThat(ids(pagina.getContent())).containsExactlyInAnyOrder(disponivel, removidaPeloAdmin);
+        assertThat(pagina.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("RF-12 / CA-5: a lista da organização vem da criada mais recente para a mais antiga, com o id como desempate")
+    void listarDaOrganizacao_deveOrdenarPorCriadaEmEIdDecrescentes() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long categoria = categoriaPadrao();
+        long antiga = inserirOportunidade(organizacao, categoria, "Oficina antiga", "oficinaantiga", "Recife", "GERAL",
+                HOJE.plusDays(90), false, LocalDateTime.of(2026, 10, 1, 9, 0));
+        long recente = inserirOportunidade(organizacao, categoria, "Oficina recente", "oficinarecente", "Recife", "GERAL",
+                HOJE.plusDays(1), false, LocalDateTime.of(2026, 11, 30, 9, 0));
+        long mesmaHoraPrimeira = inserirOportunidade(organizacao, categoria, "Oficina A", "oficinaa", "Recife", "GERAL",
+                HOJE.plusDays(10), false, LocalDateTime.of(2026, 11, 15, 9, 0));
+        long mesmaHoraSegunda = inserirOportunidade(organizacao, categoria, "Oficina B", "oficinab", "Recife", "GERAL",
+                HOJE.plusDays(10), false, LocalDateTime.of(2026, 11, 15, 9, 0));
+
+        Page<Oportunidade> pagina = oportunidadeRepository.listarDaOrganizacao(organizacao, PAGINA_DA_ORGANIZACAO);
+
+        assertThat(ids(pagina.getContent())).containsExactly(recente, mesmaHoraSegunda, mesmaHoraPrimeira, antiga);
+    }
+
+    // ---------- buscarDisponiveisAbertas (UC-10) ----------
+
+    @Test
+    @DisplayName("RS-14, RF-15 / CA-1: a busca traz só as disponíveis e abertas, em ordem de prazo e id")
+    void buscarDisponiveisAbertas_deveTrazerSoDisponiveisAbertasPorPrazo() {
+        long aprovada = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long pendente = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "PENDENTE");
+        long depois = inserirOportunidade(aprovada, "Oficina depois", "Recife", HOJE.plusDays(10), false);
+        long hoje = inserirOportunidade(aprovada, "Oficina hoje", "Recife", HOJE, false);
+        long hojeTambem = inserirOportunidade(aprovada, "Oficina hoje tambem", "Olinda", HOJE, false);
+        inserirOportunidade(aprovada, "Oficina encerrada", "Recife", HOJE.minusDays(1), false);
+        inserirOportunidade(aprovada, "Oficina removida", "Recife", HOJE.plusDays(3), true);
+        inserirOportunidade(pendente, "Oficina de pendente", "Recife", HOJE.plusDays(3), false);
+
+        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, HOJE, PAGINA);
+
+        assertThat(ids(pagina.getContent())).containsExactly(hoje, hojeTambem, depois);
+        assertThat(pagina.getTotalElements()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-2 a CA-4: cidade, categoria e público filtram juntos; a cidade compara o nome inteiro, sem maiúsculas nem acentos")
+    void buscarDisponiveisAbertas_deveAplicarOsFiltros() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long educacao = inserirCategoria("Educação financeira", "educacaofinanceira");
+        long outra = categoriaPadrao();
+        LocalDateTime criada = LocalDateTime.of(2026, 11, 20, 9, 0);
+        long certa = inserirOportunidade(organizacao, educacao, "Oficina certa", "oficinacerta", "São Paulo", "MULHERES",
+                HOJE.plusDays(5), false, criada);
+        inserirOportunidade(organizacao, outra, "Outra categoria", "outracategoria", "São Paulo", "MULHERES", HOJE.plusDays(5), false,
+                criada);
+        inserirOportunidade(organizacao, educacao, "Outro publico", "outropublico", "São Paulo", "GERAL", HOJE.plusDays(5), false,
+                criada);
+        inserirOportunidade(organizacao, educacao, "Outra cidade", "outracidade", "São Paulo de Olivença", "MULHERES",
+                HOJE.plusDays(5), false, criada);
+
+        assertThat(ids(oportunidadeRepository.buscarDisponiveisAbertas("sao paulo", educacao, PublicoPrioritario.MULHERES, HOJE,
+                PAGINA).getContent())).containsExactly(certa);
+        assertThat(oportunidadeRepository.buscarDisponiveisAbertas("São", null, null, HOJE, PAGINA).getContent()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RS-18: aspas e comandos SQL no filtro de cidade são texto e devolvem lista vazia (RF-15 / CA-7)")
+    void buscarDisponiveisAbertas_deveTratarSqlComoTexto() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirOportunidade(organizacao, "Oficina de curriculo", "Recife", HOJE.plusDays(5), false);
+
+        assertThat(oportunidadeRepository.buscarDisponiveisAbertas("' OR '1'='1", null, null, HOJE, PAGINA).getContent()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oportunidade", Long.class)).isEqualTo(1L);
+    }
+
+    // ---------- sugerirCidades (UC-10) ----------
+
+    @Test
+    @DisplayName("RF-15 / CA-8: as sugestões não repetem a cidade que só difere em maiúsculas ou acentos")
+    void sugerirCidades_naoDeveRepetirCidadeQueSoDifereEmMaiusculasOuAcentos() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirOportunidade(organizacao, "Oficina um", "São Paulo", HOJE.plusDays(5), false);
+        inserirOportunidade(organizacao, "Oficina dois", "SAO PAULO", HOJE.plusDays(5), false);
+        inserirOportunidade(organizacao, "Oficina tres", "são paulo", HOJE.plusDays(5), false);
+        inserirOportunidade(organizacao, "Oficina quatro", "Santos", HOJE.plusDays(5), false);
+
+        List<String> sugestoes = oportunidadeRepository.sugerirCidades("sa", HOJE, PageRequest.of(0, 10));
+
+        // ordem alfabética do agrupamento da coluna: "santos" vem antes de "sao paulo"
+        assertThat(sugestoes).hasSize(2);
+        assertThat(sugestoes.get(0)).isEqualTo("Santos");
+        assertThat(sugestoes.get(1)).isEqualToIgnoringCase("são paulo");
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-8, RS-26: o limite de 10 conta cidades, não oportunidades, e a ordem é alfabética")
+    void sugerirCidades_deveLimitarA10CidadesEmOrdemAlfabetica() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        String[] cidades = {"Recife K", "Recife A", "Recife B", "Recife C", "Recife D", "Recife E", "Recife F", "Recife G",
+                "Recife H", "Recife I", "Recife J"};
+        for (int i = 0; i < cidades.length; i++) {
+            // duas oportunidades por cidade: sem o agrupamento, as 10 primeiras linhas trariam 5 cidades
+            inserirOportunidade(organizacao, "Oficina " + i + " a", cidades[i], HOJE.plusDays(5), false);
+            inserirOportunidade(organizacao, "Oficina " + i + " b", cidades[i], HOJE.plusDays(5), false);
+        }
+
+        List<String> sugestoes = oportunidadeRepository.sugerirCidades("rec", HOJE, PageRequest.of(0, 10));
+
+        assertThat(sugestoes).containsExactly("Recife A", "Recife B", "Recife C", "Recife D", "Recife E", "Recife F", "Recife G",
+                "Recife H", "Recife I", "Recife J");
+    }
+
+    @Test
+    @DisplayName("RS-14: as sugestões vêm só de oportunidades disponíveis e abertas, e a cidade começa com o termo")
+    void sugerirCidades_deveConsiderarSoDisponiveisAbertasQueComecamComOTermo() {
+        long aprovada = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long pendente = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "PENDENTE");
+        inserirOportunidade(aprovada, "Oficina aberta", "Olinda", HOJE, false);
+        inserirOportunidade(aprovada, "Oficina encerrada", "Olivença", HOJE.minusDays(1), false);
+        inserirOportunidade(aprovada, "Oficina removida", "Oliveira", HOJE.plusDays(5), true);
+        inserirOportunidade(pendente, "Oficina de pendente", "Olímpia", HOJE.plusDays(5), false);
+        inserirOportunidade(aprovada, "Oficina no meio", "Vila Olinda", HOJE.plusDays(5), false);
+
+        assertThat(oportunidadeRepository.sugerirCidades("oli", HOJE, PageRequest.of(0, 10))).containsExactly("Olinda");
+    }
+
+    @ParameterizedTest(name = "termo \"{0}\"")
+    @ValueSource(strings = {"%", "_", "R%", "Re_ife"})
+    @DisplayName("RS-18: % e _ do termo das sugestões são texto, não curinga (RF-15 / CA-8)")
+    void sugerirCidades_deveTratarCuringaComoTexto(String termo) {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirOportunidade(organizacao, "Oficina de curriculo", "Recife", HOJE.plusDays(5), false);
+
+        assertThat(oportunidadeRepository.sugerirCidades(termo, HOJE, PageRequest.of(0, 10))).isEmpty();
     }
 }
