@@ -1627,8 +1627,8 @@ está no [RS-48](#rs-48). Revisto na fatia 6 (2026-12-04), com a decisão dele s
   `PENDENTE` que já foi rejeitada mostra "Rejeitada antes em dd/mm/aaaa. Motivo: ...". A data e
   o motivo vêm do registro do histórico, que só o `ADMIN` lê (item "Leitura só pelo `ADMIN`"), e
   o motivo aparece como texto (RS-20).
-- **Com o CNPJ (fatia 6; [RS-52](#rs-52)).** A lista `conferencias` aceita um quinto valor, a
-  conferência do CNPJ. Ele não conta para o mínimo de uma conferência, só é aceito quando a
+- **Com o CNPJ (fatia 6; [RS-52](#rs-52)).** A lista `conferencias` aceita um quinto valor,
+  `CNPJ_CONFERIDO`. Ele não conta para o mínimo de uma conferência, só é aceito quando a
   organização tem CNPJ gravado, e a aprovação que o traz guarda também a cópia do CNPJ.
 - **A aprovação exige o registro do que foi conferido.** O corpo de
   `POST /api/organizacoes/{id}/aprovacao` traz `conferencias`, uma lista com pelo menos um valor
@@ -3359,8 +3359,8 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   exceção pode trazer o e-mail (a do servidor SMTP repete o destinatário). Por isso todo método
   assíncrono captura toda exceção dentro dele e registra só o id da conta, quando já o tem, e o
   nome simples da classe do erro: nunca a mensagem, a causa nem o rastro. As regras e os testes
-  estão no RS-42. Conferir na documentação oficial, antes do código, o que o tratador padrão
-  escreve.
+  estão no RS-42. Conferido no Context7 em 2026-12-04: para método `@Async` sem retorno, o
+  tratador padrão escreve a exceção inteira, com mensagem e rastro.
 - O registro de parâmetros de SQL fica desligado.
 - Senha, e-mail e os demais dados pessoais nunca viajam em URL, nem no caminho nem na consulta: só
   no corpo. Vale para o login, a troca de senha, a confirmação da exclusão da conta, as duas
@@ -3465,10 +3465,14 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
   do RS-38, que não tem contador por IP
   ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)), não fazem a memória
   crescer sem fim nem chegam todos ao provedor de e-mail (F11, RR-3, RR-17). O descarte usa o que
-  a plataforma oferece (a política de rejeição do executor), sem fila própria, e a linha do log
-  é escrita nesse ponto. Os números são
-  2 threads e fila de 100 (PL-13), fixados em `05-arquitetura.md`. Conferir na documentação oficial da biblioteca antes do
-  código: as propriedades `spring.task.execution.pool.*` e como definir a política de rejeição.
+  a plataforma oferece, sem fila própria (SG-2): com a fila cheia, a política padrão do executor
+  do Spring recusa a tarefa e a chamada ao método `@Async` lança `TaskRejectedException` na
+  thread da requisição; quem chama a captura, escreve a linha do log e responde o 202 de sempre.
+  Não se troca a política por uma de descarte silencioso, que apagaria o sinal. Os números são
+  2 threads e fila de 100 (PL-13), fixados em `05-arquitetura.md`, pelas propriedades
+  `spring.task.execution.pool.core-size`, `max-size` (igual ao `core-size`) e `queue-capacity`,
+  conferidas no Context7 em 2026-12-04; o Spring Boot não tem propriedade para a política de
+  rejeição, e a padrão é a que serve.
 - **O pedido não muda a conta.** A senha atual continua valendo até a redefinição ser concluída:
   quem dispara pedidos para o e-mail de outra pessoa não tira o acesso dela.
 - O pedido não confere o formato do e-mail, como o login (RS-16): e-mail vazio responde 400, e
@@ -4660,9 +4664,8 @@ antes dos indicadores e sai da fatia se em 06/12 ainda faltar.
 - **Opcional.** O CNPJ é um campo do cadastro e do perfil da organização. Ausente, `null`, vazio
   ou só de espaços, quer dizer "sem CNPJ": é gravado como nulo, e nunca responde 400 por faltar.
   Coletivos e grupos sem CNPJ continuam se cadastrando e sendo aprovados.
-- **Normalizado antes de validar, gravar e comparar.** O valor recebido tem teto no valor bruto,
-  conferido antes de qualquer outra coisa (RS-16; o número é o do vocabulário de
-  `02-requisitos.md`). Depois, saem os espaços, os pontos, a barra e o hífen, e as letras passam
+- **Normalizado antes de validar, gravar e comparar.** O valor recebido tem teto de 30
+  caracteres no valor bruto, conferido antes de qualquer outra coisa (RS-16; SG-10). Depois, saem os espaços, os pontos, a barra e o hífen, e as letras passam
   a maiúsculas. O que sobra tem de ter exatamente 14 posições: as 12 primeiras com dígito ou
   letra de `A` a `Z`, e as 2 últimas com dígito. É esse texto de 14 posições, sem pontuação, que
   é gravado e comparado.
@@ -4689,23 +4692,25 @@ antes dos indicadores e sai da fatia se em 06/12 ainda faltar.
   Junto do campo, o cadastro diz quem vê o número (RS-31; texto proposto, o final é de RF-03:
   "O CNPJ é opcional. Só a equipe do Tsugira vê o número.").
 - **Na análise do `ADMIN`.** A consulta de análise (RS-48) traz o CNPJ gravado e avisa quando
-  outra organização tem o mesmo número, contando as organizações sem responsável, como no aviso
-  de nome igual: é o sinal de quem excluiu a conta e voltou (RR-27).
+  outra organização tem o mesmo número ou a mesma raiz (as 8 primeiras posições, a mesma
+  empresa; RF-08 / CA-38), em qualquer status, contando as organizações sem responsável, como no
+  aviso de nome igual: é o sinal de quem excluiu a conta e voltou (RR-27).
 - **A conferência é do `ADMIN`, na aprovação.** A lista `conferencias` (RS-15) ganha um quinto
-  valor, a conferência do CNPJ ("Conferi o CNPJ na Receita: ativo e com nome compatível"; o nome
-  do valor é do contrato, e até a fatia 5 o RF-08 / CA-15 usava `CNPJ_CONFERIDO` como exemplo de
-  valor recusado). O servidor só a aceita quando a organização tem CNPJ gravado, e ela **não
-  conta para o mínimo de uma conferência**: sozinha, não aprova (SG-8). Nos dois casos a
-  resposta é 400, no formato do RS-23; a organização continua `PENDENTE`, e nenhum registro é
-  acrescentado. O número conferido é o que o `ADMIN` viu: trocar o CNPJ muda a `versao` da
-  organização, e a aprovação com a versão antiga responde 409 (RS-15).
+  valor, `CNPJ_CONFERIDO` ("CNPJ conferido na Receita: ativo e com nome compatível", RF-08 /
+  CA-37). O servidor só o aceita quando a organização tem CNPJ gravado (sem CNPJ, 400 com "Esta
+  organização não informou CNPJ." no campo `conferencias`), e ele **não conta para o mínimo de
+  uma conferência**: sozinho, não aprova (SG-8). Nos dois casos a resposta é 400, no formato do
+  RS-23; a organização continua `PENDENTE`, e nenhum registro é acrescentado. O número
+  conferido é o que o `ADMIN` viu: trocar o CNPJ muda a `versao` da organização, e a aprovação
+  com a versão antiga responde 409 (RS-15).
 - **A aprovação guarda a cópia do CNPJ.** O registro da aprovação que traz a conferência guarda
   o CNPJ como estava gravado naquele momento, lido da linha da organização, na mesma transação,
   e nunca do corpo (RS-12).
 - **Unicidade só entre conferidos.** A aprovação com a conferência do CNPJ responde 409, no
   formato do RS-23, sem mudar o status e sem registro, quando outra organização já tem o selo
-  com o mesmo número. Organização sem responsável não conta: ela não tem selo (SG-9). Sem a
-  conferência, a mesma aprovação é aceita, sem selo.
+  com o mesmo número. Organização sem responsável não conta: ela não tem mais oportunidade no
+  ar, e contá-la deixaria quem excluiu a conta segurar o número (SG-9). Sem a conferência, a
+  mesma aprovação é aceita, sem selo.
 - **O selo é calculado, nunca gravado nem recebido.** Não existe coluna nem campo de entrada
   para o selo. A cada resposta que o mostra (no corte mínimo, só o detalhe da oportunidade), o
   servidor o calcula: a organização tem selo quando está `APROVADA`, a decisão **mais recente**
@@ -4749,7 +4754,8 @@ Esse limite e os demais estão no RR-28, que aguarda o aceite do usuário.
     CNPJ".
   - Controller — "RS-52, RS-16: CNPJ inválido responde 400 em campos.cnpj, no cadastro e no
     perfil, e nada é gravado", parametrizado pelos casos recusados acima, mais um CPF de 11
-    dígitos e um valor acima do teto bruto; "RS-52: cadastro e perfil sem CNPJ são aceitos";
+    dígitos e um valor de 31 caracteres (acima do teto bruto de 30); com 30 caracteres, o
+    formatado cercado de espaços é aceito; "RS-52: cadastro e perfil sem CNPJ são aceitos";
     "RS-52: o CNPJ é gravado sem pontuação e em maiúsculas".
   - Controller — "RS-52: CNPJ já usado por outra organização é aceito, com a mesma resposta": o
     cadastro e a edição do perfil com o CNPJ de outra organização, inclusive o de uma que tem o
@@ -4778,12 +4784,15 @@ Esse limite e os demais estão no RR-28, que aguarda o aceite do usuário.
     cadastro e ao da edição do perfil, a organização continua sem selo.
   - Controller — "RS-52: aprovar com a conferência um CNPJ que outra organização com selo já tem
     responde 409, e nada é gravado"; sem a conferência, a mesma aprovação responde 200, e o
-    detalhe das oportunidades dela não mostra selo.
+    detalhe das oportunidades dela não mostra selo. "RS-52: organização de conta excluída não
+    segura o CNPJ conferido" (SG-9): com a dona do selo sem responsável, a aprovação com
+    `CNPJ_CONFERIDO` do mesmo número responde 200.
   - Controller — "RS-52, RS-15: trocar o CNPJ entre a análise e a aprovação responde 409 pela
     versão": o `ADMIN` abre a consulta de análise, a organização troca o CNPJ, e a aprovação com
     a `versao` guardada responde 409, sem registro.
   - Controller — "RS-52, RS-48: a consulta de análise traz o CNPJ e avisa quando outra
-    organização tem o mesmo número, inclusive a de conta excluída"; `CIDADAO` e `ORGANIZACAO`
+    organização tem o mesmo número ou a mesma raiz, inclusive a de conta excluída" (RF-08 /
+    CA-38); `CIDADAO` e `ORGANIZACAO`
     continuam recebendo 403 nessa consulta (teste do RS-48).
   - Controller, com a saída do log capturada — o teste do RS-33, que na fatia 6 cadastra uma
     organização com CNPJ e tenta outra com CNPJ inválido.
@@ -4862,7 +4871,7 @@ Onde cada requisito é comprovado:
 | RS-33 | Controller, Lint, Revisão |
 | RS-34 | Service, Controller |
 | RS-35 | Service, Controller, Componente |
-| RS-36 | Controller, Service, Inicialização |
+| RS-36 | Controller, Service, Inicialização, Página |
 | RS-37 | Service, Repository, Controller, Revisão |
 | RS-38 | Service, Controller, Página, Revisão |
 | RS-39 | Controller, Service |
@@ -4890,6 +4899,14 @@ Na fatia 5 (2026-12-04) ganham testes novos: RS-16 (Service, Controller, Revisã
 (Service, camada nova para ele, e Controller), RS-30 (Componente) e RS-48 (Service, Controller e
 Componente, contando os da trava). O RS-31 não ganha teste: a CN-7 é coberta pelo teste do texto
 exato do aviso, que já existe.
+
+Na fatia 6 (2026-12-04) ganham testes novos: RS-15 (Service e Controller: decisão por status e
+rejeição da `APROVADA`), RS-29 (Inicialização: IN-5 e demonstração já carregada), RS-32 (Service
+e Controller: senha atual fora do conjunto), RS-33 (o teste de log ganha a desativação e o CNPJ),
+RS-36 (Página: e-mail digitado repetido), RS-37 (renomeados), RS-38 (Controller e Service: sem
+limite por IP e link que não vale fora do BCrypt), RS-42 (Service e Controller: captura no
+`@Async`, linhas do descarte e do 429), RS-50 (Service e Controller: exclusão da conta de
+organização), RS-51 (todos, novo) e RS-52 (todos, novo, só se o CNPJ entrar).
 
 ## 5. Avaliações pedidas pela Fase 1
 
@@ -5021,6 +5038,8 @@ esquecimento.
 | RR-24 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 3. Respondido pelo usuário no mesmo dia, com os cenários da fatia 4 (CT-7): nada dele aguarda resposta.** As partes (a), (c) e (e) e a primeira metade de (d) vêm de decisões dele (itens 1, 13, 16, 17 e 18 dos cenários da fatia 3). As duas que faltava ele ver foram decididas, e não só aceitas: a segunda metade da (b), pelo item 6 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), e o fim da (d), pelo item 26, como está marcado em cada uma. Limites do que foi decidido para as categorias: (a) letra parecida de outro alfabeto não é tratada: "Inclusãо digital", com "о" cirílico, passa pela normalização, pela consulta de nome repetido e pela chave única, e o filtro público mostra duas opções iguais, com as oportunidades divididas entre elas; (b) a lista de caracteres invisíveis do RS-16 é fechada: um caractere fora dela que a fonte desenhe em branco passa; **a segunda metade foi fechada em 2026-12-03 (item 6 dos cenários da fatia 4):** dizia que a normalização valia só para o nome da categoria, e que nome de organização, título e descrição de oportunidade aceitavam caractere invisível e marca de direção; desde a fatia 4, o nome da organização e o título, o local e a cidade da oportunidade passam pela mesma normalização, e a descrição da oportunidade perde os caracteres invisíveis e as marcas de direção (RS-16); o que sobra disso está no RR-25 (c); (c) o histórico de categorias (RS-49) ainda não tem tela nem operação de leitura: só é lido no banco, por quem tem a credencial dele, e registro que ninguém lê audita pouco; o "só inserção" é garantido pela aplicação, não pelo banco, como no RR-22 (b); o motivo é uma declaração do `ADMIN`, que o sistema não confere (dez letras quaisquer passam), e a criação não pede motivo; (d) a categoria não tem versão: com duas abas, vale a última renomeação (item 16), e duas ações na mesma categoria que chegam ao mesmo tempo podem deixar dois registros com o mesmo nome anterior (isto é só da categoria: a oportunidade ganhou versão na rodada 1 do `/gate` da fatia 4, em 2026-12-04, e de duas remoções simultâneas dela fica um registro só, [RS-50](#rs-50)); **o fim desta parte foi fechado em 2026-12-03 (item 26 dos cenários da fatia 4):** dizia que a remoção que perde a corrida para uma oportunidade recém-vinculada era recusada pela chave estrangeira e respondia 500; passa a responder 409, com a mensagem de RF-09 / CA-7, e a publicação que perde a corrida para a remoção, 400 no campo `categoriaId` (RS-23); (e) não há teto para a quantidade de categorias (item 17), e as tentativas recusadas com 403 não deixam sinal (item 18) | (a) Decisão do usuário (item 13). Só o `ADMIN` cria e renomeia categoria (RS-10), e a gêmea criada assim fica registrada com autor, data e hora (RS-49); ele a renomeia ou remove. (b) A lista cobre os controles, os caracteres de formato e os que o Unicode marca como sem desenho, que é o que vem ao colar texto de outra página ou de um editor. O que a organização escreve passa pela análise humana (RS-15) e aparece sempre como texto (RS-20): a marca de direção muda a ordem na tela, não o que está gravado nem para onde um link leva (RS-21). (c) Decisão do usuário: a tela fica para depois. O registro existe desde a primeira ação, e a leitura que vier mostra tudo desde o começo; há uma única conta `ADMIN`, e o banco roda na máquina de quem avalia (RR-22). (d) Um `ADMIN` e um campo (decisão do usuário, item 16); cada registro tem data e hora, e a ordem deles reconstrói o que houve. O 500 da corrida deixou de existir na fatia 4 (RS-23). (e) Só o `ADMIN` cria categoria (decisões do usuário, itens 17 e 18) | (a) Se houver mais de um `ADMIN`, ou antes de uma implantação pública: restringir o nome ao alfabeto latino ou comparar pela forma sem letras confundíveis. (b) A normalização dos outros textos foi decidida na fatia 4 (item 6); a lista fechada de invisíveis, antes de uma implantação pública. (c) Quando a tela de leitura do histórico de categorias for construída; antes de uma implantação pública, junto com o RR-22. (d) A conversão em 409 da recusa da chave estrangeira foi feita na fatia 4 (item 26); com mais de um `ADMIN`: versão na categoria. (e) Na Fase 6, se sobrar prazo (teto); depois da entrega (sinal do 403) |
 | RR-25 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 4; aceito pelo usuário em 2026-12-04 (CO-9), com os dois acréscimos dos cenários da fatia 5 (itens 3 e 27 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md)), marcados em (b) e (h).** As partes vêm de decisões dele (itens 1, 7, 10, 20, 21, 23 e 24 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md)) ou do que elas deixam. Limites: (a) o registro da remoção (RS-50) é "só inserção" pela aplicação, não pelo banco, e o motivo é uma declaração do `ADMIN`, que o sistema não confere (como no RR-22 b e no RR-24 c); a dona remove sem motivo; nenhuma tela nem operação lista os registros: fora a data e o motivo que a dona vê, eles só são lidos no banco; a organização lê o motivo e fica sabendo o que chamou a atenção do `ADMIN`; e o motivo é texto livre mostrado a ela: se o `ADMIN` escrever ali o nome de quem reclamou, a organização vê e o registro guarda, porque a dica junto do campo (RS-30, RS-50) orienta, não impede, e o servidor não examina o conteúdo; (b) a edição da oportunidade guarda a data, não o que mudou (RS-48): quem publica algo legítimo, troca o texto e depois remove deixa as datas e o texto final, não o que esteve no ar; a trava de local, início e modalidade com inscrição aceita só existe a partir da fatia 5, não cobre link, descrição, título, cidade, prazo nem vagas, e quem já foi aceito não recebe notificação de mudança nenhuma; **acrescentado em 2026-12-04 (item 3 dos cenários da fatia 5):** a trava é contornável por quem ela trava: a organização recusa os aceitos, edita o local ou o início e aceita de novo (RF-24 deixa trocar um status pelo outro), e a pessoa continua "Aceita", agora com outro endereço. O contorno é aceito; o que o atenua é o aviso na inscrição, "A organização atualizou esta oportunidade em dd/mm/aaaa, depois da sua inscrição. Confira o início e o local." (RS-48), que a pessoa só lê se abrir "Minhas inscrições" e que diz que houve edição, não o que mudou; (c) a normalização herda a lista fechada de caracteres invisíveis e não trata letra parecida de outro alfabeto (RR-24 a e b): um título ou um nome de organização com "о" cirílico tem outra chave e escapa do 409 e do aviso de nome repetido; a descrição e a cidade do cadastro da organização ficam fora desta fatia (a cidade, como pendência registrada no PR): a cidade da organização continua aceitando número e símbolo, sem a normalização e sem a troca do apóstrofo; a descrição da oportunidade mantém espaços de qualquer tipo; e, com a organização `APROVADA`, o nome gravado antes da fatia 4 fica como está, mesmo com espaço a mais (RS-35); (d) o 409 de título repetido vale só entre as oportunidades disponíveis (abertas ou encerradas) da mesma organização e só para a mesma chave de comparação, que mantém os números (CO-7): uma letra ou um número trocado escapa ("Curso de informática 1", "2" e "3" são três oportunidades), de modo que ele barra o reenvio e a cópia idêntica, não quem quer ocupar a busca; não há teto de oportunidades por organização; e a oportunidade encerrada que não foi removida segura o título: para repeti-lo, a organização remove a antiga ou muda o título (o ano ou o número da turma bastam); (e) no detalhe, o nome do servidor em ASCII denuncia a letra de outro alfabeto, mas não o domínio parecido feito de letras comuns nem o encurtador, e a página para onde o link leva pode mudar sem o link mudar (RR-4, RR-23 c); (f) dentro do teto de 1 ano, a oportunidade com prazo distante continua aberta, recebendo inscrições, e o início já passado não é recusado na edição (P-15); (g) a dica dos campos "Descrição" e "Local" orienta, não impede: telefone ou endereço de uma pessoa escrito ali fica público e, pela remoção lógica, continua no banco depois da remoção e da exclusão da conta (ADR-014, RS-30). **Fechado como aceito em 2026-12-04 (cenários da fatia 6, item 26):** a exclusão da conta não apaga a descrição nem o local das oportunidades; eles ficam no banco, com o título, e nunca saem em resposta pública (RS-14); (h) depois de o `ADMIN` remover um golpe, a organização, ainda aprovada, publica de novo; reaprovar uma organização rejeitada devolve à busca tudo o que ela tinha, sem o `ADMIN` rever, e, **acrescentado em 2026-12-04 (item 27 dos cenários da fatia 5)**, devolve também as listas de inscritos: ela volta a ler nome, e-mail e mensagem de quem se inscreveu antes da rejeição, leitura que a rejeição tinha cortado (RS-13); não há lista de publicações para o `ADMIN`; e nenhum filtro confere se o conteúdo está dentro do edital | (a) Decisão do usuário (item 1): o registro existe desde a primeira remoção e liga o ato a uma conta autenticada e a um instante do servidor, e a tela de leitura fica para depois; a organização já lê o motivo da rejeição (RF-07 / CA-1), e saber por que a oportunidade saiu é o que permite a quem agiu de boa-fé corrigir. (b) Decisão do usuário (item 7): a cópia a cada edição ficou para depois; a linha da oportunidade removida continua no banco, com o texto final (ADR-014); a trava cobre o que leva a pessoa aceita ao lugar ou à hora errada. O contorno é decisão do usuário em 2026-12-04 (item 3 dos cenários da fatia 5): impedir a troca de status tiraria da organização a correção de um engano (RF-24), e o aviso manda a pessoa conferir o início e o local. (c) Como no RR-24: o que a organização escreve passa pela análise humana e aparece sempre como texto (RS-20); a trava do nome não grava nada, para não ficar mais fraca. (d) Decisão do usuário (item 21): o número do teto é regra de negócio; a tela trava o botão durante o envio, o 409 cobre o reenvio depois de a rede cair, e o banco decide os dois pedidos simultâneos (RS-16). Manter os números na chave é decisão da coordenação (CO-7), pelo critério 14 e pela regra "Chave de comparação" de `02-requisitos.md`: turmas numeradas e edições por ano são uso legítimo, e recusá-las empurraria a organização a inventar títulos. (e) É aviso para a pessoa decidir, não filtro, como no RR-23 (c). (f) Decisão do usuário (item 20) e P-15. (g) Decisão do usuário (item 23); o texto de oportunidade removida não sai em resposta pública (RS-14). Em 2026-12-04 (item 26 dos cenários da fatia 6) ele decidiu manter esses dados depois da exclusão da conta: são da organização, não da pessoa (ADR-014), e é depois do golpe que mais importam como prova (ADR-036). (h) Decisão do usuário (itens 10 e 24): moderação humana posterior (P-2); a janela de remoção lembra o `ADMIN` de rejeitar a organização que agiu de má-fé, e a rejeição tira tudo do ar na hora (RS-14); a reaprovação é uma decisão do `ADMIN`, com conferências e registro (RS-15), e é o status `APROVADA` que dá a leitura dos inscritos (RS-13; decisão do usuário em 2026-12-04, item 27 dos cenários da fatia 5) | (a) Quando a tela de leitura do histórico for construída; antes de uma implantação pública, junto com o RR-22. (b) Na fatia 5, ao construir a trava e o aviso de edição; depois da entrega, a cópia a cada edição e uma resposta ao contorno da trava. (c) Junto com o RR-24 (a); a cidade do cadastro da organização, quando a pendência do PR da fatia 4 for atendida. (d) Quando o usuário definir o teto por organização. (e) Junto com o RR-23. (g) Decidido na fatia 6 (2026-12-04): ficam. Antes de uma implantação pública: uma forma de tirar da descrição ou do local um dado pessoal de terceiro escrito por engano, como no RR-22. (h) Na Fase 6: a contagem de oportunidades que voltam à busca na janela de aprovação, com a de inscrições (item 24 dos cenários da fatia 5), e a decisão entre o RF-31 e uma lista de publicações recentes |
 | RR-26 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 5 (item 25 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md): "Risco residual novo, sem código").** Cancelar remove a inscrição (RF-22, ADR-005): a pessoa `RECUSADA` cancela e se inscreve de novo, e a inscrição volta a `PENDENTE`, sem limite de vezes e sem a organização ver que já a tinha recusado. Uma conta insistente ocupa a lista de uma organização pequena e, a cada volta, pode mandar outra mensagem | Barrar exigiria guardar a inscrição cancelada, ou uma marca dela, o contrário do [ADR-005](decisoes/ADR-005-cancelar-inscricao-remove-registro.md), que apaga o registro para a organização não ficar com os dados de quem desistiu. Há no máximo uma inscrição por pessoa em cada oportunidade (RF-19 / CA-2); a mensagem tem 500 caracteres, aparece como texto e sem caracteres invisíveis (RS-20, RS-16); a organização recusa de novo; e o `ADMIN` desativa a conta que insiste (RF-25, fatia 6). Quem foi recusado por engano também volta a se inscrever, que é o uso legítimo | Na fatia 6, ao construir a desativação de usuário (RF-25); antes de uma implantação pública, junto com o RR-3 |
+| RR-27 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 6 (item 25 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md): "Risco residual novo").** (a) A organização rejeitada, ou que teve uma oportunidade removida por golpe, exclui a conta e se cadastra de novo, com outro nome e com o mesmo e-mail (que a exclusão deixa livre, RS-32) ou outro: volta à fila de análise como nova, e nada no sistema liga a conta nova à antiga. O mesmo vale para a cidadã: quem exclui a conta volta com o mesmo e-mail, sem as inscrições nem as recusas de antes (RR-26). (b) A corrida entre publicar e excluir a conta: uma oportunidade publicada em outra aba enquanto a exclusão está em andamento, gravada depois de a exclusão ler as oportunidades da organização, não é removida por ela (RS-50) e fica no ar, de uma organização sem responsável, até o `ADMIN` agir | (a) Guardar o e-mail, ou outro dado da pessoa, para reconhecer quem volta contraria a exclusão sem sobra de dado pessoal (RS-32, RF-27 / CA-6). O que fica é da organização: o histórico de decisões, legível pelo `ADMIN` (ADR-036); o aviso de nome igual na análise, que conta as organizações sem responsável (RS-48); o aviso de CNPJ igual ou da mesma raiz, se a organização informar o número (RS-52); e o filtro "Conta excluída" da lista do `ADMIN`, com a data da saída, que os registros `REMOVIDA` da exclusão passam a dar (RS-50). Toda organização nova passa pela análise humana antes de publicar (RS-13). (b) Exige duas requisições simultâneas da mesma conta, com a senha atual conferida na exclusão; a oportunidade que fica aparece na busca, e a organização dela no filtro "Conta excluída" da lista do `ADMIN`, que a remove com registro (RS-50; aprovar e rejeitar organização sem responsável respondem 404, RS-15); travar a organização na publicação pediria trava pessimista e teste de concorrência, fora do escopo, como no RR-14 | Se houver confirmação do e-mail no cadastro (RR-1); (b) se uma organização passar a ter mais de um usuário |
+| RR-28 | **Entrou em 2026-12-04, com as regras finais do CNPJ ([ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), [RS-52](#rs-52)); aguarda o aceite do usuário. Só vale se o CNPJ entrar na fatia 6.** Limites do selo "CNPJ verificado": (a) o CNPJ e o nome da entidade são públicos: uma organização falsa informa os de uma entidade real, e a conferência na Receita diz que o número existe, está ativo e combina com o nome, não que quem cadastrou representa a entidade; (b) a conferência é uma declaração do `ADMIN`, como as outras (RR-22 a); (c) a situação na Receita pode mudar depois da conferência (baixada, inapta), e o selo continua até a próxima decisão; (d) o dígito verificador confere o formato, não a existência: um número válido inventado é aceito no cadastro, só sem selo; (e) o CNPJ repetido é aceito sem aviso a quem cadastra: quem chega primeiro com o número de outra entidade não é barrado, e o aviso ao `ADMIN` só serve se ele o ler; (f) o CNPJ de MEI leva, pela consulta pública da Receita, ao nome civil e ao endereço de uma pessoa, e fica na linha da organização e na cópia da decisão depois da exclusão da conta, lido só pelo `ADMIN` | (a) e (b) É o que uma análise humana permite: o selo diz "conferido na Receita em dd/mm/aaaa", não "organização oficial"; `CNPJ_CONFERIDO` sozinho não aprova (SG-8), e a página "Como funciona" diz que a análise não garante a oportunidade. (c) A data da conferência aparece junto do selo. (d) Só a conferência dá o selo. (e) Decisão do usuário (item 2 de `cnpj.md`): recusar revelaria quais números estão na base e deixaria quem chegou primeiro barrar a entidade verdadeira; a unicidade vale entre os conferidos (RS-52). (f) Decisão do usuário (MEI com selo; número nunca público): o número não sai em resposta pública, log nem URL (RS-52, RS-33), e os dados da organização ficam pelo mesmo motivo do histórico (ADR-036) | Quando a consulta pela BrasilAPI entrar, com ADR próprio (situação conferida de novo, sem conceder selo); antes de uma implantação pública: decidir se o CNPJ de MEI sai da linha da organização na exclusão da conta |
 
 ### Condições para uma implantação pública
 
@@ -5045,12 +5064,13 @@ exige, no mínimo:
   seção 5.3). Conta com e-mail fictício em domínio que existe entregaria o link de redefinição a
   quem administra esse domínio;
 - conta `ADMIN` com segundo fator, `ADMIN_EMAIL` que não seja previsível (como `admin@...`) nem o
-  endereço usado para escrever às organizações, e limite de tentativas também por IP: é a conta
+  endereço usado para escrever às organizações, e limite de taxa na borda também para o login: é a conta
   que abre links de quem ainda não foi verificado e que um bloqueio por senha errada tira do ar
   (RR-7, RR-23);
-- atrás de um proxy, a aplicação enxerga só o IP do proxy, e os limites por IP do RS-38 passam a
-  valer para todo mundo junto: o IP do cliente tem de vir do proxy de confiança, e só dele
-  (RR-17).
+- atrás de um proxy, a aplicação enxerga só o IP do proxy. Desde 2026-12-04 o Tsugira não tem
+  limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)): o
+  limite de taxa, quando vier, fica na borda, que vê o IP do cliente (RR-3, RR-17). Se algum
+  limite por IP voltar à aplicação, o IP tem de vir do proxy de confiança, e só dele.
 
 ## 7. O que estes requisitos pedem às próximas fases
 
@@ -5552,7 +5572,7 @@ mesmo dia.
 | PL-1 | Sessões abertas depois da redefinição por e-mail | Aceitar até 30 minutos, como no RR-5 | Caem todas na hora, e a redefinição não abre sessão | RS-40, RS-39; ADR-030 |
 | PL-2 | A troca de senha de "Meus dados" (RF-05) derruba as outras sessões? | Manter o RR-5; ou encerrar também a sessão que fez a troca | Sim: caem as outras, e a sessão que fez a troca continua, com um cookie de sessão novo | RS-40, RS-05, RS-07, RS-32; ADR-030; RR-5 revisto |
 | PL-3 | O `ADMIN` usa "Esqueci minha senha"? (P-18) | Deixar o `ADMIN` fora da redefinição | Sim, com `ADMIN_EMAIL` real e dados de demonstração desligados onde há SMTP | RS-36; RS-29 (requisito de implantação); seção 5.3 |
-| PL-4 | Números | Outros valores | Link válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos; 10 tentativas de uso por IP a cada 15 minutos | RS-37, RS-38 |
+| PL-4 | Números | Outros valores | Link válido por 30 minutos; 3 pedidos por e-mail e 10 por IP a cada 60 minutos; 10 tentativas de uso por IP a cada 15 minutos. **Revista em 2026-12-04 (fatia 6):** os dois limites por IP saíram; ficam os 30 minutos e os 3 pedidos por e-mail a cada 60 minutos | RS-37, RS-38; [ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md) |
 | PL-5 | Sem SMTP configurado, fora do perfil `dev` | Não iniciar, como sem `JWT_SECRET` | O backend inicia, avisa e não envia | RS-42 |
 | PL-6 | "Validar o link" antes de digitar a senha | Uma consulta a mais, que confere o token sem gastá-lo | Não existe: a pessoa descobre que o link venceu ao enviar a nova senha | RS-37 |
 | PL-7 | O aviso de privacidade do cadastro diz para que o e-mail é usado? | Manter o texto | Sim, com a frase "Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha.", que aparece na fatia 6 | RS-31 |
@@ -5815,4 +5835,33 @@ Pontos que a decisão não dizia:
 | IN-2 | Com a oportunidade indisponível, o que mais sai da resposta | Só o local, o início e a modalidade, como diz o item 1, com qualquer status da inscrição. O título e o nome da organização ficam, para a pessoa reconhecer a inscrição e poder cancelá-la (RF-22); a mensagem é dela | Decisão técnica deste documento | RS-22 |
 | IN-3 | Quando o aviso de edição aparece | Quando o `editadaEm` da oportunidade é posterior à data da inscrição. Não aparece com a oportunidade indisponível: "Confira o início e o local" contradiria o "Não vá ao local" de RF-20 / CA-3 | Decisão técnica deste documento; o critério de tela fica em RF-20 | RS-48 |
 | IN-4 | Em qual requisito fica o aviso da lista de inscritos | No RS-30, com as outras dicas de tela sobre texto livre e dado pessoal: ele diz de onde vêm os dados e que o e-mail não é confirmado (RR-1). É aviso, não filtro | Decisão técnica deste documento | RS-30; RR-1 |
-| IN-5 | A condição do aceite do RR-23 tem verificação? | Hoje, não: o e-mail à organização é escrito fora do sistema (RS-30), e nada confere que `CONTATO_EMAIL` e `ADMIN_EMAIL` são diferentes; o `.env.example` traz os dois com exemplos diferentes | **Decidida pelo usuário em 2026-12-04: sim.** A aplicação recusa iniciar quando `CONTATO_EMAIL` é igual a `ADMIN_EMAIL`, com mensagem de erro clara no log, sem mostrar os e-mails; conferência a mais no RS-29, com teste de inicialização. Construída como primeiro item da fatia 6 | RR-23 |
+| IN-5 | A condição do aceite do RR-23 tem verificação? | Hoje, não: o e-mail à organização é escrito fora do sistema (RS-30), e nada confere que `CONTATO_EMAIL` e `ADMIN_EMAIL` são diferentes; o `.env.example` traz os dois com exemplos diferentes | **Decidida pelo usuário em 2026-12-04: sim.** A aplicação recusa iniciar quando `CONTATO_EMAIL` é igual a `ADMIN_EMAIL`, com mensagem de erro clara no log, sem mostrar os e-mails; conferência a mais no RS-29, com teste de inicialização. Construída como primeiro item da fatia 6. Detalhada nos cenários da fatia 6 (item 12): a comparação é feita depois da normalização do RS-16, e, fora do perfil `dev`, a falta de `CONTATO_EMAIL` também impede o início | RS-29; RR-23 |
+
+### Cenários antecipados da fatia 6 (2026-12-04)
+
+**Decidido pelo usuário em 2026-12-04:** "ok nas recomendações", com ajustes, pela coluna
+"Decisão" de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), e as cinco perguntas de
+[`cenarios/cnpj.md`](cenarios/cnpj.md). Para a segurança: IN-5 com a normalização e a falta de
+`CONTATO_EMAIL` fora do `dev` (item 12, [RS-29](#rs-29)); decisão da organização só no status
+certo (item 1, [RS-15](#rs-15)); registro da desativação (itens 2, 3 e 19, [RS-51](#rs-51));
+exclusão da conta de organização uma a uma, com versão e registro (item 7, [RS-50](#rs-50));
+"Esqueci minha senha" sem limite por IP (item 9, [RS-38](#rs-38),
+[ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)); trabalho assíncrono
+sem exceção solta e com sinal no descarte e no 429 (item 23, [RS-42](#rs-42)); e o CNPJ (item
+15 e `cnpj.md`, [RS-52](#rs-52), [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md)).
+Sem código: RR-16 estendido (item 24), RR-25 (g) fechado (item 26), RR-27 (item 25) e RR-28.
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| SG-1 | Sem o limite por IP, o uso do link fica com algum contador? | Não: nenhum contador entra no lugar (nem por token, nem global). O 400 do link que não vale é sempre o mesmo, e o link que não vale não chega ao BCrypt | Decisão técnica deste documento, pedida pelo usuário no item 9 | RS-37, RS-38; ADR-040 |
+| SG-2 | Como o pedido é descartado com a fila cheia, e onde a linha do log é escrita | Pela política padrão do executor do Spring: com a fila cheia, a chamada ao método `@Async` lança `TaskRejectedException` na thread da requisição; quem chama a captura, escreve a linha fixa e responde o 202 de sempre. Nenhum executor próprio com descarte silencioso e nenhuma propriedade nova: o Spring Boot não tem propriedade para a política de rejeição (conferido no Context7 em 2026-12-04) | Decisão técnica deste documento | RS-36, RS-42 |
+| SG-3 | No perfil `dev`, sem `CONTATO_EMAIL` | O backend inicia; a comparação com `ADMIN_EMAIL` só acontece quando as duas existem. Quem avalia na própria máquina não precisa preencher a variável | Decisão técnica deste documento | RS-29 |
+| SG-4 | Duas decisões simultâneas sobre a mesma organização, inclusive a rejeição, que não traz `versao` | A gravação usa a versão da organização lida na própria operação: a que grava depois falha pela versão e responde 409, sem registro | Decisão técnica deste documento | RS-15 |
+| SG-5 | Reativar pede motivo? | Não: o item 2 pede motivo "ao desativar". O `motivo` enviado na reativação é ignorado, e o registro `REATIVAR` nasce sem ele | Decisão técnica deste documento | RS-51; RR-10 |
+| SG-6 | O registro de desativação impede a exclusão da conta? | Não: alvo e autor sem chave estrangeira, como no RS-50; a exclusão não apaga nem altera o registro | Decisão técnica deste documento | RS-51, RS-32 |
+| SG-7 | Falha de versão em uma oportunidade durante a exclusão da conta | A exclusão inteira é desfeita e responde 409, nunca 500; a conta, as oportunidades e as inscrições ficam como estavam, e o cookie não é apagado | Decisão técnica deste documento | RS-50, RS-32 |
+| SG-8 | A conferência do CNPJ conta para o mínimo de uma conferência? | Não: `CNPJ_CONFERIDO` sozinho responde 400 no campo `conferencias`. Ele confere um número público, não a organização; aprovar só com ele daria o selo a quem ninguém conferiu | Decisão técnica deste documento; **ajuste pedido a `02-requisitos.md`**: RF-08 / CA-37 ganha o caso, com a mensagem do 400 | RS-52, RS-15 |
+| SG-9 | Organização sem responsável conta na unicidade do CNPJ conferido? | Não: ela não tem mais oportunidade no ar (RS-50), e contá-la deixaria a organização falsa que excluiu a conta segurar o CNPJ da verdadeira. Ela continua contando no aviso ao `ADMIN` (CA-38) | Decisão técnica deste documento | RS-52; RR-27 |
+| SG-10 | Teto do valor bruto do CNPJ | 30 caracteres no valor recebido, conferidos antes de normalizar (o número formatado tem 18; a folga cobre espaços); acima, 400 no campo `cnpj` | Decisão técnica deste documento; **ajuste pedido a `02-requisitos.md`**: a regra "CNPJ" do vocabulário ganha o teto | RS-52 (no padrão de teto bruto do RS-16) |

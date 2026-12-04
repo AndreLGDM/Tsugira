@@ -104,6 +104,7 @@ Regras que valem em vários requisitos:
   ([RS-16](03-seguranca.md#rs-16)).
 - **CNPJ (fatia 6; [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md),
   [RS-52](03-seguranca.md#rs-52)).** Opcional, porque coletivos e grupos informais não têm CNPJ.
+  O valor bruto tem no máximo 30 caracteres, conferido antes de tudo (SG-10 do RS-52).
   Antes de validar, gravar e comparar, o valor é normalizado: perde espaços, pontos, barra e
   traço e as letras viram maiúsculas, ficando com 14 posições. Vale o formato alfanumérico da
   Receita Federal: as 12 primeiras posições são letras de `A` a `Z` ou números e as 2 últimas são
@@ -1430,7 +1431,9 @@ ainda faltarem; item 11).
   cópia do CNPJ daquele momento, junto da cópia dos demais dados (CA-24); o histórico (CA-17)
   mostra a conferência com o texto da caixa. Pela API, aprovar com `CNPJ_CONFERIDO` uma organização
   sem CNPJ responde 400 com "Esta organização não informou CNPJ." no campo `conferencias`, o status
-  continua `PENDENTE` e o histórico não ganha registro. Aprovações anteriores à fatia 6 não têm
+  continua `PENDENTE` e o histórico não ganha registro. `CNPJ_CONFERIDO` não conta para o mínimo
+  de uma conferência (SG-8 do RS-52): marcado sozinho, a API responde 400 com "Marque pelo menos um
+  item além do CNPJ." no campo `conferencias`, e nada muda. Aprovações anteriores à fatia 6 não têm
   essa conferência.
 - **CA-38 (CNPJ repetido; item 2 de `cnpj.md`):** dada "Coletivo Travessia" `APROVADA` com o CNPJ
   `11222333000181` e a `PENDENTE` "Associação Nova Aurora" com o mesmo CNPJ (ou com
