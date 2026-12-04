@@ -1581,7 +1581,7 @@ texto já descrevia; no UC-23, `save(inscricao)` seguido de `flush()`, e no UC-2
 `delete(inscricao)` seguido de `flush()`, com a `OptimisticLockingFailureException` convertida em
 404, como no UC-20; a `Inscricao` com `@DynamicUpdate`; e o `@EntityGraph` nas três listas do
 `InscricaoRepository`. Na regra: a trava do UC-17 passa a incluir `cidade` e `uf`, com o texto
-novo do 409 (item B15; linha própria nas divergências acima, para o usuário confirmar no PR). Os
+novo do 409 (item B15; linha própria nas divergências acima, confirmada pelo usuário em 2026-12-04). Os
 dois componentes não têm arquivo de teste próprio: os testes de página
 continuam em `OportunidadeDetalhePage.test.jsx` e em `MinhasInscricoesPage.test.jsx`, e nenhuma
 linha de requisito desta matriz mudou de caso de uso nem de endpoint.

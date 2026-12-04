@@ -49,8 +49,8 @@ editáveis, sem mensagem de erro, e a garantia é o 409 do `PUT`, que não muda 
 que vale também para quem chama a API sem a tela e para a inscrição aceita entre a abertura da
 tela e o envio. O texto do 409 mudou (RF-13 / CA-8).
 
-**Cidade e UF na trava (rodada 1 do `/gate` da fatia 5, item B15; decisão do orquestrador, para
-o usuário confirmar no PR).** A trava passa a valer também para `cidade` e `uf`: sem isso, a
+**Cidade e UF na trava (rodada 1 do `/gate` da fatia 5, item B15; decisão do orquestrador,
+confirmada pelo usuário em 2026-12-04).** A trava passa a valer também para `cidade` e `uf`: sem isso, a
 organização podia manter o local e trocar a cidade ou a UF, e quem tem inscrição aceita iria a
 outro lugar. O 409 ganha o texto com os cinco campos, e na tela "Cidade" e "UF" abrem
 desativados junto com "Local", "Início" e "Modalidade". Nenhum método, campo ou endpoint novo: é

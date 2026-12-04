@@ -49,6 +49,8 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Decisões do usuário
 
+- **Fatia 5 (2026-12-04):** trava da edição com cidade e UF confirmada; IN-5 = sim (fatia 6).
+
 - Fases 0 a 4: registradas em `01-visao.md`, `02-requisitos.md`, `03-seguranca.md` e nos ADR-001 a
   ADR-024. Nome Tsugira (ADR-028).
 - **`.env`:** o usuário cria e edita; ninguém mais o lê nem o edita.
@@ -70,9 +72,6 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Perguntas em aberto para o usuário
 
-- **Fatia 5, no PR:** confirmar a trava com cidade e UF (B15 do `/gate`, decidida por Claude pelo
-  propósito do RF-13 / CA-8) e responder a IN-5 (`docs/03-seguranca.md`: recusar na inicialização
-  `CONTATO_EMAIL` igual a `ADMIN_EMAIL`?).
 
 - Ainda da Fase 1: conferir a olho o texto das metas 10.2, 10.3, 5.a e 5.b nos links da ONU.
 
@@ -89,7 +88,9 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 1. Fatia 5: CI verde no PR e aviso ao usuário; ao "mergeado", rotina pós-merge (acima) e a
    branch `feat/usuarios-e-indicadores` com este arquivo apontando a fatia 6.
-2. Fatia 6 (usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
+2. Fatia 6, **primeiro item: IN-5** (decidida em 2026-12-04): a aplicação recusa iniciar com
+   `CONTATO_EMAIL` igual a `ADMIN_EMAIL`, erro claro no log sem mostrar os e-mails (RS-29, teste de
+   inicialização). Depois, usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
    até 07/12; publicação em 08/12 (ADR-037).
 
 ## Bloqueios
