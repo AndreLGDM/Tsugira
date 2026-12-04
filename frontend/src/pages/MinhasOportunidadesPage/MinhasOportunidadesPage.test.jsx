@@ -236,11 +236,11 @@ describe('MinhasOportunidadesPage, cartões (RF-12)', () => {
   it.each(['REJEITADA', 'PENDENTE'])('RF-12 / CA-6: organização %s vê o aviso e os cartões sem Editar, com Remover', async (status) => {
     await aberta([CURSO, OFICINA], { status });
 
-    const aviso = await screen.findByText(contem(NAO_APROVADA));
-    expect(within(aviso.closest('[role="alert"], [role="status"]') ?? aviso).getByRole('link', { name: 'Minha organização' })).toHaveAttribute(
-      'href',
-      '/minha-organizacao',
-    );
+    // "Minha organização" é um <a> dentro do aviso: casa o trecho antes do link e confere a frase inteira no aviso
+    const trecho = await screen.findByText(contem(NAO_APROVADA.split(' Minha organização')[0]));
+    const aviso = trecho.closest('[role="alert"], [role="status"]') ?? trecho;
+    expect(textoDe(aviso)).toContain(NAO_APROVADA);
+    expect(within(aviso).getByRole('link', { name: 'Minha organização' })).toHaveAttribute('href', '/minha-organizacao');
     expect(segue(aviso, screen.getByText(CURSO.titulo))).toBe(true);
     for (const { titulo } of [CURSO, OFICINA]) {
       expect(acoes(titulo, 'Editar')).toHaveLength(0);

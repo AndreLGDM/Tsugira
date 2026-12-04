@@ -171,7 +171,9 @@ describe('BuscaPage, cartões (RF-15 / CA-6, RF-17)', () => {
     expect(screen.getByText(O3.titulo)).toBeInTheDocument();
     expect(screen.getByText(contem('Coletivo Travessia'))).toBeInTheDocument();
     expect(screen.getAllByText(contem('Inclusão digital')).some((elemento) => elemento.tagName !== 'OPTION')).toBe(true);
-    expect(screen.getByText(contem('Pessoas com 50 anos ou mais'))).toBeInTheDocument();
+    // o seletor "Público prioritário" também tem esse texto numa <option>: confere dentro do cartão
+    const cartao = screen.getByText(O3.titulo).closest('li, article');
+    expect(within(cartao).getByText(contem('Pessoas com 50 anos ou mais'))).toBeInTheDocument();
     expect(screen.queryByText(contem('PESSOAS_50_MAIS'))).not.toBeInTheDocument();
     expect(screen.getByText(contem('Presencial'))).toBeInTheDocument();
     expect(screen.getAllByText(contem('Recife')).length).toBeGreaterThan(0);
