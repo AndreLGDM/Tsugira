@@ -19,11 +19,13 @@ import br.com.tsugira.dto.AnaliseOrganizacaoResponse;
 import br.com.tsugira.dto.AprovacaoRequest;
 import br.com.tsugira.dto.CadastroOrganizacaoRequest;
 import br.com.tsugira.dto.DecisaoResponse;
+import br.com.tsugira.dto.MinhaOportunidadeResponse;
 import br.com.tsugira.dto.OrganizacaoRequest;
 import br.com.tsugira.dto.OrganizacaoResponse;
 import br.com.tsugira.dto.PaginaResponse;
 import br.com.tsugira.dto.RejeicaoRequest;
 import br.com.tsugira.model.StatusOrganizacao;
+import br.com.tsugira.service.OportunidadeService;
 import br.com.tsugira.service.OrganizacaoService;
 import jakarta.validation.Valid;
 
@@ -33,9 +35,11 @@ import jakarta.validation.Valid;
 public class OrganizacaoController {
 
     private final OrganizacaoService organizacaoService;
+    private final OportunidadeService oportunidadeService;
 
-    public OrganizacaoController(OrganizacaoService organizacaoService) {
+    public OrganizacaoController(OrganizacaoService organizacaoService, OportunidadeService oportunidadeService) {
         this.organizacaoService = organizacaoService;
+        this.oportunidadeService = oportunidadeService;
     }
 
     @PostMapping
@@ -52,6 +56,12 @@ public class OrganizacaoController {
     public ResponseEntity<OrganizacaoResponse> atualizarMinha(@Valid @RequestBody OrganizacaoRequest request,
             @AuthenticationPrincipal Long usuarioId) {
         return ResponseEntity.ok(organizacaoService.atualizarMinha(request, usuarioId));
+    }
+
+    @GetMapping("/minha/oportunidades")
+    public ResponseEntity<PaginaResponse<MinhaOportunidadeResponse>> listarMinhasOportunidades(
+            @AuthenticationPrincipal Long usuarioId, Pageable pageable) {
+        return ResponseEntity.ok(PaginaResponse.de(oportunidadeService.listarMinhas(usuarioId, pageable)));
     }
 
     @GetMapping

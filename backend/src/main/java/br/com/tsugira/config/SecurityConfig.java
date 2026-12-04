@@ -97,6 +97,9 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/usuarios"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/organizacoes"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/categorias"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/cidades"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs")));
         if (swaggerLigado) { // perfil dev (ADR-023)
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui.html"));
@@ -149,6 +152,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/categorias", "/api/categorias/*/remocao")
                                 .hasAuthority(Perfil.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/*").hasAuthority(Perfil.ADMIN.name())
+                        .requestMatchers("/api/organizacoes/minha/oportunidades").hasAuthority(Perfil.ORGANIZACAO.name())
+                        .requestMatchers(HttpMethod.POST, "/api/oportunidades").hasAuthority(Perfil.ORGANIZACAO.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/oportunidades/*").hasAuthority(Perfil.ORGANIZACAO.name())
+                        // DELETE /api/oportunidades/{id} não tem regra nem método: com sessão, responde 405 (RS-50)
+                        .requestMatchers(HttpMethod.POST, "/api/oportunidades/*/remocao")
+                                .hasAnyAuthority(Perfil.ORGANIZACAO.name(), Perfil.ADMIN.name())
                         .anyRequest().authenticated())
                 // O oauth2ResourceServer() não serve aqui: ele isenta de CSRF toda requisição em que o resolvedor
                 // acha um token, e o token da sessão é um cookie. O filtro entra à mão, com a proteção intacta (RS-08).

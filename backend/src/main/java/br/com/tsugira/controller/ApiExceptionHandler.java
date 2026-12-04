@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -17,8 +18,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import br.com.tsugira.exception.AcessoNegadoException;
 import br.com.tsugira.exception.CampoInvalidoException;
 import br.com.tsugira.exception.ConflitoException;
 import br.com.tsugira.exception.ConsultaDeVazamentoIndisponivelException;
@@ -34,6 +38,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CampoInvalidoException.class)
     public ProblemDetail tratarCampoInvalido(CampoInvalidoException ex) {
         return comCampos(Map.of(ex.getCampo(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(AcessoNegadoException.class)
+    public ProblemDetail tratarAcessoNegado(AcessoNegadoException ex) {
+        return problema(HttpStatus.FORBIDDEN, "Acesso negado", ex.getMessage());
     }
 
     @ExceptionHandler(NaoEncontradoException.class)
@@ -84,6 +93,24 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         Map<String, String> campos = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(erro -> campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
         return ResponseEntity.badRequest().headers(headers).body(comCampos(campos));
+    }
+
+    // RS-16, RS-23: restrição de Bean Validation em parâmetro de consulta ou de caminho; a chave é o nome do parâmetro
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> campos = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(resultado -> resultado.getResolvableErrors().forEach(
+                erro -> campos.putIfAbsent(resultado.getMethodParameter().getParameterName(), erro.getDefaultMessage())));
+        return ResponseEntity.badRequest().headers(headers).body(comCampos(campos));
+    }
+
+    // RS-23: valor que não converte para o tipo; só o nome do parâmetro e um texto fixo, nunca o valor nem o tipo
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        String parametro = ex instanceof MethodArgumentTypeMismatchException m ? m.getName() : ex.getPropertyName();
+        return ResponseEntity.badRequest().headers(headers).body(comCampos(Map.of(parametro, "Valor inválido.")));
     }
 
     // Os erros padrão do Spring MVC (corpo malformado, rota inexistente, método não aceito) trazem
