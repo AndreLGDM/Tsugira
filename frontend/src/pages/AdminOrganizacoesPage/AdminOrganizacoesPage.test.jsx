@@ -1896,3 +1896,14 @@ describe('AdminOrganizacoesPage, título da aba com a janela de aprovação (RNF
     await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
   });
 });
+
+describe('AdminOrganizacoesPage, lote de correções do /gate da fatia 5', () => {
+  it('NBR 17225, RNF-02: o nome de cada organização é um h3 sob o h2 "Organizações" do título da lista', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    renderizar();
+
+    const h3 = await screen.findByRole('heading', { level: 3, name: 'Coletivo Travessia' });
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Organizações' });
+    expect(segue(h2, h3)).toBe(true);
+  });
+});

@@ -31,9 +31,9 @@ const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e t
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const GRATUITA = 'A participação é gratuita. Desconfie de quem pedir pagamento, senha ou foto de documento.';
 const SAIU = 'Esta oportunidade saiu do Tsugira. Não vá ao local nem envie dinheiro ou documentos a quem falar em nome dela.';
+// lote do /gate (item 11): o aviso de gratuidade fica só no topo da lista, uma vez, e sai do próximo passo da aceita
 const PROXIMO_ACEITA =
-  'Próximo passo: a organização vai responder para maria@exemplo.com. Confira também a caixa de spam. Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa Vista. ' +
-  GRATUITA;
+  'Próximo passo: a organização vai responder para maria@exemplo.com. Confira também a caixa de spam. Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa Vista.';
 const INICIO_ONLINE = 'Início em 10/01/2027 às 09:00, online.';
 const PROXIMO_RECUSADA =
   'Próximo passo: esta inscrição não foi aceita. Veja outras oportunidades na busca. Se cancelar esta inscrição, a organização deixa de ver seu nome, seu e-mail e sua mensagem.';
@@ -42,7 +42,9 @@ const NAO_RESPONDEU = 'A organização não respondeu e a oportunidade já come�
 const MENSAGEM_LONGA = 'A mensagem pode ter no máximo 500 caracteres.';
 const MENSAGEM_SALVA = 'Mensagem salva.';
 const TITULO_CANCELAR = (titulo) => `Cancelar a inscrição em "${titulo}"?`;
-const PERDE_A_VAGA = 'Se você já foi aceita, perde a vaga.';
+// lote do /gate (item 10): linguagem neutra e o que dá para fazer depois
+const PERDE_A_VAGA = 'Se sua inscrição já foi aceita, você perde a vaga.';
+const NAO_DESFAZ = 'Não dá para desfazer. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo.';
 const CANCELADA = 'Inscrição cancelada.';
 
 const erroApi = (status, mensagem, campos) => Object.assign(new Error(mensagem), { status, mensagem, campos });
@@ -268,7 +270,7 @@ describe('MinhasInscricoesPage, oportunidade indisponível e próximos passos (U
     expect(within(cartao).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 
-  it('RF-20 / CA-7: com a edição posterior à inscrição, mostra "A organização atualizou esta oportunidade em 03/12/2026, depois da sua inscrição. [...]"', async () => {
+  it('RF-20 / CA-7, RS-48: com a edição posterior à inscrição, mostra "A organização atualizou esta oportunidade em 03/12/2026, depois da sua inscrição. [...]"', async () => {
     await aberta([inscricao(1, { criadoEm: '2026-12-02T10:00:00', oportunidadeEditadaEm: '2026-12-03T15:30:00' })]);
 
     expect(textoDe(item('Oportunidade 1'))).toContain(ATUALIZOU('03/12/2026'));
@@ -277,7 +279,7 @@ describe('MinhasInscricoesPage, oportunidade indisponível e próximos passos (U
   it.each([
     ['anterior à inscrição', '2026-12-01T08:00:00'],
     ['nula (nunca editada)', null],
-  ])('RF-20 / CA-7: com a edição %s, o aviso não aparece', async (_caso, editadaEm) => {
+  ])('RF-20 / CA-7, RS-48: com a edição %s, o aviso não aparece', async (_caso, editadaEm) => {
     await aberta([inscricao(1, { criadoEm: '2026-12-02T10:00:00', oportunidadeEditadaEm: editadaEm })]);
 
     expect(textoDe(item('Oportunidade 1'))).not.toContain('A organização atualizou esta oportunidade');
@@ -334,7 +336,7 @@ describe('MinhasInscricoesPage, editar a mensagem (UC-23; RF-21, RF-19 / CA-13)'
     expect(inscricaoService.listarMinhas).toHaveBeenCalledOnce();
   });
 
-  it('RF-19 / CA-13: o campo mostra "0 de 500 caracteres" e, com 501, o erro aparece sem chamar a API', async () => {
+  it('RF-19 / CA-13, RS-17: o campo mostra "0 de 500 caracteres" e, com 501, o erro aparece sem chamar a API', async () => {
     const user = userEvent.setup();
     await aberta([CURSO]);
 
@@ -354,7 +356,7 @@ describe('MinhasInscricoesPage, editar a mensagem (UC-23; RF-21, RF-19 / CA-13)'
 });
 
 describe('MinhasInscricoesPage, cancelar (UC-24; RF-22)', () => {
-  it('RF-22 / CA-6: a janela pergunta pelo título, avisa da vaga e abre com o foco em "Voltar"', async () => {
+  it('RF-22 / CA-6: a janela pergunta pelo título, avisa da vaga e de que não dá para desfazer, e abre com o foco em "Voltar"', async () => {
     const user = userEvent.setup();
     await aberta([CURSO]);
 
@@ -362,6 +364,7 @@ describe('MinhasInscricoesPage, cancelar (UC-24; RF-22)', () => {
 
     expect(janela).toHaveAccessibleName(TITULO_CANCELAR(CURSO.oportunidadeTitulo));
     expect(within(janela).getByText(PERDE_A_VAGA)).toBeInTheDocument();
+    expect(within(janela).getByText(NAO_DESFAZ)).toBeInTheDocument();
     const cancelar = within(janela).getByRole('button', { name: 'Cancelar inscrição' });
     expect(cancelar.className).toMatch(/danger/);
     expect(within(janela).queryByRole('button', { name: /^(Confirmar|OK|Sim|Cancelar)$/ })).not.toBeInTheDocument();
@@ -539,5 +542,117 @@ describe('MinhasInscricoesPage, paginação (RNF-10 / CA-12)', () => {
     await aberta(Array.from({ length: 20 }, (_, i) => inscricao(i + 1)));
 
     expect(screen.queryByRole('navigation', { name: 'Paginação' })).not.toBeInTheDocument();
+  });
+});
+
+describe('MinhasInscricoesPage, lote de correções do /gate da fatia 5', () => {
+  async function editarESalvar(user, titulo, texto) {
+    await user.click(botaoEditar(titulo));
+    await user.clear(campoMensagem());
+    await user.type(campoMensagem(), texto);
+    await user.click(enviarMensagem());
+  }
+
+  it('RF-20 / CA-5: com duas inscrições aceitas, "A participação é gratuita. [...]" aparece uma vez só', async () => {
+    await aberta([inscricao(1, { status: 'ACEITA' }), inscricao(2, { status: 'ACEITA' })]);
+
+    expect(textoDe(document.body).split(GRATUITA)).toHaveLength(2);
+  });
+
+  it('RS-48, RF-20 / CA-3, CA-7: a oportunidade indisponível com oportunidadeEditadaEm preenchido não mostra o aviso de edição', async () => {
+    await aberta([inscricao(1, { ...INDISPONIVEL, criadoEm: '2026-12-02T10:00:00', oportunidadeEditadaEm: '2026-12-03T15:30:00' })]);
+
+    const cartao = item('Oportunidade 1');
+    expect(textoDe(cartao)).toContain(SAIU);
+    expect(textoDe(cartao)).not.toContain('A organização atualizou esta oportunidade');
+  });
+
+  it('NBR 17225, RNF-02: o título de cada inscrição é um h3 sob o h2 do título da lista', async () => {
+    await aberta([inscricao(1), inscricao(2)]);
+
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Inscrições' });
+    const h3 = screen.getByRole('heading', { level: 3, name: 'Oportunidade 1' });
+    expect(segue(h2, h3)).toBe(true);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+
+  it('RF-21 / CA-7, react-components regra 12: "Mensagem salva." vem logo depois do botão "Editar mensagem", dentro do cartão, e o foco volta ao botão', async () => {
+    inscricaoService.atualizarMensagem.mockResolvedValue({ ...CURSO, mensagem: 'Posso participar à tarde.' });
+    const user = userEvent.setup();
+    await aberta([CURSO, inscricao(2)]);
+
+    await editarESalvar(user, CURSO.oportunidadeTitulo, 'Posso participar à tarde.');
+
+    const aviso = await screen.findByText(MENSAGEM_SALVA);
+    await waitFor(() => expect(botaoEditar(CURSO.oportunidadeTitulo)).toHaveFocus());
+    const editar = botaoEditar(CURSO.oportunidadeTitulo);
+    const acoes = editar.parentElement;
+    expect([editar.nextElementSibling, acoes.nextElementSibling].some((elemento) => elemento?.contains(aviso))).toBe(true);
+  });
+
+  it('RS-17, RF-21 / CA-3: o 400 com campos.mensagem leva o foco ao campo, e sair do campo não apaga o erro do servidor', async () => {
+    const ERRO_DO_SERVIDOR = 'A mensagem tem caracteres que não são aceitos.';
+    inscricaoService.atualizarMensagem.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { mensagem: ERRO_DO_SERVIDOR }));
+    const user = userEvent.setup();
+    await aberta([CURSO]);
+
+    await editarESalvar(user, CURSO.oportunidadeTitulo, 'Posso participar à tarde.');
+
+    await waitFor(() => expect(campoMensagem()).toHaveAccessibleDescription(contem(ERRO_DO_SERVIDOR)));
+    await waitFor(() => expect(campoMensagem()).toHaveFocus());
+    await user.tab();
+
+    expect(campoMensagem()).not.toHaveFocus();
+    expect(campoMensagem()).toHaveAccessibleDescription(contem(ERRO_DO_SERVIDOR));
+  });
+
+  it('RNF-10 / CA-14: o envio da mensagem recusado pela regra de tamanho põe "Erro: " no título da aba', async () => {
+    const user = userEvent.setup();
+    await aberta([CURSO]);
+
+    await user.click(botaoEditar(CURSO.oportunidadeTitulo));
+    await user.clear(campoMensagem());
+    await user.paste('a'.repeat(501));
+    await user.click(enviarMensagem());
+
+    await waitFor(() => expect(document.title).toBe('Erro: Minhas inscrições · Tsugira'));
+  });
+
+  it('RNF-10 / CA-7: editando a mensagem com o texto alterado, sair por um link pergunta "Sair sem salvar?" e a tela não muda', async () => {
+    const user = userEvent.setup();
+    await aberta([CURSO]);
+
+    await user.click(botaoEditar(CURSO.oportunidadeTitulo));
+    await user.type(campoMensagem(), ' Posso à tarde.');
+    await user.click(within(item(CURSO.oportunidadeTitulo)).getByRole('link', { name: contem(CURSO.oportunidadeTitulo) }));
+
+    expect(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/minhas-inscricoes');
+    expect(campoMensagem()).toHaveValue(`${CURSO.mensagem} Posso à tarde.`);
+  });
+
+  it('RF-22 / CA-7, react-components regra 12: cancelando a última inscrição da página 2, a página 1 abre com "Inscrição cancelada." junto do título da lista, antes da lista', async () => {
+    const vinte = Array.from({ length: 20 }, (_, i) => inscricao(100 - i));
+    const unica = inscricao(1, { oportunidadeTitulo: 'Única da página 2' });
+    let cancelada = false;
+    inscricaoService.listarMinhas.mockImplementation(async ({ page = 0 } = {}) => {
+      if (!cancelada) return page === 1 ? pagina([unica], { numero: 1, totalPaginas: 2, totalElementos: 21 }) : pagina(vinte, { numero: 0, totalPaginas: 2, totalElementos: 21 });
+      return page === 1 ? pagina([], { numero: 1, totalPaginas: 1, totalElementos: 20 }) : pagina(vinte, { numero: 0, totalPaginas: 1, totalElementos: 20 });
+    });
+    inscricaoService.cancelar.mockImplementation(async () => {
+      cancelada = true;
+    });
+    const user = userEvent.setup();
+    renderizar('/minhas-inscricoes?pagina=2');
+    await screen.findByText(unica.oportunidadeTitulo);
+
+    const janela = await abrirCancelamento(user, unica.oportunidadeTitulo);
+    await user.click(within(janela).getByRole('button', { name: 'Cancelar inscrição' }));
+
+    await screen.findByText('Oportunidade 100');
+    const aviso = await screen.findByText(CANCELADA);
+    expect(segue(screen.getByRole('heading', { level: 1 }), aviso)).toBe(true);
+    expect(segue(aviso, item('Oportunidade 100'))).toBe(true);
+    expect(aviso.closest('li')).toBeNull();
   });
 });

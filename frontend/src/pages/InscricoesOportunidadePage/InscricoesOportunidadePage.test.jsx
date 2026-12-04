@@ -31,7 +31,10 @@ const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de
 const AVISO_DADOS = 'Nome, e-mail e mensagem são informados por quem se inscreve. O Tsugira não confirma o e-mail e nunca pede sua senha.';
 const VAGAS = (preenchidas, total) => `${preenchidas} de ${total} vagas preenchidas`;
 const TITULO_RECUSAR = (nome) => `Recusar a inscrição de "${nome}"?`;
-const SEM_VAGAS = 'Todas as vagas desta oportunidade já foram preenchidas.';
+// o 409 de vagas: a API responde SEM_VAGAS_API; a tela mostra o que fazer (lote do /gate, item 6)
+const SEM_VAGAS_API = 'Todas as vagas desta oportunidade já foram preenchidas.';
+const SEM_VAGAS =
+  'Todas as vagas desta oportunidade já foram preenchidas. Para aceitar esta pessoa, recuse uma inscrição aceita ou aumente as vagas em Editar.';
 const NAO_ENCONTRADA = 'Inscrição não encontrada.';
 const SEM_PERMISSAO = 'Você não tem permissão para ver as inscrições desta oportunidade.';
 
@@ -294,10 +297,10 @@ describe('InscricoesOportunidadePage, aceitar e recusar (UC-20; RF-24, RF-23 / C
   });
 
   it.each([
-    ['409', 409, SEM_VAGAS],
-    ['404', 404, NAO_ENCONTRADA],
-  ])('RF-24 / CA-3, CA-8: o %s aparece junto da linha, que continua com o status que tinha, sem pedir a lista de novo', async (_caso, status, mensagem) => {
-    inscricaoService.alterarStatus.mockRejectedValue(erroApi(status, mensagem));
+    ['409', 409, SEM_VAGAS_API, SEM_VAGAS],
+    ['404', 404, NAO_ENCONTRADA, NAO_ENCONTRADA],
+  ])('RF-24 / CA-3, CA-8: o %s aparece junto da linha, que continua com o status que tinha, sem pedir a lista de novo', async (_caso, status, daApi, mensagem) => {
+    inscricaoService.alterarStatus.mockRejectedValue(erroApi(status, daApi));
     const user = userEvent.setup();
     await aberta();
 
@@ -342,5 +345,80 @@ describe('InscricoesOportunidadePage, paginação (RNF-10 / CA-12)', () => {
 
     expect(await screen.findByText('Pessoa 21')).toBeInTheDocument();
     expect(paginaPedida(inscricaoService.listarPorOportunidade.mock.calls[0])).toBe(1);
+  });
+});
+
+describe('InscricoesOportunidadePage, lote de correções do /gate da fatia 5', () => {
+  it('RS-17, RF-23 / CA-8: com o id "abc" na rota, não chama a API nem mostra "Carregando...": só "Oportunidade não encontrada."', async () => {
+    inscricaoService.listarPorOportunidade.mockReturnValue(new Promise(() => {}));
+    renderizar('/minhas-oportunidades/abc/inscricoes');
+
+    expect(await screen.findByText('Oportunidade não encontrada.')).toBeInTheDocument();
+    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Paginação' })).not.toBeInTheDocument();
+    expect(inscricaoService.listarPorOportunidade).not.toHaveBeenCalled();
+  });
+
+  it('RS-17, RF-23 / CA-8: indo de uma oportunidade com inscritos para o id "abc", os dados antigos saem da tela', async () => {
+    await aberta();
+
+    await act(() => roteador.navigate('/minhas-oportunidades/abc/inscricoes'));
+
+    expect(await screen.findByText('Oportunidade não encontrada.')).toBeInTheDocument();
+    expect(screen.queryByText(MARIA.nome)).not.toBeInTheDocument();
+    expect(screen.queryByText(/vagas preenchidas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(AVISO_DADOS)).not.toBeInTheDocument();
+    expect(inscricaoService.listarPorOportunidade).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['409 de vagas', () => erroApi(409, SEM_VAGAS_API), SEM_VAGAS],
+    ['falha de rede', () => erroApi(0, MSG_REDE), MSG_REDE],
+  ])('RF-24 / CA-3, RNF-10 / CA-4: depois do %s em "Aceitar", o foco vai ao aviso da linha', async (_caso, erro, texto) => {
+    inscricaoService.alterarStatus.mockRejectedValue(erro());
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.click(aceitar(JOAO.nome));
+
+    const aviso = await screen.findByText(texto);
+    expect(linha(JOAO.nome).contains(aviso)).toBe(true);
+    await waitFor(() => expect(focoDentro(aviso.closest('[role="alert"]') ?? aviso)).toBe(true));
+  });
+
+  it('RNF-10 / CA-14: sem o título no estado da navegação, a aba mostra "Inscrições da oportunidade · Tsugira", nunca vazia', async () => {
+    await aberta();
+
+    await waitFor(() => expect(document.title).toBe('Inscrições da oportunidade · Tsugira'));
+  });
+
+  it('RNF-10 / CA-14: com o título no estado da navegação, a aba mostra "Inscrições em "<título>" · Tsugira"', async () => {
+    await aberta(resposta([MARIA, JOAO]), { pathname: '/minhas-oportunidades/3/inscricoes', state: { titulo: 'Curso gratuito de informática básica' } });
+
+    await waitFor(() => expect(document.title).toBe('Inscrições em "Curso gratuito de informática básica" · Tsugira'));
+  });
+
+  it('RNF-10 / CA-12: trocar de página mantém o h1 "Inscrições em "<título>"" (o estado da navegação é preservado)', async () => {
+    const VINTE_E_UMA = Array.from({ length: 21 }, (_, i) => inscrito(100 + i, `Pessoa ${i + 1}`));
+    inscricaoService.listarPorOportunidade.mockImplementation(async ({ page = 0 } = {}) =>
+      resposta(VINTE_E_UMA.slice(page * 20, page * 20 + 20), { numero: page, totalPaginas: 2, totalElementos: 21 }),
+    );
+    const user = userEvent.setup();
+    renderizar({ pathname: '/minhas-oportunidades/3/inscricoes', state: { titulo: 'Curso gratuito de informática básica' } });
+    const navegacao = await screen.findByRole('navigation', { name: 'Paginação' });
+
+    await user.click(within(navegacao).getByRole('button', { name: 'Próxima' }));
+
+    expect(await screen.findByText('Pessoa 21')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Inscrições em "Curso gratuito de informática básica"');
+  });
+
+  it('NBR 17225, RNF-02: o nome de cada inscrito é um h3 sob o h2 do título da lista', async () => {
+    await aberta();
+
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Inscritos' });
+    const h3 = screen.getByRole('heading', { level: 3, name: MARIA.nome });
+    expect(segue(h2, h3)).toBe(true);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
 });

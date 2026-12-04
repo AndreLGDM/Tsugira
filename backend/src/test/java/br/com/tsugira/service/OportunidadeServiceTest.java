@@ -123,8 +123,8 @@ class OportunidadeServiceTest {
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
     private static final String MENSAGEM_VERSAO_MUDOU = "Os dados da oportunidade mudaram. Confira de novo.";
-    private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, início e modalidade não "
-            + "podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga.";
+    private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não "
+            + "podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.";
     private static final String ESPACO_QUE_NAO_QUEBRA = " ";
 
     @Mock
@@ -240,6 +240,7 @@ class OportunidadeServiceTest {
                 case "descricao" -> descricao = (String) valor;
                 case "modalidade" -> modalidade = (String) valor;
                 case "cidade" -> cidade = (String) valor;
+                case "uf" -> uf = (String) valor;
                 case "local" -> local = (String) valor;
                 case "inicio" -> inicio = (LocalDateTime) valor;
                 case "prazo" -> prazo = (LocalDate) valor;
@@ -903,14 +904,16 @@ class OportunidadeServiceTest {
     static Stream<Arguments> camposTravados() {
         return Stream.of(
                 Arguments.of("local", "Rua do Hospício, 200 — Boa Vista"),
+                Arguments.of("cidade", "Olinda"),
+                Arguments.of("uf", "PB"),
                 Arguments.of("inicio", LocalDateTime.of(2027, 1, 6, 14, 0)),
                 Arguments.of("modalidade", "HIBRIDA"));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("camposTravados")
-    @DisplayName("RS-48: com inscrição aceita, mudar local, início ou modalidade responde 409 e nada é gravado")
-    void atualizar_deveLancarConflito_quandoHaAceitaEMudaLocalInicioOuModalidade(String campoTravado, Object valor) {
+    @DisplayName("RS-48: com inscrição aceita, mudar local, cidade, UF, início ou modalidade responde 409 e nada é gravado (RF-13 / CA-8)")
+    void atualizar_deveLancarConflito_quandoHaAceitaEMudaLocalCidadeUfInicioOuModalidade(String campoTravado, Object valor) {
         Oportunidade existente = atualizarChegaAGravar();
         when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(1L);
 
@@ -920,6 +923,8 @@ class OportunidadeServiceTest {
         assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TRAVA);
         verify(oportunidadeRepository, never()).saveAndFlush(any());
         assertThat(campo(existente, "local")).isEqualTo(LOCAL);
+        assertThat(campo(existente, "cidade")).isEqualTo("Recife");
+        assertThat(campo(existente, "uf")).isEqualTo(Uf.PE);
         assertThat(campo(existente, "inicio")).isEqualTo(LocalDateTime.of(2027, 1, 5, 14, 0));
         assertThat(campo(existente, "modalidade")).isEqualTo(Modalidade.PRESENCIAL);
         assertThat(campo(existente, "editadaEm")).isNull();
@@ -961,13 +966,17 @@ class OportunidadeServiceTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("camposTravados")
-    @DisplayName("RF-13 / CA-8, RS-48: sem inscrição aceita, local, início e modalidade mudam")
+    @DisplayName("RF-13 / CA-8, RS-48: sem inscrição aceita, local, cidade, UF, início e modalidade mudam")
     void atualizar_deveGravarLocalInicioEModalidade_quandoNaoHaAceita(String campoTravado, Object valor) {
         atualizarChegaAGravar();
 
         service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom(campoTravado, valor), ID_DA_RESPONSAVEL);
 
-        Object esperado = "modalidade".equals(campoTravado) ? Modalidade.valueOf((String) valor) : valor;
+        Object esperado = switch (campoTravado) {
+            case "modalidade" -> Modalidade.valueOf((String) valor);
+            case "uf" -> Uf.valueOf((String) valor);
+            default -> valor;
+        };
         assertThat(campo(oportunidadeGravada(), campoTravado)).isEqualTo(esperado);
     }
 

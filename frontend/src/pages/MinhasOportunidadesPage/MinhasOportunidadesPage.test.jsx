@@ -751,3 +751,14 @@ describe('MinhasOportunidadesPage, aviso antes do cartão em foco (RNF-10 / CA-1
     await waitFor(() => expect(rolouComOAvisoNoTopo(item, aviso)).toBe(true));
   });
 });
+
+describe('MinhasOportunidadesPage, lote de correções do /gate da fatia 5', () => {
+  it('NBR 17225, RNF-02: o título de cada cartão é um h3 sob o h2 "Oportunidades" do título da lista', async () => {
+    await aberta([CURSO, OFICINA]);
+
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Oportunidades' });
+    const h3 = screen.getByRole('heading', { level: 3, name: CURSO.titulo });
+    expect(segue(h2, h3)).toBe(true);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+});

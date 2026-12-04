@@ -668,8 +668,11 @@ describe('OportunidadeDetalhePage, id da rota que não é número (RS-17, RS-23;
 
 // fatia 5: textos de RF-16 / CA-11 a CA-13 e RF-19 (revistos pelos cenários da fatia 5) e de UC-11 e UC-21, "Na tela"
 describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; RF-16 / CA-2, CA-3, CA-9, CA-11 a CA-13; RF-19)', () => {
-  const JA_INSCRITO = 'Você já está inscrito nesta oportunidade.';
-  const NAO_CONFERIU = 'Não foi possível conferir sua inscrição.';
+  // lote do /gate (item 13): linguagem neutra na tela; a API continua respondendo o 409 com o texto dela (JA_INSCRITO_API)
+  const JA_INSCRITO = 'Sua inscrição nesta oportunidade já foi feita. Veja em Minhas inscrições.';
+  const JA_FEITA = 'Sua inscrição nesta oportunidade já foi feita.';
+  const JA_INSCRITO_API = 'Você já está inscrito nesta oportunidade.';
+  const NAO_CONFERIU = 'Não foi possível conferir sua inscrição. Confira sua internet e tente de novo.';
   const ENVIADA = 'Inscrição enviada.';
   const PROXIMO_PASSO =
     'Próximo passo: a organização vai analisar sua inscrição. Acompanhe a resposta em Minhas inscrições. A organização vai responder para ana@exemplo.com. Confira também a caixa de spam.';
@@ -730,13 +733,15 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
 
     expect(campoMensagem()).toBeInTheDocument();
     expect(roteador.state.location.pathname).toBe('/oportunidades/3');
-    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+    expect(screen.queryByText(contem(JA_FEITA))).not.toBeInTheDocument();
   });
 
-  it('RF-16 / CA-3: CIDADAO já inscrito vê "Você já está inscrito nesta oportunidade." no lugar do botão', async () => {
+  it('RF-16 / CA-3: CIDADAO já inscrito vê "Sua inscrição nesta oportunidade já foi feita. Veja em Minhas inscrições." no lugar do botão, em linguagem neutra', async () => {
     await comoCidadao({ minhas: comInscricao });
 
-    expect(await screen.findByText(JA_INSCRITO)).toBeInTheDocument();
+    expect(await screen.findByText(contem(JA_FEITA))).toBeInTheDocument();
+    expect(textoDe(document.body)).toContain(JA_INSCRITO);
+    expect(textoDe(document.body)).not.toContain(JA_INSCRITO_API);
     expect(inscreverSe()).toBeNull();
   });
 
@@ -749,7 +754,7 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
 
     expect(await screen.findByText('Carregando...')).toBeInTheDocument();
     expect(inscreverSe()).toBeNull();
-    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+    expect(screen.queryByText(contem(JA_FEITA))).not.toBeInTheDocument();
   });
 
   it('RF-16 / CA-11: se a conferência falha, "Tentar de novo" refaz só listarMinhas, sem pedir o detalhe', async () => {
@@ -769,10 +774,11 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     expect(screen.queryByText(NAO_CONFERIU)).not.toBeInTheDocument();
   });
 
-  it('RF-16 / CA-11: inscrito em oportunidade encerrada vê "Inscrições encerradas" e "Você já está inscrito nesta oportunidade." com o link Minhas inscrições', async () => {
+  it('RF-16 / CA-11: inscrito em oportunidade encerrada vê "Inscrições encerradas" e "Sua inscrição nesta oportunidade já foi feita." com o link Minhas inscrições', async () => {
     await comoCidadao({ dados: detalhe({ aberta: false }), minhas: comInscricao });
 
-    expect(await screen.findByText(contem(JA_INSCRITO))).toBeInTheDocument();
+    expect(await screen.findByText(contem(JA_FEITA))).toBeInTheDocument();
+    expect(textoDe(document.body)).toContain(JA_INSCRITO);
     expect(screen.getByText('Inscrições encerradas')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Minhas inscrições' }).some((link) => link.getAttribute('href') === '/minhas-inscricoes')).toBe(true);
     expect(inscreverSe()).toBeNull();
@@ -847,7 +853,7 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     expect(screen.getAllByRole('link', { name: 'Minhas inscrições' }).some((link) => link.getAttribute('href') === '/minhas-inscricoes')).toBe(true);
     await waitFor(() => expect(focoEm(ENVIADA)).toBe(true));
     expect(screen.queryByRole('textbox', { name: /^Mensagem/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+    expect(screen.queryByText(contem(JA_FEITA))).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fechar aviso' })).not.toBeInTheDocument();
   });
 
@@ -871,7 +877,7 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
   );
 
   it('RF-19 / CA-12: o 409 de inscrição repetida depois de um envio sem confirmação mostra o aviso de inscrição enviada, não um erro', async () => {
-    inscricaoService.criar.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockRejectedValueOnce(erroApi(409, JA_INSCRITO));
+    inscricaoService.criar.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockRejectedValueOnce(erroApi(409, JA_INSCRITO_API));
     const user = userEvent.setup();
     await comoCidadao();
 
@@ -883,23 +889,26 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
 
     expect(await screen.findByText(contem(ENVIADA))).toBeInTheDocument();
     expect(screen.getByText(contem('Próximo passo: a organização vai analisar sua inscrição.'))).toBeInTheDocument();
-    expect(screen.queryByText(JA_INSCRITO)).not.toBeInTheDocument();
+    expect(screen.queryByText(contem(JA_FEITA))).not.toBeInTheDocument();
+    expect(screen.queryByText(contem(JA_INSCRITO_API))).not.toBeInTheDocument();
     expect(inscricaoService.criar).toHaveBeenCalledTimes(2);
   });
 
-  it('RF-19 / CA-2: sem envio anterior, o 409 mostra "Você já está inscrito nesta oportunidade."', async () => {
-    inscricaoService.criar.mockRejectedValue(erroApi(409, JA_INSCRITO));
+  it('RF-19 / CA-2: sem envio anterior, o 409 de inscrição repetida mostra "Sua inscrição nesta oportunidade já foi feita. Veja em Minhas inscrições.", em linguagem neutra', async () => {
+    inscricaoService.criar.mockRejectedValue(erroApi(409, JA_INSCRITO_API));
     const user = userEvent.setup();
     await comoCidadao();
 
     await abrirFormulario(user);
     await user.click(enviarInscricao());
 
-    expect(await screen.findByText(JA_INSCRITO)).toBeInTheDocument();
+    expect(await screen.findByText(contem(JA_FEITA))).toBeInTheDocument();
+    expect(textoDe(document.body)).toContain(JA_INSCRITO);
+    expect(screen.queryByText(contem(JA_INSCRITO_API))).not.toBeInTheDocument();
     expect(screen.queryByText(contem(ENVIADA))).not.toBeInTheDocument();
   });
 
-  it('RF-19 / CA-13, CA-3: o campo mostra "0 de 500 caracteres", colar 520 não corta e o envio mostra o erro sem chamar a API', async () => {
+  it('RF-19 / CA-13, CA-3, RS-17: o campo mostra "0 de 500 caracteres", colar 520 não corta e o envio mostra o erro sem chamar a API', async () => {
     const user = userEvent.setup();
     await comoCidadao();
 
@@ -931,5 +940,143 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     expect(botao).toHaveAttribute('aria-busy', 'true');
     expect(inscricaoService.criar).toHaveBeenCalledOnce();
     await act(async () => envio.resolver({ ...comInscricao.conteudo[0] }));
+  });
+
+  // ---------- lote de correções do /gate da fatia 5 ----------
+
+  it('RF-16 / CA-11, RNF-10 / CA-4: a conferência que falha de novo leva o foco ao novo "Tentar de novo"; quando dá certo, o foco vai a "Inscrever-se"', async () => {
+    sessao.usuario = CIDADAO;
+    oportunidadeService.detalhar.mockResolvedValue(O3);
+    inscricaoService.listarMinhas.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(vazia);
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(await screen.findByText(NAO_CONFERIU)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await waitFor(() => expect(inscricaoService.listarMinhas).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    const botao = await screen.findByRole('button', { name: 'Inscrever-se' });
+    await waitFor(() => expect(botao).toHaveFocus());
+  });
+
+  it('RF-16 / CA-11, RNF-10 / CA-4: depois de "Tentar de novo", quem já tem inscrição recebe o foco no texto de inscrição já feita', async () => {
+    sessao.usuario = CIDADAO;
+    oportunidadeService.detalhar.mockResolvedValue(O3);
+    inscricaoService.listarMinhas.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockResolvedValueOnce(comInscricao);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+
+    await screen.findByText(contem(JA_FEITA));
+    await waitFor(() => expect(focoEm(JA_FEITA)).toBe(true));
+  });
+
+  it('RF-19, NBR 17225: o formulário de inscrição tem o nome acessível "Inscrever-se nesta oportunidade"', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+
+    expect(screen.getByRole('form', { name: 'Inscrever-se nesta oportunidade' })).toContainElement(campoMensagem());
+  });
+
+  it('RNF-10 / CA-7: com a mensagem alterada, "Cancelar" pergunta "Sair sem salvar?"; "Continuar preenchendo" mantém o texto, e "Sair sem salvar" fecha o formulário e limpa o texto', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    let janela = await screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+    await user.click(within(janela).getByRole('button', { name: 'Continuar preenchendo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(campoMensagem()).toHaveValue(MENSAGEM);
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    janela = await screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+    await user.click(within(janela).getByRole('button', { name: 'Sair sem salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Mensagem/ })).not.toBeInTheDocument());
+    await abrirFormulario(user);
+    expect(campoMensagem()).toHaveValue('');
+    expect(inscricaoService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-7: sem mensagem digitada, "Cancelar" fecha o formulário sem perguntar', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Mensagem/ })).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-7: com a mensagem alterada, sair por um link pergunta "Sair sem salvar?" e a tela não muda', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(screen.getByRole('link', { name: 'Voltar para os resultados' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/oportunidades/3');
+    expect(campoMensagem()).toHaveValue(MENSAGEM);
+  });
+
+  it('RNF-10 / CA-14: o envio recusado pela regra de tamanho põe "Erro: " no título da aba', async () => {
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.click(campoMensagem());
+    await user.paste('a'.repeat(520));
+    await user.click(enviarInscricao());
+
+    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+  });
+
+  it('RS-17, RF-19 / CA-3, RNF-10 / CA-14: o 400 com campos.mensagem leva o foco ao campo, põe "Erro: " na aba, e sair do campo não apaga o erro do servidor', async () => {
+    const ERRO_DO_SERVIDOR = 'A mensagem tem caracteres que não são aceitos.';
+    inscricaoService.criar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { mensagem: ERRO_DO_SERVIDOR }));
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(enviarInscricao());
+
+    await waitFor(() => expect(campoMensagem()).toHaveAccessibleDescription(contem(ERRO_DO_SERVIDOR)));
+    await waitFor(() => expect(campoMensagem()).toHaveFocus());
+    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    await user.tab();
+
+    expect(campoMensagem()).not.toHaveFocus();
+    expect(campoMensagem()).toHaveAccessibleDescription(contem(ERRO_DO_SERVIDOR));
+  });
+
+  it.each([
+    ['409 de inscrições encerradas', 409, 'As inscrições desta oportunidade estão encerradas.'],
+    ['404', 404, 'Oportunidade não encontrada.'],
+  ])('RF-19 / CA-4, CA-5: depois do %s no envio, o formulário sai e fica o aviso com o link "Buscar oportunidades"', async (_caso, status, mensagem) => {
+    inscricaoService.criar.mockRejectedValue(erroApi(status, mensagem));
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(enviarInscricao());
+
+    await waitFor(() => expect(textoDe(document.body)).toContain(mensagem));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Mensagem/ })).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Enviar inscrição' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 });

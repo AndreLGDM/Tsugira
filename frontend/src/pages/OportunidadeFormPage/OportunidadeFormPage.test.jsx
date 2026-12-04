@@ -948,15 +948,34 @@ describe('OportunidadeFormPage, /gate da fatia 4 (RF-11 / CA-3, CA-9, CA-10, CA-
   });
 });
 
-// fatia 5, RF-13 / CA-8 (texto e tela revistos pelo item 4 de cenarios/fatia-5.md): local, início e modalidade travados com inscrição aceita
-describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-13 / CA-8)', () => {
+// fatia 5, RF-13 / CA-8 (texto e tela revistos pelo item 4 de cenarios/fatia-5.md e pelo lote do /gate, B15 e item 9): local, cidade, UF,
+// início e modalidade travados com inscrição aceita, cada grupo com a explicação junto dele
+describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-13 / CA-8, RS-48)', () => {
   const TRAVA =
-    'Esta oportunidade já tem inscrições aceitas: local, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga.';
+    'Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.';
+  const EXPLICACAO = /inscriç(ão|ões) aceitas?/;
+  // a explicação ligada ao campo por aria-describedby, e se ela fica junto do bloco do campo (o fieldset do grupo ou o bloco com o rótulo)
+  const explicacaoDe = (elemento) =>
+    (elemento.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .map((id) => id && document.getElementById(id))
+      .find((alvo) => alvo && EXPLICACAO.test(alvo.textContent));
+  const blocoDe = (elemento) => {
+    const grupoDoCampo = elemento.closest('fieldset');
+    if (grupoDoCampo) return grupoDoCampo;
+    let bloco = elemento.parentElement;
+    while (bloco && !(elemento.labels?.[0] && bloco.contains(elemento.labels[0]))) bloco = bloco.parentElement;
+    return bloco;
+  };
+  const juntoDe = (elemento, explicacao) => {
+    const bloco = blocoDe(elemento);
+    return Boolean(bloco && explicacao && (bloco.contains(explicacao) || bloco.previousElementSibling === explicacao || bloco.nextElementSibling === explicacao));
+  };
   const modalidade = () => screen.getByRole('combobox', { name: rotulo('Modalidade') });
   const partesDoInicio = () => ['Dia', 'Mês', 'Ano', 'Hora', 'Minuto'].map((nome) => parte('Início', nome));
   const descrito = (elemento) => {
     try {
-      expect(elemento).toHaveAccessibleDescription(contem(TRAVA));
+      expect(elemento).toHaveAccessibleDescription(EXPLICACAO);
       return true;
     } catch {
       return false;
@@ -996,6 +1015,23 @@ describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-1
     expect(dados.modalidade).toBe('PRESENCIAL');
     expect(dados.inicio).toMatch(/^2027-01-05T14:00(:00)?$/);
     expect(Number(dados.vagas)).toBe(40);
+  });
+
+  it('RF-13 / CA-8, RS-48: com vagasPreenchidas maior que zero, Local, Cidade, UF, as cinco partes de Início e Modalidade abrem desativados, cada um ligado por aria-describedby a uma explicação junto dele', async () => {
+    await edicaoCom(1);
+    await waitFor(() => expect(campo.local()).toBeDisabled());
+
+    const uf = screen.getByRole('combobox', { name: rotulo('UF') });
+    for (const elemento of [campo.local(), campo.cidade(), uf, modalidade()]) {
+      expect(elemento).toBeDisabled();
+      expect(juntoDe(elemento, explicacaoDe(elemento))).toBe(true);
+    }
+    for (const elemento of partesDoInicio()) {
+      expect(elemento).toBeDisabled();
+      expect(juntoDe(grupo('Início'), explicacaoDe(elemento) ?? explicacaoDe(grupo('Início')))).toBe(true);
+    }
+    expect(campo.titulo()).toBeEnabled();
+    expect(campo.vagas()).toBeEnabled();
   });
 
   it('RF-13 / CA-8: com vagasPreenchidas zero, os três campos ficam editáveis', async () => {

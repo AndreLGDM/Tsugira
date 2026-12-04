@@ -1350,3 +1350,87 @@ describe('App, fatia 5: rotas das inscrições (UC-19, UC-22; RS-10, RF-06 / CA-
     expect(inscricaoService.listarPorOportunidade).not.toHaveBeenCalled();
   });
 });
+
+// item 20 dos cenários da fatia 5 (lote do /gate): o destino do login sobrevive à ida pelo cadastro, sempre no estado da navegação (RS-43)
+describe('App, fatia 5: do "Inscrever-se" do visitante ao cadastro e de volta ao detalhe (RF-16 / CA-12, RS-43)', () => {
+  const DETALHE = {
+    id: 3,
+    titulo: 'Curso gratuito de informática básica',
+    descricao: 'Aulas de computador para quem nunca usou, com apostila gratuita.',
+    link: null,
+    organizacaoNome: 'Coletivo Travessia',
+    organizacaoDescricao: 'Oficinas gratuitas de documentação e renda.',
+    categoriaId: 4,
+    categoriaNome: 'Inclusão digital',
+    publicoPrioritario: 'GERAL',
+    modalidade: 'PRESENCIAL',
+    cidade: 'Recife',
+    uf: 'PE',
+    local: 'Rua da Aurora, 100 — Boa Vista',
+    inicio: '2027-01-05T14:00:00',
+    prazo: '2026-12-31',
+    vagas: 30,
+    aberta: true,
+    criadaEm: '2026-12-01T10:00:00',
+    editadaEm: null,
+  };
+
+  it('RF-16 / CA-12, RS-43: visitante → "Inscrever-se" → login → "Criar conta" → cadastro concluído → login → volta ao detalhe com o foco em "Inscrever-se", sem destino no endereço', async () => {
+    oportunidadeService.detalhar.mockResolvedValue(DETALHE);
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    abrir('/oportunidades/3');
+
+    await user.click(await within(await screen.findByRole('main')).findByRole('link', { name: 'Inscrever-se' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    await user.click(within(await screen.findByRole('main')).getByRole('link', { name: /Criar conta$/ }));
+    await waitFor(() => expect(window.location.pathname).toBe('/cadastro'));
+    expect(window.location.search).toBe('');
+
+    await user.type(await screen.findByLabelText(/nome/i), 'Maria Souza');
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Confirmar senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText('Dia'), '10');
+    await user.type(screen.getByLabelText('Mês'), '5');
+    await user.type(screen.getByLabelText('Ano'), '1990');
+    await user.click(screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(window.location.search).toBe('');
+    expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/oportunidades/3'));
+    const inscrever = await within(screen.getByRole('main')).findByRole('button', { name: 'Inscrever-se' });
+    await waitFor(() => expect(inscrever).toHaveFocus());
+  });
+
+  it('RS-43: o destino no endereço do cadastro é ignorado: /cadastro?destino=/oportunidades/3, sem estado, termina na página inicial depois do login', async () => {
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    abrir('/cadastro?destino=/oportunidades/3');
+
+    await user.type(await screen.findByLabelText(/nome/i), 'Maria Souza');
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Confirmar senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText('Dia'), '10');
+    await user.type(screen.getByLabelText('Mês'), '5');
+    await user.type(screen.getByLabelText('Ano'), '1990');
+    await user.click(screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    await user.type(await screen.findByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+  });
+});

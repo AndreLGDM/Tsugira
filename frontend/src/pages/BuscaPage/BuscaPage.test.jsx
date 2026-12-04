@@ -872,3 +872,14 @@ describe('BuscaPage, a página não volta ao topo ao buscar, filtrar ou trocar d
     semVoltarAoTopo();
   });
 });
+
+describe('BuscaPage, lote de correções do /gate da fatia 5', () => {
+  it('NBR 17225, RNF-02: o título de cada cartão é um h3 sob o h2 "Resultados" do título da lista', async () => {
+    await aberta([O1, O3]);
+
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Resultados' });
+    const h3 = screen.getByRole('heading', { level: 3, name: O1.titulo });
+    expect(Boolean(h2.compareDocumentPosition(h3) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+});

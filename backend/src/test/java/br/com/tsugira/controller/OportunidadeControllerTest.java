@@ -60,8 +60,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
     private static final String MENSAGEM_CIDADE = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
     private static final String MENSAGEM_VAGAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
-    private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, início e modalidade não "
-            + "podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga.";
+    private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não "
+            + "podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.";
     private static final String MENSAGEM_SEM_MOTIVO = "Informe o motivo.";
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_TAMANHO_CIDADE = "A cidade deve ter de 2 a 80 caracteres.";
@@ -572,9 +572,9 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"local", "inicio", "modalidade"})
-    @DisplayName("RS-48: com inscrição aceita, mudar local, início ou modalidade responde 409 com a mensagem da trava e nada é gravado (RF-13 / CA-8)")
-    void atualizar_deveResponder409_quandoHaAceitaEMudaLocalInicioOuModalidade(String campoTravado) throws Exception {
+    @ValueSource(strings = {"local", "cidade", "uf", "inicio", "modalidade"})
+    @DisplayName("RS-48: com inscrição aceita, mudar local, cidade, UF, início ou modalidade responde 409 com a mensagem da trava e nada é gravado (RF-13 / CA-8)")
+    void atualizar_deveResponder409_quandoHaAceitaEMudaLocalCidadeUfInicioOuModalidade(String campoTravado) throws Exception {
         long responsavel = dona();
         long id = oportunidadeDe(responsavel);
         inscrever("ana@exemplo.com", id, "ACEITA");
@@ -582,6 +582,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         corpo.put("vagas", 40);
         switch (campoTravado) {
             case "local" -> corpo.put("local", "Rua do Hospício, 200 — Boa Vista");
+            case "cidade" -> corpo.put("cidade", "Olinda");
+            case "uf" -> corpo.put("uf", "PB");
             case "inicio" -> corpo.put("inicio", hoje.plusDays(36).atTime(14, 0).toString() + ":00");
             default -> corpo.put("modalidade", "HIBRIDA");
         }
@@ -595,7 +597,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         assertThat(linha(id)).isEqualTo(antes);
         assertThat(linha(id).get("editada_em")).isNull();
 
-        // com os três como estavam, o resto muda (o local com espaços a mais é o mesmo local)
+        // com os cinco como estavam, o resto muda (o local com espaços a mais é o mesmo local)
         Map<String, Object> semMudar = corpoDaGravada();
         semMudar.put("vagas", 40);
         semMudar.put("local", "  Rua da Aurora,   100 ");
