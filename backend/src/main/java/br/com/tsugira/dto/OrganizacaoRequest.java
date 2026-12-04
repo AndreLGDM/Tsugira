@@ -4,11 +4,13 @@ import br.com.tsugira.model.Uf;
 import br.com.tsugira.validation.LinkValido;
 import br.com.tsugira.validation.ValorDeEnum;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record OrganizacaoRequest(
-        @NotBlank(message = "Informe o nome da organização.")
-        @Size(min = 2, max = 120, message = "O nome deve ter de 2 a 120 caracteres.")
+        // só o valor bruto (RS-16): vazio, tamanho e letra são conferidos no service, depois de normalizar
+        @NotNull(message = "Informe o nome da organização.")
+        @Size(max = 200, message = "O nome deve ter de 2 a 120 caracteres.")
         String nome,
 
         @NotBlank(message = "Informe a descrição da organização.")
@@ -25,9 +27,8 @@ public record OrganizacaoRequest(
         @LinkValido
         String link) {
 
-    // RS-16: apara antes da validação, para o tamanho mínimo valer para o que será gravado
+    // RS-16: apara antes da validação, para o tamanho mínimo valer para o que será gravado; o nome não, que o service normaliza
     public OrganizacaoRequest {
-        nome = nome == null ? null : nome.strip();
         descricao = descricao == null ? null : descricao.strip();
         cidade = cidade == null ? null : cidade.strip();
     }

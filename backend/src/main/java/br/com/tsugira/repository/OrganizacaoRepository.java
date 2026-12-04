@@ -21,7 +21,7 @@ public interface OrganizacaoRepository extends JpaRepository<Organizacao, Long> 
 
     Page<Organizacao> findByStatusAndUsuarioIsNotNull(StatusOrganizacao status, Pageable pageable);
 
-    // sem UsuarioIsNotNull, de propósito: conta também a que ficou sem responsável (RS-48); o agrupamento da coluna
-    // ignora maiúsculas e acentos
-    List<Organizacao> findByNomeAndIdNotOrderByIdAsc(String nome, Long id);
+    // sem UsuarioIsNotNull, de propósito: conta também a que ficou sem responsável (RS-48); quem filtra pela
+    // chave do nome é o service
+    List<Organizacao> findByIdNotOrderByIdAsc(Long id);
 }
