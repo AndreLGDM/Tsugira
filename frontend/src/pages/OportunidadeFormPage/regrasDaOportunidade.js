@@ -65,8 +65,8 @@ function validarCidade(bruta) {
   const cidade = normalizarTexto(bruta);
   if (!cidade) return 'Informe a cidade.';
   if (!entre(contarPontos(cidade), 2, 80)) return 'A cidade deve ter de 2 a 80 caracteres.';
-  // RF-11 / CA-11: letras, espaço, hífen e apóstrofo (o comum e o tipográfico)
-  return /^[\p{L}\p{M} '’-]+$/u.test(cidade) ? undefined : 'O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.';
+  // RF-11 / CA-11: letras, espaço, hífen e apóstrofo (o comum e o tipográfico); como o servidor, não aceita marca combinante solta ("a" + U+0303)
+  return /^[\p{L} '’-]+$/u.test(cidade) ? undefined : 'O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.';
 }
 
 function validarLocal(bruto, modalidade) {

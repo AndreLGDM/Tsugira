@@ -73,6 +73,11 @@ export default function OportunidadeFormPage() {
   // UC-13: o status da organização (a da sessão) decide se há formulário; aprovada, vêm as categorias e, na edição, a oportunidade (UC-11)
   useEffect(() => {
     let ativo = true;
+    // RF-13 / CA-5: identificador que não é número não existe: nem chama a API
+    if (id && !/^[0-9]+$/.test(id)) {
+      setEstado('naoEncontrada');
+      return undefined;
+    }
     setEstado('carregando');
     (async () => {
       try {
@@ -126,10 +131,11 @@ export default function OportunidadeFormPage() {
   };
   const alterar = (evento) => {
     const { name, value } = evento.target;
-    mudar(name, name === 'vagas' ? value.replace(/[^0-9]/g, '') : value); // só algarismos nas vagas
+    const limpo = name === 'vagas' ? value.replace(/[^0-9]/g, '') : value; // só algarismos nas vagas, também ao colar
+    mudar(name, limpo);
     setErros((atuais) => ({ ...atuais, [name]: undefined }));
     if (name === 'link') campoDoLink.aoAlterar(value);
-    else aoSair.aoAlterar(evento);
+    else aoSair.aoAlterar({ target: { name, value: limpo } }); // a mensagem se refaz com o valor que ficou no campo
   };
 
   // RNF-10 / CA-11, CA-13: a data é conferida ao sair do grupo, só se algo foi digitado; com a mensagem na tela, a cada mudança
@@ -241,7 +247,11 @@ export default function OportunidadeFormPage() {
           )}
         </Alert>
       )}
-      {estado === 'pronto' && naoAprovada && <BotaoCancelar />}
+      {estado === 'pronto' && naoAprovada && (
+        <p className={layout.alternativa}>
+          <Link to="/minhas-oportunidades">Voltar para Minhas oportunidades</Link>
+        </p>
+      )}
       {estado === 'pronto' && !naoAprovada && (
         <>
           <AvisoDeSaida alterado={alterado} />
@@ -278,7 +288,7 @@ export default function OportunidadeFormPage() {
                 <Button type="submit" carregando={enviando}>
                   {modo === 'criar' ? 'Publicar oportunidade' : 'Salvar alterações'}
                 </Button>
-                <BotaoCancelar />
+                <BotaoCancelar disabled={enviando} />
               </div>
             </form>
           </Card>

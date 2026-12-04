@@ -108,7 +108,7 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
       )}
       <CampoDeDataEHora
         nome="prazo"
-        legenda="Prazo"
+        legenda="Prazo para se inscrever"
         dica="Último dia para a pessoa se inscrever."
         valores={valores.prazo}
         aoMudar={(novos) => aoMudarGrupo('prazo', novos)}
