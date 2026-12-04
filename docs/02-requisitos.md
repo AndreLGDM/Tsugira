@@ -200,13 +200,13 @@ depois da fatia 6, se houver tempo.
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
 | Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 223 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 65 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 66 |
 | Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **301** |
+| **Total** | | **32** | **302** |
 
-(Na fatia 4, entraram 28 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
+(Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
-CA-10 e RF-18 / CA-3 a CA-6.)
+CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
 mas não entra na contagem.
@@ -1031,8 +1031,11 @@ guarda nome, e-mail nem outro dado pessoal dele.
   [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do usuário em 2026-12-03):** dada a
   organização `APROVADA` "Coletivo Travessia", quando o `ADMIN` escolhe "Rejeitar", então abre uma
   única janela, que é a própria confirmação (não há segunda janela), com o título `Rejeitar a
-  organização "Coletivo Travessia"?` (o nome entre aspas duplas), o texto "As oportunidades dela
-  deixam de aparecer na busca.", o campo do motivo (com a dica e o contador de CA-26), o botão
+  organização "Coletivo Travessia"?` (o nome entre aspas duplas), o texto "A organização verá o
+  motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar
+  a organização de novo, elas voltam a aparecer." (a decisão pode ser revista porque o `ADMIN`
+  aprova em qualquer status; texto ajustado no /gate da fatia 4, critério 13 da skill
+  `criterios-do-andre`, 2026-12-03; antes, "As oportunidades dela deixam de aparecer na busca."), o campo do motivo (com a dica e o contador de CA-26), o botão
   principal "Rejeitar organização", com estilo destrutivo, e o botão "Cancelar"; ao abrir, o foco
   está no campo do motivo, nunca no botão destrutivo. "Rejeitar organização" com motivo válido
   envia (CA-5); com motivo inválido, a mensagem de CA-3 aparece junto ao campo, dentro da janela;
@@ -1548,7 +1551,9 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   então a API responde 403 e a tela mostra "Sua organização ainda não foi aprovada para
   publicar."
 - **CA-3:** dado o prazo 2026-11-30 (ontem), quando a oportunidade é enviada, então a API
-  responde 400 com "O prazo deve ser hoje ou uma data futura."
+  responde 400 com "O prazo deve ser hoje ou uma data futura." No formulário, o grupo de dia, mês
+  e ano do prazo (RNF-10 / CA-11) tem a legenda "Prazo para se inscrever", o mesmo texto do cartão
+  (/gate da fatia 4, 2026-12-03).
 - **CA-4:** dados, um de cada vez, título com 4 caracteres, 0 vagas, uma categoria que não
   existe, o público prioritário `CRIANCAS` e a UF `XX`, quando a oportunidade é enviada, então a
   API responde 400 indicando o campo inválido e nada é criado.
@@ -1596,7 +1601,9 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   pela página Ajuda." (com "Ajuda" como link para RF-32, e o motivo logo abaixo, RF-07 / CA-1), e
   "Nova oportunidade" mostra, no lugar do formulário, "Sua organização não foi aprovada. Veja o
   motivo em Minha organização, corrija os dados e salve para pedir uma nova análise.", com "Minha
-  organização" como link. (Textos revistos em 2026-12-02.)
+  organização" como link. (Textos revistos em 2026-12-02.) Nos dois casos, a tela de "Nova
+  oportunidade" não tem "Cancelar": abaixo do aviso fica o link "Voltar para Minhas oportunidades",
+  que leva a "Minhas oportunidades" (/gate da fatia 4, 2026-12-03).
 
 Os critérios CA-10 a CA-17 vêm dos riscos de [`cenarios/fatia-4.md`](cenarios/fatia-4.md),
 decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
@@ -1682,11 +1689,13 @@ decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
   a organização abre "Minhas oportunidades", então ela não aparece. Dada a oportunidade "Curso
   gratuito de informática básica" removida pelo `ADMIN` em 2026-12-01 com o motivo "Oferece
   atendimento de saúde, o que o edital não permite" (RF-18), quando a organização abre "Minhas
-  oportunidades", então ela aparece com o título e o aviso "Removida pelo administrador em
-  01/12/2026. Motivo: Oferece atendimento de saúde, o que o edital não permite.", sem a situação
-  "Aberta" ou "Encerrada" e sem nenhuma ação ("Editar" e "Remover" não aparecem); quando o motivo
-  já termina com ponto, o ponto final do aviso não se repete. (Antes: a removida pelo `ADMIN`
-  também sumia da lista.)
+  oportunidades", então ela aparece com o título e o selo "Removida" no lugar da situação "Aberta"
+  ou "Encerrada" (o selo é texto, não só cor), sem prazo nem vagas, sem nenhuma ação ("Editar" e
+  "Remover" não aparecem) e, dentro do cartão, o aviso fixo em destaque (RNF-10 / CA-15, "Fixos")
+  "Removida pelo administrador em 01/12/2026. Motivo: Oferece atendimento de saúde, o que o edital
+  não permite."; quando o motivo já termina com ponto, o ponto final do aviso não se repete.
+  (Antes: a removida pelo `ADMIN` também sumia da lista. Selo, aviso fixo e linha sem prazo e
+  vagas: /gate da fatia 4, 2026-12-03.)
 - **CA-4:** dado um `CIDADAO`, quando pede a lista de oportunidades próprias, então a API
   responde 403.
 - **CA-5 (ordem; fatia 4; item 12):** dada a organização A com as oportunidades "Oficina de
@@ -1701,7 +1710,14 @@ decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
   "Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo
   em Minha organização.", com "Minha organização" como link, e os cartões não têm "Editar", mas
   continuam com "Remover" (P-8). Com a organização `APROVADA`, o aviso não aparece e os cartões
-  têm "Editar" e "Remover".
+  têm "Editar" e "Remover". (/gate da fatia 4, 2026-12-03:) o texto acima vale só para a
+  organização `REJEITADA`, a única que tem motivo para ver: quando a rejeitada salva o perfil e
+  volta a `PENDENTE` (RF-07 / CA-3), o motivo é apagado ([`04-uml/classes.md`](04-uml/classes.md)) e "Minha organização" não o mostra mais. Dada a
+  organização `PENDENTE`, recém-cadastrada (sem oportunidades, com a mensagem de CA-2) ou depois de
+  uma rejeição (com as oportunidades antigas), o aviso fixo do topo é "Sua organização está em
+  análise. Depois que ela for aprovada, você poderá publicar e suas oportunidades aparecerão na
+  busca. Acompanhe o resultado em Minha organização.", com "Minha organização" como link e sem
+  "Veja o motivo"; os cartões seguem a mesma regra (sem "Editar", com "Remover").
 
 #### RF-13
 
@@ -1781,8 +1797,10 @@ RF-12 / CA-3.
 - **CA-1 (janela revista na fatia 4; item 14):** dada uma oportunidade própria sem inscrições,
   quando a organização escolhe "Remover" no cartão, então abre uma única janela, que é a própria
   confirmação, com o título `Remover a oportunidade "Curso gratuito de informática básica"?` (o
-  título entre aspas duplas), o texto "Quem se inscreveu verá 'Oportunidade indisponível'. Não é
-  possível desfazer.", o botão principal "Remover oportunidade", com estilo destrutivo, e o botão
+  título entre aspas duplas), o texto "A oportunidade sai da busca e da sua lista em Minhas
+  oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer."
+  (consequência principal acrescentada no /gate da fatia 4, critério 13 da skill
+  `criterios-do-andre`, 2026-12-03), o botão principal "Remover oportunidade", com estilo destrutivo, e o botão
   "Cancelar"; como a janela da dona não tem campo de motivo, o foco inicial fica em "Cancelar",
   nunca no botão destrutivo. Quando ela escolhe "Remover oportunidade", então a API responde 204,
   a oportunidade some de "Minhas oportunidades" e da busca pública, e o detalhe dela responde 404.
@@ -1850,7 +1868,11 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   com lista vazia e a tela mostra "Nenhuma oportunidade encontrada. Tente mudar os filtros."
   (Fatia 4; item 28 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md):) com algum filtro aplicado,
   o botão "Limpar filtros" (CA-9) aparece também logo abaixo dessa mensagem, além do lugar de
-  sempre; sem filtro aplicado, não aparece em nenhum dos dois.
+  sempre; sem filtro aplicado, não aparece em nenhum dos dois. (/gate da fatia 4, 2026-12-03:)
+  dado um banco sem nenhuma oportunidade disponível e aberta, quando a busca é feita sem filtro,
+  então a API responde 200 com lista vazia e a tela mostra "Ainda não há oportunidades abertas.
+  Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"; a região de CA-12
+  anuncia essa mensagem.
 - **CA-6:** dado o resultado de CA-1, quando a tela é exibida, então cada oportunidade aparece em
   um cartão com título, nome da organização, categoria, público prioritário, modalidade, cidade e
   UF, local (ou "Online"), início, prazo e vagas, com os textos de tela de RNF-10 / CA-6 e as
@@ -1992,6 +2014,12 @@ filtro em si é o de público prioritário de RF-15.
   resultado é apenas O2.
 - **CA-3:** dado o selo de CA-1, quando é lido por um leitor de tela ou visto sem cores, então a
   informação continua disponível como texto (RNF-02).
+- **CA-4 (fatia 4; /gate da fatia 4, 2026-12-03):** dado um visitante na página inicial, em 360 e
+  em 1280 px, quando ela é exibida, então o conteúdo principal (`main`) mostra o link "Buscar
+  oportunidades", com aparência de botão principal, antes do atalho "Oportunidades para mulheres"
+  de CA-2 (antes na leitura e na ordem do `Tab`), sem precisar abrir o "Menu" do cabeçalho
+  (RNF-10 / CA-1); quando o visitante o escolhe, então vai para `/oportunidades`, sem filtros, com
+  o resultado de RF-15 / CA-1.
 
 #### RF-18
 
@@ -2039,7 +2067,9 @@ publicações recentes para o `ADMIN`.
   remoção de CA-1 é aceita (204), então o conteúdo do detalhe dá lugar ao aviso fixo `Oportunidade
   "Curso gratuito de informática básica" removida. Ela não aparece mais na busca.`, que recebe o
   foco, com o link "Voltar para a busca", que leva a `/oportunidades`; recarregar a página mostra
-  "Oportunidade não encontrada." (RF-16 / CA-5).
+  "Oportunidade não encontrada." (RF-16 / CA-5). Depois da remoção, o título principal da tela
+  passa a "Oportunidade removida" e o da aba, a "Oportunidade removida · Tsugira" (RNF-10 / CA-14;
+  /gate da fatia 4, 2026-12-03).
 - **CA-5 (registro; fatia 4; item 1):** dado o relógio fixo em 2026-12-01 às 10:30 e o `ADMIN`
   "Carla Mendes", quando ela remove O3 com o motivo "Oferece atendimento de saúde, o que o edital
   não permite", então o histórico de RF-14 ganha um registro com a ação de remoção, o identificador
@@ -3032,7 +3062,12 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   sem ponto final (no teste, o cadastro de cidadão tem "Criar conta · Tsugira" e a tela de
   `/pagina-que-nao-existe`, "Página não encontrada · Tsugira"); as telas sem título principal usam
   "Carregando · Tsugira", "Sem permissão · Tsugira" e "Em breve · Tsugira"; a página inicial mantém
-  o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)). Dado
+  o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)).
+  No detalhe da oportunidade (RF-16; /gate da fatia 4, 2026-12-03), a aba mostra "Carregando ·
+  Tsugira" enquanto a API não responde, "<título da oportunidade> · Tsugira" com o detalhe
+  carregado, "Oportunidade não encontrada · Tsugira" no 404 (RF-16 / CA-5) e, depois da remoção
+  pelo `ADMIN`, "Oportunidade removida · Tsugira", com o título principal "Oportunidade removida"
+  (RF-18 / CA-4). Dado
   um formulário cujo envio é recusado com erros de campo, na tela ou pela API (no teste, o cadastro
   de cidadão enviado com o nome vazio e os demais campos válidos), então o título ganha o prefixo
   "Erro: " ("Erro: Criar conta · Tsugira") e o mantém até os erros serem corrigidos (digitando
