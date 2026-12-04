@@ -98,4 +98,59 @@ class AdminInicializadorTest {
             assertThat(saida.getAll()).doesNotContain(EMAIL_GRAVADO, SENHA_DO_ADMIN);
         }
     }
+
+    // ---------- CONTATO_EMAIL (IN-5, fatia 6; UC-33) ----------
+
+    @Test
+    @DisplayName("RS-29: com CONTATO_EMAIL igual a ADMIN_EMAIL, o backend não inicia")
+    void run_deveImpedirInicio_quandoContatoIgualAoAdminDepoisDeNormalizar(CapturedOutput saida) {
+        // RS-16: a comparação é depois de aparar e passar a minúsculas, dos dois lados
+        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of(
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", " Admin.Teste@Exemplo.COM ")).close());
+
+        assertThat(erro).isNotNull();
+        assertThat(Inicializacao.mensagens(erro))
+                .contains("CONTATO_EMAIL não pode ser igual a ADMIN_EMAIL. Troque CONTATO_EMAIL.")
+                .doesNotContainIgnoringCase(EMAIL_GRAVADO);
+        assertThat(saida.getAll()).doesNotContainIgnoringCase(EMAIL_GRAVADO);
+    }
+
+    @Test
+    @DisplayName("RS-29: no perfil dev, CONTATO_EMAIL igual a ADMIN_EMAIL também impede o início")
+    void run_deveImpedirInicio_quandoContatoIgualAoAdminNoPerfilDev() {
+        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of("spring.profiles.active", "dev",
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", EMAIL_GRAVADO)).close());
+
+        assertThat(erro).isNotNull();
+        assertThat(Inicializacao.mensagens(erro)).contains("Troque CONTATO_EMAIL.");
+    }
+
+    @ParameterizedTest(name = "CONTATO_EMAIL \"{0}\"")
+    @ValueSource(strings = {"", "   "})
+    @DisplayName("RS-29: fora do perfil dev, sem CONTATO_EMAIL, o backend não inicia")
+    void run_deveImpedirInicio_quandoSemContatoForaDoPerfilDev(String contato) {
+        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of(
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", contato)).close());
+
+        assertThat(erro).isNotNull();
+        assertThat(Inicializacao.mensagens(erro)).contains("Defina CONTATO_EMAIL.").doesNotContain(EMAIL_GRAVADO);
+    }
+
+    @Test
+    @DisplayName("RS-29: no perfil dev, sem CONTATO_EMAIL, o backend inicia")
+    void run_deveIniciar_quandoSemContatoNoPerfilDev() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of("spring.profiles.active", "dev",
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", ""))) {
+            assertThat(app.isActive()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("RS-29: com CONTATO_EMAIL diferente de ADMIN_EMAIL, o backend inicia")
+    void run_deveIniciar_quandoContatoDiferenteDoAdmin() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of(
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", "equipe@exemplo.org"))) {
+            assertThat(admin(app.getBean(JdbcTemplate.class)).get("perfil")).isEqualTo("ADMIN");
+        }
+    }
 }

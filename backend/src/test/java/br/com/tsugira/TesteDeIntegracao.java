@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,6 +33,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.jayway.jsonpath.JsonPath;
+
+import br.com.tsugira.service.TokenService;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -74,6 +77,13 @@ public abstract class TesteDeIntegracao {
     @Autowired
     protected RelogioAjustavel relogio;
 
+    /** RS-37, RS-42: o envio do link de redefinição, simulado; o teste lê o token do link. */
+    @Autowired
+    protected RemetenteSimulado remetente;
+
+    @Autowired
+    private TokenService servicoDeToken;
+
     @DynamicPropertySource
     static void ambienteDeTeste(DynamicPropertyRegistry registro) {
         registro.add("JWT_SECRET", () -> CHAVE_JWT);
@@ -81,6 +91,10 @@ public abstract class TesteDeIntegracao {
         // o .env pode ter outro ADMIN; nos testes ele é sempre este, apagado antes de cada teste
         registro.add("ADMIN_EMAIL", () -> "admin.base@exemplo.com");
         registro.add("ADMIN_SENHA", () -> "Adm1n#" + textoAleatorio(12));
+        // IN-5 (RS-29): fora do perfil dev o backend não inicia sem CONTATO_EMAIL, e ela não pode ser o ADMIN_EMAIL
+        registro.add("CONTATO_EMAIL", () -> "contato.base@exemplo.com");
+        // RS-42: nenhum SMTP do .env nos testes
+        registro.add("SMTP_HOST", () -> "");
         registro.add("DEMO_ATIVA", () -> "false");
         registro.add("tsugira.pwned-passwords.url", SENHAS_VAZADAS::url);
     }
@@ -88,6 +102,7 @@ public abstract class TesteDeIntegracao {
     @BeforeEach
     void partirDeBancoLimpo() {
         SENHAS_VAZADAS.limpar();
+        remetente.limpar();
         jdbc.update("DELETE FROM inscricao");
         jdbc.update("DELETE FROM decisao_oportunidade");
         jdbc.update("DELETE FROM oportunidade");
@@ -102,9 +117,46 @@ public abstract class TesteDeIntegracao {
                 CHAVES_DAS_CATEGORIAS_INICIAIS.values().toArray());
         CHAVES_DAS_CATEGORIAS_INICIAIS.forEach((nome, chave) ->
                 jdbc.update("UPDATE categoria SET nome = ? WHERE chave = ?", nome, chave));
+        // fatia 6: o pedido de redefinição aponta para a conta (fk_redefinicao_senha_usuario); o histórico de usuários, não
+        jdbc.update("DELETE FROM redefinicao_senha");
+        jdbc.update("DELETE FROM decisao_usuario");
         jdbc.update("DELETE FROM usuario");
         // janelas e bloqueios do RS-04 de testes anteriores ficam vencidos
         relogio.avancar(Duration.ofHours(1));
+    }
+
+    /** Conta gravada direto no banco, com o hash de verdade da senha, para os testes que entram com ela. */
+    protected long gravarUsuario(String nome, String email, String senha, String perfil) {
+        jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                + "VALUES (?, ?, ?, ?, ?, true, NOW())",
+                nome, email, new BCryptPasswordEncoder(4).encode(senha), "ADMIN".equals(perfil) ? null : "1990-05-10", perfil);
+        return jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
+    }
+
+    /** usuarioId nulo é a organização cujo responsável excluiu a conta (ADR-014). */
+    protected long gravarOrganizacao(Long usuarioId, String nome, String status, String cnpj) {
+        jdbc.update("INSERT INTO organizacao (usuario_id, nome, descricao, cidade, uf, link, cnpj, status, criado_em) "
+                + "VALUES (?, ?, 'Oficinas gratuitas de leitura e escrita.', 'Recife', 'PE', NULL, ?, ?, NOW())",
+                usuarioId, nome, cnpj, status);
+        return jdbc.queryForObject("SELECT MAX(id) FROM organizacao", Long.class);
+    }
+
+    /** Oportunidade disponível e aberta (prazo daqui a 30 dias), de uma categoria inicial. */
+    protected long gravarOportunidade(long organizacaoId, String titulo, String categoria, String publicoPrioritario,
+            String cidade) {
+        java.time.LocalDate prazo = java.time.LocalDate.now(relogio).plusDays(30);
+        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
+                + "cidade, uf, local, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) "
+                + "SELECT ?, id, ?, 'Aulas gratuitas para quem está começando, em grupos pequenos.', ?, 'PRESENCIAL', ?, 'PE', "
+                + "'Rua da Aurora, 100', ?, 30, NULL, false, ?, NOW(), ? FROM categoria WHERE nome = ?",
+                organizacaoId, titulo, publicoPrioritario, cidade, prazo, prazo.plusDays(5).atTime(14, 0),
+                titulo.toLowerCase().replaceAll("[^a-z]", ""), categoria);
+        return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
+    }
+
+    /** Sessão emitida pelo TokenService, sem passar pelo login. */
+    protected Cookie sessaoPorToken(long usuarioId) {
+        return new Cookie(COOKIE_DE_SESSAO, servicoDeToken.emitirCookie(usuarioId).getValue());
     }
 
     /** Par cookie XSRF-TOKEN e cabeçalho X-XSRF-TOKEN, como o apiClient envia (RS-08). */

@@ -24,6 +24,9 @@ public final class Inicializacao {
         todas.put("ADMIN_EMAIL", "admin.base@exemplo.com");
         todas.put("ADMIN_SENHA", "Adm1n#" + TesteDeIntegracao.textoAleatorio(12));
         todas.put("DEMO_ATIVA", "false");
+        // IN-5 (RS-29): fora do perfil dev o backend não inicia sem CONTATO_EMAIL; RS-42: nenhum SMTP do .env
+        todas.put("CONTATO_EMAIL", "contato.base@exemplo.com");
+        todas.put("SMTP_HOST", "");
         todas.put("tsugira.pwned-passwords.url", TesteDeIntegracao.SENHAS_VAZADAS.url());
         todas.putAll(variaveis);
         String[] argumentos = todas.entrySet().stream()
