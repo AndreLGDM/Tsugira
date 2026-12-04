@@ -15,8 +15,8 @@ const MSG_FALHA_AO_SAIR =
 const MENU = {
   CIDADAO: [{ to: '/minhas-inscricoes', texto: 'Minhas inscrições' }],
   ORGANIZACAO: [
-    { to: '/minhas-oportunidades', texto: 'Minhas oportunidades' },
     { to: '/minha-organizacao', texto: 'Minha organização' },
+    { to: '/minhas-oportunidades', texto: 'Minhas oportunidades' },
   ],
   ADMIN: [
     {
@@ -121,6 +121,12 @@ export default function Navbar() {
           </button>
           {/* escolher um item fecha o menu */}
           <ul id={idDaLista} className={`${styles.lista} ${aberto ? styles.aberta : ''}`} onClick={() => setAberto(false)}>
+            {/* RNF-10 / CA-1: a busca é pública, então o item é de todos, primeiro da lista */}
+            <li>
+              <NavLink to="/oportunidades" className={styles.link}>
+                Buscar oportunidades
+              </NavLink>
+            </li>
             {!carregando && !usuario && (
               <>
                 <li>
