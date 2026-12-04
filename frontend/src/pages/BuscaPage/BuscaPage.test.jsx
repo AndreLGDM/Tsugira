@@ -792,3 +792,64 @@ describe('BuscaPage, carga, rolagem e foco (RF-15 / CA-9, CA-10; RNF-10 / CA-4, 
     await waitFor(() => expect(buscarBotao()).toHaveFocus());
   });
 });
+
+// /gate da fatia 4, rodada 2 (B2): no App, o <ScrollRestoration> leva a página ao topo a cada navegação sem `preventScrollReset`; a busca
+// muda só o endereço da mesma tela, e a pessoa perdia o lugar. Confere-se no estado do roteador de dados, que guarda a opção da última navegação.
+describe('BuscaPage, a página não volta ao topo ao buscar, filtrar ou trocar de página (RNF-10 / CA-12; RF-15 / CA-10)', () => {
+  const semVoltarAoTopo = () => expect(roteador.state.preventScrollReset).toBe(true);
+
+  it('RNF-10 / CA-12, RF-15 / CA-10: "Buscar" com a cidade muda o endereço com preventScrollReset', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.type(cidade(), 'Recife');
+    await user.click(buscarBotao());
+
+    await waitFor(() => expect(endereco().get('cidade')).toBe('Recife'));
+    semVoltarAoTopo();
+  });
+
+  it.each([
+    ['categoria', () => categoria(), 'Empreendedorismo', 'categoriaId', '5'],
+    ['público', () => publico(), 'Mulheres', 'publicoPrioritario', 'MULHERES'],
+  ])('RNF-10 / CA-12, RF-15 / CA-10: trocar o filtro de %s muda o endereço com preventScrollReset', async (_nome, campo, opcao, chave, valor) => {
+    const user = userEvent.setup();
+    await aberta();
+    await screen.findByRole('option', { name: 'Empreendedorismo' });
+
+    await user.selectOptions(campo(), opcao);
+
+    await waitFor(() => expect(endereco().get(chave)).toBe(valor));
+    semVoltarAoTopo();
+  });
+
+  it('RNF-10 / CA-12, RF-15 / CA-10: "Limpar filtros" muda o endereço com preventScrollReset', async () => {
+    const user = userEvent.setup();
+    await aberta([O2], '/oportunidades?publicoPrioritario=MULHERES');
+
+    await user.click(screen.getAllByRole('button', { name: 'Limpar filtros' })[0]);
+
+    await waitFor(() => expect(endereco().get('publicoPrioritario')).toBeNull());
+    semVoltarAoTopo();
+  });
+
+  it('RNF-10 / CA-12: "Próxima" leva à página 2 com preventScrollReset', async () => {
+    oportunidadeService.buscar.mockImplementation(paginada);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText('Página 1 de 2');
+
+    await user.click(screen.getByRole('button', { name: /Próxima/ }));
+
+    await waitFor(() => expect(endereco().get('pagina')).toBe('2'));
+    semVoltarAoTopo();
+  });
+
+  it('RNF-10 / CA-12: pagina=9 com 2 páginas vai à última com preventScrollReset', async () => {
+    oportunidadeService.buscar.mockImplementation(paginada);
+    renderizar('/oportunidades?pagina=9');
+
+    await waitFor(() => expect(endereco().get('pagina')).toBe('2'));
+    semVoltarAoTopo();
+  });
+});

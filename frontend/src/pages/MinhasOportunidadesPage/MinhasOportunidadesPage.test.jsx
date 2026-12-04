@@ -658,3 +658,54 @@ describe('MinhasOportunidadesPage, aviso no campo de visão (RNF-10 / CA-15; RF-
     await waitFor(() => expect(rolouAteOConjunto(aviso, focado, [itemDe('Oportunidade 82')])).toBe(true));
   });
 });
+
+// /gate da fatia 4, rodada 2 (B1): a 360 px o cartão é mais alto que a tela; com o aviso abaixo dele e a rolagem 'nearest' no item, o aviso
+// ficava fora da tela. Forma exigida: o aviso de publicar e de salvar é o primeiro conteúdo do item (antes do cartão, como `avisoAntes` na
+// remoção), e a rolagem é pedida no item com `block: 'start'`, de modo que o topo do que vai ao alto da tela é o do aviso.
+describe('MinhasOportunidadesPage, aviso antes do cartão em foco (RNF-10 / CA-15; RF-11 / CA-17, RF-13 / CA-10)', () => {
+  const original = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    organizacaoService.buscarMinha.mockResolvedValue(organizacao('APROVADA'));
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  const itemDe = (titulo) => screen.getByText(titulo).closest('li');
+  // o item recebeu scrollIntoView({ block: 'start' }) e o primeiro elemento dele é o que tem o aviso
+  const rolouComOAvisoNoTopo = (item, aviso) =>
+    Element.prototype.scrollIntoView.mock.contexts.some(
+      (alvo, i) => alvo === item && Element.prototype.scrollIntoView.mock.calls[i][0]?.block === 'start' && item.firstElementChild.contains(aviso),
+    );
+
+  it.each([
+    ['publicar', PUBLICADA(CURSO.titulo), CURSO, OFICINA],
+    ['salvar', SALVAS, OFICINA, CURSO],
+  ])('RNF-10 / CA-15: depois de %s, o aviso fica dentro do item, antes do cartão em foco, e a rolagem leva o topo do aviso ao alto da tela', async (_acao, texto, alvo, outra) => {
+    organizacaoService.listarMinhasOportunidades.mockResolvedValue(pagina([CURSO, OFICINA]));
+    renderizar({ pathname: '/minhas-oportunidades', state: { mensagem: texto, oportunidadeId: alvo.id } });
+
+    const aviso = await screen.findByText(texto);
+    const item = itemDe(alvo.titulo);
+    await waitFor(() => expect(item === document.activeElement || item.contains(document.activeElement)).toBe(true));
+    expect(item.contains(aviso)).toBe(true);
+    expect(segue(aviso, within(item).getByText(alvo.titulo))).toBe(true);
+    expect(itemDe(outra.titulo).contains(aviso)).toBe(false);
+    await waitFor(() => expect(rolouComOAvisoNoTopo(item, aviso)).toBe(true));
+  });
+
+  it('RNF-10 / CA-15, RF-13 / CA-10: depois de salvar na página 2, o aviso fica antes do cartão editado e a rolagem leva o topo do aviso ao alto da tela', async () => {
+    const segunda = minha(80, { titulo: 'Oficina de currículo' });
+    organizacaoService.listarMinhasOportunidades.mockImplementation(async ({ page = 0 } = {}) =>
+      pagina(page === 1 ? [segunda] : Array.from({ length: 20 }, (_, i) => minha(100 - i)), { numero: page, totalPaginas: 2, totalElementos: 21 }),
+    );
+    renderizar({ pathname: '/minhas-oportunidades', search: '?pagina=2', state: { mensagem: SALVAS, oportunidadeId: 80 } });
+
+    const aviso = await screen.findByText(SALVAS);
+    const item = itemDe(segunda.titulo);
+    await waitFor(() => expect(item === document.activeElement || item.contains(document.activeElement)).toBe(true));
+    expect(segue(aviso, within(item).getByText(segunda.titulo))).toBe(true);
+    await waitFor(() => expect(rolouComOAvisoNoTopo(item, aviso)).toBe(true));
+  });
+});

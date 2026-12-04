@@ -642,3 +642,14 @@ describe('OportunidadeDetalhePage, voltar pelo histórico (RF-16 / CA-8)', () =>
     await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));
   });
 });
+
+// /gate da fatia 4, rodada 2: o id da rota vai para o caminho do pedido à API; o que não for número nunca chega a ela (CSPT), como no formulário
+describe('OportunidadeDetalhePage, id da rota que não é número (RS-17, RS-23; RF-16)', () => {
+  it.each(['abc', '12abc', '..%2Forganizacoes%2F5%2Fanalise'])('RS-17, RS-23: com o id "%s" na rota, não chama detalhar e mostra "Oportunidade não encontrada."', async (id) => {
+    oportunidadeService.detalhar.mockRejectedValue(erroApi(400, 'Requisição inválida.'));
+    renderizar([`/oportunidades/${id}`]);
+
+    expect(await screen.findByRole('heading', { level: 1, name: NAO_ENCONTRADA })).toBeInTheDocument();
+    expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+  });
+});

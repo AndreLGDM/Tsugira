@@ -1840,3 +1840,40 @@ describe('AdminOrganizacoesPage, /gate da fatia 4', () => {
     await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
   });
 });
+
+// /gate da fatia 4, rodada 2: a janela de aprovação recusada na tela também põe "Erro: " no título da aba, como a de rejeitar
+describe('AdminOrganizacoesPage, título da aba com a janela de aprovação (RNF-10 / CA-14; RF-08 / CA-14)', () => {
+  async function recusadaSemObservacao(user) {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    renderizar();
+    const janela = await abrirAprovacao(user);
+    await user.click(caixa(janela, CONFERENCIAS[0]));
+    await enviarAprovacao(user, janela);
+    await waitFor(() => expect(campoObservacao(janela)).toHaveAccessibleDescription(contem(ESCREVA_OBSERVACAO)));
+    return janela;
+  }
+
+  it('RNF-10 / CA-14, RF-08 / CA-14: aprovar sem observação mostra a mensagem no campo e põe "Erro: " no título da aba, que sai ao corrigir', async () => {
+    const user = userEvent.setup();
+    const janela = await recusadaSemObservacao(user);
+
+    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+
+    await user.type(campoObservacao(janela), OBSERVACAO);
+
+    await waitFor(() => expect(campoObservacao(janela)).not.toHaveAccessibleDescription(contem(ESCREVA_OBSERVACAO)));
+    await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
+  });
+
+  it('RNF-10 / CA-14, RF-08 / CA-19: fechar com Esc a janela de aprovação que mostrava erro na observação tira o "Erro: " do título da aba', async () => {
+    const user = userEvent.setup();
+    await recusadaSemObservacao(user);
+    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
+  });
+});

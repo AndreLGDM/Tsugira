@@ -1174,7 +1174,7 @@ class OportunidadeServiceTest {
         LocalDateTime removidaEm = LocalDateTime.of(2026, 12, 1, 9, 30);
         when(oportunidadeRepository.listarDaOrganizacao(eq(ID_DA_ORGANIZACAO), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(disponivel, removida)));
-        // duas remoções simultâneas (RR-24): vale o registro de menor id
+        // com a trava otimista (ADR-038) a segunda remoção simultânea recebe 409 e não grava; se houver dois registros, vale o de menor id
         when(decisaoOportunidadeRepository.findByOportunidadeIdInAndAutorPerfil(contem(52L), eq(Perfil.ADMIN))).thenReturn(List.of(
                 remocaoPeloAdmin(91L, removida, removidaEm.plusSeconds(1), "Motivo do segundo registro, que não vale."),
                 remocaoPeloAdmin(90L, removida, removidaEm, MOTIVO_DO_ADMIN)));
