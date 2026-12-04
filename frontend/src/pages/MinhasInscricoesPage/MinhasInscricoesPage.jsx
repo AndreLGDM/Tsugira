@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import inscricaoService from '../../services/inscricaoService';
 import Alert from '../../components/Alert/Alert';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
+import JanelaDeConfirmacao from '../../components/JanelaDeConfirmacao/JanelaDeConfirmacao';
 import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import Pagination from '../../components/Pagination/Pagination';
 import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
 import Toast from '../../components/Toast/Toast';
 import { semConfirmacao } from '../../mensagens';
+import useTituloDoFormulario from '../../useTituloDoFormulario';
 import InscricaoNaLista from './InscricaoNaLista';
-import JanelaDeCancelamento from './JanelaDeCancelamento';
 import styles from './MinhasInscricoesPage.module.css';
 
 const VAZIA = 'Você ainda não se inscreveu em nenhuma oportunidade.';
+// RF-20 / CA-5: o aviso de gratuidade aparece uma vez, no topo da lista, e não em cada inscrição aceita
 const GRATUITA = 'A participação é gratuita. Desconfie de quem pedir pagamento, senha ou foto de documento.';
 
 // UC-22, UC-23, UC-24, RF-20 a RF-22: as inscrições da própria pessoa (a da sessão; a rota não leva identificador, RS-11), da mais recente para a
@@ -27,7 +29,10 @@ export default function MinhasInscricoesPage() {
   const [estado, setEstado] = useState('carregando'); // carregando | erro | pronto
   const [tentativa, setTentativa] = useState(0);
   const [janela, setJanela] = useState(null); // a inscrição da janela de cancelamento
-  const [aviso, setAviso] = useState(null); // { depoisDe, antes, texto }: `depoisDe` é o id da inscrição, 'ultimo' ou null (acima da lista)
+  const [aviso, setAviso] = useState(null); // { depoisDe, antes, texto }: `depoisDe` é o id da inscrição ou null (junto do título da lista)
+  const [erros, setErros] = useState({}); // o erro do campo de mensagem de cada inscrição aberta para edição, por id: põe "Erro: " na aba
+  const [titulo, recusar] = useTituloDoFormulario('Minhas inscrições', erros);
+  const mudarErro = useCallback((id, erro) => setErros((atuais) => ({ ...atuais, [id]: erro })), []);
   const [foco, setFoco] = useState(null); // id da inscrição, 'titulo' ou 'tentar'
   const h1 = useRef(null);
   const tituloDaLista = useRef(null);
@@ -114,7 +119,8 @@ export default function MinhasInscricoesPage() {
     const seguinte = antes.slice(posicao + 1).find((outra) => depois.includes(outra));
     const sumiuAPagina = recarregada?.conteudo.length === 0 && pagina > 1 && recarregada.totalPaginas > 0;
     setJanela(null);
-    setAviso({ depoisDe: sumiuAPagina ? 'ultimo' : (seguinte ?? anterior ?? null), antes: !sumiuAPagina && Boolean(seguinte), texto: 'Inscrição cancelada.' });
+    // RF-22 / CA-7: sem a página (foi à última), o aviso fica junto do título da lista, antes dela
+    setAviso({ depoisDe: sumiuAPagina ? null : (seguinte ?? anterior ?? null), antes: !sumiuAPagina && Boolean(seguinte), texto: 'Inscrição cancelada.' });
     setFoco(!recarregada ? 'tentar' : (sumiuAPagina ? 'titulo' : (seguinte ?? 'titulo')));
   }
 
@@ -124,22 +130,23 @@ export default function MinhasInscricoesPage() {
     setAviso({ depoisDe: nova.id, antes: false, texto: 'Mensagem salva.' });
   }
 
-  const idDoUltimo = lista?.conteudo.at(-1)?.id;
-  const depoisDe = aviso?.depoisDe === 'ultimo' ? idDoUltimo : aviso?.depoisDe;
+  const depoisDe = aviso?.depoisDe;
   const avisoNaLista = aviso && lista?.conteudo.some((i) => i.id === depoisDe);
   const comInscricoes = lista && estado !== 'erro' && lista.conteudo.length > 0;
+  // o aviso que não cabe numa inscrição espera a lista: fica junto do título dela, ou, sem lista, logo abaixo do h1
+  const avisoNoTopo = aviso && !avisoNaLista && estado !== 'carregando' && (
+    <Toast noLugar aoFechar={() => setAviso(null)}>
+      {aviso.texto}
+    </Toast>
+  );
 
   return (
     <div className={styles.pagina}>
-      <title>Minhas inscrições · Tsugira</title>
+      <title>{titulo}</title>
       <h1 ref={h1} tabIndex="-1">
         Minhas inscrições
       </h1>
-      {aviso && !avisoNaLista && estado !== 'carregando' && ( // o aviso espera a lista: ele fica no lugar da inscrição, não acima dela
-        <Toast noLugar aoFechar={() => setAviso(null)}>
-          {aviso.texto}
-        </Toast>
-      )}
+      {!comInscricoes && avisoNoTopo}
       {/* W3C ARIA22: a região viva já está na página quando o texto entra: "Carregando..." ou a lista vazia */}
       <div role="status">{estado === 'carregando' && !lista ? 'Carregando...' : estado === 'pronto' && lista.totalElementos === 0 && VAZIA}</div>
       {estado === 'pronto' && lista.totalElementos === 0 && (
@@ -160,6 +167,7 @@ export default function MinhasInscricoesPage() {
         <>
           <Alert tipo="informativo">{GRATUITA}</Alert>
           <TituloDaLista ref={tituloDaLista} rotulo="Inscrições" pagina={pagina} totalPaginas={lista.totalPaginas} />
+          {avisoNoTopo}
           <ul className={styles.lista}>
             {lista.conteudo.map((inscricao) => (
               <InscricaoNaLista
@@ -172,12 +180,26 @@ export default function MinhasInscricoesPage() {
                 fecharAviso={() => setAviso(null)}
                 aoCancelar={() => setJanela(inscricao)}
                 aoSalvar={salvou}
+                aoMudarErro={mudarErro}
+                aoRecusar={recusar}
               />
             ))}
           </ul>
         </>
       )}
-      {janela && <JanelaDeCancelamento inscricao={janela} aoCancelar={cancelar} aoFechar={() => setJanela(null)} />}
+      {janela && (
+        <JanelaDeConfirmacao
+          titulo={`Cancelar a inscrição em "${janela.oportunidadeTitulo}"?`}
+          textoDoBotao="Cancelar inscrição"
+          textoDeVoltar="Voltar"
+          aoConfirmar={cancelar}
+          aoFechar={() => setJanela(null)}
+        >
+          <p>Se sua inscrição já foi aceita, você perde a vaga.</p>
+          <p>A organização deixa de ver seu nome, seu e-mail e sua mensagem.</p>
+          <p>Não dá para desfazer. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo.</p>
+        </JanelaDeConfirmacao>
+      )}
       {/* fica montada enquanto a página carrega: o foco que ela põe no título da lista depende disso */}
       {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={irParaPagina} titulo={tituloDaLista} />}
     </div>

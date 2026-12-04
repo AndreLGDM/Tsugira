@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import usuarioService from '../../services/usuarioService';
 import Alert from '../../components/Alert/Alert';
 import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
@@ -30,6 +30,8 @@ export default function CadastroCidadaoPage() {
   const [enviando, setEnviando] = useState(false);
   const [emailCriado, setEmailCriado] = useState(null); // com valor, o cadastro foi aceito e a tela vai ao login
   const navigate = useNavigate();
+  // RS-43: o destino do login (vindo do "Inscrever-se") passa pelo cadastro só no estado da navegação, nunca pelo endereço
+  const destino = useLocation().state?.destino;
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
   const [titulo, recusar] = useTituloDoFormulario('Criar conta', erros);
@@ -44,8 +46,8 @@ export default function CadastroCidadaoPage() {
 
   // RF-01 / CA-11: a ida ao login espera o AvisoDeSaida saber que não há mais alteração (ele roda antes deste efeito)
   useEffect(() => {
-    if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CONTA_CRIADA, email: emailCriado } });
-  }, [emailCriado, navigate]);
+    if (emailCriado !== null) navigate('/entrar', { state: { mensagem: MENSAGEM_DE_CONTA_CRIADA, email: emailCriado, ...(destino && { destino }) } });
+  }, [emailCriado, navigate, destino]);
 
   async function enviar(evento) {
     evento.preventDefault();
@@ -100,7 +102,10 @@ export default function CadastroCidadaoPage() {
         </form>
       </Card>
       <p className={layout.alternativa}>
-        Já tem conta? <Link to="/entrar">Entrar</Link>
+        Já tem conta?{' '}
+        <Link to="/entrar" state={destino && { destino }}>
+          Entrar
+        </Link>
       </p>
       <p className={layout.alternativa}>
         Representa uma organização? <Link to="/cadastro/organizacao">Cadastrar uma organização</Link>

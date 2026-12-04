@@ -11,6 +11,7 @@
   --cor-texto-suave: #6b4752; /* 7,4:1 sobre o fundo */
   --cor-borda: #d9c4c9; /* só divisória decorativa */
   --cor-borda-campo: #8f6f79; /* 4,5:1 sobre a superfície (campo de formulário) */
+  --cor-desativado: #e9e3e5; /* fundo cinza de campo desativado; texto suave por cima passa de 4,5:1 */
 
   /* Vinho. */
   --cor-primaria: #7a1736; /* 9,8:1 sobre o fundo; texto branco sobre ela: 10,5:1 */

@@ -24,3 +24,8 @@
     flex-direction: row;
   }
 }
+
+/* Região viva vazia: só para leitor de tela, fora do fluxo do grid. */
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}

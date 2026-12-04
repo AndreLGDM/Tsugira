@@ -124,7 +124,10 @@ export default function LoginPage() {
         </form>
       </Card>
       <p className={layout.alternativa}>
-        Ainda não tem conta? <Link to="/cadastro">Criar conta</Link>
+        Ainda não tem conta?{' '}
+        <Link to="/cadastro" state={destino && { destino }}>
+          Criar conta
+        </Link>
       </p>
       <p className={layout.alternativa}>
         Representa uma organização? <Link to="/cadastro/organizacao">Cadastrar uma organização</Link>

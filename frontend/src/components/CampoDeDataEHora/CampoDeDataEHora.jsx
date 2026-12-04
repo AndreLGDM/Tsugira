@@ -19,10 +19,10 @@ const doisDigitos = (n) => n.padStart(2, '0');
 // RNF-10 / CA-11: data (e, com `comHora`, horário) em campos de texto com teclado numérico, sem calendário nativo, no padrão do
 // CampoDataDeNascimento. Só algarismos, ao digitar e ao colar. Não valida nem monta a data: quem faz isso é a página, que recebe
 // sempre o objeto inteiro em `aoMudar` e, ao sair do grupo, `aoSairDoGrupo()`. Os ids são `{nome}-dia`, `{nome}-mes`...
-export default function CampoDeDataEHora({ nome, legenda, dica, descritoPor, desativado = false, comHora = false, valores, aoMudar, aoSairDoGrupo, erro }) {
+export default function CampoDeDataEHora({ nome, legenda, dica, desativado = false, comHora = false, valores, aoMudar, aoSairDoGrupo, erro }) {
   const campos = comHora ? CAMPOS : CAMPOS.slice(0, 3);
   const idDe = (campo) => `${nome}-${campo}`;
-  const descricao = [dica && `${nome}-dica`, erro && `${nome}-erro`, descritoPor].filter(Boolean).join(' ') || undefined;
+  const descricao = [dica && `${nome}-dica`, erro && `${nome}-erro`].filter(Boolean).join(' ') || undefined;
   // com erro, o destaque vai só para os campos vazios; sem campo vazio, para todos
   const destacar = (campo) => erro && (!valores[campo] || campos.every(([c]) => valores[c]));
   const focar = (campo) => document.getElementById(idDe(campo)).focus();

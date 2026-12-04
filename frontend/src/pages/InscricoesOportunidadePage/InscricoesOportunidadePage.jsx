@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import inscricaoService from '../../services/inscricaoService';
 import Alert from '../../components/Alert/Alert';
-import Button from '../../components/Button/Button';
-import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
+import JanelaDeConfirmacao from '../../components/JanelaDeConfirmacao/JanelaDeConfirmacao';
 import Pagination from '../../components/Pagination/Pagination';
 import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
-import formatarData from '../../formatarData';
-import { STATUS_INSCRICAO } from '../../textosDeLista';
-import JanelaDeRecusa from './JanelaDeRecusa';
+import InscritoNaLista from './InscritoNaLista';
 import styles from './InscricoesOportunidadePage.module.css';
 
 const VAZIA = 'Ainda não há inscrições nesta oportunidade.';
+// RF-24 / CA-3: o 409 de vagas diz o que fazer; a API responde só a primeira frase
+const SEM_VAGAS = 'Todas as vagas desta oportunidade já foram preenchidas. Para aceitar esta pessoa, recuse uma inscrição aceita ou aumente as vagas em Editar.';
 const AVISO_DADOS = 'Nome, e-mail e mensagem são informados por quem se inscreve. O Tsugira não confirma o e-mail e nunca pede sua senha.';
 
 // UC-19, UC-20, RF-23, RF-24: as inscrições de uma oportunidade da própria organização, da mais antiga para a mais recente; aceitar ou recusar não muda
@@ -22,8 +21,8 @@ export default function InscricoesOportunidadePage() {
   const { state } = useLocation();
   const [parametros, setParametros] = useSearchParams();
   const pagina = Math.max(1, Number.parseInt(parametros.get('pagina'), 10) || 1);
-  const [dados, setDados] = useState(null); // { vagas, vagasPreenchidas, inscricoes }
-  const [estado, setEstado] = useState('carregando'); // carregando | erro | recusado | pronto
+  const [dadosDaApi, setDados] = useState(null); // { vagas, vagasPreenchidas, inscricoes }
+  const [situacao, setEstado] = useState('carregando'); // carregando | erro | recusado | pronto
   const [mensagemDoErro, setMensagemDoErro] = useState('');
   const [tentativa, setTentativa] = useState(0);
   const [alterando, setAlterando] = useState(null); // { id, status }: a linha cuja alteração está em andamento
@@ -36,6 +35,9 @@ export default function InscricoesOportunidadePage() {
   const pedido = useRef(0); // só a resposta do último pedido vale
   const nomeDaTela = state?.titulo ? `Inscrições em "${state.titulo}"` : 'Inscrições da oportunidade';
   const idValido = /^[0-9]+$/.test(id); // RS-17: o que não for número nunca chega à API
+  // RS-17: com um id que não é número, nada do id anterior (lista, vagas, erro) fica na tela
+  const estado = idValido ? situacao : 'invalido';
+  const dados = idValido ? dadosDaApi : null;
 
   // RS-26: nenhum `sort` do cliente; `page` conta a partir de 0 na API. `silencioso`: refaz a lista depois de uma alteração, sem tirá-la da tela.
   function carregar(silencioso = false) {
@@ -76,14 +78,17 @@ export default function InscricoesOportunidadePage() {
   }, [estado]);
 
   function irParaPagina(nova, replace = false) {
-    setParametros(nova > 1 ? { pagina: nova } : {}, { replace });
+    setParametros(nova > 1 ? { pagina: nova } : {}, { replace, state }); // o título da oportunidade (estado da navegação) segue na troca de página
   }
 
   // RF-24 / CA-1, CA-2, RF-23 / CA-6: depois do 200, a lista (e as vagas) é pedida de novo na mesma página, e o foco vai para a linha. O erro volta
-  // para quem chamou, que o mostra junto da linha ou dentro da janela.
+  // para quem chamou, que o mostra junto da linha ou dentro da janela. Se a recarga falha, o foco vai a "Tentar de novo" (efeito de `estado`).
   async function alterar(inscrito, status) {
     await inscricaoService.alterarStatus(inscrito.id, { status });
-    await carregar(true);
+    refazendo.current = true;
+    const recarregada = await carregar(true);
+    if (!recarregada) return;
+    refazendo.current = false;
     document.getElementById(`inscrito-${inscrito.id}`)?.focus();
   }
 
@@ -93,7 +98,7 @@ export default function InscricoesOportunidadePage() {
     try {
       await alterar(inscrito, 'ACEITA');
     } catch (erro) {
-      setErroDaLinha({ id: inscrito.id, texto: erro.message });
+      setErroDaLinha({ id: inscrito.id, texto: erro.status === 409 ? SEM_VAGAS : erro.message });
     } finally {
       setAlterando(null);
     }
@@ -110,7 +115,7 @@ export default function InscricoesOportunidadePage() {
 
   return (
     <div className={styles.pagina}>
-      <title>{nomeDaTela} · Tsugira</title>
+      <title>{`${nomeDaTela} · Tsugira`}</title>
       <p>
         <Link to="/minhas-oportunidades">Voltar para Minhas oportunidades</Link>
       </p>
@@ -118,8 +123,6 @@ export default function InscricoesOportunidadePage() {
         {nomeDaTela}
       </h1>
       {!idValido && <Alert tipo="erro">Oportunidade não encontrada.</Alert>}
-      {/* W3C ARIA22: a região viva já está na página quando o texto entra: "Carregando..." ou a lista vazia */}
-      <div role="status">{estado === 'carregando' && !dados ? 'Carregando...' : estado === 'pronto' && lista.totalElementos === 0 && VAZIA}</div>
       {estado === 'recusado' && <Alert tipo="erro">{mensagemDoErro}</Alert>}
       {estado === 'erro' && (
         <ErroAoCarregar
@@ -130,59 +133,42 @@ export default function InscricoesOportunidadePage() {
           }}
         />
       )}
-      {idValido && estado !== 'erro' && estado !== 'recusado' && dados && (
+      {estado !== 'erro' && estado !== 'recusado' && dados && (
         <p className={styles.vagas}>
           {dados.vagasPreenchidas} de {dados.vagas} {dados.vagas === 1 ? 'vaga preenchida' : 'vagas preenchidas'}
         </p>
       )}
+      {/* W3C ARIA22: a região viva já está na página quando o texto entra: "Carregando..." ou a lista vazia (depois das vagas preenchidas) */}
+      <div role="status">{estado === 'carregando' && !dados ? 'Carregando...' : estado === 'pronto' && lista.totalElementos === 0 && VAZIA}</div>
       {comInscritos && (
         <>
           <Alert tipo="informativo">{AVISO_DADOS}</Alert>
           <TituloDaLista ref={tituloDaLista} rotulo="Inscritos" pagina={pagina} totalPaginas={lista.totalPaginas} />
           <ul className={styles.lista}>
-            {lista.conteudo.map((inscrito) => {
-              const naLinha = alterando?.id === inscrito.id;
-              return (
-                <li key={inscrito.id} id={`inscrito-${inscrito.id}`} tabIndex="-1" className={styles.item}>
-                  <Card>
-                    <h2 className={styles.nome}>{inscrito.nome}</h2>
-                    <p className={styles.texto}>{inscrito.email}</p>
-                    <p className={styles.texto}>Inscrição feita em {formatarData(inscrito.criadoEm.slice(0, 10))}</p>
-                    <p className={styles.texto}>
-                      Status: <strong aria-live="polite">{STATUS_INSCRICAO[inscrito.status]}</strong>
-                    </p>
-                    {inscrito.mensagem && (
-                      <>
-                        <p className={styles.rotulo}>Mensagem</p>
-                        <p className={styles.mensagem}>{inscrito.mensagem}</p>
-                      </>
-                    )}
-                    {erroDaLinha?.id === inscrito.id && <Alert tipo="erro">{erroDaLinha.texto}</Alert>}
-                    <div className={styles.acoes}>
-                      {inscrito.status !== 'ACEITA' && (
-                        <Button
-                          aria-label={`Aceitar inscrição de ${inscrito.nome}`}
-                          carregando={naLinha && alterando.status === 'ACEITA'}
-                          disabled={naLinha}
-                          onClick={() => aceitar(inscrito)}
-                        >
-                          Aceitar
-                        </Button>
-                      )}
-                      {inscrito.status !== 'RECUSADA' && (
-                        <Button variant="secondary" aria-label={`Recusar inscrição de ${inscrito.nome}`} disabled={naLinha} onClick={() => setJanela(inscrito)}>
-                          Recusar
-                        </Button>
-                      )}
-                    </div>
-                  </Card>
-                </li>
-              );
-            })}
+            {lista.conteudo.map((inscrito) => (
+              <InscritoNaLista
+                key={inscrito.id}
+                inscrito={inscrito}
+                alterando={alterando?.id === inscrito.id ? alterando.status : null}
+                erro={erroDaLinha?.id === inscrito.id ? erroDaLinha : null}
+                aoAceitar={() => aceitar(inscrito)}
+                aoRecusar={() => setJanela(inscrito)}
+              />
+            ))}
           </ul>
         </>
       )}
-      {janela && <JanelaDeRecusa inscrito={janela} aoRecusar={recusar} aoFechar={() => setJanela(null)} />}
+      {janela && (
+        <JanelaDeConfirmacao
+          titulo={`Recusar a inscrição de "${janela.nome}"?`}
+          textoDoBotao="Recusar inscrição"
+          textoDeVoltar="Cancelar"
+          aoConfirmar={recusar}
+          aoFechar={() => setJanela(null)}
+        >
+          <p>A pessoa verá que a inscrição não foi aceita. Você pode aceitá-la depois, se mudar de ideia.</p>
+        </JanelaDeConfirmacao>
+      )}
       {/* fica montada enquanto a página carrega: o foco que ela põe no título da lista depende disso */}
       {lista && estado !== 'erro' && estado !== 'recusado' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={irParaPagina} titulo={tituloDaLista} />}
     </div>

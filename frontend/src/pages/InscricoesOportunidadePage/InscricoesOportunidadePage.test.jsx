@@ -422,3 +422,31 @@ describe('InscricoesOportunidadePage, lote de correções do /gate da fatia 5', 
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
 });
+
+describe('InscricoesOportunidadePage, recarga que falha depois de aceitar ou recusar (RNF-10 / CA-4; refatoração do /gate)', () => {
+  it('RNF-10 / CA-4: se a lista não volta depois de "Aceitar", o foco vai a "Tentar de novo"', async () => {
+    inscricaoService.alterarStatus.mockResolvedValue({ ...MARIA, status: 'ACEITA' });
+    const user = userEvent.setup();
+    await aberta();
+    inscricaoService.listarPorOportunidade.mockRejectedValue(erroApi(0, MSG_REDE));
+
+    await user.click(aceitar(MARIA.nome));
+
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    await waitFor(() => expect(tentar).toHaveFocus());
+  });
+
+  it('RNF-10 / CA-4: se a lista não volta depois de "Recusar", a janela fecha e o foco vai a "Tentar de novo"', async () => {
+    inscricaoService.alterarStatus.mockResolvedValue({ ...MARIA, status: 'RECUSADA' });
+    const user = userEvent.setup();
+    await aberta();
+    inscricaoService.listarPorOportunidade.mockRejectedValue(erroApi(0, MSG_REDE));
+
+    await user.click(recusar(MARIA.nome));
+    await user.click(within(await screen.findByRole('dialog', { name: TITULO_RECUSAR(MARIA.nome) })).getByRole('button', { name: 'Recusar inscrição' }));
+
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    await waitFor(() => expect(tentar).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

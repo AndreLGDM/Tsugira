@@ -2,19 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import inscricaoService from '../../services/inscricaoService';
 import Alert from '../../components/Alert/Alert';
+import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
 import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
-import FormField from '../../components/FormField/FormField';
+import CampoDeMensagem, { validarMensagem } from '../../components/CampoDeMensagem/CampoDeMensagem';
 import Toast from '../../components/Toast/Toast';
 import formatarData from '../../formatarData';
 import { semConfirmacao } from '../../mensagens';
 import { STATUS_INSCRICAO } from '../../textosDeLista';
 import styles from './MinhasInscricoesPage.module.css';
-
-const GRATUITA = 'A participação é gratuita. Desconfie de quem pedir pagamento, senha ou foto de documento.';
-const MENSAGEM_LONGA = 'A mensagem pode ter no máximo 500 caracteres.';
-const DICA = 'Não inclua dados sensíveis, como números de documentos, renda ou endereço completo.';
-const validar = (mensagem) => (mensagem.length > 500 ? MENSAGEM_LONGA : undefined);
 
 const buscar = <Link to="/oportunidades">Buscar oportunidades</Link>;
 
@@ -28,7 +24,7 @@ function textoDoInicio({ oportunidadeInicio, oportunidadeLocal, oportunidadeModa
 function ProximoPasso({ inscricao, email }) {
   if (!inscricao.oportunidadeDisponivel) {
     return (
-      <Alert tipo="informativo">
+      <Alert tipo="erro">
         Esta oportunidade saiu do Tsugira. Não vá ao local nem envie dinheiro ou documentos a quem falar em nome dela. {buscar}
       </Alert>
     );
@@ -44,7 +40,7 @@ function ProximoPasso({ inscricao, email }) {
       )}
       {status === 'ACEITA' && (
         <p className={styles.texto}>
-          {`Próximo passo: a organização vai responder para ${email}. Confira também a caixa de spam.${textoDoInicio(inscricao)} ${GRATUITA}`}
+          {`Próximo passo: a organização vai responder para ${email}. Confira também a caixa de spam.${textoDoInicio(inscricao)}`}
         </p>
       )}
       {status === 'RECUSADA' && (
@@ -66,9 +62,10 @@ function ProximoPasso({ inscricao, email }) {
 }
 
 // UC-22, UC-23, RF-20, RF-21: uma inscrição da lista. O `id` e o `tabIndex` deixam a página levar o foco a ela; `aviso` é o resultado de uma
-// ação (cancelar, salvar a mensagem), logo abaixo do cartão ou, com `avisoAntes`, logo acima (no lugar da inscrição cancelada). `aoSalvar(nova)`
-// entrega a inscrição que a API devolveu.
-export default function InscricaoNaLista({ inscricao, email, origem, aviso, avisoAntes, fecharAviso, aoCancelar, aoSalvar }) {
+// ação: "Mensagem salva." fica no cartão, logo depois dos botões; com `avisoAntes`, o aviso fica acima dele (no lugar da inscrição cancelada).
+// `aoSalvar(nova)` entrega a inscrição que a API devolveu. `aoMudarErro(id, erro)` e `aoRecusar()` levam o erro do campo ao título da aba
+// ("Erro: ", RNF-10 / CA-14), que é da página.
+export default function InscricaoNaLista({ inscricao, email, origem, aviso, avisoAntes, fecharAviso, aoCancelar, aoSalvar, aoMudarErro, aoRecusar }) {
   const [editando, setEditando] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState();
@@ -91,6 +88,11 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
     if (falha) alerta.current?.focus();
   }, [falha]);
 
+  useEffect(() => {
+    aoMudarErro(id, erro);
+    return () => aoMudarErro(id, undefined);
+  }, [id, erro, aoMudarErro]);
+
   function abrir() {
     setMensagem(inscricao.mensagem ?? '');
     setErro(undefined);
@@ -100,9 +102,12 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
 
   async function salvar(evento) {
     evento.preventDefault();
-    const invalido = validar(mensagem);
+    const invalido = validarMensagem(mensagem);
     setErro(invalido);
-    if (invalido) return campo.current.focus();
+    if (invalido) {
+      aoRecusar();
+      return campo.current.focus();
+    }
 
     setFalha(null);
     setEnviando(true);
@@ -111,8 +116,11 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
       setEditando(false);
       aoSalvar(nova);
     } catch (e) {
-      if (e.campos?.mensagem) setErro(e.campos.mensagem);
-      else setFalha({ texto: semConfirmacao(e) ? 'Não foi possível confirmar se a mensagem foi salva. Atualize a página e confira antes de tentar de novo.' : e.message });
+      if (e.campos?.mensagem) {
+        setErro(e.campos.mensagem); // RS-17: a mensagem da API fica junto do campo, com o foco
+        aoRecusar();
+        campo.current.focus();
+      } else setFalha({ texto: semConfirmacao(e) ? 'Não foi possível confirmar se a mensagem foi salva. Atualize a página e confira antes de tentar de novo.' : e.message });
     } finally {
       setEnviando(false);
     }
@@ -126,9 +134,11 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
 
   return (
     <li id={`inscricao-${id}`} tabIndex="-1" className={styles.item}>
+      {/* RNF-10 / CA-7: só enquanto edita (a lista tem até 20 inscrições) */}
+      {editando && <AvisoDeSaida alterado={mensagem !== (inscricao.mensagem ?? '')} />}
       {avisoAntes && avisoDaAcao}
       <Card>
-        <h2 className={styles.titulo}>
+        <h3 className={styles.titulo}>
           {oportunidadeDisponivel ? (
             <Link to={`/oportunidades/${inscricao.oportunidadeId}`} state={{ minhasInscricoes: origem }}>
               {oportunidadeTitulo}
@@ -136,33 +146,23 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
           ) : (
             oportunidadeTitulo
           )}
-        </h2>
+        </h3>
         <p className={styles.texto}>{inscricao.organizacaoNome}</p>
         <p className={styles.texto}>Inscrição feita em {formatarData(inscricao.criadoEm.slice(0, 10))}</p>
         <p className={styles.texto}>
-          Status: <strong aria-live="polite">{STATUS_INSCRICAO[status]}</strong>
+          {status === 'PENDENTE' ? (
+            <>
+              <strong aria-live="polite">{STATUS_INSCRICAO[status]}</strong>: a organização ainda não respondeu.
+            </>
+          ) : (
+            <>
+              Status: <strong aria-live="polite">{STATUS_INSCRICAO[status]}</strong>
+            </>
+          )}
         </p>
         {editando ? (
           <form onSubmit={salvar} noValidate className={styles.formulario}>
-            <FormField
-              id={`mensagem-${id}`}
-              ref={campo}
-              label="Mensagem"
-              type="textarea"
-              rows="4"
-              autoComplete="off"
-              autoCapitalize="sentences"
-              dica={DICA}
-              limite={[0, 500]}
-              contagem={(valor) => valor.length}
-              value={mensagem}
-              onChange={({ target }) => {
-                setMensagem(target.value);
-                if (erro) setErro(validar(target.value));
-              }}
-              onBlur={() => mensagem && setErro(validar(mensagem))}
-              erro={erro}
-            />
+            <CampoDeMensagem id={`mensagem-${id}`} ref={campo} label="Mensagem" valor={mensagem} erro={erro} aoMudar={setMensagem} aoErro={setErro} />
             {falha && (
               <Alert tipo="erro" ref={alerta}>
                 {falha.texto}
@@ -198,8 +198,8 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
             </Button>
           </div>
         )}
+        {!avisoAntes && avisoDaAcao}
       </Card>
-      {!avisoAntes && avisoDaAcao}
     </li>
   );
 }

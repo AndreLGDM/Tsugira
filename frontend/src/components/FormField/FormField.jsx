@@ -9,17 +9,16 @@ import styles from './FormField.module.css';
 // RF-01 / CA-19, RS-47: `balao` é o aviso de senha vazada, abaixo de tudo, com seta para o campo; mesma região sempre presente.
 // RF-03 / CA-11: `limite` ([mínimo, máximo]) mostra o contador "N de MAX caracteres (mínimo MIN)" abaixo da dica, contando o valor aparado; ele
 // compõe a descrição do campo, mas não é região viva (anunciaria cada letra) e não impede passar do máximo.
-// RF-13 / CA-8: `descritoPor` (ids) liga ao campo uma explicação que está fora dele, compartilhada com outros campos.
 // RF-19 / CA-13: com mínimo 0 (campo opcional), o contador é só "N de MAX caracteres".
 // RF-09 / CA-11, CA-15: `contagem` (valor => número, junto de `limite`) troca a conta do contador, para o campo contar como o servidor.
-export default function FormField({ id, label, dica, descritoPor, limite, contagem = (valor) => valor.trim().length, erro, aviso, balao, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
+export default function FormField({ id, label, dica, limite, contagem = (valor) => valor.trim().length, erro, aviso, balao, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
   const idDica = `${id}-dica`;
   const idContador = `${id}-contador`;
   const idErro = `${id}-erro`;
   const idAviso = `${id}-aviso`;
   const idBalao = `${id}-balao`;
   const avisoVisivel = !erro && aviso;
-  const descricao = [dica && idDica, limite && idContador, erro && idErro, avisoVisivel && idAviso, balao && idBalao, descritoPor].filter(Boolean).join(' ') || undefined;
+  const descricao = [dica && idDica, limite && idContador, erro && idErro, avisoVisivel && idAviso, balao && idBalao].filter(Boolean).join(' ') || undefined;
   const campo = (
     <Input
       id={id}

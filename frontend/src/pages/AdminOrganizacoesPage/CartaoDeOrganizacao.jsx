@@ -9,7 +9,7 @@ export default function CartaoDeOrganizacao({ organizacao, controle }) {
   return (
     <li className={styles.cartao}>
       <div className={styles.principal}>
-        <h2 className={styles.nome}>{nome}</h2>
+        <h3 className={styles.nome}>{nome}</h3>
         <Descricao organizacao={organizacao} controle={controle} />
         <LinkExterno link={link} />
       </div>
