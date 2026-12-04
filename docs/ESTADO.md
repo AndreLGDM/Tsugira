@@ -6,11 +6,10 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23), 3 (#24) e 4 (#25), PR de senhas (#21)
-  e PR 4 (#22) mesclados.
-- **Fatia 5 (inscrições, CRUD 3) pronta para PR** na branch `feat/inscricoes`: `/gate` verde em 2
-  rodadas, teste no navegador sem defeito (capturas `docs/img/fatia5-*.png`). Com ela, os três
-  CRUDs do edital estão operáveis pela interface.
+- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23), 3 (#24), 4 (#25) e 5 (#26), PR de
+  senhas (#21) e PR 4 (#22) mesclados. Os três CRUDs do edital estão operáveis pela interface.
+- **Fatia 6 (usuários e indicadores) pronta para começar** na branch `feat/usuarios-e-indicadores`
+  (última da Fase 5).
 - **CNPJ opcional e selo de conferência:** item da fatia 6 (ADR-039, `docs/cenarios/cnpj.md`), com
   5 perguntas ao usuário na abertura da fatia.
 - **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
@@ -20,7 +19,7 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 4 mescladas; fatia 5 em PR; falta a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 5 mescladas; falta a 6 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -86,17 +85,22 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Próximo passo exato
 
-1. Fatia 5: CI verde no PR e aviso ao usuário; ao "mergeado", rotina pós-merge (acima) e a
-   branch `feat/usuarios-e-indicadores` com este arquivo apontando a fatia 6.
-2. Fatia 6, **primeiro item: IN-5** (decidida em 2026-12-04): a aplicação recusa iniciar com
-   `CONTATO_EMAIL` igual a `ADMIN_EMAIL`, erro claro no log sem mostrar os e-mails (RS-29, teste de
-   inicialização). **Segundo item: organização REJEITADA** (achado do usuário em 2026-12-04): o
-   ADMIN só aprova ou rejeita organização PENDENTE; com outro status o backend responde 409, e a tela
-   não mostra botão. O único caminho de volta é a organização corrigir os dados e pedir nova análise
-   (volta a PENDENTE). Na lista do ADMIN, as rejeitadas ficam só para consulta, com "Rejeitada em
+`/feature 6` (usuários e indicadores), na branch `feat/usuarios-e-indicadores`. O que ela precisa:
+
+1. **Primeiro item: IN-5** (decidida em 2026-12-04): a aplicação recusa iniciar com `CONTATO_EMAIL`
+   igual a `ADMIN_EMAIL`, com erro claro no log sem mostrar os e-mails (RS-29, teste de
+   inicialização; `docs/03-seguranca.md`).
+2. **Segundo item: organização REJEITADA** (achado do usuário em 2026-12-04): o ADMIN só aprova ou
+   rejeita organização PENDENTE; com outro status o backend responde 409 e a tela não mostra botão.
+   O único caminho de volta é a organização corrigir os dados e pedir nova análise (volta a
+   PENDENTE). Na lista do ADMIN, as rejeitadas ficam só para consulta, com "Rejeitada em
    dd/mm/aaaa. Motivo: ...", sem ações. Requisito, diagrama e testes atualizados na fatia.
-   Depois, usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
-   até 07/12; publicação em 08/12 (ADR-037).
+3. Usuários e indicadores (RF da fatia 6 em `docs/02-requisitos.md`), com esqueci minha senha, o
+   RF-05 com confirmação, a página "Como funciona", a exclusão de conta (RF-27) e o CNPJ opcional
+   do ADR-039 (as 5 perguntas de `docs/cenarios/cnpj.md` vão na abertura, com os cenários).
+4. Ao fim da fatia: reextração dos documentos no grafo (`/graphify . --update`).
+
+Meta: fatia 6 até 07/12; publicação em 08/12 (ADR-037).
 
 ## Bloqueios
 
