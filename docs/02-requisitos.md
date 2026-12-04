@@ -2310,7 +2310,8 @@ permitido em qualquer status e mesmo com a oportunidade indisponível. A razão 
   decisão do usuário em 2026-12-04; desvio consciente da letra do critério 13 da skill
   `criterios-do-andre`):** dada a inscrição de Maria em O3, quando ela escolhe cancelar, então
   abre a janela com o título `Cancelar a inscrição em "Curso gratuito de informática básica"?`, o
-  texto "Se sua inscrição já foi aceita, você perde a vaga. Não dá para desfazer. Enquanto as
+  texto "A organização deixa de ver seu nome, seu e-mail e sua mensagem.", depois "Se sua inscrição
+  já foi aceita, você perde a vaga. Não dá para desfazer. Enquanto as
   inscrições estiverem abertas, você pode se inscrever de novo." (gate da fatia 5, 2026-12-04;
   antes, só "Se você já foi aceita, perde a vaga."), o botão destrutivo "Cancelar inscrição" e o botão
   "Voltar", que recebe o foco; quando Maria escolhe "Voltar" (ou fecha a janela), então nenhuma
