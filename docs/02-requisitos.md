@@ -1759,13 +1759,23 @@ com o prazo ainda aberto.
   relógio do servidor; datas enviadas no corpo são ignoradas (CA-9).
 - **CA-8 (local, início e modalidade com inscrição aceita; contrato na fatia 4, comprovado na
   fatia 5, junto com as inscrições):** dada uma oportunidade `PRESENCIAL` com uma inscrição
-  `ACEITA`, quando a organização tenta mudar o local, o início ou a modalidade, um de cada vez,
-  então a API responde 409 com "Esta oportunidade já tem inscrições aceitas. Para mudar local ou
-  data, remova-a e publique outra." e nada muda; na tela, a mensagem aparece junto do botão de
-  salvar. Na mesma oportunidade, mudar a descrição, o prazo ou o link responde 200 (as vagas
-  seguem CA-4). Enviar os mesmos valores (o local comparado depois da normalização) não é mudança.
-  Sem inscrição `ACEITA` (só `PENDENTE` ou `RECUSADA`), mudar local, início e modalidade é aceito
-  (200).
+  `ACEITA`, quando a organização tenta mudar o local, a cidade, a UF, o início ou a modalidade, um
+  de cada vez, então a API responde 409 com "Esta oportunidade já tem inscrições aceitas: local,
+  cidade, UF, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra,
+  quem já tem inscrição aceita perde a vaga." e nada muda. (Cidade e UF entraram na trava no gate da fatia
+  5, 2026-12-04; antes, a trava e a mensagem citavam só local, início e modalidade.) Na tela de
+  edição (texto e tela revistos na fatia 5, item 4 de
+  [`cenarios/fatia-5.md`](cenarios/fatia-5.md), decisão do usuário em 2026-12-04; antes, a
+  mensagem "... remova-a e publique outra." só aparecia junto do botão de salvar depois do 409),
+  a lista de inscritos da oportunidade (endpoint 30, só a dona) informa as vagas preenchidas, e os
+  cinco campos (local, cidade, UF, início e modalidade) já abrem desativados, com aparência de
+  desativados, e essa mesma mensagem aparece junto do grupo de local, cidade e UF e junto do
+  grupo "Início", ligada aos campos de cada grupo como descrição acessível (gate da fatia 5,
+  2026-12-04); sem inscrição `ACEITA`, os cinco ficam ativos e a mensagem não aparece.
+  Na mesma oportunidade, mudar a descrição, o prazo ou o link responde 200 (as vagas
+  seguem CA-4). Enviar os mesmos valores (local e cidade comparados depois da normalização) não é
+  mudança. Sem inscrição `ACEITA` (só `PENDENTE` ou `RECUSADA`), mudar local, cidade, UF, início e
+  modalidade é aceito (200).
 - **CA-9 (campos de controle no corpo; fatia 4):** dada uma oportunidade própria, quando a
   organização envia a edição com `removida: true`, outro `id`, o identificador de outra
   organização como dona e datas de criação e de edição no corpo, então a API responde 200 e esses
@@ -1959,7 +1969,9 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 - **CA-2 (fatia 5, com RF-19):** dado um `CIDADAO` que entrou e ainda não se inscreveu em O2,
   quando abre o detalhe, então o botão "Inscrever-se" abre o formulário de inscrição (RF-19).
 - **CA-3 (fatia 5, com RF-19):** dado um `CIDADAO` já inscrito em O2, quando abre o detalhe, então
-  vê "Você já está inscrito nesta oportunidade." no lugar do botão.
+  vê "Sua inscrição nesta oportunidade já foi feita. Veja em Minhas inscrições." no lugar do
+  botão, com "Minhas inscrições" como link (texto neutro no gate da fatia 5, 2026-12-04; antes,
+  "Você já está inscrito nesta oportunidade.").
 - **CA-4:** dada a oportunidade encerrada O4, quando qualquer pessoa abre o detalhe, então vê
   "Inscrições encerradas" e não há botão "Inscrever-se".
 - **CA-5:** dada uma oportunidade removida, a oportunidade O5 ou um identificador que não existe,
@@ -1994,6 +2006,28 @@ construídos na fatia 4.
 - **CA-10 (data de atualização):** dada a oportunidade editada em 2026-12-03 (RF-13 / CA-7),
   quando qualquer pessoa abre o detalhe, então ele mostra "Atualizada em 03/12/2026"; dada uma
   oportunidade nunca editada, essa linha não aparece.
+
+Os critérios CA-11 a CA-13 vêm dos itens 11, 20 e 28 de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md), decididos pelo usuário em 2026-12-04, e são
+construídos na fatia 5.
+
+- **CA-11 (inscrição conferida no detalhe; item 11):** dado um `CIDADAO` que entrou, quando abre o
+  detalhe de O2 e a conferência da própria inscrição ainda não respondeu, então a área do botão
+  fica reservada com "Carregando..." e nem "Inscrever-se" nem o texto de CA-3 aparecem; se a
+  conferência falhar (rede, 5xx ou 20 s sem resposta, RNF-10 / CA-16), a área mostra "Não foi
+  possível conferir sua inscrição. Confira sua internet e tente de novo." com o botão "Tentar de
+  novo", que refaz só a conferência (texto completado no gate da fatia 5, 2026-12-04; antes, só
+  "Não foi possível conferir sua inscrição."). Dada Maria inscrita na oportunidade encerrada O4,
+  quando abre o detalhe, então vê "Inscrições encerradas" (CA-4) e também "Sua inscrição nesta
+  oportunidade já foi feita. Veja em Minhas inscrições." com o link "Minhas inscrições" (texto
+  neutro no gate da fatia 5, 2026-12-04).
+- **CA-12 (visitante que cria conta; item 20):** dado um visitante no detalhe de O2, quando
+  escolhe "Inscrever-se", vai ao login, escolhe "Criar conta", conclui o cadastro (RF-01 / CA-11)
+  e entra, então volta ao detalhe de O2 com o foco no botão "Inscrever-se"; pelo login direto
+  (CA-1), a volta também deixa o foco nesse botão.
+- **CA-13 (voltar para Minhas inscrições; item 28):** dado o detalhe de O2 aberto a partir de
+  "Minhas inscrições", quando é exibido, então o link de volta é "Voltar para Minhas inscrições"
+  e leva à lista na mesma página; aberto da busca ou direto pelo endereço, vale CA-8.
 
 #### RF-17
 
@@ -2098,28 +2132,63 @@ mensagem é opcional.
   "Tenho interesse no turno da manhã.", então a API responde 201, a inscrição tem status
   `PENDENTE` e a tela mostra "Inscrição enviada."
 - **CA-2:** dada Maria já inscrita em O3, quando tenta se inscrever de novo, então a API responde
-  409 e a tela mostra "Você já está inscrito nesta oportunidade."
+  409 e a tela mostra "Sua inscrição nesta oportunidade já foi feita. Veja em Minhas inscrições."
+  (texto neutro no gate da fatia 5, 2026-12-04; antes, "Você já está inscrito nesta
+  oportunidade.").
 - **CA-3:** dada uma mensagem de 501 caracteres, quando a inscrição é enviada, então a API
   responde 400 com "A mensagem pode ter no máximo 500 caracteres."; dada uma inscrição sem
   mensagem, então a API responde 201.
 - **CA-4:** dada a oportunidade encerrada O4, quando Maria tenta se inscrever, então a API
-  responde 409 com "As inscrições desta oportunidade estão encerradas."
+  responde 409 com "As inscrições desta oportunidade estão encerradas."; na tela, o formulário
+  sai e fica só o aviso do servidor com o link "Buscar oportunidades", que abre a busca sem
+  filtros (gate da fatia 5, 2026-12-04).
 - **CA-5:** dada uma oportunidade removida, a oportunidade O5 ou um identificador que não existe,
-  quando Maria tenta se inscrever, então a API responde 404.
+  quando Maria tenta se inscrever, então a API responde 404; na tela, como em CA-4, o formulário
+  sai e fica só o aviso do servidor com o link "Buscar oportunidades" (gate da fatia 5,
+  2026-12-04).
 - **CA-6:** dado um usuário `ORGANIZACAO` ou `ADMIN`, quando tenta se inscrever, então a API
   responde 403; dado um visitante sem login, então a API responde 401.
 - **CA-7:** dado o formulário de inscrição, quando é exibido, então mostra junto ao campo de
   mensagem o aviso "Não inclua dados sensíveis, como números de documentos, renda ou endereço
   completo."
-- **CA-8:** dado o formulário de inscrição, quando é exibido, então mostra o aviso contra golpe
-  "A inscrição e a oportunidade são gratuitas. Não pague nada a ninguém para participar."
+- **CA-8 (revisto na fatia 5, item 10 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md), decisão
+  do usuário em 2026-12-04):** dado o formulário de inscrição aberto no detalhe de O2, quando é
+  exibido, então a tela mostra uma única vez o aviso contra golpe, o do detalhe (RF-16 / CA-6), e
+  o texto "A inscrição e a oportunidade são gratuitas. Não pague nada a ninguém para participar."
+  não aparece (antes, o formulário repetia esse segundo aviso).
 - **CA-9:** dado o formulário de inscrição, quando é exibido, então mostra, antes do botão de
   enviar, o aviso "A organização verá seu nome, seu e-mail e esta mensagem."
   ([RS-31](03-seguranca.md#rs-31)).
 - **CA-10 (fatia 5):** dada a inscrição de CA-1 aceita pela API, quando a tela mostra "Inscrição
   enviada.", então mostra também "Próximo passo: a organização vai analisar sua inscrição.
-  Acompanhe a resposta em Minhas inscrições." com o link "Minhas inscrições", que abre a lista com
-  a nova inscrição como "Pendente".
+  Acompanhe a resposta em Minhas inscrições. A organização vai responder para <e-mail da conta>.
+  Confira também a caixa de spam." com o link "Minhas inscrições", que abre a lista com a nova
+  inscrição como "Pendente" (item 21 dos cenários da fatia 5).
+
+Os critérios CA-11 a CA-13 vêm dos itens 5, 9 e 14 de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md), decididos pelo usuário em 2026-12-04, e são
+construídos na fatia 5.
+
+- **CA-11 (depois de enviar; item 9):** dada a inscrição de CA-1 aceita pela API, quando a tela
+  muda, então o formulário dá lugar a um aviso fixo, que não fecha sozinho (RNF-10 / CA-15), com
+  "Inscrição enviada." e o próximo passo de CA-10, e o aviso recebe o foco (RNF-10 / CA-4);
+  nenhum aviso passageiro aparece e o texto de RF-16 / CA-3 ("Sua inscrição nesta oportunidade já
+  foi feita. Veja em Minhas inscrições.") não aparece junto dele.
+- **CA-12 (envio sem confirmação; item 5):** dado o formulário de CA-1 enviado, quando a rede cai
+  ou a API não responde em 20 s (RNF-10 / CA-16), então o botão volta a ficar disponível, a
+  mensagem continua no campo e, no lugar da falha de rede de RNF-10 / CA-16, aparece o aviso
+  fixo "Não sabemos se a inscrição foi enviada. Confira em Minhas inscrições.", com "Minhas
+  inscrições" como link, que recebe o foco; se, ao enviar de novo, a API responder 409 de
+  inscrição repetida (CA-2), então a tela mostra o aviso de CA-11 como informação, não como erro.
+- **CA-13 (campo "Mensagem"; item 14):** dado o campo "Mensagem", quando é exibido, então tem o
+  contador "0 de 500 caracteres" do campo de formulário compartilhado, ligado a ele como
+  descrição acessível; ao colar 520 caracteres, nada é cortado, o contador mostra "520 de 500
+  caracteres" e o envio mostra o erro de CA-3 sem chamar a API. Na API, a mensagem segue a regra
+  da descrição em "Texto normalizado" ([RS-16](03-seguranca.md#rs-16), passo 2): a mensagem
+  "Tenho interesse." com a marca de direção U+202E antes do ponto é gravada como "Tenho
+  interesse." (caracteres invisíveis e de direção
+  saem; quebras de linha ficam), e uma mensagem só com espaços ou caracteres invisíveis é gravada
+  como ausente. Vale também na edição (RF-21).
 
 #### RF-20
 
@@ -2133,21 +2202,58 @@ mensagem é opcional.
   data da inscrição, status e mensagem.
 - **CA-2:** dada uma pessoa sem inscrições, quando abre "Minhas inscrições", então a tela mostra
   "Você ainda não se inscreveu em nenhuma oportunidade." e um atalho para a busca.
-- **CA-3:** dada uma inscrição de Maria em uma oportunidade que foi removida ou cuja organização
-  deixou de estar aprovada, quando Maria abre "Minhas inscrições", então a inscrição aparece com
-  o aviso "Oportunidade indisponível" e sem a ação de editar a mensagem.
+- **CA-3 (texto revisto na fatia 5, item 1 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md),
+  decisão do usuário em 2026-12-04; antes, só "Oportunidade indisponível"):** dada uma inscrição
+  `ACEITA` de Maria em uma oportunidade que foi removida ou cuja organização deixou de estar
+  aprovada, quando Maria abre "Minhas inscrições", então a API devolve a inscrição com local,
+  início e modalidade nulos, e a tela mostra o título da oportunidade sem link, sem local, início
+  nem modalidade, o aviso "Esta oportunidade saiu do Tsugira. Não vá ao local nem envie dinheiro
+  ou documentos a quem falar em nome dela." com o link "Buscar oportunidades", que abre a busca
+  sem filtros, e nenhuma ação de editar a mensagem; o mesmo vale nos status `PENDENTE` e
+  `RECUSADA`.
 - **CA-4:** dada uma inscrição de Maria que a organização mudou para `ACEITA` (RF-24), quando
   Maria abre "Minhas inscrições", então o status exibido é "Aceita".
-- **CA-5 (fatia 5):** dada uma inscrição `ACEITA` de Maria em uma oportunidade disponível com
-  início 2027-01-10 às 09:00 e local "Rua da Aurora, 100 — Boa Vista", quando Maria abre "Minhas
-  inscrições", então a inscrição mostra "Próximo passo: a organização pode entrar em contato pelo
-  seu e-mail para combinar os detalhes. Início em 10/01/2027 às 09:00, em Rua da Aurora, 100 — Boa
-  Vista."; se a modalidade for `ONLINE`, o final é "Início em 10/01/2027 às 09:00, online."; e,
-  com a oportunidade indisponível, vale CA-3, sem o próximo passo.
-- **CA-6 (fatia 5):** dada uma inscrição de Maria que a organização mudou para `RECUSADA` (RF-24 /
-  CA-2), quando Maria abre "Minhas inscrições", então a inscrição mostra o status "Recusada" e
-  "Próximo passo: esta inscrição não foi aceita. Veja outras oportunidades na busca.", com o link
-  "Buscar oportunidades", que abre a busca sem filtros.
+- **CA-5 (fatia 5; texto revisto pelos itens 2 e 21 de
+  [`cenarios/fatia-5.md`](cenarios/fatia-5.md), decisão do usuário em 2026-12-04; antes, "a
+  organização pode entrar em contato pelo seu e-mail para combinar os detalhes."):** dada uma
+  inscrição `ACEITA` de Maria (`maria@exemplo.com`) em uma oportunidade disponível com início
+  2027-01-10 às 09:00 e local "Rua da Aurora, 100 — Boa Vista", quando Maria abre "Minhas
+  inscrições", então a inscrição mostra "Próximo passo: a organização vai responder para
+  maria@exemplo.com. Confira também a caixa de spam. Início em 10/01/2027 às 09:00, em Rua da
+  Aurora, 100 — Boa Vista."; se a modalidade for `ONLINE`, o trecho do início é "Início em
+  10/01/2027 às 09:00, online."; com a oportunidade indisponível, vale CA-3, sem o próximo passo.
+  Com pelo menos uma inscrição na lista, o topo de "Minhas inscrições" mostra, uma vez só, o aviso
+  fixo "A participação é gratuita. Desconfie de quem pedir pagamento, senha ou foto de
+  documento.", que não se repete no próximo passo de cada inscrição aceita (gate da fatia 5,
+  2026-12-04; antes, o próximo passo terminava com esse aviso). No detalhe da oportunidade, o
+  próximo passo da inscrição aceita continua terminando com esse aviso.
+- **CA-6 (fatia 5; texto revisto pelo item 30 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md),
+  decisão do usuário em 2026-12-04):** dada uma inscrição de Maria que a organização mudou para
+  `RECUSADA` (RF-24 / CA-2), quando Maria abre "Minhas inscrições", então a inscrição mostra o
+  status "Recusada" e "Próximo passo: esta inscrição não foi aceita. Veja outras oportunidades na
+  busca. Se cancelar esta inscrição, a organização deixa de ver seu nome, seu e-mail e sua
+  mensagem.", com o link "Buscar oportunidades", que abre a busca sem filtros (a frase do
+  cancelamento foi acrescentada pelo item 30; o cancelamento segue RF-22).
+
+Os critérios CA-7 a CA-9 vêm dos itens 3, 7 e 18 de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md), decididos pelo usuário em 2026-12-04, e são
+construídos na fatia 5.
+
+- **CA-7 (oportunidade editada depois da inscrição; item 3):** dada a inscrição de Maria feita em
+  2026-12-02 em uma oportunidade disponível editada em 2026-12-03 (RF-13 / CA-7), quando Maria abre
+  "Minhas inscrições", então a inscrição mostra "A organização atualizou esta oportunidade em
+  03/12/2026, depois da sua inscrição. Confira o início e o local."; com a oportunidade nunca
+  editada, ou editada antes da inscrição, o texto não aparece; com a oportunidade indisponível,
+  vale CA-3, sem esse texto.
+- **CA-8 (pendente depois do início; item 7):** dada, com a data atual 2026-12-01, uma inscrição
+  `PENDENTE` de Maria em uma oportunidade disponível com início em 2026-11-30 às 09:00, quando
+  Maria abre "Minhas inscrições", então a inscrição mostra "A organização não respondeu e a
+  oportunidade já começou. Veja outras oportunidades na busca." com o link "Buscar
+  oportunidades"; com o início em 2026-12-10, o texto não aparece.
+- **CA-9 (ordem; item 18):** dadas as inscrições de Maria feitas em 2026-11-28, 2026-11-29 e
+  2026-11-30, quando ela abre "Minhas inscrições", então a lista vem da mais recente para a mais
+  antiga (30, 29, 28), também entre as páginas de RNF-10 / CA-12; a organização mudar o status de
+  uma delas não muda a ordem.
 
 #### RF-21
 
@@ -2170,6 +2276,13 @@ essencial.
 - **CA-5:** dada uma inscrição de João, quando Maria tenta editá-la, então a API responde 403.
 - **CA-6:** dado um identificador de inscrição que não existe, quando Maria tenta editar a
   mensagem, então a API responde 404 e nenhuma inscrição muda.
+- **CA-7 (botão e confirmação; fatia 5; item 13 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md),
+  decisão do usuário em 2026-12-04):** dadas, em "Minhas inscrições", uma inscrição `PENDENTE` em
+  oportunidade disponível, uma `ACEITA`, uma `RECUSADA` e uma `PENDENTE` em oportunidade
+  indisponível, quando a lista é exibida, então só a primeira tem o botão de editar a mensagem;
+  quando Maria salva a nova mensagem de CA-1, então o aviso passageiro "Mensagem salva." aparece
+  junto da inscrição (RNF-10 / CA-15) e o foco volta ao botão de editar dela. O campo segue RF-19 /
+  CA-13.
 
 #### RF-22
 
@@ -2182,8 +2295,8 @@ Cancelar **remove** a inscrição: ela deixa de existir para a pessoa e para a o
 permitido em qualquer status e mesmo com a oportunidade indisponível. A razão está no
 [ADR-005](decisoes/ADR-005-cancelar-inscricao-remove-registro.md).
 
-- **CA-1:** dada uma inscrição `PENDENTE` de Maria em O3, quando ela confirma na janela "Cancelar
-  a inscrição em 'Curso gratuito de informática básica'?", então a API responde 204, a inscrição
+- **CA-1:** dada uma inscrição `PENDENTE` de Maria em O3, quando ela confirma na janela `Cancelar
+  a inscrição em "Curso gratuito de informática básica"?` (CA-6), então a API responde 204, a inscrição
   some de "Minhas inscrições" e deixa de aparecer para a organização (RF-23).
 - **CA-2:** dada a inscrição cancelada em CA-1 e O3 ainda aberta, quando Maria se inscreve de
   novo, então a API responde 201.
@@ -2193,8 +2306,30 @@ permitido em qualquer status e mesmo com a oportunidade indisponível. A razão 
   a inscrição continua existindo.
 - **CA-5:** dado um identificador de inscrição que não existe, quando Maria tenta cancelar, então
   a API responde 404.
-- **CA-6:** dada a janela de confirmação aberta, quando Maria escolhe "Voltar", então nenhuma
-  requisição de cancelamento é feita.
+- **CA-6 (janela revista na fatia 5, item 8 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md),
+  decisão do usuário em 2026-12-04; desvio consciente da letra do critério 13 da skill
+  `criterios-do-andre`):** dada a inscrição de Maria em O3, quando ela escolhe cancelar, então
+  abre a janela com o título `Cancelar a inscrição em "Curso gratuito de informática básica"?`, o
+  texto, em três parágrafos, "Se sua inscrição já foi aceita, você perde a vaga.", "A organização
+  deixa de ver seu nome, seu e-mail e sua mensagem." e "Não dá para desfazer. Enquanto as
+  inscrições estiverem abertas, você pode se inscrever de novo." (gate da fatia 5, 2026-12-04;
+  antes, só "Se você já foi aceita, perde a vaga."), o botão destrutivo "Cancelar inscrição" e o botão
+  "Voltar", que recebe o foco; quando Maria escolhe "Voltar" (ou fecha a janela), então nenhuma
+  requisição de cancelamento é feita e o foco volta ao botão que abriu a janela.
+
+Os critérios CA-7 e CA-8 vêm dos itens 12 e 5 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md),
+decididos pelo usuário em 2026-12-04, e são construídos na fatia 5.
+
+- **CA-7 (depois de cancelar; item 12):** dada a página 1 de "Minhas inscrições" com as inscrições
+  A, B e C, quando Maria cancela B, então "Inscrição cancelada." aparece onde B estava (RNF-10 /
+  CA-15) e o foco vai para C; cancelando a última da página, o foco vai para o título da lista.
+  Dada a página 2 de 2 só com a inscrição D, quando Maria cancela D, então a tela volta à página 1
+  ("Página 1 de 1" não aparece, pois a paginação some com 20 ou menos itens), com "Inscrição
+  cancelada." e o foco no título da lista.
+- **CA-8 (cancelamento sem confirmação; item 5):** dada a janela de CA-6 confirmada, quando a rede
+  cai ou a API não responde em 20 s, então a inscrição continua na lista com a falha de rede de
+  RNF-10 / CA-16; se, ao tentar de novo, a API responder 404 porque o primeiro pedido já tinha
+  cancelado, então a tela trata como sucesso e segue CA-7, sem mensagem de erro.
 
 #### RF-23
 
@@ -2223,6 +2358,24 @@ não vê os inscritos, nem os das oportunidades que publicou antes
   (RF-14) ou pelo `ADMIN` (RF-18), quando a organização tenta listar as inscrições dela, então a
   API responde 404 e a resposta não contém nome nem e-mail de ninguém.
 
+Os critérios CA-6 a CA-8 vêm dos itens 16, 18, 19 e 22 de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md), decididos pelo usuário em 2026-12-04, e são
+construídos na fatia 5.
+
+- **CA-6 (topo da lista; itens 16 e 22):** dada a oportunidade O3 com 30 vagas e 2 inscrições
+  `ACEITA`, quando a organização dona abre as inscrições de O3, então o topo da lista mostra "2 de
+  30 vagas preenchidas" (a mesma contagem de aceitas da trava de RF-13 / CA-4) e o aviso fixo "Nome,
+  e-mail e mensagem são informados por quem se inscreve. O Tsugira não confirma o e-mail e nunca
+  pede sua senha."; depois de aceitar mais uma (RF-24 / CA-1), o texto passa a "3 de 30 vagas
+  preenchidas", sem recarregar a página.
+- **CA-7 (ordem; item 18):** dadas as inscrições em O3 feitas em 2026-11-28, 2026-11-29 e
+  2026-11-30, quando a organização abre as inscrições, então a lista vem da mais antiga para a mais
+  recente (28, 29, 30), também entre as páginas de RNF-10 / CA-12; aceitar ou recusar uma delas
+  não muda a ordem.
+- **CA-8 (organização fora de `APROVADA`; item 19):** dada a organização `PENDENTE` ou `REJEITADA`
+  com oportunidades publicadas, quando abre "Minhas oportunidades", então nenhum cartão tem o
+  acesso às inscrições, e o aviso fixo de RF-12 / CA-6 explica a situação.
+
 #### RF-24
 
 **Alterar o status de uma inscrição (CRUD 3).** Ator: `ORGANIZACAO` com status `APROVADA`, dona
@@ -2242,8 +2395,10 @@ do número de `vagas`. Como em RF-23, a organização precisa estar `APROVADA`
 - **CA-2:** dada uma inscrição `PENDENTE`, quando a organização a recusa, então a API responde
   200 e o status passa a `RECUSADA`.
 - **CA-3:** dada uma oportunidade com 1 vaga e uma inscrição já `ACEITA`, quando a organização
-  tenta aceitar outra, então a API responde 409, a tela mostra "Todas as vagas desta oportunidade
-  já foram preenchidas." e a segunda inscrição continua `PENDENTE`.
+  tenta aceitar outra, então a API responde 409, a linha da segunda inscrição mostra "Todas as
+  vagas desta oportunidade já foram preenchidas. Para aceitar esta pessoa, recuse uma inscrição
+  aceita ou aumente as vagas em Editar." e ela continua `PENDENTE` (gate da fatia 5, 2026-12-04;
+  antes, só a primeira frase).
 - **CA-4:** dada a situação de CA-3, quando a organização muda a primeira inscrição para
   `RECUSADA` e depois aceita a segunda, então as duas alterações respondem 200.
 - **CA-5:** dado o status `PENDENTE` ou o valor `XYZ`, quando a organização tenta defini-lo,
@@ -2256,6 +2411,21 @@ do número de `vagas`. Como em RF-23, a organização precisa estar `APROVADA`
 - **CA-8:** dada uma inscrição `PENDENTE` em uma oportunidade própria que foi removida (RF-14 ou
   RF-18), quando a organização tenta aceitá-la ou recusá-la, então a API responde 404 e o status
   continua `PENDENTE`.
+
+Os critérios CA-9 e CA-10 vêm dos itens 6 e 15 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md),
+decididos pelo usuário em 2026-12-04, e são construídos na fatia 5.
+
+- **CA-9 (confirmação de recusa; item 6):** dada a inscrição `PENDENTE` de Maria Souza na lista
+  de inscritos, quando a organização escolhe "Recusar", então abre a janela com o título `Recusar
+  a inscrição de "Maria Souza"?`, o botão destrutivo "Recusar inscrição" e o botão "Cancelar",
+  que recebe o foco; escolher "Cancelar" não faz requisição e o status continua `PENDENTE`.
+  "Aceitar" não abre janela e envia direto.
+- **CA-10 (botões por pessoa; item 15):** dada a lista de inscritos com Maria Souza e João Lima,
+  quando é exibida, então os botões têm os nomes acessíveis "Aceitar inscrição de Maria Souza" e
+  "Recusar inscrição de Maria Souza" (e o mesmo com João Lima); enquanto a alteração de Maria
+  é enviada, só os botões da linha dela ficam bloqueados (RNF-09 / CA-2) e os de João continuam
+  disponíveis; depois da resposta, o novo status ("Aceita" ou "Recusada") é anunciado junto da
+  linha (`aria-live="polite"`) e o foco vai para a linha de Maria.
 
 ### Administração e indicadores
 
@@ -3034,15 +3204,21 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 - **CA-12 (fatia 4):** dadas 22 oportunidades disponíveis e abertas, quando a busca abre, então
   mostra as 20 primeiras, o texto "Página 1 de 2" e o botão "Próxima", com "Anterior" desabilitado;
   "Próxima" mostra as 2 restantes e "Página 2 de 2", com "Próxima" desabilitado; depois de
-  "Próxima" ou "Anterior", o foco do teclado vai para o texto "Página N de M" e a página rola até o
-  topo da lista; dado o endereço com `pagina=9`, quando a busca abre com essas 2 páginas, então a
+  "Próxima" ou "Anterior", o foco do teclado vai para o título da lista de resultados, no topo
+  dela, cujo texto anunciado inclui "Página N de M", e a tela rola até o início da lista (revisto
+  pelo usuário em 2026-12-04, 1º item da fatia 5; antes: foco no texto "Página N de M", junto dos
+  botões); dado o endereço com `pagina=9`, quando a busca abre com essas 2 páginas, então a
   tela mostra a última página ("Página 2 de 2"); trocar de página mantém os filtros; mudar um filtro volta à página 1; os filtros e a página ficam no endereço da
   tela, de modo que voltar de um item aberto pelo botão voltar do navegador, recarregar ou abrir o
   endereço em outra aba traz os mesmos filtros e a mesma página (RF-15 / CA-10; na lista de
   organizações do `ADMIN`, o filtro de status e a página já ficam no endereço na fatia 2, RF-08 /
   CA-31 e CA-32; antes, a página ia para o endereço na fatia 4); com 20 ou menos itens (o tamanho padrão de página da API, RS-26), a paginação não aparece. Vale para toda tela de lista:
   na fatia 4, a busca, "Minhas oportunidades" e a lista de organizações do `ADMIN` (fatia 2); as
-  listas das fatias seguintes já nascem com ela.
+  listas das fatias seguintes já nascem com ela. O foco no título com "Página N de M" e a rolagem
+  ao início da lista valem para todas as listas paginadas, inclusive "Minhas oportunidades"
+  (decisão do usuário em 2026-12-04, por consistência), "Minhas inscrições" (RF-20) e a lista de
+  inscritos da organização (RF-23), com a correção feita uma vez na paginação compartilhada (item
+  17 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md)).
 - **CA-13 (PR 4; cada formulário na sua fatia):** dado um formulário de cadastro ou de edição (o
   mesmo escopo de CA-7), quando o foco sai de um campo em que algo foi digitado, então a tela
   valida esse campo e mostra junto a ele a primeira mensagem que se aplicar, no estilo de aviso dos
@@ -3133,7 +3309,11 @@ P-9 a P-20 foram decididos pelo usuário em 2026-12-02, no planejamento das lacu
 são os detalhes dessas decisões, confirmados por ele, com ajustes em P-15 e P-16; P-19 e P-20 vêm
 da revisão de usabilidade do mesmo planejamento). P-21 a P-25 foram decididos pelo usuário em
 2026-12-02 para o PR de senhas, e P-23 a P-25 foram revistos por ele no mesmo dia, depois de
-testar esse PR. Não há pergunta em aberto.
+testar esse PR. Os cenários da fatia 5, decididos pelo usuário em 2026-12-04
+([`cenarios/fatia-5.md`](cenarios/fatia-5.md), coluna "Decisão"), revisaram RF-13 / CA-8, RF-19 /
+CA-8, RF-20 / CA-3, CA-5 e CA-6, RF-22 / CA-1 e CA-6 e RNF-10 / CA-12, e acrescentaram RF-16 /
+CA-11 a CA-13, RF-19 / CA-11 a CA-13, RF-20 / CA-7 a CA-9, RF-21 / CA-7, RF-22 / CA-7 e CA-8,
+RF-23 / CA-6 a CA-8 e RF-24 / CA-9 e CA-10, sem pergunta nova. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|

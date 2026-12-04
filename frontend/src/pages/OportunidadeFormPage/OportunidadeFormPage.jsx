@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import categoriaService from '../../services/categoriaService';
+import inscricaoService from '../../services/inscricaoService';
 import oportunidadeService from '../../services/oportunidadeService';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
@@ -53,6 +54,7 @@ export default function OportunidadeFormPage() {
   const [categorias, setCategorias] = useState([]);
   const [inicial, setInicial] = useState(INICIAL); // o que a tela abriu mostrando, para saber se algo mudou
   const [valores, setValores] = useState(INICIAL);
+  const [travados, setTravados] = useState(false); // RF-13 / CA-8: há inscrição aceita; local, início e modalidade não mudam
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
   const [semConfirmar, setSemConfirmar] = useState(false); // RF-11 / CA-16: falha de rede ou 5xx: não se sabe se o servidor gravou
@@ -85,9 +87,15 @@ export default function OportunidadeFormPage() {
         if (!ativo) return;
         setStatusDaOrganizacao(minha.status);
         if (minha.status === 'APROVADA') {
-          const [lista, detalhe] = await Promise.all([categoriaService.listar(), id ? oportunidadeService.detalhar(id) : null]);
+          // RF-13 / CA-8: só a dona lê as vagas preenchidas; se a consulta falha, os campos ficam editáveis e a garantia é o 409 do PUT
+          const [lista, detalhe, inscricoes] = await Promise.all([
+            categoriaService.listar(),
+            id ? oportunidadeService.detalhar(id) : null,
+            id ? inscricaoService.listarPorOportunidade({ oportunidadeId: id, size: 1 }).catch(() => null) : null,
+          ]);
           if (!ativo) return;
           setCategorias(lista);
+          setTravados((inscricoes?.vagasPreenchidas ?? 0) > 0);
           const aberta = detalhe ? daOportunidade(detalhe) : INICIAL;
           // RF-06 / CA-8: depois de um 401 no envio, a tela volta preenchida, sem enviar nada
           const rascunho = retomarRascunho(pathname);
@@ -272,6 +280,7 @@ export default function OportunidadeFormPage() {
                 aoMudarGrupo={mudarGrupo}
                 aoSairDoGrupo={sairDoGrupo}
                 aoSairDoLink={campoDoLink.aoSair}
+                travados={travados}
               />
               {erroGeral && (
                 <Alert tipo="erro" ref={alerta}>

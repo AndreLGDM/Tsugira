@@ -7,6 +7,7 @@ import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import JanelaDeRemocao from '../../components/JanelaDeRemocao/JanelaDeRemocao';
 import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import Pagination from '../../components/Pagination/Pagination';
+import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
 import Toast from '../../components/Toast/Toast';
 import { semConfirmacao } from '../../mensagens';
 import OportunidadeNaLista from './OportunidadeNaLista';
@@ -32,6 +33,7 @@ export default function MinhasOportunidadesPage() {
   const [aviso, setAviso] = useState(state?.mensagem ? { depoisDe: state.oportunidadeId, antes: true, texto: state.mensagem } : null); // `depoisDe`: id do cartão, 'ultimo' ou null (acima da lista); `antes`: o aviso vai acima do cartão
   const [foco, setFoco] = useState(state?.mensagem ? state.oportunidadeId : null); // id do cartão, 'ultimo', 'titulo' ou 'tentar'
   const h1 = useRef(null);
+  const tituloDaLista = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const pedido = useRef(0); // só a resposta do último pedido vale
@@ -164,6 +166,7 @@ export default function MinhasOportunidadesPage() {
           }}
         />
       )}
+      {lista && estado !== 'erro' && lista.conteudo.length > 0 && <TituloDaLista ref={tituloDaLista} rotulo="Oportunidades" pagina={pagina} totalPaginas={lista.totalPaginas} />}
       {estado === 'pronto' && lista.conteudo.length > 0 && (
         <ul className={styles.lista}>
           {lista.conteudo.map((oportunidade) => (
@@ -190,8 +193,8 @@ export default function MinhasOportunidadesPage() {
           }}
         />
       )}
-      {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
-      {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={irParaPagina} />}
+      {/* fica montada enquanto a página carrega: o foco que ela põe no título da lista depende disso */}
+      {lista && estado !== 'erro' && <Pagination pagina={pagina} totalPaginas={lista.totalPaginas} aoMudar={irParaPagina} titulo={tituloDaLista} />}
     </div>
   );
 }

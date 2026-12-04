@@ -32,6 +32,16 @@ const oportunidadeService = vi.hoisted(() => ({
   remover: vi.fn(),
 }));
 vi.mock('./services/oportunidadeService', () => ({ default: oportunidadeService, ...oportunidadeService }));
+// fatia 5: Minhas inscrições e a lista de inscritos chamam o inscricaoService (classes.md, UC-19 a UC-24)
+const inscricaoService = vi.hoisted(() => ({
+  criar: vi.fn(),
+  listarMinhas: vi.fn(),
+  atualizarMensagem: vi.fn(),
+  cancelar: vi.fn(),
+  listarPorOportunidade: vi.fn(),
+  alterarStatus: vi.fn(),
+}));
+vi.mock('./services/inscricaoService', () => ({ default: inscricaoService, ...inscricaoService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
 vi.mock('@zxcvbn-ts/core', () => {
@@ -77,6 +87,12 @@ beforeEach(() => {
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
   authService.sair.mockResolvedValue(undefined);
   authService.consultarVazamento.mockResolvedValue({ vazada: false });
+  inscricaoService.listarMinhas.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
+  inscricaoService.listarPorOportunidade.mockResolvedValue({
+    vagas: 30,
+    vagasPreenchidas: 0,
+    inscricoes: { conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 },
+  });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -612,8 +628,8 @@ describe('App, fatia 2', () => {
       ['/sobre-o-nome', 'Sobre o nome · Tsugira'],
       ['/ajuda', 'Ajuda · Tsugira'],
       ['/pagina-que-nao-existe', 'Página não encontrada · Tsugira'],
-      // marcador emBreve de uma tela de fatia futura, com o perfil certo
-      ['/minhas-inscricoes', 'Em breve · Tsugira'],
+      // fatia 5: Minhas inscrições deixou de ser o marcador emBreve ("Nome da tela · Tsugira", RNF-10 / CA-14)
+      ['/minhas-inscricoes', 'Minhas inscrições · Tsugira'],
       ['/', TITULO_ABA],
     ]) {
       navegarPara(caminho);
@@ -996,7 +1012,7 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
-    await waitFor(() => expect(document.title).toBe('Em breve · Tsugira'));
+    await waitFor(() => expect(document.title).toBe('Minhas inscrições · Tsugira'));
     expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
@@ -1286,4 +1302,135 @@ describe('App, fatia 4: rotas das oportunidades', () => {
       expect(organizacaoService.listarMinhasOportunidades).not.toHaveBeenCalled();
     },
   );
+});
+
+// fatia 5: as rotas novas, protegidas por perfil (05-arquitetura.md, rotas do frontend; RS-10)
+describe('App, fatia 5: rotas das inscrições (UC-19, UC-22; RS-10, RF-06 / CA-6)', () => {
+  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const ORGANIZACAO = { id: 5, nome: 'Carla Mendes', email: 'carla@exemplo.com', dataNascimento: '1985-03-12', perfil: 'ORGANIZACAO' };
+
+  it('UC-22: CIDADAO abre /minhas-inscricoes e a tela pede a primeira página de listarMinhas', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/minhas-inscricoes');
+
+    expect(await within(await screen.findByRole('main')).findByRole('heading', { level: 1, name: /Minhas inscrições/ })).toBeInTheDocument();
+    await waitFor(() => expect(inscricaoService.listarMinhas).toHaveBeenCalled());
+    expect(inscricaoService.listarMinhas.mock.calls[0][0]?.page ?? 0).toBe(0);
+  });
+
+  it('RS-10, RF-06 / CA-6: ORGANIZACAO que abre /minhas-inscricoes vê a falta de permissão, sem chamar a API', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    abrir('/minhas-inscricoes');
+
+    expect(await screen.findByText(SEM_PERMISSAO)).toBeInTheDocument();
+    expect(inscricaoService.listarMinhas).not.toHaveBeenCalled();
+  });
+
+  it('UC-19: ORGANIZACAO abre /minhas-oportunidades/3/inscricoes e a tela pede listarPorOportunidade da oportunidade 3', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
+    abrir('/minhas-oportunidades/3/inscricoes');
+
+    await waitFor(() => expect(inscricaoService.listarPorOportunidade).toHaveBeenCalled());
+    expect(String(inscricaoService.listarPorOportunidade.mock.calls[0][0].oportunidadeId)).toBe('3');
+    expect(await screen.findByText('Ainda não há inscrições nesta oportunidade.')).toBeInTheDocument();
+  });
+
+  it('RS-10, RF-06 / CA-6: CIDADAO que abre /minhas-oportunidades/3/inscricoes vê a falta de permissão, sem chamar a API', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/minhas-oportunidades/3/inscricoes');
+
+    expect(await screen.findByText(SEM_PERMISSAO)).toBeInTheDocument();
+    expect(inscricaoService.listarPorOportunidade).not.toHaveBeenCalled();
+  });
+
+  it('RF-06 / CA-1: visitante que abre /minhas-oportunidades/3/inscricoes vai para a tela de login', async () => {
+    abrir('/minhas-oportunidades/3/inscricoes');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(inscricaoService.listarPorOportunidade).not.toHaveBeenCalled();
+  });
+});
+
+// item 20 dos cenários da fatia 5 (lote do /gate): o destino do login sobrevive à ida pelo cadastro, sempre no estado da navegação (RS-43)
+describe('App, fatia 5: do "Inscrever-se" do visitante ao cadastro e de volta ao detalhe (RF-16 / CA-12, RS-43)', () => {
+  const DETALHE = {
+    id: 3,
+    titulo: 'Curso gratuito de informática básica',
+    descricao: 'Aulas de computador para quem nunca usou, com apostila gratuita.',
+    link: null,
+    organizacaoNome: 'Coletivo Travessia',
+    organizacaoDescricao: 'Oficinas gratuitas de documentação e renda.',
+    categoriaId: 4,
+    categoriaNome: 'Inclusão digital',
+    publicoPrioritario: 'GERAL',
+    modalidade: 'PRESENCIAL',
+    cidade: 'Recife',
+    uf: 'PE',
+    local: 'Rua da Aurora, 100 — Boa Vista',
+    inicio: '2027-01-05T14:00:00',
+    prazo: '2026-12-31',
+    vagas: 30,
+    aberta: true,
+    criadaEm: '2026-12-01T10:00:00',
+    editadaEm: null,
+  };
+
+  it('RF-16 / CA-12, RS-43: visitante → "Inscrever-se" → login → "Criar conta" → cadastro concluído → login → volta ao detalhe com o foco em "Inscrever-se", sem destino no endereço', async () => {
+    oportunidadeService.detalhar.mockResolvedValue(DETALHE);
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    abrir('/oportunidades/3');
+
+    await user.click(await within(await screen.findByRole('main')).findByRole('link', { name: 'Inscrever-se' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    await user.click(within(await screen.findByRole('main')).getByRole('link', { name: /Criar conta$/ }));
+    await waitFor(() => expect(window.location.pathname).toBe('/cadastro'));
+    expect(window.location.search).toBe('');
+
+    await user.type(await screen.findByLabelText(/nome/i), 'Maria Souza');
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Confirmar senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText('Dia'), '10');
+    await user.type(screen.getByLabelText('Mês'), '5');
+    await user.type(screen.getByLabelText('Ano'), '1990');
+    await user.click(screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(window.location.search).toBe('');
+    expect(await screen.findByText('Conta criada. Entre para continuar.')).toBeInTheDocument();
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/oportunidades/3'));
+    const inscrever = await within(screen.getByRole('main')).findByRole('button', { name: 'Inscrever-se' });
+    await waitFor(() => expect(inscrever).toHaveFocus());
+  });
+
+  it('RS-43: o destino no endereço do cadastro é ignorado: /cadastro?destino=/oportunidades/3, sem estado, termina na página inicial depois do login', async () => {
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    abrir('/cadastro?destino=/oportunidades/3');
+
+    await user.type(await screen.findByLabelText(/nome/i), 'Maria Souza');
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Confirmar senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText('Dia'), '10');
+    await user.type(screen.getByLabelText('Mês'), '5');
+    await user.type(screen.getByLabelText('Ano'), '1990');
+    await user.click(screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    await user.type(await screen.findByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+  });
 });

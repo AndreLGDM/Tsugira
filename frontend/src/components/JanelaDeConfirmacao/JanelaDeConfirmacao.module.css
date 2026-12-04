@@ -1,0 +1,27 @@
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.texto {
+  margin: 0;
+}
+
+/* Botões empilhados no celular, lado a lado a partir de 768 px. */
+.botoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-2);
+}
+
+@media (min-width: 768px) {
+  .botoes {
+    flex-direction: row;
+  }
+}
+
+/* O texto da consequência vem como parágrafos soltos: o espaço entre eles é o do grid. */
+.formulario p {
+  margin: 0;
+}

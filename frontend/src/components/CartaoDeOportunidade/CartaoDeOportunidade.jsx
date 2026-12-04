@@ -8,7 +8,7 @@ import styles from './CartaoDeOportunidade.module.css';
 export default function CartaoDeOportunidade({ oportunidade, linkDoTitulo, situacao, children }) {
   return (
     <Card>
-      <h2 className={styles.titulo}>{linkDoTitulo ? <Link {...linkDoTitulo}>{oportunidade.titulo}</Link> : oportunidade.titulo}</h2>
+      <h3 className={styles.titulo}>{linkDoTitulo ? <Link {...linkDoTitulo}>{oportunidade.titulo}</Link> : oportunidade.titulo}</h3>
       {oportunidade.publicoPrioritario === 'MULHERES' && <p className={styles.selo}>Para mulheres</p>}
       {situacao && <p className={styles.situacao}>{situacao}</p>}
       <DadosDaOportunidade oportunidade={oportunidade} />

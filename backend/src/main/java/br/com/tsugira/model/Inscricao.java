@@ -2,6 +2,7 @@ package br.com.tsugira.model;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -15,8 +16,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Só o mapeamento da tabela, para a contagem do InscricaoRepository; a inscrição em si é da fatia 5. */
 @Entity
+// RS-23: só as colunas alteradas no UPDATE, para mensagem e status não se sobrescreverem
+@DynamicUpdate
 @Table(name = "inscricao")
 public class Inscricao {
 
@@ -38,4 +40,48 @@ public class Inscricao {
     private StatusInscricao status;
 
     private LocalDateTime criadoEm;
+
+    public Long getId() {
+        return id;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
+
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
+    }
+
+    public Oportunidade getOportunidade() {
+        return oportunidade;
+    }
+
+    public void setOportunidade(Oportunidade oportunidade) {
+        this.oportunidade = oportunidade;
+    }
+
+    public String getMensagem() {
+        return mensagem;
+    }
+
+    public void setMensagem(String mensagem) {
+        this.mensagem = mensagem;
+    }
+
+    public StatusInscricao getStatus() {
+        return status;
+    }
+
+    public void setStatus(StatusInscricao status) {
+        this.status = status;
+    }
+
+    public LocalDateTime getCriadoEm() {
+        return criadoEm;
+    }
+
+    public void setCriadoEm(LocalDateTime criadoEm) {
+        this.criadoEm = criadoEm;
+    }
 }

@@ -115,7 +115,7 @@ de conferências ganha `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`, e a janela avisa n
 outra organização (item 5); o nome do servidor do link aparece em destaque, em ASCII (item 6); e o
 histórico de decisões continua legível pelo `ADMIN` depois que a organização exclui a conta
 (item 7, [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)). Entraram o
-[RS-48](#rs-48), o ADR-036 e o risco RR-23, que aguarda o aceite; mudaram RS-10, RS-12, RS-15,
+[RS-48](#rs-48), o ADR-036 e o risco RR-23 (aceito em 2026-12-04); mudaram RS-10, RS-12, RS-15,
 RS-16, RS-20, RS-21, RS-22, RS-30, RS-31, RS-32, RS-33, RS-34 e RS-35, os fluxos F2 e F3, os
 riscos RR-4, RR-10 e RR-22 e a seção 5.1. O RS-07 não muda: o aviso da saída que falha é critério
 de RF-04 / CA-12 (item 1), e nenhum RS trata do prazo de 20 s do `apiClient` (item 8), que o RS-15
@@ -158,7 +158,7 @@ futuro (item 20); título de mesma chave entre as oportunidades disponíveis da 
 responde 409 (item 21); parâmetro de consulta inválido responde 400 com `campos` (item 22); a
 recusa da chave estrangeira da categoria vira 400 ao publicar e ao editar e 409 ao remover a
 categoria, nunca 500 (item 26); e a descrição e o local ganham a dica sobre dados de pessoas
-(item 23). Entraram o [RS-50](#rs-50) e o risco RR-25, que aguarda o aceite; mudaram RS-08,
+(item 23). Entraram o [RS-50](#rs-50) e o risco RR-25 (aceito em 2026-12-04); mudaram RS-08,
 RS-10, RS-11, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-32, RS-35 e RS-48, os
 fluxos F3, F4, F7 e F9 e os riscos RR-3, RR-4, RR-10, RR-23 e RR-24, cujas duas partes pendentes
 foram respondidas. Fica revista a opção (a) de 2026-12-02 ("a oportunidade não guarda data de
@@ -169,7 +169,25 @@ biblioteca entra. Os pontos que a decisão não dizia (CO-1 a CO-9) estão na
 foram fechadas pela coordenação no mesmo dia, pelo critério 14 e pela decisão de produto já
 escrita em [`02-requisitos.md`](02-requisitos.md) (a chave de comparação mantém os números, a
 cidade aceita os dois apóstrofos e o motivo do `ADMIN` ganha a dica contra dado pessoal de
-terceiros). Só o aceite do RR-25 continua com o usuário, sem bloquear a fatia.
+terceiros). O aceite do RR-25, que continuava com o usuário, foi dado em 2026-12-04.
+
+**Aceites e cenários antecipados da fatia 5 (2026-12-04).** O usuário aceitou o RR-23, com a
+condição de o `ADMIN` escrever às organizações pelo `CONTATO_EMAIL`, a caixa da equipe, diferente
+do e-mail de login (`ADMIN_EMAIL`), e aceitou o RR-25; a CN-7 fica atendida pelo aviso do
+cadastro de organização decidido no PR #23, sem frase nova (RS-31). Decidiu também os riscos de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md) ("aprovado como você propôs"). Para a segurança,
+muda o seguinte: a `mensagem` da inscrição perde os caracteres invisíveis e as marcas de direção,
+e a vazia é gravada como ausente (item 14, RS-16); com a oportunidade indisponível, "Minhas
+inscrições" não devolve local, início nem modalidade (item 1, RS-22); a inscrição avisa a edição
+da oportunidade feita depois dela (item 3, RS-48); e a lista de inscritos ganha o aviso fixo de
+que nome, e-mail e mensagem são informados por quem se inscreve (item 22, RS-30). Sem código: o
+RR-10 foi reafirmado (item 23), o RR-4 e o RR-14 ganharam anotações (itens 26 e 29), o RR-25
+ganhou o contorno da trava (item 3) e as listas de inscritos devolvidas na reaprovação (item 27),
+e entrou o risco RR-26 (item 25). Mudaram RS-16, RS-22, RS-30, RS-31 e RS-48 e os fluxos F5 e F6.
+Não há RS nem ADR novo, e a lista de operações públicas do RS-09 continua com 13 pares. Os pontos
+que a decisão não dizia (IN-1 a IN-5) estão na
+[seção 8](#cenários-antecipados-da-fatia-5-2026-12-04); só a IN-5 é pergunta ao usuário, e não
+bloqueia a fatia.
 
 ## Como ler
 
@@ -207,7 +225,8 @@ terceiros). Só o aceite do RR-25 continua com o usuário, sem bloquear a fatia.
 | Nome da categoria (fatia 3, 2026-12-03) | teto de 200 caracteres no valor recebido, conferido antes de normalizar; depois, normalizado no servidor, em tempo linear, antes de validar, comparar e gravar: tabulação, quebra de linha e espaços Unicode viram espaço comum, caracteres invisíveis e marcas de direção saem, as pontas são aparadas e espaços seguidos viram um; depois, 3 a 60 caracteres e ao menos uma letra; a corrida pela chave única responde 409; letra parecida de outro alfabeto fica para depois | RS-16, RS-23; RR-24 |
 | Registro da remoção de oportunidade (fatia 4, 2026-12-03) | remover oportunidade grava, na mesma transação, um registro só de inserção: ação, autor (o usuário da sessão) e perfil dele, data e hora do servidor, cópia do título e motivo; motivo obrigatório para o `ADMIN`, e a dona remove sem motivo; a remoção passa a ser `POST /api/oportunidades/{id}/remocao`, e `DELETE /api/oportunidades/{id}` deixa de existir; a organização dona vê, em "Minhas oportunidades", a data e o motivo da remoção feita pelo `ADMIN`; o registro não impede a exclusão da conta de quem removeu; a tela de leitura do histórico fica para depois | RS-50, RS-08, RS-10, RS-12, RS-22, RS-32; RR-10 revisto; RR-25 |
 | Textos da oportunidade e nome da organização (fatia 4, 2026-12-03) | título, local e cidade da oportunidade e nome da organização: teto no valor bruto, depois a normalização da categoria, o tamanho do vocabulário e ao menos uma letra; cidade só com letras, espaço, hífen e apóstrofo (o comum ou o tipográfico, gravado como o comum); descrição da oportunidade sem caracteres invisíveis, com as quebras de linha; chave de comparação sem acentos, em minúsculas, só com letras e números (só a da categoria ignora os números); título de mesma chave entre as oportunidades disponíveis da mesma organização responde 409, também na corrida; o aviso de nome repetido e a trava do nome comparam pela chave dos dois nomes; prazo e início com teto de 1 ano no futuro; parâmetro de consulta inválido responde 400 com `campos`; a recusa da chave estrangeira da categoria responde 400 ou 409, nunca 500 | RS-16, RS-23, RS-35, RS-48; RR-3, RR-23 e RR-24 revistos; RR-25 |
-| Edição de oportunidade publicada (fatia 4, 2026-12-03) | `criadaEm` e `editadaEm` gravados pelo servidor, com o relógio injetado, e devolvidos no detalhe; com inscrição aceita, local, início e modalidade não mudam (regra no contrato na fatia 4, construída na fatia 5); o link do detalhe mostra o nome do servidor em ASCII e o aviso de saída; a descrição e o local levam a dica sobre dados de pessoas | RS-48, RS-12, RS-22, RS-21, RS-30; RR-25 |
+| Edição de oportunidade publicada (fatia 4, 2026-12-03) | `criadaEm` e `editadaEm` gravados pelo servidor, com o relógio injetado, e devolvidos no detalhe; com inscrição aceita, local, cidade, UF, início e modalidade não mudam (regra no contrato na fatia 4, construída na fatia 5); o link do detalhe mostra o nome do servidor em ASCII e o aviso de saída; a descrição e o local levam a dica sobre dados de pessoas | RS-48, RS-12, RS-22, RS-21, RS-30; RR-25 |
+| Inscrições (fatia 5, 2026-12-04) | `mensagem` com teto de 500 no valor bruto, sem caracteres invisíveis nem marcas de direção, e gravada como ausente quando fica vazia; com a oportunidade indisponível, "Minhas inscrições" não devolve local, início nem modalidade; a inscrição avisa a edição da oportunidade feita depois dela; a lista de inscritos avisa que nome, e-mail e mensagem são informados por quem se inscreve e que o e-mail não é confirmado; ficam como riscos aceitos o status de inscrição sem data, o contorno da trava, o e-mail visível das pendentes e recusadas e a nova inscrição depois da recusa | RS-16, RS-22, RS-48, RS-30; RR-4, RR-10, RR-14, RR-25, RR-26 |
 | Dependências do backend | OSV-Scanner no job `seguranca` do CI | [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md); RS-28 |
 | Conta `ADMIN` | criada na inicialização a partir do `.env`; nenhuma senha nem hash no repositório | [ADR-012](decisoes/ADR-012-criacao-da-conta-admin.md); RS-29 |
 | Senha (revista no PR de senhas, 2026-12-02) | de 8 a 72 caracteres, só do `!` ao `~` do ASCII (letras sem acento, números e símbolos, sem espaço); maiúscula, minúscula, número e símbolo onde a senha é definida; no login e na "senha atual", só o conjunto de caracteres | [ADR-013](decisoes/ADR-013-politica-de-senha.md); RS-02, RS-03, RS-32 |
@@ -410,8 +429,11 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | A pessoa escreve dados sensíveis na mensagem, ou não sabe que nome e e-mail vão para a organização | Médio | Avisos do formulário de inscrição (RF-19): o de dados sensíveis (CA-7) e o de que a organização verá nome, e-mail e mensagem; RS-31 (aviso de privacidade); RS-33 |
 | T | Script na mensagem roda no navegador da organização que lê as inscrições | Alto | RS-20 |
 | T | Inscrição em oportunidade indisponível, chamando a API direto | Médio: dados entregues a organização não aprovada | RS-14 |
+| I | A oportunidade sai do ar (removida por golpe, organização rejeitada) e "Minhas inscrições" continua entregando o local e o início: a pessoa aceita vai ao endereço (fatia 5) | Alto | RS-22 (local, início e modalidade nulos); texto de RF-20 / CA-3 |
+| T | Caractere invisível ou marca de direção (U+202E) na mensagem, para esconder ou inverter o texto que a organização lê (fatia 5) | Médio | RS-16 |
 | E | `ORGANIZACAO` ou `ADMIN` cria inscrição | Baixo | RS-10 |
 | D | Inscrições em massa | Baixo | Uma por pessoa em cada oportunidade (RF-19 / CA-2); o restante é aceito: RR-3 |
+| D | Recusada, a pessoa cancela e se inscreve de novo, sem limite de vezes (fatia 5) | Médio | Aceito: RR-26 |
 | R | A pessoa nega ter se inscrito | Baixo | Aceito: RR-10 |
 
 ### F6 — Listar as inscrições de uma oportunidade e alterar o status
@@ -423,11 +445,14 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | Organização rejeitada por golpe continua lendo nome e e-mail de quem se inscreveu | Alto | RS-13 |
 | I | A resposta traz mais do que o permitido (data de nascimento, hash) ou a lista inteira de uma vez | Alto | RS-22, RS-26 |
 | T | A organização altera o status de inscrição de oportunidade alheia | Alto | RS-11 |
-| T | Status inválido, volta para `PENDENTE` ou aceite além das vagas | Médio | RS-16; RF-24 / CA-3 e CA-5; a corrida entre duas aceitações simultâneas é aceita: RR-14 |
+| T | Status inválido, volta para `PENDENTE` ou aceite além das vagas | Médio | RS-16; RF-24 / CA-3 e CA-5; as corridas entre duas aceitações simultâneas e entre editar e aceitar são aceitas: RR-14 |
+| T | A organização contorna a trava de local, cidade, UF e início: recusa os aceitos, edita e aceita de novo (fatia 5) | Alto | Aviso de edição depois da inscrição (RS-48); o contorno é aceito: RR-25 (b) |
+| S | Conta criada com o e-mail de outra pessoa (RR-1) se inscreve com mensagem de falso suporte, pedindo a senha à organização (fatia 5) | Médio | Aviso fixo da lista de inscritos (RS-30); a mensagem aparece como texto (RS-20) |
+| I | A organização publica, recebe inscrições e não aceita ninguém, para colher e-mails: os das pendentes e das recusadas também aparecem (fatia 5) | Médio | Aceito: RR-4; aviso de RF-19 / CA-9 |
 | T | CSRF faz a organização logada aceitar ou recusar inscrições | Médio | RS-08 |
 | E | `CIDADAO` ou `ADMIN` chama a alteração de status | Médio | RS-10 |
 | D | Lista de inscrições enorme pedida de uma vez; alterações de status em massa | Baixo | RS-26; o restante é aceito: RR-3 |
-| R | A organização nega ter recusado uma inscrição | Baixo | Aceito: RR-10 |
+| R | A organização nega ter aceitado e depois recusado uma inscrição: o status é sobrescrito, sem data | Médio | Aceito: RR-10, reafirmado em 2026-12-04 |
 
 ### F7 — Administrar categorias e usuários
 
@@ -1849,22 +1874,36 @@ início e modalidade com inscrição aceita.
   dd/mm/aaaa" (o critério de tela fica em RF-16), para quem lê saber que o texto mudou depois de
   publicado. A data diz quando mudou, não o que mudou: a cópia do conteúdo a cada edição ficou
   para depois (RR-25).
-- **Com inscrição aceita, local, início e modalidade não mudam** (mesma decisão; **a regra entra
+- **Com inscrição aceita, local, cidade, UF, início e modalidade não mudam** (mesma decisão; **a regra entra
   no contrato na fatia 4 e é construída, com os testes, na fatia 5**, quando a inscrição passa a
   existir). Se a oportunidade tem ao menos uma inscrição `ACEITA` e a edição traz `local`,
-  `inicio` ou `modalidade` diferente do gravado, a requisição inteira responde 409 com "Esta
-  oportunidade já tem inscrições aceitas. Para mudar local ou data, remova-a e publique outra.",
+  `cidade`, `uf`, `inicio` ou `modalidade` diferente do gravado, a requisição inteira responde 409 com "Esta
+  oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não podem mudar.
+  Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga." (cidade
+  e UF entraram no gate da fatia 5) (texto revisto em RF-13 / CA-8,
+  cenários da fatia 5),
   no formato do RS-23, e nada é gravado, nem `editadaEm`. O status segue o da redução de vagas
   abaixo das aceitas (RF-13 / CA-4; CO-6). O mesmo valor não é alteração (o `local` é comparado
   depois de normalizado, RS-16), e os demais campos continuam editáveis. Inscrição `PENDENTE`
   ou `RECUSADA` não trava. A regra fica no service, que conta as aceitas no banco na hora da
-  operação; a tela só a espelha. Quem já foi aceito não recebe aviso de mudança nenhuma: o
-  Tsugira não envia notificação (RS-30).
+  operação; a tela só a espelha. O Tsugira não envia notificação (RS-30): quem já foi aceito só
+  fica sabendo de uma mudança pelo aviso do item seguinte.
+- **Aviso de edição depois da inscrição** (fatia 5; decisão do usuário em 2026-12-04, item 3 de
+  [`cenarios/fatia-5.md`](cenarios/fatia-5.md)). A trava é contornável por quem ela trava: a
+  organização recusa os aceitos, edita o local ou o início e aceita de novo (RF-24 deixa trocar
+  um status pelo outro). O contorno é aceito como risco (RR-25 b). Para a pessoa perceber, a
+  resposta de "Minhas inscrições" traz a data da última edição da oportunidade
+  (`oportunidadeEditadaEm`: o `editadaEm` gravado pelo servidor, já público no detalhe), e,
+  quando ela é posterior à data da inscrição, a inscrição mostra "A organização atualizou esta
+  oportunidade em dd/mm/aaaa, depois da sua inscrição. Confira o início e o local." O campo
+  entra no diagrama do UC-22 antes do código, e o critério de tela fica em RF-20. Como toda
+  edição aceita grava `editadaEm`, o aviso diz que houve edição, não o que mudou. Com a
+  oportunidade indisponível ele não aparece: vale o texto de RF-20 / CA-3 (RS-22; IN-3).
 
 Os limites destes avisos (o nome só "igual", o endereço do `ADMIN` exposto a quem ele escreve)
 estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no RR-25.
 
-**Protege:** RF-07, RF-08, RF-13, RF-16, RNF-04, RNF-05.
+**Protege:** RF-07, RF-08, RF-13, RF-16, RF-20, RNF-04, RNF-05.
 
 **Verificação:**
 
@@ -1903,10 +1942,17 @@ estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no
   - Controller (fatia 4) — as datas da oportunidade no detalhe: o teste do RS-22 que leva "RS-48"
     no nome.
   - Service e Controller (**fatia 5**) — "RS-48: com inscrição aceita, mudar local, início ou
-    modalidade responde 409 e nada é gravado", parametrizado pelos três campos, com a mensagem
+    modalidade responde 409 e nada é gravado", parametrizado pelos cinco campos (local, cidade, UF, início e modalidade), com a mensagem
     exata e sem gravar `editadaEm`; "RS-48: com inscrição aceita, os demais campos continuam
-    editáveis, e enviar o mesmo local, início e modalidade não é alteração"; "RS-48: inscrição
+    editáveis, e enviar o mesmo local, cidade, UF, início e modalidade não é alteração"; "RS-48: inscrição
     pendente ou recusada não trava a edição".
+  - Service (fatia 5) — "RS-48: Minhas inscrições traz a data da última edição da oportunidade":
+    com a oportunidade editada depois da inscrição (relógio fixo), `oportunidadeEditadaEm` é o
+    instante da edição; com a oportunidade nunca editada, é nulo.
+  - Componente (fatia 5) — "RS-48: a inscrição avisa a edição da oportunidade feita depois
+    dela": inscrição de 2026-12-01 e edição de 2026-12-02 mostram o aviso, com o texto exato e
+    "02/12/2026"; a oportunidade nunca editada, a editada antes da inscrição e a indisponível
+    não mostram.
   - Controller — "RS-48, RS-10: a consulta de análise responde 403 a quem não é ADMIN e 401 sem
     sessão": 403 para `CIDADAO`, para a `ORGANIZACAO` consultada e para outra `ORGANIZACAO`, e
     401 sem sessão; nenhum desses corpos contém o e-mail do responsável. A operação entra também
@@ -2127,6 +2173,25 @@ valer para mais quatro campos, e a descrição da oportunidade ganha uma regra p
   da busca ignora o valor inválido que vem do endereço, como já faz com `pagina=abc`; quem
   decide é a API.
 
+**Mensagem da inscrição (fatia 5; decisão do usuário em 2026-12-04, item 14 de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md)).** A `mensagem` (RF-19, RF-21) é texto livre lido
+pela organização e só tinha o máximo de 500: U+202E exibia o texto ao contrário, e U+200B fazia
+uma mensagem em branco. Ela passa a seguir a regra da descrição da oportunidade, pela mesma
+função, na inscrição e na edição:
+
+- **Teto de 500 no valor bruto**, conferido pelo Bean Validation do DTO antes de qualquer passo:
+  com 501 ou mais, a resposta é 400 no campo `mensagem`, com a mensagem de RF-19 / CA-3, e nada
+  é gravado nem alterado. É o próprio máximo, porque nada é aparado (IN-1).
+- **Só o passo 2** da tabela: saem os caracteres de controle e de formato e os sem desenho da
+  lista, entre eles as marcas de direção. Tabulação, quebras de linha e espaços ficam como
+  vieram. O resultado é o que se grava e o que as respostas devolvem, à pessoa e à organização.
+- **Vazia vira ausente.** Se, depois do passo 2, não sobra nenhum caractere além dos do passo 1
+  (espaços, tabulações e quebras de linha), a mensagem é gravada como nula, igual à da inscrição
+  sem mensagem. A resposta é 201 na inscrição e 200 na edição, nunca 400: a mensagem é opcional
+  (RF-19 / CA-3; IN-1).
+- A tela envia o texto como foi digitado ou colado, sem cortar; o contador de caracteres é
+  critério de tela (RF-19).
+
 **Protege:** RF-01 (CA-3), RF-03 (CA-2), RF-07 (CA-4), RF-08 (CA-3), RF-09 (CA-3, CA-11, CA-14 a
   CA-16), RF-11 (CA-3, CA-4), RF-13 (CA-3), RF-15 (CA-7, CA-8), RF-19 (CA-3), RF-21 (CA-3), RF-24
   (CA-5), RF-31 (CA-2, CA-11); na fatia 4, também RF-03 (CA-13), RF-07 (CA-6), RF-08 (CA-21),
@@ -2279,6 +2344,20 @@ valer para mais quatro campos, e a descrição da oportunidade ganha uma regra p
     gravado e no valor do filtro; a normalização roda depois do teto do valor bruto, e não no
     construtor do DTO; nenhuma expressão regular roda sobre valor bruto; a consulta do título
     repetido filtra pela organização da sessão; o teto de 1 ano usa o relógio injetado.
+  - Service (fatia 5) — "RS-16: a mensagem da inscrição perde os caracteres invisíveis e mantém
+    as quebras de linha", ao inscrever-se e ao editar: "Tenho interesse.", U+202E, uma quebra de
+    linha, "Posso de manhã." e U+200B são gravados e devolvidos sem o U+202E e o U+200B e com a
+    quebra.
+  - Service (fatia 5) — "RS-16: mensagem vazia ou só de espaços e caracteres invisíveis é gravada
+    como ausente", parametrizado, ao inscrever-se e ao editar: `""`, `"   "`, só U+200B, U+202E
+    sozinho e U+00A0 com uma quebra de linha gravam a mensagem nula, sem erro.
+  - Controller (fatia 5) — "RS-16: mensagem acima de 500 caracteres no valor bruto responde 400
+    sem ser normalizada": 500 letras e um U+200B (501 caracteres) respondem 400 com o campo
+    `mensagem`, na inscrição (nada é criado) e na edição (a mensagem anterior permanece), embora
+    sem o invisível coubessem; 499 letras e um U+200B (500) respondem 201, e "Minhas inscrições"
+    e a lista de inscritos da organização devolvem as 499 letras.
+  - Revisão (fatia 5) — a mensagem usa a função do passo 2 da descrição, sem cópia, na inscrição
+    e na edição, depois do teto do valor bruto e não no construtor do DTO.
 
 #### RS-17
 
@@ -2512,6 +2591,16 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
 - Nenhuma resposta traz senha, hash de senha nem token.
 - Cada público recebe só o que os requisitos permitem:
   - a organização vê de cada pessoa inscrita nome, e-mail, mensagem, data e status (RF-23);
+  - a pessoa inscrita recebe o início, o local e a modalidade da oportunidade só enquanto ela
+    está disponível (de organização `APROVADA` e não removida, RS-14). Com a oportunidade
+    indisponível, `oportunidadeInicio`, `oportunidadeLocal` e `oportunidadeModalidade` voltam
+    nulos em `GET /api/inscricoes/minhas`, com qualquer status da inscrição, e
+    `oportunidadeDisponivel` volta falso (fatia 5; decisão do usuário em 2026-12-04, item 1 de
+    [`cenarios/fatia-5.md`](cenarios/fatia-5.md)). Oportunidade removida por golpe, ou de
+    organização rejeitada, não continua entregando o endereço e a hora a quem foi aceito: a tela
+    mostra o texto de RF-20 / CA-3, e o título fica sem link. A disponibilidade é lida do banco
+    na hora da consulta, no servidor; o título e o nome da organização continuam na resposta,
+    para a pessoa reconhecer a inscrição e poder cancelá-la (IN-2);
   - o `ADMIN` vê dos usuários nome, e-mail, perfil e situação, sem data de nascimento (RF-25), e
     das organizações só os dados da organização (RF-08 / CA-1), com uma exceção, decidida pelo
     usuário em 2026-12-03: o e-mail do responsável, e só ele, na consulta de análise que alimenta
@@ -2545,8 +2634,8 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
     inexistente responde `false`, sem revelar se existe); e nenhuma outra operação mostra
     denúncias ao cidadão nem à organização (RS-10).
 
-**Protege:** RF-01 (CA-1), RF-05 (CA-1), RF-16, RF-23 (CA-1), RF-25 (CA-1), RF-31 (CA-1, CA-2,
-  CA-7), RNF-04.
+**Protege:** RF-01 (CA-1), RF-05 (CA-1), RF-16, RF-20 (CA-3, CA-5), RF-23 (CA-1), RF-25 (CA-1),
+  RF-31 (CA-1, CA-2, CA-7), RNF-04.
 
 **Verificação:**
 
@@ -2588,6 +2677,15 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
     nem id, nome ou e-mail do responsável, em nenhum nível.
   - Controller (fatia 4) — a data e o motivo da remoção, que só a organização dona recebe: o
     teste do RS-50 que leva "RS-22" no nome.
+  - Service (fatia 5) — "RS-22: inscrição em oportunidade indisponível volta sem local, início
+    nem modalidade", parametrizado pela causa (oportunidade removida, organização `PENDENTE`,
+    organização `REJEITADA`) e pelo status da inscrição: os três campos são nulos e
+    `oportunidadeDisponivel` é falso; com a oportunidade disponível, os três vêm preenchidos.
+  - Controller (fatia 5) — "RS-22: Minhas inscrições não entrega o local nem o início de
+    oportunidade indisponível": com a inscrição `ACEITA` de Maria numa oportunidade de local
+    reconhecível, o corpo de `GET /api/inscricoes/minhas` contém o local; depois de o `ADMIN`
+    remover a oportunidade e, em outro caso, de rejeitar a organização, o corpo não contém o
+    texto do local, os três campos são nulos e o título continua.
   - Revisão — nenhum controller devolve entidade.
 
 #### RS-23
@@ -2866,8 +2964,9 @@ só o e-mail, só para o `ADMIN`, só na consulta de análise de uma organizaç�
 rótulo "não confirmado". Ele não é copiado para o histórico de decisões nem para outra tabela, e
 sai do banco com a conta (RS-32). O `ADMIN` já vê o e-mail de todo usuário na lista de usuários
 (RF-25); o que muda é vê-lo junto da organização em análise. O Tsugira continua sem enviar outro
-e-mail além do link de redefinição: quem escreve é o `ADMIN`, de fora do sistema. O aviso de
-privacidade do cadastro de organização precisa dizer esse uso (RS-31, CN-7).
+e-mail além do link de redefinição: quem escreve é o `ADMIN`, de fora do sistema, pela caixa da
+equipe (`CONTATO_EMAIL`; condição do aceite do RR-23). O aviso de privacidade do cadastro de
+organização diz esse uso (RS-31; CN-7 atendida).
 
 A descrição e o local da oportunidade (RF-11, fatia 4) também não criam campo pessoal, mas são
 texto livre **público**, lido por qualquer visitante, e uma organização pequena pode escrever
@@ -2891,7 +2990,16 @@ tela é de RF-18 / CA-1, que hoje traz só a dica "A organização vai ler este 
 regra a oportunidade não cumpre, em linguagem simples."; a frase nova entra junto dela, e, se o
 texto mudar lá, vale o de lá. A dica orienta, não impede. Os três limites estão no RR-25.
 
-**Protege:** RNF-04, RF-01, RF-03, RF-08, RF-11, RF-19 (CA-7), RF-29, RF-31 (CA-1).
+A lista de inscritos (RF-23, fatia 5) mostra à organização nome, e-mail e mensagem que ninguém
+conferiu: o e-mail não é confirmado no cadastro (RR-1), e uma conta criada com o e-mail de outra
+pessoa pode se inscrever com uma mensagem de falso suporte, pedindo a senha. A tela mostra, de
+forma fixa (não some nem depende de ação), o aviso "Nome, e-mail e mensagem são informados por
+quem se inscreve. O Tsugira não confirma o e-mail e nunca pede sua senha." (decisão do usuário em
+2026-12-04, item 22 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md); o critério de tela fica em
+RF-23; IN-4). O aviso orienta, não impede: a mensagem continua aparecendo, como texto (RS-20) e
+sem os caracteres invisíveis (RS-16).
+
+**Protege:** RNF-04, RF-01, RF-03, RF-08, RF-11, RF-19 (CA-7), RF-23, RF-29, RF-31 (CA-1).
 
 **Verificação:**
 
@@ -2918,6 +3026,9 @@ texto mudar lá, vale o de lá. A dica orienta, não impede. Os três limites es
     remoção da dona, que não tem campo de motivo, não a mostra.
   - Revisão (fatia 4) — `decisao_oportunidade` não tem coluna para nome, e-mail nem outro dado
     do autor além do número do id e do perfil (RS-50).
+  - Componente (fatia 5) — "RS-30: a lista de inscritos avisa que nome, e-mail e mensagem são
+    informados por quem se inscreve": com ao menos uma inscrição na lista, o aviso aparece, com
+    o texto exato, sem nenhuma ação da organização.
 
 #### RS-31
 
@@ -2953,13 +3064,12 @@ texto mudar lá, vale o de lá. A dica orienta, não impede. Os três limites es
   que o e-mail é usado (decisão do usuário na PL-7), com a frase "Usamos seu e-mail para você
   entrar e, se você pedir, para enviar o link de criar uma nova senha." logo depois da primeira.
   Antes da fatia 6 a frase não aparece: até lá o sistema não envia e-mail nenhum.
-- **Só no cadastro de organização (proposto em 2026-12-03; aguarda a confirmação do usuário,
-  CN-7).** Com o RS-48, o e-mail do responsável ganha um uso que o aviso não dizia: a equipe pode
-  escrever para ele durante a análise. O aviso do cadastro de organização ganha a frase "A equipe
-  do Tsugira pode escrever para o seu e-mail para confirmar os dados da organização antes de
-  aprovar o cadastro.", logo depois da primeira (e, a partir da fatia 6, depois da frase do
-  e-mail). O aviso do cadastro de cidadão não muda. Sem a confirmação, o aviso fica como está, e
-  o uso novo do e-mail fica sem ser dito a quem se cadastra.
+- **Uso do e-mail do responsável pela equipe (CN-7; fechada em 2026-12-04).** Com o RS-48, o
+  e-mail do responsável ganhou um uso que o aviso precisava dizer: a equipe pode escrever para
+  ele durante a análise. O usuário aprovou a CN-7 "com a frase proposta"; o aviso do cadastro de
+  organização que ele decidiu no PR #23, citado acima, já diz esse uso na segunda frase, e a
+  CN-7 fica atendida por esse texto. A frase proposta em 2026-12-03 não é acrescentada: diria a
+  mesma coisa duas vezes. O aviso do cadastro de cidadão não muda.
 - A conta guarda a data e a hora em que foi criada. Como não existe conta sem aceite, essa é a
   data do consentimento.
 
@@ -2983,10 +3093,10 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     teste continua exigindo a ausência das três expressões.
   - Componente — "RS-31: o aviso de privacidade diz para que o e-mail é usado" (fatia 6), no
     cadastro de cidadão e no de organização.
-  - Componente — "RS-31: o aviso do cadastro de organização diz que a equipe pode escrever para o
-    e-mail" (fatia 2; **só depois da confirmação da CN-7**): o aviso contém a frase proposta
-    acima, exata. Com ela, o teste do texto exato (PS-18) passa a esperar, no cadastro de
-    organização, o texto com essa frase; no de cidadão, continua o mesmo.
+  - Componente (fatia 2; CN-7 fechada em 2026-12-04) — o uso do e-mail pela equipe não pede
+    teste novo: o teste do texto exato (PS-18) espera, no cadastro de organização, o aviso do
+    PR #23 inteiro, com a frase que diz que a equipe pode escrever para o e-mail da pessoa
+    responsável; no de cidadão, continua o mesmo.
 
 #### RS-32
 
@@ -4133,7 +4243,7 @@ Onde cada requisito é comprovado:
 | RS-19 | Repository, Revisão |
 | RS-20 | Lint, Componente, Revisão |
 | RS-21 | Controller, Componente |
-| RS-22 | Controller, Revisão |
+| RS-22 | Controller, Revisão; na fatia 5, também Service |
 | RS-23 | Controller, Service |
 | RS-24 | Controller, Cliente HTTP, Revisão |
 | RS-25 | Controller, Revisão |
@@ -4168,6 +4278,11 @@ RS-16 (Unidade, Service, Controller, Revisão), RS-17 e RS-21 (Componente), RS-2
 RS-22 (Controller), RS-23 (Service, Controller), RS-30 (Componente, Revisão), RS-32
 (Repository), RS-35 (Service) e RS-48 (Repository, Service, Controller). Os testes do RS-48 para
 a trava com inscrição aceita são da fatia 5.
+
+Na fatia 5 (2026-12-04) ganham testes novos: RS-16 (Service, Controller, Revisão), RS-22
+(Service, camada nova para ele, e Controller), RS-30 (Componente) e RS-48 (Service, Controller e
+Componente, contando os da trava). O RS-31 não ganha teste: a CN-7 é coberta pelo teste do texto
+exato do aviso, que já existe.
 
 ## 5. Avaliações pedidas pela Fase 1
 
@@ -4276,17 +4391,17 @@ esquecimento.
 | RR-1 | O e-mail não é confirmado: dá para criar conta com o e-mail de outra pessoa. Quem digita o próprio e-mail errado no cadastro não recupera a senha, e o dono do endereço digitado pode assumir a conta pela redefinição | Revisto em 2026-12-02: o envio de e-mail entrou só para a redefinição de senha (RF-29), e confirmar o e-mail no cadastro continua fora da entrega. A conta não dá acesso a nada da dona do e-mail, e a redefinição passa a devolver a conta a ela: a senha de quem a criou deixa de valer e a sessão dele cai (RS-40). Contra o e-mail digitado errado, a partir da fatia 6 a tela de sucesso do cadastro mostra o e-mail e pede para conferir (acréscimo do usuário à PL-8; o critério fica em RF-01) | Se a confirmação do e-mail no cadastro entrar (o envio já existe: ADR-029) |
 | RR-2 | O cadastro responde 409 para e-mail já usado (RF-01 / CA-2) e assim revela quem tem conta | Revisto em 2026-12-02: trocar o 409 por uma resposta única exigiria confirmar o e-mail no cadastro, que continua fora (RR-1). O login não revela (RS-03) e o pedido de redefinição também não (RS-36): a resposta única deles não esconde, sozinha, quem tem conta, mas não abre outro caminho | Junto com RR-1 |
 | RR-3 | Não há limite de taxa geral nem CAPTCHA: cadastros, publicações e inscrições podem ser feitos em massa. **Revisto em parte em 2026-12-03 (cenários da fatia 4, item 21):** a mesma organização não publica duas oportunidades disponíveis com título de mesma chave (409, RS-16), o que barra a cópia exata e o reenvio; trocar uma letra do título escapa, e não há teto de oportunidades por organização, que ficou para depois por decisão do usuário (o número é regra de negócio) | O limite existe onde o dano é maior (RS-04, e RS-38 nos pedidos de redefinição de senha); organizações passam por análise; o `ADMIN` desativa contas e, desde a fatia 4, remove oportunidade com registro (RS-50); CAPTCHA traria serviço externo e barreira de acessibilidade | Antes de uma implantação pública; o teto por organização, quando o usuário definir o número |
-| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir. **Revisto em 2026-12-03 (cenários da fatia 2):** ela também troca a descrição e o link do próprio perfil sem nova análise. A edição fica datada e aparece para o `ADMIN` (RS-48), e a cópia guardada na aprovação mostra o que foi analisado (RS-15); mas o aviso não tira nada do ar, depende de o `ADMIN` olhar a lista, e o conteúdo da página para onde um link leva pode mudar sem o link mudar. **Revisto em 2026-12-03 (cenários da fatia 4, itens 7, 9 e 10):** a edição da oportunidade fica datada e a data aparece no detalhe (RS-48), a remoção fica registrada, com o motivo do `ADMIN` (RS-50), e o aviso do detalhe ganha, nas oportunidades presenciais e híbridas, a frase sobre conferir o endereço (RF-16 / CA-6); o que continua sem controle está no RR-25 | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4). Se o RF-31 (desejável) for construído, a denúncia (F12, RS-44) avisa o `ADMIN` mais cedo, e a organização não a tira da fila removendo a oportunidade nem excluindo a conta (RS-45), mas não muda o risco: a oportunidade fica no ar até a decisão | Se houver moderação prévia |
+| RR-4 | Uma organização já aprovada pode publicar um golpe, ou um link `https` para site falso, que fica no ar até o `ADMIN` agir. **Revisto em 2026-12-03 (cenários da fatia 2):** ela também troca a descrição e o link do próprio perfil sem nova análise. A edição fica datada e aparece para o `ADMIN` (RS-48), e a cópia guardada na aprovação mostra o que foi analisado (RS-15); mas o aviso não tira nada do ar, depende de o `ADMIN` olhar a lista, e o conteúdo da página para onde um link leva pode mudar sem o link mudar. **Revisto em 2026-12-03 (cenários da fatia 4, itens 7, 9 e 10):** a edição da oportunidade fica datada e a data aparece no detalhe (RS-48), a remoção fica registrada, com o motivo do `ADMIN` (RS-50), e o aviso do detalhe ganha, nas oportunidades presenciais e híbridas, a frase sobre conferir o endereço (RF-16 / CA-6); o que continua sem controle está no RR-25. **Anotado em 2026-12-04 (cenários da fatia 5, item 26):** a organização aprovada vê o nome e o e-mail de toda pessoa inscrita, também das `PENDENTE` e das `RECUSADA` (RF-23 / CA-1): publicar uma oportunidade atraente e não aceitar ninguém colhe e-mails, e nada limita isso | A moderação posterior foi decisão da Fase 1 (P-2); rejeitar, remover e desativar valem na hora (RS-06, RS-13, RS-14); o nome verificado não muda (RS-35); os avisos de RF-16 e RF-19 alertam a pessoa contra pedido de pagamento, senha ou documento (PA-4). Se o RF-31 (desejável) for construído, a denúncia (F12, RS-44) avisa o `ADMIN` mais cedo, e a organização não a tira da fila removendo a oportunidade nem excluindo a conta (RS-45), mas não muda o risco: a oportunidade fica no ar até a decisão. Sobre os e-mails (decisão do usuário em 2026-12-04, item 26): mostrar todos é o que o RF-23 pede, para a organização responder a cada pessoa; o formulário avisa, antes do envio, que ela verá nome, e-mail e mensagem (RF-19 / CA-9); cancelar tira a pessoa da lista (ADR-005), e rejeitar a organização corta a leitura na hora (RS-13) | Se houver moderação prévia |
 | RR-5 | **Revisto em 2026-12-02.** Dizia: "O token não é revogado antes de vencer: trocar a senha não derruba uma sessão já aberta". Trocar e redefinir a senha passaram a encerrar as outras sessões (RS-40, ADR-030). O que fica: (a) o token não é revogado um a um: "Sair" apaga o cookie do navegador, mas um token que já tenha sido copiado vale até vencer; (b) um token emitido no mesmo segundo da troca ou da redefinição, antes dela, não é derrubado, porque o `iat` é contado em segundos inteiros | (a) Dura 30 minutos e fica em cookie `HttpOnly`, que um script não copia; quem desconfia troca a senha, e as outras sessões caem; desativar e excluir valem na hora (RS-06). (b) Exigiria um login com a senha antiga naquele exato segundo; arredondar o corte para cima recusaria o login seguinte e a sessão nova da troca | Se a duração do token aumentar |
 | RR-6 | Um XSS, se existir, ainda age dentro da sessão aberta: o cookie `HttpOnly` só impede copiar o token. Não há política de conteúdo (CSP) no HTML do frontend | A defesa principal é não gerar HTML a partir de dados (RS-20, RS-21); a CSP depende de onde o frontend será servido | Na implantação |
 | RR-7 | O contador de tentativas fica em memória: zera ao reiniciar e não serve para mais de uma instância. Por causa do teto de 10 000 e-mails, quem enviar 10 000 falhas com e-mails diferentes expulsa a contagem ainda não bloqueada de uma vítima e ganha novas tentativas; um bloqueio ativo só sai se as 10 000 entradas estiverem bloqueadas. Os três contadores da redefinição de senha (RS-38) também ficam em memória, com o mesmo teto | O sistema roda em uma instância, e reiniciar não está ao alcance do atacante; a enxurrada custa 10 000 requisições para cada cinco tentativas e é fácil de notar; sem o teto, a memória cresceria sem limite (ADR-010) | Ao passar de uma instância, ou quando houver limite de taxa na borda |
 | RR-8 | **Revisto em 2026-12-02.** Dizia: "A política de senha não consulta lista de senhas comuns: `senha123` passa". Com maiúscula, minúscula, número e símbolo obrigatórios, `senha123` não passa, mas `Senha123!` passa. Senha vazada gera aviso, não bloqueio (RS-47; no cadastro de cidadão desde o PR de senhas, nas demais telas que definem senha nas fatias 2 e 6): quem insiste, ou se cadastra com o serviço fora do ar, grava uma senha vazada | Decisão do usuário ([ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md)): bloquear travaria quem tem pouca familiaridade digital; o medidor de força mostra a senha fraca enquanto a pessoa digita (ADR-032); o limite de tentativas cobre a adivinhação pelo login (RS-04) | Antes de uma implantação pública |
 | RR-9 | **Reaberto em 2026-12-02.** Dizia: "Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha". A primeira parte deixou de valer: a recuperação por e-mail entra na fatia 6 (RF-29, F11, RS-36 a RS-42). O que fica: (a) uma conta desativada continua sem conseguir se excluir sozinha, e também não redefine a senha (RS-36, RS-39); (b) quem perdeu o acesso à caixa de e-mail do cadastro, ou digitou o e-mail errado ao se cadastrar (RR-1), não recupera a conta | (a) A redefinição não pode desfazer a desativação; o pedido de exclusão de conta desativada continua atendido fora do sistema. (b) O e-mail não muda depois do cadastro (RF-05), e outro caminho (pergunta secreta, redefinição pelo `ADMIN`, troca de e-mail sem confirmação) abriria uma via de tomada de conta. Os riscos que a recuperação traz estão em RR-16 e RR-17 | Junto com RR-1 |
-| RR-10 | A trilha de auditoria cobre as decisões de aprovar e rejeitar organização, que ficam em histórico (RS-15); desde a fatia 3, criar, renomear e remover categoria (RS-49); e, desde a fatia 4, remover oportunidade (RS-50): desativar e reativar usuário não têm registro de autor. **Revisto em 2026-12-03 (cenários da fatia 2):** da edição do perfil da organização fica a data da última (`editadoEm`, RS-48) e, pela cópia de cada decisão (RS-15), como os dados estavam quando o `ADMIN` decidiu; as edições feitas entre uma decisão e outra não ficam guardadas uma a uma, nem o que mudou em cada. **Revisto em 2026-12-03 (cenários da fatia 3):** dizia "desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor". As categorias saíram deste risco por decisão do usuário (item 1 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)). Motivo: renomear uma categoria muda o rótulo de todas as oportunidades vinculadas, de todas as organizações, e o critério dele é que toda ação do `ADMIN` que afeta terceiros fique registrada, com quem, quando e o motivo, num histórico só de inserção (item 6 da skill `criterios-do-andre`). O que fica das categorias está no RR-24. **Revisto em 2026-12-03 (cenários da fatia 4, item 1):** dizia "desativar, reativar e remover oportunidade não têm registro de autor". A remoção de oportunidade saiu deste risco por decisão do usuário: fica registrada, pela dona e pelo `ADMIN`, com motivo obrigatório para ele, e a organização dona lê a data e o motivo (RS-50). Com isso foi revista a opção (a) de 2026-12-02, de a oportunidade não guardar data de remoção: a data fica no registro. Da oportunidade, o que continua sem registro: publicar e editar guardam só as datas (`criadaEm` e `editadaEm`, RS-48), sem cópia do conteúdo a cada edição, que ficou para depois (RR-25) | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada; a edição do perfil é sempre da própria organização (RS-11), e o que importa para o golpe, a diferença entre o que foi aprovado e o que está no ar, aparece comparando a cópia com os dados atuais. Desativar e reativar usuário ainda não foram construídos (fatia 6) | Se houver mais de um `ADMIN`, ou se a análise passar a exigir o histórico completo das edições. E antes de construir a desativação de usuário (RF-25, fatia 6): afeta terceiros, e o mesmo critério do usuário pede registro. A remoção de oportunidade pelo `ADMIN` (RF-18), que estava nesta condição, foi atendida na fatia 4 (RS-50) |
+| RR-10 | A trilha de auditoria cobre as decisões de aprovar e rejeitar organização, que ficam em histórico (RS-15); desde a fatia 3, criar, renomear e remover categoria (RS-49); e, desde a fatia 4, remover oportunidade (RS-50): desativar e reativar usuário não têm registro de autor. **Revisto em 2026-12-03 (cenários da fatia 2):** da edição do perfil da organização fica a data da última (`editadoEm`, RS-48) e, pela cópia de cada decisão (RS-15), como os dados estavam quando o `ADMIN` decidiu; as edições feitas entre uma decisão e outra não ficam guardadas uma a uma, nem o que mudou em cada. **Revisto em 2026-12-03 (cenários da fatia 3):** dizia "desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor". As categorias saíram deste risco por decisão do usuário (item 1 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)). Motivo: renomear uma categoria muda o rótulo de todas as oportunidades vinculadas, de todas as organizações, e o critério dele é que toda ação do `ADMIN` que afeta terceiros fique registrada, com quem, quando e o motivo, num histórico só de inserção (item 6 da skill `criterios-do-andre`). O que fica das categorias está no RR-24. **Revisto em 2026-12-03 (cenários da fatia 4, item 1):** dizia "desativar, reativar e remover oportunidade não têm registro de autor". A remoção de oportunidade saiu deste risco por decisão do usuário: fica registrada, pela dona e pelo `ADMIN`, com motivo obrigatório para ele, e a organização dona lê a data e o motivo (RS-50). Com isso foi revista a opção (a) de 2026-12-02, de a oportunidade não guardar data de remoção: a data fica no registro. Da oportunidade, o que continua sem registro: publicar e editar guardam só as datas (`criadaEm` e `editadaEm`, RS-48), sem cópia do conteúdo a cada edição, que ficou para depois (RR-25). **Reafirmado em 2026-12-04 (cenários da fatia 5, item 23):** aceitar e recusar inscrição sobrescrevem o status, sem data nem registro: a troca de `ACEITA` para `RECUSADA`, que o RF-24 permite, não deixa rastro, e a pessoa não tem como mostrar que tinha sido aceita. A coluna `status_alterado_em` (migração V4) foi proposta e não entra, por decisão do usuário (prazo de 07/12) | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada; a edição do perfil é sempre da própria organização (RS-11), e o que importa para o golpe, a diferença entre o que foi aprovado e o que está no ar, aparece comparando a cópia com os dados atuais. Desativar e reativar usuário ainda não foram construídos (fatia 6). O status da inscrição só é alterado pela organização dona, com a sessão dela (RS-10, RS-11), e a pessoa vê o status atual em "Minhas inscrições"; a inscrição guarda a data em que foi feita | Se houver mais de um `ADMIN`, ou se a análise passar a exigir o histórico completo das edições. Depois da entrega: a data da última alteração de status da inscrição (item 23 dos cenários da fatia 5). E antes de construir a desativação de usuário (RF-25, fatia 6): afeta terceiros, e o mesmo critério do usuário pede registro. A remoção de oportunidade pelo `ADMIN` (RF-18), que estava nesta condição, foi atendida na fatia 4 (RS-50) |
 | RR-11 | O usuário `tsugira_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
 | RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
-| RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24) | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)) | Se uma organização passar a ter mais de um usuário |
+| RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24). **Anotado em 2026-12-04 (cenários da fatia 5, item 29 a):** a mesma falta de trava vale para a corrida entre editar e aceitar: a edição de local, início ou modalidade confere que não há inscrição aceita (RS-48) e é gravada no mesmo instante em que a organização aceita alguém, e a pessoa fica aceita com o local já trocado | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)). A corrida entre editar e aceitar também é da mesma conta e termina como o contorno aceito no RR-25 (b); como a edição é posterior à inscrição, a pessoa vê o aviso de edição (RS-48). A corrida entre cancelar e aceitar não é risco: aceitar a inscrição já cancelada responde 404, com teste de service (item 29 b) | Se uma organização passar a ter mais de um usuário |
 | RR-15 | O token CSRF não é ligado à sessão nem trocado ao entrar e ao sair: num computador compartilhado, o mesmo token passa de uma pessoa para a seguinte (RS-08) | O token não é segredo de sessão: o que barra o pedido forjado é o cabeçalho próprio, que outro site só envia com permissão do CORS de origem única (RS-24), somado ao cookie de sessão `SameSite=Strict` (RS-07); quem consegue gravar cookie no navegador grava o `XSRF-TOKEN` a qualquer momento ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)) | Se o CORS for ampliado ou o frontend dividir domínio com outros subdomínios |
 | RR-16 | Com a redefinição de senha, a caixa de e-mail vira uma segunda chave da conta, inclusive da conta `ADMIN` (seção 5.3): quem a controla (senha do e-mail vazada, e-mail aberto em aparelho compartilhado, o próprio provedor) cria uma senha nova. A mensagem não é cifrada de ponta a ponta, o link pode ficar no histórico do navegador até ser usado ou vencer, não há aviso de "sua senha foi alterada", e nada impede um e-mail falso que imite o do Tsugira | É o que toda recuperação por e-mail supõe. O link vale 30 minutos e uma única vez (RS-37), não diz nada sobre a conta e avisa que a senha nunca é pedida por e-mail (RS-41), e a redefinição derruba as sessões abertas (RS-40). Um aviso de senha alterada iria para a mesma caixa | Se houver segundo fator, ou confirmação do e-mail no cadastro |
 | RR-17 | Os limites da redefinição (RS-38) não impedem tudo: até 3 e-mails por hora podem ser disparados para a caixa de quem tem conta; o limite por IP é contornado por quem troca de IP, e pessoas atrás do mesmo IP dividem a cota; em `localhost` e atrás de um proxy, todos os pedidos chegam do mesmo IP; com a fila do trabalho assíncrono cheia, pedidos legítimos também são descartados até ela esvaziar, com a mesma resposta 202 (RS-36) | O dano é incômodo, não acesso: o pedido não muda a senha nem revela se a conta existe (RS-36), e o link mais recente continua valendo (RS-37). CAPTCHA foi recusado no RR-3 | Antes de uma implantação pública, junto com RR-3 |
@@ -4295,9 +4410,10 @@ esquecimento.
 | RR-20 | A consulta de senha vazada (RS-47) é pública e não tem limite de uso próprio: (a) chamadas em massa seguram, cada uma, a requisição por 2 segundos para conectar e 2 entre leituras (o tempo de leitura não limita o total, e o cliente segue redirecionamento de https para https; os dois só pesam se o serviço externo for comprometido ou ficar lento, e entram junto com o limite de uso antes de uma implantação pública) quando o serviço externo demora, e deixam o servidor lento; (b) o volume pode levar o serviço externo a recusar o IP do servidor, e o aviso some para todos, sem erro na tela. **Revisto em 2026-12-02 (PS-16):** com a consulta na pausa da digitação, o volume legítimo já é maior: uma chamada por senha distinta dentro da regra em que a pessoa parou 500 ms, várias por tela para quem digita devagar. **Revisto em 2026-12-02 (PS-17, PS-19):** com o serviço fora do ar, a operação responde 503 e a tela tenta de novo uma vez cada senha: enquanto dura a queda, até duas chamadas por senha, cada uma podendo segurar a requisição pelo tempo limite; (c) qualquer um pode usar o Tsugira como intermediário para consultar senhas no serviço sem mostrar o próprio IP | Decisão técnica deste documento (PS-11), mantida na PS-16. A operação não lê o banco nem revela nada das contas; a resposta é a que o serviço dá a qualquer um, sem chave; cada chamada custa menos que o cadastro público, que tem BCrypt de custo 12 e também não tem limite (RR-3); a falha só tira um aviso, nunca impede o cadastro; um limite por IP cortaria em silêncio o aviso de quem divide o IP de um telecentro, e o contador por IP só nasce na fatia 6 (RS-38). O volume a mais é limitado pela própria tela: só senha dentro da regra, nada enquanto a pessoa digita sem pausa e uma consulta por senha distinta, pelo mapa do RS-47, com no máximo uma nova tentativa depois de falha da operação, inclusive o 503 de serviço fora do ar (PS-17, PS-19), que não insiste com o serviço fora do ar; quem abusa já chamava a API direto, sem a tela | Antes de uma implantação pública, junto com RR-3 (limite de taxa na borda); ou se o log mostrar o serviço recusando as consultas do servidor (status 429 ou 403 seguidos) |
 | RR-21 | **Entrou em 2026-12-02 (PS-16); aceito pelo usuário no mesmo dia ("RR-21 aceito.").** Com a consulta na pausa da digitação, quem digita devagar manda à consulta, em poucos segundos, várias senhas parecidas dentro da regra, em geral começos da senha final, e o serviço externo recebe do mesmo IP do servidor os prefixos de todas. Cada prefixo sozinho é comum a centenas de senhas; juntos, para quem opera o serviço ou lê os registros dele e percebe que vêm da mesma digitação, eles estreitam muito a busca pela senha final, e o k-anonimato daquela senha fica mais fraco | Decisão do usuário (PS-16), para o aviso aparecer sem a pessoa precisar sair do campo; risco aceito por ele em 2026-12-02. O serviço não recebe e-mail, nome, sessão nem o IP da pessoa (RS-47): uma senha descoberta assim não fica ligada a ninguém, e ligá-la a uma conta exigiria também o banco do Tsugira. Só senha dentro da regra é enviada, uma vez cada, ou duas se a primeira falhar (PS-17), e a segunda leva o mesmo prefixo, sem informação nova; quem digita rápido manda só a senha final; sair do campo e voltar a editar já produzia o mesmo efeito, em menor grau | Se a consulta passar a levar qualquer dado da pessoa, se o serviço externo mudar de operador ou passar a exigir chave ligada ao Tsugira, ou antes de uma implantação pública: avaliar voltar a consultar só ao sair do campo ou limitar as consultas por tela |
 | RR-22 | **Entrou em 2026-12-03, com o registro de auditoria da aprovação (AU-2, AU-3); aceito pelo usuário no mesmo dia, nas decisões dos cenários da fatia 2 ("RR-22 e AU-3: aprovados").** O registro da aprovação (RS-15) tem três limites: (a) as conferências e a observação são uma declaração do `ADMIN`: o sistema não comprova que o site foi aberto nem que o contato foi feito; (b) o histórico é "só inserção" pela aplicação, não pelo banco: o `tsugira_app` tem `UPDATE` e `DELETE` em todas as tabelas (RR-11), e quem tiver a credencial do banco altera ou apaga um registro sem deixar marca; (c) a observação é texto livre: o aviso do RS-30 pede para não escrever dado pessoal do responsável, mas nada impede, e o texto continua no histórico depois que a organização exclui a conta | (a) É o que uma análise humana permite registrar: o registro liga a decisão a uma conta autenticada, com data e hora, e passa a dizer o que ela declarou ter conferido. (b) Há uma única conta `ADMIN`, e o banco roda na máquina de quem avalia; tirar `UPDATE` e `DELETE` de uma tabela pediria um segundo usuário de banco, ou gatilhos, que o `tsugira_app` não tem privilégio para criar (ADR-002). (c) Só o `ADMIN` lê o histórico (RS-10, RS-22), e a observação não vai para o log nem para outra resposta (RS-33, RS-15) | Antes de uma implantação pública, ou se houver mais de um `ADMIN`: usuário de banco sem `UPDATE` nem `DELETE` nas tabelas do histórico, e uma forma de tirar da observação um dado pessoal escrito por engano |
-| RR-23 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 2; aguarda o aceite do usuário (CN-9).** Limites do que foi decidido: (a) o `ADMIN` passa a ver o e-mail do responsável na análise (RS-48) e, ao escrever para ele, mostra o próprio endereço a quem pode ser uma organização falsa; se for o `ADMIN_EMAIL`, ela fica sabendo o e-mail de login da única conta `ADMIN` e pode travá-la errando a senha (RR-7) ou mirar nela um e-mail falso (RR-16); (b) **revisto em 2026-12-03 (cenários da fatia 4, item 6):** dizia que o aviso de nome repetido só pegava o nome igual, salvo maiúsculas e acentos; ele passa a comparar pela chave, que também ignora espaços, pontuação e caracteres invisíveis (RS-48, RS-16). Continua sem pegar a abreviação, a palavra trocada ou tirada ("Defensoria Publica - PE", sem o "de", passa sem aviso) e a letra parecida de outro alfabeto, e a conferência "Não se apresenta como órgão público" é declaração do `ADMIN`, como as outras (RR-22); (c) o nome do servidor em ASCII denuncia letra de outro alfabeto, mas não o domínio parecido feito só de letras comuns nem o encurtador, e o aviso não impede o `ADMIN` de digitar a senha em outro site; não há segundo fator; (d) a rejeição não leva versão: a cópia dela é a dos dados do momento da gravação, que podem ser diferentes dos que o `ADMIN` viu (CN-3); e aprovar de novo uma organização que já está `APROVADA` não muda o status, de modo que a versão pode continuar a mesma e o pedido repetido deixar dois registros iguais; (e) o histórico de organização que excluiu a conta responde 200, mas nenhuma tela leva a ele antes da fatia 6; e os dados da organização ficam guardados: se ela leva no nome o nome do responsável, o nome fica (ADR-036); (f) a saída que falha num computador compartilhado deixa a sessão aberta por até 30 minutos se a pessoa for embora sem ler o aviso (RF-04 / CA-12) | (a) Decisão do usuário, para "Contato confirmado" ter o que confirmar; o `ADMIN` já vê o e-mail de todo usuário (RF-25); recomendação deste documento: escrever pela caixa da equipe (`CONTATO_EMAIL`), nunca pelo e-mail de login. (b) e (c) São avisos para uma análise humana, não filtros: comparar nomes "parecidos" ou manter lista de domínios confiáveis daria falso alarme ou falsa segurança. (d) A rejeição não dá selo a ninguém, e a organização a desfaz corrigindo os dados (RF-07 / CA-3); o registro em dobro não muda status nem esconde nada, e a tela não oferece "Aprovar" a quem já está aprovada e bloqueia o pedido em andamento (RNF-09 / CA-2). (e) Dados da organização não são dados da pessoa (ADR-014), e é depois do golpe que o registro mais importa. (f) O token dura 30 minutos e não é renovado (RS-05), e as ações críticas pedem a senha (RS-32) | Na fatia 6: o filtro "Conta excluída" na lista do `ADMIN`. Antes de uma implantação pública: segundo fator para o `ADMIN`, limite de tentativas e de cadastros por IP (RR-3, RR-7) e `ADMIN_EMAIL` que não seja previsível nem o endereço usado para escrever às organizações |
+| RR-23 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 2; aceito pelo usuário em 2026-12-04 (CN-9 fechada), com uma condição: o `ADMIN` escreve às organizações a partir do `CONTATO_EMAIL`, a caixa da equipe, que é diferente do e-mail de login (`ADMIN_EMAIL`).** Limites do que foi decidido: (a) o `ADMIN` passa a ver o e-mail do responsável na análise (RS-48) e, ao escrever para ele, mostra o próprio endereço a quem pode ser uma organização falsa; se for o `ADMIN_EMAIL`, ela fica sabendo o e-mail de login da única conta `ADMIN` e pode travá-la errando a senha (RR-7) ou mirar nela um e-mail falso (RR-16); (b) **revisto em 2026-12-03 (cenários da fatia 4, item 6):** dizia que o aviso de nome repetido só pegava o nome igual, salvo maiúsculas e acentos; ele passa a comparar pela chave, que também ignora espaços, pontuação e caracteres invisíveis (RS-48, RS-16). Continua sem pegar a abreviação, a palavra trocada ou tirada ("Defensoria Publica - PE", sem o "de", passa sem aviso) e a letra parecida de outro alfabeto, e a conferência "Não se apresenta como órgão público" é declaração do `ADMIN`, como as outras (RR-22); (c) o nome do servidor em ASCII denuncia letra de outro alfabeto, mas não o domínio parecido feito só de letras comuns nem o encurtador, e o aviso não impede o `ADMIN` de digitar a senha em outro site; não há segundo fator; (d) a rejeição não leva versão: a cópia dela é a dos dados do momento da gravação, que podem ser diferentes dos que o `ADMIN` viu (CN-3); e aprovar de novo uma organização que já está `APROVADA` não muda o status, de modo que a versão pode continuar a mesma e o pedido repetido deixar dois registros iguais; (e) o histórico de organização que excluiu a conta responde 200, mas nenhuma tela leva a ele antes da fatia 6; e os dados da organização ficam guardados: se ela leva no nome o nome do responsável, o nome fica (ADR-036); (f) a saída que falha num computador compartilhado deixa a sessão aberta por até 30 minutos se a pessoa for embora sem ler o aviso (RF-04 / CA-12) | (a) Decisão do usuário, para "Contato confirmado" ter o que confirmar; o `ADMIN` já vê o e-mail de todo usuário (RF-25). **Condição do aceite (2026-12-04):** o `ADMIN` escreve pela caixa da equipe, o `CONTATO_EMAIL`, variável que já existe e já é pública na página "Ajuda" (RS-27), nunca pelo e-mail de login (`ADMIN_EMAIL`), e os dois endereços são diferentes; nenhuma variável nova. É regra de operação: o e-mail é escrito fora do sistema (RS-30), e nenhum teste a confere (IN-5). (b) e (c) São avisos para uma análise humana, não filtros: comparar nomes "parecidos" ou manter lista de domínios confiáveis daria falso alarme ou falsa segurança. (d) A rejeição não dá selo a ninguém, e a organização a desfaz corrigindo os dados (RF-07 / CA-3); o registro em dobro não muda status nem esconde nada, e a tela não oferece "Aprovar" a quem já está aprovada e bloqueia o pedido em andamento (RNF-09 / CA-2). (e) Dados da organização não são dados da pessoa (ADR-014), e é depois do golpe que o registro mais importa. (f) O token dura 30 minutos e não é renovado (RS-05), e as ações críticas pedem a senha (RS-32) | Na fatia 6: o filtro "Conta excluída" na lista do `ADMIN`. Antes de uma implantação pública: segundo fator para o `ADMIN`, limite de tentativas e de cadastros por IP (RR-3, RR-7) e `ADMIN_EMAIL` que não seja previsível nem o endereço usado para escrever às organizações. Na fatia 6 (IN-5, decidida pelo usuário em 2026-12-04): a conferência, na inicialização, de que `CONTATO_EMAIL` e `ADMIN_EMAIL` são diferentes |
 | RR-24 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 3. Respondido pelo usuário no mesmo dia, com os cenários da fatia 4 (CT-7): nada dele aguarda resposta.** As partes (a), (c) e (e) e a primeira metade de (d) vêm de decisões dele (itens 1, 13, 16, 17 e 18 dos cenários da fatia 3). As duas que faltava ele ver foram decididas, e não só aceitas: a segunda metade da (b), pelo item 6 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), e o fim da (d), pelo item 26, como está marcado em cada uma. Limites do que foi decidido para as categorias: (a) letra parecida de outro alfabeto não é tratada: "Inclusãо digital", com "о" cirílico, passa pela normalização, pela consulta de nome repetido e pela chave única, e o filtro público mostra duas opções iguais, com as oportunidades divididas entre elas; (b) a lista de caracteres invisíveis do RS-16 é fechada: um caractere fora dela que a fonte desenhe em branco passa; **a segunda metade foi fechada em 2026-12-03 (item 6 dos cenários da fatia 4):** dizia que a normalização valia só para o nome da categoria, e que nome de organização, título e descrição de oportunidade aceitavam caractere invisível e marca de direção; desde a fatia 4, o nome da organização e o título, o local e a cidade da oportunidade passam pela mesma normalização, e a descrição da oportunidade perde os caracteres invisíveis e as marcas de direção (RS-16); o que sobra disso está no RR-25 (c); (c) o histórico de categorias (RS-49) ainda não tem tela nem operação de leitura: só é lido no banco, por quem tem a credencial dele, e registro que ninguém lê audita pouco; o "só inserção" é garantido pela aplicação, não pelo banco, como no RR-22 (b); o motivo é uma declaração do `ADMIN`, que o sistema não confere (dez letras quaisquer passam), e a criação não pede motivo; (d) a categoria não tem versão: com duas abas, vale a última renomeação (item 16), e duas ações na mesma categoria que chegam ao mesmo tempo podem deixar dois registros com o mesmo nome anterior (isto é só da categoria: a oportunidade ganhou versão na rodada 1 do `/gate` da fatia 4, em 2026-12-04, e de duas remoções simultâneas dela fica um registro só, [RS-50](#rs-50)); **o fim desta parte foi fechado em 2026-12-03 (item 26 dos cenários da fatia 4):** dizia que a remoção que perde a corrida para uma oportunidade recém-vinculada era recusada pela chave estrangeira e respondia 500; passa a responder 409, com a mensagem de RF-09 / CA-7, e a publicação que perde a corrida para a remoção, 400 no campo `categoriaId` (RS-23); (e) não há teto para a quantidade de categorias (item 17), e as tentativas recusadas com 403 não deixam sinal (item 18) | (a) Decisão do usuário (item 13). Só o `ADMIN` cria e renomeia categoria (RS-10), e a gêmea criada assim fica registrada com autor, data e hora (RS-49); ele a renomeia ou remove. (b) A lista cobre os controles, os caracteres de formato e os que o Unicode marca como sem desenho, que é o que vem ao colar texto de outra página ou de um editor. O que a organização escreve passa pela análise humana (RS-15) e aparece sempre como texto (RS-20): a marca de direção muda a ordem na tela, não o que está gravado nem para onde um link leva (RS-21). (c) Decisão do usuário: a tela fica para depois. O registro existe desde a primeira ação, e a leitura que vier mostra tudo desde o começo; há uma única conta `ADMIN`, e o banco roda na máquina de quem avalia (RR-22). (d) Um `ADMIN` e um campo (decisão do usuário, item 16); cada registro tem data e hora, e a ordem deles reconstrói o que houve. O 500 da corrida deixou de existir na fatia 4 (RS-23). (e) Só o `ADMIN` cria categoria (decisões do usuário, itens 17 e 18) | (a) Se houver mais de um `ADMIN`, ou antes de uma implantação pública: restringir o nome ao alfabeto latino ou comparar pela forma sem letras confundíveis. (b) A normalização dos outros textos foi decidida na fatia 4 (item 6); a lista fechada de invisíveis, antes de uma implantação pública. (c) Quando a tela de leitura do histórico de categorias for construída; antes de uma implantação pública, junto com o RR-22. (d) A conversão em 409 da recusa da chave estrangeira foi feita na fatia 4 (item 26); com mais de um `ADMIN`: versão na categoria. (e) Na Fase 6, se sobrar prazo (teto); depois da entrega (sinal do 403) |
-| RR-25 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 4; aguarda o aceite do usuário (CO-9), sem bloquear a fatia, como foi com o RR-23 e o RR-24.** As partes vêm de decisões dele (itens 1, 7, 10, 20, 21, 23 e 24 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md)) ou do que elas deixam. Limites: (a) o registro da remoção (RS-50) é "só inserção" pela aplicação, não pelo banco, e o motivo é uma declaração do `ADMIN`, que o sistema não confere (como no RR-22 b e no RR-24 c); a dona remove sem motivo; nenhuma tela nem operação lista os registros: fora a data e o motivo que a dona vê, eles só são lidos no banco; a organização lê o motivo e fica sabendo o que chamou a atenção do `ADMIN`; e o motivo é texto livre mostrado a ela: se o `ADMIN` escrever ali o nome de quem reclamou, a organização vê e o registro guarda, porque a dica junto do campo (RS-30, RS-50) orienta, não impede, e o servidor não examina o conteúdo; (b) a edição da oportunidade guarda a data, não o que mudou (RS-48): quem publica algo legítimo, troca o texto e depois remove deixa as datas e o texto final, não o que esteve no ar; a trava de local, início e modalidade com inscrição aceita só existe a partir da fatia 5, não cobre link, descrição, título, cidade, prazo nem vagas, e quem já foi aceito não recebe aviso de mudança nenhuma; (c) a normalização herda a lista fechada de caracteres invisíveis e não trata letra parecida de outro alfabeto (RR-24 a e b): um título ou um nome de organização com "о" cirílico tem outra chave e escapa do 409 e do aviso de nome repetido; a descrição e a cidade do cadastro da organização ficam fora desta fatia (a cidade, como pendência registrada no PR): a cidade da organização continua aceitando número e símbolo, sem a normalização e sem a troca do apóstrofo; a descrição da oportunidade mantém espaços de qualquer tipo; e, com a organização `APROVADA`, o nome gravado antes da fatia 4 fica como está, mesmo com espaço a mais (RS-35); (d) o 409 de título repetido vale só entre as oportunidades disponíveis (abertas ou encerradas) da mesma organização e só para a mesma chave de comparação, que mantém os números (CO-7): uma letra ou um número trocado escapa ("Curso de informática 1", "2" e "3" são três oportunidades), de modo que ele barra o reenvio e a cópia idêntica, não quem quer ocupar a busca; não há teto de oportunidades por organização; e a oportunidade encerrada que não foi removida segura o título: para repeti-lo, a organização remove a antiga ou muda o título (o ano ou o número da turma bastam); (e) no detalhe, o nome do servidor em ASCII denuncia a letra de outro alfabeto, mas não o domínio parecido feito de letras comuns nem o encurtador, e a página para onde o link leva pode mudar sem o link mudar (RR-4, RR-23 c); (f) dentro do teto de 1 ano, a oportunidade com prazo distante continua aberta, recebendo inscrições, e o início já passado não é recusado na edição (P-15); (g) a dica dos campos "Descrição" e "Local" orienta, não impede: telefone ou endereço de uma pessoa escrito ali fica público e, pela remoção lógica, continua no banco depois da remoção e da exclusão da conta (ADR-014, RS-30); (h) depois de o `ADMIN` remover um golpe, a organização, ainda aprovada, publica de novo; reaprovar uma organização rejeitada devolve à busca tudo o que ela tinha, sem o `ADMIN` rever; não há lista de publicações para o `ADMIN`; e nenhum filtro confere se o conteúdo está dentro do edital | (a) Decisão do usuário (item 1): o registro existe desde a primeira remoção e liga o ato a uma conta autenticada e a um instante do servidor, e a tela de leitura fica para depois; a organização já lê o motivo da rejeição (RF-07 / CA-1), e saber por que a oportunidade saiu é o que permite a quem agiu de boa-fé corrigir. (b) Decisão do usuário (item 7): a cópia a cada edição ficou para depois; a linha da oportunidade removida continua no banco, com o texto final (ADR-014); a trava cobre o que leva a pessoa aceita ao lugar ou à hora errada. (c) Como no RR-24: o que a organização escreve passa pela análise humana e aparece sempre como texto (RS-20); a trava do nome não grava nada, para não ficar mais fraca. (d) Decisão do usuário (item 21): o número do teto é regra de negócio; a tela trava o botão durante o envio, o 409 cobre o reenvio depois de a rede cair, e o banco decide os dois pedidos simultâneos (RS-16). Manter os números na chave é decisão da coordenação (CO-7), pelo critério 14 e pela regra "Chave de comparação" de `02-requisitos.md`: turmas numeradas e edições por ano são uso legítimo, e recusá-las empurraria a organização a inventar títulos. (e) É aviso para a pessoa decidir, não filtro, como no RR-23 (c). (f) Decisão do usuário (item 20) e P-15. (g) Decisão do usuário (item 23); o texto de oportunidade removida não sai em resposta pública (RS-14). (h) Decisão do usuário (itens 10 e 24): moderação humana posterior (P-2); a janela de remoção lembra o `ADMIN` de rejeitar a organização que agiu de má-fé, e a rejeição tira tudo do ar na hora (RS-14) | (a) Quando a tela de leitura do histórico for construída; antes de uma implantação pública, junto com o RR-22. (b) Na fatia 5, ao construir a trava; depois da entrega, a cópia a cada edição. (c) Junto com o RR-24 (a); a cidade do cadastro da organização, quando a pendência do PR da fatia 4 for atendida. (d) Quando o usuário definir o teto por organização. (e) Junto com o RR-23. (g) Na fatia 6: decidir se a exclusão da conta apaga a descrição e o local das oportunidades. (h) Na Fase 6: a contagem de oportunidades que voltam à busca na janela de aprovação e a decisão entre o RF-31 e uma lista de publicações recentes |
+| RR-25 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 4; aceito pelo usuário em 2026-12-04 (CO-9), com os dois acréscimos dos cenários da fatia 5 (itens 3 e 27 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md)), marcados em (b) e (h).** As partes vêm de decisões dele (itens 1, 7, 10, 20, 21, 23 e 24 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md)) ou do que elas deixam. Limites: (a) o registro da remoção (RS-50) é "só inserção" pela aplicação, não pelo banco, e o motivo é uma declaração do `ADMIN`, que o sistema não confere (como no RR-22 b e no RR-24 c); a dona remove sem motivo; nenhuma tela nem operação lista os registros: fora a data e o motivo que a dona vê, eles só são lidos no banco; a organização lê o motivo e fica sabendo o que chamou a atenção do `ADMIN`; e o motivo é texto livre mostrado a ela: se o `ADMIN` escrever ali o nome de quem reclamou, a organização vê e o registro guarda, porque a dica junto do campo (RS-30, RS-50) orienta, não impede, e o servidor não examina o conteúdo; (b) a edição da oportunidade guarda a data, não o que mudou (RS-48): quem publica algo legítimo, troca o texto e depois remove deixa as datas e o texto final, não o que esteve no ar; a trava de local, início e modalidade com inscrição aceita só existe a partir da fatia 5, não cobre link, descrição, título, cidade, prazo nem vagas, e quem já foi aceito não recebe notificação de mudança nenhuma; **acrescentado em 2026-12-04 (item 3 dos cenários da fatia 5):** a trava é contornável por quem ela trava: a organização recusa os aceitos, edita o local ou o início e aceita de novo (RF-24 deixa trocar um status pelo outro), e a pessoa continua "Aceita", agora com outro endereço. O contorno é aceito; o que o atenua é o aviso na inscrição, "A organização atualizou esta oportunidade em dd/mm/aaaa, depois da sua inscrição. Confira o início e o local." (RS-48), que a pessoa só lê se abrir "Minhas inscrições" e que diz que houve edição, não o que mudou; (c) a normalização herda a lista fechada de caracteres invisíveis e não trata letra parecida de outro alfabeto (RR-24 a e b): um título ou um nome de organização com "о" cirílico tem outra chave e escapa do 409 e do aviso de nome repetido; a descrição e a cidade do cadastro da organização ficam fora desta fatia (a cidade, como pendência registrada no PR): a cidade da organização continua aceitando número e símbolo, sem a normalização e sem a troca do apóstrofo; a descrição da oportunidade mantém espaços de qualquer tipo; e, com a organização `APROVADA`, o nome gravado antes da fatia 4 fica como está, mesmo com espaço a mais (RS-35); (d) o 409 de título repetido vale só entre as oportunidades disponíveis (abertas ou encerradas) da mesma organização e só para a mesma chave de comparação, que mantém os números (CO-7): uma letra ou um número trocado escapa ("Curso de informática 1", "2" e "3" são três oportunidades), de modo que ele barra o reenvio e a cópia idêntica, não quem quer ocupar a busca; não há teto de oportunidades por organização; e a oportunidade encerrada que não foi removida segura o título: para repeti-lo, a organização remove a antiga ou muda o título (o ano ou o número da turma bastam); (e) no detalhe, o nome do servidor em ASCII denuncia a letra de outro alfabeto, mas não o domínio parecido feito de letras comuns nem o encurtador, e a página para onde o link leva pode mudar sem o link mudar (RR-4, RR-23 c); (f) dentro do teto de 1 ano, a oportunidade com prazo distante continua aberta, recebendo inscrições, e o início já passado não é recusado na edição (P-15); (g) a dica dos campos "Descrição" e "Local" orienta, não impede: telefone ou endereço de uma pessoa escrito ali fica público e, pela remoção lógica, continua no banco depois da remoção e da exclusão da conta (ADR-014, RS-30); (h) depois de o `ADMIN` remover um golpe, a organização, ainda aprovada, publica de novo; reaprovar uma organização rejeitada devolve à busca tudo o que ela tinha, sem o `ADMIN` rever, e, **acrescentado em 2026-12-04 (item 27 dos cenários da fatia 5)**, devolve também as listas de inscritos: ela volta a ler nome, e-mail e mensagem de quem se inscreveu antes da rejeição, leitura que a rejeição tinha cortado (RS-13); não há lista de publicações para o `ADMIN`; e nenhum filtro confere se o conteúdo está dentro do edital | (a) Decisão do usuário (item 1): o registro existe desde a primeira remoção e liga o ato a uma conta autenticada e a um instante do servidor, e a tela de leitura fica para depois; a organização já lê o motivo da rejeição (RF-07 / CA-1), e saber por que a oportunidade saiu é o que permite a quem agiu de boa-fé corrigir. (b) Decisão do usuário (item 7): a cópia a cada edição ficou para depois; a linha da oportunidade removida continua no banco, com o texto final (ADR-014); a trava cobre o que leva a pessoa aceita ao lugar ou à hora errada. O contorno é decisão do usuário em 2026-12-04 (item 3 dos cenários da fatia 5): impedir a troca de status tiraria da organização a correção de um engano (RF-24), e o aviso manda a pessoa conferir o início e o local. (c) Como no RR-24: o que a organização escreve passa pela análise humana e aparece sempre como texto (RS-20); a trava do nome não grava nada, para não ficar mais fraca. (d) Decisão do usuário (item 21): o número do teto é regra de negócio; a tela trava o botão durante o envio, o 409 cobre o reenvio depois de a rede cair, e o banco decide os dois pedidos simultâneos (RS-16). Manter os números na chave é decisão da coordenação (CO-7), pelo critério 14 e pela regra "Chave de comparação" de `02-requisitos.md`: turmas numeradas e edições por ano são uso legítimo, e recusá-las empurraria a organização a inventar títulos. (e) É aviso para a pessoa decidir, não filtro, como no RR-23 (c). (f) Decisão do usuário (item 20) e P-15. (g) Decisão do usuário (item 23); o texto de oportunidade removida não sai em resposta pública (RS-14). (h) Decisão do usuário (itens 10 e 24): moderação humana posterior (P-2); a janela de remoção lembra o `ADMIN` de rejeitar a organização que agiu de má-fé, e a rejeição tira tudo do ar na hora (RS-14); a reaprovação é uma decisão do `ADMIN`, com conferências e registro (RS-15), e é o status `APROVADA` que dá a leitura dos inscritos (RS-13; decisão do usuário em 2026-12-04, item 27 dos cenários da fatia 5) | (a) Quando a tela de leitura do histórico for construída; antes de uma implantação pública, junto com o RR-22. (b) Na fatia 5, ao construir a trava e o aviso de edição; depois da entrega, a cópia a cada edição e uma resposta ao contorno da trava. (c) Junto com o RR-24 (a); a cidade do cadastro da organização, quando a pendência do PR da fatia 4 for atendida. (d) Quando o usuário definir o teto por organização. (e) Junto com o RR-23. (g) Na fatia 6: decidir se a exclusão da conta apaga a descrição e o local das oportunidades. (h) Na Fase 6: a contagem de oportunidades que voltam à busca na janela de aprovação, com a de inscrições (item 24 dos cenários da fatia 5), e a decisão entre o RF-31 e uma lista de publicações recentes |
+| RR-26 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 5 (item 25 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md): "Risco residual novo, sem código").** Cancelar remove a inscrição (RF-22, ADR-005): a pessoa `RECUSADA` cancela e se inscreve de novo, e a inscrição volta a `PENDENTE`, sem limite de vezes e sem a organização ver que já a tinha recusado. Uma conta insistente ocupa a lista de uma organização pequena e, a cada volta, pode mandar outra mensagem | Barrar exigiria guardar a inscrição cancelada, ou uma marca dela, o contrário do [ADR-005](decisoes/ADR-005-cancelar-inscricao-remove-registro.md), que apaga o registro para a organização não ficar com os dados de quem desistiu. Há no máximo uma inscrição por pessoa em cada oportunidade (RF-19 / CA-2); a mensagem tem 500 caracteres, aparece como texto e sem caracteres invisíveis (RS-20, RS-16); a organização recusa de novo; e o `ADMIN` desativa a conta que insiste (RF-25, fatia 6). Quem foi recusado por engano também volta a se inscrever, que é o uso legítimo | Na fatia 6, ao construir a desativação de usuário (RF-25); antes de uma implantação pública, junto com o RR-3 |
 
 ### Condições para uma implantação pública
 
@@ -4562,7 +4678,8 @@ não os edita.
   destaque do nome do servidor e a cópia dos dados no histórico (CA-17); em RF-07, toda edição
   aceita grava `editadoEm`; em RF-27 / CA-6, a exceção do ADR-036; em RF-04 / CA-12, o texto novo
   e o aviso que não some ao navegar; na tabela de RF-06, a linha da consulta de análise, só
-  `ADMIN`; em RF-03, a frase do aviso de privacidade, se a CN-7 for confirmada.
+  `ADMIN`; em RF-03, a frase do aviso de privacidade (CN-7, fechada em 2026-12-04: o texto do
+  PR #23 já a atende, e nada muda lá).
 - Diagramas, antes do código: `Organizacao` com a versão (`@Version`) e `editadoEm`;
   `DecisaoOrganizacao` com a cópia; `ConferenciaAprovacao` com o quarto valor; `AprovacaoRequest`
   com `versao`; a consulta de análise como operação nova, com caso de uso e DTO de saída
@@ -4676,6 +4793,26 @@ oportunidades não removidas da mesma organização (RF-11 / CA-13).
   `campos` em parâmetro inválido e a conversão da recusa da chave estrangeira; na linha "CSRF",
   a remoção de oportunidade como `POST`; na linha "LGPD", a dica da descrição e do local.
 
+**Aceites e cenários antecipados da fatia 5 (2026-12-04): o que pede a outros documentos.** Este
+documento não os edita.
+
+- `02-requisitos.md`: em RF-19 e RF-21 e no vocabulário (`Inscricao`), a mensagem sem caracteres
+  invisíveis e a vazia gravada como ausente (RS-16); em RF-20 / CA-3, o texto novo e a resposta
+  sem local, início nem modalidade (RS-22); em RF-20, o aviso de edição depois da inscrição, e
+  que ele não aparece com a oportunidade indisponível (RS-48); em RF-23, o aviso fixo da lista
+  de inscritos (RS-30).
+- Diagramas, antes do código: UC-21 e UC-23 com o teto no DTO e a retirada dos invisíveis depois
+  da validação, pela função da descrição, e a mensagem vazia gravada como nula; UC-22 e
+  `InscricaoResponse` com `oportunidadeEditadaEm` e os três campos nulos quando a oportunidade
+  está indisponível.
+- `06-rastreabilidade.md`: os testes novos de RS-16, RS-22, RS-30 e RS-48; as menções ao aceite
+  do RR-23 (CN-9) e à CN-7, que deixaram de estar em aberto. `ESTADO.md`: a linha "RR-23, CN-7 e
+  RR-25: aguardam aceite".
+- `.claude/skills/security-baseline/SKILL.md`: na linha "Validação", a mensagem da inscrição; na
+  linha "Exposição de dados", os três campos nulos com a oportunidade indisponível; na linha
+  "Verificação", o aviso de edição depois da inscrição; na linha "LGPD", o aviso da lista de
+  inscritos. Nenhuma dependência, migração nem variável nova.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -4688,8 +4825,10 @@ teste desse PR, também estão no fim da seção. A PS-15 foi decidida (aviso de
 PR. Do link completado na tela (fatia 2, 2026-12-03), os pontos LK-1 a LK-4 estão no
 [fim da seção](#link-completado-na-tela-2026-12-03); a LK-4 foi decidida pelo usuário no mesmo
 dia, e nada fica em aberto. Dos cenários antecipados da fatia 2 (2026-12-03), os pontos CN-1 a
-CN-9 estão no [fim da seção](#cenários-antecipados-da-fatia-2-2026-12-03): **ficam em aberto**,
-à espera do usuário, a CN-4, a CN-5, a CN-7 e o aceite do RR-23 (CN-9), e a pergunta da CN-3.
+CN-9 estão no [fim da seção](#cenários-antecipados-da-fatia-2-2026-12-03): a CN-7 foi fechada em
+2026-12-04, atendida pelo aviso do PR #23 (RS-31), e o RR-23 (CN-9) foi aceito no mesmo dia, com
+a condição de escrever às organizações pelo `CONTATO_EMAIL`; **ficam em aberto**, à espera do
+usuário, a CN-4, a CN-5 e a pergunta da CN-3.
 Dos cenários antecipados da fatia 3 (2026-12-03), os pontos CT-1 a CT-7 estão no
 [fim da seção](#cenários-antecipados-da-fatia-3-2026-12-03): a CT-1 e a CT-6 foram decididas pelo
 usuário no mesmo dia, e o RR-24 (CT-7), com a pergunta sobre os outros textos, foi respondido
@@ -4697,8 +4836,11 @@ por ele, também no mesmo dia, com os cenários da fatia 4. Dos cenários anteci
 (2026-12-03), os pontos CO-1 a CO-9 estão no
 [fim da seção](#cenários-antecipados-da-fatia-4-2026-12-03), todos decididos: a CO-7 (a chave de
 comparação mantém os números, e "disponível" é o de RF-11 / CA-13), a CO-3 (os dois apóstrofos
-na cidade) e a dica do motivo da CO-9 foram fechadas pela coordenação no mesmo dia. **Fica em
-aberto** só o aceite do RR-25 (CO-9), que não bloqueia a fatia, como o do RR-23.
+na cidade) e a dica do motivo da CO-9 foram fechadas pela coordenação no mesmo dia, e o RR-25
+(CO-9) foi aceito pelo usuário em 2026-12-04. Dos aceites e dos cenários antecipados da fatia 5
+(2026-12-04), os pontos IN-1 a IN-5 estão no
+[fim da seção](#cenários-antecipados-da-fatia-5-2026-12-04): **fica em aberto** só a pergunta
+da IN-5, que não bloqueia a fatia.
 
 **PA-1 — Onde o token fica no navegador.**
 Recomendação: cookie `HttpOnly`, como está no ADR-009, no RS-07 e no RS-08. É a opção que mais
@@ -4974,9 +5116,9 @@ Pontos que a decisão não dizia:
 | CN-4 | O que a janela faz depois do 409 de versão | Mostra a mensagem dentro da janela, recarrega os dados, com a versão nova, e desmarca as conferências; a observação digitada fica no campo, para o `ADMIN` rever. Manter as caixas marcadas seria declarar conferido o que mudou, o mesmo motivo do item 26 dos cenários | Decisão técnica deste documento, **a confirmar com o usuário**: muda o que a tela faz, e difere do erro de rede, que preserva as caixas (item 11) | RS-15 |
 | CN-5 | O link da cópia, no histórico, é clicável? | Não: aparece como texto. É o registro do que foi analisado, e a página para onde ele leva pode ter mudado; o link atual da organização, com o destino em destaque, está na lista e na janela | Decisão técnica deste documento, **a confirmar com o usuário** | RS-15, RS-20 |
 | CN-6 | De onde sai o e-mail do responsável, e o aviso de nome repetido conta organização sem responsável? | De uma consulta de análise, só do `ADMIN`, de uma organização por vez, e não da lista paginada: na lista, o e-mail de até 50 responsáveis sairia a cada abertura da tela, sem ninguém estar aprovando nada. O aviso conta as organizações sem responsável: é o caso de quem exclui a conta depois do golpe e volta | Decisão técnica deste documento: é o menor alcance que atende ao item 4. Pede uma operação nova, que entra no diagrama antes do código | RS-48, RS-22, RS-30 |
-| CN-7 | O aviso de privacidade diz o uso novo do e-mail? | Proposta: no cadastro de organização, a frase "A equipe do Tsugira pode escrever para o seu e-mail para confirmar os dados da organização antes de aprovar o cadastro." | **A confirmar com o usuário:** muda o texto do aviso que ele aprovou (PS-18) | RS-31 |
+| CN-7 | O aviso de privacidade diz o uso novo do e-mail? | Proposta: no cadastro de organização, a frase "A equipe do Tsugira pode escrever para o seu e-mail para confirmar os dados da organização antes de aprovar o cadastro." | **Fechada em 2026-12-04.** O usuário a aprovou "com a frase proposta". O aviso do cadastro de organização que ele decidiu no PR #23 já diz que a equipe pode escrever para o e-mail da pessoa responsável: a CN-7 fica atendida por esse texto, e a frase proposta não é acrescentada, para não dizer a mesma coisa duas vezes (registro da coordenação) | RS-31 |
 | CN-8 | O e-mail do responsável vira link `mailto:`? | Não: aparece como texto, para copiar. O RS-21 só admite link `https`, e um `mailto:` montado com dado do cadastro pode levar assunto, cópia e texto escolhidos por quem se cadastrou | Decisão técnica deste documento | RS-48, RS-21 |
-| CN-9 | Os limites que as decisões deixam | Reunidos no RR-23: o endereço do `ADMIN` exposto a quem ele escreve, o nome só "igual", o domínio parecido, a rejeição sem versão, o histórico sem tela até a fatia 6 e a saída que falha | **Aguarda o aceite do usuário** | RR-23 |
+| CN-9 | Os limites que as decisões deixam | Reunidos no RR-23: o endereço do `ADMIN` exposto a quem ele escreve, o nome só "igual", o domínio parecido, a rejeição sem versão, o histórico sem tela até a fatia 6 e a saída que falha | **Aceito pelo usuário em 2026-12-04**, com a condição de o `ADMIN` escrever às organizações pelo `CONTATO_EMAIL` (caixa da equipe), diferente do `ADMIN_EMAIL` (e-mail de login) | RR-23 |
 
 ### Cenários antecipados da fatia 3 (2026-12-03)
 
@@ -5028,8 +5170,8 @@ de tela e entram aqui como mitigação nos fluxos F4 e F9 e como limite no RR-25
 
 Pontos que a decisão não dizia. A CO-3 (apóstrofo), a CO-7 e a dica da CO-9 foram fechadas pela
 coordenação no mesmo dia, pelo critério 14 e pela decisão de produto escrita em
-[`02-requisitos.md`](02-requisitos.md), e deixaram de ser perguntas ao usuário; com ele fica só
-o aceite do RR-25:
+[`02-requisitos.md`](02-requisitos.md), e deixaram de ser perguntas ao usuário; com ele ficava
+só o aceite do RR-25, dado em 2026-12-04:
 
 | # | Ponto | Decisão | Situação | Onde ficou |
 |---|---|---|---|---|
@@ -5041,4 +5183,29 @@ o aceite do RR-25:
 | CO-6 | Status da trava com inscrição aceita, e quando `editadaEm` é gravado | 409, como a redução de vagas abaixo das aceitas (RF-13 / CA-4); o mesmo valor não é alteração. Toda edição aceita grava `editadaEm`, mesmo com valores iguais, pelo motivo da CN-1 | Decisão técnica deste documento; a trava é construída na fatia 5 | RS-48 |
 | CO-7 | O que é "título de mesma chave" entre as "disponíveis" | A chave do título e a do nome da organização **mantêm os números**: sem acentos, em minúsculas, só com letras e números, sem espaços, pontuação nem símbolos. Só a chave da categoria ignora os números (RF-09 / CA-19, decisão anterior do usuário). "Turma 1" e "Turma 2" convivem, e "Mutirão 2027" é publicado com o "Mutirão 2026" ainda na lista. "Disponível" é o de RF-11 / CA-13: não removida, aberta ou encerrada. (Antes, neste documento: a chave só com as letras, com a pergunta ao usuário) | Decisão da coordenação em 2026-12-03, pelo critério 14 da skill `criterios-do-andre` e pela decisão de produto escrita na regra "Chave de comparação" de `02-requisitos.md`; deixou de ser pergunta ao usuário | RS-16, RS-35, RS-48; RR-25 (d) |
 | CO-8 | A retirada pela denúncia (RF-31, desejável) e o registro | Ela remove a oportunidade pelo caminho do `ADMIN` e precisa gravar o registro `REMOVIDA`; de onde vem o motivo (o da denúncia, um texto fixo ou um campo novo) fica para o planejamento do RF-31 | Em aberto até o RF-31 ser planejado; não bloqueia a fatia 4 | RS-50, RS-44 |
-| CO-9 | Os limites que as decisões deixam | Reunidos no RR-25: registro sem tela de leitura e motivo lido pela organização; edição sem cópia do conteúdo; lista fechada de invisíveis e letra parecida; 409 só para o título de mesma chave; domínio parecido; texto público que fica no banco; moderação posterior | **O aceite do RR-25 aguarda o usuário, sem bloquear a fatia**, como foi com o RR-23 e o RR-24. A pergunta que vinha junto foi decidida pela coordenação em 2026-12-03: o campo do motivo, na janela de remoção do `ADMIN`, ganha a dica contra dado pessoal de terceiros, como a observação da aprovação (o texto entra em RF-18 / CA-1) | RR-25; RS-30, RS-50 |
+| CO-9 | Os limites que as decisões deixam | Reunidos no RR-25: registro sem tela de leitura e motivo lido pela organização; edição sem cópia do conteúdo; lista fechada de invisíveis e letra parecida; 409 só para o título de mesma chave; domínio parecido; texto público que fica no banco; moderação posterior | **RR-25 aceito pelo usuário em 2026-12-04**, já com os acréscimos dos cenários da fatia 5 em (b) e (h). A pergunta que vinha junto foi decidida pela coordenação em 2026-12-03: o campo do motivo, na janela de remoção do `ADMIN`, ganha a dica contra dado pessoal de terceiros, como a observação da aprovação (o texto entra em RF-18 / CA-1) | RR-25; RS-30, RS-50 |
+
+### Cenários antecipados da fatia 5 (2026-12-04)
+
+**Decidido pelo usuário em 2026-12-04:** "aprovado como você propôs", pela coluna "Decisão" de
+[`cenarios/fatia-5.md`](cenarios/fatia-5.md). No mesmo dia ele aceitou o RR-23, com a condição
+de o `ADMIN` escrever às organizações pelo `CONTATO_EMAIL` (CN-9), aceitou o RR-25 (CO-9) e
+aprovou a CN-7. Para a segurança: local, início e modalidade nulos com a oportunidade
+indisponível (item 1, [RS-22](#rs-22)); aviso de edição depois da inscrição, com o contorno da
+trava aceito (item 3, [RS-48](#rs-48), RR-25 b); `mensagem` sem caracteres invisíveis, e a vazia
+como ausente (item 14, [RS-16](#rs-16)); e aviso fixo na lista de inscritos (item 22,
+[RS-30](#rs-30)). Sem código: o RR-10 reafirmado, sem a migração V4 (item 23), o RR-26 (item
+25) e as anotações no RR-4 (item 26), no RR-25 h (item 27) e no RR-14 (item 29 a). O aviso
+contra golpe no próximo passo da inscrição aceita (item 2) é critério de RF-20 / CA-5, como os
+avisos da PA-4; o 404 do item 29 (b) tem teste de service e segue o RS-23; o item 24 fica para a
+Fase 6. Os demais itens são textos e critérios de tela de RF e de RNF, sem RS próprio.
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| IN-1 | O teto do valor bruto da mensagem, e o que é mensagem "vazia" | Teto de 500 no valor recebido, o próprio máximo, como na descrição: nada é aparado. "Vazia" é a que, depois da retirada dos invisíveis, não tem nenhum caractere além dos do passo 1 (espaços, inclusive os do Unicode, tabulações e quebras de linha): é gravada como nula, na inscrição e na edição, com 201 ou 200, e não 400, porque a mensagem é opcional. Uma mensagem só de U+00A0 chegaria em branco à organização | Decisão técnica deste documento, a partir do item 14 | RS-16 |
+| IN-2 | Com a oportunidade indisponível, o que mais sai da resposta | Só o local, o início e a modalidade, como diz o item 1, com qualquer status da inscrição. O título e o nome da organização ficam, para a pessoa reconhecer a inscrição e poder cancelá-la (RF-22); a mensagem é dela | Decisão técnica deste documento | RS-22 |
+| IN-3 | Quando o aviso de edição aparece | Quando o `editadaEm` da oportunidade é posterior à data da inscrição. Não aparece com a oportunidade indisponível: "Confira o início e o local" contradiria o "Não vá ao local" de RF-20 / CA-3 | Decisão técnica deste documento; o critério de tela fica em RF-20 | RS-48 |
+| IN-4 | Em qual requisito fica o aviso da lista de inscritos | No RS-30, com as outras dicas de tela sobre texto livre e dado pessoal: ele diz de onde vêm os dados e que o e-mail não é confirmado (RR-1). É aviso, não filtro | Decisão técnica deste documento | RS-30; RR-1 |
+| IN-5 | A condição do aceite do RR-23 tem verificação? | Hoje, não: o e-mail à organização é escrito fora do sistema (RS-30), e nada confere que `CONTATO_EMAIL` e `ADMIN_EMAIL` são diferentes; o `.env.example` traz os dois com exemplos diferentes | **Decidida pelo usuário em 2026-12-04: sim.** A aplicação recusa iniciar quando `CONTATO_EMAIL` é igual a `ADMIN_EMAIL`, com mensagem de erro clara no log, sem mostrar os e-mails; conferência a mais no RS-29, com teste de inicialização. Construída como primeiro item da fatia 6 | RR-23 |

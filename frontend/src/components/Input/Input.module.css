@@ -109,3 +109,16 @@
 .campo[readonly]:hover {
   border-color: var(--cor-borda-campo);
 }
+
+/* RF-13 / CA-8: campo desativado (trava com inscrição aceita): fundo cinza e cursor de proibido, sem o hover de campo editável. */
+.campo:disabled {
+  border-color: var(--cor-borda);
+  background: var(--cor-desativado);
+  color: var(--cor-texto-suave);
+  cursor: not-allowed;
+  opacity: 1; /* o navegador esmaece o select desativado */
+}
+
+.campo:disabled:hover {
+  border-color: var(--cor-borda);
+}

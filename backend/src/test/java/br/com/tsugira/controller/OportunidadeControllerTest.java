@@ -46,7 +46,7 @@ import br.com.tsugira.service.TokenService;
 /**
  * Endpoints de oportunidade (fatia 4), pela aplicação inteira, com a cadeia de segurança ativa e o
  * schema tsugira_test (UC-10, UC-11, UC-15 a UC-18; RF-11 a RF-18; RS-08 a RS-14, RS-16, RS-22, RS-23, RS-26, RS-48, RS-50).
- * RF-13 / CA-8 (trava com inscrição aceita) é da fatia 5 e não tem teste aqui.
+ * RF-13 / CA-8 (trava com inscrição aceita) entrou na fatia 5.
  */
 class OportunidadeControllerTest extends TesteDeIntegracao {
 
@@ -60,6 +60,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
     private static final String MENSAGEM_CIDADE = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
     private static final String MENSAGEM_VAGAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
+    private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não "
+            + "podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.";
     private static final String MENSAGEM_SEM_MOTIVO = "Informe o motivo.";
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_TAMANHO_CIDADE = "A cidade deve ter de 2 a 80 caracteres.";
@@ -514,13 +516,18 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         inscrever("bia@exemplo.com", id, "ACEITA");
         inscrever("caio@exemplo.com", id, "PENDENTE");
 
-        mvc.perform(editar(sessaoDe(responsavel), id, corpoCom("vagas", 1)))
+        // local, início e modalidade como os gravados: com aceitas, mudá-los é a trava de RF-13 / CA-8 (fatia 5)
+        Map<String, Object> umaVaga = corpoDaGravada();
+        umaVaga.put("vagas", 1);
+        mvc.perform(editar(sessaoDe(responsavel), id, umaVaga))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(MENSAGEM_VAGAS));
         assertThat(linha(id).get("vagas")).isEqualTo(30);
         assertThat(linha(id).get("editada_em")).isNull();
 
-        mvc.perform(editar(sessaoDe(responsavel), id, corpoCom("vagas", 2))).andExpect(status().isOk());
+        Map<String, Object> duasVagas = corpoDaGravada();
+        duasVagas.put("vagas", 2);
+        mvc.perform(editar(sessaoDe(responsavel), id, duasVagas)).andExpect(status().isOk());
     }
 
     @Test
@@ -553,6 +560,90 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.campos.prazo").value("O prazo deve ser hoje ou uma data futura."));
 
         assertThat(linha(id).get("editada_em")).isNull();
+    }
+
+    // ---------- trava com inscrição aceita (UC-17, fatia 5; RF-13 / CA-8, RS-48) ----------
+
+    /** O corpo com local, início e modalidade iguais aos gravados por oportunidadeDe. */
+    private Map<String, Object> corpoDaGravada() {
+        Map<String, Object> corpo = corpoCom("local", "Rua da Aurora, 100");
+        corpo.put("inicio", hoje.plusDays(35).atTime(14, 0).toString() + ":00");
+        return corpo;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"local", "cidade", "uf", "inicio", "modalidade"})
+    @DisplayName("RS-48: com inscrição aceita, mudar local, cidade, UF, início ou modalidade responde 409 com a mensagem da trava e nada é gravado (RF-13 / CA-8)")
+    void atualizar_deveResponder409_quandoHaAceitaEMudaLocalCidadeUfInicioOuModalidade(String campoTravado) throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        inscrever("ana@exemplo.com", id, "ACEITA");
+        Map<String, Object> corpo = corpoDaGravada();
+        corpo.put("vagas", 40);
+        switch (campoTravado) {
+            case "local" -> corpo.put("local", "Rua do Hospício, 200 — Boa Vista");
+            case "cidade" -> corpo.put("cidade", "Olinda");
+            case "uf" -> corpo.put("uf", "PB");
+            case "inicio" -> corpo.put("inicio", hoje.plusDays(36).atTime(14, 0).toString() + ":00");
+            default -> corpo.put("modalidade", "HIBRIDA");
+        }
+        Map<String, Object> antes = linha(id);
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpo))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_TRAVA));
+
+        assertThat(linha(id)).isEqualTo(antes);
+        assertThat(linha(id).get("editada_em")).isNull();
+
+        // com os cinco como estavam, o resto muda (o local com espaços a mais é o mesmo local)
+        Map<String, Object> semMudar = corpoDaGravada();
+        semMudar.put("vagas", 40);
+        semMudar.put("local", "  Rua da Aurora,   100 ");
+        mvc.perform(editar(sessaoDe(responsavel), id, semMudar))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vagas").value(40));
+    }
+
+    @Test
+    @DisplayName("RS-48: inscrição pendente ou recusada não trava a edição (RF-13 / CA-8)")
+    void atualizar_deveResponder200_quandoSoHaPendentesERecusadas() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        inscrever("ana@exemplo.com", id, "PENDENTE");
+        inscrever("bia@exemplo.com", id, "RECUSADA");
+        Map<String, Object> corpo = corpoDaGravada();
+        corpo.put("local", "Rua do Hospício, 200 — Boa Vista");
+        corpo.put("inicio", hoje.plusDays(36).atTime(14, 0).toString() + ":00");
+        corpo.put("modalidade", "HIBRIDA");
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.local").value("Rua do Hospício, 200 — Boa Vista"))
+                .andExpect(jsonPath("$.modalidade").value("HIBRIDA"));
+
+        Map<String, Object> gravada = linha(id);
+        assertThat(gravada.get("local")).isEqualTo("Rua do Hospício, 200 — Boa Vista");
+        assertThat(gravada.get("inicio")).isEqualTo(hoje.plusDays(36).atTime(14, 0));
+        assertThat(gravada.get("modalidade")).isEqualTo("HIBRIDA");
+        assertThat(gravada.get("editada_em")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("RS-22: o detalhe público não informa se a oportunidade tem inscrição aceita")
+    void detalhar_naoDeveInformarInscricaoAceita() throws Exception {
+        long id = oportunidadeDe(dona());
+        String semInscricao = corpoDe(mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk()).andReturn());
+        inscrever("ana@exemplo.com", id, "ACEITA");
+        inscrever("bia@exemplo.com", id, "PENDENTE");
+
+        String comAceita = corpoDe(mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk()).andReturn());
+
+        assertThat(comAceita).isEqualTo(semInscricao);
+        for (String campo : List.of("vagasPreenchidas", "inscricoes", "inscricaoAceita", "temInscricaoAceita", "aceitas")) {
+            assertThat((List<?>) JsonPath.read(comAceita, "$.." + campo)).as(campo).isEmpty();
+        }
     }
 
     // ---------- detalhe (UC-11) ----------

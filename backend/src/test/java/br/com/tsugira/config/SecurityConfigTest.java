@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MvcResult;
@@ -336,6 +338,40 @@ class SecurityConfigTest extends TesteDeIntegracao {
         mvc.perform(put("/api/oportunidades/{id}", 1L).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/oportunidades/{id}/remocao", 1L).with(comTokenCsrf())).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"POST /api/inscricoes CIDADAO", "GET /api/inscricoes/minhas CIDADAO",
+            "PUT /api/inscricoes/999999999 CIDADAO", "DELETE /api/inscricoes/999999999 CIDADAO",
+            "GET /api/inscricoes?oportunidadeId=999999999 ORGANIZACAO", "PUT /api/inscricoes/999999999/status ORGANIZACAO"})
+    @DisplayName("RS-10: as rotas de inscrição só aceitam o perfil de cada uma")
+    void rotasDeInscricao_devemAceitarSoOPerfilDeCadaUma(String caso) throws Exception {
+        String[] partes = caso.split(" ");
+        long cidadao = inserirComPerfil("cidadao.rs10@exemplo.com", "CIDADAO");
+        long organizacao = inserirComPerfil("organizacao.rs10@exemplo.com", "ORGANIZACAO");
+        long admin = inserirComPerfil("admin.rs10@exemplo.com", "ADMIN");
+        Map<String, Long> porPerfil = Map.of("CIDADAO", cidadao, "ORGANIZACAO", organizacao, "ADMIN", admin);
+
+        for (Map.Entry<String, Long> perfil : porPerfil.entrySet()) {
+            MvcResult resultado = mvc.perform(request(HttpMethod.valueOf(partes[0]), partes[1])
+                    .cookie(new Cookie(COOKIE_DE_SESSAO, jwtValido(perfil.getValue()))).with(comTokenCsrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"oportunidadeId\":999999999,\"mensagem\":\"Quero participar.\",\"status\":\"ACEITA\"}"))
+                    .andReturn();
+            int status = resultado.getResponse().getStatus();
+            if (perfil.getKey().equals(partes[2])) {
+                assertThat(status).as(perfil.getKey()).isNotIn(401, 403);
+            } else {
+                assertThat(status).as(perfil.getKey()).isEqualTo(403);
+            }
+        }
+    }
+
+    private long inserirComPerfil(String email, String perfil) {
+        jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                + "VALUES ('Pessoa Fictícia', ?, ?, ?, ?, true, NOW())",
+                email, "x".repeat(60), "ADMIN".equals(perfil) ? null : "1990-05-10", perfil);
+        return jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
     }
 
     @ParameterizedTest(name = "GET {0}")

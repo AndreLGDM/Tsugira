@@ -10,7 +10,7 @@ import styles from './MinhasOportunidadesPage.module.css';
 const avisoDaRemocao = ({ removidaPeloAdminEm, motivoRemocao }) =>
   `Removida pelo administrador em ${formatarData(removidaPeloAdminEm.slice(0, 10))}. Motivo: ${motivoRemocao}${motivoRemocao.endsWith('.') ? '' : '.'}`;
 
-// RF-12: um cartão da lista. `podeEditar` é falso quando a organização não está aprovada (RF-12 / CA-6). O `id` e o `tabIndex` deixam a
+// RF-12, RF-23 / CA-8: um cartão da lista ("Ver inscrições" leva o título no estado da navegação). `podeEditar` é falso quando a organização não está aprovada (RF-12 / CA-6). O `id` e o `tabIndex` deixam a
 // página levar o foco ao cartão; o `aviso` (resultado de uma ação) fica logo abaixo dele, ou logo acima com `avisoAntes` (no lugar do cartão
 // removido), sem cobrir nada (RNF-10 / CA-15).
 export default function OportunidadeNaLista({ oportunidade, podeEditar, origem, aviso, avisoAntes, fecharAviso, aoRemover }) {
@@ -37,6 +37,16 @@ export default function OportunidadeNaLista({ oportunidade, podeEditar, origem, 
                 aria-label={`Editar ${oportunidade.titulo}`}
               >
                 Editar
+              </LinkComoBotao>
+            )}
+            {podeEditar && (
+              <LinkComoBotao
+                variant="secondary"
+                to={`/minhas-oportunidades/${oportunidade.id}/inscricoes`}
+                state={{ titulo: oportunidade.titulo }}
+                aria-label={`Ver inscrições em ${oportunidade.titulo}`}
+              >
+                Ver inscrições
               </LinkComoBotao>
             )}
             <Button variant="secondary" aria-label={`Remover ${oportunidade.titulo}`} onClick={aoRemover}>

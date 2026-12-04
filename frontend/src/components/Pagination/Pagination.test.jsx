@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Pagination from './Pagination';
 
@@ -56,28 +56,83 @@ describe('Pagination', () => {
     expect(aoMudar).toHaveBeenCalledTimes(2);
   });
 
-  it('RNF-10 / CA-12: depois de "Próxima", o foco vai para "Página 2 de 2", sem rolar a tela por conta própria', async () => {
-    const focar = vi.spyOn(HTMLElement.prototype, 'focus');
-    const user = userEvent.setup();
-    render(<Lista />);
+  // RNF-10 / CA-12 revisto em 2026-12-04 (1º item da fatia 5): o foco vai para o título da lista, recebido em `titulo`,
+  // e a tela rola até ele; o texto "Página N de M" do próprio componente deixa de receber o foco
+  describe('foco no título da lista (fatia 5)', () => {
+    const original = Element.prototype.scrollIntoView;
+    let focar;
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+      focar = vi.spyOn(HTMLElement.prototype, 'focus');
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+      focar.mockRestore();
+    });
 
-    await user.click(screen.getByRole('button', { name: 'Próxima' }));
+    // rolar até o título: por scrollIntoView nele ou pelo próprio focus sem preventScroll
+    const rolouAte = (alvo) =>
+      Element.prototype.scrollIntoView.mock.contexts.includes(alvo) ||
+      focar.mock.contexts.some((elemento, i) => elemento === alvo && !focar.mock.calls[i][0]?.preventScroll);
 
-    const texto = await screen.findByText('Página 2 de 2');
-    await waitFor(() => expect(texto).toHaveFocus());
-    expect(texto).toHaveAttribute('tabindex', '-1');
-    const chamada = focar.mock.contexts.findIndex((elemento) => elemento === texto);
-    expect(focar.mock.calls[chamada]).toEqual([{ preventScroll: true }]);
-    focar.mockRestore();
-  });
+    // a página renderiza o título no topo da lista, com tabIndex="-1" e "Página N de M" no texto anunciado
+    function ListaComTitulo({ inicial = 1, totalPaginas = 2 }) {
+      const [pagina, setPagina] = useState(inicial);
+      const titulo = useRef(null);
+      return (
+        <>
+          <h2 ref={titulo} tabIndex="-1">
+            Resultados, página {pagina} de {totalPaginas}
+          </h2>
+          <ul>
+            <li>Item da página {pagina}</li>
+          </ul>
+          <Pagination pagina={pagina} totalPaginas={totalPaginas} aoMudar={setPagina} titulo={titulo} />
+        </>
+      );
+    }
 
-  it('RNF-10 / CA-12: depois de "Anterior", o foco vai para "Página 1 de 2"', async () => {
-    const user = userEvent.setup();
-    render(<Lista inicial={2} />);
+    it.each([
+      ['Próxima', 1, 'Resultados, página 2 de 2'],
+      ['Anterior', 2, 'Resultados, página 1 de 2'],
+    ])('RNF-10 / CA-12: depois de "%s", o foco vai para o título recebido em titulo e a tela rola até ele', async (botao, inicial, nome) => {
+      const user = userEvent.setup();
+      render(<ListaComTitulo inicial={inicial} />);
 
-    await user.click(screen.getByRole('button', { name: 'Anterior' }));
+      await user.click(screen.getByRole('button', { name: botao }));
 
-    const texto = await screen.findByText('Página 1 de 2');
-    await waitFor(() => expect(texto).toHaveFocus());
+      const titulo = await screen.findByRole('heading', { name: nome });
+      await waitFor(() => expect(titulo).toHaveFocus());
+      expect(rolouAte(titulo)).toBe(true);
+      const navegacao = screen.getByRole('navigation', { name: 'Paginação' });
+      expect(navegacao).not.toContainElement(document.activeElement);
+      expect(within(navegacao).getByText(/^Página \d de 2$/)).not.toHaveFocus();
+    });
+
+    it('RNF-10 / CA-12: a troca de página feita pela tela não move o foco', async () => {
+      const titulo = { current: null };
+      function Tela({ pagina }) {
+        return (
+          <>
+            <h2 ref={titulo} tabIndex="-1">
+              Resultados
+            </h2>
+            <button type="button">Outro botão</button>
+            <Pagination pagina={pagina} totalPaginas={3} aoMudar={() => {}} titulo={titulo} />
+          </>
+        );
+      }
+      const { rerender } = render(<Tela pagina={3} />);
+      const outro = screen.getByRole('button', { name: 'Outro botão' });
+      outro.focus();
+      focar.mockClear();
+
+      rerender(<Tela pagina={2} />);
+
+      expect(await screen.findByText('Página 2 de 3')).toBeInTheDocument();
+      expect(outro).toHaveFocus();
+      expect(screen.getByRole('heading', { name: 'Resultados' })).not.toHaveFocus();
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    });
   });
 });

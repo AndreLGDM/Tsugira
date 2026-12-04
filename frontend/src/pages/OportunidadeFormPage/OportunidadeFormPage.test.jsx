@@ -15,6 +15,16 @@ const oportunidadeService = vi.hoisted(() => ({
   remover: vi.fn(),
 }));
 vi.mock('../../services/oportunidadeService', () => ({ default: oportunidadeService, ...oportunidadeService }));
+// fatia 5 (UC-17, UC-19): na edição, a tela lê vagasPreenchidas da lista de inscritos, que só a dona acessa
+const inscricaoService = vi.hoisted(() => ({
+  criar: vi.fn(),
+  listarMinhas: vi.fn(),
+  atualizarMensagem: vi.fn(),
+  cancelar: vi.fn(),
+  listarPorOportunidade: vi.fn(),
+  alterarStatus: vi.fn(),
+}));
+vi.mock('../../services/inscricaoService', () => ({ default: inscricaoService, ...inscricaoService }));
 // a sessão guarda um rascunho só em memória (RF-06 / CA-8): aqui, um objeto simples com guardar e retomar uma vez
 const sessao = vi.hoisted(() => ({
   usuario: { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' },
@@ -224,6 +234,9 @@ async function edicao(detalhe = DETALHE) {
   await waitFor(() => expect(campo.categoria()).toHaveDisplayValue('Inclusão digital'));
 }
 
+// InscricoesOportunidadeResponse com size 1 (classes.md, "O que a fatia 5 acrescentou")
+const inscricoesDa = (vagasPreenchidas) => ({ vagas: 30, vagasPreenchidas, inscricoes: { conteudo: [], pagina: 0, tamanho: 1, totalElementos: vagasPreenchidas, totalPaginas: vagasPreenchidas } });
+
 const dadosEnviados = (mock) => mock.mock.calls.at(-1)?.at(-1);
 
 function pendente() {
@@ -240,6 +253,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.setSystemTime(new Date(2026, 11, 1, 10, 0));
   categoriaService.listar.mockResolvedValue(CATEGORIAS);
+  inscricaoService.listarPorOportunidade.mockResolvedValue(inscricoesDa(0));
   sessao.rascunho = null;
   sessao.guardarRascunho.mockImplementation((caminho, valores) => {
     sessao.rascunho = { caminho, valores };
@@ -931,5 +945,137 @@ describe('OportunidadeFormPage, /gate da fatia 4 (RF-11 / CA-3, CA-9, CA-10, CA-
     expect(await screen.findByText(NAO_ENCONTRADA)).toBeInTheDocument();
     expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: rotulo('Título') })).not.toBeInTheDocument();
+  });
+});
+
+// fatia 5, RF-13 / CA-8 (texto e tela revistos pelo item 4 de cenarios/fatia-5.md e pelo lote do /gate, B15 e item 9): local, cidade, UF,
+// início e modalidade travados com inscrição aceita, cada grupo com a explicação junto dele
+describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-13 / CA-8, RS-48)', () => {
+  const TRAVA =
+    'Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.';
+  const EXPLICACAO = /inscriç(ão|ões) aceitas?/;
+  // a explicação ligada ao campo por aria-describedby, e se ela fica junto do bloco do campo (o fieldset do grupo ou o bloco com o rótulo)
+  const explicacaoDe = (elemento) =>
+    (elemento.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .map((id) => id && document.getElementById(id))
+      .find((alvo) => alvo && EXPLICACAO.test(alvo.textContent));
+  const blocoDe = (elemento) => {
+    const grupoDoCampo = elemento.closest('fieldset');
+    if (grupoDoCampo) return grupoDoCampo;
+    let bloco = elemento.parentElement;
+    while (bloco && !(elemento.labels?.[0] && bloco.contains(elemento.labels[0]))) bloco = bloco.parentElement;
+    return bloco;
+  };
+  const juntoDe = (elemento, explicacao) => {
+    const bloco = blocoDe(elemento);
+    return Boolean(bloco && explicacao && (bloco.contains(explicacao) || bloco.previousElementSibling === explicacao || bloco.nextElementSibling === explicacao));
+  };
+  const modalidade = () => screen.getByRole('combobox', { name: rotulo('Modalidade') });
+  const partesDoInicio = () => ['Dia', 'Mês', 'Ano', 'Hora', 'Minuto'].map((nome) => parte('Início', nome));
+  const descrito = (elemento) => {
+    try {
+      expect(elemento).toHaveAccessibleDescription(EXPLICACAO);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  async function edicaoCom(vagasPreenchidas) {
+    inscricaoService.listarPorOportunidade.mockResolvedValue(inscricoesDa(vagasPreenchidas));
+    await edicao();
+    await waitFor(() => expect(inscricaoService.listarPorOportunidade).toHaveBeenCalled());
+  }
+
+  it('RF-13 / CA-8: na edição, pede listarPorOportunidade com size 1 e, com vagasPreenchidas maior que zero, local, início e modalidade abrem desativados, com a explicação, e o PUT leva os valores carregados', async () => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, vagas: 40 });
+    const user = userEvent.setup();
+    await edicaoCom(2);
+
+    const parametros = inscricaoService.listarPorOportunidade.mock.calls[0][0];
+    expect(String(parametros.oportunidadeId)).toBe('11');
+    expect(parametros.size).toBe(1);
+    await waitFor(() => expect(campo.local()).toBeDisabled());
+    expect(modalidade()).toBeDisabled();
+    partesDoInicio().forEach((elemento) => expect(elemento).toBeDisabled());
+    expect(screen.getAllByText(contem(TRAVA)).length).toBeGreaterThan(0);
+    expect(descrito(campo.local())).toBe(true);
+    expect(descrito(modalidade())).toBe(true);
+    expect(descrito(grupo('Início')) || partesDoInicio().every(descrito)).toBe(true);
+    expect(campo.titulo()).toBeEnabled();
+    expect(campo.vagas()).toBeEnabled();
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    const dados = dadosEnviados(oportunidadeService.atualizar);
+    expect(dados.local).toBe(LOCAL);
+    expect(dados.modalidade).toBe('PRESENCIAL');
+    expect(dados.inicio).toMatch(/^2027-01-05T14:00(:00)?$/);
+    expect(Number(dados.vagas)).toBe(40);
+  });
+
+  it('RF-13 / CA-8, RS-48: com vagasPreenchidas maior que zero, Local, Cidade, UF, as cinco partes de Início e Modalidade abrem desativados, cada um ligado por aria-describedby a uma explicação junto dele', async () => {
+    await edicaoCom(1);
+    await waitFor(() => expect(campo.local()).toBeDisabled());
+
+    const uf = screen.getByRole('combobox', { name: rotulo('UF') });
+    for (const elemento of [campo.local(), campo.cidade(), uf, modalidade()]) {
+      expect(elemento).toBeDisabled();
+      expect(juntoDe(elemento, explicacaoDe(elemento))).toBe(true);
+    }
+    for (const elemento of partesDoInicio()) {
+      expect(elemento).toBeDisabled();
+      expect(juntoDe(grupo('Início'), explicacaoDe(elemento) ?? explicacaoDe(grupo('Início')))).toBe(true);
+    }
+    expect(campo.titulo()).toBeEnabled();
+    expect(campo.vagas()).toBeEnabled();
+  });
+
+  it('RF-13 / CA-8: com vagasPreenchidas zero, os três campos ficam editáveis', async () => {
+    await edicaoCom(0);
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(campo.local()).toBeEnabled();
+    expect(modalidade()).toBeEnabled();
+    partesDoInicio().forEach((elemento) => expect(elemento).toBeEnabled());
+    expect(screen.queryByText(contem(TRAVA))).not.toBeInTheDocument();
+  });
+
+  it('RF-13 / CA-8: se a consulta das inscrições falha, os três campos ficam editáveis e nenhum erro aparece', async () => {
+    inscricaoService.listarPorOportunidade.mockRejectedValue(erroApi(0, MSG_REDE));
+    await edicao();
+    await waitFor(() => expect(inscricaoService.listarPorOportunidade).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(campo.local()).toBeEnabled();
+    expect(modalidade()).toBeEnabled();
+    partesDoInicio().forEach((elemento) => expect(elemento).toBeEnabled());
+    expect(screen.queryByText(MSG_REDE)).not.toBeInTheDocument();
+    expect(screen.queryByText(contem(TRAVA))).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('RF-13 / CA-8: na publicação, a consulta das inscrições não é feita', async () => {
+    await nova();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(inscricaoService.listarPorOportunidade).not.toHaveBeenCalled();
+  });
+
+  it('RF-13 / CA-8: o 409 da trava aparece junto do botão de salvar', async () => {
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(409, TRAVA));
+    const user = userEvent.setup();
+    await edicaoCom(0);
+
+    await escrever(user, campo.local(), 'Rua do Hospício, 200 — Boa Vista');
+    await user.click(enviar());
+
+    const mensagem = await screen.findByText(TRAVA);
+    expect(campo.titulo()).not.toHaveAccessibleDescription(contem(TRAVA));
+    expect(Boolean(campo.vagas().compareDocumentPosition(mensagem) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(mensagem.closest('form')).toBe(enviar().closest('form'));
   });
 });

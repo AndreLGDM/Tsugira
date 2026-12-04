@@ -82,6 +82,11 @@ public class Oportunidade {
         return !prazo.isBefore(hoje);
     }
 
+    /** RS-14: removida ou de organização não aprovada não existe para o público. */
+    public boolean estaDisponivel() {
+        return !removida && organizacao.getStatus() == StatusOrganizacao.APROVADA;
+    }
+
     /** RS-11: a organização tem responsável e o id dele é o da sessão. */
     public boolean pertenceA(Long usuarioId) {
         return organizacao.getUsuario() != null && organizacao.getUsuario().getId().equals(usuarioId);

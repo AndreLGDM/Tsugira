@@ -158,6 +158,12 @@ public class SecurityConfig {
                         // DELETE /api/oportunidades/{id} não tem regra nem método: com sessão, responde 405 (RS-50)
                         .requestMatchers(HttpMethod.POST, "/api/oportunidades/*/remocao")
                                 .hasAnyAuthority(Perfil.ORGANIZACAO.name(), Perfil.ADMIN.name())
+                        .requestMatchers(HttpMethod.POST, "/api/inscricoes").hasAuthority(Perfil.CIDADAO.name())
+                        .requestMatchers(HttpMethod.GET, "/api/inscricoes/minhas").hasAuthority(Perfil.CIDADAO.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/inscricoes/*").hasAuthority(Perfil.CIDADAO.name())
+                        .requestMatchers(HttpMethod.DELETE, "/api/inscricoes/*").hasAuthority(Perfil.CIDADAO.name())
+                        .requestMatchers(HttpMethod.GET, "/api/inscricoes").hasAuthority(Perfil.ORGANIZACAO.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/inscricoes/*/status").hasAuthority(Perfil.ORGANIZACAO.name())
                         .anyRequest().authenticated())
                 // O oauth2ResourceServer() não serve aqui: ele isenta de CSRF toda requisição em que o resolvedor
                 // acha um token, e o token da sessão é um cookie. O filtro entra à mão, com a proteção intacta (RS-08).

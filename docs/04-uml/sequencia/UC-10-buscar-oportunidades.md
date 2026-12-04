@@ -129,7 +129,7 @@ sequenceDiagram
             else há resultados em mais de uma página
                 P-->>U: os cartões da página, "Página 1 de 2" e os botões "Anterior" e "Próxima"
                 opt depois de "Próxima" ou "Anterior" (RNF-10 / CA-12)
-                    P-->>U: o foco vai para "Página N de M", e a página rola até o topo da lista
+                    P-->>U: o foco vai para o título da lista, com "Página N de M", e a tela rola até o início dela
                 end
             end
         end
@@ -151,7 +151,7 @@ Na tela (`BuscaPage`):
 |---|---|---|
 | Cartão | título, nome da organização, categoria, público prioritário, modalidade, cidade e UF, local, início, prazo e vagas. Quando a modalidade é `ONLINE`, `local` vem nulo e o cartão mostra "Online" no lugar do endereço. Público e modalidade aparecem com os textos de tela, e as datas, como "31/12/2026" e "05/01/2027 às 14:00" | RF-15 / CA-6, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
 | Selo | "Para mulheres" quando o público é `MULHERES`; é texto, não só cor | RF-17 / CA-1, CA-3 |
-| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Depois de "Próxima" ou "Anterior", o foco vai para o texto "Página N de M" e a página rola até o topo da lista. `pagina` além da última mostra a última página: a troca de `pagina` no endereço (com `replace`) leva à segunda requisição pela leitura normal do endereço, sem chamada explícita a mais; `pagina=9` com 2 páginas faz exatamente 2 chamadas à API. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
+| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Depois de "Próxima" ou "Anterior", o foco vai para o título da lista de resultados, no topo dela, cujo texto anunciado inclui "Página N de M", e a tela rola até o início da lista (revisto pelo usuário em 2026-12-04, na fatia 5; antes, o foco ia para o texto "Página N de M", junto dos botões; o `Pagination` recebe a prop `titulo`, [`classes.md`](../classes.md#componentes-reutilizáveis)). `pagina` além da última mostra a última página: a troca de `pagina` no endereço (com `replace`) leva à segunda requisição pela leitura normal do endereço, sem chamada explícita a mais; `pagina=9` com 2 páginas faz exatamente 2 chamadas à API. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
 | Endereço da busca | na página 2 da busca por "Recife", o endereço contém a cidade e `pagina=2`; escolher "Recife" estando na página 2 sem filtros volta a "Página 1 de 2"; o mesmo ao mudar categoria, público ou "Limpar filtros"; voltar do detalhe pelo navegador mostra "Recife" no campo, "Página 2 de 2" e os mesmos resultados; o endereço em outra aba mostra a mesma busca | RF-15 / CA-10, RNF-10 / CA-12 |
 | Limpar filtros | o botão só aparece com algum filtro aplicado; acionado, esvazia cidade, categoria e público, tira os filtros e a página do endereço e busca de novo, sem parâmetros | RF-15 / CA-9, CA-10 |
 | Campo de cidade | `autocomplete="off"`, para o preenchimento do navegador não cobrir a lista de sugestões | RNF-10 / CA-9, RF-15 / CA-8 |

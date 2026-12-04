@@ -9,6 +9,7 @@ import styles from './FormField.module.css';
 // RF-01 / CA-19, RS-47: `balao` é o aviso de senha vazada, abaixo de tudo, com seta para o campo; mesma região sempre presente.
 // RF-03 / CA-11: `limite` ([mínimo, máximo]) mostra o contador "N de MAX caracteres (mínimo MIN)" abaixo da dica, contando o valor aparado; ele
 // compõe a descrição do campo, mas não é região viva (anunciaria cada letra) e não impede passar do máximo.
+// RF-19 / CA-13: com mínimo 0 (campo opcional), o contador é só "N de MAX caracteres".
 // RF-09 / CA-11, CA-15: `contagem` (valor => número, junto de `limite`) troca a conta do contador, para o campo contar como o servidor.
 export default function FormField({ id, label, dica, limite, contagem = (valor) => valor.trim().length, erro, aviso, balao, sucesso = false, obrigatorio = false, type = 'text', ...rest }) {
   const idDica = `${id}-dica`;
@@ -63,7 +64,7 @@ export default function FormField({ id, label, dica, limite, contagem = (valor) 
       )}
       {limite && (
         <p id={idContador} className={styles.dica}>
-          {contagem(String(rest.value ?? ''))} de {limite[1]} caracteres (mínimo {limite[0]})
+          {contagem(String(rest.value ?? ''))} de {limite[1]} caracteres{limite[0] > 0 && ` (mínimo ${limite[0]})`}
         </p>
       )}
       <p id={idAviso} className={`${styles.aviso} ${sucesso ? styles.sucesso : ''}`} aria-live="polite">

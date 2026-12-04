@@ -1,12 +1,25 @@
 package br.com.tsugira.repository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import br.com.tsugira.model.Inscricao;
 import br.com.tsugira.model.StatusInscricao;
 
-/** Fatia 4: só a contagem da edição da oportunidade (RF-13 / CA-4); os demais métodos entram na fatia 5. */
 public interface InscricaoRepository extends JpaRepository<Inscricao, Long> {
 
     long countByOportunidadeIdAndStatus(Long oportunidadeId, StatusInscricao status);
+
+    @EntityGraph(attributePaths = "usuario")
+    Page<Inscricao> findByOportunidadeId(Long oportunidadeId, Pageable pageable);
+
+    @EntityGraph(attributePaths = { "oportunidade.organizacao", "oportunidade.categoria" })
+    Page<Inscricao> findByUsuarioId(Long usuarioId, Pageable pageable);
+
+    @EntityGraph(attributePaths = { "oportunidade.organizacao", "oportunidade.categoria" })
+    Page<Inscricao> findByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId, Pageable pageable);
+
+    boolean existsByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId);
 }

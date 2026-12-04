@@ -256,6 +256,32 @@ describe('MinhasOportunidadesPage, cartões (RF-12)', () => {
   });
 });
 
+// fatia 5: o acesso à lista de inscritos (UC-16, UC-19; RF-23 / CA-8), só com a organização APROVADA e nunca na removida
+describe('MinhasOportunidadesPage, Ver inscrições (RF-23 / CA-8)', () => {
+  const verInscricoes = (titulo) => within(cartao(titulo)).queryAllByRole('link', { name: /^Ver inscrições/ });
+
+  it('RF-23 / CA-8: "Ver inscrições" aparece nos cartões da organização aprovada e leva à lista de inscritos de cada oportunidade', async () => {
+    await aberta([CURSO, OFICINA], { status: 'APROVADA' });
+
+    expect(verInscricoes(CURSO.titulo)).toHaveLength(1);
+    expect(verInscricoes(CURSO.titulo)[0]).toHaveAttribute('href', '/minhas-oportunidades/11/inscricoes');
+    expect(verInscricoes(OFICINA.titulo)[0]).toHaveAttribute('href', '/minhas-oportunidades/12/inscricoes');
+  });
+
+  it.each(['PENDENTE', 'REJEITADA'])('RF-23 / CA-8: "Ver inscrições" não aparece com a organização %s', async (status) => {
+    await aberta([CURSO, OFICINA], { status });
+
+    expect(screen.queryByRole('link', { name: /^Ver inscrições/ })).not.toBeInTheDocument();
+  });
+
+  it('RF-23 / CA-8: "Ver inscrições" não aparece na oportunidade removida', async () => {
+    await aberta([CURSO, REMOVIDA_PELO_ADMIN], { status: 'APROVADA' });
+
+    expect(verInscricoes(CURSO.titulo)).toHaveLength(1);
+    expect(verInscricoes(REMOVIDA_PELO_ADMIN.titulo)).toHaveLength(0);
+  });
+});
+
 describe('MinhasOportunidadesPage, paginação no endereço (RNF-10 / CA-12)', () => {
   const VINTE_E_UMA = Array.from({ length: 21 }, (_, i) => minha(100 - i));
   const paginada = async ({ page = 0 } = {}) => pagina(VINTE_E_UMA.slice(page * 20, page * 20 + 20), { numero: page, totalPaginas: 2, totalElementos: 21 });
@@ -274,6 +300,22 @@ describe('MinhasOportunidadesPage, paginação no endereço (RNF-10 / CA-12)', (
     expect(await screen.findByText('Oportunidade 80')).toBeInTheDocument();
     expect(endereco().get('pagina')).toBe('2');
     expect(paginaPedida(organizacaoService.listarMinhasOportunidades.mock.calls.at(-1))).toBe(1);
+  });
+
+  // RNF-10 / CA-12 revisto em 2026-12-04: vale também para Minhas oportunidades (decisão do usuário, por consistência)
+  it('RNF-10 / CA-12: o título da lista anuncia "Página 2 de 2" e recebe o foco depois de trocar de página', async () => {
+    organizacaoService.listarMinhasOportunidades.mockImplementation(paginada);
+    const user = userEvent.setup();
+    renderizar();
+    const navegacao = await screen.findByRole('navigation', { name: 'Paginação' });
+
+    await user.click(within(navegacao).getByRole('button', { name: 'Próxima' }));
+
+    expect(await screen.findByText('Oportunidade 80')).toBeInTheDocument();
+    const ativo = () => document.activeElement;
+    await waitFor(() => expect(ativo().matches('h1, h2, h3, h4, h5, h6, [role="heading"]') && ativo().getAttribute('tabindex') === '-1' && textoDe(ativo()).includes('Página 2 de 2')).toBe(true));
+    expect(screen.getByRole('navigation', { name: 'Paginação' })).not.toContainElement(ativo());
+    expect(segue(ativo(), cartao('Oportunidade 80'))).toBe(true);
   });
 
   it('RNF-10 / CA-12: o endereço com pagina=2 abre a página 2', async () => {
@@ -707,5 +749,16 @@ describe('MinhasOportunidadesPage, aviso antes do cartão em foco (RNF-10 / CA-1
     await waitFor(() => expect(item === document.activeElement || item.contains(document.activeElement)).toBe(true));
     expect(segue(aviso, within(item).getByText(segunda.titulo))).toBe(true);
     await waitFor(() => expect(rolouComOAvisoNoTopo(item, aviso)).toBe(true));
+  });
+});
+
+describe('MinhasOportunidadesPage, lote de correções do /gate da fatia 5', () => {
+  it('NBR 17225, RNF-02: o título de cada cartão é um h3 sob o h2 "Oportunidades" do título da lista', async () => {
+    await aberta([CURSO, OFICINA]);
+
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Oportunidades' });
+    const h3 = screen.getByRole('heading', { level: 3, name: CURSO.titulo });
+    expect(segue(h2, h3)).toBe(true);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
 });

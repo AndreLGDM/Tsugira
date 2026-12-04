@@ -266,6 +266,25 @@ describe('AdminOrganizacoesPage', () => {
     expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'PENDENTE', page: 1 }));
   });
 
+  // RNF-10 / CA-12 revisto em 2026-12-04 (1º item da fatia 5): o foco vai para o título da lista, que anuncia "Página N de M"
+  it('RNF-10 / CA-12: o título da lista anuncia "Página 2 de 2" e recebe o foco depois de trocar de página', async () => {
+    const todas = Array.from({ length: 22 }, (_, i) => organizacao(i + 1));
+    organizacaoService.listar.mockImplementation(async ({ page = 0 } = {}) =>
+      pagina(todas.slice(page * 20, page * 20 + 20), { numero: page, totalPaginas: 2, totalElementos: 22 }),
+    );
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=PENDENTE');
+    const navegacao = await screen.findByRole('navigation', { name: 'Paginação' });
+
+    await user.click(within(navegacao).getByRole('button', { name: 'Próxima' }));
+
+    const primeira = primeiro(await screen.findAllByText('Organização 21'));
+    const ativo = () => document.activeElement;
+    await waitFor(() => expect(ativo().matches('h1, h2, h3, h4, h5, h6, [role="heading"]') && ativo().getAttribute('tabindex') === '-1' && textoDe(ativo()).includes('Página 2 de 2')).toBe(true));
+    expect(screen.getByRole('navigation', { name: 'Paginação' })).not.toContainElement(ativo());
+    expect(segue(ativo(), primeira)).toBe(true);
+  });
+
   it('RNF-10 / CA-12: com 20 organizações ou menos, a paginação não aparece', async () => {
     organizacaoService.listar.mockResolvedValue(pagina(Array.from({ length: 20 }, (_, i) => organizacao(i + 1))));
     renderizar();
@@ -1875,5 +1894,16 @@ describe('AdminOrganizacoesPage, título da aba com a janela de aprovação (RNF
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
+  });
+});
+
+describe('AdminOrganizacoesPage, lote de correções do /gate da fatia 5', () => {
+  it('NBR 17225, RNF-02: o nome de cada organização é um h3 sob o h2 "Organizações" do título da lista', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+    renderizar();
+
+    const h3 = await screen.findByRole('heading', { level: 3, name: 'Coletivo Travessia' });
+    const h2 = screen.getByRole('heading', { level: 2, name: 'Organizações' });
+    expect(segue(h2, h3)).toBe(true);
   });
 });

@@ -10,13 +10,15 @@ import JanelaDeRemocao from '../../components/JanelaDeRemocao/JanelaDeRemocao';
 import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
+import InscricaoNoDetalhe from './InscricaoNoDetalhe';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
 import styles from './OportunidadeDetalhePage.module.css';
 
 const AVISO_GOLPE = 'As oportunidades do Tsugira são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento.';
 const CONFIRA_ENDERECO = 'Antes de ir, confira o endereço e avise alguém de confiança.';
 
-// UC-11, UC-18, RF-16, RF-18: o detalhe público da oportunidade. O visitante vê "Inscrever-se" (a inscrição é da fatia 5); só o ADMIN remove.
+// UC-11, UC-18, UC-21, RF-16, RF-18, RF-19: o detalhe público da oportunidade. O visitante vê "Inscrever-se" (leva ao login); o CIDADAO se inscreve
+// ali mesmo (InscricaoNoDetalhe); só o ADMIN remove.
 export default function OportunidadeDetalhePage() {
   const { id } = useParams();
   const { state } = useLocation();
@@ -28,6 +30,7 @@ export default function OportunidadeDetalhePage() {
   const [removendo, setRemovendo] = useState(false); // a janela de remoção está aberta
   const [removida, setRemovida] = useState(false); // RF-18 / CA-4: o conteúdo deu lugar ao aviso
   const [erroDoMotivo, setErroDoMotivo] = useState(); // o erro do motivo na janela do ADMIN, para o título da aba
+  const [erroDaMensagem, setErroDaMensagem] = useState(); // o erro do campo de mensagem da inscrição, para o título da aba
   const aviso = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
@@ -39,7 +42,7 @@ export default function OportunidadeDetalhePage() {
   };
   const nomeDaAba =
     estado === 'carregando' ? 'Carregando' : estado === 'naoEncontrada' ? 'Oportunidade não encontrada' : estado === 'pronto' ? (removida ? 'Oportunidade removida' : oportunidade.titulo) : 'Oportunidade';
-  const [titulo, recusar] = useTituloDoFormulario(nomeDaAba, { motivo: erroDoMotivo }); // RNF-10 / CA-14
+  const [titulo, recusar] = useTituloDoFormulario(nomeDaAba, { motivo: erroDoMotivo, mensagem: erroDaMensagem }); // RNF-10 / CA-14
 
   useEffect(() => {
     let ativo = true;
@@ -115,9 +118,14 @@ export default function OportunidadeDetalhePage() {
       {estado === 'pronto' && !removida && (
         <article>
           <p>
-            <Link to={voltar} onClick={voltarPeloHistorico}>
-              Voltar para os resultados
-            </Link>
+            {state?.minhasInscricoes === undefined ? (
+              <Link to={voltar} onClick={voltarPeloHistorico}>
+                Voltar para os resultados
+              </Link>
+            ) : (
+              // RF-16 / CA-13: aberto de Minhas inscrições, volta à mesma página da lista (o estado nunca vai para o endereço)
+              <Link to={{ pathname: '/minhas-inscricoes', search: state.minhasInscricoes }}>Voltar para Minhas inscrições</Link>
+            )}
           </p>
           <h1>{oportunidade.titulo}</h1>
           {oportunidade.publicoPrioritario === 'MULHERES' && <p className={styles.selo}>Para mulheres</p>}
@@ -146,6 +154,7 @@ export default function OportunidadeDetalhePage() {
               </Button>
             )}
           </div>
+          {usuario?.perfil === 'CIDADAO' && <InscricaoNoDetalhe oportunidade={oportunidade} usuario={usuario} focarBotao={Boolean(state?.focarTitulo)} aoMudarErro={setErroDaMensagem} aoRecusar={recusar} />}
         </article>
       )}
       {removendo && (
