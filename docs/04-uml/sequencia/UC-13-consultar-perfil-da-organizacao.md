@@ -3,15 +3,19 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-07 (CA-1), RF-08 (CA-4), RF-11 (CA-9, só na tela) |
-| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22 |
+| Requisitos | RF-07 (CA-1, CA-7), RF-08 (CA-4), RF-11 (CA-9, só na tela) |
+| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-52 |
 | Endpoint | `GET /api/organizacoes/minha` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
 | Página | `MinhaOrganizacaoPage`; também `OportunidadeFormPage`, em "Nova oportunidade" (fatia 4) |
 
 O responsável vê os dados da organização, o status e, se foi rejeitada, o motivo. A rota não
 recebe id: a organização é sempre a do usuário da sessão (RS-11, caso d). Ver o próprio perfil
-continua permitido à organização `PENDENTE` ou `REJEITADA` (RS-13).
+continua permitido à organização `PENDENTE` ou `REJEITADA` (RS-13). **Fatia 6 (RS-52, RF-07 /
+CA-7):** o `OrganizacaoResponse` traz também `cnpj`, o valor normalizado gravado, ou nulo; como a
+rota só devolve a organização da sessão, o número chega só à própria organização. A
+`MinhaOrganizacaoPage` o mostra formatado no campo "CNPJ (opcional)" (`formatarCnpj`, de
+`cnpj.js`: `11222333000181` vira `11.222.333/0001-81`). Nenhuma chamada nova.
 
 Planejamento das lacunas (2026-12-02). Com o `status` da resposta, a página mostra no topo o aviso
 de organização ainda não aprovada (RF-11 / CA-9, fatia 2). A `OportunidadeFormPage`, ao abrir

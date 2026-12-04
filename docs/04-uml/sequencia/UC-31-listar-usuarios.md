@@ -3,11 +3,20 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-25 (CA-1, CA-5), RF-27 (CA-2) |
+| Requisitos | RF-25 (CA-1, CA-5; CA-9 e CA-10, só na tela), RF-27 (CA-2) |
 | Segurança | RS-06, RS-09, RS-10, RS-22, RS-26 |
 | Endpoint | `GET /api/usuarios?page=&size=` |
 | Perfil | `ADMIN` |
 | Página | `AdminUsuariosPage` |
+
+**Fatia 6 (itens 3 e 19 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário
+em 2026-12-04).** A chamada e a resposta não mudam: o `UsuarioResumoResponse` continua com `id`,
+`nome`, `email`, `perfil` e `ativo`, e **não** traz o histórico de desativação, que não tem rota
+de consulta nesta fatia (RS-51). Só a tela muda: no item do `ADMIN` da sessão (`id` igual ao do
+usuário do `SessaoProvider`), "Esta é a sua conta." aparece no lugar do botão "Desativar" (RF-25 /
+CA-10); o `perfil` de cada item é o que a janela de desativação usa para o texto da organização,
+e o resultado de desativar ou reativar aparece junto do item, sem nova chamada a esta rota
+([UC-32](UC-32-desativar-ou-reativar-usuario.md)).
 
 O `ADMIN` vê de cada usuário só nome, e-mail, perfil e situação. O `UsuarioResumoResponse` não tem
 senha, hash nem data de nascimento (RS-22, RNF-04). A lista é paginada e a ordem é a do servidor:

@@ -18,6 +18,15 @@ validador do Bean Validation sobre o campo `senha` de `CadastroUsuarioRequest`, 
 BCrypt. A conta nasce com perfil `ADMIN`, ativa, com o nome "Administração" e **sem data de
 nascimento** ([ADR-017](../../decisoes/ADR-017-admin-sem-data-de-nascimento.md)).
 
+**Fatia 6 (IN-5, decisão do usuário em 2026-12-04; RS-29).** Antes de qualquer outra coisa, o
+`run` confere o e-mail de contato: o backend passa a ler `CONTATO_EMAIL` e **não inicia** quando,
+depois de `Usuario.normalizarEmail` nos dois lados (aparar e minúsculas, RS-16), ele é igual a
+`ADMIN_EMAIL`; fora do perfil `dev` do Spring, também não inicia sem `CONTATO_EMAIL`. A mensagem
+da falha diz qual variável trocar e nunca mostra os e-mails (RS-33). A conferência não consulta
+o banco e vale mesmo quando a conta `ADMIN` já existe. O `AdminInicializador` recebe, a mais, o
+valor de `CONTATO_EMAIL` e o `Environment` do Spring (para saber o perfil ativo); o método público
+continua sendo só `run(ApplicationArguments args)`.
+
 ```mermaid
 sequenceDiagram
     participant SB as Spring Boot
@@ -27,7 +36,11 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant DB as MySQL
     SB->>AI: run(args)
-    alt variáveis ADMIN_EMAIL ou ADMIN_SENHA ausentes
+    alt CONTATO_EMAIL ausente fora do perfil dev
+        AI-->>SB: falha com "Defina CONTATO_EMAIL.", e o backend não inicia
+    else CONTATO_EMAIL igual a ADMIN_EMAIL depois de Usuario.normalizarEmail
+        AI-->>SB: falha com "CONTATO_EMAIL não pode ser igual a ADMIN_EMAIL. Troque CONTATO_EMAIL.", sem mostrar os e-mails, e o backend não inicia
+    else variáveis ADMIN_EMAIL ou ADMIN_SENHA ausentes
         AI-->>SB: termina sem criar nenhum ADMIN
     else já existe usuário com o e-mail normalizado
         AI->>RU: existsByEmail(email)
@@ -58,6 +71,9 @@ sequenceDiagram
 | nada muda | já existe usuário com o e-mail | RS-29 |
 | nenhum `ADMIN` é criado e o backend inicia | variáveis ausentes | RS-29 |
 | o backend não inicia, e a mensagem não mostra a senha | senha fora da política | RS-29, RS-02 |
+| o backend não inicia, e a mensagem nomeia a variável sem mostrar os e-mails | `CONTATO_EMAIL` igual a `ADMIN_EMAIL` depois da normalização (por exemplo, `Equipe@Exemplo.org ` e `equipe@exemplo.org`) | RS-29 (IN-5), RS-16, RS-33 |
+| o backend não inicia | `CONTATO_EMAIL` ausente ou vazio fora do perfil `dev` | RS-29 (IN-5) |
+| o backend inicia | perfil `dev` sem `CONTATO_EMAIL`, ou os dois e-mails diferentes | RS-29 (IN-5) |
 
 O e-mail é normalizado por `Usuario.normalizarEmail`, como em todo o sistema (RS-16). Nenhum log
 desta classe registra o e-mail nem a senha (RS-33).

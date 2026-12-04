@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Sistema (o backend, ao iniciar) |
-| Requisitos | RNF-08; RF-10 (CA-5) |
+| Requisitos | RNF-08 (CA-1); RF-10 (CA-5) |
 | Segurança | RS-01, RS-02, RS-27, RS-29, RS-30 |
 | Endpoint | nenhum |
 | Classe | `DemoInicializador` |
@@ -33,6 +33,19 @@ senha padrão no código. A política é conferida aqui pelo `Validator`, sobre 
 `CadastroUsuarioRequest`, porque os services chamados não passam pelo Bean Validation do
 controller.
 
+**Fatia 6 (item 8 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário em
+2026-12-04; RNF-08 / CA-1).** Os dados contam como **já carregados** quando existe **qualquer**
+um dos e-mails de demonstração (o do cidadão ou o de qualquer responsável de organização), e não
+só o do cidadão: o inicializador pergunta `UsuarioRepository.existsByEmail(email)` para cada um,
+até o primeiro que existe, e termina sem gravar nada. Assim um dado que já existe (uma carga
+anterior, ou uma conta de demonstração que sobrou depois de outra ser excluída) **nunca impede o
+backend de iniciar**: sem isso, o cadastro repetido responderia 409 dentro do `run` e derrubaria a
+inicialização. As falhas que continuam impedindo o início são só as de configuração: a trava da
+PL-13, a senha ausente ou fora da política e a conta `ADMIN` inexistente. Desde a fatia 6, a
+aprovação e a rejeição de demonstração valem para organização `PENDENTE`
+([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)), que é o status em
+que todas nascem.
+
 ```mermaid
 sequenceDiagram
     participant SB as Spring Boot
@@ -55,21 +68,23 @@ sequenceDiagram
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
         V-->>DI: violação da política
         DI-->>SB: falha com o motivo, sem mostrar a senha, e o backend não inicia
-    else dados de demonstração já carregados
+    else qualquer e-mail de demonstração já existe (RNF-08 / CA-1, fatia 6)
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
-        DI->>RU: existsByEmail(emailDoCidadaoDeDemonstracao)
-        RU->>DB: SELECT usuario WHERE email = ?
-        DI-->>SB: termina sem gravar nada
+        loop cada e-mail de demonstração, até o primeiro que existe
+            DI->>RU: existsByEmail(email)
+            RU->>DB: SELECT usuario WHERE email = ?
+        end
+        DI-->>SB: termina sem gravar nada, e o backend inicia
     else conta ADMIN inexistente
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
-        DI->>RU: existsByEmail(emailDoCidadaoDeDemonstracao)
+        DI->>RU: existsByEmail(email), para cada e-mail de demonstração
         DI->>RU: findByEmail(emailDoAdmin)
         RU->>DB: SELECT usuario WHERE email = ?
         DI-->>SB: falha dizendo que a conta ADMIN precisa existir
     else sucesso
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
         V-->>DI: nenhuma violação
-        DI->>RU: existsByEmail(emailDoCidadaoDeDemonstracao)
+        DI->>RU: existsByEmail(email), para cada e-mail de demonstração
         DI->>RU: findByEmail(emailDoAdmin)
         RU->>DB: SELECT usuario WHERE email = ?
         DI->>SU: criarUsuario(request, Perfil.CIDADAO)
@@ -102,7 +117,7 @@ sequenceDiagram
 | nada é gravado | a carga não foi ativada: `DEMO_ATIVA` ausente ou diferente de `true` (padrão) | RS-29 |
 | o backend não inicia, e a mensagem não mostra valores | fora do perfil `dev`, a carga foi ativada com `SMTP_HOST` preenchido (trava da PL-13, fatia 6); no perfil `dev` as variáveis de SMTP não são lidas e a trava não age; sem SMTP, a carga segue | RS-29 |
 | o backend não inicia, e a mensagem não mostra a senha | a carga foi ativada sem `DEMO_SENHA`, ou com senha fora da política | RS-27, RS-29, RS-02 |
-| nada é gravado | os dados já foram carregados antes | RNF-08 |
+| nada é gravado, e o backend inicia | qualquer e-mail de demonstração já existe: os dados foram carregados antes, por inteiro ou em parte | RNF-08 / CA-1 |
 | a inicialização falha com mensagem clara | a carga foi ativada sem a conta `ADMIN` | RS-29 |
 | dados carregados | carga ativada, `ADMIN` existente e banco sem os dados | RNF-08 |
 

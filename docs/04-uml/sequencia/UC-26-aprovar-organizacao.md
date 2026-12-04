@@ -3,13 +3,22 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-2, CA-6, CA-7, CA-8, CA-13 a CA-16, CA-19 a CA-25, CA-27 a CA-30), RF-10; RNF-09 (CA-2) e RNF-10 (CA-4, CA-6, CA-13, CA-15, CA-16), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15, RS-16, RS-17, RS-20, RS-22, RS-23, RS-30, RS-33, RS-48 |
+| Requisitos | RF-08 (CA-2, CA-6, CA-7, CA-8, CA-13 a CA-16, CA-19 a CA-25, CA-27 a CA-30 e, na fatia 6, CA-34, CA-36 a CA-39), RF-10; RNF-09 (CA-2) e RNF-10 (CA-4, CA-6, CA-13, CA-15, CA-16), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-15, RS-16, RS-17, RS-20, RS-22, RS-23, RS-30, RS-33, RS-48, RS-52 |
 | Endpoint | `POST /api/organizacoes/{id}/aprovacao`; ao abrir a janela, `GET /api/organizacoes/{id}/analise` ([UC-44](UC-44-consultar-analise-da-organizacao.md)); depois do 200, `GET /api/organizacoes` ([UC-25](UC-25-listar-organizacoes.md)) |
 | Perfil | `ADMIN` |
 | Página | `AdminOrganizacoesPage`, com a janela `JanelaDeAprovacao` |
 
-Só o `ADMIN` leva uma organização a `APROVADA`, a partir de qualquer status (RS-15). **Desde a
+Só o `ADMIN` leva uma organização a `APROVADA`, e **desde a fatia 6 só a partir de `PENDENTE`**
+(RS-15; RF-08 / CA-34, decisão do usuário em 2026-12-04; antes, a partir de qualquer status):
+aprovar uma `APROVADA` ou uma `REJEITADA` responde 409 com "Esta organização já foi analisada.",
+sem gravar nada, e a `REJEITADA` só volta a `PENDENTE` quando a própria organização corrige os
+dados ([UC-14](UC-14-editar-perfil-da-organizacao.md)). Também desde a fatia 6
+([ADR-039](../../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte mínimo; RS-52),
+`ConferenciaAprovacao` tem o quinto valor, `CNPJ_CONFERIDO`, aceito só para organização com CNPJ
+(400 sem ele), e o registro da decisão guarda a **cópia do CNPJ**; a aprovação com
+`CNPJ_CONFERIDO` responde 409 quando outra organização já tem o selo sobre o mesmo CNPJ (RF-08 /
+CA-37 e CA-39). **Desde a
 fatia 2 (decisão do usuário em 2026-12-03), a aprovação tem corpo:** o `AprovacaoRequest`, com
 `conferencias` (pelo menos um valor de `ConferenciaAprovacao`), `observacao` (de 10 a 500
 caracteres, contados sem os espaços das pontas; o pedido com mais de 1000, contados como
@@ -90,6 +99,19 @@ sequenceDiagram
                         A-->>P: erro 400
                         P-->>J: a promessa de aoAprovar rejeita com o erro
                         J-->>U: "A observação deve ter de 10 a 500 caracteres." junto ao campo, com a janela aberta
+                    else CNPJ_CONFERIDO nas conferencias e organização sem CNPJ (RS-52, RF-08 / CA-37)
+                        S-->>C: CampoInvalidoException
+                        C-->>A: 400 com campos.conferencias "Esta organização não informou CNPJ."
+                        A-->>P: erro 400
+                        P-->>J: a promessa de aoAprovar rejeita com o erro
+                        J-->>U: a mensagem junto ao grupo, com a janela aberta
+                    else status diferente de PENDENTE (RS-15, RF-08 / CA-34)
+                        S-->>C: ConflitoException
+                        C-->>A: 409 "Esta organização já foi analisada."
+                        A-->>P: erro 409
+                        P->>A: get("/api/organizacoes", parametros)
+                        A-->>P: a lista, com o mesmo filtro e a mesma página (UC-25)
+                        P-->>U: fecha a janela e mostra "Esta organização já foi analisada. A lista foi atualizada." junto da organização, com o foco (RF-08 / CA-36)
                     else versao do pedido diferente da versão gravada (RS-15, RF-08 / CA-23)
                         S-->>C: ConflitoException
                         C-->>A: 409 "Os dados da organização mudaram. Confira de novo."
@@ -99,15 +121,26 @@ sequenceDiagram
                         J->>A: get("/api/organizacoes/{id}/analise")
                         A-->>J: AnaliseOrganizacaoResponse, com os dados atuais e a versao nova (UC-44)
                         J-->>U: a janela mostra os dados atuais, com as caixas desmarcadas e a observação preservada
+                    else CNPJ_CONFERIDO nas conferencias e outra organização com o selo sobre o mesmo CNPJ (RS-52, RF-08 / CA-39)
+                        S->>RO: findByCnpjStartingWithAndIdNotOrderByIdAsc(raiz, id)
+                        RO->>DB: SELECT organizacao WHERE cnpj LIKE ? AND id diferente de ? ORDER BY id
+                        S->>RD: buscarUltimasPorOrganizacao(organizacaoIds)
+                        RD->>DB: SELECT a última decisao_organizacao de cada organização com o CNPJ igual
+                        S->>S: confereCnpj(cnpj) da última decisão de cada uma
+                        S-->>C: ConflitoException
+                        C-->>A: 409 "Este CNPJ já foi conferido para outra organização: Coletivo Travessia. Confira os dados antes de aprovar."
+                        A-->>P: erro 409
+                        P-->>J: a promessa de aoAprovar rejeita com o erro
+                        J-->>U: a mensagem dentro da janela, junto dos botões, com o foco, e as caixas e a observação preservadas
                     else sucesso
-                        S->>RO: save(organizacao)
+                        S->>RO: saveAndFlush(organizacao)
                         RO->>DB: UPDATE organizacao SET status = APROVADA, motivo_rejeicao = NULL, versao = versao + 1 WHERE id = ? AND versao = ?
                         S->>RD: save(decisaoOrganizacao)
-                        RD->>DB: INSERT decisao_organizacao com APROVADA, observação, data e hora, id do ADMIN e a cópia de nome, descrição, cidade, UF e link
+                        RD->>DB: INSERT decisao_organizacao com APROVADA, observação, data e hora, id do ADMIN e a cópia de nome, descrição, cidade, UF, link e CNPJ
                         RD->>DB: INSERT decisao_conferencia, uma linha por conferência marcada
                         alt outra gravação mudou a organização entre a leitura e a gravação (RS-15)
-                            S-->>C: OptimisticLockingFailureException, e a transação inteira é desfeita
-                            C-->>A: 409 "Os dados da organização mudaram. Confira de novo.", pelo ApiExceptionHandler
+                            S-->>C: ConflitoException, no lugar da OptimisticLockingFailureException, e a transação inteira é desfeita
+                            C-->>A: 409 "Esta organização já foi analisada."
                         else gravado
                             S-->>C: OrganizacaoResponse
                             C-->>A: 200 OrganizacaoResponse
@@ -142,19 +175,36 @@ o U+00A0 das pontas da observação, em tempo linear: é o mesmo método que apa
 é `request.observacao()`.
 
 Conferir a versão e gravar são uma coisa só. O service compara `request.versao()` com a versão da
-entidade lida, e a `Organizacao` tem `@Version`: se uma edição do perfil termina entre a leitura e
-a gravação, o `UPDATE` não encontra a linha com a versão lida, o Spring lança a falha de trava
-otimista (`OptimisticLockingFailureException`; a classe é confirmada no Context7 antes do teste) e
-o `ApiExceptionHandler.tratarConflitoDeVersao` responde o mesmo 409, nunca 500 (RS-23). Como a
-aprovação muda a versão, o pedido repetido (clique em dobro, ou nova tentativa depois que o prazo
-de 20 s do `apiClient` estourou com o primeiro pedido já gravado) recebe 409 e não deixa um
-segundo registro.
+entidade lida, e a `Organizacao` tem `@Version`: se outra gravação termina entre a leitura e
+a gravação, o `UPDATE` não encontra a linha com a versão lida e o Spring lança a falha de trava
+otimista (`OptimisticLockingFailureException`). **Desde a fatia 6**, as duas decisões (aprovar e
+rejeitar) gravam com `saveAndFlush`, para a falha aparecer dentro do service, que a troca por
+`ConflitoException("Esta organização já foi analisada.")`, como o `OportunidadeService` faz na
+remoção desde a fatia 4: de duas decisões simultâneas sobre a mesma `PENDENTE`, uma grava e a
+outra recebe esse 409, nunca 500 (RF-08 / CA-34, RS-23). O
+`ApiExceptionHandler.tratarConflitoDeVersao` continua valendo para a edição do perfil. Como a
+aprovação muda o status, o pedido repetido (clique em dobro, ou nova tentativa depois que o prazo
+de 20 s do `apiClient` estourou com o primeiro pedido já gravado) recebe o 409 de "já foi
+analisada" e não deixa um segundo registro.
+
+Ordem das conferências do service, depois do 404: o tamanho da observação aparada (400), o
+`CNPJ_CONFERIDO` sem CNPJ (400), o status (409), a versão (409) e, por último, o selo de outra
+organização sobre o mesmo CNPJ (409). O status vem antes da versão porque a decisão de outro
+`ADMIN` também muda a versão, e a mensagem certa para esse caso é a de "já foi analisada"
+(RF-08 / CA-36). A conferência do selo lê as outras organizações de mesma raiz de CNPJ (as 8
+primeiras posições) por `findByCnpjStartingWithAndIdNotOrderByIdAsc`, a mesma consulta do aviso do
+[UC-44](UC-44-consultar-analise-da-organizacao.md), fica só com as de CNPJ igual, busca a última
+decisão de cada uma por `buscarUltimasPorOrganizacao` e pergunta a
+`DecisaoOrganizacao.confereCnpj(String cnpj)`, a regra única do selo
+([UC-11](UC-11-ver-detalhe-da-oportunidade.md)). CNPJ igual ao de organização sem selo não impede
+nada.
 
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | status `APROVADA` e um novo registro no histórico, com as conferências (valor repetido conta uma vez), a observação sem os espaços das pontas, o `ADMIN` da sessão, a data e a hora do servidor e a cópia de nome, descrição, cidade, UF e link; a organização passa a poder criar oportunidades. O corpo é o `OrganizacaoResponse`, sem conferências, observação, autor nem e-mail do responsável | RF-08 / CA-2, CA-8, CA-14 (limites de 10 e de 500), CA-15 (item repetido), CA-16, CA-24, RS-12, RS-13, RS-15, RS-22 |
 | 400 `campos.conferencias` | `conferencias` ausente, `null` ou `[]`: "Marque pelo menos um item conferido." | RF-08 / CA-13, RS-15, RS-16 |
-| 400 `campos.conferencias` | valor fora de `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL` e `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO`, mesmo junto de um válido (`["CONTATO", "CNPJ_CONFERIDO"]`), ou item nulo (`[null]`): "Escolha uma das opções da lista." | RF-08 / CA-15, RS-15, RS-16 |
+| 400 `campos.conferencias` | valor fora de `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL`, `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` e, desde a fatia 6, `CNPJ_CONFERIDO`, mesmo junto de um válido (`["CONTATO", "DOCUMENTO_CONFERIDO"]`), ou item nulo (`[null]`): "Escolha uma das opções da lista." | RF-08 / CA-15, RS-15, RS-16 |
+| 400 `campos.conferencias` | `CNPJ_CONFERIDO` marcado para organização sem CNPJ: "Esta organização não informou CNPJ.", pelo service, depois do 404 e do tamanho da observação | RF-08 / CA-37, RS-52 |
 | 400 `campos.observacao` | `observacao` ausente, vazia ou só de espaços: "Escreva uma observação sobre a aprovação." | RF-08 / CA-14, RS-15, RS-16 |
 | 400 `campos.observacao` | `observacao` com mais de 1000 caracteres, contados como chegaram, com os espaços das pontas: "A observação deve ter de 10 a 500 caracteres.", pelo `@Size(max = 1000)` do `AprovacaoRequest`, sem chamar o service. A tela envia a observação aparada e já validada: só quem chama a API direto recebe esta resposta | RF-08 / CA-14, RS-15, RS-16 |
 | 400 `campos.observacao` | sem os espaços das pontas, a observação tem menos de 10 ou mais de 500 caracteres (`"  Conferido  "`, 501 caracteres): "A observação deve ter de 10 a 500 caracteres.", pelo service | RF-08 / CA-14, RS-15, RS-16 |
@@ -163,7 +213,9 @@ segundo registro.
 | 401 | sem sessão ou sessão inválida | RF-08 / CA-30, RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-08 / CA-6, RS-10, RS-15, RS-08 |
 | 404 | identificador de organização que não existe, com conferências, observação e versão válidas | RF-08 / CA-7 |
-| 409 | a `versao` do pedido é diferente da gravada, ou a gravação falhou pela versão: "Os dados da organização mudaram. Confira de novo." | RF-08 / CA-23, RS-15, RS-23 |
+| 409 | a organização não está `PENDENTE` (já `APROVADA` ou `REJEITADA`), mesmo com dados válidos, ou a gravação perdeu a corrida para outra decisão: "Esta organização já foi analisada." | RF-08 / CA-34, CA-36, RS-15, RS-23 |
+| 409 | a `versao` do pedido é diferente da gravada: "Os dados da organização mudaram. Confira de novo." | RF-08 / CA-23, RS-15, RS-23 |
+| 409 | `CNPJ_CONFERIDO` marcado e outra organização já tem o selo sobre o mesmo CNPJ: "Este CNPJ já foi conferido para outra organização: Coletivo Travessia. Confira os dados antes de aprovar." (o nome é o da outra organização). Sem `CNPJ_CONFERIDO`, a mesma aprovação responde 200, sem selo | RF-08 / CA-39, RS-52 |
 
 Em todo 400, 401, 403, 404 e 409 a organização continua com o status que tinha e nenhum registro é
 acrescentado ao histórico. Os 400 de `conferencias`, o de observação em branco, o de observação
@@ -176,9 +228,9 @@ com a mesma mensagem; por ele, a observação com mais de 1000 caracteres respon
 organização que não existe, e mesmo que, aparada, coubesse em 500. O 409 vem por último, na ordem
 geral do [índice](README.md#como-ler).
 
-Aprovar pela API uma organização que já está aprovada, com a versão atual, também responde 200 e
-acrescenta um registro: toda decisão fica registrada (RF-08 / CA-27). Na tela, a organização
-aprovada não tem o botão "Aprovar"; a `PENDENTE` e a `REJEITADA` abrem a mesma janela.
+Desde a fatia 6, aprovar pela API uma organização que já está aprovada ou rejeitada responde 409
+e não acrescenta registro (RF-08 / CA-34; antes, respondia 200). Na tela, só a `PENDENTE` tem o
+botão "Aprovar" (RF-08 / CA-27).
 
 Na tela (`AdminOrganizacoesPage` e `JanelaDeAprovacao`, fatia 2; RF-08 / CA-19). A janela é o
 componente `JanelaDeAprovacao`, que renderiza o `Modal`; as chamadas são as três do diagrama: a
@@ -189,6 +241,9 @@ consulta de análise, feita pela janela, e a aprovação e a lista, feitas pela 
 | Janela | `Modal` com o título "Aprovar a organização 'Coletivo Travessia'" (o nome da organização escolhida, como texto), aberta por "Aprovar"; dentro dela, os dados a conferir e um formulário com o grupo, o campo e os botões "Aprovar" (envio, com `carregando` até a resposta) e "Cancelar" | RF-08 / CA-19, RNF-09 / CA-2, RS-20 |
 | Dados a conferir | acima do grupo, o que a consulta de análise devolveu: descrição completa, cidade e UF, link com o nome do servidor em destaque, e-mail do responsável como "não confirmado", aviso de nome repetido e última decisão. As regras de cada um estão na tabela "Na tela" do [UC-44](UC-44-consultar-analise-da-organizacao.md) | RF-08 / CA-20 a CA-22, CA-25, RS-21, RS-48 |
 | "O que você conferiu?" | um `fieldset` com essa legenda, marcado como obrigatório como o rótulo do `FormField`, e quatro caixas de seleção, nesta ordem e desmarcadas: "Site ou rede social conferido", "Contato confirmado", "Descrição compatível com as categorias do Tsugira" e "Não se apresenta como órgão público", os textos e a ordem de `CONFERENCIA_APROVACAO`, de `textosDeLista.js`. A mensagem de erro do grupo fica numa região ligada ao `fieldset` por `aria-describedby` | RF-08 / CA-19, RNF-10 / CA-6 |
+| CNPJ (fatia 6) | entre os dados a conferir, "CNPJ informado: 11.222.333/0001-81" (o `organizacao.cnpj` da consulta de análise, formatado por `formatarCnpj`, de `cnpj.js`) e, junto dele, o aviso de CNPJ repetido do [UC-44](UC-44-consultar-analise-da-organizacao.md); sem CNPJ, "Esta organização não informou CNPJ.". Só quando há CNPJ, o grupo ganha por último a quinta caixa, "CNPJ conferido na Receita: ativo e com nome compatível" (`CNPJ_CONFERIDO`, texto de `CONFERENCIA_APROVACAO`), desmarcada; ela sozinha já cumpre "pelo menos um item" | RF-08 / CA-37, CA-38, RS-52 |
+| 409 de organização já analisada (fatia 6) | a janela fecha, a página pede a lista de novo, com o mesmo filtro e a mesma página, e mostra "Esta organização já foi analisada. A lista foi atualizada." num `Alert` junto da linha ou do cartão da organização, ou logo abaixo do título da lista quando ela saiu do filtro, com o foco. A página reconhece esse 409 pelo `detail` da resposta; o de versão continua como na linha abaixo | RF-08 / CA-36 |
+| 409 de CNPJ já conferido (fatia 6) | a mensagem da API num `Alert` dentro da janela, junto dos botões, com o foco; a janela continua aberta, com as caixas e a observação preservadas, sem refazer a consulta de análise | RF-08 / CA-39 |
 | "Observação" | `FormField` com `type="textarea"`, `obrigatorio` e `autocomplete="off"`; a dica "De 10 a 500 caracteres. Fica no histórico da organização." e o contador "0 de 500 caracteres (mínimo 10)", que conta `observacao.trim().length` a cada letra, ligado ao campo por `aria-describedby` e sem `aria-live`; sem `maxLength`: o que passa de 500 vira o erro do campo | RF-08 / CA-19, CA-14 |
 | Aviso sobre dados pessoais (aprovado pelo usuário em 2026-12-03, AU-3) | junto do campo "Observação", ligado a ele por `aria-describedby`: "Não escreva dados pessoais do responsável, como nome, e-mail, telefone ou documento: este registro continua guardado mesmo que a organização exclua a conta." O aviso orienta e não impede o envio. A dica, o aviso e o contador ficam na `dica` do `FormField`, que aceita mais de um elemento, sem prop nova | RS-30, RS-15 |
 | Validação na tela | a mesma regra do servidor, ao sair do campo e no envio (RNF-10 / CA-13), por `validarAprovacao(conferencias, observacao)`, de `validarDecisao.js`: "Marque pelo menos um item conferido." ao desmarcar a única caixa e sair do grupo; "Escreva uma observação sobre a aprovação." e "A observação deve ter de 10 a 500 caracteres." junto ao campo; com a mensagem na tela, cada mudança a recalcula. Enviar sem caixa marcada e com a observação vazia mostra as duas mensagens, leva o foco à primeira caixa do grupo e não chama a API. A `versao` não é campo da tela e não tem validação nela | RF-08 / CA-13, CA-14, CA-19, RS-17, RNF-10 / CA-4, CA-13 |

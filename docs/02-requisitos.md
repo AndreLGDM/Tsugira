@@ -20,7 +20,7 @@ os diagramas UML (Fase 3) e a arquitetura (Fase 4).
   fixam o relógio nesse dia.
 - **Códigos HTTP.** 201 criação, 200 leitura ou atualização, 202 pedido aceito (RF-29 / CA-2), 204
   remoção, 400 validação, 401 sem autenticação, 403 sem permissão ou não é dono do registro, 404
-  não existe, 409 conflito, 429 excesso de tentativas (RF-04 / CA-6 e RF-29 / CA-7 e CA-8).
+  não existe, 409 conflito, 429 excesso de tentativas (RF-04 / CA-6, RF-27 / CA-10 e RF-29 / CA-7).
 - **Fatia ou PR.** Critério acrescentado ou alterado depois da Fase 4 traz entre parênteses onde é
   construído: "PR de senhas", "PR 4" (base de usabilidade, antes da fatia 2) ou "fatia N" (backlog
   em [`05-arquitetura.md`](05-arquitetura.md)). Sem a marca, vale a fatia do requisito no backlog.
@@ -46,8 +46,8 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 
 | Entidade | Dados | Relações |
 |---|---|---|
-| `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
-| `Organizacao` | `nome` (2 a 120, depois de normalizado; ver regra "Texto normalizado"), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
+| `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) e o registro de cada desativação e reativação pelo `ADMIN` (RF-25 / CA-8; fatia 6) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
+| `Organizacao` | `nome` (2 a 120, depois de normalizado; ver regra "Texto normalizado"), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `cnpj` (opcional; ver regra "CNPJ"; fatia 6), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
 | `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
 | `Oportunidade` | `titulo` (5 a 120, depois de normalizado), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80; ver regra "Cidade"), `uf`, `prazo` (data limite para se inscrever; ver regra "Prazo e início"), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200, depois de normalizado; ver regra "Local"), `inicio` (data e horário de início; ver regra "Prazo e início"), data e hora da criação e da última edição pela organização (`criadaEm` e `editadaEm`, gravadas pelo servidor; RF-13 / CA-7; fatia 4) e, quando removida, o registro da remoção (RF-14 / CA-6 e RF-18 / CA-5; fatia 4) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
 | `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
@@ -62,7 +62,7 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | UF | as 27 siglas das unidades da federação |
 | Motivo da `Denuncia` (RF-31, desejável) | `PEDE_PAGAMENTO`, `PARECE_GOLPE`, `INFORMACAO_FALSA`, `OUTRO` |
 | Situação da `Denuncia` (RF-31, desejável) | `PENDENTE` (inicial), `ARQUIVADA`, `RETIRADA` |
-| Conferência da aprovação (RF-08; fatia 2) | `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL`, `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (o quarto valor, decisão do usuário em 2026-12-03) |
+| Conferência da aprovação (RF-08; fatia 2) | `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL`, `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (o quarto valor, decisão do usuário em 2026-12-03), `CNPJ_CONFERIDO` (só para organização com CNPJ; fatia 6, [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), RF-08 / CA-37) |
 
 Regras que valem em vários requisitos:
 
@@ -102,6 +102,20 @@ Regras que valem em vários requisitos:
 - **E-mail.** No cadastro, tem até 254 caracteres e só caracteres ASCII; é gravado e comparado
   sem espaços nas pontas e em minúsculas. O login não valida o formato do e-mail
   ([RS-16](03-seguranca.md#rs-16)).
+- **CNPJ (fatia 6; [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md),
+  [RS-52](03-seguranca.md#rs-52)).** Opcional, porque coletivos e grupos informais não têm CNPJ.
+  Antes de validar, gravar e comparar, o valor é normalizado: perde espaços, pontos, barra e
+  traço e as letras viram maiúsculas, ficando com 14 posições. Vale o formato alfanumérico da
+  Receita Federal: as 12 primeiras posições são letras de `A` a `Z` ou números e as 2 últimas são
+  os dígitos verificadores, calculados pelo módulo 11 com cada caractere valendo o seu código
+  ASCII menos 48 ([perguntas e respostas da Receita sobre o CNPJ alfanumérico](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/cnpj/cnpj-alfanumerico.pdf)).
+  Exemplos válidos: `11.222.333/0001-81` (numérico) e `12.ABC.345/01DE-35` (o exemplo da
+  Receita). Recusados: dígito verificador errado (`11.222.333/0001-82`), outro tamanho, outro
+  caractere e as 14 posições iguais (`00.000.000/0000-00`, `11.111.111/1111-11`). Campo vazio ou
+  só com espaços significa "sem CNPJ". Na tela, o CNPJ gravado aparece formatado
+  (`12.ABC.345/01DE-35`). O número aparece só para o `ADMIN` e para a própria organização; o
+  público vê só o selo de RF-16 / CA-14. CNPJ repetido em outra organização é aceito no cadastro
+  e na edição, sem revelar que já existe; só o `ADMIN` é avisado (RF-08 / CA-38).
 - **Cidade.** De 2 a 80 caracteres, no cadastro e no filtro da busca ([RS-16](03-seguranca.md#rs-16)).
   Na oportunidade (RF-11, RF-13; fatia 4), a cidade é normalizada (regra "Texto normalizado") e
   aceita só letras, com ou sem acento, espaço, hífen e apóstrofo (`'` ou `’`, que o teclado do
@@ -199,17 +213,20 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 223 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 66 |
-| Desejável | RF-26, RF-31 | 2 | 13 |
-| **Total** | | **32** | **302** |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 249 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 79 |
+| Desejável | RF-26, RF-31 | 2 | 16 |
+| **Total** | | **32** | **344** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
-CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6.)
+CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6. A contagem foi refeita na abertura da fatia 6, em
+2026-12-04: inclui os 17 critérios essenciais da fatia 5, que faltavam, e os 26 acrescentados pela
+fatia 6, menos RF-29 / CA-8, removido; a lista está em
+[Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário).)
 
-Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) continua no texto com o seu número,
-mas não entra na contagem.
+Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8) continua
+no texto com o seu número, mas não entra na contagem.
 
 ### Conta e acesso
 
@@ -590,7 +607,8 @@ API diretamente, sem passar pela interface.
 > organização, para divulgar as oportunidades dela depois de verificada.
 
 Em um único passo, o cadastro cria o usuário responsável (mesmos dados de RF-01) e a
-`Organizacao` (`nome`, `descricao`, `cidade`, `uf` e `link` opcional). Valem para o responsável
+`Organizacao` (`nome`, `descricao`, `cidade`, `uf`, `link` opcional e, desde a fatia 6, `cnpj`
+opcional, regra "CNPJ" do [vocabulário](#vocabulário-do-domínio)). Valem para o responsável
 as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 ([RS-31](03-seguranca.md#rs-31)). Toda organização nasce `PENDENTE`.
 
@@ -668,6 +686,24 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   `nome` e nada é criado; com "123", responde 400 com "Escreva o nome com pelo menos uma letra." no
   campo `nome`. A mesma normalização vale na edição do perfil (RF-07), e a mensagem do 400 aparece
   junto ao campo "Nome da organização".
+- **CA-14 (fatia 6; [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte
+  mínimo; [RS-52](03-seguranca.md#rs-52); decisão "CNPJ" de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+  itens 2 e 5 de [`cenarios/cnpj.md`](cenarios/cnpj.md)):** dado o formulário de cadastro de
+  organização, quando é exibido, então tem o campo de texto "CNPJ (opcional)", sem indicação de
+  obrigatório, sem máscara enquanto se digita e sem limite de caracteres no campo, com a dica
+  "Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos,
+  barra e traço."; com os demais dados de CA-1, enviar com o campo vazio responde 201 e a
+  organização fica sem CNPJ; com `11.222.333/0001-81`, com `11222333000181` ou com
+  `12.abc.345/01de-35`, responde 201 e grava `11222333000181` ou `12ABC34501DE35` (regra "CNPJ" do
+  vocabulário). Com `11.222.333/0001-82` digitado, ao sair do campo, a tela mostra junto dele "CNPJ
+  inválido. Confira os números e as letras ou deixe o campo em branco." e, ao enviar, não chama a
+  API; com o campo vazio, sair dele não mostra erro. Enviados direto à API, um de cada vez,
+  `11.222.333/0001-82`, `1122233300018` (13 posições), `11.111.111/1111-11` e `11.222.333/0001-8!`
+  recebem 400 com a mesma mensagem no campo `cnpj`, e não são criados nem o usuário nem a
+  organização. Dada outra organização já cadastrada com `11.222.333/0001-81`, em qualquer status,
+  o cadastro com o mesmo CNPJ responde 201, com o mesmo corpo de um CNPJ novo, e a tela não diz
+  que o número já existe (o aviso vai só ao `ADMIN`, RF-08 / CA-38). A resposta do cadastro não
+  devolve o CNPJ.
 
 #### RF-04
 
@@ -852,6 +888,30 @@ A exclusão da conta é o [RF-27](#rf-27).
   escolher outra." e a troca não é bloqueada: a API responde 200 e entrar com `Tsugira#2026a`
   continua respondendo 200.
 
+Os critérios CA-11 a CA-13 vêm dos itens 6, 20 e 29 de
+[`cenarios/fatia-6.md`](cenarios/fatia-6.md), decididos pelo usuário em 2026-12-04, e são
+construídos na fatia 6.
+
+- **CA-11 (três formulários numa página; item 20):** dada Maria, `CIDADAO`, em "Meus dados", quando
+  a página é exibida, então ela tem, nesta ordem, o formulário dos dados (nome, e-mail e data de
+  nascimento), o de troca de senha e, separada no fim, a seção de título "Excluir conta", com o
+  botão "Excluir minha conta" (RF-27 / CA-1); para o `ADMIN`, a seção "Excluir conta" não aparece
+  (RF-27 / CA-7). Cada resultado aparece junto do botão do próprio formulário: o sucesso, num
+  aviso passageiro (RNF-10 / CA-15), "Dados atualizados." junto de "Salvar" e "Senha alterada."
+  junto do botão da troca; o erro de envio, junto do mesmo botão; o erro de campo (400), junto do
+  campo. Nenhuma mensagem de um formulário aparece no outro. Depois da troca aceita (CA-3), "Senha
+  atual", "Nova senha" e "Confirmar nova senha" ficam vazios.
+- **CA-12 (e-mail somente leitura; item 29):** dado o campo "E-mail" de "Meus dados", somente
+  leitura (CA-5), quando é exibido, então tem a dica "O e-mail não pode ser trocado. Se estiver
+  errado, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` (RF-32), ligada ao campo por
+  `aria-describedby`.
+- **CA-13 (troca sem confirmação; item 6):** dada a troca de CA-3 enviada, quando a rede cai ou a
+  API não responde em 20 s (RNF-10 / CA-16), então, no lugar da falha de rede de RNF-10 / CA-16,
+  aparece junto do botão da troca o aviso fixo "Não sabemos se a senha foi alterada. Na próxima vez
+  que entrar, tente primeiro a nova senha. Se não der certo, use a anterior.", que recebe o foco;
+  o botão volta a ficar disponível e os campos de senha ficam vazios, para a pessoa não reenviar
+  sem saber o resultado (como o aviso "Não sabemos..." de RF-19 / CA-12).
+
 #### RF-06
 
 **Acesso por perfil e por dono do registro.** Atores: todos. Prioridade: essencial.
@@ -968,6 +1028,18 @@ ver P-7).
   Travessia" com U+200B também não é alteração, segue CA-2 e o nome gravado continua "Coletivo
   Travessia". Na tela, enquanto a organização está `APROVADA`, o campo do nome aparece bloqueado, com a
   explicação "O nome não pode ser alterado depois da aprovação." junto dele.
+- **CA-7 (fatia 6; [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte
+  mínimo; [RS-52](03-seguranca.md#rs-52); decisão "CNPJ" de
+  [`cenarios/fatia-6.md`](cenarios/fatia-6.md)):** dada a organização "Coletivo Travessia" com o
+  CNPJ `11222333000181`, quando o responsável abre o perfil, então a API devolve o CNPJ e o campo
+  "CNPJ (opcional)" mostra `11.222.333/0001-81`, com a dica e a validação de RF-03 / CA-14; o campo
+  é editável em qualquer status. Trocar por `12.ABC.345/01DE-35` grava `12ABC34501DE35`; apagar o
+  campo e salvar deixa a organização sem CNPJ; `11.222.333/0001-82` recebe 400 com a mensagem de
+  RF-03 / CA-14 e nada muda. Com a organização `APROVADA`, trocar o CNPJ segue CA-2: o status
+  continua `APROVADA` (P-7), "editada em" muda (RF-08 / CA-24) e, se as oportunidades dela tinham
+  o selo "CNPJ verificado", ele sai na hora (RF-16 / CA-14), porque o número conferido não é mais o
+  gravado. Com a organização `REJEITADA`, trocar o CNPJ é uma correção e segue CA-3. Nenhum outro
+  perfil recebe o CNPJ por este perfil nem pela busca (RF-16 / CA-15).
 
 #### RF-08
 
@@ -976,8 +1048,12 @@ ver P-7).
 > Como administrador, quero analisar cada organização antes de ela publicar, para proteger um
 > público vulnerável contra golpes e contra conteúdo fora das regras do edital.
 
-O `ADMIN` pode aprovar ou rejeitar uma organização em qualquer status, inclusive rejeitar uma que
-já estava aprovada. A rejeição exige um motivo de 10 a 500 caracteres. A aprovação exige marcar
+Desde a fatia 6, o `ADMIN` aprova só organização `PENDENTE` e rejeita organização `PENDENTE` ou
+`APROVADA`; organização `REJEITADA` não tem ação e só é consultada, até a própria organização
+corrigir os dados e voltar a `PENDENTE` (RF-07 / CA-3). Rejeitar uma `APROVADA` continua sendo o
+jeito de tirar todas as oportunidades dela do ar de uma vez (CA-34 e CA-35; item 1 de
+[`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em 2026-12-04; antes, o `ADMIN`
+aprovava ou rejeitava em qualquer status). A rejeição exige um motivo de 10 a 500 caracteres. A aprovação exige marcar
 pelo menos um item conferido, da lista "Conferência da aprovação" do
 [vocabulário](#vocabulário-do-domínio), e escrever uma observação de 10 a 500 caracteres, contados
 sem os espaços do começo e do fim, que também não são gravados (como no nome, RF-01 / CA-21). Toda
@@ -1022,20 +1098,25 @@ guarda nome, e-mail nem outro dado pessoal dele.
   com conferências e observação válidas (CA-2), então a API responde 404.
 - **CA-8:** dada uma organização `PENDENTE` e o relógio fixo em 2026-12-01, quando o `ADMIN` a
   aprova (com as conferências e a observação de CA-2), depois a rejeita com o motivo "Atuação fora
-  do escopo da plataforma." e depois a aprova de novo, então o histórico gravado tem três
+  do escopo da plataforma.", a organização corrige os dados e volta a `PENDENTE` (RF-07 / CA-3) e
+  o `ADMIN` a aprova de novo, então o histórico gravado tem três
   registros, em ordem, cada um com a decisão, a data e a hora e o identificador do `ADMIN` que
   decidiu, os da aprovação também com as conferências e a observação e o da rejeição também com o
   motivo; e os dois primeiros registros continuam iguais depois da terceira decisão. (Conferências
-  e observação acrescentadas na fatia 2, pela decisão do usuário em 2026-12-03.)
+  e observação acrescentadas na fatia 2, pela decisão do usuário em 2026-12-03. Volta a
+  `PENDENTE` antes da segunda aprovação acrescentada na fatia 6, porque só `PENDENTE` é aprovada,
+  CA-34.)
 - **CA-9 (fatia 2; janela revista na fatia 4, item 5 de
   [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do usuário em 2026-12-03):** dada a
   organização `APROVADA` "Coletivo Travessia", quando o `ADMIN` escolhe "Rejeitar", então abre uma
   única janela, que é a própria confirmação (não há segunda janela), com o título `Rejeitar a
   organização "Coletivo Travessia"?` (o nome entre aspas duplas), o texto "A organização verá o
-  motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar
-  a organização de novo, elas voltam a aparecer." (a decisão pode ser revista porque o `ADMIN`
-  aprova em qualquer status; texto ajustado no /gate da fatia 4, critério 13 da skill
-  `criterios-do-andre`, 2026-12-03; antes, "As oportunidades dela deixam de aparecer na busca."), o campo do motivo (com a dica e o contador de CA-26), o botão
+  motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Elas só voltam
+  se a organização corrigir os dados e for aprovada de novo." (texto alterado na fatia 6, item 1 de
+  [`cenarios/fatia-6.md`](cenarios/fatia-6.md), porque a `REJEITADA` não é mais aprovada direto,
+  CA-34; na fatia 4, "... Se você aprovar a organização de novo, elas voltam a aparecer.", ajustado
+  no /gate da fatia 4, critério 13 da skill `criterios-do-andre`, 2026-12-03; antes, "As
+  oportunidades dela deixam de aparecer na busca."), o campo do motivo (com a dica e o contador de CA-26), o botão
   principal "Rejeitar organização", com estilo destrutivo, e o botão "Cancelar"; ao abrir, o foco
   está no campo do motivo, nunca no botão destrutivo. "Rejeitar organização" com motivo válido
   envia (CA-5); com motivo inválido, a mensagem de CA-3 aparece junto ao campo, dentro da janela;
@@ -1087,9 +1168,11 @@ guarda nome, e-mail nem outro dado pessoal dele.
   `PENDENTE` e o histórico não ganha registro ([RS-16](03-seguranca.md#rs-16); ajuste do /gate da
   fatia 2, 2026-12-03).
   Na tela, as mesmas mensagens aparecem junto ao campo "Observação" e a API não é chamada (CA-19).
-- **CA-15 (fatia 2; decisão do usuário em 2026-12-03):** dada a organização `PENDENTE` "Coletivo
-  Travessia", quando o `ADMIN` a aprova com `conferencias` `["CONTATO", "CNPJ_CONFERIDO"]` e uma
-  observação válida, então a API responde 400 com "Escolha uma das opções da lista." no campo
+- **CA-15 (fatia 2; decisão do usuário em 2026-12-03; exemplo trocado na fatia 6, porque
+  `CNPJ_CONFERIDO` passou a ser valor da lista, CA-37 e
+  [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md)):** dada a organização
+  `PENDENTE` "Coletivo Travessia", quando o `ADMIN` a aprova com `conferencias` `["CONTATO",
+  "DOCUMENTO_CONFERIDO"]` e uma observação válida, então a API responde 400 com "Escolha uma das opções da lista." no campo
   `conferencias` (a mensagem de valor fora da lista que o projeto já usa,
   [RS-16](03-seguranca.md#rs-16)), o status continua `PENDENTE` e o histórico não ganha registro:
   o valor desconhecido não é ignorado, mesmo junto de um válido. Um item repetido
@@ -1163,7 +1246,8 @@ guarda nome, e-mail nem outro dado pessoal dele.
   reaberta, a janela vem vazia. Durante o envio da aprovação, enquanto a API não responde (RNF-09
   / CA-2), "Cancelar" e `Esc` ficam sem efeito e a janela continua aberta, como na janela de
   rejeitar uma organização `APROVADA` (CA-9); com a resposta, voltam a funcionar (ajuste do /gate
-  da fatia 2, 2026-12-03). Aprovar uma organização `REJEITADA` abre a mesma janela.
+  da fatia 2, 2026-12-03). (Até a fatia 5, aprovar uma organização `REJEITADA` abria a mesma
+  janela; desde a fatia 6, só `PENDENTE` tem "Aprovar", CA-27 e CA-34.)
 
 Os critérios CA-20 a CA-33 vêm dos riscos de [`cenarios/fatia-2.md`](cenarios/fatia-2.md) e foram
 decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de lá.
@@ -1225,9 +1309,15 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
   Travessia", rejeitada em 2026-11-25 às 14:15 com o motivo "Atuação fora do escopo da
   plataforma." e de volta a `PENDENTE` depois de corrigir os dados (RF-07 / CA-3), quando o
   `ADMIN` abre a lista com o filtro "Pendente" e depois a janela de aprovação dela, então a linha
-  ou o cartão e a janela mostram "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo
-  da plataforma."; a mesma linha aparece numa organização `REJEITADA`. Uma organização sem
-  decisões, ou cuja última decisão é uma aprovação, não mostra a linha.
+  ou o cartão e a janela mostram "Rejeitada antes em 25/11/2026. Motivo: Atuação fora do escopo da
+  plataforma.", lida do histórico (CA-17). Dada a "Associação Nova Aurora" `REJEITADA` em
+  2026-11-25 com o mesmo motivo, a linha ou o cartão dela mostra "Rejeitada em 25/11/2026. Motivo:
+  Atuação fora do escopo da plataforma." e, logo abaixo, "Ela volta para análise se a organização
+  corrigir os dados.", no lugar dos botões "Aprovar" e "Rejeitar" (CA-27). Uma organização sem
+  decisões, ou cuja última decisão é uma aprovação, não mostra a linha. (Textos alterados na fatia
+  6, itens 13 e 14 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em
+  2026-12-04; antes, nos dois casos, "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do
+  escopo da plataforma.")
 - **CA-26 (fatia 2; decisão do usuário em 2026-12-03; itens 13 e 23):** dado o campo do motivo da
   rejeição, quando é exibido, então tem a dica "A organização vai ler este motivo. Diga o que ela
   precisa corrigir, em linguagem simples." e o contador "0 de 500 caracteres (mínimo 10)", com o
@@ -1241,11 +1331,13 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 - **CA-27 (fatia 2; decisão do usuário em 2026-12-03; itens 20 e 27):** dada a lista com o filtro
   "Todos" e as organizações "Coletivo Travessia" `APROVADA`, "Associação Nova Aurora" `REJEITADA`
   e "Grupo Mulheres em Rede" `PENDENTE`, quando é exibida, então a primeira tem "Rejeitar" e "Ver
-  histórico", sem "Aprovar"; a segunda tem "Aprovar" e "Ver histórico", sem "Rejeitar"; a terceira
-  tem os três. O nome acessível de cada botão começa pelo rótulo visível e traz o nome da
-  organização: "Aprovar Grupo Mulheres em Rede", "Rejeitar Coletivo Travessia", "Ver histórico de
-  Associação Nova Aurora". Esconder é só da tela: pela API, aprovar uma `APROVADA` ou rejeitar uma
-  `REJEITADA` continua respondendo 200 e acrescentando um registro ao histórico (CA-8).
+  histórico", sem "Aprovar"; a segunda tem só "Ver histórico", com os textos de CA-25 no lugar de
+  "Aprovar" e "Rejeitar"; a terceira tem os três. O nome acessível de cada botão começa pelo
+  rótulo visível e traz o nome da organização: "Aprovar Grupo Mulheres em Rede", "Rejeitar
+  Coletivo Travessia", "Ver histórico de Associação Nova Aurora". A API segue a mesma regra
+  (CA-34). (Alterado na fatia 6, itens 1 e 13 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+  decisão do usuário em 2026-12-04; antes, a `REJEITADA` tinha "Aprovar", e, pela API, aprovar uma
+  `APROVADA` ou rejeitar uma `REJEITADA` respondia 200 e acrescentava um registro ao histórico.)
 - **CA-28 (fatia 2; decisão do usuário em 2026-12-03; item 16):** dada a lista com o filtro "Todos"
   e "Coletivo Travessia" `PENDENTE`, quando o `ADMIN` a aprova (CA-16) ou a rejeita (CA-4), então a
   lista é recarregada com o mesmo filtro e a mesma página, o foco vai para o botão "Ver histórico"
@@ -1295,6 +1387,67 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
   recebendo 403 e 401 (CA-18). A tela que leva a esse histórico, o filtro "Conta excluída", só
   para leitura, entra na fatia 6, junto com a exclusão de conta. É a exceção ao RF-27 / CA-6
   registrada no ADR-036: o histórico trata da organização, não da pessoa.
+
+Os critérios CA-34 a CA-36 vêm dos itens 1 e 13 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md);
+CA-37 a CA-39, da decisão "CNPJ" do mesmo arquivo, dos itens 2, 3 e 6 de
+[`cenarios/cnpj.md`](cenarios/cnpj.md) e do corte mínimo do
+[ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md). Todos foram decididos pelo
+usuário em 2026-12-04 e são construídos na fatia 6 (os do CNPJ saem da fatia se, em 2026-12-06,
+ainda faltarem; item 11).
+
+- **CA-34 (quem é decidido; item 1):** dadas as organizações "Grupo Mulheres em Rede" `PENDENTE`,
+  "Coletivo Travessia" `APROVADA` e "Associação Nova Aurora" `REJEITADA`, quando o `ADMIN` chama a
+  API, então: aprovar a `PENDENTE` com conferências, observação e versão válidas responde 200
+  (CA-16); rejeitar a `PENDENTE` ou a `APROVADA` com um motivo válido responde 200, e cada rejeição
+  acrescenta um registro ao histórico com autor, data e motivo ([RS-15](03-seguranca.md#rs-15));
+  aprovar a `APROVADA`, aprovar a `REJEITADA` ou rejeitar a `REJEITADA`, mesmo com dados válidos,
+  responde 409 com "Esta organização já foi analisada.", o status não muda e o histórico não ganha
+  registro. A conferência do status é feita pelo servidor no momento da gravação, então duas
+  decisões simultâneas sobre a mesma `PENDENTE` gravam uma só e a outra recebe esse 409.
+- **CA-35 (rejeitar uma aprovada; item 1):** dada "Coletivo Travessia" `APROVADA`, dona da
+  oportunidade aberta O3, em que João está inscrito, quando o `ADMIN` a rejeita (CA-9), então, já
+  na resposta seguinte, O3 sai da busca pública e o detalhe dela responde 404 (CA-5), sem ser
+  apagada: a organização continua vendo O3 em "Minhas oportunidades" (P-8) e João vê a inscrição
+  com o aviso de RF-20 / CA-3. Enquanto a organização corrige os dados e fica `PENDENTE`, O3
+  continua fora da busca; quando o `ADMIN` a aprova depois dessa nova análise (CA-16), O3 volta à
+  busca, se ainda estiver aberta e não tiver sido removida. A busca pública mostra só
+  oportunidade de organização `APROVADA` (regra "Oportunidade disponível" do vocabulário).
+- **CA-36 (lista desatualizada; item 13):** dada a lista do `ADMIN` carregada com "Grupo Mulheres
+  em Rede" `PENDENTE`, quando outro `ADMIN` a rejeita e só depois este escolhe "Rejeitar" e envia
+  um motivo válido (ou "Aprovar" e envia a janela de CA-19), e a API responde 409 (CA-34), então a
+  janela, se houver, fecha, a lista é recarregada com o mesmo filtro e a mesma página e a tela
+  mostra "Esta organização já foi analisada. A lista foi atualizada." junto da linha ou do cartão
+  dessa organização, ou, se ela saiu do filtro, logo abaixo do título da lista, como em CA-28; a
+  mensagem recebe o foco. O 409 de dados alterados (CA-23) continua com a mensagem e o
+  comportamento de lá.
+- **CA-37 (conferência do CNPJ na aprovação; [RS-52](03-seguranca.md#rs-52)):** dada a organização
+  `PENDENTE` "Coletivo Travessia" com o CNPJ `11222333000181`, quando o `ADMIN` abre a janela de
+  aprovação (CA-19), então, entre os dados a conferir (CA-20), a janela mostra "CNPJ informado:
+  11.222.333/0001-81" e o grupo "O que você conferiu?" tem, por último, a caixa "CNPJ conferido na
+  Receita: ativo e com nome compatível" (`CNPJ_CONFERIDO`), desmarcada; dada uma organização sem
+  CNPJ, a janela mostra "Esta organização não informou CNPJ." e a caixa não aparece. Aprovada com
+  `CNPJ_CONFERIDO` marcado, a API responde 200 e o registro da decisão guarda a conferência e a
+  cópia do CNPJ daquele momento, junto da cópia dos demais dados (CA-24); o histórico (CA-17)
+  mostra a conferência com o texto da caixa. Pela API, aprovar com `CNPJ_CONFERIDO` uma organização
+  sem CNPJ responde 400 com "Esta organização não informou CNPJ." no campo `conferencias`, o status
+  continua `PENDENTE` e o histórico não ganha registro. Aprovações anteriores à fatia 6 não têm
+  essa conferência.
+- **CA-38 (CNPJ repetido; item 2 de `cnpj.md`):** dada "Coletivo Travessia" `APROVADA` com o CNPJ
+  `11222333000181` e a `PENDENTE` "Associação Nova Aurora" com o mesmo CNPJ (ou com
+  `11222333000262`, da mesma empresa: as 8 primeiras posições iguais), quando o `ADMIN` abre a
+  janela de aprovação da pendente, então ela mostra, junto do CNPJ, o aviso "Outra organização
+  informou o mesmo CNPJ ou um da mesma empresa: Coletivo Travessia (Aprovada). Confira se não é uma
+  imitação antes de aprovar."; a comparação usa o CNPJ normalizado e considera todas as
+  organizações cadastradas, em qualquer status (com mais de uma, cita todas, separadas por
+  vírgula, como em CA-21); a própria organização não conta. O aviso não impede aprovar.
+- **CA-39 (unicidade só entre conferidos; item 2 de `cnpj.md`):** dada "Coletivo Travessia" com o
+  selo de RF-16 / CA-14 sobre o CNPJ `11222333000181` e a `PENDENTE` "Associação Nova Aurora" com
+  o mesmo CNPJ, quando o `ADMIN` a aprova com `CNPJ_CONFERIDO` marcado, então a API responde 409
+  com "Este CNPJ já foi conferido para outra organização: Coletivo Travessia. Confira os dados
+  antes de aprovar.", o status continua `PENDENTE` e o histórico não ganha registro; na tela, a
+  mensagem aparece dentro da janela, junto dos botões, e recebe o foco, com as caixas e a
+  observação preservadas (como em CA-29). Aprovar a mesma organização sem marcar `CNPJ_CONFERIDO`
+  responde 200, sem selo. CNPJ igual ao de uma organização sem selo não impede a conferência.
 
 ### Categorias
 
@@ -2029,6 +2182,30 @@ construídos na fatia 5.
   "Minhas inscrições", quando é exibido, então o link de volta é "Voltar para Minhas inscrições"
   e leva à lista na mesma página; aberto da busca ou direto pelo endereço, vale CA-8.
 
+Os critérios CA-14 e CA-15 vêm da decisão "CNPJ" de [`cenarios/fatia-6.md`](cenarios/fatia-6.md)
+e dos itens 1, 3, 4 e 10 de [`cenarios/cnpj.md`](cenarios/cnpj.md), decididos pelo usuário em
+2026-12-04, no corte mínimo do [ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md)
+(selo só no detalhe; sem página pública da organização), e são construídos na fatia 6, se o
+prazo permitir (item 11).
+
+- **CA-14 (selo "CNPJ verificado"; item 15 de `fatia-6.md`; [RS-52](03-seguranca.md#rs-52)):**
+  dada a organização de O2 aprovada em 2026-12-01 com `CNPJ_CONFERIDO` marcado e a cópia do CNPJ
+  `11222333000181` igual ao CNPJ gravado (RF-08 / CA-37), quando qualquer pessoa, com ou sem
+  login, abre o detalhe de O2, então, junto do nome da organização, aparece o selo verde com um
+  ícone decorativo (`aria-hidden="true"`) e o texto "CNPJ verificado", seguido de "conferido na
+  Receita em 01/12/2026" (data da aprovação), com contraste AA e legível sem cor (RNF-02). O selo é
+  calculado pelo servidor a cada leitura, nunca recebido de quem chama a API, e aparece só quando a
+  última decisão da organização é a aprovação, com `CNPJ_CONFERIDO` marcado e a cópia do CNPJ dessa
+  decisão igual ao CNPJ gravado agora. Sem selo, nada aparece no lugar (nem "sem CNPJ"), nos casos:
+  aprovação sem `CNPJ_CONFERIDO`; aprovação anterior à fatia 6; organização sem CNPJ; e CNPJ trocado
+  pela organização depois da aprovação (RF-07 / CA-7), quando o selo some na leitura seguinte. CNPJ
+  de MEI segue a mesma regra, sem tratamento diferente. O cartão da busca não mostra o selo.
+- **CA-15 (número só para quem pode ver; item 4 de `cnpj.md`; [RS-52](03-seguranca.md#rs-52)):**
+  dada a organização de O2 com o CNPJ `11222333000181`, quando um visitante, um `CIDADAO` ou outra
+  `ORGANIZACAO` abre o detalhe de O2 ou faz a busca (RF-15), então nenhuma resposta da API traz o
+  número do CNPJ, só a indicação do selo e a data dele; o número chega só à própria organização
+  (RF-07 / CA-7) e ao `ADMIN` (RF-08 / CA-37 e CA-38).
+
 #### RF-17
 
 **Destaque para oportunidades voltadas a mulheres.** Atores: visitante e todos os perfis.
@@ -2437,12 +2614,15 @@ decididos pelo usuário em 2026-12-04, e são construídos na fatia 5.
 > para proteger as outras pessoas.
 
 Desativar impede o login, mas não apaga dados. Para tirar do ar as oportunidades de uma
-organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desativação.
+organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desativação. Desde a
+fatia 6, desativar exige um motivo, e cada desativação e reativação fica num histórico só de
+inserção, com autor e data (CA-8; critério 6 da skill `criterios-do-andre`).
 
 - **CA-1:** dado o `ADMIN`, quando lista os usuários, então a API responde 200 com nome, e-mail,
   perfil e situação (ativo ou inativo) de cada um, sem senha e sem data de nascimento.
-- **CA-2:** dada a usuária ativa Maria, quando o `ADMIN` a desativa, então a situação passa a
-  inativo e a tentativa de login de Maria com a senha correta responde 401 (RF-04 / CA-4).
+- **CA-2:** dada a usuária ativa Maria, quando o `ADMIN` a desativa (desde a fatia 6, com um
+  motivo válido, CA-8), então a situação passa a inativo e a tentativa de login de Maria com a
+  senha correta responde 401 (RF-04 / CA-4).
 - **CA-3:** dada a usuária inativa Maria, quando o `ADMIN` a reativa, então o login dela com a
   senha correta responde 200.
 - **CA-4:** dado o `ADMIN`, quando tenta desativar a própria conta, então a API responde 409 com
@@ -2451,10 +2631,52 @@ organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desa
   usuários, então a API responde 403.
 - **CA-6:** dado um identificador de usuário que não existe, quando o `ADMIN` tenta desativá-lo ou
   reativá-lo, então a API responde 404 e nenhum usuário muda.
-- **CA-7 (fatia 6):** dada a usuária ativa "Maria Souza", quando o `ADMIN` escolhe "Desativar",
-  então abre a janela "Desativar a conta de 'Maria Souza'? Ela não vai conseguir entrar até ser
-  reativada."; "Desativar" envia (CA-2) e "Cancelar" não faz nenhuma requisição, e Maria continua
-  ativa. Reativar não pede confirmação.
+- **CA-7 (fatia 6; janela revista pelos itens 2 e 3 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+  decisão do usuário em 2026-12-04, critério 13 da skill `criterios-do-andre`):** dada a usuária
+  ativa "Maria Souza", `maria@exemplo.com`, perfil `CIDADAO`, quando o `ADMIN` escolhe "Desativar"
+  na linha dela, então abre uma única janela, com o título `Desativar a conta de "Maria Souza"?`,
+  as linhas "E-mail: maria@exemplo.com" e "Perfil: Cidadão" (para não confundir homônimas), o
+  texto "Ela não vai conseguir entrar até ser reativada.", o campo obrigatório "Motivo" com a dica
+  "Fica registrado no histórico da conta. De 10 a 500 caracteres." e o contador "0 de 500
+  caracteres (mínimo 10)", que se comporta como o de RF-08 / CA-26, o botão principal "Desativar
+  conta", com estilo destrutivo, e "Cancelar"; ao abrir, o foco está no campo "Motivo".
+  "Desativar conta" com motivo válido envia (CA-2); com motivo inválido, a mensagem de CA-8
+  aparece junto do campo, dentro da janela; "Cancelar" ou `Esc` fecham a janela sem nenhuma
+  requisição, e Maria continua ativa. Dado o usuário `ORGANIZACAO` responsável por "Coletivo
+  Travessia", a janela mostra também "As oportunidades desta organização continuam publicadas.
+  Para tirá-las do ar, rejeite a organização." Reativar não pede confirmação nem motivo. (Antes: a
+  janela "Desativar a conta de 'Maria Souza'? Ela não vai conseguir entrar até ser reativada.",
+  com o botão "Desativar" e sem motivo.)
+
+Os critérios CA-8 a CA-10 vêm dos itens 2 e 19 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+decididos pelo usuário em 2026-12-04, e são construídos na fatia 6.
+
+- **CA-8 (motivo e histórico; item 2; [RS-51](03-seguranca.md#rs-51)):** dada a usuária ativa
+  Maria e o `ADMIN` "Carla Mendes" com a sessão aberta, o relógio fixo em 2026-12-01 às 10:30,
+  quando Carla a desativa com o motivo "Publicou pedido de pagamento em nome de outra
+  organização.", então a API responde sem erro, Maria fica inativa e, na mesma transação, o
+  histórico da conta ganha exatamente um registro com Maria como alvo, a ação de desativar, Carla
+  como autora, a data e a hora 2026-12-01 10:30 e o motivo; autor e data são do servidor, e
+  valores enviados no corpo são ignorados. Quando Carla a reativa, o histórico ganha um registro
+  com a ação de reativar, sem motivo. Com o motivo ausente, vazio ou só com espaços, a API responde
+  400 com "Informe o motivo." no campo `motivo`; com "Mudança" (7 caracteres sem os espaços das
+  pontas) ou com 501 caracteres, 400 com "O motivo deve ter de 10 a 500 caracteres."; nos dois
+  casos Maria continua ativa e o histórico não ganha registro (mensagens e contagem como em RF-18 /
+  CA-3). Desativar quem já está inativo, ou reativar quem já está ativo, não muda a situação e não
+  acrescenta registro. Se a gravação do registro falha, a desativação também não é gravada.
+  Nenhum registro é alterado nem apagado, e a API não oferece edição nem remoção dele.
+- **CA-9 (resultado junto do item; item 19):** dada a lista com "Maria Souza" ativa, quando o
+  `ADMIN` a desativa pela janela de CA-7 e a API responde, então a janela fecha, a linha ou o
+  cartão de Maria passa a "Inativo" e mostra logo abaixo "Conta de 'Maria Souza' desativada.", numa
+  região `role="status"`, e o foco volta ao botão da linha dela, que passa a "Reativar"; ao
+  reativar, aparece "Conta de 'Maria Souza' reativada." no mesmo lugar e o foco fica no botão, que
+  volta a "Desativar". Quando o envio falha por rede, 5xx ou 20 s sem resposta (RNF-10 / CA-16),
+  a janela continua aberta, com o motivo preservado, e mostra junto dos botões "Não foi possível
+  desativar a conta de 'Maria Souza'. Verifique sua conexão e tente de novo.", que recebe o foco
+  (como em RF-08 / CA-29).
+- **CA-10 (a própria conta; item 19):** dado o `ADMIN` "Carla Mendes" na lista de usuários,
+  quando a linha ou o cartão dela é exibido, então mostra "Esta é a sua conta." no lugar do botão
+  "Desativar"; pela API, desativar a própria conta continua respondendo 409 (CA-4).
 
 #### RF-26
 
@@ -2471,7 +2693,29 @@ A contagem considera as mesmas oportunidades da busca pública: disponíveis e a
   "Qualificação profissional"; e a contagem por público prioritário é `GERAL` 1, `MULHERES` 1,
   `PESSOAS_50_MAIS` 1 e 0 para os demais.
 - **CA-2:** dado um banco sem oportunidades, quando a página é aberta, então todas as contagens
-  são 0 e a tela mostra "Ainda não há oportunidades publicadas."
+  são 0 e a tela mostra "Ainda não há oportunidades publicadas." (desde a fatia 6, sem as tabelas
+  nem a linha de zeros de CA-5).
+
+Os critérios CA-3 a CA-5 vêm do item 22 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+decidido pelo usuário em 2026-12-04, e são construídos na fatia 6, se o UC-12 entrar (item 11).
+
+- **CA-3 (carregando e erro):** dada a página de indicadores aberta, quando a API ainda não
+  respondeu, então a tela mostra "Carregando...", anunciado por leitor de tela; com erro de rede,
+  resposta 5xx ou 20 s sem resposta, mostra "Não foi possível carregar. Verifique sua conexão e
+  tente de novo." e o botão "Tentar de novo", que refaz a requisição e, com sucesso, mostra os
+  indicadores (os mesmos estados da busca, RNF-10 / CA-8 e CA-16).
+- **CA-4 (tabelas com rótulos):** dadas as oportunidades de CA-1, quando a página é exibida, então
+  os números aparecem em duas tabelas, com as legendas (`caption`) "Oportunidades abertas por
+  categoria" e "Oportunidades abertas por público prioritário", cabeçalhos de coluna "Categoria"
+  (ou "Público prioritário") e "Oportunidades", e as linhas na ordem do filtro da busca; o público
+  aparece com os textos do filtro da busca (RNF-10 / CA-6), como "Pessoas com 50 anos ou mais",
+  nunca com o código (`PESSOAS_50_MAIS`).
+- **CA-5 (zeros agrupados):** dadas as oportunidades de CA-1, quando a página é exibida, então cada
+  tabela traz só as linhas com contagem maior que 0, e logo abaixo dela uma única linha reúne as
+  de contagem 0: "Sem oportunidades no momento: Emprego e renda, Orientação jurídica e Qualificação
+  profissional." na tabela de categorias e "Sem oportunidades no momento: Pessoas migrantes,
+  Pessoas desempregadas, Pessoas de baixa renda e Moradores de periferia." na de público
+  prioritário; sem nenhum zero, essa linha não aparece.
 
 ### Exclusão de conta
 
@@ -2482,7 +2726,8 @@ A contagem considera as mesmas oportunidades da busca pública: disponíveis e a
 > Como pessoa cadastrada, quero excluir a minha conta e os meus dados, para exercer o direito de
 > exclusão que a LGPD me garante.
 
-A exclusão é definitiva: pede a senha atual e uma confirmação. Os dados pessoais (`nome`,
+A exclusão é definitiva: pede a senha atual dentro de uma única janela de confirmação (desde a
+fatia 6, CA-1). Os dados pessoais (`nome`,
 `email`, `senha` e `dataNascimento`) deixam de existir no sistema. Para os registros ligados à
 conta vale o seguinte (a razão está no
 [ADR-007](decisoes/ADR-007-exclusao-da-propria-conta.md)):
@@ -2498,11 +2743,19 @@ conta vale o seguinte (a razão está no
   registrada no ADR-036, decisão do usuário em 2026-12-03).
 - **`ADMIN`:** não exclui a própria conta pela interface; a conta vem da implantação (RNF-08).
 
-- **CA-1:** dada a cidadã Maria, com a senha `Tsugira#2026a`, uma inscrição `PENDENTE` em O3 e uma
-  `ACEITA` em O2, quando ela escolhe "Excluir minha conta" em "Meus dados", informa a senha atual
-  e confirma na janela "Excluir a conta e todos os seus dados? Esta ação não pode ser desfeita.",
-  então a API responde 204 e a tela volta à página inicial, sem o menu do perfil, com a mensagem
-  "Sua conta foi excluída."
+- **CA-1 (janela revista na fatia 6, itens 4, 5 e 21 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+  decisão do usuário em 2026-12-04, critério 13 da skill `criterios-do-andre`):** dada a cidadã
+  Maria, com a senha `Tsugira#2026a`, uma inscrição `PENDENTE` em O3 e uma `ACEITA` em O2, quando
+  ela escolhe "Excluir minha conta" na seção "Excluir conta" de "Meus dados" (RF-05 / CA-11), então
+  abre uma única janela, com o título "Excluir a sua conta no Tsugira?", o texto "Seus dados e
+  todas as suas inscrições serão apagados, inclusive as já aceitas, e as vagas ficam livres para
+  outras pessoas. Esta ação não pode ser desfeita.", o campo "Senha atual", com o foco ao abrir e
+  os avisos de CA-8, o botão principal "Excluir minha conta", com estilo destrutivo, e "Cancelar";
+  quando ela informa `Tsugira#2026a` e escolhe "Excluir minha conta", então a API responde 204, a
+  tela volta à página inicial, sem o menu do perfil, e mostra o aviso passageiro "Sua conta foi
+  excluída." no mesmo lugar e pelo mesmo tempo de "Você saiu da sua conta." (RF-04 / CA-5, RNF-10 /
+  CA-15). (Antes: a senha era digitada fora da janela, e a janela dizia "Excluir a conta e todos os
+  seus dados? Esta ação não pode ser desfeita.", sem botão definido nem lugar para a mensagem.)
 - **CA-2:** dada a exclusão de CA-1, quando alguém tenta entrar com `maria@exemplo.com` e a senha
   antiga, então a API responde 401; quando o `ADMIN` lista os usuários (RF-25), Maria não
   aparece; e, quando um novo cadastro usa `maria@exemplo.com`, então a API responde 201.
@@ -2511,8 +2764,9 @@ conta vale o seguinte (a razão está no
   dada a outra pessoa (RF-24 / CA-1).
 - **CA-4:** dada uma exclusão com a senha atual errada, quando é enviada, então a API responde
   400 com "Senha atual incorreta." e a conta, com as inscrições, continua existindo.
-- **CA-5:** dada a janela de confirmação aberta, quando a pessoa escolhe "Cancelar", então
-  nenhuma requisição de exclusão é feita.
+- **CA-5:** dada a janela de confirmação aberta, quando a pessoa escolhe "Cancelar" (ou `Esc`,
+  desde a fatia 6), então nenhuma requisição de exclusão é feita, a janela fecha e a senha digitada
+  é descartada.
 - **CA-6:** dada uma `ORGANIZACAO` aprovada, dona da oportunidade aberta O3 em que João está
   inscrito, quando o responsável exclui a conta, então a API responde 204, O3 some da busca
   pública e o detalhe dela responde 404, a organização deixa de aparecer na lista do `ADMIN`
@@ -2536,6 +2790,35 @@ conta vale o seguinte (a razão está no
   é chamada; pela API, uma senha com caractere não aceito ou com mais de 72 caracteres recebe a
   mesma resposta da senha atual errada (CA-4) e a conta continua existindo. (Aviso de senha longa
   acrescentado no PR de senhas, revisto após o teste do usuário em 2026-12-02.)
+
+Os critérios CA-9 a CA-12 vêm dos itens 4 a 7 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+decididos pelo usuário em 2026-12-04, e são construídos na fatia 6.
+
+- **CA-9 (texto para a organização; item 4):** dado o responsável pela organização "Coletivo
+  Travessia", quando abre a janela de CA-1, então o título é o mesmo e o texto é "Seus dados, a
+  organização "Coletivo Travessia" e todas as oportunidades dela saem do Tsugira. Quem se
+  inscreveu vai ver a oportunidade como indisponível. Esta ação não pode ser desfeita.", com o
+  campo, os botões e o foco de CA-1; o texto de CA-1 não aparece para a organização, nem este para
+  a cidadã.
+- **CA-10 (erros dentro da janela; item 5):** dada a janela de CA-1 aberta, quando a pessoa envia a
+  senha atual errada e a API responde 400 (CA-4), então a janela continua aberta e "Senha atual
+  incorreta." aparece junto do campo "Senha atual", que recebe o foco; quando a conferência está
+  bloqueada pelo limite de tentativas ([RS-04](03-seguranca.md#rs-04)) e a API responde 429, então
+  a janela continua aberta e "Muitas tentativas. Aguarde 15 minutos e tente de novo." aparece no
+  mesmo lugar; nos dois casos a conta continua existindo.
+- **CA-11 (oportunidades removidas uma a uma; item 7; [RS-50](03-seguranca.md#rs-50)):** dada a
+  organização de CA-6, dona das oportunidades O3 e O6, quando o responsável exclui a conta, então,
+  na mesma transação da exclusão, cada oportunidade é removida pela regra de RF-14, respeitando a
+  versão dos dados de cada uma, e ganha o registro de remoção com o perfil `ORGANIZACAO` e a data do
+  servidor, como na remoção pela própria organização (RF-14 / CA-6); se uma edição de O3 e a
+  exclusão se cruzam, uma das duas é recusada pelo controle de versão e O3 não volta à busca
+  pública; se alguma remoção falha, nada da exclusão é gravado e a conta continua existindo.
+- **CA-12 (exclusão sem confirmação; item 6):** dada a janela de CA-1 enviada com a senha correta,
+  quando a rede cai ou a API não responde em 20 s (RNF-10 / CA-16), então a janela continua aberta
+  e, no lugar da falha de rede de RNF-10 / CA-16, aparece junto do botão "Excluir minha conta" o
+  aviso fixo "Não sabemos se a sua conta foi excluída. Abra Meus dados de novo: se a página pedir
+  para entrar, a exclusão deu certo; se os seus dados aparecerem, tente excluir de novo.", que
+  recebe o foco; o campo "Senha atual" fica vazio.
 
 ### Identidade
 
@@ -2612,8 +2895,10 @@ ela ativa ou desativada ([RS-36](03-seguranca.md#rs-36)). Se a conta existe e es
 envia ao e-mail um link que vale por 30 minutos e uma única vez; um pedido novo substitui o link
 anterior ([RS-37](03-seguranca.md#rs-37)). O link abre a tela para criar uma nova senha, com
 "Confirmar nova senha" e a regra "Senha" do [vocabulário](#vocabulário-do-domínio); a tela abre sem
-consultar a API, e o link só é conferido quando a nova senha é enviada. Pedidos e tentativas têm
-limite ([RS-38](03-seguranca.md#rs-38)). Redefinir não abre sessão: a pessoa entra com a senha nova
+consultar a API, e o link só é conferido quando a nova senha é enviada. Os pedidos têm limite por
+e-mail, sem limite por IP, porque telecentros e o proxy da publicação fazem muitas pessoas
+chegarem com o mesmo IP ([RS-38](03-seguranca.md#rs-38), ADR-040; item 9 de
+[`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em 2026-12-04). Redefinir não abre sessão: a pessoa entra com a senha nova
 ([RS-39](03-seguranca.md#rs-39)), e as sessões que estavam abertas na conta são encerradas
 ([RS-40](03-seguranca.md#rs-40)). O envio do e-mail e o formato do link seguem
 [RS-41](03-seguranca.md#rs-41) e [RS-42](03-seguranca.md#rs-42) (no ambiente de desenvolvimento, o
@@ -2625,8 +2910,11 @@ link é escrito no console do backend).
   pela API, o pedido com e-mail vazio responde 400.
 - **CA-2:** dado o usuário ativo `maria@exemplo.com`, quando ele pede o link informando esse
   e-mail, então a API responde 202, o campo "E-mail" e o botão "Enviar link" dão lugar à mensagem
-  "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira
-  também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais
+  "Se o e-mail maria@exemplo.com estiver cadastrado, você vai receber um link para criar uma nova
+  senha. Confira também a caixa de spam." (com o e-mail que a pessoa digitou, tirado do campo e não
+  da resposta da API; a mensagem recebe o foco, para o leitor de tela lê-la; item 17 de
+  [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em 2026-12-04; antes, "Se este
+  e-mail estiver cadastrado, ...", sem foco definido), seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais
   recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como
   link para `/ajuda` (RF-32), e do link "Voltar para entrar", e um link de redefinição é enviado
   para `maria@exemplo.com`. (Segunda frase e troca do formulário pela mensagem acrescentadas em
@@ -2655,14 +2943,18 @@ link é escrito no console do backend).
   quando o quarto é feito, então a API responde 429, a tela de "Esqueci minha senha" mostra "Muitos
   pedidos. Aguarde até 1 hora e tente de novo." e nenhum link é enviado; com
   `ninguem@exemplo.com` (sem conta), o quarto pedido recebe a mesma resposta, de corpo igual (o
-  limite não revela se o e-mail existe); dez pedidos do mesmo IP, com e-mails diferentes, fazem o
-  décimo primeiro responder igual; e, 60 minutos depois do primeiro pedido, um novo pedido responde
-  202 ([RS-38](03-seguranca.md#rs-38)).
-- **CA-8:** dadas dez tentativas de redefinição com link que não vale, do mesmo IP, em menos de 15
-  minutos (relógio fixo), quando a décima primeira é enviada, mesmo com o link válido de CA-2, então
-  a API responde 429, a tela de nova senha mostra "Muitas tentativas. Aguarde 15 minutos e tente de
-  novo.", a senha não muda e o link não é gasto; 15 minutos depois da primeira tentativa, o mesmo
-  link é aceito como em CA-4 ([RS-38](03-seguranca.md#rs-38)).
+  limite não revela se o e-mail existe); o e-mail conta depois da normalização (regra "E-mail" do
+  vocabulário): ` Maria@Exemplo.com` e `maria@exemplo.com` somam no mesmo limite; vinte pedidos do
+  mesmo IP, cada um com um e-mail diferente, respondem todos 202 (sem limite por IP, ADR-040); e,
+  60 minutos depois do primeiro pedido, um novo pedido responde 202 ([RS-38](03-seguranca.md#rs-38)).
+  (Limite por IP retirado na fatia 6, item 9 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+  decisão do usuário em 2026-12-04; antes, dez pedidos do mesmo IP com e-mails diferentes faziam o
+  décimo primeiro responder 429.)
+- **CA-8 (removido na fatia 6; ADR-040, item 9 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md)):**
+  limitava por IP as tentativas de redefinição com link que não vale (dez em 15 minutos, depois
+  429 "Muitas tentativas. Aguarde 15 minutos e tente de novo."). Saiu pelo mesmo motivo do limite
+  por IP de CA-7; o link aleatório de alta entropia torna inviável adivinhá-lo
+  ([RS-38](03-seguranca.md#rs-38), [RS-42](03-seguranca.md#rs-42)).
 - **CA-9:** dada a tela de login com `maria@exemplo.com` digitado no campo "E-mail", quando a pessoa
   escolhe "Esqueci minha senha", então a tela "Esqueci minha senha" abre com esse e-mail no campo
   (sem pôr o e-mail no endereço da página), o título "Esqueci minha senha", a frase "Informe o
@@ -2716,6 +3008,22 @@ link é escrito no console do backend).
   também "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.";
   o link é gasto e entrar com `Tsugira#2026a` responde 200.
 
+Os critérios CA-13 e CA-14 vêm dos itens 18 e 6 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+decididos pelo usuário em 2026-12-04, e são construídos na fatia 6.
+
+- **CA-13 (link vencido; item 18):** dada a tela "Criar nova senha" aberta com um dos links de
+  CA-5, quando a pessoa envia uma nova senha válida e a API responde 400, então os campos "Nova
+  senha" e "Confirmar nova senha" e o botão "Salvar nova senha" dão lugar a um aviso fixo
+  (`Alert`) com "Este link não vale mais. Peça um novo." e o link "Esqueci minha senha", e o aviso
+  recebe o foco; o link "Voltar para entrar" continua. O 400 de senha fora da regra (CA-6 e CA-11)
+  não troca os campos: a mensagem fica junto do campo e o link continua valendo.
+- **CA-14 (redefinição sem confirmação; item 6):** dada a tela "Criar nova senha" de CA-4 enviada,
+  quando a rede cai ou a API não responde em 20 s (RNF-10 / CA-16), então, no lugar da falha de
+  rede de RNF-10 / CA-16, aparece junto do botão "Salvar nova senha" o aviso fixo "Não sabemos se a
+  senha foi alterada. Tente entrar com a nova senha. Se não der certo, peça um novo link.", com
+  "entrar" como link para o login e "peça um novo link" como link para "Esqueci minha senha", e o
+  aviso recebe o foco; os campos de senha ficam vazios.
+
 #### RF-30
 
 **Página "Como funciona".** Atores: visitante e todos os perfis. Prioridade: importante. Fatia 6.
@@ -2731,7 +3039,7 @@ passos abaixo são os que os testes conferem.
 |---|---|
 | Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minhas inscrições" (RF-19, RF-20). |
 | Para organizações | Cadastre a organização (RF-03). Aguarde a análise da equipe (RF-08). Publique oportunidades gratuitas e responda às inscrições (RF-11, RF-24). |
-| Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). Se alguém pedir pagamento, não pague. Com o RF-31 construído, o passo ganha: denuncie a oportunidade pelo botão "Denunciar oportunidade", no detalhe dela. |
+| Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). Se alguém pedir pagamento, não pague. O Tsugira só envia e-mail quando você pede um link de nova senha e nunca pede senha, pagamento ou foto de documento. A análise da equipe não garante a oportunidade; avise a equipe pela página Ajuda. (Duas últimas frases acrescentadas na fatia 6, item 16 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md).) Com o RF-31 construído, o passo ganha: denuncie a oportunidade pelo botão "Denunciar oportunidade", no detalhe dela. |
 
 - **CA-1:** dado um visitante sem login, quando escolhe o link "Como funciona" no rodapé, então a
   rota muda para `/como-funciona` sem pedir login e a página mostra o título "Como funciona" e as
@@ -2743,6 +3051,15 @@ passos abaixo são os que os testes conferem.
 - **CA-4:** dado um visitante sem login na página inicial, quando ela é exibida, então o conteúdo
   principal (`main`) tem o link "Como funciona", que leva a `/como-funciona` sem pedir login (além
   do link do rodapé de CA-1).
+- **CA-5 (fatia 6; item 16 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em
+  2026-12-04):** dada a página "Como funciona", quando é exibida, então a seção "Cuidados" tem as
+  frases "O Tsugira só envia e-mail quando você pede um link de nova senha e nunca pede senha,
+  pagamento ou foto de documento." e "A análise da equipe não garante a oportunidade; avise a
+  equipe pela página Ajuda.", e cada seção tem exatamente um link para o próximo passo: "Buscar
+  oportunidades", para `/oportunidades` (RF-15), em "Para quem procura uma oportunidade";
+  "Cadastrar uma organização", para o cadastro de organização (RF-03), em "Para organizações"; e
+  "Ajuda", para `/ajuda` (RF-32), dentro da última frase de "Cuidados". Os três levam ao destino
+  sem pedir login.
 
 ### Moderação pela comunidade
 
@@ -2883,7 +3200,11 @@ de contato da equipe como link `mailto:` e os casos em que a pessoa deve escreve
 variável `CONTATO_EMAIL`, que o Vite coloca no frontend no build (só variáveis com o prefixo
 `CONTATO_` chegam ao código do navegador; a regra fica em [`03-seguranca.md`](03-seguranca.md));
 a página não chama a API. O e-mail é da equipe, não de uma pessoa (RNF-04). O atendimento dos
-casos acontece fora do sistema. Decisão do usuário em 2026-12-02.
+casos acontece fora do sistema. Decisão do usuário em 2026-12-02. Desde a fatia 6, o backend
+também lê `CONTATO_EMAIL`, só para recusar iniciar quando ele é o e-mail do `ADMIN` (e, fora do
+ambiente de desenvolvimento, quando falta); a regra é a IN-5 do
+[RS-29](03-seguranca.md#rs-29) (item 12 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
+decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da API.
 
 | Parte | Texto exato |
 |---|---|
@@ -3019,7 +3340,18 @@ de cobertura definidos em [`07-testes.md`](07-testes.md).
 sistema acompanha dados fictícios com ao menos um usuário de cada perfil (`CIDADAO`,
 `ORGANIZACAO` aprovada e `ADMIN`), as seis categorias iniciais, organizações nos três status e
 oportunidades em mais de uma cidade, incluindo voltadas a mulheres. Nenhum dado é de pessoa real
-e todos respeitam RF-10. A forma segura de criar a conta `ADMIN` é definida na Fase 2.
+e todos respeitam RF-10. A forma segura de criar a conta `ADMIN` é definida na Fase 2. Na
+publicação (Fase 8), as senhas das contas de demonstração ficam fora do README (item 10 de
+[`cenarios/fatia-6.md`](cenarios/fatia-6.md)).
+
+- **CA-1 (fatia 6; item 8 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em
+  2026-12-04):** dado um banco vazio, quando o backend inicia, então os dados de demonstração são
+  carregados; dado um banco em que existe pelo menos um dos e-mails das contas de demonstração,
+  qualquer um deles, quando o backend inicia, então considera os dados já carregados, não grava nem
+  duplica nada e inicia normalmente. No teste de inicialização: com os dados carregados e a conta
+  de demonstração do cidadão excluída (RF-27), o backend inicia de novo sem erro e os demais dados
+  de demonstração continuam como estavam; com só a conta de demonstração da organização no banco,
+  também. Dado já existente nunca impede o backend de iniciar.
 
 ### RNF-09
 
@@ -3142,7 +3474,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   | Situação do `Usuario` | ativo → "Ativo"; inativo → "Inativo" |
   | Motivo da `Denuncia` | `PEDE_PAGAMENTO` → "Pede pagamento"; `PARECE_GOLPE` → "Parece golpe"; `INFORMACAO_FALSA` → "Informação falsa"; `OUTRO` → "Outro" |
   | Situação da `Denuncia` | `PENDENTE` → "Pendente"; `ARQUIVADA` → "Arquivada"; `RETIRADA` → "Oportunidade retirada do ar" |
-  | Conferência da aprovação (fatia 2) | `SITE_OU_REDE_SOCIAL` → "Site ou rede social conferido"; `CONTATO` → "Contato confirmado"; `DESCRICAO_COMPATIVEL` → "Descrição compatível com as categorias do Tsugira"; `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` → "Não se apresenta como órgão público" |
+  | Conferência da aprovação (fatia 2) | `SITE_OU_REDE_SOCIAL` → "Site ou rede social conferido"; `CONTATO` → "Contato confirmado"; `DESCRICAO_COMPATIVEL` → "Descrição compatível com as categorias do Tsugira"; `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` → "Não se apresenta como órgão público"; `CNPJ_CONFERIDO` → "CNPJ conferido na Receita: ativo e com nome compatível" (fatia 6, RF-08 / CA-37) |
 
 - **CA-7 (PR 4):** dado um formulário de cadastro ou de edição (cadastros, categoria, oportunidade,
   perfil da organização, "Meus dados", inscrição, denúncia) com um campo alterado, quando a pessoa
@@ -3313,14 +3645,21 @@ testar esse PR. Os cenários da fatia 5, decididos pelo usuário em 2026-12-04
 ([`cenarios/fatia-5.md`](cenarios/fatia-5.md), coluna "Decisão"), revisaram RF-13 / CA-8, RF-19 /
 CA-8, RF-20 / CA-3, CA-5 e CA-6, RF-22 / CA-1 e CA-6 e RNF-10 / CA-12, e acrescentaram RF-16 /
 CA-11 a CA-13, RF-19 / CA-11 a CA-13, RF-20 / CA-7 a CA-9, RF-21 / CA-7, RF-22 / CA-7 e CA-8,
-RF-23 / CA-6 a CA-8 e RF-24 / CA-9 e CA-10, sem pergunta nova. Não há pergunta em aberto.
+RF-23 / CA-6 a CA-8 e RF-24 / CA-9 e CA-10, sem pergunta nova. Os cenários da fatia 6 e do CNPJ,
+decididos pelo usuário em 2026-12-04 ([`cenarios/fatia-6.md`](cenarios/fatia-6.md), seção
+"Decisões do usuário"), reverteram a P-4 e revisaram RF-08 (introdução, CA-8, CA-9, CA-15, CA-19,
+CA-25 e CA-27), RF-25 / CA-2 e CA-7, RF-26 / CA-2, RF-27 / CA-1 e CA-5, RF-29 / CA-2 e CA-7
+(com CA-8 removido) e a tabela de RF-30, e acrescentaram RF-03 / CA-14, RF-05 / CA-11 a CA-13,
+RF-07 / CA-7, RF-08 / CA-34 a CA-39, RF-16 / CA-14 e CA-15, RF-25 / CA-8 a CA-10, RF-26 / CA-3
+a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5 e RNF-08 / CA-1. Não há
+pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
 | P-1 | Quais são os valores de público prioritário, e uma oportunidade pode ter mais de um? | Lista fixa de sete valores, tirada do texto da proposta; um valor por oportunidade | RF-10, RF-11, RF-15, RF-26 | Decidida pelo usuário em 2026-12-01 |
 | P-2 | A moderação de oportunidades é antes ou depois da publicação? | Depois: a organização aprovada publica direto e o `ADMIN` remove o que foge às regras | RF-18 | Decidida pelo usuário em 2026-12-01 |
 | P-3 | A pessoa pode excluir definitivamente a própria conta? | Sim, pelo direito de exclusão da LGPD: RF-27 e ADR-007 | RF-05, RF-06, RF-27 | Decidida pelo usuário em 2026-12-01 |
-| P-4 | A organização informa CNPJ? | Não: coletivos podem não ter; a verificação usa nome, descrição, cidade e link | RF-03, RF-08 | Decidida pelo usuário em 2026-12-01 |
+| P-4 | A organização informa CNPJ? | Desde a fatia 6: sim, como campo opcional, porque coletivos podem não ter; o `ADMIN` pode conferir o número na Receita ao aprovar, e só essa conferência dá o selo "CNPJ verificado" no detalhe da oportunidade (regra "CNPJ" do vocabulário; RF-03 / CA-14, RF-07 / CA-7, RF-08 / CA-37 a CA-39, RF-16 / CA-14 e CA-15). Antes: não, e a verificação usava só nome, descrição, cidade e link | RF-03, RF-07, RF-08, RF-16 | Decidida pelo usuário em 2026-12-01; revertida pelo usuário em 2026-12-04 ([ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), decisão "CNPJ" de [`cenarios/fatia-6.md`](cenarios/fatia-6.md)) |
 | P-5 | Como o número de `vagas` limita as inscrições? | A inscrição é sempre aceita enquanto o prazo estiver aberto; o limite vale para as inscrições `ACEITA` | RF-13, RF-19, RF-24 | Decidida pelo usuário em 2026-12-01 |
 | P-6 | O que acontece com as inscrições quando a oportunidade é removida? | Continuam visíveis para a pessoa, com o aviso "Oportunidade indisponível" | RF-14, RF-18, RF-20, RF-27 | Decidida pelo usuário em 2026-12-01 |
 | P-7 | Editar o perfil de uma organização já aprovada exige nova análise? | Não, com uma restrição: depois da aprovação, o `nome` não muda (RF-07 / CA-6); os demais campos são editados sem nova análise, e o `ADMIN` pode rejeitá-la a qualquer momento | RF-07, RF-08 | Decidida pelo usuário em 2026-12-01; restringida pelo usuário em 2026-12-01 na PA-2 da Fase 2, depois da avaliação de risco da [seção 5.1 de `03-seguranca.md`](03-seguranca.md#51-risco-de-p-7-editar-o-perfil-de-organização-já-aprovada) |

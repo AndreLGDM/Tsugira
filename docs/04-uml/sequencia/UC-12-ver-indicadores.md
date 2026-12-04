@@ -3,11 +3,26 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-26 (CA-1, CA-2) |
+| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela |
 | Segurança | RS-09, RS-14, RS-18, RS-22, RS-26 |
 | Endpoint | `GET /api/indicadores` |
 | Perfil | público |
 | Página | `IndicadoresPage` |
+
+**Fatia 6 (item 22 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário em
+2026-12-04; só apresentação, sem mudança na chamada nem na resposta).** Na `IndicadoresPage`:
+"Carregando..." anunciado enquanto a API não responde e, com erro de rede, 5xx ou 20 s sem
+resposta, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de
+novo", pelos mesmos `MSG_CARREGAR_FALHOU` e `ErroAoCarregar` da busca (RF-26 / CA-3). Os números
+saem em duas tabelas, com `caption` "Oportunidades abertas por categoria" e "Oportunidades abertas
+por público prioritário", cabeçalhos "Categoria" (ou "Público prioritário") e "Oportunidades", as
+linhas na ordem do filtro da busca e o público com os textos de `PUBLICO_PRIORITARIO`, de
+`textosDeLista.js`, nunca com o código (RF-26 / CA-4). Cada tabela mostra só as linhas com
+contagem maior que 0; as de contagem 0 viram uma única linha abaixo dela, "Sem oportunidades no
+momento: Emprego e renda, Orientação jurídica e Qualificação profissional."; sem zero, a linha não
+aparece (RF-26 / CA-5). Com tudo em 0, só "Ainda não há oportunidades publicadas.", sem tabelas
+(RF-26 / CA-2). A API continua devolvendo todas as categorias e todos os públicos, inclusive os
+de contagem 0: quem agrupa é a tela.
 
 A página mostra quantas oportunidades existem por categoria e por público prioritário. A contagem
 considera as mesmas oportunidades da busca pública: disponíveis e abertas (RS-14). Toda categoria

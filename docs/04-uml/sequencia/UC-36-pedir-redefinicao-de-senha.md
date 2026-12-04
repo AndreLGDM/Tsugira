@@ -19,12 +19,23 @@ existir (a consulta ao banco, o token, a gravação e o envio) roda em
 não espera esse trabalho, que pode começar antes ou depois de a resposta sair: o tempo de resposta
 não revela se a conta existe porque nada na resposta depende do resultado, e uma falha no envio
 não muda a resposta. O executor tem **2 threads e fila de 100**, nunca ilimitada; com a fila
-cheia, o pedido novo é **descartado em silêncio** pela política de descarte do próprio executor,
-sem fila própria: a resposta continua 202, com o mesmo corpo, e nada vai para o log com o e-mail
+cheia, o pedido novo é **descartado** pela política de descarte do próprio executor,
+sem fila própria: a resposta continua 202, com o mesmo corpo
 (RS-36, PL-13; números em [`05-arquitetura.md`](../../05-arquitetura.md#configuração)). O pedido
-não muda a senha. O IP é o da conexão (`HttpServletRequest.getRemoteAddr()`), nunca um cabeçalho. O envio
+não muda a senha. O envio
 fica atrás da interface `EmailSender`
 ([ADR-029](../../decisoes/ADR-029-envio-de-email-atras-de-interface.md)).
+
+**Fatia 6 (itens 9, 17 e 23 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do
+usuário em 2026-12-04; ADR-040).** O limite do pedido é **só por e-mail**, contado depois da
+normalização: o limite por IP saiu, porque telecentros e redes compartilhadas dividem o mesmo IP.
+Com isso o IP deixa de ser lido: `AuthController.pedirRedefinicao`,
+`RedefinicaoSenhaService.pedirRedefinicao` e `LimiteRedefinicaoService.registrarPedido` perdem o
+parâmetro (`HttpServletRequest httpRequest` e `String ip`), e a constante
+`MAXIMO_DE_PEDIDOS_POR_IP` sai. O trabalho assíncrono fica observável sem dado pessoal:
+`LinkRedefinicaoService.enviar` captura **qualquer** falha (do banco, do token ou do envio) e
+escreve uma linha de log só com o id da conta, quando já o conhece, e o tipo do erro; o descarte
+por fila cheia e o 429 escrevem uma linha cada, sem e-mail nem IP (RS-33, RS-42).
 
 ```mermaid
 sequenceDiagram
@@ -49,27 +60,27 @@ sequenceDiagram
         alt sem o token CSRF (RS-08)
             SEG-->>A: 403
         else com o token CSRF
-            SEG->>C: pedirRedefinicao(request, httpRequest)
+            SEG->>C: pedirRedefinicao(request)
             alt e-mail vazio (RS-36)
                 C-->>A: 400 com campos
             else DTO válido
-                C->>S: pedirRedefinicao(request, ip)
-                S->>L: registrarPedido(email, ip)
-                alt quarto pedido do e-mail ou décimo primeiro do IP em 60 minutos (RS-38)
-                    L-->>S: MuitasTentativasException
+                C->>S: pedirRedefinicao(request)
+                S->>L: registrarPedido(email)
+                alt quarto pedido do e-mail normalizado em 60 minutos (RS-38, ADR-040)
+                    L-->>S: MuitasTentativasException, e uma linha de log sem e-mail nem IP
                     S-->>C: MuitasTentativasException
                     C-->>A: 429
                     A-->>P: erro 429
                     P-->>U: "Muitos pedidos. Aguarde até 1 hora e tente de novo."
-                else dentro dos limites
+                else dentro do limite
                     opt e-mail com até 254 caracteres (RS-36)
                         S->>LS: enviar(email), entregue ao executor (@Async), sem esperar
-                        Note over S,LS: fila cheia (100 à espera, 2 threads ocupadas): o executor descarta o pedido em silêncio, e nada muda abaixo
+                        Note over S,LS: fila cheia (100 à espera, 2 threads ocupadas): o executor descarta o pedido e escreve uma linha de log sem e-mail nem IP, e nada muda abaixo
                     end
                     S-->>C: concluído, sem consultar o banco
                     C-->>A: 202, sem corpo
                     A-->>P: pedido aceito
-                    P-->>U: "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam."
+                    P-->>U: a mensagem do 202, que repete o e-mail digitado e recebe o foco
                 end
             end
         end
@@ -100,10 +111,11 @@ sequenceDiagram
 |---|---|---|
 | 202, sem corpo | e-mail com conta ativa, sem conta ou de conta desativada: mesmo status, mesmo corpo (vazio) e a mesma mensagem na tela; só a conta ativa recebe o link | RF-29 / CA-2, CA-3, RS-36 |
 | 202, sem corpo | e-mail com mais de 254 caracteres: não entra no contador por e-mail e nada é agendado | RS-36, RS-38 |
-| 202, sem corpo | fila do executor cheia: o pedido é descartado em silêncio, sem envio e sem o e-mail no log; mesmo status e mesmo corpo | RS-36, RS-33 |
+| 202, sem corpo | fila do executor cheia: o pedido é descartado, sem envio, e o log ganha uma linha sem e-mail nem IP; mesmo status e mesmo corpo | RS-36, RS-33 |
+| 202, sem corpo | vinte pedidos seguidos do mesmo IP, cada um com um e-mail diferente: todos 202, porque não há limite por IP | RF-29 / CA-7, RS-38, ADR-040 |
 | 400 `campos.email` | e-mail vazio ou ausente; o formato não é conferido, como no login | RF-29 / CA-1, RS-16, RS-36 |
 | 403 | sem o token CSRF; nenhum e-mail é enviado | RS-08 |
-| 429 | quarto pedido para o mesmo e-mail, ou décimo primeiro do mesmo IP, em 60 minutos: "Muitos pedidos. Aguarde até 1 hora e tente de novo."; igual para e-mail com conta e sem conta; nada é agendado | RF-29 / CA-7, RS-38 |
+| 429 | quarto pedido para o mesmo e-mail em 60 minutos, contado depois da normalização (` Maria@Exemplo.com` e `maria@exemplo.com` somam juntos): "Muitos pedidos. Aguarde até 1 hora e tente de novo."; igual, com o mesmo corpo, para e-mail com conta e sem conta; nada é agendado, e o log ganha uma linha sem e-mail nem IP | RF-29 / CA-7, RS-38, RS-33, ADR-040 |
 
 O que roda fora da requisição, em `LinkRedefinicaoService.enviar` (nenhum destes passos muda o
 que a pessoa recebeu):
@@ -116,7 +128,7 @@ que a pessoa recebeu):
 | Vencimento | `venceEm` é o instante do relógio injetado mais 30 minutos | RS-37 |
 | Link | `FRONTEND_ORIGEM`, mais `/nova-senha`, mais o fragmento `#token=` e o token; nada do pedido (`Host`, `X-Forwarded-Host`, `Origin`, `Referer`) entra no link | RS-41 |
 | Destinatário | o e-mail **gravado na conta**, nunca o texto digitado no pedido | RS-41 |
-| Falha no envio | o log recebe só o id da conta e o tipo do erro, nunca a mensagem do erro, o link, o token nem o e-mail | RS-42, RS-33 |
+| Falha em qualquer passo (fatia 6) | o método captura toda exceção, do banco, do token ou do envio, e nenhuma escapa para o executor; o log recebe só o id da conta (quando a conta já foi lida) e o tipo do erro (o nome da classe), nunca a mensagem do erro, o link, o token nem o e-mail | RS-42, RS-33 |
 
 Na tela (`EsqueciSenhaPage`): o campo "E-mail" é `FormField` com `obrigatorio`, `type="email"`,
 `autocomplete="email"` e `inputmode="email"` (RNF-10 / CA-9); "Enviar link" é o `Button` com
@@ -127,7 +139,7 @@ aparece nos três casos do 202, e a tela não diz se o e-mail existe.
 |---|---|---|
 | Ao abrir | título "Esqueci minha senha", a frase "Informe o e-mail da sua conta. Vamos enviar um link para você criar uma nova senha.", o campo "E-mail", "Enviar link" e o link "Voltar para entrar", que leva a `/entrar` sem chamar a API | RF-29 / CA-1, CA-9 |
 | E-mail vindo do login | vinda da `LoginPage` pelo link "Esqueci minha senha", a página preenche "E-mail" com `state.email` (o que estava digitado no login), nunca com parâmetro do endereço; sem estado, o campo começa vazio | RF-29 / CA-9, RS-33 |
-| Depois do 202 | o campo e o botão dão lugar a "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` (a página do [UC-42](UC-42-consultar-ajuda.md)), e do link "Voltar para entrar"; o corpo da resposta não muda | RF-29 / CA-2, CA-3, RS-36 |
+| Depois do 202 | o campo e o botão dão lugar a "Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.", seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` (a página do [UC-42](UC-42-consultar-ajuda.md)), e do link "Voltar para entrar"; o corpo da resposta não muda. **Fatia 6 (item 17):** a mensagem recebe o foco e repete, como texto, o e-mail que a pessoa digitou (o valor do campo, nunca um dado da resposta), para ela perceber um erro de digitação; a mensagem é a mesma com ou sem conta | RF-29 / CA-2, CA-3, RS-36, RS-20 |
 
 Conferir na documentação oficial da biblioteca antes do código (seção 7 de
 [`03-seguranca.md`](../../03-seguranca.md#7-o-que-estes-requisitos-pedem-às-próximas-fases)): a

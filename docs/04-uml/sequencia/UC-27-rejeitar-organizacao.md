@@ -3,14 +3,21 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-3 a CA-9, CA-24, CA-26 a CA-30), RF-10; RNF-09 (CA-2, regra 6) e RNF-10 (CA-4, CA-15, CA-16), só na tela |
+| Requisitos | RF-08 (CA-3 a CA-9, CA-24, CA-26 a CA-30 e, na fatia 6, CA-34 a CA-36), RF-10; RNF-09 (CA-2, regra 6) e RNF-10 (CA-4, CA-15, CA-16), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-14, RS-15, RS-16, RS-20, RS-23 |
 | Endpoint | `POST /api/organizacoes/{id}/rejeicao`; depois do 200, `GET /api/organizacoes` ([UC-25](UC-25-listar-organizacoes.md)) |
 | Perfil | `ADMIN` |
 | Página | `AdminOrganizacoesPage` |
 
-O `ADMIN` rejeita uma organização em qualquer status, inclusive uma já aprovada, sempre com um
-motivo de 10 a 500 caracteres. O efeito é imediato e não exige outra gravação: como o status é
+O `ADMIN` rejeita uma organização `PENDENTE` ou `APROVADA`, sempre com um motivo de 10 a 500
+caracteres. **Desde a fatia 6** (RF-08 / CA-34, decisão do usuário em 2026-12-04), rejeitar uma
+`REJEITADA` responde 409 com "Esta organização já foi analisada.", sem gravar nada (antes,
+respondia 200 e acrescentava um registro); a rejeição que perde a corrida para outra decisão
+recebe o mesmo 409, pela troca da falha de versão descrita no
+[UC-26](UC-26-aprovar-organizacao.md). O registro da rejeição guarda também a cópia do CNPJ
+(RS-52). As oportunidades da `APROVADA` rejeitada não são apagadas nem marcadas: saem da busca
+porque ela só mostra organização `APROVADA`, e voltam se a organização corrigir os dados e for
+aprovada de novo (RF-08 / CA-35). O efeito é imediato e não exige outra gravação: como o status é
 lido do banco em cada operação, as oportunidades da organização saem da busca, o detalhe delas
 passa a responder 404 (RS-14) e ela deixa de criar e editar oportunidades e de ler os inscritos
 (RS-13). O service grava o motivo na organização, para o responsável ver (UC-13), e acrescenta o
@@ -24,8 +31,8 @@ aprovação, a **cópia** de nome, descrição, cidade, UF e link da organizaç�
 gravação, lida do banco pelo service (RF-08 / CA-24, RS-15). **A rejeição não leva versão**
 (decisão do usuário; CN-3): o corpo continua só com o `motivo`, e a cópia é a dos dados gravados
 quando a rejeição é escrita. Como a `Organizacao` tem `@Version`, a rejeição que perde a corrida
-para outra gravação da mesma organização responde 409, pelo `ApiExceptionHandler`, e não 500
-([UC-26](UC-26-aprovar-organizacao.md)). Depois do 200, a página pede a lista de novo
+para outra gravação da mesma organização responde 409, e não 500 (desde a fatia 6, pelo próprio
+service; [UC-26](UC-26-aprovar-organizacao.md)). Depois do 200, a página pede a lista de novo
 (RF-08 / CA-28).
 
 Planejamento das lacunas (2026-12-02; fatia 2). Rejeitar uma organização **`APROVADA`** é
@@ -70,14 +77,21 @@ sequenceDiagram
                 alt não existe, ou o responsável excluiu a conta
                     S-->>C: NaoEncontradoException
                     C-->>A: 404
+                else status REJEITADA (RS-15, RF-08 / CA-34)
+                    S-->>C: ConflitoException
+                    C-->>A: 409 "Esta organização já foi analisada."
+                    A-->>P: erro 409
+                    P->>A: get("/api/organizacoes", parametros)
+                    A-->>P: a lista, com o mesmo filtro e a mesma página (UC-25)
+                    P-->>U: "Esta organização já foi analisada. A lista foi atualizada." junto da organização, com o foco (RF-08 / CA-36)
                 else sucesso
-                    S->>RO: save(organizacao)
+                    S->>RO: saveAndFlush(organizacao)
                     RO->>DB: UPDATE organizacao SET status = REJEITADA, motivo_rejeicao = ?, versao = versao + 1 WHERE id = ? AND versao = ?
                     S->>RD: save(decisaoOrganizacao)
-                    RD->>DB: INSERT decisao_organizacao com REJEITADA, motivo, data e hora, id do ADMIN e a cópia de nome, descrição, cidade, UF e link
+                    RD->>DB: INSERT decisao_organizacao com REJEITADA, motivo, data e hora, id do ADMIN e a cópia de nome, descrição, cidade, UF, link e CNPJ
                     alt outra gravação mudou a organização entre a leitura e a gravação (RS-15)
-                        S-->>C: OptimisticLockingFailureException, e a transação inteira é desfeita
-                        C-->>A: 409 "Os dados da organização mudaram. Confira de novo.", pelo ApiExceptionHandler
+                        S-->>C: ConflitoException, no lugar da OptimisticLockingFailureException, e a transação inteira é desfeita
+                        C-->>A: 409 "Esta organização já foi analisada."
                     else gravado
                         S-->>C: OrganizacaoResponse
                         C-->>A: 200 OrganizacaoResponse
@@ -106,7 +120,8 @@ Na tela (`AdminOrganizacoesPage`, fatia 2; cenários da fatia 2, decisão do usu
 | Erro do motivo | o 400 de `campos.motivo` continua junto ao campo | RF-08 / CA-3 |
 | Sessão vencida no envio | com o 401, a ida ao login com "Sua sessão expirou. Entre de novo.", **sem rascunho**: o motivo não é guardado. Depois de entrar, a tela volta à lista, recarregada da API, com o mesmo filtro e a mesma página | RF-08 / CA-30, RF-06 / CA-7 |
 | Bloqueio por organização | enquanto a resposta não chega, os botões daquela organização ficam desabilitados, com `aria-busy="true"`; rejeitar outra organização nesse meio-tempo não os libera, e o histórico da primeira ganha um registro só | RNF-09 / CA-2 |
-| Quem tem "Rejeitar" | a `PENDENTE` e a `APROVADA`; a `REJEITADA` não mostra o botão. Pela API, rejeitar uma `REJEITADA` continua respondendo 200 e acrescentando um registro | RF-08 / CA-27 |
+| Quem tem "Rejeitar" | a `PENDENTE` e a `APROVADA`; a `REJEITADA` não mostra o botão. Desde a fatia 6, pela API, rejeitar uma `REJEITADA` responde 409 | RF-08 / CA-27, CA-34 |
+| 409 de organização já analisada (fatia 6) | a janela, se houver, fecha; a página pede a lista de novo, com o mesmo filtro e a mesma página, e mostra "Esta organização já foi analisada. A lista foi atualizada." num `Alert` junto da linha ou do cartão da organização, ou logo abaixo do título da lista quando ela saiu do filtro, com o foco | RF-08 / CA-36 |
 
 | Resposta | Quando | Critério |
 |---|---|---|
@@ -116,7 +131,7 @@ Na tela (`AdminOrganizacoesPage`, fatia 2; cenários da fatia 2, decisão do usu
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-08 / CA-6, RS-10, RS-15, RS-08 |
 | 404 | identificador de organização que não existe | RF-08 / CA-7 |
-| 409 | a gravação perdeu a corrida para outra gravação da mesma organização (falha de versão): "Os dados da organização mudaram. Confira de novo."; nada é gravado | RS-15, RS-23 |
+| 409 | a organização já está `REJEITADA`, ou a gravação perdeu a corrida para outra gravação da mesma organização (falha de versão): "Esta organização já foi analisada."; nada é gravado | RF-08 / CA-34, CA-36, RS-15, RS-23 |
 
 O motivo é texto escrito pelo `ADMIN` e exibido ao responsável como texto, nunca como HTML
 (RS-20). As inscrições já feitas nas oportunidades da organização continuam na lista de cada

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização |
-| Requisitos | RF-27 (CA-1 a CA-8), RF-06; RF-31 (CA-7 e CA-13, P-16: as denúncias, desejável); RNF-09 (CA-1, CA-5), só na tela |
-| Segurança | RS-02, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-17, RS-32, RS-33, RS-37, RS-46; RS-45 (desejável) |
+| Requisitos | RF-27 (CA-1 a CA-12), RF-05 (CA-11), RF-06; RF-31 (CA-7 e CA-13, P-16: as denúncias, desejável); RNF-09 (CA-1, CA-5) e RNF-10 (CA-15, CA-16), só na tela |
+| Segurança | RS-02, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-17, RS-32, RS-33, RS-37, RS-46, RS-50; RS-45 (desejável); risco residual RR-27 |
 | Endpoint | `POST /api/usuarios/eu/exclusao` |
 | Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
 | Página | `MeusDadosPage` |
@@ -42,6 +42,24 @@ com caractere fora do conjunto, como a de mais de 72 caracteres, é dada como in
 `SenhaValidaValidator.conferivel(senhaAtual)` é falso (RS-32). O `Input` impede copiar e recortar
 (RS-46).
 
+**Fatia 6 (itens 4 a 7, 21, 25 e 26 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md),
+decisão do usuário em 2026-12-04).** Duas mudanças. **Na tela**, o campo "Senha atual" passa para
+**dentro** da janela de confirmação, que abre primeiro, com o texto do perfil e o foco no campo;
+o 400 e o 429 aparecem junto do campo, sem fechar a janela (RF-27 / CA-1, CA-9, CA-10, CA-12).
+**No servidor**, a exclusão da conta de `ORGANIZACAO` deixa de marcar as oportunidades em lote:
+`OportunidadeRepository.marcarRemovidasPorOrganizacaoId` **saiu do contrato**, porque passava por
+cima do `@Version` e não deixava o registro do [RS-50](../../03-seguranca.md#rs-50). No lugar, o
+`UsuarioService` chama `OportunidadeService.removerDaOrganizacao(Long organizacaoId, Long
+usuarioId)`, que lê as oportunidades não removidas da organização
+(`findByOrganizacaoIdAndRemovidaFalse`) e remove **uma a uma**, como a remoção pela dona
+([UC-18](UC-18-remover-oportunidade.md)): grava `removida` com `saveAndFlush`, que confere a
+versão, e acrescenta a `DecisaoOportunidade` `REMOVIDA`, com o id do responsável, o perfil
+`ORGANIZACAO`, a data e a hora do servidor e a cópia do título, sem motivo. O método participa da
+transação da exclusão: se uma edição simultânea vence a corrida pela versão, a falha vira 409 e
+**nada** da exclusão é gravado (RF-27 / CA-11). Excluir a conta e cadastrar de novo é o risco
+residual RR-27: o que sobra dele para o `ADMIN` são o aviso de nome repetido e o de CNPJ repetido
+([UC-44](UC-44-consultar-analise-da-organizacao.md)), que contam a organização sem responsável.
+
 ```mermaid
 sequenceDiagram
     actor U as Cidadão ou Organização
@@ -55,20 +73,25 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant RI as InscricaoRepository
     participant RO as OrganizacaoRepository
+    participant OS as OportunidadeService
     participant ROP as OportunidadeRepository
+    participant RDO as DecisaoOportunidadeRepository
     participant RR as RedefinicaoSenhaRepository
     participant RD as DenunciaRepository
     participant DB as MySQL
     participant TK as TokenService
-    U->>P: escolhe Excluir minha conta e informa a senha atual
+    U->>P: escolhe Excluir minha conta, na seção "Excluir conta"
+    opt perfil ORGANIZACAO (RF-27 / CA-9)
+        P->>A: get("/api/organizacoes/minha")
+        A-->>P: OrganizacaoResponse, de onde a janela tira o nome da organização (UC-13)
+    end
+    P-->>U: janela "Excluir a conta e todos os seus dados?", com o texto do perfil, o campo "Senha atual" com o foco, "Excluir minha conta" (destrutivo) e "Cancelar" (RF-27 / CA-1, CA-9)
     Note over P: a cada alteração no campo, avisoDaSenha(senhaAtual) vai para a prop aviso do FormField (PR de senhas)
-    alt senha atual com caractere fora do conjunto (RS-02, RS-17, RF-27 / CA-8)
-        P-->>U: o aviso de caractere como erro do campo, sem abrir a janela e sem chamar a API
-    else senha atual só com caracteres aceitos
-    P-->>U: janela "Excluir a conta e todos os seus dados? Esta ação não pode ser desfeita."
-    alt escolhe Cancelar
-        P-->>U: fecha a janela, sem chamar a API
-    else confirma
+    alt escolhe "Cancelar" ou aperta Esc (RF-27 / CA-5)
+        P-->>U: fecha a janela e descarta a senha digitada, sem chamar a API
+    else envia com a senha atual vazia, com caractere fora do conjunto ou com mais de 72 caracteres (RS-02, RS-17, RF-27 / CA-8)
+        P-->>U: a mensagem como erro do campo, dentro da janela, sem chamar a API
+    else envia com a senha atual sem aviso
         P->>A: post("/api/usuarios/eu/exclusao", dados)
         A->>SEG: POST /api/usuarios/eu/exclusao
         alt sem sessão ou sessão inválida (RS-06, RS-09)
@@ -136,34 +159,50 @@ sequenceDiagram
                     T-->>S: verdadeiro, e a reserva foi liberada
                     S->>RO: findByUsuarioId(usuarioId)
                     RO->>DB: SELECT organizacao WHERE usuario_id = ?
-                    S->>ROP: marcarRemovidasPorOrganizacaoId(organizacaoId)
-                    ROP->>DB: UPDATE oportunidade SET removida = true WHERE organizacao_id = ?
-                    Note over S,RD: nenhuma escrita em denúncia: as pendentes continuam PENDENTE (RS-45, RF-31 / CA-7)
-                    S->>RO: save(organizacao)
-                    RO->>DB: UPDATE organizacao SET usuario_id = NULL
-                    S->>RR: deleteByUsuarioId(usuarioId)
-                    RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
-                    S->>RU: delete(usuario)
-                    RU->>DB: DELETE usuario WHERE id = ?
-                    S-->>C: concluído
-                    C->>TK: cookieDeEncerramento()
-                    C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
-                    A-->>P: conta excluída
-                    P-->>U: página inicial, sem o menu, com "Sua conta foi excluída."
+                    S->>OS: removerDaOrganizacao(organizacaoId, usuarioId)
+                    OS->>ROP: findByOrganizacaoIdAndRemovidaFalse(organizacaoId)
+                    ROP->>DB: SELECT oportunidade WHERE organizacao_id = ? AND removida = false
+                    loop cada oportunidade não removida da organização (RS-50, RF-27 / CA-11)
+                        OS->>ROP: saveAndFlush(oportunidade)
+                        ROP->>DB: UPDATE oportunidade SET removida = true, versao = versao + 1 WHERE id = ? AND versao = ?
+                        OS->>RDO: save(decisaoOportunidade)
+                        RDO->>DB: INSERT decisao_oportunidade com REMOVIDA, o id do responsável, o perfil ORGANIZACAO, data e hora e a cópia do título, sem motivo
+                    end
+                    alt outra gravação mudou uma das oportunidades entre a leitura e a gravação (RS-50)
+                        OS-->>S: ConflitoException, e a transação inteira é desfeita
+                        S-->>C: ConflitoException
+                        C-->>A: 409 "Os dados da oportunidade mudaram. Confira de novo."
+                        A-->>P: erro 409
+                        P-->>U: "Uma oportunidade da organização mudou durante a exclusão. Nada foi excluído. Tente de novo.", dentro da janela, e a conta continua existindo
+                    else todas removidas
+                        OS-->>S: concluído
+                        Note over S,RD: nenhuma escrita em denúncia: as pendentes continuam PENDENTE (RS-45, RF-31 / CA-7)
+                        S->>RO: save(organizacao)
+                        RO->>DB: UPDATE organizacao SET usuario_id = NULL
+                        S->>RR: deleteByUsuarioId(usuarioId)
+                        RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
+                        S->>RU: delete(usuario)
+                        RU->>DB: DELETE usuario WHERE id = ?
+                        S-->>C: concluído
+                        C->>TK: cookieDeEncerramento()
+                        C-->>A: 204 e Set-Cookie tsugira_sessao com Max-Age=0
+                        A-->>P: conta excluída
+                        P-->>U: página inicial, sem o menu, com o Toast "Sua conta foi excluída."
+                    end
                 end
             end
         end
     end
-    end
 ```
 
-O `else` da conferência na tela abre antes da janela de confirmação e fecha no `end` final: a
-janela e a chamada só acontecem com a senha atual sem caractere fora do conjunto.
+Desde a fatia 6, a janela abre antes da senha: a conferência da tela e a chamada acontecem dentro
+dela, e nenhuma das respostas de erro a fecha.
 
 | Resposta | Quando | Critério |
 |---|---|---|
 | 204 | conta de `CIDADAO` excluída: as inscrições, o pedido de redefinição de senha pendente e a linha do usuário são apagados; o e-mail fica livre e as vagas aceitas são liberadas. Com o RF-31, as denúncias da pessoa continuam, sem vínculo com ela e sem comentário | RF-27 / CA-1 a CA-3, RS-32, RS-37; RF-31 / CA-13 |
-| 204 | conta de `ORGANIZACAO` excluída: oportunidades marcadas `removida`, organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, RS-32, RS-37; RF-31 / CA-7, RS-45 |
+| 204 | conta de `ORGANIZACAO` excluída: cada oportunidade não removida passa a `removida`, pela versão, e ganha um registro `REMOVIDA` com o perfil `ORGANIZACAO` (as que já estavam removidas não ganham outro); organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, CA-11, RS-32, RS-37, RS-50; RF-31 / CA-7, RS-45 |
+| 409 | conta de `ORGANIZACAO`: outra gravação mudou uma das oportunidades entre a leitura e a gravação (uma edição, ou a remoção pelo `ADMIN`): "Os dados da oportunidade mudaram. Confira de novo."; a transação inteira é desfeita, nenhuma oportunidade fica removida por esta chamada e a conta continua existindo | RF-27 / CA-11, RS-50, RS-23 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta.", também para senha atual com caractere fora do conjunto ou com mais de 72 caracteres; a conta e as inscrições continuam, e a falha entra no contador | RF-27 / CA-4, CA-8, RS-04, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |
@@ -188,6 +227,10 @@ Na tela (`MeusDadosPage`, fatia 6), o que o PR de senhas acrescenta, sem mudar a
 |---|---|---|
 | Senha atual da exclusão | `FormField` com `type="password"` e `autocomplete="current-password"`, sem `RegrasDaSenha`; `aviso={avisoDaSenha(senhaAtual)}`: com `Tsugirá#2026a`, "A senha não pode ter acentos." na hora, sem apagar o caractere; com 73 caracteres, "A senha pode ter até 72 caracteres." na hora, sem cortar (com 72, nada); enviando com um dos avisos, a mesma mensagem como erro do campo, a janela não abre e a API não é chamada. Tamanho mínimo e composição não são conferidos na tela | RF-27 / CA-8, RS-02, RS-17 |
 | Copiar e recortar | o `Input` do campo cancela copiar e recortar; colar continua permitido | RNF-09 / CA-5, RS-46 |
+| Seção e janela (fatia 6) | a exclusão fica separada, no fim da página, com o título "Excluir conta" e o botão "Excluir minha conta", que abre a janela (`Modal`): título "Excluir a conta e todos os seus dados?"; para a cidadã, o texto de RF-27 / CA-1 (as inscrições são canceladas, inclusive as aceitas); para a organização, "Seus dados, a organização "Coletivo Travessia" e todas as oportunidades dela saem do Tsugira. Quem se inscreveu vai ver a oportunidade como indisponível. Esta ação não pode ser desfeita."; o campo "Senha atual" da linha acima, com o foco ao abrir; "Excluir minha conta", destrutivo, e "Cancelar". O nome da organização vem de `organizacaoService.buscarMinha()` ([UC-13](UC-13-consultar-perfil-da-organizacao.md)), chamada que a página faz só para o perfil `ORGANIZACAO`, ao abrir a janela; se ela falhar, o texto sai sem o nome ("Seus dados, a sua organização e todas as oportunidades dela saem do Tsugira. ...") e a exclusão continua possível | RF-27 / CA-1, CA-9, RF-05 / CA-11, RNF-09 (regra 6) |
+| Erros dentro da janela (fatia 6) | com o 400, "Senha atual incorreta." junto do campo, que recebe o foco; com o 429, "Muitas tentativas. Aguarde 15 minutos e tente de novo." no mesmo lugar; com o 409, a mensagem do diagrama junto do botão. A janela continua aberta nos três | RF-27 / CA-10, CA-11, RS-04 |
+| Exclusão sem confirmação (fatia 6) | falha de rede ou 20 s sem resposta (`semConfirmacao(erro)`, de `mensagens.js`): no lugar da falha de rede comum, o aviso fixo "Não sabemos se a sua conta foi excluída. Abra Meus dados de novo: se a página pedir para entrar, a exclusão deu certo; se os seus dados aparecerem, tente excluir de novo." junto do botão, com o foco; o campo "Senha atual" fica vazio e a janela continua aberta | RF-27 / CA-12, RNF-10 / CA-16 |
+| Sucesso (fatia 6) | com o 204, a página encerra a sessão da tela (`SessaoProvider`) e vai para a página inicial, onde "Sua conta foi excluída." aparece num `Toast`, no mesmo lugar e pelo mesmo tempo de "Você saiu da sua conta." | RF-27 / CA-1, RNF-10 / CA-15 |
 
 O `ADMIN` é barrado com **403** pela configuração de segurança, antes de o controller ser
 chamado, como qualquer outro "não" da tabela de RF-06 (decisão do usuário na Fase 3). O

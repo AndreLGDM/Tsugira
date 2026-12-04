@@ -3,11 +3,21 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização, Admin |
-| Requisitos | RF-05 (CA-2, CA-5); RF-06 (CA-8), só na tela |
+| Requisitos | RF-05 (CA-2, CA-5; CA-11 e CA-12, só na tela); RF-06 (CA-8), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-11, RS-12, RS-16, RS-22, RS-34 |
 | Endpoint | `PUT /api/usuarios/eu` |
 | Perfil | qualquer perfil autenticado |
 | Página | `MeusDadosPage` |
+
+**Fatia 6 (itens 20 e 29 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do
+usuário em 2026-12-04; só apresentação, sem chamada nova).** A `MeusDadosPage` tem três partes,
+nesta ordem: o formulário dos dados, o de troca de senha ([UC-07](UC-07-trocar-senha.md)) e, no
+fim, a seção "Excluir conta" ([UC-08](UC-08-excluir-conta.md)), que o `ADMIN` não vê. Cada
+resultado aparece junto do botão do próprio formulário: "Dados atualizados." num `Toast` junto de
+"Salvar", o erro de envio junto do mesmo botão e o erro de campo junto do campo; nenhuma mensagem
+de um formulário aparece no outro (RF-05 / CA-11). O campo "E-mail", somente leitura, tem a dica
+"O e-mail não pode ser trocado. Se estiver errado, veja a página Ajuda.", com "Ajuda" como link
+para `/ajuda`, ligada ao campo por `aria-describedby` (RF-05 / CA-12).
 
 Só o nome é editável. O `UsuarioRequest` tem apenas `nome`: se o corpo trouxer `email`,
 `dataNascimento` ou `perfil`, esses campos são ignorados e os valores gravados continuam os mesmos

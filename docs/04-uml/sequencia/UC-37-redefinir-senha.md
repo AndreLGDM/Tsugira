@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante: pessoa que recebeu o link do [UC-36](UC-36-pedir-redefinicao-de-senha.md) |
-| Requisitos | RF-29 (CA-4 a CA-6, CA-8, CA-10 a CA-12); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-29 (CA-4 a CA-6, CA-10 a CA-14; o CA-8 foi removido na fatia 6); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-7, CA-9, CA-10, CA-16), só na tela |
 | Segurança | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-46, RS-47 |
 | Endpoint | `POST /api/auth/senha/redefinicao`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3) |
 | Perfil | público |
@@ -48,6 +48,17 @@ falha (PS-17), `authService.consultarVazamento({ senha })`, com as mesmas respos
 **nesta página, antes do envio**; não gasta o link nem depende dele, e a redefinição não espera
 por ela (RF-29 / CA-12).
 
+**Fatia 6 (itens 6, 9 e 18 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do
+usuário em 2026-12-04; ADR-040).** O limite por IP de tentativas com link que não vale **saiu**
+(RF-29 / CA-8 removido): telecentros dividem o mesmo IP, e o token de 32 bytes aleatórios torna
+inviável adivinhá-lo. Com isso a redefinição não lê mais o IP nem responde 429:
+`AuthController.redefinirSenha` e `RedefinicaoSenhaService.redefinirSenha` perdem o parâmetro
+(`HttpServletRequest httpRequest` e `String ip`), e `LimiteRedefinicaoService.conferirTentativa`
+e `registrarTentativaInvalida` **saíram do contrato**, com as constantes
+`MAXIMO_DE_TENTATIVAS_INVALIDAS` e `JANELA_DE_TENTATIVAS`. Na tela, o 400 do link que não vale
+troca os campos por um aviso fixo (RF-29 / CA-13), e a falha de rede ou de prazo no envio mostra
+o aviso próprio de resultado desconhecido (RF-29 / CA-14).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -57,7 +68,6 @@ sequenceDiagram
     participant SEG as SecurityFilterChain
     participant C as AuthController
     participant S as RedefinicaoSenhaService
-    participant L as LimiteRedefinicaoService
     participant T as TentativaLoginService
     participant PE as PasswordEncoder
     participant RR as RedefinicaoSenhaRepository
@@ -86,32 +96,23 @@ sequenceDiagram
             alt sem o token CSRF (RS-08)
                 SEG-->>A: 403
             else com o token CSRF
-                SEG->>C: redefinirSenha(request, httpRequest)
+                SEG->>C: redefinirSenha(request)
                 alt nova senha fora da política (RS-02, RS-39)
                     C-->>A: 400 com campos.senha, e o link continua valendo
                 else token ausente ou com tamanho diferente de 43 caracteres (RS-16, RS-37)
                     C-->>A: 400 com campos.token
                 else DTO válido
-                    C->>S: redefinirSenha(request, ip)
-                    S->>L: conferirTentativa(ip)
-                    alt IP com 10 tentativas com link que não vale em 15 minutos (RS-38)
-                        L-->>S: MuitasTentativasException
-                        S-->>C: MuitasTentativasException
-                        C-->>A: 429, e o link não é gasto
-                        A-->>P: erro 429
-                        P-->>U: "Muitas tentativas. Aguarde 15 minutos e tente de novo."
-                    else token desconhecido, alterado, já usado ou substituído (RS-37)
+                    C->>S: redefinirSenha(request)
+                    alt token desconhecido, alterado, já usado ou substituído (RS-37)
                         S->>RR: findByTokenHash(tokenHash)
                         RR->>DB: SELECT redefinicao_senha WHERE token_hash = ?
-                        S->>L: registrarTentativaInvalida(ip)
                         S-->>C: CampoInvalidoException("token")
                         C-->>A: 400 com campos.token
                         A-->>P: erro 400
-                        P-->>U: "Este link não vale mais. Peça um novo." e o link "Esqueci minha senha"
+                        P-->>U: os campos dão lugar ao aviso "Este link não vale mais. Peça um novo.", com o link "Esqueci minha senha" e o foco (RF-29 / CA-13)
                     else conta desativada depois do pedido (RS-39)
                         S->>RR: findByTokenHash(tokenHash)
                         RR->>DB: SELECT redefinicao_senha WHERE token_hash = ?
-                        S->>L: registrarTentativaInvalida(ip)
                         S-->>C: CampoInvalidoException("token")
                         C-->>A: 400 com campos.token
                     else link vencido, ou gasto por outro uso ao mesmo tempo (RS-37)
@@ -120,7 +121,6 @@ sequenceDiagram
                         S->>RR: consumir(tokenHash, agora)
                         RR->>DB: DELETE redefinicao_senha WHERE token_hash = ? AND vence_em posterior a agora
                         RR-->>S: 0
-                        S->>L: registrarTentativaInvalida(ip)
                         S-->>C: CampoInvalidoException("token")
                         C-->>A: 400 com campos.token
                     else sucesso
@@ -158,15 +158,13 @@ sequenceDiagram
 | 200 `RedefinicaoSenhaResponse`, com o cookie de sessão apagado | link válido e senha dentro da regra: o token é gasto, a senha é gravada em BCrypt de custo 12, o corte de sessões é gravado e o contador de tentativas de login do e-mail é zerado; **nenhuma sessão é aberta**. `senhaIgualAnterior` é falso | RF-29 / CA-4, RS-01, RS-37, RS-39, RS-40 |
 | 200 `RedefinicaoSenhaResponse` com `senhaIgualAnterior` verdadeiro | a nova senha é a mesma da conta (`Tsugira#2026a`): a senha é gravada do mesmo jeito, o link é gasto, e entrar com ela responde 200 | RF-29 / CA-12, RS-47 |
 | 400 `campos.senha` | nova senha fora da regra, com a mensagem e a ordem do RS-02 (`abcdefgh`, `Travessia2027` e `travessia#2027`, sem maiúscula: "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."; `Travessiá#2027`: "A senha não pode ter acentos."; 73 caracteres: "A senha pode ter até 72 caracteres."); a senha não muda e **o link continua valendo** | RF-29 / CA-6, CA-11, RS-02, RS-39 |
-| 400 `campos.token` | "Este link não vale mais. Peça um novo.": token desconhecido ou alterado, vencido, já usado, substituído por um pedido mais novo, ou de conta desativada ou excluída depois do pedido; também o token ausente ou com tamanho diferente de 43 caracteres, recusado no DTO, que não conta no RS-38. **Mesmo status e mesmo corpo** em todos os casos; a resposta não diz o motivo, e nada muda | RF-29 / CA-5, RS-16, RS-37, RS-39 |
+| 400 `campos.token` | "Este link não vale mais. Peça um novo.": token desconhecido ou alterado, vencido, já usado, substituído por um pedido mais novo, ou de conta desativada ou excluída depois do pedido; também o token ausente ou com tamanho diferente de 43 caracteres, recusado no DTO. **Mesmo status e mesmo corpo** em todos os casos; a resposta não diz o motivo, e nada muda. Desde a fatia 6, nenhuma quantidade de tentativas com link que não vale leva a 429: a décima primeira do mesmo IP continua 400, e um link válido enviado depois delas funciona | RF-29 / CA-5, RS-16, RS-37, RS-38, RS-39, ADR-040 |
 | 403 | sem o token CSRF; a senha não muda | RS-08 |
-| 429 | dez tentativas com link que não vale, do mesmo IP, em 15 minutos: "Muitas tentativas. Aguarde 15 minutos e tente de novo.", inclusive com um link válido, que não é gasto | RF-29 / CA-8, RS-38 |
 
 O que o `RedefinicaoSenhaService.redefinirSenha` garante:
 
 | Regra | Como | Requisito |
 |---|---|---|
-| Limite antes do banco | `LimiteRedefinicaoService.conferirTentativa(ip)` é o primeiro passo; nenhum repository é chamado antes dele | RS-38 |
 | Só o hash é comparado | a busca e o consumo usam `RedefinicaoSenha.hashDe(token)`; o token nunca é gravado nem vai para o log | RS-37, RS-42 |
 | Conta conferida de novo | a conta do registro precisa estar ativa na hora do uso; a excluída não tem mais registro, porque o [UC-08](UC-08-excluir-conta.md) o apaga | RS-37, RS-39 |
 | Uso único e atômico | `consumir` devolve 1 só para quem removeu o registro; com 0, o link não vale. Se a gravação da senha falhar, a transação desfaz a remoção e o token não é gasto | RS-37 |
@@ -176,12 +174,11 @@ O que o `RedefinicaoSenhaService.redefinirSenha` garante:
 | Igual à anterior só junto da gravação | `PasswordEncoder.matches(senha, usuario.senha)` só é chamado depois de `consumir` devolver 1 e antes do `encode`, na mesma transação; nenhum outro caminho do service compara a senha enviada com o hash gravado. A senha enviada já passou pelo `@SenhaValida` (no máximo 72 caracteres de `!` a `~`), e o `matches` não a corta. Custa uma conferência BCrypt a mais por link | RS-47, PS-8, RF-29 / CA-12 |
 
 A ordem dos ramos segue a regra geral: o 400 do DTO vem antes do service, como no
-[UC-07](UC-07-trocar-senha.md). Por isso, com o IP no limite, uma senha fora da política ainda
-recebe 400, e não 429: a validação do DTO não olha o token e não revela nada sobre o link. O
-token tem exatamente 43 caracteres (32 bytes em Base64 para URL sem preenchimento, como no
+[UC-07](UC-07-trocar-senha.md): a validação do DTO não olha o token e não revela nada sobre o
+link. O token tem exatamente 43 caracteres (32 bytes em Base64 para URL sem preenchimento, como no
 [UC-36](UC-36-pedir-redefinicao-de-senha.md)): o DTO recusa qualquer outro tamanho
-(`@Size(min = 43, max = 43)`) com o mesmo corpo do link que não vale, e esse 400 não entra no
-contador do RS-38, porque um token de outro tamanho nunca é válido.
+(`@Size(min = 43, max = 43)`) com o mesmo corpo do link que não vale. Desde a fatia 6 não há
+contador de tentativas inválidas (ADR-040).
 
 Na tela (`NovaSenhaPage`):
 
@@ -195,9 +192,9 @@ Na tela (`NovaSenhaPage`):
 | Copiar, recortar e colar | os dois campos cancelam copiar e recortar pelo `Input`; colar continua permitido em "Nova senha" e é bloqueado em "Confirmar nova senha" (`confirmacao`), com "Digite a senha de novo para confirmar." | RNF-09 / CA-5, RS-46 |
 | Sucesso | a página chama `esquecer()` do `SessaoProvider` e navega para `/entrar` com `state.mensagem` "Senha alterada. Entre com a nova senha." e, com `senhaIgualAnterior` verdadeiro na resposta, `state.aviso` "A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra." ([UC-03](UC-03-entrar.md)); nada vai para o endereço | RF-29 / CA-4, CA-12, RS-40, RS-47, RS-33 |
 | Senha vazada | como no UC-01 (diagrama 3 e as linhas "Senha vazada" da tabela "Na tela"), sem o token: `useConsultaDeVazamento(senha)` chama `authService.consultarVazamento({ senha })` só com `validarSenha(senha)` sem mensagem, 500 ms depois da última alteração de "Nova senha" ou ao sair dela (`onBlur={consultarAoSair}`), uma resposta por senha enquanto a tela está aberta; com `vazada` verdadeiro, o balão "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra." logo abaixo de "Nova senha" e acima da lista (`balao={AVISO_DE_SENHA_VAZADA}`), sem o motivo do medidor (`vazada` do `RegrasDaSenha`), sem bloquear a redefinição (200); erro da consulta, inclusive o 503 do serviço fora do ar (400, 403, 500, 503, falha de rede), nenhum balão, a redefinição segue (200) e a mesma senha pode ser consultada uma única vez mais, na próxima pausa ou saída do campo (PS-17). No teste, `Senha123@x` digitada em "Nova senha" e parada: 1 consulta depois de 500 ms e o balão; apagando o `x` e digitando-o de novo em menos de 500 ms, continua 1 e o balão volta | RF-29 / CA-12, RF-01 / CA-19, CA-20, RS-46, RS-47 |
-| Link que não vale | resposta 400: "Este link não vale mais. Peça um novo." com o link "Esqueci minha senha", que leva a `/esqueci-minha-senha` | RF-29 / CA-5 |
+| Link que não vale (revisto na fatia 6) | resposta 400 com `campos.token`: os campos "Nova senha" e "Confirmar nova senha" e o botão "Salvar nova senha" dão lugar a um `Alert` fixo com "Este link não vale mais. Peça um novo." e o link "Esqueci minha senha", que leva a `/esqueci-minha-senha`; o aviso recebe o foco, e "Voltar para entrar" continua. O 400 de `campos.senha` não troca os campos: a mensagem fica junto de "Nova senha" e o link continua valendo | RF-29 / CA-5, CA-13 |
+| Redefinição sem confirmação (fatia 6) | falha de rede ou 20 s sem resposta (`semConfirmacao(erro)`, de `mensagens.js`): no lugar da falha de rede comum, o aviso fixo "Não sabemos se a senha foi alterada. Tente entrar com a nova senha. Se não der certo, peça um novo link." junto do botão "Salvar nova senha", com "entrar" como link para `/entrar` e "peça um novo link" como link para `/esqueci-minha-senha`; o aviso recebe o foco e os campos de senha ficam vazios | RF-29 / CA-14, RNF-10 / CA-16 |
 | Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
-| 429 | "Muitas tentativas. Aguarde 15 minutos e tente de novo." | RF-29 / CA-8, RS-38 |
 
 Conferir na documentação oficial da biblioteca antes do código: a navegação do React Router que troca a entrada do
 histórico (`replace`), usada para tirar o fragmento da barra de endereço (RS-41).
