@@ -926,7 +926,7 @@ class OportunidadeServiceTest {
     }
 
     @Test
-    @DisplayName("RF-13 / CA-8: com inscrição aceita, os outros campos são gravados, e o local que só muda de grafia não é mudança")
+    @DisplayName("RF-13 / CA-8, RS-48: com inscrição aceita, os outros campos são gravados, e o local que só muda de grafia não é mudança")
     void atualizar_deveGravarOsOutrosCampos_quandoHaAceitaELocalSoMudaDeGrafia() {
         atualizarChegaAGravar();
         when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA)).thenReturn(2L);
@@ -945,7 +945,7 @@ class OportunidadeServiceTest {
     }
 
     @Test
-    @DisplayName("RF-13 / CA-8: com inscrição aceita e modalidade ONLINE, o local enviado é descartado antes da comparação e não é mudança")
+    @DisplayName("RF-13 / CA-8, RS-48: com inscrição aceita e modalidade ONLINE, o local enviado é descartado antes da comparação e não é mudança")
     void atualizar_deveGravar_quandoHaAceitaOnlineELocalEnviado() {
         Oportunidade existente = atualizarChegaAGravar();
         ReflectionTestUtils.setField(existente, "modalidade", Modalidade.ONLINE);
@@ -961,7 +961,7 @@ class OportunidadeServiceTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("camposTravados")
-    @DisplayName("RF-13 / CA-8: sem inscrição aceita, local, início e modalidade mudam")
+    @DisplayName("RF-13 / CA-8, RS-48: sem inscrição aceita, local, início e modalidade mudam")
     void atualizar_deveGravarLocalInicioEModalidade_quandoNaoHaAceita(String campoTravado, Object valor) {
         atualizarChegaAGravar();
 
@@ -969,6 +969,25 @@ class OportunidadeServiceTest {
 
         Object esperado = "modalidade".equals(campoTravado) ? Modalidade.valueOf((String) valor) : valor;
         assertThat(campo(oportunidadeGravada(), campoTravado)).isEqualTo(esperado);
+    }
+
+    @Test
+    @DisplayName("RS-48: inscrição pendente ou recusada não trava a edição")
+    void atualizar_deveGravarLocalInicioEModalidade_quandoSoHaPendentesERecusadas() {
+        atualizarChegaAGravar();
+        lenient().when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.PENDENTE)).thenReturn(4L);
+        lenient().when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.RECUSADA)).thenReturn(2L);
+        OportunidadeRequest pedido = new Pedido().com("local", "Rua do Hospício, 200 — Boa Vista")
+                .com("inicio", LocalDateTime.of(2027, 1, 6, 14, 0))
+                .com("modalidade", "HIBRIDA").montar();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedido, ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "local")).isEqualTo("Rua do Hospício, 200 — Boa Vista");
+        assertThat(campo(gravada, "inicio")).isEqualTo(LocalDateTime.of(2027, 1, 6, 14, 0));
+        assertThat(campo(gravada, "modalidade")).isEqualTo(Modalidade.HIBRIDA);
+        assertThat(campo(gravada, "editadaEm")).isEqualTo(AGORA);
     }
 
     @Test

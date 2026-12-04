@@ -403,7 +403,7 @@ class InscricaoServiceTest {
 
     @ParameterizedTest(name = "oportunidade {0}, inscrição {1}")
     @MethodSource("indisponiveisEmCadaStatus")
-    @DisplayName("RS-14: com a oportunidade removida ou de organização não aprovada, a inscrição vem com início, local, modalidade e editadaEm nulos, em qualquer status (RF-20 / CA-3)")
+    @DisplayName("RS-14, RS-22: com a oportunidade removida ou de organização não aprovada, a inscrição vem com início, local, modalidade e editadaEm nulos, em qualquer status (RF-20 / CA-3)")
     void listarMinhas_deveOcultarLocalInicioModalidadeEEdicao_quandoOportunidadeIndisponivel(String motivo, StatusInscricao status) {
         Oportunidade oportunidade = switch (motivo) {
             case "removida" -> disponivel();
@@ -430,7 +430,7 @@ class InscricaoServiceTest {
     }
 
     @Test
-    @DisplayName("RF-20 / CA-7: a inscrição traz oportunidadeEditadaEm da oportunidade disponível, e nulo na nunca editada")
+    @DisplayName("RF-20 / CA-7, RS-48: a inscrição traz oportunidadeEditadaEm da oportunidade disponível, e nulo na nunca editada")
     void listarMinhas_deveTrazerAEdicaoDaOportunidadeDisponivel() {
         Oportunidade editada = disponivel();
         ReflectionTestUtils.setField(editada, "editadaEm", LocalDateTime.of(2026, 12, 3, 15, 30));
@@ -555,6 +555,22 @@ class InscricaoServiceTest {
         verify(inscricaoRepository, never()).save(any());
     }
 
+    @Test
+    @DisplayName("RS-23, RF-21 / CA-6: a mensagem editada enquanto a inscrição é cancelada (o UPDATE não altera linha) vira NaoEncontradoException, não conflito")
+    void atualizarMensagem_deveLancarNaoEncontrado_quandoCanceladaEntreALeituraEAGravacao() {
+        when(inscricaoRepository.findById(ID_DA_INSCRICAO)).thenReturn(Optional.of(daCidada(disponivel(), StatusInscricao.PENDENTE)));
+        // o Spring Data JPA entrega o UPDATE sem linha como ObjectOptimisticLockingFailureException, na gravação ou no flush
+        ObjectOptimisticLockingFailureException semLinha = new ObjectOptimisticLockingFailureException(Inscricao.class, ID_DA_INSCRICAO);
+        lenient().when(inscricaoRepository.save(any(Inscricao.class))).thenThrow(semLinha);
+        lenient().when(inscricaoRepository.saveAndFlush(any(Inscricao.class))).thenThrow(semLinha);
+        lenient().doThrow(semLinha).when(inscricaoRepository).flush();
+
+        NaoEncontradoException erro = assertThrows(NaoEncontradoException.class, () -> service.atualizarMensagem(ID_DA_INSCRICAO,
+                new InscricaoMensagemRequest("Posso participar à tarde."), ID_DA_CIDADA));
+
+        assertThat(erro.getMessage()).isEqualTo("Inscrição não encontrada.");
+    }
+
     // ---------- cancelar (UC-24) ----------
 
     static Stream<Arguments> inscricoesQuePodemSerCanceladas() {
@@ -600,6 +616,21 @@ class InscricaoServiceTest {
         assertThrows(NaoEncontradoException.class, () -> service.cancelar(ID_DA_INSCRICAO, ID_DA_CIDADA));
 
         verify(inscricaoRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("RS-23, RF-22 / CA-5, CA-8: o segundo cancelamento simultâneo (o DELETE não apaga linha) vira NaoEncontradoException, não conflito")
+    void cancelar_deveLancarNaoEncontrado_quandoCanceladaAoMesmoTempoPorOutroPedido() {
+        Inscricao propria = daCidada(disponivel(), StatusInscricao.PENDENTE);
+        when(inscricaoRepository.findById(ID_DA_INSCRICAO)).thenReturn(Optional.of(propria));
+        // o Spring Data JPA entrega o DELETE sem linha como ObjectOptimisticLockingFailureException, na remoção ou no flush
+        ObjectOptimisticLockingFailureException semLinha = new ObjectOptimisticLockingFailureException(Inscricao.class, ID_DA_INSCRICAO);
+        lenient().doThrow(semLinha).when(inscricaoRepository).delete(propria);
+        lenient().doThrow(semLinha).when(inscricaoRepository).flush();
+
+        NaoEncontradoException erro = assertThrows(NaoEncontradoException.class, () -> service.cancelar(ID_DA_INSCRICAO, ID_DA_CIDADA));
+
+        assertThat(erro.getMessage()).isEqualTo("Inscrição não encontrada.");
     }
 
     // ---------- listarPorOportunidade (UC-19) ----------

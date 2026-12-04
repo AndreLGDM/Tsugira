@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.model.Inscricao;
@@ -25,6 +29,9 @@ class InscricaoRepositoryTest extends TesteDeIntegracao {
 
     @Autowired
     private InscricaoRepository inscricaoRepository;
+
+    @Autowired
+    private PlatformTransactionManager transacoes;
 
     private long inserirUsuario(String email, String perfil) {
         jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
@@ -174,5 +181,53 @@ class InscricaoRepositoryTest extends TesteDeIntegracao {
         assertThat(inscricaoRepository.countByOportunidadeIdAndStatus(oportunidade, StatusInscricao.ACEITA)).isEqualTo(2L);
         assertThat(inscricaoRepository.countByOportunidadeIdAndStatus(oportunidade, StatusInscricao.PENDENTE)).isEqualTo(1L);
         assertThat(inscricaoRepository.countByOportunidadeIdAndStatus(outra, StatusInscricao.RECUSADA)).isZero();
+    }
+
+    // ---------- corrida entre a mensagem e o status (RS-23, RR-14) ----------
+
+    /** Grava direto no banco numa transação própria, confirmada antes de voltar: o outro pedido que chega no meio. */
+    private void outroPedidoGrava(String sql, Object... argumentos) {
+        TransactionTemplate outra = new TransactionTemplate(transacoes);
+        outra.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        outra.executeWithoutResult(estado -> jdbc.update(sql, argumentos));
+    }
+
+    private long inscricaoPendenteSemMensagem() {
+        long oportunidade = inserirOportunidade(organizacaoAprovada(), "Oficina de curriculo");
+        return inscricao(inserirUsuario("ana@exemplo.com", "CIDADAO"), oportunidade, "2026-11-28 09:00:00");
+    }
+
+    @Test
+    @DisplayName("RS-23, RR-14: a mensagem salva pela inscrição lida antes do aceite não devolve o status a PENDENTE")
+    void salvarMensagem_naoDeveRegravarOStatus_quandoOutroPedidoAceitouNoMeio() {
+        long id = inscricaoPendenteSemMensagem();
+
+        new TransactionTemplate(transacoes).executeWithoutResult(estado -> {
+            Inscricao lida = inscricaoRepository.findById(id).orElseThrow();
+            outroPedidoGrava("UPDATE inscricao SET status = 'ACEITA' WHERE id = ?", id);
+            lida.setMensagem("Posso participar à tarde.");
+            inscricaoRepository.save(lida);
+        });
+
+        Map<String, Object> linha = jdbc.queryForMap("SELECT status, mensagem FROM inscricao WHERE id = ?", id);
+        assertThat(linha.get("status")).isEqualTo("ACEITA");
+        assertThat(linha.get("mensagem")).isEqualTo("Posso participar à tarde.");
+    }
+
+    @Test
+    @DisplayName("RS-23, RR-14: o status gravado pela inscrição lida antes da edição não regrava a mensagem antiga")
+    void salvarStatus_naoDeveRegravarAMensagem_quandoOutroPedidoEditouNoMeio() {
+        long id = inscricaoPendenteSemMensagem();
+
+        new TransactionTemplate(transacoes).executeWithoutResult(estado -> {
+            Inscricao lida = inscricaoRepository.findById(id).orElseThrow();
+            outroPedidoGrava("UPDATE inscricao SET mensagem = ? WHERE id = ?", "Posso participar à tarde.", id);
+            lida.setStatus(StatusInscricao.ACEITA);
+            inscricaoRepository.saveAndFlush(lida);
+        });
+
+        Map<String, Object> linha = jdbc.queryForMap("SELECT status, mensagem FROM inscricao WHERE id = ?", id);
+        assertThat(linha.get("status")).isEqualTo("ACEITA");
+        assertThat(linha.get("mensagem")).isEqualTo("Posso participar à tarde.");
     }
 }

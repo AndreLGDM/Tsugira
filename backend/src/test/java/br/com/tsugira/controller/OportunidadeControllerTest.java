@@ -605,6 +605,30 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-48: inscrição pendente ou recusada não trava a edição (RF-13 / CA-8)")
+    void atualizar_deveResponder200_quandoSoHaPendentesERecusadas() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        inscrever("ana@exemplo.com", id, "PENDENTE");
+        inscrever("bia@exemplo.com", id, "RECUSADA");
+        Map<String, Object> corpo = corpoDaGravada();
+        corpo.put("local", "Rua do Hospício, 200 — Boa Vista");
+        corpo.put("inicio", hoje.plusDays(36).atTime(14, 0).toString() + ":00");
+        corpo.put("modalidade", "HIBRIDA");
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.local").value("Rua do Hospício, 200 — Boa Vista"))
+                .andExpect(jsonPath("$.modalidade").value("HIBRIDA"));
+
+        Map<String, Object> gravada = linha(id);
+        assertThat(gravada.get("local")).isEqualTo("Rua do Hospício, 200 — Boa Vista");
+        assertThat(gravada.get("inicio")).isEqualTo(hoje.plusDays(36).atTime(14, 0));
+        assertThat(gravada.get("modalidade")).isEqualTo("HIBRIDA");
+        assertThat(gravada.get("editada_em")).isNotNull();
+    }
+
+    @Test
     @DisplayName("RS-22: o detalhe público não informa se a oportunidade tem inscrição aceita")
     void detalhar_naoDeveInformarInscricaoAceita() throws Exception {
         long id = oportunidadeDe(dona());

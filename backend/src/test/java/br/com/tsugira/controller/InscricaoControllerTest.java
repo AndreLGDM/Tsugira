@@ -244,6 +244,23 @@ class InscricaoControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-16: 499 letras + U+200B (500) responde 201, e as duas listas devolvem as 499 letras (RF-19 / CA-3, CA-13)")
+    void criar_deveResponder201EGuardarAs499Letras_quandoMensagemTem500ComUmInvisivel() throws Exception {
+        String letras = "a".repeat(499);
+
+        mvc.perform(inscreverPela(sessaoDe(maria), corpoDeInscricao(o3, letras + "\u200B")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mensagem").value(letras));
+
+        mvc.perform(minhas(sessaoDe(maria)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].mensagem").value(letras));
+        mvc.perform(inscritosDe(sessaoDe(dona), o3))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inscricoes.conteudo[0].mensagem").value(letras));
+    }
+
+    @Test
     @DisplayName("RS-16: oportunidadeId ausente na inscrição responde 400 em campos.oportunidadeId e nada é criado")
     void criar_deveResponder400_quandoOportunidadeIdAusente() throws Exception {
         mvc.perform(inscreverPela(sessaoDe(maria), corpoDeInscricao(null, MENSAGEM_DA_MARIA)))
@@ -457,6 +474,37 @@ class InscricaoControllerTest extends TesteDeIntegracao {
 
         List<Number> ids = JsonPath.read(corpo, "$.conteudo[*].id");
         assertThat(ids.stream().map(Number::longValue).toList()).containsExactly(dia30, dia29, dia28);
+    }
+
+    static Stream<Arguments> ordensQueAsListasNaoMostram() {
+        return Stream.of(Arguments.of("usuario.dataNascimento,asc"), Arguments.of("usuario.dataNascimento,desc"),
+                Arguments.of("campoQueNaoExiste,asc"), Arguments.of("criadoEm,asc&sort=campoQueNaoExiste"));
+    }
+
+    @ParameterizedTest(name = "sort={0}")
+    @MethodSource("ordensQueAsListasNaoMostram")
+    @DisplayName("RS-26: sort por campo que a resposta não mostra ou que não existe não muda a ordem nem dá 500, nas duas listas de inscrições")
+    void listas_devemIgnorarSortPorCampoOcultoOuInexistente(String sort) throws Exception {
+        long o4 = inserirOportunidade(organizacao, "Oficina de currículo", hoje.plusDays(20), 10);
+        long ana = inserirUsuario("Ana Paz", "ana@exemplo.com", "CIDADAO");
+        jdbc.update("UPDATE usuario SET data_nascimento = '1970-01-01' WHERE id = ?", joao);
+        jdbc.update("UPDATE usuario SET data_nascimento = '2000-12-31' WHERE id = ?", ana);
+        long daMariaEmO3 = inscrever(maria, o3, "PENDENTE", null, "2026-11-28 10:00:00");
+        long daMariaEmO4 = inscrever(maria, o4, "ACEITA", null, "2026-11-30 10:00:00");
+        long doJoao = inscrever(joao, o3, "RECUSADA", null, "2026-11-30 10:00:00");
+        long daAna = inscrever(ana, o3, "PENDENTE", null, "2026-11-29 10:00:00");
+        String[] valores = sort.split("&sort=");
+
+        String minhas = corpoDe(mvc.perform(minhas(sessaoDe(maria)).param("sort", valores))
+                .andExpect(status().isOk()).andReturn());
+        String inscritos = corpoDe(mvc.perform(inscritosDe(sessaoDe(dona), o3).param("sort", valores))
+                .andExpect(status().isOk()).andReturn());
+
+        List<Number> idsMinhas = JsonPath.read(minhas, "$.conteudo[*].id");
+        assertThat(idsMinhas.stream().map(Number::longValue).toList()).containsExactly(daMariaEmO4, daMariaEmO3);
+        List<Number> idsInscritos = JsonPath.read(inscritos, "$.inscricoes.conteudo[*].id");
+        assertThat(idsInscritos.stream().map(Number::longValue).toList()).containsExactly(daMariaEmO3, daAna, doJoao);
+        assertThat(minhas + inscritos).doesNotContain("dataNascimento", "1970-01-01", "2000-12-31");
     }
 
     @Test
