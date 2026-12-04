@@ -46,6 +46,7 @@ export default function AdminOrganizacoesPage() {
   const [rejeitando, setRejeitando] = useState(null); // { id, nome } da organização APROVADA da janela de rejeição (RF-08 / CA-9)
   const [errosDaJanela, setErrosDaJanela] = useState({}); // o erro do motivo, dentro da janela de rejeição
   const [aprovando, setAprovando] = useState(null); // { id, nome } da organização da janela de aprovação
+  const [errosDaAprovacao, setErrosDaAprovacao] = useState({}); // conferências e observação, dentro da janela de aprovação
   const [aviso, setAviso] = useState(null); // { id, texto }: resultado da última decisão; `id` nulo se a organização saiu da lista
   const [foco, setFoco] = useState(null); // id-base do elemento que recebe o foco depois da próxima atualização
   const motivoMudado = useRef(false); // RNF-10 / CA-13: o motivo é conferido ao sair só depois de a pessoa mudá-lo, mesmo que o tenha apagado
@@ -53,7 +54,7 @@ export default function AdminOrganizacoesPage() {
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
   const pedido = useRef(0); // só a resposta do último pedido vale
-  const [titulo, recusar] = useTituloDoFormulario('Organizações', { motivo: rejeicao?.erro, motivoDaJanela: errosDaJanela.motivo }); // RNF-10 / CA-14
+  const [titulo, recusar] = useTituloDoFormulario('Organizações', { motivo: rejeicao?.erro, motivoDaJanela: errosDaJanela.motivo, ...errosDaAprovacao }); // RNF-10 / CA-14
 
   // RS-26: nenhum `sort` do cliente; a ordem é do servidor. `page` conta a partir de 0 na API; "Todos" não leva `status`.
   // `silencioso`: refaz a lista depois de uma decisão, sem tirá-la da tela. Devolve a página, ou null se a chamada falhou.
@@ -134,9 +135,14 @@ export default function AdminOrganizacoesPage() {
     }
   }
 
-  const fecharRejeicaoAprovada = () => {
+  const fecharJanelaDeRejeicao = () => {
     setRejeitando(null);
     setErrosDaJanela({}); // o "Erro: " do título da aba sai junto com a janela
+  };
+
+  const fecharJanelaDeAprovacao = () => {
+    setAprovando(null);
+    setErrosDaAprovacao({}); // o "Erro: " do título da aba sai junto com a janela
   };
 
   const nomeDe = (id) => lista.conteudo.find((organizacao) => organizacao.id === id).nome;
@@ -176,7 +182,7 @@ export default function AdminOrganizacoesPage() {
 
   // RF-08 / CA-19: a janela entrega as conferências, a observação e a versão; o 401 não guarda rascunho (RF-08 / CA-30)
   const aprovar = (dados) =>
-    decidir(aprovando.id, 'Organização aprovada.', () => organizacaoService.aprovar(aprovando.id, dados), () => setAprovando(null));
+    decidir(aprovando.id, 'Organização aprovada.', () => organizacaoService.aprovar(aprovando.id, dados), fecharJanelaDeAprovacao);
 
   // o estado de uma organização é um só: o cartão e a linha da tabela (uma das duas escondida pelo CSS) o leem daqui
   const controleDe = ({ id, nome, status }) => ({
@@ -281,8 +287,11 @@ export default function AdminOrganizacoesPage() {
         <JanelaDeAprovacao
           organizacao={aprovando}
           aoAprovar={aprovar}
+          erros={errosDaAprovacao}
+          setErros={setErrosDaAprovacao}
+          aoRecusar={recusar}
           aoFechar={(recarregar) => {
-            setAprovando(null);
+            fecharJanelaDeAprovacao();
             if (recarregar) carregar(true); // a organização não existe mais: a lista é recarregada
           }}
         />
@@ -293,8 +302,8 @@ export default function AdminOrganizacoesPage() {
           erros={errosDaJanela}
           setErros={setErrosDaJanela}
           aoRecusar={recusar}
-          aoRejeitar={(motivo) => rejeitar(rejeitando.id, motivo, fecharRejeicaoAprovada)}
-          aoFechar={fecharRejeicaoAprovada}
+          aoRejeitar={(motivo) => rejeitar(rejeitando.id, motivo, fecharJanelaDeRejeicao)}
+          aoFechar={fecharJanelaDeRejeicao}
         />
       )}
       {/* fica montada enquanto a página carrega: o foco que ela põe em "Página N de M" depende disso */}
