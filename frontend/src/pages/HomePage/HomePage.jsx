@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import FraseDestaque from '../../components/FraseDestaque/FraseDestaque';
+import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import Marca from '../../components/Marca/Marca';
 import Toast from '../../components/Toast/Toast';
 import { useSessao } from '../../SessaoProvider';
@@ -41,10 +42,14 @@ export default function HomePage() {
           <p className={styles.apoio}>
             Documentação, orientação jurídica, cursos, inclusão digital e renda em um só lugar, publicados por organizações verificadas.
           </p>
-          {/* RF-17 / CA-2: a busca com o público MULHERES já aplicado */}
-          <Link to="/oportunidades?publicoPrioritario=MULHERES" className={styles.atalho}>
-            Oportunidades para mulheres
-          </Link>
+          <div className={styles.acoes}>
+            {/* RF-17 / CA-4: a ação principal da página, antes do atalho */}
+            <LinkComoBotao to="/oportunidades">Buscar oportunidades</LinkComoBotao>
+            {/* RF-17 / CA-2: a busca com o público MULHERES já aplicado */}
+            <Link to="/oportunidades?publicoPrioritario=MULHERES" className={styles.atalho}>
+              Oportunidades para mulheres
+            </Link>
+          </div>
         </div>
         <svg className={styles.cacos} viewBox="0 0 400 360" aria-hidden="true" focusable="false">
           <g className={styles.respira}>
