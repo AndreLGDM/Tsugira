@@ -111,12 +111,24 @@ public class InscricaoService {
             throw new ConflitoException(INDISPONIVEL);
         }
         inscricao.setMensagem(mensagem(request.mensagem()));
-        return InscricaoResponse.de(inscricaoRepository.save(inscricao));
+        try {
+            Inscricao gravada = inscricaoRepository.save(inscricao);
+            inscricaoRepository.flush();
+            return InscricaoResponse.de(gravada);
+        } catch (OptimisticLockingFailureException e) {
+            throw semLinhaAlterada();
+        }
     }
 
     @Transactional
     public void cancelar(Long id, Long usuarioId) {
-        inscricaoRepository.delete(inscricaoDaPessoa(id, usuarioId));
+        Inscricao inscricao = inscricaoDaPessoa(id, usuarioId);
+        try {
+            inscricaoRepository.delete(inscricao);
+            inscricaoRepository.flush();
+        } catch (OptimisticLockingFailureException e) {
+            throw semLinhaAlterada();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -153,9 +165,13 @@ public class InscricaoService {
         try {
             return InscritoResponse.de(inscricaoRepository.saveAndFlush(inscricao));
         } catch (OptimisticLockingFailureException e) {
-            // RS-23: a pessoa cancelou entre a leitura e a gravação (o UPDATE não alterou linha): a inscrição não existe mais
-            throw new NaoEncontradoException(INSCRICAO_NAO_ENCONTRADA);
+            throw semLinhaAlterada();
         }
+    }
+
+    /** RS-23: outro pedido apagou a inscrição entre a leitura e a gravação (o UPDATE/DELETE não alterou linha): ela não existe mais. */
+    private static NaoEncontradoException semLinhaAlterada() {
+        return new NaoEncontradoException(INSCRICAO_NAO_ENCONTRADA);
     }
 
     /** RS-11, caso c: a inscrição é do usuário da sessão. */
