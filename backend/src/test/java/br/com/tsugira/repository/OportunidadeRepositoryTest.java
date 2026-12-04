@@ -29,9 +29,9 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
                 + "SELECT id, 'Coletivo Travessia', 'Oficinas gratuitas de leitura e escrita.', 'Recife', 'PE', NULL, 'APROVADA', "
                 + "NULL, NOW() FROM usuario WHERE email = 'maria@exemplo.com'");
         jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
-                + "cidade, uf, prazo, vagas, link, removida) SELECT MAX(id), ?, 'Oficina de currículo', "
+                + "cidade, uf, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) SELECT MAX(id), ?, 'Oficina de currículo', "
                 + "'Oficina gratuita para montar o primeiro currículo.', 'MULHERES', 'PRESENCIAL', 'Recife', 'PE', "
-                + "'2027-03-01', 20, NULL, ? FROM organizacao", categoriaId, removida);
+                + "'2027-03-01', 20, NULL, ?, '2027-03-01 09:00:00', NOW(), 'oficinadecurriculo' FROM organizacao", categoriaId, removida);
     }
 
     @ParameterizedTest(name = "oportunidade removida: {0}")
