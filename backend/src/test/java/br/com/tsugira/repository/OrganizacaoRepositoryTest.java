@@ -114,4 +114,51 @@ class OrganizacaoRepositoryTest extends TesteDeIntegracao {
                 .isEqualTo("Descrição gravada primeiro, com texto suficiente.");
         assertThat(jdbc.queryForObject("SELECT versao FROM organizacao WHERE id = ?", Long.class, id)).isEqualTo(1L);
     }
+
+    // ---------- fatia 6 ----------
+
+    @Test
+    @DisplayName("RF-08 / CA-33: findByUsuarioIsNull traz só as de conta excluída")
+    void findByUsuarioIsNull_deveTrazerSoAsDeContaExcluida() {
+        inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "PENDENTE");
+        inserirOrganizacao(null, "Grupo Sem Responsável", "APROVADA");
+        inserirOrganizacao(null, "Rede Sem Dona", "REJEITADA");
+
+        Page<Organizacao> pagina = organizacaoRepository.findByUsuarioIsNull(PRIMEIRA_PAGINA);
+
+        assertThat(pagina.getContent()).extracting(Organizacao::getNome).containsExactly("Grupo Sem Responsável", "Rede Sem Dona");
+        assertThat(pagina.getTotalElements()).isEqualTo(2);
+    }
+
+    private void gravarCnpj(long organizacaoId, String cnpj) {
+        jdbc.update("UPDATE organizacao SET cnpj = ? WHERE id = ?", cnpj, organizacaoId);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-38, RS-18: findByCnpjStartingWith traz as outras da mesma raiz, com ou sem responsável, por ordem de cadastro")
+    void findByCnpjStartingWithAndIdNot_deveTrazerAsOutrasDaMesmaRaiz() {
+        long analisada = inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "PENDENTE");
+        long mesmoNumero = inserirOrganizacao(inserirUsuario("b@exemplo.com"), "Associação Nova Aurora", "APROVADA");
+        long filialSemResponsavel = inserirOrganizacao(null, "Filial Travessia", "REJEITADA");
+        long outraEmpresa = inserirOrganizacao(inserirUsuario("c@exemplo.com"), "Rede Ponte Aberta", "APROVADA");
+        inserirOrganizacao(inserirUsuario("d@exemplo.com"), "Grupo Sem CNPJ", "PENDENTE");
+        gravarCnpj(analisada, "11222333000181");
+        gravarCnpj(mesmoNumero, "11222333000181");
+        gravarCnpj(filialSemResponsavel, "11222333000262");
+        gravarCnpj(outraEmpresa, "99988777000173");
+
+        List<Organizacao> repetidas = organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("11222333", analisada);
+
+        assertThat(repetidas).extracting(Organizacao::getId).containsExactly(mesmoNumero, filialSemResponsavel);
+    }
+
+    @Test
+    @DisplayName("RS-18: a raiz é parâmetro: % e _ não viram curinga")
+    void findByCnpjStartingWithAndIdNot_naoDeveTratarARaizComoCuringa() {
+        long analisada = inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "PENDENTE");
+        gravarCnpj(inserirOrganizacao(inserirUsuario("b@exemplo.com"), "Associação Nova Aurora", "APROVADA"), "11222333000181");
+
+        assertThat(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("%", analisada)).isEmpty();
+        assertThat(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("1122233_", analisada)).isEmpty();
+    }
 }
