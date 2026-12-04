@@ -1,0 +1,40 @@
+# Cenários antecipados — fatia 5 (inscrições)
+
+> Skill `antecipar-cenarios`, 2026-12-04: pré-mortem (PM, `product-analyst`), casos de abuso (AB,
+> `security-architect`) e percurso por personas (PE, `ux-reviewer`, pelos requisitos e diagramas,
+> porque as telas ainda não existem). Repetições juntadas num item só. Nada daqui é implementado
+> sem a decisão do usuário. Primeiro item da fatia, já decidido pelo usuário: RNF-10 / CA-12
+> revisto (foco no título da lista com "Página N de M" e rolagem ao início da lista).
+
+| # | Origem | Tela ou ação | Risco | Impacto | Recomendação | Decisão |
+|---|---|---|---|---|---|---|
+| 1 | PE, PM, AB | "Minhas inscrições": oportunidade removida (golpe) ou organização rejeitada | Só "Oportunidade indisponível": a pessoa aceita vai ao endereço ou paga ao golpista; a API ainda entrega local e início | Alto | Texto "Esta oportunidade saiu do Tsugira. Não vá ao local nem envie dinheiro ou documentos a quem falar em nome dela." com link para a busca; título sem link; servidor devolve local, início e modalidade nulos quando indisponível. Muda o texto de RF-20 / CA-3 | |
+| 2 | PM, AB | Próximo passo da aceita e topo de "Minhas inscrições" | "A organização pode entrar em contato pelo seu e-mail" legitima qualquer e-mail que se diga dela; não há aviso contra golpe onde a pessoa espera a resposta | Alto | Acrescentar "A participação é gratuita. Desconfie de quem pedir pagamento, senha ou foto de documento." Muda o texto de RF-20 / CA-5 | |
+| 3 | PM, AB | Trava (RF-13 / CA-8) contra recusar/aceitar (RF-24) | A organização recusa os aceitos, edita local ou início e aceita de novo; a pessoa continua "Aceita" com outro endereço, sem aviso | Alto | Aceitar o contorno como risco no RR-25 e mostrar na inscrição "A organização atualizou esta oportunidade em dd/mm/aaaa, depois da sua inscrição. Confira o início e o local." (campo `oportunidadeEditadaEm`, diagrama UC-22 antes) | |
+| 4 | PE, PM | Editar oportunidade com inscrição aceita | Só descobre a trava pelo 409 ao salvar; "remova-a e publique outra" faz os aceitos perderem o aceite | Alto | Local, início e modalidade desativados com a explicação junto deles (campo novo na resposta, diagrama UC-17); a mensagem avisa que remover tira a inscrição de quem já foi aceito. Muda o texto decidido na fatia 4 | |
+| 5 | PE, PM | Enviar e cancelar inscrição com rede instável | O servidor gravou, a tela diz que falhou; no reenvio, o 409 "já inscrito" aparece como erro | Alto | `semConfirmacao` ("Não sabemos se a inscrição foi enviada. Confira em Minhas inscrições."); 409 de duplicata e 404 depois de nova tentativa como informação | |
+| 6 | PM | "Recusar" na lista de inscritos (360 px) | Um toque errado recusa direto; a pessoa lê "não foi aceita" e desiste | Alto | Janela `Recusar a inscrição de "<nome>"?` com "Recusar inscrição" e foco em "Cancelar"; "Aceitar" sem janela | |
+| 7 | PM | Inscrição pendente sem resposta | A organização não fica sabendo; a pessoa espera depois do início | Alto | Pendente com início passado: "A organização não respondeu e a oportunidade já começou. Veja outras oportunidades na busca." (sem contrato novo). "N inscrições pendentes" no cartão de Minhas oportunidades pede campo e diagrama | |
+| 8 | PE, PM, AB | Janela de cancelar inscrição | Dois "Cancelar" com sentidos opostos; sem consequência; a aceita perde a vaga sem saber | Médio | `Cancelar a inscrição em "<título>"?`, consequência ("Se você já foi aceita, perde a vaga."), botão destrutivo "Cancelar inscrição", "Voltar" com o foco (RF-22 / CA-6; desvio consciente da letra do critério 13) | |
+| 9 | PE, PM | Depois de enviar a inscrição | Toast que some com o próximo passo, mais "Você já está inscrito": três mensagens iguais | Médio | Um `Alert` fixo no lugar do formulário com "Inscrição enviada." e o próximo passo, recebendo o foco | |
+| 10 | PE | Detalhe com o formulário aberto | Dois avisos de gratuidade na mesma tela (RF-16 / CA-6 e RF-19 / CA-8) | Médio | Com o formulário aberto, só o do detalhe | |
+| 11 | PE | Detalhe do cidadão logado | Segunda chamada lenta ou falha: mostra "Inscrever-se" e depois troca; inscrita em oportunidade encerrada só vê "Inscrições encerradas" | Médio | Área reservada com "Carregando..."; falha mostra "Não foi possível conferir sua inscrição." com "Tentar de novo"; inscrita em encerrada vê também o link | |
+| 12 | PE | Cancelar na lista | O item some, o foco cai no início; página vazia | Médio | "Inscrição cancelada." onde estava o item, foco no próximo ou no título; último da página volta à anterior | |
+| 13 | PE | Editar mensagem | Botão visível em aceita ou recusada dá 409; salvar sem confirmação | Médio | Botão só para pendente em oportunidade disponível; "Mensagem salva." junto do item, foco de volta ao botão | |
+| 14 | PE, AB | Campo "Mensagem" (500) | Sem contador; caracteres invisíveis ou de direção (U+202E) passam | Médio | Contador do `FormField`, sem cortar a colagem; `mensagem` entra no RS-16 (passo 2), vazia vira ausente | |
+| 15 | PE | Aceitar e Recusar | Botões repetidos sem o nome no rótulo acessível; foco se perde; troca não anunciada | Médio | "Aceitar inscrição de <nome>", foco na linha, status anunciado junto dela, bloqueio só da linha enviada | |
+| 16 | PE, PM | Vagas preenchidas | A organização só descobre pelo 409, linha a linha; a pessoa se inscreve sem vaga | Médio | "N de M vagas preenchidas" na lista da organização (contagem nova; reabre o item 30 da fatia 4) | |
+| 17 | PE | Paginação das listas novas | `Pagination` ainda foca "Página N de M" sem rolar | Médio | Corrigir o `Pagination` compartilhado uma vez (RNF-10 / CA-12 revisto), para todas as listas | |
+| 18 | PM | Ordem das listas | Sem ordem definida; muda entre recargas; nada garante ordem de chegada | Médio | Organização: mais antiga primeiro; cidadão: mais recente primeiro; mudar status não reordena | |
+| 19 | PM | Link das inscrições fora de `APROVADA` | Abre um 403 genérico | Médio | Esconder o acesso; o `Alert` fixo já explica | |
+| 20 | PM, PE | Visitante: "Inscrever-se" → login ou "Criar conta" | Quem passa pelo cadastro perde o destino; na volta, o foco não está no botão | Médio | Levar o destino pelo cadastro e focar "Inscrever-se" na volta | |
+| 21 | PM | Próximo passo da inscrição | E-mail criado na hora, resposta no spam | Médio | "A organização vai responder para <e-mail>. Confira também a caixa de spam." | |
+| 22 | AB | Lista de inscritos | Conta com e-mail de terceiro se inscreve com mensagem de falso suporte | Médio | Aviso fixo: "Nome, e-mail e mensagem são informados por quem se inscreve. O Tsugira não confirma o e-mail e nunca pede sua senha." | |
+| 23 | AB | Aceitar e recusar | Status sobrescrito sem data: aceite desfeito não deixa rastro (agrava o RR-10) | Médio | Coluna `status_alterado_em` (migração V4) com "Aceita em dd/mm/aaaa", ou reafirmar o RR-10 | |
+| 24 | PM, AB | Remover oportunidade e rejeitar organização com inscrições | A janela não diz quantas pessoas são atingidas | Médio | "N inscrições, M aceitas" na janela, na Fase 6 junto do item 10 da fatia 4 | |
+| 25 | AB | Cancelar e inscrever-se de novo depois de recusada | Volta a `PENDENTE` sem limite | Médio | Risco residual novo (barrar contraria o ADR-005); o ADMIN desativa a conta (fatia 6) | |
+| 26 | AB | E-mail das pendentes e recusadas visível | Colheita de e-mails sem aceitar ninguém | Médio | Manter (RF-23 / CA-1) e anotar no RR-4 | |
+| 27 | AB | Reaprovar organização rejeitada | Devolve também as listas de inscritos | Médio | Anotar no RR-25 (h) | |
+| 28 | PE | Detalhe aberto de "Minhas inscrições" | "Voltar para os resultados" leva à busca | Baixo | "Voltar para Minhas inscrições" quando vem de lá | |
+| 29 | AB | Corridas (editar × aceitar; cancelar × aceitar) | Trava furada; 500 ao aceitar inscrição cancelada | Baixo | Teste de service para 404; (a) entra no RR-14 | |
+| 30 | AB | Apagar a mensagem depois da decisão | Só cancelando, e a aceita perde a vaga | Baixo | Manter o RF-21; o próximo passo da recusada diz que cancelar apaga os dados para a organização | |
