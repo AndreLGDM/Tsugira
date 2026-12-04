@@ -13,6 +13,8 @@ import OportunidadeNaLista from './OportunidadeNaLista';
 import styles from './MinhasOportunidadesPage.module.css';
 
 const VAZIA = 'Você ainda não publicou oportunidades.';
+const EM_ANALISE = 'Sua organização está em análise. Depois que ela for aprovada, você poderá publicar e suas oportunidades aparecerão na busca. Acompanhe o resultado em'; // RF-12 / CA-6
+const NAO_APROVADA = 'Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo em';
 
 // UC-16, UC-18, RF-12, RF-14: a lista das oportunidades da própria organização (a da sessão; a rota não leva identificador, RS-11). A página
 // fica no endereço (?pagina=2). O resultado de publicar, editar e remover aparece junto do cartão, que recebe o foco.
@@ -90,7 +92,9 @@ export default function MinhasOportunidadesPage() {
     } else {
       if (estado !== 'pronto' || lista.pagina !== pagina - 1) return;
       const id = foco === 'ultimo' ? lista.conteudo.at(-1)?.id : foco;
-      (document.getElementById(`oportunidade-${id}`) ?? h1.current).focus();
+      const cartao = document.getElementById(`oportunidade-${id}`);
+      (cartao ?? h1.current).focus();
+      cartao?.scrollIntoView?.({ block: 'nearest' }); // o item leva o aviso junto: a rolagem os traz inteiros para a tela
     }
     setFoco(null);
   }, [foco, estado, lista, pagina]);
@@ -117,7 +121,8 @@ export default function MinhasOportunidadesPage() {
     const seguinte = antes.slice(posicao + 1).find((outro) => depois.includes(outro));
     const sumiuAPagina = recarregada?.conteudo.length === 0 && pagina > 1 && recarregada.totalPaginas > 0;
     setJanela(null);
-    setAviso({ depoisDe: sumiuAPagina ? 'ultimo' : (anterior ?? null), texto: `Oportunidade "${titulo}" removida.` });
+    // o aviso fica no lugar do cartão removido: acima do que recebe o foco (o seguinte) ou, se era o último, abaixo do anterior
+    setAviso({ depoisDe: sumiuAPagina ? 'ultimo' : (seguinte ?? anterior ?? null), antes: !sumiuAPagina && Boolean(seguinte), texto: `Oportunidade "${titulo}" removida.` });
     setFoco(!recarregada ? 'tentar' : sumiuAPagina ? 'ultimo' : (seguinte ?? anterior ?? 'titulo'));
   }
 
@@ -138,7 +143,7 @@ export default function MinhasOportunidadesPage() {
       {/* RF-12 / CA-6: a organização sem aprovação não tem oportunidade na busca; o texto orienta o próximo passo, por isso é fixo */}
       {semAprovacao && (
         <Alert tipo="informativo">
-          Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo em <Link to="/minha-organizacao">Minha organização</Link>.
+          {statusDaOrganizacao === 'PENDENTE' ? EM_ANALISE : NAO_APROVADA} <Link to="/minha-organizacao">Minha organização</Link>.
         </Alert>
       )}
       {aviso && !avisoNaLista && estado !== 'carregando' && ( // o aviso espera a lista: ele fica no lugar do cartão, não acima dela
@@ -166,6 +171,7 @@ export default function MinhasOportunidadesPage() {
               podeEditar={!semAprovacao}
               origem={search}
               aviso={avisoNaLista && depoisDe === oportunidade.id ? aviso.texto : undefined}
+              avisoAntes={aviso?.antes}
               fecharAviso={() => setAviso(null)}
               aoRemover={() => setJanela(oportunidade)}
             />

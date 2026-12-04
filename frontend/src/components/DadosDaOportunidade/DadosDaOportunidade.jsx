@@ -17,9 +17,11 @@ export default function DadosDaOportunidade({ oportunidade: o }) {
     ['Prazo para se inscrever', formatarData(o.prazo)],
     ['Vagas', `${o.vagas} ${o.vagas === 1 ? 'vaga' : 'vagas'} no total`],
   ];
+  // RF-12 / CA-3: a removida pelo ADMIN já não aceita inscrição; prazo e vagas não fazem sentido
+  const mostradas = o.removidaPeloAdminEm ? linhas.slice(0, -2) : linhas;
   return (
     <dl className={styles.dados}>
-      {linhas.map(([rotulo, valor]) => (
+      {mostradas.map(([rotulo, valor]) => (
         <div key={rotulo} className={styles.linha}>
           <dt>{rotulo}</dt>
           <dd>{valor}</dd>

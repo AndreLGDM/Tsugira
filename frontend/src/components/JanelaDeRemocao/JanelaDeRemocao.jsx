@@ -6,7 +6,7 @@ import FormField from '../FormField/FormField';
 import Modal from '../Modal/Modal';
 import styles from './JanelaDeRemocao.module.css';
 
-const TEXTO_DA_DONA = "Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.";
+const TEXTO_DA_DONA = "A oportunidade sai da busca e da sua lista em Minhas oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.";
 const TEXTO_DO_ADMIN =
   "A oportunidade sai da busca, e a organização verá o motivo em Minhas oportunidades. Quem se inscreveu verá 'Oportunidade indisponível'. Não é possível desfazer.";
 const DICA_DO_MOTIVO =
@@ -21,8 +21,9 @@ function validarMotivo(motivo) {
 
 // UC-18, RF-14, RF-18, react-components regra 6: a janela de remover oportunidade é a própria confirmação. `comMotivo` é do ADMIN (a dona
 // remove sem motivo). `aoRemover(dados)` é da página: devolve a promessa do pedido, rejeita com o erro da API e, no sucesso, fecha a
-// janela. `aoFechar(recarregar)`: depois do 404, a tela recarrega. Os erros do motivo e do pedido ficam aqui.
-export default function JanelaDeRemocao({ oportunidade, comMotivo = false, aoRemover, aoFechar }) {
+// janela. `aoFechar(recarregar)`: depois do 404, a tela recarrega. Os erros do motivo e do pedido ficam aqui; a página que quiser o "Erro: "
+// no título da aba (RNF-10 / CA-14) recebe a mensagem do motivo em `aoMudarErro` (vazia ao corrigir ou fechar) e `aoRecusar` a cada envio recusado.
+export default function JanelaDeRemocao({ oportunidade, comMotivo = false, aoRemover, aoFechar, aoMudarErro, aoRecusar }) {
   const [motivo, setMotivo] = useState('');
   const [erroDoMotivo, setErroDoMotivo] = useState();
   const [falha, setFalha] = useState(null); // { texto, final }: o objeto novo a cada falha leva o foco ao aviso de novo
@@ -40,6 +41,11 @@ export default function JanelaDeRemocao({ oportunidade, comMotivo = false, aoRem
     if (falha) alerta.current?.focus();
   }, [falha]);
 
+  useEffect(() => {
+    aoMudarErro?.(erroDoMotivo);
+    return () => aoMudarErro?.(undefined);
+  }, [erroDoMotivo]);
+
   // com o envio em andamento, Cancelar e Esc não fecham a janela
   const fechar = () => !enviando && aoFechar(falha?.recarregar);
 
@@ -48,7 +54,10 @@ export default function JanelaDeRemocao({ oportunidade, comMotivo = false, aoRem
     setFalha(null);
     const invalido = comMotivo ? validarMotivo(motivo) : undefined;
     setErroDoMotivo(invalido);
-    if (invalido) return campo.current.focus();
+    if (invalido) {
+      aoRecusar?.();
+      return campo.current.focus();
+    }
 
     setEnviando(true);
     try {
@@ -57,6 +66,7 @@ export default function JanelaDeRemocao({ oportunidade, comMotivo = false, aoRem
       if (erro.campos?.motivo) {
         setErroDoMotivo(erro.campos.motivo);
         campo.current.focus();
+        aoRecusar?.();
       } else if (erro.status === 403 || erro.status === 404) setFalha({ texto: erro.message, final: true, recarregar: erro.status === 404 });
       else setFalha({ texto: semConfirmacao(erro) ? SEM_CONFIRMACAO : erro.message });
     } finally {
