@@ -61,8 +61,8 @@ public class OportunidadeService {
     private static final String TITULO_REPETIDO_NA_CORRIDA = "Sua organização já tem uma oportunidade com este título. "
             + "Mude o título ou edite a que já existe.";
     private static final String VAGAS_ABAIXO_DAS_ACEITAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
-    private static final String TRAVA_COM_ACEITAS = "Esta oportunidade já tem inscrições aceitas: local, início e modalidade não "
-            + "podem mudar. Se remover a oportunidade para publicar outra, quem já foi aceito perde a vaga.";
+    private static final String TRAVA_COM_ACEITAS = "Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e "
+            + "modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.";
     private static final String SEM_LOCAL = "Informe o endereço onde a oportunidade acontece.";
     private static final DateTimeFormatter DATA_DA_TELA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final char APOSTROFO_TIPOGRAFICO = '’';
@@ -170,8 +170,10 @@ public class OportunidadeService {
         if (request.vagas() < aceitas) {
             throw new ConflitoException(VAGAS_ABAIXO_DAS_ACEITAS);
         }
-        // RF-13 / CA-8: quem foi aceito já combinou local, início e modalidade; o local vai comparado já normalizado
+        // RF-13 / CA-8: quem foi aceito já combinou local, cidade, UF, início e modalidade; texto vai comparado já normalizado
         if (aceitas > 0 && (!Objects.equals(textos.local(), oportunidade.getLocal())
+                || !textos.cidade().equals(oportunidade.getCidade())
+                || Uf.valueOf(request.uf()) != oportunidade.getUf()
                 || !request.inicio().equals(oportunidade.getInicio())
                 || Modalidade.valueOf(request.modalidade()) != oportunidade.getModalidade())) {
             throw new ConflitoException(TRAVA_COM_ACEITAS);
