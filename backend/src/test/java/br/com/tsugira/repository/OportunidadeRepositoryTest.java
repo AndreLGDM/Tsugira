@@ -222,7 +222,7 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         inserirOportunidade(aprovada, "Oficina removida", "Recife", HOJE.plusDays(3), true);
         inserirOportunidade(pendente, "Oficina de pendente", "Recife", HOJE.plusDays(3), false);
 
-        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, HOJE, PAGINA);
+        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, null, HOJE, PAGINA);
 
         assertThat(ids(pagina.getContent())).containsExactly(hoje, hojeTambem, depois);
         assertThat(pagina.getTotalElements()).isEqualTo(3);
@@ -244,9 +244,9 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         inserirOportunidade(organizacao, educacao, "Outra cidade", "outracidade", "São Paulo de Olivença", "MULHERES",
                 HOJE.plusDays(5), false, criada);
 
-        assertThat(ids(oportunidadeRepository.buscarDisponiveisAbertas("sao paulo", educacao, PublicoPrioritario.MULHERES, HOJE,
+        assertThat(ids(oportunidadeRepository.buscarDisponiveisAbertas("sao paulo", educacao, PublicoPrioritario.MULHERES, null, HOJE,
                 PAGINA).getContent())).containsExactly(certa);
-        assertThat(oportunidadeRepository.buscarDisponiveisAbertas("São", null, null, HOJE, PAGINA).getContent()).isEmpty();
+        assertThat(oportunidadeRepository.buscarDisponiveisAbertas("São", null, null, null, HOJE, PAGINA).getContent()).isEmpty();
     }
 
     @Test
@@ -255,8 +255,117 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
         inserirOportunidade(organizacao, "Oficina de curriculo", "Recife", HOJE.plusDays(5), false);
 
-        assertThat(oportunidadeRepository.buscarDisponiveisAbertas("' OR '1'='1", null, null, HOJE, PAGINA).getContent()).isEmpty();
+        assertThat(oportunidadeRepository.buscarDisponiveisAbertas("' OR '1'='1", null, null, null, HOJE, PAGINA).getContent()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oportunidade", Long.class)).isEqualTo(1L);
+    }
+
+    // ---------- buscarDisponiveisAbertas com texto (UC-10, publicação de teste; RF-15 / CA-14) ----------
+
+    /** Oportunidade aberta em Recife com a descrição escolhida (a do helper padrão tem "Oficina"). */
+    private long inserirComDescricao(long organizacaoId, String titulo, String descricao, LocalDate prazo) {
+        long id = inserirOportunidade(organizacaoId, titulo, "Recife", prazo, false);
+        jdbc.update("UPDATE oportunidade SET descricao = ? WHERE id = ?", descricao, id);
+        return id;
+    }
+
+    private List<Object> comTexto(String texto) {
+        return ids(oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, texto, HOJE, PAGINA).getContent());
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: buscarDisponiveisAbertas com texto encontra o trecho no título ou na descrição, sem diferenciar maiúsculas nem acentos, e ignora o texto nulo")
+    void buscarDisponiveisAbertas_comTexto_deveProcurarNoTituloOuNaDescricao() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long noTitulo = inserirComDescricao(organizacao, "Curso de informática básica", "Aulas de computador em grupos pequenos.",
+                HOJE.plusDays(5));
+        long naDescricao = inserirComDescricao(organizacao, "Mutirão de documentos", "Emissão de RG e segunda via de certidão.",
+                HOJE.plusDays(3));
+        long semTrecho = inserirComDescricao(organizacao, "Plantão jurídico", "Atendimento sobre direitos.", HOJE.plusDays(1));
+
+        assertThat(comTexto("INFORMATICA")).containsExactly(noTitulo);
+        assertThat(comTexto("Básica")).containsExactly(noTitulo);
+        assertThat(comTexto("certidao")).containsExactly(naDescricao);
+        assertThat(comTexto("de")).containsExactly(naDescricao, noTitulo);
+        assertThat(comTexto(null)).containsExactly(semTrecho, naDescricao, noTitulo);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"%%", "__", "_o", "%", "_", "'", "\"", "\\"})
+    @DisplayName("RS-18: o texto da busca pública trata aspas, %, _ e barra invertida como texto")
+    void buscarDisponiveisAbertas_comTexto_deveTratarCuringasComoTexto(String texto) {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        inserirComDescricao(organizacao, "Oficina de curriculo", "Montagem do primeiro curriculo.", HOJE.plusDays(5));
+
+        assertThat(comTexto(texto)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oportunidade", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("RS-18: o texto da busca pública encontra %, _, aspas e a barra invertida quando estão no título ou na descrição")
+    void buscarDisponiveisAbertas_comTexto_deveEncontrarCaracteresEspeciaisComoTexto() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long cem = inserirComDescricao(organizacao, "Curso 100% gratuito", "Aulas de computador.", HOJE.plusDays(1));
+        inserirComDescricao(organizacao, "Curso 1000 gratuito", "Aulas de computador.", HOJE.plusDays(2));
+        long sublinhado = inserirComDescricao(organizacao, "Oficina_Leitura", "Aulas de computador.", HOJE.plusDays(3));
+        inserirComDescricao(organizacao, "Rota Livre", "Aulas de computador.", HOJE.plusDays(4));
+        long aspas = inserirComDescricao(organizacao, "Roda de conversa", "Com a educadora Maria D'Ávila.", HOJE.plusDays(5));
+        long barra = inserirComDescricao(organizacao, "Barra\\Invertida", "Aulas de computador.", HOJE.plusDays(6));
+
+        assertThat(comTexto("100%")).containsExactly(cem);
+        assertThat(comTexto("a_l")).containsExactly(sublinhado);
+        assertThat(comTexto("d'a")).containsExactly(aspas);
+        assertThat(comTexto("a\\i")).containsExactly(barra);
+    }
+
+    @Test
+    @DisplayName("RS-18: o texto da busca pública só compara título e descrição")
+    void buscarDisponiveisAbertas_comTexto_deveCompararSoTituloEDescricao() {
+        // organização com "leitura" na descrição; oportunidade em Olinda, na Rua da Aurora, para MULHERES, PRESENCIAL,
+        // na categoria padrão (Documentação e cidadania) e com a chave "rodadeconversa"
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long roda = inserirOportunidade(organizacao, "Roda de conversa", "Olinda", HOJE.plusDays(5), false);
+        jdbc.update("UPDATE oportunidade SET descricao = 'Encontro semanal em grupo.' WHERE id = ?", roda);
+
+        assertThat(comTexto("conversa")).containsExactly(roda);
+        for (String foraDoTituloEDaDescricao : List.of("olinda", "aurora", "travessia", "leitura", "mulheres", "presencial",
+                "cidadania", "rodadeconversa")) {
+            assertThat(comTexto(foraDoTituloEDaDescricao)).as(foraDoTituloEDaDescricao).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("RS-18, RS-14: o texto da busca pública só encontra oportunidade disponível e aberta")
+    void buscarDisponiveisAbertas_comTexto_deveTrazerSoDisponivelEAberta() {
+        long aprovada = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long pendente = inserirOrganizacao("joana@exemplo.com", "Associação Nova Aurora", "PENDENTE");
+        long rejeitada = inserirOrganizacao("rita@exemplo.com", "Rede Ponte Aberta", "REJEITADA");
+        long depois = inserirOportunidade(aprovada, "Oficina depois", "Recife", HOJE.plusDays(5), false);
+        long hoje = inserirOportunidade(aprovada, "Oficina hoje", "Recife", HOJE, false);
+        inserirOportunidade(aprovada, "Oficina encerrada", "Recife", HOJE.minusDays(1), false);
+        inserirOportunidade(aprovada, "Oficina removida", "Recife", HOJE.plusDays(3), true);
+        inserirOportunidade(pendente, "Oficina de pendente", "Recife", HOJE.plusDays(3), false);
+        inserirOportunidade(rejeitada, "Oficina de rejeitada", "Recife", HOJE.plusDays(3), false);
+
+        assertThat(comTexto("oficina")).containsExactly(hoje, depois);
+    }
+
+    @Test
+    @DisplayName("RS-26, RF-15 / CA-14: buscarDisponiveisAbertas pagina com texto e conta o total certo")
+    void buscarDisponiveisAbertas_comTexto_devePaginarEContar() {
+        long organizacao = inserirOrganizacao("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long[] rodas = new long[5];
+        for (int i = 0; i < rodas.length; i++) {
+            rodas[i] = inserirComDescricao(organizacao, "Roda " + i, "Encontro semanal em grupo.", HOJE.plusDays(i + 1));
+        }
+        inserirOportunidade(organizacao, "Plantao um", "Recife", HOJE.plusDays(1), false);
+        inserirOportunidade(organizacao, "Plantao dois", "Recife", HOJE.plusDays(2), false);
+
+        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, "roda", HOJE,
+                PageRequest.of(1, 2));
+
+        assertThat(ids(pagina.getContent())).containsExactly(rodas[2], rodas[3]);
+        assertThat(pagina.getTotalElements()).isEqualTo(5);
+        assertThat(pagina.getTotalPages()).isEqualTo(3);
     }
 
     // ---------- sugerirCidades (UC-10) ----------
@@ -333,7 +442,7 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         inserirOportunidade(rejeitada, "Oficina de rejeitada", "Recife", HOJE.plusDays(5), false);
         inserirOportunidade(pendente, "Oficina de pendente", "Recife", HOJE.plusDays(5), false);
 
-        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, HOJE, PAGINA);
+        Page<Oportunidade> pagina = oportunidadeRepository.buscarDisponiveisAbertas(null, null, null, null, HOJE, PAGINA);
 
         assertThat(ids(pagina.getContent())).containsExactly(disponivel);
         assertThat(pagina.getTotalElements()).isEqualTo(1);

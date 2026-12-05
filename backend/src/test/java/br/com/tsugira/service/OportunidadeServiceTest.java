@@ -1310,16 +1310,79 @@ class OportunidadeServiceTest {
     @Test
     @DisplayName("RS-16: o apóstrofo tipográfico do filtro cidade vira o comum antes da consulta (CO-3)")
     void buscar_deveTrocarOApostrofoDaCidade() {
-        when(oportunidadeRepository.buscarDisponiveisAbertas(anyString(), any(), any(), any(LocalDate.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
+        when(oportunidadeRepository.buscarDisponiveisAbertas(anyString(), any(), any(), any(), any(LocalDate.class),
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        service.buscar("Santa Bárbara d’Oeste", null, PublicoPrioritario.MULHERES, PageRequest.of(0, 20));
-        service.buscar("Embu-Guaçu", ID_DA_CATEGORIA, null, PageRequest.of(0, 20));
+        service.buscar("Santa Bárbara d’Oeste", null, PublicoPrioritario.MULHERES, null, PageRequest.of(0, 20));
+        service.buscar("Embu-Guaçu", ID_DA_CATEGORIA, null, null, PageRequest.of(0, 20));
 
         verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Santa Bárbara d'Oeste"), eq(null),
-                eq(PublicoPrioritario.MULHERES), eq(HOJE), any(Pageable.class));
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Embu-Guaçu"), eq(ID_DA_CATEGORIA), eq(null), eq(HOJE),
+                eq(PublicoPrioritario.MULHERES), eq(null), eq(HOJE), any(Pageable.class));
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Embu-Guaçu"), eq(ID_DA_CATEGORIA), eq(null), eq(null),
+                eq(HOJE), any(Pageable.class));
+    }
+
+    // ---------- busca por texto (UC-10, publicação de teste; RF-15 / CA-14) ----------
+
+    private static final String MENSAGEM_TAMANHO_TEXTO = "O texto da busca deve ter de 2 a 80 caracteres.";
+
+    private void repositorioDaBuscaResponde() {
+        when(oportunidadeRepository.buscarDisponiveisAbertas(any(), any(), any(), any(), any(LocalDate.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: buscar apara o texto e passa o trecho ao repositório; sem texto, passa nulo")
+    void buscar_deveApararOTextoEPassarAoRepositorio() {
+        repositorioDaBuscaResponde();
+        String oitentaLetras = "w".repeat(80);
+
+        service.buscar(null, null, null, "  oficina ", PageRequest.of(0, 20));
+        // só as pontas: os espaços do meio e o apóstrofo tipográfico ficam como vieram
+        service.buscar(null, null, null, " curso  d’ávila ", PageRequest.of(0, 20));
+        service.buscar(null, null, null, " " + oitentaLetras + " ", PageRequest.of(0, 20));
+        service.buscar("Recife", null, null, null, PageRequest.of(0, 20));
+
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(null), eq(null), eq(null), eq("oficina"), eq(HOJE),
                 any(Pageable.class));
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(null), eq(null), eq(null), eq("curso  d’ávila"), eq(HOJE),
+                any(Pageable.class));
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(null), eq(null), eq(null), eq(oitentaLetras), eq(HOJE),
+                any(Pageable.class));
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Recife"), eq(null), eq(null), eq(null), eq(HOJE),
+                any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: buscar não apara a cidade, só troca o apóstrofo")
+    void buscar_naoDeveApararACidade() {
+        repositorioDaBuscaResponde();
+
+        service.buscar(" Santa Bárbara d’Oeste ", null, null, " oficina ", PageRequest.of(0, 20));
+
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(" Santa Bárbara d'Oeste "), eq(null), eq(null), eq("oficina"),
+                eq(HOJE), any(Pageable.class));
+    }
+
+    static Stream<Arguments> textosForaDoTamanho() {
+        return Stream.of(
+                Arguments.of("1 caractere", "a"),
+                Arguments.of("1 caractere entre espaços", " a "),
+                Arguments.of("só espaços", "   "),
+                Arguments.of("vazio", ""),
+                Arguments.of("81 caracteres", "w".repeat(81)),
+                Arguments.of("81 caracteres entre espaços", " " + "w".repeat(81) + " "));
+    }
+
+    @ParameterizedTest(name = "RF-15 / CA-14, RS-16: texto com {0} depois de aparado lança CampoInvalidoException em texto e não consulta")
+    @MethodSource("textosForaDoTamanho")
+    @DisplayName("RF-15 / CA-14, RS-16: texto com menos de 2 ou mais de 80 caracteres depois de aparado lança CampoInvalidoException em texto e não consulta")
+    void buscar_deveRecusarTextoForaDoTamanho(String caso, String texto) {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.buscar(null, null, null, texto, PageRequest.of(0, 20)));
+
+        assertCampoInvalido(erro, "texto", MENSAGEM_TAMANHO_TEXTO);
+        verifyNoInteractions(oportunidadeRepository);
     }
 
     @Test
