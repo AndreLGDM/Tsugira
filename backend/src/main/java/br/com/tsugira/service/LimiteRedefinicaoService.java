@@ -3,7 +3,7 @@ package br.com.tsugira.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -40,8 +40,7 @@ public class LimiteRedefinicaoService {
         }
     }
 
-    // em ordem de inserção: com janelas fixas, a primeira entrada é a mais antiga
-    private final Map<String, Janela> janelas = new LinkedHashMap<>();
+    private final Map<String, Janela> janelas = new HashMap<>();
     private final Clock clock;
 
     public LimiteRedefinicaoService(Clock clock) {
@@ -75,7 +74,9 @@ public class LimiteRedefinicaoService {
         }
         janelas.values().removeIf(janela -> janela.vencida(agora));
         if (janelas.size() >= TETO_DE_ENTRADAS) {
-            janelas.remove(janelas.keySet().iterator().next());
+            // nunca tira janela em vigor: senão quem inunda e-mails apaga o limite da vítima (RS-38)
+            LOG.warn("Pedido de redefinição de senha recusado: limite de e-mails acompanhados atingido");
+            throw new MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.");
         }
     }
 }
