@@ -789,4 +789,229 @@ describe('AdminUsuariosPage: filtros e busca (publicação de teste, UC-31)', ()
     expect(botaoDo('maria@exemplo.com', 'Reativar')).toBeInTheDocument();
     expect(usuarioService.listar).toHaveBeenCalledOnce();
   });
+
+  // Correções do /gate da publicação de teste (achados do ux-reviewer, lote único)
+  describe('correções do /gate (publicação de teste)', () => {
+    const contas = Array.from({ length: 25 }, (_, i) => resumo(100 + i, `Pessoa ${i + 1}`, `pessoa${i + 1}@exemplo.com`));
+    const paginaDeContas = (page) => pagina(contas.slice(page * 20, page * 20 + 20), { numero: page, totalPaginas: 2, totalElementos: 25 });
+    const erroDaBusca = () => erroApi(400, 'Um ou mais campos estão inválidos.', { busca: TAMANHO_BUSCA });
+    // o total aparece na mesma região role="status" de "Carregando..." (padrão de BuscaPage e AdminOrganizacoesPage)
+    async function anunciou(texto) {
+      const regiao = await screen.findByText(texto);
+      expect(regiao.closest('[role="status"]')).not.toBeNull();
+    }
+
+    it('RF-25 / CA-14, critério 8: a dica do campo de busca é "Digite pelo menos 2 letras ou números."', async () => {
+      await abrir();
+
+      expect(campoBusca()).toHaveAccessibleDescription(expect.stringContaining('Digite pelo menos 2 letras ou números.'));
+    });
+
+    it('critério 3, RS-17, RF-25 / CA-14: sair do campo com Tab não apaga o erro que o servidor mandou em campos.busca', async () => {
+      const user = await abrir();
+      usuarioService.listar.mockRejectedValueOnce(erroDaBusca());
+      await user.type(campoBusca(), 'ab{Enter}');
+      await waitFor(() => expect(campoBusca()).toHaveAccessibleDescription(expect.stringContaining(TAMANHO_BUSCA)));
+
+      await user.tab();
+
+      expect(campoBusca()).not.toHaveFocus();
+      expect(campoBusca()).toHaveAccessibleDescription(expect.stringContaining(TAMANHO_BUSCA));
+      expect(campoBusca()).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('RS-16, RF-25 / CA-14, critério 2: no 400 com campos.busca, só a mensagem junto do campo: sem "Não foi possível carregar...", sem "Tentar de novo", e a lista anterior continua', async () => {
+      const user = await abrir();
+      await screen.findAllByText('maria@exemplo.com');
+      usuarioService.listar.mockRejectedValueOnce(erroDaBusca());
+
+      await user.type(campoBusca(), 'ab{Enter}');
+
+      await waitFor(() => expect(campoBusca()).toHaveAccessibleDescription(expect.stringContaining(TAMANHO_BUSCA)));
+      expect(screen.getAllByText(TAMANHO_BUSCA)).toHaveLength(1);
+      expect(screen.queryByText(CARREGAR_FALHOU)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+      expect(screen.getAllByText('maria@exemplo.com').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('joao@exemplo.com').length).toBeGreaterThan(0);
+    });
+
+    it('RF-25 / CA-15, RNF-10 / CA-8: depois de abrir, de "Buscar", de mudar um filtro e de "Limpar filtros", a região role="status" diz "N usuários encontrados." ou "1 usuário encontrado."', async () => {
+      usuarioService.listar
+        .mockResolvedValueOnce(pagina([CARLA, MARIA, JOAO]))
+        .mockResolvedValueOnce(pagina([MARIA]))
+        .mockResolvedValueOnce(pagina([MARIA, JOAO]))
+        .mockResolvedValueOnce(pagina([CARLA, MARIA, JOAO, ANA]));
+      const user = await abrir();
+      await anunciou('3 usuários encontrados.');
+
+      await user.type(campoBusca(), 'souza{Enter}');
+      await anunciou('1 usuário encontrado.');
+
+      await user.selectOptions(situacao(), 'Todas');
+      await anunciou('2 usuários encontrados.');
+
+      await user.click(screen.getAllByRole('button', { name: 'Limpar filtros' })[0]);
+      await anunciou('4 usuários encontrados.');
+      expect(usuarioService.listar).toHaveBeenCalledTimes(4);
+    });
+
+    it('RF-25 / CA-16, RNF-10 / CA-8: o total anunciado é o do filtro, não o da página, e se repete depois de trocar de página', async () => {
+      usuarioService.listar.mockImplementation(async (_filtros, page = 0) => paginaDeContas(page));
+      const user = await abrir();
+      await anunciou('25 usuários encontrados.');
+
+      await user.click(screen.getByRole('button', { name: 'Próxima' }));
+
+      await screen.findAllByText('pessoa25@exemplo.com');
+      await anunciou('25 usuários encontrados.');
+    });
+
+    it.each([
+      ['Situação', () => situacao(), 'Desativadas', { situacao: 'DESATIVADAS' }],
+      ['Perfil', () => perfil(), 'Cidadão', { situacao: 'ATIVAS', perfil: 'CIDADAO' }],
+    ])('RF-25 / CA-15, RS-17: mudar %s com outro texto digitado no campo aplica o texto do campo, aparado', async (_filtro, seletor, opcao, filtros) => {
+      const user = await abrir();
+      await user.type(campoBusca(), 'souza{Enter}');
+      await waitFor(() => expect(usuarioService.listar).toHaveBeenLastCalledWith({ situacao: 'ATIVAS', busca: 'souza' }, 0));
+
+      await user.type(campoBusca(), ' lima  ');
+      await user.selectOptions(seletor(), opcao);
+
+      await waitFor(() => expect(usuarioService.listar).toHaveBeenLastCalledWith({ ...filtros, busca: 'souza lima' }, 0));
+      expect(campoBusca()).toHaveValue('souza lima');
+    });
+
+    it('RF-25 / CA-14, RS-17: mudar a Situação com uma letra só no campo mostra a mensagem junto do campo, leva o foco a ele e não chama a API', async () => {
+      const user = await abrir();
+      await user.type(campoBusca(), 'M');
+
+      await user.selectOptions(situacao(), 'Desativadas');
+
+      await waitFor(() => expect(campoBusca()).toHaveAccessibleDescription(expect.stringContaining(TAMANHO_BUSCA)));
+      await waitFor(() => expect(campoBusca()).toHaveFocus());
+      expect(usuarioService.listar).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['apagar o texto', (user) => user.clear(campoBusca())],
+      [
+        'Esc no campo',
+        async (user) => {
+          await user.click(campoBusca());
+          await user.keyboard('{Escape}');
+        },
+      ],
+    ])('RF-25 / CA-15: com a busca aplicada, %s esvazia o campo e tira a busca, sem escolher "Buscar"', async (_acao, esvaziar) => {
+      const user = await abrir();
+      await user.type(campoBusca(), 'souza{Enter}');
+      await waitFor(() => expect(usuarioService.listar).toHaveBeenLastCalledWith({ situacao: 'ATIVAS', busca: 'souza' }, 0));
+
+      await esvaziar(user);
+
+      expect(campoBusca()).toHaveValue('');
+      await waitFor(() => expect(usuarioService.listar).toHaveBeenCalledTimes(3));
+      expect(usuarioService.listar.mock.calls[2]).toEqual([{ situacao: 'ATIVAS' }, 0]);
+    });
+
+    it('RNF-10 / CA-12: o endereço com situacao=DESATIVADAS&pagina=5 e 1 página mostra a última, trocando a entrada do histórico, com exatamente 2 chamadas', async () => {
+      usuarioService.listar.mockImplementation(async (_filtros, page = 0) => pagina(page === 0 ? [JOAO] : [], { numero: page, totalPaginas: 1, totalElementos: 1 }));
+      renderizar('/admin/usuarios?situacao=DESATIVADAS&pagina=5');
+
+      expect((await screen.findAllByText('joao@exemplo.com')).length).toBeGreaterThan(0);
+      expect(endereco().get('situacao')).toBe('DESATIVADAS');
+      expect(endereco().has('pagina')).toBe(false);
+      expect(roteador.state.historyAction).toBe('REPLACE');
+      expect(usuarioService.listar.mock.calls).toEqual([
+        [{ situacao: 'DESATIVADAS' }, 4],
+        [{ situacao: 'DESATIVADAS' }, 0],
+      ]);
+    });
+
+    it('RNF-10 / CA-12: "Buscar" sem mudar o endereço (mesmo termo ou termo novo) não cria entrada no histórico: o "Voltar" do navegador sai da tela', async () => {
+      roteador = createMemoryRouter(
+        [
+          { path: '/admin/usuarios', element: <AdminUsuariosPage /> },
+          { path: '/outra', element: <h1>Outra página</h1> },
+        ],
+        { initialEntries: ['/outra', '/admin/usuarios'], initialIndex: 1 },
+      );
+      render(<RouterProvider router={roteador} />);
+      const user = userEvent.setup();
+      await screen.findByRole('button', { name: 'Buscar' });
+      await user.type(campoBusca(), 'souza{Enter}');
+      await waitFor(() => expect(usuarioService.listar).toHaveBeenLastCalledWith({ situacao: 'ATIVAS', busca: 'souza' }, 0));
+
+      await user.click(botaoBuscar());
+      await act(() => roteador.navigate(-1));
+
+      expect(await screen.findByRole('heading', { name: 'Outra página' })).toBeInTheDocument();
+    });
+
+    // a rolagem segue a BuscaPage: abaixo de 768 px, só depois da resposta, até a linha do total (role="status") ou o título da lista
+    describe('rolagem abaixo de 768 px (RNF-10 / CA-12)', () => {
+      let rolagens; // cada chamada a scrollIntoView: o elemento e o texto dele naquele momento
+      const original = Element.prototype.scrollIntoView;
+      beforeEach(() => {
+        rolagens = [];
+        Element.prototype.scrollIntoView = vi.fn(function rolar() {
+          rolagens.push({ alvo: this, texto: this.textContent.trim() });
+        });
+        vi.stubGlobal(
+          'matchMedia',
+          vi.fn((consulta) => ({ matches: consulta.includes('max-width: 767px'), media: consulta, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })),
+        );
+      });
+      afterEach(() => {
+        Element.prototype.scrollIntoView = original;
+        vi.unstubAllGlobals();
+      });
+
+      it.each([
+        ['com resultado', pagina([MARIA]), '1 usuário encontrado.'],
+        ['sem resultado', pagina([]), ENCONTRADO_NADA],
+      ])('RF-25 / CA-15, RNF-10 / CA-12: "Buscar" %s só rola até a linha do total quando a resposta chega', async (_caso, resposta, texto) => {
+        const nova = pendente();
+        usuarioService.listar.mockResolvedValueOnce(pagina([CARLA, MARIA, JOAO])).mockReturnValueOnce(nova.promessa);
+        const user = await abrir();
+        await screen.findAllByText('maria@exemplo.com');
+
+        await user.type(campoBusca(), 'souza');
+        await user.click(botaoBuscar());
+        await waitFor(() => expect(usuarioService.listar).toHaveBeenCalledTimes(2));
+        expect(rolagens).toHaveLength(0);
+
+        await act(async () => nova.resolver(resposta));
+
+        await waitFor(() => expect(rolagens.some(({ alvo, texto: rolado }) => alvo.getAttribute('role') === 'status' && rolado === texto)).toBe(true));
+      });
+
+      it('RF-25 / CA-16, RNF-10 / CA-12: depois de "Próxima", a página não volta ao topo, só rola quando a nova página chega e termina no início da lista, com "Página 2 de 2"', async () => {
+        const segunda = pendente();
+        usuarioService.listar.mockImplementation((_filtros, page = 0) => (page === 1 ? segunda.promessa : Promise.resolve(paginaDeContas(page))));
+        const user = await abrir();
+        await screen.findAllByText('pessoa20@exemplo.com');
+
+        await user.click(screen.getByRole('button', { name: 'Próxima' }));
+        await waitFor(() => expect(usuarioService.listar).toHaveBeenCalledTimes(2));
+        expect(rolagens).toHaveLength(0);
+        // como na BuscaPage: sem preventScrollReset, o <ScrollRestoration> do App leva a página ao topo a cada navegação
+        expect(roteador.state.preventScrollReset).toBe(true);
+
+        await act(async () => segunda.resolver(paginaDeContas(1)));
+        await screen.findAllByText('pessoa25@exemplo.com');
+
+        const noInicioDaLista = (elemento) => elemento.getAttribute('role') === 'status' || elemento.textContent.includes('Página 2 de 2');
+        await waitFor(() => expect(rolagens.some(({ alvo }) => noInicioDaLista(alvo)) || noInicioDaLista(document.activeElement)).toBe(true));
+      });
+
+      it('RF-25 / CA-15, RNF-10 / CA-12: "Buscar" que muda o endereço não leva a página ao topo (preventScrollReset)', async () => {
+        const user = await abrir('/admin/usuarios?pagina=2');
+
+        await user.type(campoBusca(), 'souza{Enter}');
+
+        await waitFor(() => expect(endereco().has('pagina')).toBe(false));
+        expect(roteador.state.preventScrollReset).toBe(true);
+      });
+    });
+  });
 });

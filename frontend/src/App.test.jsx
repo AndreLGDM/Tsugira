@@ -1825,6 +1825,26 @@ describe('App, publicação de teste: aviso de demonstração (RNF-08 / CA-4)', 
     expect(consultar).toHaveBeenCalledTimes(2);
   });
 
+  // regressão do commit 0ae5877: só rede caída (status 0) ou 5xx repetem a consulta; 4xx é resposta definitiva
+  it.each([
+    [404, 'Recurso não encontrado.'],
+    [400, 'Um ou mais campos estão inválidos.'],
+  ])('RNF-08 / CA-4: a 1ª chamada falha com %i: nenhum aviso, e ao navegar a consulta não se repete', async (status, mensagem) => {
+    consultar.mockRejectedValueOnce(erroApi(status, mensagem)).mockResolvedValue(indicadores(true));
+    abrir('/');
+    await waitFor(() => expect(consultar).toHaveBeenCalledOnce());
+    await screen.findByRole('main');
+
+    navegarPara('/entrar');
+    await screen.findByRole('heading', { level: 1, name: 'Entrar' });
+    navegarPara('/ajuda');
+    await screen.findByRole('heading', { level: 1, name: 'Ajuda' });
+
+    expect(consultar).toHaveBeenCalledOnce();
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
+  });
+
   it('RNF-08 / CA-4: o Layout só usa o campo demonstracao: a chamada é a do indicadorService, sem parâmetros', async () => {
     consultar.mockResolvedValue(indicadores(true));
     abrir('/entrar');

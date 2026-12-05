@@ -938,8 +938,10 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
     expect(texto).not.toMatch(/vazamento/i);
   });
 
-  it('RF-03 / CA-15, RS-31: o aviso de privacidade diz, uma única vez e logo depois da frase do uso do e-mail, onde os dados ficam e quem envia o e-mail', () => {
+  // correção do /gate da publicação de teste (texto exato decidido): entre a frase do contato e a dos Estados Unidos, o uso do e-mail para entrar e para a nova senha
+  it('RF-03 / CA-15, RS-31: o aviso de privacidade diz, uma única vez, depois da frase do contato, para que serve o e-mail da pessoa responsável e, em seguida, onde os dados ficam e quem envia o e-mail', () => {
     const FRASE_DO_EMAIL = 'A equipe do Tsugira usa esses dados para analisar o cadastro e pode escrever para o e-mail da pessoa responsável para confirmar o contato.';
+    const FRASE_DO_ACESSO = 'Usamos o e-mail da pessoa responsável para ela entrar e, se ela pedir, para enviar o link de criar uma nova senha.';
     const FRASE_DOS_SERVIDORES =
       'No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google.';
     renderizar();
@@ -947,7 +949,10 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
     const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar a conta da organização'));
     const frases = aviso.textContent.replace(/\s+/g, ' ').trim().split(/(?<=\.) /);
     expect(frases.filter((frase) => frase === FRASE_DOS_SERVIDORES)).toHaveLength(1);
-    expect(frases[frases.indexOf(FRASE_DOS_SERVIDORES) - 1]).toBe(FRASE_DO_EMAIL);
+    expect(frases.filter((frase) => frase === FRASE_DO_ACESSO)).toHaveLength(1);
+    expect(frases[frases.indexOf(FRASE_DO_EMAIL) + 1]).toBe(FRASE_DO_ACESSO);
+    expect(frases[frases.indexOf(FRASE_DO_ACESSO) + 1]).toBe(FRASE_DOS_SERVIDORES);
+    expect(document.body.textContent.split(FRASE_DO_ACESSO)).toHaveLength(2);
     expect(document.body.textContent.split(FRASE_DOS_SERVIDORES)).toHaveLength(2);
   });
 
