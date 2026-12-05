@@ -168,7 +168,7 @@ export default function Navbar() {
       </NavLink>
     </li>
   );
-  // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e, a partir de 768 px, contorno dourado fino
+  // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e, a partir de 768 px, contorno fino, claro e translúcido
   const buscar = (
     <li key="buscar">
       <NavLink to="/oportunidades" state={IR_AO_TITULO} className={`${styles.link} ${styles.buscar}`}>

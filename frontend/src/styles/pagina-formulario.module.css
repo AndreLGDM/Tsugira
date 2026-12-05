@@ -36,6 +36,14 @@
   font-weight: var(--peso-forte);
 }
 
+/* RF-29 / CA-1: "Esqueci minha senha" logo abaixo do campo Senha. O gap do formulário já separa os blocos; aqui ele é quase todo
+   desfeito (o alvo de 44 px do link ainda deixa ~10 px de ar acima do texto). Nenhuma altura é reservada: o aviso e o erro do campo
+   ficam dentro do próprio campo e empurram o link só quando aparecem. */
+.esqueci {
+  composes: alternativa;
+  margin-top: calc(-1 * var(--espaco-4));
+}
+
 /* RF-01 / CA-14: e-mail cadastrado e orientação, logo abaixo da mensagem de conta criada. */
 .conferencia {
   margin: 0 0 var(--espaco-5);

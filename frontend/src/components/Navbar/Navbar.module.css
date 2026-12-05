@@ -349,7 +349,7 @@
     box-shadow: inset 3px 0 0 var(--cor-ouro);
   }
 
-  /* ação de busca: contorno fino e discreto (claro e translúcido, 3,2:1 sobre o vinho), para não competir com "Minha conta".
+  /* ação de busca: contorno fino e discreto (claro e translúcido, 3,87:1 sobre o vinho), para não competir com "Minha conta".
      A página atual fica com o fundo um pouco mais claro, além do aria-current. */
   .link.buscar {
     padding: 0 var(--espaco-4);

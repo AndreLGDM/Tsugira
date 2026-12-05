@@ -92,7 +92,7 @@ export default function LoginPage() {
       <h1>Entrar</h1>
       {sessaoExpirada && (
         <div className={layout.avisoDeSessao}>
-          <Alert tipo="informativo">
+          <Alert tipo="informativo" id="aviso-de-sessao">
             {temRascunho
               ? 'Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.'
               : 'Sua sessão terminou por inatividade. Entre de novo para continuar.'}
@@ -122,7 +122,18 @@ export default function LoginPage() {
               {erroGeral} {bloqueado && esqueci}
             </Alert>
           )}
-          <FormField id="email" label="E-mail" type="email" autoComplete="email" inputMode="email" obrigatorio value={valores.email} onChange={alterar} erro={erros.email} />
+          <FormField
+            id="email"
+            label="E-mail"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            obrigatorio
+            value={valores.email}
+            onChange={alterar}
+            erro={erros.email}
+            aria-describedby={sessaoExpirada ? 'aviso-de-sessao' : undefined} // o foco vai direto ao E-mail: o aviso é lido junto com ele
+          />
           <FormField
             id="senha"
             label="Senha"
@@ -134,7 +145,7 @@ export default function LoginPage() {
             erro={erros.senha}
             aviso={avisoDaSenha(valores.senha)}
           />
-          {!bloqueado && <p className={layout.alternativa}>{esqueci}</p>}
+          {!bloqueado && <p className={layout.esqueci}>{esqueci}</p>}
           <Button type="submit" carregando={enviando}>
             Entrar
           </Button>
