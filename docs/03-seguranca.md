@@ -3136,12 +3136,16 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
   `X-Forwarded-*` nem `Forwarded` muda nada, e nenhum filtro de cabeçalhos encaminhados é
   registrado: um `POST` de outra origem responde 403 mesmo com `X-Forwarded-Host` forjado para
   parecer a própria. O link de redefinição já não dependia desses cabeçalhos (RS-41).
-- **Consequência aceita.** Sem os cabeçalhos, o backend não sabe que a pessoa chegou por HTTPS,
-  e o cookie `XSRF-TOKEN` sai sem o atributo `Secure` (a conferir: o Spring Security decide esse
-  atributo pelo esquema que a requisição mostra). O cookie de sessão não depende disso: é
-  sempre `Secure` (RS-07). O pré-mortem sugeria a estratégia `native` para o `XSRF-TOKEN` sair
-  com `Secure`; ficou a que não confia em cabeçalho de fora, porque o token CSRF não é segredo
-  de sessão (RR-15, [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md)).
+- **Cookies sem depender do esquema (revisto em 2026-12-05, pedido do usuário).** Sem os
+  cabeçalhos, o backend não sabe que a pessoa chegou por HTTPS; por isso nenhum cookie tira o
+  `Secure` do pedido. O cookie de sessão já era sempre `Secure`, `HttpOnly`, `SameSite=Strict` e
+  `Path=/api` (RS-07); o `XSRF-TOKEN` passou a sair sempre `Secure` e `SameSite=Strict`, sem
+  `HttpOnly` (o frontend precisa lê-lo), pelo `setCookieCustomizer` do `CookieCsrfTokenRepository`.
+  Até essa data ele saía sem `Secure` atrás do proxy, o que o primeiro deploy confirmou.
+  Verificação: "RS-08, RS-24: o cookie XSRF-TOKEN sai sempre Secure, sem depender de HTTPS no
+  pedido nem de cabeçalhos encaminhados..." (Controller) e "RS-08, RS-24: num pedido HTTP real, sem
+  HTTPS e com X-Forwarded-Proto http, o cookie XSRF-TOKEN sai Secure e SameSite=Strict, sem
+  HttpOnly" (Inicialização; o MockMvc não escreve o `SameSite`).
 
 **Protege:** RNF-05.
 
@@ -5939,7 +5943,7 @@ As decisões de segurança da publicação estão no
 
 | # | Condição | Na publicação de teste | Onde |
 |---|---|---|---|
-| 1 | HTTPS em tudo: o cookie do RS-07 é sempre `Secure` e não trafega sem HTTPS | **Atende**, a conferir no primeiro deploy: Netlify e Northflank entregam HTTPS; `FRONTEND_ORIGEM` só com `https`; o proxy repassa para um endereço `https`. O cookie `XSRF-TOKEN` sai sem `Secure` (a conferir), aceito | RS-07, RS-41, RS-54; RR-15 |
+| 1 | HTTPS em tudo: o cookie do RS-07 é sempre `Secure` e não trafega sem HTTPS | **Atende**, a conferir no primeiro deploy: Netlify e Northflank entregam HTTPS; `FRONTEND_ORIGEM` só com `https`; o proxy repassa para um endereço `https`. O cookie `XSRF-TOKEN` sai sempre `Secure` e `SameSite=Strict` (revisto em 2026-12-05) | RS-07, RS-24, RS-41, RS-54 |
 | 2 | Frontend e API no mesmo host: em hosts diferentes, o cookie de sessão não é enviado e o token CSRF não é lido | **Atende**: o navegador só vê o host do Netlify, que repassa `/api/*`; os cabeçalhos `X-Forwarded-*` são ignorados. A API também responde direto no endereço do Northflank | RS-24, RS-54; RR-30 (c) |
 | 3 | Chave do token, senha do banco e senhas das contas novas, geradas para o ambiente | **Atende, por roteiro**: nenhum valor do `.env` local é reaproveitado; os segredos só existem na execução, nunca no build; `DB_URL` sem credencial; nenhuma captura de tela das variáveis; segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google | RS-27, RS-29, RS-53; RR-31 (d) |
 | 4 | Dados de demonstração desligados | **Não atende, por decisão do usuário** (decisões 5 e 6): ficam ligados, com o aviso fixo "Site de demonstração: as oportunidades são fictícias.", `DEMO_SENHA` só para quem avalia e diferente da senha do `ADMIN`, e restauração escrita | RS-29; RR-32 |
@@ -6001,9 +6005,8 @@ de variável entra nesses arquivos.
   (RS-19). Ele continua criando e alterando tabelas, e o banco continua sem cifra da aplicação.
 - **RR-12** dizia que o contrato OpenAPI era público. Desde 2026-12-05, depois da primeira
   subida, ele só existe no perfil `dev`, que nunca vale na publicação (RS-09, ADR-023).
-- **RR-15**: atrás do proxy, o cookie `XSRF-TOKEN` sai sem `Secure` (a conferir), porque a API
-  ignora os cabeçalhos que diriam que a pessoa chegou por HTTPS (RS-24). O argumento do aceite
-  não muda: o token não é segredo de sessão.
+- **RR-15**: deixou de valer a parte do cookie `XSRF-TOKEN` sem `Secure` atrás do proxy: desde
+  2026-12-05 ele sai sempre `Secure` e `SameSite=Strict` (RS-24). O resto do RR-15 não muda.
 - **RR-22 (b), RR-24 (c), RR-25 (a)** pediam, antes de uma implantação pública, um usuário de
   banco sem `UPDATE` nem `DELETE` nos históricos. Não entra na publicação de teste: os dados
   são fictícios, e há uma só conta `ADMIN` (RS-55).
