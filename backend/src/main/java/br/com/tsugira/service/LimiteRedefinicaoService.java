@@ -1,10 +1,13 @@
 package br.com.tsugira.service;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +18,8 @@ import br.com.tsugira.model.Usuario;
 
 /**
  * Limite de pedidos de redefinição por e-mail, na memória (RS-38, ADR-040): sem IP, para não bloquear quem divide a rede.
+ * Tabela fixa de contadores, indexada pelo hash do e-mail com sal secreto: sem despejo, inundar e-mails não apaga o
+ * limite de ninguém; dois e-mails no mesmo contador só deixam o limite mais rígido, e o sal impede escolher a colisão.
  * shortcut: o contador some ao reiniciar e não é compartilhado entre instâncias; passar para o banco se o backend rodar em mais de uma.
  */
 @Service
@@ -25,26 +30,16 @@ public class LimiteRedefinicaoService {
     static final int TAMANHO_MAXIMO_DO_EMAIL = 254;
     private static final int MAXIMO_DE_PEDIDOS_POR_EMAIL = 3;
     private static final Duration JANELA_DE_PEDIDOS = Duration.ofMinutes(60);
-    private static final int TETO_DE_ENTRADAS = 10_000;
+    private static final int CONTADORES = 1 << 16;
 
-    private static final class Janela {
-        private final Instant inicio;
-        private int pedidos = 1;
-
-        private Janela(Instant inicio) {
-            this.inicio = inicio;
-        }
-
-        private boolean vencida(Instant agora) {
-            return !agora.isBefore(inicio.plus(JANELA_DE_PEDIDOS));
-        }
-    }
-
-    private final Map<String, Janela> janelas = new HashMap<>();
+    private final Instant[] inicios = new Instant[CONTADORES];
+    private final int[] pedidos = new int[CONTADORES];
+    private final byte[] sal = new byte[32];
     private final Clock clock;
 
     public LimiteRedefinicaoService(Clock clock) {
         this.clock = clock;
+        new SecureRandom().nextBytes(sal);
     }
 
     public synchronized void registrarPedido(String email) {
@@ -52,37 +47,29 @@ public class LimiteRedefinicaoService {
         if (chave.length() > TAMANHO_MAXIMO_DO_EMAIL) {
             return;
         }
+        int i = contador(chave);
         Instant agora = clock.instant();
-        Janela janela = janelas.get(chave);
-        if (janela == null || janela.vencida(agora)) {
-            janelas.remove(chave);
-            abrirEspaco(agora);
-            janelas.put(chave, new Janela(agora));
+        if (inicios[i] == null || !agora.isBefore(inicios[i].plus(JANELA_DE_PEDIDOS))) {
+            inicios[i] = agora;
+            pedidos[i] = 1;
             return;
         }
-        if (janela.pedidos >= MAXIMO_DE_PEDIDOS_POR_EMAIL) {
+        if (pedidos[i] >= MAXIMO_DE_PEDIDOS_POR_EMAIL) {
             // RS-33: nem e-mail nem IP no log
             LOG.warn("Pedido de redefinição de senha recusado pelo limite por e-mail");
             throw new MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.");
         }
-        janela.pedidos++;
+        pedidos[i]++;
     }
 
-    private void abrirEspaco(Instant agora) {
-        if (janelas.size() < TETO_DE_ENTRADAS) {
-            return;
+    private int contador(String chave) {
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            sha.update(sal);
+            byte[] resumo = sha.digest(chave.getBytes(StandardCharsets.UTF_8));
+            return ByteBuffer.wrap(resumo).getInt() & (CONTADORES - 1);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponível", e); // toda JVM tem SHA-256
         }
-        janelas.values().removeIf(janela -> janela.vencida(agora));
-        if (janelas.size() < TETO_DE_ENTRADAS) {
-            return;
-        }
-        // só sai janela abaixo do limite: quem inunda e-mails não apaga o bloqueio da vítima nem trava quem chega (RS-38)
-        var abaixoDoLimite = janelas.values().stream().filter(janela -> janela.pedidos < MAXIMO_DE_PEDIDOS_POR_EMAIL).findFirst();
-        if (abaixoDoLimite.isPresent()) {
-            janelas.values().remove(abaixoDoLimite.get());
-            return;
-        }
-        LOG.warn("Pedido de redefinição de senha recusado: limite de e-mails acompanhados atingido");
-        throw new MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.");
     }
 }
