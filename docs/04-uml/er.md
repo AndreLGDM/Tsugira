@@ -47,7 +47,11 @@
 > que já tem `VARCHAR(40)`: não há coluna nova para ela, e o selo não é gravado em lugar nenhum.
 > Na **rodada 1 do `/gate` da fatia 6**, com a V4 já aplicada, a migração `V4_1` criou
 > `organizacao.conta_excluida_em`, a data e a hora em que o responsável excluiu a conta, mostrada
-> no filtro "Conta excluída" da lista do `ADMIN` (RF-08 / CA-33, RF-27 / CA-6).
+> no filtro "Conta excluída" da lista do `ADMIN` (RF-08 / CA-33, RF-27 / CA-6). Na **publicação
+> de teste** (plano aprovado pelo usuário em 2026-12-05; RS-55), a migração `V4_2` torna
+> `decisao_usuario.autor_id` anulável: o registro gravado pelo sistema na inicialização
+> ([UC-33](sequencia/UC-33-criar-admin-na-inicializacao.md)) não tem autor. Nenhuma tabela nem
+> coluna nova.
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular. A
@@ -194,9 +198,9 @@ erDiagram
         BIGINT id PK
         BIGINT usuario_id "numero copiado, sem chave estrangeira"
         VARCHAR(20) acao "DESATIVAR ou REATIVAR"
-        BIGINT autor_id "numero copiado, sem chave estrangeira"
+        BIGINT autor_id "numero copiado, sem chave estrangeira, nulo quando o autor e o sistema"
         DATETIME decidido_em
-        VARCHAR(500) motivo "nulo em REATIVAR"
+        VARCHAR(500) motivo "nulo em REATIVAR feita pelo ADMIN"
     }
     categoria {
         BIGINT id PK
@@ -288,7 +292,7 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | `uk_redefinicao_senha_usuario` | `redefinicao_senha (usuario_id)` | no máximo um pedido por conta: um pedido novo substitui o anterior (RS-37) |
 | `uk_redefinicao_senha_token_hash` | `redefinicao_senha (token_hash)` | a busca e o consumo são pelo hash (RS-37) |
 | `fk_redefinicao_senha_usuario` | `redefinicao_senha.usuario_id` → `usuario.id` | a conta do pedido |
-| nenhuma, de propósito (fatia 6) | `decisao_usuario.usuario_id` e `decisao_usuario.autor_id` | **sem chave estrangeira** para `usuario.id` (SG-6 do RS-51): a conta desativada e depois reativada pode excluir a própria conta (RF-27), e o registro não pode impedir a exclusão nem ser apagado por ela; ficam os dois números. Nome e e-mail nunca são copiados (RS-32, RS-51) |
+| nenhuma, de propósito (fatia 6) | `decisao_usuario.usuario_id` e `decisao_usuario.autor_id` | **sem chave estrangeira** para `usuario.id` (SG-6 do RS-51): a conta desativada e depois reativada pode excluir a própria conta (RF-27), e o registro não pode impedir a exclusão nem ser apagado por ela; ficam os dois números. Nome e e-mail nunca são copiados (RS-32, RS-51). **Publicação de teste (`V4_2`):** `autor_id` passa de `NOT NULL` a `NULL`; nulo é o registro gravado pelo sistema na inicialização (UC-33, RS-55), e todo registro do `ADMIN` continua com o id dele |
 | nenhuma, de propósito (fatia 6) | `organizacao.cnpj` | **sem índice único**: CNPJ repetido é aceito com a mesma resposta, para não revelar quais números estão na base nem deixar quem chegou primeiro barrar a entidade verdadeira; o `ADMIN` é avisado na análise (RF-08 / CA-38). A unicidade entre organizações com o selo é conferida pela aplicação, na aprovação, com 409 (RF-08 / CA-39): depende da última decisão de cada organização, que nenhuma restrição de tabela enxerga (RS-52) |
 | `uk_denuncia_usuario_oportunidade` (desejável) | `denuncia (usuario_id, oportunidade_id)` | uma denúncia por pessoa em cada oportunidade (RF-31 / CA-2, RS-44); o MySQL aceita várias linhas com `usuario_id` nulo, então as denúncias anonimizadas não colidem entre si, e a conta nova criada com o mesmo e-mail denuncia de novo (RF-31 / CA-13) |
 | `fk_denuncia_usuario` (desejável) | `denuncia.usuario_id` → `usuario.id` | quem denunciou; nula depois da exclusão da conta (RS-32) |
@@ -372,7 +376,12 @@ confere os dois comportamentos no MySQL real.
   duas gravações falha, nenhuma fica (RF-25 / CA-8, RS-51). Pedido que não muda a situação, ou
   recusado (400, 403, 404, 409), não grava linha. Nenhum método de repositório, migração ou rotina
   a altera ou apaga, e a exclusão da conta alvo não a toca (RS-32). Nesta fatia ninguém a lê. O
-  "só inserção" é garantido pela aplicação, não pelo banco (RR-24).
+  "só inserção" é garantido pela aplicação, não pelo banco (RR-24). **Publicação de teste
+  (RS-55):** a inicialização também insere linhas, com `autor_id` nulo: `REATIVAR` com o motivo
+  "ADMIN_EMAIL atual", para a conta do `ADMIN_EMAIL` que estava desativada, e `DESATIVAR` com o
+  motivo "ADMIN_EMAIL alterado", para cada outra conta `ADMIN` ativa, na mesma transação da
+  mudança (UC-33). A migração `V4_2__autor_da_decisao_de_usuario_opcional.sql` só muda a coluna
+  `autor_id` para aceitar nulo, sem `INSERT`, `UPDATE` nem `DELETE`.
 - **Selo do CNPJ (fatia 6).** Não há coluna para o selo: ele é calculado a cada leitura, a partir
   de `organizacao.status`, `organizacao.cnpj`, da última linha de `decisao_organizacao` da
   organização, da cópia `decisao_organizacao.cnpj` dela e da linha `CNPJ_CONFERIDO` em

@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Admin |
 | Requisitos | RF-25 (CA-2 a CA-10), RF-04 (CA-4); RNF-09 (regra 6) e RNF-10 (CA-16), só na tela |
-| Segurança | RS-03, RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-22, RS-30, RS-33, RS-51 |
+| Segurança | RS-03, RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-22, RS-30, RS-33, RS-51, RS-55 |
 | Endpoint | `PUT /api/usuarios/{id}/situacao` |
 | Perfil | `ADMIN` |
 | Página | `AdminUsuariosPage`, com a janela `JanelaDeDesativacao` |
@@ -25,6 +25,15 @@ vêm do corpo (RS-12). Quando a situação pedida já é a gravada, nada muda e 
 acrescentado. O histórico só recebe inserção e, nesta fatia, **não tem rota nem tela de
 consulta**: só a gravação (RF-25 / CA-8). "Reativar" não pede confirmação nem motivo; o `motivo`
 enviado com `ativo` verdadeiro não é lido.
+
+**Publicação de teste (2026-12-05; RS-55, PT-8 de [`03-seguranca.md`](../../03-seguranca.md),
+decidido pela recomendação mais segura e registrado no PR para o usuário conferir).** Só a conta
+do `ADMIN_EMAIL` atual pode ser `ADMIN` ativa
+([UC-33](UC-33-criar-admin-na-inicializacao.md)). Por isso o `ADMIN` não reativa pela tela uma
+conta `ADMIN` antiga: o pedido responde **409**, sem gravar nada. Para a comparação, o
+`UsuarioService` passa a receber o valor de `ADMIN_EMAIL` do ambiente; a assinatura de
+`alterarSituacao` não muda. O registro que o sistema grava na inicialização tem autor nulo; o
+desta operação continua com o `ADMIN` da sessão.
 
 ```mermaid
 sequenceDiagram
@@ -81,6 +90,11 @@ sequenceDiagram
                 else a situação pedida já é a gravada (RS-51)
                     S-->>C: UsuarioResumoResponse, sem gravar nada
                     C-->>A: 200 UsuarioResumoResponse
+                else reativar conta ADMIN desativada que não é a do ADMIN_EMAIL atual (RS-55)
+                    S-->>C: ConflitoException
+                    C-->>A: 409
+                    A-->>P: erro 409
+                    P-->>U: "Só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa. Para reativar esta conta, troque o ADMIN_EMAIL e reinicie o sistema." junto do item, que continua "Inativo"
                 else sucesso
                     S->>RU: save(usuario)
                     RU->>DB: UPDATE usuario SET ativo = ?
@@ -119,6 +133,7 @@ para os dois valores de `ativo`.
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-25 / CA-5, RS-10, RS-08 |
 | 404 | identificador de usuário que não existe; nenhum usuário muda | RF-25 / CA-6 |
 | 409 | "Você não pode desativar a própria conta.", mesmo com motivo válido; nenhum registro | RF-25 / CA-4, CA-10 |
+| 409 (publicação de teste) | "Só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa. Para reativar esta conta, troque o ADMIN_EMAIL e reinicie o sistema.": `ativo` verdadeiro para uma conta de perfil `ADMIN` que está desativada e cujo e-mail não é o `ADMIN_EMAIL` do ambiente (comparado depois de `Usuario.normalizarEmail`). A conta continua desativada e o histórico não ganha registro. A resposta não mostra e-mail nenhum. Com `ADMIN_EMAIL` vazio, nenhuma conta é "a atual", e toda reativação de conta `ADMIN` responde este 409. A conta `ADMIN` que já está ativa cai na linha de cima ("nada muda", 200) | RS-55 (PT-8), RS-51 |
 
 Desativar um usuário de perfil `ORGANIZACAO` não tira as oportunidades dele do ar: para isso o
 `ADMIN` rejeita a organização ([UC-27](UC-27-rejeitar-organizacao.md)). O motivo é texto do
@@ -139,3 +154,4 @@ Na tela (`AdminUsuariosPage`, fatia 6). A janela é o componente
 | Resultado junto do item | a janela fecha, o item passa a "Inativo" e "Conta de 'Maria Souza' desativada." aparece logo abaixo dele, numa região `role="status"`; o foco volta ao botão do item, que passa a "Reativar". Ao reativar, "Conta de 'Maria Souza' reativada." no mesmo lugar, e o botão volta a "Desativar". A página troca o item pela resposta, sem pedir a lista de novo | RF-25 / CA-9 |
 | Erro do envio | falha de rede, 5xx ou 20 s sem resposta: "Não foi possível desativar a conta de 'Maria Souza'. Verifique sua conexão e tente de novo." num `Alert` dentro da janela, junto dos botões, com o foco; a janela continua aberta, com o motivo preservado. Na reativação, sem janela, a mensagem aparece junto do item | RF-25 / CA-9, RNF-10 / CA-16 |
 | A própria conta | no item do `ADMIN` da sessão (`usuario.id` igual ao da `SessaoProvider`), "Esta é a sua conta." no lugar do botão "Desativar"; o 409 continua na API | RF-25 / CA-10, CA-4 |
+| Conta `ADMIN` antiga (publicação de teste) | o botão "Reativar" continua no item, porque a tela não conhece o `ADMIN_EMAIL`; o 409 da API aparece junto do item, com a mensagem dela, e o item continua "Inativo" | RS-55, RF-25 / CA-9 |
