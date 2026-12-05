@@ -39,6 +39,8 @@ jobs:
       DB_TEST_URL: jdbc:mysql://127.0.0.1:3306/tsugira_test
       DB_USER: tsugira_app
       DB_PASSWORD: senha-descartavel-so-do-ci
+      # RS-29: o backend exige CONTATO_EMAIL fora do dev, e diferente do ADMIN_EMAIL; valor só de teste.
+      CONTATO_EMAIL: contato-ci@exemplo.invalid
     steps:
       - uses: actions/checkout@v7
       # backend/ só passa a existir na Fase 5; até lá os passos abaixo são pulados.
