@@ -523,7 +523,8 @@ describe('App, PR 4 (base de usabilidade)', () => {
 });
 
 const SLOGAN = 'A reconstrução de uma sociedade mais justa.';
-const TITULO_ABA = 'Tsugira — A reconstrução de uma sociedade mais justa.';
+// RF-28 / CA-1 (decisão do usuário, 2026-12-05): o título da aba da página inicial é só "Tsugira"
+const TITULO_ABA = 'Tsugira';
 const FRASE = 'Não podemos construir uma sociedade justa ignorando as rupturas que existem nela.';
 
 // RF-28 / CA-3: o conteúdo da página "Sobre o nome", com o slogan do CA-1 no cabeçalho

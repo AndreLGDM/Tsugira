@@ -1960,13 +1960,14 @@ describe('CadastroCidadaoPage, fatia 2', () => {
     expect(document.querySelectorAll('title')).toHaveLength(1);
   });
 
-  it('RNF-10 / CA-14: o título ganha Erro: quando o envio é recusado e o perde quando o erro é corrigido (na tela: nome vazio)', async () => {
+  it('RNF-10 / CA-14: envio recusado (na tela: nome vazio) mostra o erro no campo e o título fica sem o prefixo Erro:, também depois de corrigido', async () => {
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, { nome: '' });
 
-    await waitFor(() => expect(document.title).toBe('Erro: Criar conta · Tsugira'));
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Criar conta · Tsugira');
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
 
     await user.type(campo.nome(), 'Ana');
@@ -1974,14 +1975,15 @@ describe('CadastroCidadaoPage, fatia 2', () => {
     await waitFor(() => expect(document.title).toBe('Criar conta · Tsugira'));
   });
 
-  it('RNF-10 / CA-14: o título ganha Erro: quando o envio é recusado e o perde quando o erro é corrigido (400 da API em campos)', async () => {
+  it('RNF-10 / CA-14: envio recusado (400 da API em campos) mostra o erro no campo e o título fica sem o prefixo Erro:, também depois de corrigido', async () => {
     usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { email: 'Mensagem do servidor sobre o e-mail.' }));
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, {});
 
-    await waitFor(() => expect(document.title).toBe('Erro: Criar conta · Tsugira'));
+    await waitFor(() => expect(campo.email()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o e-mail.')));
+    expect(document.title).toBe('Criar conta · Tsugira');
 
     await user.type(campo.email(), 'r');
 
@@ -1999,11 +2001,12 @@ describe('CadastroCidadaoPage, fatia 2', () => {
     expect(document.title).toBe('Criar conta · Tsugira');
   });
 
-  it('RNF-10 / CA-14: depois de o prefixo sair, um erro mostrado ao sair do campo não o põe de volta', async () => {
+  it('RNF-10 / CA-14: depois de um envio recusado e corrigido, um erro mostrado ao sair do campo também deixa o título sem o prefixo Erro:', async () => {
     const user = userEvent.setup();
     renderizar();
     await preencherEEnviar(user, { nome: '' });
-    await waitFor(() => expect(document.title).toBe('Erro: Criar conta · Tsugira'));
+    await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Criar conta · Tsugira');
     await user.type(campo.nome(), 'Ana');
     await waitFor(() => expect(document.title).toBe('Criar conta · Tsugira'));
 

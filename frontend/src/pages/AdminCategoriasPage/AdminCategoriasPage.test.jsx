@@ -460,13 +460,14 @@ describe('AdminCategoriasPage, criar (UC-28)', () => {
     await waitFor(() => expect(categoriaService.criar).toHaveBeenCalledOnce());
   });
 
-  it('RNF-10 / CA-14: nome recusado pela tela põe "Erro: " no título da aba', async () => {
+  it('RNF-10 / CA-14: nome recusado pela tela mostra o erro no campo e o título da aba fica "Categorias · Tsugira", sem o prefixo Erro:', async () => {
     await carregada();
     const user = userEvent.setup();
 
-    await criarCom(user, '');
+    const janela = await criarCom(user, '');
 
-    await waitFor(() => expect(document.title).toBe('Erro: Categorias · Tsugira'));
+    await waitFor(() => expect(campoNome(janela)).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Categorias · Tsugira');
   });
 
   it('critério 3, RNF-10 / CA-13: passar pelo Nome sem digitar não acusa erro; "Ab" acusa ao sair do campo; ficando válido, o erro some', async () => {

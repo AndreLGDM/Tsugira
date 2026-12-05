@@ -225,13 +225,14 @@ describe('CadastroOrganizacaoPage', () => {
     expect(document.querySelectorAll('title')).toHaveLength(1);
   });
 
-  it('RNF-10 / CA-14: o título ganha "Erro: " quando o envio é recusado e o perde quando o erro é corrigido', async () => {
+  it('RNF-10 / CA-14: envio recusado mostra o erro no campo e o título fica sem o prefixo Erro:, também depois de corrigido', async () => {
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, { nomeOrganizacao: '' });
 
-    await waitFor(() => expect(document.title).toBe('Erro: Cadastrar organização · Tsugira'));
+    await waitFor(() => expect(campo.nomeOrganizacao()).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Cadastrar organização · Tsugira');
     expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
 
     await user.type(campo.nomeOrganizacao(), 'Coletivo Travessia');

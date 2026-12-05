@@ -54,11 +54,11 @@ describe('HomePage', () => {
 });
 
 describe('HomePage, fatia 2', () => {
-  it('RNF-10 / CA-14, RF-28 / CA-1: a própria página define o título da aba exato, com um só <title>', async () => {
+  it('RNF-10 / CA-14, RF-28 / CA-1: a própria página define o título da aba exatamente "Tsugira", sem slogan, com um só <title>', async () => {
     document.querySelectorAll('title').forEach((t) => t.remove());
     renderizar();
 
-    await waitFor(() => expect(document.title).toBe('Tsugira — A reconstrução de uma sociedade mais justa.'));
+    await waitFor(() => expect(document.title).toBe('Tsugira'));
     expect(document.querySelectorAll('title')).toHaveLength(1);
   });
 });
