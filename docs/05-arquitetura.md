@@ -70,7 +70,9 @@
 > do SMTP vazia (RS-27, RS-42; `MailConfig`) e a conta `ADMIN` única do RS-55; a migração `V4_2`; o endpoint 8 trocou de `GET /api/usuarios` para
 > `POST /api/usuarios/busca`, com filtros e busca no corpo (RS-33); e `GET /api/indicadores`
 > ganhou o campo `demonstracao`, que alimenta o aviso fixo do site de demonstração. Sem
-> dependência nova, sem caso de uso e sem endpoint a mais.
+> dependência nova, sem caso de uso e sem endpoint a mais. Ainda nela (pedido do usuário em
+> 2026-12-05), o endpoint 21, `GET /api/oportunidades`, ganhou o parâmetro opcional `texto`, e a
+> `BuscaPage`, o `?texto=` no endereço (RF-15 / CA-14 e CA-15).
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 38 endpoints das fatias (42 com os
@@ -342,7 +344,7 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | Página | Caminho | Quem acessa |
 |---|---|---|
 | `HomePage` | `/` | todos |
-| `BuscaPage` | `/oportunidades`, com os filtros e a página na consulta (`?cidade=&categoriaId=&publicoPrioritario=&pagina=`, fatia 4) | todos |
+| `BuscaPage` | `/oportunidades`, com os filtros e a página na consulta (`?texto=&cidade=&categoriaId=&publicoPrioritario=&pagina=`, fatia 4; `texto`, desde a publicação de teste, RF-15 / CA-15) | todos |
 | `OportunidadeDetalhePage` | `/oportunidades/:id` | todos |
 | `IndicadoresPage` | `/indicadores` | todos |
 | `SobreONomePage` | `/sobre-o-nome` | todos |
@@ -699,7 +701,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 | 3 |
-| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
+| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&texto=` (`texto`, desde a publicação de teste: RF-15 / CA-14) | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
 | 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52 (fatia 6: `cnpjConferidoEm`, nunca o número) | 4 |
 | 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido) | 4 |
 | 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido, vagas e, na fatia 5, a trava com inscrição aceita) | 4 |
@@ -1205,6 +1207,13 @@ testes, código, e só então os recursos na hospedagem, criados com a confirma�
   para o aviso fixo do site de demonstração.
 - **`apiClient`**: a resposta que não vem da API
   ([trecho comum, seção 4](04-uml/sequencia/transversal-cadeia-de-seguranca.md#4-resposta-que-não-vem-da-api)).
+- **UC-10** (RF-15 / CA-14 e CA-15; pedido do usuário em 2026-12-05; RS-16, RS-18, RS-26): o
+  filtro de texto "O que você procura?", com o parâmetro opcional `texto` no endpoint 21, de 2 a
+  80 caracteres depois de aparado, procurado no título e na descrição; `texto` em
+  `OportunidadeController.buscar`, `OportunidadeService.buscar` e
+  `OportunidadeRepository.buscarDisponiveisAbertas`; na `BuscaPage`, o campo novo, com o texto no
+  endereço (`?texto=`). Sem endpoint, tabela, índice nem migração
+  ([UC-10](04-uml/sequencia/UC-10-buscar-oportunidades.md)).
 - **Sem diagrama de sequência** (não mudam mensagem entre camadas): a frase nova do aviso de
   privacidade (RS-31); log fixo no bloqueio do login (RS-04) e no conflito de chave única
   (RS-33); `server.forward-headers-strategy=none` (RS-24); prazos do SMTP (RS-42).

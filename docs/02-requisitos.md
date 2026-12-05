@@ -2173,7 +2173,7 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   com O2 (O4, encerrada, não aparece); dado `texto=INFORMATICA`, o resultado é O3; dado
   `texto=certidao` (trecho só da descrição), o resultado é O1; dado `texto=gratuit`, o resultado é
   O1 (descrição) e O3 (título), nessa ordem; dado `texto=%20oficina%20`, o resultado é o mesmo de
-  "oficina"; dado `texto=%25` (o `%`) ou `texto=_`, a resposta é 200 com lista vazia. O texto se
+  "oficina"; dado `texto=%25%25` (`%%`) ou `texto=__`, a resposta é 200 com lista vazia. O texto se
   combina com os outros filtros: com cidade "Recife" e público prioritário `MULHERES`, `texto=oficina`
   dá só O2; com cidade "São Paulo", dá lista vazia. Dado `texto` com 1 caractere ("a" ou " a "),
   só com espaços ou com 81 caracteres depois de aparar, então a API responde 400 com
