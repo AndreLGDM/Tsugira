@@ -215,9 +215,9 @@ depois da fatia 6, se houver tempo.
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
 | Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 249 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 79 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 78 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **344** |
+| **Total** | | **32** | **343** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -226,7 +226,8 @@ CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6. A contagem foi refeita na abertura da
 fatia 6, menos RF-29 / CA-8, removido; a lista está em
 [Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário).)
 
-Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8) continua
+Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
+CA-4, em 2026-12-05) continua
 no texto com o seu número, mas não entra na contagem.
 
 ### Conta e acesso
@@ -3069,9 +3070,10 @@ passos abaixo são os que os testes conferem.
   completo e nenhuma mensagem de erro é mostrada; logado em qualquer perfil, o conteúdo é o mesmo.
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
   religião nem se dirige a menores de 18 anos (RF-10).
-- **CA-4:** dado um visitante sem login na página inicial, quando ela é exibida, então o conteúdo
-  principal (`main`) tem o link "Como funciona", que leva a `/como-funciona` sem pedir login (além
-  do link do rodapé de CA-1).
+- **CA-4 (removido na fatia de ajustes de interface; decisão do usuário em 2026-12-05, escopo de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** exigia o link "Como
+  funciona" no conteúdo principal (`main`) da página inicial. O link saiu do destaque da página
+  inicial e continua no rodapé (CA-1).
 - **CA-5 (fatia 6; item 16 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em
   2026-12-04):** dada a página "Como funciona", quando é exibida, então a seção "Cuidados" tem as
   frases "O Tsugira só envia e-mail quando você pede um link de nova senha e nunca pede senha,
@@ -3267,10 +3269,10 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-16; CA-11 desde a fatia 4) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-17; CA-11 desde a fatia 4; CA-17 desde os ajustes de interface) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (16) têm critérios de aceitação numerados,
-21 ao todo; somados aos 301 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (17) têm critérios de aceitação numerados,
+22 ao todo; somados aos 300 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
 
 ### RNF-01
 
@@ -3456,6 +3458,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   menor que 768 px, os itens ficam recolhidos atrás do botão "Menu" (`aria-expanded="false"`), que
   os mostra ao ser acionado (`aria-expanded="true"`) e os recolhe de novo com `Esc` ou ao escolher
   um item; a partir de 768 px, aparecem direto. A largura é conferida manualmente na Fase 6.
+  (Desde 2026-12-05, a organização dos itens no cabeçalho, "Administração" como botão de menu
+  suspenso no lugar de link, e o comportamento do botão "Menu" estão em CA-17, que substitui esta
+  parte; a tabela abaixo continua dizendo quais itens cada perfil tem.)
 
   | Perfil | Itens do menu (fatia em que entram) |
   |---|---|
@@ -3649,6 +3654,38 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   sua internet e tente de novo."; nas listas, vale a mensagem com "Tentar de novo" de CA-8; no
   "Sair", o aviso de RF-04 / CA-12; na lista e na janela de organizações do `ADMIN`, os erros de
   RF-08 / CA-29. Nenhuma chamada fica esperando sem fim.
+- **CA-17 (fatia de ajustes de interface; decisões do usuário em 2026-12-05, itens 1 a 14 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md); substitui a organização
+  do menu e o comportamento do botão "Menu" de CA-1):** dado cada perfil, quando o cabeçalho é
+  exibido a partir de 768 px, então o menu mostra, nesta ordem, os itens de CA-1 agrupados assim:
+  - **"Buscar oportunidades":** link direto, em toda página menos a inicial, onde sai do topo e
+    também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua); os outros itens mantêm a
+    ordem.
+  - **"Administração ▾" (só `ADMIN`):** botão que abre "Organizações", "Categorias" e "Usuários".
+    Não aparece para visitante, `CIDADAO` nem `ORGANIZACAO`; o menu vem só do perfil devolvido por
+    `GET /api/usuarios/eu` (RS-06), e as rotas e a API continuam barrando (RS-09, RS-10).
+  - **"Minha conta ▾" (quem entrou):** botão que abre os itens do perfil ("Minhas inscrições" para
+    `CIDADAO`; "Minha organização" e "Minhas oportunidades" para `ORGANIZACAO`), "Meus dados" e,
+    por último e separado dos outros, "Sair", com o estilo de botão de hoje. O visitante continua
+    com "Entrar" e "Criar conta" como links diretos.
+
+  Cada botão de grupo segue o padrão disclosure do
+  [APG do W3C](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/): tem texto visível, o ▾ com
+  `aria-hidden="true"` e `aria-expanded` (`"false"` fechado, `"true"` aberto); abre só no clique,
+  com `Enter` ou com `Espaço`, nunca ao passar o mouse; `Esc` fecha o grupo aberto e devolve o foco
+  ao botão dele; o grupo fecha ao clicar fora e quando o foco sai do menu, sem mover o foco; só um
+  grupo fica aberto por vez (abrir um fecha o outro). Botões e itens têm alvo de pelo menos 44 px
+  de altura. Escolher um item navega e move o foco ao título principal da página nova (CA-4).
+  Quando a página atual é um item de um grupo fechado, o botão do grupo aparece destacado só no
+  visual, e `aria-current="page"` fica no link do item. Abaixo de 768 px, todos os itens ficam
+  atrás do botão "Menu", com o texto "Menu" e o ☰ ao lado (`aria-hidden="true"`); dentro dele, os
+  grupos aparecem já abertos, sob os rótulos de texto "Administração" e "Minha conta", sem botão
+  interno. No teste: com o `ADMIN` logado em 1280 px, "Administração" tem `aria-expanded="false"`;
+  ao clicar, passa a `"true"` e mostra "Organizações", "Categorias" e "Usuários"; clicar em "Minha
+  conta" fecha "Administração" e abre "Minha conta", com "Sair" como último item; `Esc` fecha e o
+  foco volta a "Minha conta"; escolher "Organizações" leva à lista e o foco vai ao título dela; com
+  o `CIDADAO` logado, "Administração" não existe na página; na página inicial, nenhum link
+  "Buscar oportunidades" aparece no cabeçalho nem dentro do "Menu".
 
 ## Fora do escopo
 
@@ -3674,8 +3711,11 @@ decididos pelo usuário em 2026-12-04 ([`cenarios/fatia-6.md`](cenarios/fatia-6.
 CA-25 e CA-27), RF-25 / CA-2 e CA-7, RF-26 / CA-2, RF-27 / CA-1 e CA-5, RF-29 / CA-2 e CA-7
 (com CA-8 removido) e a tabela de RF-30, e acrescentaram RF-03 / CA-14, RF-05 / CA-11 a CA-13,
 RF-07 / CA-7, RF-08 / CA-34 a CA-39, RF-16 / CA-14 e CA-15, RF-25 / CA-8 a CA-10, RF-26 / CA-3
-a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5 e RNF-08 / CA-1. Não há
-pergunta em aberto.
+a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5 e RNF-08 / CA-1. Os cenários
+dos ajustes de interface, decididos pelo usuário em 2026-12-05
+([`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), seção "Decisões do
+usuário"), removeram RF-30 / CA-4, substituíram a parte do menu de RNF-10 / CA-1 e acrescentaram
+RNF-10 / CA-17. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
