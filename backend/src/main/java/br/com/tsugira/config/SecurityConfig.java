@@ -102,9 +102,9 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/categorias"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/cidades"),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}"),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs")));
-        if (swaggerLigado) { // perfil dev (ADR-023)
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}")));
+        if (swaggerLigado) { // perfil dev: contrato e interface (ADR-023, revisto em 2026-12-05)
+            publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs"));
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui.html"));
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui/**"));
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs/swagger-config"));
