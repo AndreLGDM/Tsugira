@@ -122,12 +122,60 @@
   color: var(--cor-sobre-primaria);
 }
 
-/* Item com subitens: os subitens ficam recuados sob ele no celular e na mesma linha a partir de 768 px. */
-.submenu {
+/* RNF-10 / CA-17: abaixo de 768 px os grupos ficam já abertos dentro do "Menu", sob um rótulo de texto; o botão do grupo só aparece a partir de 768 px. */
+.grupo {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: stretch;
+}
+
+.rotulo {
+  color: var(--cor-ouro-claro);
+  font-family: var(--fonte-titulo);
+  font-weight: var(--peso-forte);
+}
+
+.botaoGrupo {
+  composes: sublinhado from '../../styles/efeitos.module.css';
+  display: none;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--cor-sobre-escuro);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.botaoGrupo:hover {
+  color: var(--cor-sobre-primaria);
+}
+
+/* destaque só visual: o grupo da página atual fica com o mesmo sublinhado do link atual (o botão não leva aria-current) */
+.grupo:has([aria-current='page']) > .botaoGrupo {
+  background-size: 100% 3px;
+}
+
+.painel {
   margin: 0;
   padding: 0 0 0 var(--espaco-4);
   border-left: 2px solid var(--cor-ouro);
   list-style: none;
+}
+
+/* "Sair" separado dos itens, por último */
+.sair {
+  margin-top: var(--espaco-2);
+  padding-top: var(--espaco-3);
+  border-top: 1px solid var(--cor-ouro);
+}
+
+.sair > button {
+  width: 100%;
 }
 
 /* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
@@ -202,10 +250,41 @@
   }
 
   .grupo {
+    position: relative;
+    align-self: auto;
+  }
+
+  .rotulo {
+    display: none;
+  }
+
+  .botaoGrupo {
+    display: inline-flex;
+  }
+
+  /* o painel é do vinho do cabeçalho: o foco dourado herdado tem contraste de 11,4:1 */
+  .painel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 1;
+    display: none;
+    min-width: 15rem;
+    margin-top: var(--espaco-2);
+    padding: var(--espaco-2);
+    border: 1px solid var(--cor-ouro);
+    border-radius: var(--raio);
+    background: var(--cor-vinho-profundo);
+    box-shadow: var(--sombra);
+  }
+
+  .painelAberto {
+    display: block;
+  }
+
+  .painel .link {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--espaco-1) var(--espaco-4);
+    padding: 0 var(--espaco-3);
   }
 
   .marca {
