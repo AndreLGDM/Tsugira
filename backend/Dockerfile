@@ -1,6 +1,6 @@
 # RS-53: imagem da API em dois estágios; o contexto de build é backend/ (docker build -t tsugira-api backend).
 # Nenhum segredo entra aqui: tudo vem do ambiente do serviço (RS-27), e o perfil dev nunca é ativado (ADR-041).
-FROM maven:3.9.11-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src src
