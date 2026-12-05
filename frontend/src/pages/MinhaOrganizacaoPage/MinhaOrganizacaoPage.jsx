@@ -10,7 +10,7 @@ import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOr
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import Toast from '../../components/Toast/Toast';
-import { formatarCnpj } from '../../cnpj';
+import { formatarCnpj, semPontuacao } from '../../cnpj';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
@@ -36,7 +36,6 @@ const daOrganizacao = ({ nome, descricao, cidade, uf, link, cnpj }) => ({
   link: link ?? '',
   cnpj: cnpj ? formatarCnpj(cnpj) : '',
 });
-const semPontuacao = (cnpj) => cnpj.replace(/[\s./-]/g, '').toUpperCase();
 const chaveDaTela = (campo) => (campo === 'nome' ? 'nomeOrganizacao' : campo);
 
 // UC-13, UC-14, RF-07: a situação do cadastro e a edição dos dados da própria organização.

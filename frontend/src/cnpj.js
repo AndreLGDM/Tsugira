@@ -8,10 +8,13 @@ function digito(base) {
   return resto < 2 ? 0 : 11 - resto;
 }
 
+// espelha o Organizacao.normalizarCnpj: tira espaços (o s do JS inclui o U+00A0), ponto, barra e hífen
+export const semPontuacao = (cnpj) => cnpj.replace(/[\s\u00A0./-]/g, '').toUpperCase();
+
 // RS-17, RS-52: espelha o CnpjValidoValidator; vazio passa (o CNPJ é opcional) e o teto de 30 vale no valor bruto.
 export function validarCnpj(cnpj) {
   if (cnpj.length > 30) return INVALIDO;
-  const valor = cnpj.trim().toUpperCase().replace(/[./-]/g, '');
+  const valor = semPontuacao(cnpj);
   if (!valor) return undefined;
   if (!/^[0-9A-Z]{12}\d{2}$/.test(valor) || /^(.)\1+$/.test(valor)) return INVALIDO;
   const base = valor.slice(0, 12);
