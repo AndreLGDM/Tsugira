@@ -132,15 +132,19 @@ public class OportunidadeService {
     @Transactional(readOnly = true)
     public IndicadoresResponse calcularIndicadores() {
         LocalDate hoje = LocalDate.now(clock);
+        Map<Object, Long> porCategoria = totais(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(hoje));
+        Map<Object, Long> porPublico = totais(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(hoje));
         return new IndicadoresResponse(
                 categoriaRepository.findAllByOrderByNomeAsc().stream()
-                        .map(c -> new ContagemResponse(c.getNome(),
-                                oportunidadeRepository.contarDisponiveisAbertasPorCategoria(c.getId(), hoje)))
+                        .map(c -> new ContagemResponse(c.getNome(), porCategoria.getOrDefault(c.getId(), 0L)))
                         .toList(),
                 java.util.Arrays.stream(PublicoPrioritario.values())
-                        .map(p -> new ContagemResponse(p.name(),
-                                oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(p, hoje)))
+                        .map(p -> new ContagemResponse(p.name(), porPublico.getOrDefault(p, 0L)))
                         .toList());
+    }
+
+    private static Map<Object, Long> totais(List<Object[]> linhas) {
+        return linhas.stream().collect(Collectors.toMap(linha -> linha[0], linha -> (Long) linha[1]));
     }
 
     @Transactional
@@ -226,7 +230,7 @@ public class OportunidadeService {
         if (!admin && !oportunidade.pertenceA(usuarioId)) { // RS-11
             throw new AcessoNegadoException(ACESSO_NEGADO);
         }
-        String motivo = admin ? motivoDoAdmin(request == null ? null : request.motivo()) : null;
+        String motivo = admin ? TextoNormalizado.motivoDoAdmin(request == null ? null : request.motivo()) : null;
 
         oportunidade.setRemovida(true);
         // antes do registro: quem perde a corrida de versão não grava registro (RS-50)
@@ -390,17 +394,6 @@ public class OportunidadeService {
             }
             throw e;
         }
-    }
-
-    // RS-50, RS-51: o motivo do ADMIN vale no valor bruto, sem aparar; mais de 500 o DTO já recusou. Também usado em UsuarioService.
-    static String motivoDoAdmin(String motivo) {
-        if (motivo == null || TextoNormalizado.normalizar(motivo).isEmpty()) {
-            throw new CampoInvalidoException("motivo", "Informe o motivo.");
-        }
-        if (motivo.length() < 10 || motivo.length() > 500) {
-            throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
-        }
-        return motivo;
     }
 
     private static String comApostrofoComum(String texto) {

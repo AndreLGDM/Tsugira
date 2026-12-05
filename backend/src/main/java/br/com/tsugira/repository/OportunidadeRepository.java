@@ -38,25 +38,24 @@ public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long
 
     List<Oportunidade> findByOrganizacaoIdAndRemovidaFalse(Long organizacaoId);
 
-    // UC-12, RS-14: as mesmas condições da busca pública; o total é a contagem, sem página
+    // UC-12, RS-14: as mesmas condições da busca pública; cada linha é [chave, total] e quem não tem oportunidade não vem
     @Query("""
-            select count(o) from Oportunidade o
+            select o.categoria.id, count(o) from Oportunidade o
             where o.removida = false
               and o.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
               and o.prazo >= :hoje
-              and o.categoria.id = :categoriaId
+            group by o.categoria.id
             """)
-    long contarDisponiveisAbertasPorCategoria(@Param("categoriaId") Long categoriaId, @Param("hoje") LocalDate hoje);
+    List<Object[]> contarDisponiveisAbertasAgrupadasPorCategoria(@Param("hoje") LocalDate hoje);
 
     @Query("""
-            select count(o) from Oportunidade o
+            select o.publicoPrioritario, count(o) from Oportunidade o
             where o.removida = false
               and o.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
               and o.prazo >= :hoje
-              and o.publicoPrioritario = :publicoPrioritario
+            group by o.publicoPrioritario
             """)
-    long contarDisponiveisAbertasPorPublicoPrioritario(@Param("publicoPrioritario") PublicoPrioritario publicoPrioritario,
-            @Param("hoje") LocalDate hoje);
+    List<Object[]> contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(@Param("hoje") LocalDate hoje);
 
     // RS-14: a disponibilidade é filtrada aqui, na consulta; a comparação da cidade usa o agrupamento da coluna
     @Query("""
