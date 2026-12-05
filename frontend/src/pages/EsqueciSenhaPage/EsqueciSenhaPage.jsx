@@ -7,6 +7,8 @@ import FormField from '../../components/FormField/FormField';
 import authService from '../../services/authService';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
 import layout from '../../styles/pagina-formulario.module.css';
+import { validarEmail } from '../CadastroCidadaoPage/validacao';
+import styles from './EsqueciSenhaPage.module.css';
 
 // UC-36, RF-29 / CA-1 a CA-3, CA-7, CA-9: o pedido do link de nova senha. A resposta é a mesma com ou sem conta (RS-36).
 export default function EsqueciSenhaPage() {
@@ -18,6 +20,7 @@ export default function EsqueciSenhaPage() {
   const [enviando, setEnviando] = useState(false);
   const [enviadoPara, setEnviadoPara] = useState(null); // com valor, o 202 chegou: a mensagem toma o lugar do formulário
   const campo = useRef(null);
+  const voltouDaMensagem = useRef(false);
   const alerta = useRef(null);
   const mensagem = useRef(null);
   const [titulo, recusar] = useTituloDoFormulario('Esqueci minha senha', { email: erro });
@@ -28,13 +31,14 @@ export default function EsqueciSenhaPage() {
   }, [erroGeral]);
   useEffect(() => {
     if (enviadoPara !== null) mensagem.current?.focus();
+    else if (voltouDaMensagem.current) campo.current?.focus(); // "Usar outro e-mail"
   }, [enviadoPara]);
 
   async function enviar(evento) {
     evento.preventDefault();
     setErroGeral('');
-    // RS-16: só o vazio é conferido; o formato do e-mail não, como no login
-    const invalido = email.trim() ? undefined : 'Informe o e-mail.';
+    // RS-16: a mesma regra e a mesma mensagem do cadastro (RF-01 / CA-3)
+    const invalido = validarEmail(email);
     setErro(invalido);
     if (invalido) {
       recusar();
@@ -59,12 +63,22 @@ export default function EsqueciSenhaPage() {
       {enviadoPara !== null ? (
         <div ref={mensagem} tabIndex="-1">
           <p>
-            Se o e-mail {enviadoPara} estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.
+            Se o e-mail <strong className={styles.email}>{enviadoPara}</strong> estiver cadastrado, você vai receber um link para criar uma nova
+            senha. Confira também a caixa de spam.
           </p>
           <p>O link vale por 30 minutos. Se você pedir outro, só o mais recente vai funcionar.</p>
           <p>
             Se o e-mail não chegar, veja a página <Link to="/ajuda">Ajuda</Link>.
           </p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              voltouDaMensagem.current = true;
+              setEnviadoPara(null);
+            }}
+          >
+            Usar outro e-mail
+          </Button>
           <p className={layout.alternativa}>
             <Link to="/entrar">Voltar para entrar</Link>
           </p>
@@ -92,6 +106,7 @@ export default function EsqueciSenhaPage() {
                   setEmail(target.value);
                   setErro(undefined);
                 }}
+                onBlur={() => email.trim() && setErro(validarEmail(email))} // critério 3: só se algo foi digitado
                 erro={erro}
               />
               <Button type="submit" carregando={enviando}>
