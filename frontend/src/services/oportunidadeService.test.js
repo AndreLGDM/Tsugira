@@ -50,6 +50,16 @@ describe('oportunidadeService', () => {
     expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/oportunidades', parametros]);
   });
 
+  it('UC-10, RF-15 / CA-15: buscar(parametros) leva texto no get("/api/oportunidades", parametros)', async () => {
+    const parametros = { texto: 'oficina', cidade: 'Recife', page: 0 };
+    apiClient.get.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
+
+    await oportunidadeService.buscar(parametros);
+
+    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/oportunidades', parametros]);
+  });
+
   it('UC-10, RF-15 / CA-8: sugerirCidades(termo) faz get("/api/oportunidades/cidades", { termo })', async () => {
     apiClient.get.mockResolvedValue(['Recife']);
 

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter, useParams } from 'react-router';
 
@@ -34,6 +34,10 @@ const focoNoTituloDaLista = () => {
   return Boolean(ativo && ativo.matches('h1, h2, h3, h4, h5, h6, [role="heading"]') && ativo.getAttribute('tabindex') === '-1');
 };
 const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+// RF-15 / CA-14 e CA-15: a mesma mensagem na API e na tela
+const TEXTO_INVALIDO = 'O texto da busca deve ter de 2 a 80 caracteres.';
+// a mensagem de lista vazia que se vê (a região role="status" também a anuncia)
+const mensagemDaListaVazia = () => screen.getAllByText(VAZIA).find((elemento) => !elemento.closest('[role="status"]')) ?? screen.getAllByText(VAZIA)[0];
 
 // dados fictícios: as oportunidades O1 a O3 de RF-15, todas de organizações aprovadas
 const INCLUSAO = { id: 4, nome: 'Inclusão digital' };
@@ -78,6 +82,7 @@ const pagina = (conteudo, { numero = 0, totalPaginas = conteudo.length ? 1 : 0, 
 const VINTE_E_DUAS = Array.from({ length: 22 }, (_, i) => oportunidade(i + 1));
 const paginada = async ({ page = 0 } = {}) => pagina(VINTE_E_DUAS.slice(page * 20, page * 20 + 20), { numero: page, totalPaginas: 2, totalElementos: 22 });
 
+const campoTexto = () => screen.getByRole('textbox', { name: /^O que você procura\?/ });
 const cidade = () => screen.getByRole('combobox', { name: /^Cidade/ });
 const categoria = () => screen.getByRole('combobox', { name: /^Categoria/ });
 const publico = () => screen.getByRole('combobox', { name: /^Público/ });
@@ -157,13 +162,12 @@ describe('BuscaPage, estados da lista (RNF-10 / CA-8)', () => {
     expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
   });
 
-  it('RF-15 / CA-5, CA-9: com filtro e sem resultado, "Limpar filtros" aparece também logo abaixo da mensagem de lista vazia', async () => {
+  // revisto em 2026-12-05 (UC-10, "Lista vazia com filtro"): antes, os dois botões apareciam; agora o do formulário sai e fica só o de baixo da mensagem
+  it('RF-15 / CA-5, CA-9: com a lista vazia e filtro aplicado, há exatamente um "Limpar filtros", depois da mensagem', async () => {
     await aberta([], '/oportunidades?cidade=Manaus');
 
-    const botoes = screen.getAllByRole('button', { name: 'Limpar filtros' });
-    expect(botoes).toHaveLength(2);
-    const mensagem = screen.getAllByText(VAZIA).find((elemento) => !elemento.closest('[role="status"]')) ?? screen.getAllByText(VAZIA)[0];
-    expect(botoes.some((botao) => Boolean(mensagem.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Limpar filtros' })).toHaveLength(1);
+    expect(Boolean(mensagemDaListaVazia().compareDocumentPosition(screen.getByRole('button', { name: 'Limpar filtros' })) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('RF-15 / CA-12: com a lista vazia, a região role="status" anuncia a mensagem de lista vazia', async () => {
@@ -781,21 +785,21 @@ describe('BuscaPage, carga, rolagem e foco (RF-15 / CA-9, CA-10; RNF-10 / CA-4, 
     await waitFor(() => expect(rolagens.some(({ alvo, texto }) => alvo.getAttribute('role') === 'status' && texto === '1 oportunidade encontrada.')).toBe(true));
   });
 
-  // decisão do teste: o foco vai ao campo Cidade, o início do formulário e o próximo passo provável (digitar outra cidade); o total da
-  // nova busca já é anunciado pela região role="status" (RF-15 / CA-12), e o campo não precisa de tabIndex extra
+  // revisto em 2026-12-05 (decisão de apresentação do usuário): o foco vai ao primeiro campo do formulário, "O que você procura?" (antes, à cidade);
+  // o total da nova busca já é anunciado pela região role="status" (RF-15 / CA-12). Com a lista vazia, só existe o botão de baixo da mensagem.
   it.each([
-    ['ao lado de "Buscar"', 0],
-    ['abaixo da lista vazia', 1],
-  ])('RF-15 / CA-9, RNF-10 / CA-4: "Limpar filtros" %s leva o foco ao campo Cidade, nunca ao body', async (_lugar, indice) => {
-    oportunidadeService.buscar.mockResolvedValueOnce(pagina([])).mockResolvedValue(pagina([O1]));
+    ['ao lado de "Buscar"', [O2], O2.titulo],
+    ['abaixo da lista vazia', [], VAZIA],
+  ])('RF-15 / CA-9, RNF-10 / CA-4: "Limpar filtros" %s leva o foco ao campo "O que você procura?", nunca ao body', async (_lugar, primeira, esperado) => {
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina(primeira)).mockResolvedValue(pagina([O1]));
     const user = userEvent.setup();
     renderizar('/oportunidades?cidade=Manaus');
-    await screen.findAllByText(VAZIA);
+    await screen.findAllByText(esperado);
 
-    await user.click(screen.getAllByRole('button', { name: 'Limpar filtros' })[indice]);
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
 
     await screen.findByText(O1.titulo);
-    await waitFor(() => expect(cidade()).toHaveFocus());
+    await waitFor(() => expect(campoTexto()).toHaveFocus());
     expect(document.activeElement).not.toBe(document.body);
   });
 
@@ -881,5 +885,225 @@ describe('BuscaPage, lote de correções do /gate da fatia 5', () => {
     const h3 = screen.getByRole('heading', { level: 3, name: O1.titulo });
     expect(Boolean(h2.compareDocumentPosition(h3) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+});
+
+// Pedido do usuário em 2026-12-05 (publicação de teste): o filtro "O que você procura?". UC-10, tabela "Na tela" (linhas "Campo "O que você
+// procura?"", "Aplicar o texto", "Endereço da busca", "Limpar filtros", "Lista vazia com filtro" e "Valor inválido no endereço").
+describe('BuscaPage, busca por texto (RF-15 / CA-5, CA-9, CA-15)', () => {
+  const ordem = (antes, depois) => Boolean(antes.compareDocumentPosition(depois) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const semTexto = () => expect(ultimaBusca().texto).toBeFalsy();
+
+  it('RF-15 / CA-15: "O que você procura?" é o primeiro campo, antes de cidade, categoria e público, com rótulo visível e sem maxLength', async () => {
+    await aberta();
+
+    const campo = campoTexto();
+    const controles = [...campo.form.elements].filter((elemento) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(elemento.tagName));
+    expect(controles[0]).toBe(campo);
+    expect(ordem(campo, cidade())).toBe(true);
+    expect(ordem(cidade(), categoria())).toBe(true);
+    expect(ordem(categoria(), publico())).toBe(true);
+    expect(document.querySelector(`label[for="${campo.id}"]`)).toHaveTextContent('O que você procura?');
+    expect(campo).not.toHaveAttribute('maxlength');
+  });
+
+  it('RF-15 / CA-15: digitar no campo de texto não busca nem muda o endereço', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.type(campoTexto(), 'oficina');
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
+    expect(roteador.state.location.search).toBe('');
+    expect(roteador.state.historyAction).toBe('POP');
+  });
+
+  it.each([
+    ['"Buscar"', async (user) => {
+      await user.type(campoTexto(), ' oficina ');
+      await user.click(buscarBotao());
+    }],
+    ['Enter', async (user) => user.type(campoTexto(), ' oficina {Enter}')],
+  ])('RF-15 / CA-15: %s aplica o texto sem as pontas, põe texto no endereço, volta à página 1 e chama a API com texto', async (_como, aplicar) => {
+    oportunidadeService.buscar.mockImplementation(paginada);
+    const user = userEvent.setup();
+    renderizar('/oportunidades?pagina=2');
+    await screen.findByText('Página 2 de 2');
+
+    await aplicar(user);
+
+    await waitFor(() => expect(ultimaBusca().texto).toBe('oficina'));
+    expect(paginaDaBusca(ultimaBusca())).toBe(0);
+    expect(endereco().get('texto')).toBe('oficina');
+    expect(endereco().get('pagina')).toBeNull();
+    expect(campoTexto()).toHaveValue('oficina');
+  });
+
+  it.each([
+    ['uma sugestão de cidade', { cidade: 'Recife' }, async (user) => {
+      await user.type(cidade(), 'rec');
+      await user.click(await screen.findByRole('option', { name: 'Recife' }));
+    }],
+    ['uma categoria', { categoriaId: '5' }, async (user) => user.selectOptions(categoria(), 'Empreendedorismo')],
+    ['um público', { publicoPrioritario: 'MULHERES' }, async (user) => user.selectOptions(publico(), 'Mulheres')],
+  ])('RF-15 / CA-15: escolher %s leva junto o texto atual do campo', async (_escolha, filtro, escolher) => {
+    oportunidadeService.sugerirCidades.mockResolvedValue(['Recife']);
+    const user = userEvent.setup();
+    await aberta();
+    await screen.findByRole('option', { name: 'Empreendedorismo' });
+
+    await user.type(campoTexto(), ' oficina ');
+    await escolher(user);
+
+    await waitFor(() => expect(ultimaBusca().texto).toBe('oficina'));
+    const [chave, valor] = Object.entries(filtro)[0];
+    expect(String(ultimaBusca()[chave])).toBe(valor);
+    expect(endereco().get('texto')).toBe('oficina');
+    expect(endereco().get(chave)).toBe(valor);
+  });
+
+  it.each([
+    ['"a"', 'a'],
+    ['" a "', ' a '],
+    ['81 caracteres', 'a'.repeat(81)],
+  ])('RF-15 / CA-15, RS-17: com %s, aplicar mostra a mensagem junto do campo, leva o foco a ele e não chama a API nem muda o endereço', async (_caso, valor) => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.click(campoTexto());
+    await user.paste(valor);
+    expect(campoTexto()).toHaveValue(valor); // sem maxLength: o que passa de 80 vira o erro do campo
+    await user.click(buscarBotao());
+
+    await waitFor(() => expect(campoTexto()).toHaveAccessibleDescription(contem(TEXTO_INVALIDO)));
+    expect(campoTexto()).toHaveFocus();
+    expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
+    expect(roteador.state.location.search).toBe('');
+  });
+
+  it('RF-15 / CA-15: a mensagem do texto some quando a pessoa volta a digitar no campo', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.type(campoTexto(), 'a');
+    await user.click(buscarBotao());
+    await screen.findByText(TEXTO_INVALIDO);
+
+    await user.type(campoTexto(), 'b');
+
+    await waitFor(() => expect(screen.queryByText(TEXTO_INVALIDO)).not.toBeInTheDocument());
+    expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
+  });
+
+  it('RF-15 / CA-15, CA-11: com texto e cidade inválidos, cada campo mostra a sua mensagem e o foco vai para o de texto', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.type(campoTexto(), 'a');
+    await user.type(cidade(), 'R');
+    await user.click(buscarBotao());
+
+    await waitFor(() => expect(campoTexto()).toHaveAccessibleDescription(contem(TEXTO_INVALIDO)));
+    expect(cidade()).toHaveAccessibleDescription(contem(CIDADE_CURTA));
+    expect(campoTexto()).not.toHaveAccessibleDescription(contem(CIDADE_CURTA));
+    expect(cidade()).not.toHaveAccessibleDescription(contem(TEXTO_INVALIDO));
+    await waitFor(() => expect(campoTexto()).toHaveFocus());
+    expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
+    expect(roteador.state.location.search).toBe('');
+  });
+
+  it('RF-15 / CA-15: com o campo de texto apagado ou só com espaços, aplicar tira texto do endereço e busca sem ele', async () => {
+    const user = userEvent.setup();
+    await aberta([O2], '/oportunidades?texto=oficina&cidade=Recife');
+
+    // só com espaços
+    await user.clear(campoTexto());
+    await user.type(campoTexto(), '   ');
+    await user.click(buscarBotao());
+
+    await waitFor(() => expect(endereco().get('texto')).toBeNull());
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2));
+    semTexto();
+    expect(ultimaBusca().cidade).toBe('Recife');
+    expect(screen.queryByText(TEXTO_INVALIDO)).not.toBeInTheDocument();
+
+    // apagado, depois de aplicar de novo
+    await user.clear(campoTexto());
+    await user.type(campoTexto(), 'oficina');
+    await user.click(buscarBotao());
+    await waitFor(() => expect(endereco().get('texto')).toBe('oficina'));
+    await user.clear(campoTexto());
+    await user.click(buscarBotao());
+
+    await waitFor(() => expect(endereco().get('texto')).toBeNull());
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(4));
+    semTexto();
+    expect(screen.queryByText(TEXTO_INVALIDO)).not.toBeInTheDocument();
+  });
+
+  it('RF-15 / CA-15, CA-10: o texto do endereço volta ao campo ao abrir a tela e ao voltar do detalhe pelo navegador, com a mesma busca', async () => {
+    const user = userEvent.setup();
+    await aberta([O2], '/oportunidades?texto=oficina');
+
+    expect(campoTexto()).toHaveValue('oficina');
+    expect(oportunidadeService.buscar.mock.calls[0][0]).toEqual(expect.objectContaining({ texto: 'oficina' }));
+
+    await user.click(screen.getByRole('link', { name: contem(O2.titulo) }));
+    await screen.findByRole('heading', { name: 'Detalhe da oportunidade 2' });
+    await act(async () => roteador.navigate(-1));
+
+    expect(await screen.findByText(O2.titulo)).toBeInTheDocument();
+    expect(campoTexto()).toHaveValue('oficina');
+    expect(ultimaBusca().texto).toBe('oficina');
+  });
+
+  it('RF-15 / CA-15, CA-13: texto com 1 caractere ou com 81 no endereço é ignorado, sem mensagem, e a busca é feita sem ele', async () => {
+    for (const valor of ['a', ' a ', 'a'.repeat(81)]) {
+      vi.clearAllMocks();
+      oportunidadeService.buscar.mockResolvedValue(pagina([O2]));
+      renderizar(`/oportunidades?texto=${encodeURIComponent(valor)}&publicoPrioritario=MULHERES`);
+      await screen.findByText(O2.titulo);
+
+      expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
+      expect(oportunidadeService.buscar.mock.calls[0][0].texto).toBeFalsy();
+      expect(oportunidadeService.buscar.mock.calls[0][0].publicoPrioritario).toBe('MULHERES');
+      expect(campoTexto()).toHaveValue('');
+      expect(screen.queryByText(TEXTO_INVALIDO)).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('RF-15 / CA-9, CA-15: "Limpar filtros" esvazia também o campo de texto e tira texto do endereço', async () => {
+    oportunidadeService.buscar.mockResolvedValue(pagina([O2]));
+    const user = userEvent.setup();
+    renderizar('/oportunidades?texto=oficina&cidade=Recife');
+    await screen.findByText(O2.titulo);
+    expect(campoTexto()).toHaveValue('oficina');
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2));
+    semTexto();
+    expect(ultimaBusca().cidade).toBeFalsy();
+    expect(roteador.state.location.search).toBe('');
+    expect(campoTexto()).toHaveValue('');
+    expect(cidade()).toHaveValue('');
+  });
+
+  it('RF-15 / CA-5: a lista vazia só com o texto aplicado mostra a mensagem dos filtros e "Limpar filtros"', async () => {
+    await aberta([], '/oportunidades?texto=oficina');
+
+    expect(screen.queryByText(SEM_OPORTUNIDADES)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Limpar filtros' })).toHaveLength(1);
+    expect(ordem(mensagemDaListaVazia(), screen.getByRole('button', { name: 'Limpar filtros' }))).toBe(true);
+  });
+
+  it('RF-15 / CA-5, CA-9: com filtros e resultados, há um só "Limpar filtros", no formulário', async () => {
+    await aberta([O2], '/oportunidades?texto=oficina');
+
+    expect(screen.getAllByRole('button', { name: 'Limpar filtros' })).toHaveLength(1);
+    expect(campoTexto().form).toContainElement(screen.getByRole('button', { name: 'Limpar filtros' }));
   });
 });

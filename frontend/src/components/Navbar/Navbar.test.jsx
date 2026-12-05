@@ -730,6 +730,33 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 
+  // pedido do usuário (2026-12-05, busca por texto): na própria busca, o link não aparece; o "fundo preenchido" é aparência (CSS Module, que o
+  // jsdom não calcula), conferida no teste no navegador
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', usuario('CIDADAO')],
+  ])('RNF-10 / CA-17: em /oportunidades, %s não tem "Buscar oportunidades" no topo nem no botão "Menu"', async (_caso, quem) => {
+    const user = userEvent.setup();
+    renderizarCom('/oportunidades', quem);
+    await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
+
+    expect(within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
+    await user.click(botao('Menu'));
+    expect(botao('Menu')).toHaveAttribute('aria-expanded', 'true');
+    expect(within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
+  });
+
+  // só a própria busca: o detalhe de uma oportunidade, que começa com /oportunidades/, continua com o link
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', usuario('CIDADAO')],
+  ])('RNF-10 / CA-17: no detalhe /oportunidades/3, %s continua com "Buscar oportunidades"', async (_caso, quem) => {
+    renderizarCom('/oportunidades/3', quem);
+
+    await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
+    expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
+  });
+
   // pedido do usuário (2026-12-05): nas telas de acesso o cabeçalho não oferece a busca; a marca continua levando à página inicial
   it.each([
     ['Entrar', '/entrar'],
