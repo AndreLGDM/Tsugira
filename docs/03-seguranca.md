@@ -5094,7 +5094,7 @@ duas desativações simultâneas estão no RR-10.
     inexistente responde 404 (RF-25 / CA-6). Em todos, o histórico fica sem registro novo.
   - Controller — "RS-51, RS-22: a lista de usuários não traz o motivo nem o autor da
     desativação": depois de uma desativação com um motivo reconhecível, o corpo de
-    `GET /api/usuarios` não o contém; e, na sessão da conta reativada,
+    `POST /api/usuarios/busca` não o contém; e, na sessão da conta reativada,
     `GET /api/usuarios/eu` também não.
   - Controller, com a saída do log capturada — o teste do RS-33, que na fatia 6 faz uma
     desativação com motivo.
@@ -5208,6 +5208,9 @@ o painel trocar a variável, a conta antiga que fica no banco) está no RR-33.
   - Inicialização, com a saída do log capturada — "RS-55, RS-33: a troca do ADMIN_EMAIL não
     escreve nenhum e-mail no log": a saída tem a linha fixa com o id da conta desativada e não
     contém o e-mail antigo nem o novo.
+  - Service e Controller — "RS-55: reativar pela tela uma conta ADMIN que não é a do ADMIN_EMAIL
+    atual responde 409 e não grava nada" (PT-8, UC-32): a conta continua desativada e o histórico
+    fica sem registro novo.
   - Repository (MySQL real) — "RS-55, RS-51: o histórico aceita registro sem autor": um registro
     com autor nulo é gravado e lido de volta; prova a migração que tira a obrigação da coluna.
   - Inicialização — "RS-55, RS-19: o contexto que cria e desativa contas ADMIN nos testes
