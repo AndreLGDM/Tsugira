@@ -10,6 +10,7 @@ import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOr
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import Toast from '../../components/Toast/Toast';
+import { formatarCnpj } from '../../cnpj';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
@@ -19,14 +20,23 @@ import layout from '../../styles/pagina-formulario.module.css';
 import styles from './MinhaOrganizacaoPage.module.css';
 
 // Ordem da tela: o foco vai ao primeiro com erro.
-const CAMPOS = ['nomeOrganizacao', 'descricao', 'cidade', 'uf', 'link'];
+const CAMPOS = ['nomeOrganizacao', 'descricao', 'cidade', 'uf', 'link', 'cnpj'];
 const EM_ANALISE =
   'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
 const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação.';
+const AVISO_DO_SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
 const MENSAGEM_DE_RASCUNHO = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
 
 // A API chama o nome de "nome"; na tela ele é "nomeOrganizacao", como no cadastro, para os campos serem os mesmos.
-const daOrganizacao = ({ nome, descricao, cidade, uf, link }) => ({ nomeOrganizacao: nome, descricao, cidade, uf, link: link ?? '' });
+const daOrganizacao = ({ nome, descricao, cidade, uf, link, cnpj }) => ({
+  nomeOrganizacao: nome,
+  descricao,
+  cidade,
+  uf,
+  link: link ?? '',
+  cnpj: cnpj ? formatarCnpj(cnpj) : '',
+});
+const semPontuacao = (cnpj) => cnpj.replace(/[\s./-]/g, '').toUpperCase();
 const chaveDaTela = (campo) => (campo === 'nome' ? 'nomeOrganizacao' : campo);
 
 // UC-13, UC-14, RF-07: a situação do cadastro e a edição dos dados da própria organização.
@@ -200,6 +210,7 @@ export default function MinhaOrganizacaoPage() {
                 aoSair={aoSair.aoSair}
                 aoSairDoLink={campoDoLink.aoSair}
                 nomeBloqueado={organizacao.status === 'APROVADA'}
+                avisoDoSelo={organizacao.status === 'APROVADA' && semPontuacao(valores.cnpj) !== semPontuacao(original.cnpj) ? AVISO_DO_SELO : undefined}
               />
               <div className={layout.acoes}>
                 <Button ref={botaoSalvar} type="submit" carregando={enviando}>

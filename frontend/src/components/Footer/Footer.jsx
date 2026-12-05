@@ -10,6 +10,12 @@ export default function Footer() {
           <Link to="/sobre-o-nome" className={styles.link}>
             Sobre o nome
           </Link>
+          <Link to="/como-funciona" className={styles.link}>
+            Como funciona
+          </Link>
+          <Link to="/indicadores" className={styles.link}>
+            Indicadores
+          </Link>
           <Link to="/ajuda" className={styles.link}>
             Ajuda
           </Link>

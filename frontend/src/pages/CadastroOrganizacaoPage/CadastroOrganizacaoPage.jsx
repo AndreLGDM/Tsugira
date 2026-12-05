@@ -29,9 +29,10 @@ const CAMPOS = [
   ['cidade', 'cidade'],
   ['uf', 'uf'],
   ['link', 'link'],
+  ['cnpj', 'cnpj'],
   ['aceitePrivacidade', 'aceitePrivacidade'],
 ];
-const ORGANIZACAO_INICIAL = { nomeOrganizacao: '', descricao: '', cidade: '', uf: '', link: '' };
+const ORGANIZACAO_INICIAL = { nomeOrganizacao: '', descricao: '', cidade: '', uf: '', link: '', cnpj: '' };
 const INICIAL = { ...CONTA_INICIAL, ...ORGANIZACAO_INICIAL };
 const MENSAGEM_DE_CADASTRO_RECEBIDO =
   'Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.';
