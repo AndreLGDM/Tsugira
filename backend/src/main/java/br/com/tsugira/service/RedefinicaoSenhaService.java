@@ -46,10 +46,11 @@ public class RedefinicaoSenhaService {
     /** RS-36: não consulta o banco nem gera token; nada aqui depende de a conta existir. */
     public void pedirRedefinicao(PedidoRedefinicaoRequest request) {
         String email = Usuario.normalizarEmail(request.email());
-        limiteRedefinicaoService.registrarPedido(email);
-        if (email.length() <= LimiteRedefinicaoService.TAMANHO_MAXIMO_DO_EMAIL) {
-            linkRedefinicaoService.enviar(email);
+        if (email.length() > LimiteRedefinicaoService.TAMANHO_MAXIMO_DO_EMAIL) {
+            return;
         }
+        limiteRedefinicaoService.registrarPedido(email);
+        linkRedefinicaoService.enviar(email);
     }
 
     @Transactional

@@ -18,7 +18,7 @@ public class MailConfig {
     @Bean
     @ConditionalOnExpression("!'${SMTP_HOST:}'.isBlank()")
     public JavaMailSenderImpl javaMailSender(@Value("${SMTP_HOST}") String host, @Value("${SMTP_PORT:587}") int porta,
-            @Value("${SMTP_USER:}") String usuario, @Value("${SMTP_PASSWORD:}") String senha) {
+            @Value("${SMTP_USER}") String usuario, @Value("${SMTP_PASSWORD}") String senha) {
         JavaMailSenderImpl remetente = new JavaMailSenderImpl();
         remetente.setHost(host);
         remetente.setPort(porta);
@@ -28,6 +28,7 @@ public class MailConfig {
         propriedades.put("mail.smtp.auth", "true");
         propriedades.put("mail.smtp.starttls.enable", "true");
         propriedades.put("mail.smtp.starttls.required", "true");
+        propriedades.put("mail.smtp.ssl.checkserveridentity", "true");
         return remetente;
     }
 }

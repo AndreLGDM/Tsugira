@@ -44,10 +44,12 @@ public class SmtpEmailSender implements EmailSender {
             mensagem.setFrom(enderecoDeOrigem);
         }
         mensagem.setTo(destinatario);
-        mensagem.setSubject("Tsugira: redefinição de senha");
-        mensagem.setText("Você pediu para redefinir a senha da sua conta no Tsugira.\n\n"
-                + "Abra o link abaixo em até 30 minutos para escolher uma senha nova:\n" + link + "\n\n"
-                + "Se não foi você, ignore esta mensagem: a sua senha continua a mesma.");
+        mensagem.setSubject("Tsugira: crie uma nova senha");
+        mensagem.setText("Recebemos um pedido para criar uma nova senha no Tsugira.\n\n"
+                + "Abra o link abaixo para criar a sua. Ele vale por 30 minutos e funciona uma única vez.\n" + link + "\n\n"
+                + "Se você pediu mais de uma vez, só o link mais recente funciona.\n\n"
+                + "Se você não fez esse pedido, ignore esta mensagem: sua senha continua a mesma.\n"
+                + "O Tsugira nunca pede sua senha por e-mail.");
         sender.send(mensagem);
     }
 }

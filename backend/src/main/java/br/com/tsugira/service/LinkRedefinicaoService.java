@@ -68,7 +68,7 @@ public class LinkRedefinicaoService {
             // RS-41: o token vai no fragmento, que o navegador não envia a servidor nenhum
             emailSender.enviarLinkRedefinicao(usuarioId, usuario.getEmail(), frontendOrigem + "/nova-senha#token=" + token);
         } catch (Exception e) {
-            LOG.error("Falha ao enviar o link de redefinição de senha (conta {}): {}", usuarioId, e.getClass().getName());
+            LOG.error("Falha ao enviar o link de redefinição de senha (conta {}): {}", usuarioId, e.getClass().getSimpleName());
         }
     }
 }
