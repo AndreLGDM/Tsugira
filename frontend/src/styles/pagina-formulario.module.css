@@ -5,15 +5,17 @@
   padding: var(--espaco-6) var(--espaco-4) var(--espaco-8);
 }
 
-/* O fio de ouro sob o título: a rachadura que cresce uma vez ao abrir a página. */
+/* O fio de ouro sob o título: a rachadura que cresce uma vez ao abrir a página.
+   O h1 encolhe ao texto (e quebra linha em 360 px sem passar do contêiner); o fio acompanha essa largura. */
 .pagina h1 {
+  width: fit-content;
+  max-width: 100%;
   margin: 0 0 var(--espaco-5);
 }
 
-
 .pagina h1::after {
   display: block;
-  width: 7rem;
+  width: 100%;
   height: 0.5rem;
   margin-top: var(--espaco-3);
   background: linear-gradient(90deg, var(--cor-ouro), var(--cor-ouro-claro));

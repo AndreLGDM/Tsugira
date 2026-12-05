@@ -253,8 +253,13 @@
   transform: translateY(1px);
 }
 
+/* "onde estou" nos itens do visitante: sem barra nem anel, só a cor mais clara (o peso já é 700 em todos); o aria-current continua no link */
 .cta[aria-current='page'] {
-  box-shadow: 0 0 0 3px var(--cor-ouro-claro);
+  background: var(--cor-coral-claro);
+}
+
+.lista > li > .link:not(.buscar)[aria-current='page'] {
+  box-shadow: none;
 }
 
 /* RF-04 / CA-12: aviso de que a saída falhou, abaixo do conteúdo do cabeçalho; o contorno de foco fica fora do aviso,
