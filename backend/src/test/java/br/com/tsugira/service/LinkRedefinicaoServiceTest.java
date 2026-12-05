@@ -2,27 +2,51 @@ package br.com.tsugira.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.mail.MailSendException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.RemetenteSimulado.Envio;
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.dto.PedidoRedefinicaoRequest;
+import br.com.tsugira.model.Perfil;
+import br.com.tsugira.model.RedefinicaoSenha;
+import br.com.tsugira.model.Usuario;
+import br.com.tsugira.repository.RedefinicaoSenhaRepository;
+import br.com.tsugira.repository.UsuarioRepository;
 
 /**
  * O envio do link de redefinição, com o banco real e o remetente simulado (UC-36; RS-36, RS-37,
@@ -160,5 +184,62 @@ class LinkRedefinicaoServiceTest extends TesteDeIntegracao {
         Envio envio = remetente.proximo();
         assertThat(envio.usuarioId()).isEqualTo(id);
         assertThat(envio.destinatario()).isEqualTo("maria@exemplo.com");
+    }
+
+    // ---------- RS-42 (fatia 6): o trabalho assíncrono não deixa exceção escapar ----------
+
+    private static final long ID_DA_CONTA = 987_654L;
+
+    static Stream<Arguments> pontosDeFalha() {
+        RuntimeException causa = new IllegalStateException("causa com maria@exemplo.com");
+        return Stream.of(
+                Arguments.of("consulta da conta",
+                        new DataAccessResourceFailureException("falha ao ler maria@exemplo.com", causa), false),
+                Arguments.of("gravação do token",
+                        new DataIntegrityViolationException("falha ao gravar o pedido de maria@exemplo.com", causa), true),
+                Arguments.of("envio", new MailSendException("falha ao enviar para maria@exemplo.com", causa), true));
+    }
+
+    @ParameterizedTest(name = "falha na {0}")
+    @MethodSource("pontosDeFalha")
+    @DisplayName("RS-42: qualquer falha do trabalho assíncrono registra só o id da conta e o tipo do erro")
+    void enviar_qualquerFalha_deveRegistrarSoOIdEONomeSimplesDoTipo(String ponto, RuntimeException falha, boolean contaEncontrada,
+            CapturedOutput saida) {
+        UsuarioRepository usuarios = mock(UsuarioRepository.class);
+        RedefinicaoSenhaRepository pedidos = mock(RedefinicaoSenhaRepository.class);
+        EmailSender envio = mock(EmailSender.class);
+        Usuario maria = new Usuario();
+        ReflectionTestUtils.setField(maria, "id", ID_DA_CONTA);
+        maria.setNome("Maria Souza");
+        maria.setEmail("maria@exemplo.com");
+        maria.setPerfil(Perfil.CIDADAO);
+        maria.setAtivo(true);
+        if (ponto.equals("consulta da conta")) {
+            when(usuarios.findByEmail("maria@exemplo.com")).thenThrow(falha);
+        } else {
+            when(usuarios.findByEmail("maria@exemplo.com")).thenReturn(Optional.of(maria));
+            when(pedidos.findByUsuarioId(ID_DA_CONTA)).thenReturn(Optional.empty());
+        }
+        if (ponto.equals("gravação do token")) {
+            when(pedidos.saveAndFlush(any(RedefinicaoSenha.class))).thenThrow(falha);
+        }
+        if (ponto.equals("envio")) {
+            doThrow(falha).when(envio).enviarLinkRedefinicao(anyLong(), anyString(), anyString());
+        }
+        // chamado direto, sem o proxy do @Async: a falha acontece na própria thread do teste
+        LinkRedefinicaoService servico = new LinkRedefinicaoService(usuarios, pedidos, envio,
+                Clock.fixed(Instant.parse("2026-12-04T13:00:00Z"), ZoneId.of("America/Sao_Paulo")), ORIGEM_DO_FRONTEND);
+        int marca = saida.getAll().length();
+
+        assertThatCode(() -> servico.enviar("maria@exemplo.com")).doesNotThrowAnyException();
+
+        String log = saida.getAll().substring(marca);
+        assertThat(log).contains(falha.getClass().getSimpleName());
+        // o nome simples, sem o pacote, e nada da mensagem, da causa nem do rastro (RS-33)
+        assertThat(log).doesNotContain(falha.getClass().getName(), "maria@exemplo.com", "falha ao", "causa com",
+                "Maria Souza", "#token=", "nova-senha", "	at ", "Caused by");
+        if (contaEncontrada) {
+            assertThat(log).contains(String.valueOf(ID_DA_CONTA));
+        }
     }
 }

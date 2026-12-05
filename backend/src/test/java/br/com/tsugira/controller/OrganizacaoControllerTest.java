@@ -2031,6 +2031,46 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.conteudo[0].nome").value("Coletivo Travessia"));
     }
 
+    @Test
+    @DisplayName("RF-08 / CA-33: contaExcluida=true traz contaExcluidaEm em cada item, e a lista sem o filtro o traz nulo")
+    void listar_deveTrazerContaExcluidaEm_soNasDeContaExcluida() throws Exception {
+        long joana = gravarUsuario("Joana Lima", "joana@exemplo.com", "Tsugira#2026a", "ORGANIZACAO");
+        long excluidaAgora = inserirOrganizacao(joana, "Coletivo Travessia", "APROVADA", null);
+        // sem responsável desde antes da V4_1: a data da exclusão não é conhecida
+        long excluidaAntes = inserirOrganizacao(null, "Grupo Sem Responsável", "PENDENTE", null);
+        inserirOrganizacao(inserirUsuario("rita@exemplo.com", "ORGANIZACAO"), "Rede Ponte Aberta", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        LocalDateTime antes = LocalDateTime.now(relogio);
+        mvc.perform(post("/api/usuarios/eu/exclusao").cookie(entrar("joana@exemplo.com", "Tsugira#2026a")).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("senhaAtual", "Tsugira#2026a"))))
+                .andExpect(status().isNoContent());
+
+        String comFiltro = mvc.perform(get("/api/organizacoes").param("contaExcluida", "true").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(2))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        List<Map<String, Object>> itens = JsonPath.read(comFiltro, "$.conteudo");
+        assertThat(itens).allSatisfy(item -> assertThat(item).containsKey("contaExcluidaEm"));
+        Map<String, Object> agora = itens.stream().filter(i -> ((Number) i.get("id")).longValue() == excluidaAgora).findFirst()
+                .orElseThrow();
+        Map<String, Object> semData = itens.stream().filter(i -> ((Number) i.get("id")).longValue() == excluidaAntes).findFirst()
+                .orElseThrow();
+        // DATETIME sem fração: a data gravada fica a menos de 1 segundo do relógio do servidor
+        assertThat(LocalDateTime.parse((String) agora.get("contaExcluidaEm"))).isCloseTo(antes, within(1, ChronoUnit.SECONDS));
+        assertThat(semData.get("contaExcluidaEm")).isNull();
+
+        String semFiltro = mvc.perform(get("/api/organizacoes").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> comResponsavel = JsonPath.read(semFiltro, "$.conteudo");
+        assertThat(comResponsavel).allSatisfy(item -> {
+            assertThat(item).containsKey("contaExcluidaEm");
+            assertThat(item.get("contaExcluidaEm")).isNull();
+        });
+    }
+
     @ParameterizedTest(name = "contaExcluida={0}")
     @ValueSource(strings = {"talvez", "sim", "2"})
     @DisplayName("RS-16: contaExcluida inválido responde 400")

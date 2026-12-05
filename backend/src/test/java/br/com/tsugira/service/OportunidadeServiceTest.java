@@ -1484,28 +1484,48 @@ class OportunidadeServiceTest {
     // ---------- calcularIndicadores (UC-12, fatia 6) ----------
 
     @Test
-    @DisplayName("RF-26 / CA-1: os indicadores contam por categoria, na ordem do nome, e por cada público prioritário, com zero onde não há")
-    void calcularIndicadores_deveContarPorCategoriaEPorPublico() {
+    @DisplayName("RF-26 / CA-1: calcularIndicadores completa com zero a categoria e o público que as consultas agrupadas não trazem, na ordem do nome e da enumeração")
+    void calcularIndicadores_deveCompletarComZero_naOrdemDoNomeEDaEnumeracao() {
         Categoria digital = categoria();
         Categoria documentacao = new Categoria();
         ReflectionTestUtils.setField(documentacao, "id", 5L);
         ReflectionTestUtils.setField(documentacao, "nome", "Documentação e cidadania");
-        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(List.of(documentacao, digital));
-        when(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(5L, HOJE)).thenReturn(0L);
-        when(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(ID_DA_CATEGORIA, HOJE)).thenReturn(3L);
-        for (PublicoPrioritario publico : PublicoPrioritario.values()) {
-            when(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(publico, HOJE))
-                    .thenReturn(publico == PublicoPrioritario.MULHERES ? 2L : publico == PublicoPrioritario.GERAL ? 1L : 0L);
-        }
+        Categoria emprego = new Categoria();
+        ReflectionTestUtils.setField(emprego, "id", 6L);
+        ReflectionTestUtils.setField(emprego, "nome", "Emprego e renda");
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(List.of(documentacao, emprego, digital));
+        // as consultas agrupadas só trazem quem tem oportunidade, em qualquer ordem (classes.md: [chave, total])
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).thenReturn(List.of(
+                new Object[] {ID_DA_CATEGORIA, 3L}, new Object[] {5L, 1L}));
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of(
+                new Object[] {PublicoPrioritario.GERAL, 1L}, new Object[] {PublicoPrioritario.MULHERES, 2L}));
 
         IndicadoresResponse indicadores = service.calcularIndicadores();
 
-        assertThat(indicadores.porCategoria()).containsExactly(
-                new ContagemResponse("Documentação e cidadania", 0), new ContagemResponse("Inclusão digital", 3));
-        assertThat(indicadores.porPublicoPrioritario()).hasSize(PublicoPrioritario.values().length);
+        assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Documentação e cidadania", 1),
+                new ContagemResponse("Emprego e renda", 0), new ContagemResponse("Inclusão digital", 3));
         assertThat(indicadores.porPublicoPrioritario()).extracting(ContagemResponse::nome)
                 .containsExactly(java.util.Arrays.stream(PublicoPrioritario.values()).map(Enum::name).toArray(String[]::new));
-        assertThat(indicadores.porPublicoPrioritario()).contains(
-                new ContagemResponse("MULHERES", 2), new ContagemResponse("GERAL", 1), new ContagemResponse("MIGRANTES", 0));
+        for (ContagemResponse contagem : indicadores.porPublicoPrioritario()) {
+            long esperado = contagem.nome().equals("MULHERES") ? 2 : contagem.nome().equals("GERAL") ? 1 : 0;
+            assertThat(contagem.total()).as(contagem.nome()).isEqualTo(esperado);
+        }
+        // uma consulta de cada, nunca uma por categoria ou por público
+        verify(oportunidadeRepository).contarDisponiveisAbertasAgrupadasPorCategoria(HOJE);
+        verify(oportunidadeRepository).contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE);
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-2: sem oportunidades, todas as categorias e os públicos vêm com zero")
+    void calcularIndicadores_semOportunidades_deveTrazerTudoComZero() {
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(List.of(categoria()));
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).thenReturn(List.of());
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of());
+
+        IndicadoresResponse indicadores = service.calcularIndicadores();
+
+        assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Inclusão digital", 0));
+        assertThat(indicadores.porPublicoPrioritario()).hasSize(PublicoPrioritario.values().length)
+                .allSatisfy(contagem -> assertThat(contagem.total()).isZero());
     }
 }

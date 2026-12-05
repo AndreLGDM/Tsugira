@@ -72,6 +72,10 @@ class DemoInicializadorTest {
         jdbc.update("DELETE FROM usuario WHERE email <> ?", ADMIN_EMAIL);
     }
 
+    private static Map<String, Object> conta(JdbcTemplate jdbc, String email) {
+        return jdbc.queryForMap("SELECT id, nome, senha, perfil, ativo, data_nascimento FROM usuario WHERE email = ?", email);
+    }
+
     private static void rodarDeNovo(ConfigurableApplicationContext app) throws Exception {
         app.getBean(DemoInicializador.class).run(new DefaultApplicationArguments());
     }
@@ -111,7 +115,7 @@ class DemoInicializadorTest {
     }
 
     @Test
-    @DisplayName("RNF-08 / CA-1: com qualquer e-mail da demonstração no banco, não grava nada e inicia")
+    @DisplayName("RNF-08 / CA-1, RS-29: com qualquer e-mail da demonstração no banco, não grava nada, não troca a senha da conta e inicia")
     void run_comQualquerEmailDaDemonstracao_naoDeveGravarNada() throws Exception {
         try (ConfigurableApplicationContext app = Inicializacao.iniciar(demoLigada())) {
             JdbcTemplate jdbc = app.getBean(JdbcTemplate.class);
@@ -124,10 +128,13 @@ class DemoInicializadorTest {
                         + "VALUES ('Conta que sobrou', ?, ?, '1990-05-10', 'CIDADAO', true, NOW())",
                         email, new BCryptPasswordEncoder(4).encode("Tsugira#2026a"));
                 List<Long> antes = totais(jdbc);
+                Map<String, Object> contaAntes = conta(jdbc, email);
 
                 assertThatCode(() -> rodarDeNovo(app)).as("com %s no banco", email).doesNotThrowAnyException();
 
                 assertThat(totais(jdbc)).as("com %s no banco", email).isEqualTo(antes);
+                // RS-29: a conta que já existe nunca tem a senha nem outro dado trocado pela carga
+                assertThat(conta(jdbc, email)).as("com %s no banco", email).isEqualTo(contaAntes);
             }
         }
     }

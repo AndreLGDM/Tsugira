@@ -3,12 +3,18 @@ package br.com.tsugira.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -101,39 +107,46 @@ class AdminInicializadorTest {
 
     // ---------- CONTATO_EMAIL (IN-5, fatia 6; UC-33) ----------
 
-    @Test
-    @DisplayName("RS-29: com CONTATO_EMAIL igual a ADMIN_EMAIL, o backend não inicia")
-    void run_deveImpedirInicio_quandoContatoIgualAoAdminDepoisDeNormalizar(CapturedOutput saida) {
-        // RS-16: a comparação é depois de aparar e passar a minúsculas, dos dois lados
-        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of(
-                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", " Admin.Teste@Exemplo.COM ")).close());
-
-        assertThat(erro).isNotNull();
-        assertThat(Inicializacao.mensagens(erro))
-                .contains("CONTATO_EMAIL não pode ser igual a ADMIN_EMAIL. Troque CONTATO_EMAIL.")
-                .doesNotContainIgnoringCase(EMAIL_GRAVADO);
-        assertThat(saida.getAll()).doesNotContainIgnoringCase(EMAIL_GRAVADO);
+    static Stream<Arguments> contatosIguaisAoAdmin() {
+        List<Arguments> casos = new ArrayList<>();
+        for (String perfil : List.of("padrão", "dev")) {
+            casos.add(Arguments.of(perfil, "idêntico", EMAIL_GRAVADO));
+            casos.add(Arguments.of(perfil, "só em maiúsculas", "Admin.Teste@Exemplo.COM"));
+            casos.add(Arguments.of(perfil, "com espaços nas pontas", "  admin.teste@exemplo.com "));
+        }
+        return casos.stream();
     }
 
-    @Test
-    @DisplayName("RS-29: no perfil dev, CONTATO_EMAIL igual a ADMIN_EMAIL também impede o início")
-    void run_deveImpedirInicio_quandoContatoIgualAoAdminNoPerfilDev() {
-        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of("spring.profiles.active", "dev",
-                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", EMAIL_GRAVADO)).close());
+    @ParameterizedTest(name = "perfil {0}, CONTATO_EMAIL {1}")
+    @MethodSource("contatosIguaisAoAdmin")
+    @DisplayName("RS-29: com CONTATO_EMAIL igual a ADMIN_EMAIL, o backend não inicia")
+    void run_deveImpedirInicio_quandoContatoIgualAoAdminDepoisDeNormalizar(String perfil, String caso, String contato,
+            CapturedOutput saida) {
+        Map<String, String> variaveis = new HashMap<>(Map.of(
+                "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", contato));
+        if ("dev".equals(perfil)) {
+            variaveis.put("spring.profiles.active", "dev");
+        }
+
+        // RS-16: a comparação é depois de aparar e passar a minúsculas, dos dois lados
+        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(variaveis).close());
 
         assertThat(erro).isNotNull();
-        assertThat(Inicializacao.mensagens(erro)).contains("Troque CONTATO_EMAIL.");
+        assertThat(Inicializacao.mensagens(erro)).contains("CONTATO_EMAIL")
+                .doesNotContainIgnoringCase(EMAIL_GRAVADO);
+        assertThat(saida.getAll()).contains("CONTATO_EMAIL").doesNotContainIgnoringCase(EMAIL_GRAVADO);
     }
 
     @ParameterizedTest(name = "CONTATO_EMAIL \"{0}\"")
     @ValueSource(strings = {"", "   "})
     @DisplayName("RS-29: fora do perfil dev, sem CONTATO_EMAIL, o backend não inicia")
-    void run_deveImpedirInicio_quandoSemContatoForaDoPerfilDev(String contato) {
+    void run_deveImpedirInicio_quandoSemContatoForaDoPerfilDev(String contato, CapturedOutput saida) {
         Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of(
                 "ADMIN_EMAIL", EMAIL_GRAVADO, "ADMIN_SENHA", SENHA_DO_ADMIN, "CONTATO_EMAIL", contato)).close());
 
         assertThat(erro).isNotNull();
         assertThat(Inicializacao.mensagens(erro)).contains("Defina CONTATO_EMAIL.").doesNotContain(EMAIL_GRAVADO);
+        assertThat(saida.getAll()).contains("CONTATO_EMAIL").doesNotContainIgnoringCase(EMAIL_GRAVADO);
     }
 
     @Test

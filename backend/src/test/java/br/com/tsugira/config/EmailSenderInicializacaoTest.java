@@ -2,16 +2,22 @@ package br.com.tsugira.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -58,8 +64,34 @@ class EmailSenderInicializacaoTest {
             assertThat(remetente.getJavaMailProperties())
                     .containsEntry("mail.smtp.auth", "true")
                     .containsEntry("mail.smtp.starttls.enable", "true")
-                    .containsEntry("mail.smtp.starttls.required", "true");
+                    .containsEntry("mail.smtp.starttls.required", "true")
+                    // o certificado do servidor é validado, inclusive o nome (RS-42)
+                    .containsEntry("mail.smtp.ssl.checkserveridentity", "true")
+                    .doesNotContainKey("mail.smtp.ssl.trust")
+                    .doesNotContainKey("mail.debug");
         }
+    }
+
+    static Stream<Arguments> credenciaisDeSmtpFaltando() {
+        return Stream.of(
+                Arguments.of("sem SMTP_USER nem SMTP_PASSWORD", Map.of(), List.of("SMTP_USER", "SMTP_PASSWORD")),
+                Arguments.of("sem SMTP_PASSWORD", Map.of("SMTP_USER", "envio@exemplo.com"), List.of("SMTP_PASSWORD")),
+                Arguments.of("sem SMTP_USER", Map.of("SMTP_PASSWORD", "segredo-ficticio-de-teste"), List.of("SMTP_USER")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("credenciaisDeSmtpFaltando")
+    @DisplayName("RS-27, RS-42: com SMTP_HOST e sem a credencial do SMTP, o backend não inicia e não mostra o valor")
+    void smtpSemCredencial_deveImpedirInicio(String caso, Map<String, String> credencial, List<String> quaisPodemFaltar) {
+        Map<String, String> variaveis = new HashMap<>(Map.of("SMTP_HOST", "smtp.exemplo.com", "SMTP_PORT", "587",
+                "EMAIL_REMETENTE", "nao-responda@exemplo.com"));
+        variaveis.putAll(credencial);
+
+        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(variaveis).close());
+
+        assertThat(erro).as("o backend não deveria iniciar %s", caso).isNotNull();
+        assertThat(Inicializacao.mensagens(erro)).containsAnyOf(quaisPodemFaltar.toArray(String[]::new))
+                .doesNotContain("segredo-ficticio-de-teste");
     }
 
     @Test

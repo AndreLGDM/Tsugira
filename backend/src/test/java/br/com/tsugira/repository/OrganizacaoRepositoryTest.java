@@ -3,6 +3,7 @@ package br.com.tsugira.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +13,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.model.Organizacao;
@@ -128,6 +130,30 @@ class OrganizacaoRepositoryTest extends TesteDeIntegracao {
 
         assertThat(pagina.getContent()).extracting(Organizacao::getNome).containsExactly("Grupo Sem Responsável", "Rede Sem Dona");
         assertThat(pagina.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("RF-27 / CA-6: conta_excluida_em é gravada e lida pela entidade")
+    void contaExcluidaEm_deveSerGravadaELidaPelaEntidade() {
+        long semData = inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "APROVADA");
+        long comData = inserirOrganizacao(null, "Grupo Sem Responsável", "PENDENTE");
+        // DATETIME sem fração: o valor do teste tem segundos inteiros
+        LocalDateTime gravadaPeloBanco = LocalDateTime.of(2026, 12, 4, 10, 15, 30);
+        jdbc.update("UPDATE organizacao SET conta_excluida_em = ? WHERE id = ?", gravadaPeloBanco, comData);
+
+        // leitura: a coluna chega à entidade, e a organização com responsável a tem nula
+        assertThat(ReflectionTestUtils.getField(organizacaoRepository.findById(comData).orElseThrow(), "contaExcluidaEm"))
+                .isEqualTo(gravadaPeloBanco);
+        Organizacao comResponsavel = organizacaoRepository.findById(semData).orElseThrow();
+        assertThat(ReflectionTestUtils.getField(comResponsavel, "contaExcluidaEm")).isNull();
+
+        // gravação: o valor da entidade chega à coluna
+        LocalDateTime gravadaPelaEntidade = LocalDateTime.of(2026, 12, 4, 11, 0, 5);
+        ReflectionTestUtils.setField(comResponsavel, "contaExcluidaEm", gravadaPelaEntidade);
+        organizacaoRepository.saveAndFlush(comResponsavel);
+
+        assertThat(jdbc.queryForObject("SELECT conta_excluida_em FROM organizacao WHERE id = ?", LocalDateTime.class, semData))
+                .isEqualTo(gravadaPelaEntidade);
     }
 
     private void gravarCnpj(long organizacaoId, String cnpj) {

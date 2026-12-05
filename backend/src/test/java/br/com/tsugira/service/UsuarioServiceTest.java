@@ -416,6 +416,32 @@ class UsuarioServiceTest {
         assertThat(resposta.email()).isEqualTo("maria7@exemplo.com");
     }
 
+    @Test
+    @DisplayName("RF-05 / CA-2: atualizarEu grava o nome aparado")
+    void atualizarEu_deveGravarONomeAparado() {
+        contaGravada(ID_DA_MARIA, Perfil.CIDADAO);
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        UsuarioResponse resposta = service.atualizarEu(new UsuarioRequest("  Maria Souza Lima  "), ID_DA_MARIA);
+
+        assertThat(salvo().getNome()).isEqualTo("Maria Souza Lima");
+        assertThat(resposta.nome()).isEqualTo("Maria Souza Lima");
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {" a", "  M  ", "   "})
+    @DisplayName("RS-16, RF-05 / CA-2: atualizarEu com nome que, aparado, fica com menos de 2 caracteres lança CampoInvalidoException em nome e nada grava")
+    void atualizarEu_deveRecusarNomeAparadoCurto(String nome) {
+        contaGravada(ID_DA_MARIA, Perfil.CIDADAO);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizarEu(new UsuarioRequest(nome), ID_DA_MARIA));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        assertThat(erro.getMessage()).isEqualTo("O nome deve ter de 2 a 120 caracteres.");
+        verify(usuarioRepository, never()).save(any());
+    }
+
     // ---------- alterarSenha (UC-07) ----------
 
     @Test
@@ -561,6 +587,45 @@ class UsuarioServiceTest {
         verify(organizacaoRepository, never()).save(any());
     }
 
+    private Organizacao organizacaoDe(Usuario responsavel) {
+        Organizacao organizacao = new Organizacao();
+        ReflectionTestUtils.setField(organizacao, "id", 30L);
+        organizacao.setUsuario(responsavel);
+        when(organizacaoRepository.findByUsuarioId(ID_DA_MARIA)).thenReturn(Optional.of(organizacao));
+        return organizacao;
+    }
+
+    @Test
+    @DisplayName("RF-27 / CA-6: a exclusão da organização grava contaExcluidaEm com o relógio do servidor ao tirar o responsável")
+    void excluirConta_deveGravarContaExcluidaEm_quandoOrganizacao() {
+        Organizacao organizacao = organizacaoDe(contaGravada(ID_DA_MARIA, Perfil.ORGANIZACAO));
+        List<Object[]> noSave = new java.util.ArrayList<>();
+        when(organizacaoRepository.save(organizacao)).thenAnswer(invocacao -> {
+            noSave.add(new Object[] {organizacao.getUsuario(), campo(organizacao, "contaExcluidaEm")});
+            return organizacao;
+        });
+
+        service.excluirConta(new ExclusaoContaRequest(SENHA), ID_DA_MARIA);
+
+        // os dois mudam juntos, antes do save: responsável nulo e a data do relógio do servidor (RS-34)
+        assertThat(noSave).hasSize(1);
+        assertThat(noSave.get(0)[0]).isNull();
+        assertThat(noSave.get(0)[1]).isEqualTo(AGORA);
+    }
+
+    @Test
+    @DisplayName("RF-27 / CA-11: com o 409 de removerDaOrganizacao, a organização não é gravada e contaExcluidaEm continua nulo")
+    void excluirConta_naoDeveGravarContaExcluidaEm_quandoConflito() {
+        Organizacao organizacao = organizacaoDe(contaGravada(ID_DA_MARIA, Perfil.ORGANIZACAO));
+        doThrow(new ConflitoException("Os dados da oportunidade mudaram. Confira de novo."))
+                .when(oportunidadeService).removerDaOrganizacao(30L, ID_DA_MARIA);
+
+        assertThrows(ConflitoException.class, () -> service.excluirConta(new ExclusaoContaRequest(SENHA), ID_DA_MARIA));
+
+        verify(organizacaoRepository, never()).save(any());
+        assertThat(campo(organizacao, "contaExcluidaEm")).isNull();
+    }
+
     @Test
     @DisplayName("RF-27 / CA-4: senha atual errada na exclusão lança CampoInvalidoException e nada é apagado")
     void excluirConta_deveRecusar_quandoSenhaAtualErrada() {
@@ -621,6 +686,36 @@ class UsuarioServiceTest {
         assertThat(campo(registro, "decididoEm")).isEqualTo(AGORA);
         // gravado como veio (classes.md, SituacaoUsuarioRequest.motivo)
         assertThat(campo(registro, "motivo")).isEqualTo(motivo);
+    }
+
+    @Test
+    @DisplayName("RS-37: desativar apaga o pedido de redefinição pendente da conta, na mesma transação")
+    void alterarSituacao_desativar_deveApagarOPedidoDeRedefinicao() {
+        Usuario maria = contaGravada(ID_DA_MARIA, Perfil.CIDADAO);
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.alterarSituacao(ID_DA_MARIA, new SituacaoUsuarioRequest(false, MOTIVO), ID_DO_ADMIN);
+
+        assertThat(maria.isAtivo()).isFalse();
+        verify(redefinicaoSenhaRepository).deleteByUsuarioId(ID_DA_MARIA);
+    }
+
+    @Test
+    @DisplayName("RS-37: desativar recusado (sem motivo, a própria conta) e reativar não apagam o pedido de redefinição")
+    void alterarSituacao_naoDeveApagarOPedido_quandoRecusadoOuReativar() {
+        contaGravada(ID_DA_MARIA, Perfil.CIDADAO);
+        contaGravada(ID_DO_ADMIN, Perfil.ADMIN);
+        Usuario inativa = conta(8L, Perfil.CIDADAO, false);
+        when(usuarioRepository.findById(8L)).thenReturn(Optional.of(inativa));
+        lenient().when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        assertThrows(CampoInvalidoException.class,
+                () -> service.alterarSituacao(ID_DA_MARIA, new SituacaoUsuarioRequest(false, null), ID_DO_ADMIN));
+        assertThrows(ConflitoException.class,
+                () -> service.alterarSituacao(ID_DO_ADMIN, new SituacaoUsuarioRequest(false, MOTIVO), ID_DO_ADMIN));
+        service.alterarSituacao(8L, new SituacaoUsuarioRequest(true, null), ID_DO_ADMIN);
+
+        verify(redefinicaoSenhaRepository, never()).deleteByUsuarioId(anyLong());
     }
 
     @Test

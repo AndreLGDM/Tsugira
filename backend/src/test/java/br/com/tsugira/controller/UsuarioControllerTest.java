@@ -591,6 +591,19 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         assertThat(usuarioNoBanco(id).get("nome")).isEqualTo("Maria Souza");
     }
 
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"  M  ", " a", "   ", " M "})
+    @DisplayName("RS-16, RF-05 / CA-2: na edição, o nome aparado com menos de 2 caracteres responde 400 em campos.nome e nada muda")
+    void atualizarEu_deveResponder400_quandoNomeAparadoCurto(String nome) throws Exception {
+        long id = maria();
+
+        mvc.perform(atualizarEu(entrar("maria@exemplo.com", SENHA), Map.of("nome", nome)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.nome").value("O nome deve ter de 2 a 120 caracteres."));
+
+        assertThat(usuarioNoBanco(id).get("nome")).isEqualTo("Maria Souza");
+    }
+
     @Test
     @DisplayName("RS-06, RS-08: sem sessão, alterar os dados responde 401; sem o token CSRF, 403; e nada muda")
     void atualizarEu_deveResponder401E403() throws Exception {
@@ -875,6 +888,28 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         assertThat(registros).extracting(r -> r.get("motivo")).containsExactly(MOTIVO, null);
         assertThat((LocalDateTime) registros.get(0).get("decidido_em")).isCloseTo(antes, within(1, ChronoUnit.SECONDS));
         assertThat((LocalDateTime) registros.get(1).get("decidido_em")).isCloseTo(antes.plusMinutes(5), within(1, ChronoUnit.SECONDS));
+    }
+
+    @Test
+    @DisplayName("RS-37, RF-25 / CA-2: desativar apaga o pedido de redefinição pendente; reativada em 30 minutos, o link antigo não vale")
+    void alterarSituacao_desativar_deveApagarOPedidoDeRedefinicaoPendente() throws Exception {
+        long id = maria();
+        Cookie sessaoDoAdmin = sessaoPorToken(admin());
+        mvc.perform(post("/api/auth/senha/pedido").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("email", "maria@exemplo.com")))).andExpect(status().isAccepted());
+        String token = remetente.proximo().token();
+
+        mvc.perform(alterarSituacao(sessaoDoAdmin, id, situacao(false, MOTIVO))).andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM redefinicao_senha WHERE usuario_id = ?", Long.class, id)).isZero();
+        relogio.avancar(Duration.ofMinutes(10));
+        mvc.perform(alterarSituacao(sessaoDoAdmin, id, situacao(true, null))).andExpect(status().isOk());
+        // dentro dos 30 minutos do link, mas o pedido foi apagado na desativação (RS-37: a mesma resposta do link que não vale)
+        mvc.perform(post("/api/auth/senha/redefinicao").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("token", token, "senha", NOVA_SENHA))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.token").value("Este link não vale mais. Peça um novo."));
+        mvc.perform(login("maria@exemplo.com", SENHA)).andExpect(status().isOk());
     }
 
     static Stream<Arguments> motivosRecusados() {

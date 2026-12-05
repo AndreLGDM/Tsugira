@@ -2,6 +2,7 @@ package br.com.tsugira.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+
+import jakarta.servlet.http.Cookie;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
@@ -91,5 +94,20 @@ class IndicadorControllerTest extends TesteDeIntegracao {
 
         assertThat(semSessao).isEqualTo(comSessao)
                 .doesNotContain("Joana", "joana@exemplo.com", "Coletivo Travessia", "Curso de informatica", "Recife");
+    }
+
+    @Test
+    @DisplayName("RS-09: GET /api/indicadores é público e ignora o cookie de sessão inválido; POST no mesmo caminho responde 401")
+    void consultar_deveSerPublico_eOutroVerboExigirSessao() throws Exception {
+        String semCookie = mvc.perform(get("/api/indicadores")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        String comCookieInvalido = mvc.perform(get("/api/indicadores").cookie(new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(comCookieInvalido).isEqualTo(semCookie);
+        mvc.perform(post("/api/indicadores").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -400,28 +401,40 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         return new long[] {categoria, outra};
     }
 
-    @Test
-    @DisplayName("RF-26 / CA-1, RS-14: a contagem por categoria considera só as disponíveis e abertas")
-    void contarDisponiveisAbertasPorCategoria_deveContarSoAsDisponiveisEAbertas() {
-        long[] categorias = cenarioDeContagem();
-
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categorias[0], HOJE)).isEqualTo(2);
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categorias[1], HOJE)).isEqualTo(1);
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categoriaPadrao(), HOJE)).isZero();
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categorias[0], HOJE.plusDays(1))).isEqualTo(1);
+    /** Cada linha [chave, total] das consultas agrupadas, como mapa (classes.md, consultas JPQL). */
+    private static Map<Object, Long> porChave(List<Object[]> linhas) {
+        Map<Object, Long> mapa = new HashMap<>();
+        for (Object[] linha : linhas) {
+            assertThat(linha).hasSize(2);
+            assertThat(mapa.put(linha[0], ((Number) linha[1]).longValue())).as("chave repetida: %s", linha[0]).isNull();
+        }
+        return mapa;
     }
 
     @Test
-    @DisplayName("RF-26 / CA-1, RS-14: a contagem por público prioritário considera só as disponíveis e abertas")
-    void contarDisponiveisAbertasPorPublicoPrioritario_deveContarSoAsDisponiveisEAbertas() {
-        cenarioDeContagem();
+    @DisplayName("RF-26 / CA-1, RS-14: as duas consultas agrupadas contam só as disponíveis e abertas e não trazem categoria nem público sem oportunidade")
+    void contarDisponiveisAbertasAgrupadas_devemContarSoAsDisponiveisEAbertas() {
+        long[] categorias = cenarioDeContagem();
 
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario.MULHERES, HOJE))
-                .isEqualTo(2);
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario.GERAL, HOJE))
-                .isEqualTo(1);
-        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario.MIGRANTES, HOJE))
-                .isZero();
+        // [Long categoriaId, Long total]; a categoria padrão, sem oportunidade, não vem
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)))
+                .containsOnly(Map.entry(categorias[0], 2L), Map.entry(categorias[1], 1L))
+                .doesNotContainKey(categoriaPadrao());
+        // [PublicoPrioritario, Long total]; MIGRANTES e os outros sem oportunidade não vêm
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)))
+                .containsOnly(Map.entry(PublicoPrioritario.MULHERES, 2L), Map.entry(PublicoPrioritario.GERAL, 1L));
+        // o prazo é comparado com o hoje recebido: amanhã, a de prazo hoje já não conta
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE.plusDays(1))))
+                .containsOnly(Map.entry(categorias[0], 1L), Map.entry(categorias[1], 1L));
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE.plusDays(1))))
+                .containsOnly(Map.entry(PublicoPrioritario.MULHERES, 1L), Map.entry(PublicoPrioritario.GERAL, 1L));
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-2: sem oportunidade disponível e aberta, as duas consultas agrupadas vêm vazias")
+    void contarDisponiveisAbertasAgrupadas_devemVirVazias_semOportunidades() {
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).isEmpty();
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).isEmpty();
     }
 
     @Test
