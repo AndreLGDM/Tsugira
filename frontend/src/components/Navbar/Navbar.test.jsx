@@ -125,9 +125,12 @@ describe('Navbar', () => {
 
     expect(authService.sair).toHaveBeenCalledOnce();
     expect(await screen.findByText(/^Página inicial/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Minhas inscrições', hidden: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sair', hidden: true })).not.toBeInTheDocument();
+    // a navegação pode chegar antes de a sessão ser esquecida: espera o menu do perfil sair, sem fixar a ordem dos dois efeitos
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Minhas inscrições', hidden: true })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sair', hidden: true })).not.toBeInTheDocument();
+    });
   });
 
   it('RF-28 / CA-1: visitante vê a marca "TSUGIRA", dentro do link para a página inicial, e o slogan no cabeçalho', async () => {
