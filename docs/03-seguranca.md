@@ -3221,6 +3221,9 @@ job de testes.
 
   - CI — job `seguranca`, passo de varredura de segredos.
   - Inicialização — "RS-27: o backend não inicia sem a chave do token ou com chave curta".
+  - Inicialização (/gate da publicação de teste) — "RS-27, RS-42: com SMTP_HOST e sem a credencial
+    do SMTP, o backend não inicia e não mostra o valor" (`EmailSenderInicializacaoTest`; sem as duas,
+    sem `SMTP_PASSWORD` e sem `SMTP_USER`).
   - CI — "RS-27: o bundle de produção não contém segredo do `.env`" (PR 4): o CI cria na raiz um
     `.env` descartável com valores-sentinela evidentes para `JWT_SECRET`, `DB_PASSWORD`,
     `SMTP_PASSWORD`, `ADMIN_SENHA`, `DEMO_SENHA` e `CONTATO_EMAIL`, roda `npm run build` e procura
@@ -4322,6 +4325,9 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
   - Service (ADR-041), com a saída do log capturada — "RS-42: o link para o domínio reservado
     example.com é descartado sem tentar enviar": `MARINA.demo@Example.com` não chega ao
     `JavaMailSender`, e o log tem o id da conta e não tem o e-mail.
+  - Inicialização (/gate da publicação de teste) — "RS-27, RS-42: com SMTP_HOST e sem a credencial
+    do SMTP, o backend não inicia e não mostra o valor" (`EmailSenderInicializacaoTest`; sem as duas,
+    sem `SMTP_PASSWORD` e sem `SMTP_USER`).
   - CI — job `seguranca`, passo de varredura de segredos (RS-27).
   - Revisão — nenhuma propriedade de depuração de e-mail; `.env.example` só com os nomes; nenhuma
     resposta com o link.
@@ -5312,8 +5318,11 @@ a senha antiga que volta com a conta reativada na inicialização) está no RR-3
     401 e o da nova, 200", com a senha certa de cada uma.
   - Inicialização, com a saída do log capturada — "RS-55, RS-33: a troca do ADMIN_EMAIL não
     escreve nenhum e-mail no log": a saída tem a linha fixa com o id da conta desativada e não
-    contém o e-mail antigo nem o novo; ao subir de novo com o e-mail anterior, a saída tem a
-    linha fixa da reativação com o id da conta reativada, também sem e-mail.
+    contém o e-mail antigo nem o novo.
+  - Inicialização, com a saída do log capturada — "RS-55, RS-33: a reativação da conta do
+    ADMIN_EMAIL atual escreve uma linha de log com o id da conta, sem e-mail": com a conta `ADMIN`
+    do `ADMIN_EMAIL` atual desativada, depois de subir há uma linha do `AdminInicializador` com o id
+    dela e nenhum e-mail.
   - Service e Controller — "RS-55: reativar pela tela uma conta ADMIN que não é a do ADMIN_EMAIL
     atual responde 409 e não grava nada" (PT-8, UC-32): a conta continua desativada e o histórico
     fica sem registro novo.
