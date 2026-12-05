@@ -2976,8 +2976,8 @@ Prioridade: importante.
 **TSUGIRA**: em maiúsculas, com tratamento de logo (fonte própria e um detalhe dourado do
 Kintsugi). A rachadura dourada fica entre TSUGI e RA, a composição do nome (Tsugi + Ra), igual no
 cabeçalho, na página inicial, no fechamento da "Sobre o nome" e no SVG do README. No meio de um texto, o nome continua escrito "Tsugira". O slogan "A reconstrução de uma
-sociedade mais justa." acompanha a marca no cabeçalho, e o título da página (aba do navegador) é
-"Tsugira — A reconstrução de uma sociedade mais justa.". A frase "Não podemos construir uma
+sociedade mais justa." acompanha a marca no cabeçalho, e o título da página inicial (aba do navegador) é
+só "Tsugira" (decisão do usuário em 2026-12-05). A frase "Não podemos construir uma
 sociedade justa ignorando as rupturas que existem nela." fica em evidência na página inicial e na
 página "Sobre o nome". A identidade visual (vinho e coral com dourado de destaque, o Kintsugi,
 animações e microinterações) respeita o contraste e o movimento reduzido de [RNF-02](#rnf-02).
@@ -2998,7 +2998,8 @@ sentido da balança, símbolo da justiça, sem astrologia nem religião (RF-10).
 
 - **CA-1:** dado um visitante sem login, quando abre a página inicial (`/`), então o cabeçalho
   mostra a marca "TSUGIRA", em maiúsculas, e o slogan "A reconstrução de uma sociedade mais
-  justa.", e o título da aba é exatamente "Tsugira — A reconstrução de uma sociedade mais justa.";
+  justa.", e o título da aba é exatamente "Tsugira" (sem slogan nem travessão; também o título do
+  `index.html`, que vale antes de o React carregar; decisão do usuário em 2026-12-05);
   o elemento da marca mostra "TSUGI" e "RA" como dois trechos separados pelo fio dourado
   (decorativo, sem texto próprio) e o leitor de tela ouve só "Tsugira".
 - **CA-2:** dado um visitante sem login, quando abre a página inicial, então o conteúdo principal
@@ -3789,12 +3790,11 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   Tsugira" enquanto a API não responde, "<título da oportunidade> · Tsugira" com o detalhe
   carregado, "Oportunidade não encontrada · Tsugira" no 404 (RF-16 / CA-5) e, depois da remoção
   pelo `ADMIN`, "Oportunidade removida · Tsugira", com o título principal "Oportunidade removida"
-  (RF-18 / CA-4). Dado
-  um formulário cujo envio é recusado com erros de campo, na tela ou pela API (no teste, o cadastro
-  de cidadão enviado com o nome vazio e os demais campos válidos), então o título ganha o prefixo
-  "Erro: " ("Erro: Criar conta · Tsugira") e o mantém até os erros serem corrigidos (digitando
-  "Ana" em "Nome", a mensagem some, como em CA-13, e o título volta a "Criar conta · Tsugira") ou
-  até a tela mudar, quando passa ao título da nova tela, sem o prefixo.
+  (RF-18 / CA-4). O título da aba nunca leva o prefixo "Erro: " (decisão do usuário em 2026-12-05,
+  que substitui a de 2026-12-03): no teste, o cadastro de cidadão enviado com o nome vazio e os
+  demais campos válidos continua com "Criar conta · Tsugira"; o erro é anunciado pelo foco no campo
+  e pela mensagem ligada a ele (RNF-10 / CA-13 e o prefixo "Erro:" oculto das mensagens de campo,
+  que continua).
 - **CA-15 (fatia 2; decisão do usuário em 2026-12-03; vale para toda tela, existente e nova;
   tempo, posição e região revistos pelo usuário no mesmo dia, itens 10 e 18 de
   [`cenarios/fatia-2.md`](cenarios/fatia-2.md)):** a
