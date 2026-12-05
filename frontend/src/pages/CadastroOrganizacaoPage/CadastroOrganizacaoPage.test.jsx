@@ -139,6 +139,7 @@ function renderizar() {
         ),
         children: [
           { path: '/', element: <h1>Tela anterior</h1> },
+          { path: '/cadastro', element: <h1>Tela do cadastro de cidadão</h1> },
           { path: '/cadastro/organizacao', element: <CadastroOrganizacaoPage /> },
           { path: '/entrar', element: <TelaDeLogin /> },
         ],
@@ -1212,5 +1213,98 @@ describe('CadastroOrganizacaoPage, CNPJ (fatia 6)', () => {
     await preencherEEnviar(user);
 
     await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+  });
+});
+
+// Ajustes de interface, item 15 (pedido do usuário, 2026-12-05): a mesma navegação "Tipo de conta" do cadastro de cidadão,
+// com "Para uma organização" como página atual; o rodapé do cartão fica só com "Já tem conta? Entrar".
+describe('CadastroOrganizacaoPage, ajustes de interface: abas do tipo de conta (RF-03 / CA-7, RNF-10 / CA-7, CA-17)', () => {
+  const JANELA = /Sair sem salvar\?\s*O que você preencheu será perdido\./;
+  const abas = () => screen.getByRole('navigation', { name: 'Tipo de conta' });
+  const paraMim = () => within(abas()).getByRole('link', { name: /^Para mim/ });
+  const paraOrganizacao = () => within(abas()).getByRole('link', { name: /^Para uma organização/ });
+
+  it('RNF-10 / CA-17: tem a navegação "Tipo de conta" com exatamente os links "Para mim" (/cadastro) e "Para uma organização" (/cadastro/organizacao)', () => {
+    renderizar();
+
+    expect(within(abas()).getAllByRole('link')).toHaveLength(2);
+    expect(paraMim()).toHaveAttribute('href', '/cadastro');
+    expect(paraOrganizacao()).toHaveAttribute('href', '/cadastro/organizacao');
+    expect(within(abas()).queryByRole('tab')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-17: cada aba tem a sua linha explicativa e um ícone decorativo (aria-hidden)', () => {
+    renderizar();
+
+    expect(paraMim()).toHaveTextContent('Para buscar e se inscrever em oportunidades.');
+    expect(paraOrganizacao()).toHaveTextContent('Para publicar oportunidades gratuitas.');
+    for (const link of [paraMim(), paraOrganizacao()]) {
+      expect(link.querySelector('[aria-hidden="true"]')).not.toBeNull();
+      expect(within(link).queryByRole('img')).not.toBeInTheDocument();
+    }
+  });
+
+  it('RNF-10 / CA-17: em /cadastro/organizacao, "Para uma organização" tem aria-current="page" e "Para mim" não', () => {
+    renderizar();
+
+    expect(paraOrganizacao()).toHaveAttribute('aria-current', 'page');
+    expect(paraMim()).not.toHaveAttribute('aria-current');
+  });
+
+  it('RNF-10 / CA-17: as abas ficam no topo, antes do primeiro campo do formulário', () => {
+    renderizar();
+
+    expect(abas().compareDocumentPosition(campo.nome()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('RNF-10 / CA-17: o rodapé fica só com "Já tem conta? Entrar"', () => {
+    renderizar();
+
+    expect(screen.queryByRole('link', { name: 'Cadastrar uma organização' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Representa uma organização\?/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Entrar' }).closest('p')).toHaveTextContent(/^Já tem conta\?\s*Entrar$/);
+  });
+
+  it('RF-01 / CA-10: sem nada digitado, "Para mim" vai direto ao cadastro de cidadão, sem "Sair sem salvar?"', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(paraMim());
+
+    expect(await screen.findByRole('heading', { name: 'Tela do cadastro de cidadão' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/cadastro');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-7: com o nome da organização digitado, "Para mim" abre "Sair sem salvar?"; "Continuar preenchendo" fica no cadastro com o valor', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(campo.nomeOrganizacao(), 'Coletivo Travessia');
+
+    await user.click(paraMim());
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+    expect(dialogo).toHaveTextContent(JANELA);
+    expect(roteador.state.location.pathname).toBe('/cadastro/organizacao');
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(roteador.state.location.pathname).toBe('/cadastro/organizacao');
+    expect(campo.nomeOrganizacao()).toHaveValue('Coletivo Travessia');
+    expect(paraOrganizacao()).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('RNF-10 / CA-7: com o nome da organização digitado, "Para mim" e depois "Sair sem salvar" vai ao cadastro de cidadão sem chamar a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.type(campo.nomeOrganizacao(), 'Coletivo Travessia');
+
+    await user.click(paraMim());
+    await user.click(within(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).getByRole('button', { name: 'Sair sem salvar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tela do cadastro de cidadão' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/cadastro');
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
   });
 });

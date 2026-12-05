@@ -1691,3 +1691,50 @@ describe('App, ajustes de interface: rodapé e marca levam o foco ao título (RN
     await waitFor(() => expect(tituloDaTela()).toHaveFocus());
   });
 });
+
+// Ajustes de interface, item 15 (pedido do usuário, 2026-12-05): as abas "Tipo de conta" no topo do cartão de "Criar conta"
+// trocam entre as rotas reais /cadastro e /cadastro/organizacao, passando por "Sair sem salvar?" quando há algo digitado.
+describe('App, ajustes de interface: abas do tipo de conta entre os dois cadastros (RF-03 / CA-7, RNF-10 / CA-7, CA-17)', () => {
+  const abas = () => within(screen.getByRole('main')).getByRole('navigation', { name: 'Tipo de conta' });
+  const aba = (nome) => within(abas()).getByRole('link', { name: new RegExp(`^${nome}`) });
+
+  it('RF-03 / CA-7, RNF-10 / CA-17: sem nada digitado, "Para uma organização" abre o cadastro de organização e "Para mim" volta ao de cidadão, sem "Sair sem salvar?"', async () => {
+    const user = userEvent.setup();
+    abrir('/cadastro');
+    await screen.findByRole('heading', { level: 1, name: 'Criar conta' });
+
+    await user.click(aba('Para uma organização'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro/organizacao');
+    expect(aba('Para uma organização')).toHaveAttribute('aria-current', 'page');
+    expect(aba('Para mim')).not.toHaveAttribute('aria-current');
+
+    await user.click(aba('Para mim'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Criar conta' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro');
+    expect(aba('Para mim')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-7: com o nome digitado em /cadastro, "Para uma organização" abre "Sair sem salvar?"; "Continuar preenchendo" fica no cadastro e "Sair sem salvar" vai ao de organização', async () => {
+    const user = userEvent.setup();
+    abrir('/cadastro');
+    await user.type(await screen.findByLabelText(/^Nome completo/), 'Maria Souza');
+
+    await user.click(aba('Para uma organização'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/cadastro');
+    expect(screen.getByLabelText(/^Nome completo/)).toHaveValue('Maria Souza');
+
+    await user.click(aba('Para uma organização'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).getByRole('button', { name: 'Sair sem salvar' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro/organizacao');
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+});
