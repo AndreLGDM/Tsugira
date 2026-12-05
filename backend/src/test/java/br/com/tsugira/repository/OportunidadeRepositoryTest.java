@@ -377,4 +377,65 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         assertThat(linha.get("vagas")).isEqualTo(20);
         assertThat(((Number) linha.get("versao")).longValue()).isEqualTo(1L);
     }
+
+    // ---------- contagens dos indicadores (UC-12) e oportunidades da organização (UC-08) ----------
+
+    /** Na categoria e no público pedidos: duas que contam e cinco que não contam (RS-14). */
+    private long[] cenarioDeContagem() {
+        long aprovada = inserirOrganizacao("aprovada@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long pendente = inserirOrganizacao("pendente@exemplo.com", "Rede Pendente", "PENDENTE");
+        long rejeitada = inserirOrganizacao("rejeitada@exemplo.com", "Rede Rejeitada", "REJEITADA");
+        long categoria = inserirCategoria("Categoria contada", "categoriacontada");
+        long outra = inserirCategoria("Outra categoria", "outracategoria");
+        LocalDateTime criada = LocalDateTime.of(2026, 11, 20, 9, 0);
+        // contam: prazo hoje e prazo futuro, removida falso, organização aprovada
+        inserirOportunidade(aprovada, categoria, "Prazo hoje", "prazohoje", "Recife", "MULHERES", HOJE, false, criada);
+        inserirOportunidade(aprovada, categoria, "Prazo futuro", "prazofuturo", "Olinda", "MULHERES", HOJE.plusDays(10), false, criada);
+        // não contam
+        inserirOportunidade(aprovada, categoria, "Prazo ontem", "prazoontem", "Recife", "MULHERES", HOJE.minusDays(1), false, criada);
+        inserirOportunidade(aprovada, categoria, "Removida", "removida", "Recife", "MULHERES", HOJE.plusDays(10), true, criada);
+        inserirOportunidade(pendente, categoria, "Da pendente", "dapendente", "Recife", "MULHERES", HOJE.plusDays(10), false, criada);
+        inserirOportunidade(rejeitada, categoria, "Da rejeitada", "darejeitada", "Recife", "MULHERES", HOJE.plusDays(10), false, criada);
+        inserirOportunidade(aprovada, outra, "Outro grupo", "outrogrupo", "Recife", "GERAL", HOJE.plusDays(10), false, criada);
+        return new long[] {categoria, outra};
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-1, RS-14: a contagem por categoria considera só as disponíveis e abertas")
+    void contarDisponiveisAbertasPorCategoria_deveContarSoAsDisponiveisEAbertas() {
+        long[] categorias = cenarioDeContagem();
+
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categorias[0], HOJE)).isEqualTo(2);
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categorias[1], HOJE)).isEqualTo(1);
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categoriaPadrao(), HOJE)).isZero();
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorCategoria(categorias[0], HOJE.plusDays(1))).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-1, RS-14: a contagem por público prioritário considera só as disponíveis e abertas")
+    void contarDisponiveisAbertasPorPublicoPrioritario_deveContarSoAsDisponiveisEAbertas() {
+        cenarioDeContagem();
+
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario.MULHERES, HOJE))
+                .isEqualTo(2);
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario.GERAL, HOJE))
+                .isEqualTo(1);
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario.MIGRANTES, HOJE))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("RS-50, RF-27 / CA-11: findByOrganizacaoIdAndRemovidaFalse traz só as não removidas da organização")
+    void findByOrganizacaoIdAndRemovidaFalse_deveTrazerSoAsNaoRemovidasDaOrganizacao() {
+        long organizacao = inserirOrganizacao("aprovada@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long outra = inserirOrganizacao("outra@exemplo.com", "Rede Vizinha", "APROVADA");
+        long aberta = inserirOportunidade(organizacao, "Aberta", "Recife", HOJE.plusDays(10), false);
+        long vencida = inserirOportunidade(organizacao, "Vencida", "Recife", HOJE.minusDays(10), false);
+        inserirOportunidade(organizacao, "Removida", "Recife", HOJE.plusDays(10), true);
+        inserirOportunidade(outra, "De outra", "Recife", HOJE.plusDays(10), false);
+
+        List<Oportunidade> encontradas = oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(organizacao);
+
+        assertThat(ids(encontradas)).containsExactlyInAnyOrder(aberta, vencida);
+    }
 }
