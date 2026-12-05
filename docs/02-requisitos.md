@@ -2743,7 +2743,7 @@ decidido pelo usuário em 2026-12-04, e são construídos na fatia 6, se o UC-12
   tabela traz só as linhas com contagem maior que 0, e logo abaixo dela uma única linha reúne as
   de contagem 0: "Sem oportunidades no momento: Emprego e renda, Orientação jurídica e Qualificação
   profissional." na tabela de categorias e "Sem oportunidades no momento: Pessoas migrantes,
-  Pessoas desempregadas, Pessoas de baixa renda e Moradores de periferia." na de público
+  Pessoas desempregadas, Pessoas de baixa renda e Pessoas moradoras de periferia." na de público
   prioritário; sem nenhum zero, essa linha não aparece.
 
 ### Exclusão de conta
@@ -3516,7 +3516,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 
   | Lista | Código → texto de tela |
   |---|---|
-  | Público prioritário | `GERAL` → "Público geral"; `MULHERES` → "Mulheres"; `PESSOAS_50_MAIS` → "Pessoas com 50 anos ou mais"; `MIGRANTES` → "Pessoas migrantes"; `DESEMPREGADOS` → "Pessoas desempregadas"; `BAIXA_RENDA` → "Pessoas de baixa renda"; `MORADORES_DE_PERIFERIA` → "Moradores de periferia" |
+  | Público prioritário | `GERAL` → "Público geral"; `MULHERES` → "Mulheres"; `PESSOAS_50_MAIS` → "Pessoas com 50 anos ou mais"; `MIGRANTES` → "Pessoas migrantes"; `DESEMPREGADOS` → "Pessoas desempregadas"; `BAIXA_RENDA` → "Pessoas de baixa renda"; `MORADORES_DE_PERIFERIA` → "Pessoas moradoras de periferia" |
   | Modalidade | `PRESENCIAL` → "Presencial"; `ONLINE` → "Online"; `HIBRIDA` → "Híbrida" |
   | Status da `Organizacao` | `PENDENTE` → "Pendente"; `APROVADA` → "Aprovada"; `REJEITADA` → "Rejeitada" |
   | Status da `Inscricao` | `PENDENTE` → "Pendente"; `ACEITA` → "Aceita"; `RECUSADA` → "Recusada" |
