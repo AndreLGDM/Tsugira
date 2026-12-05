@@ -48,6 +48,17 @@ describe('global.css', () => {
     seletores.forEach((seletor) => expect(seletor).toMatch(/^h[12]\[tabindex="-1"\](:focus|:focus-visible)?$/));
   });
 
+  // ajustes de interface (decisão do usuário, 2026-12-05): o "j" da Fraunces destoa; só ele vem da Newsreader, reduzida a U+006A
+  it('ajustes de interface: o "j" dos títulos vem da Newsreader reduzida, declarada depois da Fraunces com unicode-range U+006A', () => {
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, corpo]) => corpo);
+    const fraunces = faces.findIndex((corpo) => /font-family\s*:\s*'Fraunces'/.test(corpo) && !/unicode-range/.test(corpo));
+    const j = faces.findIndex((corpo) => /font-family\s*:\s*'Fraunces'/.test(corpo) && /unicode-range\s*:\s*U\+006A\s*;/i.test(corpo));
+    expect(j, 'global.css não tem o @font-face do "j" com unicode-range U+006A').toBeGreaterThanOrEqual(0);
+    expect(faces[j]).toMatch(/url\('\/fonts\/newsreader-j\.woff'\)/);
+    // o navegador procura as faces da última para a primeira: a do "j" precisa vir depois da Fraunces inteira
+    expect(j).toBeGreaterThan(fraunces);
+  });
+
   it('RNF-02: a regra geral de :focus-visible continua com o contorno de 3 px', () => {
     const geral = regras.find(({ seletores }) => seletores.includes(':focus-visible'));
     expect(geral, 'global.css perdeu a regra geral de :focus-visible').toBeDefined();
