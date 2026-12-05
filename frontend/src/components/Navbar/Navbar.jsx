@@ -28,18 +28,28 @@ const ADMINISTRACAO = [
   { to: '/admin/usuarios', texto: 'Usuários' },
 ];
 // RNF-10 / CA-4: escolher um item leva o foco ao título da tela nova (o Layout trata o state)
-const IR_AO_TITULO = { focarTitulo: true };
+export const IR_AO_TITULO = { focarTitulo: true };
 
 // Menu suspenso no padrão disclosure (RNF-10 / CA-17): abaixo de 768 px o CSS mostra o rótulo e o painel já aberto dentro do "Menu".
-function Grupo({ nome, aberto, aoAlternar, children }) {
+function Grupo({ nome, aberto, aoAlternar, aoFocar, children }) {
   const id = useId();
   return (
     <li className={styles.grupo}>
-      <span className={styles.rotulo}>{nome}</span>
-      <button type="button" className={styles.botaoGrupo} aria-expanded={aberto} aria-controls={id} onClick={aoAlternar}>
+      <span id={`${id}-rotulo`} className={styles.rotulo}>
+        {nome}
+      </span>
+      {/* o foco que chega ao botão de outro grupo fecha o que estava aberto, sem abrir este */}
+      <button
+        type="button"
+        className={styles.botaoGrupo}
+        aria-expanded={aberto}
+        aria-controls={id}
+        onClick={aoAlternar}
+        onFocus={() => !aberto && aoFocar()}
+      >
         {nome} <span aria-hidden="true">▾</span>
       </button>
-      <ul id={id} className={`${styles.painel} ${aberto ? styles.painelAberto : ''}`}>
+      <ul id={id} aria-labelledby={`${id}-rotulo`} className={`${styles.painel} ${aberto ? styles.painelAberto : ''}`}>
         {children}
       </ul>
     </li>
@@ -53,7 +63,7 @@ export default function Navbar() {
   // RF-04 / CA-12: quantas saídas falharam; um número (e não um booleano) para o foco voltar ao aviso a cada nova falha
   const [falhas, setFalhas] = useState(0);
   const aviso = useRef(null);
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const itens = usuario && CONTA[usuario.perfil];
   // RNF-10 / CA-1: um estado só diz o que está aberto (null, 'menu' do celular, 'administracao' ou 'conta'); abrir um fecha o outro
   const [aberto, setAberto] = useState(null);
@@ -61,7 +71,19 @@ export default function Navbar() {
   const idDaLista = useId();
   const fechar = () => setAberto(null);
   const alternar = (qual) => setAberto(aberto === qual ? null : qual);
+  // a janela "Sair sem salvar?" fica fora do nav, mas o menu aberto espera por ela: o foco e o clique nela não o fecham
+  const foraDoMenu = (alvo) => !menu.current.contains(alvo) && !alvo.closest('[role="dialog"]');
   const botaoAberto = () => menu.current.querySelector('[aria-expanded="true"]');
+
+  // RNF-10 / CA-17: o menu fecha quando a navegação acontece; a barrada por "Sair sem salvar?" não muda a localização e o painel fica aberto.
+  // O pathname vem junto da chave porque o "Voltar" de uma entrada sem chave de histórico repete a chave "default".
+  // Fecha durante a renderização (e não num efeito) para a tela nova nunca aparecer com o menu ainda aberto.
+  const aqui = `${key} ${pathname}`;
+  const [visto, setVisto] = useState(aqui);
+  if (visto !== aqui) {
+    setVisto(aqui);
+    setAberto(null);
+  }
 
   // RNF-10 / CA-1: Esc fecha o que está aberto e devolve o foco ao botão dele; tocar ou clicar fora do nav também fecha
   useEffect(() => {
@@ -72,7 +94,7 @@ export default function Navbar() {
       setAberto(null);
     };
     const aoTocar = (evento) => {
-      if (!menu.current.contains(evento.target)) setAberto(null);
+      if (foraDoMenu(evento.target)) setAberto(null);
     };
     document.addEventListener('keydown', aoTeclar);
     document.addEventListener('pointerdown', aoTocar);
@@ -120,7 +142,7 @@ export default function Navbar() {
 
   const itemDoMenu = ({ to, texto }) => (
     <li key={to}>
-      <NavLink to={to} state={IR_AO_TITULO} className={styles.link} onClick={fechar}>
+      <NavLink to={to} state={IR_AO_TITULO} className={styles.link}>
         {texto}
       </NavLink>
     </li>
@@ -130,7 +152,7 @@ export default function Navbar() {
     <header className={styles.cabecalho}>
       <div className={styles.conteudo}>
         <div className={styles.identidade}>
-          <Link to="/" className={styles.marca}>
+          <Link to="/" state={IR_AO_TITULO} className={styles.marca}>
             <Marca />
           </Link>
           <p className={styles.slogan}>A reconstrução de uma sociedade mais justa.</p>
@@ -140,7 +162,7 @@ export default function Navbar() {
           ref={menu}
           aria-label="Principal"
           className={styles.menu}
-          onBlur={(evento) => evento.relatedTarget && !evento.currentTarget.contains(evento.relatedTarget) && setAberto(null)}
+          onBlur={(evento) => evento.relatedTarget && foraDoMenu(evento.relatedTarget) && setAberto(null)}
         >
           <button
             type="button"
@@ -153,22 +175,12 @@ export default function Navbar() {
           </button>
           <ul id={idDaLista} className={`${styles.lista} ${aberto === 'menu' ? styles.aberta : ''}`}>
             {/* RNF-10 / CA-1: a página inicial já tem a busca no conteúdo; nas demais, a busca é pública, então o item é de todos, primeiro da lista */}
-            {pathname !== '/' && (
-              <li>
-                <NavLink to="/oportunidades" state={IR_AO_TITULO} className={styles.link} onClick={fechar}>
-                  Buscar oportunidades
-                </NavLink>
-              </li>
-            )}
+            {pathname !== '/' && itemDoMenu({ to: '/oportunidades', texto: 'Buscar oportunidades' })}
             {!carregando && !usuario && (
               <>
+                {itemDoMenu({ to: '/entrar', texto: 'Entrar' })}
                 <li>
-                  <NavLink to="/entrar" state={IR_AO_TITULO} className={styles.link} onClick={fechar}>
-                    Entrar
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/cadastro" state={IR_AO_TITULO} className={styles.cta} onClick={fechar}>
+                  <NavLink to="/cadastro" state={IR_AO_TITULO} className={styles.cta}>
                     Criar conta
                   </NavLink>
                 </li>
@@ -177,11 +189,11 @@ export default function Navbar() {
             {itens && (
               <>
                 {usuario.perfil === 'ADMIN' && (
-                  <Grupo nome="Administração" aberto={aberto === 'administracao'} aoAlternar={() => alternar('administracao')}>
+                  <Grupo nome="Administração" aberto={aberto === 'administracao'} aoAlternar={() => alternar('administracao')} aoFocar={fechar}>
                     {ADMINISTRACAO.map(itemDoMenu)}
                   </Grupo>
                 )}
-                <Grupo nome="Minha conta" aberto={aberto === 'conta'} aoAlternar={() => alternar('conta')}>
+                <Grupo nome="Minha conta" aberto={aberto === 'conta'} aoAlternar={() => alternar('conta')} aoFocar={fechar}>
                   {itens.map(itemDoMenu)}
                   <li className={styles.sair}>
                     <Button variant="secondary" carregando={saindo} onClick={aoSair}>

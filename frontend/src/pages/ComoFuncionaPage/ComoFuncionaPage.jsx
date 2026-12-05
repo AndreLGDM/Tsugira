@@ -13,7 +13,7 @@ export default function ComoFuncionaPage() {
         <ol>
           <li>Busque por cidade, categoria e público.</li>
           <li>Crie sua conta, com 18 anos ou mais.</li>
-          <li>Inscreva-se e acompanhe a resposta em &quot;Minhas inscrições&quot;.</li>
+          <li>Inscreva-se e acompanhe a resposta em &quot;Minha conta&quot;, &quot;Minhas inscrições&quot;.</li>
         </ol>
         <Link to="/oportunidades" className={styles.link}>
           Buscar oportunidades

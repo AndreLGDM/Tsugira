@@ -137,22 +137,15 @@
 }
 
 .botaoGrupo {
-  composes: sublinhado from '../../styles/efeitos.module.css';
+  composes: link;
   display: none;
-  align-items: center;
   gap: var(--espaco-2);
-  min-height: var(--alvo-toque);
   padding: 0;
   border: 0;
   background-color: transparent;
-  color: var(--cor-sobre-escuro);
   font: inherit;
   font-weight: var(--peso-forte);
   cursor: pointer;
-}
-
-.botaoGrupo:hover {
-  color: var(--cor-sobre-primaria);
 }
 
 /* destaque só visual: o grupo da página atual fica com o mesmo sublinhado do link atual (o botão não leva aria-current) */
