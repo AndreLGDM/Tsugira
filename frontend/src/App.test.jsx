@@ -1698,7 +1698,7 @@ describe('App, ajustes de interface: abas do tipo de conta entre os dois cadastr
   const abas = () => within(screen.getByRole('main')).getByRole('navigation', { name: 'Tipo de conta' });
   const aba = (nome) => within(abas()).getByRole('link', { name: new RegExp(`^${nome}`) });
 
-  it('RF-03 / CA-7, RNF-10 / CA-17: sem nada digitado, "Para uma organização" abre o cadastro de organização e "Para mim" volta ao de cidadão, sem "Sair sem salvar?"', async () => {
+  it('RF-03 / CA-7, RNF-10 / CA-18: sem nada digitado, "Para uma organização" abre o cadastro de organização e "Para mim" volta ao de cidadão, sem "Sair sem salvar?"', async () => {
     const user = userEvent.setup();
     abrir('/cadastro');
     await screen.findByRole('heading', { level: 1, name: 'Criar conta' });

@@ -1993,7 +1993,7 @@ describe('CadastroCidadaoPage, ajustes de interface: abas do tipo de conta (RF-0
   const paraMim = () => within(abas()).getByRole('link', { name: /^Para mim/ });
   const paraOrganizacao = () => within(abas()).getByRole('link', { name: /^Para uma organização/ });
 
-  it('RNF-10 / CA-17: tem a navegação "Tipo de conta" com exatamente os links "Para mim" (/cadastro) e "Para uma organização" (/cadastro/organizacao)', () => {
+  it('RNF-10 / CA-18: tem a navegação "Tipo de conta" com exatamente os links "Para mim" (/cadastro) e "Para uma organização" (/cadastro/organizacao)', () => {
     renderizar();
 
     const links = within(abas()).getAllByRole('link');
@@ -2005,14 +2005,14 @@ describe('CadastroCidadaoPage, ajustes de interface: abas do tipo de conta (RF-0
     expect(within(abas()).queryByRole('tablist')).not.toBeInTheDocument();
   });
 
-  it('RNF-10 / CA-17: cada aba tem a sua linha explicativa', () => {
+  it('RNF-10 / CA-18: cada aba tem a sua linha explicativa', () => {
     renderizar();
 
     expect(paraMim()).toHaveTextContent('Para buscar e se inscrever em oportunidades.');
     expect(paraOrganizacao()).toHaveTextContent('Para publicar oportunidades gratuitas.');
   });
 
-  it('RNF-10 / CA-17: o ícone de cada aba é decorativo (aria-hidden) e não entra no nome do link', () => {
+  it('RNF-10 / CA-18: o ícone de cada aba é decorativo (aria-hidden) e não entra no nome do link', () => {
     renderizar();
 
     for (const link of [paraMim(), paraOrganizacao()]) {
@@ -2023,20 +2023,20 @@ describe('CadastroCidadaoPage, ajustes de interface: abas do tipo de conta (RF-0
     expect(paraOrganizacao()).toHaveAccessibleName(/^Para uma organização\s*(Para publicar oportunidades gratuitas\.)?$/);
   });
 
-  it('RNF-10 / CA-17: em /cadastro, "Para mim" tem aria-current="page" e "Para uma organização" não', () => {
+  it('RNF-10 / CA-18: em /cadastro, "Para mim" tem aria-current="page" e "Para uma organização" não', () => {
     renderizar();
 
     expect(paraMim()).toHaveAttribute('aria-current', 'page');
     expect(paraOrganizacao()).not.toHaveAttribute('aria-current');
   });
 
-  it('RNF-10 / CA-17: as abas ficam no topo, antes do primeiro campo do formulário', () => {
+  it('RNF-10 / CA-18: as abas ficam no topo, antes do primeiro campo do formulário', () => {
     renderizar();
 
     expect(abas().compareDocumentPosition(campo.nome()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('RNF-10 / CA-17: o rodapé fica só com "Já tem conta? Entrar", sem "Representa uma organização? Cadastrar uma organização"', () => {
+  it('RNF-10 / CA-18: o rodapé fica só com "Já tem conta? Entrar", sem "Representa uma organização? Cadastrar uma organização"', () => {
     renderizar();
 
     expect(screen.queryByRole('link', { name: 'Cadastrar uma organização' })).not.toBeInTheDocument();
