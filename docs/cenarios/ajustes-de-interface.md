@@ -1,0 +1,38 @@
+# Cenários — ajustes de interface (antes da publicação de teste)
+
+Skill `antecipar-cenarios`, 2026-12-05. Origens: **PM** pré-mortem (`product-analyst`), **AB** casos
+de abuso (`security-architect`, no Opus porque a cota do Fable acabou), **PE** percurso por personas
+(`ux-reviewer`). Riscos achados por mais de uma técnica viraram um item só.
+
+Escopo pedido pelo usuário: sai "Como funciona" do hero; foco movido por código sem contorno;
+menus suspensos "Administração ▾" e "Minha conta ▾" (disclosure); "Buscar oportunidades" sai do
+topo só na página inicial.
+
+| # | Técnica (e ator) | Tela ou ação | Risco: o que acontece | Impacto | Recomendação |
+|---|---|---|---|---|---|
+| 1 | PM, AB, PE (pessoa idosa no telecentro; quem usa o computador depois; ADMIN) | "Sair" dentro de "Minha conta ▾" | A pessoa não acha o "Sair" e deixa a conta aberta; quem senta depois vê os dados, se inscreve em nome dela ou, na conta do ADMIN, aprova ou desativa contas, e o histórico grava a vítima. O RS-05 (30 min) e o RS-07 limitam; nenhum RS cobre a visibilidade do "Sair". | Alto | Agora. **(a)** manter o escopo, com "Sair" como último item, separado e com o estilo de botão de hoje (padrão do gov.br e do NN/g); ou **(b)** deixar "Sair" visível fora do suspenso a partir de 768 px, o que contraria o escopo. |
+| 2 | PM, AB, PE (celular com internet instável) | Tocar em "Sair" no suspenso ou no ☰ | O suspenso fecha e esconde o "Saindo..."; o foco vai ao ☰, que fica oculto a partir de 768 px, e cai no `body`; o aviso de falha pode ficar coberto pelo painel. | Alto | Agora: o suspenso fica aberto com "Saindo..." até a resposta; se falhar, o suspenso fecha, o `Alert` aparece no cabeçalho e recebe o foco; se der certo, o foco vai ao botão do menu; RF-04 / CA-5, CA-12 e CA-16 adaptados; Playwright com a rede desligada. |
+| 3 | PM, PE (leitor de tela, teclado) | Escolher um item do suspenso | O link some quando o menu fecha e o foco cai no `body`; o leitor de tela não anuncia a página nova. | Alto | Agora: cada item do menu navega com `state.focarTitulo`, que o `Layout` já trata (sem chamada nova à API). |
+| 4 | PE, PM (pessoa idosa, celular em 360 px) | ☰ com dois suspensos aninhados | "Sair" e "Minhas inscrições" passam a pedir dois toques num nível escondido dentro do outro. | Alto | Agora: abaixo de 768 px, os grupos aparecem já abertos dentro do ☰, com rótulos de texto ("Administração", "Minha conta") e os itens embaixo, sem botão interno. |
+| 5 | PM, PE (teclado) | Esc, clique fora, Tab para fora, dois menus abertos | Um Esc fecha dois níveis; um painel cobre o outro ou o próximo elemento com foco (WCAG 2.4.11). | Médio | Agora: um único estado diz qual menu está aberto (abrir um fecha o outro); Esc fecha e devolve o foco ao botão dele; o painel fecha quando o foco sai do `nav`, sem mover o foco. |
+| 6 | PM, AB, PE (teclado, baixa visão) | Foco movido por código sem contorno | Uma regra genérica apagaria o contorno do `Alert`, dos itens de lista depois de Aceitar ou Recusar, do `Modal` e dos controles com foco por código. O navegador não separa foco por código de foco por teclado nesses casos. | Médio | Agora: tirar o contorno só dos títulos (`h1`/`h2` com `tabindex="-1"`, não interativos), também para quem usa teclado, e provar com um teste que `Alert`, item de lista, `Modal` e controles mantêm o contorno. |
+| 7 | PM (avaliador) | Requisitos publicados | RF-30 / CA-4 exige "Como funciona" no `main` da página inicial, e RNF-10 / CA-1 descreve o menu antigo: o documento passa a contradizer a tela. | Médio | Agora: RF-30 / CA-4 marcado como removido (decisão e data), um CA novo no RNF-10 com o menu novo, sem renumerar, e os testes atualizados no mesmo PR. |
+| 8 | PM, PE (cidadã idosa, organização) | "Minhas inscrições" e "Minhas oportunidades" no suspenso | A tarefa principal passa a pedir dois cliques num menu que a pessoa não percebe que abre, ou que ela espera abrir ao passar o mouse. | Médio | Agora: botão com texto e ▾ visível, alvo de 44 px, abre só no clique; conferir que os avisos que mandam acompanhar em "Minhas inscrições" têm link direto. |
+| 9 | PM, PE (leitor de tela, pessoa idosa) | Botões "Menu", "Administração ▾", "Minha conta ▾" | O ▾ é lido como "triângulo preto"; um ☰ sem texto vira botão sem nome; itens do painel abaixo de 44 px. | Médio | Agora: manter o texto "Menu" com o ☰ ao lado; ☰ e ▾ com `aria-hidden`; itens com `min-height: var(--alvo-toque)`. |
+| 10 | PE (teclado) | Contraste do foco no painel | O dourado do foco do cabeçalho sobre um painel claro fica perto de 1,5:1 (WCAG 1.4.11). | Médio | Agora: painel no vinho do cabeçalho, ou foco azul se o painel for claro; medir no Playwright. |
+| 11 | AB (usuário mal-intencionado) | Itens que dependem do perfil | O perfil vem de `GET /api/usuarios/eu` (RS-06) e as rotas e a API barram (RS-09, RS-10). O risco está na refatoração: guardar o perfil no navegador ou confiar só no menu. | Baixo | Agora: menu só a partir de `usuario.perfil`, rotas com `protegida(...)`, nenhum item executa ação; testes provam que "Administração ▾" não aparece para CIDADAO nem ORGANIZACAO. |
+| 12 | PM, PE (todos) | Página atual dentro de um menu fechado | Nada no topo mostra em que área a pessoa está. | Baixo | Agora: destacar só no visual o botão do grupo quando um item dele está ativo; `aria-current` continua só no link. |
+| 13 | PM, AB, PE (visitante, celular) | Página inicial sem "Buscar oportunidades" no topo | A navegação muda numa página; se sair também do ☰, o visitante no celular só vê "Entrar" e "Criar conta". | Baixo | Agora: sai do topo e do ☰ só na página inicial, mantendo a ordem dos outros itens (WCAG 3.2.3); conferir em 360 px que o botão do hero aparece sem rolar. |
+| 14 | PM (ADMIN com pressa) | "Administração" vira botão | Um clique a mais para chegar à fila de organizações. | Baixo | Aceitar, como já foi decidido; "Organizações" é o primeiro item. |
+| 15 | AB (ADMIN descuidado) | Aprovar ou desativar com a sessão aberta | Nenhum RS pede a senha nas decisões do ADMIN. | — | Regra de segurança nova, fora do escopo de apresentação. Recomendação: descartar neste PR (o RS-05 limita a 30 min e o histórico registra); reavaliar na Fase 6 se houver prazo. |
+
+## Decisões do usuário
+
+Resposta de 2026-12-05:
+
+- **Item 1:** opção (a). "Sair" fica em "Minha conta ▾", como último item, separado e com o estilo
+  de botão de hoje.
+- **Item 13:** sim. Na página inicial, "Buscar oportunidades" sai do topo e também do ☰.
+- **Item 15:** adiado. Pedir a senha nas decisões do ADMIN será reavaliado na Fase 6, se houver
+  prazo.
+- **Itens 2 a 12 e 14:** fazer agora, como recomendado.
