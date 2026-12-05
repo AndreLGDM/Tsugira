@@ -1,7 +1,7 @@
 import { UFS } from '../../validarOrganizacao';
 import FormField from '../FormField/FormField';
 
-const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço.';
+const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço. O número só aparece para a equipe do Tsugira e para a sua organização.';
 const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
 
 // Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21);

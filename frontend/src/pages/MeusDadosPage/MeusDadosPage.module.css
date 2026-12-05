@@ -35,3 +35,7 @@
     flex-direction: row;
   }
 }
+
+.conta {
+  composes: oculto from '../../styles/efeitos.module.css';
+}

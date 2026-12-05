@@ -91,6 +91,8 @@ export default function FormularioDaSenha({ usuario, aoVencer, aoMudarErros, aoR
 
   return (
     <form ref={formulario} onSubmit={trocar} noValidate className={styles.formulario}>
+      {/* RNF-10 / CA-9: o gerenciador de senhas liga a senha nova à conta pelo e-mail; fora da tela e do leitor de tela, sem rótulo */}
+      <input type="text" name="username" autoComplete="username" value={usuario.email} readOnly tabIndex={-1} aria-hidden="true" className={styles.conta} />
       <CampoDeSenhaAtual id="senhaAtual" valor={valores.senhaAtual} erro={erros.senhaAtual} aoAlterar={alterar} />
       <CamposDeNovaSenha
         novaSenha={valores.novaSenha}

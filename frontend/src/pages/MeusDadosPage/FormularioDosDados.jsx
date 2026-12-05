@@ -17,6 +17,12 @@ const DICA_DO_EMAIL = (
   </>
 );
 
+const DICA_DO_NASCIMENTO = (
+  <>
+    A data de nascimento não pode ser trocada. Se estiver errada, veja a página <Link to="/ajuda">Ajuda</Link>.
+  </>
+);
+
 // UC-06, RF-05 / CA-2, CA-5, CA-11: o nome é o único campo editável; e-mail, data de nascimento e perfil só se leem.
 // `nome` e `aoMudarNome` são da página (o rascunho do 401 e o aviso de saída dependem dele); `aoSalvar(usuario)` entrega a resposta;
 // `aoVencer` é chamado no 401 (a página guarda o rascunho); `aoMudarErro(mensagem)` e `aoRecusar` alimentam o "Erro: " do título da aba.
@@ -97,7 +103,7 @@ export default function FormularioDosDados({ usuario, nome, aoMudarNome, rascunh
         erro={erro}
       />
       <FormField id="email" label="E-mail" type="email" readOnly dica={DICA_DO_EMAIL} value={usuario.email} />
-      {usuario.dataNascimento && <FormField id="dataNascimento" label="Data de nascimento" readOnly value={formatarData(usuario.dataNascimento)} />}
+      {usuario.dataNascimento && <FormField id="dataNascimento" label="Data de nascimento" readOnly dica={DICA_DO_NASCIMENTO} value={formatarData(usuario.dataNascimento)} />}
       <p className={styles.perfil}>
         Perfil: <strong>{PERFIL[usuario.perfil]}</strong>
       </p>
