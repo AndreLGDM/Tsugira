@@ -1516,11 +1516,11 @@ describe('App, rotas da fatia 6', () => {
 
 // Ajustes de interface: menus suspensos no cabeçalho. Escolher um item fecha o menu e leva o foco ao título da tela de destino
 // (o Layout foca o h1 quando a navegação traz state.focarTitulo, RNF-10 / CA-4)
-describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 / CA-1, CA-4)', () => {
+describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 / CA-17, CA-4)', () => {
   const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
   const tituloDaTela = () => within(screen.getByRole('main')).getByRole('heading', { level: 1 });
 
-  it('RNF-10 / CA-1: na página inicial, "Buscar oportunidades" está no conteúdo e não no menu Principal', async () => {
+  it('RNF-10 / CA-17: na página inicial, "Buscar oportunidades" está no conteúdo e não no menu Principal', async () => {
     abrir('/');
 
     await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Entrar' });
@@ -1528,7 +1528,7 @@ describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 /
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 
-  it('RNF-10 / CA-1, CA-4: ADMIN escolhe "Categorias" em "Administração": o menu fecha e o foco vai ao título "Categorias"', async () => {
+  it('RNF-10 / CA-17, CA-4: ADMIN escolhe "Categorias" em "Administração": o menu fecha e o foco vai ao título "Categorias"', async () => {
     usuarioService.buscarEu.mockResolvedValue(ADMIN);
     organizacaoService.listar.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
     categoriaService.listar.mockResolvedValue([]);
@@ -1544,7 +1544,7 @@ describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 /
     expect(screen.getByRole('button', { name: 'Administração' })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1, CA-4: CIDADAO escolhe "Minhas inscrições" em "Minha conta": o menu fecha e o foco vai ao título da tela', async () => {
+  it('RNF-10 / CA-17, CA-4: CIDADAO escolhe "Minhas inscrições" em "Minha conta": o menu fecha e o foco vai ao título da tela', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     const user = userEvent.setup();
     abrir('/ajuda');

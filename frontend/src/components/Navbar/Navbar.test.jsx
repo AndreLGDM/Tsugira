@@ -643,7 +643,7 @@ describe('Navbar, fatia 6', () => {
 // Ajustes de interface (antes da publicação de teste): "Buscar oportunidades" sai do menu na página inicial e os itens do perfil
 // vão para menus suspensos no padrão disclosure (W3C APG): "Minha conta" para os três perfis e "Administração" só para o ADMIN.
 // A abertura dos grupos abaixo de 768 px é de CSS: o jsdom não aplica media query (conferida no navegador).
-describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => {
+describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () => {
   const ADMIN = { ...usuario('ADMIN'), dataNascimento: null };
   const ITENS_DA_CONTA = [
     ['CIDADAO', usuario('CIDADAO'), [['Minhas inscrições', '/minhas-inscricoes'], ['Meus dados', '/meus-dados']]],
@@ -685,21 +685,21 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     ['visitante', null],
     ['CIDADAO', usuario('CIDADAO')],
     ['ADMIN', ADMIN],
-  ])('RNF-10 / CA-1: na página inicial, %s não vê "Buscar oportunidades" no menu Principal (nem no topo nem no ☰)', async (_caso, quem) => {
+  ])('RNF-10 / CA-17: na página inicial, %s não vê "Buscar oportunidades" no menu Principal (nem no topo nem no ☰)', async (_caso, quem) => {
     renderizarCom('/', quem);
 
     await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
     expect(within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
   });
 
-  it('RNF-10 / CA-1: na página inicial, o menu do visitante tem exatamente "Entrar" e "Criar conta"', async () => {
+  it('RNF-10 / CA-17: na página inicial, o menu do visitante tem exatamente "Entrar" e "Criar conta"', async () => {
     renderizarCom('/');
 
     await within(principal()).findByRole('link', { name: 'Entrar' });
     expect(nomesNoMenu()).toEqual(['Entrar', 'Criar conta']);
   });
 
-  it('RNF-10 / CA-1: fora da página inicial, a ordem no topo do ADMIN é "Buscar oportunidades", "Administração", "Minha conta"', async () => {
+  it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do ADMIN é "Buscar oportunidades", "Administração", "Minha conta"', async () => {
     renderizarCom('/ajuda', ADMIN);
 
     const conta = await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -711,7 +711,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(within(principal()).getAllByRole('link')[0]).toBe(buscar);
   });
 
-  it('RNF-10 / CA-1: fora da página inicial, a ordem no topo do CIDADAO é "Buscar oportunidades", "Minha conta"', async () => {
+  it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do CIDADAO é "Buscar oportunidades", "Minha conta"', async () => {
     renderizarCom('/ajuda', usuario('CIDADAO'));
 
     const conta = await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -721,7 +721,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
   });
 
   it.each(ITENS_DA_CONTA)(
-    'RNF-10 / CA-1, RF-04 / CA-1: %s vê o botão "Minha conta" recolhido, com aria-controls na lista dos seus itens e "Sair" por último',
+    'RNF-10 / CA-17, RF-04 / CA-1: %s vê o botão "Minha conta" recolhido, com aria-controls na lista dos seus itens e "Sair" por último',
     async (_perfil, quem, itens) => {
       const user = userEvent.setup();
       renderizarCom('/ajuda', quem);
@@ -745,7 +745,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     },
   );
 
-  it('RNF-10 / CA-1, RF-04 / CA-1: ADMIN vê o botão "Administração" recolhido, com aria-controls na lista de "Organizações", "Categorias" e "Usuários"', async () => {
+  it('RNF-10 / CA-17, RF-04 / CA-1: ADMIN vê o botão "Administração" recolhido, com aria-controls na lista de "Organizações", "Categorias" e "Usuários"', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', ADMIN);
 
@@ -768,7 +768,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
   it.each([
     ['CIDADAO', usuario('CIDADAO')],
     ['ORGANIZACAO', usuario('ORGANIZACAO')],
-  ])('RF-06 / CA-6, RNF-10 / CA-1: %s não vê o botão "Administração" nem os links dele', async (_perfil, quem) => {
+  ])('RF-06 / CA-6, RNF-10 / CA-17: %s não vê o botão "Administração" nem os links dele', async (_perfil, quem) => {
     renderizarCom('/ajuda', quem);
 
     await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -778,7 +778,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     }
   });
 
-  it('RNF-10 / CA-1: visitante não vê os botões "Minha conta" nem "Administração"', async () => {
+  it('RNF-10 / CA-17: visitante não vê os botões "Minha conta" nem "Administração"', async () => {
     renderizarCom('/ajuda');
 
     await within(principal()).findByRole('link', { name: 'Entrar' });
@@ -786,7 +786,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(screen.queryByRole('button', { name: 'Administração', hidden: true })).not.toBeInTheDocument();
   });
 
-  it('RNF-10 / CA-1: clicar em "Minha conta" abre o menu e clicar de novo o fecha', async () => {
+  it('RNF-10 / CA-17: clicar em "Minha conta" abre o menu e clicar de novo o fecha', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     const conta = await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -798,7 +798,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(conta).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1: Enter e Espaço no botão "Minha conta" abrem e fecham o menu', async () => {
+  it('RNF-10 / CA-17: Enter e Espaço no botão "Minha conta" abrem e fecham o menu', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     const conta = await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -810,7 +810,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(conta).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1: só um menu fica aberto por vez: abrir "Administração" fecha "Minha conta" e vice-versa', async () => {
+  it('RNF-10 / CA-17: só um menu fica aberto por vez: abrir "Administração" fecha "Minha conta" e vice-versa', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', ADMIN);
     const conta = await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -828,7 +828,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(administracao).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1: Esc fecha o menu aberto e devolve o foco ao botão dele, mesmo com o foco num item', async () => {
+  it('RNF-10 / CA-17: Esc fecha o menu aberto e devolve o foco ao botão dele, mesmo com o foco num item', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', ADMIN);
     const lista = await abrirMenu(user, 'Administração');
@@ -840,7 +840,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(botao('Administração')).toHaveFocus();
   });
 
-  it('RNF-10 / CA-1: clicar fora do menu (no conteúdo da página) fecha "Minha conta", sem navegar', async () => {
+  it('RNF-10 / CA-17: clicar fora do menu (no conteúdo da página) fecha "Minha conta", sem navegar', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     await abrirMenu(user, 'Minha conta');
@@ -851,7 +851,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(navegacao().pathname).toBe('/ajuda');
   });
 
-  it('RNF-10 / CA-1: tocar fora do menu (toque na tela do celular) fecha "Administração"', async () => {
+  it('RNF-10 / CA-17: tocar fora do menu (toque na tela do celular) fecha "Administração"', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', ADMIN);
     await abrirMenu(user, 'Administração');
@@ -861,7 +861,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(botao('Administração')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1: o foco andando dentro do menu (do botão para os itens) não o fecha', async () => {
+  it('RNF-10 / CA-17: o foco andando dentro do menu (do botão para os itens) não o fecha', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     const lista = await abrirMenu(user, 'Minha conta');
@@ -872,7 +872,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(botao('Minha conta')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('RNF-10 / CA-1: o foco saindo do menu pelo Tab (para um controle da página) o fecha, sem mover o foco', async () => {
+  it('RNF-10 / CA-17: o foco saindo do menu pelo Tab (para um controle da página) o fecha, sem mover o foco', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     const lista = await abrirMenu(user, 'Minha conta');
@@ -889,7 +889,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     ['CIDADAO', 'Minha conta', usuario('CIDADAO'), 'Meus dados', '/meus-dados'],
     ['ORGANIZACAO', 'Minha conta', usuario('ORGANIZACAO'), 'Minhas oportunidades', '/minhas-oportunidades'],
     ['ADMIN', 'Administração', ADMIN, 'Categorias', '/admin/categorias'],
-  ])('RNF-10 / CA-1, RNF-10 / CA-4: %s escolhe um item de "%s": o menu fecha e a navegação leva state.focarTitulo', async (_perfil, menu, quem, item, destino) => {
+  ])('RNF-10 / CA-17, RNF-10 / CA-4: %s escolhe um item de "%s": o menu fecha e a navegação leva state.focarTitulo', async (_perfil, menu, quem, item, destino) => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', quem);
     const lista = await abrirMenu(user, menu);
@@ -904,7 +904,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
   it.each([
     ['CIDADAO', 'Minha conta', usuario('CIDADAO'), '/minhas-inscricoes', 'Minhas inscrições', 'Meus dados'],
     ['ADMIN', 'Administração', ADMIN, '/admin/categorias', 'Categorias', 'Usuários'],
-  ])('RNF-10 / CA-1: para %s, o item da página atual em "%s" mantém aria-current="page"', async (_perfil, menu, quem, caminho, atual, outro) => {
+  ])('RNF-10 / CA-17: para %s, o item da página atual em "%s" mantém aria-current="page"', async (_perfil, menu, quem, caminho, atual, outro) => {
     const user = userEvent.setup();
     renderizarCom(caminho, quem);
 
@@ -914,7 +914,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(within(lista).getByRole('link', { name: outro })).not.toHaveAttribute('aria-current');
   });
 
-  it('RNF-10 / CA-1: o botão do celular tem nome acessível exato "Menu", começa recolhido e abre', async () => {
+  it('RNF-10 / CA-17: o botão do celular tem nome acessível exato "Menu", começa recolhido e abre', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -925,7 +925,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(menu).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('RNF-10 / CA-1: abrir o ☰ com "Minha conta" aberto deixa um estado só: o ☰ aberto e "Minha conta" recolhido', async () => {
+  it('RNF-10 / CA-17: abrir o ☰ com "Minha conta" aberto deixa um estado só: o ☰ aberto e "Minha conta" recolhido', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     await abrirMenu(user, 'Minha conta');
@@ -936,7 +936,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     expect(botao('Minha conta')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1: com o ☰ aberto e logada, Esc o recolhe, devolve o foco ao "Menu" e nenhum menu fica aberto', async () => {
+  it('RNF-10 / CA-17: com o ☰ aberto e logada, Esc o recolhe, devolve o foco ao "Menu" e nenhum menu fica aberto', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', ADMIN);
     await within(principal()).findByRole('button', { name: 'Minha conta' });
@@ -948,7 +948,7 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-1)', () => 
     for (const nome of ['Menu', 'Minha conta', 'Administração']) expect(botao(nome)).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('RNF-10 / CA-1: com o ☰ aberto e logada, clicar fora o recolhe', async () => {
+  it('RNF-10 / CA-17: com o ☰ aberto e logada, clicar fora o recolhe', async () => {
     const user = userEvent.setup();
     renderizarCom('/ajuda', usuario('CIDADAO'));
     await within(principal()).findByRole('button', { name: 'Minha conta' });
