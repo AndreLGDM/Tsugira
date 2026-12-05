@@ -75,6 +75,8 @@ div.pagina {
 
 .dado {
   margin: 0;
+  /* e-mail longo sem espaço quebra dentro da janela, sem rolagem lateral a 360 px */
+  overflow-wrap: anywhere;
 }
 
 .botoes {
