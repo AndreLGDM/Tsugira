@@ -24,7 +24,7 @@ describe('textosDeLista', () => {
         ['MIGRANTES', 'Pessoas migrantes'],
         ['DESEMPREGADOS', 'Pessoas desempregadas'],
         ['BAIXA_RENDA', 'Pessoas de baixa renda'],
-        ['MORADORES_DE_PERIFERIA', 'Moradores de periferia'],
+        ['MORADORES_DE_PERIFERIA', 'Pessoas moradoras de periferia'],
       ],
     ],
     [

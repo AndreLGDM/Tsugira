@@ -241,7 +241,7 @@ describe('BuscaPage, cartões (RF-15 / CA-6, RF-17)', () => {
         'Pessoas migrantes',
         'Pessoas desempregadas',
         'Pessoas de baixa renda',
-        'Moradores de periferia',
+        'Pessoas moradoras de periferia',
       ]),
     );
     expect(opcoes.join(' ')).not.toMatch(/PESSOAS_50_MAIS|MULHERES/);

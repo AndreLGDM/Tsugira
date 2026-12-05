@@ -307,7 +307,7 @@ describe('OportunidadeFormPage, abertura (UC-15, UC-13, UC-09)', () => {
         'Pessoas migrantes',
         'Pessoas desempregadas',
         'Pessoas de baixa renda',
-        'Moradores de periferia',
+        'Pessoas moradoras de periferia',
       ]),
     );
     expect(textos.filter((t) => t.trim())).toHaveLength(7);
