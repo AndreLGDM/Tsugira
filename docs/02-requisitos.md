@@ -3464,7 +3464,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   um item; a partir de 768 px, aparecem direto. A largura é conferida manualmente na Fase 6.
   (Desde 2026-12-05, a organização dos itens no cabeçalho, "Administração" como botão de menu
   suspenso no lugar de link, e o comportamento do botão "Menu" estão em CA-17, que substitui esta
-  parte; a tabela abaixo continua dizendo quais itens cada perfil tem.)
+  parte; a tabela abaixo continua dizendo quais itens cada perfil tem. Exceção decidida pelo
+  usuário em 2026-12-05, antes do merge do PR #28: "Buscar oportunidades" fica só para visitante e
+  `CIDADAO` e sai do menu de `ORGANIZACAO` e `ADMIN`, como diz CA-17.)
 
   | Perfil | Itens do menu (fatia em que entram) |
   |---|---|
@@ -3661,18 +3663,23 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   "Sair", o aviso de RF-04 / CA-12; na lista e na janela de organizações do `ADMIN`, os erros de
   RF-08 / CA-29. Nenhuma chamada fica esperando sem fim.
 - **CA-17 (fatia de ajustes de interface; decisões do usuário em 2026-12-05, itens 1 a 14 de
-  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md); substitui a organização
-  do menu e o comportamento do botão "Menu" de CA-1):** dado cada perfil, quando o cabeçalho é
-  exibido a partir de 768 px, então o menu mostra, nesta ordem, os itens de CA-1 agrupados assim:
-  - **"Buscar oportunidades":** link direto, em toda página menos a inicial, onde sai do topo e
-    também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua); os outros itens mantêm a
-    ordem.
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), e pedidos do usuário de
+  2026-12-05 antes do merge do PR #28; substitui a organização do menu e o comportamento do botão
+  "Menu" de CA-1):** dado cada perfil, quando o cabeçalho é exibido a partir de 768 px, então o
+  menu mostra, nesta ordem: visitante, "Buscar oportunidades", "Entrar" e "Criar conta";
+  `CIDADAO`, "Buscar oportunidades" e "Minha conta ▾"; `ORGANIZACAO`, só "Minha conta ▾"; `ADMIN`,
+  "Administração ▾" e "Minha conta ▾". Os itens se agrupam assim:
+  - **"Buscar oportunidades" (só visitante e `CIDADAO`):** link direto, em toda página menos a
+    inicial, onde sai do topo e também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua);
+    os outros itens mantêm a ordem. Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
+    "Menu", em nenhuma página; a rota `/oportunidades` continua pública e abre para qualquer perfil.
   - **"Administração ▾" (só `ADMIN`):** botão que abre "Organizações", "Categorias" e "Usuários".
     Não aparece para visitante, `CIDADAO` nem `ORGANIZACAO`; o menu vem só do perfil devolvido por
     `GET /api/usuarios/eu` (RS-06), e as rotas e a API continuam barrando (RS-09, RS-10).
   - **"Minha conta ▾" (quem entrou):** botão que abre os itens do perfil ("Minhas inscrições" para
     `CIDADAO`; "Minha organização" e "Minhas oportunidades" para `ORGANIZACAO`), "Meus dados" e,
-    por último e separado dos outros, "Sair", com o estilo de botão de hoje. O visitante continua
+    por último e separado dos outros, "Sair", como item comum do menu com ícone de saída (um botão,
+    não um link). O visitante continua
     com "Entrar" e "Criar conta" como links diretos.
 
   Cada botão de grupo segue o padrão disclosure do
@@ -3687,7 +3694,13 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
 mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome", "Como funciona",
 "Indicadores" e "Ajuda").
   Quando a página atual é um item de um grupo fechado, o botão do grupo aparece destacado só no
-  visual, e `aria-current="page"` fica no link do item. Abaixo de 768 px, todos os itens ficam
+  visual, e `aria-current="page"` fica no link do item. Apresentação (2026-12-05): uma só marcação
+  de "onde estou", discreta e sem sublinhado (o botão do grupo fechado só em negrito ou cor mais
+  clara; o item atual dentro do menu com uma barra vertical dourada à esquerda); no cabeçalho, o
+  dourado fica só na identidade (borda ondulada, traço do título) e no foco de teclado, sem
+  sublinhado dourado na navegação; passar o mouse ou focar um item clareia levemente o fundo da
+  linha inteira (com o contorno no foco por teclado); e "Sair" não tem divisória, só um
+  espaçamento maior acima. Abaixo de 768 px, todos os itens ficam
   atrás do botão "Menu", com o texto "Menu" e o ☰ ao lado (`aria-hidden="true"`); dentro dele, os
   grupos aparecem já abertos, sob os rótulos de texto "Administração" e "Minha conta", sem botão
   interno. No teste: com o `ADMIN` logado em 1280 px, "Administração" tem `aria-expanded="false"`;
@@ -3695,7 +3708,9 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   conta" fecha "Administração" e abre "Minha conta", com "Sair" como último item; `Esc` fecha e o
   foco volta a "Minha conta"; escolher "Organizações" leva à lista e o foco vai ao título dela; com
   o `CIDADAO` logado, "Administração" não existe na página; na página inicial, nenhum link
-  "Buscar oportunidades" aparece no cabeçalho nem dentro do "Menu".
+  "Buscar oportunidades" aparece no cabeçalho nem dentro do "Menu"; com o `ADMIN` ou a
+  `ORGANIZACAO` logados em `/oportunidades`, em 1280 px e em 360 px com o "Menu" aberto, nenhum
+  link "Buscar oportunidades" aparece no cabeçalho, e a lista de oportunidades abre normalmente.
 
 ## Fora do escopo
 

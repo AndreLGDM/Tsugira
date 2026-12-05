@@ -36,3 +36,12 @@ Resposta de 2026-12-05:
 - **Item 15:** adiado. Pedir a senha nas decisões do ADMIN será reavaliado na Fase 6, se houver
   prazo.
 - **Itens 2 a 12 e 14:** fazer agora, como recomendado.
+- **Pedidos de 2026-12-05, antes do merge do PR #28:** (a) "Buscar oportunidades" no topo e no ☰
+  só para visitante e `CIDADAO`; para `ORGANIZACAO` e `ADMIN` some dos dois, e a rota
+  `/oportunidades` continua pública; (b) uma só marcação de "onde estou", discreta e sem
+  sublinhado: o botão do grupo fechado só em negrito ou cor mais clara, o item atual dentro do menu
+  com uma barra vertical dourada à esquerda; (c) dourado no cabeçalho só na identidade (borda
+  ondulada, traço do título) e no foco de teclado, nenhum sublinhado dourado na navegação; (d)
+  mouse ou foco num item do menu clareia levemente o fundo da linha inteira, com o contorno no foco
+  por teclado; (e) "Sair" sem divisória, separado só por espaçamento maior. Registrado em RNF-10 /
+  CA-1 (nota) e CA-17.
