@@ -22,8 +22,8 @@ const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de
 const CONTA_CRIADA = 'Conta criada. Entre para continuar.';
 const CONFIRA_O_EMAIL =
   'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
-const SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
-const SESSAO_EXPIRADA_COM_RASCUNHO = 'Sua sessão expirou. Entre de novo para continuar de onde parou.';
+const SESSAO_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
+const SESSAO_EXPIRADA_COM_RASCUNHO = 'Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.';
 
 // a tela de destino depois do login: mostra o endereço e se recebeu state.focarTitulo
 function Destino() {
@@ -143,7 +143,7 @@ describe('LoginPage', () => {
     await entrarCom(user, 'maria@exemplo.com', 'errada123');
 
     expect(await screen.findByText(CREDENCIAIS_INCORRETAS)).toBeInTheDocument();
-    expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument();
   });
 
   it('RF-04 / CA-1, RNF-10 / CA-4: com o entrar rejeitado pela falha do buscarEu, mostra a mensagem de falha de rede com o foco e não navega', async () => {
@@ -307,7 +307,7 @@ describe('LoginPage', () => {
       disparar401();
     }
 
-    it('RF-06 / CA-7: sem rascunho, o login mostra "Sua sessão expirou. Entre de novo."', async () => {
+    it('RF-06 / CA-7: sem rascunho, o login mostra "Sua sessão terminou por inatividade. Entre de novo para continuar."', async () => {
       await sessaoVencida();
 
       expect(await screen.findByText(SESSAO_EXPIRADA)).toBeInTheDocument();
@@ -339,13 +339,41 @@ describe('LoginPage', () => {
     });
 
     // portão de qualidade do PR 4: a mensagem vem só de location.state.sessaoExpirada, não do SessaoProvider
-    it('RF-06 / CA-7: aberta com location.state.sessaoExpirada, mostra "Sua sessão expirou. Entre de novo.", sem sessão anterior no provedor', async () => {
+    it('RF-06 / CA-7: aberta com location.state.sessaoExpirada, mostra "Sua sessão terminou por inatividade. Entre de novo para continuar.", sem sessão anterior no provedor', async () => {
       renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
 
       expect(await screen.findByText(SESSAO_EXPIRADA)).toBeInTheDocument();
     });
 
-    it('RNF-10 / CA-4: aberta com state.sessaoExpirada, põe o foco em "E-mail" e mostra "Sua sessão expirou. Entre de novo."', async () => {
+    // pedido do usuário (2026-12-05): é orientação, não erro; anunciado com calma (status), nunca como alerta
+    it('RF-06 / CA-7, RNF-10: o aviso de sessão expirada é informativo (role="status"), não de erro (role="alert")', async () => {
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+
+      expect(await screen.findByRole('status')).toHaveTextContent(SESSAO_EXPIRADA);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7, CA-8: com rascunho, o aviso de sessão expirada também é informativo (role="status"), não de erro', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await user.click(screen.getByRole('button', { name: 'Simular rascunho da página' }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent(SESSAO_EXPIRADA_COM_RASCUNHO);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7: o aviso de sessão expirada vem antes do cartão do formulário e fora dele', async () => {
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+
+      const aviso = await screen.findByText(SESSAO_EXPIRADA);
+      const cartao = screen.getByRole('button', { name: 'Entrar' }).closest('form').parentElement;
+      expect(cartao.contains(aviso)).toBe(false);
+      expect(aviso.compareDocumentPosition(cartao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('RNF-10 / CA-4: aberta com state.sessaoExpirada, põe o foco em "E-mail" e mostra "Sua sessão terminou por inatividade. Entre de novo para continuar."', async () => {
       renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
 
       await waitFor(() => expect(screen.getByLabelText(/^E-mail/)).toHaveFocus());
@@ -369,7 +397,7 @@ describe('LoginPage', () => {
       await user.click(screen.getByRole('link', { name: 'Ir ao login pelo menu' }));
 
       expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
-      expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument();
     });
 
     it('RF-06 / CA-7: na própria tela de login com a mensagem, o link do menu para o login (sem o estado) a tira', async () => {
@@ -379,7 +407,7 @@ describe('LoginPage', () => {
 
       await user.click(screen.getByRole('link', { name: 'Ir ao login pelo menu' }));
 
-      await waitFor(() => expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument());
       expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
     });
 
@@ -387,7 +415,7 @@ describe('LoginPage', () => {
       renderizar();
 
       await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
-      expect(screen.queryByText(/Sua sessão expirou/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument();
     });
   });
 

@@ -277,7 +277,7 @@ describe('App', () => {
 });
 
 describe('App, PR 4 (base de usabilidade)', () => {
-  const MSG_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+  const MSG_SESSAO_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
   const CONFIRA_O_EMAIL =
     'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
 
@@ -467,7 +467,7 @@ describe('App, PR 4 (base de usabilidade)', () => {
     await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
   });
 
-  it('RF-06 / CA-7: com a pessoa logada, o 401 de uma chamada qualquer leva ao login com "Sua sessão expirou. Entre de novo.", o menu de visitante e, depois de entrar, a tela de origem', async () => {
+  it('RF-06 / CA-7: com a pessoa logada, o 401 de uma chamada qualquer leva ao login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", o menu de visitante e, depois de entrar, a tela de origem', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
@@ -566,7 +566,7 @@ describe('App, fatia 2', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
     expect(await screen.findByText('Entre para ver esta página.')).toBeInTheDocument();
-    expect(screen.queryByText('Sua sessão expirou. Entre de novo.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua sessão terminou por inatividade. Entre de novo para continuar.')).not.toBeInTheDocument();
   });
 
   it('RF-06 / CA-9: o login aberto pelo menu "Entrar" não mostra "Entre para ver esta página."', async () => {
@@ -879,8 +879,8 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
 describe('App, fatia 2: sessão expirada numa tela protegida que chama a API (RF-06 / CA-7, CA-9)', () => {
   const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
   const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
-  const MSG_EXPIRADA_COM_RASCUNHO = 'Sua sessão expirou. Entre de novo para continuar de onde parou.';
-  const MSG_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+  const MSG_EXPIRADA_COM_RASCUNHO = 'Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.';
+  const MSG_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
   const MSG_TELA_PROTEGIDA = 'Entre para ver esta página.';
   const TRAVESSIA = {
     id: 7,
@@ -1110,7 +1110,7 @@ describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30,
     expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'REJEITADA', page: 1 }));
   });
 
-  it('RF-08 / CA-30: depois do 401 na aprovação, o login mostra Sua sessão expirou. Entre de novo. e, depois de entrar, a lista abre sem janela e sem o que foi preenchido', async () => {
+  it('RF-08 / CA-30: depois do 401 na aprovação, o login mostra Sua sessão terminou por inatividade. Entre de novo para continuar. e, depois de entrar, a lista abre sem janela e sem o que foi preenchido', async () => {
     usuarioService.buscarEu.mockResolvedValueOnce(ADMIN).mockRejectedValue(erroApi(401, 'Sessão inválida.'));
     organizacaoService.listar.mockResolvedValue({ conteudo: [TRAVESSIA], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
     organizacaoService.consultarAnalise.mockResolvedValue({ organizacao: TRAVESSIA, versao: 0, emailResponsavel: 'ana@exemplo.com', nomesRepetidos: [] });
@@ -1134,8 +1134,8 @@ describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30,
     await user.click(within(janela).getByRole('button', { name: 'Aprovar' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
-    expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeInTheDocument();
-    expect(screen.queryByText('Sua sessão expirou. Entre de novo para continuar de onde parou.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Sua sessão terminou por inatividade. Entre de novo para continuar.')).toBeInTheDocument();
+    expect(screen.queryByText('Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.')).not.toBeInTheDocument();
 
     authService.entrar.mockResolvedValue({ id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', perfil: 'ADMIN', ativo: true });
     usuarioService.buscarEu.mockResolvedValue(ADMIN);
