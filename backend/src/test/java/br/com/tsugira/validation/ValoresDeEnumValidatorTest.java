@@ -32,8 +32,9 @@ class ValoresDeEnumValidatorTest {
 
     private static final String MENSAGEM_FORA_DA_LISTA = "Escolha uma das opções da lista.";
     private static final String MENSAGEM_SEM_CONFERENCIA = "Marque pelo menos um item conferido.";
-    private static final List<String> OS_QUATRO_VALORES = List.of(
-            "SITE_OU_REDE_SOCIAL", "CONTATO", "DESCRICAO_COMPATIVEL", "NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO");
+    private static final List<String> OS_CINCO_VALORES = List.of(
+            "SITE_OU_REDE_SOCIAL", "CONTATO", "DESCRICAO_COMPATIVEL", "NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO",
+            "CNPJ_CONFERIDO");
 
     /** Só a anotação, sem o @NotEmpty: mostra o que o validador sozinho aceita. */
     private record ComConferencias(@ValorDeEnum(ConferenciaAprovacao.class) Set<String> conferencias) {
@@ -77,8 +78,8 @@ class ValoresDeEnumValidatorTest {
 
     static Stream<Set<String>> conjuntosRecusados() {
         return Stream.of(
-                conjunto("CNPJ_CONFERIDO"),
-                conjunto("CONTATO", "CNPJ_CONFERIDO"),
+                conjunto("CNPJ"),
+                conjunto("CONTATO", "CNPJ"),
                 conjunto("TELEFONE"),
                 conjunto((String) null),
                 conjunto("CONTATO", null),
@@ -102,10 +103,10 @@ class ValoresDeEnumValidatorTest {
     @Test
     @DisplayName("RF-08 / CA-15: todos os valores da enumeração são aceitos")
     void isValid_deveAceitarTodosOsValoresDaEnumeracao() {
-        assertThat(Arrays.stream(ConferenciaAprovacao.values()).map(Enum::name)).containsExactlyElementsOf(OS_QUATRO_VALORES);
+        assertThat(Arrays.stream(ConferenciaAprovacao.values()).map(Enum::name)).containsExactlyElementsOf(OS_CINCO_VALORES);
 
-        assertThat(validator.validate(new ComConferencias(new HashSet<>(OS_QUATRO_VALORES)))).isEmpty();
-        assertThat(violacoesDasConferencias(new HashSet<>(OS_QUATRO_VALORES))).isEmpty();
+        assertThat(validator.validate(new ComConferencias(new HashSet<>(OS_CINCO_VALORES)))).isEmpty();
+        assertThat(violacoesDasConferencias(new HashSet<>(OS_CINCO_VALORES))).isEmpty();
     }
 
     @ParameterizedTest(name = "{0}")

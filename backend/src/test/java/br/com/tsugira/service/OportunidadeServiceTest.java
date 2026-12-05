@@ -1411,7 +1411,8 @@ class OportunidadeServiceTest {
         Oportunidade alteradaNoMeio = oportunidade(51L, dona, "Oficina de currículo para iniciantes");
         when(oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(ID_DA_ORGANIZACAO))
                 .thenReturn(List.of(primeira, alteradaNoMeio));
-        when(oportunidadeRepository.saveAndFlush(alteradaNoMeio)).thenThrow(versaoMudou());
+        // lenient: a primeira oportunidade chama saveAndFlush com outro argumento antes desta
+        lenient().doThrow(versaoMudou()).when(oportunidadeRepository).saveAndFlush(alteradaNoMeio);
 
         ConflitoException erro = assertThrows(ConflitoException.class,
                 () -> service.removerDaOrganizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL));

@@ -192,14 +192,14 @@ class RedefinicaoSenhaServiceTest {
     @Test
     @DisplayName("RS-47: na redefinição, a comparação com a senha anterior só acontece junto da gravação")
     void redefinirSenha_deveCompararComASenhaAnterior_soDepoisDeGastarOLink() {
-        Usuario maria = linkValidoDe(maria(true));
+        String hashAnterior = linkValidoDe(maria(true)).getSenha();
 
         RedefinicaoSenhaResponse resposta = service.redefinirSenha(new RedefinicaoSenhaRequest(TOKEN, SENHA_ANTERIOR));
 
         assertThat(resposta.senhaIgualAnterior()).isTrue();
         InOrder ordem = inOrder(redefinicaoSenhaRepository, passwordEncoder, usuarioRepository);
         ordem.verify(redefinicaoSenhaRepository).consumir(RedefinicaoSenha.hashDe(TOKEN), AGORA);
-        ordem.verify(passwordEncoder).matches(SENHA_ANTERIOR, maria.getSenha());
+        ordem.verify(passwordEncoder).matches(SENHA_ANTERIOR, hashAnterior);
         ordem.verify(passwordEncoder).encode(SENHA_ANTERIOR);
         ordem.verify(usuarioRepository).save(any(Usuario.class));
     }
