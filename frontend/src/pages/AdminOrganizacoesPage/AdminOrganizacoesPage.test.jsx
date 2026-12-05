@@ -50,6 +50,20 @@ const OBSERVACAO = 'Site e telefone conferidos com a coordenadora.';
 const DADOS_MUDARAM = 'Os dados da organização mudaram. Confira de novo.';
 const AVISO_DE_SAIDA = 'Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site.';
 const DICA_MOTIVO = 'A organização vai ler este motivo. Diga o que ela precisa corrigir, em linguagem simples.';
+// fatia 6 (RF-08 / CA-25 revisto, CA-33 a CA-39; UC-25, UC-26, UC-27, UC-44)
+const MOTIVO_ESCOPO = 'Atuação fora do escopo da plataforma.';
+const REJEITADA_EM = 'Rejeitada em 25/11/2026. Motivo: Atuação fora do escopo da plataforma.';
+const VOLTA_PARA_ANALISE = 'Ela volta para análise se a organização corrigir os dados.';
+const REJEITADA_ANTES = 'Rejeitada antes em 25/11/2026. Motivo: Atuação fora do escopo da plataforma.';
+const JA_ANALISADA = 'Esta organização já foi analisada.';
+const JA_ANALISADA_TELA = 'Esta organização já foi analisada. A lista foi atualizada.';
+const VAZIA_CONTA_EXCLUIDA = 'Nenhuma organização com a conta excluída.';
+const CAIXA_CNPJ = 'CNPJ conferido na Receita: ativo e com nome compatível';
+const SEM_CNPJ = 'Esta organização não informou CNPJ.';
+const SO_CNPJ = 'Marque pelo menos um item além do CNPJ.';
+const CNPJ_REPETIDO =
+  'Outra organização informou o mesmo CNPJ ou um da mesma empresa: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de aprovar.';
+const CNPJ_JA_CONFERIDO = 'Este CNPJ já foi conferido para outra organização: Coletivo Travessia. Confira os dados antes de aprovar.';
 
 const erroApi = (status, mensagem, campos) => Object.assign(new Error(mensagem), { status, mensagem, campos });
 const contem = (texto) => new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -941,17 +955,22 @@ describe('AdminOrganizacoesPage, janela de aprovação (RF-08 / CA-2, CA-13, CA-
     expect(organizacaoService.consultarAnalise).toHaveBeenCalledTimes(3);
   });
 
-  it('RF-08 / CA-19: aprovar organização rejeitada abre a mesma janela', async () => {
-    const REJEITADA = { ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO };
+  it('RF-08 / CA-27, CA-34, CA-25: a organização rejeitada não tem "Aprovar" nem "Rejeitar"; mostra a data, o motivo e que volta para análise', async () => {
+    const REJEITADA = {
+      ...TRAVESSIA,
+      status: 'REJEITADA',
+      motivoRejeicao: MOTIVO_ESCOPO,
+      ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-25T14:15:00', motivo: MOTIVO_ESCOPO },
+    };
     organizacaoService.listar.mockResolvedValue(pagina([REJEITADA]));
-    organizacaoService.consultarAnalise.mockResolvedValue(analise(REJEITADA));
-    const user = userEvent.setup();
     renderizar('/admin/organizacoes?status=REJEITADA');
 
-    const janela = await abrirAprovacao(user);
-
-    expect(within(grupo(janela)).getAllByRole('checkbox')).toHaveLength(4);
-    expect(campoObservacao(janela)).toBeInTheDocument();
+    await screen.findAllByText('Coletivo Travessia');
+    expect(botoes('Aprovar')).toHaveLength(0);
+    expect(botoes('Rejeitar')).toHaveLength(0);
+    expect(historicos().length).toBeGreaterThan(0);
+    expect(textoDe(document.body)).toContain(REJEITADA_EM);
+    expect(textoDe(document.body)).toContain(VOLTA_PARA_ANALISE);
   });
 
   it('RF-08 / CA-2: aprovar pela janela envia as conferências e a observação e a organização passa a Aprovada', async () => {
@@ -1274,8 +1293,8 @@ describe('AdminOrganizacoesPage, cenários da fatia 2', () => {
     expect(botoes('Aprovar', 'Grupo Mulheres em Rede')).toHaveLength(0);
     expect(botoes('Rejeitar', 'Grupo Mulheres em Rede').length).toBeGreaterThan(0);
     expect(historicos('Grupo Mulheres em Rede').length).toBeGreaterThan(0);
-    // REJEITADA: "Aprovar" e "Ver histórico"
-    expect(botoes('Aprovar', 'Associação Nova Aurora').length).toBeGreaterThan(0);
+    // REJEITADA: só "Ver histórico" (fatia 6, CA-34)
+    expect(botoes('Aprovar', 'Associação Nova Aurora')).toHaveLength(0);
     expect(botoes('Rejeitar', 'Associação Nova Aurora')).toHaveLength(0);
     expect(historicos('Associação Nova Aurora').length).toBeGreaterThan(0);
     // PENDENTE: as três
@@ -1350,12 +1369,11 @@ describe('AdminOrganizacoesPage, cenários da fatia 2', () => {
     }
   });
 
-  it('RF-08 / CA-25: a linha e a janela mostram Última decisão: Rejeitada em 25/11/2026 e o motivo; sem decisão ou com aprovação, não', async () => {
-    const ULTIMA = 'Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo da plataforma.';
+  it('RF-08 / CA-25: a PENDENTE que voltou da rejeição mostra "Rejeitada antes em 25/11/2026. Motivo: ..." na linha e na janela; sem decisão ou com aprovação, não', async () => {
     const DE_VOLTA = {
       ...TRAVESSIA,
       status: 'PENDENTE',
-      ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-25T14:15:00', motivo: MOTIVO },
+      ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-25T14:15:00', motivo: MOTIVO_ESCOPO },
     };
     organizacaoService.listar.mockResolvedValue(
       pagina([
@@ -1369,13 +1387,14 @@ describe('AdminOrganizacoesPage, cenários da fatia 2', () => {
     renderizar('/admin/organizacoes?status=TODOS');
 
     await screen.findAllByText('Coletivo Travessia');
-    expect(textoDe(document.body)).toContain(ULTIMA);
-    // só a rejeitada mostra a linha: a da aprovada e a da sem decisão não aparecem
-    screen.getAllByText(/Última decisão:/).forEach((linha) => expect(textoDe(linha)).toContain('Rejeitada em 25/11/2026'));
-    expect(textoDe(document.body)).not.toContain('Última decisão: Aprovada');
+    expect(textoDe(document.body)).toContain(REJEITADA_ANTES);
+    // a PENDENTE não leva a frase da REJEITADA, e a aprovada e a sem decisão não mostram a linha
+    expect(textoDe(document.body)).not.toContain(VOLTA_PARA_ANALISE);
+    expect(textoDe(document.body)).not.toContain('Última decisão:');
+    expect(textoDe(document.body)).not.toMatch(/Aprovada em 20\/11\/2026/);
 
     const janela = await abrirAprovacao(user);
-    expect(textoDe(janela)).toContain(ULTIMA);
+    expect(textoDe(janela)).toContain(REJEITADA_ANTES);
   });
 
   it('RF-08 / CA-26: o motivo da rejeição tem a dica e o contador, que acompanha a digitação', async () => {
@@ -1905,5 +1924,232 @@ describe('AdminOrganizacoesPage, lote de correções do /gate da fatia 5', () =>
     const h3 = await screen.findByRole('heading', { level: 3, name: 'Coletivo Travessia' });
     const h2 = screen.getByRole('heading', { level: 2, name: 'Organizações' });
     expect(segue(h2, h3)).toBe(true);
+  });
+});
+
+// Fatia 6 (UC-25, UC-26, UC-27, UC-44): filtro "Conta excluída", 409 de "já analisada" e CNPJ na janela de aprovação
+describe('AdminOrganizacoesPage, fatia 6', () => {
+  const SEM_RESPONSAVEL = organizacao(11, { nome: 'Instituto Ponte', status: 'APROVADA' });
+  const COM_CNPJ = { ...TRAVESSIA, cnpj: '11222333000181' };
+
+  describe('filtro "Conta excluída" (RF-08 / CA-33, RF-27 / CA-6)', () => {
+    it('RF-08 / CA-33: a quinta opção do filtro, depois de "Rejeitada", fica no endereço e pede contaExcluida sem status', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([SEM_RESPONSAVEL]));
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findAllByText('Instituto Ponte');
+
+      const opcoes = within(filtro()).getAllByRole('option').map((opcao) => opcao.textContent);
+      expect(opcoes.indexOf('Conta excluída')).toBe(opcoes.indexOf('Rejeitada') + 1);
+      await user.selectOptions(filtro(), 'Conta excluída');
+
+      await waitFor(() => expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ contaExcluida: true, page: 0 })));
+      expect(organizacaoService.listar.mock.lastCall[0].status).toBeUndefined();
+      expect(parametrosDoEndereco().get('status')).toBe('CONTA_EXCLUIDA');
+    });
+
+    it('RF-08 / CA-33: o endereço com status=CONTA_EXCLUIDA abre o filtro e mostra cada organização só com "Ver histórico"', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([SEM_RESPONSAVEL]));
+      renderizar('/admin/organizacoes?status=CONTA_EXCLUIDA');
+
+      await screen.findAllByText('Instituto Ponte');
+      expect(organizacaoService.listar).toHaveBeenCalledWith(expect.objectContaining({ contaExcluida: true, page: 0 }));
+      expect(filtro()).toHaveDisplayValue('Conta excluída');
+      expect(botoes('Aprovar', 'Instituto Ponte')).toHaveLength(0);
+      expect(botoes('Rejeitar', 'Instituto Ponte')).toHaveLength(0);
+      expect(historicos('Instituto Ponte').length).toBeGreaterThan(0);
+      expect(document.body.textContent).not.toContain('Editada depois da aprovação');
+    });
+
+    it('RF-08 / CA-33: sem organizações com a conta excluída, mostra "Nenhuma organização com a conta excluída."', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([]));
+      renderizar('/admin/organizacoes?status=CONTA_EXCLUIDA');
+
+      expect(await screen.findByText(VAZIA_CONTA_EXCLUIDA)).toBeInTheDocument();
+    });
+  });
+
+  describe('409 de organização já analisada (RF-08 / CA-36)', () => {
+    it('RF-08 / CA-36, CA-34: a rejeição com 409 pede a lista de novo, com o mesmo filtro e a mesma página, e avisa junto da organização, com o foco', async () => {
+      const resposta = (conteudo) => pagina(conteudo, { numero: 1, totalPaginas: 2, totalElementos: 22 });
+      organizacaoService.listar
+        .mockResolvedValueOnce(resposta([TRAVESSIA, AURORA]))
+        .mockResolvedValue(resposta([{ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO }, AURORA]));
+      organizacaoService.rejeitar.mockRejectedValue(erroApi(409, JA_ANALISADA));
+      const user = userEvent.setup();
+      renderizar('/admin/organizacoes?status=TODOS&pagina=2');
+      await screen.findAllByText('Coletivo Travessia');
+
+      await rejeitarCom(user, MOTIVO);
+
+      await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
+      organizacaoService.listar.mock.calls.forEach(([parametros]) => {
+        expect(parametros).toEqual(expect.objectContaining({ page: 1 }));
+        expect(parametros?.status).toBeUndefined();
+      });
+      const aviso = primeiro((await screen.findAllByRole('alert')).filter((a) => textoDe(a).includes(JA_ANALISADA_TELA)));
+      expect(aviso).toBeDefined();
+      expect(historicos().some((link) => segue(link, aviso))).toBe(true);
+      expect(historicos('Associação Nova Aurora').some((link) => segue(aviso, link))).toBe(true);
+      await waitFor(() => expect(aviso).toHaveFocus());
+      expect(screen.queryByText(REJEITADA_MSG)).not.toBeInTheDocument();
+    });
+
+    it('RF-08 / CA-36: a aprovação com 409 fecha a janela, pede a lista de novo e, se a organização saiu do filtro, avisa abaixo do título da lista', async () => {
+      organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA, AURORA])).mockResolvedValue(pagina([AURORA]));
+      organizacaoService.aprovar.mockRejectedValue(erroApi(409, JA_ANALISADA));
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findAllByText('Coletivo Travessia');
+
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela);
+      await enviarAprovacao(user, janela);
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(organizacaoService.listar).toHaveBeenCalledTimes(2));
+      expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'PENDENTE', page: 0 }));
+      const aviso = primeiro((await screen.findAllByRole('alert')).filter((a) => textoDe(a).includes(JA_ANALISADA_TELA)));
+      const tituloDaLista = screen.getByRole('heading', { level: 2, name: /Organizações/ });
+      expect(segue(tituloDaLista, aviso)).toBe(true);
+      expect(historicos('Associação Nova Aurora').some((link) => segue(aviso, link))).toBe(true);
+      await waitFor(() => expect(aviso).toHaveFocus());
+      expect(screen.queryByText(APROVADA_MSG)).not.toBeInTheDocument();
+    });
+
+    it('RF-08 / CA-36, CA-23: o 409 de dados alterados continua dentro da janela, sem recarregar a lista', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+      organizacaoService.aprovar.mockRejectedValue(erroApi(409, DADOS_MUDARAM));
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela);
+      await enviarAprovacao(user, janela);
+
+      expect(await within(janela).findByRole('alert')).toHaveTextContent(DADOS_MUDARAM);
+      expect(screen.getByRole('dialog')).toBe(janela);
+      expect(organizacaoService.listar).toHaveBeenCalledOnce();
+      expect(document.body.textContent).not.toContain(JA_ANALISADA_TELA);
+    });
+  });
+
+  describe('CNPJ na janela de aprovação (RF-08 / CA-37 a CA-39, RS-52)', () => {
+    it('RF-08 / CA-37: com CNPJ, a janela mostra "CNPJ informado: 11.222.333/0001-81" e, por último, a quinta caixa, desmarcada', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([COM_CNPJ]));
+      organizacaoService.consultarAnalise.mockResolvedValue(analise(COM_CNPJ, { cnpjsRepetidos: [] }));
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+
+      expect(textoDe(janela)).toContain('CNPJ informado: 11.222.333/0001-81');
+      const caixas = within(grupo(janela)).getAllByRole('checkbox');
+      expect(caixas).toHaveLength(5);
+      expect(caixas.at(-1)).toHaveAccessibleName(CAIXA_CNPJ);
+      expect(caixas.at(-1)).not.toBeChecked();
+      expect(textoDe(janela)).not.toContain(SEM_CNPJ);
+    });
+
+    it('RF-08 / CA-37: sem CNPJ, a janela mostra "Esta organização não informou CNPJ." e a caixa do CNPJ não aparece', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
+      organizacaoService.consultarAnalise.mockResolvedValue(analise({ ...TRAVESSIA, cnpj: null }, { cnpjsRepetidos: [] }));
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+
+      expect(within(janela).getByText(SEM_CNPJ)).toBeInTheDocument();
+      expect(within(grupo(janela)).getAllByRole('checkbox')).toHaveLength(4);
+      expect(within(janela).queryByRole('checkbox', { name: CAIXA_CNPJ })).not.toBeInTheDocument();
+    });
+
+    it('RF-08 / CA-38, RS-48: com CNPJ repetido, a janela avisa junto do CNPJ, sem impedir aprovar', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([{ ...AURORA, cnpj: '11222333000262' }]));
+      organizacaoService.consultarAnalise.mockResolvedValue(
+        analise({ ...AURORA, cnpj: '11222333000262' }, { cnpjsRepetidos: [{ nome: 'Coletivo Travessia', status: 'APROVADA' }] }),
+      );
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user, 'Associação Nova Aurora');
+
+      expect(textoDe(janela)).toContain(CNPJ_REPETIDO);
+      expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled();
+    });
+
+    it('RF-08 / CA-38: com mais de uma organização repetida, cita todas, separadas por vírgula', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([{ ...AURORA, cnpj: '11222333000181' }]));
+      organizacaoService.consultarAnalise.mockResolvedValue(
+        analise(
+          { ...AURORA, cnpj: '11222333000181' },
+          {
+            cnpjsRepetidos: [
+              { nome: 'Coletivo Travessia', status: 'APROVADA' },
+              { nome: 'Rede Recomeço', status: 'PENDENTE' },
+            ],
+          },
+        ),
+      );
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user, 'Associação Nova Aurora');
+
+      expect(textoDe(janela)).toContain('Coletivo Travessia (Aprovada), Rede Recomeço (Pendente)');
+    });
+
+    it('RF-08 / CA-37, RS-52, RS-17: só a caixa do CNPJ marcada mostra "Marque pelo menos um item além do CNPJ." e não chama a API', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([COM_CNPJ]));
+      organizacaoService.consultarAnalise.mockResolvedValue(analise(COM_CNPJ, { cnpjsRepetidos: [] }));
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela, { marcar: [CAIXA_CNPJ] });
+      await enviarAprovacao(user, janela);
+
+      expect(await within(janela).findByText(SO_CNPJ)).toBeInTheDocument();
+      expect(organizacaoService.aprovar).not.toHaveBeenCalled();
+    });
+
+    it('RF-08 / CA-37, RS-52: aprovada com a caixa do CNPJ, envia CNPJ_CONFERIDO junto das outras conferências', async () => {
+      organizacaoService.listar.mockResolvedValueOnce(pagina([COM_CNPJ])).mockResolvedValue(pagina([{ ...COM_CNPJ, status: 'APROVADA' }]));
+      organizacaoService.consultarAnalise.mockResolvedValue(analise(COM_CNPJ, { cnpjsRepetidos: [] }));
+      organizacaoService.aprovar.mockResolvedValue({ ...COM_CNPJ, status: 'APROVADA' });
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela, { marcar: [CONFERENCIAS[1], CAIXA_CNPJ] });
+      await enviarAprovacao(user, janela);
+
+      await waitFor(() => expect(organizacaoService.aprovar).toHaveBeenCalledOnce());
+      const [id, dados] = organizacaoService.aprovar.mock.calls[0];
+      expect(id).toBe(7);
+      expect([...dados.conferencias].sort()).toEqual(['CNPJ_CONFERIDO', 'CONTATO']);
+    });
+
+    it('RF-08 / CA-39: o 409 de CNPJ já conferido aparece dentro da janela, com o foco, e mantém as caixas e a observação, sem refazer a consulta', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([COM_CNPJ]));
+      organizacaoService.consultarAnalise.mockResolvedValue(analise(COM_CNPJ, { cnpjsRepetidos: [] }));
+      organizacaoService.aprovar.mockRejectedValue(erroApi(409, CNPJ_JA_CONFERIDO));
+      const user = userEvent.setup();
+      renderizar();
+
+      const janela = await abrirAprovacao(user);
+      await preencherAprovacao(user, janela, { marcar: [CONFERENCIAS[0], CAIXA_CNPJ] });
+      await enviarAprovacao(user, janela);
+
+      const alerta = await within(janela).findByRole('alert');
+      expect(alerta).toHaveTextContent(CNPJ_JA_CONFERIDO);
+      await waitFor(() => expect(alerta).toHaveFocus());
+      expect(caixa(janela, CONFERENCIAS[0])).toBeChecked();
+      expect(caixa(janela, CAIXA_CNPJ)).toBeChecked();
+      expect(campoObservacao(janela)).toHaveValue(OBSERVACAO);
+      expect(screen.getByRole('dialog')).toBe(janela);
+      expect(organizacaoService.consultarAnalise).toHaveBeenCalledOnce();
+      expect(organizacaoService.listar).toHaveBeenCalledOnce();
+    });
   });
 });
