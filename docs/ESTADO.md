@@ -8,8 +8,8 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21) e 4 (#22). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** PR pequeno de ajustes de interface (pedido do usuário em 2026-12-05), branch
-  `feat/ajustes-de-interface`, a começar. Depois dele, a publicação de teste.
+- **Etapa atual:** PR de ajustes de interface (branch `feat/ajustes-de-interface`) com `/gate`
+  verde, aguardando o merge do usuário. Depois dele, a publicação de teste.
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -46,6 +46,7 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Decisões do usuário
 
+- **Ajustes de interface (2026-12-05):** riscos e decisões em `docs/cenarios/ajustes-de-interface.md` ("Sair" como último item de "Minha conta"; "Buscar oportunidades" sai do topo e do ☰ só na página inicial; senha nas decisões do ADMIN reavaliada na Fase 6). Pedidos extras no mesmo PR: lupa e contorno dourado em "Buscar oportunidades", "Sair" como item comum com ícone, e o "j" dos títulos vindo da Newsreader reduzida a U+006A (a Fraunces e a marca continuam).
 - **Depois do #27 (2026-12-05):** RR-27 (b) e RR-28 aceitos; a exclusão da conta de qualquer organização apaga o CNPJ da organização e de todas as decisões (RS-52; a cópia fica enquanto a conta existe, por causa do selo); arquitetos no Opus de novo enquanto a cota do Fable não voltava. Próximas etapas, nesta ordem: ajustes de interface, publicação de teste (Fase 8 adiantada), Fase 6.
 - **Fatia 6 (2026-12-04/05):** riscos de `docs/cenarios/fatia-6.md` decididos; "Esqueci minha senha" só com limite por e-mail (ADR-040); CNPJ opcional com selo (ADR-039); arquitetos no Opus enquanto a cota do Fable não voltava (o frontmatter continua `fable`); demonstração em `example.com` convivendo com SMTP e perfil `dev` só com origem local (ADR-041).
 - **Fatia 5 (2026-12-04):** trava da edição com cidade e UF confirmada; IN-5 = sim (fatia 6); REJEITADA só volta por nova análise (fatia 6).
@@ -82,29 +83,12 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 2. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
    `DEMO_ATIVA=true` carrega a nova (`@example.com`) ao lado dela; apagar a antiga ou recriar o schema.
    Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
-3. Contas de teste no `tsugira_dev` das fatias anteriores (`ux-reviewer` e fatia 5), com os scripts já
+3. Contas de teste no `tsugira_dev` das fatias anteriores e a `ajustes.cidada.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
 
 ## Próximo passo exato
 
-`/retomar` chama `/feature ajustes-de-interface`: PR pequeno, só de apresentação (sem diagrama de
-sequência nem matriz; o menu entra na lista de componentes de `classes.md`). Pedido do usuário:
-
-1. **Página inicial:** sai o botão "Como funciona" do hero (já está no rodapé). Ficam "Buscar
-   oportunidades" (principal) e "Oportunidades para mulheres".
-2. **Foco movido por código** para títulos (`tabindex="-1"`) depois do login e da navegação: sem
-   contorno visível (`:focus-visible`; contorno só para foco por teclado); o anúncio ao leitor de
-   tela continua. Revisar todos os pontos onde o foco é movido por código.
-3. **Menu do topo com menus suspensos**, padrão *disclosure* acessível: botão com `aria-expanded`;
-   abre e fecha com clique, Enter e Espaço; Esc fecha e devolve o foco ao botão; fecha ao clicar fora.
-   "Administração ▾" (Organizações, Categorias, Usuários; só `ADMIN`) e "Minha conta ▾" (Meus dados
-   e Sair, mais Minha organização, Minhas oportunidades ou Minhas inscrições conforme o perfil). Topo:
-   Buscar oportunidades, [Administração ▾], Minha conta ▾. Abaixo de 768 px, tudo no menu ☰.
-4. **"Buscar oportunidades" sai do topo só na página inicial** (o botão principal do hero cumpre o
-   papel); nas outras páginas continua.
-
-Registrar o padrão do menu suspenso na skill `react-components` e a regra do foco movido por código
-na `criterios-do-andre`. Playwright em 360 e 1280 px, inclusive por teclado.
+Merge do PR de ajustes de interface (do usuário). Ao "mergeado": rotina pós-merge e branch da publicação de teste.
 
 **Depois: publicação de teste (Fase 8 adiantada):** Dockerfile, `netlify.toml`, perfil de produção e
 um passo no CI que faz o build da imagem; SMTP do Gmail do `CONTATO_EMAIL` com senha de app (conferir
@@ -146,6 +130,11 @@ Nenhum.
   largo que o do Java no CNPJ; SMTP_USER/SMTP_PASSWORD vazios com SMTP_HOST; login com dois avisos
   depois da recusa; saturação da tabela do limite por volume (RR-3); textos de documentação apontados
   pelo `contract-guardian` (ordem do teto de 254 no UC-36, RS-37 sem o apagamento ao desativar).
+- **Dos ajustes de interface** (lista no corpo do PR): clique no véu da janela "Sair sem salvar?" fecha o
+  menu e o foco cai no `body` (só mouse); teste de `disabled`/`aria-busy` no "Sair" novo; spinner
+  copiado do `Button`; comentários do Navbar ainda com "CA-1" onde é CA-17; foco no `body` durante
+  "Saindo..." (já existia); teste frágil `Navbar.test.jsx` "RF-04 / CA-5 ... sem o menu do perfil";
+  contagem de critérios divergente em `02-requisitos.md` (343 × 300, de antes) para a recontagem da entrega.
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright

@@ -43,6 +43,7 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | 4 — Oportunidades (RF-11 a RF-18, RF-03 CA-13, RF-07 CA-6, RF-08 CA-9 e CA-21, RF-09 CA-20, RNF-10, RS-08 a RS-17, RS-20 a RS-23, RS-35, RS-48, RS-50) | 1147 | 99,3 % (550/554) | 97,7 % (84/86) | 1561 (52 arquivos) | 98,93 % |
 | 5 — Inscrições (RF-19 a RF-24, RF-13 CA-8, RF-16, RNF-10 CA-12, RS-06, RS-08 a RS-14, RS-16, RS-17, RS-20, RS-22, RS-23, RS-26, RS-30, RS-31, RS-33, RS-43, RS-48) | 1325 | 99,2 % (646/651) | 97,9 % (94/96) | 1705 (57 arquivos) | 98,63 % |
 | 6 — Usuários e indicadores (RF-03 CA-14, RF-05, RF-07 CA-7, RF-08, RF-16 CA-14, RF-25 a RF-27, RF-29, RF-30, RF-32, RNF-08, RS-15, RS-29, RS-32, RS-33, RS-36 a RS-42, RS-46, RS-47, RS-50 a RS-52; ADR-039 a ADR-041) | 1626 | 99,0 % (881/890) | 98,2 % (112/114) | 1965 (67 arquivos) | 98,73 % |
+| Ajustes de interface (RNF-10 CA-4, CA-7 e CA-17, RNF-02, RF-04 CA-1, RF-30; só frontend) | 1725 | 99,0 % (885/894) | 98,3 % (114/116) | 2020 (67 arquivos) | 98,74 % |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
 
