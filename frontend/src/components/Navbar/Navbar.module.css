@@ -1,6 +1,12 @@
 /* Cabeçalho escuro (vinho profundo): sobre ele o foco e o dourado em texto passam no contraste. */
 .cabecalho {
   --cor-foco: var(--cor-foco-escuro);
+  /* navegação: o texto comum é um pouco mais apagado que o atual; os dois passam de 10:1 sobre o vinho.
+     O dourado fica para a identidade (fio, título) e o foco; "onde estou" e o hover usam barra e fundo claros. */
+  --cor-nav: color-mix(in srgb, var(--cor-sobre-escuro) 82%, var(--cor-vinho-profundo));
+  --cor-nav-atual: var(--cor-sobre-primaria);
+  --fundo-nav-hover: color-mix(in srgb, white 9%, transparent);
+  --fundo-nav-atual: color-mix(in srgb, white 14%, transparent);
   position: relative;
   z-index: 3; /* acima do contêiner de avisos (App.module.css), para o menu aberto do celular cobrir o Toast */
   background: var(--cor-vinho-profundo);
@@ -103,23 +109,38 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--espaco-1);
   padding: var(--espaco-3) var(--espaco-4) var(--espaco-5);
   background: var(--cor-vinho-profundo);
 }
 
+/* Link do menu: fundo claro na linha inteira no hover e no foco (além do contorno de foco global); sem sublinhado. */
 .link {
-  composes: sublinhado from '../../styles/efeitos.module.css';
-  display: inline-flex;
+  display: flex;
   align-items: center;
   min-height: var(--alvo-toque);
-  color: var(--cor-sobre-escuro);
+  padding: 0 var(--espaco-3);
+  border-radius: var(--raio);
+  color: var(--cor-nav);
   font-weight: var(--peso-forte);
+  text-decoration: none;
+  transition:
+    background-color var(--duracao-curta),
+    color var(--duracao-curta),
+    transform 0.1s;
 }
 
-.link:hover {
-  color: var(--cor-sobre-primaria);
+.link:not(:disabled):hover,
+.link:focus-visible {
+  background-color: var(--fundo-nav-hover);
+  color: var(--cor-nav-atual);
+}
+
+/* "onde estou": barra dourada à esquerda do item atual, na lista do ☰ e no painel; a partir de 768 só no painel */
+.link[aria-current='page'] {
+  box-shadow: inset 3px 0 0 var(--cor-ouro);
+  color: var(--cor-nav-atual);
 }
 
 /* RNF-10 / CA-17: abaixo de 768 px os grupos ficam já abertos dentro do "Menu", sob um rótulo de texto; o botão do grupo só aparece a partir de 768 px. */
@@ -140,7 +161,6 @@
   composes: link;
   display: none;
   gap: var(--espaco-2);
-  padding: 0;
   border: 0;
   background-color: transparent;
   font: inherit;
@@ -148,23 +168,21 @@
   cursor: pointer;
 }
 
-/* destaque só visual: o grupo da página atual fica com o mesmo sublinhado do link atual (o botão não leva aria-current) */
+/* destaque só visual e discreto: o botão do grupo fechado, com a página atual dentro, fica com a cor mais clara (o botão não leva aria-current) */
 .grupo:has([aria-current='page']) > .botaoGrupo {
-  background-size: 100% 3px;
+  color: var(--cor-nav-atual);
 }
 
 .painel {
   margin: 0;
   padding: 0 0 0 var(--espaco-4);
-  border-left: 2px solid var(--cor-ouro);
+  border-left: 2px solid color-mix(in srgb, var(--cor-sobre-escuro) 30%, transparent);
   list-style: none;
 }
 
-/* "Sair" separado dos itens, por último */
+/* "Sair" por último, separado dos itens só pelo espaço acima */
 .sair {
-  margin-top: var(--espaco-2);
-  padding-top: var(--espaco-3);
-  border-top: 1px solid var(--cor-ouro);
+  margin-top: var(--espaco-4);
 }
 
 .icone {
@@ -175,7 +193,6 @@
 .itemSair {
   gap: var(--espaco-2);
   width: 100%;
-  padding: 0;
   border: 0;
   background-color: transparent;
   font: inherit;
@@ -280,9 +297,14 @@
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--espaco-1) var(--espaco-4);
+    gap: var(--espaco-1) var(--espaco-2);
     padding: 0;
     background: none;
+  }
+
+  /* fora do painel a barra de "onde estou" não existe: o botão do grupo e o link ficam só com a cor mais clara */
+  .link[aria-current='page'] {
+    box-shadow: none;
   }
 
   .grupo {
@@ -318,29 +340,19 @@
     display: block;
   }
 
-  .painel .link {
-    display: flex;
-    padding: 0 var(--espaco-3);
+  .painel .link[aria-current='page'] {
+    box-shadow: inset 3px 0 0 var(--cor-ouro);
   }
 
-  /* ação de busca: botão discreto com contorno dourado fino (o mesmo ouro do fio do cabeçalho); sem o sublinhado dos links.
-     A página atual fica com fundo dourado translúcido e contorno mais claro, além do aria-current. */
+  /* ação de busca: contorno fino e discreto (claro e translúcido, 3,2:1 sobre o vinho), para não competir com "Minha conta".
+     A página atual fica com o fundo um pouco mais claro, além do aria-current. */
   .link.buscar {
     padding: 0 var(--espaco-4);
-    border: 1px solid var(--cor-ouro);
-    border-radius: var(--raio);
-    background-image: none;
-    transition:
-      background-color var(--duracao-curta),
-      border-color var(--duracao-curta),
-      color var(--duracao-curta),
-      transform 0.1s;
+    border: 1px solid color-mix(in srgb, var(--cor-sobre-escuro) 45%, transparent);
   }
 
-  .link.buscar:hover,
   .link.buscar[aria-current='page'] {
-    border-color: var(--cor-ouro-claro);
-    background-color: color-mix(in srgb, var(--cor-ouro) 22%, transparent);
+    background-color: var(--fundo-nav-atual);
   }
 
   .marca {
