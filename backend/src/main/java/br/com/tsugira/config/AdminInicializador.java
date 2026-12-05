@@ -122,7 +122,7 @@ public class AdminInicializador implements ApplicationRunner {
             conta.setAtivo(true);
             usuarioRepository.save(conta);
             registrar(conta.getId(), AcaoUsuario.REATIVAR, "ADMIN_EMAIL atual", agora);
-            LOG.info("Conta ADMIN do ADMIN_EMAIL atual reativada.");
+            LOG.info("Conta ADMIN do ADMIN_EMAIL atual reativada, id: {}.", conta.getId());
         }
         List<Usuario> outras = usuarioRepository.findByPerfilAndAtivoTrueAndIdNot(Perfil.ADMIN, conta.getId());
         for (Usuario outra : outras) {
