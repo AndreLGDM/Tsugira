@@ -473,7 +473,7 @@ class AdminInicializadorTest {
             HttpResponse<String> tokenAntigo = Inicializacao.pedir(app, "GET", "/api/usuarios/eu", null, sessaoAntiga);
 
             assertThat(loginAntigo.statusCode()).isEqualTo(401);
-            assertThat(loginAntigo.body()).contains("E-mail ou senha inválidos.");
+            assertThat(loginAntigo.body()).contains("E-mail ou senha incorretos. Confira os dados e tente de novo.");
             assertThat(loginNovo.statusCode()).isEqualTo(200);
             assertThat(tokenAntigo.statusCode()).isEqualTo(401);
         }
