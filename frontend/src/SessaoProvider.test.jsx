@@ -102,14 +102,17 @@ describe('SessaoProvider', () => {
 
     await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText('Local: /')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument();
   });
 
   it('RF-04 / CA-1: sessão válida recuperada mostra o menu do perfil', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
     renderizar('/', { comNavbar: true });
 
-    expect(await screen.findByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
+    // ajustes de interface: os itens do perfil ficam no menu suspenso "Minha conta"
+    await user.click(await screen.findByRole('button', { name: 'Minha conta' }));
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
   });
 
   it('RF-04 / CA-5: sair() pede ao servidor que apague o cookie e esquece o usuário', async () => {
@@ -117,7 +120,8 @@ describe('SessaoProvider', () => {
     const user = userEvent.setup();
     renderizar('/', { comNavbar: true });
 
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await user.click(await screen.findByRole('button', { name: 'Minha conta' }));
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
 
     expect(authService.sair).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument());
@@ -129,7 +133,8 @@ describe('SessaoProvider', () => {
     const user = userEvent.setup();
     renderizar('/', { comNavbar: true });
 
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await user.click(await screen.findByRole('button', { name: 'Minha conta' }));
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
     await waitFor(() => expect(authService.sair).toHaveBeenCalled());
 
     expect(setItem).not.toHaveBeenCalled();
@@ -373,7 +378,7 @@ describe('SessaoProvider', () => {
       expect(await screen.findByText('Local: /entrar')).toBeInTheDocument();
       expect(estadoDaNavegacao()).toEqual({ destino: '/minhas-inscricoes?pagina=2#topo', sessaoExpirada: true });
       expect(screen.getByText('Usuário: nenhum')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument();
       expect(authService.sair).not.toHaveBeenCalled();
     });
 
