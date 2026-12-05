@@ -81,11 +81,10 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Pendências do usuário
 
-1. Acrescentar `CONTATO_EMAIL` ao `.env`: fora do perfil `dev`, o backend não inicia sem ela (RS-29).
-2. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
+1. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
    `DEMO_ATIVA=true` carrega a nova (`@example.com`) ao lado dela; apagar a antiga ou recriar o schema.
    Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
-3. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), com os scripts já
+2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
 
 ## Próximo passo exato
