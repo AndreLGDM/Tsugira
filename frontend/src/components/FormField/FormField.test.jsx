@@ -251,6 +251,35 @@ describe('FormField', () => {
       expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription(contem('10 de 500 caracteres (mínimo 10)'));
     });
   });
+
+  describe('aria-describedby recebido (RNF-10 / CA-4)', () => {
+    // um aviso da tela, fora do campo (como o de sessão expirada do login), lido junto com ele
+    it('RNF-10 / CA-4: o aria-describedby recebido entra no fim da descrição, depois da dica e do erro do próprio campo, sem tirá-los', () => {
+      render(
+        <>
+          <p id="aviso-da-tela">Aviso da tela.</p>
+          <FormField id="email" label="E-mail" type="email" dica="Use o e-mail da conta." erro="Informe o e-mail." aria-describedby="aviso-da-tela" />
+        </>,
+      );
+
+      const campo = screen.getByRole('textbox', { name: 'E-mail' });
+      expect(campo.getAttribute('aria-describedby').split(' ')).toEqual(['email-dica', 'email-erro', 'aviso-da-tela']);
+      expect(campo).toHaveAccessibleDescription('Use o e-mail da conta. Erro: Informe o e-mail. Aviso da tela.');
+    });
+
+    it('RNF-10 / CA-4: com aviso e balão do próprio campo, o aria-describedby recebido continua no fim, depois deles', () => {
+      render(
+        <>
+          <p id="aviso-da-tela">Aviso da tela.</p>
+          <FormField id="senha" label="Senha" type="password" aviso="A senha não pode ter acentos." balao="Senha vazada." aria-describedby="aviso-da-tela" />
+        </>,
+      );
+
+      const campo = screen.getByLabelText('Senha');
+      expect(campo.getAttribute('aria-describedby').split(' ')).toEqual(['senha-aviso', 'senha-balao', 'aviso-da-tela']);
+      expect(campo).toHaveAccessibleDescription(/A senha não pode ter acentos\..*Senha vazada\..*Aviso da tela\./);
+    });
+  });
 });
 
 // `b` vem depois de `a` na ordem do documento (o que aparece abaixo, no fluxo da página)

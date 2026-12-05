@@ -387,6 +387,50 @@ describe('LoginPage', () => {
       await waitFor(() => expect(screen.getByLabelText(/^E-mail/)).toHaveFocus());
     });
 
+    // o foco vai direto ao E-mail: sem a ligação, quem usa leitor de tela não ouve o aviso que fica acima do cartão
+    it('RF-06 / CA-7, RNF-10 / CA-4: com o aviso de sessão expirada, o campo "E-mail" é descrito por ele (aria-describedby com "aviso-de-sessao")', async () => {
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+
+      await screen.findByText(SESSAO_EXPIRADA);
+      const email = screen.getByLabelText(/^E-mail/);
+      expect((email.getAttribute('aria-describedby') ?? '').split(' ')).toContain('aviso-de-sessao');
+      expect(email).toHaveAccessibleDescription(SESSAO_EXPIRADA);
+    });
+
+    it('RF-06 / CA-7, CA-8, RNF-10 / CA-4: com rascunho, o "E-mail" passa a ser descrito pela mensagem "de onde parou"', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await user.click(screen.getByRole('button', { name: 'Simular rascunho da página' }));
+
+      await screen.findByText(SESSAO_EXPIRADA_COM_RASCUNHO);
+      expect(screen.getByLabelText(/^E-mail/)).toHaveAccessibleDescription(SESSAO_EXPIRADA_COM_RASCUNHO);
+    });
+
+    it('RF-06 / CA-7, RNF-10 / CA-4: com o aviso de sessão e o e-mail em branco, o "E-mail" é descrito pelo erro e pelo aviso', async () => {
+      const user = userEvent.setup();
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+      const email = screen.getByLabelText(/^E-mail/);
+      await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'));
+      expect(email.getAttribute('aria-describedby').split(' ')).toEqual(['email-erro', 'aviso-de-sessao']);
+      expect(email).toHaveAccessibleDescription(new RegExp(`^Erro: .+ ${SESSAO_EXPIRADA.replace(/\./g, '\\.')}$`));
+      expect(authService.entrar).not.toHaveBeenCalled();
+    });
+
+    it('RF-06 / CA-7, RNF-10 / CA-4: sem o aviso de sessão expirada, o "E-mail" não aponta para "aviso-de-sessao"', async () => {
+      renderizar();
+
+      await waitFor(() => expect(usuarioService.buscarEu).toHaveBeenCalled());
+      expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/^E-mail/).getAttribute('aria-describedby') ?? '').not.toContain('aviso-de-sessao');
+      expect(document.getElementById('aviso-de-sessao')).toBeNull();
+    });
+
     it('RF-06 / CA-7: depois de uma sessão expirada, voltar ao login por um link do menu (sem state.sessaoExpirada) não mostra a mensagem', async () => {
       const user = userEvent.setup();
       await sessaoVencida();
