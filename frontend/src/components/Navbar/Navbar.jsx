@@ -27,8 +27,8 @@ const ADMINISTRACAO = [
   { to: '/admin/categorias', texto: 'Categorias' },
   { to: '/admin/usuarios', texto: 'Usuários' },
 ];
-// RNF-10 / CA-17: nas telas de acesso o cabeçalho não oferece a busca (decisão de 2026-12-05)
-const TELAS_DE_ACESSO = ['/entrar', '/cadastro', '/cadastro/organizacao', '/esqueci-minha-senha', '/nova-senha'];
+// RNF-10 / CA-17: o cabeçalho não oferece a busca na página inicial, na própria busca (caminho exato: o detalhe tem o link) nem nas telas de acesso (decisão de 2026-12-05)
+const SEM_BUSCA = ['/', '/oportunidades', '/entrar', '/cadastro', '/cadastro/organizacao', '/esqueci-minha-senha', '/nova-senha'];
 // RNF-10 / CA-4: escolher um item leva o foco ao título da tela nova (o Layout trata o state)
 export const IR_AO_TITULO = { focarTitulo: true };
 
@@ -168,7 +168,7 @@ export default function Navbar() {
       </NavLink>
     </li>
   );
-  // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e, a partir de 768 px, contorno fino, claro e translúcido
+  // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e fundo claro e translúcido, com cara de botão
   const buscar = (
     <li key="buscar">
       <NavLink to="/oportunidades" state={IR_AO_TITULO} className={`${styles.link} ${styles.buscar}`}>
@@ -204,9 +204,9 @@ export default function Navbar() {
             <span aria-hidden="true">☰</span> Menu
           </button>
           <ul id={idDaLista} className={`${styles.lista} ${aberto === 'menu' ? styles.aberta : ''}`}>
-            {/* RNF-10 / CA-17: a página inicial e as telas de acesso não têm o item; nas demais, ele é só do visitante e do CIDADAO (decisão de 2026-12-05),
+            {/* RNF-10 / CA-17: a página inicial, a busca e as telas de acesso não têm o item; nas demais, ele é só do visitante e do CIDADAO (decisão de 2026-12-05),
                 primeiro da lista; espera a sessão, para o ADMIN e a ORGANIZACAO não o verem piscar */}
-            {pathname !== '/' && !TELAS_DE_ACESSO.includes(pathname) && !carregando && (!usuario || usuario.perfil === 'CIDADAO') && buscar}
+            {!SEM_BUSCA.includes(pathname) && !carregando && (!usuario || usuario.perfil === 'CIDADAO') && buscar}
             {!carregando && !usuario && (
               <>
                 {itemDoMenu({ to: '/entrar', texto: 'Entrar' })}

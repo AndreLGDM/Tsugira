@@ -7,6 +7,7 @@
   --cor-nav-atual: var(--cor-sobre-primaria);
   --fundo-nav-hover: color-mix(in srgb, white 9%, transparent);
   --fundo-nav-atual: color-mix(in srgb, white 14%, transparent);
+  --fundo-nav-botao-hover: color-mix(in srgb, white 24%, transparent);
   position: relative;
   z-index: 3; /* acima do contêiner de avisos (App.module.css), para o menu aberto do celular cobrir o Toast */
   background: var(--cor-vinho-profundo);
@@ -220,9 +221,19 @@
   animation: girar 0.7s linear infinite;
 }
 
-/* "Buscar oportunidades": abaixo de 768 px é item comum da lista; só ganha ícone. */
-.buscar {
+/* "Buscar oportunidades": cara de botão, com fundo claro e translúcido preenchido e sem contorno (contorno com lupa parece campo de busca).
+   Texto branco sobre o vinho com 14% de branco: 11:1. Hover, foco e a página atual deixam o fundo mais claro. */
+.link.buscar {
   gap: var(--espaco-2);
+  padding: 0 var(--espaco-4);
+  background-color: var(--fundo-nav-atual);
+  color: var(--cor-nav-atual);
+}
+
+.link.buscar:not(:disabled):hover,
+.link.buscar:focus-visible,
+.link.buscar[aria-current='page'] {
+  background-color: var(--fundo-nav-botao-hover);
 }
 
 /* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
@@ -347,17 +358,6 @@
 
   .painel .link[aria-current='page'] {
     box-shadow: inset 3px 0 0 var(--cor-ouro);
-  }
-
-  /* ação de busca: contorno fino e discreto (claro e translúcido, 3,87:1 sobre o vinho), para não competir com "Minha conta".
-     A página atual fica com o fundo um pouco mais claro, além do aria-current. */
-  .link.buscar {
-    padding: 0 var(--espaco-4);
-    border: 1px solid color-mix(in srgb, var(--cor-sobre-escuro) 45%, transparent);
-  }
-
-  .link.buscar[aria-current='page'] {
-    background-color: var(--fundo-nav-atual);
   }
 
   .marca {
