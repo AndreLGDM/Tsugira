@@ -19,6 +19,10 @@ describe('validarCnpj (src/cnpj.js)', () => {
     ['alfanumérico em maiúsculas', '12ABC34501DE35'],
     ['da mesma empresa, outra filial', '11222333000262'],
     ['formatado e cercado de espaços, com 30 caracteres no valor bruto', `${' '.repeat(6)}11.222.333/0001-81${' '.repeat(6)}`],
+    // igual ao Organizacao.normalizarCnpj do backend, que tira todo espaço (\s) junto da pontuação (correção do /gate da fatia 6)
+    ['com espaços no meio da pontuação', ' 11 . 222 . 333 / 0001 - 81 '],
+    ['com um espaço no meio dos números', '11222333 000181'],
+    ['com espaço não separável (U+00A0) no meio', '11222333 000181'],
   ])('RF-03 / CA-14, RF-07 / CA-7, RS-52: CNPJ válido %s não tem erro', (_caso, cnpj) => {
     expect(validarCnpj(cnpj)).toBeFalsy();
   });

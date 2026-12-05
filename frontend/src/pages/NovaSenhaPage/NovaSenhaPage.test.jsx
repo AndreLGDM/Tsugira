@@ -341,6 +341,25 @@ describe('NovaSenhaPage', () => {
     expect(sessao.esquecer).not.toHaveBeenCalled();
   });
 
+  // ADR-040: a redefinição não tem mais 429; se um chegar, é uma falha como outra, sem bloqueio nem texto próprio
+  it('RF-29 / CA-8 removido: a tela não trata 429', async () => {
+    const MENSAGEM_DA_API = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
+    authService.redefinirSenha.mockRejectedValue(erroApi(429, MENSAGEM_DA_API));
+    const user = userEvent.setup();
+    renderizar();
+
+    await screen.findByLabelText(/^Nova senha/);
+    await preencher(user);
+    await user.click(campo.salvar());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_DA_API);
+    expect(screen.queryByText(LINK_VENCIDO)).not.toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(SEM_CONFIRMACAO))).not.toBeInTheDocument();
+    expect(campo.senha()).toHaveValue('Travessia#2027');
+    expect(campo.salvar()).toBeEnabled();
+    expect(sessao.esquecer).not.toHaveBeenCalled();
+  });
+
   it('RS-41, RS-07, RS-33: o token não vai para localStorage, sessionStorage, console nem endereço', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const metodos = ['log', 'info', 'warn', 'error', 'debug'];

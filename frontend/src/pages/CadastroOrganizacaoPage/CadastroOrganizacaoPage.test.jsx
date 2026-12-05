@@ -778,7 +778,7 @@ describe('CadastroOrganizacaoPage', () => {
     const user = userEvent.setup();
     renderizar();
     expect(campo.aceite()).not.toBeChecked();
-    expect(screen.getByText(/Não pedimos documentos, endereço, telefone nem renda/)).toBeInTheDocument();
+    expect(screen.getByText(/Para criar a conta da organização/)).toBeInTheDocument();
 
     await preencherEEnviar(user, { aceite: false });
 
@@ -926,7 +926,11 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
     // o texto exato, com "Minha organização" e "Meus dados" entre aspas simples ou duplas
     const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar a conta da organização'));
     const texto = aviso.textContent.replace(/\s+/g, ' ').trim();
-    expect(texto.replace(/'(Minha organização|Meus dados)'/g, '"$1"')).toBe(AVISO_PRIVACIDADE);
+    // as frases do PR #23 continuam; a lista dos dados guardados e a dos documentos mudam na fatia 6, com o CNPJ (teste "RS-52, RS-31")
+    const semAspas = texto.replace(/'(Minha organização|Meus dados)'/g, '"$1"');
+    AVISO_PRIVACIDADE.split(/(?<=\.) /)
+      .filter((frase) => !frase.startsWith('Não pedimos documentos') && !frase.startsWith('Para criar a conta da organização'))
+      .forEach((frase) => expect(semAspas).toContain(frase));
     expect(texto).not.toMatch(/inscreve/i);
     expect(texto).not.toMatch(/sua senha/i);
     expect(texto).not.toMatch(/protegida/i);
@@ -1184,6 +1188,18 @@ describe('CadastroOrganizacaoPage, CNPJ (fatia 6)', () => {
     const corpo = organizacaoService.cadastrar.mock.calls[0][0];
     expect(semPontuacao(corpo.organizacao.cnpj)).toBe(esperado);
     expect(corpo.responsavel).not.toHaveProperty('cnpj');
+  });
+
+  // 1ª rodada do /gate da fatia 6 (RS-52, "Quem vê o número"): junto do campo e no aviso de privacidade, sem dizer que nenhum documento é pedido
+  it('RS-52, RS-31: o cadastro de organização diz quem vê o CNPJ', () => {
+    renderizar();
+
+    expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining('equipe do Tsugira'));
+    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar a conta da organização'));
+    const texto = aviso.textContent.replace(/\s+/g, ' ');
+    expect(texto).toContain('CNPJ');
+    expect(texto).toMatch(/equipe do Tsugira/);
+    expect(texto).not.toMatch(/Não pedimos documentos/);
   });
 
   it('RF-03 / CA-14, RS-16: o 400 em campos.organizacao.cnpj aparece junto do campo "CNPJ"', async () => {

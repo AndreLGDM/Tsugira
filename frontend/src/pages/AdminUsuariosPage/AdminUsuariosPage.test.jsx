@@ -22,7 +22,8 @@ const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e t
 const SUA_CONTA = 'Esta é a sua conta.';
 // RF-25 / CA-7 (janela revista na fatia 6): uma única janela, que é a própria confirmação, com o motivo dentro dela
 const TITULO_JANELA = (nome) => `Desativar a conta de "${nome}"?`;
-const CONSEQUENCIA = 'Ela não vai conseguir entrar até ser reativada.';
+// RF-25 / CA-7: "A pessoa" no lugar de "Ela" (1ª rodada do /gate da fatia 6), porque a conta pode ser de uma organização
+const CONSEQUENCIA = 'A pessoa não vai conseguir entrar até a conta ser reativada.';
 const TEXTO_ORGANIZACAO = 'As oportunidades desta organização continuam publicadas. Para tirá-las do ar, rejeite a organização.';
 const DICA_MOTIVO = 'Fica registrado no histórico da conta. De 10 a 500 caracteres.';
 const INFORME = 'Informe o motivo.';
@@ -381,6 +382,42 @@ describe('AdminUsuariosPage: reativar (UC-32)', () => {
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/^Desativar/));
     expect(itens('joao@exemplo.com').some((i) => i.contains(document.activeElement))).toBe(true);
     expect(usuarioService.listar).toHaveBeenCalledOnce();
+  });
+
+  // critério 1 (1ª rodada do /gate da fatia 6): no último item da página, a mensagem ficava abaixo da área visível
+  it.each([
+    ['reativar', JOAO, REATIVADA],
+    ['desativar', MARIA, DESATIVADA],
+  ])('RF-25 / CA-9, critério 1: ao %s o último item, a página rola até a mensagem do item', async (acao, usuario, texto) => {
+    const rolagens = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      rolagens.push(this);
+    };
+    try {
+      const outro = usuario === JOAO ? MARIA : JOAO;
+      usuarioService.listar.mockResolvedValue(pagina([CARLA, outro, usuario]));
+      usuarioService.alterarSituacao.mockResolvedValue({ ...usuario, ativo: !usuario.ativo });
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findAllByText(usuario.email);
+
+      if (acao === 'reativar') {
+        await user.click(botaoDo(usuario.email, 'Reativar'));
+      } else {
+        const janela = await abrirJanela(user, usuario);
+        await user.type(campoMotivo(janela), MOTIVO);
+        await desativarConta(user, janela);
+      }
+
+      const mensagem = await screen.findByText(texto(usuario.nome));
+      await waitFor(() => expect(rolagens.some((elemento) => elemento.contains(mensagem))).toBe(true));
+      // rola até a mensagem do item, não até a página inteira
+      expect(rolagens.filter((elemento) => elemento.contains(mensagem)).every((elemento) => juntoDe(usuario.email, elemento) || elemento === mensagem)).toBe(true);
+    } finally {
+      if (original) Element.prototype.scrollIntoView = original;
+      else delete Element.prototype.scrollIntoView;
+    }
   });
 
   it('RF-25 / CA-9, RNF-10 / CA-16: com falha de rede na reativação, a mensagem aparece junto do item e ele continua "Inativo"', async () => {

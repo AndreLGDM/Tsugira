@@ -1,6 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter, useLocation, useParams } from 'react-router';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+// o código do backend, para conferir os textos que a tela compara (F7, 1ª rodada do /gate da fatia 6)
+const BACKEND = '../backend/src/main/java'; // os testes rodam a partir de frontend/, como o do Toast.module.css
 
 const organizacaoService = vi.hoisted(() => ({ listar: vi.fn(), aprovar: vi.fn(), rejeitar: vi.fn(), consultarAnalise: vi.fn() }));
 vi.mock('../../services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
@@ -25,9 +30,9 @@ const VAZIA_COM_FILTRO = 'Nenhuma organização com esse status. Escolha outro s
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 // RF-08 / CA-9 (janela revista na fatia 4): uma única janela, que é a própria confirmação, com o motivo dentro dela
 const TITULO_REJEITAR = (nome) => `Rejeitar a organização "${nome}"?`;
-// texto ajustado no /gate da fatia 4: a decisão pode ser revista (critério 13)
+// texto ajustado no /gate da fatia 4 (critério 13) e na fatia 6 (RF-08 / CA-9): a REJEITADA não é mais aprovada direto (CA-34)
 const TEXTO_REJEITAR =
-  'A organização verá o motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar a organização de novo, elas voltam a aparecer.';
+  'A organização verá o motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Elas só voltam se a organização corrigir os dados e for aprovada de novo.';
 const MOTIVO_OBRIGATORIO = 'Informe o motivo da rejeição.';
 const MOTIVO = 'Atuação fora do escopo da plataforma.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
@@ -1961,6 +1966,26 @@ describe('AdminOrganizacoesPage, fatia 6', () => {
       expect(document.body.textContent).not.toContain('Editada depois da aprovação');
     });
 
+    // 1ª rodada do /gate da fatia 6: a data da exclusão (OrganizacaoResponse.contaExcluidaEm, UC-08 e UC-25) no lugar do status
+    it('RF-08 / CA-33: no filtro Conta excluída, o cartão mostra Conta excluída em 04/12/2026 no lugar do status', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([{ ...SEM_RESPONSAVEL, contaExcluidaEm: '2026-12-04T15:30:00' }]));
+      renderizar('/admin/organizacoes?status=CONTA_EXCLUIDA');
+
+      await screen.findAllByText('Instituto Ponte');
+      expect(statusNaLista('Conta excluída em 04/12/2026').length).toBeGreaterThan(0);
+      expect(statusNaLista('Aprovada')).toHaveLength(0);
+    });
+
+    it('RF-08 / CA-33: sem contaExcluidaEm, o cartão mostra só Conta excluída', async () => {
+      organizacaoService.listar.mockResolvedValue(pagina([{ ...SEM_RESPONSAVEL, contaExcluidaEm: null }]));
+      renderizar('/admin/organizacoes?status=CONTA_EXCLUIDA');
+
+      await screen.findAllByText('Instituto Ponte');
+      expect(statusNaLista('Conta excluída').length).toBeGreaterThan(0);
+      expect(statusNaLista('Aprovada')).toHaveLength(0);
+      expect(document.body.textContent).not.toMatch(/Conta excluída em/);
+    });
+
     it('RF-08 / CA-33: sem organizações com a conta excluída, mostra "Nenhuma organização com a conta excluída."', async () => {
       organizacaoService.listar.mockResolvedValue(pagina([]));
       renderizar('/admin/organizacoes?status=CONTA_EXCLUIDA');
@@ -1970,6 +1995,17 @@ describe('AdminOrganizacoesPage, fatia 6', () => {
   });
 
   describe('409 de organização já analisada (RF-08 / CA-36)', () => {
+    // a tela escolhe o tratamento pelo texto de cada 409: os dois têm de ser os mesmos do backend (1ª rodada do /gate da fatia 6)
+    it('RF-08 / CA-34, CA-36, RS-15: os textos dos dois 409 da análise são os mesmos do backend', () => {
+      const fontes = readdirSync(BACKEND, { recursive: true })
+        .filter((arquivo) => String(arquivo).endsWith('.java'))
+        .map((arquivo) => readFileSync(join(BACKEND, String(arquivo)), 'utf8'))
+        .join('\n');
+
+      expect(fontes).toContain(`"${JA_ANALISADA}"`);
+      expect(fontes).toContain(`"${DADOS_MUDARAM}"`);
+    });
+
     it('RF-08 / CA-36, CA-34: a rejeição com 409 pede a lista de novo, com o mesmo filtro e a mesma página, e avisa junto da organização, com o foco', async () => {
       const resposta = (conteudo) => pagina(conteudo, { numero: 1, totalPaginas: 2, totalElementos: 22 });
       organizacaoService.listar

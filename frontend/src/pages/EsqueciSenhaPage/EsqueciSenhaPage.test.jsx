@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 
@@ -21,6 +21,8 @@ import EsqueciSenhaPage from './EsqueciSenhaPage';
 const TITULO = 'Esqueci minha senha';
 const FRASE = 'Informe o e-mail da sua conta. Vamos enviar um link para você criar uma nova senha.';
 const INFORME_EMAIL = 'Informe o e-mail.';
+// RF-29 / CA-2 (1ª rodada do /gate da fatia 6): a mesma regra e a mesma mensagem do cadastro (RF-01 / CA-3)
+const EMAIL_INVALIDO = 'Informe um e-mail válido, só com letras sem acento, números e símbolos comuns.';
 // RF-29 / CA-2 (fatia 6, item 17): a mensagem repete o e-mail digitado, tirado do campo e não da resposta
 const ENVIADO = (email) =>
   `Se o e-mail ${email} estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.`;
@@ -214,6 +216,80 @@ describe('EsqueciSenhaPage', () => {
 
     await act(async () => resposta.resolver(undefined));
     expect(await screen.findByText(textoCompleto(ENVIADO('maria@exemplo.com')))).toBeInTheDocument();
+  });
+
+  it('RS-36: depois do 202, a mensagem repete o e-mail digitado, como texto', async () => {
+    // "&amp" sem ponto e vírgula vira "&" se for lido como HTML; "<" e ">" não passam da regra de formato do cadastro (RF-29 / CA-2)
+    const comMarcacao = 'maria&amp@exemplo.com';
+    authService.pedirRedefinicao.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(campoEmail(), comMarcacao);
+    await user.click(enviar());
+
+    expect(await screen.findByText(textoCompleto(ENVIADO(comMarcacao)))).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('maria&@exemplo.com');
+  });
+
+  it('RF-29 / CA-2: na mensagem do 202, só o e-mail digitado fica em negrito, num elemento próprio com classe (a que quebra a linha)', async () => {
+    authService.pedirRedefinicao.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(campoEmail(), 'maria@exemplo.com');
+    await user.click(enviar());
+
+    const mensagem = await screen.findByText(textoCompleto(ENVIADO('maria@exemplo.com')));
+    const email = within(mensagem).getByText('maria@exemplo.com');
+    expect(email.tagName).toMatch(/^(STRONG|B)$/);
+    expect(email.textContent).toBe('maria@exemplo.com');
+    expect(email.className).toMatch(/\S/);
+  });
+
+  it('RF-29 / CA-2: "Usar outro e-mail" volta ao formulário com o e-mail digitado no campo e o foco nele, sem chamar a API', async () => {
+    authService.pedirRedefinicao.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(campoEmail(), 'maria@exemplo.com');
+    await user.click(enviar());
+    await screen.findByText(textoCompleto(ENVIADO('maria@exemplo.com')));
+
+    await user.click(screen.getByRole('button', { name: 'Usar outro e-mail' }));
+
+    expect(campoEmail()).toHaveValue('maria@exemplo.com');
+    await waitFor(() => expect(campoEmail()).toHaveFocus());
+    expect(enviar()).toBeEnabled();
+    expect(screen.queryByText(textoCompleto(ENVIADO('maria@exemplo.com')))).not.toBeInTheDocument();
+    expect(authService.pedirRedefinicao).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['sem o domínio', 'maria@'],
+    ['com acento', 'joão@exemplo.com'],
+  ])('RF-29 / CA-2, RF-01 / CA-3: e-mail %s mostra, ao sair do campo, a mensagem do cadastro junto dele; enviar assim não chama a API', async (_caso, email) => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.type(campoEmail(), email);
+    await user.tab();
+
+    await waitFor(() => expect(campoEmail()).toHaveAccessibleDescription(expect.stringContaining(EMAIL_INVALIDO)));
+    await user.click(enviar());
+    expect(authService.pedirRedefinicao).not.toHaveBeenCalled();
+    expect(campoEmail()).toHaveAccessibleDescription(expect.stringContaining(EMAIL_INVALIDO));
+  });
+
+  it('RF-29 / CA-2, critério 3: sair do campo vazio não mostra erro', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(campoEmail());
+    await user.tab();
+
+    expect(screen.queryByText(INFORME_EMAIL)).not.toBeInTheDocument();
+    expect(screen.queryByText(EMAIL_INVALIDO)).not.toBeInTheDocument();
   });
 
   it('RS-33: o e-mail não vai para o endereço da página', async () => {

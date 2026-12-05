@@ -38,6 +38,8 @@ import MeusDadosPage from './MeusDadosPage';
 
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
 const DICA_EMAIL = 'O e-mail não pode ser trocado. Se estiver errado, veja a página Ajuda.';
+// RF-05 / CA-12 (1ª rodada do /gate da fatia 6)
+const DICA_NASCIMENTO = 'A data de nascimento não pode ser trocada. Se estiver errada, veja a página Ajuda.';
 const ATUALIZADOS = 'Dados atualizados.';
 const SENHA_ALTERADA = 'Senha alterada.';
 const SENHA_INCORRETA = 'Senha atual incorreta.';
@@ -203,6 +205,14 @@ describe('MeusDadosPage: carregar (UC-05)', () => {
 
     expect(campo.email()).toHaveAccessibleDescription(expect.stringContaining(DICA_EMAIL));
     const dica = screen.getByText(textoCompleto(DICA_EMAIL));
+    expect(within(dica).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+  });
+
+  it('RF-05 / CA-12: a data de nascimento tem a dica com o link "Ajuda", ligada ao campo por aria-describedby', async () => {
+    await aberta();
+
+    expect(campo.nascimento()).toHaveAccessibleDescription(expect.stringContaining(DICA_NASCIMENTO));
+    const dica = screen.getByText(textoCompleto(DICA_NASCIMENTO));
     expect(within(dica).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
   });
 
@@ -424,9 +434,30 @@ describe('MeusDadosPage: trocar a senha (UC-07)', () => {
     expect(campo.senhaAtual()).toHaveValue('');
     expect(campo.novaSenha()).toHaveValue('');
     expect(campo.confirmacao()).toHaveValue('');
-    // a pessoa continua na sessão: nada de sair nem esquecer
+  });
+
+  it('RS-40: depois de trocar a senha, a pessoa continua na sessão', async () => {
+    usuarioService.alterarSenha.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await aberta();
+
+    await trocarSenha(user);
+
+    await screen.findByText(SENHA_ALTERADA);
     expect(sessao.sair).not.toHaveBeenCalled();
     expect(sessao.esquecer).not.toHaveBeenCalled();
+    expect(roteador.state.location.pathname).toBe('/meus-dados');
+  });
+
+  // S3 (1ª rodada do /gate da fatia 6): o gerenciador de senhas liga a senha nova à conta pelo e-mail
+  it('RF-05 / CA-7, RNF-10 / CA-9: o formulário da troca tem um campo oculto com autocomplete="username" e o e-mail da conta', async () => {
+    await aberta();
+
+    const usuario = formDaSenha().querySelector('input[autocomplete="username"]');
+    expect(usuario).not.toBeNull();
+    expect(usuario).toHaveValue('maria@exemplo.com');
+    // não é um segundo campo "E-mail" para quem usa leitor de tela
+    expect(screen.getAllByLabelText(/^E-mail/)).toHaveLength(1);
   });
 
   it('RF-05 / CA-4, CA-11, RS-32: o 400 "Senha atual incorreta." aparece junto de "Senha atual"', async () => {
@@ -539,6 +570,51 @@ describe('MeusDadosPage: trocar a senha (UC-07)', () => {
         vi.advanceTimersByTime(ms);
       });
     const consultas = () => authService.consultarVazamento.mock.calls.map(([dados]) => dados);
+    async function digitarDevagar(texto, intervalo) {
+      for (const [posicao, tecla] of [...texto].entries()) {
+        if (posicao > 0) await avancar(intervalo);
+        await user.type(campo.novaSenha(), tecla);
+      }
+    }
+
+    it('RS-46: digitar a "Nova senha" só chama a consulta do RS-47, depois da pausa', async () => {
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+      try {
+        await montar();
+        const buscas = usuarioService.buscarEu.mock.calls.length;
+
+        await digitarDevagar('Tsugira#2026a', 300);
+        expect(authService.consultarVazamento).not.toHaveBeenCalled();
+
+        await avancar(500);
+        expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }]);
+
+        await user.type(campo.novaSenha(), 'b');
+        await user.tab();
+        expect(consultas()).toEqual([{ senha: 'Tsugira#2026a' }, { senha: 'Tsugira#2026ab' }]);
+
+        expect(fetch).not.toHaveBeenCalled();
+        expect(usuarioService.alterarSenha).not.toHaveBeenCalled();
+        expect(usuarioService.atualizarEu).not.toHaveBeenCalled();
+        expect(usuarioService.buscarEu).toHaveBeenCalledTimes(buscas);
+        expect(authService.entrar).not.toHaveBeenCalled();
+      } finally {
+        fetch.mockRestore();
+      }
+    });
+
+    it('RS-47 (c): sair do campo consulta a senha ainda não consultada, sem esperar a pausa', async () => {
+      await montar();
+
+      await user.type(campo.novaSenha(), 'Senha123@x');
+      await avancar(200);
+      expect(authService.consultarVazamento).not.toHaveBeenCalled();
+      await user.tab();
+      expect(consultas()).toEqual([{ senha: 'Senha123@x' }]);
+
+      await avancar(500);
+      expect(consultas()).toEqual([{ senha: 'Senha123@x' }]);
+    });
 
     it('RS-47 (a): Senha123@x digitada em "Nova senha" e parada: 1 consulta depois de 500 ms e o balão; saindo do campo, continua 1', async () => {
       authService.consultarVazamento.mockResolvedValue({ vazada: true });

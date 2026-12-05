@@ -66,6 +66,16 @@ describe('AjudaPage', () => {
     expect(screen.getByText(textoCompleto(TEXTO_DO_QUARTO_CASO))).toBeInTheDocument();
   });
 
+  // 1ª rodada do /gate da fatia 6: o quarto caso leva à tela de RF-29 / CA-1, sem pedir login
+  it('RF-32 / CA-1, RF-29 / CA-1: o quarto caso é seguido do link "Esqueci minha senha", para /esqueci-minha-senha', async () => {
+    await renderizar('equipe@tsugira.exemplo');
+
+    const link = screen.getByRole('link', { name: 'Esqueci minha senha' });
+    expect(link).toHaveAttribute('href', '/esqueci-minha-senha');
+    const texto = screen.getByText(textoCompleto(TEXTO_DO_QUARTO_CASO));
+    expect(Boolean(texto.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
   it('RF-32 / CA-1, RS-27: com CONTATO_EMAIL=equipe@tsugira.exemplo, mostra "E-mail da equipe:" com o link mailto', async () => {
     await renderizar('equipe@tsugira.exemplo');
 

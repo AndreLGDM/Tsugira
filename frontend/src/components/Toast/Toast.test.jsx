@@ -238,6 +238,33 @@ describe('Toast, cenários da fatia 2', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Minha organização' })).toHaveFocus();
   });
 
+  // critério 1 (1ª rodada do /gate da fatia 6): "Dados atualizados." e "Senha alterada." ficam fora da tela em 360 × 780 sem a rolagem
+  it('RNF-10 / CA-15, critério 1: com noLugar, quando o texto entra, o aviso é rolado para a área visível com block nearest', () => {
+    const rolagens = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (opcoes) {
+      rolagens.push({ elemento: this, opcoes });
+    };
+    try {
+      const { rerender } = render(<Toast noLugar aoFechar={() => {}} />);
+      expect(rolagens).toHaveLength(0);
+
+      rerender(
+        <Toast noLugar aoFechar={() => {}}>
+          {MENSAGEM}
+        </Toast>,
+      );
+
+      expect(rolagens.length).toBeGreaterThan(0);
+      const { elemento, opcoes } = rolagens.at(-1);
+      expect(elemento).toBe(aviso());
+      expect(opcoes).toEqual(expect.objectContaining({ block: 'nearest' }));
+    } finally {
+      if (original) Element.prototype.scrollIntoView = original;
+      else delete Element.prototype.scrollIntoView;
+    }
+  });
+
   it('RNF-10 / CA-15: com noLugar, o aviso é renderizado onde foi montado', () => {
     function Tela() {
       const [conteiner, setConteiner] = useState(null);
