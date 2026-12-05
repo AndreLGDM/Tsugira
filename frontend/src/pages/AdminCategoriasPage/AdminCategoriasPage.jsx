@@ -3,7 +3,6 @@ import categoriaService from '../../services/categoriaService';
 import Button from '../../components/Button/Button';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import Toast from '../../components/Toast/Toast';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import { CartaoDeCategoria, LinhaDeCategoria } from './CategoriaNaLista';
 import JanelaDeCategoria from './JanelaDeCategoria';
 import { semConfirmacao } from '../../mensagens';
@@ -23,7 +22,6 @@ export default function AdminCategoriasPage() {
   const [estado, setEstado] = useState('carregando'); // carregando | erro | pronto
   const [tentativa, setTentativa] = useState(0);
   const [janela, setJanela] = useState(null); // { modo: 'criar' | 'editar' | 'remover', categoria }
-  const [erros, setErros] = useState({}); // erros dos campos da janela, por nome do campo
   const [aviso, setAviso] = useState(null); // { depoisDe, texto }: resultado da última ação; `depoisDe` nulo = abaixo de "Nova categoria"
   const [foco, setFoco] = useState(null); // id-base do elemento que recebe o foco depois da próxima atualização
   const h1 = useRef(null);
@@ -31,7 +29,6 @@ export default function AdminCategoriasPage() {
   const tentarDeNovo = useRef(null);
   const nova = useRef(null);
   const pedido = useRef(0); // só a resposta do último pedido vale
-  const [titulo, recusar] = useTituloDoFormulario('Categorias', erros); // RNF-10 / CA-14
 
   // `silencioso`: refaz a lista depois de uma ação, sem tirá-la da tela. Devolve a lista, ou null se a chamada falhou: nesse caso
   // a tela mostra o erro com "Tentar de novo" em vez de uma lista que pode estar velha.
@@ -81,7 +78,6 @@ export default function AdminCategoriasPage() {
   // RF-09 / CA-17: com `recarregar`, a categoria sumiu: a lista é pedida de novo e o foco vai ao título
   function fechar(recarregar = false) {
     setJanela(null);
-    setErros({});
     // RNF-10 / CA-4, CA-8: com a lista em erro, o botão que abriu a janela sumiu: o foco vai a "Tentar de novo"
     if (estado === 'erro') setFoco('tentar');
     if (recarregar) carregar(true).then(() => setFoco('titulo'));
@@ -138,7 +134,7 @@ export default function AdminCategoriasPage() {
 
   return (
     <div className={styles.pagina}>
-      <title>{titulo}</title>
+      <title>Categorias · Tsugira</title>
       <h1 ref={h1} tabIndex="-1">
         Categorias
       </h1>
@@ -193,9 +189,6 @@ export default function AdminCategoriasPage() {
         <JanelaDeCategoria
           modo={janela.modo}
           categoria={janela.categoria}
-          erros={erros}
-          setErros={setErros}
-          aoRecusar={recusar}
           aoEnviar={enviar}
           aoFechar={fechar}
         />

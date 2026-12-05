@@ -9,7 +9,6 @@ import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import Card from '../../components/Card/Card';
 import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import { montarData } from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 
@@ -35,7 +34,6 @@ export default function CadastroCidadaoPage() {
   const destino = useLocation().state?.destino;
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
-  const [titulo, recusar] = useTituloDoFormulario('Criar conta', erros);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(CONTA_INICIAL).some((chave) => valores[chave] !== CONTA_INICIAL[chave]);
@@ -59,7 +57,6 @@ export default function CadastroCidadaoPage() {
       const primeiro = CAMPOS.find(([chave]) => erros[chave]);
       if (primeiro) {
         formulario.current.elements[primeiro[1]].focus();
-        recusar();
       }
       return Boolean(primeiro);
     };
@@ -83,7 +80,7 @@ export default function CadastroCidadaoPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Criar conta · Tsugira</title>
       <h1>Criar conta</h1>
       <AvisoDeSaida alterado={alterado} />
       <Card>

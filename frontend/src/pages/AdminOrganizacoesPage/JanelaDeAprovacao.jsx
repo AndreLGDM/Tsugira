@@ -49,13 +49,14 @@ function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepe
 }
 
 // UC-26, UC-44, RF-08 / CA-19: a janela de aprovação. `aoAprovar(dados)` é da página: devolve a promessa do pedido, rejeita com o erro
-// da API e, no sucesso, fecha a janela. `erros`, `setErros` e `aoRecusar` são da página, que põe "Erro: " no título da aba (como na janela de rejeição). `aoFechar(recarregar)` descarta tudo, sem "Sair sem salvar?": a janela vem vazia a cada abertura.
-export default function JanelaDeAprovacao({ organizacao, erros, setErros, aoRecusar, aoAprovar, aoFechar }) {
+// da API e, no sucesso, fecha a janela. `aoFechar(recarregar)` descarta tudo, sem "Sair sem salvar?": a janela vem vazia a cada abertura.
+export default function JanelaDeAprovacao({ organizacao, aoAprovar, aoFechar }) {
   const [consulta, setConsulta] = useState({ estado: 'carregando' }); // carregando | erro | naoEncontrada | pronto (com `analise`)
   const [conferencias, setConferencias] = useState([]);
   const [observacao, setObservacao] = useState('');
   const [falha, setFalha] = useState(null); // { texto }: o objeto novo a cada falha leva o foco ao aviso de novo
   const [enviando, setEnviando] = useState(false);
+  const [erros, setErros] = useState({}); // conferências e observação
   const formulario = useRef(null);
   const alerta = useRef(null);
   const titulo = useRef(null);
@@ -123,7 +124,6 @@ export default function JanelaDeAprovacao({ organizacao, erros, setErros, aoRecu
     setFalha(null);
     const invalidos = validarAprovacao(conferencias, observacao);
     setErros(invalidos);
-    if (invalidos.conferencias || invalidos.observacao) aoRecusar(); // RNF-10 / CA-14: "Erro: " no título da aba
     if (invalidos.conferencias) return formulario.current.elements[PRIMEIRA].focus();
     if (invalidos.observacao) return formulario.current.elements.observacao.focus();
 
@@ -145,7 +145,6 @@ export default function JanelaDeAprovacao({ organizacao, erros, setErros, aoRecu
         }
       } else if (erro.campos?.conferencias || erro.campos?.observacao) {
         setErros({ conferencias: erro.campos.conferencias, observacao: erro.campos.observacao });
-        aoRecusar();
       } else {
         setFalha({ texto: mensagemDaFalha(erro, 'aprovar', organizacao.nome) });
       }

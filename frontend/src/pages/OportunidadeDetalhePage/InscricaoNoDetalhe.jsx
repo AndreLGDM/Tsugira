@@ -13,8 +13,8 @@ const JA_INSCRITO_API = 'Você já está inscrito nesta oportunidade.'; // o 409
 
 // UC-11, UC-21, RF-16 / CA-2, CA-3, CA-11 a CA-13, RF-19: a área de inscrição do CIDADAO no detalhe. Confere a própria inscrição
 // (UC-22 com oportunidadeId), mostra "Inscrever-se" ou "Sua inscrição nesta oportunidade já foi feita" e leva o formulário. `focarBotao`: a volta do
-// login. `aoMudarErro(erro)` e `aoRecusar()` levam o erro do campo ao título da aba ("Erro: ", RNF-10 / CA-14), que é da página.
-export default function InscricaoNoDetalhe({ oportunidade, usuario, focarBotao, aoMudarErro, aoRecusar }) {
+// login.
+export default function InscricaoNoDetalhe({ oportunidade, usuario, focarBotao }) {
   const [conferencia, setConferencia] = useState('carregando'); // carregando | erro | pronto
   const [tentativa, setTentativa] = useState(0);
   const [inscrito, setInscrito] = useState(false);
@@ -61,11 +61,6 @@ export default function InscricaoNoDetalhe({ oportunidade, usuario, focarBotao, 
     if (conferencia !== 'carregando') refazendo.current = false;
   }, [conferencia]);
 
-  useEffect(() => {
-    aoMudarErro(erro);
-    return () => aoMudarErro(undefined);
-  }, [erro, aoMudarErro]);
-
   // abrir leva o foco ao campo; fechar o devolve a "Inscrever-se"
   useEffect(() => {
     if (aberto) campo.current?.focus();
@@ -82,7 +77,6 @@ export default function InscricaoNoDetalhe({ oportunidade, usuario, focarBotao, 
     const invalido = validarMensagem(mensagem);
     setErro(invalido);
     if (invalido) {
-      aoRecusar();
       return campo.current.focus();
     }
 
@@ -105,7 +99,6 @@ export default function InscricaoNoDetalhe({ oportunidade, usuario, focarBotao, 
         setAviso({ tipo: 'incerta' });
       } else if (falha.campos?.mensagem) {
         setErro(falha.campos.mensagem); // RS-17: a mensagem da API fica junto do campo, com o foco
-        aoRecusar();
         campo.current.focus();
       } else setAviso({ tipo: 'erro', texto: falha.message });
     } finally {

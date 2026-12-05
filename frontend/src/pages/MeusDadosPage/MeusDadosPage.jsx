@@ -5,7 +5,6 @@ import AvisoDeSaida from '../../components/AvisoDeSaida/AvisoDeSaida';
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import usuarioService from '../../services/usuarioService';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import layout from '../../styles/pagina-formulario.module.css';
 import FormularioDaSenha from './FormularioDaSenha';
 import FormularioDosDados from './FormularioDosDados';
@@ -21,12 +20,9 @@ export default function MeusDadosPage() {
   const [usuario, setUsuario] = useState(null);
   const [nome, setNome] = useState('');
   const [retomado, setRetomado] = useState(false); // o nome veio do rascunho guardado no 401 (RF-06 / CA-8)
-  const [errosDosDados, setErrosDosDados] = useState();
-  const [errosDaSenha, setErrosDaSenha] = useState({});
   const h1 = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
-  const [titulo, recusar] = useTituloDoFormulario('Meus dados', { nome: errosDosDados, ...errosDaSenha }); // RNF-10 / CA-14
 
   useEffect(() => {
     let ativo = true;
@@ -63,7 +59,7 @@ export default function MeusDadosPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Meus dados · Tsugira</title>
       <h1 ref={h1} tabIndex="-1">
         Meus dados
       </h1>
@@ -92,14 +88,12 @@ export default function MeusDadosPage() {
                 setNome(eu.nome);
               }}
               aoVencer={aoVencer}
-              aoMudarErro={setErrosDosDados}
-              aoRecusar={recusar}
             />
           </Card>
           <section aria-labelledby="trocar-senha" className={styles.secao}>
             <h2 id="trocar-senha">Trocar senha</h2>
             <Card>
-              <FormularioDaSenha usuario={usuario} aoVencer={aoVencer} aoMudarErros={setErrosDaSenha} aoRecusar={recusar} />
+              <FormularioDaSenha usuario={usuario} aoVencer={aoVencer} />
             </Card>
           </section>
           {usuario.perfil !== 'ADMIN' && <SecaoDeExclusao usuario={usuario} />}

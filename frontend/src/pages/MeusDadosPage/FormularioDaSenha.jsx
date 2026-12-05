@@ -15,8 +15,8 @@ const INICIAL = { senhaAtual: '', novaSenha: '', confirmacao: '' };
 const CAMPOS = ['senhaAtual', 'novaSenha', 'confirmacao'];
 
 // UC-07, RF-05 / CA-3, CA-4, CA-7 a CA-11, CA-13: a troca de senha, em formulário próprio. `usuario` dá o nome e o e-mail ao medidor (RF-05 / CA-9).
-// `aoVencer` é chamado no 401 (a página guarda o rascunho do nome, nunca as senhas); `aoMudarErros` e `aoRecusar` alimentam o título da aba.
-export default function FormularioDaSenha({ usuario, aoVencer, aoMudarErros, aoRecusar }) {
+// `aoVencer` é chamado no 401 (a página guarda o rascunho do nome, nunca as senhas).
+export default function FormularioDaSenha({ usuario, aoVencer }) {
   const [valores, setValores] = useState(INICIAL);
   const [erros, setErros] = useState({});
   const [falha, setFalha] = useState(null); // o objeto novo a cada falha leva o foco ao aviso de novo
@@ -27,10 +27,6 @@ export default function FormularioDaSenha({ usuario, aoVencer, aoMudarErros, aoR
   const alerta = useRef(null);
   const devolverFoco = useRef(false);
   const dadosDoMedidor = useMemo(() => dadosPessoais(usuario.nome, usuario.email), [usuario.nome, usuario.email]);
-
-  useEffect(() => {
-    aoMudarErros(erros);
-  }, [erros]);
 
   useEffect(() => {
     if (falha) alerta.current?.focus();
@@ -60,7 +56,6 @@ export default function FormularioDaSenha({ usuario, aoVencer, aoMudarErros, aoR
     setErros(invalidos);
     const primeiro = CAMPOS.find((campo) => invalidos[campo]);
     if (primeiro) {
-      aoRecusar();
       return formulario.current.elements[primeiro].focus();
     }
 
@@ -77,7 +72,6 @@ export default function FormularioDaSenha({ usuario, aoVencer, aoMudarErros, aoR
       const primeiroDoServidor = CAMPOS.find((campo) => campos[campo]);
       if (primeiroDoServidor) {
         setErros(campos); // RS-17: a mensagem da API fica ao lado do campo
-        aoRecusar();
         formulario.current.elements[primeiroDoServidor].focus();
       } else if (semConfirmacao(erro)) {
         // RF-05 / CA-13: a resposta pode ter se perdido depois de gravar; as senhas não ficam na tela

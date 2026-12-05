@@ -30,7 +30,7 @@ export default function HomePage() {
 
   return (
     <div>
-      <title>Tsugira — A reconstrução de uma sociedade mais justa.</title>
+      <title>Tsugira</title>
       <section className={styles.hero}>
         <div className={styles.texto}>
           <div className={styles.marca}>

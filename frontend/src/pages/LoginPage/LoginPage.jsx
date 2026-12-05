@@ -7,7 +7,6 @@ import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
 import destinoSeguro from '../../destinoSeguro';
 import { avisoDaSenha } from '../../regraDaSenha';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import layout from '../../styles/pagina-formulario.module.css';
 
 export default function LoginPage() {
@@ -23,7 +22,6 @@ export default function LoginPage() {
   const [enviando, setEnviando] = useState(false);
   const [bloqueado, setBloqueado] = useState(false); // RF-04 / CA-6: o 429; o link "Esqueci minha senha" passa para dentro da mensagem
   const [recusado, setRecusado] = useState(false); // RF-04 / CA-11: a API ou a rede recusou o envio
-  const [titulo, recusarNaTela] = useTituloDoFormulario('Entrar', erros);
 
   // RF-01 / CA-11: vindo do cadastro, a pessoa só precisa digitar a senha.
   useEffect(() => {
@@ -61,7 +59,6 @@ export default function LoginPage() {
     setErros(invalidos);
     const primeiro = Object.keys(invalidos)[0];
     if (primeiro) {
-      recusarNaTela();
       return evento.currentTarget.elements[primeiro].focus();
     }
 
@@ -88,7 +85,7 @@ export default function LoginPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Entrar · Tsugira</title>
       <h1>Entrar</h1>
       {sessaoExpirada && (
         <div className={layout.avisoDeSessao}>

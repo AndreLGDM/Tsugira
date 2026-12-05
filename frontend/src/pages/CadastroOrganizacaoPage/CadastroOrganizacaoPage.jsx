@@ -12,7 +12,6 @@ import Secao from '../../components/Secao/Secao';
 import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useCampoDeLink from '../../useCampoDeLink';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import { montarData } from '../CadastroCidadaoPage/validacao';
@@ -61,7 +60,6 @@ export default function CadastroOrganizacaoPage() {
   const navigate = useNavigate();
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
-  const [titulo, recusar] = useTituloDoFormulario('Cadastrar organização', erros);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
@@ -96,7 +94,6 @@ export default function CadastroOrganizacaoPage() {
       const primeiro = CAMPOS.find(([chave]) => erros[chave]);
       if (primeiro) {
         formulario.current.elements[primeiro[1]].focus();
-        recusar();
       }
       return Boolean(primeiro);
     };
@@ -120,7 +117,7 @@ export default function CadastroOrganizacaoPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Cadastrar organização · Tsugira</title>
       <h1>Cadastrar organização</h1>
       <AvisoDeSaida alterado={alterado} />
       <Card>

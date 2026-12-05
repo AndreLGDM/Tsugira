@@ -9,7 +9,6 @@ import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
 import { semConfirmacao } from '../../mensagens';
 import { PERFIL } from '../../textosDeLista';
 import usuarioService from '../../services/usuarioService';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import JanelaDeDesativacao from './JanelaDeDesativacao';
 import UsuarioNaLista from './UsuarioNaLista';
 import styles from './AdminUsuariosPage.module.css';
@@ -41,7 +40,6 @@ export default function AdminUsuariosPage() {
   const [avisos, setAvisos] = useState({}); // id -> resultado da última ação, logo abaixo do item
   const [erros, setErros] = useState({}); // id -> falha da reativação, logo abaixo do item
   const [desativando, setDesativando] = useState(null); // o usuário da janela de desativação
-  const [erroDoMotivo, setErroDoMotivo] = useState();
   const [foco, setFoco] = useState(null); // id do botão que recebe o foco depois da próxima atualização
   const h1 = useRef(null);
   const anuncio = useRef(null);
@@ -50,7 +48,6 @@ export default function AdminUsuariosPage() {
   const tituloDaLista = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
-  const [titulo, recusar] = useTituloDoFormulario('Usuários', { motivo: erroDoMotivo }); // RNF-10 / CA-14
 
   useEffect(() => {
     let ativo = true;
@@ -200,7 +197,7 @@ export default function AdminUsuariosPage() {
 
   return (
     <div className={styles.pagina}>
-      <title>{titulo}</title>
+      <title>Usuários · Tsugira</title>
       <h1 ref={h1} tabIndex="-1">
         Usuários
       </h1>
@@ -288,8 +285,6 @@ export default function AdminUsuariosPage() {
           usuario={desativando}
           aoDesativar={desativar}
           aoFechar={() => setDesativando(null)}
-          aoMudarErro={setErroDoMotivo}
-          aoRecusar={recusar}
         />
       )}
       {lista && estado !== 'erro' && (

@@ -8,7 +8,6 @@ import Card from '../../components/Card/Card';
 import { semConfirmacao } from '../../mensagens';
 import { conferirConfirmacao, validarSenha } from '../../regraDaSenha';
 import authService from '../../services/authService';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import layout from '../../styles/pagina-formulario.module.css';
 
 const SEM_TOKEN = 'Abra de novo o link que enviamos para o seu e-mail ou peça um novo.';
@@ -33,7 +32,6 @@ export default function NovaSenhaPage() {
   const [enviando, setEnviando] = useState(false);
   const formulario = useRef(null);
   const alerta = useRef(null);
-  const [titulo, recusar] = useTituloDoFormulario('Criar nova senha', erros);
 
   // RS-41, RS-37: o token sai da barra de endereço e do histórico (a entrada é trocada, não acrescentada)
   useEffect(() => {
@@ -56,7 +54,6 @@ export default function NovaSenhaPage() {
     setErros(invalidos);
     const primeiro = ['novaSenha', 'confirmacao'].find((campo) => invalidos[campo]);
     if (primeiro) {
-      recusar();
       return formulario.current.elements[primeiro].focus();
     }
 
@@ -70,7 +67,6 @@ export default function NovaSenhaPage() {
       if (erro.status === 400 && erro.campos?.token) setLinkVencido(true); // RF-29 / CA-13
       else if (erro.campos?.senha) {
         setErros({ novaSenha: erro.campos.senha }); // RS-17: a mensagem da API fica junto do campo
-        recusar();
         formulario.current.elements.novaSenha.focus();
       } else if (semConfirmacao(erro)) {
         // RF-29 / CA-14: a resposta pode ter se perdido depois de gravar; as senhas não ficam na tela
@@ -85,7 +81,7 @@ export default function NovaSenhaPage() {
   const esqueci = <Link to="/esqueci-minha-senha">Esqueci minha senha</Link>;
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Criar nova senha · Tsugira</title>
       <h1>Criar nova senha</h1>
       {!token && (
         <>
