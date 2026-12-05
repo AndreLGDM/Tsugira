@@ -1,6 +1,7 @@
 package br.com.tsugira.model;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -41,6 +42,11 @@ public class Organizacao {
 
     private String link;
 
+    // 14 posições normalizadas, ou nulo (RS-52)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(length = 14)
+    private String cnpj;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 20)
@@ -53,9 +59,20 @@ public class Organizacao {
     // nula até a primeira edição do perfil (RS-48)
     private LocalDateTime editadoEm;
 
+    // nula enquanto o responsável existe; gravada ao excluir a conta dele (RF-27 / CA-6)
+    private LocalDateTime contaExcluidaEm;
+
     // trava otimista: a gravação feita a partir de uma leitura antiga falha (RS-15)
     @Version
     private Long versao;
+
+    /** A forma gravada do CNPJ (RS-52): sem espaços, pontos, barra nem hífen, em maiúsculas; sem CNPJ vira nulo. */
+    public static String normalizarCnpj(String cnpj) {
+        if (cnpj == null || cnpj.isBlank()) {
+            return null;
+        }
+        return cnpj.replaceAll("[\\s\u00A0./-]", "").toUpperCase(Locale.ROOT);
+    }
 
     public Long getId() {
         return id;
@@ -109,6 +126,14 @@ public class Organizacao {
         this.link = link;
     }
 
+    public String getCnpj() {
+        return cnpj;
+    }
+
+    public void setCnpj(String cnpj) {
+        this.cnpj = cnpj;
+    }
+
     public StatusOrganizacao getStatus() {
         return status;
     }
@@ -139,6 +164,14 @@ public class Organizacao {
 
     public void setEditadoEm(LocalDateTime editadoEm) {
         this.editadoEm = editadoEm;
+    }
+
+    public LocalDateTime getContaExcluidaEm() {
+        return contaExcluidaEm;
+    }
+
+    public void setContaExcluidaEm(LocalDateTime contaExcluidaEm) {
+        this.contaExcluidaEm = contaExcluidaEm;
     }
 
     public Long getVersao() {

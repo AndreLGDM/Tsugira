@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * Beans só dos testes: o relógio ajustável e a recriação do tsugira_test pelo Flyway.
+ * Beans só dos testes: o relógio ajustável, o remetente simulado e a recriação do tsugira_test pelo Flyway.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class ConfiguracaoDeTeste {
@@ -19,6 +19,13 @@ public class ConfiguracaoDeTeste {
     @Primary
     public RelogioAjustavel relogioDeTeste() {
         return new RelogioAjustavel(Instant.now(), RelogioAjustavel.FUSO);
+    }
+
+    /** RS-42: nos testes nenhum e-mail sai de verdade; o remetente simulado tem prioridade sobre o do perfil. */
+    @Bean
+    @Primary
+    public RemetenteSimulado remetenteSimulado() {
+        return new RemetenteSimulado();
     }
 
     /** Limpa e recria o schema antes da suíte, e só se ele for o tsugira_test (trava do tsugira_dev). */

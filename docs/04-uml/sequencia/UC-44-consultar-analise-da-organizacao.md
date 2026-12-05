@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-20, CA-21, CA-23, CA-25; CA-22, só na tela); RNF-10 (CA-5, CA-6, CA-8, CA-16), só na tela |
-| Segurança | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48 |
+| Requisitos | RF-08 (CA-20, CA-21, CA-23, CA-25 e, na fatia 6, CA-37 e CA-38; CA-22, só na tela); RNF-10 (CA-5, CA-6, CA-8, CA-16), só na tela |
+| Segurança | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48, RS-52 |
 | Endpoint | `GET /api/organizacoes/{id}/analise` |
 | Perfil | `ADMIN` |
 | Página | `JanelaDeAprovacao`, componente da `AdminOrganizacoesPage` (a janela de aprovação do [UC-26](UC-26-aprovar-organizacao.md)) |
@@ -57,6 +57,10 @@ sequenceDiagram
             S->>RO: findByIdNotOrderByIdAsc(id)
             RO->>DB: SELECT organizacao WHERE id diferente de ? ORDER BY id
             Note over S: fica só com as de mesma TextoNormalizado.chaveDeComparacao do nome,<br/>calculada dos dois lados (RS-48, fatia 4)
+            opt a organização tem CNPJ (RS-52, RF-08 / CA-38)
+                S->>RO: findByCnpjStartingWithAndIdNotOrderByIdAsc(raiz, id)
+                RO->>DB: SELECT organizacao WHERE cnpj LIKE ? AND id diferente de ? ORDER BY id
+            end
             S-->>C: AnaliseOrganizacaoResponse
             C-->>A: 200 AnaliseOrganizacaoResponse
             A-->>J: dados de análise
@@ -86,9 +90,20 @@ Limite conhecido: a consulta lê todas as organizações a cada abertura da jane
 que serve às centenas de organizações deste projeto; passando disso, a troca é por uma coluna
 `organizacao.chave_nome` gravada pela aplicação.
 
+**CNPJ repetido (fatia 6; RS-52, RF-08 / CA-38).** Quando a organização analisada tem CNPJ, o
+service lê as outras com a mesma **raiz** (as 8 primeiras posições do CNPJ normalizado, a mesma
+empresa) por `findByCnpjStartingWithAndIdNotOrderByIdAsc(String raiz, Long id)`, consulta
+derivada, com parâmetro (RS-18): entram as de qualquer status, com ou sem responsável, menos a
+própria, por ordem de cadastro. A resposta as devolve em `cnpjsRepetidos`, com nome e status
+(`NomeRepetidoResponse`, o mesmo tipo de `nomesRepetidos`), **sem o número** de cada uma. Sem
+CNPJ, a consulta não é feita e a lista vem vazia. O `organizacao.cnpj` da resposta é o CNPJ
+normalizado da organização analisada; ele sai aqui e na lista porque as duas rotas são só do
+`ADMIN`. Desde 2026-12-05 a exclusão da conta apaga o CNPJ ([UC-08](UC-08-excluir-conta.md), RS-52):
+a organização sem responsável só entra no aviso por linha gravada antes dessa regra.
+
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | `AnaliseOrganizacaoResponse`: `organizacao` (o `OrganizacaoResponse`, com `editadoEm` e `ultimaDecisao`), `versao`, `emailResponsavel` e `nomesRepetidos` (nome e status de cada outra organização com o mesmo nome, por ordem de cadastro; lista vazia quando não há) | RF-08 / CA-20, CA-21, CA-23, CA-25, RS-15, RS-48 |
+| 200 | `AnaliseOrganizacaoResponse`: `organizacao` (o `OrganizacaoResponse`, com `editadoEm`, `ultimaDecisao` e, desde a fatia 6, `cnpj`), `versao`, `emailResponsavel`, `nomesRepetidos` (nome e status de cada outra organização com o mesmo nome, por ordem de cadastro; lista vazia quando não há) e, desde a fatia 6, `cnpjsRepetidos` (nome e status de cada outra organização com o mesmo CNPJ ou com um da mesma empresa; lista vazia quando não há ou quando a analisada não tem CNPJ) | RF-08 / CA-20, CA-21, CA-23, CA-25, CA-37, CA-38, RS-15, RS-48, RS-52 |
 | 400, sem `campos` | `id` que não é número | RS-23 |
 | 401 | sem sessão ou sessão inválida; o corpo não traz o e-mail do responsável | RS-06, RS-09, RS-48 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`, inclusive a organização consultada; o corpo não traz o e-mail do responsável | RS-10, RS-48 |
@@ -116,5 +131,6 @@ que podem estar velhos, e da `organizacao` recebida só usa o `id` e o `nome`:
 | Link | o nome do servidor em destaque, em ASCII, lido com o `URL` do navegador (`https://аррӏе.com` mostra `xn--80ak6aa92e.com`), seguido do endereço completo, que só vira link se começar com `https://`, e o aviso "Este link sai do Tsugira. O Tsugira nunca pede sua senha em outro site."; sem link, "Esta organização não informou link." junto da primeira caixa, "Site ou rede social conferido". É só apresentação | RF-08 / CA-20, CA-22, RS-21 |
 | E-mail do responsável | "E-mail informado no cadastro (não confirmado): ana@exemplo.com", como texto, sem link `mailto:` (CN-8) | RF-08 / CA-20, RS-48 |
 | Nome repetido | com `nomesRepetidos` não vazia: "Já existe outra organização com este nome: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de aprovar."; com mais de uma, todas, separadas por vírgula, cada uma com o status pelo texto de `STATUS_ORGANIZACAO`; lista vazia, sem aviso. O aviso não impede aprovar | RF-08 / CA-21, RS-48 |
-| Última decisão | com `organizacao.ultimaDecisao.decisao` igual a `REJEITADA`: "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo da plataforma." (data por `formatarData`); sem decisão, ou com a última sendo aprovação, a linha não aparece | RF-08 / CA-25, RNF-10 / CA-5 |
+| CNPJ (fatia 6) | "CNPJ informado: 11.222.333/0001-81", com `organizacao.cnpj` formatado por `formatarCnpj`; sem CNPJ, "Esta organização não informou CNPJ." e a caixa `CNPJ_CONFERIDO` não aparece ([UC-26](UC-26-aprovar-organizacao.md)). Com `cnpjsRepetidos` não vazia, junto do CNPJ: "Outra organização informou o mesmo CNPJ ou um da mesma empresa: Coletivo Travessia (Aprovada). Confira se não é uma imitação antes de aprovar."; com mais de uma, todas, separadas por vírgula, como no nome repetido. O aviso não impede aprovar | RF-08 / CA-37, CA-38, RS-52 |
+| Última decisão (texto revisto na fatia 6) | com `organizacao.ultimaDecisao.decisao` igual a `REJEITADA` (a janela só abre para a `PENDENTE`): "Rejeitada antes em 25/11/2026. Motivo: Atuação fora do escopo da plataforma." (data por `formatarData`); sem decisão, ou com a última sendo aprovação, a linha não aparece | RF-08 / CA-25, RNF-10 / CA-5 |
 | Versão | a `JanelaDeAprovacao` guarda `versao` desta resposta e a entrega à página em `aoAprovar(dados)`, que a envia na aprovação; não a mostra | RF-08 / CA-23, RS-15 |

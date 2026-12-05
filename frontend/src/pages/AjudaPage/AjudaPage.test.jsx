@@ -14,6 +14,8 @@ const CASOS = [
 ];
 // o quarto caso entra na fatia 6, com o RF-29 (UC-42)
 const QUARTO_CASO = 'Não recebo o e-mail para criar uma nova senha';
+const TEXTO_DO_QUARTO_CASO =
+  'Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta.';
 const RESERVA = 'O e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde você conheceu o Tsugira.';
 
 // o texto pode estar dividido em mais de um elemento: compara o texto inteiro do menor elemento que o contém
@@ -57,11 +59,21 @@ describe('AjudaPage', () => {
     }
   });
 
-  it('RF-32 / CA-1: o quarto caso, do e-mail de nova senha, ainda não aparece (fatia 6)', async () => {
-    const { container } = await renderizar('equipe@tsugira.exemplo');
+  it('RF-32 / CA-1, RF-29: o quarto caso, "Não recebo o e-mail para criar uma nova senha", aparece com o texto exato (fatia 6)', async () => {
+    await renderizar('equipe@tsugira.exemplo');
 
-    expect(container.textContent).not.toContain(QUARTO_CASO);
-    expect(container.textContent).not.toMatch(/caixa de spam/i);
+    expect(screen.getByText(textoCompleto(QUARTO_CASO))).toBeInTheDocument();
+    expect(screen.getByText(textoCompleto(TEXTO_DO_QUARTO_CASO))).toBeInTheDocument();
+  });
+
+  // 1ª rodada do /gate da fatia 6: o quarto caso leva à tela de RF-29 / CA-1, sem pedir login
+  it('RF-32 / CA-1, RF-29 / CA-1: o quarto caso é seguido do link "Esqueci minha senha", para /esqueci-minha-senha', async () => {
+    await renderizar('equipe@tsugira.exemplo');
+
+    const link = screen.getByRole('link', { name: 'Esqueci minha senha' });
+    expect(link).toHaveAttribute('href', '/esqueci-minha-senha');
+    const texto = screen.getByText(textoCompleto(TEXTO_DO_QUARTO_CASO));
+    expect(Boolean(texto.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('RF-32 / CA-1, RS-27: com CONTATO_EMAIL=equipe@tsugira.exemplo, mostra "E-mail da equipe:" com o link mailto', async () => {

@@ -1,0 +1,5 @@
+/* RF-29 / CA-2: o e-mail digitado destaca-se e quebra a linha se for longo (WCAG 1.4.10), sem cortar as outras palavras. */
+.email {
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}

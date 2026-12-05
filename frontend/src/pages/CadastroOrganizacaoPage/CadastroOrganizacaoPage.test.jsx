@@ -768,15 +768,17 @@ describe('CadastroOrganizacaoPage', () => {
       expect(obter()).toBeInTheDocument(),
     );
     [campo.nomeOrganizacao, campo.descricao, campo.cidade, campo.uf, campo.link].forEach((obter) => expect(obter()).toBeInTheDocument());
-    // 8 do responsável (a data em três) e 5 da organização: nada de CNPJ, telefone, endereço ou documento (P-4)
-    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(13);
+    expect(screen.getByLabelText(/^CNPJ \(opcional\)/)).not.toBeRequired();
+    // 8 do responsável (a data em três) e 6 da organização, com o CNPJ opcional (ADR-039 reverteu a P-4): nada de telefone,
+    // endereço ou documento
+    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(14);
   });
 
   it('RS-31: a caixa de aceite começa desmarcada, com o aviso de privacidade, e sem ela a API não é chamada', async () => {
     const user = userEvent.setup();
     renderizar();
     expect(campo.aceite()).not.toBeChecked();
-    expect(screen.getByText(/Não pedimos documentos, endereço, telefone nem renda/)).toBeInTheDocument();
+    expect(screen.getByText(/Para criar a conta da organização/)).toBeInTheDocument();
 
     await preencherEEnviar(user, { aceite: false });
 
@@ -924,7 +926,11 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
     // o texto exato, com "Minha organização" e "Meus dados" entre aspas simples ou duplas
     const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar a conta da organização'));
     const texto = aviso.textContent.replace(/\s+/g, ' ').trim();
-    expect(texto.replace(/'(Minha organização|Meus dados)'/g, '"$1"')).toBe(AVISO_PRIVACIDADE);
+    // as frases do PR #23 continuam; a lista dos dados guardados e a dos documentos mudam na fatia 6, com o CNPJ (teste "RS-52, RS-31")
+    const semAspas = texto.replace(/'(Minha organização|Meus dados)'/g, '"$1"');
+    AVISO_PRIVACIDADE.split(/(?<=\.) /)
+      .filter((frase) => !frase.startsWith('Não pedimos documentos') && !frase.startsWith('Para criar a conta da organização'))
+      .forEach((frase) => expect(semAspas).toContain(frase));
     expect(texto).not.toMatch(/inscreve/i);
     expect(texto).not.toMatch(/sua senha/i);
     expect(texto).not.toMatch(/protegida/i);
@@ -1113,3 +1119,98 @@ describe('CadastroOrganizacaoPage, cenários da fatia 2', () => {
   });
 });
 
+
+// Fatia 6: CNPJ opcional no cadastro (RF-03 / CA-14, RS-52, RS-17; UC-02)
+describe('CadastroOrganizacaoPage, CNPJ (fatia 6)', () => {
+  const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço.';
+  const CNPJ_INVALIDO = 'CNPJ inválido. Confira os números e as letras ou deixe o campo em branco.';
+  const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+  const semPontuacao = (valor) => String(valor ?? '').replace(/[\s./-]/g, '').toUpperCase();
+
+  it('RF-03 / CA-14: o campo "CNPJ (opcional)" não é obrigatório, não tem limite de caracteres e tem a dica ligada a ele', async () => {
+    renderizar();
+
+    const elemento = await screen.findByLabelText(/^CNPJ \(opcional\)/);
+    expect(elemento).not.toBeRequired();
+    expect(elemento).not.toHaveAttribute('aria-required', 'true');
+    expect(elemento).not.toHaveAttribute('maxlength');
+    expect(elemento).toHaveAccessibleDescription(expect.stringContaining(DICA_CNPJ));
+  });
+
+  it('RF-03 / CA-14, RS-17: com 11.222.333/0001-82, ao sair do campo, mostra a mensagem junto dele; ao enviar, não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.type(campoCnpj(), '11.222.333/0001-82');
+    await user.tab();
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+
+    await preencherEEnviar(user);
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-14: com o campo vazio, sair dele não mostra erro', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.click(campoCnpj());
+    await user.tab();
+
+    expect(screen.queryByText(CNPJ_INVALIDO)).not.toBeInTheDocument();
+  });
+
+  it('RF-03 / CA-14: com o campo vazio, o cadastro vai sem CNPJ', async () => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    expect(organizacaoService.cadastrar.mock.calls[0][0].organizacao.cnpj ?? '').toBe('');
+  });
+
+  it.each([
+    ['11.222.333/0001-81', '11222333000181'],
+    ['12.abc.345/01de-35', '12ABC34501DE35'],
+  ])('RF-03 / CA-14, RS-52: com %s, o cadastro envia o CNPJ da organização', async (digitado, esperado) => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.type(campoCnpj(), digitado);
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    const corpo = organizacaoService.cadastrar.mock.calls[0][0];
+    expect(semPontuacao(corpo.organizacao.cnpj)).toBe(esperado);
+    expect(corpo.responsavel).not.toHaveProperty('cnpj');
+  });
+
+  // 1ª rodada do /gate da fatia 6 (RS-52, "Quem vê o número"): junto do campo e no aviso de privacidade, sem dizer que nenhum documento é pedido
+  it('RS-52, RS-31: o cadastro de organização diz quem vê o CNPJ', () => {
+    renderizar();
+
+    expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining('equipe do Tsugira'));
+    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar a conta da organização'));
+    const texto = aviso.textContent.replace(/\s+/g, ' ');
+    expect(texto).toContain('CNPJ');
+    expect(texto).toMatch(/equipe do Tsugira/);
+    expect(texto).not.toMatch(/Não pedimos documentos/);
+  });
+
+  it('RF-03 / CA-14, RS-16: o 400 em campos.organizacao.cnpj aparece junto do campo "CNPJ"', async () => {
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(400, 'Dados inválidos.', { 'organizacao.cnpj': CNPJ_INVALIDO }));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.type(campoCnpj(), '11222333000181');
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+  });
+});

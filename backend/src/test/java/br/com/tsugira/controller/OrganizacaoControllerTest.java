@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -21,6 +22,11 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import jakarta.servlet.http.Cookie;
@@ -75,6 +81,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_TAMANHO_OBSERVACAO = "A observação deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_SEM_VERSAO = "Informe a versão dos dados conferidos.";
     private static final String MENSAGEM_VERSAO = "Os dados da organização mudaram. Confira de novo.";
+    private static final String MENSAGEM_JA_ANALISADA = "Esta organização já foi analisada.";
     /** Marca, nos casos parametrizados, o campo que não vai no corpo. */
     private static final Object AUSENTE = new Object();
 
@@ -236,6 +243,19 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     private void aprovarComAVersaoDaAnalise(Cookie admin, long id, String observacao, String... conferencias) throws Exception {
         mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id), observacao, conferencias)))
                 .andExpect(status().isOk());
+    }
+
+    /** RF-07 / CA-4: a responsável regrava os mesmos dados e a REJEITADA volta a PENDENTE (a aprovação só parte dela, CA-34). */
+    private void corrigirOsDados(long responsavel) throws Exception {
+        Map<String, Object> mesmosDados = new LinkedHashMap<>();
+        mesmosDados.put("nome", "Coletivo Travessia");
+        mesmosDados.put("descricao", DESCRICAO_ANTIGA);
+        mesmosDados.put("cidade", "Olinda");
+        mesmosDados.put("uf", "PE");
+        mesmosDados.put("link", LINK_ANTIGO);
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), mesmosDados))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDENTE"));
     }
 
     private ResultActions listarDecisoes(Cookie sessao, long id) throws Exception {
@@ -913,20 +933,83 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         assertThat(conferenciasDaUltimaDecisao(id)).containsExactly("CONTATO");
     }
 
-    @Test
-    @DisplayName("RS-15: aprovar uma organização REJEITADA apaga o motivo; aprovar de novo responde 200 e acrescenta outro registro")
-    void aprovar_deveApagarMotivoEAcrescentarRegistro_aCadaDecisao() throws Exception {
-        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "REJEITADA", MOTIVO);
+    static Stream<Arguments> decisoesForaDoStatusCerto() {
+        return Stream.of(
+                Arguments.of("aprovar a APROVADA", "APROVADA", null, true),
+                Arguments.of("aprovar a REJEITADA", "REJEITADA", MOTIVO, true),
+                Arguments.of("rejeitar a REJEITADA", "REJEITADA", MOTIVO, false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("decisoesForaDoStatusCerto")
+    @DisplayName("RF-08 / CA-34: decisão fora do status certo responde 409 e o histórico não ganha registro")
+    void decisoes_devemResponder409_quandoForaDoStatusCerto(String caso, String status, String motivoGravado, boolean aprovar)
+            throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", status, motivoGravado);
         Cookie admin = sessaoDoAdmin();
+        Object versaoAntes = organizacaoNoBanco(id).get("versao");
 
-        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id))))
+        mvc.perform(aprovar
+                        ? aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id)))
+                        : rejeitar(admin, id, motivo("Descrição ainda fora do escopo da plataforma.")))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_JA_ANALISADA));
+
+        Map<String, Object> depois = organizacaoNoBanco(id);
+        assertThat(depois.get("status")).isEqualTo(status);
+        assertThat(depois.get("motivo_rejeicao")).isEqualTo(motivoGravado);
+        assertThat(depois.get("versao")).isEqualTo(versaoAntes);
+        assertThat(contarDecisoes()).isZero();
+        assertThat(contarConferencias()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-35: rejeitar a APROVADA tira as oportunidades da busca sem apagá-las")
+    void rejeitar_deveTirarAsOportunidadesDaBusca_quandoOrganizacaoAprovada() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "APROVADA", null);
+        long oportunidade = gravarOportunidade(id, "Oficina de currículo", "Empreendedorismo", "MULHERES", "Recife");
+        mvc.perform(get("/api/oportunidades/{id}", oportunidade)).andExpect(status().isOk());
+
+        mvc.perform(rejeitar(sessaoDoAdmin(), id, motivo(MOTIVO)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.motivoRejeicao").doesNotExist());
-        mvc.perform(aprovar(admin, id, aprovacao(versaoNaAnalise(admin, id))))
-                .andExpect(status().isOk());
+                .andExpect(jsonPath("$.status").value("REJEITADA"));
 
-        assertThat(organizacaoNoBanco(id).get("motivo_rejeicao")).isNull();
-        assertThat(historico(id)).extracting(Decisao::decisao).containsExactly("APROVADA", "APROVADA");
+        mvc.perform(get("/api/oportunidades/{id}", oportunidade)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/oportunidades").param("cidade", "Recife"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo").isEmpty());
+        assertThat(jdbc.queryForObject("SELECT removida FROM oportunidade WHERE id = ?", Boolean.class, oportunidade)).isFalse();
+        assertThat(historico(id)).extracting(Decisao::decisao).containsExactly("REJEITADA");
+    }
+
+    @Test
+    @DisplayName("RS-23, RF-08 / CA-34: duas decisões simultâneas sobre a mesma PENDENTE gravam uma e a outra recebe 409")
+    void decisoes_devemGravarSoUma_quandoSimultaneas() throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        Map<String, Object> corpoDaAprovacao = aprovacao(versaoNaAnalise(admin, id));
+        CountDownLatch largada = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> aprovacao = executor.submit(() -> {
+                largada.await();
+                return mvc.perform(aprovar(admin, id, corpoDaAprovacao)).andReturn().getResponse().getStatus();
+            });
+            Future<Integer> rejeicao = executor.submit(() -> {
+                largada.await();
+                return mvc.perform(rejeitar(admin, id, motivo(MOTIVO))).andReturn().getResponse().getStatus();
+            });
+            largada.countDown();
+            List<Integer> respostas = List.of(aprovacao.get(30, TimeUnit.SECONDS), rejeicao.get(30, TimeUnit.SECONDS));
+
+            assertThat(respostas).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(contarDecisoes()).isEqualTo(1);
+        String gravada = historico(id).get(0).decisao();
+        assertThat(organizacaoNoBanco(id).get("status")).isEqualTo(gravada);
     }
 
     @Test
@@ -973,8 +1056,8 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                         MENSAGEM_FORA_DA_LISTA),
                 Arguments.of("conferencias [CONTATO, TELEFONE]", aprovacaoCom("conferencias", List.of("CONTATO", "TELEFONE")),
                         "conferencias", MENSAGEM_FORA_DA_LISTA),
-                Arguments.of("conferencias [CONTATO, CNPJ_CONFERIDO]",
-                        aprovacaoCom("conferencias", List.of("CONTATO", "CNPJ_CONFERIDO")), "conferencias", MENSAGEM_FORA_DA_LISTA),
+                Arguments.of("conferencias [CONTATO, CNPJ]",
+                        aprovacaoCom("conferencias", List.of("CONTATO", "CNPJ")), "conferencias", MENSAGEM_FORA_DA_LISTA),
                 Arguments.of("conferencias [null]", aprovacaoCom("conferencias", Arrays.asList((String) null)), "conferencias",
                         MENSAGEM_FORA_DA_LISTA),
                 Arguments.of("observacao ausente", aprovacaoCom("observacao", AUSENTE), "observacao", MENSAGEM_SEM_OBSERVACAO),
@@ -1135,29 +1218,13 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         Map<String, Object> corpo = aprovacao(versaoNaAnalise(admin, id));
 
         mvc.perform(aprovar(admin, id, corpo)).andExpect(status().isOk());
+        // RF-08 / CA-34 (fatia 6): o status vem antes da versão, e a APROVADA não aceita outra aprovação
         mvc.perform(aprovar(admin, id, corpo))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(MENSAGEM_VERSAO));
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_JA_ANALISADA));
 
         assertThat(contarDecisoes()).isEqualTo(1);
         assertThat(contarConferencias()).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("RF-08 / CA-27: aprovar uma organização aprovada e rejeitar uma rejeitada respondem 200 e acrescentam um registro ao histórico")
-    void decisoes_devemSerAceitas_quandoRepetemOStatusAtual() throws Exception {
-        long aprovada = inserirOrganizacao(inserirUsuario("a@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "APROVADA", null);
-        long rejeitada = inserirOrganizacao(inserirUsuario("b@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "REJEITADA",
-                MOTIVO);
-        Cookie admin = sessaoDoAdmin();
-
-        aprovarComAVersaoDaAnalise(admin, aprovada, OBSERVACAO);
-        mvc.perform(rejeitar(admin, rejeitada, motivo("Descrição ainda fora do escopo da plataforma.")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("REJEITADA"));
-
-        assertThat(historico(aprovada)).extracting(Decisao::decisao).containsExactly("APROVADA");
-        assertThat(historico(rejeitada)).extracting(Decisao::decisao).containsExactly("REJEITADA");
     }
 
     @Test
@@ -1283,7 +1350,8 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RF-08 / CA-8, RS-15: aprovar, rejeitar com motivo e aprovar de novo deixam três registros em ordem, e os dois primeiros não mudam")
     void decisoes_devemDeixarTresRegistros_semAlterarOsAnteriores() throws Exception {
-        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
         long admin = inserirUsuario("ana.admin@exemplo.com", "ADMIN");
         Cookie sessao = sessaoDe(admin);
 
@@ -1293,6 +1361,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         LocalDateTime segunda = LocalDateTime.now(relogio);
         mvc.perform(rejeitar(sessao, id, motivo(MOTIVO))).andExpect(status().isOk());
         List<Decisao> antesDaTerceira = historico(id);
+        corrigirOsDados(responsavel);
         relogio.avancar(Duration.ofMinutes(1));
         LocalDateTime terceira = LocalDateTime.now(relogio);
         aprovarComAVersaoDaAnalise(sessao, id, "Descrição conferida de novo com a equipe.", "DESCRICAO_COMPATIVEL");
@@ -1312,13 +1381,15 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     @Test
     @DisplayName("RF-08 / CA-8, CA-17, RS-15, RS-26: o ADMIN lê o histórico do mais recente ao mais antigo")
     void listarDecisoes_deveResponderDoMaisRecenteAoMaisAntigo_ignorandoPaginacaoEOrdemDoCliente() throws Exception {
-        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
         long semDecisoes = inserirOrganizacao(inserirUsuario("joao@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora",
                 "PENDENTE", null);
         Cookie admin = sessaoDe(inserirUsuario("Carla Mendes", "carla.admin@exemplo.com", "ADMIN"));
         aprovarComAVersaoDaAnalise(admin, id, OBSERVACAO, "SITE_OU_REDE_SOCIAL", "CONTATO");
         relogio.avancar(Duration.ofMinutes(1));
         mvc.perform(rejeitar(admin, id, motivo(MOTIVO))).andExpect(status().isOk());
+        corrigirOsDados(responsavel);
         relogio.avancar(Duration.ofMinutes(1));
         aprovarComAVersaoDaAnalise(admin, id, "Descrição conferida de novo com a equipe.", "DESCRICAO_COMPATIVEL");
 
@@ -1931,5 +2002,463 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nomesRepetidos.length()").value(1))
                 .andExpect(jsonPath("$.nomesRepetidos[0].nome").value("Coletivo-Travessia"));
+    }
+
+    // ---------- fatia 6: filtro "Conta excluída" (UC-25) ----------
+
+    @Test
+    @DisplayName("RF-08 / CA-33: contaExcluida=true responde 200 com as organizações sem responsável")
+    void listar_deveTrazerSoAsSemResponsavel_quandoContaExcluida() throws Exception {
+        inserirOrganizacao(inserirUsuario("a@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        long aprovadaSemResponsavel = inserirOrganizacao(null, "Grupo Sem Responsável", "APROVADA", null);
+        inserirOrganizacao(null, "Rede Sem Dona", "REJEITADA", MOTIVO);
+        Cookie admin = sessaoDoAdmin();
+
+        // o status do pedido não filtra (UC-25)
+        mvc.perform(get("/api/organizacoes").param("contaExcluida", "true").param("status", "PENDENTE").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.conteudo[0].id").value((int) aprovadaSemResponsavel))
+                .andExpect(jsonPath("$.conteudo[0].nome").value("Grupo Sem Responsável"))
+                .andExpect(jsonPath("$.conteudo[0].status").value("APROVADA"))
+                .andExpect(jsonPath("$.conteudo[1].nome").value("Rede Sem Dona"))
+                .andExpect(jsonPath("$.conteudo[0].email").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[0].usuario").doesNotExist())
+                .andExpect(content().string(not(containsString("Coletivo Travessia"))));
+        mvc.perform(get("/api/organizacoes").param("contaExcluida", "false").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[0].nome").value("Coletivo Travessia"));
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-33: contaExcluida=true traz contaExcluidaEm em cada item, e a lista sem o filtro o traz nulo")
+    void listar_deveTrazerContaExcluidaEm_soNasDeContaExcluida() throws Exception {
+        long joana = gravarUsuario("Joana Lima", "joana@exemplo.com", "Tsugira#2026a", "ORGANIZACAO");
+        long excluidaAgora = inserirOrganizacao(joana, "Coletivo Travessia", "APROVADA", null);
+        // sem responsável desde antes da V4_1: a data da exclusão não é conhecida
+        long excluidaAntes = inserirOrganizacao(null, "Grupo Sem Responsável", "PENDENTE", null);
+        inserirOrganizacao(inserirUsuario("rita@exemplo.com", "ORGANIZACAO"), "Rede Ponte Aberta", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+        LocalDateTime antes = LocalDateTime.now(relogio);
+        mvc.perform(post("/api/usuarios/eu/exclusao").cookie(entrar("joana@exemplo.com", "Tsugira#2026a")).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("senhaAtual", "Tsugira#2026a"))))
+                .andExpect(status().isNoContent());
+
+        String comFiltro = mvc.perform(get("/api/organizacoes").param("contaExcluida", "true").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(2))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        List<Map<String, Object>> itens = JsonPath.read(comFiltro, "$.conteudo");
+        assertThat(itens).allSatisfy(item -> assertThat(item).containsKey("contaExcluidaEm"));
+        Map<String, Object> agora = itens.stream().filter(i -> ((Number) i.get("id")).longValue() == excluidaAgora).findFirst()
+                .orElseThrow();
+        Map<String, Object> semData = itens.stream().filter(i -> ((Number) i.get("id")).longValue() == excluidaAntes).findFirst()
+                .orElseThrow();
+        // DATETIME sem fração: a data gravada fica a menos de 1 segundo do relógio do servidor
+        assertThat(LocalDateTime.parse((String) agora.get("contaExcluidaEm"))).isCloseTo(antes, within(1, ChronoUnit.SECONDS));
+        assertThat(semData.get("contaExcluidaEm")).isNull();
+
+        String semFiltro = mvc.perform(get("/api/organizacoes").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> comResponsavel = JsonPath.read(semFiltro, "$.conteudo");
+        assertThat(comResponsavel).allSatisfy(item -> {
+            assertThat(item).containsKey("contaExcluidaEm");
+            assertThat(item.get("contaExcluidaEm")).isNull();
+        });
+    }
+
+    @ParameterizedTest(name = "contaExcluida={0}")
+    @ValueSource(strings = {"talvez", "sim", "2"})
+    @DisplayName("RS-16: contaExcluida inválido responde 400")
+    void listar_deveResponder400_quandoContaExcluidaInvalido(String valor) throws Exception {
+        mvc.perform(get("/api/organizacoes").param("contaExcluida", valor).cookie(sessaoDoAdmin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-33, RS-10: a lista de conta excluída é só do ADMIN")
+    void listar_deveResponder403_quandoContaExcluidaSemSerAdmin() throws Exception {
+        inserirOrganizacao(null, "Grupo Sem Responsável", "APROVADA", null);
+
+        mvc.perform(get("/api/organizacoes").param("contaExcluida", "true")
+                        .cookie(sessaoDe(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(not(containsString("Grupo Sem Responsável"))));
+        mvc.perform(get("/api/organizacoes").param("contaExcluida", "true"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- fatia 6: CNPJ (RS-52, ADR-039) ----------
+
+    private static final String CNPJ = "11222333000181";
+    private static final String CNPJ_FORMATADO = "11.222.333/0001-81";
+    private static final String CNPJ_ALFANUMERICO = "12ABC34501DE35";
+    private static final String CNPJ_DA_FILIAL = "11222333000262";
+    private static final String MENSAGEM_CNPJ = "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco.";
+
+    private static Map<String, Object> dadosComCnpj(String nome, Object cnpj) {
+        Map<String, Object> dados = dadosDaOrganizacao(nome);
+        dados.put("cnpj", cnpj);
+        return dados;
+    }
+
+    private static Map<String, Object> cadastroComCnpj(Object cnpj) {
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "organizacao").put("cnpj", cnpj);
+        return corpo;
+    }
+
+    private void gravarCnpj(long organizacaoId, String cnpj) {
+        jdbc.update("UPDATE organizacao SET cnpj = ? WHERE id = ?", cnpj, organizacaoId);
+    }
+
+    private Object cnpjNoBanco(long organizacaoId) {
+        return organizacaoNoBanco(organizacaoId).get("cnpj");
+    }
+
+    /** Organização PENDENTE com CNPJ e responsável; devolve o id. */
+    private long pendenteComCnpj(String email, String nome, String cnpj) {
+        long id = inserirOrganizacao(inserirUsuario(email, "ORGANIZACAO"), nome, "PENDENTE", null);
+        gravarCnpj(id, cnpj);
+        return id;
+    }
+
+    private void aprovarComOCnpj(Cookie admin, long id) throws Exception {
+        aprovarComAVersaoDaAnalise(admin, id, OBSERVACAO, "CONTATO", "CNPJ_CONFERIDO");
+    }
+
+    static Stream<Arguments> cnpjsInvalidos() {
+        return Stream.of(
+                Arguments.of("dígito errado", "11222333000182"),
+                Arguments.of("13 posições", "1122233300018"),
+                Arguments.of("letra nos dígitos", "12ABC34501DE3A"),
+                Arguments.of("posições iguais", "11111111111111"),
+                Arguments.of("31 caracteres", CNPJ_FORMATADO + " ".repeat(13)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cnpjsInvalidos")
+    @DisplayName("RS-52, RS-16: CNPJ inválido responde 400 em campos.cnpj, no cadastro e no perfil, e nada é gravado")
+    void cnpjInvalido_deveResponder400NoCampo_noCadastroENoPerfil(String caso, String cnpj) throws Exception {
+        long responsavel = inserirUsuario("joao@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Associação Nova Aurora", "PENDENTE", null);
+        long organizacoes = contarOrganizacoes();
+
+        mvc.perform(pedidoDeCadastro(cadastroComCnpj(cnpj)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos['organizacao.cnpj']").value(MENSAGEM_CNPJ));
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCnpj("Associação Nova Aurora", cnpj)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.cnpj").value(MENSAGEM_CNPJ));
+
+        assertThat(contarOrganizacoes()).isEqualTo(organizacoes);
+        assertThat(contarUsuarios()).isEqualTo(1);
+        assertThat(cnpjNoBanco(id)).isNull();
+        assertThat(organizacaoNoBanco(id).get("descricao")).isEqualTo(DESCRICAO_ANTIGA);
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-16 (SG-10): o CNPJ válido com 30 caracteres brutos é aceito e gravado normalizado")
+    void cnpjCom30Caracteres_deveSerAceito() throws Exception {
+        long responsavel = inserirUsuario("joao@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Associação Nova Aurora", "PENDENTE", null);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCnpj("Associação Nova Aurora", CNPJ_FORMATADO + " ".repeat(12))))
+                .andExpect(status().isOk());
+
+        assertThat(cnpjNoBanco(id)).isEqualTo(CNPJ);
+    }
+
+    @ParameterizedTest(name = "cnpj {0}")
+    @ValueSource(strings = {"ausente", "nulo", "vazio", "espaços"})
+    @DisplayName("RS-52: cadastro e perfil sem CNPJ são aceitos")
+    void semCnpj_deveSerAceito_noCadastroENoPerfil(String caso) throws Exception {
+        Object cnpj = switch (caso) {
+            case "nulo" -> null;
+            case "vazio" -> "";
+            case "espaços" -> "   ";
+            default -> AUSENTE;
+        };
+        Map<String, Object> cadastro = cadastroDaOrganizacao();
+        Map<String, Object> perfil = dadosDaOrganizacao("Associação Nova Aurora");
+        if (cnpj != AUSENTE) {
+            parte(cadastro, "organizacao").put("cnpj", cnpj);
+            perfil.put("cnpj", cnpj);
+        }
+        long responsavel = inserirUsuario("joao@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Associação Nova Aurora", "PENDENTE", null);
+        gravarCnpj(id, CNPJ);
+
+        mvc.perform(pedidoDeCadastro(cadastro)).andExpect(status().isCreated());
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), perfil)).andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("SELECT cnpj FROM organizacao WHERE nome = 'Coletivo Travessia'", String.class)).isNull();
+        assertThat(cnpjNoBanco(id)).isNull();
+    }
+
+    @Test
+    @DisplayName("RS-52: o CNPJ é gravado sem pontuação e em maiúsculas")
+    void cnpj_deveSerGravadoNormalizado() throws Exception {
+        long responsavel = inserirUsuario("joao@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Associação Nova Aurora", "PENDENTE", null);
+
+        mvc.perform(pedidoDeCadastro(cadastroComCnpj(" " + CNPJ_FORMATADO + " "))).andExpect(status().isCreated());
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCnpj("Associação Nova Aurora", "12.abc.345/01de-35")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cnpj").value(CNPJ_ALFANUMERICO));
+
+        assertThat(jdbc.queryForObject("SELECT cnpj FROM organizacao WHERE nome = 'Coletivo Travessia'", String.class))
+                .isEqualTo(CNPJ);
+        assertThat(cnpjNoBanco(id)).isEqualTo(CNPJ_ALFANUMERICO);
+    }
+
+    @Test
+    @DisplayName("RS-52: CNPJ já usado por outra organização é aceito, com a mesma resposta")
+    void cnpjRepetido_deveSerAceito_comAMesmaResposta() throws Exception {
+        String semRepeticao = mvc.perform(pedidoDeCadastro(cadastroComCnpj(CNPJ_ALFANUMERICO)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        pendenteComCnpj("dona.antiga@exemplo.com", "Rede Ponte Aberta", CNPJ);
+        Map<String, Object> outroCadastro = cadastroComCnpj(CNPJ);
+        parte(outroCadastro, "responsavel").put("email", "joao@exemplo.com");
+        parte(outroCadastro, "organizacao").put("nome", "Coletivo Travessia Recife");
+
+        String comRepeticao = mvc.perform(pedidoDeCadastro(outroCadastro))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(JsonPath.<Object>read(comRepeticao, "$.status")).isEqualTo(JsonPath.read(semRepeticao, "$.status"));
+        assertThat(comRepeticao).doesNotContain("Rede Ponte Aberta", "repetid", CNPJ);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organizacao WHERE cnpj = ?", Long.class, CNPJ)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-22: o número do CNPJ só aparece para a própria organização e para o ADMIN")
+    void numeroDoCnpj_soParaAPropriaOrganizacaoEOAdmin() throws Exception {
+        String doCadastro = mvc.perform(pedidoDeCadastro(cadastroComCnpj(CNPJ)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        long responsavel = jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'maria@exemplo.com'", Long.class);
+        long id = jdbc.queryForObject("SELECT id FROM organizacao WHERE usuario_id = ?", Long.class, responsavel);
+        Cookie admin = sessaoDoAdmin();
+        aprovarComOCnpj(admin, id);
+        long oportunidade = gravarOportunidade(id, "Oficina de currículo", "Empreendedorismo", "MULHERES", "Recife");
+
+        // a rota do cadastro é pública: a resposta não traz o número (OrganizacaoResponse.semCnpj)
+        assertThat(doCadastro).doesNotContain(CNPJ, "\"cnpj\":\"");
+        mvc.perform(get("/api/organizacoes/minha").cookie(sessaoDe(responsavel)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cnpj").value(CNPJ));
+        mvc.perform(get("/api/organizacoes").cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.conteudo[0].cnpj").value(CNPJ));
+        consultarAnalise(admin, id).andExpect(status().isOk()).andExpect(jsonPath("$.organizacao.cnpj").value(CNPJ));
+        String doDetalhe = mvc.perform(get("/api/oportunidades/{id}", oportunidade))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String daBusca = mvc.perform(get("/api/oportunidades").param("cidade", "Recife"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(doDetalhe).doesNotContain(CNPJ, "\"cnpj\"");
+        assertThat(daBusca).doesNotContain(CNPJ, "\"cnpj\"");
+    }
+
+    @Test
+    @DisplayName("RS-52: trocar o CNPJ depois da aprovação tira o selo na hora, e voltar ao número conferido o devolve")
+    void selo_deveSumirETrocarComOCnpjGravado() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        gravarCnpj(id, CNPJ);
+        aprovarComOCnpj(sessaoDoAdmin(), id);
+        long oportunidade = gravarOportunidade(id, "Oficina de currículo", "Empreendedorismo", "MULHERES", "Recife");
+        String hoje = hoje().toString();
+        Map<String, Object> mesmosDados = dadosComCnpj("Coletivo Travessia", CNPJ_ALFANUMERICO);
+        mesmosDados.put("descricao", DESCRICAO_ANTIGA);
+        mesmosDados.put("cidade", "Olinda");
+        mesmosDados.put("link", LINK_ANTIGO);
+
+        mvc.perform(get("/api/oportunidades/{id}", oportunidade))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cnpjConferidoEm").value(hoje));
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), mesmosDados))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APROVADA"));
+        mvc.perform(get("/api/oportunidades/{id}", oportunidade))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cnpjConferidoEm").doesNotExist());
+        mesmosDados.put("cnpj", CNPJ_FORMATADO);
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), mesmosDados)).andExpect(status().isOk());
+        mvc.perform(get("/api/oportunidades/{id}", oportunidade))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cnpjConferidoEm").value(hoje));
+    }
+
+    @Test
+    @DisplayName("RF-16 / CA-14, RS-52: sem a conferência do CNPJ, ou sem CNPJ, o detalhe não traz o selo")
+    void selo_naoDeveAparecer_semAConferenciaOuSemCnpj() throws Exception {
+        long comCnpjSemConferencia = pendenteComCnpj("maria@exemplo.com", "Coletivo Travessia", CNPJ);
+        long semCnpj = inserirOrganizacao(inserirUsuario("joao@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "PENDENTE",
+                null);
+        Cookie admin = sessaoDoAdmin();
+        aprovarComAVersaoDaAnalise(admin, comCnpjSemConferencia, OBSERVACAO, "CONTATO");
+        aprovarComAVersaoDaAnalise(admin, semCnpj, OBSERVACAO, "CONTATO");
+
+        for (long organizacao : List.of(comCnpjSemConferencia, semCnpj)) {
+            long oportunidade = gravarOportunidade(organizacao, "Oficina " + organizacao, "Empreendedorismo", "MULHERES", "Recife");
+            mvc.perform(get("/api/oportunidades/{id}", oportunidade))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.cnpjConferidoEm").doesNotExist());
+        }
+    }
+
+    static Stream<Arguments> conferenciasDoCnpjRecusadas() {
+        return Stream.of(
+                Arguments.of("só a caixa do CNPJ, com CNPJ gravado", CNPJ, List.of("CNPJ_CONFERIDO"),
+                        "Marque pelo menos um item além do CNPJ."),
+                Arguments.of("só a caixa do CNPJ, repetida, sem CNPJ gravado", null, List.of("CNPJ_CONFERIDO", "CNPJ_CONFERIDO"),
+                        "Marque pelo menos um item além do CNPJ."),
+                Arguments.of("a caixa do CNPJ com outra, sem CNPJ gravado", null, List.of("CONTATO", "CNPJ_CONFERIDO"),
+                        "Esta organização não informou CNPJ."));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("conferenciasDoCnpjRecusadas")
+    @DisplayName("RS-52, RS-15: a conferência do CNPJ sem CNPJ gravado responde 400, e sozinha não aprova")
+    void conferenciaDoCnpj_deveResponder400_semCnpjOuSozinha(String caso, String cnpjGravado, List<String> conferencias,
+            String mensagem) throws Exception {
+        long id = inserirOrganizacao(inserirUsuario("maria@exemplo.com", "ORGANIZACAO"), "Coletivo Travessia", "PENDENTE", null);
+        gravarCnpj(id, cnpjGravado);
+        Cookie admin = sessaoDoAdmin();
+        Map<String, Object> corpo = aprovacao(versaoNaAnalise(admin, id));
+        corpo.put("conferencias", conferencias);
+
+        mvc.perform(aprovar(admin, id, corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.conferencias").value(mensagem));
+
+        assertThat(organizacaoNoBanco(id).get("status")).isEqualTo("PENDENTE");
+        assertThat(contarDecisoes()).isZero();
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-12: a aprovação guarda a cópia do CNPJ gravado, e o selo não vem do corpo")
+    void aprovacao_deveGuardarACopiaDoCnpjGravado_ignorandoOCorpo() throws Exception {
+        long id = pendenteComCnpj("maria@exemplo.com", "Coletivo Travessia", CNPJ);
+        long semCnpj = inserirOrganizacao(inserirUsuario("joao@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora", "PENDENTE",
+                null);
+        Cookie admin = sessaoDoAdmin();
+        Map<String, Object> corpo = aprovacao(versaoNaAnalise(admin, id), OBSERVACAO, "CONTATO", "CNPJ_CONFERIDO");
+        corpo.put("cnpj", CNPJ_ALFANUMERICO);
+        corpo.put("cnpjConferidoEm", "2020-01-01");
+        Map<String, Object> corpoSemCnpj = aprovacao(versaoNaAnalise(admin, semCnpj), OBSERVACAO, "CONTATO");
+        corpoSemCnpj.put("cnpj", CNPJ_ALFANUMERICO);
+        corpoSemCnpj.put("cnpjConferidoEm", "2020-01-01");
+
+        mvc.perform(aprovar(admin, id, corpo)).andExpect(status().isOk()).andExpect(jsonPath("$.cnpj").value(CNPJ));
+        mvc.perform(aprovar(admin, semCnpj, corpoSemCnpj)).andExpect(status().isOk());
+
+        assertThat(ultimaDecisaoNoBanco(id).get("cnpj")).isEqualTo(CNPJ);
+        assertThat(conferenciasDaUltimaDecisao(id)).containsExactly("CNPJ_CONFERIDO", "CONTATO");
+        assertThat(cnpjNoBanco(id)).isEqualTo(CNPJ);
+        assertThat(ultimaDecisaoNoBanco(semCnpj).get("cnpj")).isNull();
+        assertThat(cnpjNoBanco(semCnpj)).isNull();
+        long oportunidade = gravarOportunidade(semCnpj, "Oficina de currículo", "Empreendedorismo", "MULHERES", "Recife");
+        mvc.perform(get("/api/oportunidades/{id}", oportunidade)).andExpect(jsonPath("$.cnpjConferidoEm").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("RS-52: a rejeição guarda a cópia do CNPJ gravado")
+    void rejeicao_deveGuardarACopiaDoCnpjGravado() throws Exception {
+        long id = pendenteComCnpj("maria@exemplo.com", "Coletivo Travessia", CNPJ);
+
+        mvc.perform(rejeitar(sessaoDoAdmin(), id, motivo(MOTIVO))).andExpect(status().isOk());
+
+        assertThat(ultimaDecisaoNoBanco(id).get("cnpj")).isEqualTo(CNPJ);
+    }
+
+    @Test
+    @DisplayName("RS-52: aprovar com a conferência um CNPJ que outra organização com selo já tem responde 409, e nada é gravado")
+    void aprovacao_deveResponder409_quandoOutraJaTemOSeloDoCnpj() throws Exception {
+        long primeira = pendenteComCnpj("maria@exemplo.com", "Coletivo Travessia", CNPJ);
+        long imitacao = pendenteComCnpj("joao@exemplo.com", "Coletivo Travessia Recife", CNPJ);
+        Cookie admin = sessaoDoAdmin();
+        aprovarComOCnpj(admin, primeira);
+        long decisoes = contarDecisoes();
+        Object versao = organizacaoNoBanco(imitacao).get("versao");
+
+        mvc.perform(aprovar(admin, imitacao, aprovacao(versaoNaAnalise(admin, imitacao), OBSERVACAO, "CONTATO", "CNPJ_CONFERIDO")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Este CNPJ já foi conferido para outra organização: Coletivo Travessia. "
+                        + "Confira os dados antes de aprovar."));
+
+        assertThat(organizacaoNoBanco(imitacao).get("status")).isEqualTo("PENDENTE");
+        assertThat(organizacaoNoBanco(imitacao).get("versao")).isEqualTo(versao);
+        assertThat(contarDecisoes()).isEqualTo(decisoes);
+        // sem a conferência do CNPJ, a mesma aprovação é aceita, sem selo
+        aprovarComAVersaoDaAnalise(admin, imitacao, OBSERVACAO, "CONTATO");
+    }
+
+    @Test
+    @DisplayName("RS-52: organização de conta excluída não segura o CNPJ conferido")
+    void contaExcluida_naoDeveSegurarOCnpjConferido() throws Exception {
+        long antiga = pendenteComCnpj("maria@exemplo.com", "Coletivo Travessia", CNPJ);
+        Cookie admin = sessaoDoAdmin();
+        aprovarComOCnpj(admin, antiga);
+        // ADR-014: a conta da responsável foi excluída e a organização ficou sem responsável
+        jdbc.update("UPDATE organizacao SET usuario_id = NULL WHERE id = ?", antiga);
+        long nova = pendenteComCnpj("joao@exemplo.com", "Coletivo Travessia Novo", CNPJ);
+
+        aprovarComOCnpj(admin, nova);
+
+        assertThat(organizacaoNoBanco(nova).get("status")).isEqualTo("APROVADA");
+        assertThat(ultimaDecisaoNoBanco(nova).get("cnpj")).isEqualTo(CNPJ);
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-15: trocar o CNPJ entre a análise e a aprovação responde 409 pela versão")
+    void trocaDeCnpjDepoisDaAnalise_deveResponder409PelaVersao() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacao(responsavel, "Coletivo Travessia", "PENDENTE", null);
+        gravarCnpj(id, CNPJ);
+        Cookie admin = sessaoDoAdmin();
+        long versaoVista = versaoNaAnalise(admin, id);
+        Map<String, Object> outroCnpj = dadosComCnpj("Coletivo Travessia", CNPJ_ALFANUMERICO);
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), outroCnpj)).andExpect(status().isOk());
+
+        mvc.perform(aprovar(admin, id, aprovacao(versaoVista, OBSERVACAO, "CONTATO", "CNPJ_CONFERIDO")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_VERSAO));
+
+        assertThat(contarDecisoes()).isZero();
+        assertThat(cnpjNoBanco(id)).isEqualTo(CNPJ_ALFANUMERICO);
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-48: a consulta de análise traz o CNPJ e avisa quando outra organização tem o mesmo número ou a mesma raiz, inclusive a de conta excluída")
+    void consultarAnalise_deveAvisarDoCnpjRepetido() throws Exception {
+        long analisada = pendenteComCnpj("maria@exemplo.com", "Coletivo Travessia", CNPJ);
+        long mesmoNumero = pendenteComCnpj("joao@exemplo.com", "Associação Nova Aurora", CNPJ);
+        jdbc.update("UPDATE organizacao SET status = 'APROVADA' WHERE id = ?", mesmoNumero);
+        long filial = inserirOrganizacao(null, "Filial Travessia", "REJEITADA", MOTIVO);
+        gravarCnpj(filial, CNPJ_DA_FILIAL);
+        pendenteComCnpj("carlos@exemplo.com", "Rede Ponte Aberta", "99988777000173");
+        long semCnpj = inserirOrganizacao(inserirUsuario("lia@exemplo.com", "ORGANIZACAO"), "Grupo Sem CNPJ", "PENDENTE", null);
+        Cookie admin = sessaoDoAdmin();
+
+        consultarAnalise(admin, analisada)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizacao.cnpj").value(CNPJ))
+                .andExpect(jsonPath("$.cnpjsRepetidos.length()").value(2))
+                .andExpect(jsonPath("$.cnpjsRepetidos[0].nome").value("Associação Nova Aurora"))
+                .andExpect(jsonPath("$.cnpjsRepetidos[0].status").value("APROVADA"))
+                .andExpect(jsonPath("$.cnpjsRepetidos[1].nome").value("Filial Travessia"))
+                .andExpect(jsonPath("$.cnpjsRepetidos[1].status").value("REJEITADA"));
+        consultarAnalise(admin, semCnpj)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cnpjsRepetidos").isEmpty());
+    }
+
+    @Test
+    @DisplayName("RS-33, RS-52: o cadastro, o perfil e a aprovação com CNPJ não escrevem o número no log")
+    void cnpj_naoDeveIrParaOLog(CapturedOutput saida) throws Exception {
+        mvc.perform(pedidoDeCadastro(cadastroComCnpj(CNPJ_FORMATADO))).andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM organizacao", Long.class);
+        mvc.perform(pedidoDeCadastro(cadastroComCnpj("11222333000182"))).andExpect(status().isBadRequest());
+        aprovarComOCnpj(sessaoDoAdmin(), id);
+
+        assertThat(saida.getAll()).doesNotContain(CNPJ, CNPJ_FORMATADO, "11222333000182");
     }
 }

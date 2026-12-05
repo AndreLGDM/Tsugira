@@ -3,11 +3,21 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização, Admin |
-| Requisitos | RF-05 (CA-3, CA-4, CA-7 a CA-10), RF-06 (CA-8, o exemplo de "Meus dados"); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-05 (CA-3, CA-4, CA-7 a CA-10; CA-11 e CA-13, só na tela), RF-06 (CA-8, o exemplo de "Meus dados"); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-15, CA-16), só na tela |
 | Segurança | RS-01, RS-02, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-11, RS-17, RS-32, RS-33, RS-40, RS-46, RS-47 |
 | Endpoint | `PUT /api/usuarios/eu/senha`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3) |
 | Perfil | qualquer perfil autenticado |
 | Página | `MeusDadosPage` |
+
+**Fatia 6 (itens 6 e 20 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário
+em 2026-12-04; só apresentação, sem chamada nova).** Depois da troca aceita, "Senha alterada."
+aparece num `Toast` junto do botão da troca, e "Senha atual", "Nova senha" e "Confirmar nova
+senha" ficam vazios; erro de envio junto do mesmo botão, erro de campo junto do campo (RF-05 /
+CA-11). Quando o envio falha por rede ou por 20 s sem resposta (`semConfirmacao(erro)`, de
+`mensagens.js`), no lugar da falha de rede comum aparece junto do botão o aviso fixo "Não sabemos
+se a senha foi alterada. Na próxima vez que entrar, tente primeiro a nova senha. Se não der certo,
+use a anterior.", com o foco; o botão volta a ficar disponível e os três campos ficam vazios
+(RF-05 / CA-13).
 
 A troca exige a senha atual, conferida no backend, e as duas senhas viajam no corpo (RS-32,
 RS-33). A nova senha segue a mesma política do cadastro (RS-02) e é gravada como um novo hash

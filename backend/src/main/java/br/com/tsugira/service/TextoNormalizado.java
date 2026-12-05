@@ -4,6 +4,8 @@ import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import br.com.tsugira.exception.CampoInvalidoException;
+
 /**
  * Normalização e chaves de comparação dos textos (RS-16), num lugar só. Sem estado; a normalização é um laço por
  * code points, em tempo linear, sem expressão regular sobre o texto do cliente. Só a chave de comparação usa uma,
@@ -45,6 +47,17 @@ final class TextoNormalizado {
         StringBuilder limpo = new StringBuilder(texto.length());
         texto.codePoints().filter(cp -> ehEspaco(cp) || !ehInvisivel(cp)).forEach(limpo::appendCodePoint);
         return limpo.toString();
+    }
+
+    // RS-50, RS-51: o motivo do ADMIN vale no valor bruto, sem aparar; mais de 500 o DTO já recusou.
+    static String motivoDoAdmin(String motivo) {
+        if (motivo == null || normalizar(motivo).isEmpty()) {
+            throw new CampoInvalidoException("motivo", "Informe o motivo.");
+        }
+        if (motivo.length() < 10 || motivo.length() > 500) {
+            throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
+        }
+        return motivo;
     }
 
     /** Chave de unicidade da categoria (RF-09 / CA-19): sem acento, em minúsculas e só com letras. */

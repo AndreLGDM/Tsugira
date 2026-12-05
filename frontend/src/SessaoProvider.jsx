@@ -71,6 +71,13 @@ export default function SessaoProvider({ children }) {
     setTemRascunho(false);
   }, []);
 
+  // UC-37: depois da redefinição o servidor já apagou o cookie; a tela só esquece quem estava logado, sem chamar a API nem navegar
+  const esquecer = useCallback(() => {
+    usuarioAtual.current = null;
+    setUsuario(null);
+    descartarRascunho();
+  }, [descartarRascunho]);
+
   const acoes = useMemo(
     () => ({
       // UC-03: depois do login, o usuário guardado vem de "Meus dados" (com a data), não do resumo do login.
@@ -97,10 +104,9 @@ export default function SessaoProvider({ children }) {
         const chegou = new Promise((resolver) => (aoChegar.current = resolver));
         irPara.current('/', { flushSync: true, state: { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saiu: true } });
         await chegou;
-        usuarioAtual.current = null;
-        setUsuario(null);
-        descartarRascunho();
+        esquecer();
       },
+      esquecer,
       marcarFormularioAlterado: setFormularioAlterado,
       // RF-06 / CA-8: a página entrega os valores do formulário (nunca campo de senha) quando o envio volta 401.
       guardarRascunho: (caminho, valores) => {
@@ -115,7 +121,7 @@ export default function SessaoProvider({ children }) {
         return valores;
       },
     }),
-    [descartarRascunho],
+    [descartarRascunho, esquecer],
   );
 
   const valor = useMemo(

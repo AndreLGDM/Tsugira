@@ -124,7 +124,8 @@ privados e os métodos de configuração (beans). Versões, pacotes e camadas es
 
 As oito entidades e as listas de valores do domínio, mais a `Denuncia`, o `MotivoDenuncia` e a
 `SituacaoDenuncia`, que são **desejáveis** (RF-31, depois da fatia 6). `DecisaoOrganizacao` é o histórico de
-aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções.
+aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções, salvo o `cnpj`, posto em nulo na
+exclusão da conta da organização (RS-52).
 `DecisaoCategoria` (fatia 3) é o histórico das criações, renomeações e remoções de categoria do
 [RS-49](../03-seguranca.md#rs-49), também só de inserções, com a ação em `AcaoCategoria`. Desde a fatia 2,
 a aprovação guarda também o que o `ADMIN` conferiu (`conferencias`, valores de
@@ -161,6 +162,7 @@ classDiagram
         CONTATO
         DESCRICAO_COMPATIVEL
         NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO
+        CNPJ_CONFERIDO
     }
     class StatusInscricao {
         <<enumeration>>
@@ -269,11 +271,14 @@ classDiagram
         -String cidade
         -Uf uf
         -String link
+        -String cnpj
         -StatusOrganizacao status
         -String motivoRejeicao
         -LocalDateTime criadoEm
         -LocalDateTime editadoEm
+        -LocalDateTime contaExcluidaEm
         -Long versao
+        +normalizarCnpj(String cnpj) String$
     }
     class DecisaoOrganizacao {
         <<entity>>
@@ -290,7 +295,24 @@ classDiagram
         -String cidade
         -Uf uf
         -String link
+        -String cnpj
+        +confereCnpj(String cnpj) boolean
     }
+    class AcaoUsuario {
+        <<enumeration>>
+        DESATIVAR
+        REATIVAR
+    }
+    class DecisaoUsuario {
+        <<entity>>
+        -Long id
+        -Long usuarioId
+        -AcaoUsuario acao
+        -Long autorId
+        -LocalDateTime decididoEm
+        -String motivo
+    }
+    DecisaoUsuario --> AcaoUsuario
     class Categoria {
         <<entity>>
         -Long id
@@ -400,6 +422,8 @@ Métodos das entidades (os únicos além de getters e setters):
 | `Oportunidade.estaAberta(LocalDate hoje) boolean` | `prazo` é igual ou posterior a `hoje` |
 | `Oportunidade.pertenceA(Long usuarioId) boolean` | a organização tem responsável e o id dele é `usuarioId`; é a conferência de dono do RS-11 |
 | `RedefinicaoSenha.hashDe(String token) String` | estático; SHA-256 do token, em hexadecimal: 64 caracteres. É o único lugar onde a regra existe: quem grava o pedido (`LinkRedefinicaoService`) e quem confere o link (`RedefinicaoSenhaService`) chamam este método. O token em claro nunca é gravado (RS-37) |
+| `Organizacao.normalizarCnpj(String cnpj) String` (fatia 6) | estático; nulo, vazio ou só de espaços devolve nulo ("sem CNPJ"); senão tira espaços, pontos, barra e hífen e passa as letras a maiúsculas com `Locale.ROOT`. Único lugar da regra: `CnpjValidoValidator`, `cadastrar` e `atualizarMinha` chamam este método (RS-52) |
+| `DecisaoOrganizacao.confereCnpj(String cnpj) boolean` (fatia 6) | verdadeiro só quando `decisao` é `APROVADA`, `conferencias` tem `CNPJ_CONFERIDO`, a cópia `this.cnpj` não é nula e é igual a `cnpj` (o CNPJ gravado agora na organização). É a regra única do selo: chamada sobre a **última** decisão da organização, no detalhe da oportunidade (UC-11) e na unicidade entre conferidos (UC-26) (RS-52) |
 
 `DecisaoOrganizacao.decisao` só recebe `APROVADA` ou `REJEITADA`; `autorId` é o id do `ADMIN` da
 sessão e `motivo` só existe na rejeição. `observacao` e `conferencias` só existem na aprovação
@@ -506,6 +530,7 @@ classDiagram
     class SituacaoUsuarioRequest {
         <<record>>
         +Boolean ativo
+        +String motivo
     }
     class OrganizacaoRequest {
         <<record>>
@@ -514,6 +539,7 @@ classDiagram
         +String cidade
         +String uf
         +String link
+        +String cnpj
     }
     class RejeicaoRequest {
         <<record>>
@@ -616,13 +642,15 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `novaSenha` | `@SenhaValida`, com as mensagens do RS-02 |
 | `ExclusaoContaRequest` | `senhaAtual` | obrigatória; **sem** `@SenhaValida`, como em `SenhaRequest` (RS-32) |
 | `SituacaoUsuarioRequest` | `ativo` | obrigatório |
+| | `motivo` (fatia 6; RF-25 / CA-8, RS-51) | **opcional no DTO**, só com `@Size(max = 500)` no valor bruto, para os dois valores de `ativo`: "O motivo deve ter de 10 a 500 caracteres.", em `campos.motivo`. Com `ativo` falso, o service confere, por `CampoInvalidoException` em `motivo`, depois do 404: ausente, vazio ou só de espaços, "Informe o motivo."; menos de 10 no valor bruto, sem aparar, "O motivo deve ter de 10 a 500 caracteres." É o desenho de `RemocaoOportunidadeRequest.motivo`; gravado como veio. Com `ativo` verdadeiro, não é lido, e o registro grava nulo ([UC-32](sequencia/UC-32-desativar-ou-reativar-usuario.md)) |
 | `OrganizacaoRequest` | `nome` | obrigatório, 2 a 120. **Fatia 4 (RS-16, RF-03 / CA-13):** no DTO, só o **valor bruto**: obrigatório e `@Size(max = 200)`, contados como chegaram; o construtor do record **deixa de aparar o nome** (continua aparando `descricao` e `cidade`, RR-25). A normalização (`TextoNormalizado.normalizar`) roda depois, no `OrganizacaoService`, que confere sobre o nome normalizado, com `CampoInvalidoException` em `nome` (`organizacao.nome` no cadastro): vazio; fora de 2 a 120; sem letra, "Escreva o nome com pelo menos uma letra." As mensagens de vazio e de tamanho são as que o campo já tinha |
 | | `descricao` | obrigatória, 20 a 1000 |
 | | `cidade` | obrigatória, 2 a 80 |
 | | `uf` | obrigatória, `@ValorDeEnum(Uf.class)` |
 | | `link` | opcional; `@LinkValido` (fatia 2; RS-21, [ADR-034](../decisoes/ADR-034-link-completado-na-tela.md)): endereço completo que começa com `https://`, tem nome de servidor e até 255 caracteres, sem `@` antes da primeira `/` depois de `https://` (LK-4). O servidor não completa nem corrige o valor. Uma mensagem por valor recusado: o que começa com `http://`, "Endereços com http:// não são aceitos. Use um que comece com https://."; qualquer outro, inclusive o endereço sem esquema (`exemplo.org`), "Digite um endereço válido, como https://exemplo.org." Detalhe no [`LinkValidoValidator`](#segurança-inicialização-e-erros). Antes da fatia 2, a recusa tinha uma mensagem única |
+| | `cnpj` (fatia 6; RF-03 / CA-14, RF-07 / CA-7, RS-52) | opcional; `@CnpjValido`, pelo `CnpjValidoValidator`: nulo, vazio ou só de espaços passa ("sem CNPJ"); valor bruto com mais de 30 caracteres, fora de 14 posições depois de `Organizacao.normalizarCnpj`, com letra nas duas últimas, com caractere fora de `0-9` e `A-Z`, com as 14 posições iguais ou com dígito verificador errado: "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco.", em `campos.cnpj` (`campos.organizacao.cnpj` no cadastro). O record não normaliza: quem grava o valor normalizado é o service |
 | `RejeicaoRequest` | `motivo` | obrigatório: "Informe o motivo da rejeição."; 10 a 500 |
-| `AprovacaoRequest` (fatia 2; RF-08 / CA-13 a CA-15, RS-15, RS-16) | `conferencias` | `@NotEmpty`: ausente, `null` ou `[]`, "Marque pelo menos um item conferido."; e `@ValorDeEnum(ConferenciaAprovacao.class)` **sobre o conjunto inteiro**, pelo [`ValoresDeEnumValidator`](#segurança-inicialização-e-erros): item nulo ou fora de `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL` e `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (a quarta, dos cenários da fatia 2), mesmo junto de um válido, "Escolha uma das opções da lista.", em `campos.conferencias`. As duas regras nunca falham juntas (o conjunto nulo ou vazio é válido para a segunda): uma mensagem por caso. O tipo é `Set<String>`, e não `Set<ConferenciaAprovacao>`: com a enumeração no tipo, o Jackson recusaria o valor desconhecido antes da validação, e o 400 viria sem `campos`. O `Set` desfaz a repetição: `["CONTATO", "CONTATO"]` é aceito e vale um item (CA-15) |
+| `AprovacaoRequest` (fatia 2; RF-08 / CA-13 a CA-15, RS-15, RS-16) | `conferencias` | `@NotEmpty`: ausente, `null` ou `[]`, "Marque pelo menos um item conferido."; e `@ValorDeEnum(ConferenciaAprovacao.class)` **sobre o conjunto inteiro**, pelo [`ValoresDeEnumValidator`](#segurança-inicialização-e-erros): item nulo ou fora de `SITE_OU_REDE_SOCIAL`, `CONTATO`, `DESCRICAO_COMPATIVEL`, `NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO` (a quarta, dos cenários da fatia 2) e `CNPJ_CONFERIDO` (a quinta, da fatia 6; as duas regras dela, só com ela e sem CNPJ, são do service: [UC-26](sequencia/UC-26-aprovar-organizacao.md)), mesmo junto de um válido, "Escolha uma das opções da lista.", em `campos.conferencias`. As duas regras nunca falham juntas (o conjunto nulo ou vazio é válido para a segunda): uma mensagem por caso. O tipo é `Set<String>`, e não `Set<ConferenciaAprovacao>`: com a enumeração no tipo, o Jackson recusaria o valor desconhecido antes da validação, e o 400 viria sem `campos`. O `Set` desfaz a repetição: `["CONTATO", "CONTATO"]` é aceito e vale um item (CA-15) |
 | | `observacao` | `@NotBlank`: ausente, vazia ou só de espaços, "Escreva uma observação sobre a aprovação." E, desde o portão de qualidade da fatia 2, `@Size(max = 1000)`, **só com o máximo**: mais de 1000 caracteres, contados como chegaram, antes do corte das pontas, "A observação deve ter de 10 a 500 caracteres.", em `campos.observacao`, sem chamar o service. É o teto do texto que o servidor aceita aparar, não a regra de tamanho: o tamanho, de 10 a 500, continua contado no service, depois de aparar as pontas, com a mesma mensagem ([regra do `aprovar`](#services)). **Sem** `min` e sem `max = 500` no DTO: contariam os espaços das pontas, e o `min`, com o valor vazio, falharia junto do `@NotBlank`, com duas mensagens para o mesmo campo. O `max` sozinho aceita o valor vazio; as duas regras só falham juntas com mais de 1000 caracteres só de espaços, e a resposta traz uma mensagem só em `campos.observacao` (o `ApiExceptionHandler` guarda uma por campo). A tela envia a observação já aparada e validada: só quem chama a API direto encontra o teto, inclusive com um texto que, aparado, caberia em 500 |
 | | `versao` (cenários da fatia 2; RF-08 / CA-23, RS-15) | `@NotNull`: ausente ou `null`, "Informe a versão dos dados conferidos.", em `campos.versao`. O tipo é `Long`: valor que não é número (`"abc"`) é recusado pelo Jackson antes da validação, com o 400 sem `campos`. É o número que veio em `AnaliseOrganizacaoResponse.versao`; o service só o compara com a versão gravada ([regra do `aprovar`](#services)) e nunca o grava. A rejeição não tem este campo (CN-3) |
 | `CategoriaRequest` (criar; fatia 3: RF-09 / CA-14, CA-15, RS-16) | `nome` | no DTO, só o **valor bruto**: `@NotNull`, "Informe o nome da categoria.", e `@Size(max = 200)`, "O nome deve ter de 3 a 60 caracteres.", contados como chegaram, sem normalizar; as duas regras nunca falham juntas. O record **não** apara nem normaliza no construtor (CT-6): a normalização roda depois desta validação, no service, que confere o que falta sobre o nome normalizado, com `CampoInvalidoException` em `campos.nome`: vazio, "Informe o nome da categoria."; fora de 3 a 60, "O nome deve ter de 3 a 60 caracteres."; sem letra, "Escreva o nome com pelo menos uma letra." ([regra do `criar`](#services)). **Sem** `@NotBlank` e sem `min` no DTO: com 201 espaços, o `@NotBlank` falharia junto do `@Size`, e a mensagem tem de ser a do tamanho (CA-15); o nome em branco é o que fica vazio depois de normalizado (`"   "`, só U+200B), e quem o reconhece é o service. O DTO só tem `nome`: `motivo`, autor ou data no corpo da criação são ignorados (RS-12) |
@@ -643,7 +671,7 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `vagas` | obrigatório, de 1 a 9999 |
 | | `link` | igual ao de `OrganizacaoRequest` |
 | `PedidoRedefinicaoRequest` | `email` | obrigatório (não vazio). **Sem** conferência de formato nem de tamanho: e-mail malformado ou com mais de 254 caracteres recebe a mesma resposta 202 de qualquer outro (RS-36; fatia 6) |
-| `RedefinicaoSenhaRequest` | `token` | obrigatório, com exatamente 43 caracteres (32 bytes em Base64 para URL sem preenchimento): `@NotNull` recusa o token ausente e `@Size(min = 43, max = 43)` recusa qualquer outro tamanho, as duas com a mesma mensagem; a mensagem é a do link que não vale: "Este link não vale mais. Peça um novo.", e esse 400 não conta no RS-38 (RS-16, RS-37; fatia 6) |
+| `RedefinicaoSenhaRequest` | `token` | obrigatório, com exatamente 43 caracteres (32 bytes em Base64 para URL sem preenchimento): `@NotNull` recusa o token ausente e `@Size(min = 43, max = 43)` recusa qualquer outro tamanho, as duas com a mesma mensagem; a mensagem é a do link que não vale: "Este link não vale mais. Peça um novo." (RS-16, RS-37; fatia 6; desde o ADR-040 não há contagem de tentativas inválidas) |
 | | `senha` | `@SenhaValida`, com as mensagens do RS-02 (RS-39); recusada, o link continua valendo |
 | `VazamentoSenhaRequest` (PR de senhas, depois do teste do usuário) | `senha` | `@SenhaValida`, com as mensagens do RS-02: fora da regra, 400 com `campos.senha`, e o serviço externo não é chamado. É o único campo: o DTO não tem e-mail nem nome, para a senha não ficar ligada a uma pessoa (RS-47, PS-10) |
 | `DenunciaRequest` (desejável) | `oportunidadeId` | obrigatório; a existência é conferida no service |
@@ -713,13 +741,16 @@ classDiagram
         +String cidade
         +Uf uf
         +String link
+        +String cnpj
         +StatusOrganizacao status
         +String motivoRejeicao
         +LocalDateTime criadoEm
         +LocalDateTime editadoEm
+        +LocalDateTime contaExcluidaEm
         +UltimaDecisaoResponse ultimaDecisao
         +de(Organizacao organizacao) OrganizacaoResponse$
         +de(Organizacao organizacao, DecisaoOrganizacao ultimaDecisao) OrganizacaoResponse$
+        +semCnpj() OrganizacaoResponse
     }
     class UltimaDecisaoResponse {
         <<record>>
@@ -734,7 +765,8 @@ classDiagram
         +Long versao
         +String emailResponsavel
         +List~NomeRepetidoResponse~ nomesRepetidos
-        +de(Organizacao organizacao, DecisaoOrganizacao ultimaDecisao, List~Organizacao~ repetidas) AnaliseOrganizacaoResponse$
+        +List~NomeRepetidoResponse~ cnpjsRepetidos
+        +de(Organizacao organizacao, DecisaoOrganizacao ultimaDecisao, List~Organizacao~ repetidas, List~Organizacao~ cnpjsRepetidos) AnaliseOrganizacaoResponse$
     }
     class NomeRepetidoResponse {
         <<record>>
@@ -801,7 +833,8 @@ classDiagram
         +boolean aberta
         +LocalDateTime criadaEm
         +LocalDateTime editadaEm
-        +de(Oportunidade oportunidade, LocalDate hoje) OportunidadeDetalheResponse$
+        +LocalDate cnpjConferidoEm
+        +de(Oportunidade oportunidade, LocalDate hoje, LocalDate cnpjConferidoEm) OportunidadeDetalheResponse$
     }
     class MinhaOportunidadeResponse {
         <<record>>
@@ -928,6 +961,7 @@ O que o planejamento das lacunas acrescentou às respostas:
 | `VazamentoSenhaResponse` (PR de senhas, depois do teste do usuário) | só `vazada`: se o serviço Pwned Passwords traz a senha consultada; falso também quando o serviço não responde ou responde fora do formato. Não traz contagem, hash nem prefixo (RS-47) | RF-01 / CA-19, RS-47, RS-22 | PR de senhas |
 | `DecisaoResponse` (fatia 2) | um registro do histórico, só para o `ADMIN` ([UC-43](sequencia/UC-43-consultar-historico-de-decisoes.md)): `decisao` (`APROVADA` ou `REJEITADA`), `decididoEm`, `autorNome`, `conferencias`, `observacao` e `motivo`. Na aprovação, `motivo` é nulo; na rejeição, `observacao` é nula e `conferencias`, vazia (como na aprovação gravada antes da regra). **Não tem** id do registro nem id, e-mail, perfil ou situação de quem decidiu, nem dado do responsável pela organização. Conferências, observação e autor só saem aqui (AU-1). **Cenários da fatia 2:** ganhou a cópia `nome`, `descricao`, `cidade`, `uf` e `link`, os dados da organização como estavam gravados na decisão; os cinco vêm nulos no registro gravado antes da cópia (CN-2), e `link` vem nulo também quando a organização não tinha link. A tela os mostra como texto, e o link não é clicável (CN-5) | RF-08 / CA-17, CA-24, CA-33, RS-15, RS-22 | fatia 2 |
 | `editadoEm` em `OrganizacaoResponse` (cenários da fatia 2) | a data da última edição do perfil, de `Organizacao.editadoEm`; nulo se nunca houve edição. Vem em toda resposta que usa o DTO (cadastro, perfil, edição, lista do `ADMIN`, aprovação, rejeição e análise); nenhuma delas é pública | RF-08 / CA-24, RS-48, RS-22 | fatia 2 |
+| `contaExcluidaEm` em `OrganizacaoResponse` (rodada 1 do `/gate` da fatia 6) | a data e a hora em que o responsável excluiu a conta, de `Organizacao.contaExcluidaEm`, copiada pelas duas fábricas `de` e mantida por `semCnpj()`. Nula em toda organização com responsável, então só vem preenchida na lista do `ADMIN` com `contaExcluida=true` ([UC-25](sequencia/UC-25-listar-organizacoes.md)), onde a tela escreve "Conta excluída em dd/mm/aaaa" no lugar do status; nula também na organização sem responsável anterior à `V4_1`. Não é dado do responsável | RF-08 / CA-33, RF-27 / CA-6, RS-22 | fatia 6 |
 | `ultimaDecisao` em `OrganizacaoResponse` e `UltimaDecisaoResponse` (cenários da fatia 2) | a decisão mais recente da organização, só com `decisao`, `decididoEm` e `motivo` (nulo na aprovação): **sem** conferências, observação nem autor, que continuam só no histórico (RS-15, AU-1). **Preenchida só no que o `ADMIN` lê para analisar**, pelo `de(organizacao, ultimaDecisao)`: a lista (`listar`) e a consulta de análise (`consultarAnalise`); nula quando a organização nunca foi decidida. Nas demais respostas (cadastro, `buscarMinha`, `atualizarMinha`, `aprovar` e `rejeitar`), o `de(organizacao)` a deixa nula. A tela usa: com `decisao` `APROVADA` e `editadoEm` posterior a `decididoEm`, "Editada depois da aprovação em …"; com `decisao` `REJEITADA`, "Última decisão: Rejeitada em … — motivo". O motivo vem daqui, e não de `motivoRejeicao`, que é apagado quando a organização rejeitada edita e volta a `PENDENTE` | RF-08 / CA-24, CA-25, RS-22, RS-48 | fatia 2 |
 | `AnaliseOrganizacaoResponse` (cenários da fatia 2) | o que a janela de aprovação mostra, só para o `ADMIN`, de uma organização por vez ([UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)): `organizacao` (o `OrganizacaoResponse`, com `editadoEm` e `ultimaDecisao`), `versao` (a de `Organizacao.versao`, que a aprovação devolve), `emailResponsavel` (o `email` do `Usuario` responsável) e `nomesRepetidos`. **É o único DTO de saída com o e-mail do responsável**, e não tem nome, data de nascimento nem id dele | RF-08 / CA-20, CA-21, CA-23, CA-25, RS-15, RS-22, RS-30, RS-48 | fatia 2 |
 | `NomeRepetidoResponse` (cenários da fatia 2) | uma outra organização com o mesmo nome: `nome`, como está gravado nela, e `status`. A lista `nomesRepetidos` vem na ordem de cadastro (`id` crescente) e vazia quando não há outra; a própria organização não entra, e a que ficou sem responsável entra (CN-6). Não tem id nem dado de responsável | RF-08 / CA-21, RS-48 | fatia 2 |
@@ -949,8 +983,8 @@ classDiagram
     class AuthController {
         +login(LoginRequest request) ResponseEntity~UsuarioResumoResponse~
         +logout() ResponseEntity~Void~
-        +pedirRedefinicao(PedidoRedefinicaoRequest request, HttpServletRequest httpRequest) ResponseEntity~Void~
-        +redefinirSenha(RedefinicaoSenhaRequest request, HttpServletRequest httpRequest) ResponseEntity~RedefinicaoSenhaResponse~
+        +pedirRedefinicao(PedidoRedefinicaoRequest request) ResponseEntity~Void~
+        +redefinirSenha(RedefinicaoSenhaRequest request) ResponseEntity~RedefinicaoSenhaResponse~
         +consultarVazamento(VazamentoSenhaRequest request) ResponseEntity~VazamentoSenhaResponse~
     }
     class UsuarioController {
@@ -967,7 +1001,7 @@ classDiagram
         +buscarMinha(Long usuarioId) ResponseEntity~OrganizacaoResponse~
         +atualizarMinha(OrganizacaoRequest request, Long usuarioId) ResponseEntity~OrganizacaoResponse~
         +listarMinhasOportunidades(Long usuarioId, Pageable pageable) ResponseEntity~PaginaResponse~MinhaOportunidadeResponse~~
-        +listar(StatusOrganizacao status, Pageable pageable) ResponseEntity~PaginaResponse~OrganizacaoResponse~~
+        +listar(StatusOrganizacao status, boolean contaExcluida, Pageable pageable) ResponseEntity~PaginaResponse~OrganizacaoResponse~~
         +aprovar(Long id, AprovacaoRequest request, Long usuarioId) ResponseEntity~OrganizacaoResponse~
         +rejeitar(Long id, RejeicaoRequest request, Long usuarioId) ResponseEntity~OrganizacaoResponse~
         +listarDecisoes(Long id) ResponseEntity~List~DecisaoResponse~~
@@ -1052,7 +1086,7 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `OrganizacaoController.buscarMinha` | `GET /api/organizacoes/minha` | `ORGANIZACAO` | 200 `OrganizacaoResponse` | UC-13 |
 | `OrganizacaoController.atualizarMinha` | `PUT /api/organizacoes/minha` | `ORGANIZACAO` | 200 `OrganizacaoResponse` | UC-14 |
 | `OrganizacaoController.listarMinhasOportunidades` | `GET /api/organizacoes/minha/oportunidades` | `ORGANIZACAO` | 200 `PaginaResponse<MinhaOportunidadeResponse>` (página de `MinhaOportunidadeResponse`, desde a fatia 4) | UC-16 |
-| `OrganizacaoController.listar` | `GET /api/organizacoes?status=` | `ADMIN` | 200 página de `OrganizacaoResponse` | UC-25 |
+| `OrganizacaoController.listar` | `GET /api/organizacoes?status=&contaExcluida=` (`contaExcluida` desde a fatia 6) | `ADMIN` | 200 página de `OrganizacaoResponse` | UC-25 |
 | `OrganizacaoController.aprovar` | `POST /api/organizacoes/{id}/aprovacao` | `ADMIN` | 200 `OrganizacaoResponse`; desde a fatia 2, recebe o corpo `AprovacaoRequest`, que desde os cenários da fatia 2 leva `versao` (409 se não for a gravada) | UC-26 |
 | `OrganizacaoController.rejeitar` | `POST /api/organizacoes/{id}/rejeicao` | `ADMIN` | 200 `OrganizacaoResponse` | UC-27 |
 | `OrganizacaoController.listarDecisoes` (fatia 2) | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` | 200 lista de `DecisaoResponse`, sem paginação; 200 também para organização sem responsável (ADR-036) | UC-43 |
@@ -1112,7 +1146,8 @@ padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/
 ([ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 Parâmetros de consulta: `status` (UC-25) e `publicoPrioritario` (UC-10) são convertidos para a
-enumeração, e valor inválido responde 400 (RF-15 / CA-7); `cidade` tem de 2 a 80 caracteres
+enumeração, e valor inválido responde 400 (RF-15 / CA-7); `contaExcluida` (UC-25, fatia 6) é
+`boolean`, falso quando ausente, e valor que não é `true` nem `false` responde 400; `cidade` tem de 2 a 80 caracteres
 (RS-16); `oportunidadeId` é obrigatório em UC-19 e na consulta "já denunciou" (UC-39,
 desejável) e opcional em UC-22. Todas as listagens
 paginadas aceitam `page` e `size`. `termo` (sugestões de cidade, UC-10) é obrigatório e tem de 2 a
@@ -1124,12 +1159,12 @@ O que os métodos novos do `AuthController` fazem além de chamar o service:
 
 | Método | No controller | Requisito |
 |---|---|---|
-| `pedirRedefinicao` | lê o IP com `httpRequest.getRemoteAddr()`, o endereço da conexão, e nunca `X-Forwarded-For` nem outro cabeçalho; chama `RedefinicaoSenhaService.pedirRedefinicao(request, ip)` e responde 202 sem corpo | RS-36, RS-38 |
-| `redefinirSenha` | lê o IP do mesmo jeito; chama `RedefinicaoSenhaService.redefinirSenha(request, ip)` e responde 200 com o `RedefinicaoSenhaResponse` devolvido, com `TokenService.cookieDeEncerramento()` no `Set-Cookie`. Não chama `emitirCookie` | RS-38, RS-39, RS-40, RS-47 |
+| `pedirRedefinicao` | chama `RedefinicaoSenhaService.pedirRedefinicao(request)` e responde 202 sem corpo. Desde o [ADR-040](../decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md) (fatia 6), não lê IP nem cabeçalho | RS-36, RS-38 |
+| `redefinirSenha` | chama `RedefinicaoSenhaService.redefinirSenha(request)` e responde 200 com o `RedefinicaoSenhaResponse` devolvido, com `TokenService.cookieDeEncerramento()` no `Set-Cookie`. Não chama `emitirCookie` nem lê IP | RS-37, RS-39, RS-40, RS-47 |
 | `consultarVazamento` | recebe o corpo com `@Valid`: senha fora do `@SenhaValida` responde 400 com `campos.senha`, sem chamar o service; válida, chama `VazamentoSenhaService.consultarVazamento(request)` e responde 200 com o `VazamentoSenhaResponse` devolvido. Não lê sessão, IP nem cookie e não grava nada. Com o serviço externo fora do ar, não trata a `ConsultaDeVazamentoIndisponivelException` lançada pelo service: o `ApiExceptionHandler` responde 503 | RS-02, RS-09, RS-47 |
 
-`HttpServletRequest` é o segundo parâmetro desses dois métodos, e só deles: é de onde vem o IP da
-conexão. A ordem "DTO de entrada, depois o resto" é a mesma dos demais controllers.
+Até o ADR-040, esses dois métodos recebiam `HttpServletRequest` para ler o IP da conexão; com o
+limite só por e-mail, nenhum controller recebe `HttpServletRequest`.
 `UsuarioController.alterarSenha` mantém a assinatura e passa a chamar
 `TokenService.emitirCookie(usuarioId)` depois do service (UC-07).
 
@@ -1156,7 +1191,7 @@ classDiagram
         +cadastrar(CadastroOrganizacaoRequest request) OrganizacaoResponse
         +buscarMinha(Long usuarioId) OrganizacaoResponse
         +atualizarMinha(OrganizacaoRequest request, Long usuarioId) OrganizacaoResponse
-        +listar(StatusOrganizacao status, Pageable pageable) Page~OrganizacaoResponse~
+        +listar(StatusOrganizacao status, boolean contaExcluida, Pageable pageable) Page~OrganizacaoResponse~
         +aprovar(Long id, AprovacaoRequest request, Long usuarioId) OrganizacaoResponse
         +rejeitar(Long id, RejeicaoRequest request, Long usuarioId) OrganizacaoResponse
         +listarDecisoes(Long id) List~DecisaoResponse~
@@ -1187,6 +1222,7 @@ classDiagram
         +atualizar(Long id, OportunidadeRequest request, Long usuarioId) OportunidadeResponse
         +remover(Long id, RemocaoOportunidadeRequest request, Long usuarioId) void
         +remover(Long id, Long usuarioId, LocalDateTime instante) void
+        +removerDaOrganizacao(Long organizacaoId, Long usuarioId) void
         +calcularIndicadores() IndicadoresResponse
     }
     class InscricaoService {
@@ -1212,9 +1248,12 @@ classDiagram
     UsuarioService --> DenunciaRepository
     UsuarioService --> UsuarioRepository
     UsuarioService --> OrganizacaoRepository
-    UsuarioService --> OportunidadeRepository
+    UsuarioService --> OportunidadeService
     UsuarioService --> InscricaoRepository
     UsuarioService --> RedefinicaoSenhaRepository
+    UsuarioService --> DecisaoUsuarioRepository
+    UsuarioService --> DecisaoOrganizacaoRepository
+    UsuarioService --> Clock
     UsuarioService --> TentativaLoginService
     UsuarioService --> PasswordEncoder
     UsuarioService ..> SenhaValidaValidator : conferivel
@@ -1231,6 +1270,7 @@ classDiagram
     OportunidadeService --> InscricaoRepository
     OportunidadeService --> UsuarioRepository
     OportunidadeService --> DecisaoOportunidadeRepository
+    OportunidadeService --> DecisaoOrganizacaoRepository
     InscricaoService --> InscricaoRepository
     InscricaoService --> OportunidadeRepository
     InscricaoService --> UsuarioRepository
@@ -1254,8 +1294,10 @@ recusa a idade, `OrganizacaoService.cadastrar` repassa o erro com a chave
 `UsuarioService.aparar(String texto)` é o corte das pontas, num lugar só (portão de qualidade da
 fatia 2). É **estático e de pacote** (`~` e `$` no diagrama: sem `public`, chamado só de dentro de
 `service/`): devolve o texto sem os espaços e sem o espaço não separável (U+00A0) do começo e do
-fim, em tempo linear no tamanho do texto, e não mexe no meio. Tem dois chamadores: `criarUsuario`,
-para o nome (RF-01 / CA-21), e `OrganizacaoService.aprovar`, para a observação (RF-08 / CA-14;
+fim, em tempo linear no tamanho do texto, e não mexe no meio. Chamadores: `criarUsuario` e, desde
+a correção do `/gate` da fatia 6, `atualizarEu`, para o nome, com a mesma recusa do aparado com
+menos de 2 caracteres (RF-01 / CA-21; [UC-06](sequencia/UC-06-editar-proprios-dados.md)), e
+`OrganizacaoService.aprovar`, para a observação (RF-08 / CA-14;
 [UC-26](sequencia/UC-26-aprovar-organizacao.md)), pela dependência
 `OrganizacaoService --> UsuarioService`, que já existia. Não é método público nem tem rota: está
 no diagrama porque outro service o chama.
@@ -1306,7 +1348,11 @@ função única da regra e os testes a chamam pelo nome.
 `UsuarioService.excluirConta` não tem regra de perfil: a rota só aceita `CIDADAO` e
 `ORGANIZACAO`, e o `ADMIN` é barrado com 403 no `SecurityConfig`, antes do controller
 (RF-27 / CA-7, RS-10). O service trata os dois perfis que chegam: apaga as inscrições do cidadão,
-ou marca as oportunidades e deixa a organização sem responsável (ADR-014). Nos dois perfis, apaga
+ou tira do ar as oportunidades e deixa a organização sem responsável (ADR-014; desde a fatia 6,
+por `OportunidadeService.removerDaOrganizacao`, que grava um registro `REMOVIDA` por oportunidade,
+[UC-08](sequencia/UC-08-excluir-conta.md)) e sem CNPJ, que também sai de todas as decisões dela,
+lidas por `DecisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc`
+(decisão do usuário em 2026-12-05, RS-52). Nos dois perfis, apaga
 antes o pedido de redefinição de senha pendente, com
 `RedefinicaoSenhaRepository.deleteByUsuarioId(usuarioId)` (RS-37; fatia 6). Se o RF-31 for
 construído, anonimiza também as denúncias do cidadão, pendentes ou decididas, sem apagá-las:
@@ -1325,12 +1371,12 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `OportunidadeService.criar` | confere `local` conforme a modalidade (obrigatório e com 5 a 200 caracteres em `PRESENCIAL` e `HIBRIDA`; descartado em `ONLINE`) e recusa `inicio` anterior ao instante do servidor; as duas recusas saem como `CampoInvalidoException`, com `local` e `inicio` como chave | RF-11 / CA-7, CA-8 | fatia 4 |
 | `OportunidadeService.atualizar` | a mesma regra de `local`; `inicio` só precisa existir: início no passado é aceito na edição | RF-13, P-15 | fatia 4 |
 | `OportunidadeService.sugerirCidades` | chama `OportunidadeRepository.sugerirCidades(termo, hoje, PageRequest.of(0, 10))` e devolve os nomes como vieram; não consulta nada além das oportunidades disponíveis e abertas | RF-15 / CA-8, RS-14, RS-26 | fatia 4 |
-| `OrganizacaoService.aprovar` (mudou na fatia 2: ganhou o `AprovacaoRequest`) | busca a organização com `findByIdAndUsuarioIsNotNull(id)`: ausente, `NaoEncontradoException`. Apara as pontas da `observacao` com `UsuarioService.aparar(request.observacao())`, o mesmo método estático que apara o nome em `UsuarioService.criarUsuario` (espaços e U+00A0, em tempo linear; o DTO já recusou a observação com mais de 1000 caracteres, pelo `@Size(max = 1000)`), e, se o resultado tiver menos de 10 ou mais de 500 caracteres, lança `CampoInvalidoException("observacao", "A observação deve ter de 10 a 500 caracteres.")`, sem gravar nada. Senão, na mesma transação: status `APROVADA`, `motivoRejeicao` nulo, `save(organizacao)` e `DecisaoOrganizacaoRepository.save(decisaoOrganizacao)`, com `decisao` `APROVADA`, as `conferencias` convertidas de texto para `ConferenciaAprovacao` (o DTO já recusou valor fora da lista), a `observacao` aparada, `autorId` igual ao `usuarioId` da sessão e `decididoEm` do relógio injetado. Nada do registro vem do corpo além de `conferencias` e `observacao`. Devolve o `OrganizacaoResponse` de sempre. Chamado direto pelo `DemoInicializador` (UC-34), sem passar pelo Bean Validation: quem chama monta o `AprovacaoRequest` válido. **Cenários da fatia 2:** depois do 404 e do 400 da observação, compara `request.versao()` com `organizacao.getVersao()`: diferentes, lança `ConflitoException("Os dados da organização mudaram. Confira de novo.")` (409), sem gravar nada. O registro leva também a cópia de `nome`, `descricao`, `cidade`, `uf` e `link`, lida da entidade, não do corpo. `editadoEm` não muda. Se a gravação falhar pela versão (edição terminada entre a leitura e a gravação), a `OptimisticLockingFailureException` não é tratada aqui: a transação é desfeita, e o `ApiExceptionHandler` responde o mesmo 409. O `DemoInicializador` lê a `versao` com `consultarAnalise(id)` | RF-08 / CA-2, CA-7, CA-8, CA-14 a CA-16, CA-23, CA-24, RS-12, RS-15, RS-16 | fatia 2 |
+| `OrganizacaoService.aprovar` (mudou na fatia 2: ganhou o `AprovacaoRequest`) | busca a organização com `findByIdAndUsuarioIsNotNull(id)`: ausente, `NaoEncontradoException`. Apara as pontas da `observacao` com `UsuarioService.aparar(request.observacao())`, o mesmo método estático que apara o nome em `UsuarioService.criarUsuario` (espaços e U+00A0, em tempo linear; o DTO já recusou a observação com mais de 1000 caracteres, pelo `@Size(max = 1000)`), e, se o resultado tiver menos de 10 ou mais de 500 caracteres, lança `CampoInvalidoException("observacao", "A observação deve ter de 10 a 500 caracteres.")`, sem gravar nada. Senão, na mesma transação: status `APROVADA`, `motivoRejeicao` nulo, `save(organizacao)` e `DecisaoOrganizacaoRepository.save(decisaoOrganizacao)`, com `decisao` `APROVADA`, as `conferencias` convertidas de texto para `ConferenciaAprovacao` (o DTO já recusou valor fora da lista), a `observacao` aparada, `autorId` igual ao `usuarioId` da sessão e `decididoEm` do relógio injetado. Nada do registro vem do corpo além de `conferencias` e `observacao`. Devolve o `OrganizacaoResponse` de sempre. Chamado direto pelo `DemoInicializador` (UC-34), sem passar pelo Bean Validation: quem chama monta o `AprovacaoRequest` válido. **Cenários da fatia 2:** depois do 404 e do 400 da observação, compara `request.versao()` com `organizacao.getVersao()`: diferentes, lança `ConflitoException("Os dados da organização mudaram. Confira de novo.")` (409), sem gravar nada. O registro leva também a cópia de `nome`, `descricao`, `cidade`, `uf` e `link`, lida da entidade, não do corpo. `editadoEm` não muda. Se a gravação falhar pela versão (edição terminada entre a leitura e a gravação), a `OptimisticLockingFailureException` não é tratada aqui: a transação é desfeita, e o `ApiExceptionHandler` responde o mesmo 409 (**substituído na fatia 6**: `saveAndFlush` e a falha trocada por `ConflitoException("Esta organização já foi analisada.")` no próprio service; ver [o que a fatia 6 acrescentou](#o-que-a-fatia-6-acrescentou)). O `DemoInicializador` lê a `versao` com `consultarAnalise(id)` | RF-08 / CA-2, CA-7, CA-8, CA-14 a CA-16, CA-23, CA-24, RS-12, RS-15, RS-16 | fatia 2 |
 | `OrganizacaoService.listarDecisoes` (fatia 2) | só leitura, numa transação de leitura. `OrganizacaoRepository.existsById(id)` falso: `NaoEncontradoException` (404); vale o id que existe na tabela, mesmo de organização cujo responsável excluiu a conta, porque o registro de auditoria continua legível pelo `ADMIN` (RS-15). Depois, `DecisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc(id)` e, com os `autorId` das decisões lidas, sem repetição, `UsuarioRepository.findAllById(autorIds)`: uma consulta para os nomes de todos os autores. Devolve `DecisaoResponse.de(decisao, autorNome)` de cada decisão, na ordem do repositório. Não tem paginação nem ordenação escolhida pelo cliente, e do autor só usa o nome. **Cenários da fatia 2:** cada `DecisaoResponse` leva a cópia dos dados do registro; a organização sem responsável é devolvida como qualquer outra (ADR-036), e o método não lê o responsável | RF-08 / CA-17, CA-24, CA-33, RS-15, RS-22, RS-26, RS-32 | fatia 2 |
 | `OrganizacaoService.consultarAnalise` (fatia 2, cenários) | só leitura, numa transação de leitura. Busca a organização com `findByIdAndUsuarioIsNotNull(id)`: ausente (id que não existe, ou responsável que excluiu a conta), `NaoEncontradoException` (404), como na aprovação. Depois, `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(List.of(id))`, para a última decisão, e `OrganizacaoRepository.findByIdNotOrderByIdAsc(id)`, filtrada no service pela `TextoNormalizado.chaveDeComparacao` do nome, dos dois lados (fatia 4; antes, `findByNomeAndIdNotOrderByIdAsc(organizacao.getNome(), id)`, que saiu do contrato), para as outras organizações com o mesmo nome, em qualquer status e com ou sem responsável. Devolve `AnaliseOrganizacaoResponse.de(organizacao, ultimaDecisao, repetidas)`, com a `versao` da entidade e o `email` de `organizacao.getUsuario()`; do responsável, só o e-mail. Não grava nada nem escreve o e-mail no log | RF-08 / CA-20, CA-21, CA-23, CA-25, RS-15, RS-22, RS-33, RS-48 | fatia 2 |
 | `OrganizacaoService.listar` (mudou nos cenários da fatia 2) | depois de ler a página, chama `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(organizacaoIds)` **uma vez**, com os ids da página (página vazia, não chama), e monta cada item com `OrganizacaoResponse.de(organizacao, ultimaDecisao)`: uma consulta a mais por página, nunca uma por organização. A assinatura, o filtro e a ordem não mudam | RF-08 / CA-24, CA-25, RS-22, RS-26, RS-48 | fatia 2 |
-| `OrganizacaoService.rejeitar` (mudou nos cenários da fatia 2) | o registro da rejeição leva a cópia de `nome`, `descricao`, `cidade`, `uf` e `link` da entidade lida. Não recebe nem compara versão (CN-3), e `editadoEm` não muda. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` | RF-08 / CA-24, RS-15 | fatia 2 |
-| `OrganizacaoService.atualizarMinha` (mudou nos cenários da fatia 2) | em toda edição aceita, grava `editadoEm` com o instante do relógio injetado, antes do `save`, em qualquer status e mesmo com valores iguais aos gravados (CN-1); a edição recusada (o nome de organização aprovada, RS-35) lança a exceção antes e não o grava. Não acrescenta registro ao histórico. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` | RF-08 / CA-24, RS-12, RS-15, RS-48 | fatia 2 |
+| `OrganizacaoService.rejeitar` (mudou nos cenários da fatia 2) | o registro da rejeição leva a cópia de `nome`, `descricao`, `cidade`, `uf` e `link` da entidade lida. Não recebe nem compara versão (CN-3), e `editadoEm` não muda. A falha de versão na gravação é a do `aprovar`: 409 pelo `ApiExceptionHandler` (desde a fatia 6, convertida no service, como no `aprovar`) | RF-08 / CA-24, RS-15 | fatia 2 |
+| `OrganizacaoService.atualizarMinha` (mudou nos cenários da fatia 2) | em toda edição aceita, grava `editadoEm` com o instante do relógio injetado, antes do `save`, em qualquer status e mesmo com valores iguais aos gravados (CN-1); a edição recusada (o nome de organização aprovada, RS-35) lança a exceção antes e não o grava. Não acrescenta registro ao histórico. A falha de versão na gravação: 409 pelo `ApiExceptionHandler` (continua assim na fatia 6; só `aprovar` e `rejeitar` passaram a convertê-la no service) | RF-08 / CA-24, RS-12, RS-15, RS-48 | fatia 2 |
 | `CategoriaService.criar` (mudou na fatia 3: ganhou o `usuarioId`) | uma transação. Chama `TextoNormalizado.normalizar(request.nome())` e confere o resultado, nesta ordem, lançando `CampoInvalidoException` com o campo `nome` e sem chamar repositório: vazio, "Informe o nome da categoria."; menos de 3 ou mais de 60 caracteres, "O nome deve ter de 3 a 60 caracteres."; nenhuma letra (categoria `L` do Unicode, de qualquer alfabeto, com ou sem acento), "Escreva o nome com pelo menos uma letra.". Depois calcula `TextoNormalizado.chaveDeCategoria(nome)`, com o nome normalizado, e chama `CategoriaRepository.findByChave(chave)`: presente, `ConflitoException` com `Já existe a categoria "<nome da existente>".` (409), em que o nome é o da categoria encontrada, lido da entidade, entre aspas duplas. Senão grava, com o nome e a chave, com `saveAndFlush(categoria)`; a `DataIntegrityViolationException` da chave única `uk_categoria_chave`, ou da `uk_categoria_nome` (dois pedidos ao mesmo tempo), vira `ConflitoException("Já existe uma categoria com este nome.")`, **sem o nome**, porque depois da recusa do banco a transação não pode mais ler a categoria existente; como em `UsuarioService.criarUsuario`, nada mais é gravado. Por fim, `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `CRIADA`, `categoriaId` da categoria gravada, `nomeNovo` igual ao nome gravado, `autorId` igual ao `usuarioId` da sessão e `decididoEm` do relógio injetado, sem `nomeAnterior` nem `motivo`. Se essa gravação falhar, a exceção não é tratada: a transação é desfeita, a categoria não é criada e a resposta é o 500 do RS-23. Devolve `CategoriaResponse.de(categoria)` | RF-09 / CA-1 a CA-3, CA-10, CA-12, CA-14 a CA-16, CA-19, RS-12, RS-16, RS-23, RS-49 | fatia 3 |
 | `CategoriaService.atualizar` (mudou na fatia 3: ganhou o `RenomeacaoCategoriaRequest` e o `usuarioId`) | uma transação. `CategoriaRepository.findById(id)`: ausente, `NaoEncontradoException` (404). Normaliza e confere o nome como em `criar` (os mesmos três 400, campo `nome`). Depois confere o motivo **como veio**, sem aparar: `request.motivo()` com menos de 10 caracteres, `CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.")` (o vazio e o que passa de 500 já foram recusados pelo DTO). Nome normalizado **igual** ao gravado (`equals`, caractere por caractere): devolve `CategoriaResponse.de(categoria)` sem gravar, sem consultar nome repetido e sem registro (200). Senão calcula `TextoNormalizado.chaveDeCategoria(nome)` e chama `findByChave(chave)`: presente com **id diferente**, `ConflitoException` com `Já existe a categoria "<nome da existente>".` (409), com o nome da outra categoria, lido da entidade; presente com o **próprio id** (só a grafia mudou: maiúsculas, acentos, espaços, pontuação ou dígitos), segue, como quando ninguém tem a chave. Guarda o nome que estava na entidade, troca o nome e a chave e grava com `saveAndFlush(categoria)`, com a mesma conversão da `DataIntegrityViolationException` em `ConflitoException("Já existe uma categoria com este nome.")`, sem o nome. Por fim, `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `RENOMEADA`, `nomeAnterior` lido da entidade antes da troca (nunca do pedido), `nomeNovo` gravado, `motivo` como veio, `autorId` da sessão e `decididoEm` do relógio. Falha nessa gravação: transação desfeita, nome antigo, 500 | RF-09 / CA-2, CA-5, CA-9 a CA-19, RS-12, RS-16, RS-23, RS-49 | fatia 3 |
 | `CategoriaService.remover` (mudou na fatia 3: ganhou o `RemocaoCategoriaRequest` e o `usuarioId`) | uma transação. `CategoriaRepository.findById(id)`: ausente, `NaoEncontradoException` (404). Motivo com menos de 10 caracteres, contados como veio: `CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.")`. `OportunidadeRepository.existsByCategoriaId(id)` verdadeiro, mesmo com a oportunidade removida (ADR-014): `ConflitoException("Esta categoria tem ou já teve oportunidades vinculadas e não pode ser removida. Se o nome não serve mais, edite a categoria.")` (409). Senão, `CategoriaRepository.delete(categoria)` e `DecisaoCategoriaRepository.save(decisaoCategoria)`, com `acao` `REMOVIDA`, `nomeAnterior` lido da entidade, `motivo` como veio, `autorId` da sessão e `decididoEm` do relógio, sem `nomeNovo`. Falha nessa gravação: transação desfeita, a categoria continua, 500. Os registros anteriores da categoria não são lidos nem tocados | RF-09 / CA-6, CA-7, CA-9 a CA-12, CA-17, RS-12, RS-16, RS-49 | fatia 3 |
@@ -1421,38 +1467,35 @@ Os services da redefinição de senha (RF-29, [RS-36](../03-seguranca.md#rs-36) 
 `RedefinicaoSenhaService` atende as duas requisições; `LinkRedefinicaoService` é o trabalho que
 roda **depois** da resposta do pedido e precisa estar em outro bean para a execução assíncrona do
 Spring valer (uma chamada dentro da mesma classe não passa pelo proxy); `LimiteRedefinicaoService`
-guarda os contadores do RS-38 em memória, como o `TentativaLoginService`. O envio fica atrás da
+guarda o contador do RS-38 em memória, numa tabela fixa, sem o despejo do `TentativaLoginService`. O envio fica atrás da
 interface `EmailSender`, com duas implementações
 ([ADR-029](../decisoes/ADR-029-envio-de-email-atras-de-interface.md)).
 
 ```mermaid
 classDiagram
     class RedefinicaoSenhaService {
-        +pedirRedefinicao(PedidoRedefinicaoRequest request, String ip) void
-        +redefinirSenha(RedefinicaoSenhaRequest request, String ip) RedefinicaoSenhaResponse
+        +pedirRedefinicao(PedidoRedefinicaoRequest request) void
+        +redefinirSenha(RedefinicaoSenhaRequest request) RedefinicaoSenhaResponse
     }
     class LinkRedefinicaoService {
         +enviar(String email) void
     }
     class LimiteRedefinicaoService {
         -int MAXIMO_DE_PEDIDOS_POR_EMAIL
-        -int MAXIMO_DE_PEDIDOS_POR_IP
         -Duration JANELA_DE_PEDIDOS
-        -int MAXIMO_DE_TENTATIVAS_INVALIDAS
-        -Duration JANELA_DE_TENTATIVAS
-        -int TETO_DE_ENTRADAS
-        +registrarPedido(String email, String ip) void
-        +conferirTentativa(String ip) void
-        +registrarTentativaInvalida(String ip) void
+        -int CONTADORES
+        +registrarPedido(String email) void
     }
     class EmailSender {
         <<interface>>
         +enviarLinkRedefinicao(Long usuarioId, String destinatario, String link) void
     }
     class ConsoleEmailSender {
+        +ConsoleEmailSender(String frontendOrigem)
         +enviarLinkRedefinicao(Long usuarioId, String destinatario, String link) void
     }
     class SmtpEmailSender {
+        ~DOMINIO_RESERVADO$ String
         +enviarLinkRedefinicao(Long usuarioId, String destinatario, String link) void
     }
     RedefinicaoSenhaService --> LimiteRedefinicaoService
@@ -1472,27 +1515,28 @@ classDiagram
 
 | Método | Regra |
 |---|---|
-| `RedefinicaoSenhaService.pedirRedefinicao` | normaliza o e-mail com `Usuario.normalizarEmail`; chama `LimiteRedefinicaoService.registrarPedido(email, ip)`, que pode lançar o 429; se o e-mail tem até 254 caracteres, chama `LinkRedefinicaoService.enviar(email)`, que só roda depois da resposta. **Não consulta o banco, não gera token e não chama o `EmailSender`**: nada do que ele faz depende de a conta existir (RS-36) |
-| `RedefinicaoSenhaService.redefinirSenha` | transacional. Ordem: `LimiteRedefinicaoService.conferirTentativa(ip)` (429, antes de qualquer consulta); `RedefinicaoSenhaRepository.findByTokenHash(RedefinicaoSenha.hashDe(token))`; registro ausente ou conta inativa: `registrarTentativaInvalida(ip)` e `CampoInvalidoException("token")`; `consumir(tokenHash, agora)` devolveu 0 (vencido ou gasto por outro uso): a mesma recusa; devolveu 1: `PasswordEncoder.matches(senha, usuario.senha)`, cujo resultado é `senhaIgualAnterior` (PR de senhas: só aqui, depois do link gasto, nunca antes; RS-47, PS-8), `PasswordEncoder.encode(senha)`, grava a senha e `senhaAlteradaEm` (truncado para o segundo) com `UsuarioRepository.save(usuario)`, chama `TentativaLoginService.registrarSucesso(usuario.email)` e devolve `RedefinicaoSenhaResponse(senhaIgualAnterior)`. Senha igual à anterior é gravada do mesmo jeito. A mensagem da recusa é sempre "Este link não vale mais. Peça um novo." (RS-37, RS-38, RS-39, RS-40, RS-47) |
-| `LinkRedefinicaoService.enviar` | **assíncrono** e transacional. `UsuarioRepository.findByEmail(email)`: conta ausente ou inativa, termina sem fazer nada. Senão gera o token (32 bytes de `SecureRandom`, em Base64 para URL sem preenchimento, 43 caracteres), calcula `RedefinicaoSenha.hashDe(token)`, busca o registro da conta com `findByUsuarioId` e o atualiza, ou cria um, com o hash novo e `venceEm` igual a agora mais 30 minutos (`save`); monta o link com `FRONTEND_ORIGEM`, o caminho fixo `/nova-senha` e o fragmento `#token=`; chama `EmailSender.enviarLinkRedefinicao(usuarioId, usuario.email, link)`. Exceção do envio é capturada aqui: o log recebe só o id da conta e o tipo do erro (RS-36, RS-37, RS-41, RS-42) |
-| `LimiteRedefinicaoService.registrarPedido` | conta o pedido para o e-mail e para o IP, em janelas fixas de 60 minutos pelo relógio injetado; lança `MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.")` no quarto pedido do e-mail ou no décimo primeiro do IP dentro da janela. E-mail com mais de 254 caracteres não entra no contador por e-mail, só no do IP. Sincronizado (RS-38) |
-| `LimiteRedefinicaoService.conferirTentativa` | lança `MuitasTentativasException()`, com a mensagem do RS-04, quando o IP já soma 10 tentativas inválidas na janela de 15 minutos; não conta nada (RS-38) |
-| `LimiteRedefinicaoService.registrarTentativaInvalida` | soma uma tentativa inválida ao IP; a primeira abre a janela de 15 minutos (RS-38) |
+| `RedefinicaoSenhaService.pedirRedefinicao` | normaliza o e-mail com `Usuario.normalizarEmail`; chama `LimiteRedefinicaoService.registrarPedido(email)`, que pode lançar o 429 (desde o ADR-040, sem IP); se o e-mail tem até 254 caracteres, chama `LinkRedefinicaoService.enviar(email)`, que só roda depois da resposta. **Não consulta o banco, não gera token e não chama o `EmailSender`**: nada do que ele faz depende de a conta existir (RS-36) |
+| `RedefinicaoSenhaService.redefinirSenha` | transacional. Ordem (desde o ADR-040, sem contagem de tentativas nem 429): `RedefinicaoSenhaRepository.findByTokenHash(RedefinicaoSenha.hashDe(token))`; registro ausente ou conta inativa: `CampoInvalidoException("token")`; `consumir(tokenHash, agora)` devolveu 0 (vencido ou gasto por outro uso): a mesma recusa; devolveu 1: `PasswordEncoder.matches(senha, usuario.senha)`, cujo resultado é `senhaIgualAnterior` (PR de senhas: só aqui, depois do link gasto, nunca antes; RS-47, PS-8), `PasswordEncoder.encode(senha)`, grava a senha e `senhaAlteradaEm` (truncado para o segundo) com `UsuarioRepository.save(usuario)`, chama `TentativaLoginService.registrarSucesso(usuario.email)` e devolve `RedefinicaoSenhaResponse(senhaIgualAnterior)`. Senha igual à anterior é gravada do mesmo jeito. A mensagem da recusa é sempre "Este link não vale mais. Peça um novo." O link que não vale não chega ao BCrypt (RS-37, RS-38, RS-39, RS-40, RS-47) |
+| `LinkRedefinicaoService.enviar` | **assíncrono** e **sem `@Transactional`** (correção do `/gate` da fatia 6): cada chamada ao repositório tem a própria transação. `UsuarioRepository.findByEmail(email)`: conta ausente ou inativa, termina sem fazer nada. Senão gera o token (32 bytes de `SecureRandom`, em Base64 para URL sem preenchimento, 43 caracteres), calcula `RedefinicaoSenha.hashDe(token)`, busca o registro da conta com `findByUsuarioId` e o atualiza, ou cria um, com o hash novo e `venceEm` igual a agora mais 30 minutos, e grava com `saveAndFlush(redefinicaoSenha)`, que confirma a gravação ali mesmo (uma falha de gravação ainda cai na captura abaixo); monta o link com `FRONTEND_ORIGEM`, o caminho fixo `/nova-senha` e o fragmento `#token=`; **só depois da gravação confirmada** chama `EmailSender.enviarLinkRedefinicao(usuarioId, usuario.email, link)`: com o envio dentro de uma transação, quem abrisse o link (ou pedisse de novo) antes do commit não acharia o registro. **Desde a fatia 6, captura qualquer exceção** (da consulta, da gravação ou do envio): o log recebe só o id da conta, quando já o conhece, e o tipo do erro (o nome simples da classe), nunca o e-mail (RS-36, RS-37, RS-41, RS-42, RS-33) |
+| `LimiteRedefinicaoService.registrarPedido` | sincronizado. Normaliza o e-mail com `Usuario.normalizarEmail`; com mais de 254 caracteres, devolve sem contar (e nada é agendado). Senão escolhe o contador: os 4 primeiros bytes do SHA-256 de `sal` mais o e-mail normalizado, reduzidos às 65 536 posições (`CONTADORES`); `sal` são 32 bytes de `SecureRandom` sorteados no construtor, nunca gravados nem escritos. Contador vazio ou com a janela de 60 minutos vencida (relógio injetado): abre a janela agora, com 1 pedido. Dentro da janela, com 3 pedidos: escreve uma linha de log fixa, sem e-mail nem IP, e lança `MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.")`; senão soma 1. **Sem despejo:** a tabela tem tamanho fixo (os arrays `inicios` e `pedidos`), e e-mails novos nunca apagam o contador de outro; dois e-mails no mesmo contador somam juntos, o que só deixa o limite mais rígido. **Sem limite por IP** ([ADR-040](../decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md); antes, também o décimo primeiro pedido do IP) (RS-38) |
 | `EmailSender.enviarLinkRedefinicao` | envia o link ao destinatário. `usuarioId` existe só para a implementação do console poder identificar a conta sem escrever o e-mail |
-| `ConsoleEmailSender` | ativo **só no perfil `dev`**. Escreve no console o link e o id da conta, nunca o e-mail nem o nome; ao iniciar, avisa que o envio é de desenvolvimento (RS-42) |
-| `SmtpEmailSender` | ativo nos **demais perfis**. Envia por `JavaMailSender` (do `spring-boot-starter-mail`) um e-mail só de texto, com assunto e corpo fixos, a um único destinatário, sem nome da pessoa nem dado de sessão; exige TLS e autenticação. Sem `SMTP_HOST` configurado, não envia nem escreve nada e avisa uma vez, ao iniciar (RS-42) |
+| `ConsoleEmailSender` | ativo **só no perfil `dev`**. Escreve no console o link e o id da conta, nunca o e-mail nem o nome; ao iniciar, avisa que o envio é de desenvolvimento (RS-42). Recebe `FRONTEND_ORIGEM` no construtor e recusa iniciar se o host não for `localhost`, `127.0.0.1` nem `[::1]`, sem mostrar o valor (ADR-041) |
+| `SmtpEmailSender` | ativo nos **demais perfis**. Envia por `JavaMailSender` (do `spring-boot-starter-mail`) um e-mail só de texto, com assunto e corpo fixos, a um único destinatário, sem nome da pessoa nem dado de sessão; exige TLS e autenticação. Sem `SMTP_HOST` configurado, não envia nem escreve nada e avisa uma vez, ao iniciar (RS-42). Destinatário em `DOMINIO_RESERVADO` (`example.com`, o domínio das contas de demonstração; comparação sem diferença de maiúsculas) é descartado antes de pedir o `JavaMailSender`, com uma linha de log com o id da conta e sem o e-mail (ADR-041) |
 
-Os três contadores do `LimiteRedefinicaoService` (pedidos por e-mail, pedidos por IP e tentativas
-inválidas por IP) têm, cada um, o teto de 10 000 entradas do RS-38, com o mesmo descarte do
-`TentativaLoginService`: primeiro as janelas vencidas, depois a mais antiga. Não há reserva de
-tentativa como no ADR-027: o que protege o token contra uso em paralelo é o consumo atômico no
-banco, não o contador.
+O único contador do `LimiteRedefinicaoService` desde o ADR-040 (pedidos por e-mail; os de pedidos
+por IP e de tentativas inválidas por IP, com `conferirTentativa` e `registrarTentativaInvalida`,
+saíram do contrato na fatia 6) é a tabela fixa de 65 536 posições do RS-38, sem despejo
+(correção do `/gate` da fatia 6: o teto de 10 000 entradas com o descarte do
+`TentativaLoginService` deixava uma inundação de e-mails novos tirar a janela da vítima). Não há
+reserva de tentativa como no ADR-027: o que protege o token contra uso em paralelo é o consumo
+atômico no banco, não o contador.
 
 Conferir na documentação oficial da biblioteca antes do código da fatia 6: `@Async` e `@EnableAsync` (execução depois da
-resposta e o comportamento com `@Transactional` no método assíncrono); as propriedades
+resposta); as propriedades
 `spring.mail.*` que obrigam TLS e autenticação; como registrar o `SmtpEmailSender` quando não há
-`JavaMailSender` configurado; e `HttpServletRequest.getRemoteAddr()` no Spring Boot 4.2 sem
-`server.forward-headers-strategy`.
+`JavaMailSender` configurado; e a política de descarte do executor que escreve a linha de log
+(`RejectedExecutionHandler`, num bean de configuração, fora do contrato). O `getRemoteAddr()` saiu
+da lista com o ADR-040.
 
 ### Consulta de senha vazada (PR de senhas, depois do teste do usuário)
 
@@ -1543,6 +1587,8 @@ classDiagram
         +findByUsuarioIsNotNull(Pageable pageable) Page~Organizacao~
         +findByStatusAndUsuarioIsNotNull(StatusOrganizacao status, Pageable pageable) Page~Organizacao~
         +findByIdNotOrderByIdAsc(Long id) List~Organizacao~
+        +findByUsuarioIsNull(Pageable pageable) Page~Organizacao~
+        +findByCnpjStartingWithAndIdNotOrderByIdAsc(String raiz, Long id) List~Organizacao~
     }
     class DecisaoOrganizacaoRepository {
         <<interface>>
@@ -1555,6 +1601,9 @@ classDiagram
         +findByChave(String chave) Optional~Categoria~
     }
     class DecisaoCategoriaRepository {
+        <<interface>>
+    }
+    class DecisaoUsuarioRepository {
         <<interface>>
     }
     class DecisaoOportunidadeRepository {
@@ -1570,9 +1619,9 @@ classDiagram
         +findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(Long organizacaoId, String chaveTitulo) Optional~Oportunidade~
         +sugerirCidades(String termo, LocalDate hoje, Pageable pageable) List~String~
         +existsByCategoriaId(Long categoriaId) boolean
-        +marcarRemovidasPorOrganizacaoId(Long organizacaoId) int
-        +contarDisponiveisAbertasPorCategoria(Long categoriaId, LocalDate hoje) long
-        +contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario publicoPrioritario, LocalDate hoje) long
+        +findByOrganizacaoIdAndRemovidaFalse(Long organizacaoId) List~Oportunidade~
+        +contarDisponiveisAbertasAgrupadasPorCategoria(LocalDate hoje) List~Object[]~
+        +contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(LocalDate hoje) List~Object[]~
     }
     class InscricaoRepository {
         <<interface>>
@@ -1605,6 +1654,7 @@ classDiagram
     DecisaoOrganizacaoRepository ..> DecisaoOrganizacao
     CategoriaRepository ..> Categoria
     DecisaoOportunidadeRepository ..> DecisaoOportunidade
+    DecisaoUsuarioRepository ..> DecisaoUsuario
     OportunidadeRepository ..> Oportunidade
     InscricaoRepository ..> Inscricao
 ```
@@ -1612,10 +1662,10 @@ classDiagram
 | Consulta JPQL | O que faz |
 |---|---|
 | `OportunidadeRepository.buscarDisponiveisAbertas` | oportunidades com `removida` falso, organização `APROVADA` e `prazo` igual ou posterior a `hoje`; cada filtro nulo é ignorado; `cidade` compara o nome inteiro; ordem `prazo`, `id`. O filtro de disponibilidade é feito aqui, na consulta (RS-14) |
-| `OportunidadeRepository.marcarRemovidasPorOrganizacaoId` | atualização em lote: `removida` passa a verdadeiro em todas as oportunidades da organização; devolve quantas mudou (UC-08) |
-| `OportunidadeRepository.contarDisponiveisAbertasPorCategoria` | conta as disponíveis e abertas de uma categoria (UC-12) |
-| `OportunidadeRepository.contarDisponiveisAbertasPorPublicoPrioritario` | conta as disponíveis e abertas de um público prioritário (UC-12) |
-| `OportunidadeRepository.listarDaOrganizacao` (fatia 4) | só leitura, com parâmetro nomeado (RS-18): as oportunidades da organização com `removida` falso **ou** com `removida` verdadeiro e pelo menos um `DecisaoOportunidade` dela com `autorPerfil` `ADMIN` (subconsulta `exists`); a removida pela própria organização fica fora. Não exige organização `APROVADA` nem prazo. A ordem vem do `Pageable` que o service monta, `criadaEm` decrescente e `id` decrescente (UC-16; RF-12 / CA-3, CA-5; RS-50). Substitui `findByOrganizacaoIdAndRemovidaFalse`, que **saiu do contrato** |
+| ~~`OportunidadeRepository.marcarRemovidasPorOrganizacaoId`~~ | **saiu do contrato na fatia 6**: a exclusão de conta da organização passa por `OportunidadeService.removerDaOrganizacao`, que lê com `findByOrganizacaoIdAndRemovidaFalse` (derivada; volta ao contrato, agora sem paginação) e grava cada oportunidade com `saveAndFlush`, um registro `REMOVIDA` por oportunidade (UC-08; RS-50) |
+| `OportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria` (correção do `/gate` da fatia 6) | só leitura, com parâmetro nomeado (RS-18): `select o.categoria.id, count(o)` das oportunidades com `removida` falso, organização `APROVADA` e `prazo` igual ou posterior a `hoje` (as condições da busca pública, RS-14), `group by o.categoria.id`. Cada linha é `[Long categoriaId, Long total]`; categoria sem oportunidade não vem, e o service completa o zero (UC-12). Substitui `contarDisponiveisAbertasPorCategoria(Long categoriaId, LocalDate hoje)`, que saiu do contrato |
+| `OportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario` (correção do `/gate` da fatia 6) | a mesma consulta, com `select o.publicoPrioritario, count(o)` e `group by o.publicoPrioritario`. Cada linha é `[PublicoPrioritario publicoPrioritario, Long total]`; público sem oportunidade não vem, e o service completa o zero (UC-12). Substitui `contarDisponiveisAbertasPorPublicoPrioritario(PublicoPrioritario publicoPrioritario, LocalDate hoje)`, que saiu do contrato |
+| `OportunidadeRepository.listarDaOrganizacao` (fatia 4) | só leitura, com parâmetro nomeado (RS-18): as oportunidades da organização com `removida` falso **ou** com `removida` verdadeiro e pelo menos um `DecisaoOportunidade` dela com `autorPerfil` `ADMIN` (subconsulta `exists`); a removida pela própria organização fica fora. Não exige organização `APROVADA` nem prazo. A ordem vem do `Pageable` que o service monta, `criadaEm` decrescente e `id` decrescente (UC-16; RF-12 / CA-3, CA-5; RS-50). Substitui `findByOrganizacaoIdAndRemovidaFalse`, que **saiu do contrato** na fatia 4 e volta na 6, sem `Pageable`, só para o UC-08 |
 | `OportunidadeRepository.sugerirCidades` | **fatia 4:** agrupa por `cidade` (`GROUP BY`, no lugar de `DISTINCT`), e o limite de 10 conta cidades; nomes de cidade **distintos** das oportunidades com `removida` falso, organização `APROVADA` e `prazo` igual ou posterior a `hoje`, cuja cidade **começa** com `termo`; ordem alfabética; o `pageable` limita a 10. A comparação usa o agrupamento da coluna, o mesmo do filtro `cidade` da busca (sem diferenciar maiúsculas nem acentos). `%` e `_` do termo são tratados como texto, com `ESCAPE` (UC-10; fatia 4) |
 | `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao` (fatia 2, cenários) | só leitura, com parâmetro nomeado (RS-18): de cada organização cujo id está em `organizacaoIds`, a decisão mais recente, isto é, a que não tem outra da mesma organização com `decididoEm` posterior nem, com o mesmo `decididoEm`, com `id` maior. É a primeira do histórico de cada uma (a mesma ordem de `findByOrganizacaoIdOrderByDecididoEmDescIdDesc`). Devolve no máximo uma por organização, e nenhuma para a que nunca foi decidida. Uma consulta para a página inteira da lista (UC-25) e para a organização da análise (UC-44). Não carrega as conferências: o `UltimaDecisaoResponse` não as usa |
 | `RedefinicaoSenhaRepository.consumir` | remoção `@Modifying`: apaga o registro com aquele `tokenHash` **e** com `venceEm` posterior a `agora`; devolve quantas linhas apagou, 0 ou 1. É o consumo atômico do RS-37: de dois usos ao mesmo tempo, só um recebe 1 (UC-37; fatia 6) |
@@ -1639,7 +1689,10 @@ só no histórico de decisões (UC-43).
 derivada, `findByOrganizacaoIdOrderByDecididoEmDescIdDesc(Long organizacaoId)`: as decisões de uma
 organização, da mais recente à mais antiga, com o `id` decrescente como desempate (duas decisões
 no mesmo segundo saem na ordem inversa da gravação). Não declara método de atualização nem de
-remoção: o histórico só recebe inserções (RS-15). Desde os cenários da fatia 2, declara também a
+remoção: o histórico só recebe inserções (RS-15). A única alteração de um registro gravado é a do
+`cnpj`, posto em nulo por `UsuarioService.excluirConta` em cada decisão lida por essa consulta, na
+transação da exclusão da conta da organização, sem método novo (decisão do usuário em 2026-12-05,
+RS-52, [UC-08](sequencia/UC-08-excluir-conta.md)). Desde os cenários da fatia 2, declara também a
 consulta JPQL `buscarUltimasPorOrganizacao` (tabela acima), só de leitura.
 
 `DecisaoCategoriaRepository` (fatia 3; [RS-49](../03-seguranca.md#rs-49)) é o repositório do
@@ -1754,6 +1807,10 @@ classDiagram
     class LinkValidoValidator {
         +isValid(String link, ConstraintValidatorContext context) boolean
     }
+    class CnpjValidoValidator {
+        +isValid(String cnpj, ConstraintValidatorContext context) boolean
+    }
+    CnpjValidoValidator ..> Organizacao : normalizarCnpj
     SecurityConfig --> CookieTokenResolver
     SecurityConfig --> UsuarioJwtConverter
     SecurityConfig --> CsrfCookieFilter
@@ -1762,7 +1819,9 @@ classDiagram
     AdminInicializador --> UsuarioRepository
     AdminInicializador --> PasswordEncoder
     AdminInicializador --> Validator
+    AdminInicializador --> Environment
     DemoInicializador --> Validator
+    DemoInicializador --> Clock
     DemoInicializador --> UsuarioRepository
     DemoInicializador --> UsuarioService
     DemoInicializador --> OrganizacaoService
@@ -1782,13 +1841,14 @@ classDiagram
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
-| `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33); a senha passa pela mesma regra do `@SenhaValida` (`Validator.validateValue`) e, desde o PR de senhas, a senha sem maiúscula, sem minúscula, sem número ou sem símbolo, ou com acento, impede o backend de iniciar, sem mostrar a senha | RS-02, RS-29, ADR-012 |
-| `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha. **Fatia 6 (trava da PL-13):** ligado fora do perfil `dev` com `SMTP_HOST` preenchido, o backend não inicia; lê o perfil ativo pelo `Environment` do Spring, sem método público novo | RS-02, RS-27, RS-29, RNF-08 |
+| `AdminInicializador` | implementa `ApplicationRunner`: cria a conta `ADMIN` a partir do ambiente (UC-33); a senha passa pela mesma regra do `@SenhaValida` (`Validator.validateValue`) e, desde o PR de senhas, a senha sem maiúscula, sem minúscula, sem número ou sem símbolo, ou com acento, impede o backend de iniciar, sem mostrar a senha. **Fatia 6 (IN-5):** lê também `CONTATO_EMAIL`; fora do perfil `dev` (lido pelo `Environment`), sem ela, o backend não inicia, com "Defina CONTATO_EMAIL."; em qualquer perfil, igual a `ADMIN_EMAIL` depois de `Usuario.normalizarEmail` dos dois lados, não inicia, com "CONTATO_EMAIL não pode ser igual a ADMIN_EMAIL. Troque CONTATO_EMAIL."; nenhuma das mensagens mostra os e-mails. O único método público continua `run` (UC-33) | RS-02, RS-29, ADR-012 |
+| `DemoInicializador` | implementa `ApplicationRunner`, ativo só quando ligado de propósito: carrega os dados de demonstração (UC-34); ligado sem a senha do ambiente, ou com senha fora da política, o backend não inicia e a mensagem não mostra a senha. **ADR-041 (2026-12-05):** as contas usam `example.com`, cujo envio o `SmtpEmailSender` descarta; a trava da PL-13 e a leitura do `Environment` e de `SMTP_HOST` saíram. **Fatia 6 (demonstração já carregada):** antes de gravar, confere `UsuarioRepository.existsByEmail(email)` para cada e-mail da demonstração e, no primeiro que já existe, termina sem gravar nada (UC-34). **Correção do `/gate` da fatia 6:** recebe o `Clock` injetado, e o prazo de cada oportunidade é o dia do relógio mais alguns dias (o início, uma semana depois do prazo), para a demonstração nunca nascer encerrada; a categoria de cada oportunidade é um dos ids 1 a 6 das seis categorias que a migração V2 insere, sem consulta (atalho registrado no código: se a V2 mudar, ler as categorias) | RS-02, RS-27, RS-29, RNF-08 |
 | `ApiExceptionHandler` | `@RestControllerAdvice`: transforma exceções em `problem+json`, sem rastro, nome de classe, de tabela nem SQL | RS-23 |
 | `SenhaValidaValidator` | validador da anotação `@SenhaValida`. **PR de senhas** (RS-02 revisto, [ADR-013](../decisoes/ADR-013-politica-de-senha.md)): `isValid` aceita só os caracteres de `!` (U+0021) a `~` (U+007E), de 8 a 72 caracteres (contados depois de conferido o conjunto: cada um é um byte), com pelo menos uma letra maiúscula (`A` a `Z`), uma minúscula (`a` a `z`), um algarismo e um dos 32 símbolos (maiúscula e minúscula acrescentadas por decisão do usuário, 2026-12-02). Recusa com **uma** mensagem, a da primeira regra que falha, nesta ordem: (1) caractere fora do conjunto, com a mensagem escolhida assim: *espaço* é todo caractere com a propriedade Unicode `White_Space` (espaço comum, não separável, tabulação); *acento* é a letra fora do ASCII que, na forma NFD, começa por letra ASCII (`á`, `ç`, `ñ`); havendo outro caractere fora do conjunto (emoji, `º`, `€`), "Use só letras sem acento, números e símbolos do teclado." (vale a regra de RF-01 / CA-16, também com espaço ou acento junto: ver a pergunta em aberto em [`../06-rastreabilidade.md`](../06-rastreabilidade.md#o-que-o-pr-de-senhas-mudou-nos-diagramas)); senão, com espaço e acento, "A senha não pode ter espaços nem acentos."; só espaço, "A senha não pode ter espaços."; só acento, "A senha não pode ter acentos."; (2) "A senha deve ter pelo menos 8 caracteres."; (3) "A senha pode ter até 72 caracteres."; (4) composição, faltando qualquer uma das quatro classes: "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." Senha nula recebe a mensagem do mínimo. Vale em todo ponto que define senha: `CadastroUsuarioRequest.senha` (também o `responsavel` do cadastro de organização), `SenhaRequest.novaSenha`, `RedefinicaoSenhaRequest.senha` e, por `Validator.validateValue`, `ADMIN_SENHA` e `DEMO_SENHA` (RS-29). `conferivel(senha)`, estático, é a parte de caracteres e de tamanho máximo, para quem confere senha existente: devolve verdadeiro só se a senha não é nula, tem até 72 caracteres e todos estão de `!` a `~`. Chamado por `AuthService.login`, `UsuarioService.alterarSenha` e `UsuarioService.excluirConta` antes do `matches` (RS-03, RS-32); não confere tamanho mínimo nem composição, para a senha antiga sem maiúscula ou sem símbolo continuar entrando | RS-02, RS-03, RS-29, RS-32 |
 | `ValorDeEnumValidator` | validador da anotação `@ValorDeEnum(enumClass)`: o texto precisa ser o nome de um valor da enumeração | RS-16 |
 | `ValoresDeEnumValidator` (fatia 2) | segundo validador da **mesma** anotação `@ValorDeEnum`, para o campo que é coleção de textos (`AprovacaoRequest.conferencias`): a anotação passa a declarar os dois em `validatedBy`, e o Bean Validation escolhe pelo tipo do campo. `isValid` devolve verdadeiro para a coleção nula ou vazia (quem a recusa é o `@NotEmpty`, com a mensagem dele) e falso se algum item é nulo ou não é o nome de um valor da enumeração; a mensagem é a padrão da anotação, "Escolha uma das opções da lista.", e a chave do erro é o nome do campo (`conferencias`), sem índice. Não usa restrição no elemento (`Set<@ValorDeEnum String>`): nela o Spring nomearia o erro como `conferencias[]`, e a tela não acharia o campo | RF-08 / CA-15, RS-15, RS-16 |
 | `LinkValidoValidator` (fatia 2) | validador da anotação `@LinkValido`, posta no `link` de `OrganizacaoRequest` e de `OportunidadeRequest` (decisão do usuário em 2026-12-03, [ADR-034](../decisoes/ADR-034-link-completado-na-tela.md)). `isValid` aceita o valor nulo ou o texto vazio (o campo é opcional) e o endereço completo: começa com `https://`, comparado como está escrito (`HTTPS://exemplo.org` é recusado, LK-2), não tem espaço, tem nome de servidor e até 255 caracteres, e não tem `@` antes da primeira `/` que vem depois de `https://` e, sem essa `/`, em ponto nenhum (LK-4, decisão do usuário em 2026-12-03: `https://www.gov.br@site-falso.example` é recusado, porque o navegador iria a `site-falso.example`; depois da primeira `/`, o `@` é aceito, como em `https://exemplo.org/contato?email=a@b`); depois do nome de servidor só cabe uma porta (`https://javascript:alert(1)` é recusado). **Não completa nem corrige:** o valor aceito é gravado como veio. Recusa com **uma** mensagem por valor (LK-3): se o valor começa com `http://`, "Endereços com http:// não são aceitos. Use um que comece com https://.", mesmo que tenha outro defeito; em qualquer outro caso (`exemplo.org`, `www.exemplo.org`, `//exemplo.org`, `javascript:alert(1)`, `data:text/html,x`, `https://` sem nome de servidor, endereço com espaço, `HTTPS://exemplo.org`, mais de 255 caracteres, `https://www.gov.br@site-falso.example`, `maria@exemplo.org`), "Digite um endereço válido, como https://exemplo.org." O endereço é lido com o que o Java já tem (`java.net.URI`), sem biblioteca nova. A mesma regra, na tela, é `validarLink` ([regra do link no frontend](#regra-do-link-no-frontend)) | RS-21 |
+| `CnpjValidoValidator` (fatia 6) | validador da anotação `@CnpjValido`, posta só em `OrganizacaoRequest.cnpj`, no pacote `validation`, ao lado do `LinkValidoValidator`. `isValid` aceita nulo, vazio ou só de espaços ("sem CNPJ"); recusa, nesta ordem, o valor bruto com mais de 30 caracteres (SG-10, antes de qualquer outra conta) e, depois de `Organizacao.normalizarCnpj`, o que não tem 14 posições, o que tem nas 12 primeiras caractere fora de `0-9` e `A-Z` ou nas 2 últimas caractere fora de `0-9`, as 14 posições iguais e o dígito verificador errado (módulo 11, pesos de 2 a 9 da direita para a esquerda, cada posição valendo o código ASCII menos 48; resto 0 ou 1 dá 0, senão 11 menos o resto). Uma mensagem só: "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco." Não grava nem devolve o valor normalizado: quem grava é o service. A mesma regra, na tela, é `validarCnpj`, de `cnpj.js` | RS-52, RS-16, RS-17 |
 
 Exceção e resposta:
 
@@ -1803,8 +1863,8 @@ Exceção e resposta:
 | `AcessoNegadoException` | 403 | a mensagem da regra |
 | `NaoEncontradoException` | 404 | a mensagem da regra |
 | `ConflitoException` | 409 | a mensagem da regra |
-| `OptimisticLockingFailureException`, do Spring (fatia 2, cenários) | 409 | "Os dados da organização mudaram. Confira de novo.", fixo, escrito pelo tratador `tratarConflitoDeVersao`, sem nome de classe, de tabela nem de entidade. É a falha de trava otimista da `Organizacao`: a gravação da aprovação, da rejeição ou da edição do perfil que perdeu a corrida para outra gravação da mesma linha. A exceção nasce na gravação, no fim da transação, fora do service; por isso é tratada aqui, e não convertida em `ConflitoException`. A classe exata que o Spring lança é confirmada no Context7 antes do teste (RS-15, RS-23). **Fatia 4:** a `Oportunidade` também tem `@Version`, mas a falha dela **não chega a este tratador**: o `OportunidadeService` grava com `saveAndFlush`, dentro do método, e a converte em `ConflitoException` com o texto da oportunidade (UC-17, UC-18). O tratador e o texto dele não mudaram |
-| `MuitasTentativasException` | 429 | a mensagem da exceção: "Muitas tentativas. Aguarde 15 minutos e tente de novo." no construtor sem parâmetro (RS-04 e as tentativas inválidas do RS-38) ou "Muitos pedidos. Aguarde até 1 hora e tente de novo." nos pedidos de redefinição (RS-38; fatia 6) |
+| `OptimisticLockingFailureException`, do Spring (fatia 2, cenários) | 409 | "Os dados da organização mudaram. Confira de novo.", fixo, escrito pelo tratador `tratarConflitoDeVersao`, sem nome de classe, de tabela nem de entidade. É a falha de trava otimista da `Organizacao`: a gravação da aprovação, da rejeição ou da edição do perfil que perdeu a corrida para outra gravação da mesma linha (**desde a fatia 6, só a edição do perfil**: aprovar e rejeitar gravam com `saveAndFlush` e a convertem no service em `ConflitoException("Esta organização já foi analisada.")`, UC-26 e UC-27). A exceção nasce na gravação, no fim da transação, fora do service; por isso é tratada aqui, e não convertida em `ConflitoException`. A classe exata que o Spring lança é confirmada no Context7 antes do teste (RS-15, RS-23). **Fatia 4:** a `Oportunidade` também tem `@Version`, mas a falha dela **não chega a este tratador**: o `OportunidadeService` grava com `saveAndFlush`, dentro do método, e a converte em `ConflitoException` com o texto da oportunidade (UC-17, UC-18). O tratador e o texto dele não mudaram |
+| `MuitasTentativasException` | 429 | a mensagem da exceção: "Muitas tentativas. Aguarde 15 minutos e tente de novo." no construtor sem parâmetro (RS-04; as tentativas inválidas do RS-38 saíram com o ADR-040) ou "Muitos pedidos. Aguarde até 1 hora e tente de novo." nos pedidos de redefinição (RS-38; fatia 6) |
 | `ConsultaDeVazamentoIndisponivelException` | 503 | "A consulta de senha vazada está indisponível agora.", fixo, escrito pelo tratador; a exceção não tem mensagem com dados nem causa, e o tratador não escreve log (a frase fixa do RS-33 já foi registrada pelo `VazamentoSenhaService`). Só `VazamentoSenhaService.consultarVazamento` a lança (RF-01 / CA-19, RS-47; PR de senhas, decisão do usuário em 2026-12-02) |
 | qualquer outra | 500 | "Ocorreu um erro inesperado. Tente de novo mais tarde." |
 
@@ -1850,12 +1910,12 @@ o `InscricaoNaLista` (fatia 5; UC-23).
 | | `alterarSenha(dados)` | `put("/api/usuarios/eu/senha", dados)` | UC-07 |
 | | `excluirConta(dados)` | `post("/api/usuarios/eu/exclusao", dados)` | UC-08 |
 | | `listar(parametros)` | `get("/api/usuarios", parametros)` | UC-31 |
-| | `alterarSituacao(id, dados)` | `put("/api/usuarios/{id}/situacao", dados)` | UC-32 |
+| | `alterarSituacao(id, dados)` | `put("/api/usuarios/{id}/situacao", dados)`, com `dados` igual a `{ ativo: false, motivo }` ao desativar e `{ ativo: true }` ao reativar (o `motivo`, desde a fatia 6) | UC-32 |
 | `organizacaoService` | `cadastrar(dados)` | `post("/api/organizacoes", dados)` | UC-02 |
-| | `buscarMinha()` | `get("/api/organizacoes/minha")` | UC-13 |
+| | `buscarMinha()` | `get("/api/organizacoes/minha")` | UC-13; desde a fatia 6, também na `JanelaDeExclusao` da `MeusDadosPage`, ao abrir, para a `ORGANIZACAO`: o nome no texto da exclusão (UC-08) |
 | | `atualizarMinha(dados)` | `put("/api/organizacoes/minha", dados)` | UC-14 |
 | | `listarMinhasOportunidades(parametros)` | `get("/api/organizacoes/minha/oportunidades", parametros)` | UC-16 |
-| | `listar(parametros)` | `get("/api/organizacoes", parametros)` | UC-25 |
+| | `listar(parametros)` | `get("/api/organizacoes", parametros)`, com `parametros` igual a `{ status, page }` ou, no filtro "Conta excluída" (fatia 6), `{ contaExcluida: true, page }` | UC-25; também depois do 200 e do 409 de "já analisada" em UC-26 e UC-27 |
 | | `aprovar(id, dados)` (era `aprovar(id)`, sem corpo, até a fatia 2) | `post("/api/organizacoes/{id}/aprovacao", dados)`, com `dados` igual a `{ conferencias, observacao, versao }` (`versao` desde os cenários da fatia 2) | UC-26 |
 | | `rejeitar(id, dados)` | `post("/api/organizacoes/{id}/rejeicao", dados)` | UC-27 |
 | | `listarDecisoes(id)` (fatia 2) | `get("/api/organizacoes/{id}/decisoes")` | UC-43 |
@@ -1915,12 +1975,16 @@ da página inicial é "Tsugira — A reconstrução de uma sociedade mais justa.
 | `ComoFuncionaPage` (fatia 6) | todos; página estática, sem serviço nem chamada de API: título "Como funciona" e as seções "Para quem procura uma oportunidade", "Para organizações" e "Cuidados" (RF-30) | UC-38 |
 | `NaoEncontradaPage` (PR 4) | todos; rota `*`: título "Página não encontrada." e o link "Voltar para a página inicial", sem serviço nem chamada de API (RNF-10 / CA-3) | — |
 | `AjudaPage` (PR 4) | todos; rota `/ajuda`; página estática, sem serviço nem chamada de API: título "Ajuda", a abertura, os casos do RF-32 (três no PR 4; "Não recebo o e-mail para criar uma nova senha" entra na fatia 6) e o e-mail da equipe lido de `import.meta.env.CONTATO_EMAIL`, fixado no build, como link `mailto:`; sem a variável, o texto de reserva, sem link (RF-32, RS-27) | UC-42 |
-| `MeusDadosPage` | qualquer perfil; na troca de senha, "Nova senha" com as peças da regra da senha (o `RegrasDaSenha` com `dadosPessoais(nome, email)` da conta em memória no `SessaoProvider`), o `useConsultaDeVazamento(novaSenha)`, com o `balao` em "Nova senha" e `vazada` no `RegrasDaSenha`, e o aviso de senha igual à atual, "Senha atual" só com `avisoDaSenha` e "Confirmar nova senha" com `confirmacao`; na exclusão, a senha atual só com `avisoDaSenha` | UC-05, UC-06, UC-07; UC-08 só para `CIDADAO` e `ORGANIZACAO` |
+| `MeusDadosPage` | qualquer perfil. **Chama a API:** `usuarioService.buscarEu()` ao montar e em "Tentar de novo" (UC-05); nenhuma outra chamada: os três formulários estão nas linhas seguintes. Guarda o nome editado (para o rascunho do 401, com `guardarRascunho`, e o aviso de saída) e monta, nesta ordem, `FormularioDosDados`, `FormularioDaSenha` e, fora do `ADMIN`, `SecaoDeExclusao`. **Fatia 6 (correção do `/gate`):** a página não chama mais `organizacaoService.buscarMinha()`; quem chama é a `JanelaDeExclusao`, ao abrir | UC-05, UC-06, UC-07; UC-08 e UC-13 (o nome, fatia 6) só para `CIDADAO` e `ORGANIZACAO` |
+| `FormularioDosDados` (fatia 6; componente de `frontend/src/pages/MeusDadosPage/`, não é página nem componente reutilizável) | dentro da `MeusDadosPage`. **Props:** `FormularioDosDados({ usuario, nome, aoMudarNome, rascunho, aoSalvar, aoVencer, aoMudarErro, aoRecusar })`, exportado por padrão de `FormularioDosDados.jsx`: `usuario` é o `UsuarioResponse` lido pela página; `nome` e `aoMudarNome(texto)` ficam na página; `rascunho` (booleano) mostra "Mantivemos o que você tinha preenchido. Confira e envie de novo."; `aoSalvar(usuario)` entrega a resposta do 200; `aoVencer()` é chamada no 401; `aoMudarErro(mensagem)` e `aoRecusar()` alimentam o "Erro: " do título da aba. **Chama a API:** `usuarioService.atualizarEu({ nome })`, com o nome aparado, no envio; nenhuma outra chamada. "E-mail", "Data de nascimento" e "Perfil" só se leem. Sem arquivo de teste próprio: é exercitado por `MeusDadosPage.test.jsx` | UC-06 |
+| `FormularioDaSenha` (fatia 6; mesma pasta) | dentro da `MeusDadosPage`. **Props:** `FormularioDaSenha({ usuario, aoVencer, aoMudarErros, aoRecusar })`, exportado por padrão de `FormularioDaSenha.jsx`: `usuario` dá o nome e o e-mail a `dadosPessoais(nome, email)` do medidor (do `UsuarioResponse` lido pela página); `aoVencer()` é chamada no 401; `aoMudarErros(erros)` e `aoRecusar()` alimentam o título da aba. **Chama a API:** `usuarioService.alterarSenha({ senhaAtual, novaSenha })` no envio ("Confirmar nova senha" fica na tela) e, pelos campos de nova senha (o `CamposDeNovaSenha`, com o `useConsultaDeVazamento(novaSenha)`), a consulta de senha vazada do UC-07; nenhuma outra chamada. "Senha atual" só com `avisoDaSenha`; "Nova senha" com o `RegrasDaSenha`, o `balao` e o aviso de senha igual à atual; "Confirmar nova senha" com `confirmacao`. Sem arquivo de teste próprio: é exercitado por `MeusDadosPage.test.jsx` | UC-07 |
+| `SecaoDeExclusao` (fatia 6; mesma pasta) | dentro da `MeusDadosPage`, que só a monta fora do `ADMIN`. **Props:** `SecaoDeExclusao({ usuario })`, exportado por padrão de `SecaoDeExclusao.jsx`. "Excluir minha conta" abre a `JanelaDeExclusao`. **Chama a API:** `usuarioService.excluirConta({ senhaAtual })`, entregue à janela pela prop `aoExcluir`; no 204, vai à página inicial com "Sua conta foi excluída." e depois chama `esquecer()` do `SessaoProvider`. Sem arquivo de teste próprio: é exercitado por `MeusDadosPage.test.jsx` | UC-08 |
+| `JanelaDeExclusao` (fatia 6; mesma pasta) | dentro da `SecaoDeExclusao`, só enquanto aberta. **Props:** `JanelaDeExclusao({ usuario, aoExcluir, aoFechar })`, exportado por padrão de `JanelaDeExclusao.jsx`: `aoExcluir(senhaAtual)` devolve a promessa do pedido e rejeita com o erro da API; `aoFechar()` fecha, salvo com o envio em andamento. **Chama a API:** para a `ORGANIZACAO`, `organizacaoService.buscarMinha()` **ao abrir**, só pelo nome da organização no texto (sem a resposta, o texto vai sem o nome e a exclusão continua possível); nenhuma outra chamada direta. A senha atual, só com `avisoDaSenha`, fica dentro da janela; 400 e 429 aparecem junto do campo, e a falha sem confirmação (`semConfirmacao`), dentro da janela. Sem arquivo de teste próprio: é exercitado por `MeusDadosPage.test.jsx` | UC-08, UC-13 |
 | `BuscaPage` | todos; sugestões de cidade (pelo `CampoDeCidade`, da linha seguinte, que é quem chama `oportunidadeService.sugerirCidades(termo)`), "Limpar filtros", paginação e filtros e página no endereço, lidos e escritos com `useSearchParams`; a cidade só é aplicada por "Buscar", `Enter`, sugestão ou pela escolha de categoria ou público (que levam o texto atual do campo); sem os espaços das pontas, com uma letra mostra a mensagem sem chamar a API, e vazia tira a cidade do endereço; a mensagem some ao voltar a digitar (RF-15 / CA-11); `pagina` além da última troca `pagina` no endereço pela última, e a leitura normal do endereço faz a segunda requisição, sem chamada a mais (fatia 4) | UC-09, UC-10 |
 | `CampoDeCidade` (fatia 4; componente de `frontend/src/pages/BuscaPage/`, não é página nem componente reutilizável) | todos, dentro da `BuscaPage`: o campo "Cidade" e a lista de sugestões, no padrão ARIA de caixa de combinação (item 17 de [`cenarios/fatia-4.md`](../cenarios/fatia-4.md)). **Props:** `CampoDeCidade({ valor, aoMudar, aoEscolher, erro, campo })`, exportado por padrão de `CampoDeCidade.jsx`. `valor` é o texto do campo, que fica na página; `aoMudar(texto)` é chamada a cada digitação; `aoEscolher(cidade)` é chamada quando a pessoa escolhe uma sugestão, com clique ou com as setas e `Enter`, e é a página que aplica a cidade e busca; `erro` é a mensagem do campo (RF-15 / CA-11); `campo` é a referência do `input`, para a página levar o foco a ele. **Chama a API:** `oportunidadeService.sugerirCidades(termo)`, com `termo` igual a `valor` sem os espaços das pontas, e nenhuma outra chamada; com menos de 2 caracteres, ou quando o texto acabou de vir de uma sugestão escolhida, não chama. Só a resposta do último pedido vale, e a falha do pedido deixa o campo sem sugestões, sem mensagem: a busca continua valendo. A pausa curta antes de pedir, as setas, `Enter`, `Esc`, o anúncio "N sugestões." em `role="status"` e o fechamento ao sair do campo são apresentação. `Enter` sem sugestão destacada envia o formulário da página. Sem arquivo de teste próprio: é exercitado por `BuscaPage.test.jsx` | UC-10 (diagrama 2) |
 | `OportunidadeDetalhePage` | todos; "Denunciar oportunidade" ou "Você já denunciou esta oportunidade." só para `CIDADAO` (desejável). **Fatia 5:** com o detalhe carregado e o perfil `CIDADAO`, renderiza o `InscricaoNoDetalhe`, da linha seguinte, que é quem chama `inscricaoService.listarMinhas(parametros)` e `inscricaoService.criar(dados)`; a página não chama o `inscricaoService` | UC-11, UC-21, UC-22 (consulta "já inscrito"), UC-18 (`ADMIN`), UC-39 (denúncia e consulta "já denunciou") |
 | `InscricaoNoDetalhe` (fatia 5, rodada 1 do `/gate`; componente de `frontend/src/pages/OportunidadeDetalhePage/`, não é página nem componente reutilizável) | `CIDADAO`, dentro da `OportunidadeDetalhePage`, que só o monta com o detalhe carregado e o perfil `CIDADAO`: a área de inscrição do detalhe. **Props:** `InscricaoNoDetalhe({ oportunidade, usuario, focarBotao })`, exportado por padrão de `InscricaoNoDetalhe.jsx`. `oportunidade` é o `OportunidadeDetalheResponse` que a página carregou, do qual usa `id` e `aberta`; `usuario` é o da sessão, do qual usa `email`, no texto do próximo passo; `focarBotao` (booleano) é verdadeiro na volta do login, e leva o foco a "Inscrever-se" (RF-16 / CA-12). Não tem prop de retorno: o resultado fica no componente, e nada volta à página. **Chama a API:** `inscricaoService.listarMinhas({ oportunidadeId })`, ao montar e em "Tentar de novo", lendo só `totalElementos`; e `inscricaoService.criar({ oportunidadeId, mensagem })`, no envio do formulário; nenhuma outra chamada. Confere o tamanho da mensagem antes de chamar (RS-17). Mostra "Carregando...", a falha da conferência com "Tentar de novo", "Você já está inscrito nesta oportunidade.", o botão "Inscrever-se" (só com `aberta` verdadeiro), o formulário e os avisos do resultado, pelas tabelas de [UC-11](sequencia/UC-11-ver-detalhe-da-oportunidade.md) e de [UC-21](sequencia/UC-21-inscrever-se.md); "Inscrições encerradas" continua na página. Sem arquivo de teste próprio: é exercitado por `OportunidadeDetalhePage.test.jsx` | UC-11, UC-21, UC-22 (consulta "já inscrito") |
-| `IndicadoresPage` | todos | UC-12 |
+| `IndicadoresPage` | todos; chama `indicadorService.consultar()` ao montar e em "Tentar de novo". **Fatia 6 (só apresentação):** `ErroAoCarregar` com `MSG_CARREGAR_FALHOU`, duas tabelas com `caption` e as contagens zero agrupadas numa linha ([UC-12](sequencia/UC-12-ver-indicadores.md)) | UC-12 |
 | `MinhaOrganizacaoPage` | `ORGANIZACAO`; o campo do link com `completarLink` e `validarLink`, como no cadastro (fatia 2; RS-21). **Fatia 2 (RNF-10 / CA-15):** "Dados atualizados." e "Dados enviados para nova análise." aparecem num [`Toast`](#componentes-reutilizáveis), sem `focus()`; a página tira o aviso ao começar um novo envio e o monta de novo com o resultado, e o `aoFechar` o tira. Continuam no `Alert`, com o foco, o erro que não é de um campo e "Mantivemos o que você tinha preenchido. Confira e envie de novo." (rascunho retomado, RF-06 / CA-8), que pedem ação. **Cenários da fatia 2 (RF-07 / CA-3, RF-03 / CA-11 e CA-12; decisão do usuário em 2026-12-03):** "Dados enviados para nova análise." deixa o `Toast` e passa a aviso fixo junto do botão, com o foco, até a pessoa sair da tela ou salvar de novo; "Dados atualizados." continua no `Toast`, agora renderizado no lugar, junto do botão; o botão de envio se chama "Salvar e pedir nova análise" enquanto a organização está `REJEITADA`; "Descrição" tem o contador e "Link", a dica, pelos `CamposDaOrganizacao`. O 409 da edição (falha de versão) é erro da ação, no `Alert`. Nenhuma chamada mudou | UC-13, UC-14 |
 | `MinhasOportunidadesPage` | `ORGANIZACAO`. **Fatia 4:** chama `organizacaoService.listarMinhasOportunidades(parametros)`, `organizacaoService.buscarMinha()` (o status, para o aviso e para esconder "Editar", RF-12 / CA-6) e `oportunidadeService.remover(id)`, sem `dados`; detalhes em [o que a fatia 4 acrescentou](#o-que-a-fatia-4-acrescentou) | UC-13, UC-16, UC-18 |
 | `OportunidadeFormPage` | `ORGANIZACAO`; o campo do link com `completarLink` e `validarLink`, como no cadastro de organização (fatia 4; RS-21) | UC-09, UC-11 (carrega a edição), UC-13 (aviso de organização não aprovada), UC-15, UC-17, UC-19 (na edição, lê `vagasPreenchidas`; fatia 5) |
@@ -1934,7 +1998,8 @@ da página inicial é "Tsugira — A reconstrução de uma sociedade mais justa.
 | `JanelaDeCategoria` (fatia 3; componente de `frontend/src/pages/AdminCategoriasPage/`, não é página nem componente reutilizável) | `ADMIN`, dentro da `AdminCategoriasPage`, que só o monta enquanto uma janela está aberta. **Props:** `JanelaDeCategoria({ modo, categoria, erros, setErros, aoRecusar, aoEnviar, aoFechar })`, exportado por padrão de `JanelaDeCategoria.jsx`. `modo` é `criar`, `editar` ou `remover`; `categoria` é o item da lista escolhido, do qual usa `id` e `nome`, e não existe ao criar. `erros` e `setErros` são as mensagens dos campos, que ficam na página, para o título da aba ganhar "Erro: "; `aoRecusar()` avisa a página de um envio recusado por erro de campo. `aoEnviar(dados)` é da página: chama `categoriaService.criar(dados)`, `atualizar(id, dados)` ou `remover(id, dados)` e devolve a promessa do pedido, que rejeita com o erro do `apiClient`; no sucesso, é a página que fecha a janela. `aoFechar(recarregar)` fecha a janela, sem requisição; com `recarregar` verdadeiro (a categoria não existe mais), a página pede a lista de novo. **Não chama a API**: nos diagramas de UC-28, UC-29 e UC-30, a mensagem para o `apiClient` sai da `AdminCategoriasPage`. Renderiza o `Modal` com o título, os avisos, os campos e os botões de cada modo, descritos na linha acima; valida com `validarCategoria`, de `regrasDaCategoria.js`, ao sair do campo e no envio, e entrega a `aoEnviar` os `dados`: `{ nome }` ao criar, `{ nome, motivo }` ao editar e `{ motivo }` ao remover, com o nome e o motivo como foram digitados. No modo `remover`, põe o foco no campo "Motivo" depois que o `Modal` monta, sem prop nova no `Modal`. Mostra o 400 e o 409 de nome junto ao campo, e o 404, o 409 da remoção e a falha sem confirmação num `Alert` dentro da janela. Com o envio em andamento, "Cancelar" e `Esc` não fecham a janela. Sem arquivo de teste próprio: é exercitado por `AdminCategoriasPage.test.jsx` | UC-28, UC-29, UC-30 |
 | `CartaoDeCategoria` e `LinhaDeCategoria` (fatia 3; exportados por nome de `CategoriaNaLista.jsx`, na pasta da `AdminCategoriasPage`; só apresentação) | uma categoria da lista, como cartão (abaixo de 768 px) ou como linha da tabela (a partir daí); a página renderiza os dois e o CSS esconde o que não vale. **Props**, as mesmas nos dois: `{ categoria, aviso, fecharAviso, abrirEdicao, abrirRemocao }`. Mostram o `nome` como texto (RS-20), os botões "Editar" e "Remover", com o nome da categoria no nome acessível ("Editar Inclusão digital") e ids `editar-{id}-cartao`, `editar-{id}-tabela`, `remover-{id}-cartao` e `remover-{id}-tabela`, pelos quais a página devolve o foco, e, com `aviso`, o `Toast` no lugar, que chama `fecharAviso` ao fechar. Não chamam a API nem guardam estado. Sem arquivo de teste próprio | UC-09; a entrada de UC-29 e de UC-30 |
 | `regrasDaCategoria.js` (fatia 3; módulo da pasta da `AdminCategoriasPage`) | as regras da tela, num lugar só, como `validarDecisao.js` na fatia 2. `validarCategoria({ nome, motivo }, modo)` devolve `{ nome, motivo }` só com as mensagens que valem, as mesmas do servidor: com `modo` `criar`, confere só o nome; com `remover`, só o motivo; com `editar`, os dois. Nome: vazio depois de aparado, "Informe o nome da categoria."; fora de 3 a 60, contados em pontos de código sobre o resultado de `normalizarNome`, "O nome deve ter de 3 a 60 caracteres."; sem letra, "Escreva o nome com pelo menos uma letra.". Motivo, no valor bruto, sem aparar: em branco, "Informe o motivo."; fora de 10 a 500, "O motivo deve ter de 10 a 500 caracteres.". `normalizarNome(nome)` apara as pontas e reduz os espaços seguidos a um, só para a tela contar o tamanho e conferir a letra: **não** tira caracteres invisíveis, e o resultado **não** é enviado à API. `semConfirmacao(erro)` é verdadeiro para `status` 0 (falha de rede ou 20 s sem resposta) e para 5xx, quando não se sabe se o servidor gravou (RF-09 / CA-16). Não chama a API. Sem arquivo de teste próprio: é exercitado por `AdminCategoriasPage.test.jsx` | UC-28, UC-29, UC-30 |
-| `AdminUsuariosPage` | `ADMIN` | UC-31, UC-32 |
+| `AdminUsuariosPage` | `ADMIN`; chama `usuarioService.listar(parametros)` ao montar e ao trocar de página, e `usuarioService.alterarSituacao(id, dados)`: direto, com `{ ativo: true }`, em "Reativar"; pela prop `aoDesativar` da `JanelaDeDesativacao`, com `{ ativo: false, motivo }`. **Fatia 6:** na linha da própria conta (`usuario.id` do `SessaoProvider`), "Esta é a sua conta." no lugar de "Desativar" | UC-31, UC-32 |
+| `JanelaDeDesativacao` (fatia 6; componente de `frontend/src/pages/AdminUsuariosPage/`, não é página nem componente reutilizável) | `ADMIN`, dentro da `AdminUsuariosPage`, que só o monta enquanto a janela está aberta. **Props:** `JanelaDeDesativacao({ usuario, aoDesativar, aoFechar })`, exportado por padrão de `JanelaDeDesativacao.jsx`. `usuario` é o item da lista, do qual usa `id` e `nome`; `aoDesativar(dados)` é da página, que chama `usuarioService.alterarSituacao(id, dados)` e devolve a promessa; `aoFechar()` fecha sem requisição. **Não chama a API.** Renderiza o `Modal` "Desativar a conta de 'Maria Souza'?", com o campo "Motivo" e os botões; valida com `validarMotivo(motivo)`, de `src/validacao.js` (a regra do RF-18 / CA-3, que sai de dentro do `JanelaDeRemocao.jsx` e passa a ser usada pelas duas janelas), e entrega `{ ativo: false, motivo }`, com o motivo como foi digitado. Sem arquivo de teste próprio: é exercitado por `AdminUsuariosPage.test.jsx` | UC-32 |
 | `AdminDenunciasPage` (desejável) | `ADMIN` | UC-40, UC-41 |
 
 ### Sessão expirada e volta à tela de origem
@@ -2416,7 +2481,7 @@ já tinha sido aplicada. Nenhuma dependência nova. Os percursos estão em [UC-1
 | Nome da organização | `OrganizacaoService.cadastrar` e `atualizarMinha`, com as mesmas assinaturas: normalizam o nome com `TextoNormalizado.normalizar` depois do DTO e conferem vazio, 2 a 120 e letra (400 em `organizacao.nome` ou em `nome`). `atualizarMinha`, na `APROVADA`: compara `chaveDeComparacao` do nome enviado com a do nome gravado; igual, aceita a edição **sem trocar o nome gravado**; diferente, 400 com "O nome não pode ser alterado depois da aprovação.". `consultarAnalise`: lê `findByIdNotOrderByIdAsc(id)` e fica com as organizações de mesma `chaveDeComparacao` do nome, calculada dos dois lados. `OrganizacaoRequest` deixa de aparar o nome no construtor | RF-03 / CA-13; RF-07 / CA-6; RF-08 / CA-21; RS-16, RS-35, RS-48 |
 | Categoria removida em corrida | `CategoriaService.remover`, com a mesma assinatura: depois de `delete(categoria)`, chama `flush()` e converte a `DataIntegrityViolationException` em `ConflitoException` com a mensagem de RF-09 / CA-7; o registro `REMOVIDA` só é gravado depois do `flush` aceito | RF-09 / CA-20, RS-23 |
 | Entidades e enumeração | `Oportunidade` ganha `chaveTitulo`, `criadaEm`, `editadaEm` e, na rodada 1 do `/gate`, `versao` (`@Version`, linha "Trava otimista"); a coluna gerada `chave_ativa` **não** é mapeada. `DecisaoOportunidade` (tabela `decisao_oportunidade`): `oportunidade` (`@ManyToOne`, com chave estrangeira), `acao`, `autorId` (número, sem associação com `Usuario`), `autorPerfil`, `decididoEm`, `titulo` e `motivo`. `AcaoOportunidade`, com o único valor `REMOVIDA`, que é o que o RS-50 pede gravar. **Nesta fatia nasce também `Inscricao`**, com os campos do diagrama, sem endpoint, e o `InscricaoRepository` **só com** `countByOportunidadeIdAndStatus(Long oportunidadeId, StatusInscricao status)`; os outros métodos do repositório entram na fatia 5. A tabela `inscricao` existe desde a V1 | RS-50; RF-13 / CA-4, CA-7 |
-| Repositórios | `OportunidadeRepository`: novos `listarDaOrganizacao` (JPQL) e `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` (derivada; no máximo uma linha, pelo índice único); saiu `findByOrganizacaoIdAndRemovidaFalse`; `sugerirCidades` agrupa. `marcarRemovidasPorOrganizacaoId` (fatia 6) e as duas contagens dos indicadores (UC-12) continuam no diagrama e não são desta fatia. `DecisaoOportunidadeRepository`: `JpaRepository` de `DecisaoOportunidade`, com o `save` herdado e a consulta derivada `findByOportunidadeIdInAndAutorPerfil`; sem método de atualização nem de remoção: o histórico só recebe inserções. `OrganizacaoRepository`: `findByIdNotOrderByIdAsc` no lugar de `findByNomeAndIdNotOrderByIdAsc`. Gravações da oportunidade com `saveAndFlush` em UC-15, UC-17 e, desde a rodada 1 do `/gate`, UC-18 | RS-18, RS-23, RS-48, RS-50 |
+| Repositórios | `OportunidadeRepository`: novos `listarDaOrganizacao` (JPQL) e `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` (derivada; no máximo uma linha, pelo índice único); saiu `findByOrganizacaoIdAndRemovidaFalse`; `sugerirCidades` agrupa. `marcarRemovidasPorOrganizacaoId` (fatia 6; depois, saiu do contrato no próprio contrato da fatia 6) e as duas contagens dos indicadores (UC-12) continuam no diagrama e não são desta fatia. `DecisaoOportunidadeRepository`: `JpaRepository` de `DecisaoOportunidade`, com o `save` herdado e a consulta derivada `findByOportunidadeIdInAndAutorPerfil`; sem método de atualização nem de remoção: o histórico só recebe inserções. `OrganizacaoRepository`: `findByIdNotOrderByIdAsc` no lugar de `findByNomeAndIdNotOrderByIdAsc`. Gravações da oportunidade com `saveAndFlush` em UC-15, UC-17 e, desde a rodada 1 do `/gate`, UC-18 | RS-18, RS-23, RS-48, RS-50 |
 | Regras de perfil | `SecurityConfig`: a regra de caminho nova `POST /api/oportunidades/*/remocao`, para `ORGANIZACAO` e `ADMIN`; `POST /api/oportunidades` e `PUT /api/oportunidades/*`, só `ORGANIZACAO`; `GET /api/organizacoes/minha/oportunidades`, só `ORGANIZACAO`. A regra de `DELETE /api/oportunidades/*` não existe: o verbo não tem método, e a chamada com sessão responde 405. Os três pares públicos das oportunidades (`GET /api/oportunidades`, `GET /api/oportunidades/{id}` e `GET /api/oportunidades/cidades`) já estão entre os 13 do RS-09 | RS-08 a RS-10, RS-50 |
 
 ### Frontend da fatia 4
@@ -2492,6 +2557,78 @@ nenhuma função de serviço, rota ou chamada nova.
 | `mensagens.js` | `semConfirmacao(erro)`, que já existe, passa a ser usada também no envio da inscrição e no cancelamento | RF-19 / CA-12, RF-22 / CA-8 |
 | Estado da navegação | `state.minhasInscricoes`, posto pelo link do título na `MinhasInscricoesPage` com o `search` da lista, para o "Voltar para Minhas inscrições" do detalhe; nunca no endereço nem no armazenamento do navegador | RF-16 / CA-13, RS-07 |
 
+## O que a fatia 6 acrescentou
+
+Decisões do usuário em 2026-12-04, nos riscos de [`cenarios/fatia-6.md`](../cenarios/fatia-6.md) e
+de [`cenarios/cnpj.md`](../cenarios/cnpj.md); [RS-51](../03-seguranca.md#rs-51),
+[RS-52](../03-seguranca.md#rs-52), RR-27,
+[ADR-039](../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md) (CNPJ, corte mínimo) e
+[ADR-040](../decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md) (limite da redefinição só
+por e-mail). Nenhum endpoint novo: mudam os corpos e as respostas dos endpoints 9, 10, 11, 12, 14,
+15, 16, 22, 33, 34 e 42 de [`05-arquitetura.md`](../05-arquitetura.md#endpoints), e um parâmetro de
+consulta entra no 14. Os diagramas acima já trazem tudo; esta tabela diz o que mudou e onde.
+
+| Classe ou peça | O que mudou | Requisito |
+|---|---|---|
+| `ConferenciaAprovacao` | quinto valor, `CNPJ_CONFERIDO`; cabe no `VARCHAR(40)` de `decisao_conferencia.conferencia`, sem migração de tipo | RF-08 / CA-37, RS-52 |
+| `Organizacao` | `cnpj` (`String`, 14 posições normalizadas, ou nulo) e `normalizarCnpj(String cnpj)`, estático ([tabela dos métodos](#enumerações-e-entidades)). Trocar o CNPJ muda a `versao` como toda edição. **Correção do `/gate`:** `contaExcluidaEm` (`LocalDateTime`, coluna `conta_excluida_em` da `V4_1`), nula enquanto há responsável; só `UsuarioService.excluirConta` a grava | RF-03 / CA-14, RF-07 / CA-7, RS-52; RF-08 / CA-33, RF-27 / CA-6 |
+| `DecisaoOrganizacao` | `cnpj`, a **cópia** do CNPJ gravado no momento da decisão, lida da entidade (aprovação e rejeição; nula sem CNPJ, nos registros anteriores à V4 e, desde 2026-12-05, depois da exclusão da conta da organização), e `confereCnpj(String cnpj)`, a regra única do selo | RF-08 / CA-37, RF-16 / CA-14, RS-52 |
+| `DecisaoUsuario` e `AcaoUsuario` (novas) | o histórico de desativação: `usuarioId` e `autorId` **como números**, sem `@ManyToOne` (o registro sobrevive à exclusão das contas, como `DecisaoCategoria`); `acao` gravada como texto; `decididoEm` do relógio injetado; `motivo` como veio, nulo na reativação. Só inserção; **sem leitura nesta fatia**: nenhuma rota, tela nem consulta declarada | RF-25 / CA-8, RS-51 |
+| `DecisaoUsuarioRepository` (novo) | `JpaRepository` de `DecisaoUsuario`, **sem método declarado**: o único usado é o `save` herdado, no UC-32 | RS-51 |
+| `SituacaoUsuarioRequest` | `motivo` ([regras dos DTOs](#dtos-de-entrada)) | RF-25 / CA-8, RS-16 |
+| `OrganizacaoRequest` | `cnpj`, com `@CnpjValido` | RF-03 / CA-14, RF-07 / CA-7, RS-52 |
+| `CnpjValidoValidator` (novo) | `isValid(String cnpj, ConstraintValidatorContext context) boolean`; teto bruto de 30 caracteres (SG-10) ([regra](#segurança-inicialização-e-erros)) | RS-52, RS-16 |
+| `OrganizacaoResponse` | `cnpj` e `semCnpj()`, de instância: devolve uma cópia com `cnpj` nulo, usada só pelo `cadastrar`, porque a rota do cadastro é pública (UC-02). `buscarMinha`, `atualizarMinha`, `listar` e a análise levam o número; aprovar e rejeitar também (só o `ADMIN` os chama). **Correção do `/gate`:** `contaExcluidaEm`, depois de `editadoEm` ([DTOs de saída](#dtos-de-saída)) | RF-07 / CA-7, RS-22, RS-52; RF-08 / CA-33 |
+| `AnaliseOrganizacaoResponse` | `cnpjsRepetidos` (`List<NomeRepetidoResponse>`) e a fábrica com quatro parâmetros (UC-44) | RF-08 / CA-38, RS-48, RS-52, RR-27 |
+| `OportunidadeDetalheResponse` | `cnpjConferidoEm` (`LocalDate`, nulo sem selo), nunca o número; a fábrica ganha o terceiro parâmetro (UC-11) | RF-16 / CA-14, CA-15, RS-52 |
+| `OrganizacaoController.listar` e `OrganizacaoService.listar` | parâmetro `contaExcluida` (`boolean`, falso quando ausente): verdadeiro lê `OrganizacaoRepository.findByUsuarioIsNull(pageable)` e ignora `status`; falso continua com as duas consultas de antes (UC-25) | RF-08 / CA-33, RF-27 / CA-6 |
+| `OrganizacaoService.cadastrar` e `atualizarMinha` | gravam `Organizacao.normalizarCnpj(request.cnpj())`; repetido não é recusado nem revelado. `atualizarMinha` aceita o CNPJ em qualquer status; numa `APROVADA`, a troca não volta a `PENDENTE` e o selo some na leitura seguinte (UC-14) | RF-03 / CA-14, RF-07 / CA-7, RS-52 |
+| `OrganizacaoService.aprovar` | só a partir de `PENDENTE` (409 "Esta organização já foi analisada."); `CNPJ_CONFERIDO` sozinho, 400 "Marque pelo menos um item além do CNPJ." (SG-8); `CNPJ_CONFERIDO` sem CNPJ, 400; selo de outra organização com responsável sobre o mesmo CNPJ, 409 (SG-9); grava com `saveAndFlush` e troca a `OptimisticLockingFailureException` por `ConflitoException("Esta organização já foi analisada.")`; a cópia do CNPJ no registro. Ordem das conferências no [UC-26](sequencia/UC-26-aprovar-organizacao.md) | RF-08 / CA-34, CA-36, CA-37, CA-39, RS-15, RS-23, RS-52 |
+| `OrganizacaoService.rejeitar` | só de `PENDENTE` ou `APROVADA` (a `REJEITADA`, 409); `saveAndFlush` com a mesma conversão; a cópia do CNPJ no registro (UC-27) | RF-08 / CA-34, CA-35, RS-15, RS-52 |
+| `OrganizacaoService.consultarAnalise` | lê também `findByCnpjStartingWithAndIdNotOrderByIdAsc(raiz, id)`, com `raiz` igual às 8 primeiras posições do CNPJ gravado (organização sem CNPJ não consulta), em qualquer status e com ou sem responsável (UC-44) | RF-08 / CA-38, RS-48, RR-27 |
+| `OrganizacaoRepository` | `findByUsuarioIsNull(Pageable pageable)` e `findByCnpjStartingWithAndIdNotOrderByIdAsc(String raiz, Long id)`, derivadas, com parâmetro (RS-18). O `StartingWith` vira `LIKE ?%`: a `raiz` só tem `0-9` e `A-Z`, porque vem do CNPJ já normalizado, e nunca leva `%` nem `_`. Quem fica só com o CNPJ igual, ou só com as de responsável, é o service | RF-08 / CA-33, CA-38, CA-39, RS-18 |
+| `OportunidadeService.detalhar` | com CNPJ na organização, `DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(List.of(organizacaoId))` e `confereCnpj(organizacao.getCnpj())`; verdadeiro, `cnpjConferidoEm` é a data de `decididoEm`. As conferências são lidas dentro da transação de leitura (UC-11) | RF-16 / CA-14, RS-52 |
+| `OportunidadeService.removerDaOrganizacao(Long organizacaoId, Long usuarioId)` (novo) | chamado só por `UsuarioService.excluirConta`, na transação dela: `findByOrganizacaoIdAndRemovidaFalse(organizacaoId)`; para cada uma, `removida` verdadeiro, `saveAndFlush(oportunidade)` e `DecisaoOportunidadeRepository.save(decisaoOportunidade)`, com `REMOVIDA`, `autorPerfil` `ORGANIZACAO`, `autorId` igual a `usuarioId`, o instante do relógio injetado e a cópia do título, sem motivo. A falha de versão vira `ConflitoException("Os dados da oportunidade mudaram. Confira de novo.")` e desfaz a exclusão inteira (UC-08) | RF-27 / CA-6, RS-50, RS-23 |
+| `OportunidadeRepository` | volta `findByOrganizacaoIdAndRemovidaFalse(Long organizacaoId)`, derivada, sem paginação; sai `marcarRemovidasPorOrganizacaoId`. **Correção do `/gate`:** `contarDisponiveisAbertasAgrupadasPorCategoria(LocalDate hoje)` e `contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(LocalDate hoje)`, duas consultas com `group by`, substituem `contarDisponiveisAbertasPorCategoria` e `contarDisponiveisAbertasPorPublicoPrioritario`, que saem do contrato ([consultas JPQL](#repositories)) | RS-50; RF-26 / CA-1, RS-14 |
+| `OportunidadeService.calcularIndicadores` (correção do `/gate`) | duas consultas agrupadas no lugar de uma contagem por categoria e uma por público (13 com os dados iniciais); os zeros são completados em memória: cada categoria de `findAllByOrderByNomeAsc()`, na ordem do nome, e cada valor de `PublicoPrioritario`, na ordem da enumeração, recebe o total da sua linha ou 0 quando a consulta não a trouxe. A resposta não muda ([UC-12](sequencia/UC-12-ver-indicadores.md)) | RF-26 / CA-1, CA-2, RS-14 |
+| `UsuarioService.atualizarEu` (correção do `/gate`) | o mesmo corte do nome de `criarUsuario`: apara as pontas (espaço comum e U+00A0), recusa o aparado com menos de 2 caracteres com `CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.")` (400 `campos.nome`, nada gravado) e grava o aparado ([UC-06](sequencia/UC-06-editar-proprios-dados.md)) | RF-05 / CA-2, RS-16 |
+| `UsuarioService.alterarSituacao` | com `ativo` falso, confere o `motivo` depois do 404; situação igual à gravada devolve sem gravar nem registrar; senão `save(usuario)` e `DecisaoUsuarioRepository.save(decisaoUsuario)`, na mesma transação (UC-32) | RF-25 / CA-8, RS-51 |
+| `UsuarioService.excluirConta` | para a `ORGANIZACAO`, chama `OportunidadeService.removerDaOrganizacao` no lugar da atualização em lote; a dependência `UsuarioService --> OportunidadeRepository` vira `--> OportunidadeService`. **Correção do `/gate`:** onde põe o responsável em nulo, grava também `contaExcluidaEm` com `LocalDateTime.now(clock)`, antes do `save(organizacao)`, na mesma transação (UC-08); nenhuma assinatura muda. **Decisão do usuário em 2026-12-05:** depois de `removerDaOrganizacao`, lê as decisões com `DecisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc(organizacao.getId())` e põe `cnpj` em nulo em cada uma (gravadas pela transação, sem `save`), e põe `cnpj` em nulo na organização antes do `save(organizacao)`; a dependência `UsuarioService --> DecisaoOrganizacaoRepository` entra, sem método novo | RF-27 / CA-6, RS-50, RS-34, RS-52 |
+| `AuthController`, `RedefinicaoSenhaService`, `LimiteRedefinicaoService` | sem IP: `pedirRedefinicao(request)`, `redefinirSenha(request)`, `registrarPedido(email)`; saem `conferirTentativa`, `registrarTentativaInvalida`, `MAXIMO_DE_PEDIDOS_POR_IP`, `MAXIMO_DE_TENTATIVAS_INVALIDAS` e `JANELA_DE_TENTATIVAS`. A redefinição não responde mais 429 (UC-36, UC-37) | RF-29 / CA-7, RS-38, ADR-040 |
+| `LinkRedefinicaoService.enviar` | captura qualquer exceção e escreve uma linha com o id da conta, quando o conhece, e o tipo do erro (nome simples da classe); o descarte da fila cheia e o 429 escrevem, cada um, uma linha sem e-mail nem IP. **Correção do `/gate`:** sem `@Transactional`, grava com `saveAndFlush` e só envia depois da gravação confirmada (UC-36) | RS-36, RS-33, RS-37, RS-42 |
+| `LimiteRedefinicaoService` (correção do `/gate`) | tabela fixa de 65 536 contadores (`CONTADORES`), escolhidos pelo SHA-256 do e-mail normalizado com sal secreto, sem despejo; sai `TETO_DE_ENTRADAS`. O 429 vem só do limite do contador (UC-36) | RS-38, ADR-040 |
+| `AsyncConfig` (correção do `/gate`; bean de configuração, fora do diagrama) | política de rejeição própria do executor: escreve uma linha fixa no log e descarta a tarefa, sem exceção para a requisição (UC-36) | RS-36, RS-42 |
+| `AdminInicializador` | `CONTATO_EMAIL` (IN-5), com o `Environment` para o perfil; o único método público continua `run` (UC-33) | RS-29 |
+| `DemoInicializador` | `existsByEmail` em cada e-mail da demonstração antes de gravar (UC-34). **Correção do `/gate`:** recebe também o `Clock` (prazo e início das oportunidades contados do dia do relógio injetado) e usa as categorias pelos ids 1 a 6 das seis categorias da migração V2, sem consultá-las (atalho registrado no código) | RNF-08 / CA-1, RS-29 |
+
+Decidido no contrato, sem pergunta: `contaExcluida` é `boolean` com padrão falso, e não um
+valor a mais de `StatusOrganizacao`, porque a organização sem responsável tem um status gravado
+que continua valendo no histórico; a unicidade do CNPJ conferido é da aplicação (409), e não do
+banco, porque ela depende da última decisão, que nenhuma restrição de tabela enxerga; a política
+de descarte do executor que escreve a linha de log fica num bean de configuração, sem método
+público.
+
+### Frontend da fatia 6
+
+Nenhuma função de serviço nova: as chamadas da fatia usam as funções que já estão na
+[tabela de serviços](#frontend-páginas-serviços-e-chamadas), com corpos e parâmetros novos. Uma
+chamada nova num componente: `organizacaoService.buscarMinha()` na `JanelaDeExclusao` da `MeusDadosPage`, ao abrir. Janelas, textos,
+foco e `Toast` são apresentação e estão nas tabelas "Na tela" de cada caso de uso.
+
+| Peça | Contrato | Requisito |
+|---|---|---|
+| `AdminUsuariosPage` e `JanelaDeDesativacao` (pasta da página) | "Desativar" abre a janela; a página chama `usuarioService.alterarSituacao(id, { ativo: false, motivo })` pela prop `aoDesativar`, e `alterarSituacao(id, { ativo: true })` direto em "Reativar"; "Esta é a sua conta." na linha da própria conta. Props na [lista de páginas](#frontend-páginas-serviços-e-chamadas) ([UC-32](sequencia/UC-32-desativar-ou-reativar-usuario.md)) | RF-25 / CA-7 a CA-10 |
+| `src/validacao.js` | ganha `validarMotivo(motivo)`, a regra do motivo do `ADMIN` no valor bruto ("Informe o motivo."; "O motivo deve ter de 10 a 500 caracteres."), que sai de dentro do `JanelaDeRemocao.jsx`; usada pela `JanelaDeRemocao` e pela `JanelaDeDesativacao`. O `validarMotivo` de `validarDecisao.js`, da rejeição de organização, continua onde está, com a mensagem dele | RF-18 / CA-3, RF-25 / CA-8, RS-17 |
+| `validarDecisao.js` (pasta da `AdminOrganizacoesPage`) | `validarAprovacao(conferencias, observacao)` ganha a regra "Marque pelo menos um item além do CNPJ." quando só `CNPJ_CONFERIDO` está marcado (SG-8) | RF-08 / CA-37, RS-17 |
+| `src/cnpj.js` (novo módulo) | `validarCnpj(cnpj)`: devolve "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco." ou nada, com a mesma regra do `CnpjValidoValidator` (vazio passa; teto bruto de 30); `formatarCnpj(cnpj)`: do texto de 14 posições para `11.222.333/0001-81`, só para exibir. Não chama a API | RF-03 / CA-14, RF-07 / CA-7, RF-08 / CA-37, RS-17, RS-52 |
+| `CamposDaOrganizacao` | o campo opcional "CNPJ", com a dica "Opcional. Coletivos e grupos sem CNPJ também podem se cadastrar. O número só aparece para a equipe do Tsugira e para a sua organização.", validado por `validarCnpj` ao sair e no envio; usado pelo cadastro e pela `MinhaOrganizacaoPage`, que mostra o valor gravado com `formatarCnpj` e, na `APROVADA`, avisa que trocar o CNPJ tira o selo até uma nova análise | RF-03 / CA-14, RF-07 / CA-7 |
+| `MeusDadosPage`, `FormularioDosDados`, `FormularioDaSenha`, `SecaoDeExclusao` e `JanelaDeExclusao` | a página monta os três formulários, cada um com a própria chamada ([lista de páginas](#frontend-páginas-serviços-e-chamadas)); para a `ORGANIZACAO`, `organizacaoService.buscarMinha()` roda **ao abrir a `JanelaDeExclusao`**, só pelo nome da organização no texto da exclusão; o campo da senha fica dentro da janela; "Sua conta foi excluída." no `Toast` da página inicial ([UC-08](sequencia/UC-08-excluir-conta.md)) | RF-05 / CA-11, RF-27 / CA-9 a CA-12 |
+| `AdminOrganizacoesPage` e `JanelaDeAprovacao` | o filtro "Conta excluída" (`status=CONTA_EXCLUIDA` no endereço, `{ contaExcluida: true, page }` na chamada a `organizacaoService.listar`), com "Conta excluída em dd/mm/aaaa" (`contaExcluidaEm` por `formatarData`) no lugar do status (correção do `/gate`); o 409 de "já analisada" fecha a janela e pede a lista de novo; a janela mostra o CNPJ com `formatarCnpj`, o aviso de CNPJ repetido e a quinta caixa só com CNPJ ([UC-25](sequencia/UC-25-listar-organizacoes.md), [UC-26](sequencia/UC-26-aprovar-organizacao.md), [UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)) | RF-08 / CA-33, CA-36 a CA-39 |
+| `DadosDaOportunidade` | o selo "CNPJ verificado", só com `cnpjConferidoEm`, com ícone decorativo e a data por `formatarData` (só apresentação) | RF-16 / CA-14 |
+| `IndicadoresPage` | `ErroAoCarregar` com `MSG_CARREGAR_FALHOU`, de `mensagens.js`, e as tabelas do UC-12 (só apresentação) | RF-26 / CA-3 a CA-5 |
+| `EsqueciSenhaPage` | depois do 202, a mensagem toma o lugar do formulário e recebe o foco (só apresentação) | RF-29 / CA-2 |
+| `NovaSenhaPage` | o 400 do token troca os campos por um `Alert` com "Este link não vale mais. Peça um novo."; falha sem confirmação (`semConfirmacao`), "Não sabemos se a senha foi alterada..." ([UC-37](sequencia/UC-37-redefinir-senha.md)); sem o tratamento do 429 | RF-29 / CA-13, CA-14 |
+
 ## Mecanismos do Spring confirmados na Fase 4
 
 O contrato acima fixa nomes, assinaturas e comportamento. A Fase 3 deixou em aberto a forma de
@@ -2515,7 +2652,7 @@ mecanismo confirmado abria uma brecha
 | 9 | Página padrão 20, máxima 50, e o `sort` do cliente ignorado | confirmado: `spring.data.web.pageable.default-page-size=20` e `spring.data.web.pageable.max-page-size=50`. Para ignorar o `sort`, o service monta `PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordem fixa)`; em `buscarDisponiveisAbertas`, cuja ordem está na consulta, o `PageRequest` vai sem ordenação | documentação oficial |
 | 10 | Validação de parâmetro de consulta (`cidade` de 2 a 80 caracteres) | confirmado: `@Size` no `@RequestParam` usa a validação de método nativa do Spring 7 e falha com `HandlerMethodValidationException`. O `ApiExceptionHandler` precisa transformá-la em 400 com `campos` (linha nova na tabela de exceções). Não entra método público novo: como as demais falhas do Spring MVC daquela tabela, ela é tratada por sobrescrita de método protegido de `ResponseEntityExceptionHandler`; o nome exato do método é conferido na documentação oficial da biblioteca ao implementar | documentação oficial |
 | 11 | Padrão do Jackson para campo desconhecido | **confirmado, com mudança de versão.** O Spring Boot 4.2 usa o Jackson 3, em que `DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES` é falso por padrão; o Boot só mexe nisso com `spring.jackson.use-jackson2-defaults=true`, que o projeto não liga. Campo desconhecido é ignorado, e o ADR-015 continua válido: `perfil` é recusado por ser campo declarado com `@Null`. Os pacotes do Jackson 3 são `tools.jackson.*` ([ADR-020](../decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md)) | código-fonte do Jackson 3.x |
-| 12 | Exclusão derivada, atualização em lote e `getReferenceById` | confirmado: `deleteByUsuarioId` exige transação, e é chamado dentro de `UsuarioService.excluirConta`, que é transacional; `marcarRemovidasPorOrganizacaoId` é JPQL com `@Modifying`; `getReferenceById` existe | documentação oficial |
+| 12 | Exclusão derivada, atualização em lote e `getReferenceById` | confirmado: `deleteByUsuarioId` exige transação, e é chamado dentro de `UsuarioService.excluirConta`, que é transacional; `marcarRemovidasPorOrganizacaoId` era JPQL com `@Modifying` (saiu do contrato na fatia 6: a exclusão da organização grava oportunidade por oportunidade, [o que a fatia 6 acrescentou](#o-que-a-fatia-6-acrescentou)); `getReferenceById` existe | documentação oficial |
 | 13 | Ordem e ativação dos dois `ApplicationRunner` | confirmado: `@Order` põe o `AdminInicializador` antes do `DemoInicializador`. A ativação é conferida dentro de `DemoInicializador.run`, como no diagrama do UC-34: a variável `DEMO_ATIVA` precisa valer `true` | documentação oficial |
 | 14 | Conferir a senha do `ADMIN` e a de demonstração na inicialização | confirmado: `jakarta.validation.Validator.validateValue(Class, String, Object)` | documentação oficial |
 

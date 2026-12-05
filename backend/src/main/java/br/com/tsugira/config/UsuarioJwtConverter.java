@@ -1,5 +1,6 @@
 package br.com.tsugira.config;
 
+import java.time.Clock;
 import java.util.List;
 
 import org.springframework.core.convert.converter.Converter;
@@ -19,9 +20,11 @@ import br.com.tsugira.repository.UsuarioRepository;
 public class UsuarioJwtConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private final UsuarioRepository usuarioRepository;
+    private final Clock clock;
 
-    public UsuarioJwtConverter(UsuarioRepository usuarioRepository) {
+    public UsuarioJwtConverter(UsuarioRepository usuarioRepository, Clock clock) {
         this.usuarioRepository = usuarioRepository;
+        this.clock = clock;
     }
 
     @Override
@@ -35,6 +38,11 @@ public class UsuarioJwtConverter implements Converter<Jwt, AbstractAuthenticatio
         }
         if (!usuario.isAtivo()) {
             throw new DisabledException("Usuário inativo");
+        }
+        // RS-40: o token emitido antes da última troca ou redefinição de senha não vale mais
+        if (usuario.getSenhaAlteradaEm() != null && jwt.getIssuedAt() != null
+                && jwt.getIssuedAt().isBefore(usuario.getSenhaAlteradaEm().atZone(clock.getZone()).toInstant())) {
+            throw new BadCredentialsException("Token anterior à troca de senha");
         }
         // o principal é o id: o controller o recebe com @AuthenticationPrincipal Long
         return new UsernamePasswordAuthenticationToken(usuario.getId(), null,

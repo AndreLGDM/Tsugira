@@ -576,3 +576,39 @@ describe('Navbar, Sair depois da resposta (RF-04 / CA-5, cenários da fatia 2)',
     expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
   });
 });
+
+// Fatia 6 (RNF-10 / CA-1): "Meus dados" para os três perfis e "Usuários" no menu "Administração"
+describe('Navbar, fatia 6', () => {
+  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])('RF-05, RNF-10 / CA-1: %s vê "Meus dados", que leva a /meus-dados', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    const menu = await screen.findByRole('navigation', { name: 'Principal' });
+    expect(await within(menu).findByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '/meus-dados');
+  });
+
+  it('RF-05: visitante não vê "Meus dados"', async () => {
+    renderizar();
+
+    await screen.findByRole('link', { name: 'Entrar' });
+    expect(screen.queryByRole('link', { name: 'Meus dados' })).not.toBeInTheDocument();
+  });
+
+  it('RF-25, RNF-10 / CA-1: ADMIN vê "Usuários", em "Administração" junto de "Organizações" e "Categorias", que leva a /admin/usuarios', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...usuario('ADMIN'), dataNascimento: null });
+    renderizar();
+
+    const usuarios = await screen.findByRole('link', { name: 'Usuários' });
+    expect(usuarios).toHaveAttribute('href', '/admin/usuarios');
+    expect(usuarios.closest('ul')).toBe(screen.getByRole('link', { name: 'Organizações' }).closest('ul'));
+    expect(usuarios.closest('ul')).toBe(screen.getByRole('link', { name: 'Categorias' }).closest('ul'));
+  });
+
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-06 / CA-6, RF-25 / CA-5: %s não vê "Usuários"', async (perfil) => {
+    usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar();
+
+    await screen.findByRole('button', { name: 'Sair' });
+    expect(screen.queryByRole('link', { name: 'Usuários' })).not.toBeInTheDocument();
+  });
+});

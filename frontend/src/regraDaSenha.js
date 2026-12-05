@@ -28,6 +28,9 @@ export function avisoDeCaractere(senha) {
 // RF-01 / CA-9, RF-04 / CA-9: aviso imediato do campo (não confere mínimo nem composição e nunca corta o valor).
 export const avisoDaSenha = (senha) => avisoDeCaractere(senha) ?? (tamanho(senha) > 72 ? MSG_MAXIMO : undefined);
 
+// RF-05 / CA-9, RF-27 / CA-8: a "senha atual" (troca e exclusão) só confere o conjunto de caracteres e o máximo, nunca o mínimo nem a composição.
+export const validarSenhaAtual = (senha) => (senha ? avisoDaSenha(senha) : 'Informe a senha atual.');
+
 const temMaiuscula = (senha) => /[A-Z]/.test(senha);
 const temMinuscula = (senha) => /[a-z]/.test(senha);
 const temNumero = (senha) => /[0-9]/.test(senha);

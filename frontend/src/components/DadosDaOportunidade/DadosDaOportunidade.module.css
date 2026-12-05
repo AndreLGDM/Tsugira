@@ -20,6 +20,21 @@
   overflow-wrap: anywhere; /* título, local e nomes longos quebram linha em 360 px, sem rolagem lateral */
 }
 
+/* RF-16 / CA-14: o selo fica logo abaixo do nome da organização, em verde com ícone (a cor só reforça o texto). */
+.selo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--espaco-2);
+  margin-top: var(--espaco-1);
+  color: var(--cor-sucesso);
+  font-size: var(--fonte-pequena);
+}
+
+.seloTitulo {
+  font-weight: var(--peso-forte);
+}
+
 @media (min-width: 1280px) {
   .dados {
     grid-template-columns: 1fr 1fr;

@@ -8,9 +8,15 @@ import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AvisosContext } from './components/Toast/Toast';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
+import AdminUsuariosPage from './pages/AdminUsuariosPage/AdminUsuariosPage';
 import AdminCategoriasPage from './pages/AdminCategoriasPage/AdminCategoriasPage';
 import BuscaPage from './pages/BuscaPage/BuscaPage';
 import AdminOrganizacoesPage from './pages/AdminOrganizacoesPage/AdminOrganizacoesPage';
+import ComoFuncionaPage from './pages/ComoFuncionaPage/ComoFuncionaPage';
+import EsqueciSenhaPage from './pages/EsqueciSenhaPage/EsqueciSenhaPage';
+import IndicadoresPage from './pages/IndicadoresPage/IndicadoresPage';
+import MeusDadosPage from './pages/MeusDadosPage/MeusDadosPage';
+import NovaSenhaPage from './pages/NovaSenhaPage/NovaSenhaPage';
 import CadastroCidadaoPage from './pages/CadastroCidadaoPage/CadastroCidadaoPage';
 import CadastroOrganizacaoPage from './pages/CadastroOrganizacaoPage/CadastroOrganizacaoPage';
 import HistoricoOrganizacaoPage from './pages/HistoricoOrganizacaoPage/HistoricoOrganizacaoPage';
@@ -83,6 +89,11 @@ const rotas = [
       { path: '/entrar', element: <LoginPage /> },
       { path: '/sobre-o-nome', element: <SobreONomePage /> },
       { path: '/ajuda', element: <AjudaPage /> },
+      { path: '/como-funciona', element: <ComoFuncionaPage /> },
+      { path: '/indicadores', element: <IndicadoresPage /> },
+      { path: '/esqueci-minha-senha', element: <EsqueciSenhaPage /> },
+      { path: '/nova-senha', element: <NovaSenhaPage /> },
+      { path: '/meus-dados', element: <ProtectedRoute><MeusDadosPage /></ProtectedRoute> },
       { path: '/minhas-inscricoes', element: protegida('CIDADAO', <MinhasInscricoesPage />) },
       { path: '/oportunidades', element: <BuscaPage /> },
       { path: '/oportunidades/:id', element: <OportunidadeDetalhePage /> },
@@ -92,6 +103,7 @@ const rotas = [
       { path: '/minhas-oportunidades/:id/inscricoes', element: protegida('ORGANIZACAO', <InscricoesOportunidadePage />) },
       { path: '/minha-organizacao', element: protegida('ORGANIZACAO', <MinhaOrganizacaoPage />) },
       { path: '/admin/categorias', element: protegida('ADMIN', <AdminCategoriasPage />) },
+      { path: '/admin/usuarios', element: protegida('ADMIN', <AdminUsuariosPage />) },
       { path: '/admin/organizacoes', element: protegida('ADMIN', <AdminOrganizacoesPage />) },
       { path: '/admin/organizacoes/:id/historico', element: protegida('ADMIN', <HistoricoOrganizacaoPage />) },
       { path: '*', element: <NaoEncontradaPage /> },

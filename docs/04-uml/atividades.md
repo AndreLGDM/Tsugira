@@ -79,10 +79,17 @@ histórico ([RS-15](../03-seguranca.md#rs-15)). Desde a fatia 2 (decisão do usu
 a aprovação exige pelo menos um item conferido e uma observação de 10 a 500 caracteres, que ficam
 no registro (RF-08 / CA-13 a CA-16); o `ADMIN` lê o histórico em
 [UC-43](sequencia/UC-43-consultar-historico-de-decisoes.md), que só consulta e por isso não está
-no diagrama. O `ADMIN` pode decidir de novo a qualquer momento,
-inclusive rejeitar uma organização já aprovada: as oportunidades dela saem do ar na hora
-(RF-08 / CA-5). A organização rejeitada que corrige os dados volta para `PENDENTE`; a aprovada
-edita os dados sem nova análise, mas não muda o nome ([RS-35](../03-seguranca.md#rs-35)).
+no diagrama. **Desde a fatia 6** (RF-08 / CA-34, decisão do usuário em 2026-12-04), o `ADMIN`
+aprova só a organização `PENDENTE` e rejeita a `PENDENTE` ou a `APROVADA`; fora disso a API
+responde 409 com "Esta organização já foi analisada.", e a `REJEITADA` não tem ação. Rejeitar uma
+organização já aprovada tira as oportunidades dela do ar na hora
+(RF-08 / CA-5, CA-35). A organização rejeitada só volta para `PENDENTE` quando corrige os dados; a
+aprovada edita os dados sem nova análise, mas não muda o nome ([RS-35](../03-seguranca.md#rs-35)).
+Ainda na fatia 6, a aprovação aceita a conferência `CNPJ_CONFERIDO` só para organização com CNPJ,
+não a conta para o mínimo de um item conferido (sozinha, 400 com "Marque pelo menos um item além
+do CNPJ.") e é recusada com 409 quando outra organização com responsável já tem o selo sobre o
+mesmo CNPJ (RF-08 / CA-37, CA-39; RS-52, SG-8 e SG-9); os três ramos estão no
+[UC-26](sequencia/UC-26-aprovar-organizacao.md) e não neste diagrama.
 
 Cenários da fatia 2 (decisões do usuário em 2026-12-03). Ao abrir a aprovação, a tela consulta os
 dados de análise ([UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md)) e envia, com as
@@ -91,9 +98,11 @@ responde 409 e nada é gravado, e a tela consulta de novo, desmarca as conferên
 observação (RF-08 / CA-23). A rejeição não leva versão. Toda decisão guarda a cópia de nome,
 descrição, cidade, UF e link, e toda edição aceita do perfil grava a data e a hora em `editadoEm`
 (RF-08 / CA-16, CA-24; [RS-48](../03-seguranca.md#rs-48)). O 409 da gravação que perde a corrida
-para outra (em aprovar, rejeitar ou editar) não está no diagrama: é o mesmo desfecho, tratado num
-lugar só (`ApiExceptionHandler.tratarConflitoDeVersao`, em
-[`classes.md`](classes.md#segurança-inicialização-e-erros)).
+para outra (em aprovar, rejeitar ou editar) não está no diagrama: na edição, é tratado pelo
+`ApiExceptionHandler.tratarConflitoDeVersao` (em
+[`classes.md`](classes.md#segurança-inicialização-e-erros)); desde a fatia 6, em aprovar e
+rejeitar, o `OrganizacaoService` grava com `saveAndFlush` e troca a falha por
+`ConflitoException("Esta organização já foi analisada.")` (UC-26, UC-27).
 
 ```mermaid
 flowchart TD
@@ -110,6 +119,9 @@ flowchart TD
     conferido{"Pelo menos um item conferido, todos da lista, e observação de 10 a 500 caracteres?"}
     e400aprova["400 em conferencias, em observacao ou em versao"]
     analise["Consulta de análise: dados, versão, e-mail do responsável, aviso de nome repetido e última decisão"]
+    statusAprova{"Está PENDENTE?"}
+    statusRejeita{"Está PENDENTE ou APROVADA?"}
+    e409status["409: Esta organização já foi analisada."]
     versao{"A versão enviada é a gravada?"}
     e409["409: Os dados da organização mudaram. Confira de novo."]
     aprova["Status APROVADA e motivo apagado"]
@@ -131,16 +143,19 @@ flowchart TD
     existe -- "sim" --> decisao
     decisao -- "aprovar" --> analise --> conferido
     conferido -- "não" --> e400aprova
-    conferido -- "sim" --> versao
+    conferido -- "sim" --> statusAprova
+    statusAprova -- "não" --> e409status --> lista
+    statusAprova -- "sim" --> versao
     versao -- "não" --> e409 --> analise
     versao -- "sim" --> aprova --> historico
     decisao -- "rejeitar" --> motivo
     motivo -- "não" --> e400
-    motivo -- "sim" --> rejeita --> historico
+    motivo -- "sim" --> statusRejeita
+    statusRejeita -- "não" --> e409status
+    statusRejeita -- "sim" --> rejeita --> historico
     historico -- "aprovada" --> aprovada
     historico -- "rejeitada" --> rejeitada
-    aprovada -- "ADMIN decide de novo" --> lista
-    rejeitada -- "ADMIN decide de novo" --> lista
+    aprovada -- "ADMIN rejeita" --> lista
     aprovada --> edita
     rejeitada --> edita
     pendente --> edita
@@ -364,7 +379,7 @@ flowchart TD
     pedido["POST /api/auth/senha/pedido"]
     dtoPedido{"E-mail presente no corpo?"}
     e400pedido["400 em email"]
-    limitePedido{"Quarto pedido do e-mail, ou décimo primeiro do IP, em 60 minutos?"}
+    limitePedido{"Quarto pedido do e-mail normalizado em 60 minutos? Sem limite por IP, ADR-040"}
     e429pedido["429: Muitos pedidos. Aguarde até 1 hora e tente de novo."]
     agenda["Agenda o envio para depois da resposta, sem consultar o banco"]
     r202(["202, sem corpo: Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também a caixa de spam."])
@@ -381,11 +396,8 @@ flowchart TD
     redefine["POST /api/auth/senha/redefinicao, com o token e a senha no corpo"]
     dtoSenha{"Senha dentro da política?"}
     e400senha["400 em senha, e o link continua valendo"]
-    limiteTentativa{"O IP já soma 10 tentativas com link que não vale em 15 minutos?"}
-    e429tentativa["429: Muitas tentativas. Aguarde 15 minutos e tente de novo. O link não é gasto"]
     acha{"O hash do token tem registro, e a conta está ativa?"}
     consome{"A remoção do registro, condicionada ao hash e ao vencimento, apagou uma linha?"}
-    invalido["Conta a tentativa inválida para o IP"]
     e400token["400 em token: Este link não vale mais. Peça um novo. Mesmo corpo em todos os casos"]
     compara["Compara a nova senha com o hash gravado, só agora, com o link já gasto"]
     grava["Na mesma transação: grava a senha em BCrypt de custo 12 e o corte de sessões em senhaAlteradaEm, igual ou não à anterior"]
@@ -412,13 +424,11 @@ flowchart TD
     tela -- "não" --> erroSenhaTela --> nova
     tela -- "sim" --> redefine --> dtoSenha
     dtoSenha -- "não" --> e400senha --> nova
-    dtoSenha -- "sim" --> limiteTentativa
-    limiteTentativa -- "sim" --> e429tentativa
-    limiteTentativa -- "não" --> acha
-    acha -- "não: desconhecido, alterado, já usado, substituído ou de conta desativada" --> invalido
+    dtoSenha -- "sim" --> acha
+    acha -- "não: desconhecido, alterado, já usado, substituído ou de conta desativada" --> e400token
     acha -- "sim" --> consome
-    consome -- "não: vencido, ou gasto por outro uso ao mesmo tempo" --> invalido
-    invalido --> e400token --> semToken
+    consome -- "não: vencido, ou gasto por outro uso ao mesmo tempo" --> e400token
+    e400token --> semToken
     consome -- "sim" --> compara --> grava --> zera --> r200 --> igual
     igual -- "sim" --> fimAviso
     igual -- "não" --> fim

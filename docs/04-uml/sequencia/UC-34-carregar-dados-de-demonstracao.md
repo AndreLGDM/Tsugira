@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Sistema (o backend, ao iniciar) |
-| Requisitos | RNF-08; RF-10 (CA-5) |
+| Requisitos | RNF-08 (CA-1); RF-10 (CA-5) |
 | Segurança | RS-01, RS-02, RS-27, RS-29, RS-30 |
 | Endpoint | nenhum |
 | Classe | `DemoInicializador` |
@@ -19,12 +19,11 @@ mínima e pelo BCrypt, as organizações nascem `PENDENTE` e só mudam de status
 `rejeitar`, com registro no histórico. Roda depois do [UC-33](UC-33-criar-admin-na-inicializacao.md),
 porque as decisões precisam do id do `ADMIN`, e dentro de uma única transação.
 
-Logo depois da ativação, e antes da senha, vem a **trava da PL-13** (RS-29, fatia 6): fora do
-perfil `dev`, a carga ligada com `SMTP_HOST` preenchido impede o backend de iniciar, porque os
-dados de demonstração têm e-mails fictícios e não convivem com envio de e-mail de verdade. A
-conferência lê só o perfil ativo e a variável, sem método público novo; o
-`DemoInicializador` passa a receber o `Environment` do Spring (conferir na documentação oficial da biblioteca como ler o
-perfil ativo).
+As contas de demonstração usam o domínio reservado `example.com` (RFC 2606), e o
+`SmtpEmailSender` descarta o envio para ele (RS-42, UC-36): por isso a carga convive com SMTP
+configurado. A trava da PL-13, que impedia o backend de iniciar com a carga ligada e `SMTP_HOST`
+preenchido fora do perfil `dev`, saiu em 2026-12-05
+([ADR-041](../../decisoes/ADR-041-demonstracao-com-smtp-em-dominio-reservado.md)).
 
 A senha é a primeira coisa conferida depois da trava, antes de qualquer leitura do banco: a
 carga ligada sem `DEMO_SENHA`, ou com uma senha fora da política do RS-02, **impede o backend de
@@ -32,6 +31,26 @@ iniciar**, e a mensagem diz o motivo sem mostrar o valor (RS-27), como no UC-33.
 senha padrão no código. A política é conferida aqui pelo `Validator`, sobre o campo `senha` de
 `CadastroUsuarioRequest`, porque os services chamados não passam pelo Bean Validation do
 controller.
+
+**Fatia 6 (item 8 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário em
+2026-12-04; RNF-08 / CA-1).** Os dados contam como **já carregados** quando existe **qualquer**
+um dos e-mails de demonstração (o do cidadão ou o de qualquer responsável de organização), e não
+só o do cidadão: o inicializador pergunta `UsuarioRepository.existsByEmail(email)` para cada um,
+até o primeiro que existe, e termina sem gravar nada. Assim um dado que já existe (uma carga
+anterior, ou uma conta de demonstração que sobrou depois de outra ser excluída) **nunca impede o
+backend de iniciar**: sem isso, o cadastro repetido responderia 409 dentro do `run` e derrubaria a
+inicialização. As falhas que continuam impedindo o início são só as de configuração: a
+senha ausente ou fora da política e a conta `ADMIN` inexistente. Desde a fatia 6, a
+aprovação e a rejeição de demonstração valem para organização `PENDENTE`
+([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)), que é o status em
+que todas nascem.
+
+**Correção do `/gate` da fatia 6.** O `DemoInicializador` recebe também o `Clock` injetado: o
+prazo de cada oportunidade é o dia do relógio mais alguns dias, e o início, uma semana depois do
+prazo, às 14:00, para a demonstração nunca nascer encerrada nem recusada pelo teto de um ano. A
+categoria de cada oportunidade é um dos ids 1 a 6 das seis categorias que a migração V2 insere
+(UC-09), usado direto, sem consulta: atalho registrado no código, a trocar pela leitura das
+categorias se a V2 mudar.
 
 ```mermaid
 sequenceDiagram
@@ -47,29 +66,29 @@ sequenceDiagram
     SB->>DI: run(args)
     alt DEMO_ATIVA ausente ou diferente de true, que é o padrão (RS-29)
         DI-->>SB: termina sem gravar nada
-    else carga ativada fora do perfil dev com SMTP_HOST preenchido (RS-29, trava da PL-13, fatia 6)
-        DI-->>SB: falha dizendo que os dados de demonstração não podem ser carregados onde há envio de e-mail, sem mostrar valores, e o backend não inicia
     else carga ativada sem a variável DEMO_SENHA (RS-27, RS-29)
         DI-->>SB: falha dizendo que a senha de demonstração não foi definida, e o backend não inicia
     else DEMO_SENHA fora da política do RS-02
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
         V-->>DI: violação da política
         DI-->>SB: falha com o motivo, sem mostrar a senha, e o backend não inicia
-    else dados de demonstração já carregados
+    else qualquer e-mail de demonstração já existe (RNF-08 / CA-1, fatia 6)
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
-        DI->>RU: existsByEmail(emailDoCidadaoDeDemonstracao)
-        RU->>DB: SELECT usuario WHERE email = ?
-        DI-->>SB: termina sem gravar nada
+        loop cada e-mail de demonstração, até o primeiro que existe
+            DI->>RU: existsByEmail(email)
+            RU->>DB: SELECT usuario WHERE email = ?
+        end
+        DI-->>SB: termina sem gravar nada, e o backend inicia
     else conta ADMIN inexistente
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
-        DI->>RU: existsByEmail(emailDoCidadaoDeDemonstracao)
+        DI->>RU: existsByEmail(email), para cada e-mail de demonstração
         DI->>RU: findByEmail(emailDoAdmin)
         RU->>DB: SELECT usuario WHERE email = ?
         DI-->>SB: falha dizendo que a conta ADMIN precisa existir
     else sucesso
         DI->>V: validateValue(CadastroUsuarioRequest.class, "senha", senha)
         V-->>DI: nenhuma violação
-        DI->>RU: existsByEmail(emailDoCidadaoDeDemonstracao)
+        DI->>RU: existsByEmail(email), para cada e-mail de demonstração
         DI->>RU: findByEmail(emailDoAdmin)
         RU->>DB: SELECT usuario WHERE email = ?
         DI->>SU: criarUsuario(request, Perfil.CIDADAO)
@@ -86,6 +105,7 @@ sequenceDiagram
         SO->>DB: UPDATE organizacao e INSERT decisao_organizacao
         loop para cada oportunidade de demonstração
             DI->>RU: findByEmail(emailDoResponsavel)
+            Note over DI: prazo e início pelo Clock injetado, categoria por um dos ids 1 a 6 da V2 (correção do /gate da fatia 6)
             DI->>SOP: criar(request, usuarioId)
             SOP->>DB: INSERT oportunidade
         end
@@ -100,9 +120,8 @@ sequenceDiagram
 | Resultado | Quando | Requisito |
 |---|---|---|
 | nada é gravado | a carga não foi ativada: `DEMO_ATIVA` ausente ou diferente de `true` (padrão) | RS-29 |
-| o backend não inicia, e a mensagem não mostra valores | fora do perfil `dev`, a carga foi ativada com `SMTP_HOST` preenchido (trava da PL-13, fatia 6); no perfil `dev` as variáveis de SMTP não são lidas e a trava não age; sem SMTP, a carga segue | RS-29 |
 | o backend não inicia, e a mensagem não mostra a senha | a carga foi ativada sem `DEMO_SENHA`, ou com senha fora da política | RS-27, RS-29, RS-02 |
-| nada é gravado | os dados já foram carregados antes | RNF-08 |
+| nada é gravado, e o backend inicia | qualquer e-mail de demonstração já existe: os dados foram carregados antes, por inteiro ou em parte | RNF-08 / CA-1 |
 | a inicialização falha com mensagem clara | a carga foi ativada sem a conta `ADMIN` | RS-29 |
 | dados carregados | carga ativada, `ADMIN` existente e banco sem os dados | RNF-08 |
 

@@ -20,6 +20,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.tsugira.dto.ContagemResponse;
+import br.com.tsugira.dto.IndicadoresResponse;
 import br.com.tsugira.dto.MinhaOportunidadeResponse;
 import br.com.tsugira.dto.OportunidadeDetalheResponse;
 import br.com.tsugira.dto.OportunidadeRequest;
@@ -43,6 +45,7 @@ import br.com.tsugira.model.Uf;
 import br.com.tsugira.model.Usuario;
 import br.com.tsugira.repository.CategoriaRepository;
 import br.com.tsugira.repository.DecisaoOportunidadeRepository;
+import br.com.tsugira.repository.DecisaoOrganizacaoRepository;
 import br.com.tsugira.repository.InscricaoRepository;
 import br.com.tsugira.repository.OportunidadeRepository;
 import br.com.tsugira.repository.OrganizacaoRepository;
@@ -73,18 +76,20 @@ public class OportunidadeService {
     private final InscricaoRepository inscricaoRepository;
     private final UsuarioRepository usuarioRepository;
     private final DecisaoOportunidadeRepository decisaoOportunidadeRepository;
+    private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
     private final Clock clock;
 
     public OportunidadeService(OportunidadeRepository oportunidadeRepository, OrganizacaoRepository organizacaoRepository,
             CategoriaRepository categoriaRepository, InscricaoRepository inscricaoRepository,
             UsuarioRepository usuarioRepository, DecisaoOportunidadeRepository decisaoOportunidadeRepository,
-            Clock clock) {
+            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, Clock clock) {
         this.oportunidadeRepository = oportunidadeRepository;
         this.organizacaoRepository = organizacaoRepository;
         this.categoriaRepository = categoriaRepository;
         this.inscricaoRepository = inscricaoRepository;
         this.usuarioRepository = usuarioRepository;
         this.decisaoOportunidadeRepository = decisaoOportunidadeRepository;
+        this.decisaoOrganizacaoRepository = decisaoOrganizacaoRepository;
         this.clock = clock;
     }
 
@@ -110,7 +115,36 @@ public class OportunidadeService {
         Oportunidade oportunidade = oportunidadeRepository
                 .findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADA));
-        return OportunidadeDetalheResponse.de(oportunidade, LocalDate.now(clock));
+        return OportunidadeDetalheResponse.de(oportunidade, LocalDate.now(clock), seloDoCnpj(oportunidade.getOrganizacao()));
+    }
+
+    /** RS-52: o selo é calculado a cada leitura, pela última decisão da organização; sem CNPJ, nem consulta. */
+    private LocalDate seloDoCnpj(Organizacao organizacao) {
+        if (organizacao.getCnpj() == null) {
+            return null;
+        }
+        return decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(List.of(organizacao.getId())).stream()
+                .filter(ultima -> ultima.confereCnpj(organizacao.getCnpj()))
+                .map(ultima -> ultima.getDecididoEm().toLocalDate()).findFirst().orElse(null);
+    }
+
+    /** UC-12, RF-26: contagens por categoria (na ordem do nome) e por cada público prioritário, com zero onde não há. */
+    @Transactional(readOnly = true)
+    public IndicadoresResponse calcularIndicadores() {
+        LocalDate hoje = LocalDate.now(clock);
+        Map<Object, Long> porCategoria = totais(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(hoje));
+        Map<Object, Long> porPublico = totais(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(hoje));
+        return new IndicadoresResponse(
+                categoriaRepository.findAllByOrderByNomeAsc().stream()
+                        .map(c -> new ContagemResponse(c.getNome(), porCategoria.getOrDefault(c.getId(), 0L)))
+                        .toList(),
+                java.util.Arrays.stream(PublicoPrioritario.values())
+                        .map(p -> new ContagemResponse(p.name(), porPublico.getOrDefault(p, 0L)))
+                        .toList());
+    }
+
+    private static Map<Object, Long> totais(List<Object[]> linhas) {
+        return linhas.stream().collect(Collectors.toMap(linha -> linha[0], linha -> (Long) linha[1]));
     }
 
     @Transactional
@@ -196,7 +230,7 @@ public class OportunidadeService {
         if (!admin && !oportunidade.pertenceA(usuarioId)) { // RS-11
             throw new AcessoNegadoException(ACESSO_NEGADO);
         }
-        String motivo = admin ? motivoDoAdmin(request) : null;
+        String motivo = admin ? TextoNormalizado.motivoDoAdmin(request == null ? null : request.motivo()) : null;
 
         oportunidade.setRemovida(true);
         // antes do registro: quem perde a corrida de versão não grava registro (RS-50)
@@ -211,6 +245,27 @@ public class OportunidadeService {
         registro.setMotivo(motivo);
         // a falha daqui não é tratada: a transação desfaz a remoção (RS-50)
         decisaoOportunidadeRepository.save(registro);
+    }
+
+    /**
+     * UC-08, RS-50: chamado só por UsuarioService.excluirConta, na transação dela. Cada oportunidade é gravada com
+     * saveAndFlush, para a falha de versão aparecer aqui, e deixa o registro REMOVIDA; a falha desfaz a exclusão inteira.
+     */
+    @Transactional
+    public void removerDaOrganizacao(Long organizacaoId, Long usuarioId) {
+        LocalDateTime agora = LocalDateTime.now(clock);
+        for (Oportunidade oportunidade : oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(organizacaoId)) {
+            oportunidade.setRemovida(true);
+            gravar(oportunidade);
+            DecisaoOportunidade registro = new DecisaoOportunidade();
+            registro.setOportunidade(oportunidade);
+            registro.setAcao(AcaoOportunidade.REMOVIDA);
+            registro.setAutorId(usuarioId);
+            registro.setAutorPerfil(Perfil.ORGANIZACAO);
+            registro.setDecididoEm(agora);
+            registro.setTitulo(oportunidade.getTitulo());
+            decisaoOportunidadeRepository.save(registro);
+        }
     }
 
     private record Textos(String titulo, String descricao, String cidade, String local) {
@@ -339,18 +394,6 @@ public class OportunidadeService {
             }
             throw e;
         }
-    }
-
-    // RS-50: o motivo vale no valor bruto, sem aparar; mais de 500 o DTO já recusou
-    private static String motivoDoAdmin(RemocaoOportunidadeRequest request) {
-        String motivo = request == null ? null : request.motivo();
-        if (motivo == null || TextoNormalizado.normalizar(motivo).isEmpty()) {
-            throw new CampoInvalidoException("motivo", "Informe o motivo.");
-        }
-        if (motivo.length() < 10 || motivo.length() > 500) {
-            throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
-        }
-        return motivo;
     }
 
     private static String comApostrofoComum(String texto) {

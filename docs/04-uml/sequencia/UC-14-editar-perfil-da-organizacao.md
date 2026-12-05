@@ -3,11 +3,34 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-07 (CA-2 a CA-6), RF-08 (CA-24); RF-03 (CA-11, CA-12) e RNF-10 (CA-4, CA-15, CA-16), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-17, RS-21, RS-23, RS-35, RS-48 |
+| Requisitos | RF-07 (CA-2 a CA-7), RF-08 (CA-24); RF-03 (CA-11, CA-12, CA-14) e RNF-10 (CA-4, CA-15, CA-16), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-15, RS-16, RS-17, RS-21, RS-23, RS-35, RS-48, RS-52 |
 | Endpoint | `PUT /api/organizacoes/minha` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
 | Página | `MinhaOrganizacaoPage` |
+
+**Fatia 6: CNPJ opcional
+([ADR-039](../../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte mínimo; RS-52;
+RF-07 / CA-7).** O `OrganizacaoRequest` tem o campo opcional `cnpj`, com a mesma anotação
+`@CnpjValido` e a mesma normalização do cadastro ([UC-02](UC-02-cadastrar-organizacao.md)); o
+`OrganizacaoService.atualizarMinha` grava o valor normalizado, ou nulo quando o campo vem vazio ou
+ausente (apagar o campo tira o CNPJ). O campo é editável em **qualquer status**, ao contrário do
+nome: na `APROVADA`, trocar o CNPJ segue o ramo "mantém o status" do diagrama, grava `editadoEm` e
+**tira o selo** das oportunidades na leitura seguinte, sem gravação a mais, porque a cópia da
+última aprovação deixa de ser igual ao CNPJ gravado
+([UC-11](UC-11-ver-detalhe-da-oportunidade.md)); na `REJEITADA`, é uma correção como as outras e
+leva a `PENDENTE`. CNPJ repetido não é recusado nem revelado. A resposta, o `OrganizacaoResponse`,
+traz o `cnpj` gravado. Nenhuma chamada nova no diagrama.
+
+| Resposta (fatia 6) | Quando | Critério |
+|---|---|---|
+| 200 | `cnpj` trocado por `12.ABC.345/01DE-35`: grava `12ABC34501DE35`; sem `cnpj`, ou vazio: a organização fica sem CNPJ. Na `APROVADA`, o status continua `APROVADA` e `editadoEm` muda | RF-07 / CA-7, RF-08 / CA-24, RS-52 |
+| 400 `campos.cnpj` | CNPJ inválido (`11.222.333/0001-82`): "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco."; nada muda | RF-07 / CA-7, RS-16, RS-52 |
+
+| Na tela (fatia 6) | Como | Critério |
+|---|---|---|
+| Campo | o "CNPJ (opcional)" do `CamposDaOrganizacao`, com a dica e a validação do cadastro (`validarCnpj`), preenchido com o `cnpj` da consulta ([UC-13](UC-13-consultar-perfil-da-organizacao.md)), formatado por `formatarCnpj` | RF-07 / CA-7, RF-03 / CA-14 |
+| Aviso do selo | com a organização `APROVADA` e o valor do campo diferente do `cnpj` carregado, o aviso de RF-07 / CA-7 junto do campo: a troca tira o selo "CNPJ verificado" das oportunidades, e ele só volta numa nova análise. É apresentação: a tela compara o campo com o valor que já tem | RF-07 / CA-7, RF-16 / CA-14 |
 
 O responsável corrige os dados da organização. O `OrganizacaoRequest` não tem `status`: se o
 corpo o trouxer, é ignorado, e nenhum caminho daqui leva a `APROVADA` (RF-07 / CA-5, RS-12,

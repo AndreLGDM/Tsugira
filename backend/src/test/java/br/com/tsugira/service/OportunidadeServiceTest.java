@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -50,6 +51,8 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.RelogioAjustavel;
+import br.com.tsugira.dto.ContagemResponse;
+import br.com.tsugira.dto.IndicadoresResponse;
 import br.com.tsugira.dto.MinhaOportunidadeResponse;
 import br.com.tsugira.dto.OportunidadeDetalheResponse;
 import br.com.tsugira.dto.OportunidadeRequest;
@@ -61,6 +64,8 @@ import br.com.tsugira.exception.ConflitoException;
 import br.com.tsugira.exception.NaoEncontradoException;
 import br.com.tsugira.model.AcaoOportunidade;
 import br.com.tsugira.model.Categoria;
+import br.com.tsugira.model.ConferenciaAprovacao;
+import br.com.tsugira.model.DecisaoOrganizacao;
 import br.com.tsugira.model.DecisaoOportunidade;
 import br.com.tsugira.model.Modalidade;
 import br.com.tsugira.model.Oportunidade;
@@ -73,6 +78,7 @@ import br.com.tsugira.model.Uf;
 import br.com.tsugira.model.Usuario;
 import br.com.tsugira.repository.CategoriaRepository;
 import br.com.tsugira.repository.DecisaoOportunidadeRepository;
+import br.com.tsugira.repository.DecisaoOrganizacaoRepository;
 import br.com.tsugira.repository.InscricaoRepository;
 import br.com.tsugira.repository.OportunidadeRepository;
 import br.com.tsugira.repository.OrganizacaoRepository;
@@ -144,6 +150,10 @@ class OportunidadeServiceTest {
 
     @Mock
     private DecisaoOportunidadeRepository decisaoOportunidadeRepository;
+
+    // fatia 6 (UC-11, RS-52): a última decisão da organização, para o selo "CNPJ verificado"
+    @Mock
+    private DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
 
     @Spy
     private RelogioAjustavel relogio = RelogioAjustavel.em(AGORA);
@@ -1346,5 +1356,176 @@ class OportunidadeServiceTest {
         assertThat(detalhe.criadaEm()).isEqualTo(LocalDateTime.of(2026, 11, 20, 9, 0));
         assertThat(detalhe.editadaEm()).isEqualTo(LocalDateTime.of(2026, 12, 3, 15, 0));
         assertThat(detalhe.aberta()).isTrue();
+    }
+
+    // ---------- removerDaOrganizacao (UC-08, fatia 6) ----------
+
+    @Test
+    @DisplayName("RS-50, RF-27 / CA-11: removerDaOrganizacao grava cada oportunidade com saveAndFlush e um registro REMOVIDA com o perfil ORGANIZACAO")
+    void removerDaOrganizacao_deveRemoverUmaAUmaERegistrar() {
+        Organizacao dona = aprovada();
+        Oportunidade primeira = oportunidade(50L, dona, TITULO);
+        Oportunidade segunda = oportunidade(51L, dona, "Oficina de currículo para iniciantes");
+        when(oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(ID_DA_ORGANIZACAO)).thenReturn(List.of(primeira, segunda));
+
+        service.removerDaOrganizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL);
+
+        assertThat(campo(primeira, "removida")).isEqualTo(true);
+        assertThat(campo(segunda, "removida")).isEqualTo(true);
+        InOrder ordem = inOrder(oportunidadeRepository, decisaoOportunidadeRepository);
+        ordem.verify(oportunidadeRepository).saveAndFlush(primeira);
+        ordem.verify(decisaoOportunidadeRepository).save(any(DecisaoOportunidade.class));
+        ordem.verify(oportunidadeRepository).saveAndFlush(segunda);
+        ordem.verify(decisaoOportunidadeRepository).save(any(DecisaoOportunidade.class));
+        ArgumentCaptor<DecisaoOportunidade> captor = ArgumentCaptor.forClass(DecisaoOportunidade.class);
+        verify(decisaoOportunidadeRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+        List<DecisaoOportunidade> registros = captor.getAllValues();
+        assertThat(registros).extracting(registro -> campo(registro, "oportunidade")).containsExactly(primeira, segunda);
+        assertThat(registros).extracting(registro -> campo(registro, "titulo"))
+                .containsExactly(TITULO, "Oficina de currículo para iniciantes");
+        for (DecisaoOportunidade registro : registros) {
+            assertThat(campo(registro, "acao")).isEqualTo(AcaoOportunidade.REMOVIDA);
+            assertThat(campo(registro, "autorPerfil")).isEqualTo(Perfil.ORGANIZACAO);
+            assertThat(campo(registro, "autorId")).isEqualTo(ID_DA_RESPONSAVEL);
+            assertThat(campo(registro, "decididoEm")).isEqualTo(AGORA);
+            assertThat(campo(registro, "motivo")).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("RS-50, RF-27 / CA-11: sem oportunidade não removida, removerDaOrganizacao não grava nada")
+    void removerDaOrganizacao_naoDeveGravar_quandoNaoHaOportunidades() {
+        when(oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(ID_DA_ORGANIZACAO)).thenReturn(List.of());
+
+        service.removerDaOrganizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL);
+
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(decisaoOportunidadeRepository);
+    }
+
+    @Test
+    @DisplayName("RS-23, RF-27 / CA-11: a falha de versão de uma oportunidade vira ConflitoException")
+    void removerDaOrganizacao_deveLancarConflito_quandoAVersaoMudou() {
+        Organizacao dona = aprovada();
+        Oportunidade primeira = oportunidade(50L, dona, TITULO);
+        Oportunidade alteradaNoMeio = oportunidade(51L, dona, "Oficina de currículo para iniciantes");
+        when(oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(ID_DA_ORGANIZACAO))
+                .thenReturn(List.of(primeira, alteradaNoMeio));
+        // lenient: a primeira oportunidade chama saveAndFlush com outro argumento antes desta
+        lenient().doThrow(versaoMudou()).when(oportunidadeRepository).saveAndFlush(alteradaNoMeio);
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.removerDaOrganizacao(ID_DA_ORGANIZACAO, ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VERSAO_MUDOU);
+        // o registro da que perdeu não é gravado; a transação da exclusão desfaz o resto (UC-08)
+        verify(decisaoOportunidadeRepository, org.mockito.Mockito.times(1)).save(any(DecisaoOportunidade.class));
+    }
+
+    // ---------- selo "CNPJ verificado" no detalhe (UC-11, fatia 6; RS-52) ----------
+
+    private static final String CNPJ = "11222333000181";
+
+    private static DecisaoOrganizacao ultimaDecisao(Organizacao organizacao, StatusOrganizacao tipo, String cnpjCopiado,
+            LocalDateTime decididoEm, ConferenciaAprovacao... conferencias) {
+        DecisaoOrganizacao decisao = new DecisaoOrganizacao();
+        decisao.setOrganizacao(organizacao);
+        decisao.setDecisao(tipo);
+        decisao.setAutorId(ID_DO_ADMIN);
+        decisao.setDecididoEm(decididoEm);
+        decisao.setConferencias(new HashSet<>(List.of(conferencias)));
+        ReflectionTestUtils.setField(decisao, "cnpj", cnpjCopiado);
+        return decisao;
+    }
+
+    static Stream<Arguments> casosDoSelo() {
+        LocalDateTime conferidaEm = LocalDateTime.of(2026, 11, 25, 16, 40);
+        return Stream.of(
+                Arguments.of("aprovada com a conferência e a mesma cópia", CNPJ, StatusOrganizacao.APROVADA, CNPJ, true,
+                        conferidaEm, LocalDate.of(2026, 11, 25)),
+                Arguments.of("aprovada sem a conferência do CNPJ", CNPJ, StatusOrganizacao.APROVADA, CNPJ, false, conferidaEm, null),
+                Arguments.of("aprovada antes da V4, sem cópia", CNPJ, StatusOrganizacao.APROVADA, null, true, conferidaEm, null),
+                Arguments.of("o CNPJ gravado mudou depois da conferência", "12ABC34501DE35", StatusOrganizacao.APROVADA, CNPJ, true,
+                        conferidaEm, null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casosDoSelo")
+    @DisplayName("RS-52: o selo exige a última decisão APROVADA, com a conferência do CNPJ e a cópia igual ao CNPJ gravado")
+    void detalhar_deveCalcularOSeloPelaUltimaDecisao(String caso, String cnpjGravado, StatusOrganizacao tipo, String cnpjCopiado,
+            boolean comConferencia, LocalDateTime decididoEm, LocalDate esperado) {
+        Oportunidade oportunidade = daOrganizacao();
+        Organizacao dona = (Organizacao) campo(oportunidade, "organizacao");
+        ReflectionTestUtils.setField(dona, "cnpj", cnpjGravado);
+        DecisaoOrganizacao ultima = comConferencia
+                ? ultimaDecisao(dona, tipo, cnpjCopiado, decididoEm, ConferenciaAprovacao.CONTATO, ConferenciaAprovacao.CNPJ_CONFERIDO)
+                : ultimaDecisao(dona, tipo, cnpjCopiado, decididoEm, ConferenciaAprovacao.CONTATO);
+        when(oportunidadeRepository.findByIdAndRemovidaFalseAndOrganizacaoStatus(ID_DA_OPORTUNIDADE, StatusOrganizacao.APROVADA))
+                .thenReturn(Optional.of(oportunidade));
+        when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(List.of(ID_DA_ORGANIZACAO))).thenReturn(List.of(ultima));
+
+        OportunidadeDetalheResponse detalhe = service.detalhar(ID_DA_OPORTUNIDADE);
+
+        assertThat(detalhe.cnpjConferidoEm()).isEqualTo(esperado);
+    }
+
+    @Test
+    @DisplayName("RS-52: organização sem CNPJ não tem selo, e a última decisão nem é consultada")
+    void detalhar_naoDeveConsultarDecisao_quandoOrganizacaoSemCnpj() {
+        when(oportunidadeRepository.findByIdAndRemovidaFalseAndOrganizacaoStatus(ID_DA_OPORTUNIDADE, StatusOrganizacao.APROVADA))
+                .thenReturn(Optional.of(daOrganizacao()));
+
+        OportunidadeDetalheResponse detalhe = service.detalhar(ID_DA_OPORTUNIDADE);
+
+        assertThat(detalhe.cnpjConferidoEm()).isNull();
+        verifyNoInteractions(decisaoOrganizacaoRepository);
+    }
+
+    // ---------- calcularIndicadores (UC-12, fatia 6) ----------
+
+    @Test
+    @DisplayName("RF-26 / CA-1: calcularIndicadores completa com zero a categoria e o público que as consultas agrupadas não trazem, na ordem do nome e da enumeração")
+    void calcularIndicadores_deveCompletarComZero_naOrdemDoNomeEDaEnumeracao() {
+        Categoria digital = categoria();
+        Categoria documentacao = new Categoria();
+        ReflectionTestUtils.setField(documentacao, "id", 5L);
+        ReflectionTestUtils.setField(documentacao, "nome", "Documentação e cidadania");
+        Categoria emprego = new Categoria();
+        ReflectionTestUtils.setField(emprego, "id", 6L);
+        ReflectionTestUtils.setField(emprego, "nome", "Emprego e renda");
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(List.of(documentacao, emprego, digital));
+        // as consultas agrupadas só trazem quem tem oportunidade, em qualquer ordem (classes.md: [chave, total])
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).thenReturn(List.of(
+                new Object[] {ID_DA_CATEGORIA, 3L}, new Object[] {5L, 1L}));
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of(
+                new Object[] {PublicoPrioritario.GERAL, 1L}, new Object[] {PublicoPrioritario.MULHERES, 2L}));
+
+        IndicadoresResponse indicadores = service.calcularIndicadores();
+
+        assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Documentação e cidadania", 1),
+                new ContagemResponse("Emprego e renda", 0), new ContagemResponse("Inclusão digital", 3));
+        assertThat(indicadores.porPublicoPrioritario()).extracting(ContagemResponse::nome)
+                .containsExactly(java.util.Arrays.stream(PublicoPrioritario.values()).map(Enum::name).toArray(String[]::new));
+        for (ContagemResponse contagem : indicadores.porPublicoPrioritario()) {
+            long esperado = contagem.nome().equals("MULHERES") ? 2 : contagem.nome().equals("GERAL") ? 1 : 0;
+            assertThat(contagem.total()).as(contagem.nome()).isEqualTo(esperado);
+        }
+        // uma consulta de cada, nunca uma por categoria ou por público
+        verify(oportunidadeRepository).contarDisponiveisAbertasAgrupadasPorCategoria(HOJE);
+        verify(oportunidadeRepository).contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE);
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-2: sem oportunidades, todas as categorias e os públicos vêm com zero")
+    void calcularIndicadores_semOportunidades_deveTrazerTudoComZero() {
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(List.of(categoria()));
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).thenReturn(List.of());
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of());
+
+        IndicadoresResponse indicadores = service.calcularIndicadores();
+
+        assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Inclusão digital", 0));
+        assertThat(indicadores.porPublicoPrioritario()).hasSize(PublicoPrioritario.values().length)
+                .allSatisfy(contagem -> assertThat(contagem.total()).isZero());
     }
 }

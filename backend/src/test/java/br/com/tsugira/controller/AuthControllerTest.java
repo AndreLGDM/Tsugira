@@ -3,11 +3,17 @@ package br.com.tsugira.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import jakarta.servlet.http.Cookie;
 
@@ -15,6 +21,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -22,6 +30,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 
+import com.jayway.jsonpath.JsonPath;
+
+import br.com.tsugira.RemetenteSimulado;
 import br.com.tsugira.ServicoDeSenhasVazadasSimulado;
 import br.com.tsugira.TesteDeIntegracao;
 
@@ -403,5 +414,477 @@ class AuthControllerTest extends TesteDeIntegracao {
 
         assertThat(saida.getAll()).doesNotContain(senha, hash, hash.toLowerCase(),
                 ServicoDeSenhasVazadasSimulado.prefixo(senha), ServicoDeSenhasVazadasSimulado.sufixo(senha));
+    }
+
+    // ---------- redefinição de senha (UC-36, UC-37; RS-36 a RS-42, RS-47) ----------
+
+    private static final String PEDIDO = "/api/auth/senha/pedido";
+    private static final String REDEFINICAO = "/api/auth/senha/redefinicao";
+    private static final String NOVA_SENHA = "Travessia#2027";
+    private static final String LINK_NAO_VALE = "Este link não vale mais. Peça um novo.";
+    private static final String MUITOS_PEDIDOS = "Muitos pedidos. Aguarde até 1 hora e tente de novo.";
+
+    private MvcResult pedirLink(String email) throws Exception {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("email", email);
+        return mvc.perform(post(PEDIDO).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content(json(corpo)))
+                .andReturn();
+    }
+
+    private MvcResult redefinir(String token, String senha) throws Exception {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("token", token);
+        corpo.put("senha", senha);
+        return mvc.perform(post(REDEFINICAO).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content(json(corpo)))
+                .andReturn();
+    }
+
+    /** Pede o link e devolve o token que chegou ao remetente simulado (o banco só tem o hash, RS-37). */
+    private String tokenRecebido(String email) throws Exception {
+        assertThat(pedirLink(email).getResponse().getStatus()).isEqualTo(202);
+        return remetente.proximo().token();
+    }
+
+    private long mariaCadastrada() {
+        return gravarUsuario("Maria Souza", EMAIL, SENHA, "CIDADAO");
+    }
+
+    private static String corpo(MvcResult resultado) throws Exception {
+        return resultado.getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private void assertLinkNaoVale(MvcResult resultado) throws Exception {
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        assertThat(resultado.getResponse().getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(JsonPath.<String>read(corpo(resultado), "$.campos.token")).isEqualTo(LINK_NAO_VALE);
+    }
+
+    // ----- POST /api/auth/senha/pedido (UC-36) -----
+
+    @Test
+    @DisplayName("RF-29 / CA-2, CA-3, RS-36: o pedido responde igual para e-mail com conta, sem conta e de conta desativada")
+    void pedido_deveResponderIgual_comOuSemConta() throws Exception {
+        mariaCadastrada();
+        long desativada = gravarUsuario("Joana Lima", "joana@exemplo.com", SENHA, "CIDADAO");
+        jdbc.update("UPDATE usuario SET ativo = false WHERE id = ?", desativada);
+
+        MvcResult comConta = pedirLink(EMAIL);
+        MvcResult semConta = pedirLink("ninguem@exemplo.com");
+        MvcResult contaDesativada = pedirLink("joana@exemplo.com");
+        MvcResult malformado = pedirLink("isto-nao-e-email");
+
+        for (MvcResult resultado : List.of(comConta, semConta, contaDesativada, malformado)) {
+            assertThat(resultado.getResponse().getStatus()).isEqualTo(202);
+            assertThat(corpo(resultado)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("RF-29 / CA-2, CA-3, RS-36: só conta ativa recebe o link, de qualquer perfil")
+    void pedido_soContaAtivaRecebeOLink() throws Exception {
+        long maria = mariaCadastrada();
+        long desativada = gravarUsuario("Joana Lima", "joana@exemplo.com", SENHA, "CIDADAO");
+        jdbc.update("UPDATE usuario SET ativo = false WHERE id = ?", desativada);
+
+        long organizacao = gravarUsuario("Rita Alves", "rita@exemplo.com", SENHA, "ORGANIZACAO");
+        long admin = gravarUsuario("Carla Mendes", "carla.admin@exemplo.com", SENHA, "ADMIN");
+        long organizacaoDesativada = gravarUsuario("Lia Rocha", "lia@exemplo.com", SENHA, "ORGANIZACAO");
+        long adminDesativado = gravarUsuario("Bia Nunes", "bia.admin@exemplo.com", SENHA, "ADMIN");
+        jdbc.update("UPDATE usuario SET ativo = false WHERE id IN (?, ?)", organizacaoDesativada, adminDesativado);
+
+        pedirLink("joana@exemplo.com");
+        pedirLink("lia@exemplo.com");
+        pedirLink("bia.admin@exemplo.com");
+        pedirLink("ninguem@exemplo.com");
+        pedirLink(EMAIL);
+        pedirLink("rita@exemplo.com");
+        pedirLink("carla.admin@exemplo.com");
+
+        // RS-36 (P-18): CIDADAO, ORGANIZACAO e ADMIN ativos recebem, cada um no e-mail gravado na conta
+        Map<Long, String> recebidos = new HashMap<>();
+        for (int i = 0; i < 3; i++) {
+            RemetenteSimulado.Envio envio = remetente.proximo();
+            recebidos.put(envio.usuarioId(), envio.destinatario());
+        }
+        assertThat(recebidos).containsOnly(Map.entry(maria, EMAIL), Map.entry(organizacao, "rita@exemplo.com"),
+                Map.entry(admin, "carla.admin@exemplo.com"));
+        remetente.nenhumEnvioEm(Duration.ofMillis(800));
+    }
+
+    @Test
+    @DisplayName("RS-36: o pedido responde antes de o envio terminar e igual quando o envio falha")
+    void pedido_deveResponderAntesDoEnvio_eIgualQuandoOEnvioFalha() throws Exception {
+        mariaCadastrada();
+        remetente.parar();
+
+        MvcResult enquantoEnvia = pedirLink(EMAIL);
+
+        assertThat(enquantoEnvia.getResponse().getStatus()).isEqualTo(202);
+        remetente.liberar();
+        remetente.proximo();
+        remetente.falharCom(new IllegalStateException("falha simulada do servidor de e-mail"));
+        MvcResult comFalha = pedirLink(EMAIL);
+        assertThat(comFalha.getResponse().getStatus()).isEqualTo(202);
+        assertThat(corpo(comFalha)).isEqualTo(corpo(enquantoEnvia)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RS-36: o pedido não muda a senha")
+    void pedido_naoDeveMudarASenha() throws Exception {
+        mariaCadastrada();
+
+        tokenRecebido(EMAIL);
+
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RS-36: a resposta do pedido não traz o link nem o token")
+    void pedido_naoDeveTrazerOLinkNemOToken() throws Exception {
+        mariaCadastrada();
+
+        MvcResult resultado = pedirLink(EMAIL);
+        String token = remetente.proximo().token();
+
+        assertThat(corpo(resultado)).isEmpty();
+        for (String cabecalho : resultado.getResponse().getHeaderNames()) {
+            assertThat(resultado.getResponse().getHeaders(cabecalho)).noneMatch(valor -> valor.contains(token)
+                    || valor.contains("nova-senha"));
+        }
+        assertThat(setCookie(resultado, COOKIE_DE_SESSAO)).isNull();
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {""})
+    @DisplayName("RF-29 / CA-1, RS-16: pedido com e-mail vazio responde 400 em campos.email e nada é enviado")
+    void pedido_deveResponder400_quandoEmailVazio(String email) throws Exception {
+        mariaCadastrada();
+
+        MvcResult resultado = pedirLink(email);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        assertThat(JsonPath.<Object>read(corpo(resultado), "$.campos.email")).isNotNull();
+        remetente.nenhumEnvioEm(Duration.ofMillis(500));
+    }
+
+    @Test
+    @DisplayName("RS-08: pedido e redefinição sem o token CSRF respondem 403")
+    void pedidoERedefinicao_semCsrf_devemResponder403() throws Exception {
+        mariaCadastrada();
+
+        mvc.perform(post(PEDIDO).contentType(MediaType.APPLICATION_JSON).content(json(Map.of("email", EMAIL))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(REDEFINICAO).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("token", "a".repeat(43), "senha", NOVA_SENHA))))
+                .andExpect(status().isForbidden());
+
+        remetente.nenhumEnvioEm(Duration.ofMillis(500));
+    }
+
+    @Test
+    @DisplayName("RS-09: pedir e concluir a redefinição de senha não exigem sessão; outro verbo no mesmo caminho responde 401")
+    void pedidoERedefinicao_naoDevemExigirSessao() throws Exception {
+        mariaCadastrada();
+        Cookie invalido = new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido");
+
+        // sem cookie de sessão e com um cookie inválido, que a operação pública ignora (ADR-016)
+        assertThat(pedirLink(EMAIL).getResponse().getStatus()).isEqualTo(202);
+        remetente.proximo();
+        assertThat(mvc.perform(post(PEDIDO).cookie(invalido).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("email", EMAIL)))).andReturn().getResponse().getStatus()).isEqualTo(202);
+        remetente.proximo();
+        // a redefinição chega ao service: o token desconhecido recebe o 400 do link, e não o 401
+        assertLinkNaoVale(redefinir("A".repeat(43), NOVA_SENHA));
+        assertLinkNaoVale(mvc.perform(post(REDEFINICAO).cookie(invalido).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("token", "A".repeat(43), "senha", NOVA_SENHA))))
+                .andReturn());
+
+        for (String caminho : List.of(PEDIDO, REDEFINICAO)) {
+            mvc.perform(get(caminho)).andExpect(status().isUnauthorized())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+            mvc.perform(put(caminho).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    // ----- limites (RS-38, ADR-040) -----
+
+    @Test
+    @DisplayName("RF-29 / CA-7, RS-38: pedido acima do limite responde 429 e nenhum link é enviado, igual para e-mail sem conta")
+    void pedido_acimaDoLimite_deveResponder429_eNaoEnviar() throws Exception {
+        mariaCadastrada();
+        for (int i = 0; i < 3; i++) {
+            tokenRecebido(EMAIL);
+        }
+
+        MvcResult comConta = mvc.perform(post(PEDIDO).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", " Maria@Exemplo.com "))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value(MUITOS_PEDIDOS))
+                .andReturn();
+        remetente.nenhumEnvioEm(Duration.ofMillis(800));
+
+        // e-mail sem conta: o mesmo limite e o mesmo corpo do 429 (o contador não consulta o banco)
+        for (int i = 0; i < 3; i++) {
+            assertThat(pedirLink("ninguem@exemplo.com").getResponse().getStatus()).isEqualTo(202);
+        }
+        MvcResult semConta = pedirLink("ninguem@exemplo.com");
+
+        assertThat(semConta.getResponse().getStatus()).isEqualTo(429);
+        assertThat(semConta.getResponse().getContentType()).isEqualTo(comConta.getResponse().getContentType());
+        assertThat(corpo(semConta)).isEqualTo(corpo(comConta));
+        remetente.nenhumEnvioEm(Duration.ofMillis(500));
+    }
+
+    @Test
+    @DisplayName("RF-29 / CA-7, RS-38: não há limite por IP nos pedidos")
+    void pedido_naoDeveTerLimitePorIp() throws Exception {
+        for (int i = 0; i < 12; i++) {
+            final int n = i;
+            mvc.perform(post(PEDIDO).with(comTokenCsrf()).with(pedido -> {
+                        pedido.setRemoteAddr("203.0.113.7");
+                        return pedido;
+                    }).header("X-Forwarded-For", "198.51.100.9").contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("email", "pessoa" + n + "@exemplo.com"))))
+                    .andExpect(status().isAccepted());
+        }
+    }
+
+    @Test
+    @DisplayName("RS-38: tentativas com link que não vale não bloqueiam o link válido")
+    void redefinicao_tentativasInvalidas_naoDevemBloquearOLinkValido() throws Exception {
+        mariaCadastrada();
+        String token = tokenRecebido(EMAIL);
+        // troca o 1º caractere por outro que com certeza é diferente
+        String outro = (token.charAt(0) == 'x' ? "y" : "x") + token.substring(1);
+        for (int i = 0; i < 15; i++) {
+            assertLinkNaoVale(redefinir(outro, NOVA_SENHA));
+        }
+
+        assertThat(redefinir(token, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    // ----- POST /api/auth/senha/redefinicao (UC-37) -----
+
+    @Test
+    @DisplayName("RF-29 / CA-5, RS-37: o link só serve uma vez")
+    void redefinicao_linkSoServeUmaVez() throws Exception {
+        mariaCadastrada();
+        String token = tokenRecebido(EMAIL);
+
+        assertThat(redefinir(token, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+        assertLinkNaoVale(redefinir(token, "Outra#Senha2028"));
+
+        assertThat(postarLogin(EMAIL, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postarLogin(EMAIL, "Outra#Senha2028").getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("RF-29 / CA-5, RS-37: link alterado, vencido, usado e substituído recebem a mesma resposta")
+    void redefinicao_linksQueNaoValem_devemReceberAMesmaResposta() throws Exception {
+        mariaCadastrada();
+        gravarUsuario("Joana Lima", "joana@exemplo.com", SENHA, "CIDADAO");
+        String usado = tokenRecebido("joana@exemplo.com");
+        assertThat(redefinir(usado, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+        String substituido = tokenRecebido(EMAIL);
+        String valido = tokenRecebido(EMAIL);
+        String alterado = (valido.charAt(0) == 'A' ? "B" : "A") + valido.substring(1);
+
+        MvcResult respostaAlterado = redefinir(alterado, NOVA_SENHA);
+        MvcResult respostaUsado = redefinir(usado, NOVA_SENHA);
+        MvcResult respostaSubstituido = redefinir(substituido, NOVA_SENHA);
+        relogio.avancar(Duration.ofMinutes(31));
+        MvcResult respostaVencido = redefinir(valido, NOVA_SENHA);
+
+        for (MvcResult resultado : List.of(respostaAlterado, respostaUsado, respostaSubstituido, respostaVencido)) {
+            assertLinkNaoVale(resultado);
+            assertThat(corpo(resultado)).isEqualTo(corpo(respostaAlterado));
+        }
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @ParameterizedTest(name = "{0} caracteres")
+    @ValueSource(ints = {0, 42, 44})
+    @DisplayName("RF-29 / CA-5, RS-37: token de outro tamanho recebe a resposta do link que não vale e não conta no limite")
+    void redefinicao_tokenDeOutroTamanho_deveReceberARespostaDoLinkQueNaoVale(int tamanho) throws Exception {
+        mariaCadastrada();
+        String valido = tokenRecebido(EMAIL);
+        String referencia = corpo(redefinir("A".repeat(43), NOVA_SENHA));
+
+        for (int i = 0; i < 5; i++) {
+            MvcResult resultado = redefinir(tamanho == 0 ? null : "A".repeat(tamanho), NOVA_SENHA);
+            assertLinkNaoVale(resultado);
+            assertThat(corpo(resultado)).isEqualTo(referencia);
+        }
+
+        // o contador de pedidos do e-mail continua em 1: mais dois pedidos são aceitos
+        assertThat(pedirLink(EMAIL).getResponse().getStatus()).isEqualTo(202);
+        assertThat(pedirLink(EMAIL).getResponse().getStatus()).isEqualTo(202);
+        assertThat(valido).hasSize(43);
+    }
+
+    static Stream<Arguments> novasSenhasForaDaPolitica() {
+        return Stream.of(
+                Arguments.of("Travessia2027", "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."),
+                Arguments.of("travessia#2027", "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."),
+                Arguments.of("abcdefgh", "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo."),
+                Arguments.of("Travessiá#2027", null),
+                Arguments.of("Aa1!" + "b".repeat(69), null));
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @MethodSource("novasSenhasForaDaPolitica")
+    @DisplayName("RF-29 / CA-6, CA-11, RS-39: a redefinição recusa senha fora da política e o link continua valendo")
+    void redefinicao_deveRecusarSenhaForaDaPolitica_eOLinkContinuaValendo(String senha, String mensagem) throws Exception {
+        mariaCadastrada();
+        String token = tokenRecebido(EMAIL);
+
+        MvcResult resultado = redefinir(token, senha);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        String noCampo = JsonPath.<String>read(corpo(resultado), "$.campos.senha");
+        assertThat(noCampo).isNotBlank();
+        if (mensagem != null) {
+            assertThat(noCampo).isEqualTo(mensagem);
+        }
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+        assertThat(redefinir(token, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RF-29 / CA-4, RS-39: depois da redefinição, a senha nova entra e a antiga responde 401")
+    void redefinicao_senhaNovaEntra_eAAntigaResponde401() throws Exception {
+        mariaCadastrada();
+
+        MvcResult resultado = redefinir(tokenRecebido(EMAIL), NOVA_SENHA);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(postarLogin(EMAIL, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("RS-39: a redefinição libera o login bloqueado por tentativas")
+    void redefinicao_deveLiberarOLoginBloqueado() throws Exception {
+        mariaCadastrada();
+        for (int i = 0; i < 5; i++) {
+            postarLogin(EMAIL, "Errada#2026x");
+        }
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(429);
+
+        assertThat(redefinir(tokenRecebido(EMAIL), NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+
+        assertThat(postarLogin(EMAIL, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RF-29 / CA-4, RS-39: a redefinição não abre sessão")
+    void redefinicao_naoDeveAbrirSessao() throws Exception {
+        mariaCadastrada();
+
+        MvcResult resultado = redefinir(tokenRecebido(EMAIL), NOVA_SENHA);
+
+        String cookie = setCookie(resultado, COOKIE_DE_SESSAO);
+        assertThat(cookie).contains("Max-Age=0");
+        assertThat(valorDoCookie(cookie)).isEmpty();
+        assertThat(corpo(resultado)).doesNotContain("email", "nome", "perfil", EMAIL);
+    }
+
+    @Test
+    @DisplayName("RS-40: a resposta da redefinição apaga o cookie de sessão")
+    void redefinicao_deveApagarOCookieDeSessao() throws Exception {
+        mariaCadastrada();
+        Cookie sessao = entrar(EMAIL, SENHA);
+        String token = tokenRecebido(EMAIL);
+
+        MvcResult resultado = mvc.perform(post(REDEFINICAO).cookie(sessao).with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("token", token, "senha", NOVA_SENHA)))).andReturn();
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(setCookie(resultado, COOKIE_DE_SESSAO)).contains("Max-Age=0", "Path=/api");
+    }
+
+    @Test
+    @DisplayName("RS-40: token emitido antes da redefinição responde 401 e apaga o cookie")
+    void redefinicao_tokenAnterior_deveResponder401EApagarOCookie() throws Exception {
+        mariaCadastrada();
+        Cookie sessao = entrar(EMAIL, SENHA);
+        relogio.avancar(Duration.ofSeconds(2));
+
+        assertThat(redefinir(tokenRecebido(EMAIL), NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+
+        MvcResult resultado = mvc.perform(get("/api/usuarios/eu").cookie(sessao)).andReturn();
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(401);
+        assertThat(setCookie(resultado, COOKIE_DE_SESSAO)).contains("Max-Age=0");
+    }
+
+    @Test
+    @DisplayName("RS-40: login feito depois da redefinição continua valendo")
+    void redefinicao_loginDepois_deveContinuarValendo() throws Exception {
+        mariaCadastrada();
+        assertThat(redefinir(tokenRecebido(EMAIL), NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
+
+        // no mesmo segundo da redefinição (senhaAlteradaEm é truncado para o segundo)
+        Cookie sessao = entrar(EMAIL, NOVA_SENHA);
+        mvc.perform(get("/api/usuarios/eu").cookie(sessao)).andExpect(status().isOk());
+        relogio.avancar(Duration.ofMinutes(5));
+        mvc.perform(get("/api/usuarios/eu").cookie(sessao)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("RS-41: os cabeçalhos Host e X-Forwarded-Host não mudam o link")
+    void pedido_cabecalhosDeHost_naoDevemMudarOLink() throws Exception {
+        mariaCadastrada();
+
+        mvc.perform(post(PEDIDO).with(comTokenCsrf()).header("Host", "golpe.exemplo.net")
+                        .header("X-Forwarded-Host", "golpe.exemplo.net").header("X-Forwarded-Proto", "http")
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("email", EMAIL))))
+                .andExpect(status().isAccepted());
+
+        RemetenteSimulado.Envio envio = remetente.proximo();
+        assertThat(envio.link()).startsWith(ORIGEM_DO_FRONTEND + "/nova-senha#token=").doesNotContain("golpe");
+    }
+
+    @Test
+    @DisplayName("RS-42: pedir e concluir a redefinição não escrevem token, link nem e-mail no log")
+    void redefinicao_naoDeveEscreverTokenLinkNemEmailNoLog(CapturedOutput saida) throws Exception {
+        mariaCadastrada();
+        pedirLink(EMAIL);
+        RemetenteSimulado.Envio envio = remetente.proximo();
+        pedirLink("ninguem@exemplo.com");
+
+        redefinir(envio.token(), NOVA_SENHA);
+        redefinir(envio.token(), NOVA_SENHA);
+
+        assertThat(saida.getAll()).doesNotContain(envio.token(), envio.link(), "nova-senha#token", EMAIL,
+                "ninguem@exemplo.com", NOVA_SENHA);
+    }
+
+    @Test
+    @DisplayName("RF-29 / CA-12, RS-47: na redefinição, nova senha igual à anterior é gravada, o link é gasto e a resposta traz o aviso")
+    void redefinicao_senhaIgualAAnterior_deveSerGravada_eTrazerOAviso() throws Exception {
+        mariaCadastrada();
+        String token = tokenRecebido(EMAIL);
+        String hashAntes = jdbc.queryForObject("SELECT senha FROM usuario WHERE email = ?", String.class, EMAIL);
+
+        MvcResult resultado = redefinir(token, SENHA);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<Boolean>read(corpo(resultado), "$.senhaIgualAnterior")).isTrue();
+        assertThat(jdbc.queryForObject("SELECT senha FROM usuario WHERE email = ?", String.class, EMAIL)).isNotEqualTo(hashAntes);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM redefinicao_senha", Long.class)).isZero();
+        assertLinkNaoVale(redefinir(token, SENHA));
+        assertThat(postarLogin(EMAIL, SENHA).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RS-47: na redefinição, senha diferente da anterior não traz o aviso")
+    void redefinicao_senhaDiferente_naoDeveTrazerOAviso() throws Exception {
+        mariaCadastrada();
+
+        MvcResult resultado = redefinir(tokenRecebido(EMAIL), NOVA_SENHA);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(corpo(resultado)).isEqualTo("{\"senhaIgualAnterior\":false}");
     }
 }

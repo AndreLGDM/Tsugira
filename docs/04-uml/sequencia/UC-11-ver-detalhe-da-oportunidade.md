@@ -3,11 +3,32 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-16 (CA-1 a CA-13), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-10 (CA-5, CA-6, CA-14), só na tela |
-| Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48 |
+| Requisitos | RF-16 (CA-1 a CA-15), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-10 (CA-5, CA-6, CA-14), só na tela |
+| Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
 | Página | `OportunidadeDetalhePage`, com o componente `InscricaoNoDetalhe`, da pasta dela (a área de inscrição do `CIDADAO`); também `OportunidadeFormPage`, para carregar a edição |
+
+**Fatia 6: selo "CNPJ verificado"
+([ADR-039](../../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte mínimo; RS-52;
+RF-16 / CA-14 e CA-15).** O `OportunidadeDetalheResponse` ganha um campo, `cnpjConferidoEm`
+(`LocalDate`, nulo quando não há selo), e **nunca** o número do CNPJ. O selo é calculado pelo
+servidor a cada leitura, nunca recebido de quem chama: o `OportunidadeService.detalhar`, quando a
+organização tem CNPJ, busca a última decisão dela
+(`DecisaoOrganizacaoRepository.buscarUltimasPorOrganizacao`, a consulta do
+[UC-25](UC-25-listar-organizacoes.md)) e pergunta a `DecisaoOrganizacao.confereCnpj(String cnpj)`,
+que só devolve verdadeiro quando a decisão é `APROVADA`, tem `CNPJ_CONFERIDO` entre as
+conferências e a cópia do CNPJ dela é igual ao CNPJ passado, o gravado agora na organização. Com
+verdadeiro, `cnpjConferidoEm` é a data de `decididoEm`; senão, nulo. Por isso não há selo na
+aprovação sem `CNPJ_CONFERIDO`, na aprovação anterior à fatia 6 (sem cópia), na organização sem
+CNPJ nem depois que a organização troca o CNPJ ([UC-14](UC-14-editar-perfil-da-organizacao.md)):
+some na leitura seguinte, sem gravação nenhuma. A busca ([UC-10](UC-10-buscar-oportunidades.md)) e
+o cartão não trazem o selo nem o número.
+
+| Na tela (fatia 6) | Como | Critério |
+|---|---|---|
+| Selo | no `DadosDaOportunidade`, junto do nome da organização, só com `oportunidade.cnpjConferidoEm` preenchido: ícone decorativo (`aria-hidden="true"`), o texto "CNPJ verificado" e o complemento "conferido na Receita em 01/12/2026" (data por `formatarData`), em verde com contraste AA e legível sem cor. Sem o campo, nada aparece no lugar. É apresentação: nenhuma chamada nova | RF-16 / CA-14, RNF-02 |
+| Número | nenhuma resposta desta rota nem da busca traz o CNPJ; o teste confere a ausência da chave `cnpj` no corpo | RF-16 / CA-15, RS-22, RS-52 |
 
 O detalhe só existe para oportunidade **disponível**: a removida e a de organização não aprovada
 respondem 404, igual a um identificador que não existe (RS-14). A oportunidade encerrada continua
@@ -65,6 +86,7 @@ sequenceDiagram
     participant C as OportunidadeController
     participant S as OportunidadeService
     participant ROP as OportunidadeRepository
+    participant RDG as DecisaoOrganizacaoRepository
     participant DB as MySQL
     U->>P: abre o detalhe de uma oportunidade
     P->>A: get("/api/oportunidades/{id}")
@@ -79,9 +101,14 @@ sequenceDiagram
         A-->>P: erro 404
         P-->>U: "Oportunidade não encontrada."
     else disponível
-        S-->>C: OportunidadeDetalheResponse
+        opt a organização tem CNPJ (fatia 6, RS-52, RF-16 / CA-14)
+            S->>RDG: buscarUltimasPorOrganizacao(organizacaoIds)
+            RDG->>DB: SELECT decisao_organizacao, a mais recente da organização, com as conferências
+            S->>S: confereCnpj(cnpj) da última decisão, e cnpjConferidoEm é a data dela ou nulo
+        end
+        S-->>C: OportunidadeDetalheResponse, com cnpjConferidoEm e sem o número do CNPJ
         C-->>A: 200 OportunidadeDetalheResponse
-        A-->>P: oportunidade
+        A-->>P: oportunidade, com o selo "CNPJ verificado" junto do nome da organização quando cnpjConferidoEm vem preenchido
         opt quem está logado é CIDADAO, com a oportunidade aberta ou encerrada (fatia 5)
             P->>I: monta o componente, com oportunidade, usuario e focarBotao
             I-->>U: "Carregando..." na área do botão

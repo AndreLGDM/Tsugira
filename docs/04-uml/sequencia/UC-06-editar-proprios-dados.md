@@ -3,11 +3,21 @@
 | | |
 |---|---|
 | Ator | Cidadão, Organização, Admin |
-| Requisitos | RF-05 (CA-2, CA-5); RF-06 (CA-8), só na tela |
+| Requisitos | RF-05 (CA-2, CA-5; CA-11 e CA-12, só na tela); RF-06 (CA-8), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-11, RS-12, RS-16, RS-22, RS-34 |
 | Endpoint | `PUT /api/usuarios/eu` |
 | Perfil | qualquer perfil autenticado |
 | Página | `MeusDadosPage` |
+
+**Fatia 6 (itens 20 e 29 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do
+usuário em 2026-12-04; só apresentação, sem chamada nova).** A `MeusDadosPage` tem três partes,
+nesta ordem: o formulário dos dados, o de troca de senha ([UC-07](UC-07-trocar-senha.md)) e, no
+fim, a seção "Excluir conta" ([UC-08](UC-08-excluir-conta.md)), que o `ADMIN` não vê. Cada
+resultado aparece junto do botão do próprio formulário: "Dados atualizados." num `Toast` junto de
+"Salvar", o erro de envio junto do mesmo botão e o erro de campo junto do campo; nenhuma mensagem
+de um formulário aparece no outro (RF-05 / CA-11). O campo "E-mail", somente leitura, tem a dica
+"O e-mail não pode ser trocado. Se estiver errado, veja a página Ajuda.", com "Ajuda" como link
+para `/ajuda`, ligada ao campo por `aria-describedby` (RF-05 / CA-12).
 
 Só o nome é editável. O `UsuarioRequest` tem apenas `nome`: se o corpo trouxer `email`,
 `dataNascimento` ou `perfil`, esses campos são ignorados e os valores gravados continuam os mesmos
@@ -36,12 +46,19 @@ sequenceDiagram
             C->>S: atualizarEu(request, usuarioId)
             S->>RU: findById(usuarioId)
             RU->>DB: SELECT usuario WHERE id = ?
-            S->>RU: save(usuario)
-            RU->>DB: UPDATE usuario SET nome = ?
-            S-->>C: UsuarioResponse
-            C-->>A: 200 UsuarioResponse
-            A-->>P: usuário atualizado
-            P-->>U: "Dados atualizados."
+            alt nome aparado com menos de 2 caracteres, inclusive o nome só de espaços não separáveis (RS-16, correção do /gate da fatia 6)
+                S-->>C: CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.")
+                C-->>A: 400 com campos.nome, e nada é gravado
+                A-->>P: erro com campos
+                P-->>U: a mensagem junto do campo "Nome"
+            else nome aparado com 2 caracteres ou mais
+                S->>RU: save(usuario)
+                RU->>DB: UPDATE usuario SET nome = ?, com o nome aparado
+                S-->>C: UsuarioResponse
+                C-->>A: 200 UsuarioResponse
+                A-->>P: usuário atualizado
+                P-->>U: "Dados atualizados."
+            end
         end
     end
 ```
@@ -49,11 +66,12 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | nome alterado; `email`, `dataNascimento` e `perfil` do corpo, se vierem, não têm efeito | RF-05 / CA-2, CA-5, RS-12 |
-| 400 `campos.nome` | nome fora das regras | RS-16 |
+| 400 `campos.nome` | nome fora das regras: vazio ou fora de 2 a 120 caracteres no DTO; ou, no service, aparado das pontas (espaço comum e U+00A0) com menos de 2 caracteres (`"  M  "`, ou só U+00A0): "O nome deve ter de 2 a 120 caracteres.", como no cadastro (RF-01 / CA-21). Com `"  Maria Souza  "`, 200 e o nome gravado é `Maria Souza` | RS-16, RF-05 / CA-2 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | sem o token CSRF | RS-08 |
 
-Depois do 200, o `SessaoProvider` atualiza o nome que guarda em memória. A resposta é o mesmo
+Depois do 200, a página mostra os dados da resposta; o `SessaoProvider` não muda, porque nenhuma
+tela exibe o nome guardado na sessão (fatia 6). A resposta é o mesmo
 `UsuarioResponse` do UC-05, com a data de nascimento: é a tela "Meus dados" da própria pessoa
 (RS-22). Login e cadastro é que não a trazem.
 

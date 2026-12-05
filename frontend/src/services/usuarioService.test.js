@@ -41,4 +41,70 @@ describe('usuarioService', () => {
     expect(apiClient.get).toHaveBeenCalledOnce();
     expect(apiClient.get.mock.calls[0][0]).toBe('/api/usuarios/eu');
   });
+
+  // fatia 6: as funções da tabela de serviços de classes.md (UC-06, UC-07, UC-08, UC-31, UC-32)
+  it('UC-06: atualizarEu(dados) faz put("/api/usuarios/eu", dados) e devolve o usuário', async () => {
+    const atualizado = { id: 1, nome: 'Maria Souza Lima', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO' };
+    apiClient.put.mockResolvedValue(atualizado);
+
+    await expect(usuarioService.atualizarEu({ nome: 'Maria Souza Lima' })).resolves.toEqual(atualizado);
+
+    expect(apiClient.put).toHaveBeenCalledOnce();
+    expect(apiClient.put.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios/eu', { nome: 'Maria Souza Lima' }]);
+  });
+
+  it('UC-07, RS-33: alterarSenha(dados) faz put("/api/usuarios/eu/senha", dados), com as senhas só no corpo', async () => {
+    const dados = { senhaAtual: 'Tsugira#2026a', novaSenha: 'Travessia#2027' };
+    apiClient.put.mockResolvedValue(undefined);
+
+    await usuarioService.alterarSenha(dados);
+
+    expect(apiClient.put).toHaveBeenCalledOnce();
+    expect(apiClient.put.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios/eu/senha', dados]);
+  });
+
+  it('UC-08, RS-33: excluirConta(dados) faz post("/api/usuarios/eu/exclusao", dados), com a senha atual só no corpo', async () => {
+    apiClient.post.mockResolvedValue(undefined);
+
+    await usuarioService.excluirConta({ senhaAtual: 'Tsugira#2026a' });
+
+    expect(apiClient.post).toHaveBeenCalledOnce();
+    expect(apiClient.post.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios/eu/exclusao', { senhaAtual: 'Tsugira#2026a' }]);
+  });
+
+  it('UC-08: excluirConta repassa o erro do apiClient', async () => {
+    const erro = Object.assign(new Error('Senha atual incorreta.'), { status: 400 });
+    apiClient.post.mockRejectedValue(erro);
+
+    await expect(usuarioService.excluirConta({ senhaAtual: 'errada123' })).rejects.toBe(erro);
+  });
+
+  it('UC-31: listar(parametros) faz get("/api/usuarios", parametros) e devolve a página', async () => {
+    const pagina = { conteudo: [], pagina: 1, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
+    apiClient.get.mockResolvedValue(pagina);
+
+    await expect(usuarioService.listar({ page: 1 })).resolves.toEqual(pagina);
+
+    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios', { page: 1 }]);
+  });
+
+  it('UC-32, RS-51: alterarSituacao(id, dados) faz put("/api/usuarios/{id}/situacao", dados), com o motivo ao desativar', async () => {
+    const resumo = { id: 3, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: false };
+    apiClient.put.mockResolvedValue(resumo);
+    const dados = { ativo: false, motivo: 'Publicou pedido de pagamento em nome de outra organização.' };
+
+    await expect(usuarioService.alterarSituacao(3, dados)).resolves.toEqual(resumo);
+
+    expect(apiClient.put).toHaveBeenCalledOnce();
+    expect(apiClient.put.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios/3/situacao', dados]);
+  });
+
+  it('UC-32: alterarSituacao(id, { ativo: true }) reativa sem motivo', async () => {
+    apiClient.put.mockResolvedValue({ id: 3, ativo: true });
+
+    await usuarioService.alterarSituacao(3, { ativo: true });
+
+    expect(apiClient.put.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios/3/situacao', { ativo: true }]);
+  });
 });

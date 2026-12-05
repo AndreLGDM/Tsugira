@@ -28,4 +28,16 @@ describe('Footer', () => {
 
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
   });
+
+  it('RF-30 / CA-1: o rodapé tem o link "Como funciona" para /como-funciona', () => {
+    renderizar();
+
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Como funciona' })).toHaveAttribute('href', '/como-funciona');
+  });
+
+  it('RF-26, RNF-10 / CA-1: o rodapé tem o link "Indicadores" para /indicadores', () => {
+    renderizar();
+
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Indicadores' })).toHaveAttribute('href', '/indicadores');
+  });
 });

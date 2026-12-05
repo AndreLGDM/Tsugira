@@ -62,8 +62,8 @@ export default function JanelaDeRejeicao({ organizacao, erros, setErros, aoRecus
     <Modal titulo={`Rejeitar a organização "${organizacao.nome}"?`} aoFechar={fechar}>
       <form onSubmit={enviar} noValidate className={styles.rejeicao}>
         <p className={styles.confirmacao}>
-          A organização verá o motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Se você aprovar a organização de novo, elas voltam a
-          aparecer.
+          A organização verá o motivo em Minha organização, e as oportunidades dela deixam de aparecer na busca. Elas só voltam se a organização corrigir os dados e for
+          aprovada de novo.
         </p>
         <FormField
           id="motivo"

@@ -44,6 +44,9 @@ public class Usuario {
 
     private LocalDateTime criadoEm;
 
+    // RS-40: o corte das sessões; token emitido antes dele não vale. Nula até a primeira troca ou redefinição.
+    private LocalDateTime senhaAlteradaEm;
+
     /** Única regra de normalização do e-mail (RS-16): sem acento removido, sem a localidade da JVM. */
     public static String normalizarEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
@@ -99,6 +102,14 @@ public class Usuario {
 
     public void setAtivo(boolean ativo) {
         this.ativo = ativo;
+    }
+
+    public LocalDateTime getSenhaAlteradaEm() {
+        return senhaAlteradaEm;
+    }
+
+    public void setSenhaAlteradaEm(LocalDateTime senhaAlteradaEm) {
+        this.senhaAlteradaEm = senhaAlteradaEm;
     }
 
     public LocalDateTime getCriadoEm() {

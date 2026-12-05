@@ -3,12 +3,20 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-30 (CA-1 a CA-4) |
+| Requisitos | RF-30 (CA-1 a CA-5) |
 | Segurança | nenhum RS próprio: a rota é pública, não há endpoint, o texto é fixo no componente e o caminho não leva dado |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
 | Página | `ComoFuncionaPage`, em `/como-funciona`; o link "Como funciona" fica no `Footer` e no conteúdo principal da `HomePage` |
 | Fatia | 6 |
+
+**Fatia 6 (item 16 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário em
+2026-12-04; RF-30 / CA-5; só texto, sem chamada).** A seção "Cuidados" traz "O Tsugira só envia
+e-mail quando você pede um link de nova senha e nunca pede senha, pagamento ou foto de documento."
+e "A análise da equipe não garante a oportunidade; avise a equipe pela página Ajuda.". Cada seção
+tem exatamente um link para o próximo passo: "Buscar oportunidades", para `/oportunidades`;
+"Cadastrar uma organização", para o cadastro de organização; e "Ajuda", para `/ajuda`, dentro da
+última frase de "Cuidados".
 
 A página explica em poucos passos como buscar, se inscrever e publicar. É **estática**, como a
 "Sobre o nome" ([UC-35](UC-35-consultar-sobre-o-nome.md)): o texto está no próprio componente, e

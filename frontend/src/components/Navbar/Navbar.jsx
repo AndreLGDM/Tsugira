@@ -12,11 +12,13 @@ const MSG_FALHA_AO_SAIR =
 
 // RF-04 / CA-1: o menu vem do perfil. É conforto: quem garante o acesso é a API (RS-10).
 // RNF-10 / CA-1: "Administração" abre a primeira tela de administração e lista as demais (as outras fatias acrescentam itens em `filhos`).
+const MEUS_DADOS = { to: '/meus-dados', texto: 'Meus dados' }; // RF-05: os três perfis
 const MENU = {
-  CIDADAO: [{ to: '/minhas-inscricoes', texto: 'Minhas inscrições' }],
+  CIDADAO: [{ to: '/minhas-inscricoes', texto: 'Minhas inscrições' }, MEUS_DADOS],
   ORGANIZACAO: [
     { to: '/minha-organizacao', texto: 'Minha organização' },
     { to: '/minhas-oportunidades', texto: 'Minhas oportunidades' },
+    MEUS_DADOS,
   ],
   ADMIN: [
     {
@@ -25,8 +27,10 @@ const MENU = {
       filhos: [
         { to: '/admin/organizacoes', texto: 'Organizações' },
         { to: '/admin/categorias', texto: 'Categorias' },
+        { to: '/admin/usuarios', texto: 'Usuários' },
       ],
     },
+    MEUS_DADOS,
   ],
 };
 

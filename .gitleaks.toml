@@ -20,3 +20,12 @@ description = "Sentinelas falsas do passo do RS-27 no CI"
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = ['''SENTINELA-[A-Z]+-[0-9a-f]{6}''']
+
+# Tokens falsos dos testes do link de nova senha (fatia 6, UC-37): valores fixos de 43 caracteres no
+# formato base64url, escritos à mão para os testes. Disparam generic-api-key ao lado de "TOKEN =".
+# Só estes dois valores exatos são ignorados.
+[[allowlists]]
+description = "Tokens falsos dos testes da redefinição de senha"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''k3Jx9Qw2-Lm7Tz5_''', '''AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE''']

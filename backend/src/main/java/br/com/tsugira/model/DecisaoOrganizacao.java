@@ -20,7 +20,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Histórico de decisões do ADMIN (RS-15): só recebe inserções. */
+/** Histórico de decisões do ADMIN (RS-15): só recebe inserções, salvo o cnpj, posto em nulo na exclusão da conta (RS-52). */
 @Entity
 @Table(name = "decisao_organizacao")
 public class DecisaoOrganizacao {
@@ -67,6 +67,25 @@ public class DecisaoOrganizacao {
     private Uf uf;
 
     private String link;
+
+    // cópia do CNPJ gravado na decisão; nula sem CNPJ, nos registros anteriores à V4 e depois da exclusão da conta (RS-52)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(length = 14)
+    private String cnpj;
+
+    /** A regra única do selo "CNPJ verificado" (RS-52): aprovada, com a conferência e a cópia igual ao CNPJ gravado agora. */
+    public boolean confereCnpj(String cnpjGravado) {
+        return decisao == StatusOrganizacao.APROVADA && conferencias.contains(ConferenciaAprovacao.CNPJ_CONFERIDO)
+                && cnpj != null && cnpj.equals(cnpjGravado);
+    }
+
+    public String getCnpj() {
+        return cnpj;
+    }
+
+    public void setCnpj(String cnpj) {
+        this.cnpj = cnpj;
+    }
 
     public Organizacao getOrganizacao() {
         return organizacao;

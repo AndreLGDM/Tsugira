@@ -44,15 +44,22 @@ export function validarData(dia, mes, ano) {
   return aniversario > hojeIso ? MSG_IDADE : undefined;
 }
 
+// RF-01 / CA-21: o tamanho vale para o nome aparado (a API também o apara antes de conferir); a edição em "Meus dados" usa a mesma regra
+export const validarNome = (nome) =>
+  !nome.trim() ? 'Informe o nome.' : nome.trim().length < 2 || nome.trim().length > 120 ? 'O nome deve ter de 2 a 120 caracteres.' : undefined;
+
+// RF-01 / CA-3: também usada ao sair do campo em "Esqueci minha senha" (RF-29 / CA-2)
+export const validarEmail = (email) =>
+  !email.trim()
+    ? 'Informe o e-mail.'
+    : email.trim().length > 254 || !EMAIL.test(email)
+      ? 'Informe um e-mail válido, só com letras sem acento, números e símbolos comuns.'
+      : undefined;
+
 export default function validarCadastro({ nome, email, senha, dia, mes, ano, aceitePrivacidade }) {
   const erros = {
-    // RF-01 / CA-21: o tamanho vale para o nome aparado (a API também o apara antes de conferir)
-    nome: !nome.trim() ? 'Informe o nome.' : nome.trim().length < 2 || nome.trim().length > 120 ? 'O nome deve ter de 2 a 120 caracteres.' : undefined,
-    email: !email.trim()
-      ? 'Informe o e-mail.'
-      : email.trim().length > 254 || !EMAIL.test(email)
-        ? 'Informe um e-mail válido, só com letras sem acento, números e símbolos comuns.'
-        : undefined,
+    nome: validarNome(nome),
+    email: validarEmail(email),
     senha: validarSenha(senha),
     dataNascimento: validarData(dia, mes, ano),
     aceitePrivacidade: aceitePrivacidade ? undefined : MSG_ACEITE,

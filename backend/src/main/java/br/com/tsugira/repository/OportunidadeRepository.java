@@ -36,6 +36,27 @@ public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long
             """)
     Page<Oportunidade> listarDaOrganizacao(@Param("organizacaoId") Long organizacaoId, Pageable pageable);
 
+    List<Oportunidade> findByOrganizacaoIdAndRemovidaFalse(Long organizacaoId);
+
+    // UC-12, RS-14: as mesmas condições da busca pública; cada linha é [chave, total] e quem não tem oportunidade não vem
+    @Query("""
+            select o.categoria.id, count(o) from Oportunidade o
+            where o.removida = false
+              and o.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
+              and o.prazo >= :hoje
+            group by o.categoria.id
+            """)
+    List<Object[]> contarDisponiveisAbertasAgrupadasPorCategoria(@Param("hoje") LocalDate hoje);
+
+    @Query("""
+            select o.publicoPrioritario, count(o) from Oportunidade o
+            where o.removida = false
+              and o.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
+              and o.prazo >= :hoje
+            group by o.publicoPrioritario
+            """)
+    List<Object[]> contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(@Param("hoje") LocalDate hoje);
+
     // RS-14: a disponibilidade é filtrada aqui, na consulta; a comparação da cidade usa o agrupamento da coluna
     @Query("""
             select o from Oportunidade o

@@ -2,17 +2,15 @@
 
 > Arquivo curto e sempre reescrito (não é um diário). Ao retomar o trabalho, leia este arquivo primeiro.
 
-**Atualizado em:** 2026-12-04
+**Atualizado em:** 2026-12-05
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatias 1 (#15), 2 (#23), 3 (#24) e 4 (#25), PR de senhas (#21)
-  e PR 4 (#22) mesclados.
-- **Fatia 5 (inscrições, CRUD 3) pronta para PR** na branch `feat/inscricoes`: `/gate` verde em 2
-  rodadas, teste no navegador sem defeito (capturas `docs/img/fatia5-*.png`). Com ela, os três
-  CRUDs do edital estão operáveis pela interface.
-- **CNPJ opcional e selo de conferência:** item da fatia 6 (ADR-039, `docs/cenarios/cnpj.md`), com
-  5 perguntas ao usuário na abertura da fatia.
+- **Fase atual:** 5 — Construção. Fatias 1 a 5 mescladas (#15, #23, #24, #25, #26), com os PRs
+  de senhas (#21) e 4 (#22). Os três CRUDs do edital estão operáveis pela interface.
+- **Fatia 6 (usuários e indicadores, última da Fase 5): PR aberto**, branch
+  `feat/usuarios-e-indicadores`, com `/gate` verde (duas rodadas), teste no navegador sem defeito
+  e CI verde. Aguarda o merge do usuário.
 - **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -20,7 +18,7 @@
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 4 mescladas; fatia 5 em PR; falta a 6 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 5 mescladas; PR da 6 aberto em 5/12 |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -45,10 +43,11 @@ Northflank, ADR-037) em **08/12**; se a 6 fechar antes, publicação de teste.
   fatia 6.
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
-Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto da Fase 5.
+Situação em 5/12: adiantado. A fatia 6 chegou ao PR dois dias antes da meta de 7/12.
 
 ## Decisões do usuário
 
+- **Fatia 6 (2026-12-04/05):** riscos de `docs/cenarios/fatia-6.md` decididos; "Esqueci minha senha" só com limite por e-mail (ADR-040); CNPJ opcional com selo (ADR-039); arquitetos no Opus enquanto a cota do Fable não voltava (o frontmatter continua `fable`); demonstração em `example.com` convivendo com SMTP e perfil `dev` só com origem local (ADR-041).
 - **Fatia 5 (2026-12-04):** trava da edição com cidade e UF confirmada; IN-5 = sim (fatia 6); REJEITADA só volta por nova análise (fatia 6).
 
 - Fases 0 a 4: registradas em `01-visao.md`, `02-requisitos.md`, `03-seguranca.md` e nos ADR-001 a
@@ -77,26 +76,19 @@ Situação em 3/12: adiantado. A fatia 2 foi mesclada antes do início previsto 
 
 ## Pendências do usuário
 
-1. Apagar a conta de teste do `ux-reviewer` com o script local (a `V2_2` nova já está no
-   `tsugira_dev`).
-2. Avaliar a troca da senha do `tsugira_app`: uma mensagem de erro do `ux-reviewer` a mostrou no
-   terminal local (não saiu da máquina).
-3. Contas de teste da fatia 5 no `tsugira_dev`: rodar o script `apagar-contas-teste-f5.sql` que
-   Claude entregou em 2026-12-04, fora do repositório (`joana.ux.f5`, `carlos.ux.f5`, `org.ux.f5`).
+1. Acrescentar `CONTATO_EMAIL` ao `.env`: fora do perfil `dev`, o backend não inicia sem ela (RS-29).
+2. Aceitar ou não os riscos residuais RR-27 (b) e RR-28, em `docs/03-seguranca.md`.
+3. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
+   `DEMO_ATIVA=true` carrega a nova (`@example.com`) ao lado dela; apagar a antiga ou recriar o schema.
+4. Contas de teste no `tsugira_dev` das fatias anteriores (`ux-reviewer` e fatia 5), com os scripts já
+   entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
 
 ## Próximo passo exato
 
-1. Fatia 5: CI verde no PR e aviso ao usuário; ao "mergeado", rotina pós-merge (acima) e a
-   branch `feat/usuarios-e-indicadores` com este arquivo apontando a fatia 6.
-2. Fatia 6, **primeiro item: IN-5** (decidida em 2026-12-04): a aplicação recusa iniciar com
-   `CONTATO_EMAIL` igual a `ADMIN_EMAIL`, erro claro no log sem mostrar os e-mails (RS-29, teste de
-   inicialização). **Segundo item: organização REJEITADA** (achado do usuário em 2026-12-04): o
-   ADMIN só aprova ou rejeita organização PENDENTE; com outro status o backend responde 409, e a tela
-   não mostra botão. O único caminho de volta é a organização corrigir os dados e pedir nova análise
-   (volta a PENDENTE). Na lista do ADMIN, as rejeitadas ficam só para consulta, com "Rejeitada em
-   dd/mm/aaaa. Motivo: ...", sem ações. Requisito, diagrama e testes atualizados na fatia.
-   Depois, usuários e indicadores, com o CNPJ do ADR-039 e as 5 perguntas de `docs/cenarios/cnpj.md`)
-   até 07/12; publicação em 08/12 (ADR-037).
+Merge do PR da fatia 6 pelo usuário. Depois, a rotina pós-merge e a **Fase 6 — Integração** (10/12):
+S5 (colar data em outro formato), resumo de erros no topo dos formulários e as pendências técnicas
+abaixo que couberem. Publicação de teste (Netlify + Northflank, ADR-037) em 08/12, tentando SMTP do
+Gmail do `CONTATO_EMAIL` com senha de app (conferir a porta 587 no Northflank).
 
 ## Bloqueios
 
@@ -126,6 +118,11 @@ Nenhum.
   Minhas oportunidades e "N inscrições, M aceitas" na janela de remoção (Fase 6); 409 de inscrição
   repetida e de vagas trazem da API o texto antigo, que a tela troca; `deleteByUsuarioId` no meio
   de um aceite (fatia 6).
+- **Da fatia 6** (lista completa no corpo do PR): busca na lista de usuários (#27); nova análise sem
+  mudança (#28); "já analisada" e "dados mudaram" na mesma corrida de versão; `\s` do JavaScript mais
+  largo que o do Java no CNPJ; SMTP_USER/SMTP_PASSWORD vazios com SMTP_HOST; login com dois avisos
+  depois da recusa; saturação da tabela do limite por volume (RR-3); textos de documentação apontados
+  pelo `contract-guardian` (ordem do teto de 254 no UC-36, RS-37 sem o apagamento ao desativar).
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright

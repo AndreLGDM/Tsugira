@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -27,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -37,6 +39,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.RelogioAjustavel;
@@ -81,6 +84,7 @@ class OrganizacaoServiceTest {
     private static final String MENSAGEM_NOME_BLOQUEADO = "O nome não pode ser alterado depois da aprovação.";
     private static final String MENSAGEM_TAMANHO_OBSERVACAO = "A observação deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_VERSAO = "Os dados da organização mudaram. Confira de novo.";
+    private static final String MENSAGEM_JA_ANALISADA = "Esta organização já foi analisada.";
 
     @Mock
     private OrganizacaoRepository organizacaoRepository;
@@ -105,7 +109,7 @@ class OrganizacaoServiceTest {
     }
 
     private static OrganizacaoRequest dadosDaOrganizacao(String nome) {
-        return new OrganizacaoRequest(nome, DESCRICAO, "Recife", "PE", "https://exemplo.org");
+        return new OrganizacaoRequest(nome, DESCRICAO, "Recife", "PE", "https://exemplo.org", null);
     }
 
     private static Usuario usuario(Long id, String nome, String email, Perfil perfil) {
@@ -176,6 +180,22 @@ class OrganizacaoServiceTest {
         ArgumentCaptor<Organizacao> captor = ArgumentCaptor.forClass(Organizacao.class);
         verify(organizacaoRepository).save(captor.capture());
         return captor.getValue();
+    }
+
+    /** Fatia 6 (UC-26, UC-27): a decisão grava a organização com saveAndFlush, para a falha de versão aparecer ali. */
+    private void saveAndFlushDevolveOArgumento() {
+        when(organizacaoRepository.saveAndFlush(any(Organizacao.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+    }
+
+    private Organizacao organizacaoGravadaNaDecisao() {
+        ArgumentCaptor<Organizacao> captor = ArgumentCaptor.forClass(Organizacao.class);
+        verify(organizacaoRepository).saveAndFlush(captor.capture());
+        return captor.getValue();
+    }
+
+    private void nadaGravadoNaOrganizacao() {
+        verify(organizacaoRepository, never()).save(any());
+        verify(organizacaoRepository, never()).saveAndFlush(any());
     }
 
     private DecisaoOrganizacao decisaoGravada() {
@@ -261,7 +281,7 @@ class OrganizacaoServiceTest {
         when(usuarioService.criarUsuario(dadosDoResponsavel, Perfil.ORGANIZACAO)).thenReturn(usuarioResponsavel());
         saveDevolveOArgumento();
         OrganizacaoRequest comEspacos = new OrganizacaoRequest("  Coletivo Travessia  ", "  " + DESCRICAO + "  ",
-                "  Recife  ", "PE", "https://exemplo.org");
+                "  Recife  ", "PE", "https://exemplo.org", null);
 
         OrganizacaoResponse resposta = service.cadastrar(new CadastroOrganizacaoRequest(dadosDoResponsavel, comEspacos, null));
 
@@ -382,7 +402,7 @@ class OrganizacaoServiceTest {
                 .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
         saveDevolveOArgumento();
         OrganizacaoRequest comEspacos = new OrganizacaoRequest("  Associação Nova Aurora  ", "  " + DESCRICAO + "  ",
-                "  Recife  ", "PE", "https://exemplo.org");
+                "  Recife  ", "PE", "https://exemplo.org", null);
 
         OrganizacaoResponse resposta = service.atualizarMinha(comEspacos, ID_DO_RESPONSAVEL);
 
@@ -417,7 +437,7 @@ class OrganizacaoServiceTest {
         when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL)).thenReturn(Optional.of(gravadaAntes));
         saveDevolveOArgumento();
         // CN-1: mesmo com os valores iguais aos gravados, a edição aceita grava editadoEm
-        OrganizacaoRequest iguais = new OrganizacaoRequest("Coletivo Travessia", DESCRICAO_ANTIGA, "Olinda", "PE", LINK_ANTIGO);
+        OrganizacaoRequest iguais = new OrganizacaoRequest("Coletivo Travessia", DESCRICAO_ANTIGA, "Olinda", "PE", LINK_ANTIGO, null);
 
         OrganizacaoResponse resposta = service.atualizarMinha(iguais, ID_DO_RESPONSAVEL);
 
@@ -463,7 +483,7 @@ class OrganizacaoServiceTest {
         when(organizacaoRepository.findByStatusAndUsuarioIsNotNull(eq(StatusOrganizacao.PENDENTE), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(pendente), PageRequest.of(0, 20), 1));
 
-        Page<OrganizacaoResponse> pagina = service.listar(StatusOrganizacao.PENDENTE, PageRequest.of(0, 20));
+        Page<OrganizacaoResponse> pagina = service.listar(StatusOrganizacao.PENDENTE, false, PageRequest.of(0, 20));
 
         assertThat(pagina.getContent()).extracting(OrganizacaoResponse::nome).containsExactly("Coletivo Travessia");
         assertThat(pagina.getTotalElements()).isEqualTo(1);
@@ -476,7 +496,7 @@ class OrganizacaoServiceTest {
         when(organizacaoRepository.findByUsuarioIsNotNull(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
-        Page<OrganizacaoResponse> pagina = service.listar(null, PageRequest.of(0, 20));
+        Page<OrganizacaoResponse> pagina = service.listar(null, false, PageRequest.of(0, 20));
 
         assertThat(pagina.getContent()).isEmpty();
         verify(organizacaoRepository, never()).findByStatusAndUsuarioIsNotNull(any(), any());
@@ -493,8 +513,8 @@ class OrganizacaoServiceTest {
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(2, 15), 0));
         Pageable doCliente = PageRequest.of(2, 15, Sort.by(Sort.Direction.DESC, "nome"));
 
-        service.listar(StatusOrganizacao.PENDENTE, doCliente);
-        service.listar(null, doCliente);
+        service.listar(StatusOrganizacao.PENDENTE, false, doCliente);
+        service.listar(null, false, doCliente);
 
         PageRequest esperado = PageRequest.of(2, 15, Sort.by(Sort.Direction.ASC, "id"));
         verify(organizacaoRepository).findByStatusAndUsuarioIsNotNull(StatusOrganizacao.PENDENTE, esperado);
@@ -514,7 +534,7 @@ class OrganizacaoServiceTest {
                 .thenReturn(new PageImpl<>(List.of(voltouDaRejeicao, nuncaDecidida), PageRequest.of(0, 20), 2));
         when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(idsIguaisA(30L, 31L))).thenReturn(List.of(rejeicao));
 
-        Page<OrganizacaoResponse> pagina = service.listar(null, PageRequest.of(0, 20));
+        Page<OrganizacaoResponse> pagina = service.listar(null, false, PageRequest.of(0, 20));
 
         OrganizacaoResponse primeira = pagina.getContent().get(0);
         assertThat(primeira.editadoEm()).isEqualTo(LocalDateTime.of(2026, 11, 26, 9, 0));
@@ -532,11 +552,11 @@ class OrganizacaoServiceTest {
     void aprovar_deveAprovarERegistrarDecisaoComConferenciasEObservacao_quandoOrganizacaoPendente() {
         Organizacao pendente = organizacao(StatusOrganizacao.PENDENTE, null);
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(pendente));
-        saveDevolveOArgumento();
+        saveAndFlushDevolveOArgumento();
 
         OrganizacaoResponse resposta = service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
 
-        assertThat(organizacaoGravada().getStatus()).isEqualTo(StatusOrganizacao.APROVADA);
+        assertThat(organizacaoGravadaNaDecisao().getStatus()).isEqualTo(StatusOrganizacao.APROVADA);
         assertThat(resposta.status()).isEqualTo(StatusOrganizacao.APROVADA);
         DecisaoOrganizacao decisao = decisaoGravada();
         assertThat(decisao.getOrganizacao()).isSameAs(pendente);
@@ -549,19 +569,67 @@ class OrganizacaoServiceTest {
         assertThat(decisao.getMotivo()).isNull();
     }
 
+    static Stream<Arguments> decisoesForaDoStatusCerto() {
+        return Stream.of(
+                Arguments.of("aprovar a APROVADA", StatusOrganizacao.APROVADA, true),
+                Arguments.of("aprovar a REJEITADA", StatusOrganizacao.REJEITADA, true),
+                Arguments.of("rejeitar a REJEITADA", StatusOrganizacao.REJEITADA, false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("decisoesForaDoStatusCerto")
+    @DisplayName("RS-15, RF-08 / CA-34: aprovar a APROVADA ou a REJEITADA e rejeitar a REJEITADA lançam conflito e nada gravam")
+    void decisoes_devemLancarConflitoJaAnalisada_quandoForaDoStatusCerto(String caso, StatusOrganizacao status,
+            boolean aprovar) {
+        Organizacao jaDecidida = organizacao(status, status == StatusOrganizacao.REJEITADA ? MOTIVO : null);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(jaDecidida));
+
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> {
+            if (aprovar) {
+                service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
+            } else {
+                service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
+            }
+        });
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_JA_ANALISADA);
+        assertThat(jaDecidida.getStatus()).isEqualTo(status);
+        nadaGravadoNaOrganizacao();
+        verify(decisaoOrganizacaoRepository, never()).save(any());
+    }
+
     @Test
-    @DisplayName("RS-15: aprovar uma organização REJEITADA apaga o motivo da rejeição anterior")
-    void aprovar_deveApagarOMotivo_quandoOrganizacaoRejeitada() {
+    @DisplayName("RF-08 / CA-34: o status vem antes da versão: a REJEITADA com versão antiga recebe o conflito de já analisada")
+    void aprovar_deveConferirOStatusAntesDaVersao() {
+        Organizacao rejeitada = organizacao(StatusOrganizacao.REJEITADA, MOTIVO);
+        rejeitada.setVersao(5L);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(rejeitada));
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.aprovar(ID_DA_ORGANIZACAO, aprovacao(OBSERVACAO, 2L, "CONTATO"), ID_DO_ADMIN));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_JA_ANALISADA);
+    }
+
+    @ParameterizedTest(name = "aprovar: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("RS-23, RF-08 / CA-34: a falha de versão na gravação vira ConflitoException de já analisada")
+    void decisoes_devemTrocarAFalhaDeVersaoPorConflitoJaAnalisada(boolean aprovar) {
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
-                .thenReturn(Optional.of(organizacao(StatusOrganizacao.REJEITADA, MOTIVO)));
-        saveDevolveOArgumento();
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+        when(organizacaoRepository.saveAndFlush(any(Organizacao.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Organizacao.class, ID_DA_ORGANIZACAO));
 
-        OrganizacaoResponse resposta = service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> {
+            if (aprovar) {
+                service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
+            } else {
+                service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
+            }
+        });
 
-        Organizacao gravada = organizacaoGravada();
-        assertThat(gravada.getStatus()).isEqualTo(StatusOrganizacao.APROVADA);
-        assertThat(gravada.getMotivoRejeicao()).isNull();
-        assertThat(resposta.motivoRejeicao()).isNull();
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_JA_ANALISADA);
+        verify(decisaoOrganizacaoRepository, never()).save(any());
     }
 
     @Test
@@ -571,7 +639,7 @@ class OrganizacaoServiceTest {
 
         assertThrows(NaoEncontradoException.class, () -> service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN));
 
-        verify(organizacaoRepository, never()).save(any());
+        nadaGravadoNaOrganizacao();
         verify(decisaoOrganizacaoRepository, never()).save(any());
     }
 
@@ -595,7 +663,7 @@ class OrganizacaoServiceTest {
 
         assertThat(erro.getCampo()).isEqualTo("observacao");
         assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TAMANHO_OBSERVACAO);
-        verify(organizacaoRepository, never()).save(any());
+        nadaGravadoNaOrganizacao();
         verify(decisaoOrganizacaoRepository, never()).save(any());
     }
 
@@ -612,7 +680,7 @@ class OrganizacaoServiceTest {
     void aprovar_deveGravarObservacaoAparada_quandoNosLimites(String enviada, String gravada) {
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
                 .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
-        saveDevolveOArgumento();
+        saveAndFlushDevolveOArgumento();
 
         service.aprovar(ID_DA_ORGANIZACAO, aprovacao(enviada, 0L, "CONTATO"), ID_DO_ADMIN);
 
@@ -634,7 +702,7 @@ class OrganizacaoServiceTest {
 
         assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VERSAO);
         assertThat(editadaDepoisDaConsulta.getStatus()).isEqualTo(StatusOrganizacao.PENDENTE);
-        verify(organizacaoRepository, never()).save(any());
+        nadaGravadoNaOrganizacao();
         verify(decisaoOrganizacaoRepository, never()).save(any());
     }
 
@@ -645,11 +713,11 @@ class OrganizacaoServiceTest {
     void rejeitar_deveRejeitarERegistrarDecisaoComMotivo_quandoOrganizacaoPendente() {
         Organizacao pendente = organizacao(StatusOrganizacao.PENDENTE, null);
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(pendente));
-        saveDevolveOArgumento();
+        saveAndFlushDevolveOArgumento();
 
         OrganizacaoResponse resposta = service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
 
-        Organizacao gravada = organizacaoGravada();
+        Organizacao gravada = organizacaoGravadaNaDecisao();
         assertThat(gravada.getStatus()).isEqualTo(StatusOrganizacao.REJEITADA);
         assertThat(gravada.getMotivoRejeicao()).isEqualTo(MOTIVO);
         assertThat(resposta.status()).isEqualTo(StatusOrganizacao.REJEITADA);
@@ -670,11 +738,11 @@ class OrganizacaoServiceTest {
     void rejeitar_deveRejeitar_quandoOrganizacaoAprovada() {
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
                 .thenReturn(Optional.of(organizacao(StatusOrganizacao.APROVADA, null)));
-        saveDevolveOArgumento();
+        saveAndFlushDevolveOArgumento();
 
         service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
 
-        assertThat(organizacaoGravada().getStatus()).isEqualTo(StatusOrganizacao.REJEITADA);
+        assertThat(organizacaoGravadaNaDecisao().getStatus()).isEqualTo(StatusOrganizacao.REJEITADA);
         assertThat(decisaoGravada().getDecisao()).isEqualTo(StatusOrganizacao.REJEITADA);
     }
 
@@ -686,7 +754,7 @@ class OrganizacaoServiceTest {
         assertThrows(NaoEncontradoException.class,
                 () -> service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN));
 
-        verify(organizacaoRepository, never()).save(any());
+        nadaGravadoNaOrganizacao();
         verify(decisaoOrganizacaoRepository, never()).save(any());
     }
 
@@ -703,7 +771,7 @@ class OrganizacaoServiceTest {
         semLink.setLink(null);
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(30L)).thenReturn(Optional.of(comLink));
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(31L)).thenReturn(Optional.of(semLink));
-        saveDevolveOArgumento();
+        saveAndFlushDevolveOArgumento();
 
         service.aprovar(30L, aprovacaoValida(), ID_DO_ADMIN);
         service.rejeitar(31L, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
@@ -731,7 +799,7 @@ class OrganizacaoServiceTest {
         Organizacao editada = organizacao(StatusOrganizacao.PENDENTE, null);
         editada.setEditadoEm(edicao);
         when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(editada));
-        when(organizacaoRepository.save(any(Organizacao.class))).thenAnswer(invocacao -> {
+        when(organizacaoRepository.saveAndFlush(any(Organizacao.class))).thenAnswer(invocacao -> {
             assertThat(invocacao.<Organizacao>getArgument(0).getEditadoEm()).isEqualTo(edicao);
             return invocacao.getArgument(0);
         });
@@ -739,7 +807,7 @@ class OrganizacaoServiceTest {
         service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
         service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
 
-        verify(organizacaoRepository, times(2)).save(any());
+        verify(organizacaoRepository, times(2)).saveAndFlush(any());
         assertThat(editada.getEditadoEm()).isEqualTo(edicao);
     }
 
@@ -748,12 +816,14 @@ class OrganizacaoServiceTest {
     @Test
     @DisplayName("RF-08 / CA-8, RS-15: aprovar, rejeitar e aprovar de novo deixam três registros no histórico")
     void decisoes_devemAcrescentarUmRegistroCadaUma_semAlterarOsAnteriores() {
-        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
-                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
-        saveDevolveOArgumento();
+        Organizacao analisada = organizacao(StatusOrganizacao.PENDENTE, null);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(analisada));
+        saveAndFlushDevolveOArgumento();
 
         service.aprovar(ID_DA_ORGANIZACAO, aprovacao(OBSERVACAO, 0L, "CONTATO"), ID_DO_ADMIN);
         service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
+        // RF-07 / CA-4: a responsável corrige os dados e a organização volta a PENDENTE (a aprovação só parte dela, CA-34)
+        analisada.setStatus(StatusOrganizacao.PENDENTE);
         service.aprovar(ID_DA_ORGANIZACAO, aprovacao("Descrição conferida de novo com a equipe.", 0L, "DESCRICAO_COMPATIVEL"),
                 ID_DO_ADMIN);
 
@@ -1062,5 +1132,318 @@ class OrganizacaoServiceTest {
         assertThat(erro.getCampo()).isEqualTo("nome");
         assertThat(erro.getMessage()).isEqualTo(MENSAGEM_NOME_BLOQUEADO);
         verify(organizacaoRepository, never()).save(any());
+    }
+
+    // ---------- fatia 6: lista "Conta excluída" (UC-25) ----------
+
+    @Test
+    @DisplayName("RF-08 / CA-33: com contaExcluida, a lista lê só as organizações sem responsável e ignora o status")
+    void listar_deveLerSoAsSemResponsavel_quandoContaExcluida() {
+        Organizacao semResponsavel = organizacao(20L, StatusOrganizacao.APROVADA, null);
+        semResponsavel.setUsuario(null);
+        when(organizacaoRepository.findByUsuarioIsNull(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(semResponsavel), PageRequest.of(2, 15), 31));
+        Pageable doCliente = PageRequest.of(2, 15, Sort.by(Sort.Direction.DESC, "nome"));
+
+        Page<OrganizacaoResponse> pagina = service.listar(StatusOrganizacao.PENDENTE, true, doCliente);
+
+        assertThat(pagina.getContent()).extracting(OrganizacaoResponse::nome).containsExactly("Coletivo Travessia");
+        assertThat(pagina.getContent()).extracting(OrganizacaoResponse::status).containsExactly(StatusOrganizacao.APROVADA);
+        // RS-26: o sort do cliente não chega à consulta
+        verify(organizacaoRepository).findByUsuarioIsNull(PageRequest.of(2, 15, Sort.by(Sort.Direction.ASC, "id")));
+        verify(organizacaoRepository, never()).findByStatusAndUsuarioIsNotNull(any(), any());
+        verify(organizacaoRepository, never()).findByUsuarioIsNotNull(any());
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-33: sem contaExcluida, a lista não lê as organizações sem responsável")
+    void listar_naoDeveLerAsSemResponsavel_quandoContaExcluidaFalso() {
+        when(organizacaoRepository.findByUsuarioIsNotNull(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        service.listar(null, false, PageRequest.of(0, 20));
+
+        verify(organizacaoRepository, never()).findByUsuarioIsNull(any());
+    }
+
+    // ---------- fatia 6: CNPJ (RS-52, ADR-039) ----------
+
+    private static final String CNPJ = "11222333000181";
+    private static final String CNPJ_ALFANUMERICO = "12ABC34501DE35";
+    private static final String MENSAGEM_SO_CNPJ = "Marque pelo menos um item além do CNPJ.";
+    private static final String MENSAGEM_SEM_CNPJ = "Esta organização não informou CNPJ.";
+    private static final String MENSAGEM_CNPJ_JA_CONFERIDO =
+            "Este CNPJ já foi conferido para outra organização: Coletivo Travessia. Confira os dados antes de aprovar.";
+
+    private static Organizacao comCnpj(Organizacao organizacao, String cnpj) {
+        ReflectionTestUtils.setField(organizacao, "cnpj", cnpj);
+        return organizacao;
+    }
+
+    private static Object cnpjDe(Object entidade) {
+        return ReflectionTestUtils.getField(entidade, "cnpj");
+    }
+
+    private static DecisaoOrganizacao aprovacaoComSelo(Organizacao organizacao, String cnpjCopiado) {
+        DecisaoOrganizacao decisao = decisao(organizacao, StatusOrganizacao.APROVADA, ID_DO_ADMIN, AGORA.minusDays(3));
+        decisao.setConferencias(new HashSet<>(List.of(ConferenciaAprovacao.CONTATO, ConferenciaAprovacao.CNPJ_CONFERIDO)));
+        ReflectionTestUtils.setField(decisao, "cnpj", cnpjCopiado);
+        return decisao;
+    }
+
+    private static OrganizacaoRequest dadosComCnpj(String cnpj) {
+        return new OrganizacaoRequest("Coletivo Travessia", DESCRICAO, "Recife", "PE", "https://exemplo.org", cnpj);
+    }
+
+    @Test
+    @DisplayName("RS-52: o CNPJ é gravado sem pontuação e em maiúsculas, e a resposta do cadastro público não traz o número")
+    void cadastrar_deveGravarCnpjNormalizado_eResponderSemONumero() {
+        CadastroUsuarioRequest dadosDoResponsavel = responsavel(LocalDate.of(1990, 5, 10));
+        when(usuarioService.criarUsuario(dadosDoResponsavel, Perfil.ORGANIZACAO)).thenReturn(usuarioResponsavel());
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.cadastrar(
+                new CadastroOrganizacaoRequest(dadosDoResponsavel, dadosComCnpj(" 11.222.333/0001-81 "), null));
+
+        assertThat(cnpjDe(organizacaoGravada())).isEqualTo(CNPJ);
+        assertThat(resposta.cnpj()).isNull();
+    }
+
+    static Stream<Arguments> cnpjsDoPerfil() {
+        return Stream.of(
+                Arguments.of("12.abc.345/01de-35", CNPJ_ALFANUMERICO),
+                Arguments.of("11222333000181", CNPJ),
+                Arguments.of("   ", null),
+                Arguments.of("", null),
+                Arguments.of(null, null));
+    }
+
+    @ParameterizedTest(name = "\"{0}\" grava {1}")
+    @MethodSource("cnpjsDoPerfil")
+    @DisplayName("RS-52: o perfil grava o CNPJ normalizado, e sem CNPJ grava nulo; a própria organização recebe o número")
+    void atualizarMinha_deveGravarCnpjNormalizado(String enviado, String gravado) {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(comCnpj(organizacao(StatusOrganizacao.PENDENTE, null), "99888777000166")));
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.atualizarMinha(dadosComCnpj(enviado), ID_DO_RESPONSAVEL);
+
+        assertThat(cnpjDe(organizacaoGravada())).isEqualTo(gravado);
+        assertThat(resposta.cnpj()).isEqualTo(gravado);
+    }
+
+    @Test
+    @DisplayName("RF-07 / CA-7, RS-52: na APROVADA, trocar o CNPJ é aceito e ela continua APROVADA")
+    void atualizarMinha_deveAceitarTrocaDeCnpj_eManterAprovada() {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(comCnpj(organizacao(StatusOrganizacao.APROVADA, null), CNPJ)));
+        saveDevolveOArgumento();
+
+        service.atualizarMinha(dadosComCnpj(CNPJ_ALFANUMERICO), ID_DO_RESPONSAVEL);
+
+        Organizacao gravada = organizacaoGravada();
+        assertThat(cnpjDe(gravada)).isEqualTo(CNPJ_ALFANUMERICO);
+        assertThat(gravada.getStatus()).isEqualTo(StatusOrganizacao.APROVADA);
+    }
+
+    @Test
+    @DisplayName("RS-52: CNPJ já usado por outra organização é aceito, sem consultar as outras")
+    void atualizarMinha_deveAceitarCnpjRepetido_semConsultarAsOutras() {
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+        saveDevolveOArgumento();
+
+        service.atualizarMinha(dadosComCnpj(CNPJ), ID_DO_RESPONSAVEL);
+
+        assertThat(cnpjDe(organizacaoGravada())).isEqualTo(CNPJ);
+        verify(organizacaoRepository, never()).findByCnpjStartingWithAndIdNotOrderByIdAsc(any(), any());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = StatusOrganizacao.class, names = {"PENDENTE", "APROVADA"})
+    @DisplayName("RF-08 / CA-37: só CNPJ_CONFERIDO responde 400 com Marque pelo menos um item além do CNPJ., antes da conferência de CNPJ gravado")
+    void aprovar_deveRecusarSoACaixaDoCnpj_antesDoCnpjGravadoEDoStatus(StatusOrganizacao status) {
+        // sem CNPJ gravado e fora de PENDENTE: mesmo assim a mensagem é a de só a caixa do CNPJ
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
+                .thenReturn(Optional.of(organizacao(status, null)));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.aprovar(ID_DA_ORGANIZACAO, aprovacao(OBSERVACAO, 0L, "CNPJ_CONFERIDO"), ID_DO_ADMIN));
+
+        assertThat(erro.getCampo()).isEqualTo("conferencias");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_SO_CNPJ);
+        nadaGravadoNaOrganizacao();
+        verify(decisaoOrganizacaoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-37: o 404 e o tamanho da observação vêm antes da regra da caixa do CNPJ")
+    void aprovar_deveConferirO404EAObservacaoAntesDaCaixaDoCnpj() {
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(99L)).thenReturn(Optional.empty());
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+
+        assertThrows(NaoEncontradoException.class,
+                () -> service.aprovar(99L, aprovacao(OBSERVACAO, 0L, "CNPJ_CONFERIDO"), ID_DO_ADMIN));
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.aprovar(ID_DA_ORGANIZACAO, aprovacao("Curta", 0L, "CNPJ_CONFERIDO"), ID_DO_ADMIN));
+
+        assertThat(erro.getCampo()).isEqualTo("observacao");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = StatusOrganizacao.class, names = {"PENDENTE", "REJEITADA"})
+    @DisplayName("RS-52, RS-15: a conferência do CNPJ sem CNPJ gravado responde 400 Esta organização não informou CNPJ., antes do status")
+    void aprovar_deveRecusarACaixaDoCnpj_quandoOrganizacaoSemCnpj(StatusOrganizacao status) {
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
+                .thenReturn(Optional.of(organizacao(status, null)));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class, () -> service.aprovar(ID_DA_ORGANIZACAO,
+                aprovacao(OBSERVACAO, 0L, "CONTATO", "CNPJ_CONFERIDO"), ID_DO_ADMIN));
+
+        assertThat(erro.getCampo()).isEqualTo("conferencias");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_SEM_CNPJ);
+        nadaGravadoNaOrganizacao();
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-12: a aprovação guarda a cópia do CNPJ gravado, e a última decisão confere o selo só com o mesmo número")
+    void aprovar_deveGuardarACopiaDoCnpj_comAConferencia() {
+        Organizacao pendente = comCnpj(organizacao(StatusOrganizacao.PENDENTE, null), CNPJ);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(pendente));
+        when(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("11222333", ID_DA_ORGANIZACAO))
+                .thenReturn(List.of());
+        saveAndFlushDevolveOArgumento();
+
+        service.aprovar(ID_DA_ORGANIZACAO, aprovacao(OBSERVACAO, 0L, "CONTATO", "CNPJ_CONFERIDO"), ID_DO_ADMIN);
+
+        DecisaoOrganizacao decisao = decisaoGravada();
+        assertThat(cnpjDe(decisao)).isEqualTo(CNPJ);
+        assertThat(decisao.getConferencias()).contains(ConferenciaAprovacao.CNPJ_CONFERIDO);
+        assertThat(decisao.confereCnpj(CNPJ)).isTrue();
+        assertThat(decisao.confereCnpj(CNPJ_ALFANUMERICO)).isFalse();
+    }
+
+    @Test
+    @DisplayName("RS-52: a rejeição também guarda a cópia do CNPJ, e com ela a última decisão não confere o selo")
+    void rejeitar_deveGuardarACopiaDoCnpj() {
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
+                .thenReturn(Optional.of(comCnpj(organizacao(StatusOrganizacao.APROVADA, null), CNPJ)));
+        saveAndFlushDevolveOArgumento();
+
+        service.rejeitar(ID_DA_ORGANIZACAO, new RejeicaoRequest(MOTIVO), ID_DO_ADMIN);
+
+        DecisaoOrganizacao decisao = decisaoGravada();
+        assertThat(cnpjDe(decisao)).isEqualTo(CNPJ);
+        assertThat(decisao.confereCnpj(CNPJ)).isFalse();
+    }
+
+    @Test
+    @DisplayName("RS-52: aprovar com a conferência um CNPJ que outra organização com selo já tem lança conflito com o nome dela, e nada é gravado")
+    void aprovar_deveLancarConflito_quandoOutraComResponsavelJaTemOSelo() {
+        Organizacao analisada = comCnpj(organizacao(StatusOrganizacao.PENDENTE, null), CNPJ);
+        analisada.setNome("Coletivo Travessia Recife");
+        Organizacao mesmaRaizOutroNumero = comCnpj(organizacao(11L, StatusOrganizacao.APROVADA, null), "11222333000262");
+        mesmaRaizOutroNumero.setNome("Filial Travessia");
+        Organizacao comOSelo = comCnpj(organizacao(12L, StatusOrganizacao.APROVADA, null), CNPJ);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(analisada));
+        when(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("11222333", ID_DA_ORGANIZACAO))
+                .thenReturn(List.of(mesmaRaizOutroNumero, comOSelo));
+        when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(anyCollection())).thenReturn(List.of(
+                aprovacaoComSelo(mesmaRaizOutroNumero, "11222333000262"), aprovacaoComSelo(comOSelo, CNPJ)));
+
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> service.aprovar(ID_DA_ORGANIZACAO,
+                aprovacao(OBSERVACAO, 0L, "CONTATO", "CNPJ_CONFERIDO"), ID_DO_ADMIN));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_CNPJ_JA_CONFERIDO);
+        assertThat(analisada.getStatus()).isEqualTo(StatusOrganizacao.PENDENTE);
+        nadaGravadoNaOrganizacao();
+        verify(decisaoOrganizacaoRepository, never()).save(any());
+    }
+
+    static Stream<Arguments> outrasQueNaoSeguramOCnpj() {
+        return Stream.of(
+                Arguments.of("de conta excluída, com selo", true, true, CNPJ),
+                Arguments.of("com responsável, aprovada sem a conferência do CNPJ", false, false, CNPJ),
+                Arguments.of("com responsável, conferida com outro número e depois trocada", false, true, "99888777000166"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("outrasQueNaoSeguramOCnpj")
+    @DisplayName("RS-52: organização de conta excluída, ou sem o selo sobre o número, não segura o CNPJ conferido")
+    void aprovar_deveAprovar_quandoAOutraNaoSeguraOCnpj(String caso, boolean contaExcluida, boolean comConferencia,
+            String cnpjCopiado) {
+        Organizacao analisada = comCnpj(organizacao(StatusOrganizacao.PENDENTE, null), CNPJ);
+        Organizacao outra = comCnpj(organizacao(12L, StatusOrganizacao.APROVADA, null), CNPJ);
+        if (contaExcluida) {
+            outra.setUsuario(null);
+        }
+        DecisaoOrganizacao ultimaDaOutra = aprovacaoComSelo(outra, cnpjCopiado);
+        if (!comConferencia) {
+            ultimaDaOutra.setConferencias(new HashSet<>(List.of(ConferenciaAprovacao.CONTATO)));
+        }
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(analisada));
+        when(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("11222333", ID_DA_ORGANIZACAO))
+                .thenReturn(List.of(outra));
+        lenient().when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(anyCollection())).thenReturn(List.of(ultimaDaOutra));
+        saveAndFlushDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.aprovar(ID_DA_ORGANIZACAO,
+                aprovacao(OBSERVACAO, 0L, "CONTATO", "CNPJ_CONFERIDO"), ID_DO_ADMIN);
+
+        assertThat(resposta.status()).isEqualTo(StatusOrganizacao.APROVADA);
+        assertThat(cnpjDe(decisaoGravada())).isEqualTo(CNPJ);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-39: sem a conferência do CNPJ, a aprovação não consulta as outras e é aceita mesmo com o número conferido em outra")
+    void aprovar_naoDeveConsultarAsOutras_semAConferenciaDoCnpj() {
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
+                .thenReturn(Optional.of(comCnpj(organizacao(StatusOrganizacao.PENDENTE, null), CNPJ)));
+        saveAndFlushDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
+
+        assertThat(resposta.status()).isEqualTo(StatusOrganizacao.APROVADA);
+        assertThat(cnpjDe(decisaoGravada())).isEqualTo(CNPJ);
+        verify(organizacaoRepository, never()).findByCnpjStartingWithAndIdNotOrderByIdAsc(any(), any());
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-48: a consulta de análise traz o CNPJ e avisa quando outra organização tem o mesmo número ou a mesma raiz, inclusive a de conta excluída")
+    void consultarAnalise_deveTrazerOCnpjEOsRepetidosPelaRaiz() {
+        Organizacao analisada = comCnpj(organizacao(StatusOrganizacao.PENDENTE, null), CNPJ);
+        Organizacao mesmoNumero = comCnpj(organizacao(12L, StatusOrganizacao.APROVADA, null), CNPJ);
+        mesmoNumero.setNome("Associação Nova Aurora");
+        Organizacao mesmaRaizSemResponsavel = comCnpj(organizacao(20L, StatusOrganizacao.REJEITADA, null), "11222333000262");
+        mesmaRaizSemResponsavel.setNome("Filial Travessia");
+        mesmaRaizSemResponsavel.setUsuario(null);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(analisada));
+        when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(anyCollection())).thenReturn(List.of());
+        when(organizacaoRepository.findByIdNotOrderByIdAsc(ID_DA_ORGANIZACAO)).thenReturn(List.of());
+        when(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("11222333", ID_DA_ORGANIZACAO))
+                .thenReturn(List.of(mesmoNumero, mesmaRaizSemResponsavel));
+
+        AnaliseOrganizacaoResponse analise = service.consultarAnalise(ID_DA_ORGANIZACAO);
+
+        assertThat(analise.organizacao().cnpj()).isEqualTo(CNPJ);
+        assertThat(analise.cnpjsRepetidos()).containsExactly(
+                new NomeRepetidoResponse("Associação Nova Aurora", StatusOrganizacao.APROVADA),
+                new NomeRepetidoResponse("Filial Travessia", StatusOrganizacao.REJEITADA));
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-38: sem CNPJ, a análise não consulta os repetidos e a lista vem vazia")
+    void consultarAnalise_naoDeveConsultarRepetidos_quandoSemCnpj() {
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO))
+                .thenReturn(Optional.of(organizacao(StatusOrganizacao.PENDENTE, null)));
+        when(decisaoOrganizacaoRepository.buscarUltimasPorOrganizacao(anyCollection())).thenReturn(List.of());
+        when(organizacaoRepository.findByIdNotOrderByIdAsc(ID_DA_ORGANIZACAO)).thenReturn(List.of());
+
+        AnaliseOrganizacaoResponse analise = service.consultarAnalise(ID_DA_ORGANIZACAO);
+
+        assertThat(analise.cnpjsRepetidos()).isEmpty();
+        assertThat(analise.organizacao().cnpj()).isNull();
+        verify(organizacaoRepository, never()).findByCnpjStartingWithAndIdNotOrderByIdAsc(any(), any());
     }
 }

@@ -50,4 +50,34 @@ describe('authService', () => {
 
     await expect(authService.consultarVazamento({ senha: 'Tsugira#2026a' })).rejects.toBe(erro);
   });
+
+  // fatia 6 (UC-36, UC-37)
+  it('UC-36, RS-33: pedirRedefinicao(dados) faz post("/api/auth/senha/pedido", dados), com o e-mail só no corpo', async () => {
+    apiClient.post.mockResolvedValue(undefined);
+
+    await authService.pedirRedefinicao({ email: 'maria@exemplo.com' });
+
+    expect(apiClient.post).toHaveBeenCalledOnce();
+    expect(apiClient.post.mock.calls[0].slice(0, 2)).toEqual(['/api/auth/senha/pedido', { email: 'maria@exemplo.com' }]);
+  });
+
+  it('UC-36: pedirRedefinicao repassa o 429 do apiClient', async () => {
+    const erro = Object.assign(new Error('Muitos pedidos. Aguarde até 1 hora e tente de novo.'), { status: 429 });
+    apiClient.post.mockRejectedValue(erro);
+
+    await expect(authService.pedirRedefinicao({ email: 'maria@exemplo.com' })).rejects.toBe(erro);
+  });
+
+  it('UC-37, RS-41: redefinirSenha(dados) faz post("/api/auth/senha/redefinicao", dados), com o token só no corpo, e devolve a resposta', async () => {
+    const dados = { token: 'a'.repeat(43), senha: 'Travessia#2027' };
+    apiClient.post.mockResolvedValue({ senhaIgualAnterior: false });
+
+    await expect(authService.redefinirSenha(dados)).resolves.toEqual({ senhaIgualAnterior: false });
+
+    expect(apiClient.post).toHaveBeenCalledOnce();
+    const [caminho, corpo] = apiClient.post.mock.calls[0];
+    expect(caminho).toBe('/api/auth/senha/redefinicao');
+    expect(caminho).not.toContain(dados.token);
+    expect(corpo).toEqual(dados);
+  });
 });

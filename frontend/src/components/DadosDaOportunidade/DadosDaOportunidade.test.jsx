@@ -44,3 +44,37 @@ describe('DadosDaOportunidade (RF-12 / CA-3)', () => {
     expect(screen.getByText('05/01/2027 às 14:00')).toBeInTheDocument();
   });
 });
+
+// fatia 6 (UC-11, ADR-039): o selo vem pronto do servidor em cnpjConferidoEm; a tela só o mostra
+describe('DadosDaOportunidade, selo "CNPJ verificado" (RF-16 / CA-14)', () => {
+  it('RS-52, RF-16 / CA-14, RNF-02: o detalhe só mostra o selo quando a API diz que há, com ícone e texto, e nunca mostra o número', () => {
+    const { container } = render(<DadosDaOportunidade oportunidade={oportunidade({ cnpjConferidoEm: '2026-12-01' })} />);
+
+    expect(screen.getByText('CNPJ verificado')).toBeInTheDocument();
+    expect(container.textContent).toContain('conferido na Receita em 01/12/2026');
+    // o ícone não tem texto próprio para o leitor de tela: a informação está no texto, nunca só na cor
+    const icones = container.querySelectorAll('svg, [data-icone]');
+    icones.forEach((icone) => expect(icone).toHaveAttribute('aria-hidden', 'true'));
+    // nenhum número de CNPJ (14 posições, com ou sem pontuação) no detalhe
+    expect(container.textContent).not.toMatch(/[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2}/);
+  });
+
+  it('RF-16 / CA-14: o selo fica junto do nome da organização', () => {
+    render(<DadosDaOportunidade oportunidade={oportunidade({ cnpjConferidoEm: '2026-12-01' })} />);
+
+    // na mesma linha "Organização" da lista de dados (o dd que segue o dt "Organização")
+    const valorDaOrganizacao = screen.getByText('Organização').nextElementSibling;
+    expect(valorDaOrganizacao).toHaveTextContent('Coletivo Travessia');
+    expect(valorDaOrganizacao).toContainElement(screen.getByText('CNPJ verificado'));
+  });
+
+  it.each([
+    ['nulo', null],
+    ['ausente', undefined],
+  ])('RF-16 / CA-14, CA-15: com cnpjConferidoEm %s, nada aparece no lugar do selo (nem "sem CNPJ")', (_caso, valor) => {
+    const { container } = render(<DadosDaOportunidade oportunidade={oportunidade({ cnpjConferidoEm: valor })} />);
+
+    expect(screen.queryByText('CNPJ verificado')).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/CNPJ|Receita/);
+  });
+});

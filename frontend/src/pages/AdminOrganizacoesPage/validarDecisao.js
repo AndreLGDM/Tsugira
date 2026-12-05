@@ -5,7 +5,12 @@ import { semConfirmacao } from '../../mensagens';
 export function validarAprovacao(conferencias, observacao) {
   const texto = observacao.trim();
   const erros = {
-    conferencias: conferencias.length === 0 ? 'Marque pelo menos um item conferido.' : undefined,
+    conferencias:
+      conferencias.length === 0
+        ? 'Marque pelo menos um item conferido.'
+        : conferencias.length === 1 && conferencias[0] === 'CNPJ_CONFERIDO'
+          ? 'Marque pelo menos um item além do CNPJ.' // RS-52 (SG-8): o CNPJ sozinho não aprova
+          : undefined,
     observacao: !texto ? 'Escreva uma observação sobre a aprovação.' : texto.length < 10 || texto.length > 500 ? 'A observação deve ter de 10 a 500 caracteres.' : undefined,
   };
   return Object.fromEntries(Object.entries(erros).filter(([, mensagem]) => mensagem));

@@ -3,6 +3,7 @@ package br.com.tsugira.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +13,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.model.Organizacao;
@@ -113,5 +115,76 @@ class OrganizacaoRepositoryTest extends TesteDeIntegracao {
         assertThat(jdbc.queryForObject("SELECT descricao FROM organizacao WHERE id = ?", String.class, id))
                 .isEqualTo("Descrição gravada primeiro, com texto suficiente.");
         assertThat(jdbc.queryForObject("SELECT versao FROM organizacao WHERE id = ?", Long.class, id)).isEqualTo(1L);
+    }
+
+    // ---------- fatia 6 ----------
+
+    @Test
+    @DisplayName("RF-08 / CA-33: findByUsuarioIsNull traz só as de conta excluída")
+    void findByUsuarioIsNull_deveTrazerSoAsDeContaExcluida() {
+        inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "PENDENTE");
+        inserirOrganizacao(null, "Grupo Sem Responsável", "APROVADA");
+        inserirOrganizacao(null, "Rede Sem Dona", "REJEITADA");
+
+        Page<Organizacao> pagina = organizacaoRepository.findByUsuarioIsNull(PRIMEIRA_PAGINA);
+
+        assertThat(pagina.getContent()).extracting(Organizacao::getNome).containsExactly("Grupo Sem Responsável", "Rede Sem Dona");
+        assertThat(pagina.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("RF-27 / CA-6: conta_excluida_em é gravada e lida pela entidade")
+    void contaExcluidaEm_deveSerGravadaELidaPelaEntidade() {
+        long semData = inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "APROVADA");
+        long comData = inserirOrganizacao(null, "Grupo Sem Responsável", "PENDENTE");
+        // DATETIME sem fração: o valor do teste tem segundos inteiros
+        LocalDateTime gravadaPeloBanco = LocalDateTime.of(2026, 12, 4, 10, 15, 30);
+        jdbc.update("UPDATE organizacao SET conta_excluida_em = ? WHERE id = ?", gravadaPeloBanco, comData);
+
+        // leitura: a coluna chega à entidade, e a organização com responsável a tem nula
+        assertThat(ReflectionTestUtils.getField(organizacaoRepository.findById(comData).orElseThrow(), "contaExcluidaEm"))
+                .isEqualTo(gravadaPeloBanco);
+        Organizacao comResponsavel = organizacaoRepository.findById(semData).orElseThrow();
+        assertThat(ReflectionTestUtils.getField(comResponsavel, "contaExcluidaEm")).isNull();
+
+        // gravação: o valor da entidade chega à coluna
+        LocalDateTime gravadaPelaEntidade = LocalDateTime.of(2026, 12, 4, 11, 0, 5);
+        ReflectionTestUtils.setField(comResponsavel, "contaExcluidaEm", gravadaPelaEntidade);
+        organizacaoRepository.saveAndFlush(comResponsavel);
+
+        assertThat(jdbc.queryForObject("SELECT conta_excluida_em FROM organizacao WHERE id = ?", LocalDateTime.class, semData))
+                .isEqualTo(gravadaPelaEntidade);
+    }
+
+    private void gravarCnpj(long organizacaoId, String cnpj) {
+        jdbc.update("UPDATE organizacao SET cnpj = ? WHERE id = ?", cnpj, organizacaoId);
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-38, RS-18: findByCnpjStartingWith traz as outras da mesma raiz, com ou sem responsável, por ordem de cadastro")
+    void findByCnpjStartingWithAndIdNot_deveTrazerAsOutrasDaMesmaRaiz() {
+        long analisada = inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "PENDENTE");
+        long mesmoNumero = inserirOrganizacao(inserirUsuario("b@exemplo.com"), "Associação Nova Aurora", "APROVADA");
+        long filialSemResponsavel = inserirOrganizacao(null, "Filial Travessia", "REJEITADA");
+        long outraEmpresa = inserirOrganizacao(inserirUsuario("c@exemplo.com"), "Rede Ponte Aberta", "APROVADA");
+        inserirOrganizacao(inserirUsuario("d@exemplo.com"), "Grupo Sem CNPJ", "PENDENTE");
+        gravarCnpj(analisada, "11222333000181");
+        gravarCnpj(mesmoNumero, "11222333000181");
+        gravarCnpj(filialSemResponsavel, "11222333000262");
+        gravarCnpj(outraEmpresa, "99988777000173");
+
+        List<Organizacao> repetidas = organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("11222333", analisada);
+
+        assertThat(repetidas).extracting(Organizacao::getId).containsExactly(mesmoNumero, filialSemResponsavel);
+    }
+
+    @Test
+    @DisplayName("RS-18: a raiz é parâmetro: % e _ não viram curinga")
+    void findByCnpjStartingWithAndIdNot_naoDeveTratarARaizComoCuringa() {
+        long analisada = inserirOrganizacao(inserirUsuario("a@exemplo.com"), "Coletivo Travessia", "PENDENTE");
+        gravarCnpj(inserirOrganizacao(inserirUsuario("b@exemplo.com"), "Associação Nova Aurora", "APROVADA"), "11222333000181");
+
+        assertThat(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("%", analisada)).isEmpty();
+        assertThat(organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc("1122233_", analisada)).isEmpty();
     }
 }

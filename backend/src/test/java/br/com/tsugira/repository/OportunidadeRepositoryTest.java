@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -376,5 +377,78 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
         assertThat(linha.get("removida")).isEqualTo(true);
         assertThat(linha.get("vagas")).isEqualTo(20);
         assertThat(((Number) linha.get("versao")).longValue()).isEqualTo(1L);
+    }
+
+    // ---------- contagens dos indicadores (UC-12) e oportunidades da organização (UC-08) ----------
+
+    /** Na categoria e no público pedidos: duas que contam e cinco que não contam (RS-14). */
+    private long[] cenarioDeContagem() {
+        long aprovada = inserirOrganizacao("aprovada@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long pendente = inserirOrganizacao("pendente@exemplo.com", "Rede Pendente", "PENDENTE");
+        long rejeitada = inserirOrganizacao("rejeitada@exemplo.com", "Rede Rejeitada", "REJEITADA");
+        long categoria = inserirCategoria("Categoria contada", "categoriacontada");
+        long outra = inserirCategoria("Outra categoria", "outracategoria");
+        LocalDateTime criada = LocalDateTime.of(2026, 11, 20, 9, 0);
+        // contam: prazo hoje e prazo futuro, removida falso, organização aprovada
+        inserirOportunidade(aprovada, categoria, "Prazo hoje", "prazohoje", "Recife", "MULHERES", HOJE, false, criada);
+        inserirOportunidade(aprovada, categoria, "Prazo futuro", "prazofuturo", "Olinda", "MULHERES", HOJE.plusDays(10), false, criada);
+        // não contam
+        inserirOportunidade(aprovada, categoria, "Prazo ontem", "prazoontem", "Recife", "MULHERES", HOJE.minusDays(1), false, criada);
+        inserirOportunidade(aprovada, categoria, "Removida", "removida", "Recife", "MULHERES", HOJE.plusDays(10), true, criada);
+        inserirOportunidade(pendente, categoria, "Da pendente", "dapendente", "Recife", "MULHERES", HOJE.plusDays(10), false, criada);
+        inserirOportunidade(rejeitada, categoria, "Da rejeitada", "darejeitada", "Recife", "MULHERES", HOJE.plusDays(10), false, criada);
+        inserirOportunidade(aprovada, outra, "Outro grupo", "outrogrupo", "Recife", "GERAL", HOJE.plusDays(10), false, criada);
+        return new long[] {categoria, outra};
+    }
+
+    /** Cada linha [chave, total] das consultas agrupadas, como mapa (classes.md, consultas JPQL). */
+    private static Map<Object, Long> porChave(List<Object[]> linhas) {
+        Map<Object, Long> mapa = new HashMap<>();
+        for (Object[] linha : linhas) {
+            assertThat(linha).hasSize(2);
+            assertThat(mapa.put(linha[0], ((Number) linha[1]).longValue())).as("chave repetida: %s", linha[0]).isNull();
+        }
+        return mapa;
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-1, RS-14: as duas consultas agrupadas contam só as disponíveis e abertas e não trazem categoria nem público sem oportunidade")
+    void contarDisponiveisAbertasAgrupadas_devemContarSoAsDisponiveisEAbertas() {
+        long[] categorias = cenarioDeContagem();
+
+        // [Long categoriaId, Long total]; a categoria padrão, sem oportunidade, não vem
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)))
+                .containsOnly(Map.entry(categorias[0], 2L), Map.entry(categorias[1], 1L))
+                .doesNotContainKey(categoriaPadrao());
+        // [PublicoPrioritario, Long total]; MIGRANTES e os outros sem oportunidade não vêm
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)))
+                .containsOnly(Map.entry(PublicoPrioritario.MULHERES, 2L), Map.entry(PublicoPrioritario.GERAL, 1L));
+        // o prazo é comparado com o hoje recebido: amanhã, a de prazo hoje já não conta
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE.plusDays(1))))
+                .containsOnly(Map.entry(categorias[0], 1L), Map.entry(categorias[1], 1L));
+        assertThat(porChave(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE.plusDays(1))))
+                .containsOnly(Map.entry(PublicoPrioritario.MULHERES, 1L), Map.entry(PublicoPrioritario.GERAL, 1L));
+    }
+
+    @Test
+    @DisplayName("RF-26 / CA-2: sem oportunidade disponível e aberta, as duas consultas agrupadas vêm vazias")
+    void contarDisponiveisAbertasAgrupadas_devemVirVazias_semOportunidades() {
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).isEmpty();
+        assertThat(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RS-50, RF-27 / CA-11: findByOrganizacaoIdAndRemovidaFalse traz só as não removidas da organização")
+    void findByOrganizacaoIdAndRemovidaFalse_deveTrazerSoAsNaoRemovidasDaOrganizacao() {
+        long organizacao = inserirOrganizacao("aprovada@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long outra = inserirOrganizacao("outra@exemplo.com", "Rede Vizinha", "APROVADA");
+        long aberta = inserirOportunidade(organizacao, "Aberta", "Recife", HOJE.plusDays(10), false);
+        long vencida = inserirOportunidade(organizacao, "Vencida", "Recife", HOJE.minusDays(10), false);
+        inserirOportunidade(organizacao, "Removida", "Recife", HOJE.plusDays(10), true);
+        inserirOportunidade(outra, "De outra", "Recife", HOJE.plusDays(10), false);
+
+        List<Oportunidade> encontradas = oportunidadeRepository.findByOrganizacaoIdAndRemovidaFalse(organizacao);
+
+        assertThat(ids(encontradas)).containsExactlyInAnyOrder(aberta, vencida);
     }
 }

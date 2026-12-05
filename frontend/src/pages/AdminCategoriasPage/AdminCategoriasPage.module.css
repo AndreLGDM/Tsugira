@@ -1,7 +1,11 @@
 /* A lista usa a largura toda do conteúdo: de 768 px para cima ela é uma tabela. */
 .pagina {
   composes: pagina from '../../styles/pagina-formulario.module.css';
-  max-width: var(--largura-conteudo);
+}
+
+/* O seletor com elemento vence a largura de leitura do .pagina composto, qualquer que seja a ordem das regras. */
+div.pagina {
+  max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4));
 }
 
 .oculto {

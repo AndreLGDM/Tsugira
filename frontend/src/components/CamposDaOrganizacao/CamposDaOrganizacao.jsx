@@ -1,12 +1,14 @@
 import { UFS } from '../../validarOrganizacao';
 import FormField from '../FormField/FormField';
 
+const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço. O número só aparece para a equipe do Tsugira e para a sua organização.';
 const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.';
 
 // Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21);
 // `aoSair` confere os outros campos ao sair deles (RNF-10 / CA-13).
 // RF-07 / CA-6: com `nomeBloqueado`, o nome só se lê, com a explicação ligada ao campo (readOnly: continua focável e lido).
-export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, nomeBloqueado = false }) {
+// RF-07 / CA-7: `avisoDoSelo` (texto) avisa junto do CNPJ que trocá-lo tira o selo; a página decide quando.
+export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, nomeBloqueado = false, avisoDoSelo }) {
   return (
     <>
       <FormField
@@ -56,6 +58,18 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair,
         onChange={aoAlterar}
         onBlur={aoSairDoLink}
         erro={erros.link}
+      />
+      <FormField
+        id="cnpj"
+        label="CNPJ (opcional)"
+        autoComplete="off"
+        spellCheck={false}
+        dica={DICA_CNPJ}
+        aviso={avisoDoSelo}
+        value={valores.cnpj}
+        onChange={aoAlterar}
+        onBlur={aoSair}
+        erro={erros.cnpj}
       />
     </>
   );
