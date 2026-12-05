@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import { PERFIL, SITUACAO_USUARIO } from '../../textosDeLista';
@@ -7,6 +8,11 @@ import styles from './AdminUsuariosPage.module.css';
 // quatro colunas a partir de 768 px, na mesma marcação. `controle` vem da página. A região `role="status"` existe desde que o item monta (ARIA22).
 export default function UsuarioNaLista({ usuario, controle }) {
   const { id, nome, email, perfil, ativo } = usuario;
+  const aviso = useRef(null);
+  // critério 1: o resultado fica na área visível, mesmo no último item da página (o jsdom não tem scrollIntoView)
+  useEffect(() => {
+    if (controle.aviso) aviso.current.scrollIntoView?.({ block: 'nearest' });
+  }, [controle.aviso]);
   return (
     <li className={styles.item}>
       <div className={styles.identidade}>
@@ -34,7 +40,7 @@ export default function UsuarioNaLista({ usuario, controle }) {
           </Button>
         )}
       </div>
-      <p role="status" className={styles.aviso}>
+      <p ref={aviso} role="status" className={styles.aviso}>
         {controle.aviso}
       </p>
       {controle.erro && <Alert tipo="erro">{controle.erro}</Alert>}

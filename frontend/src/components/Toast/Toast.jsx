@@ -66,6 +66,11 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
     };
   }, [destino, texto]);
 
+  // critério 1: o aviso de uma ação entra na área visível, mesmo no celular (o jsdom não tem scrollIntoView)
+  useEffect(() => {
+    if (noLugar && texto) caixa.current.scrollIntoView?.({ block: 'nearest' });
+  }, [noLugar, texto]);
+
   const fechar = () => {
     aoFechar();
     const titulo = document.querySelector('h1');
