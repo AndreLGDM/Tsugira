@@ -44,10 +44,13 @@ export function validarData(dia, mes, ano) {
   return aniversario > hojeIso ? MSG_IDADE : undefined;
 }
 
+// RF-01 / CA-21: o tamanho vale para o nome aparado (a API também o apara antes de conferir); a edição em "Meus dados" usa a mesma regra
+export const validarNome = (nome) =>
+  !nome.trim() ? 'Informe o nome.' : nome.trim().length < 2 || nome.trim().length > 120 ? 'O nome deve ter de 2 a 120 caracteres.' : undefined;
+
 export default function validarCadastro({ nome, email, senha, dia, mes, ano, aceitePrivacidade }) {
   const erros = {
-    // RF-01 / CA-21: o tamanho vale para o nome aparado (a API também o apara antes de conferir)
-    nome: !nome.trim() ? 'Informe o nome.' : nome.trim().length < 2 || nome.trim().length > 120 ? 'O nome deve ter de 2 a 120 caracteres.' : undefined,
+    nome: validarNome(nome),
     email: !email.trim()
       ? 'Informe o e-mail.'
       : email.trim().length > 254 || !EMAIL.test(email)

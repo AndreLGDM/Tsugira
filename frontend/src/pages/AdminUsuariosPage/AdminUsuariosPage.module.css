@@ -1,0 +1,106 @@
+/* A lista usa a largura toda do conteúdo. */
+.pagina {
+  composes: pagina from '../../styles/pagina-formulario.module.css';
+  max-width: var(--largura-conteudo);
+}
+
+/* Um cartão por usuário no celular; a partir de 768 px, a mesma marcação vira uma linha de quatro colunas. */
+.lista {
+  display: grid;
+  gap: var(--espaco-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  padding: var(--espaco-4);
+  border-left: 0.375rem solid var(--cor-ouro);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+}
+
+.identidade,
+.item p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere; /* nome e e-mail longos quebram linha em 360 px, sem rolagem lateral */
+}
+
+.nome {
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+}
+
+.email {
+  color: var(--cor-texto-suave);
+}
+
+.rotulo {
+  display: block;
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
+.propria {
+  font-weight: var(--peso-forte);
+}
+
+/* O espaço entre as partes vem da margem de cada uma, para a região viva sem texto não abrir faixa vazia (ela existe desde o início, ARIA22). */
+.item > * + * {
+  margin-top: var(--espaco-3);
+}
+
+.aviso {
+  color: var(--cor-sucesso);
+  font-weight: var(--peso-forte);
+}
+
+.aviso:empty {
+  margin-top: 0;
+}
+
+/* A janela de desativar: botões empilhados no celular, lado a lado a partir de 768 px. */
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.dado {
+  margin: 0;
+}
+
+.botoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+@media (min-width: 768px) {
+  .item {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--espaco-4);
+  }
+
+  .item > * + * {
+    margin-top: 0;
+  }
+
+  .item > .aviso,
+  .item > :global([role='alert']) {
+    grid-column: 1 / -1;
+    margin-top: var(--espaco-3);
+  }
+
+  .item > .aviso:empty {
+    margin-top: 0;
+  }
+
+  .botoes {
+    flex-direction: row;
+  }
+}

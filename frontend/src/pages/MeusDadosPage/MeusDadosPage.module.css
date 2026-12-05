@@ -1,0 +1,37 @@
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+
+.perfil {
+  margin: 0;
+}
+
+.secao,
+.exclusao {
+  margin-top: var(--espaco-7);
+}
+
+.secao h2,
+.exclusao h2 {
+  margin: 0 0 var(--espaco-4);
+  font-size: var(--fonte-titulo-2);
+}
+
+.exclusao p {
+  margin: 0 0 var(--espaco-4);
+}
+
+/* Botões da janela de exclusão: empilhados no celular, lado a lado a partir de 768 px. */
+.botoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 768px) {
+  .botoes {
+    flex-direction: row;
+  }
+}
