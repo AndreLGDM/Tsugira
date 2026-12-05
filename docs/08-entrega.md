@@ -5,7 +5,7 @@
 
 ## Site de demonstração
 
-**Endereço:** a preencher depois da publicação.
+**Endereço:** <https://tsugira.netlify.app>
 
 É um **site de demonstração**, no ar só durante a avaliação: as oportunidades e as contas são
 fictícias e não se deve cadastrar dado real. O passo a passo da publicação está em
@@ -25,5 +25,13 @@ repositório. Os e-mails de demonstração, um por perfil:
 
 O envio de e-mail para `example.com` é descartado de propósito (ADR-041): o link de nova senha só
 chega a uma caixa real, cadastrada pelo próprio avaliador.
+
+### Contrato da API
+
+O contrato OpenAPI está em [`openapi.json`](openapi.json), gerado a partir do código por um teste
+(`ContratoOpenApiExportadoTest`) que falha se o arquivo ficar desatualizado. O site publicado não
+serve o contrato nem o Swagger ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md),
+revisto em 2026-12-05); localmente, `mvn spring-boot:run` com o perfil `dev` abre a interface em
+`/swagger-ui.html`.
 
 Vai conter, na Fase 8: roteiro de demonstração e de apresentação do projeto.

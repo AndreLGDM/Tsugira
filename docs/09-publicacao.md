@@ -100,7 +100,7 @@ Cada item vem do roteiro de 10 passos em [`03-seguranca.md`](03-seguranca.md#rot
 - [ ] **Claude.** `curl -I https://<site>/` e `curl -I https://<site>/oportunidades/12`: status 200, com `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Frame-Options`, `X-Content-Type-Options: nosniff` e `Referrer-Policy` (RS-54).
 - [ ] **Claude.** `curl -I https://<site>/api/categorias`: cabeçalhos do RS-25. Sem `index.html` no corpo (a regra `/api/*` vale antes da `/*`).
 - [ ] **Claude.** `/api/usuarios/eu` com `Cache-Control: no-store`; no login, o cookie de sessão sai com `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api`; duas sessões diferentes recebem cada uma os próprios dados. O cookie `XSRF-TOKEN` pode sair sem `Secure` (RR-15). A conferir no primeiro deploy.
-- [ ] **Claude.** `/swagger-ui/index.html` no endereço da API responde 401.
+- [ ] **Claude.** `/v3/api-docs` e `/swagger-ui/index.html` no endereço da API respondem 401 (ADR-023, revisto em 2026-12-05).
 - [ ] **Claude.** `POST` direto ao endereço da API, com `Origin` e `X-Forwarded-Host` de outro site, responde 403 (RS-24).
 - [ ] **Claude, com Playwright.** Recarregar uma rota profunda (`/oportunidades/12`) não cai na 404 do Netlify; o aviso "Site de demonstração" aparece; o cadastro, o login do cidadão e das organizações de demonstração funcionam (senha pelo usuário).
 - [ ] **Usuário.** Pedir um **link de nova senha** para uma caixa **Gmail** e outra de **outro provedor**: o e-mail chega (olhar também o spam), o remetente aparece como "Tsugira", e o **endereço do link** começa com o `FRONTEND_ORIGEM` e abre a página de nova senha do próprio site (RS-41, RS-42). O envio para `example.com` é descartado de propósito (ADR-041).

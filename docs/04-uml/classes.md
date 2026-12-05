@@ -1132,7 +1132,7 @@ garante é que nenhuma operação protegida casa com o **par** de uma pública.
 | `DenunciaController.buscarMinha` (desejável) | `GET /api/denuncias/minha?oportunidadeId=` | `CIDADAO` | 200 `MinhaDenunciaResponse` | UC-39 (diagrama 2; chamada ao abrir o detalhe, UC-11) |
 | `DenunciaController.listar` (desejável) | `GET /api/denuncias` | `ADMIN` | 200 página de `DenunciaResponse` | UC-40 |
 | `DenunciaController.decidir` (desejável) | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | 200, sem corpo | UC-41 |
-| springdoc (sem controller próprio) | `GET /v3/api-docs` | público | 200 documento OpenAPI, em JSON | — |
+| springdoc (sem controller próprio) | `GET /v3/api-docs` | público, só no perfil `dev`; fora dele, 401 (ADR-023, revisto em 2026-12-05) | 200 documento OpenAPI, em JSON | — |
 
 São **35 endpoints próprios** nas fatias (os 32 anteriores, os dois da redefinição de senha e o
 das sugestões de cidade) e **39** se o RF-31, desejável, for construído (os quatro de denúncia),
@@ -1156,14 +1156,22 @@ para `POST /api/categorias/{id}/remocao` (`CategoriaController.remover`), só do
 regra de perfil própria no `SecurityConfig`: os endpoints continuam **38** (42 com os do RF-31) e
 os pares públicos, 13. Nenhum método atende `DELETE` em `/api/categorias/{id}`: com a sessão do
 `ADMIN` e o token CSRF, a chamada responde 405, pelo Spring MVC, e nada é removido (RS-49). O
-histórico das categorias não tem rota nenhuma.
-O par `GET /v3/api-docs` usa o caminho padrão do springdoc. Ele entra
-na mesma lista de pares (verbo, padrão), só com `GET` e com o caminho exato. A interface do Swagger fica desligada no perfil
-padrão, e qualquer outra rota do springdoc (`/v3/api-docs.yaml`, `/v3/api-docs/**`,
-`/swagger-ui/**`) responde 401, como toda rota fora da lista. Só com
-`springdoc.swagger-ui.enabled=true` (perfil `dev`) o `SecurityConfig` acrescenta à lista os pares
-`GET /swagger-ui.html`, `GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`
-([ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
+histórico das categorias não tem rota nenhuma. **Contrato só no perfil `dev` (2026-12-05):**
+`GET /v3/api-docs` saiu da lista fixa: os endpoints próprios continuam **38** (42 com os do
+RF-31), e os pares públicos passam de 13 para **12** no perfil padrão (16 no perfil `dev`, como
+antes).
+
+O par `GET /v3/api-docs` usa o caminho padrão do springdoc. **Desde 2026-12-05 ele só entra na
+lista no perfil `dev`**: no perfil padrão, o contrato e a interface do Swagger ficam desligados
+(`springdoc.api-docs.enabled=false` e `springdoc.swagger-ui.enabled=false`), e toda rota do
+springdoc (`/v3/api-docs`, `/v3/api-docs.yaml`, `/v3/api-docs/**`, `/swagger-ui/**`) responde 401,
+como toda rota fora da lista. Só com `springdoc.api-docs.enabled=true` o `SecurityConfig`
+acrescenta `GET /v3/api-docs`, na mesma lista de pares (verbo, padrão), só com `GET` e com o
+caminho exato; só com `springdoc.swagger-ui.enabled=true`, os pares `GET /swagger-ui.html`,
+`GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`. As duas propriedades só são ligadas no
+`application-dev.properties`, e a que faltar vale como desligada. No perfil `dev`, as demais
+rotas do springdoc (`/v3/api-docs.yaml` e o resto de `/v3/api-docs/**`) continuam com 401
+([RS-09](../03-seguranca.md#rs-09), [ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
 
 Parâmetros de consulta: `status` (UC-25) e `publicoPrioritario` (UC-10) são convertidos para a
 enumeração, e valor inválido responde 400 (RF-15 / CA-7); `contaExcluida` (UC-25, fatia 6) é
@@ -1873,7 +1881,7 @@ classDiagram
 
 | Classe | Responsabilidade | Requisitos |
 |---|---|---|
-| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com os três pares da interface do Swagger acrescentados só quando `springdoc.swagger-ui.enabled=true` (perfil `dev`, ADR-023); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação. **Fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/decisoes`, só `ADMIN` (RS-10, RS-15); a lista de pares públicos não muda. **Cenários da fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/analise`, só `ADMIN` (RS-10, RS-48); de novo, a lista de pares públicos não muda. **Fatia 3 (2026-12-03):** as regras das categorias passam a existir no código: o par público `GET /api/categorias`, que já está entre os 13 do RS-09, e, na tabela de perfis, só `ADMIN` em `POST /api/categorias`, em `PUT /api/categorias/*` e na regra de caminho nova `POST /api/categorias/*/remocao` (RS-10, RS-49). A regra que cobriria `DELETE /api/categorias/*` não existe: o verbo não tem método, e a chamada com sessão responde 405; sem a regra própria do caminho novo, qualquer conta com sessão removeria categorias | RS-05, RS-07 a RS-10, RS-15, RS-23 a RS-25, RS-27, RS-47, RS-48, RS-49 |
+| `SecurityConfig` | define o `SecurityFilterChain`: proteção CSRF ligada no arranjo de página única, com o `CsrfCookieFilter` registrado logo depois do `CsrfFilter`; a leitura da sessão por um `BearerTokenAuthenticationFilter` registrado à mão, com o `CookieTokenResolver`, o `JwtDecoder` e o `UsuarioJwtConverter`, sem o configurer `oauth2ResourceServer()`, para que a proteção CSRF valha também para a requisição que traz o cookie de sessão ([ADR-026](../decisoes/ADR-026-filtro-jwt-registrado-a-mao.md)); a lista fechada de operações públicas, declarada **uma vez** como pares (verbo, padrão de caminho) e usada, a mesma, pelo `permitAll` e pelo `CookieTokenResolver`, nunca comparada só pelo caminho, com `GET /v3/api-docs` acrescentado só quando `springdoc.api-docs.enabled=true` e os três pares da interface do Swagger só quando `springdoc.swagger-ui.enabled=true` (as duas, só no perfil `dev`; ausente vale como desligada; ADR-023, revisto em 2026-12-05); o perfil exigido por rota (tabela da seção Controllers); qualquer outra rota exige sessão; 401 e 403 em `problem+json`, o 401 de sessão inválida com `TokenService.cookieDeEncerramento()`; CORS com a única origem do ambiente; cabeçalhos padrão intactos; recusa iniciar sem a chave do token ou com chave menor que 32 bytes. **Planejamento das lacunas:** a lista de pares públicos ganha `POST /api/auth/senha/pedido` e `POST /api/auth/senha/redefinicao` (fatia 6) e `GET /api/oportunidades/cidades` (fatia 4; o RS-09 já o lista); as quatro rotas de `/api/denuncias` (desejável) entram na tabela de perfis, com `GET /api/denuncias/minha` só para `CIDADAO` (o par está no RS-10). **Teste do PR de senhas:** a lista ganha `POST /api/auth/senha/vazamento`, o 13º par (RS-09, RS-47), só com `POST` e o caminho exato; como os demais, vale para o `permitAll` e para o `CookieTokenResolver`, que ignora o cookie de sessão nessa operação. **Fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/decisoes`, só `ADMIN` (RS-10, RS-15); a lista de pares públicos não muda. **Cenários da fatia 2 (2026-12-03):** a tabela de perfis ganha a regra de caminho `GET /api/organizacoes/*/analise`, só `ADMIN` (RS-10, RS-48); de novo, a lista de pares públicos não muda. **Fatia 3 (2026-12-03):** as regras das categorias passam a existir no código: o par público `GET /api/categorias`, que já está entre os 13 do RS-09, e, na tabela de perfis, só `ADMIN` em `POST /api/categorias`, em `PUT /api/categorias/*` e na regra de caminho nova `POST /api/categorias/*/remocao` (RS-10, RS-49). A regra que cobriria `DELETE /api/categorias/*` não existe: o verbo não tem método, e a chamada com sessão responde 405; sem a regra própria do caminho novo, qualquer conta com sessão removeria categorias | RS-05, RS-07 a RS-10, RS-15, RS-23 a RS-25, RS-27, RS-47, RS-48, RS-49 |
 | `CookieTokenResolver` | implementa `BearerTokenResolver`: devolve o valor do cookie `tsugira_sessao`; devolve nulo quando não há cookie **ou quando a operação é pública**, isto é, quando o verbo **e** o caminho da requisição casam com um par da lista do `SecurityConfig` (ADR-016); conferir só o caminho é proibido: `POST /api/oportunidades` ficaria sem sessão; nunca lê o cabeçalho `Authorization` | RS-07, RS-09 |
 | `UsuarioJwtConverter` | implementa `Converter` de `Jwt` para a autenticação: lê o `Usuario` pelo `sub` com `UsuarioRepository.findById`; inexistente ou inativo vira falha de autenticação (401), lançada como subclasse de `AuthenticationException`; o principal é o id e a autoridade é o perfil **lido do banco**. **Planejamento das lacunas (fatia 6):** na mesma leitura, sem consulta a mais, confere o corte de sessões: token com `iat` **anterior** a `Usuario.senhaAlteradaEm` vira falha de autenticação (`BadCredentialsException`, 401, com o cookie apagado); `iat` igual ou posterior vale, e conta sem corte gravado (`senhaAlteradaEm` nulo) não é afetada. A comparação é entre instantes: `senhaAlteradaEm` é convertido com o fuso do relógio injetado, porque o `iat` está em UTC | RS-06, RS-10, RS-40 |
 | `CsrfCookieFilter` | estende `OncePerRequestFilter` e roda logo depois do `CsrfFilter` do Spring Security, antes da leitura da sessão: lê `CsrfToken.getToken()` do atributo da requisição, o que faz o Spring gravar o cookie `XSRF-TOKEN` na resposta de toda requisição que chegou sem ele, inclusive quando a resposta é 401. O único método é protegido: a classe não tem método público nem regra de negócio | RS-08, [ADR-021](../decisoes/ADR-021-filtro-do-cookie-csrf.md) |
@@ -2735,6 +2743,20 @@ novo, porque o `LIKE` com o trecho no meio não o usaria. O parâmetro presente 
 responde 400, como o texto só de espaços: sem filtro é só o parâmetro ausente. A conferir no
 teste, antes do código: o `@RequestParam` de `String` entregar o parâmetro vazio como texto vazio,
 e não como nulo.
+
+### Contrato OpenAPI só no perfil `dev`
+
+Decisão do usuário em 2026-12-05, depois da primeira subida no Northflank
+([RS-09](../03-seguranca.md#rs-09) e
+[ADR-023](../decisoes/ADR-023-openapi-so-o-documento-e-publico.md), revistos). Nenhum endpoint,
+DTO, entidade nem método público novo ou alterado; os pares públicos passam de 13 para 12 no
+perfil padrão.
+
+| Classe ou peça | O que mudou | Requisito |
+|---|---|---|
+| `SecurityConfig` | `GET /v3/api-docs` sai da lista fixa de pares públicos e só entra com `springdoc.api-docs.enabled=true`; os três pares da interface do Swagger continuam com `springdoc.swagger-ui.enabled=true`. Propriedade ausente vale como desligada. No perfil padrão, 12 pares; no `dev`, 16 ([segurança](#segurança-inicialização-e-erros)) | RS-09, ADR-023 |
+| `application.properties` (principal e de teste) e `application-dev.properties` | nos dois primeiros, `springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false` e `spring.jpa.open-in-view=false` (este, sem efeito de segurança: só deixa de depender do padrão); o do `dev` liga o contrato e a interface | RS-09, ADR-023 |
+| [Tabela de rotas](#controllers) | a linha de `GET /v3/api-docs` passa a "público, só no perfil `dev`; fora dele, 401" | RS-09 |
 
 ## Mecanismos do Spring confirmados na Fase 4
 

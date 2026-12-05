@@ -88,6 +88,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, UsuarioJwtConverter usuarioJwtConverter,
             JwtDecoder jwtDecoder, TokenService tokenService,
             @Value("${FRONTEND_ORIGEM}") String frontendOrigem,
+            @Value("${springdoc.api-docs.enabled:false}") boolean contratoLigado,
             @Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerLigado) throws Exception {
         // lista fechada do RS-09, uma vez, em pares (verbo, caminho): a mesma no permitAll e no resolvedor
         List<RequestMatcher> publicas = new ArrayList<>(List.of(
@@ -103,8 +104,10 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/cidades"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}")));
-        if (swaggerLigado) { // perfil dev: contrato e interface (ADR-023, revisto em 2026-12-05)
+        if (contratoLigado) { // perfil dev (ADR-023, revisto em 2026-12-05); ausente vale desligado
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs"));
+        }
+        if (swaggerLigado) { // perfil dev (ADR-023)
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui.html"));
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui/**"));
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs/swagger-config"));

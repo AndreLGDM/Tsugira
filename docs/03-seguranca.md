@@ -252,6 +252,21 @@ limite dessa leitura registrado lá) e o fluxo F9. Dois pontos que o pedido não
 separado no valor bruto (o tamanho é contado depois de aparar, como o pedido diz), e o `texto`
 vazio depois de aparado fica com o critério de RF-15, em `02-requisitos.md` (RS-16).
 
+**Contrato OpenAPI só no perfil `dev` (2026-12-05; decisão do usuário).** Na primeira subida no
+Northflank, o log avisou que `/v3/api-docs` vem ligado por padrão. O usuário decidiu: o contrato
+OpenAPI e a interface do Swagger ficam desligados fora do perfil `dev`
+(`springdoc.api-docs.enabled=false` e `springdoc.swagger-ui.enabled=false` no
+`application.properties`; o `application-dev.properties` liga os dois). `GET /v3/api-docs` sai da
+lista pública do RS-09, que passa de 13 para **12 pares** no perfil padrão (16 no perfil `dev`,
+como antes), e responde 401 fora do `dev`, como toda rota fora da lista. Mudaram o
+[RS-09](#rs-09), o [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) (revisto), o
+fluxo F13 (uma linha), o risco RR-12 e, na
+[implantação](#condições-para-uma-implantação-pública), a condição 8 e o item 4 do roteiro. Não
+há RS novo. As menções a "13 pares" nos parágrafos acima são o registro de cada data e não foram
+reescritas. Consequência aceita pelo usuário: quem avalia não vê o contrato no site publicado; vê
+no perfil `dev`, na própria máquina. O ponto que a decisão não dizia (PT-15) está na
+[seção 8](#publicação-de-teste-2026-12-05).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -323,6 +338,7 @@ vazio depois de aparado fica com o critério de RF-15, em `02-requisitos.md` (RS
 | Senha vazada ou repetida (2026-12-02; revisto no teste do PR de senhas) | aviso, não bloqueio: Pwned Passwords por k-anonimato, consultado pelo backend numa operação pública que responde só se a senha é vazada; no cadastro de cidadão desde o PR de senhas, no de organização na fatia 2, na troca e na redefinição na fatia 6; a tela consulta 500 ms depois de a pessoa parar de digitar e ao sair do campo, só com a senha dentro da regra e uma vez por senha, com um mapa só em memória (PS-16), e uma única nova tentativa quando a consulta falha (PS-17); aviso de nova senha igual à anterior (na redefinição, conferida contra o hash só ao gravar); sem resposta do serviço, a operação responde 503 com mensagem fixa (PS-19) e a tela segue sem aviso; sem limite de uso próprio | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); RS-47, RS-09; RR-8, RR-20, RR-21 |
 | Publicação de teste (2026-12-05) | frontend no Netlify, com proxy de `/api/*`, e API e MySQL no Northflank; cabeçalhos `X-Forwarded-*` ignorados; `FRONTEND_ORIGEM` só como origem `https`, sem caminho nem barra final; imagem da API em dois estágios, sem `root`, sem `.env` e sem segredo de build; cabeçalhos de segurança e ordem das regras no `netlify.toml`; SMTP com prazo de 10 s; usuário do banco sem privilégio global; demonstração ligada, com aviso fixo e `DEMO_SENHA` diferente da senha do `ADMIN`; caixa do Gmail só para envio, diferente do `ADMIN_EMAIL`; aviso de privacidade com o lugar dos dados; sem limite de taxa na borda, aceito com data | [ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md), [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md); RS-19, RS-24, RS-29, RS-31, RS-33, RS-41, RS-42, RS-53, RS-54; RR-29 a RR-32 |
 | Uma só conta `ADMIN` ativa (2026-12-05) | em toda inicialização, só a conta do `ADMIN_EMAIL` atual fica como `ADMIN` ativa: as outras são desativadas, com registro de autor "sistema"; `ADMIN_EMAIL` vazio não muda nada; `ADMIN_EMAIL` de conta comum impede o início e nunca promove; a conta atual desativada é reativada, com registro; pela tela, reativar conta `ADMIN` que não é a atual responde 409 | [ADR-042](decisoes/ADR-042-admin-unico-ativo.md); RS-55, RS-51; RR-33 |
+| Contrato OpenAPI fora da publicação (2026-12-05, depois da primeira subida) | o contrato (`/v3/api-docs`) e a interface do Swagger só existem no perfil `dev`; fora dele respondem 401, e a lista pública tem 12 pares; quem avalia vê o contrato no perfil `dev` local | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) (revisto); RS-09; RR-12 |
 | Lista de usuários do `ADMIN` (2026-12-05) | filtros por situação (padrão: ativas) e por perfil, busca por nome ou e-mail e paginação; o termo da busca viaja no corpo, nunca na URL, e não vai para o log; `%` e `_` são texto; a busca só olha campos que a resposta já mostra; o `ADMIN` não exclui conta de ninguém | RS-16, RS-18, RS-26, RS-33; [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação) |
 
 ## 1. Ativos e atores
@@ -719,6 +735,7 @@ o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify 
 | D | O envio por SMTP não tem prazo: com a porta bloqueada pela hospedagem, as threads do trabalho assíncrono ficam presas, a fila enche e nenhum link sai, com a tela dizendo "enviamos" (item 3) | Alto | RS-42 (10 s para conectar, ler e escrever); RS-36 |
 | D | Sem limite de taxa na borda, poucas requisições por segundo de cadastro ou login (BCrypt de custo 12 em 0,2 vCPU) param o site (item 9) | Alto | Aceito com data, por decisão do usuário: RR-30 |
 | I | Os logs ficam na hospedagem. O banco devolve "Duplicate entry '<e-mail>'" na corrida de cadastro, e o registrador do Hibernate escreve a mensagem antes de a aplicação tratar o erro (item 18) | Médio | RS-33 (teste com a saída capturada); o que sobra: RR-31 |
+| I | O contrato OpenAPI vem ligado por padrão e fica público no endereço da API: quem sonda o site recebe, sem sessão, o mapa de rotas, parâmetros e erros (aviso do log na primeira subida, 2026-12-05) | Baixo: o contrato não tem dados, e cada rota confere sessão, perfil e dono | RS-09 (contrato e interface do Swagger só no perfil `dev`; fora dele, 401), ADR-023; o que sobra: RR-12 |
 | S | Uma prévia de PR no Netlify roda o frontend do PR com proxy para a API real: uma tela de login falsa num endereço do projeto (item 19) | Médio | Roteiro: só a `main` publica, e o endereço oficial fica no README; o que sobra: RR-31 |
 | E | Trocar o `ADMIN_EMAIL` na publicação deixa a conta `ADMIN` antiga ativa | Alto | RS-55 (fluxo F7) |
 | R | Quem trocou uma variável, pausou o serviço ou fez um deploy pelo painel | Baixo | Registro de atividade da própria plataforma (a conferir) e segundo fator nas contas; o que sobra: RR-31, RR-33 |
@@ -735,7 +752,7 @@ o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify 
 | [RS-06](#rs-06) | Usuário conferido no banco a cada requisição | Autenticação | F2 a F8, F11, F12 |
 | [RS-07](#rs-07) | O token só existe em cookie `HttpOnly` | Sessão | F2 |
 | [RS-08](#rs-08) | Proteção CSRF ligada | Sessão | F1 a F8, F11, F12 |
-| [RS-09](#rs-09) | Tudo exige login, salvo a lista de operações públicas | Autorização | F1 a F9, F11, F12 |
+| [RS-09](#rs-09) | Tudo exige login, salvo a lista de operações públicas | Autorização | F1 a F9, F11, F12, F13 |
 | [RS-10](#rs-10) | Perfil conferido em cada operação | Autorização | F3 a F8, F12 |
 | [RS-11](#rs-11) | Dono do registro conferido no service | Autorização | F4, F5, F6, F8 |
 | [RS-12](#rs-12) | Campos de controle nunca vêm do cliente | Autorização | F1, F3, F4, F5, F7, F8, F12 |
@@ -1452,13 +1469,27 @@ uma senha está vazada (`POST /api/auth/senha/vazamento`, RF-01 / CA-19, acresce
 PR de senhas; RS-47), listar
 categorias, buscar oportunidades, sugerir cidades para o filtro da busca
 (`GET /api/oportunidades/cidades`, RF-15 / CA-8, acrescentada com os diagramas das lacunas), ver o
-detalhe de uma oportunidade, ver os indicadores e ler o contrato OpenAPI (`GET /v3/api-docs`). São
-**13 pares** (verbo, caminho) no perfil padrão. **Quando a
-interface do Swagger está ligada, o que só o perfil `dev` faz**, entram também os três pares dela: `GET /swagger-ui.html`,
-`GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config` (16 pares); no perfil padrão a interface fica desligada
-e essas rotas respondem 401 ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Qualquer outra rota, inclusive uma
+detalhe de uma oportunidade e ver os indicadores. São **12 pares** (verbo, caminho) no perfil
+padrão, que é o da publicação. **Só no perfil `dev`** entram mais quatro (16 pares): ler o contrato
+OpenAPI (`GET /v3/api-docs`) e os três pares da interface do Swagger, `GET /swagger-ui.html`,
+`GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config`. Fora do perfil `dev`, o contrato e a
+interface ficam desligados e essas rotas respondem 401, como toda rota fora da lista
+([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). Qualquer outra rota, inclusive uma
 que não exista, responde 401 a quem não tem sessão, no formato de erro do RS-23. Operação pública
 nova exige alterar este requisito antes.
+
+**Contrato OpenAPI e Swagger (revisto em 2026-12-05).** Até aqui `GET /v3/api-docs` era público em
+qualquer ambiente e a lista tinha 13 pares; a decisão do usuário, depois da primeira subida no
+Northflank, tirou o contrato da publicação. O `application.properties` traz
+`springdoc.api-docs.enabled=false` e `springdoc.swagger-ui.enabled=false`, e só o
+`application-dev.properties` liga os dois. A configuração de segurança só acrescenta
+`GET /v3/api-docs` à lista com `springdoc.api-docs.enabled=true`, e os três pares da interface com
+`springdoc.swagger-ui.enabled=true`; **propriedade ausente vale como desligada**, para a falta de
+uma linha no arquivo não abrir rota (PT-15). O contrato não tem dados de ninguém: o que sai da
+publicação é o mapa de rotas, parâmetros e erros para quem sonda o site. As rotas continuam
+descritas em [`05-arquitetura.md`](05-arquitetura.md#endpoints), e a proteção de cada uma não
+depende de escondê-las (RS-10, RS-11; RR-12). O perfil `dev` nunca vale na publicação (RS-42,
+RS-53).
 
 **Sugestões de cidade.** O par é só `GET`, com o caminho exato. A resposta é só uma lista de
 textos: **até 10 nomes de cidade**, de até 80 caracteres cada, em ordem alfabética, tirados da
@@ -1502,14 +1533,25 @@ RF-29, RNF-05.
     organização aprovada que não tem oportunidade nela.
   - Repository — "RS-09: o termo das sugestões é tratado como texto": com `%e`, `_e` e
     `Re' OR '1'='1`, a lista vem vazia, embora exista "Recife" disponível.
-  - Controller — "RS-09: GET /v3/api-docs é público e as demais rotas do springdoc respondem 401",
-    com `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html`, no perfil
-    padrão.
+  - Controller — "RS-09, ADR-023: fora do perfil dev, GET /v3/api-docs responde 401": sem sessão,
+    no perfil padrão, a resposta é 401 no formato de erro do RS-23.
+  - Controller — "RS-09: as demais rotas do springdoc respondem 401 no perfil padrão (ADR-023)",
+    com `/v3/api-docs.yaml`, `/v3/api-docs/swagger-config` e `/swagger-ui/index.html`.
+  - Controller — "ADR-023: no perfil dev, GET /v3/api-docs responde 200": sem sessão, com o
+    contrato em JSON.
   - Controller — "RS-09: no perfil dev, a interface do Swagger é pública e envia o token CSRF":
     `/swagger-ui/index.html` e `/v3/api-docs/swagger-config` respondem 200, a configuração tem o
     CSRF ligado, e `/v3/api-docs.yaml` continua 401.
+  - Configuração — "RS-09, ADR-023: o application.properties de produção desliga o contrato
+    OpenAPI, o Swagger e o open-in-view": o teste lê
+    `backend/src/main/resources/application.properties` como texto, porque os outros testes rodam
+    com o arquivo de teste; "RS-09, ADR-023: o application.properties dos testes repete o
+    contrato, o Swagger e o open-in-view desligados"; e "ADR-023: o application-dev.properties
+    liga o contrato OpenAPI e o Swagger".
+  - Roteiro (publicação de teste) — no endereço da API, `curl -I` em `/v3/api-docs` e em
+    `/swagger-ui/index.html` responde 401.
   - Revisão — cada liberação de acesso na configuração de segurança corresponde a um item da
-    lista.
+    lista; as duas propriedades do springdoc que ela lê valem `false` na falta da linha.
 
 #### RS-10
 
@@ -5667,7 +5709,7 @@ Onde cada requisito é comprovado:
 | RS-06 | Controller |
 | RS-07 | Controller, Cliente HTTP, Página/Componente, Lint |
 | RS-08 | Controller, Cliente HTTP, Revisão |
-| RS-09 | Controller, Repository, Revisão |
+| RS-09 | Controller, Repository, Configuração, Roteiro, Revisão |
 | RS-10 | Controller |
 | RS-11 | Service, Controller, Repository, Revisão |
 | RS-12 | Controller |
@@ -5859,7 +5901,7 @@ esquecimento.
 | RR-9 | **Reaberto em 2026-12-02.** Dizia: "Não há recuperação de senha, e uma conta desativada não consegue se excluir sozinha". A primeira parte deixou de valer: a recuperação por e-mail entra na fatia 6 (RF-29, F11, RS-36 a RS-42). O que fica: (a) uma conta desativada continua sem conseguir se excluir sozinha, e também não redefine a senha (RS-36, RS-39); (b) quem perdeu o acesso à caixa de e-mail do cadastro, ou digitou o e-mail errado ao se cadastrar (RR-1), não recupera a conta | (a) A redefinição não pode desfazer a desativação; o pedido de exclusão de conta desativada continua atendido fora do sistema. (b) O e-mail não muda depois do cadastro (RF-05), e outro caminho (pergunta secreta, redefinição pelo `ADMIN`, troca de e-mail sem confirmação) abriria uma via de tomada de conta. Os riscos que a recuperação traz estão em RR-16 e RR-17 | Junto com RR-1 |
 | RR-10 | A trilha de auditoria cobre as decisões de aprovar e rejeitar organização, que ficam em histórico (RS-15); desde a fatia 3, criar, renomear e remover categoria (RS-49); e, desde a fatia 4, remover oportunidade (RS-50); e, desde a fatia 6, desativar e reativar usuário (RS-51). **Revisto em 2026-12-04 (cenários da fatia 6, itens 2 e 7):** dizia "desativar e reativar usuário não têm registro de autor". A desativação saiu deste risco por decisão do usuário: fica registrada, com a conta alvo, o autor, a data e o motivo, obrigatório ao desativar (RS-51); e a exclusão da conta de organização deixou de remover oportunidades sem registro (RS-50). O que fica da desativação: o registro é "só inserção" pela aplicação, não pelo banco, e o motivo é uma declaração do `ADMIN` (como no RR-22 a e b); nenhuma tela nem operação lê o histórico; o motivo é texto livre sobre uma pessoa e continua guardado depois que ela exclui a conta, ligado a um número de id que já não leva a ninguém; reativar não pede motivo; e duas desativações que chegam ao mesmo tempo podem deixar dois registros iguais, porque a conta não tem versão (como a categoria, RR-24 d). **Revisto em 2026-12-03 (cenários da fatia 2):** da edição do perfil da organização fica a data da última (`editadoEm`, RS-48) e, pela cópia de cada decisão (RS-15), como os dados estavam quando o `ADMIN` decidiu; as edições feitas entre uma decisão e outra não ficam guardadas uma a uma, nem o que mudou em cada. **Revisto em 2026-12-03 (cenários da fatia 3):** dizia "desativar, reativar, remover oportunidade e mexer em categoria não têm registro de autor". As categorias saíram deste risco por decisão do usuário (item 1 de [`cenarios/fatia-3.md`](cenarios/fatia-3.md)). Motivo: renomear uma categoria muda o rótulo de todas as oportunidades vinculadas, de todas as organizações, e o critério dele é que toda ação do `ADMIN` que afeta terceiros fique registrada, com quem, quando e o motivo, num histórico só de inserção (item 6 da skill `criterios-do-andre`). O que fica das categorias está no RR-24. **Revisto em 2026-12-03 (cenários da fatia 4, item 1):** dizia "desativar, reativar e remover oportunidade não têm registro de autor". A remoção de oportunidade saiu deste risco por decisão do usuário: fica registrada, pela dona e pelo `ADMIN`, com motivo obrigatório para ele, e a organização dona lê a data e o motivo (RS-50). Com isso foi revista a opção (a) de 2026-12-02, de a oportunidade não guardar data de remoção: a data fica no registro. Da oportunidade, o que continua sem registro: publicar e editar guardam só as datas (`criadaEm` e `editadaEm`, RS-48), sem cópia do conteúdo a cada edição, que ficou para depois (RR-25). **Reafirmado em 2026-12-04 (cenários da fatia 5, item 23):** aceitar e recusar inscrição sobrescrevem o status, sem data nem registro: a troca de `ACEITA` para `RECUSADA`, que o RF-24 permite, não deixa rastro, e a pessoa não tem como mostrar que tinha sido aceita. A coluna `status_alterado_em` (migração V4) foi proposta e não entra, por decisão do usuário (prazo de 07/12) | Há uma única conta `ADMIN`, e cada registro pertence a uma conta autenticada; a edição do perfil é sempre da própria organização (RS-11), e o que importa para o golpe, a diferença entre o que foi aprovado e o que está no ar, aparece comparando a cópia com os dados atuais. Desativar e reativar usuário ganharam registro na fatia 6 (RS-51): o registro em dobro não muda a situação nem esconde nada, e a tela bloqueia o pedido em andamento (RNF-09 / CA-2); o motivo não sai em resposta nenhuma (RS-22) nem vai para o log (RS-33). O status da inscrição só é alterado pela organização dona, com a sessão dela (RS-10, RS-11), e a pessoa vê o status atual em "Minhas inscrições"; a inscrição guarda a data em que foi feita | Se houver mais de um `ADMIN`, ou se a análise passar a exigir o histórico completo das edições. Depois da entrega: a data da última alteração de status da inscrição (item 23 dos cenários da fatia 5). A desativação de usuário (RF-25), que estava nesta condição, foi atendida na fatia 6 (RS-51); a tela de leitura do histórico dela fica para depois, junto com as do RR-24 (c) e do RR-25 (a). A remoção de oportunidade pelo `ADMIN` (RF-18), que estava nesta condição, foi atendida na fatia 4 (RS-50) |
 | RR-11 | O usuário `tsugira_app` também cria e altera tabelas, porque o Flyway roda com ele; o banco não é cifrado em disco | Um usuário só simplifica a instalação local (ADR-002); ele não alcança outros bancos nem administra o servidor (RS-19) | Na implantação |
-| RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe; o contrato OpenAPI é público | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados | — |
+| RR-12 | 403 e 404 diferentes, com ids em sequência, revelam que um registro existe. **Revisto em 2026-12-05.** Dizia também "o contrato OpenAPI é público": deixou de valer na publicação, porque o contrato e a interface do Swagger só existem no perfil `dev` (RS-09, ADR-023). O que fica: as rotas, os parâmetros e os erros continuam descritos em `05-arquitetura.md` e no código do repositório, e quem sobe o perfil `dev` na própria máquina lê o contrato | Os códigos são os de RF-06 e nenhum conteúdo é revelado; o contrato não tem dados, e nenhuma proteção depende de esconder as rotas: cada uma confere sessão, perfil e dono (RS-09 a RS-11) | — |
 | RR-13 | O tempo de resposta do login pode revelar que um e-mail é de conta desativada: o provedor padrão recusa a conta desativada antes de conferir a senha, e a resposta sai mais rápida | Só expõe contas que o `ADMIN` desativou; mensagem e status são iguais (RS-03); igualar o tempo exigiria trocar a conferência padrão por código próprio | Se o login deixar de usar o provedor padrão |
 | RR-14 | O limite de vagas é conferido por contagem, sem trava de concorrência: duas aceitações enviadas ao mesmo tempo pela mesma organização podem passar do limite de `vagas` (RF-24). **Anotado em 2026-12-04 (cenários da fatia 5, item 29 a):** a mesma falta de trava vale para a corrida entre editar e aceitar: a edição de local, início ou modalidade confere que não há inscrição aceita (RS-48) e é gravada no mesmo instante em que a organização aceita alguém, e a pessoa fica aceita com o local já trocado | Não expõe dado de ninguém nem dá acesso novo: só a organização dona aceita inscrições na própria oportunidade, e a corrida exige duas requisições simultâneas da mesma conta; a trava pediria consulta com trava e teste de concorrência, fora do escopo do projeto ([ADR-019](decisoes/ADR-019-limite-de-vagas-sem-trava.md)). A corrida entre editar e aceitar também é da mesma conta e termina como o contorno aceito no RR-25 (b); como a edição é posterior à inscrição, a pessoa vê o aviso de edição (RS-48). A corrida entre cancelar e aceitar não é risco: aceitar a inscrição já cancelada responde 404, com teste de service (item 29 b) | Se uma organização passar a ter mais de um usuário |
 | RR-15 | O token CSRF não é ligado à sessão nem trocado ao entrar e ao sair: num computador compartilhado, o mesmo token passa de uma pessoa para a seguinte (RS-08) | O token não é segredo de sessão: o que barra o pedido forjado é o cabeçalho próprio, que outro site só envia com permissão do CORS de origem única (RS-24), somado ao cookie de sessão `SameSite=Strict` (RS-07); quem consegue gravar cookie no navegador grava o `XSRF-TOKEN` a qualquer momento ([ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md)) | Se o CORS for ampliado ou o frontend dividir domínio com outros subdomínios |
@@ -5904,7 +5946,7 @@ As decisões de segurança da publicação estão no
 | 5 | MySQL acessível só pela aplicação | **Atende, por roteiro** (a conferir no painel): addon sem acesso externo, usuário comum sem privilégio global, nunca o de administração | RS-19; RR-11 |
 | 6 | Política de conteúdo e proibição de quadro no servidor que entrega o frontend | **Atende**: cabeçalhos no `netlify.toml`, com teste lendo o arquivo | RS-54; o que sobra do RR-6 |
 | 7 | Limite de taxa na borda | **Não atende**: aceito pelo usuário com data, até a entrega; a resposta a um abuso é pausar o serviço | RR-30 (RR-3, RR-17, RR-20) |
-| 8 | Nunca o perfil `dev`: nele os links de redefinição vão para o console e a interface do Swagger fica pública | **Atende**: a imagem não ativa perfil, e o perfil `dev` com origem que não é local impede o início | RS-42, RS-53, RS-09 |
+| 8 | Nunca o perfil `dev`: nele os links de redefinição vão para o console, e o contrato OpenAPI e a interface do Swagger ficam públicos | **Atende**: a imagem não ativa perfil, e o perfil `dev` com origem que não é local impede o início; fora dele, desde 2026-12-05, `/v3/api-docs` e a interface respondem 401 | RS-42, RS-53, RS-09; ADR-023 |
 | 9 | E-mail: credencial própria do ambiente, `FRONTEND_ORIGEM` com `https`, SPF e DKIM no domínio do remetente | **Atende em parte**: senha de app de uma caixa do Gmail usada só para enviar, com prazo de 10 s e trava de formato da origem. SPF e DKIM são os do Gmail, não de domínio próprio (a conferir), e a caixa guarda os enviados | RS-29, RS-41, RS-42; RR-29 |
 | 10 | `ADMIN_EMAIL` como caixa real, da equipe, com segundo fator | **Atende, por roteiro**: caixa dedicada ao projeto, diferente do `CONTATO_EMAIL` e da caixa de envio | RS-29 |
 | 11 | Conta `ADMIN` com segundo fator no Tsugira, `ADMIN_EMAIL` que não seja previsível e limite de taxa também no login | **Não atende**: o Tsugira não tem segundo fator, e não há limite na borda. O que há: uma só conta `ADMIN` ativa, senha exclusiva do site, linha no log a cada bloqueio | RS-55, RS-29, RS-04; RR-23, RR-30 (d) |
@@ -5915,7 +5957,8 @@ As decisões de segurança da publicação estão no
 | 16 | (Nova.) Só o código revisado é publicado | **Atende, por roteiro** (a conferir no painel): só a `main` publica, prévias de PR desligadas, endereço oficial no README | RR-31 (e) |
 
 O teste de vida da hospedagem usa `GET /api/categorias`, que já é público: nenhuma rota nova e
-nenhuma biblioteca de monitoramento entram por causa dele, e o RS-09 continua com 13 pares.
+nenhuma biblioteca de monitoramento entram por causa dele, e a lista do RS-09 não ganha par (são
+12 no perfil padrão desde 2026-12-05, sem o contrato OpenAPI).
 
 #### Roteiro: o que só o usuário confere
 
@@ -5932,7 +5975,8 @@ de variável entra nesses arquivos.
    painel (RS-29).
 4. Cabeçalhos e cookie, com `curl -I`: os do RS-54 na página inicial e num caminho interno; os
    do RS-25 em `/api/categorias`; o cookie de sessão com `HttpOnly`, `Secure`,
-   `SameSite=Strict` e `Path=/api`; `/swagger-ui/index.html` respondendo 401 no endereço da API.
+   `SameSite=Strict` e `Path=/api`; `/v3/api-docs` e `/swagger-ui/index.html` respondendo 401 no
+   endereço da API (RS-09).
 5. Proxy e cache (a conferir): duas sessões diferentes recebem, cada uma, os próprios dados em
    `GET /api/usuarios/eu`, e a resposta chega com `Cache-Control: no-store`.
 6. Origem forjada: um `POST` direto ao endereço da API, com `Origin` e `X-Forwarded-Host` de
@@ -5955,6 +5999,8 @@ de variável entra nesses arquivos.
   Continua em memória, zerando a cada reinício, e a hospedagem reinicia a cada deploy.
 - **RR-11**: na publicação, o usuário do banco é o do addon, conferido com `SHOW GRANTS`
   (RS-19). Ele continua criando e alterando tabelas, e o banco continua sem cifra da aplicação.
+- **RR-12** dizia que o contrato OpenAPI era público. Desde 2026-12-05, depois da primeira
+  subida, ele só existe no perfil `dev`, que nunca vale na publicação (RS-09, ADR-023).
 - **RR-15**: atrás do proxy, o cookie `XSRF-TOKEN` sai sem `Secure` (a conferir), porque a API
   ignora os cabeçalhos que diriam que a pessoa chegou por HTTPS (RS-24). O argumento do aceite
   não muda: o token não é segredo de sessão.
@@ -6023,7 +6069,8 @@ de variável entra nesses arquivos.
 - Validar na primeira fatia que o login funciona em `http://localhost` no Chrome e no Firefox, com
   o cookie `Secure` (RS-07). Outros navegadores não foram conferidos.
 - A interface do Swagger, ligada só no perfil `dev`, envia o token CSRF
-  (`springdoc.swagger-ui.csrf.enabled=true`, ADR-023).
+  (`springdoc.swagger-ui.csrf.enabled=true`, ADR-023). Desde 2026-12-05, o contrato OpenAPI também
+  só existe no perfil `dev` (RS-09).
 - Os dados de demonstração não podem ser SQL puro com hash fixo: o hash é calculado ao carregar,
   com a senha do ambiente (RS-29).
 
@@ -6374,6 +6421,28 @@ documento não os edita.
   envio, a conta `ADMIN` única (RS-55) e a imagem (RS-53); na linha "LGPD", a frase nova do
   aviso, o termo de busca fora da URL e a chave única fora do log; na linha "Exposição de
   dados", o formato de `FRONTEND_ORIGEM`.
+
+**Contrato OpenAPI só no perfil `dev` (2026-12-05): o que pede a outros documentos e à
+construção.**
+
+- Código: `springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false` e
+  `spring.jpa.open-in-view=false` nos dois `application.properties` (principal e de teste);
+  `springdoc.api-docs.enabled=true` no `application-dev.properties`; no `SecurityConfig`,
+  `GET /v3/api-docs` sai da lista fixa e só entra com a propriedade ligada, com `false` na falta
+  dela ([RS-09](#rs-09), PT-15). `spring.jpa.open-in-view=false` não é requisito de segurança: o
+  Spring Boot avisa na subida quando a propriedade fica no padrão, e ela passa a estar escrita.
+- Testes, antes do código: os do RS-09 em `SecurityConfigTest` e em `ArquivosDeImplantacaoTest`.
+  O teste que lê o contrato para conferir que nenhuma operação mostra `usuarioId` como parâmetro
+  (RS-11) passa a rodar no perfil `dev`, onde o contrato existe.
+- `04-uml/classes.md`, `05-arquitetura.md` e `06-rastreabilidade.md`: os 12 pares no perfil
+  padrão, a tabela de rotas, a tabela de propriedades, a seção "Contrato OpenAPI" e a linha do
+  RS-09.
+- O trecho comum (`04-uml/sequencia/transversal-cadeia-de-seguranca.md`, na lista de pares
+  públicos) e `04-uml/sequencia/README.md`: o contrato deixa de ser par público fora do `dev`.
+  `09-publicacao.md`: a conferência de `/v3/api-docs` com 401, junto da do Swagger.
+- `.claude/skills/security-baseline/SKILL.md`: nenhuma linha muda (a skill cita a lista do RS-09
+  sem contar os pares).
+- Nenhuma biblioteca, variável de ambiente nem migração nova.
 
 ## 8. Perguntas decididas pelo usuário
 
@@ -6847,3 +6916,14 @@ Pontos que a decisão não dizia:
 
 Os riscos RR-29, RR-31, RR-32 e RR-33 aguardam o aceite do usuário; o RR-30 foi aceito na
 decisão 9.
+
+**Contrato OpenAPI fora da publicação (decidido pelo usuário em 2026-12-05, depois da primeira
+subida).** O log da subida avisou que `/v3/api-docs` vem ligado por padrão. Decisão: o contrato e
+a interface do Swagger ficam desligados fora do perfil `dev`; fora dele, `GET /v3/api-docs`
+responde 401, como toda rota fora da lista; quem avalia vê o contrato no perfil `dev`, na própria
+máquina ([RS-09](#rs-09), [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md), RR-12).
+O ponto que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| PT-15 | Com qual propriedade a configuração de segurança decide se `GET /v3/api-docs` é público, e o que vale na falta dela | A do próprio contrato, `springdoc.api-docs.enabled`; os três pares da interface continuam com `springdoc.swagger-ui.enabled`. Na falta da propriedade, a rota não é pública: o springdoc liga o contrato por padrão, e a lista pública faz o contrário | Decisão técnica deste documento, pela opção mais fechada | RS-09 |

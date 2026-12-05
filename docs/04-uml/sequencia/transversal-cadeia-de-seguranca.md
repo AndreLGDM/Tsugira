@@ -118,9 +118,10 @@ mas `POST /api/oportunidades` exige a sessão de uma `ORGANIZACAO`; o mesmo vale
 `/api/oportunidades/{id}`, `/api/usuarios`, `/api/organizacoes` e `/api/categorias`. O padrão é o
 caminho exato: `POST /api/usuarios` é pública, e `POST /api/usuarios/busca` (publicação de teste,
 UC-31) é só do `ADMIN`, com regra própria. A tabela de
-pares está na [seção Controllers de `classes.md`](../classes.md#controllers); o nono par é
-`GET /v3/api-docs`, o contrato OpenAPI; só no perfil `dev` entram os três pares da interface do
-Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). O planejamento
+pares está na [seção Controllers de `classes.md`](../classes.md#controllers); só no perfil `dev`
+entram também `GET /v3/api-docs`, o contrato OpenAPI, e os três pares da interface do Swagger;
+fora dele, essas rotas respondem 401 ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md),
+revisto em 2026-12-05; até então o contrato era o nono par, em qualquer ambiente). O planejamento
 das lacunas acrescenta três pares, e a lista passa a ter **12**: `POST /api/auth/senha/pedido` e
 `POST /api/auth/senha/redefinicao` (fatia 6; o RS-09 já os lista) e
 `GET /api/oportunidades/cidades` (fatia 4), acrescentado ao RS-09 com os diagramas das lacunas.

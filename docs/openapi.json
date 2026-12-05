@@ -1,0 +1,2184 @@
+{
+  "components" : {
+    "schemas" : {
+      "AnaliseOrganizacaoResponse" : {
+        "properties" : {
+          "cnpjsRepetidos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NomeRepetidoResponse"
+            },
+            "type" : "array"
+          },
+          "emailResponsavel" : {
+            "type" : "string"
+          },
+          "nomesRepetidos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NomeRepetidoResponse"
+            },
+            "type" : "array"
+          },
+          "organizacao" : {
+            "$ref" : "#/components/schemas/OrganizacaoResponse"
+          },
+          "versao" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "AprovacaoRequest" : {
+        "properties" : {
+          "conferencias" : {
+            "items" : {
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array",
+            "uniqueItems" : true
+          },
+          "observacao" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "versao" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "conferencias", "observacao", "versao" ],
+        "type" : "object"
+      },
+      "BuscaUsuariosRequest" : {
+        "properties" : {
+          "busca" : {
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "perfil" : {
+            "pattern" : "CIDADAO|ORGANIZACAO|ADMIN",
+            "type" : "string"
+          },
+          "situacao" : {
+            "pattern" : "ATIVAS|DESATIVADAS|TODAS",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CadastroOrganizacaoRequest" : {
+        "properties" : {
+          "organizacao" : {
+            "$ref" : "#/components/schemas/OrganizacaoRequest"
+          },
+          "perfil" : {
+            "type" : "string"
+          },
+          "responsavel" : {
+            "$ref" : "#/components/schemas/CadastroUsuarioRequest"
+          }
+        },
+        "required" : [ "organizacao", "responsavel" ],
+        "type" : "object"
+      },
+      "CadastroUsuarioRequest" : {
+        "properties" : {
+          "aceitePrivacidade" : {
+            "type" : "boolean"
+          },
+          "dataNascimento" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "email" : {
+            "maxLength" : 254,
+            "minLength" : 0,
+            "pattern" : "\\s*[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+\\s*",
+            "type" : "string"
+          },
+          "nome" : {
+            "maxLength" : 120,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "perfil" : {
+            "type" : "string"
+          },
+          "senha" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "aceitePrivacidade", "dataNascimento", "email", "nome" ],
+        "type" : "object"
+      },
+      "CategoriaRequest" : {
+        "properties" : {
+          "nome" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "nome" ],
+        "type" : "object"
+      },
+      "CategoriaResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ContagemResponse" : {
+        "properties" : {
+          "nome" : {
+            "type" : "string"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "DecisaoResponse" : {
+        "properties" : {
+          "autorNome" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          },
+          "conferencias" : {
+            "items" : {
+              "enum" : [ "SITE_OU_REDE_SOCIAL", "CONTATO", "DESCRICAO_COMPATIVEL", "NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO", "CNPJ_CONFERIDO" ],
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          },
+          "decididoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "decisao" : {
+            "enum" : [ "PENDENTE", "APROVADA", "REJEITADA" ],
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "enum" : [ "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ExclusaoContaRequest" : {
+        "properties" : {
+          "senhaAtual" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "senhaAtual" ],
+        "type" : "object"
+      },
+      "IndicadoresResponse" : {
+        "properties" : {
+          "demonstracao" : {
+            "type" : "boolean"
+          },
+          "porCategoria" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContagemResponse"
+            },
+            "type" : "array"
+          },
+          "porPublicoPrioritario" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContagemResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "InscricaoMensagemRequest" : {
+        "properties" : {
+          "mensagem" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InscricaoRequest" : {
+        "properties" : {
+          "mensagem" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "oportunidadeId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "oportunidadeId" ],
+        "type" : "object"
+      },
+      "InscricaoResponse" : {
+        "properties" : {
+          "criadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "mensagem" : {
+            "type" : "string"
+          },
+          "oportunidadeDisponivel" : {
+            "type" : "boolean"
+          },
+          "oportunidadeEditadaEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "oportunidadeId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "oportunidadeInicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "oportunidadeLocal" : {
+            "type" : "string"
+          },
+          "oportunidadeModalidade" : {
+            "enum" : [ "PRESENCIAL", "ONLINE", "HIBRIDA" ],
+            "type" : "string"
+          },
+          "oportunidadeTitulo" : {
+            "type" : "string"
+          },
+          "organizacaoNome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDENTE", "ACEITA", "RECUSADA" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InscricoesOportunidadeResponse" : {
+        "properties" : {
+          "inscricoes" : {
+            "$ref" : "#/components/schemas/PaginaResponseInscritoResponse"
+          },
+          "vagas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "vagasPreenchidas" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InscritoResponse" : {
+        "properties" : {
+          "criadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "mensagem" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDENTE", "ACEITA", "RECUSADA" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "LoginRequest" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "senha" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MinhaOportunidadeResponse" : {
+        "properties" : {
+          "aberta" : {
+            "type" : "boolean"
+          },
+          "categoriaNome" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "local" : {
+            "type" : "string"
+          },
+          "modalidade" : {
+            "enum" : [ "PRESENCIAL", "ONLINE", "HIBRIDA" ],
+            "type" : "string"
+          },
+          "motivoRemocao" : {
+            "type" : "string"
+          },
+          "organizacaoNome" : {
+            "type" : "string"
+          },
+          "prazo" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "publicoPrioritario" : {
+            "enum" : [ "GERAL", "MULHERES", "PESSOAS_50_MAIS", "MIGRANTES", "DESEMPREGADOS", "BAIXA_RENDA", "MORADORES_DE_PERIFERIA" ],
+            "type" : "string"
+          },
+          "removidaPeloAdminEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "enum" : [ "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO" ],
+            "type" : "string"
+          },
+          "vagas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "NomeRepetidoResponse" : {
+        "properties" : {
+          "nome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDENTE", "APROVADA", "REJEITADA" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OportunidadeDetalheResponse" : {
+        "properties" : {
+          "aberta" : {
+            "type" : "boolean"
+          },
+          "categoriaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "categoriaNome" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          },
+          "cnpjConferidoEm" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "criadaEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "editadaEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "local" : {
+            "type" : "string"
+          },
+          "modalidade" : {
+            "enum" : [ "PRESENCIAL", "ONLINE", "HIBRIDA" ],
+            "type" : "string"
+          },
+          "organizacaoDescricao" : {
+            "type" : "string"
+          },
+          "organizacaoNome" : {
+            "type" : "string"
+          },
+          "prazo" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "publicoPrioritario" : {
+            "enum" : [ "GERAL", "MULHERES", "PESSOAS_50_MAIS", "MIGRANTES", "DESEMPREGADOS", "BAIXA_RENDA", "MORADORES_DE_PERIFERIA" ],
+            "type" : "string"
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "enum" : [ "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO" ],
+            "type" : "string"
+          },
+          "vagas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "OportunidadeRequest" : {
+        "properties" : {
+          "categoriaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "cidade" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "descricao" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "inicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "local" : {
+            "maxLength" : 400,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "modalidade" : {
+            "type" : "string"
+          },
+          "prazo" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "publicoPrioritario" : {
+            "type" : "string"
+          },
+          "titulo" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          },
+          "vagas" : {
+            "format" : "int32",
+            "maximum" : 9999,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "categoriaId", "cidade", "descricao", "inicio", "prazo", "titulo", "vagas" ],
+        "type" : "object"
+      },
+      "OportunidadeResponse" : {
+        "properties" : {
+          "aberta" : {
+            "type" : "boolean"
+          },
+          "categoriaNome" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "local" : {
+            "type" : "string"
+          },
+          "modalidade" : {
+            "enum" : [ "PRESENCIAL", "ONLINE", "HIBRIDA" ],
+            "type" : "string"
+          },
+          "organizacaoNome" : {
+            "type" : "string"
+          },
+          "prazo" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "publicoPrioritario" : {
+            "enum" : [ "GERAL", "MULHERES", "PESSOAS_50_MAIS", "MIGRANTES", "DESEMPREGADOS", "BAIXA_RENDA", "MORADORES_DE_PERIFERIA" ],
+            "type" : "string"
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "enum" : [ "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO" ],
+            "type" : "string"
+          },
+          "vagas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "OrganizacaoRequest" : {
+        "properties" : {
+          "cidade" : {
+            "maxLength" : 80,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "cnpj" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "maxLength" : 1000,
+            "minLength" : 20,
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cidade", "descricao", "nome" ],
+        "type" : "object"
+      },
+      "OrganizacaoResponse" : {
+        "properties" : {
+          "cidade" : {
+            "type" : "string"
+          },
+          "cnpj" : {
+            "type" : "string"
+          },
+          "contaExcluidaEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "criadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "editadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "motivoRejeicao" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDENTE", "APROVADA", "REJEITADA" ],
+            "type" : "string"
+          },
+          "uf" : {
+            "enum" : [ "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO" ],
+            "type" : "string"
+          },
+          "ultimaDecisao" : {
+            "$ref" : "#/components/schemas/UltimaDecisaoResponse"
+          }
+        },
+        "type" : "object"
+      },
+      "Pageable" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "sort" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaResponseInscricaoResponse" : {
+        "properties" : {
+          "conteudo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InscricaoResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanho" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElementos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPaginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaResponseInscritoResponse" : {
+        "properties" : {
+          "conteudo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InscritoResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanho" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElementos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPaginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaResponseMinhaOportunidadeResponse" : {
+        "properties" : {
+          "conteudo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MinhaOportunidadeResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanho" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElementos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPaginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaResponseOportunidadeResponse" : {
+        "properties" : {
+          "conteudo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OportunidadeResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanho" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElementos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPaginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaResponseOrganizacaoResponse" : {
+        "properties" : {
+          "conteudo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OrganizacaoResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanho" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElementos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPaginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaResponseUsuarioResumoResponse" : {
+        "properties" : {
+          "conteudo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsuarioResumoResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanho" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElementos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPaginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PedidoRedefinicaoRequest" : {
+        "properties" : {
+          "email" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "email" ],
+        "type" : "object"
+      },
+      "RedefinicaoSenhaRequest" : {
+        "properties" : {
+          "senha" : {
+            "type" : "string"
+          },
+          "token" : {
+            "maxLength" : 43,
+            "minLength" : 43,
+            "type" : "string"
+          }
+        },
+        "required" : [ "token" ],
+        "type" : "object"
+      },
+      "RedefinicaoSenhaResponse" : {
+        "properties" : {
+          "senhaIgualAnterior" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "RejeicaoRequest" : {
+        "properties" : {
+          "motivo" : {
+            "maxLength" : 500,
+            "minLength" : 10,
+            "type" : "string"
+          }
+        },
+        "required" : [ "motivo" ],
+        "type" : "object"
+      },
+      "RemocaoCategoriaRequest" : {
+        "properties" : {
+          "motivo" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "motivo" ],
+        "type" : "object"
+      },
+      "RemocaoOportunidadeRequest" : {
+        "properties" : {
+          "motivo" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RenomeacaoCategoriaRequest" : {
+        "properties" : {
+          "motivo" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "nome" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "motivo", "nome" ],
+        "type" : "object"
+      },
+      "SenhaRequest" : {
+        "properties" : {
+          "novaSenha" : {
+            "type" : "string"
+          },
+          "senhaAtual" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "senhaAtual" ],
+        "type" : "object"
+      },
+      "SituacaoUsuarioRequest" : {
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "motivo" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "ativo" ],
+        "type" : "object"
+      },
+      "StatusInscricaoRequest" : {
+        "properties" : {
+          "status" : {
+            "pattern" : "ACEITA|RECUSADA",
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
+      "UltimaDecisaoResponse" : {
+        "properties" : {
+          "decididoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "decisao" : {
+            "enum" : [ "PENDENTE", "APROVADA", "REJEITADA" ],
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "UsuarioRequest" : {
+        "properties" : {
+          "nome" : {
+            "maxLength" : 120,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        },
+        "required" : [ "nome" ],
+        "type" : "object"
+      },
+      "UsuarioResponse" : {
+        "properties" : {
+          "dataNascimento" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "perfil" : {
+            "enum" : [ "CIDADAO", "ORGANIZACAO", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "UsuarioResumoResponse" : {
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "perfil" : {
+            "enum" : [ "CIDADAO", "ORGANIZACAO", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "VazamentoSenhaRequest" : {
+        "properties" : {
+          "senha" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "VazamentoSenhaResponse" : {
+        "properties" : {
+          "vazada" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioResumoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/senha/pedido" : {
+      "post" : {
+        "operationId" : "pedirRedefinicao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PedidoRedefinicaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/senha/redefinicao" : {
+      "post" : {
+        "operationId" : "redefinirSenha",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RedefinicaoSenhaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RedefinicaoSenhaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/senha/vazamento" : {
+      "post" : {
+        "operationId" : "consultarVazamento",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VazamentoSenhaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VazamentoSenhaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/categorias" : {
+      "get" : {
+        "operationId" : "listar_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CategoriaResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "categoria-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CategoriaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CategoriaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "categoria-controller" ]
+      }
+    },
+    "/api/categorias/{id}" : {
+      "put" : {
+        "operationId" : "atualizar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenomeacaoCategoriaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CategoriaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "categoria-controller" ]
+      }
+    },
+    "/api/categorias/{id}/remocao" : {
+      "post" : {
+        "operationId" : "remover_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemocaoCategoriaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "categoria-controller" ]
+      }
+    },
+    "/api/indicadores" : {
+      "get" : {
+        "operationId" : "consultar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IndicadoresResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "indicador-controller" ]
+      }
+    },
+    "/api/inscricoes" : {
+      "get" : {
+        "operationId" : "listarPorOportunidade",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "oportunidadeId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscricoesOportunidadeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inscricao-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InscricaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscricaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inscricao-controller" ]
+      }
+    },
+    "/api/inscricoes/minhas" : {
+      "get" : {
+        "operationId" : "listarMinhas",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "oportunidadeId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseInscricaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inscricao-controller" ]
+      }
+    },
+    "/api/inscricoes/{id}" : {
+      "delete" : {
+        "operationId" : "cancelar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inscricao-controller" ]
+      },
+      "put" : {
+        "operationId" : "atualizarMensagem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InscricaoMensagemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscricaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inscricao-controller" ]
+      }
+    },
+    "/api/inscricoes/{id}/status" : {
+      "put" : {
+        "operationId" : "alterarStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StatusInscricaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscritoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inscricao-controller" ]
+      }
+    },
+    "/api/oportunidades" : {
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cidade",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 80,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "categoriaId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "publicoPrioritario",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "GERAL", "MULHERES", "PESSOAS_50_MAIS", "MIGRANTES", "DESEMPREGADOS", "BAIXA_RENDA", "MORADORES_DE_PERIFERIA" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "texto",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseOportunidadeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "oportunidade-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OportunidadeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OportunidadeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "oportunidade-controller" ]
+      }
+    },
+    "/api/oportunidades/cidades" : {
+      "get" : {
+        "operationId" : "sugerirCidades",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "termo",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 80,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "oportunidade-controller" ]
+      }
+    },
+    "/api/oportunidades/{id}" : {
+      "get" : {
+        "operationId" : "detalhar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OportunidadeDetalheResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "oportunidade-controller" ]
+      },
+      "put" : {
+        "operationId" : "atualizar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OportunidadeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OportunidadeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "oportunidade-controller" ]
+      }
+    },
+    "/api/oportunidades/{id}/remocao" : {
+      "post" : {
+        "operationId" : "remover",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemocaoOportunidadeRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "oportunidade-controller" ]
+      }
+    },
+    "/api/organizacoes" : {
+      "get" : {
+        "operationId" : "listar_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "PENDENTE", "APROVADA", "REJEITADA" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "contaExcluida",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseOrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      },
+      "post" : {
+        "operationId" : "cadastrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroOrganizacaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/organizacoes/minha" : {
+      "get" : {
+        "operationId" : "buscarMinha",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      },
+      "put" : {
+        "operationId" : "atualizarMinha",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrganizacaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/organizacoes/minha/oportunidades" : {
+      "get" : {
+        "operationId" : "listarMinhasOportunidades",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseMinhaOportunidadeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/organizacoes/{id}/analise" : {
+      "get" : {
+        "operationId" : "consultarAnalise",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnaliseOrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/organizacoes/{id}/aprovacao" : {
+      "post" : {
+        "operationId" : "aprovar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AprovacaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/organizacoes/{id}/decisoes" : {
+      "get" : {
+        "operationId" : "listarDecisoes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DecisaoResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/organizacoes/{id}/rejeicao" : {
+      "post" : {
+        "operationId" : "rejeitar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejeicaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organizacao-controller" ]
+      }
+    },
+    "/api/usuarios" : {
+      "post" : {
+        "operationId" : "cadastrarCidadao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroUsuarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioResumoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    },
+    "/api/usuarios/busca" : {
+      "post" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BuscaUsuariosRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseUsuarioResumoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    },
+    "/api/usuarios/eu" : {
+      "get" : {
+        "operationId" : "buscarEu",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      },
+      "put" : {
+        "operationId" : "atualizarEu",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UsuarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    },
+    "/api/usuarios/eu/exclusao" : {
+      "post" : {
+        "operationId" : "excluirConta",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExclusaoContaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    },
+    "/api/usuarios/eu/senha" : {
+      "put" : {
+        "operationId" : "alterarSenha",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SenhaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    },
+    "/api/usuarios/{id}/situacao" : {
+      "put" : {
+        "operationId" : "alterarSituacao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SituacaoUsuarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioResumoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    }
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ]
+}
