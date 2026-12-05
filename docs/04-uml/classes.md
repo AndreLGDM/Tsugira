@@ -124,7 +124,8 @@ privados e os métodos de configuração (beans). Versões, pacotes e camadas es
 
 As oito entidades e as listas de valores do domínio, mais a `Denuncia`, o `MotivoDenuncia` e a
 `SituacaoDenuncia`, que são **desejáveis** (RF-31, depois da fatia 6). `DecisaoOrganizacao` é o histórico de
-aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções.
+aprovações e rejeições do [RS-15](../03-seguranca.md#rs-15): só recebe inserções, salvo o `cnpj`, posto em nulo na
+exclusão da conta da organização (RS-52).
 `DecisaoCategoria` (fatia 3) é o histórico das criações, renomeações e remoções de categoria do
 [RS-49](../03-seguranca.md#rs-49), também só de inserções, com a ação em `AcaoCategoria`. Desde a fatia 2,
 a aprovação guarda também o que o `ADMIN` conferiu (`conferencias`, valores de
