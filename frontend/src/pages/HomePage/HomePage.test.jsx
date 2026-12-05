@@ -112,3 +112,11 @@ describe('HomePage, /gate da fatia 4', () => {
     expect(mulheres).toHaveFocus();
   });
 });
+
+describe('HomePage, fatia 6', () => {
+  it('RF-30 / CA-4: o conteúdo da página inicial tem o link "Como funciona" para /como-funciona', () => {
+    renderizar();
+
+    expect(screen.getByRole('link', { name: 'Como funciona' })).toHaveAttribute('href', '/como-funciona');
+  });
+});

@@ -556,3 +556,60 @@ describe('SessaoProvider', () => {
     });
   });
 });
+
+// fatia 6 (UC-37): depois da redefinição, a resposta já apagou o cookie; a NovaSenhaPage só precisa que a tela esqueça quem estava logado
+describe('esquecer() (fatia 6, classes.md "SessaoProvider: esquecer()")', () => {
+  function SondaDoEsquecer() {
+    const { usuario, temRascunho, esquecer, guardarRascunho } = useSessao();
+    return (
+      <div>
+        <p>Usuário: {usuario ? usuario.nome : 'nenhum'}</p>
+        <p>Rascunho: {temRascunho ? 'sim' : 'não'}</p>
+        <button type="button" onClick={() => guardarRascunho('/meus-dados', RASCUNHO)}>Guardar rascunho</button>
+        <button type="button" onClick={() => esquecer()}>Esquecer</button>
+      </div>
+    );
+  }
+
+  function renderizarComEsquecer() {
+    return render(
+      <MemoryRouter initialEntries={['/nova-senha']}>
+        <SessaoProvider>
+          <SondaDoEsquecer />
+          <Routes>
+            <Route path="*" element={<Local />} />
+          </Routes>
+        </SessaoProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('RS-40, RF-29 / CA-4: esquecer() tira o usuário da memória sem chamar a API nem navegar', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    renderizarComEsquecer();
+    expect(await screen.findByText('Usuário: Maria Souza')).toBeInTheDocument();
+    const chamadasDoBuscarEu = usuarioService.buscarEu.mock.calls.length;
+
+    await user.click(screen.getByRole('button', { name: 'Esquecer' }));
+
+    expect(await screen.findByText('Usuário: nenhum')).toBeInTheDocument();
+    expect(authService.sair).not.toHaveBeenCalled();
+    for (const metodo of ['get', 'post', 'put', 'delete']) expect(apiClient[metodo]).not.toHaveBeenCalled();
+    expect(usuarioService.buscarEu).toHaveBeenCalledTimes(chamadasDoBuscarEu);
+    expect(screen.getByText('Local: /nova-senha')).toBeInTheDocument();
+  });
+
+  it('RF-06 / CA-8, RS-07: esquecer() descarta o rascunho, como sair()', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    renderizarComEsquecer();
+    await screen.findByText('Usuário: Maria Souza');
+
+    await user.click(screen.getByRole('button', { name: 'Guardar rascunho' }));
+    expect(screen.getByText('Rascunho: sim')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Esquecer' }));
+
+    expect(await screen.findByText('Rascunho: não')).toBeInTheDocument();
+  });
+});

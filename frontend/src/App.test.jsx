@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn() }));
+const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn(), listar: vi.fn() }));
 const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
@@ -1432,5 +1432,63 @@ describe('App, fatia 5: do "Inscrever-se" do visitante ao cadastro e de volta ao
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(oportunidadeService.detalhar).not.toHaveBeenCalled();
+  });
+});
+
+// Fatia 6: rotas novas (UC-05 a UC-08, UC-31, UC-32, UC-36, UC-37, RF-26, RF-30)
+describe('App, rotas da fatia 6', () => {
+  const ADMIN = { id: 9, nome: 'Carla Mendes', email: 'carla@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
+  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const NAO_ENCONTRADA = 'Página não encontrada.';
+
+  it.each([
+    ['/como-funciona', 'Como funciona'],
+    ['/esqueci-minha-senha', 'Esqueci minha senha'],
+    ['/nova-senha', 'Criar nova senha'],
+  ])('RF-30, RF-29, RS-09: o visitante abre %s sem pedir login', async (caminho, titulo) => {
+    abrir(caminho);
+
+    expect(await screen.findByRole('heading', { level: 1, name: titulo })).toBeInTheDocument();
+    expect(window.location.pathname).toBe(caminho);
+  });
+
+  it('RF-26, RS-09: o visitante abre /indicadores sem pedir login nem ver "Página não encontrada."', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    abrir('/indicadores');
+
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/indicadores');
+    expect(screen.queryByText(NAO_ENCONTRADA)).not.toBeInTheDocument();
+  });
+
+  it('RF-05, RF-06 / CA-1: o visitante que abre /meus-dados vai para a tela de login', async () => {
+    abrir('/meus-dados');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+  });
+
+  it('RF-05: logada, a pessoa abre /meus-dados e vê os próprios dados', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/meus-dados');
+
+    expect(await screen.findByDisplayValue('maria@exemplo.com')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/meus-dados');
+  });
+
+  it('RF-25, RS-10, RF-06 / CA-6: o CIDADAO que abre /admin/usuarios vê a mensagem de permissão', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/admin/usuarios');
+
+    expect(await screen.findByText(SEM_PERMISSAO)).toBeInTheDocument();
+  });
+
+  it('RF-25: o ADMIN abre /admin/usuarios sem a mensagem de permissão nem "Página não encontrada."', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    usuarioService.listar.mockReturnValue(new Promise(() => {}));
+    abrir('/admin/usuarios');
+
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    expect(screen.queryByText(SEM_PERMISSAO)).not.toBeInTheDocument();
+    expect(screen.queryByText(NAO_ENCONTRADA)).not.toBeInTheDocument();
   });
 });
