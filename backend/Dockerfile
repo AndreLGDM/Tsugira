@@ -6,7 +6,7 @@ COPY pom.xml .
 COPY src src
 RUN mvn -B -DskipTests package
 
-FROM eclipse-temurin:21.0.11_10-jre
+FROM eclipse-temurin:24.0.2_12-jre
 RUN groupadd --system tsugira && useradd --system --gid tsugira --no-create-home tsugira
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
