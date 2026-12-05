@@ -10,7 +10,7 @@ import br.com.tsugira.model.Uf;
 /** Só dados da organização, nunca os do responsável (RS-22). O CNPJ só vai ao ADMIN e à própria organização (RS-52). */
 public record OrganizacaoResponse(Long id, String nome, String descricao, String cidade, Uf uf, String link, String cnpj,
         StatusOrganizacao status, String motivoRejeicao, LocalDateTime criadoEm, LocalDateTime editadoEm,
-        UltimaDecisaoResponse ultimaDecisao) {
+        LocalDateTime contaExcluidaEm, UltimaDecisaoResponse ultimaDecisao) {
 
     public static OrganizacaoResponse de(Organizacao organizacao) {
         return de(organizacao, null);
@@ -21,12 +21,12 @@ public record OrganizacaoResponse(Long id, String nome, String descricao, String
         return new OrganizacaoResponse(organizacao.getId(), organizacao.getNome(), organizacao.getDescricao(),
                 organizacao.getCidade(), organizacao.getUf(), organizacao.getLink(), organizacao.getCnpj(), organizacao.getStatus(),
                 organizacao.getMotivoRejeicao(), organizacao.getCriadoEm(), organizacao.getEditadoEm(),
-                ultimaDecisao == null ? null : UltimaDecisaoResponse.de(ultimaDecisao));
+                organizacao.getContaExcluidaEm(), ultimaDecisao == null ? null : UltimaDecisaoResponse.de(ultimaDecisao));
     }
 
     /** A rota do cadastro é pública: ela não devolve o número (UC-02, RS-52). */
     public OrganizacaoResponse semCnpj() {
         return new OrganizacaoResponse(id, nome, descricao, cidade, uf, link, null, status, motivoRejeicao, criadoEm,
-                editadoEm, ultimaDecisao);
+                editadoEm, contaExcluidaEm, ultimaDecisao);
     }
 }

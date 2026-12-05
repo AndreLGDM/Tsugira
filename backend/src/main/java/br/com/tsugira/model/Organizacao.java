@@ -59,6 +59,9 @@ public class Organizacao {
     // nula até a primeira edição do perfil (RS-48)
     private LocalDateTime editadoEm;
 
+    // nula enquanto o responsável existe; gravada ao excluir a conta dele (RF-27 / CA-6)
+    private LocalDateTime contaExcluidaEm;
+
     // trava otimista: a gravação feita a partir de uma leitura antiga falha (RS-15)
     @Version
     private Long versao;
@@ -161,6 +164,14 @@ public class Organizacao {
 
     public void setEditadoEm(LocalDateTime editadoEm) {
         this.editadoEm = editadoEm;
+    }
+
+    public LocalDateTime getContaExcluidaEm() {
+        return contaExcluidaEm;
+    }
+
+    public void setContaExcluidaEm(LocalDateTime contaExcluidaEm) {
+        this.contaExcluidaEm = contaExcluidaEm;
     }
 
     public Long getVersao() {

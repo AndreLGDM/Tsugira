@@ -168,6 +168,7 @@ public class UsuarioService {
             organizacaoRepository.findByUsuarioId(usuarioId).ifPresent(organizacao -> {
                 oportunidadeService.removerDaOrganizacao(organizacao.getId(), usuarioId);
                 organizacao.setUsuario(null);
+                organizacao.setContaExcluidaEm(LocalDateTime.now(clock));
                 organizacaoRepository.save(organizacao);
             });
         } else {
@@ -189,7 +190,7 @@ public class UsuarioService {
     public UsuarioResumoResponse alterarSituacao(Long id, SituacaoUsuarioRequest request, Long usuarioId) {
         Usuario usuario = usuarioRepository.findById(id).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
         boolean ativo = request.ativo();
-        String motivo = ativo ? null : OportunidadeService.motivoDoAdmin(request.motivo());
+        String motivo = ativo ? null : TextoNormalizado.motivoDoAdmin(request.motivo());
         if (!ativo && id.equals(usuarioId)) {
             throw new ConflitoException("Você não pode desativar a própria conta.");
         }
@@ -206,6 +207,10 @@ public class UsuarioService {
         registro.setMotivo(motivo);
         // a falha daqui não é tratada: a transação desfaz a mudança da conta (RS-51)
         decisaoUsuarioRepository.save(registro);
+        if (!ativo) {
+            // RS-37: o link pedido antes da desativação não vale depois da reativação
+            redefinicaoSenhaRepository.deleteByUsuarioId(id);
+        }
         return UsuarioResumoResponse.de(usuario);
     }
 
