@@ -63,9 +63,8 @@ function ProximoPasso({ inscricao, email }) {
 
 // UC-22, UC-23, RF-20, RF-21: uma inscrição da lista. O `id` e o `tabIndex` deixam a página levar o foco a ela; `aviso` é o resultado de uma
 // ação: "Mensagem salva." fica no cartão, logo depois dos botões; com `avisoAntes`, o aviso fica acima dele (no lugar da inscrição cancelada).
-// `aoSalvar(nova)` entrega a inscrição que a API devolveu. `aoMudarErro(id, erro)` e `aoRecusar()` levam o erro do campo ao título da aba
-// ("Erro: ", RNF-10 / CA-14), que é da página.
-export default function InscricaoNaLista({ inscricao, email, origem, aviso, avisoAntes, fecharAviso, aoCancelar, aoSalvar, aoMudarErro, aoRecusar }) {
+// `aoSalvar(nova)` entrega a inscrição que a API devolveu.
+export default function InscricaoNaLista({ inscricao, email, origem, aviso, avisoAntes, fecharAviso, aoCancelar, aoSalvar }) {
   const [editando, setEditando] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState();
@@ -88,11 +87,6 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
     if (falha) alerta.current?.focus();
   }, [falha]);
 
-  useEffect(() => {
-    aoMudarErro(id, erro);
-    return () => aoMudarErro(id, undefined);
-  }, [id, erro, aoMudarErro]);
-
   function abrir() {
     setMensagem(inscricao.mensagem ?? '');
     setErro(undefined);
@@ -105,7 +99,6 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
     const invalido = validarMensagem(mensagem);
     setErro(invalido);
     if (invalido) {
-      aoRecusar();
       return campo.current.focus();
     }
 
@@ -118,7 +111,6 @@ export default function InscricaoNaLista({ inscricao, email, origem, aviso, avis
     } catch (e) {
       if (e.campos?.mensagem) {
         setErro(e.campos.mensagem); // RS-17: a mensagem da API fica junto do campo, com o foco
-        aoRecusar();
         campo.current.focus();
       } else setFalha({ texto: semConfirmacao(e) ? 'Não foi possível confirmar se a mensagem foi salva. Atualize a página e confira antes de tentar de novo.' : e.message });
     } finally {

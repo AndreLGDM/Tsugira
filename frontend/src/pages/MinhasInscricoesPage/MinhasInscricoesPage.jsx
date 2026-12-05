@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import inscricaoService from '../../services/inscricaoService';
@@ -10,7 +10,6 @@ import Pagination from '../../components/Pagination/Pagination';
 import TituloDaLista from '../../components/TituloDaLista/TituloDaLista';
 import Toast from '../../components/Toast/Toast';
 import { semConfirmacao } from '../../mensagens';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import InscricaoNaLista from './InscricaoNaLista';
 import styles from './MinhasInscricoesPage.module.css';
 
@@ -30,9 +29,6 @@ export default function MinhasInscricoesPage() {
   const [tentativa, setTentativa] = useState(0);
   const [janela, setJanela] = useState(null); // a inscrição da janela de cancelamento
   const [aviso, setAviso] = useState(null); // { depoisDe, antes, texto }: `depoisDe` é o id da inscrição ou null (junto do título da lista)
-  const [erros, setErros] = useState({}); // o erro do campo de mensagem de cada inscrição aberta para edição, por id: põe "Erro: " na aba
-  const [titulo, recusar] = useTituloDoFormulario('Minhas inscrições', erros);
-  const mudarErro = useCallback((id, erro) => setErros((atuais) => ({ ...atuais, [id]: erro })), []);
   const [foco, setFoco] = useState(null); // id da inscrição, 'titulo' ou 'tentar'
   const h1 = useRef(null);
   const tituloDaLista = useRef(null);
@@ -142,7 +138,7 @@ export default function MinhasInscricoesPage() {
 
   return (
     <div className={styles.pagina}>
-      <title>{titulo}</title>
+      <title>Minhas inscrições · Tsugira</title>
       <h1 ref={h1} tabIndex="-1">
         Minhas inscrições
       </h1>
@@ -180,8 +176,6 @@ export default function MinhasInscricoesPage() {
                 fecharAviso={() => setAviso(null)}
                 aoCancelar={() => setJanela(inscricao)}
                 aoSalvar={salvou}
-                aoMudarErro={mudarErro}
-                aoRecusar={recusar}
               />
             ))}
           </ul>

@@ -13,7 +13,6 @@ import Toast from '../../components/Toast/Toast';
 import { formatarCnpj, semPontuacao } from '../../cnpj';
 import { STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import layout from '../../styles/pagina-formulario.module.css';
@@ -60,7 +59,6 @@ export default function MinhaOrganizacaoPage() {
   const tentarDeNovo = useRef(null);
   const botaoSalvar = useRef(null);
   const devolverFoco = useRef(false); // depois de salvar, o botão volta a valer e recebe o foco que perdeu ao ficar desabilitado
-  const [titulo, recusar] = useTituloDoFormulario('Minha organização', erros);
   const campoDoLink = useCampoDeLink(valores?.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
   const aoSair = useValidacaoAoSair(valores, erros, setErros, validarOrganizacao); // RNF-10 / CA-13: nome, descrição, cidade e UF
 
@@ -131,7 +129,6 @@ export default function MinhaOrganizacaoPage() {
       const primeiro = CAMPOS.find((chave) => erros[chave]);
       if (primeiro) {
         formulario.current.elements[primeiro].focus();
-        recusar();
       }
       return Boolean(primeiro);
     };
@@ -162,7 +159,7 @@ export default function MinhaOrganizacaoPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Minha organização · Tsugira</title>
       <h1 ref={h1} tabIndex="-1">
         Minha organização
       </h1>

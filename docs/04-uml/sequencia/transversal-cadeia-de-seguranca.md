@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Vale para | todos os casos de uso com endpoint |
-| Requisitos | RF-04, RF-05 (CA-8), RF-06 |
+| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (CA-19: a resposta que não vem da API, seção 4) |
 | Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
 | Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) |
 
@@ -17,6 +17,11 @@ seção 3 é nova: o que o frontend faz quando qualquer chamada recebe 401 com a
 (RF-06 / CA-7, PR 4) e como ela volta à tela de origem depois de entrar (RF-04 / CA-8, RS-43).
 A forma de obter cada passo com o Spring Security foi confirmada na Fase 4 e está em
 [`../classes.md`](../classes.md#mecanismos-do-spring-confirmados-na-fase-4).
+
+Publicação de teste (2026-12-05). A seção 4 é nova: o que o `apiClient` faz quando a resposta não
+vem da API, e sim do proxy da hospedagem (itens 1 e 12 de
+[`cenarios/publicacao-de-teste.md`](../../cenarios/publicacao-de-teste.md)). Só frontend, sem
+endpoint nem método de backend novo.
 
 ## 1. Da requisição ao controller
 
@@ -110,7 +115,9 @@ sequenceDiagram
 declarada uma vez no `SecurityConfig` e usada, a mesma, pelo `permitAll` e pelo
 `CookieTokenResolver`. Comparar só pelo caminho é proibido: `GET /api/oportunidades` é pública,
 mas `POST /api/oportunidades` exige a sessão de uma `ORGANIZACAO`; o mesmo vale para
-`/api/oportunidades/{id}`, `/api/usuarios`, `/api/organizacoes` e `/api/categorias`. A tabela de
+`/api/oportunidades/{id}`, `/api/usuarios`, `/api/organizacoes` e `/api/categorias`. O padrão é o
+caminho exato: `POST /api/usuarios` é pública, e `POST /api/usuarios/busca` (publicação de teste,
+UC-31) é só do `ADMIN`, com regra própria. A tabela de
 pares está na [seção Controllers de `classes.md`](../classes.md#controllers); o nono par é
 `GET /v3/api-docs`, o contrato OpenAPI; só no perfil `dev` entram os três pares da interface do
 Swagger ([ADR-023](../../decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). O planejamento
@@ -363,3 +370,52 @@ o roteador dentro do componente (`useState(() => createBrowserRouter(rotas))`), 
 endereço ao montar e não na importação, e o `App.test.jsx` continua como está;
 os demais continuam com `MemoryRouter` (conferir na documentação oficial da biblioteca antes do código). `useSearchParams`
 funciona nos dois modos. Nenhuma biblioteca nova.
+
+## 4. Resposta que não vem da API
+
+Na publicação ([ADR-037](../../decisoes/ADR-037-publicacao-netlify-e-northflank.md)), entre o
+`apiClient` e a API fica o proxy do Netlify, que repassa `/api/*` para o Northflank
+([implantação](../../05-arquitetura.md#implantação-publicação-de-teste)). Quando a API está
+subindo, parada ou fora de alcance, quem responde é o proxy, com 502, 503 ou 504 e um corpo que
+não é `application/problem+json`. E, se a regra do proxy falhar, um caminho de `/api` pode receber
+200 com o `index.html` da página única. Nos dois casos o `apiClient` rejeita com um `ErroApi`,
+como em todo erro: nenhuma tela recebe `SyntaxError` nem o corpo bruto (RS-23). A resposta que
+vem da própria API continua como era, inclusive o 503 da consulta de senha vazada, que chega em
+`application/problem+json` com o `detail` dele ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 3).
+
+```mermaid
+sequenceDiagram
+    participant PG as Página qualquer
+    participant A as apiClient
+    participant PX as Proxy da hospedagem
+    participant API as API
+    PG->>A: get, post, put ou delete
+    A->>PX: a requisição a /api
+    alt a API responde, com qualquer status
+        PX->>API: repassa a requisição
+        API-->>PX: JSON, corpo vazio ou application/problem+json
+        PX-->>A: a mesma resposta
+        A-->>PG: resolve ou rejeita como nos demais diagramas
+    else 502, 503 ou 504 sem application/problem+json
+        PX-->>A: 502, 503 ou 504, com corpo que não é da API
+        A-->>PG: rejeita com ErroApi, com o status da resposta e "O serviço não respondeu. Aguarde um minuto e tente de novo."
+    else 2xx com corpo que não é JSON
+        PX-->>A: 200 com HTML, por exemplo o index.html
+        A-->>PG: rejeita com ErroApi, com o status da resposta e "Ocorreu um erro inesperado. Tente de novo mais tarde."
+    end
+```
+
+| Resposta recebida | O que o `apiClient` faz | Origem |
+|---|---|---|
+| 502, 503 ou 504 cujo cabeçalho `Content-Type` **não** contém `application/problem+json` (ou sem o cabeçalho) | rejeita com `ErroApi`: `status` igual ao da resposta, mensagem "O serviço não respondeu. Aguarde um minuto e tente de novo." e sem `campos`; o corpo não é lido como mensagem | RNF-10 / CA-19 (item 12 dos cenários); RS-23 |
+| 502, 503 ou 504 em `application/problem+json` | como antes: `status`, o `detail` como mensagem e `campos` | RNF-10 / CA-19; RS-23 |
+| 2xx com corpo que não é vazio nem JSON | rejeita com `ErroApi`: `status` igual ao da resposta, mensagem "Ocorreu um erro inesperado. Tente de novo mais tarde." (a que o `apiClient` já usa quando o erro não traz `detail`) e sem `campos` | RNF-10 / CA-19 (item 1 dos cenários); RS-23 |
+| 2xx com corpo vazio | como antes: resolve com `undefined` | RNF-10 / CA-19; UC-07, UC-36, UC-39 |
+| qualquer outro erro sem `detail` | como antes: "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
+
+Nenhuma assinatura do `apiClient` muda, e quem chama não precisa distinguir os casos novos: as
+telas que já tratam `status` 0 e 5xx como "sem confirmação" (`semConfirmacao`, de
+`src/mensagens.js`) continuam tratando o 502, o 503 e o 504 assim, e as que mostram a mensagem do
+erro passam a mostrar o texto novo. O 401 não muda: `aoReceber401` continua sendo chamado só com
+status 401. O texto novo é uma constante do próprio `apiClient.js`, ao lado da do erro
+inesperado. Os testes ficam em `frontend/src/services/apiClient.test.js`.

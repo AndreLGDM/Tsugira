@@ -13,7 +13,6 @@ import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import { semConfirmacao } from '../../mensagens';
 import useCampoDeLink from '../../useCampoDeLink';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import layout from '../../styles/pagina-formulario.module.css';
 import CamposDaOportunidade from './CamposDaOportunidade';
@@ -67,7 +66,6 @@ export default function OportunidadeFormPage() {
   const h1 = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
-  const [titulo, recusar] = useTituloDoFormulario(modo === 'criar' ? 'Nova oportunidade' : 'Editar oportunidade', erros);
   const campoDoLink = useCampoDeLink(valores.link, (link) => setValores((atuais) => ({ ...atuais, link })), setErros);
   // RNF-10 / CA-13: os campos de texto e os seletores são conferidos ao sair; o link e as datas têm o comportamento próprio
   const aoSair = useValidacaoAoSair(valores, erros, setErros, (atuais) => validarOportunidade(atuais, new Date(), modo));
@@ -161,7 +159,6 @@ export default function OportunidadeFormPage() {
     const primeiro = CAMPOS.find((chave) => comErro[chave]);
     if (primeiro) {
       document.getElementById(GRUPOS.includes(primeiro) ? `${primeiro}-dia` : primeiro)?.focus();
-      recusar();
     }
     return Boolean(primeiro);
   };
@@ -217,7 +214,7 @@ export default function OportunidadeFormPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>{`${modo === 'criar' ? 'Nova oportunidade' : 'Editar oportunidade'} · Tsugira`}</title>
       <h1 ref={h1} tabIndex="-1">
         {modo === 'criar' ? 'Nova oportunidade' : 'Editar oportunidade'}
       </h1>

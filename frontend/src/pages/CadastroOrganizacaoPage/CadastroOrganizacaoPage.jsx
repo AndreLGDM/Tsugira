@@ -12,7 +12,6 @@ import Secao from '../../components/Secao/Secao';
 import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useCampoDeLink from '../../useCampoDeLink';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import { montarData } from '../CadastroCidadaoPage/validacao';
@@ -45,8 +44,10 @@ const chaveDaTela = (caminho) => (caminho === 'organizacao.nome' ? 'nomeOrganiza
 const AVISO_DE_PRIVACIDADE =
   'Para criar a conta da organização, guardamos o nome, o e-mail e a data de nascimento da pessoa responsável (a data só para confirmar que ela ' +
   'tem 18 anos ou mais) e o nome, a descrição, a cidade, a UF e o link da organização. A equipe do Tsugira usa esses dados para analisar o cadastro ' +
-  'e pode escrever para o e-mail da pessoa responsável para confirmar o contato. Depois da aprovação, o nome e a descrição da organização aparecem ' +
-  'para o público junto das oportunidades que ela publicar. Os dados da pessoa responsável não são publicados. O CNPJ é opcional e o número ' +
+  'e pode escrever para o e-mail da pessoa responsável para confirmar o contato. ' +
+  'Usamos o e-mail da pessoa responsável para ela entrar e, se ela pedir, para enviar o link de criar uma nova senha. ' +
+  'No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google. ' +
+  'Depois da aprovação, o nome e a descrição da organização aparecem para o público junto das oportunidades que ela publicar. Os dados da pessoa responsável não são publicados. O CNPJ é opcional e o número ' +
   'só é visto pela equipe do Tsugira e pela própria organização. Não pedimos foto de documento, endereço, telefone nem renda. Você pode corrigir os dados da organização em "Minha organização" e os seus em "Meus dados".';
 
 // UC-02, RF-03: cadastra o responsável e a organização num só envio; nenhuma sessão é aberta.
@@ -59,7 +60,6 @@ export default function CadastroOrganizacaoPage() {
   const navigate = useNavigate();
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
-  const [titulo, recusar] = useTituloDoFormulario('Cadastrar organização', erros);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
@@ -94,7 +94,6 @@ export default function CadastroOrganizacaoPage() {
       const primeiro = CAMPOS.find(([chave]) => erros[chave]);
       if (primeiro) {
         formulario.current.elements[primeiro[1]].focus();
-        recusar();
       }
       return Boolean(primeiro);
     };
@@ -118,7 +117,7 @@ export default function CadastroOrganizacaoPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Cadastrar organização · Tsugira</title>
       <h1>Cadastrar organização</h1>
       <AvisoDeSaida alterado={alterado} />
       <Card>

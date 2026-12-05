@@ -142,3 +142,48 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.7.1 \
             scan source -L /src/backend/pom.xml
+      # RS-53. Fica neste job (e não no backend) porque confere a receita da imagem, não o código Java:
+      # não precisa de JDK nem de MySQL, só do Docker que o runner já tem. Constrói sem enviar a registro
+      # e sem segredo; quem constrói a imagem que roda é o Northflank, a partir do mesmo Dockerfile.
+      - if: hashFiles('backend/Dockerfile') != ''
+        name: "RS-53: constrói a imagem da API (sem enviar)"
+        run: docker build -t tsugira-api:ci backend
+      - if: hashFiles('backend/Dockerfile') != ''
+        name: "RS-53: a imagem da API não roda como root e não leva .env, código-fonte nem segredo"
+        run: |
+          falhou=0
+          # Usuário configurado: nunca vazio, root nem 0; e o processo realmente roda com uid diferente de 0.
+          usuario=$(docker image inspect --format '{{.Config.User}}' tsugira-api:ci)
+          case "$usuario" in
+            ""|root|0|0:*|root:*) echo "::error::RS-53: o usuário da imagem é '$usuario'."; falhou=1 ;;
+          esac
+          uid=$(docker run --rm --entrypoint id tsugira-api:ci -u)
+          if [ "$uid" = "0" ]; then
+            echo "::error::RS-53: o processo da imagem roda como root (uid 0)."
+            falhou=1
+          fi
+          # Arquivos da imagem (docker export, que funciona também em imagem sem shell).
+          # usr/, proc/ e sys/ ficam de fora do src, target e .git: são do sistema, não do projeto.
+          id=$(docker create tsugira-api:ci)
+          docker export "$id" | tar -t > arquivos.txt
+          docker rm "$id" > /dev/null
+          if grep -E '(^|/)\.env[^/]*/?$' arquivos.txt; then
+            echo "::error::RS-53: a imagem contém arquivo .env."
+            falhou=1
+          fi
+          if grep -E '(^|/)pom\.xml$' arquivos.txt; then
+            echo "::error::RS-53: a imagem contém pom.xml."
+            falhou=1
+          fi
+          if grep -vE '^(usr|proc|sys)/' arquivos.txt | grep -E '(^|/)(src|target|\.git)/?$'; then
+            echo "::error::RS-53: a imagem contém src/, target/ ou .git."
+            falhou=1
+          fi
+          # Histórico das camadas: nenhum dos cinco segredos pode ter nome em ARG ou ENV.
+          if docker history --no-trunc --format '{{.CreatedBy}}' tsugira-api:ci \
+              | grep -E 'JWT_SECRET|DB_PASSWORD|SMTP_PASSWORD|ADMIN_SENHA|DEMO_SENHA'; then
+            echo "::error::RS-53: o histórico da imagem cita variável de segredo (ARG ou ENV)."
+            falhou=1
+          fi
+          rm -f arquivos.txt
+          exit "$falhou"

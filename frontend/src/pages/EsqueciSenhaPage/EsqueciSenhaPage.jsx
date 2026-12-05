@@ -5,7 +5,6 @@ import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import FormField from '../../components/FormField/FormField';
 import authService from '../../services/authService';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import layout from '../../styles/pagina-formulario.module.css';
 import { validarEmail } from '../CadastroCidadaoPage/validacao';
 import styles from './EsqueciSenhaPage.module.css';
@@ -23,7 +22,6 @@ export default function EsqueciSenhaPage() {
   const voltouDaMensagem = useRef(false);
   const alerta = useRef(null);
   const mensagem = useRef(null);
-  const [titulo, recusar] = useTituloDoFormulario('Esqueci minha senha', { email: erro });
 
   // RNF-10 / CA-4: o erro que não é do campo e a mensagem de sucesso recebem o foco
   useEffect(() => {
@@ -41,7 +39,6 @@ export default function EsqueciSenhaPage() {
     const invalido = validarEmail(email);
     setErro(invalido);
     if (invalido) {
-      recusar();
       return campo.current.focus();
     }
 
@@ -58,7 +55,7 @@ export default function EsqueciSenhaPage() {
 
   return (
     <div className={layout.pagina}>
-      <title>{titulo}</title>
+      <title>Esqueci minha senha · Tsugira</title>
       <h1>Esqueci minha senha</h1>
       {enviadoPara !== null ? (
         <div ref={mensagem} tabIndex="-1">

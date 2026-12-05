@@ -606,7 +606,7 @@ describe('MinhasInscricoesPage, lote de correções do /gate da fatia 5', () => 
     expect(campoMensagem()).toHaveAccessibleDescription(contem(ERRO_DO_SERVIDOR));
   });
 
-  it('RNF-10 / CA-14: o envio da mensagem recusado pela regra de tamanho põe "Erro: " no título da aba', async () => {
+  it('RNF-10 / CA-14: o envio da mensagem recusado pela regra de tamanho mostra o erro no campo e o título da aba fica sem o prefixo Erro:', async () => {
     const user = userEvent.setup();
     await aberta([CURSO]);
 
@@ -615,7 +615,8 @@ describe('MinhasInscricoesPage, lote de correções do /gate da fatia 5', () => 
     await user.paste('a'.repeat(501));
     await user.click(enviarMensagem());
 
-    await waitFor(() => expect(document.title).toBe('Erro: Minhas inscrições · Tsugira'));
+    await waitFor(() => expect(campoMensagem()).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Minhas inscrições · Tsugira');
   });
 
   it('RNF-10 / CA-7: editando a mensagem com o texto alterado, sair por um link pergunta "Sair sem salvar?" e a tela não muda', async () => {

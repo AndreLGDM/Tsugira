@@ -604,7 +604,7 @@ describe('OportunidadeDetalhePage, título da aba (RNF-10 / CA-14; RF-16 / CA-5;
     await waitFor(() => expect(document.title).toBe('Oportunidade removida · Tsugira'));
   });
 
-  it('RNF-10 / CA-14, RF-18 / CA-3: com a janela do ADMIN mostrando erro no motivo, a aba ganha "Erro: "; fechar a janela com Esc tira o prefixo', async () => {
+  it('RNF-10 / CA-14, RF-18 / CA-3: com a janela do ADMIN mostrando erro no motivo, a aba fica sem o prefixo Erro:, também depois de fechada com Esc', async () => {
     sessao.usuario = ADMIN;
     const user = userEvent.setup();
     await aberto();
@@ -613,20 +613,21 @@ describe('OportunidadeDetalhePage, título da aba (RNF-10 / CA-14; RF-16 / CA-5;
     await user.click(botaoRemover(janela));
 
     await waitFor(() => expect(campoMotivo(janela)).toHaveAccessibleDescription(contem(INFORME_MOTIVO)));
-    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    expect(document.title).toBe(`${O3.titulo} · Tsugira`);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(document.title).toBe(`${O3.titulo} · Tsugira`));
   });
 
-  it('RNF-10 / CA-14, RF-18 / CA-3: corrigir o motivo na janela do ADMIN tira o "Erro: " da aba', async () => {
+  it('RNF-10 / CA-14, RF-18 / CA-3: com erro no motivo da janela do ADMIN e depois de corrigido, a aba fica sem o prefixo Erro:', async () => {
     sessao.usuario = ADMIN;
     const user = userEvent.setup();
     await aberto();
 
     const janela = await abrirRemocao(user);
     await user.click(botaoRemover(janela));
-    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    await waitFor(() => expect(campoMotivo(janela)).toHaveAccessibleDescription(contem(INFORME_MOTIVO)));
+    expect(document.title).toBe(`${O3.titulo} · Tsugira`);
     await user.type(campoMotivo(janela), MOTIVO);
 
     await waitFor(() => expect(campoMotivo(janela)).not.toHaveAccessibleDescription(contem(INFORME_MOTIVO)));
@@ -1031,7 +1032,7 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     expect(campoMensagem()).toHaveValue(MENSAGEM);
   });
 
-  it('RNF-10 / CA-14: o envio recusado pela regra de tamanho põe "Erro: " no título da aba', async () => {
+  it('RNF-10 / CA-14: o envio recusado pela regra de tamanho mostra o erro no campo e o título da aba fica sem o prefixo Erro:', async () => {
     const user = userEvent.setup();
     await comoCidadao();
 
@@ -1040,10 +1041,11 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     await user.paste('a'.repeat(520));
     await user.click(enviarInscricao());
 
-    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    await waitFor(() => expect(campoMensagem()).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe(`${O3.titulo} · Tsugira`);
   });
 
-  it('RS-17, RF-19 / CA-3, RNF-10 / CA-14: o 400 com campos.mensagem leva o foco ao campo, põe "Erro: " na aba, e sair do campo não apaga o erro do servidor', async () => {
+  it('RS-17, RF-19 / CA-3, RNF-10 / CA-14: o 400 com campos.mensagem leva o foco ao campo, a aba fica sem o prefixo Erro:, e sair do campo não apaga o erro do servidor', async () => {
     const ERRO_DO_SERVIDOR = 'A mensagem tem caracteres que não são aceitos.';
     inscricaoService.criar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { mensagem: ERRO_DO_SERVIDOR }));
     const user = userEvent.setup();
@@ -1055,7 +1057,7 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
 
     await waitFor(() => expect(campoMensagem()).toHaveAccessibleDescription(contem(ERRO_DO_SERVIDOR)));
     await waitFor(() => expect(campoMensagem()).toHaveFocus());
-    await waitFor(() => expect(document.title).toBe(`Erro: ${O3.titulo} · Tsugira`));
+    expect(document.title).toBe(`${O3.titulo} · Tsugira`);
     await user.tab();
 
     expect(campoMensagem()).not.toHaveFocus();

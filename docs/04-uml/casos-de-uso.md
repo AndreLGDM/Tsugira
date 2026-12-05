@@ -239,7 +239,7 @@ flowchart LR
 | UC-30 | Remover categoria | Admin | RF-09 | [`UC-30`](sequencia/UC-30-remover-categoria.md) |
 | UC-31 | Listar usuários | Admin | RF-25 | [`UC-31`](sequencia/UC-31-listar-usuarios.md) |
 | UC-32 | Desativar ou reativar usuário | Admin | RF-25 | [`UC-32`](sequencia/UC-32-desativar-ou-reativar-usuario.md) |
-| UC-33 | Criar a conta `ADMIN` na inicialização | Sistema | RNF-08 (RS-29) | [`UC-33`](sequencia/UC-33-criar-admin-na-inicializacao.md) |
+| UC-33 | Criar a conta `ADMIN` na inicialização | Sistema | RNF-08 (RS-29; desde a publicação de teste, também a conta `ADMIN` única do RS-55 e as travas de ambiente do RS-29 e do RS-41) | [`UC-33`](sequencia/UC-33-criar-admin-na-inicializacao.md) |
 | UC-34 | Carregar os dados de demonstração | Sistema | RNF-08, RF-10 (RS-29) | [`UC-34`](sequencia/UC-34-carregar-dados-de-demonstracao.md) |
 | UC-35 | Consultar Sobre o nome | Visitante e todos os perfis | RF-28 | [`UC-35`](sequencia/UC-35-consultar-sobre-o-nome.md) |
 | UC-36 | Pedir a redefinição de senha | Visitante (pessoa com conta, de qualquer perfil) | RF-29 | [`UC-36`](sequencia/UC-36-pedir-redefinicao-de-senha.md) |

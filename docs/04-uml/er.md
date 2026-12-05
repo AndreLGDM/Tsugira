@@ -47,7 +47,11 @@
 > que já tem `VARCHAR(40)`: não há coluna nova para ela, e o selo não é gravado em lugar nenhum.
 > Na **rodada 1 do `/gate` da fatia 6**, com a V4 já aplicada, a migração `V4_1` criou
 > `organizacao.conta_excluida_em`, a data e a hora em que o responsável excluiu a conta, mostrada
-> no filtro "Conta excluída" da lista do `ADMIN` (RF-08 / CA-33, RF-27 / CA-6).
+> no filtro "Conta excluída" da lista do `ADMIN` (RF-08 / CA-33, RF-27 / CA-6). Na **publicação
+> de teste** (plano aprovado pelo usuário em 2026-12-05; RS-55), a migração `V4_2` torna
+> `decisao_usuario.autor_id` anulável: o registro gravado pelo sistema na inicialização
+> ([UC-33](sequencia/UC-33-criar-admin-na-inicializacao.md)) não tem autor. Nenhuma tabela nem
+> coluna nova.
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular. A
@@ -194,9 +198,9 @@ erDiagram
         BIGINT id PK
         BIGINT usuario_id "numero copiado, sem chave estrangeira"
         VARCHAR(20) acao "DESATIVAR ou REATIVAR"
-        BIGINT autor_id "numero copiado, sem chave estrangeira"
+        BIGINT autor_id "numero copiado, sem chave estrangeira, nulo quando o autor e o sistema"
         DATETIME decidido_em
-        VARCHAR(500) motivo "nulo em REATIVAR"
+        VARCHAR(500) motivo "nulo em REATIVAR feita pelo ADMIN"
     }
     categoria {
         BIGINT id PK
@@ -288,7 +292,7 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | `uk_redefinicao_senha_usuario` | `redefinicao_senha (usuario_id)` | no máximo um pedido por conta: um pedido novo substitui o anterior (RS-37) |
 | `uk_redefinicao_senha_token_hash` | `redefinicao_senha (token_hash)` | a busca e o consumo são pelo hash (RS-37) |
 | `fk_redefinicao_senha_usuario` | `redefinicao_senha.usuario_id` → `usuario.id` | a conta do pedido |
-| nenhuma, de propósito (fatia 6) | `decisao_usuario.usuario_id` e `decisao_usuario.autor_id` | **sem chave estrangeira** para `usuario.id` (SG-6 do RS-51): a conta desativada e depois reativada pode excluir a própria conta (RF-27), e o registro não pode impedir a exclusão nem ser apagado por ela; ficam os dois números. Nome e e-mail nunca são copiados (RS-32, RS-51) |
+| nenhuma, de propósito (fatia 6) | `decisao_usuario.usuario_id` e `decisao_usuario.autor_id` | **sem chave estrangeira** para `usuario.id` (SG-6 do RS-51): a conta desativada e depois reativada pode excluir a própria conta (RF-27), e o registro não pode impedir a exclusão nem ser apagado por ela; ficam os dois números. Nome e e-mail nunca são copiados (RS-32, RS-51). **Publicação de teste (`V4_2`):** `autor_id` passa de `NOT NULL` a `NULL`; nulo é o registro gravado pelo sistema na inicialização (UC-33, RS-55), e todo registro do `ADMIN` continua com o id dele |
 | nenhuma, de propósito (fatia 6) | `organizacao.cnpj` | **sem índice único**: CNPJ repetido é aceito com a mesma resposta, para não revelar quais números estão na base nem deixar quem chegou primeiro barrar a entidade verdadeira; o `ADMIN` é avisado na análise (RF-08 / CA-38). A unicidade entre organizações com o selo é conferida pela aplicação, na aprovação, com 409 (RF-08 / CA-39): depende da última decisão de cada organização, que nenhuma restrição de tabela enxerga (RS-52) |
 | `uk_denuncia_usuario_oportunidade` (desejável) | `denuncia (usuario_id, oportunidade_id)` | uma denúncia por pessoa em cada oportunidade (RF-31 / CA-2, RS-44); o MySQL aceita várias linhas com `usuario_id` nulo, então as denúncias anonimizadas não colidem entre si, e a conta nova criada com o mesmo e-mail denuncia de novo (RF-31 / CA-13) |
 | `fk_denuncia_usuario` (desejável) | `denuncia.usuario_id` → `usuario.id` | quem denunciou; nula depois da exclusão da conta (RS-32) |
@@ -318,7 +322,10 @@ gravado já truncado para o segundo, porque o `iat` do token é contado em segun
 
 Índices para os filtros da busca pública (RF-15): `oportunidade (cidade)`,
 `oportunidade (categoria_id)`, `oportunidade (publico_prioritario)` e `oportunidade (prazo)`. Os
-nomes dos índices e as migrações são da etapa de banco de dados, na Fase 4.
+nomes dos índices e as migrações são da etapa de banco de dados, na Fase 4. O filtro de texto
+(RF-15 / CA-14, publicação de teste) é a exceção, sem índice: procura o trecho no meio de `titulo`
+e de `descricao`, e o `LIKE` com o trecho no meio não usa índice comum; um índice de texto
+completo compararia palavras inteiras, e não o trecho que o critério pede.
 
 ## Agrupamentos (collation)
 
@@ -330,6 +337,7 @@ texto fica com esse padrão, salvo uma.
 |---|---|---|---|
 | `usuario.email` | `utf8mb4_bin`, declarado na coluna | compara byte a byte: `maria@` e `mária@` são e-mails diferentes, e `ｍaria@` (letra de largura cheia) também, na busca e na unicidade | RS-04, RS-16 |
 | `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo". **Fatia 4:** as sugestões de cidade (`OportunidadeRepository.sugerirCidades`) são **agrupadas** por esta coluna (`GROUP BY`), então "Recife" e "RECIFE" saem uma vez só. O agrupamento não iguala o apóstrofo comum (U+0027) ao tipográfico (U+2019): por isso o `OportunidadeService` troca o U+2019 por U+0027 antes de gravar a cidade e antes de comparar o filtro `cidade` e o `termo` (RS-16, CO-3) | RF-15 / CA-2, CA-3, CA-8; RS-16 |
+| `oportunidade.titulo` (`VARCHAR(120)`) e `oportunidade.descricao` (`VARCHAR(2000)`) (publicação de teste) | `utf8mb4_0900_ai_ci`, o padrão da tabela desde a V1, sem declaração própria | o filtro de texto da busca pública (`OportunidadeRepository.buscarDisponiveisAbertas`, parâmetro `texto`) procura o trecho nas duas colunas com `LIKE`: "INFORMATICA" encontra "informática" e "certidao" encontra "certidão". O `LIKE` usa o agrupamento da coluna; `%`, `_` e o caractere de escape do trecho contam como texto, pela cláusula `ESCAPE`. Nenhuma coluna, índice nem migração novos | RF-15 / CA-14; RS-18 |
 | `oportunidade.chave_titulo` e `oportunidade.chave_ativa` (fatia 4) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras e números (`TextoNormalizado.chaveDeComparacao`). Fica o padrão para a consulta `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` e o índice `uk_oportunidade_organizacao_chave_ativa` compararem do mesmo jeito, como em `categoria.chave`: o que a consulta não encontra, o índice não recusa, salvo na corrida | RF-11 / CA-13; RS-16 |
 | `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a chave única `uk_categoria_nome`; a letra acentuada composta e a decomposta ("a" seguido de U+0303) também, e a chave da linha seguinte as iguala do mesmo jeito, o que dispensa converter o nome para a forma composta. Espaços a mais e caracteres invisíveis **não** são igualados pelo agrupamento: quem os tira, antes de gravar, é `TextoNormalizado.normalizar` (fatia 3). Desde a chave da linha seguinte, a conferência de nome repetido não é feita por esta coluna | RF-09 / CA-2, CA-14; RS-16 |
 | `categoria.chave` (fatia 3, depois do teste do usuário) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras (`TextoNormalizado.chaveDeCategoria`), então o agrupamento quase não tem o que igualar. Fica o padrão para a consulta `CategoriaRepository.findByChave` e o índice `uk_categoria_chave` compararem do mesmo jeito: o que a consulta não encontra, o índice não recusa, salvo na corrida entre dois pedidos | RF-09 / CA-19, CA-16; RS-16 |
@@ -372,7 +380,12 @@ confere os dois comportamentos no MySQL real.
   duas gravações falha, nenhuma fica (RF-25 / CA-8, RS-51). Pedido que não muda a situação, ou
   recusado (400, 403, 404, 409), não grava linha. Nenhum método de repositório, migração ou rotina
   a altera ou apaga, e a exclusão da conta alvo não a toca (RS-32). Nesta fatia ninguém a lê. O
-  "só inserção" é garantido pela aplicação, não pelo banco (RR-24).
+  "só inserção" é garantido pela aplicação, não pelo banco (RR-24). **Publicação de teste
+  (RS-55):** a inicialização também insere linhas, com `autor_id` nulo: `REATIVAR` com o motivo
+  "ADMIN_EMAIL atual", para a conta do `ADMIN_EMAIL` que estava desativada, e `DESATIVAR` com o
+  motivo "ADMIN_EMAIL alterado", para cada outra conta `ADMIN` ativa, na mesma transação da
+  mudança (UC-33). A migração `V4_2__autor_da_decisao_de_usuario_opcional.sql` só muda a coluna
+  `autor_id` para aceitar nulo, sem `INSERT`, `UPDATE` nem `DELETE`.
 - **Selo do CNPJ (fatia 6).** Não há coluna para o selo: ele é calculado a cada leitura, a partir
   de `organizacao.status`, `organizacao.cnpj`, da última linha de `decisao_organizacao` da
   organização, da cópia `decisao_organizacao.cnpj` dela e da linha `CNPJ_CONFERIDO` em

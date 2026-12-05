@@ -12,6 +12,19 @@ Desigualdades)** e, de forma secundária, à **ODS 5 (Igualdade de Gênero)**.
 > aprovados. O andamento está em [`docs/ESTADO.md`](docs/ESTADO.md). Este README é substituído
 > pela versão de entrega na Fase 8.
 
+## Site de demonstração
+
+> **Aviso:** o endereço abaixo é um **site de demonstração**, no ar só durante a avaliação. As
+> oportunidades e as contas são fictícias; não cadastre dados reais. Os dados ficam em servidores
+> fora do Brasil (Netlify e Northflank) e o e-mail de nova senha sai por uma caixa do Google.
+
+- **Endereço:** a preencher depois da publicação.
+- **Roteiro curto para o avaliador:** [`docs/08-entrega.md`](docs/08-entrega.md#roteiro-curto-para-o-avaliador).
+- **Contas de demonstração** (só os e-mails; as senhas e a conta `ADMIN` vão pelo formulário de
+  entrega, nunca no repositório): cidadã `marina.demo@example.com`; organizações
+  `responsavel.trilha.demo@example.com`, `responsavel.rede.demo@example.com`,
+  `responsavel.primeiropasso.demo@example.com` e `responsavel.novorumo.demo@example.com`.
+
 ## Processo de desenvolvimento
 
 1. **Planejamento em fases antes do código:** visão, requisitos, segurança, UML e arquitetura são
@@ -61,4 +74,5 @@ atuais.**
 | [`docs/06-rastreabilidade.md`](docs/06-rastreabilidade.md) | requisito → caso de uso → endpoint → testes |
 | [`docs/07-testes.md`](docs/07-testes.md) | estratégia de testes e cobertura |
 | [`docs/08-entrega.md`](docs/08-entrega.md) | roteiro de demonstração |
+| [`docs/09-publicacao.md`](docs/09-publicacao.md) | roteiro da publicação de teste (Netlify e Northflank) |
 | [`docs/decisoes/`](docs/decisoes/) | registros de decisão (ADRs) |

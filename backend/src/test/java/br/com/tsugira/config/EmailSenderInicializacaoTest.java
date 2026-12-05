@@ -106,6 +106,9 @@ class EmailSenderInicializacaoTest {
     void smtpSemCredencial_deveImpedirInicio(String caso, Map<String, String> credencial, List<String> quaisPodemFaltar) {
         Map<String, String> variaveis = new HashMap<>(Map.of("SMTP_HOST", "smtp.exemplo.com", "SMTP_PORT", "587",
                 "EMAIL_REMETENTE", "nao-responda@exemplo.com"));
+        // vazias por padrão: sem isso o valor do .env local ou do ambiente supre a credencial que o caso tira
+        variaveis.put("SMTP_USER", "");
+        variaveis.put("SMTP_PASSWORD", "");
         variaveis.putAll(credencial);
 
         Throwable erro = catchThrowable(() -> Inicializacao.iniciar(variaveis).close());
@@ -151,6 +154,22 @@ class EmailSenderInicializacaoTest {
             assertThatCode(() -> tarefas.forEach(executor::execute)).doesNotThrowAnyException();
             assertThat(executor.getThreadPoolExecutor().getQueue()).hasSize(100);
             trava.countDown();
+        }
+    }
+
+    @Test
+    @DisplayName("RS-42: a configuração de SMTP tem prazo de 10 segundos para conectar, ler e escrever")
+    void smtpConfigurado_deveTerPrazoDe10Segundos() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of(
+                "SMTP_HOST", "smtp.exemplo.com",
+                "SMTP_PORT", "587",
+                "SMTP_USER", "envio@exemplo.com",
+                "SMTP_PASSWORD", "segredo-ficticio-de-teste",
+                "EMAIL_REMETENTE", "nao-responda@exemplo.com"))) {
+            var propriedades = app.getBean(JavaMailSenderImpl.class).getJavaMailProperties();
+            for (String prazo : List.of("mail.smtp.connectiontimeout", "mail.smtp.timeout", "mail.smtp.writetimeout")) {
+                assertThat(String.valueOf(propriedades.get(prazo))).as(prazo).isEqualTo("10000");
+            }
         }
     }
 }

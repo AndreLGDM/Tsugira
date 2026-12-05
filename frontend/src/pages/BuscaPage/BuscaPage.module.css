@@ -12,7 +12,7 @@ div.pagina {
   composes: oculto from '../../styles/efeitos.module.css';
 }
 
-/* Filtros: uma coluna no celular; a partir de 768 px, os três campos lado a lado com os botões embaixo. */
+/* Filtros: uma coluna no celular; a partir de 768 px, dois a dois; a partir de 1280 px, os quatro campos lado a lado, com os botões embaixo. */
 .filtros {
   display: grid;
   gap: var(--espaco-4);
@@ -74,7 +74,7 @@ div.pagina {
 
 @media (min-width: 768px) {
   .filtros {
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
     align-items: start;
   }
 
@@ -85,5 +85,11 @@ div.pagina {
 
   .lista {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1280px) {
+  .filtros {
+    grid-template-columns: repeat(4, 1fr);
   }
 }

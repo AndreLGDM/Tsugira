@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import br.com.tsugira.exception.MuitasTentativasException;
@@ -19,6 +21,8 @@ import br.com.tsugira.model.Usuario;
  */
 @Service
 public class TentativaLoginService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TentativaLoginService.class);
 
     private static final int MAXIMO_DE_FALHAS = 5;
     private static final Duration JANELA = Duration.ofMinutes(15);
@@ -102,6 +106,8 @@ public class TentativaLoginService {
         entrada.falhas++;
         if (entrada.falhas >= MAXIMO_DE_FALHAS) {
             entrada.bloqueadoAte = agora.plus(BLOQUEIO);
+            // RS-04, RS-33: sinal para quem lê o log, sem e-mail nem contagem por pessoa
+            LOG.warn("Login bloqueado por excesso de tentativas.");
         }
     }
 

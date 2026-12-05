@@ -1,0 +1,28 @@
+# Publicação de teste (docs/05-arquitetura.md, "Implantação"; RS-54). O frontend sai do Netlify e a API fica no Northflank.
+[build]
+  base = "frontend"
+  publish = "dist"
+  command = "npm run build"
+
+# A ordem importa: /api/* primeiro. Com /* antes, a API responderia o index.html.
+# AÇÃO DO USUÁRIO: troque API_NORTHFLANK_A_DEFINIR pelo host do serviço da API no Northflank (sem https:// nem barra), depois de criá-lo.
+[[redirects]]
+  from = "/api/*"
+  to = "https://API_NORTHFLANK_A_DEFINIR/api/:splat"
+  status = 200
+  force = true
+
+# Retorno da página única: recarregar /oportunidades/12 não cai na 404 do Netlify.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# RS-54: o HTML sai do Netlify, sem passar pelo Spring. Sem script de fora nem eval; estilo, fonte e imagem só da própria origem.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"

@@ -881,14 +881,15 @@ describe('LoginPage, fatia 2', () => {
       expect(document.querySelectorAll('title')).toHaveLength(1);
     });
 
-    it('RNF-10 / CA-14: envio recusado com erro de campo põe "Erro: "; corrigido o campo, o prefixo sai', async () => {
+    it('RNF-10 / CA-14: envio recusado com erro de campo mostra o erro e o título fica "Entrar · Tsugira", sem o prefixo Erro:, também depois de corrigido', async () => {
       const user = userEvent.setup();
       renderizar();
 
       await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
       await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
-      await waitFor(() => expect(document.title).toBe('Erro: Entrar · Tsugira'));
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription(/Erro:/));
+      expect(document.title).toBe('Entrar · Tsugira');
 
       await user.type(screen.getByRole('textbox', { name: 'E-mail' }), 'maria@exemplo.com');
 

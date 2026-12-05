@@ -3,10 +3,13 @@ import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'rea
 // de react-router/dom: só ele liga o flushSync do react-dom, que o navigate da sessão vencida usa (SessaoProvider)
 import { RouterProvider } from 'react-router/dom';
 import SessaoProvider from './SessaoProvider';
+import { semConfirmacao } from './mensagens';
+import Alert from './components/Alert/Alert';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AvisosContext } from './components/Toast/Toast';
+import indicadorService from './services/indicadorService';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
 import AdminUsuariosPage from './pages/AdminUsuariosPage/AdminUsuariosPage';
 import AdminCategoriasPage from './pages/AdminCategoriasPage/AdminCategoriasPage';
@@ -49,7 +52,26 @@ function protegida(perfil, tela = emBreve) {
 function Layout() {
   const principal = useRef(null);
   const [avisos, setAvisos] = useState(null); // elemento do contêiner de avisos, entregue aos Toasts pelo contexto
-  const { key, state } = useLocation();
+  const [demonstracao, setDemonstracao] = useState(false);
+  const consulta = useRef('livre'); // livre | voando | respondeu
+  const { key, pathname, state } = useLocation();
+
+  // RNF-08 / CA-4: o aviso de demonstração vem do campo `demonstracao` dos indicadores. A falha é silenciosa: o aviso é só informação,
+  // e a consulta se repete na próxima rota até a primeira resposta.
+  useEffect(() => {
+    if (consulta.current !== 'livre') return;
+    consulta.current = 'voando';
+    indicadorService
+      .consultar()
+      .then((indicadores) => {
+        consulta.current = 'respondeu';
+        setDemonstracao(indicadores.demonstracao === true);
+      })
+      .catch((erro) => {
+        // só rede caída e 5xx (inclusive o do proxy) valem outra tentativa; um 4xx é resposta definitiva da API
+        consulta.current = semConfirmacao(erro) ? 'livre' : 'respondeu';
+      });
+  }, [pathname]);
 
   // RNF-10 / CA-4: depois de entrar, o foco vai para o título (h1) da tela de destino; tela sem h1 não recebe foco.
   useEffect(() => {
@@ -64,6 +86,14 @@ function Layout() {
     <SessaoProvider>
       <div className={styles.aplicacao}>
         <Navbar />
+        {demonstracao && (
+          <div className={styles.demonstracao}>
+            {/* sem foco: o aviso fixo é lido na ordem da página, sem tirar a pessoa de onde ela está */}
+            <Alert tipo="informativo" tabIndex={undefined}>
+              Site de demonstração: as oportunidades são fictícias.
+            </Alert>
+          </div>
+        )}
         {/* regra 12 de interface: os Toasts aparecem aqui, logo abaixo do cabeçalho, e não dentro da página */}
         <div ref={setAvisos} className={styles.avisos} />
         <main ref={principal} className={styles.principal}>

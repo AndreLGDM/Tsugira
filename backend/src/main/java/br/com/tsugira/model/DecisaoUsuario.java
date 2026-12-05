@@ -37,7 +37,7 @@ public class DecisaoUsuario {
 
     private LocalDateTime decididoEm;
 
-    // nulo na reativação
+    // nulo na reativação pelo ADMIN; a inicialização grava "ADMIN_EMAIL atual" (RS-55)
     private String motivo;
 
     public void setUsuarioId(Long usuarioId) {

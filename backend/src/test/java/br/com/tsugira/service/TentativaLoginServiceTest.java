@@ -21,11 +21,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import br.com.tsugira.RelogioAjustavel;
 import br.com.tsugira.exception.MuitasTentativasException;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class TentativaLoginServiceTest {
 
     private static final String EMAIL = "maria@exemplo.com";
@@ -321,5 +323,42 @@ class TentativaLoginServiceTest {
         falhar("novo@exemplo.com", 1);
 
         assertThat(bloqueado("bloqueado@exemplo.com")).isTrue();
+    }
+
+    // ---------- publicação de teste: o bloqueio deixa sinal no log (RS-04, RS-33) ----------
+
+    /** As linhas que a saída ganhou desde o tamanho anterior. */
+    private static List<String> linhasNovas(CapturedOutput saida, int tamanhoAnterior) {
+        return saida.getAll().substring(tamanhoAnterior).lines().filter(linha -> !linha.isBlank()).toList();
+    }
+
+    @Test
+    @DisplayName("RS-04, RS-33: o bloqueio escreve uma linha fixa no log, sem o e-mail")
+    void tentar_deveEscreverUmaLinhaFixaPorBloqueio_semOEmail(CapturedOutput saida) {
+        String email = "Maria.Bloqueio@Exemplo.com";
+        falhar(email, 4);
+        int antesDaQuinta = saida.getAll().length();
+
+        falhar(email, 1);
+        List<String> primeiro = linhasNovas(saida, antesDaQuinta);
+        assertThat(primeiro).as("a falha que inicia o bloqueio escreve uma linha").hasSize(1);
+        // nível de aviso; o texto da frase é do backend-dev
+        assertThat(primeiro.get(0)).contains("WARN");
+
+        int antesDos429 = saida.getAll().length();
+        assertThrows(MuitasTentativasException.class, () -> service.tentar(email, () -> true));
+        assertThrows(MuitasTentativasException.class, () -> service.tentar(email, () -> false));
+        assertThat(linhasNovas(saida, antesDos429)).as("os 429 durante o bloqueio não escrevem nada").isEmpty();
+
+        relogio.avancar(Duration.ofMinutes(15));
+        int antesDoSegundo = saida.getAll().length();
+        falhar(email, 5);
+        List<String> segundo = linhasNovas(saida, antesDoSegundo);
+        assertThat(segundo).as("um novo bloqueio do mesmo e-mail escreve a segunda linha").hasSize(1);
+        // texto fixo: a mesma linha, a partir do nível (antes dele vêm a data e a hora)
+        assertThat(segundo.get(0).substring(segundo.get(0).indexOf("WARN")))
+                .isEqualTo(primeiro.get(0).substring(primeiro.get(0).indexOf("WARN")));
+
+        assertThat(saida.getAll()).doesNotContainIgnoringCase(email).doesNotContainIgnoringCase("maria.bloqueio");
     }
 }

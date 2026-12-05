@@ -12,7 +12,7 @@ const SEM_OPORTUNIDADES = 'Ainda não há oportunidades publicadas.';
 const LEGENDA_CATEGORIA = 'Oportunidades abertas por categoria';
 const LEGENDA_PUBLICO = 'Oportunidades abertas por público prioritário';
 const ZEROS_CATEGORIA = 'Sem oportunidades no momento: Emprego e renda, Orientação jurídica e Qualificação profissional.';
-const ZEROS_PUBLICO = 'Sem oportunidades no momento: Pessoas migrantes, Pessoas desempregadas, Pessoas de baixa renda e Moradores de periferia.';
+const ZEROS_PUBLICO = 'Sem oportunidades no momento: Pessoas migrantes, Pessoas desempregadas, Pessoas de baixa renda e Pessoas moradoras de periferia.';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
 const contagem = (nome, total) => ({ nome, total });

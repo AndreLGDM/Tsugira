@@ -19,6 +19,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +68,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
     private static final String MENSAGEM_TAMANHO_CIDADE = "A cidade deve ter de 2 a 80 caracteres.";
     private static final String MENSAGEM_TAMANHO_TERMO = "O termo deve ter de 2 a 80 caracteres.";
+    private static final String MENSAGEM_TAMANHO_TEXTO = "O texto da busca deve ter de 2 a 80 caracteres.";
     private static final String VALOR_INVALIDO = "Valor inválido.";
     private static final String MENSAGEM_SEM_TITULO = "Informe o título.";
     private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
@@ -776,6 +779,177 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         mvc.perform(get("/api/oportunidades/cidades").param("termo", "Santa Bárbara d’"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value("Santa Bárbara d'Oeste"));
+    }
+
+    // ---------- busca por texto (UC-10, publicação de teste; RF-15 / CA-14, RS-16, RS-18, RS-23, RS-26) ----------
+
+    private long o1;
+    private long o2;
+    private long o3;
+
+    /** Oportunidade aberta com descrição, categoria, público e cidade escolhidos. */
+    private long inserirOportunidadeCom(long organizacaoId, String titulo, String descricao, String nomeDaCategoria,
+            String publico, String cidade, String uf, LocalDate prazo) {
+        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
+                + "cidade, uf, local, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) "
+                + "SELECT ?, id, ?, ?, ?, 'PRESENCIAL', ?, ?, 'Rua da Aurora, 100', ?, 30, NULL, false, ?, NOW(), ? "
+                + "FROM categoria WHERE nome = ?",
+                organizacaoId, titulo, descricao, publico, cidade, uf, prazo, prazo.plusDays(5).atTime(14, 0),
+                titulo.toLowerCase().replaceAll("[^a-z0-9]", ""), nomeDaCategoria);
+        return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
+    }
+
+    /**
+     * O1 a O5 de RF-15, com o prazo contado de hoje (O1, O3 e O2, nessa ordem; O4 encerrada; O5 de organização REJEITADA).
+     * Só O1 tem "certidão" e "gratuit" na descrição; nenhum título ou descrição tem %, _ nem aspas (CA-14).
+     */
+    private void dadosDoRf15() {
+        long organizacao = organizacaoDe(dona());
+        o1 = inserirOportunidadeCom(organizacao, "Mutirão de emissão de documentos",
+                "Emissão gratuita de RG, CPF e segunda via de certidão de nascimento.", "Documentação e cidadania", "GERAL",
+                "São Paulo", "SP", hoje.plusDays(9));
+        o2 = inserirOportunidadeCom(organizacao, "Oficina de empreendedorismo para mulheres",
+                "Encontros para planejar e divulgar o próprio negócio.", "Empreendedorismo", "MULHERES", "Recife", "PE",
+                hoje.plusDays(19));
+        o3 = inserirOportunidadeCom(organizacao, "Curso gratuito de informática básica",
+                "Aulas de computador para quem nunca usou um, em grupos pequenos.", "Inclusão digital", "PESSOAS_50_MAIS",
+                "Recife", "PE", hoje.plusDays(14));
+        inserirOportunidadeCom(organizacao, "Oficina de currículo", "Montagem do primeiro currículo e simulação de entrevista.",
+                "Emprego e renda", "DESEMPREGADOS", "Recife", "PE", hoje.minusDays(1));
+        long rejeitada = organizacaoDe(responsavelDe("joana@exemplo.com", "Associação Nova Aurora", "REJEITADA"));
+        inserirOportunidadeCom(rejeitada, "Plantão de orientação jurídica", "Atendimento sobre direitos, com oficina de documentos.",
+                "Orientação jurídica", "GERAL", "Recife", "PE", hoje.plusDays(17));
+    }
+
+    private void deveTrazer(MockHttpServletRequestBuilder pedido, long... ids) throws Exception {
+        String corpo = corpoDe(mvc.perform(pedido).andExpect(status().isOk()).andReturn());
+        List<Number> encontrados = JsonPath.read(corpo, "$.conteudo[*].id");
+        assertThat(encontrados.stream().map(Number::longValue).toList())
+                .containsExactlyElementsOf(Arrays.stream(ids).boxed().toList());
+    }
+
+    private static MockHttpServletRequestBuilder buscarTexto(String texto) {
+        return get("/api/oportunidades").param("texto", texto);
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: o texto procura o trecho no título e na descrição, sem diferenciar maiúsculas nem acentos, na ordem do prazo")
+    void buscar_deveProcurarOTrechoNoTituloENaDescricao() throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(buscarTexto("oficina"), o2);
+        deveTrazer(buscarTexto("INFORMATICA"), o3);
+        deveTrazer(buscarTexto("certidao"), o1);
+        deveTrazer(buscarTexto("gratuit"), o1, o3);
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: o texto chega aparado à consulta e se combina com cidade, categoria e público")
+    void buscar_deveAplicarOTextoAparadoJuntoDosOutrosFiltros() throws Exception {
+        dadosDoRf15();
+        long empreendedorismo = jdbc.queryForObject("SELECT id FROM categoria WHERE nome = 'Empreendedorismo'", Long.class);
+
+        deveTrazer(buscarTexto(" oficina "), o2);
+        deveTrazer(buscarTexto("oficina").param("cidade", "Recife").param("publicoPrioritario", "MULHERES"), o2);
+        deveTrazer(buscarTexto("oficina").param("categoriaId", String.valueOf(empreendedorismo)), o2);
+        deveTrazer(buscarTexto("oficina").param("categoriaId", String.valueOf(categoria)));
+        deveTrazer(buscarTexto("oficina").param("cidade", "São Paulo"));
+        deveTrazer(buscarTexto("gratuit").param("cidade", "recife"), o3);
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: sem o parâmetro texto, a busca traz o mesmo de antes")
+    void buscar_deveTrazerOMesmoDeAntes_semTexto() throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(get("/api/oportunidades"), o1, o3, o2);
+    }
+
+    static Stream<Arguments> textosForaDoTamanho() {
+        return Stream.of(
+                Arguments.of("um caractere", "~"),
+                Arguments.of("um caractere entre espaços", " ~ "),
+                Arguments.of("81 letras", "w".repeat(81)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("textosForaDoTamanho")
+    @DisplayName("RS-16, RS-23: texto da busca fora de 2 a 80 caracteres responde 400 em campos.texto, sem repetir o valor")
+    void buscar_deveResponder400EmTexto_quandoForaDoTamanho(String caso, String texto) throws Exception {
+        dadosDoRf15();
+
+        MvcResult resultado = mvc.perform(buscarTexto(texto))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.texto").value(MENSAGEM_TAMANHO_TEXTO))
+                .andReturn();
+
+        assertThat(corpoDe(resultado)).doesNotContain(texto.strip());
+        semDetalheInterno(resultado);
+    }
+
+    @Test
+    @DisplayName("RS-16: o texto da busca é contado depois de aparado")
+    void buscar_deveContarOTextoDepoisDeAparado() throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(buscarTexto("of"), o2);
+        deveTrazer(buscarTexto("w".repeat(80)));
+        deveTrazer(buscarTexto(" " + "w".repeat(80) + " "));
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"", "   ", ESPACO_QUE_NAO_QUEBRA + " " + ESPACO_QUE_NAO_QUEBRA})
+    @DisplayName("RF-15 / CA-14, RS-16: texto só de espaços ou vazio responde 400 em campos.texto")
+    void buscar_deveResponder400EmTexto_quandoVazioOuSoEspacos(String texto) throws Exception {
+        dadosDoRf15();
+
+        mvc.perform(buscarTexto(texto))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.texto").value(MENSAGEM_TAMANHO_TEXTO));
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14, RS-16: com a cidade também inválida, o 400 traz só campos.cidade")
+    void buscar_deveResponder400SoEmCidade_quandoCidadeETextoInvalidos() throws Exception {
+        mvc.perform(buscarTexto("a").param("cidade", "R"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_TAMANHO_CIDADE))
+                .andExpect(jsonPath("$.campos", not(hasKey("texto"))));
+    }
+
+    @ParameterizedTest(name = "RF-15 / CA-14, RS-18: no texto, {0} conta como texto e a lista vem vazia")
+    @ValueSource(strings = {"%%", "__"})
+    @DisplayName("RF-15 / CA-14, RS-18: no texto, %% e __ contam como texto e a lista vem vazia")
+    void buscar_deveTratarCuringaDoTextoComoTexto(String texto) throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(buscarTexto(texto));
+    }
+
+    @Test
+    @DisplayName("RS-26, RF-15 / CA-14: a busca com texto limita o tamanho a 50, ignora o sort do cliente e mantém a ordem do prazo")
+    void buscar_comTexto_deveLimitarA50EIgnorarOSort() throws Exception {
+        long organizacao = organizacaoDe(dona());
+        List<Long> porPrazo = new ArrayList<>();
+        for (int i = 0; i < 52; i++) {
+            // o prazo cai a cada inserção: a ordem do prazo é a inversa da dos ids e da do título
+            porPrazo.add(0, inserirOportunidadeCom(organizacao, "Oficina " + i, "Encontros semanais em grupo.", "Inclusão digital",
+                    "GERAL", "Recife", "PE", hoje.plusDays(60 - i)));
+        }
+        inserirOportunidadeCom(organizacao, "Mutirão de documentos", "Encontros semanais em grupo.", "Inclusão digital", "GERAL",
+                "Recife", "PE", hoje.plusDays(1));
+
+        String corpo = corpoDe(mvc.perform(buscarTexto("oficina").param("size", "100").param("sort", "titulo,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tamanho").value(50))
+                .andExpect(jsonPath("$.totalElementos").value(52))
+                .andExpect(jsonPath("$.totalPaginas").value(2))
+                .andReturn());
+
+        List<Number> ids = JsonPath.read(corpo, "$.conteudo[*].id");
+        assertThat(ids.stream().map(Number::longValue).toList()).containsExactlyElementsOf(porPrazo.subList(0, 50));
     }
 
     // ---------- remover (UC-18; RS-50) ----------

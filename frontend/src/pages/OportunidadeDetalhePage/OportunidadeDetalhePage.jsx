@@ -11,7 +11,6 @@ import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
 import InscricaoNoDetalhe from './InscricaoNoDetalhe';
-import useTituloDoFormulario from '../../useTituloDoFormulario';
 import styles from './OportunidadeDetalhePage.module.css';
 
 const AVISO_GOLPE = 'As oportunidades do Tsugira são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento.';
@@ -29,8 +28,6 @@ export default function OportunidadeDetalhePage() {
   const [oportunidade, setOportunidade] = useState(null);
   const [removendo, setRemovendo] = useState(false); // a janela de remoção está aberta
   const [removida, setRemovida] = useState(false); // RF-18 / CA-4: o conteúdo deu lugar ao aviso
-  const [erroDoMotivo, setErroDoMotivo] = useState(); // o erro do motivo na janela do ADMIN, para o título da aba
-  const [erroDaMensagem, setErroDaMensagem] = useState(); // o erro do campo de mensagem da inscrição, para o título da aba
   const aviso = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
@@ -42,7 +39,6 @@ export default function OportunidadeDetalhePage() {
   };
   const nomeDaAba =
     estado === 'carregando' ? 'Carregando' : estado === 'naoEncontrada' ? 'Oportunidade não encontrada' : estado === 'pronto' ? (removida ? 'Oportunidade removida' : oportunidade.titulo) : 'Oportunidade';
-  const [titulo, recusar] = useTituloDoFormulario(nomeDaAba, { motivo: erroDoMotivo, mensagem: erroDaMensagem }); // RNF-10 / CA-14
 
   useEffect(() => {
     let ativo = true;
@@ -85,7 +81,7 @@ export default function OportunidadeDetalhePage() {
 
   return (
     <div className={styles.pagina}>
-      <title>{titulo}</title>
+      <title>{`${nomeDaAba} · Tsugira`}</title>
       <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
       {estado === 'naoEncontrada' && (
         <>
@@ -154,7 +150,7 @@ export default function OportunidadeDetalhePage() {
               </Button>
             )}
           </div>
-          {usuario?.perfil === 'CIDADAO' && <InscricaoNoDetalhe oportunidade={oportunidade} usuario={usuario} focarBotao={Boolean(state?.focarTitulo)} aoMudarErro={setErroDaMensagem} aoRecusar={recusar} />}
+          {usuario?.perfil === 'CIDADAO' && <InscricaoNoDetalhe oportunidade={oportunidade} usuario={usuario} focarBotao={Boolean(state?.focarTitulo)} />}
         </article>
       )}
       {removendo && (
@@ -162,8 +158,6 @@ export default function OportunidadeDetalhePage() {
           oportunidade={oportunidade}
           comMotivo
           aoRemover={remover}
-          aoMudarErro={setErroDoMotivo}
-          aoRecusar={recusar}
           aoFechar={(recarregar) => {
             setRemovendo(false);
             if (recarregar) setTentativa(tentativa + 1); // 404: a oportunidade já não existe, a tela recarrega

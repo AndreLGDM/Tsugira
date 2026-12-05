@@ -27,12 +27,12 @@ const tituloDe = (modo, categoria, falhou) =>
         : `Remover a categoria "${categoria.nome}"?`;
 
 // UC-28, UC-29, UC-30, RF-09 / CA-13: uma janela só para criar, editar e remover. `aoEnviar(dados)` é da página: devolve a promessa do
-// pedido, rejeita com o erro da API e, no sucesso, fecha a janela. `aoFechar(recarregar)` descarta tudo. Os erros dos campos ficam na
-// página (`erros`), para o título da aba ganhar "Erro: ".
-export default function JanelaDeCategoria({ modo, categoria, erros, setErros, aoRecusar, aoEnviar, aoFechar }) {
+// pedido, rejeita com o erro da API e, no sucesso, fecha a janela. `aoFechar(recarregar)` descarta tudo.
+export default function JanelaDeCategoria({ modo, categoria, aoEnviar, aoFechar }) {
   const [valores, setValores] = useState({ nome: categoria?.nome ?? '', motivo: '' });
   const [falha, setFalha] = useState(null); // { texto, final }: o objeto novo a cada falha leva o foco ao aviso de novo
   const [enviando, setEnviando] = useState(false);
+  const [erros, setErros] = useState({}); // erros dos campos, por nome do campo
   const formulario = useRef(null);
   const alerta = useRef(null);
   const validacao = useValidacaoAoSair(valores, erros, setErros, (atuais) => validarCategoria(atuais, modo, categoria?.nome));
@@ -58,7 +58,6 @@ export default function JanelaDeCategoria({ modo, categoria, erros, setErros, ao
   function recusar(mensagens) {
     setErros(mensagens);
     formulario.current.elements[CAMPOS.find((campo) => mensagens[campo])].focus();
-    aoRecusar();
   }
 
   async function enviar(evento) {

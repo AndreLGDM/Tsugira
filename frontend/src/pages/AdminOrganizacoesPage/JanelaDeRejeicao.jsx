@@ -10,12 +10,12 @@ import styles from './AdminOrganizacoesPage.module.css';
 const validar = ({ motivo }) => ({ motivo: validarMotivo(motivo) });
 
 // RF-08 / CA-9, react-components regra 6: rejeitar uma organização APROVADA abre esta janela única, que é a própria confirmação e já traz
-// o motivo. `aoRejeitar(motivo)` é da página: rejeita com o erro da API e, no sucesso, fecha a janela. Os erros do campo ficam na página
-// (`erros`), para o título da aba ganhar "Erro: ".
-export default function JanelaDeRejeicao({ organizacao, erros, setErros, aoRecusar, aoRejeitar, aoFechar }) {
+// o motivo. `aoRejeitar(motivo)` é da página: rejeita com o erro da API e, no sucesso, fecha a janela.
+export default function JanelaDeRejeicao({ organizacao, aoRejeitar, aoFechar }) {
   const [motivo, setMotivo] = useState('');
   const [falha, setFalha] = useState(null); // { texto }: o objeto novo a cada falha leva o foco ao aviso de novo
   const [enviando, setEnviando] = useState(false);
+  const [erros, setErros] = useState({}); // o erro do motivo
   const campo = useRef(null);
   const alerta = useRef(null);
   const validacao = useValidacaoAoSair({ motivo }, erros, setErros, validar);
@@ -39,7 +39,6 @@ export default function JanelaDeRejeicao({ organizacao, erros, setErros, aoRecus
     if (invalidos.motivo) {
       setErros(invalidos);
       campo.current.focus();
-      aoRecusar();
       return;
     }
     setErros({});
@@ -51,7 +50,6 @@ export default function JanelaDeRejeicao({ organizacao, erros, setErros, aoRecus
         // RF-08 / CA-3: o 400 em `motivo` fica junto ao campo
         setErros({ motivo: erro.campos.motivo });
         campo.current.focus();
-        aoRecusar();
       } else setFalha({ texto: mensagemDaFalha(erro, 'rejeitar', organizacao.nome) });
     } finally {
       setEnviando(false);

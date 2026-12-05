@@ -63,6 +63,16 @@
 > `V2_2`), o 409 passou a trazer o nome da categoria que já existe e a janela de remover ganhou o
 > texto novo e o botão destrutivo. Sem dependência nova e sem endpoint a mais: são **294
 > critérios, 22 deles na fatia 3**.
+>
+> **Publicação de teste** (plano aprovado pelo usuário em 2026-12-05): a seção
+> [Implantação](#implantação-publicação-de-teste) é nova, com o diagrama da hospedagem; a
+> [Configuração](#configuração) ganhou as travas de ambiente do RS-29 e do RS-41, a da credencial
+> do SMTP vazia (RS-27, RS-42; `MailConfig`) e a conta `ADMIN` única do RS-55; a migração `V4_2`; o endpoint 8 trocou de `GET /api/usuarios` para
+> `POST /api/usuarios/busca`, com filtros e busca no corpo (RS-33); e `GET /api/indicadores`
+> ganhou o campo `demonstracao`, que alimenta o aviso fixo do site de demonstração. Sem
+> dependência nova, sem caso de uso e sem endpoint a mais. Ainda nela (pedido do usuário em
+> 2026-12-05), o endpoint 21, `GET /api/oportunidades`, ganhou o parâmetro opcional `texto`, e a
+> `BuscaPage`, o `?texto=` no endereço (RF-15 / CA-14 e CA-15).
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
 exatas de cada tecnologia, as variáveis de configuração, os 38 endpoints das fatias (42 com os
@@ -145,6 +155,8 @@ existem em [`classes.md`](04-uml/classes.md); nenhuma foi criada aqui.
 ```
 backend/
 ├── pom.xml
+├── Dockerfile                      # publicação de teste: imagem da API (RS-53)
+├── .dockerignore                   # publicação de teste: sem target/ nem .env na imagem
 └── src/
     ├── main/java/br/com/tsugira/
     │   ├── TsugiraApplication.java   # classe principal; declara o bean Clock (America/Sao_Paulo)
@@ -178,7 +190,8 @@ backend/
     │   │                           # na fatia 2, AprovacaoRequest, DecisaoResponse,
     │   │                           # UltimaDecisaoResponse, AnaliseOrganizacaoResponse e
     │   │                           # NomeRepetidoResponse; na fatia 3,
-    │   │                           # RenomeacaoCategoriaRequest e RemocaoCategoriaRequest
+    │   │                           # RenomeacaoCategoriaRequest e RemocaoCategoriaRequest;
+    │   │                           # na publicação de teste, BuscaUsuariosRequest
     │   ├── validation/             # SenhaValida, SenhaValidaValidator, ValorDeEnum,
     │   │                           # ValorDeEnumValidator; na fatia 2, LinkValido e
     │   │                           # LinkValidoValidator (RS-21, ADR-034) e
@@ -196,7 +209,8 @@ backend/
     │                               # V3 (fatia 4: local, início, datas e chave do título da
     │                               # oportunidade; histórico das remoções);
     │                               # V3_1 (fatia 4: versão da oportunidade);
-    │                               # V4 e V4_1 (fatia 6); planejada: V5 (desejável)
+    │                               # V4 e V4_1 (fatia 6); V4_2 (publicação de teste: autor
+    │                               # opcional em decisao_usuario); planejada: V5 (desejável)
     └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
 
@@ -214,7 +228,7 @@ usado por quatro telas. O `apiClient` usa o `fetch` do navegador: não há bibli
 
 ```
 frontend/
-├── index.html               # desde a fatia 2, sem <title>: cada tela renderiza o seu (RNF-10 / CA-14)
+├── index.html               # <title>Tsugira</title> até o React carregar; cada tela renderiza o seu, que o React 19 põe antes (RF-28 / CA-1, RNF-10 / CA-14)
 ├── package.json
 ├── vite.config.js           # proxy de /api para http://localhost:8080, configuração do Vitest e,
 │                            # no PR 4, envDir na raiz e envPrefix só CONTATO_ (RS-27)
@@ -269,13 +283,16 @@ navegador. Como o `destinoSeguro.js`, é comprovado pelos testes de página, os 
 `CadastroOrganizacaoPage.test.jsx`; o contrato está em
 [`classes.md`](04-uml/classes.md#regra-do-link-no-frontend).
 
-**Título da aba (RNF-10 / CA-14, fatia 2).** Cada página renderiza o próprio `<title>`, que o
-React 19 leva ao `<head>`: "Nome da tela · Tsugira" e, só depois de um envio recusado com erro de
-campo, "Erro: Nome da tela · Tsugira". A `HomePage` renderiza o título de RF-28 / CA-1, e o `App`
-deixa de atribuir `document.title`. O `<title>` estático de `frontend/index.html` **sai**: o React
-acrescenta o `<title>` do componente ao `<head>` sem tirar o que já está lá, e com dois títulos o
-resultado não é definido (documentação do React, conferida no Context7 em 2026-12-03). O filho do
-`<title>` é uma só string, um template literal. As telas sem `h1` próprio têm nome fixo:
+**Título da aba (RNF-10 / CA-14, fatia 2; revisto em 2026-12-05).** Cada página renderiza o
+próprio `<title>`, que o React 19 leva ao `<head>`: "Nome da tela · Tsugira". O título nunca leva
+prefixo de erro, nem depois de um envio recusado: a decisão do usuário de 2026-12-05 substituiu a
+de 2026-12-03, e o erro é anunciado pelo foco no campo e pela mensagem ligada a ele (RNF-10 /
+CA-13). A `HomePage` renderiza o título de RF-28 / CA-1, só "Tsugira", e o `App` não atribui
+`document.title`. O `frontend/index.html` tem `<title>Tsugira</title>`, que vale até o React
+carregar (na fatia 2, o `<title>` estático tinha saído): o React acrescenta o `<title>` da tela
+ao `<head>` sem tirar o estático e o põe antes dele, e a aba mostra o da tela;
+`frontend/src/indexHtml.test.js` confere que o arquivo tem um só `<title>`. O filho do `<title>`
+é uma só string, um template literal. As telas sem `h1` próprio têm nome fixo:
 "Carregando · Tsugira" e "Sem permissão · Tsugira", no `ProtectedRoute`, e "Em breve · Tsugira",
 no marcador `emBreve` do `App.jsx`. Nenhuma biblioteca nova e nenhum componente novo; o contrato
 está na [tabela do RNF-10](04-uml/classes.md#componentes-reutilizáveis) de `classes.md`.
@@ -330,7 +347,7 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | Página | Caminho | Quem acessa |
 |---|---|---|
 | `HomePage` | `/` | todos |
-| `BuscaPage` | `/oportunidades`, com os filtros e a página na consulta (`?cidade=&categoriaId=&publicoPrioritario=&pagina=`, fatia 4) | todos |
+| `BuscaPage` | `/oportunidades`, com os filtros e a página na consulta (`?texto=&cidade=&categoriaId=&publicoPrioritario=&pagina=`, fatia 4; `texto`, desde a publicação de teste, RF-15 / CA-15) | todos |
 | `OportunidadeDetalhePage` | `/oportunidades/:id` | todos |
 | `IndicadoresPage` | `/indicadores` | todos |
 | `SobreONomePage` | `/sobre-o-nome` | todos |
@@ -464,13 +481,13 @@ valor padrão no código.**
 | `DB_USER` | usuário do banco: `tsugira_app`, nunca `root` | o backend não inicia | RS-19 |
 | `DB_PASSWORD` | senha de `tsugira_app`, gerada pelo MySQL ao executar `db/criar-banco.sql` | o backend não inicia | RS-19, RS-27 |
 | `JWT_SECRET` | chave que assina o token de sessão (HS256). O texto da variável é a chave, em UTF-8, e precisa ter **32 bytes ou mais** | o backend não inicia e diz o motivo sem mostrar o valor; o mesmo com chave curta | RS-05, RS-27 |
-| `FRONTEND_ORIGEM` | a única origem aceita pelo CORS; no desenvolvimento, `http://localhost:5173`. Na fatia 6, é também a base fixa do link de redefinição (com `/nova-senha` e o fragmento `#token=`); fora do desenvolvimento, com `https` | o backend não inicia | RS-24, RS-41 |
+| `FRONTEND_ORIGEM` | a única origem aceita pelo CORS; no desenvolvimento, `http://localhost:5173`. Na fatia 6, é também a base fixa do link de redefinição (com `/nova-senha` e o fragmento `#token=`); fora do desenvolvimento, com `https`. **Publicação de teste (2026-12-05):** o `AdminInicializador` confere o formato (RS-41): em qualquer perfil, só a origem (esquema, servidor e, se houver, porta), sem caminho, barra no fim, `?`, `#` nem `usuário@`; fora do perfil `dev`, com `https`, ou com `http` só em servidor local (`localhost`, `127.0.0.1`, `[::1]`). Fora da regra, o backend não inicia, com "FRONTEND_ORIGEM deve ser só a origem do site, com https://, sem caminho nem barra no fim. Corrija FRONTEND_ORIGEM.", sem mostrar o valor (UC-33) | o backend não inicia | RS-24, RS-41 |
 | `SMTP_HOST` e `SMTP_PORT` (fatia 6) | servidor de envio de e-mail, fora do perfil `dev` | o backend inicia, avisa uma vez e não envia e-mail; no perfil `dev`, o link vai para o console e as variáveis não são lidas | RS-42 |
-| `SMTP_USER` e `SMTP_PASSWORD` (fatia 6) | credencial do SMTP; a senha é segredo | o mesmo de `SMTP_HOST` | RS-27, RS-42 |
-| `EMAIL_REMETENTE` (fatia 6) | endereço que aparece como remetente | o mesmo de `SMTP_HOST` | RS-42 |
-| `ADMIN_EMAIL` e `ADMIN_SENHA` | conta `ADMIN` criada na inicialização (UC-33); a senha segue a política do RS-02 | nenhum `ADMIN` é criado, e o backend inicia | RS-29 |
-| `DEMO_ATIVA` | `true` liga a carga dos dados de demonstração (UC-34); não é segredo | a carga fica desligada, que é o padrão | RS-29, RNF-08 |
-| `DEMO_SENHA` | senha das contas de demonstração; só é lida quando `DEMO_ATIVA=true`, e segue o RS-02 | com a carga ligada, o backend não inicia | RS-29 |
+| `SMTP_USER` e `SMTP_PASSWORD` (fatia 6) | credencial do SMTP; a senha é segredo. **Publicação de teste:** com `SMTP_HOST` e `ADMIN_EMAIL` preenchidos, `SMTP_USER` igual a `ADMIN_EMAIL` (os dois pela `Usuario.normalizarEmail`) impede o início, em qualquer perfil, com "SMTP_USER não pode ser igual a ADMIN_EMAIL. Troque SMTP_USER." (UC-33) | sem `SMTP_HOST`, o mesmo de `SMTP_HOST`. **Publicação de teste (`/gate`, 2026-12-05):** com `SMTP_HOST` preenchido, `SMTP_USER` ou `SMTP_PASSWORD` ausente ou vazia impede o início, com "SMTP_USER está ausente ou vazia. Defina SMTP_USER." ou "SMTP_PASSWORD está ausente ou vazia. Defina SMTP_PASSWORD.", sem mostrar valor nenhum; a recusa é do `MailConfig`, ao criar o bean de envio (bean de configuração, fora do contrato de classes) | RS-27, RS-29, RS-42 |
+| `EMAIL_REMETENTE` (fatia 6) | endereço que aparece como remetente; na publicação, `Tsugira <endereço de SMTP_USER>`. **Publicação de teste:** com `SMTP_HOST` e `ADMIN_EMAIL` preenchidos, o endereço dela (o trecho entre `<` e `>`, quando há nome de exibição) igual a `ADMIN_EMAIL` impede o início, com "EMAIL_REMETENTE não pode ser igual a ADMIN_EMAIL. Troque EMAIL_REMETENTE." (UC-33) | o mesmo de `SMTP_HOST` | RS-29, RS-42 |
+| `ADMIN_EMAIL` e `ADMIN_SENHA` | conta `ADMIN` criada na inicialização (UC-33); a senha segue a política do RS-02. **Publicação de teste (RS-55):** a cada inicialização com `ADMIN_EMAIL` preenchido, a conta desse e-mail fica como a única `ADMIN` ativa: a que estava desativada é reativada, e toda outra conta `ADMIN` ativa é desativada, com registro em `decisao_usuario`; se o e-mail for de uma conta que não é `ADMIN`, o backend não inicia. `ADMIN_SENHA` só é lida para criar a conta que não existe, e sai do painel depois da primeira subida | sem `ADMIN_EMAIL`, nenhuma conta é criada nem alterada, e o backend inicia; com `ADMIN_EMAIL` de conta que não existe e sem `ADMIN_SENHA`, o backend **não inicia**, com "ADMIN_EMAIL não tem conta. Defina ADMIN_SENHA para criar a conta." (PT-7); com a conta já criada, `ADMIN_SENHA` vazia é o normal | RS-29, RS-55 |
+| `DEMO_ATIVA` | `true` liga a carga dos dados de demonstração (UC-34); não é segredo. **Publicação de teste:** o backend também a devolve no campo `demonstracao` de `GET /api/indicadores`, para o aviso fixo "Site de demonstração: as oportunidades são fictícias." (UC-12); o frontend **não** a lê no build | a carga fica desligada, que é o padrão, e o aviso não aparece | RS-09, RS-27, RS-29, RNF-08 |
+| `DEMO_SENHA` | senha das contas de demonstração; só é lida quando `DEMO_ATIVA=true`, e segue o RS-02. **Publicação de teste:** com `DEMO_ATIVA=true`, em qualquer perfil, o backend não inicia se ela for igual a `ADMIN_SENHA` (quando preenchida) ou se conferir com a senha gravada da conta do `ADMIN_EMAIL`, com "DEMO_SENHA não pode ser igual à senha do ADMIN. Troque DEMO_SENHA.", sem mostrar senha nenhuma (UC-33) | com a carga ligada, o backend não inicia | RS-29 |
 | `CONTATO_EMAIL` (PR 4; lida também pelo backend desde a fatia 6) | e-mail de contato da equipe na página "Ajuda" (RF-32, UC-42); **não é segredo** e é a única variável lida pelo **frontend**, no build do Vite (`import.meta.env.CONTATO_EMAIL`). **Fatia 6 (IN-5, decisão do usuário em 2026-12-04):** o backend também a lê, só no `AdminInicializador`, para conferir que ela **não é igual** a `ADMIN_EMAIL` (as duas pela `Usuario.normalizarEmail`). Deve ser uma caixa da equipe, não o e-mail pessoal de alguém nem o da conta `ADMIN` (RNF-04) | frontend: o build continua, e a página mostra o texto de reserva, sem link `mailto:` (RF-32 / CA-2). Backend: no perfil `dev`, inicia; fora dele, **não inicia**, com "Defina CONTATO_EMAIL."; igual a `ADMIN_EMAIL`, em qualquer perfil, não inicia, com "CONTATO_EMAIL não pode ser igual a ADMIN_EMAIL. Troque CONTATO_EMAIL.", sem mostrar os e-mails (UC-33). O `.env.example` e o job `backend` do CI passam a declará-la | RS-27, RS-29, RF-32 |
 
 - **Não existe `ADMIN_DATA_NASCIMENTO`.** A conta `ADMIN` não tem data de nascimento
@@ -484,6 +501,17 @@ valor padrão no código.**
   do ambiente ao código. Nenhuma variável com segredo começa com `CONTATO_`. O `.env.example`
   marca `CONTATO_EMAIL` como pública. Conferir na documentação oficial da biblioteca antes do código: `envDir`, `envPrefix`,
   `import.meta.env` e quais variáveis do processo o Vite também expõe.
+- **Aviso do site de demonstração** (publicação de teste, 2026-12-05; decisão 6 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md); PT-12 de
+  [`03-seguranca.md`](03-seguranca.md)). O sinal chega à tela **sem operação pública nova e sem
+  prefixo novo no build**: `vite.config.js` não muda (`envPrefix` continua só `'CONTATO_'`), e o
+  RS-09 continua com 13 pares públicos. `GET /api/indicadores`, que já é público, ganha o campo
+  `demonstracao`, com o valor de `DEMO_ATIVA` do backend; o `Layout` de `App.jsx` chama essa
+  operação ao carregar o site e, com o campo verdadeiro, mostra o aviso fixo em toda tela
+  ([UC-12, diagrama 2](04-uml/sequencia/UC-12-ver-indicadores.md#2-aviso-de-demonstração)). O
+  valor fica num lugar só, o ambiente do backend. O custo é uma chamada a mais por carga do site.
+  A variável de build foi descartada: exigiria `DEMO_ATIVA` em `envPrefix`, um prefixo novo ao
+  lado de `DEMO_SENHA`, e o valor em dois painéis.
 - **Passo do CI do RS-27** (PR 4, job `frontend` de `.github/workflows/ci.yml`): "RS-27: o bundle
   de produção não contém segredo do `.env`". O passo cria na raiz um `.env` descartável com
   valores-sentinela evidentes para `JWT_SECRET`, `DB_PASSWORD`, `SMTP_PASSWORD`, `ADMIN_SENHA`,
@@ -541,6 +569,8 @@ Propriedades do `application.properties` que um requisito fixa:
 | registro de SQL com parâmetros | não é ligado | RS-33 |
 | `tsugira.pwned-passwords.url` (PR de senhas, depois do teste do usuário) | `https://api.pwnedpasswords.com` no `application.properties`; os testes a apontam para um servidor local, e nenhum teste chama o serviço de verdade. Não é segredo nem muda de máquina para máquina, por isso não é variável do `.env`. O `VazamentoSenhaService` acrescenta `/range/{prefixo}` | RS-47 |
 | registro do cliente HTTP do Spring | fica no nível padrão, sem `DEBUG`, em todos os perfis: o endereço da consulta leva o prefixo do hash | RS-33, RS-47 |
+| `server.forward-headers-strategy` (publicação de teste) | `none`, escrito no `application.properties` para não depender do padrão: atrás do proxy do Netlify e do Northflank, cabeçalhos `X-Forwarded-*` não mudam o esquema, o host nem o endereço que a aplicação enxerga | RS-24 |
+| prazos do SMTP (publicação de teste) | 10 segundos de conexão, de leitura e de escrita, nas propriedades do Jakarta Mail que o `MailConfig` já monta (bean de configuração, fora do contrato de classes): `mail.smtp.connectiontimeout`, `mail.smtp.timeout` e `mail.smtp.writetimeout`, em 10000 ms, conferidas pelo teste do RS-42 no `EmailSenderInicializacaoTest` | RS-42 |
 
 ## Banco de dados
 
@@ -569,12 +599,65 @@ Esta fase fechou as duas pendências que ele trazia.
   | V3_1 | `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, a trava otimista da oportunidade (RS-50; rodada 1 do `/gate` da fatia 4, ADR-038 item 5). O arquivo é `V3_1__versao_da_oportunidade.sql`, com uma instrução só: a versão 3.1 fica entre a V3, já aplicada, e a V4, que não muda de número | 4 |
   | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40). **Contrato da fatia 6:** também a tabela `decisao_usuario` (histórico só de inserção das desativações e reativações, `usuario_id` e `autor_id` sem chave estrangeira; RS-51), `organizacao.cnpj CHAR(14) NULL`, sem índice único, e `decisao_organizacao.cnpj CHAR(14) NULL`, a cópia (RS-52). Só estrutura, sem `INSERT`, `UPDATE` nem `DELETE`; `CNPJ_CONFERIDO` cabe no `VARCHAR(40)` de `decisao_conferencia` | 6 |
   | V4_1 | `organizacao.conta_excluida_em DATETIME NULL`, a data da exclusão da conta da organização (RF-08 / CA-33, RF-27 / CA-6; rodada 1 do `/gate` da fatia 6). Só estrutura; migração nova porque a V4 já foi aplicada, e a V5 não muda de número | 6 |
+  | V4_2 | `decisao_usuario.autor_id` passa de `NOT NULL` a `NULL`: nulo é o registro gravado pelo sistema na inicialização (UC-33, RS-55, RS-51). O arquivo é `V4_2__autor_da_decisao_de_usuario_opcional.sql`, com uma instrução só, sem `INSERT`, `UPDATE` nem `DELETE`; a V5 não muda de número | publicação de teste |
   | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
 
   `inicio` nasce `NOT NULL` sem valor padrão porque `oportunidade` não tem linhas antes da fatia
   4; o detalhe de cada uma está em [`er.md`](04-uml/er.md#chaves-unicidade-e-índices).
 - **Usuário.** A aplicação e os testes conectam como `tsugira_app`
   ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md), RS-19).
+
+## Implantação (publicação de teste)
+
+Onde cada parte roda na publicação de teste
+([ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md); riscos e decisões em
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), plano aprovado pelo usuário
+em 2026-12-05). O navegador só fala com o host do Netlify: as páginas vêm de lá, e `/api/*` é
+repassado à API no Northflank, de modo que o cookie de sessão continua no mesmo host (ADR-009,
+RS-24). Nenhum recurso é criado sem a confirmação do usuário, e os segredos são digitados por ele
+no painel, nunca gravados no repositório nem em argumento de build (RS-27).
+
+```mermaid
+flowchart LR
+    pessoa["Navegador da pessoa"]
+    subgraph netlify["Netlify: só a branch main publica"]
+        regras["netlify.toml: regra 1, /api/* vai para a API com status 200. Regra 2, /* vai para /index.html com status 200. Cabeçalhos do RS-54"]
+        estatico["frontend/dist: a página única React"]
+    end
+    subgraph northflank["Northflank: Developer Sandbox, us-central"]
+        api["Serviço da API: imagem Docker de backend/ (RS-53), JRE 21, usuário não-root, porta 8080"]
+        segredos["Secret group: as variáveis do ambiente, só em execução"]
+        mysql[("Addon MySQL 8.4, sem acesso externo")]
+    end
+    gmail["SMTP do Gmail: porta 587, STARTTLS, prazo de 10 s (RS-42)"]
+    pwned["Pwned Passwords, por HTTPS"]
+    github["GitHub: repositório Tsugira e CI"]
+    pessoa -- "HTTPS, um host só" --> regras
+    regras -- "demais caminhos" --> estatico
+    regras -- "HTTPS, só /api/*" --> api
+    segredos -.-> api
+    api -- "JDBC, rede interna do projeto" --> mysql
+    api -- "só o link de redefinição" --> gmail
+    api -- "prefixo de 5 caracteres do SHA-1 da senha" --> pwned
+    github -- "push na main: build de frontend/" --> estatico
+    github -- "push na main: build do Dockerfile de backend/" --> api
+```
+
+| Parte | O que é | Regras | Requisito |
+|---|---|---|---|
+| Frontend no Netlify | o resultado de `npm run build` em `frontend/` (`frontend/dist`), publicado só a partir da `main`; prévias de PR desligadas no painel, para nenhum endereço do projeto servir um frontend de PR com proxy para a API real | uma única variável de build, `CONTATO_EMAIL`, que é pública e tem o mesmo valor do painel do backend; nenhum segredo no Netlify. O aviso de demonstração não depende do build: vem da API (UC-12) | RS-27, RS-29; itens 19 e 23 dos cenários |
+| `netlify.toml` (raiz do repositório) | duas regras de redirecionamento, **nesta ordem**: (1) `/api/*` para a API no Northflank, com status 200 (proxy), que vale mesmo existindo arquivo com o mesmo caminho; (2) `/*` para `/index.html`, com status 200, o retorno da página única, para recarregar `/oportunidades/12` ou abrir o link do e-mail não cair na página 404 da hospedagem. Com a ordem trocada, a API responderia `index.html` (o `apiClient` trata esse caso: [trecho comum, seção 4](04-uml/sequencia/transversal-cadeia-de-seguranca.md#4-resposta-que-não-vem-da-api)) | os cabeçalhos de resposta do HTML (`[[headers]]`): política de conteúdo (CSP) com `frame-ancestors 'none'`, `X-Frame-Options`, `X-Content-Type-Options: nosniff` e `Referrer-Policy`, com os valores do RS-54; um teste lê o arquivo e confere a ordem das regras e os cabeçalhos | RS-54, RS-24, RS-25; itens 1 e 13 |
+| Imagem Docker da API | `backend/Dockerfile`, com o contexto de build em `backend/`: dois estágios (o de build com Maven e JDK, o final só com o JRE 21 de versão fixa), processo com usuário não-root, `-XX:MaxRAMPercentage=60` e `-Duser.timezone=America/Sao_Paulo` (para a hora do log; as datas da aplicação já vêm do `Clock`); `backend/.dockerignore` deixa de fora `target/` e qualquer `.env` | o CI faz o build da imagem, sem publicar, e falha se o processo da imagem for `root` ou se houver `.env` dentro dela; nenhum segredo em `ARG` nem em `ENV` do Dockerfile. Docker só existe no CI e na hospedagem: o desenvolvimento local continua sem ele ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md)) | RS-53, RS-27; itens 4, 15 e 27 |
+| Serviço da API no Northflank | um serviço, plano `nf-compute-20` (0,2 vCPU, 512 MiB), no perfil padrão do Spring (o perfil `dev` nunca é usado na publicação: ele escreve os links de redefinição no log, ADR-041). Conferência de saúde em `GET /api/categorias`, com atraso inicial longo (o Flyway e o BCrypt demoram com 0,2 vCPU); sem Actuator | pool de conexões pequeno (5) e menos threads do servidor web, para caber em 512 MiB; medir no primeiro deploy e subir para `nf-compute-50` se a memória passar de 85%. `server.forward-headers-strategy=none`: cabeçalhos `X-Forwarded-*` não mudam o que a aplicação entende como origem | RS-24; itens 4, 14 e 20 |
+| Addon MySQL | MySQL **8.4**, escolhido à mão (o padrão do addon é 9.x), sem acesso externo; as tabelas são criadas pelo Flyway na primeira subida. As variáveis do addon entram no *secret group* com os nomes que a aplicação espera (`DB_URL`, sem credencial no endereço, `DB_USER` e `DB_PASSWORD`), nunca o usuário administrador do addon | `SHOW GRANTS FOR CURRENT_USER()` conferido e registrado; com privilégio global, criar o `tsugira_app` de privilégio mínimo. Migração que falha no meio: apagar o schema e refazer o deploy | RS-19; itens 10, 16 e 21 |
+| SMTP do Gmail | caixa usada **só para envio**, com segundo fator e senha de app; `SMTP_HOST`, `SMTP_PORT` 587, `SMTP_USER`, `SMTP_PASSWORD` e `EMAIL_REMETENTE` no formato `Tsugira <endereço de SMTP_USER>` | TLS e autenticação obrigatórios (já no `MailConfig`); prazo de 10 segundos de conexão, de leitura e de escrita, para uma porta bloqueada não prender as duas threads do envio; `SMTP_USER` e o endereço de `EMAIL_REMETENTE` diferentes de `ADMIN_EMAIL` (trava do [UC-33](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md)) | RS-42, RS-29; itens 3 e 8 |
+
+Variáveis do backend no Northflank: as da seção [Configuração](#configuração), todas novas (nunca
+as da máquina local), com `FRONTEND_ORIGEM` igual ao endereço do site no Netlify, com `https://`
+e sem barra no fim (RS-41), e `ADMIN_EMAIL` de uma caixa real. `ADMIN_SENHA` só é usada para criar
+a conta: depois da primeira subida ela sai do painel, e as subidas seguintes mantêm a conta do
+`ADMIN_EMAIL` como a única `ADMIN` ativa (RS-55). O passo a passo do painel, as conferências com
+`curl -I` e a restauração da demonstração são do roteiro de entrega (`08-entrega.md`).
 
 ## Contrato OpenAPI
 
@@ -608,7 +691,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 5 | `PUT /api/usuarios/eu` | qualquer perfil | `UsuarioController.atualizarEu` | UC-06 | RF-05 | RS-06, RS-08, RS-09, RS-11, RS-12, RS-16, RS-22, RS-34 | 6 |
 | 6 | `PUT /api/usuarios/eu/senha` | qualquer perfil | `UsuarioController.alterarSenha` | UC-07 | RF-05 | RS-01, RS-02, RS-04, RS-05, RS-06, RS-07, RS-08, RS-09, RS-11, RS-32, RS-33, RS-40, RS-47 | 6 |
 | 7 | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` | `UsuarioController.excluirConta` | UC-08 | RF-27, RF-06 | RS-02, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-32, RS-33, RS-37 | 6 |
-| 8 | `GET /api/usuarios` | `ADMIN` | `UsuarioController.listar` | UC-31 | RF-25 | RS-06, RS-09, RS-10, RS-22, RS-26 | 6 |
+| 8 | `POST /api/usuarios/busca` (publicação de teste; antes, `GET /api/usuarios`, que deixou de existir), com `situacao`, `perfil` e `busca` no corpo e `page` e `size` na consulta | `ADMIN` | `UsuarioController.listar` | UC-31 | RF-25 | RS-06, RS-08, RS-09, RS-10, RS-16, RS-18, RS-22, RS-23, RS-26, RS-33 | 6; a rota nova, os filtros e a busca, na publicação de teste |
 | 9 | `PUT /api/usuarios/{id}/situacao` | `ADMIN` | `UsuarioController.alterarSituacao` | UC-32 | RF-25 | RS-03, RS-06, RS-08, RS-09, RS-10, RS-16, RS-22, RS-51; desde o contrato da fatia 6, recebe `motivo` e grava o registro em `decisao_usuario` | 6 |
 | 10 | `POST /api/organizacoes` | público | `OrganizacaoController.cadastrar` | UC-02 | RF-03, RF-02 | RS-01, RS-02, RS-08, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-52 (fatia 6: `cnpj` opcional no corpo; a resposta não o devolve) | 2 |
 | 11 | `GET /api/organizacoes/minha` | `ORGANIZACAO` | `OrganizacaoController.buscarMinha` | UC-13; desde a fatia 6, também a `MeusDadosPage` (UC-08) | RF-07, RF-27 (CA-9) | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-52 (fatia 6: `cnpj` na resposta) | 2 |
@@ -621,7 +704,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 | 3 |
-| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=` | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
+| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&texto=` (`texto`, desde a publicação de teste: RF-15 / CA-14) | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
 | 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52 (fatia 6: `cnpjConferidoEm`, nunca o número) | 4 |
 | 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido) | 4 |
 | 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido, vagas e, na fatia 5, a trava com inscrição aceita) | 4 |
@@ -632,7 +715,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 29 | `DELETE /api/inscricoes/{id}` | `CIDADAO` | `InscricaoController.cancelar` | UC-24 | RF-22, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11 | 5 |
 | 30 | `GET /api/inscricoes?oportunidadeId=` | `ORGANIZACAO` | `InscricaoController.listarPorOportunidade` | UC-19 | RF-23 | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26 | 5 |
 | 31 | `PUT /api/inscricoes/{id}/status` | `ORGANIZACAO` | `InscricaoController.alterarStatus` | UC-20 | RF-24 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-13, RS-16, RS-22, RS-23; a inscrição cancelada responde 404, também quando o cancelamento chega entre a leitura e a gravação | 5 |
-| 32 | `GET /api/indicadores` | público | `IndicadorController.consultar` | UC-12 | RF-26 | RS-09, RS-14, RS-18, RS-22, RS-26 | 6 |
+| 32 | `GET /api/indicadores` (desde a publicação de teste, a resposta traz também `demonstracao`) | público | `IndicadorController.consultar` | UC-12 | RF-26; RNF-08 (o aviso de demonstração) | RS-09, RS-14, RS-18, RS-22, RS-26, RS-27 | 6; o campo `demonstracao`, na publicação de teste |
 | 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42; o 429 só pelo e-mail, sem limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)) | 6 |
 | 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-47; desde o ADR-040, sem 429 nem contagem de tentativas por IP | 6 |
 | 35 | `GET /api/oportunidades/cidades?termo=` | público | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-23, RS-26 | 4 |
@@ -1108,6 +1191,41 @@ leitura do detalhe, por `DecisaoOrganizacao.confereCnpj`; o aviso de CNPJ repeti
 (`cnpjsRepetidos`); 409 para CNPJ já conferido em organização com responsável. É o último item da
 fatia e sai dela se, em 2026-12-06, ainda faltar (item 11 dos cenários).
 
+### Publicação de teste, após a fatia 6
+
+Plano aprovado pelo usuário em 2026-12-05, sobre os itens "Agora" de
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md). Nenhum caso de uso novo e
+nenhum endpoint a mais (o 8 troca de verbo e de rota); uma migração (`V4_2`). Ordem: contrato,
+testes, código, e só então os recursos na hospedagem, criados com a confirmação do usuário.
+
+- **UC-33** (RS-29, RS-41, RS-55): travas de ambiente novas e a conta `ADMIN` única, no
+  `AdminInicializador`; `UsuarioRepository.findByPerfilAndAtivoTrueAndIdNot`; migração `V4_2`.
+- **UC-31** (RF-25; pendência do PR #27; RS-33): a lista de usuários passa a
+  `POST /api/usuarios/busca`, com `BuscaUsuariosRequest` (`situacao`, `perfil` e `busca`) e
+  `UsuarioRepository.listarComFiltros`; `GET /api/usuarios` sai. Na `AdminUsuariosPage`,
+  situação, perfil e página no endereço, e o termo só na memória da página
+  ([UC-31](04-uml/sequencia/UC-31-listar-usuarios.md)).
+- **UC-32** (RS-55, PT-8): 409 ao reativar conta `ADMIN` que não é a do `ADMIN_EMAIL` atual.
+- **UC-12** (RNF-08, PT-12): campo `demonstracao` em `GET /api/indicadores`, lido pelo `Layout`
+  para o aviso fixo do site de demonstração.
+- **`apiClient`**: a resposta que não vem da API
+  ([trecho comum, seção 4](04-uml/sequencia/transversal-cadeia-de-seguranca.md#4-resposta-que-não-vem-da-api)).
+- **UC-10** (RF-15 / CA-14 e CA-15; pedido do usuário em 2026-12-05; RS-16, RS-18, RS-26): o
+  filtro de texto "O que você procura?", com o parâmetro opcional `texto` no endpoint 21, de 2 a
+  80 caracteres depois de aparado, procurado no título e na descrição; `texto` em
+  `OportunidadeController.buscar`, `OportunidadeService.buscar` e
+  `OportunidadeRepository.buscarDisponiveisAbertas`; na `BuscaPage`, o campo novo, com o texto no
+  endereço (`?texto=`). Sem endpoint, tabela, índice nem migração
+  ([UC-10](04-uml/sequencia/UC-10-buscar-oportunidades.md)).
+- **Sem diagrama de sequência** (não mudam mensagem entre camadas): a frase nova do aviso de
+  privacidade (RS-31); log fixo no bloqueio do login (RS-04) e no conflito de chave única
+  (RS-33); `server.forward-headers-strategy=none` (RS-24); prazos do SMTP (RS-42); e o título da
+  aba (decisão do usuário em 2026-12-05; RF-28 / CA-1, RNF-10 / CA-14): só "Tsugira" na página
+  inicial e no `index.html`, e nunca com prefixo de erro ([Frontend](#frontend)).
+- **Hospedagem** ([implantação](#implantação-publicação-de-teste)): `backend/Dockerfile` e
+  `backend/.dockerignore`, com o build da imagem no CI (RS-53); `netlify.toml`, com o teste que o
+  lê (RS-54).
+
 ### Depois da fatia 6, se houver tempo — Denúncia (desejável)
 
 Só é construído se sobrar tempo depois da fatia 6. Nenhum requisito essencial ou importante
@@ -1204,6 +1322,8 @@ este documento é corrigido antes de seguir.
 | Link completado na tela (2026-12-03, fatia 2, decisão do usuário): a tela põe `https://` no endereço digitado sem protocolo (texto sem `:`, sem espaço, com ponto e sem `@` no nome de servidor), pelo módulo `src/link.js`; o servidor continua estrito e não completa nada, com duas mensagens de recusa, pelo `LinkValidoValidator`; o endereço com `@` antes da primeira `/` depois de `https://` é recusado na tela e no servidor (LK-4, decidida pelo usuário no mesmo dia); nenhuma dependência nova, porque o Java (`java.net.URI`) e o navegador (`URL`) já sabem ler um endereço | [ADR-034](decisoes/ADR-034-link-completado-na-tela.md); RS-21 e LK-1 a LK-4 de [`03-seguranca.md`](03-seguranca.md); [`classes.md`](04-uml/classes.md#regra-do-link-no-frontend) |
 | Critérios de tela de 2026-12-03 (fatia 2, decisão do usuário): aviso no login de quem veio de uma tela protegida (`state.telaProtegida`), mensagens do login que somem em qualquer erro do envio, cartões na lista de organizações abaixo de 768 px (botão da descrição a partir de 161 caracteres, corte por `line-clamp`) e título da aba por página, com o `<title>` do React 19, sem biblioteca nova, sem o `<title>` estático de `index.html` e com o prefixo "Erro: " só depois do envio recusado | RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 de [`02-requisitos.md`](02-requisitos.md); [`classes.md`](04-uml/classes.md#o-que-a-fatia-2-acrescentou) |
 | Cenários antecipados da fatia 2 (2026-12-03, decisões do usuário): versão da organização pelo `@Version` do JPA, enviada na aprovação (409 quando os dados mudaram), com a falha de versão na gravação tratada num lugar só, o `ApiExceptionHandler`; cópia dos dados em cada decisão, sem preencher os registros antigos; consulta de análise em endpoint próprio (o 42), para o e-mail do responsável não ir na lista; nome repetido pelo agrupamento padrão do MySQL, sem coluna nem biblioteca; última decisão da lista numa consulta só por página; histórico legível depois da exclusão da conta; prazo de 20 s no `apiClient`, com `AbortSignal.timeout`; "Sair" que só navega depois da resposta. Nenhuma dependência nova | [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md); RS-15, RS-48 e CN-1 a CN-9 de [`03-seguranca.md`](03-seguranca.md); [`classes.md`](04-uml/classes.md#cenários-antecipados-da-fatia-2) |
+| Publicação de teste (2026-12-05, plano aprovado pelo usuário): conta `ADMIN` única a cada inicialização, com o sistema como autor do registro (`autorId` nulo, migração `V4_2`); travas de ambiente no `AdminInicializador`, sem classe nova; lista de usuários por `POST /api/usuarios/busca`, com filtros e termo no corpo e consulta JPQL, no lugar de `GET /api/usuarios` (endpoint 8); 409 ao reativar conta `ADMIN` antiga; resposta do proxy tratada no `apiClient`; aviso de demonstração por um campo de `GET /api/indicadores`, sem operação pública nova e sem prefixo novo no build; implantação em Netlify e Northflank. Nenhuma dependência nova no backend nem no frontend | [ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md), [ADR-041](decisoes/ADR-041-demonstracao-com-smtp-em-dominio-reservado.md), [ADR-042](decisoes/ADR-042-admin-unico-ativo.md), [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md); RS-29, RS-33, RS-41 e RS-53 a RS-55 e PT-1 a PT-14 de [`03-seguranca.md`](03-seguranca.md); seções [Configuração](#configuração), [Implantação](#implantação-publicação-de-teste) e [Backlog](#publicação-de-teste-após-a-fatia-6); [`classes.md`](04-uml/classes.md#o-que-a-publicação-de-teste-acrescentou) |
+| Título da aba revisto (2026-12-05, decisão do usuário): só "Tsugira" na página inicial e no `<title>` do `index.html`, que volta a existir e vale até o React carregar; nenhum prefixo de erro no título. Substitui, nesses pontos, os critérios de tela de 2026-12-03, acima (o `index.html` sem `<title>` e o prefixo depois do envio recusado) | RF-28 / CA-1 e RNF-10 / CA-14 de [`02-requisitos.md`](02-requisitos.md); seção [Frontend](#frontend); [`classes.md`](04-uml/classes.md#o-que-a-publicação-de-teste-acrescentou) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
 fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).

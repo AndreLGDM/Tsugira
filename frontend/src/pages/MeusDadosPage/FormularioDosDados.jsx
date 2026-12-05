@@ -25,8 +25,8 @@ const DICA_DO_NASCIMENTO = (
 
 // UC-06, RF-05 / CA-2, CA-5, CA-11: o nome é o único campo editável; e-mail, data de nascimento e perfil só se leem.
 // `nome` e `aoMudarNome` são da página (o rascunho do 401 e o aviso de saída dependem dele); `aoSalvar(usuario)` entrega a resposta;
-// `aoVencer` é chamado no 401 (a página guarda o rascunho); `aoMudarErro(mensagem)` e `aoRecusar` alimentam o "Erro: " do título da aba.
-export default function FormularioDosDados({ usuario, nome, aoMudarNome, rascunho, aoSalvar, aoVencer, aoMudarErro, aoRecusar }) {
+// `aoVencer` é chamado no 401 (a página guarda o rascunho).
+export default function FormularioDosDados({ usuario, nome, aoMudarNome, rascunho, aoSalvar, aoVencer }) {
   const [erro, setErro] = useState();
   const [falha, setFalha] = useState(null); // o objeto novo a cada falha leva o foco ao aviso de novo
   const [mensagem, setMensagem] = useState(rascunho ? MENSAGEM_DE_RASCUNHO : ''); // orienta o próximo passo: fixa, com o foco
@@ -36,10 +36,6 @@ export default function FormularioDosDados({ usuario, nome, aoMudarNome, rascunh
   const botao = useRef(null);
   const alerta = useRef(null);
   const devolverFoco = useRef(false); // depois de salvar, o botão volta a valer e recebe o foco que perdeu ao ficar desabilitado
-
-  useEffect(() => {
-    aoMudarErro(erro);
-  }, [erro]);
 
   useEffect(() => {
     if (falha || mensagem) alerta.current?.focus();
@@ -60,7 +56,6 @@ export default function FormularioDosDados({ usuario, nome, aoMudarNome, rascunh
     const invalido = validarNome(nome);
     setErro(invalido);
     if (invalido) {
-      aoRecusar();
       return campo.current.focus();
     }
 
@@ -73,7 +68,6 @@ export default function FormularioDosDados({ usuario, nome, aoMudarNome, rascunh
       if (resposta.status === 401) aoVencer();
       if (resposta.campos?.nome) {
         setErro(resposta.campos.nome); // RS-17: a mensagem da API fica ao lado do campo
-        aoRecusar();
         campo.current.focus();
       } else setFalha({ texto: resposta.message });
     } finally {

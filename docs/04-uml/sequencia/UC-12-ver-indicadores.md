@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela |
-| Segurança | RS-09, RS-14, RS-18, RS-22, RS-26 |
+| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela; RNF-08 (CA-4: o aviso de demonstração, diagrama 2) |
+| Segurança | RS-09, RS-14, RS-18, RS-22, RS-26, RS-27 |
 | Endpoint | `GET /api/indicadores` |
 | Perfil | público |
-| Página | `IndicadoresPage` |
+| Página | `IndicadoresPage`; desde a publicação de teste, também o `Layout` de `App.jsx` |
 
 **Fatia 6 (item 22 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário em
 2026-12-04; só apresentação, sem mudança na chamada nem na resposta).** Na `IndicadoresPage`:
@@ -48,7 +48,7 @@ sequenceDiagram
     P->>A: get("/api/indicadores")
     A->>SEG: GET /api/indicadores
     SEG->>C: consultar()
-    C->>S: calcularIndicadores()
+    C->>S: calcularIndicadores(demonstracao)
     S->>RC: findAllByOrderByNomeAsc()
     RC->>DB: SELECT categoria ORDER BY nome
     S->>ROP: contarDisponiveisAbertasAgrupadasPorCategoria(hoje)
@@ -70,10 +70,60 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade | RF-26 / CA-1, CA-2 |
+| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade; desde a publicação de teste, também `demonstracao`, verdadeiro só quando `DEMO_ATIVA` é `true` no ambiente do backend | RF-26 / CA-1, CA-2; RNF-08 / CA-4 |
 
 Não há fluxo 400, 401, 403, 404 nem 409: a operação é pública, só de leitura e sem parâmetros.
+No diagrama, `demonstracao` é o valor de `DEMO_ATIVA` que o `IndicadorController` recebe do
+ambiente (falso quando a variável não existe); o service só o copia para a resposta.
 Desde a correção do `/gate` da fatia 6, são três consultas por requisição (as categorias e as duas
 agrupadas), qualquer que seja o número de categorias; antes eram 13 com os dados iniciais, uma por
 categoria e uma por público. Conferir na documentação oficial da biblioteca, antes do código, o
 retorno `List<Object[]>` de uma `@Query` JPQL com `group by`.
+
+## 2. Aviso de demonstração
+
+**Publicação de teste (decisão 6 de
+[`cenarios/publicacao-de-teste.md`](../../cenarios/publicacao-de-teste.md), 2026-12-05; PT-12 de
+[`03-seguranca.md`](../../03-seguranca.md)).** Com `DEMO_ATIVA=true`, toda tela mostra o aviso
+fixo "Site de demonstração: as oportunidades são fictícias.". O sinal chega à tela **sem operação
+pública nova e sem prefixo novo no build** (RS-09, RS-27): é o campo `demonstracao` desta mesma
+resposta, que o `Layout` de `App.jsx` lê ao carregar o site. `DEMO_ATIVA` não é segredo.
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant L as Layout
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant C as IndicadorController
+    participant S as OportunidadeService
+    U->>L: abre qualquer endereço do site
+    L->>A: get("/api/indicadores")
+    alt a chamada falha (rede, 5xx ou 20 s sem resposta)
+        A-->>L: erro
+        L-->>U: nenhum aviso e nenhuma mensagem de erro. O Layout chama de novo na próxima mudança de rota
+    else a API responde
+        A->>SEG: GET /api/indicadores
+        SEG->>C: consultar()
+        C->>S: calcularIndicadores(demonstracao)
+        Note over S: as mesmas três consultas do diagrama 1
+        S-->>C: IndicadoresResponse
+        C-->>A: 200 IndicadoresResponse
+        A-->>L: IndicadoresResponse
+        alt demonstracao verdadeiro
+            L-->>U: "Site de demonstração: as oportunidades são fictícias." em toda tela, até o site ser recarregado
+        else demonstracao falso
+            L-->>U: nenhum aviso
+        end
+    end
+```
+
+| Regra | Como | Origem |
+|---|---|---|
+| Uma resposta por carga do site | o `Layout` chama `indicadorService.consultar()` ao montar; enquanto não tiver uma resposta, chama de novo a cada mudança de rota; depois da primeira resposta, não chama mais. Assim a API que estava subindo na primeira tentativa não esconde o aviso pelo resto da visita | RNF-08 / CA-4 (decisão 6; item 12 dos cenários) |
+| Falha silenciosa | o erro desta chamada não vira mensagem: quem avisa a falha da API é a tela que a pessoa abriu. Um 401 não acontece, porque a operação é pública | RNF-08 / CA-4; RNF-10 |
+| O aviso | "Site de demonstração: as oportunidades são fictícias.", texto fixo, em toda tela, sem botão de fechar e sem receber o foco; elemento, posição e estilo são de tela | RNF-08 / CA-4 (decisão 6) |
+| Só o campo `demonstracao` é lido | as contagens desta resposta não são usadas pelo `Layout`; a `IndicadoresPage` continua fazendo a própria chamada | — |
+
+Custo conhecido: uma chamada a mais por carga do site, com as três consultas do diagrama 1. Se
+pesar na publicação, o sinal ganha operação própria, e o RS-09 muda antes (PT-12).

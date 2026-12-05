@@ -20,6 +20,8 @@
   unicode-range: U+006A;
 }
 
+/* Atkinson Hyperlegible 1.006 com o zero sem corte (decisão do usuário, 2026-12-05): a fonte não tem o recurso OpenType
+   "zero", então o glifo foi trocado nos dois arquivos por scripts/fontes/zero-sem-corte.py (miolo oval vindo do "O"). OFL sem nome reservado. */
 @font-face {
   font-family: 'Atkinson Hyperlegible';
   src: url('/fonts/atkinson-400.woff2') format('woff2');

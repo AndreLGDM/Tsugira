@@ -636,7 +636,7 @@ describe('AdminOrganizacoesPage, portão da fatia 2', () => {
     expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
   });
 
-  it('RNF-10 / CA-4, CA-14, RF-08 / CA-3: motivo recusado pela tela leva o foco ao campo "Motivo da rejeição" e põe "Erro: " no título da aba', async () => {
+  it('RNF-10 / CA-4, CA-14, RF-08 / CA-3: motivo recusado pela tela leva o foco ao campo "Motivo da rejeição" e o título da aba fica sem o prefixo Erro:', async () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
     const user = userEvent.setup();
     renderizar();
@@ -646,7 +646,7 @@ describe('AdminOrganizacoesPage, portão da fatia 2', () => {
 
     await waitFor(() => expect(campoMotivo).toHaveAccessibleDescription(contem(MOTIVO_OBRIGATORIO)));
     await waitFor(() => expect(campoMotivo).toHaveFocus());
-    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    expect(document.title).toBe('Organizações · Tsugira');
     expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
   });
 
@@ -719,7 +719,7 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
   // userEvent.click tira o foco do campo (blur, que valida ao sair e põe a mensagem na tela) antes do clique. No navegador a
   // mensagem empurra o botão para baixo e o clique pode cair fora dele; o jsdom não tem layout, então aqui o teste garante
   // que o mesmo clique que tira o foco do campo também tenta o envio.
-  it('RNF-10 / CA-4, CA-13, CA-14, RF-08 / CA-3: com o foco no motivo "curto", um só clique em "Enviar rejeição" tenta o envio: o foco volta ao campo e o título ganha "Erro: "', async () => {
+  it('RNF-10 / CA-4, CA-13, CA-14, RF-08 / CA-3: com o foco no motivo "curto", um só clique em "Enviar rejeição" tenta o envio: o foco volta ao campo e o título da aba fica sem o prefixo Erro:', async () => {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
     const user = userEvent.setup();
     renderizar();
@@ -730,9 +730,9 @@ describe('AdminOrganizacoesPage, portão da fatia 2 (terceira rodada)', () => {
 
     await user.click(primeiro(screen.getAllByRole('button', { name: /^Enviar rejeição/ })));
 
-    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
     await waitFor(() => expect(campoMotivo).toHaveFocus());
-    expect(campoMotivo).toHaveAccessibleDescription(/Erro:/);
+    await waitFor(() => expect(campoMotivo).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Organizações · Tsugira');
     expect(organizacaoService.rejeitar).not.toHaveBeenCalled();
   });
 });
@@ -1867,7 +1867,7 @@ describe('AdminOrganizacoesPage, /gate da fatia 4', () => {
     );
   });
 
-  it('RNF-10 / CA-14, RF-08 / CA-9: fechar com Esc a janela de rejeitar que mostrava erro no motivo tira o "Erro: " do título da aba', async () => {
+  it('RNF-10 / CA-14, RF-08 / CA-9: a janela de rejeitar com erro no motivo deixa o título da aba sem o prefixo Erro:, também depois de fechada com Esc', async () => {
     organizacaoService.listar.mockResolvedValue(pagina([{ ...TRAVESSIA, status: 'APROVADA' }]));
     const user = userEvent.setup();
     renderizar('/admin/organizacoes?status=TODOS');
@@ -1876,7 +1876,8 @@ describe('AdminOrganizacoesPage, /gate da fatia 4', () => {
     const janela = await screen.findByRole('dialog', { name: TITULO_REJEITAR('Coletivo Travessia') });
 
     await user.click(within(janela).getByRole('button', { name: 'Rejeitar organização' }));
-    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    await waitFor(() => expect(within(janela).getByRole('textbox', { name: /^Motivo/ })).toHaveAccessibleDescription(/Erro:/));
+    expect(document.title).toBe('Organizações · Tsugira');
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -1884,7 +1885,8 @@ describe('AdminOrganizacoesPage, /gate da fatia 4', () => {
   });
 });
 
-// /gate da fatia 4, rodada 2: a janela de aprovação recusada na tela também põe "Erro: " no título da aba, como a de rejeitar
+// /gate da fatia 4, rodada 2: a janela de aprovação recusada na tela trata o título da aba como a de rejeitar; desde a decisão
+// do usuário de 2026-12-05 (RNF-10 / CA-14), o título nunca leva o prefixo "Erro: "
 describe('AdminOrganizacoesPage, título da aba com a janela de aprovação (RNF-10 / CA-14; RF-08 / CA-14)', () => {
   async function recusadaSemObservacao(user) {
     organizacaoService.listar.mockResolvedValue(pagina([TRAVESSIA]));
@@ -1896,11 +1898,11 @@ describe('AdminOrganizacoesPage, título da aba com a janela de aprovação (RNF
     return janela;
   }
 
-  it('RNF-10 / CA-14, RF-08 / CA-14: aprovar sem observação mostra a mensagem no campo e põe "Erro: " no título da aba, que sai ao corrigir', async () => {
+  it('RNF-10 / CA-14, RF-08 / CA-14: aprovar sem observação mostra a mensagem no campo e o título da aba fica sem o prefixo Erro:, também depois de corrigir', async () => {
     const user = userEvent.setup();
     const janela = await recusadaSemObservacao(user);
 
-    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    expect(document.title).toBe('Organizações · Tsugira');
     expect(organizacaoService.aprovar).not.toHaveBeenCalled();
 
     await user.type(campoObservacao(janela), OBSERVACAO);
@@ -1909,10 +1911,10 @@ describe('AdminOrganizacoesPage, título da aba com a janela de aprovação (RNF
     await waitFor(() => expect(document.title).toBe('Organizações · Tsugira'));
   });
 
-  it('RNF-10 / CA-14, RF-08 / CA-19: fechar com Esc a janela de aprovação que mostrava erro na observação tira o "Erro: " do título da aba', async () => {
+  it('RNF-10 / CA-14, RF-08 / CA-19: a janela de aprovação com erro na observação deixa o título da aba sem o prefixo Erro:, também depois de fechada com Esc', async () => {
     const user = userEvent.setup();
     await recusadaSemObservacao(user);
-    await waitFor(() => expect(document.title).toBe('Erro: Organizações · Tsugira'));
+    expect(document.title).toBe('Organizações · Tsugira');
 
     await user.keyboard('{Escape}');
 

@@ -217,11 +217,46 @@ IP. A lista de operações públicas do RS-09 continua com 13 pares. Os pontos q
 dizia (SG-1 a SG-10) e os ajustes pedidos a `02-requisitos.md` estão na
 [seção 8](#cenários-antecipados-da-fatia-6-2026-12-04).
 
+**Publicação de teste (2026-12-05; Fase 8 adiantada,
+[ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md)).** O usuário aprovou o plano e as
+decisões 5 a 9 de [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md) e fez dois
+pedidos novos: só a conta do `ADMIN_EMAIL` atual fica como `ADMIN` ativa, e a lista de usuários
+ganha filtros, busca e paginação. Para a segurança, muda o seguinte: o bloqueio por senha errada
+deixa uma linha fixa no log (item 17; RS-04); o banco da publicação usa um usuário sem privilégio
+global, conferido com `SHOW GRANTS` (item 16; RS-19); os cabeçalhos `X-Forwarded-*` são ignorados
+(item 14; RS-24); `FRONTEND_ORIGEM` só é aceita como origem `https`, sem caminho nem barra final
+(item 2; RS-41); o SMTP tem prazo de 10 s (item 3; RS-42); a violação de chave única não leva o
+e-mail ao log (item 18; RS-33); a demonstração fica ligada, com `DEMO_SENHA` diferente da senha
+do `ADMIN`, e a caixa que envia e-mail é diferente do `ADMIN_EMAIL` (decisões 5, 7 e 8; RS-29); o
+aviso de privacidade diz onde os dados ficam e quem envia o e-mail (decisão 6; RS-31); a imagem
+da API e o `netlify.toml` ganham requisito próprio (itens 1, 13 e 15; RS-53, RS-54); e a
+inicialização desativa, com registro, toda conta `ADMIN` que não seja a do `ADMIN_EMAIL` atual
+(RS-55, [ADR-042](decisoes/ADR-042-admin-unico-ativo.md)). Entraram o fluxo F13, o
+[RS-53](#rs-53), o [RS-54](#rs-54), o [RS-55](#rs-55), o ADR-042, o
+[ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md) e os riscos RR-29 a
+RR-33; mudaram RS-04, RS-19, RS-24, RS-26, RS-29, RS-31, RS-33, RS-37 (só o texto), RS-41, RS-42
+e RS-51, os fluxos F2 e F7 e a [implantação](#condições-para-uma-implantação-pública), na seção
+6. A lista de operações públicas do RS-09 continua com 13 pares. O que depende de Spring Boot,
+Netlify, Northflank ou Gmail e não está no código do projeto está marcado **a conferir**. Os
+pontos que a decisão não dizia (PT-1 a PT-14) estão na
+[seção 8](#publicação-de-teste-2026-12-05); PT-7, PT-8 e PT-9 foram decididos pela opção mais segura em 2026-12-05 e ficam registrados no PR para o usuário conferir.
+
+**Texto na busca pública (2026-12-05; pedido do usuário).** `GET /api/oportunidades` (RF-15,
+UC-10) ganha o parâmetro opcional `texto`, de 2 a 80 caracteres depois de aparado, procurado no
+título e na descrição das oportunidades disponíveis e abertas, e a tela o leva para o endereço
+(`?texto=`). Não há RS novo nem operação pública nova: a lista do RS-09 continua com 13 pares.
+Mudaram o RS-16 (tamanho, 400 em `campos.texto` sem repetir o valor), o RS-18 (parâmetro com
+escape de `%`, `_` e do caractere de escape; só `titulo` e `descricao`; na consulta que já filtra
+disponível e aberta), o RS-33 (o texto procurado não é dado pessoal e pode ficar na URL, com o
+limite dessa leitura registrado lá) e o fluxo F9. Dois pontos que o pedido não dizia: não há teto
+separado no valor bruto (o tamanho é contado depois de aparar, como o pedido diz), e o `texto`
+vazio depois de aparado fica com o critério de RF-15, em `02-requisitos.md` (RS-16).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
   na lista, marcado como "removido". Requisito novo recebe o número seguinte.
-- **Fluxos.** `F1` a `F12`, listados na [seção 2](#2-modelo-de-ameaças-stride-por-fluxo).
+- **Fluxos.** `F1` a `F13`, listados na [seção 2](#2-modelo-de-ameaças-stride-por-fluxo).
 - **STRIDE.** Cada ameaça é classificada por uma letra: **S** falsificação de identidade
   (*spoofing*), **T** adulteração (*tampering*), **R** repúdio, **I** exposição de informação,
   **D** negação de serviço, **E** elevação de privilégio.
@@ -237,7 +272,14 @@ dizia (SG-1 a SG-10) e os ajustes pedidos a `02-requisitos.md` estão na
   para regra pura, como o validador de senha. *Repository*: MySQL real, schema `tsugira_test`. *Inicialização*: teste que sobe o contexto
   do Spring. *Componente*, *Página* e *Cliente HTTP*: Vitest + React Testing Library. *Lint*:
   `npm run lint`. *CI*: job `seguranca` de `.github/workflows/ci.yml`. *Revisão*: conferência do
-  revisão de segurança no portão de qualidade, usada só onde não cabe teste.
+  revisão de segurança no portão de qualidade, usada só onde não cabe teste. Desde a publicação
+  de teste (2026-12-05): *Configuração*: teste que lê um arquivo de configuração do repositório
+  como texto (`netlify.toml`, `Dockerfile`, `application.properties` de produção), sem
+  biblioteca nova; *Roteiro*: conferência feita pelo usuário no painel ou no site publicado, com
+  o resultado registrado no ADR-037 ou em `08-entrega.md`, usada só para o que o CI não alcança.
+- **A conferir.** Marca um comportamento de Spring Boot, Netlify, Northflank ou Gmail que não
+  está no código do projeto e ainda não foi lido na documentação oficial. O requisito vale como
+  está escrito; o que a marca pede é conferir a explicação ou o meio antes do código.
 - **Nomes de classe, rota e campo** não são definidos aqui: vêm da Fase 3 e da Fase 4.
 
 ## Resumo das decisões desta fase
@@ -279,6 +321,9 @@ dizia (SG-1 a SG-10) e os ajustes pedidos a `02-requisitos.md` estão na
 | E-mail de contato da página "Ajuda" (2026-12-02) | `CONTATO_EMAIL` do `.env`, que não é segredo, chega ao frontend no build; só variáveis com o prefixo `CONTATO_` chegam lá, e o CI confere que o bundle não leva segredo | RS-27 |
 | Campo de senha e medidor de força (2026-12-02; revisto no teste do PR de senhas) | copiar e recortar impedidos em todo campo de senha; colar impedido só nos campos de confirmação; medidor `zxcvbn-ts` com dicionários comum, inglês e português, mais o português sem acento e os dados pessoais do formulário, carregado só onde a senha é definida (cadastros, troca e redefinição) e calculado só no navegador | [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md); RS-46 |
 | Senha vazada ou repetida (2026-12-02; revisto no teste do PR de senhas) | aviso, não bloqueio: Pwned Passwords por k-anonimato, consultado pelo backend numa operação pública que responde só se a senha é vazada; no cadastro de cidadão desde o PR de senhas, no de organização na fatia 2, na troca e na redefinição na fatia 6; a tela consulta 500 ms depois de a pessoa parar de digitar e ao sair do campo, só com a senha dentro da regra e uma vez por senha, com um mapa só em memória (PS-16), e uma única nova tentativa quando a consulta falha (PS-17); aviso de nova senha igual à anterior (na redefinição, conferida contra o hash só ao gravar); sem resposta do serviço, a operação responde 503 com mensagem fixa (PS-19) e a tela segue sem aviso; sem limite de uso próprio | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); RS-47, RS-09; RR-8, RR-20, RR-21 |
+| Publicação de teste (2026-12-05) | frontend no Netlify, com proxy de `/api/*`, e API e MySQL no Northflank; cabeçalhos `X-Forwarded-*` ignorados; `FRONTEND_ORIGEM` só como origem `https`, sem caminho nem barra final; imagem da API em dois estágios, sem `root`, sem `.env` e sem segredo de build; cabeçalhos de segurança e ordem das regras no `netlify.toml`; SMTP com prazo de 10 s; usuário do banco sem privilégio global; demonstração ligada, com aviso fixo e `DEMO_SENHA` diferente da senha do `ADMIN`; caixa do Gmail só para envio, diferente do `ADMIN_EMAIL`; aviso de privacidade com o lugar dos dados; sem limite de taxa na borda, aceito com data | [ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md), [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md); RS-19, RS-24, RS-29, RS-31, RS-33, RS-41, RS-42, RS-53, RS-54; RR-29 a RR-32 |
+| Uma só conta `ADMIN` ativa (2026-12-05) | em toda inicialização, só a conta do `ADMIN_EMAIL` atual fica como `ADMIN` ativa: as outras são desativadas, com registro de autor "sistema"; `ADMIN_EMAIL` vazio não muda nada; `ADMIN_EMAIL` de conta comum impede o início e nunca promove; a conta atual desativada é reativada, com registro; pela tela, reativar conta `ADMIN` que não é a atual responde 409 | [ADR-042](decisoes/ADR-042-admin-unico-ativo.md); RS-55, RS-51; RR-33 |
+| Lista de usuários do `ADMIN` (2026-12-05) | filtros por situação (padrão: ativas) e por perfil, busca por nome ou e-mail e paginação; o termo da busca viaja no corpo, nunca na URL, e não vai para o log; `%` e `_` são texto; a busca só olha campos que a resposta já mostra; o `ADMIN` não exclui conta de ninguém | RS-16, RS-18, RS-26, RS-33; [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação) |
 
 ## 1. Ativos e atores
 
@@ -295,6 +340,7 @@ dizia (SG-1 a SG-10) e os ajustes pedidos a `02-requisitos.md` estão na
 | A7 | **Segredos e banco**: senha do MySQL, chave do token, credencial do SMTP, o próprio banco | Dão acesso a todos os outros ativos de uma vez |
 | A8 | **Link de redefinição de senha** (o token que ele leva) | Quem o tem cria uma nova senha e fica com a conta, sem saber a antiga |
 | A9 | **Denúncias** (RF-31, desejável): quem denunciou, o comentário e a decisão do `ADMIN` | Quem denuncia uma organização golpista fica exposto a retaliação se ela souber quem foi; a decisão tira oportunidade do ar |
+| A10 | **Painéis da hospedagem e caixa de envio** (publicação de teste, 2026-12-05): as contas do Netlify e do Northflank, com as variáveis de ambiente, e a caixa do Gmail que envia os links | Quem entra no painel lê e troca todos os segredos e decide quem é `ADMIN` (RS-55); a caixa de envio guarda os links que enviou (RR-29) |
 
 ### Atores
 
@@ -306,6 +352,7 @@ dizia (SG-1 a SG-10) e os ajustes pedidos a `02-requisitos.md` estão na
 | Admin (`ADMIN`) | Equipe da plataforma; conta criada na implantação | É confiável, mas a conta é o alvo mais valioso e as ações dela precisam deixar registro |
 | Atacante externo | Qualquer pessoa na internet, com ou sem conta | Adivinhar senhas, forjar token, injetar SQL ou script, explorar biblioteca vulnerável, achar segredo no repositório; pedir a redefinição de senha em nome de outra pessoa e tentar obter, adivinhar ou desviar o link |
 | **Organização falsa** | Golpista que se cadastra como organização para alcançar o público vulnerável | Passar pela análise com perfil plausível, publicar golpe (taxa, pedido de documentos, link falso), colher nomes e e-mails pelas inscrições, trocar de identidade depois de aprovada; descobrir quem a denunciou; criar contas de cidadão para denunciar em massa uma organização legítima |
+| Plataformas de terceiros (publicação de teste, 2026-12-05) | Netlify, que entrega o frontend e repassa `/api/*`; Northflank, que roda a API e o MySQL nos Estados Unidos; Google, que envia o e-mail | Não atacam, mas veem o tráfego, guardam registros próprios e ficam fora do controle do projeto (RR-29, RR-31) |
 
 ### Fronteiras de confiança
 
@@ -334,6 +381,23 @@ flowchart LR
     M -. "a pessoa abre o link" .-> N
 ```
 
+**Na publicação de teste (ADR-037, 2026-12-05)** entram dois intermediários entre o navegador e a
+API. O navegador só fala com o host do Netlify, que entrega o frontend e repassa `/api/*` à API
+no Northflank; a API e o MySQL rodam em máquinas de terceiro, fora do Brasil. O que chega à API
+pelo proxy continua sendo dado não confiável, inclusive os cabeçalhos `X-Forwarded-*`, que ela
+ignora (RS-24). Os painéis das duas plataformas e a caixa de envio do Gmail passam a guardar
+segredos e ficam fora do repositório e dos testes: o que se exige deles está no
+[roteiro da implantação](#condições-para-uma-implantação-pública), e o que sobra, nos RR-29 a
+RR-31.
+
+```mermaid
+flowchart LR
+    N["Navegador"] -- "HTTPS, só o host do Netlify" --> NL["Netlify: frontend e proxy de /api/*"]
+    NL -- "HTTPS" --> A["API no Northflank"]
+    A -- "rede interna, usuário sem privilégio global" --> B[("MySQL do Northflank")]
+    A -- "TLS, prazo de 10 s" --> G["Gmail: caixa só de envio"]
+```
+
 ## 2. Modelo de ameaças (STRIDE) por fluxo
 
 | Fluxo | O que cobre | Requisitos |
@@ -350,10 +414,12 @@ flowchart LR
 | F10 | Base técnica: banco, segredos, dependências e CI | RNF-05 a RNF-07 |
 | F11 | Redefinição de senha por e-mail: pedido, e-mail, link e nova senha | RF-29 |
 | F12 | Denunciar oportunidade e decidir a denúncia (desejável) | RF-31 |
+| F13 | Publicação de teste: hospedagem, proxy, imagem, e-mail e contas do ambiente | RNF-05 a RNF-08; ADR-037 |
 
 F1 a F7 são os fluxos pedidos na especificação; F8 a F10 foram acrescentados porque guardam
 riscos próprios; F11 entrou no planejamento das lacunas (2026-12-02), quando o usuário decidiu
-incluir a recuperação de senha; F12, com os diagramas das lacunas, no mesmo dia. Em cada tabela, a mitigação é um `RS-xx` da [seção 3](#3-requisitos-de-segurança-rs-xx).
+incluir a recuperação de senha; F12, com os diagramas das lacunas, no mesmo dia; F13, com os
+cenários da publicação de teste (2026-12-05). Em cada tabela, a mitigação é um `RS-xx` da [seção 3](#3-requisitos-de-segurança-rs-xx).
 Onde o risco foi aceito, a tabela aponta o `RR-x` da [seção 6](#6-riscos-residuais-aceitos).
 Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de dado pessoal;
 **médio** é dano limitado ou reversível; **baixo** é incômodo.
@@ -399,6 +465,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | O token aparece em URL, corpo de resposta, log ou armazenamento do navegador | Alto | RS-07, RS-33 |
 | I | Valores de uma conta (o rascunho guardado quando a sessão vence) aparecem para outra pessoa no mesmo aparelho compartilhado | Médio: dados digitados por uma pessoa ficam à vista da seguinte | RS-07 (rascunho só em memória, sem senha, preso à conta e descartado ao trocar de conta, sair ou esquecer) |
 | D | Alguém erra a senha de propósito para travar a conta de outra pessoa; o contador cresce sem limite | Médio: espera de 15 minutos | RS-04 (bloqueio temporário; entradas vencidas descartadas; teto de entradas) |
+| D, R | (Publicação de teste.) Com o site público, qualquer um trava as contas de e-mail conhecido (o `ADMIN`, as de demonstração) errando a senha cinco vezes, de novo a cada 15 minutos, e nada fica registrado: quem opera não sabe que aconteceu | Médio | RS-04 (cada bloqueio escreve uma linha fixa no log, sem o e-mail); impedir o bloqueio pediria limite na borda: RR-30 |
 | E | Usuário desativado ou excluído continua agindo com um token que ainda não venceu | Alto: o `ADMIN` não consegue barrar um golpe na hora | RS-06 |
 | R | A pessoa nega uma ação feita na conta dela | Baixo | Aceito: RR-10 |
 
@@ -513,6 +580,13 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | R | O `ADMIN` nega ter desativado ou reativado alguém, ou ninguém sabe dizer por que a conta foi desativada | Médio | RS-51 (desde a fatia 6: registro só de inserção, na mesma transação, com a conta alvo, a ação, o autor, a data e a hora e o motivo, obrigatório ao desativar); o que fica: RR-10 |
 | T | O registro da desativação nasce com outro autor ou outra data enviados no corpo; ou a desativação chega direto à API, sem motivo | Médio | RS-51, RS-12 (autor, data e ação são do servidor), RS-16 (sem motivo válido responde 400 e nada muda) |
 | S | O `ADMIN` desativa a conta do responsável por uma organização e acha que tirou o golpe do ar: as oportunidades continuam publicadas | Alto | Decisão do usuário (item 3 dos cenários da fatia 6): a janela de desativar avisa e manda rejeitar a organização (RF-25); RS-15 (rejeitar a `APROVADA` tira tudo das respostas públicas na hora, RS-14); o que fica: RR-4 |
+| E | (2026-12-05.) O `ADMIN_EMAIL` muda e a inicialização cria outra conta `ADMIN` sem tocar na antiga: ela continua ativa, com a senha antiga, sem ninguém ver. O `tsugira_dev` chegou a quatro contas `ADMIN` assim; na publicação, é a conta comprometida que se queria tirar | Alto | RS-55 (em toda inicialização, só a conta do `ADMIN_EMAIL` atual fica `ADMIN` ativa) |
+| E | (2026-12-05.) O `ADMIN_EMAIL` passa a ser o e-mail de uma conta comum já cadastrada, e a inicialização a promove a `ADMIN`: como o e-mail não é confirmado (RR-1), quem se cadastrou antes com esse endereço viraria `ADMIN` com a própria senha | Alto: tomada da administração | RS-55 (nunca promove: o backend não inicia), RS-12 |
+| D | (2026-12-05.) A inicialização desativa as contas `ADMIN` antigas antes de garantir a nova (falta a senha, o e-mail é de conta comum, a gravação falha) e o sistema fica sem `ADMIN` nenhum | Alto | RS-55 (a conta atual é confirmada antes de qualquer desativação, tudo numa transação; se algo falha, nada muda e o backend não inicia) |
+| R | (2026-12-05.) Uma conta `ADMIN` aparece desativada ou reativada e ninguém sabe dizer por quê: não foi nenhum `ADMIN` pela tela | Médio | RS-55, RS-51 (registro só de inserção, com autor "sistema" e motivo fixo); quem trocou a variável no painel não fica no registro: RR-33 |
+| I | (2026-12-05.) O termo da busca de usuários, que pode ser o nome ou o e-mail de alguém, viaja na URL e fica no log do proxy e da hospedagem, fora do Brasil; ou vai para o log do backend | Médio | RS-33 (o termo viaja no corpo e nunca vai para o log) |
+| T, D | (2026-12-05.) Aspas, `%` ou `_` no termo da busca de usuários viram comando ou curinga; termo enorme; filtro com valor fora da lista devolve erro com nome de classe | Médio | RS-18, RS-16 (teto de 254 no valor bruto, `%` e `_` como texto, 400 com `campos`), RS-23, RS-26 |
+| I | (2026-12-05.) A busca compara com campo que a resposta não mostra (hash, data de nascimento) e revela o valor aos poucos, como o `sort` do RS-26 | Alto | RS-16 (a busca só olha nome e e-mail), RS-22 |
 
 ### F8 — Própria conta: dados, senha e exclusão
 
@@ -547,6 +621,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | E | Visitante alcança uma operação protegida porque uma rota pública foi delimitada de forma larga demais | Alto | RS-09 (lista fechada de operações públicas), RS-10 |
 | I | As sugestões de cidade revelam a cidade de oportunidade de organização não aprovada, ou trazem dado da organização ou de pessoa | Médio | RS-09 (só uma lista de nomes, tirada de oportunidade disponível e aberta), RS-14, RS-22 |
 | D | Termo de uma letra ou com curinga (`%`, `_`) nas sugestões de cidade varre a lista inteira ou pesa na consulta | Baixo | RS-09 (termo de 2 a 80 caracteres, até 10 nomes), RS-16, RS-18; o volume é aceito: RR-3 |
+| T, D, I | (2026-12-05.) O `texto` da busca pública: aspas, `%` ou `_` viram comando ou curinga; texto de uma letra varre o catálogo; a busca compara com um campo que a resposta não mostra, ou traz oportunidade indisponível ou encerrada; o erro repete o valor enviado | Médio | RS-18 (parâmetro com escape, só `titulo` e `descricao`, na consulta que já filtra disponível e aberta), RS-16 (2 a 80 caracteres depois de aparar, 400 em `campos.texto` sem o valor), RS-14, RS-23, RS-26; o texto no endereço da tela: RS-33; o volume é aceito: RR-3, RR-30 |
 | R | Não se aplica: a consulta pública é anônima e só de leitura, não há ação que alguém possa negar | — | — |
 
 ### F10 — Base técnica: banco, segredos, dependências e CI
@@ -620,6 +695,34 @@ listar e decidir) é pública.
 | I, E | A consulta "já denunciou" (`GET /api/denuncias/minha`) revela se outra pessoa denunciou, ou é usada pela organização para saber se há denúncia contra ela | Alto: retaliação contra quem denunciou | RS-22 (só `denunciou` verdadeiro ou falso, sobre a conta da sessão; o pedido não leva id de usuário), RS-10 (só `CIDADAO`; `ORGANIZACAO` e `ADMIN` recebem 403) |
 | T, D | Motivo fora da lista, comentário gigante, lista pedida com `size` enorme ou ordenada por campo escondido | Baixo | RS-16, RS-26 |
 
+### F13 — Publicação de teste: hospedagem, proxy, imagem, e-mail e contas do ambiente
+
+Entrou em 2026-12-05, com os casos de abuso de
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md). Não há tela nova: o risco é
+o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify e o Northflank
+(ADR-037), com e-mail pelo Gmail. Os itens citados são os da lista de cenários.
+
+| STRIDE | O que pode dar errado | Impacto | Mitigação |
+|---|---|---|---|
+| S | Cabeçalhos `X-Forwarded-Host` e `X-Forwarded-Proto` forjados mudam o servidor e o esquema que a API acredita ter, e um `POST` de outro site passa pelo CORS como se fosse da mesma origem (item 14) | Médio | RS-24 (cabeçalhos encaminhados ignorados; teste com o cabeçalho forjado) |
+| S, I | `FRONTEND_ORIGEM` errada: com `http`, caminho ou barra final, o link de redefinição quebra e todo `POST` recebe 403; com o endereço de outro site, o link com o token vai para ele (item 2) | Alto | RS-41 (trava de formato na inicialização); o endereço bem formado de outro site não tem como ser conferido por código: envio de um link real antes de divulgar, no [roteiro](#condições-para-uma-implantação-pública) |
+| T | O HTML é entregue pelo Netlify, e os cabeçalhos do Spring não chegam a ele: sem política de conteúdo, sem bloqueio de quadro, sem `nosniff` (item 13) | Médio | RS-54; o que sobra: RR-6 |
+| D, I | Ordem das regras do `netlify.toml`: sem o retorno para `index.html`, recarregar uma página dá a 404 do Netlify; com `/*` antes de `/api/*`, a API responde HTML e a tela quebra sem mensagem (item 1) | Alto: o site inteiro para | RS-54 (`/api/*` primeiro; teste lendo o arquivo) |
+| I | Uma resposta com dados da sessão (`GET /api/usuarios/eu`) é guardada em cache pelo proxy e entregue a outra pessoa | Alto | RS-25 (`Cache-Control: no-store` em toda resposta da API); se o proxy respeita o cabeçalho: a conferir, no roteiro |
+| I, E | A imagem da API leva `.env`, `target/` ou o código-fonte, recebe segredo em `ARG` de build, ou roda como `root` (itens 10 e 15) | Médio | RS-53 |
+| E, T | O usuário do addon MySQL tem privilégio global, a aplicação usa o usuário de administração do addon, ou o banco aceita conexão de fora (item 16) | Médio | RS-19; o que sobra: RR-11, RR-22 (b) |
+| I | Segredos no painel: `JWT_SECRET` do `.env` local reaproveitado deixa forjar a sessão do `ADMIN`; credencial dentro do `DB_URL`; captura de tela das variáveis (item 10) | Alto | RS-27, RS-53 (segredo só em execução) e o roteiro (segredos novos, `DB_URL` sem credencial, nenhuma captura, segundo fator nas contas); o que sobra: RR-31 |
+| S | Demonstração ligada num site público: cinco contas de e-mail fixo no código e uma senha só; quem a tem entra como organização aprovada, publica com o selo ou exclui a conta (item 5) | Alto | RS-29 (`DEMO_SENHA` forte, só para o avaliador, diferente da senha do `ADMIN`); o que sobra: RR-32 |
+| S | Uma pessoa real chega ao site de teste e confia numa oportunidade fictícia com endereço que parece real (item 6) | Alto | Decisão do usuário: aviso fixo "Site de demonstração: as oportunidades são fictícias." enquanto `DEMO_ATIVA=true` (critério pedido a `02-requisitos.md`, seção 7); o que sobra: RR-32 |
+| I | Os dados ficam em servidores fora do Brasil e o e-mail sai pelo Google, sem a pessoa saber (item 6) | Médio | RS-31 (frase nova no aviso de privacidade) |
+| I, S | A caixa do Gmail que envia guarda em "Enviados" cada link, com o token: quem lê a caixa toma a conta de quem acabou de pedir, inclusive a do `ADMIN`; se a caixa for a do `ADMIN_EMAIL`, a senha de app no painel abre também o link do próprio `ADMIN` (item 8) | Alto | RS-29 (caixa só de envio, com segundo fator; trava `SMTP_USER` e `EMAIL_REMETENTE` diferentes de `ADMIN_EMAIL`), RS-37 (30 minutos, uso único); o que sobra: RR-29 |
+| D | O envio por SMTP não tem prazo: com a porta bloqueada pela hospedagem, as threads do trabalho assíncrono ficam presas, a fila enche e nenhum link sai, com a tela dizendo "enviamos" (item 3) | Alto | RS-42 (10 s para conectar, ler e escrever); RS-36 |
+| D | Sem limite de taxa na borda, poucas requisições por segundo de cadastro ou login (BCrypt de custo 12 em 0,2 vCPU) param o site (item 9) | Alto | Aceito com data, por decisão do usuário: RR-30 |
+| I | Os logs ficam na hospedagem. O banco devolve "Duplicate entry '<e-mail>'" na corrida de cadastro, e o registrador do Hibernate escreve a mensagem antes de a aplicação tratar o erro (item 18) | Médio | RS-33 (teste com a saída capturada); o que sobra: RR-31 |
+| S | Uma prévia de PR no Netlify roda o frontend do PR com proxy para a API real: uma tela de login falsa num endereço do projeto (item 19) | Médio | Roteiro: só a `main` publica, e o endereço oficial fica no README; o que sobra: RR-31 |
+| E | Trocar o `ADMIN_EMAIL` na publicação deixa a conta `ADMIN` antiga ativa | Alto | RS-55 (fluxo F7) |
+| R | Quem trocou uma variável, pausou o serviço ou fez um deploy pelo painel | Baixo | Registro de atividade da própria plataforma (a conferir) e segundo fator nas contas; o que sobra: RR-31, RR-33 |
+
 ## 3. Requisitos de segurança (RS-xx)
 
 | ID | Requisito | Tema da especificação | Fluxos |
@@ -627,7 +730,7 @@ listar e decidir) é pública.
 | [RS-01](#rs-01) | Senha guardada só como hash BCrypt de custo 12 | Autenticação | F1, F3, F8, F11 |
 | [RS-02](#rs-02) | Política de senha | Autenticação | F1, F2, F3, F8, F10, F11 |
 | [RS-03](#rs-03) | Erro de login genérico | Autenticação | F2 |
-| [RS-04](#rs-04) | Limite de tentativas de senha | Abuso | F2, F8, F11 |
+| [RS-04](#rs-04) | Limite de tentativas de senha | Abuso | F2, F8, F11, F13 |
 | [RS-05](#rs-05) | Token curto, assinado e sem dados pessoais | Autenticação | F2 |
 | [RS-06](#rs-06) | Usuário conferido no banco a cada requisição | Autenticação | F2 a F8, F11, F12 |
 | [RS-07](#rs-07) | O token só existe em cookie `HttpOnly` | Sessão | F2 |
@@ -642,19 +745,19 @@ listar e decidir) é pública.
 | [RS-16](#rs-16) | Toda entrada validada no backend, com limites | Validação | F1 a F9, F11, F12 |
 | [RS-17](#rs-17) | Validação espelhada nos formulários | Validação | F1 a F8, F11, F12 |
 | [RS-18](#rs-18) | Só consultas parametrizadas | Injeção | F9 e todas as consultas |
-| [RS-19](#rs-19) | Banco com usuário de privilégio mínimo | Banco | F10 |
+| [RS-19](#rs-19) | Banco com usuário de privilégio mínimo | Banco | F10, F13 |
 | [RS-20](#rs-20) | Nenhum HTML vindo de dados | XSS | F3 a F7, F9, F12 |
 | [RS-21](#rs-21) | Links externos só `https`, com `rel="noopener noreferrer"` | XSS | F3, F4, F9 |
 | [RS-22](#rs-22) | Respostas só com o necessário | Exposição de dados | F1 a F9, F12 |
 | [RS-23](#rs-23) | Erros sem detalhe interno | Exposição de dados | todos |
-| [RS-24](#rs-24) | Frontend e API no mesmo host; CORS com uma origem explícita | CORS e cabeçalhos | F2, F10 |
+| [RS-24](#rs-24) | Frontend e API no mesmo host; CORS com uma origem explícita | CORS e cabeçalhos | F2, F10, F13 |
 | [RS-25](#rs-25) | Cabeçalhos de segurança padrão mantidos | CORS e cabeçalhos | todos |
 | [RS-26](#rs-26) | Paginação com tamanho máximo | Abuso | F3 a F7, F9, F12 |
 | [RS-27](#rs-27) | Segredos só por variável de ambiente | Segredos | F10, F11 |
 | [RS-28](#rs-28) | Dependências vigiadas e verificadas no CI | Dependências | F10 |
-| [RS-29](#rs-29) | Conta `ADMIN` e contas de demonstração sem senha no repositório | Segredos | F7, F10 |
+| [RS-29](#rs-29) | Conta `ADMIN` e contas de demonstração sem senha no repositório | Segredos | F7, F10, F13 |
 | [RS-30](#rs-30) | Coleta mínima de dados pessoais | LGPD | F1, F3, F4, F5, F11, F12 |
-| [RS-31](#rs-31) | Consentimento no cadastro | LGPD | F1, F3 |
+| [RS-31](#rs-31) | Consentimento no cadastro | LGPD | F1, F3, F13 |
 | [RS-32](#rs-32) | A pessoa corrige e exclui os próprios dados | LGPD | F8, F11, F12 |
 | [RS-33](#rs-33) | Nenhum dado pessoal em log nem em URL | LGPD | todos |
 | [RS-34](#rs-34) | Idade mínima de 18 anos validada no backend | Regra do edital | F1, F3, F8 |
@@ -664,8 +767,8 @@ listar e decidir) é pública.
 | [RS-38](#rs-38) | Limite de pedidos de redefinição por e-mail; nenhum limite por IP | Abuso | F11 |
 | [RS-39](#rs-39) | A nova senha da redefinição segue a política e só vale para conta ativa | Autenticação | F11 |
 | [RS-40](#rs-40) | Trocar ou redefinir a senha encerra as outras sessões da conta | Sessão | F2, F8, F11 |
-| [RS-41](#rs-41) | Link com base fixa e token só no fragmento; e-mail sem dados pessoais | Exposição de dados | F11 |
-| [RS-42](#rs-42) | Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log | Segredos | F11 |
+| [RS-41](#rs-41) | Link com base fixa e token só no fragmento; e-mail sem dados pessoais | Exposição de dados | F11, F13 |
+| [RS-42](#rs-42) | Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log | Segredos | F11, F13 |
 | [RS-43](#rs-43) | A volta à tela de origem depois do login só aceita caminho interno | Sessão | F2 |
 | [RS-44](#rs-44) | Denúncia sem efeito até a decisão do `ADMIN`, uma por pessoa e decidida uma única vez | Verificação | F12 |
 | [RS-45](#rs-45) | Denúncia pendente só sai da fila pela decisão do `ADMIN` | Verificação | F4, F8, F12 |
@@ -676,8 +779,12 @@ listar e decidir) é pública.
 | [RS-50](#rs-50) | Toda remoção de oportunidade fica registrada: autor, perfil, data, título e motivo | Verificação | F4, F8 |
 | [RS-51](#rs-51) | Toda desativação e toda reativação de usuário fica registrada: conta alvo, ação, autor, data e motivo | Verificação | F7 |
 | [RS-52](#rs-52) | CNPJ opcional com dígito verificador; selo calculado no servidor; número só para o `ADMIN` e para a própria organização | Verificação | F3, F9 |
+| [RS-53](#rs-53) | Imagem da API: dois estágios, versão fixa, sem `root`, sem `.env`, sem segredo de build | Segredos | F13 |
+| [RS-54](#rs-54) | `netlify.toml`: cabeçalhos de segurança no HTML e `/api/*` antes do retorno para `index.html` | CORS e cabeçalhos | F13 |
+| [RS-55](#rs-55) | Só a conta do `ADMIN_EMAIL` atual é `ADMIN` ativa | Autorização | F7, F13 |
 
-São 52 requisitos. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
+São 55 requisitos. O RS-53, o RS-54 e o RS-55 entraram com a publicação de teste (2026-12-05);
+os dois primeiros só se aplicam à publicação. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
 os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do portão de qualidade, no mesmo
 dia; o RS-46 e o RS-47, no PR de senhas, no mesmo dia; o RS-48, com os cenários antecipados da
 fatia 2 (2026-12-03); o RS-49, com os da fatia 3, no mesmo dia; o RS-50, com os da fatia 4, no
@@ -1178,6 +1285,15 @@ descumpriria este requisito.
 - E-mail com mais de 254 caracteres não pode ser de conta nenhuma: recebe o 401 do RS-03 sem
   consulta ao banco e sem entrar no contador.
 - O tempo vem do relógio injetado, para o teste poder fixá-lo.
+- **O bloqueio deixa sinal no log, sem dado** (publicação de teste; item 17 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), 2026-12-05). A falha que
+  inicia um bloqueio escreve uma linha de texto fixo, no nível de aviso: sem o e-mail, sem id,
+  sem IP e sem nenhum valor do pedido (RS-33). É uma linha por bloqueio iniciado, não por
+  tentativa: os 429 recebidos durante o bloqueio não escrevem nada, para a insistência não
+  encher o log. Vale também para o bloqueio iniciado pela conferência de "senha atual". A linha
+  não leva o id da conta de propósito: o contador é por e-mail, exista a conta ou não, e
+  procurar a conta só para o log abriria uma consulta ao banco antes da senha. Serve para quem
+  opera ver que alguém está travando contas; não impede o bloqueio (RR-7, RR-30).
 
 **Protege:** RF-04, RF-05, RF-27, RNF-05.
 
@@ -1192,6 +1308,11 @@ descumpriria este requisito.
   - Controller — "RS-04: cinco senhas atuais erradas bloqueiam a troca de senha e a exclusão da
     conta".
   - Página — "RS-04: a tela de login mostra a mensagem de bloqueio".
+  - Service (publicação de teste), com a saída do log capturada — "RS-04, RS-33: o bloqueio
+    escreve uma linha fixa no log, sem o e-mail": depois da quinta falha, a saída tem a frase
+    fixa uma vez e não contém o e-mail usado; a sexta e a sétima tentativas, que recebem 429,
+    não acrescentam linha; vencido o bloqueio, um novo bloqueio do mesmo e-mail escreve a
+    segunda linha (relógio fixo).
 
 #### RS-05
 
@@ -2301,6 +2422,23 @@ função, na inscrição e na edição:
 - A tela envia o texto como foi digitado ou colado, sem cortar; o contador de caracteres é
   critério de tela (RF-19).
 
+**Texto da busca pública (2026-12-05; pedido do usuário).** `GET /api/oportunidades` aceita o
+parâmetro opcional `texto` (RF-15, UC-10), procurado no título e na descrição (RS-18):
+
+- **De 2 a 80 caracteres, contados depois de aparar as pontas.** Com 1 caractere, ou com 81 ou
+  mais, a resposta é 400 com `campos.texto`, como no item "Parâmetro de consulta inválido",
+  acima, e nenhuma consulta é feita. A mensagem é fixa e **não repete o valor enviado**, nem no
+  campo nem em outra parte do corpo (RS-23). Com 2 e com 80, a busca é feita.
+- **Sem teto separado no valor bruto.** O aparo é uma passada só pelo texto, sem expressão
+  regular, e nenhuma outra transformação roda sobre ele; os espaços das pontas não contam para
+  os 80. Ao contrário do corpo JSON, o valor de um parâmetro de consulta chega limitado pelo
+  tamanho máximo da linha da requisição do servidor (a conferir o número na versão em uso).
+- **Vazio depois de aparado.** Tratar como ausente ou responder 400 é critério de RF-15, em
+  `02-requisitos.md`: para a segurança, as duas respostas servem.
+- **Na tela.** O valor inválido que vem do endereço (`?texto=a`) é ignorado, como a cidade (item
+  acima); o que o campo confere antes de buscar é critério de RF-15. O texto vindo do endereço
+  é exibido como texto, nunca como HTML (RS-20). O que fica no endereço está no RS-33.
+
 **Protege:** RF-01 (CA-3), RF-03 (CA-2), RF-07 (CA-4), RF-08 (CA-3), RF-09 (CA-3, CA-11, CA-14 a
   CA-16), RF-11 (CA-3, CA-4), RF-13 (CA-3), RF-15 (CA-7, CA-8), RF-19 (CA-3), RF-21 (CA-3), RF-24
   (CA-5), RF-31 (CA-2, CA-11); na fatia 4, também RF-03 (CA-13), RF-07 (CA-6), RF-08 (CA-21),
@@ -2467,6 +2605,14 @@ função, na inscrição e na edição:
     e a lista de inscritos da organização devolvem as 499 letras.
   - Revisão (fatia 5) — a mensagem usa a função do passo 2 da descrição, sem cópia, na inscrição
     e na edição, depois do teto do valor bruto e não no construtor do DTO.
+  - Controller (2026-12-05) — "RS-16, RS-23: texto da busca fora de 2 a 80 caracteres responde
+    400 em campos.texto, sem repetir o valor": `GET /api/oportunidades` com `texto=~`, com
+    `texto= ~ ` (1 caractere depois de aparado) e com `texto` de 81 letras `q` responde 400 em
+    `application/problem+json`, com `campos.texto`, e o corpo não contém `~`, a sequência de 81
+    letras, `java.`, `org.`, `Exception` nem nome de tipo.
+  - Controller (2026-12-05) — "RS-16: o texto da busca é contado depois de aparado": com 2
+    letras, com 80 letras e com 80 letras entre dois espaços (82 no valor bruto), a resposta é
+    200.
 
 #### RS-17
 
@@ -2510,6 +2656,18 @@ a denúncia (motivo obrigatório e comentário até 500 caracteres; RF-31 / CA-2
 JPQL com parâmetros nomeados ou a API de critérios. Nenhuma consulta JPQL ou SQL é montada
 juntando texto com valor vindo de fora, e não há consulta nativa montada a partir de entrada.
 
+**Texto da busca pública (2026-12-05; pedido do usuário).** O `texto` de `GET /api/oportunidades`
+(RS-16) é texto, não padrão: entra na consulta como parâmetro, com `%`, `_` e o caractere de
+escape escapados antes, pelo mesmo recurso do Spring Data que o termo das sugestões de cidade e
+a busca de usuários já usam, sem função nova. É comparado só com `titulo` e `descricao` da
+oportunidade, que a busca e o detalhe já mostram; nunca com campo da organização, do
+responsável, da inscrição ou do registro de remoção, para a busca não virar um jeito de deduzir
+o que a resposta não mostra (como o `sort` do RS-26). Campo novo na comparação exige alterar
+este requisito antes. A condição do texto entra na consulta que já filtra oportunidade
+disponível e aberta (organização `APROVADA`, não removida e prazo de hoje em diante; RS-14), e
+não em consulta à parte. A comparação sem diferenciar maiúsculas e acentos é a do agrupamento
+das duas colunas, como na cidade: nada além do aparo e do escape roda sobre o texto.
+
 **Protege:** RF-15, RNF-05, RNF-06.
 
 **Verificação:**
@@ -2518,6 +2676,28 @@ juntando texto com valor vindo de fora, e não há consulta nativa montada a par
     `Recife' OR '1'='1` e com `'; DROP TABLE oportunidade; --` devolve lista vazia, e a busca
     seguinte continua funcionando.
   - Revisão — busca no diff por texto concatenado dentro de consultas.
+  - Repository (MySQL real; 2026-12-05) — "RS-18: o texto da busca pública trata aspas, %, _ e
+    barra invertida como texto": com "Curso gratuito de informática básica" disponível e aberta,
+    os textos `%%`, `_urso`, `curs_`, `cu%so`, `' OR '1'='1`, `'; DROP TABLE oportunidade; --`,
+    `"` e a barra invertida devolvem lista vazia, e a busca seguinte por `curso` continua achando
+    a oportunidade.
+  - Repository (MySQL real; 2026-12-05) — "RS-18: o texto da busca pública encontra %, _, aspas e
+    a barra invertida quando estão no título ou na descrição": `100%` acha "Feirão 100% gratuito"
+    e não "Feirão 1000 vagas"; `ficha_de` acha a descrição com "ficha_de_inscricao" e não a que
+    tem "ficha de inscrição"; `d'o` acha o título com "d'Oeste"; e a barra invertida acha a
+    descrição que tem uma.
+  - Repository (2026-12-05) — "RS-18: o texto da busca pública só compara título e descrição":
+    com uma oportunidade disponível e aberta cujo título e cuja descrição não têm essas palavras,
+    o texto igual ao nome da organização, à cidade, ao local, ao nome da categoria, a um trecho
+    do link e ao nome e ao e-mail do responsável devolve lista vazia; um trecho do título e um
+    trecho da descrição a encontram.
+  - Repository (2026-12-05) — "RS-18, RS-14: o texto da busca pública só encontra oportunidade
+    disponível e aberta": com "informática" no título e na descrição de cinco oportunidades (a
+    de organização aprovada, aberta; a de organização pendente; a de rejeitada; a removida; e a
+    encerrada), o texto `informática` devolve só a primeira.
+  - Revisão (2026-12-05) — a condição do `texto` usa parâmetro com o escape do Spring Data, como
+    as outras duas consultas com `LIKE`; compara só `titulo` e `descricao`; e está na consulta
+    que já filtra disponível e aberta.
 
 #### RS-19
 
@@ -2531,6 +2711,29 @@ sem valor padrão no código.
 O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria `tsugira_app` só para
 `localhost`, com senha gerada pelo MySQL, e concede permissão apenas nos dois schemas.
 
+**Na publicação de teste** (ADR-037; item 16 de
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), 2026-12-05). O banco é o
+addon MySQL do Northflank. O nome do usuário pode não ser `tsugira_app`; a regra é a mesma:
+
+- A aplicação conecta com o usuário comum do addon, ligado a `DB_USER` e `DB_PASSWORD` pelo
+  grupo de segredos, e **nunca** com o usuário de administração do addon (`ADMIN_USERNAME`). Os
+  nomes das variáveis do addon estão no ADR-037 (a conferir no painel).
+- Antes do primeiro deploy, o usuário do projeto roda `SHOW GRANTS FOR CURRENT_USER()` com essa
+  credencial, e a saída, que não tem senha, é copiada para o ADR-037. Se ela mostrar privilégio
+  global (qualquer privilégio `ON *.*` além de `USAGE`) ou `WITH GRANT OPTION`, cria-se um
+  usuário `tsugira_app` só com permissão no schema da aplicação, e é ele que vai em `DB_USER`.
+  A credencial de administração do addon é digitada pelo usuário, uma vez; nunca é gravada,
+  colada em conversa nem posta em variável da aplicação. Quais privilégios o usuário comum do
+  addon traz: a conferir, e é isso que o `SHOW GRANTS` responde.
+- O addon fica sem acesso externo: só a rede interna do projeto o alcança (nome da opção e o
+  padrão dela: a conferir no painel).
+- `DB_URL` não leva usuário nem senha: a credencial fica só em `DB_USER` e `DB_PASSWORD`
+  (RS-27).
+
+Nada disso é alcançado pelo CI, que usa um MySQL descartável: a verificação é por roteiro, com o
+resultado registrado. O que o usuário do banco continua podendo (criar e alterar tabelas,
+`UPDATE` e `DELETE` nos históricos) está no RR-11 e no RR-22 (b).
+
 **Protege:** RNF-05, RNF-06 ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md)).
 
 **Verificação:**
@@ -2541,6 +2744,13 @@ O `db/criar-banco.sql` atual já cumpre a regra (conferido em 2026-12-01): cria 
   - Revisão — `db/criar-banco.sql` (só os dois schemas, sem `GRANT OPTION`), `.env.example` sem
     valor real, configuração de conexão sem valor padrão, e busca por `root` em código,
     configuração e CI.
+  - Roteiro (publicação de teste) — "RS-19: o usuário do banco da publicação não tem privilégio
+    global": a saída de `SHOW GRANTS FOR CURRENT_USER()`, rodado com a credencial de `DB_USER`,
+    está no ADR-037, sem `ON *.*` além de `USAGE` e sem `GRANT OPTION`; o addon aparece sem
+    acesso externo no painel; `DB_USER` não é o `ADMIN_USERNAME`.
+  - Revisão (publicação de teste) — nenhum arquivo do repositório cita o `ADMIN_USERNAME` como
+    valor de conexão; o roteiro de `08-entrega.md` traz os três passos acima e o `DB_URL` sem
+    credencial.
 
 ### Saída de dados e navegador
 
@@ -2867,6 +3077,29 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
   e sem valor padrão. Nunca `*`, nunca um padrão que aceite várias origens, nunca a origem do
   pedido devolvida sem conferir. Só essa origem pode enviar credenciais. Métodos aceitos: `GET`,
   `POST`, `PUT` e `DELETE`.
+- **Na publicação de teste (ADR-037, 2026-12-05).** O navegador só vê o host do Netlify, que
+  entrega o frontend e repassa `/api/*` à API no Northflank (RS-54): para o navegador, frontend
+  e API continuam no mesmo host, e os dois cookies valem nele. Para o backend é diferente: toda
+  escrita do navegador chega com o cabeçalho `Origin` igual a `FRONTEND_ORIGEM` e com o nome de
+  outro servidor, o do Northflank. Ela é tratada como chamada entre origens e só passa porque a
+  origem é a configurada; por isso um `FRONTEND_ORIGEM` errado faz todo `POST` responder 403
+  (RS-41).
+- **Cabeçalhos encaminhados são ignorados** (item 14 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)). A configuração fixa
+  `server.forward-headers-strategy=none`, em vez de deixar o padrão. Sem valor, o Spring Boot
+  escolhe a estratégia sozinho quando detecta uma plataforma de nuvem (a conferir: quais
+  plataformas ele detecta e se o Northflank é uma delas), e `X-Forwarded-Host` e
+  `X-Forwarded-Proto` passariam a dizer à aplicação qual é o servidor e o esquema dela: é com
+  esses dois valores que o CORS decide se uma chamada é da mesma origem. Com `none`, nenhum
+  `X-Forwarded-*` nem `Forwarded` muda nada, e nenhum filtro de cabeçalhos encaminhados é
+  registrado: um `POST` de outra origem responde 403 mesmo com `X-Forwarded-Host` forjado para
+  parecer a própria. O link de redefinição já não dependia desses cabeçalhos (RS-41).
+- **Consequência aceita.** Sem os cabeçalhos, o backend não sabe que a pessoa chegou por HTTPS,
+  e o cookie `XSRF-TOKEN` sai sem o atributo `Secure` (a conferir: o Spring Security decide esse
+  atributo pelo esquema que a requisição mostra). O cookie de sessão não depende disso: é
+  sempre `Secure` (RS-07). O pré-mortem sugeria a estratégia `native` para o `XSRF-TOKEN` sair
+  com `Secure`; ficou a que não confia em cabeçalho de fora, porque o token CSRF não é segredo
+  de sessão (RR-15, [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md)).
 
 **Protege:** RNF-05.
 
@@ -2877,6 +3110,21 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
     `Access-Control-Allow-Origin`.
   - Cliente HTTP — "RS-24: o apiClient chama a API por caminho relativo".
   - Revisão — o proxy do Vite aponta para o backend; nenhum endereço absoluto da API no frontend.
+  - Controller (publicação de teste) — "RS-24: POST de outra origem é recusado mesmo com
+    X-Forwarded-Host forjado": com sessão válida e token CSRF, um `POST` de escrita com
+    `Origin: https://site-falso.example`, `X-Forwarded-Host: site-falso.example`,
+    `X-Forwarded-Proto: https` e `Forwarded: host=site-falso.example;proto=https` responde 403 e
+    nada é gravado; o mesmo `POST`, com a origem configurada e os mesmos cabeçalhos forjados, é
+    aceito.
+  - Inicialização (publicação de teste) — "RS-24: a estratégia de cabeçalhos encaminhados é none
+    e nenhum filtro de cabeçalhos encaminhados existe": a propriedade lida do ambiente é `none`
+    e o contexto não tem o filtro (nome da classe: a conferir). O `application.properties` dos
+    testes substitui o principal: a propriedade é repetida nele.
+  - Configuração (publicação de teste) — "RS-24: o application.properties de produção fixa
+    server.forward-headers-strategy=none": o teste lê `backend/src/main/resources/application.properties`
+    como texto, porque os outros testes rodam com o arquivo de teste.
+  - Roteiro (publicação de teste) — no site publicado, um `POST` enviado direto ao host da API,
+    com `Origin` e `X-Forwarded-Host` de outro site, responde 403.
 
 #### RS-25
 
@@ -2908,6 +3156,12 @@ também não é paginado: cada registro nasce de uma decisão do `ADMIN`, e só 
 ordem é fixa no servidor, e `page`, `size` e `sort` enviados são ignorados (o teste está no
 RS-15).
 
+**Lista de usuários com filtros e busca (2026-12-05).** A lista de usuários do `ADMIN` continua
+paginada quando ganha os filtros de situação e de perfil e a busca por nome ou e-mail: o padrão
+de 20, o máximo de 50 e a ordem fixa valem com qualquer combinação deles, e o `sort` continua
+ignorado. As regras dos filtros e do termo estão na
+[seção dos usuários](#usuários-registro-da-desativação-e-da-reativação).
+
 **A ordenação é fixa no servidor.** O parâmetro `sort` enviado pelo cliente é ignorado em toda
 listagem paginada e nunca chega à consulta. Sem isso, quem lista poderia ordenar por coluna que a
 resposta não mostra, como o hash da senha ou a data de nascimento, e deduzir o valor pela ordem
@@ -2924,6 +3178,10 @@ dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-um
     resposta não mostra (na lista de usuários, o do hash da senha) e, em outro caso, para um campo
     que não existe, a resposta é 200 e traz os itens na mesma ordem de quando o parâmetro não é
     enviado. Um teste por listagem paginada.
+  - Controller (2026-12-05) — "RS-26: a lista de usuários com filtro e busca limita o tamanho a
+    50 e ignora o sort do cliente": com situação, perfil e termo preenchidos e 60 contas que
+    casam, `size=1000` devolve 50 itens; sem `size`, 20; e `sort` pelo hash da senha não muda a
+    ordem nem dá 500.
 
 ### Segredos e dependências
 
@@ -2963,6 +3221,9 @@ job de testes.
 
   - CI — job `seguranca`, passo de varredura de segredos.
   - Inicialização — "RS-27: o backend não inicia sem a chave do token ou com chave curta".
+  - Inicialização (/gate da publicação de teste) — "RS-27, RS-42: com SMTP_HOST e sem a credencial
+    do SMTP, o backend não inicia e não mostra o valor" (`EmailSenderInicializacaoTest`; sem as duas,
+    sem `SMTP_PASSWORD` e sem `SMTP_USER`).
   - CI — "RS-27: o bundle de produção não contém segredo do `.env`" (PR 4): o CI cria na raiz um
     `.env` descartável com valores-sentinela evidentes para `JWT_SECRET`, `DB_PASSWORD`,
     `SMTP_PASSWORD`, `ADMIN_SENHA`, `DEMO_SENHA` e `CONTATO_EMAIL`, roda `npm run build` e procura
@@ -3049,6 +3310,49 @@ job de testes.
   carregamento, como a conta `ADMIN`, e dado já existente nunca impede o início: antes, excluída
   a conta de demonstração que servia de marca, o início seguinte tentava recarregar e parava nos
   e-mails que tinham ficado.
+- **Uma só conta `ADMIN` ativa** (2026-12-05). O que a inicialização faz com as outras contas
+  `ADMIN` quando o `ADMIN_EMAIL` muda, e os casos em que ela deixa de iniciar, estão no
+  [RS-55](#rs-55). A regra "conta que já existe não é alterada" continua valendo para o nome, o
+  e-mail, a senha e o perfil; a situação (ativa ou desativada) passa a seguir o RS-55.
+- **Publicação de teste: contas do ambiente** (decisões 5, 7 e 8 do usuário em 2026-12-05, sobre
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md);
+  [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md)).
+  - **`ADMIN` para quem avalia.** `ADMIN_EMAIL` é uma caixa real dedicada ao projeto, não o
+    e-mail pessoal de ninguém, com segundo fator no provedor; `ADMIN_SENHA` é exclusiva do site
+    publicado: não é a do `.env` local nem a de outro serviço. A credencial chega a quem avalia
+    só pelo formulário de entrega: nunca pelo repositório, pelo README, por `08-entrega.md`, por
+    PR, issue ou captura de tela. Criada a conta, a variável `ADMIN_SENHA` é apagada do painel:
+    ela só é lida na criação (trocá-la depois não muda a senha), e fora do painel ela não vaza
+    por ele.
+  - **Demonstração ligada.** A publicação de teste roda com `DEMO_ATIVA=true`, o contrário do
+    que a seção 6 pedia até 2026-12-05. `DEMO_SENHA` cumpre o RS-02, é gerada para a publicação
+    e vai só a quem avalia, pelo mesmo canal; o roteiro traz, por escrito, como restaurar a
+    demonstração depois de alguém trocar uma senha ou excluir uma conta (o carregamento não se
+    refaz sozinho: item anterior). O que sobra está no RR-32.
+  - **Trava: `DEMO_SENHA` diferente da senha do `ADMIN`.** Com `DEMO_ATIVA=true`, em qualquer
+    perfil, o backend não inicia se `DEMO_SENHA` for igual a `ADMIN_SENHA` (comparação exata,
+    quando `ADMIN_SENHA` está preenchida) ou se conferir com a senha gravada da conta do
+    `ADMIN_EMAIL` (conferência do BCrypt, quando a conta existe). A segunda comparação existe
+    porque a variável `ADMIN_SENHA` é apagada do painel depois da primeira subida, e é numa
+    restauração da demonstração, já sem ela, que a senha repetida passaria (PT-3). A mensagem
+    diz para trocar `DEMO_SENHA` e não mostra senha nenhuma. Com `DEMO_ATIVA=false`, nada é
+    comparado.
+  - **Caixa só de envio.** A conta do Gmail que envia os links serve só para isso: não é a do
+    `ADMIN_EMAIL` nem a do `CONTATO_EMAIL`, tem segundo fator, e o backend usa uma senha de app
+    (`SMTP_PASSWORD`), nunca a senha da conta (a conferir: o Gmail só dá senha de app a conta
+    com segundo fator). `EMAIL_REMETENTE` é `Tsugira <endereço do SMTP_USER>`, para a mensagem
+    chegar com o nome do projeto.
+  - **Trava: caixa de envio diferente do `ADMIN_EMAIL`.** Com `SMTP_HOST` preenchido, em
+    qualquer perfil, o backend não inicia se `SMTP_USER`, ou o endereço de `EMAIL_REMETENTE`,
+    for igual a `ADMIN_EMAIL` depois da normalização do RS-16. De `EMAIL_REMETENTE` compara-se o
+    que está entre `<` e `>`; sem eles, o valor inteiro. A mensagem diz qual variável trocar
+    (`SMTP_USER` ou `EMAIL_REMETENTE`) e não mostra e-mail nenhum. Sem `SMTP_HOST` ou sem
+    `ADMIN_EMAIL`, nada é comparado. Razão: a caixa de envio guarda os links enviados (RR-29), e
+    a senha de app dela fica no painel; se fosse a caixa do `ADMIN_EMAIL`, quem lesse o painel
+    leria também o link de redefinição da conta `ADMIN`, e toda mensagem mostraria a cada
+    pessoa o e-mail de login do `ADMIN` (RR-23 a). A trava pega o endereço igual, não dois
+    endereços da mesma caixa, como a do `CONTATO_EMAIL`; e não compara com o `CONTATO_EMAIL`,
+    que fica por roteiro (PT-13).
 
 **Protege:** RF-01 (CA-4), RNF-05, RNF-08.
 
@@ -3077,7 +3381,25 @@ job de testes.
     conta é o de antes e nenhuma conta de demonstração nova é criada.
   - CI e revisão — gitleaks; busca por `$2a$`, `$2b$` e `$2y$` fora da pasta de testes.
   - Revisão — o `.env.example` e as instruções de execução dizem que, com SMTP configurado,
-    `ADMIN_EMAIL` tem de ser uma caixa real e os dados de demonstração ficam desligados.
+    `ADMIN_EMAIL` tem de ser uma caixa real. (Até 2026-12-05 esta linha pedia também os dados de
+    demonstração desligados com SMTP: deixou de valer com o ADR-041.)
+  - Inicialização (publicação de teste) — "RS-29: com DEMO_ATIVA=true e DEMO_SENHA igual a
+    ADMIN_SENHA, o backend não inicia": a falha cita `DEMO_SENHA`; nem a mensagem nem a saída do
+    log capturada contêm a senha; nenhuma conta de demonstração é criada. "RS-29: com
+    DEMO_ATIVA=true e DEMO_SENHA igual à senha gravada do ADMIN, sem ADMIN_SENHA, o backend não
+    inicia": a conta `ADMIN` já existe, a variável `ADMIN_SENHA` está vazia e `DEMO_SENHA` é a
+    senha dela. "RS-29: com DEMO_ATIVA=false, senhas iguais não impedem o início"; "RS-29: com
+    DEMO_SENHA diferente da senha do ADMIN, o backend inicia e carrega a demonstração".
+  - Inicialização (publicação de teste) — "RS-29: com SMTP configurado e a caixa de envio igual
+    ao ADMIN_EMAIL, o backend não inicia", parametrizado: `SMTP_USER` idêntico, diferente só em
+    maiúsculas e com espaços nas pontas; `EMAIL_REMETENTE` só com o endereço e no formato
+    `Tsugira <endereço>`. Em todos, a falha cita a variável a trocar, e nem a mensagem nem a
+    saída capturada contêm o e-mail. "RS-29: com a caixa de envio diferente do ADMIN_EMAIL, o
+    backend inicia"; "RS-29: sem SMTP_HOST, SMTP_USER igual a ADMIN_EMAIL não impede o início".
+  - Revisão e roteiro (publicação de teste) — nenhuma senha de `ADMIN` nem de demonstração em
+    README, `08-entrega.md`, PR ou captura; `08-entrega.md` traz a restauração da demonstração e
+    o passo de apagar `ADMIN_SENHA` do painel; `ADMIN_EMAIL`, `CONTATO_EMAIL` e a caixa de envio
+    são três endereços diferentes.
   - CI e revisão (fatia 6) — o `.env.example` e o workflow do CI trazem `CONTATO_EMAIL` também
     para o backend, com valor diferente do de `ADMIN_EMAIL`; o roteiro de publicação manda usar
     o mesmo `CONTATO_EMAIL` no painel do frontend e no do backend.
@@ -3216,7 +3538,27 @@ sem os caracteres invisíveis (RS-16).
   que o e-mail é usado (decisão do usuário na PL-7), com a frase "Usamos seu e-mail para você
   entrar e, se você pedir, para enviar o link de criar uma nova senha." logo depois da primeira.
   Antes da fatia 6 a frase não aparece: até lá o sistema não envia e-mail nenhum.
-- **Uso do e-mail do responsável pela equipe (CN-7; fechada em 2026-12-04).** Com o RS-48, o
+- **No cadastro de organização, a frase do e-mail fala da pessoa responsável** (publicação de
+  teste; achado do `ux-reviewer` no `/gate` de 2026-12-05, texto de tela registrado no PR). O
+  aviso da organização dizia que a equipe pode escrever para o e-mail, mas não que ele serve
+  para entrar e para receber o link de nova senha, que a frase dos Estados Unidos, abaixo, cita.
+  Ele ganha, logo depois de "...para confirmar o contato.", a frase, com este texto exato:
+  "Usamos o e-mail da pessoa responsável para ela entrar e, se ela pedir, para enviar o link de
+  criar uma nova senha." É a frase da PL-7 em terceira pessoa, como o resto desse aviso; a do
+  cadastro de cidadão não muda.
+- **Onde os dados ficam e quem envia o e-mail** (publicação de teste; decisão 6 do usuário em
+  2026-12-05, item 6 de [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)).
+  Publicado, o Tsugira guarda os dados em servidores nos Estados Unidos (Northflank, região US
+  Central, ADR-037) e envia o link de nova senha pelo Gmail: a pessoa precisa saber disso antes
+  de aceitar (LGPD, art. 9º e art. 33). Os dois avisos, o do cadastro de cidadão e o do de
+  organização, ganham, logo depois da frase do e-mail (no de organização, a da pessoa
+  responsável, acima), a frase, com este texto exato: "No site
+  publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail
+  com o link de nova senha é enviado pelo Gmail, do Google." A frase fala do site publicado, e
+  por isso é verdadeira também na máquina de quem avalia, sem depender de variável nem de
+  operação nova. Se a região da hospedagem ou o serviço de e-mail mudarem, a frase muda antes
+  (a conferir no painel, ao criar o projeto: a região é mesmo nos Estados Unidos). O aviso
+  informa; não é parecer jurídico sobre a transferência (RR-31). Com o RS-48, o
   e-mail do responsável ganhou um uso que o aviso precisava dizer: a equipe pode escrever para
   ele durante a análise. O usuário aprovou a CN-7 "com a frase proposta"; o aviso do cadastro de
   organização que ele decidiu no PR #23, citado acima, já diz esse uso na segunda frase, e a
@@ -3244,11 +3586,18 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     no de organização, na fatia 2. Na fatia 6, o texto esperado ganha a frase do e-mail, e o
     teste continua exigindo a ausência das três expressões.
   - Componente — "RS-31: o aviso de privacidade diz para que o e-mail é usado" (fatia 6), no
-    cadastro de cidadão e no de organização.
+    cadastro de cidadão e no de organização. No de organização, desde a publicação de teste, o
+    teste espera a frase da pessoa responsável, exata, logo depois de "...para confirmar o
+    contato.".
   - Componente (fatia 2; CN-7 fechada em 2026-12-04) — o uso do e-mail pela equipe não pede
     teste novo: o teste do texto exato (PS-18) espera, no cadastro de organização, o aviso do
     PR #23 inteiro, com a frase que diz que a equipe pode escrever para o e-mail da pessoa
     responsável; no de cidadão, continua o mesmo.
+  - Componente (publicação de teste) — "RS-31: o aviso de privacidade diz onde os dados ficam e
+    quem envia o e-mail", no cadastro de cidadão e no de organização: o aviso contém a frase
+    nova, exata, logo depois da frase do e-mail (no de organização, a da pessoa responsável). O
+    teste do texto exato (PS-18) passa a esperar o aviso com elas e continua exigindo a ausência
+    das três expressões.
 
 #### RS-32
 
@@ -3369,6 +3718,33 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   estão no RS-42. Conferido no Context7 em 2026-12-04: para método `@Async` sem retorno, o
   tratador padrão escreve a exceção inteira, com mensagem e rastro.
 - O registro de parâmetros de SQL fica desligado.
+- **A violação de chave única não leva o valor ao log** (publicação de teste; item 18 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), 2026-12-05). Quando dois
+  cadastros com o mesmo e-mail chegam juntos, o segundo bate na chave única, e a mensagem do
+  MySQL repete o valor: "Duplicate entry '<e-mail>' for key ...". A aplicação já responde 409 a
+  esse caso, mas o registrador de erros de SQL do Hibernate escreve a mensagem do banco antes de
+  a exceção chegar a ela (a conferir: o nome do registrador e o nível, na versão em uso). A
+  regra: a corrida de cadastro, de cidadão e de organização, não deixa o e-mail no log. Se o
+  teste confirmar a linha, esse registrador, e só ele, é silenciado na configuração de log, no
+  arquivo principal e no dos testes; o erro continua chegando à aplicação como exceção. Na
+  publicação o log fica na hospedagem (RR-31), e por isso o caso deixou de ser tolerável. Custo
+  aceito (`/gate` de 2026-12-05): o registrador silenciado, `org.hibernate.orm.jdbc.error`, cala
+  todo erro de SQL do Hibernate, não só o de chave duplicada, e o diagnóstico de um erro de banco
+  em produção fica só com o nome da classe da exceção, que o tratador global escreve no erro
+  inesperado (RS-23).
+- **O termo da busca de usuários é dado pessoal** (2026-12-05). O `ADMIN` procura por nome ou
+  por e-mail: o termo viaja só no corpo da requisição, nunca na consulta nem no caminho, e não
+  vai para o log, nem inteiro nem em parte, nem quando é recusado. A tela não o põe no endereço
+  da página nem no armazenamento do navegador (RS-07). As regras estão na
+  [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação).
+- **O `texto` da busca pública não é dado pessoal** (2026-12-05; pedido do usuário). É um termo
+  procurado no título e na descrição de oportunidades públicas, como a `cidade`, e não um dado
+  que o Tsugira guarda sobre alguém, ao contrário do termo da busca de usuários: por isso pode
+  viajar na consulta de `GET /api/oportunidades` e ficar no endereço da tela (`?texto=`). O
+  limite dessa leitura: é texto livre, e o que a pessoa escrever ali fica no histórico do
+  navegador e no registro de acesso da hospedagem, junto do IP (RR-31 b), como já ficam a
+  cidade, a categoria e o público escolhidos; a aplicação não o escreve no log (conferido na
+  revisão das chamadas de log, abaixo), e o 400 não o repete (RS-16).
 - Senha, e-mail e os demais dados pessoais nunca viajam em URL, nem no caminho nem na consulta: só
   no corpo. Vale para o login, a troca de senha, a confirmação da exclusão da conta, as duas
   operações de redefinição de senha e a consulta de senha vazada. Nessa consulta, o que o servidor
@@ -3403,6 +3779,17 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     uma linha sem e-mail nem IP".
   - Lint — regra `no-console` do ESLint.
   - Revisão — chamadas de log no diff; lista de endpoints da Fase 4 sem dado pessoal em URL.
+  - Controller (publicação de teste), com a saída do log capturada — "RS-33: o cadastro que
+    perde a corrida pela chave única do e-mail não escreve o e-mail no log": com a consulta de
+    e-mail repetido forçada a responder "não existe" (dublê) para um e-mail já gravado,
+    `POST /api/usuarios` responde 409 e a saída não contém o e-mail; o mesmo para o e-mail do
+    responsável em `POST /api/organizacoes`.
+  - Controller (2026-12-05), com a saída do log capturada — "RS-33: a busca de usuários não
+    escreve o termo no log": depois de uma busca aceita com um e-mail inteiro como termo e de
+    uma recusada (termo de 255 caracteres), a saída não contém nenhum dos dois termos, e o corpo
+    do 400 não repete o valor.
+  - Roteiro (publicação de teste) — depois da primeira subida e de um cadastro, um login errado
+    e um pedido de nova senha feitos no site, o log da hospedagem não tem nenhum e-mail.
 
 #### RS-34
 
@@ -3550,6 +3937,12 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
   página de nova senha abre sem chamar a API, e o token só é conferido quando a nova senha é
   enviada.
 - A exclusão da conta apaga o registro pendente na mesma transação (RS-32).
+- A desativação da conta também o apaga, na mesma transação: o link pedido antes da desativação
+  não volta a valer se a conta for reativada dentro dos 30 minutos. Vale para a desativação
+  feita pelo `ADMIN` (RS-51) e para a automática da inicialização (RS-55). (Texto acrescentado
+  em 2026-12-05: o código e os testes "RS-37: desativar apaga o pedido de redefinição pendente
+  da conta, na mesma transação" e "RS-37, RF-25 / CA-2: desativar apaga o pedido de redefinição
+  pendente; reativada em 30 minutos, o link antigo não vale" são da fatia 6.)
 
 O registro fica no banco, e não na memória como o contador do RS-04, para que o consumo do token e
 a gravação da senha sejam uma transação só. Um token assinado (um JWT) dispensaria a tabela, mas
@@ -3768,6 +4161,22 @@ e-mail redefine a senha, a senha de quem criou deixa de valer e a sessão dele c
 - **Base fixa.** O link é a origem configurada do frontend (`FRONTEND_ORIGEM`, a mesma do CORS,
   RS-24), mais o caminho fixo da página de nova senha, mais `#token=` e o token. Nada do pedido
   entra no link: nem `Host`, nem `X-Forwarded-Host`, nem `Origin`, nem `Referer`, nem parâmetro.
+- **Formato da origem** (publicação de teste; item 2 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), 2026-12-05).
+  `FRONTEND_ORIGEM` é a base do link e a única origem do CORS: escrita errada, quebra os dois.
+  Ao iniciar, o backend confere o valor:
+  - em qualquer perfil, é só uma origem: esquema, nome do servidor e, se houver, porta. Sem
+    caminho, sem barra no fim, sem `?`, sem `#`, sem `usuário@` e sem espaço no meio;
+  - fora do perfil `dev`, o esquema é `https`. `http` só é aceito com servidor local
+    (`localhost`, `127.0.0.1` ou `[::1]`), que é como os testes, o CI e a máquina de quem avalia
+    sobem o perfil padrão (PT-2); na publicação, um valor local só quebraria o site (todo `POST`
+    responde 403 e o link aponta para a máquina de quem o abre), sem entregar nada a ninguém;
+  - no perfil `dev`, continua valendo a trava do RS-42: só servidor local.
+
+  Fora da regra, o backend não inicia, e a mensagem cita `FRONTEND_ORIGEM` e o que se espera,
+  sem mostrar o valor. **Limite:** a trava confere o formato, não o dono do endereço: um erro
+  de digitação que dê no site de outra pessoa passa, e o link com o token iria para lá. Por
+  isso o roteiro manda pedir um link de verdade e abri-lo antes de divulgar o site.
 - **Token no fragmento.** O que vem depois do `#` não é enviado pelo navegador a servidor nenhum
   e não entra no cabeçalho `Referer`: o token não aparece em log de servidor web nem vaza para
   outro site.
@@ -3805,6 +4214,19 @@ esta mensagem: sua senha continua a mesma. O Tsugira nunca pede sua senha por e-
     `apiClient` recebe o token no corpo, e o caminho chamado não o contém.
   - Revisão — nenhuma rota recebe o token em URL; nenhuma leitura de `Host` ou de cabeçalho
     encaminhado para montar endereço.
+  - Inicialização (publicação de teste) — "RS-41: fora do perfil dev, FRONTEND_ORIGEM sem https,
+    com caminho ou com barra final impede o início", parametrizado:
+    `http://tsugira.exemplo.org`, `https://tsugira.exemplo.org/`,
+    `https://tsugira.exemplo.org/app`, `https://tsugira.exemplo.org?x=1`,
+    `https://tsugira.exemplo.org#x`, `https://alguem@tsugira.exemplo.org`,
+    `tsugira.exemplo.org` e `ftp://tsugira.exemplo.org`. Em todos, a falha cita
+    `FRONTEND_ORIGEM`, e nem a mensagem nem a saída capturada contêm o valor. "RS-41:
+    FRONTEND_ORIGEM https sem caminho e a origem local em http são aceitas":
+    `https://tsugira.exemplo.org`, `https://tsugira.exemplo.org:8443`, `http://localhost:5173`
+    e `http://127.0.0.1:5173` iniciam. "RS-41: no perfil dev, a origem local com barra final
+    impede o início": `http://localhost:5173/`.
+  - Roteiro (publicação de teste) — antes de divulgar o endereço, um pedido de nova senha feito
+    no site publicado chega à caixa, e o link abre a página de nova senha do próprio site.
 
 #### RS-42
 
@@ -3826,6 +4248,17 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
   (RS-27). A conexão exige TLS (STARTTLS obrigatório ou TLS desde o início) e autenticação, e o
   certificado do servidor é validado: nunca se configura confiança em qualquer certificado. Sem
   TLS, a mensagem não é enviada.
+- **Prazo de 10 segundos** (publicação de teste; item 3 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), 2026-12-05). A conexão
+  com o servidor SMTP, a leitura e a escrita têm, cada uma, prazo de 10 segundos, fixado junto
+  das propriedades de TLS (`mail.smtp.connectiontimeout`, `mail.smtp.timeout` e
+  `mail.smtp.writetimeout`, em milissegundos; a conferir na documentação do Jakarta Mail: os
+  três nomes e que, sem eles, não há prazo). Sem prazo, uma porta de saída bloqueada pela
+  hospedagem prenderia as threads do trabalho assíncrono: a fila encheria, e todo pedido
+  seguinte seria descartado (RS-36), com a tela dizendo que o link foi enviado. Estourado o
+  prazo, vale a regra da falha no envio: só o id da conta e o tipo do erro vão para o log. Se a
+  hospedagem deixa sair pela porta 587: a conferir no primeiro deploy, pelo envio de um link
+  real (RS-41).
 - **Sem SMTP configurado, fora do `dev`,** nada é enviado e nada é escrito. O backend inicia,
   avisa uma vez, sem mostrar valores, que a redefinição de senha não envia e-mails, e o pedido
   responde como sempre (RS-36). A falta de SMTP nunca faz o link cair no console.
@@ -3883,12 +4316,18 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
     endereço de origem da requisição simulada.
   - Inicialização — "RS-42: a configuração de SMTP exige TLS e autenticação"; "RS-42: sem
     configuração de SMTP, o backend inicia e não envia".
+  - Inicialização (publicação de teste) — "RS-42: a configuração de SMTP tem prazo de 10
+    segundos para conectar, ler e escrever": o remetente configurado tem as três propriedades
+    de prazo com o valor 10000.
   - Inicialização (ADR-041) — "RS-42: no perfil dev, com FRONTEND_ORIGEM fora do localhost, o
     backend não inicia": com `https://tsugira.exemplo.org` e com um valor que não é endereço, a
     falha cita `FRONTEND_ORIGEM` e não contém o valor; com `http://127.0.0.1:5173`, inicia.
   - Service (ADR-041), com a saída do log capturada — "RS-42: o link para o domínio reservado
     example.com é descartado sem tentar enviar": `MARINA.demo@Example.com` não chega ao
     `JavaMailSender`, e o log tem o id da conta e não tem o e-mail.
+  - Inicialização (/gate da publicação de teste) — "RS-27, RS-42: com SMTP_HOST e sem a credencial
+    do SMTP, o backend não inicia e não mostra o valor" (`EmailSenderInicializacaoTest`; sem as duas,
+    sem `SMTP_PASSWORD` e sem `SMTP_USER`).
   - CI — job `seguranca`, passo de varredura de segredos (RS-27).
   - Revisão — nenhuma propriedade de depuração de e-mail; `.env.example` só com os nomes; nenhuma
     resposta com o link.
@@ -4538,7 +4977,85 @@ Listar, desativar e reativar usuários ([RF-25](02-requisitos.md#rf-25); UC-31 e
 requisitos gerais: sessão e CSRF (RS-06, RS-08), perfil (RS-10), campos do servidor (RS-12),
 entrada validada (RS-16, RS-17), lista só com nome, e-mail, perfil e situação, paginada (RS-22,
 RS-26), e a conta desativada barrada na requisição seguinte (RS-06). O RS-51 cobre o que faltava:
-dizer quem desativou ou reativou uma conta, quando e por quê.
+dizer quem desativou ou reativou uma conta, quando e por quê. Desde 2026-12-05, o
+[RS-55](#rs-55) diz o que a inicialização faz com as contas `ADMIN`.
+
+**Lista de usuários com filtros, busca e paginação** (2026-12-05; pedido do usuário, pendência
+do PR #27). A lista do `ADMIN` (UC-31) ganha filtro por situação, filtro por perfil e busca por
+nome ou e-mail. Não há RS novo: valem os gerais, aplicados assim.
+
+- **Quem e o quê.** Só o `ADMIN` (RS-10), com sessão (RS-06, RS-09). A resposta continua com
+  nome, e-mail, perfil e situação de cada conta (RS-22): os filtros não acrescentam campo, e o
+  motivo e o autor de uma desativação continuam fora (RS-51).
+- **Situação e perfil (RS-16).** `situacao` aceita `ATIVAS`, `DESATIVADAS` ou `TODAS`; ausente,
+  vale `ATIVAS` (decisão do usuário). `perfil` aceita `CIDADAO`, `ORGANIZACAO` ou `ADMIN`;
+  ausente, vale todos. Valor fora da lista responde 400 com `campos`, com mensagem fixa, sem
+  nome de classe nem de tipo (RS-23). Com o padrão `ATIVAS`, as contas `ADMIN` antigas que o
+  RS-55 desativou só aparecem quando o `ADMIN` pede `DESATIVADAS` ou `TODAS`.
+- **Termo da busca (RS-16).** `busca` é opcional. O valor recebido tem teto de 254 caracteres,
+  o tamanho máximo de um e-mail, conferido antes de qualquer tratamento; depois as pontas são
+  aparadas. Vazio depois de aparado, é como ausente; com 1 caractere, responde 400 em
+  `campos.busca`; de 2 a 254, procura (PT-10). A busca só compara com o nome e com o e-mail,
+  que a resposta já mostra: nunca com a senha, a data de nascimento nem outro campo, para não
+  virar um jeito de deduzir o que a resposta esconde (como o `sort` do RS-26).
+- **O termo é texto, não padrão (RS-18).** Ele entra na consulta como parâmetro nomeado, e `%`,
+  `_` e o caractere de escape são escapados antes: procurar `%` acha só quem tem `%` no nome ou
+  no e-mail. Nenhuma consulta é montada juntando o termo ao texto do SQL ou do JPQL.
+- **O termo não viaja em URL nem vai para o log (RS-33).** O nome ou o e-mail de alguém, na
+  consulta de um `GET`, ficaria no registro de acesso do Netlify e do Northflank, fora do
+  Brasil e fora do controle do projeto (RR-31). Por isso o termo vai no corpo de um `POST`,
+  como a senha da consulta de vazamento (RS-09) e o motivo das remoções (RS-49, RS-50).
+  Recomendação ao contrato, que decide a rota e os nomes: uma operação só,
+  `POST /api/usuarios/busca`, com `situacao`, `perfil` e `busca` no corpo e `page` e `size` na
+  consulta, no lugar de `GET /api/usuarios`, para a lista não ter dois caminhos. Por ser
+  `POST`, pede o token CSRF (RS-08), e o caminho novo entra na configuração de segurança com
+  regra de perfil própria: `POST /api/usuarios` é o cadastro público (RS-09), e a busca não
+  pode herdar a regra dele. A operação só lê. Se o usuário preferir manter o termo na consulta
+  de um `GET`, é exceção ao RS-33 e pede aceite de risco (PT-9).
+- **Na tela (RS-17, RS-33).** Situação, perfil e página podem ficar no endereço da página; o
+  termo fica só na memória da tela: não vai para o endereço (que o navegador guarda no
+  histórico e envia ao Netlify ao recarregar) nem para `localStorage` ou `sessionStorage`
+  (RS-07). O campo tem o mesmo limite de 254 e o mínimo de 2, com a mensagem junto dele.
+- **Paginação (RS-26).** Padrão de 20, máximo de 50, ordem fixa no servidor e `sort` ignorado,
+  com qualquer combinação de filtros.
+- **O `ADMIN` não exclui conta de ninguém.** Nenhuma operação apaga a conta de outra pessoa: a
+  exclusão é só da própria (RS-32), e o que o `ADMIN` faz é desativar, com registro (RS-51).
+  Os filtros não mudam isso.
+
+**Verificação da lista:**
+
+  - Controller — "RS-10, RS-09, RS-08: a busca de usuários é só do ADMIN, com sessão e token
+    CSRF": `CIDADAO` e `ORGANIZACAO` recebem 403; sem sessão, 401; sem o token CSRF, 403; o
+    `ADMIN` recebe 200.
+  - Controller — "RS-16: sem filtro, a lista de usuários traz só as contas ativas": com contas
+    ativas e desativadas gravadas, o pedido sem `situacao` não traz nenhuma desativada;
+    `DESATIVADAS` traz só elas, e `TODAS`, as duas. "RS-16: o filtro de perfil traz só o perfil
+    pedido".
+  - Controller — "RS-16, RS-23: situação ou perfil fora da lista responde 400 com campos, sem
+    nome de classe": `situacao=XYZ` e `perfil=ROOT` respondem 400 com `campos.situacao` e
+    `campos.perfil`, e o corpo não contém nome de enumeração, de classe nem de pacote.
+  - Controller — "RS-16: termo de busca com 1 caractere ou acima de 254 responde 400 em
+    campos.busca; vazio ou só de espaços é como ausente": 1 caractere, 255 caracteres e 2
+    letras seguidas de 253 espaços (255 no valor bruto) respondem 400; `""` e `"   "` respondem
+    200 com a lista sem busca; 2 e 254 caracteres são aceitos.
+  - Controller — "RS-22: a lista filtrada traz só nome, e-mail, perfil e situação": o corpo não
+    tem senha, hash, data de nascimento, motivo nem autor de desativação.
+  - Repository (MySQL real) — "RS-18: a busca de usuários trata aspas, % e _ como texto": com
+    `maria@exemplo.com` gravada, os termos `%`, `_aria`, `mari_`, `ma%` e `' OR '1'='1`
+    devolvem lista vazia, e a busca seguinte por `mari` continua achando a conta; uma conta
+    com `%` no nome é achada pelo termo `%`.
+  - Repository — "RS-16: a busca de usuários só compara nome e e-mail": um termo igual a um
+    trecho do hash da senha de uma conta, e outro igual à data de nascimento dela, devolvem
+    lista vazia.
+  - Os testes do RS-26 e do RS-33 para a lista estão nesses requisitos.
+  - Página — "RS-33: a busca de usuários não põe o termo no endereço nem na URL da chamada":
+    depois de buscar, o endereço da página não contém o termo, o `apiClient` foi chamado com o
+    termo no corpo e com um caminho que não o contém, e nada foi gravado em `localStorage` nem
+    em `sessionStorage`. "RS-17: o campo de busca recusa 1 caractere e mais de 254 sem chamar a
+    API".
+  - Revisão — a consulta da busca usa parâmetro nomeado e escapa `%`, `_` e o caractere de
+    escape; a operação tem regra de perfil própria na configuração de segurança; nenhuma
+    chamada de log recebe o termo nem o corpo do pedido; nenhuma rota exclui conta alheia.
 
 #### RS-51
 
@@ -4565,6 +5082,13 @@ registrada (item 6 da skill `criterios-do-andre`).
   | `DESATIVAR` | obrigatório |
   | `REATIVAR` | não tem |
 
+- **Autor "sistema"** (2026-12-05; [RS-55](#rs-55), PT-6). O registro pode nascer sem autor: a
+  coluna do autor fica nula quando quem agiu foi a inicialização, ao desativar uma conta `ADMIN`
+  antiga ou reativar a atual. A migração V4 criou a coluna como obrigatória; uma migração nova
+  só tira essa obrigação, sem `UPDATE` nem `DELETE` na tabela. Nesses registros o motivo é um
+  texto fixo do servidor, também na reativação: `ADMIN_EMAIL alterado` e `ADMIN_EMAIL atual`.
+  Pela API nada muda: o autor é sempre o `ADMIN` da sessão, nunca nulo, e a reativação continua
+  sem motivo. Autor nulo quer dizer "sistema", e só a inicialização o grava.
 - **Só quando a situação muda.** Desativar a conta que já está desativada e reativar a que já
   está ativa não mudam nada e não acrescentam registro; a resposta é a de RF-25. Assim o pedido
   repetido (clique em dobro, nova tentativa depois de a resposta se perder) não deixa um segundo
@@ -4611,7 +5135,7 @@ registrada (item 6 da skill `criterios-do-andre`).
   (RF-25 / CA-1) não traz motivo nem autor. Até a leitura existir, ele só é lido no banco.
   Quando ela entrar, entra primeiro neste requisito: só o `ADMIN`, com regra de perfil própria
   na configuração de segurança (RS-10), do autor só o nome (RS-22) e o motivo exibido como texto
-  (RS-20), como no RS-15.
+  (RS-20), como no RS-15. O registro sem autor (RS-55) aparece como "Sistema".
 
 O registro é uma declaração, como a observação da aprovação: o sistema não confere se o motivo
 explica alguma coisa. O "só inserção" é garantido pela aplicação, não pelo banco. Esses limites,
@@ -4671,7 +5195,7 @@ duas desativações simultâneas estão no RR-10.
     inexistente responde 404 (RF-25 / CA-6). Em todos, o histórico fica sem registro novo.
   - Controller — "RS-51, RS-22: a lista de usuários não traz o motivo nem o autor da
     desativação": depois de uma desativação com um motivo reconhecível, o corpo de
-    `GET /api/usuarios` não o contém; e, na sessão da conta reativada,
+    `POST /api/usuarios/busca` não o contém; e, na sessão da conta reativada,
     `GET /api/usuarios/eu` também não.
   - Controller, com a saída do log capturada — o teste do RS-33, que na fatia 6 faz uma
     desativação com motivo.
@@ -4681,6 +5205,137 @@ duas desativações simultâneas estão no RR-10.
     nenhuma migração faz `UPDATE` ou `DELETE` na tabela, e as colunas do alvo e do autor não têm
     chave estrangeira para `usuario`; o autor vem da sessão, não do DTO; o motivo não aparece no
     caminho nem na consulta de nenhuma URL, nem em chamada de log (RS-33).
+
+#### RS-55
+
+**Só a conta do `ADMIN_EMAIL` atual é `ADMIN` ativa.** Acrescentado em 2026-12-05, por pedido do
+usuário, obrigatório antes de publicar. A razão e as alternativas estão no
+[ADR-042](decisoes/ADR-042-admin-unico-ativo.md).
+
+Até aqui a inicialização criava a conta do `ADMIN_EMAIL`, se ela não existisse (RS-29), e não
+tocava nas outras. Trocar o `ADMIN_EMAIL` deixava a conta antiga como `ADMIN` ativa, com a senha
+antiga, sem ninguém ver: o `tsugira_dev` chegou a quatro contas `ADMIN` assim, uma delas criada
+por um teste no navegador do `/gate`. Na publicação, trocar o `ADMIN_EMAIL` é o que se faz quando
+a conta `ADMIN` foi comprometida, e a conta comprometida continuaria valendo.
+
+- **Quando roda.** Em toda inicialização, no passo que cria a conta `ADMIN` (UC-33), depois da
+  conferência do `CONTATO_EMAIL` (RS-29) e antes da carga da demonstração. Não há outro momento:
+  nenhuma operação da API cria `ADMIN` nem muda perfil (RS-12).
+- **Os casos,** pelo `ADMIN_EMAIL` depois da normalização do RS-16:
+
+  | `ADMIN_EMAIL` | Conta com esse e-mail | O que acontece |
+  |---|---|---|
+  | vazio (ausente, vazio ou só de espaços) | não importa | nada muda: nenhuma conta é criada, desativada nem reativada, com `ADMIN_SENHA` preenchida ou não (decisão do usuário, caso a) |
+  | preenchido | não existe, e `ADMIN_SENHA` cumpre o RS-02 | a conta é criada (RS-29) e passa a ser a atual |
+  | preenchido | não existe, e `ADMIN_SENHA` está fora do RS-02 | o backend não inicia (RS-29, como já era), e nada muda |
+  | preenchido | não existe, e `ADMIN_SENHA` está vazia | o backend não inicia (PT-7) |
+  | preenchido | existe, com perfil `CIDADAO` ou `ORGANIZACAO` | o backend não inicia; a conta nunca é promovida (caso b) |
+  | preenchido | existe, é `ADMIN` e está ativa | é a atual, e não é alterada |
+  | preenchido | existe, é `ADMIN` e está desativada | é reativada, com registro (caso c) |
+
+- **Depois de confirmada a conta atual,** e só então, toda outra conta com perfil `ADMIN` e
+  ativa é desativada.
+- **Ordem e transação.** As conferências que impedem o início vêm antes de qualquer gravação.
+  Criar ou reativar a atual, desativar as outras e gravar os registros acontecem numa transação
+  só: se algo falha, nada muda e o backend não inicia. Assim a inicialização nunca deixa o
+  sistema sem `ADMIN` por ter desativado as antigas antes de garantir a nova.
+- **Nunca promove.** O perfil de uma conta não muda (RS-12). O e-mail não é confirmado no
+  cadastro (RR-1): promover a conta que já usa o endereço daria a administração a quem se
+  cadastrou com ele antes, com a própria senha. A mensagem da falha cita `ADMIN_EMAIL` e não
+  mostra o e-mail.
+- **Registro (RS-51).** Cada desativação e cada reativação feita aqui acrescenta um registro ao
+  histórico de usuários, na mesma transação: a conta alvo, a ação, a data e a hora do relógio
+  injetado, o autor nulo, que quer dizer "sistema", e o motivo fixo `ADMIN_EMAIL alterado` (ao
+  desativar) ou `ADMIN_EMAIL atual` (ao reativar). Nenhum valor vem de fora.
+- **Mesmos efeitos da desativação feita pelo `ADMIN`.** A conta desativada recebe 401 na
+  requisição seguinte, inclusive com um token emitido antes da reinicialização (RS-06); o login
+  dela responde o 401 genérico (RS-03); o pedido de redefinição pendente é apagado (RS-37), e
+  um pedido novo não gera link (RS-36). Nenhum e-mail de aviso é enviado, como na desativação
+  pelo `ADMIN`.
+- **Pela tela, a conta antiga não volta** (PT-8; decidido em 2026-12-05 pela opção mais segura,
+  registrado no PR). A reativação de RF-25 (UC-32) recusa a conta de perfil `ADMIN` cujo e-mail
+  não é o `ADMIN_EMAIL` atual, comparado depois da normalização do RS-16: responde 409, com a
+  mensagem de [RF-25 / CA-18](02-requisitos.md#rf-25), que não mostra e-mail nenhum; a conta
+  continua desativada e o histórico não ganha registro. A conferência é do service e vale igual
+  para a chamada direta à API. Com o `ADMIN_EMAIL` vazio, toda reativação de conta `ADMIN`
+  recebe o mesmo 409. Reativar conta de `CIDADAO` ou de `ORGANIZACAO` não muda, e reativar a
+  conta `ADMIN` que já está ativa continua sem efeito e sem erro (RS-51). Para a conta antiga
+  voltar, só trocando o `ADMIN_EMAIL` e reiniciando.
+- **O que a regra não faz.** Não exclui conta, não muda nome, e-mail, senha nem perfil: a conta
+  antiga continua `ADMIN`, desativada. A conta reativada volta com a senha que tinha:
+  `ADMIN_SENHA` só é lida na criação (RS-29), e quem não sabe mais a senha usa "Esqueci minha
+  senha" (seção 5.3).
+- **Sem mudança, sem registro.** Subir de novo com o mesmo `ADMIN_EMAIL` não grava nada.
+- **Log (RS-33).** Uma linha de texto fixo para as desativações, com os ids das contas
+  desativadas, e outra para a reativação, com o id da conta reativada; nunca o e-mail, nem o
+  novo nem os antigos.
+- **Procedimento do `/gate`.** O teste no navegador que sobe o backend contra o `tsugira_dev`
+  com outro `ADMIN_EMAIL` passa a desativar a conta `ADMIN` real do `.env`, com registro, e a
+  criar ou reativar a do teste. A subida normal seguinte, com o `.env`, desfaz: reativa a conta
+  real (caso c) e desativa a do teste. É o comportamento esperado, só local; cada ida e volta
+  deixa registros no histórico e a conta do teste fica no banco, desativada. Na publicação o
+  `ADMIN_EMAIL` nunca é trocado para testar: lá, trocar é tirar o acesso da conta anterior.
+- **Testes automáticos nunca tocam o `tsugira_dev`.** Os testes conectam por `DB_TEST_URL`, e a
+  configuração deles recusa limpar qualquer schema que não seja o `tsugira_test` (RS-19). A
+  conta `gate.admin@exemplo.com` do `tsugira_dev` não veio de teste automático, e sim do
+  procedimento acima.
+
+O que a regra não impede (quem tem o painel trocar a variável, a conta antiga que fica no banco,
+a senha antiga que volta com a conta reativada na inicialização) está no RR-33.
+
+**Protege:** RF-01 (CA-4), RF-06, RF-25, RNF-05.
+
+**Verificação:**
+
+  - Inicialização (contra o `tsugira_test`) — "RS-55: ao trocar o ADMIN_EMAIL, a conta nova é
+    criada e a antiga é desativada, com registro do sistema" (relógio fixo): depois de subir com
+    o e-mail A e de subir de novo com o e-mail B, A está desativada, ainda com perfil `ADMIN` e
+    com o mesmo nome e o mesmo hash; B está ativa; e o histórico tem um registro `DESATIVAR` de
+    A, com autor nulo, o motivo `ADMIN_EMAIL alterado` e a data do relógio.
+  - Inicialização — "RS-55: todas as outras contas ADMIN ativas são desativadas, cada uma com o
+    seu registro": com três contas `ADMIN` ativas além da atual, as três ficam desativadas e o
+    histórico ganha três registros; uma quarta, que já estava desativada, não ganha registro.
+  - Inicialização — "RS-55: a conta do ADMIN_EMAIL atual que estava desativada é reativada, com
+    registro do sistema": a conta volta ativa, com o mesmo hash, e o histórico tem um registro
+    `REATIVAR` com autor nulo e o motivo `ADMIN_EMAIL atual`.
+  - Inicialização — "RS-55: com ADMIN_EMAIL vazio, nada muda", parametrizado (vazio e só de
+    espaços, com `ADMIN_SENHA` vazia e preenchida): duas contas `ADMIN` ativas continuam
+    ativas, uma desativada continua desativada, e o histórico não ganha registro.
+  - Inicialização, com a saída do log capturada — "RS-55: ADMIN_EMAIL de conta que não é ADMIN
+    impede o início e não promove", para `CIDADAO` e para `ORGANIZACAO`: a falha cita
+    `ADMIN_EMAIL`; nem a mensagem nem a saída contêm o e-mail; a conta continua com o perfil
+    que tinha; as contas `ADMIN` que estavam ativas continuam ativas; nenhum registro.
+  - Inicialização — "RS-55: ADMIN_EMAIL sem conta e sem ADMIN_SENHA impede o início e não
+    desativa ninguém" (PT-7): a falha cita `ADMIN_SENHA`, e a conta `ADMIN` antiga continua
+    ativa.
+  - Inicialização — "RS-55: subir de novo sem mudança não grava registro": a segunda subida com
+    as mesmas variáveis deixa o histórico com a mesma quantidade de registros.
+  - Inicialização (dublê do repositório do histórico) — "RS-55: se o registro não é gravado,
+    nada muda e o backend não inicia": com a gravação do histórico falhando, a conta nova não
+    existe e a antiga continua ativa.
+  - Inicialização — "RS-55, RS-37: a desativação automática apaga o pedido de redefinição
+    pendente da conta antiga"; "RS-55, RS-03: depois da troca, o login da conta antiga responde
+    401 e o da nova, 200", com a senha certa de cada uma.
+  - Inicialização, com a saída do log capturada — "RS-55, RS-33: a troca do ADMIN_EMAIL não
+    escreve nenhum e-mail no log": a saída tem a linha fixa com o id da conta desativada e não
+    contém o e-mail antigo nem o novo.
+  - Inicialização, com a saída do log capturada — "RS-55, RS-33: a reativação da conta do
+    ADMIN_EMAIL atual escreve uma linha de log com o id da conta, sem e-mail": com a conta `ADMIN`
+    do `ADMIN_EMAIL` atual desativada, depois de subir há uma linha do `AdminInicializador` com o id
+    dela e nenhum e-mail.
+  - Service e Controller — "RS-55: reativar pela tela uma conta ADMIN que não é a do ADMIN_EMAIL
+    atual responde 409 e não grava nada" (PT-8, UC-32): a conta continua desativada e o histórico
+    fica sem registro novo.
+  - Repository (MySQL real) — "RS-55, RS-51: o histórico aceita registro sem autor": um registro
+    com autor nulo é gravado e lido de volta; prova a migração que tira a obrigação da coluna.
+  - Inicialização — "RS-55, RS-19: o contexto que cria e desativa contas ADMIN nos testes
+    conecta ao tsugira_test": no mesmo contexto usado pelos testes acima, `SELECT DATABASE()`
+    devolve `tsugira_test`. Soma-se ao teste "RS-19: os testes conectam ao schema
+    tsugira_test".
+  - Os testes do RS-51 não mudam: pela API, o autor continua sendo o `ADMIN` da sessão.
+  - Revisão — as conferências que impedem o início vêm antes de qualquer gravação; nenhum outro
+    ponto do código cria conta `ADMIN`, muda perfil ou grava registro sem autor; nenhum arquivo
+    de `backend/src/test` lê `DB_URL`; a migração nova só muda a obrigação da coluna do autor.
 
 ### CNPJ da organização e selo de conferência
 
@@ -4860,6 +5515,118 @@ Esse limite e os demais estão no RR-28, aceito pelo usuário em 2026-12-05.
     `decisao_organizacao` fora da aprovação e da rejeição é apagar a cópia do CNPJ na exclusão
     da conta, pelo id da organização da sessão.
 
+### Publicação: imagem da API e entrega do frontend
+
+Os dois requisitos abaixo só existem por causa da publicação de teste
+([ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md)): a API passa a rodar numa
+imagem construída a partir do repositório, e o HTML passa a ser entregue pelo Netlify, que
+também repassa `/api/*`. O resto da publicação usa os requisitos gerais: banco (RS-19), origem e
+cabeçalhos encaminhados (RS-24), cabeçalhos da API (RS-25), segredos (RS-27), contas do ambiente
+(RS-29), aviso de privacidade (RS-31), log (RS-33), link (RS-41), e-mail (RS-42) e conta `ADMIN`
+única (RS-55). O que nenhum deles cobre está nos RR-29 a RR-33 e no
+[roteiro da implantação](#condições-para-uma-implantação-pública).
+
+#### RS-53
+
+**Imagem da API: dois estágios, versão fixa, sem `root`, sem `.env`, sem segredo de build.**
+Acrescentado em 2026-12-05 (itens 10 e 15 de
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)).
+
+- **Dois estágios.** Um estágio compila; o outro, que é o que roda, parte de uma imagem só com o
+  JRE 21 e recebe só o `.jar`. A imagem final não tem Maven, JDK de compilação, código-fonte,
+  `target/`, `.git` nem arquivo de teste.
+- **Versão fixa.** As duas imagens de base têm a versão completa na etiqueta, nunca `latest`
+  nem só o número principal. O Dependabot passa a vigiar também as imagens do `Dockerfile`
+  (RS-28; a conferir: o nome do ecossistema na configuração dele), para a versão fixa não
+  envelhecer com falha conhecida.
+- **Sem `root`.** A imagem define um usuário sem privilégio, e o processo da API roda com ele.
+- **Sem `.env` nem segredo.** O contexto de build é a pasta `backend/` (ADR-037), e o `.env` da
+  raiz fica fora dele; mesmo assim, o `.dockerignore` exclui `.env*`, `target/` e `.git`. O
+  `Dockerfile` não tem `ARG` nem `ENV` com segredo: `JWT_SECRET`, `DB_PASSWORD`,
+  `SMTP_PASSWORD`, `ADMIN_SENHA` e `DEMO_SENHA` só existem na execução, postos pela plataforma
+  (RS-27). O que vai em `ARG` ou `ENV` fica gravado nas camadas e no histórico da imagem.
+- **Sem perfil `dev`.** A imagem não ativa perfil nenhum: roda no perfil padrão. O perfil `dev`
+  escreve os links de redefinição no log (RS-42).
+- **O CI constrói, não publica.** Um passo do CI constrói a imagem sem enviá-la a registro
+  nenhum e reprova o PR se ela descumprir os itens acima. Quem constrói a imagem que roda é o
+  Northflank, a partir do mesmo `Dockerfile`: o CI confere a receita, não a imagem publicada.
+
+O que fica de fora: os pacotes do sistema da imagem de base não são varridos por ferramenta
+própria; isso pediria biblioteca nova e ADR (RR-31).
+
+**Protege:** RNF-05, RNF-07.
+
+**Verificação:**
+
+  - CI — "RS-53: a imagem da API não roda como root e não leva .env, código-fonte nem segredo":
+    depois do build sem envio, o passo falha se o usuário configurado na imagem for vazio,
+    `root` ou `0`; se a lista de arquivos da imagem tiver `.env`, `pom.xml`, `src/`, `target/`
+    ou `.git`; ou se o histórico das camadas contiver o nome de alguma das cinco variáveis de
+    segredo.
+  - Configuração — "RS-53: o Dockerfile tem dois estágios, versão fixa nas imagens de base e
+    usuário sem privilégio": lido como texto, o arquivo tem dois `FROM`, nenhum com `latest` nem
+    sem etiqueta; a última instrução `USER` não é `root` nem `0`; nenhum `ARG` ou `ENV` leva
+    nome de segredo; e nenhuma linha ativa o perfil `dev`. "RS-53: o .dockerignore exclui .env,
+    target e .git".
+  - Revisão — o passo do CI não envia a imagem; `.github/dependabot.yml` vigia o `Dockerfile`.
+
+#### RS-54
+
+**`netlify.toml`: cabeçalhos de segurança no HTML e `/api/*` antes do retorno para
+`index.html`.** Acrescentado em 2026-12-05 (itens 1 e 13 de
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)).
+
+- **Por que cabeçalhos aqui.** Os cabeçalhos do RS-25 saem do Spring, nas respostas da API. O
+  HTML, o JavaScript e o CSS saem do Netlify e não passam pelo Spring: sem regra própria, a
+  página não teria política de conteúdo nem bloqueio de quadro (RR-6).
+- **Cabeçalhos em todo caminho** (`/*`):
+  - `Content-Security-Policy` com, no mínimo: `default-src 'self'`; `script-src 'self'`;
+    `connect-src 'self'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`;
+    `frame-ancestors 'none'`. Nenhuma diretiva tem `*`, esquema solto (`http:`, `https:`) nem
+    servidor de outro site, e `script-src` não tem `'unsafe-inline'` nem `'unsafe-eval'`: o
+    frontend não carrega script de fora (RS-21), fala só com a própria origem (RS-24) e não
+    usa `eval` (RS-20). Imagens, fontes e estilos saem da própria origem; `data:` em `img-src`
+    e `'unsafe-inline'` em `style-src` só entram se o teste no navegador mostrar que a tela
+    precisa, com o motivo no PR;
+  - `X-Frame-Options: DENY`, para o navegador que não lê `frame-ancestors`;
+  - `X-Content-Type-Options: nosniff`;
+  - `Referrer-Policy: no-referrer`: o site externo aberto por um link de oportunidade não
+    recebe o endereço da página de origem.
+- **Ordem das regras.** A regra que repassa `/api/*` à API vem primeiro; a que devolve
+  `index.html` para os outros caminhos (`/*`, com status 200) vem depois. Invertidas, toda
+  chamada à API receberia o HTML. Sem a segunda, recarregar uma página ou abrir o link do
+  e-mail daria a página de erro do Netlify (a conferir: o Netlify aplica as regras de cima
+  para baixo e usa a primeira que casa).
+- **Destino do proxy.** Só `/api/*` é repassado, para o endereço `https` da API, com o caminho
+  preservado e status 200. Nenhuma outra regra repassa nem redireciona para outro servidor. O
+  endereço da API fica no arquivo e não é segredo.
+- **A conferir no primeiro deploy,** porque depende do Netlify e não do arquivo: os cabeçalhos
+  acima saem também na resposta de um caminho que cai no `index.html` (`/oportunidades/12`); as
+  respostas repassadas da API chegam com os cabeçalhos do Spring, com o `Set-Cookie` inteiro e
+  com `Cache-Control: no-store` respeitado, sem cache no caminho (RS-25); e o site responde só
+  por HTTPS.
+
+A política de conteúdo reduz o RR-6, não o encerra: um XSS que passe por ela ainda age dentro da
+sessão aberta. A defesa principal continua sendo não gerar HTML a partir de dados (RS-20).
+
+**Protege:** RNF-05.
+
+**Verificação:**
+
+  - Configuração — "RS-54: o netlify.toml envia os cabeçalhos de segurança em todo caminho":
+    lido como texto, o arquivo tem, para `/*`, os quatro cabeçalhos; a política de conteúdo tem
+    as sete diretivas mínimas, e nenhuma diretiva tem `*`, `http:`, `https:` solto,
+    `'unsafe-eval'` nem, em `script-src`, `'unsafe-inline'`.
+  - Configuração — "RS-54: a regra de /api/* vem antes do retorno para index.html e é a única
+    que repassa": a posição de `/api/*` no arquivo é menor que a de `/*`; o destino dela começa
+    com `https://` e preserva o caminho; a regra de `/*` aponta para `/index.html` com status
+    200; não há outra regra com destino fora do site.
+  - Roteiro — no site publicado, os cabeçalhos aparecem na página inicial e em
+    `/oportunidades/12`; `GET /api/categorias` devolve JSON com os cabeçalhos do RS-25; o
+    login devolve o cookie de sessão com `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api`;
+    e o navegador não acusa violação da política ao percorrer as telas (teste no navegador do
+    `/gate`, contra o build de produção).
+
 ## 4. Rastreabilidade
 
 Em [`06-rastreabilidade.md`](06-rastreabilidade.md), escrito nas Fases 3 e 4, cada `RS-xx` tem
@@ -4874,16 +5641,16 @@ Cobertura dos temas mínimos de segurança definidos no início do planejamento:
 |---|---|
 | Autenticação | RS-01, RS-02, RS-03, RS-05, RS-06; na redefinição de senha: RS-36, RS-37, RS-39; senha no navegador e senhas vazadas: RS-46, RS-47; ADR-013, ADR-031 a ADR-033 |
 | Sessão | RS-07, RS-08, RS-40, RS-43; ADR-009, ADR-030 |
-| Autorização | RS-09, RS-10, RS-11, RS-12 |
+| Autorização | RS-09, RS-10, RS-11, RS-12; conta `ADMIN` única: RS-55, ADR-042 |
 | Verificação | RS-13, RS-14, RS-15, RS-35, RS-48; na denúncia: RS-44, RS-45; no registro das ações do `ADMIN` em categorias: RS-49; no registro da remoção de oportunidade: RS-50; no registro da desativação de usuário: RS-51; no CNPJ e no selo de conferência: RS-52; ADR-036, ADR-039 |
 | Validação | RS-16, RS-17 |
 | Injeção | RS-18 |
 | Banco | RS-19 |
 | XSS | RS-20, RS-21; ADR-034 |
 | Exposição de dados | RS-22, RS-23, RS-41 |
-| CORS e cabeçalhos | RS-24, RS-25 |
+| CORS e cabeçalhos | RS-24, RS-25; no HTML entregue pelo Netlify: RS-54; ADR-043 |
 | Abuso | RS-04, RS-26, RS-38; ADR-010, ADR-040 |
-| Segredos | RS-27, RS-29, RS-42; ADR-029 |
+| Segredos | RS-27, RS-29, RS-42; na imagem da API: RS-53; ADR-029, ADR-043 |
 | Dependências | RS-28 |
 | LGPD | RS-30, RS-31, RS-32, RS-33 |
 | Regra do edital | RS-34 |
@@ -4944,6 +5711,19 @@ Onde cada requisito é comprovado:
 | RS-50 | Service, Repository, Controller, Página, Componente, Revisão |
 | RS-51 | Service, Repository, Controller, Componente, Revisão |
 | RS-52 | Unidade, Service, Controller, Componente, Revisão |
+| RS-53 | CI, Configuração, Revisão |
+| RS-54 | Configuração, Roteiro |
+| RS-55 | Inicialização, Repository, Revisão |
+
+Na publicação de teste (2026-12-05) ganham testes novos: RS-04 (Service: a linha do bloqueio),
+RS-19 (Roteiro e Revisão: o banco da publicação), RS-24 (Controller, Inicialização,
+Configuração e Roteiro: cabeçalhos encaminhados), RS-26 (Controller: a lista de usuários com
+filtro e busca), RS-29 (Inicialização: as duas travas novas), RS-31 (Componente: a frase nova),
+RS-33 (Controller: a corrida de cadastro e o termo da busca; Roteiro), RS-41 (Inicialização: o
+formato da origem; Roteiro), RS-42 (Inicialização: o prazo do SMTP) e, pela lista de usuários,
+RS-10, RS-16, RS-17, RS-18 e RS-22 (Controller, Repository e Página, na
+[seção dos usuários](#usuários-registro-da-desativação-e-da-reativação)). RS-53, RS-54 e RS-55
+são novos. As camadas Configuração e Roteiro entraram nesta etapa ("Como ler").
 
 Na fatia 4 (2026-12-03) ganharam testes novos, nas camadas que já tinham: RS-12 (Controller),
 RS-16 (Unidade, Service, Controller, Revisão), RS-17 e RS-21 (Componente), RS-20 (Componente),
@@ -5096,37 +5876,94 @@ esquecimento.
 | RR-26 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 5 (item 25 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md): "Risco residual novo, sem código").** Cancelar remove a inscrição (RF-22, ADR-005): a pessoa `RECUSADA` cancela e se inscreve de novo, e a inscrição volta a `PENDENTE`, sem limite de vezes e sem a organização ver que já a tinha recusado. Uma conta insistente ocupa a lista de uma organização pequena e, a cada volta, pode mandar outra mensagem | Barrar exigiria guardar a inscrição cancelada, ou uma marca dela, o contrário do [ADR-005](decisoes/ADR-005-cancelar-inscricao-remove-registro.md), que apaga o registro para a organização não ficar com os dados de quem desistiu. Há no máximo uma inscrição por pessoa em cada oportunidade (RF-19 / CA-2); a mensagem tem 500 caracteres, aparece como texto e sem caracteres invisíveis (RS-20, RS-16); a organização recusa de novo; e o `ADMIN` desativa a conta que insiste (RF-25, fatia 6). Quem foi recusado por engano também volta a se inscrever, que é o uso legítimo | Na fatia 6, ao construir a desativação de usuário (RF-25); antes de uma implantação pública, junto com o RR-3 |
 | RR-27 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 6 (item 25 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md): "Risco residual novo"); a parte (b), aceita pelo usuário em 2026-12-05.** (a) A organização rejeitada, ou que teve uma oportunidade removida por golpe, exclui a conta e se cadastra de novo, com outro nome e com o mesmo e-mail (que a exclusão deixa livre, RS-32) ou outro: volta à fila de análise como nova, e nada no sistema liga a conta nova à antiga. O mesmo vale para a cidadã: quem exclui a conta volta com o mesmo e-mail, sem as inscrições nem as recusas de antes (RR-26). (b) A corrida entre publicar e excluir a conta: uma oportunidade publicada em outra aba enquanto a exclusão está em andamento, gravada depois de a exclusão ler as oportunidades da organização, não é removida por ela (RS-50) e fica no ar, de uma organização sem responsável, até o `ADMIN` agir | (a) Guardar o e-mail, ou outro dado da pessoa, para reconhecer quem volta contraria a exclusão sem sobra de dado pessoal (RS-32, RF-27 / CA-6). O que fica é da organização: o histórico de decisões, legível pelo `ADMIN` (ADR-036); o aviso de nome igual na análise, que conta as organizações sem responsável (RS-48); o aviso de CNPJ igual ou da mesma raiz, se a organização nova informar o número de uma que ainda tem conta (a exclusão apaga o número desde 2026-12-05, RS-52); e o filtro "Conta excluída" da lista do `ADMIN`, com a data da saída, que os registros `REMOVIDA` da exclusão passam a dar (RS-50). Toda organização nova passa pela análise humana antes de publicar (RS-13). (b) Exige duas requisições simultâneas da mesma conta, com a senha atual conferida na exclusão; a oportunidade que fica aparece na busca, e a organização dela no filtro "Conta excluída" da lista do `ADMIN`, que a remove com registro (RS-50; aprovar e rejeitar organização sem responsável respondem 404, RS-15); travar a organização na publicação pediria trava pessimista e teste de concorrência, fora do escopo, como no RR-14 | Se houver confirmação do e-mail no cadastro (RR-1); (b) se uma organização passar a ter mais de um usuário |
 | RR-28 | **Entrou em 2026-12-04, com as regras finais do CNPJ ([ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), [RS-52](#rs-52)); aceito pelo usuário em 2026-12-05, com a decisão de apagar o CNPJ na exclusão da conta. Só vale se o CNPJ entrar na fatia 6.** Limites do selo "CNPJ verificado": (a) o CNPJ e o nome da entidade são públicos: uma organização falsa informa os de uma entidade real, e a conferência na Receita diz que o número existe, está ativo e combina com o nome, não que quem cadastrou representa a entidade; (b) a conferência é uma declaração do `ADMIN`, como as outras (RR-22 a); (c) a situação na Receita pode mudar depois da conferência (baixada, inapta), e o selo continua até a próxima decisão; (d) o dígito verificador confere o formato, não a existência: um número válido inventado é aceito no cadastro, só sem selo; (e) o CNPJ repetido é aceito sem aviso a quem cadastra: quem chega primeiro com o número de outra entidade não é barrado, e o aviso ao `ADMIN` só serve se ele o ler; (f) o CNPJ de MEI leva, pela consulta pública da Receita, ao nome civil e ao endereço de uma pessoa, e fica na linha da organização e na cópia de cada decisão enquanto a conta existe, lido só pelo `ADMIN` e pela própria organização. **Revisto em 2026-12-05 (decisão do usuário):** na exclusão da conta de qualquer organização, MEI ou não, o número sai da organização e da cópia de todas as decisões, na mesma transação; o histórico mantém `CNPJ_CONFERIDO` e a data, e a organização fica sem selo (RS-52) | (a) e (b) É o que uma análise humana permite: o selo diz "conferido na Receita em dd/mm/aaaa", não "organização oficial"; `CNPJ_CONFERIDO` sozinho não aprova (SG-8), e a página "Como funciona" diz que a análise não garante a oportunidade. (c) A data da conferência aparece junto do selo. (d) Só a conferência dá o selo. (e) Decisão do usuário (item 2 de `cnpj.md`): recusar revelaria quais números estão na base e deixaria quem chegou primeiro barrar a entidade verdadeira; a unicidade vale entre os conferidos (RS-52). (f) Decisão do usuário (MEI com selo; número nunca público): o número não sai em resposta pública, log nem URL (RS-52, RS-33); enquanto a conta existe, a cópia é o que sustenta o selo (some quando o número muda, ADR-039); na exclusão, sai de toda organização, para não depender de identificar MEI (decisão do usuário em 2026-12-05) | Quando a consulta pela BrasilAPI entrar, com ADR próprio (situação conferida de novo, sem conceder selo). (f) Decidido em 2026-12-05: o número sai da organização e do histórico na exclusão da conta, para toda organização |
+| RR-29 | **Entrou em 2026-12-05, com a publicação de teste (decisão 8 do usuário sobre [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)); aguarda o aceite do texto.** O e-mail sai por uma caixa do Gmail: (a) o Gmail guarda em "Enviados" uma cópia de cada mensagem enviada por SMTP (a conferir), com o link e o token: quem lê a caixa nos 30 minutos seguintes a um pedido cria a senha daquela conta, inclusive a do `ADMIN`; (b) vencido o link, ficam na caixa os endereços de quem pediu nova senha, por tempo indeterminado, num serviço fora do Brasil; (c) a senha de app fica no painel da hospedagem: quem a lê envia e-mail em nome do Tsugira e, se a caixa aceitar leitura por outro protocolo (a conferir), lê os enviados; (d) a mensagem sai de um endereço do Gmail, sem domínio próprio: é fácil de imitar, e SPF e DKIM são os do Gmail, não os do projeto; (e) a caixa tem cota diária de envio (a conferir o número): uma enxurrada de pedidos a esgota, e ninguém recebe link até ela voltar (RR-17 b) | Caixa dedicada só ao envio, com segundo fator e senha de app, que ninguém abre no dia a dia; diferente do `ADMIN_EMAIL` por trava e do `CONTATO_EMAIL` por roteiro (RS-29); o link vale 30 minutos, uma única vez, e só o mais recente (RS-37); redefinir derruba as sessões, e a dona percebe (RS-40); a mensagem não leva dado da conta (RS-41); o roteiro manda esvaziar "Enviados" depois dos testes e ao encerrar a publicação. Um serviço de e-mail transacional pediria conta, domínio e ADR, fora do prazo | Antes de uso real: serviço de envio que não guarde o corpo da mensagem, com domínio próprio, SPF e DKIM. Ao encerrar a publicação de teste: apagar os enviados e revogar a senha de app |
+| RR-30 | **Entrou em 2026-12-05; aceito pelo usuário no mesmo dia (decisão 9), com data: vale para a publicação de teste, até a entrega de 2026-12-14, e é revisto nela.** Não há limite de taxa na borda, e a API roda com 0,2 vCPU: (a) cadastro, login e "senha atual" fazem um BCrypt de custo 12 por chamada, e poucas chamadas por segundo, de qualquer origem, deixam o site sem responder; (b) os limites que existem são por e-mail (RS-04, RS-38) e não seguram quem varia o e-mail; (c) a API também responde direto no endereço do Northflank, sem passar pelo Netlify: um limite posto só no Netlify seria contornado; (d) qualquer um bloqueia por 15 minutos, quantas vezes quiser, as contas de e-mail conhecido, entre elas a do `ADMIN` e as de demonstração (RR-7); (e) passam a valer na internet os volumes já aceitos em RR-3, RR-17, RR-18 e RR-20 | Decisão do usuário: é um site de teste, com dados fictícios, por poucos dias, para avaliação. O dano é indisponibilidade, não acesso nem exposição de dado. A resposta está no roteiro: pausar o serviço no painel (a conferir: como se pausa) e religar depois. O bloqueio de conta deixa uma linha no log (RS-04). Um contador próprio por IP foi descartado no ADR-040: atrás do proxy, todos chegam com o mesmo IP; se o plano gratuito oferece limite de taxa: a conferir | Na entrega (2026-12-14): tirar o site do ar, ou pôr limite de taxa na borda e fechar o acesso direto à API. Antes de uso real: obrigatório |
+| RR-31 | **Entrou em 2026-12-05, com a publicação de teste; aguarda o aceite.** A publicação depende de plataformas de terceiros, fora do Brasil: (a) o Netlify termina o HTTPS e vê todo o tráfego em claro, inclusive senhas e o cookie de sessão, antes de repassá-lo; o Northflank guarda o banco, que a aplicação não cifra (RR-11), e o log; (b) as duas plataformas guardam registros próprios de acesso (endereço IP, caminho, hora), que a aplicação não escreve e não controla; é por isso que nenhum dado pessoal viaja em URL (RS-33); (c) o log da aplicação fica na hospedagem, pelo tempo que ela decidir (a conferir): ele só tem ids e linhas fixas, mas uma mensagem de biblioteca que o projeto não previu pode levar um valor, como levava o "Duplicate entry"; (d) quem entra no painel de uma das plataformas, ou na conta do GitHub que publica, lê e troca todos os segredos, decide quem é `ADMIN` (RS-55) e publica outro código; (e) prévias de PR, se ligadas, servem um frontend não revisado com proxy para a API real; (f) a imagem de base da API não é varrida por ferramenta própria (RS-53); (g) o aviso de privacidade diz onde os dados ficam (RS-31), mas o projeto não avaliou a base legal da transferência para fora do país | (a) e (b) É o que uma hospedagem gratuita permite; os dados da publicação de teste são fictícios, e o aviso fixo e o de privacidade dizem isso a quem chegar (RS-31, RR-32). (c) O teste de log capturado cobre cadastro, login, inscrição, redefinição, desativação e busca (RS-33), e o roteiro confere o log depois da primeira subida. (d) Segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google; nenhuma captura de tela das variáveis; segredos gerados para a publicação (RS-27). (e) Roteiro: só a `main` publica (a conferir no painel), e o endereço oficial fica no README. (f) Versão fixa e Dependabot na imagem (RS-53); o OSV-Scanner cobre as bibliotecas (RS-28) | Antes de uso real: hospedagem no Brasil ou base legal avaliada, registro de atividade dos painéis conferido, varredura da imagem (com ADR) e retenção de log definida. Ao encerrar a publicação de teste: apagar o banco e os segredos do painel |
+| RR-32 | **Entrou em 2026-12-05 (decisões 5 e 6 do usuário); aguarda o aceite do texto.** A demonstração fica ligada num site público, o contrário do que esta seção pedia: (a) as cinco contas têm e-mail fixo no código, público no repositório, e uma senha só; quem a tiver entra como organização aprovada, publica com o selo de verificada, lê os inscritos, troca a senha ou exclui a conta; (b) a senha é dividida com quem avalia: não dá para saber quem fez o quê com uma conta de demonstração; (c) o carregamento não se refaz sozinho (RS-29): depois de uma conta excluída ou de uma senha trocada, a demonstração fica quebrada até a restauração, que é manual, e as contas de demonstração não recuperam a senha por e-mail (ADR-041); (d) uma pessoa real pode se cadastrar e se inscrever numa oportunidade fictícia, com endereço que parece real; (e) o aviso fixo depende de `DEMO_ATIVA=true`: desligar a variável tira o aviso e deixa os dados fictícios no banco; (f) qualquer um bloqueia as contas de demonstração errando a senha (RR-30 d) | Decisão do usuário: quem avalia precisa de um usuário de cada perfil sem cadastrar nada (RNF-08). `DEMO_SENHA` é forte, gerada para a publicação, vai só pelo formulário de entrega e é diferente da senha do `ADMIN`, por trava (RS-29); o aviso fixo "Site de demonstração: as oportunidades são fictícias." aparece enquanto a demonstração está ligada, e o aviso de privacidade diz onde os dados ficam (RS-31); o `ADMIN` rejeita a organização ou remove a oportunidade na hora (RS-14, RS-50); a restauração está escrita no roteiro; o site dura até a entrega | Na entrega (2026-12-14): tirar o site do ar, ou desligar a demonstração e apagar os dados dela. Antes de uso real: demonstração desligada, sem exceção |
+| RR-33 | **Entrou em 2026-12-05, com o [RS-55](#rs-55); aguarda o aceite.** Limites da conta `ADMIN` única: (a) **revisto em 2026-12-05 (PT-8):** dizia que o `ADMIN` atual podia reativar pela tela uma conta `ADMIN` antiga (RF-25), que ficava ativa até a próxima subida; essa reativação passou a responder 409, sem gravar nada (RS-55). O que fica: a desativação das contas antigas roda só na inicialização, e trocar o `ADMIN_EMAIL` no painel só tira o acesso da conta anterior quando o backend reinicia; (b) a conta reativada pela inicialização volta com a senha que tinha: se foi desativada por estar comprometida e o `ADMIN_EMAIL` voltar a apontar para ela, a senha comprometida volta a valer; (c) o registro diz "sistema" e o motivo, não quem trocou a variável no painel (RR-31 d); (d) quem controla as variáveis controla quem é `ADMIN`: já podia criar uma conta nova, e agora também tira o acesso da atual; (e) a conta `ADMIN` antiga fica no banco, desativada: o `ADMIN` não exclui a própria conta (RS-10), e o e-mail dela não serve para outro cadastro; (f) se alguém se cadastrar como cidadão com o endereço que a equipe pretende usar como próximo `ADMIN_EMAIL` (o e-mail não é confirmado, RR-1), a troca não sobe até a equipe escolher outro endereço; (g) no `tsugira_dev`, cada teste no navegador do `/gate` com outro `ADMIN_EMAIL` desativa e depois reativa a conta real, e o histórico cresce | (a) A recusa é conferida no service, a cada pedido, e vale também para a chamada direta à API (RS-55); quem troca o `ADMIN_EMAIL` reinicia o serviço em seguida (a conferir: se a hospedagem reinicia sozinha ao salvar a variável), e essa subida desativa a conta anterior, com registro. (b) Decisão do usuário (caso c): voltar o `ADMIN_EMAIL` é um ato de quem configura, e a senha se troca por "Esqueci minha senha" (seção 5.3). (c) e (d) O painel já era a chave de tudo (RR-31 d): segundo fator nas contas. (e) A conta `ADMIN` não guarda dado pessoal além do e-mail: o nome é fixo, "Administração", e não há data de nascimento (ADR-017). (f) Não promover é o que impede a tomada da administração (RS-55); a dona da caixa recupera a conta pela redefinição de senha e a exclui. (g) Só local, e os registros dizem o que houve | Se houver mais de um `ADMIN`: a regra inteira muda, inclusive o 409 da reativação (a). (e) Antes de uso real: uma forma de excluir conta `ADMIN` antiga |
 
 ### Condições para uma implantação pública
 
-A entrega roda na máquina de quem avalia. Publicar o sistema na internet está fora do escopo e
-exige, no mínimo:
+**Reescrito em 2026-12-05.** Até aqui esta seção dizia que publicar o sistema na internet estava
+fora do escopo e listava o mínimo para isso. A publicação de teste (Fase 8 adiantada,
+[ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md)) muda a situação: o sistema vai a
+um endereço público, por poucos dias, para a avaliação, com dados fictícios. A tabela diz, para
+cada condição, o que a publicação de teste atende, por qual requisito, e o que fica como risco
+aceito. **Uso real, por pessoas reais, continua exigindo tudo o que está marcado "não atende".**
+As decisões de segurança da publicação estão no
+[ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md).
 
-- HTTPS em tudo: o cookie do RS-07 é sempre `Secure` e, fora de `localhost`, não trafega sem
-  HTTPS;
-- frontend e API na mesma origem (RS-24): em hosts diferentes, o cookie de sessão não é enviado e
-  o token CSRF não é lido;
-- chave do token, senha do banco e senha do `ADMIN` novas, geradas para o ambiente, e dados de
-  demonstração desligados (RS-27, RS-29);
-- MySQL acessível só pela aplicação;
-- política de conteúdo (CSP) e proibição de exibição em quadro no servidor que entrega o frontend
-  (RR-6), e um limite de taxa na borda (RR-3, RR-20);
-- nunca o perfil `dev`: nele os links de redefinição de senha são escritos no console (RS-42) e a
-  interface do Swagger fica pública (RS-09);
-- envio de e-mail (RS-42): credencial de SMTP própria do ambiente; `FRONTEND_ORIGEM` com `https`,
-  porque é a base do link (RS-41); SPF e DKIM no domínio do remetente, para a mensagem chegar e
-  ser mais difícil de imitar (RR-16);
-- `ADMIN_EMAIL` como caixa real, controlada pela equipe e com segundo fator no provedor (RS-29,
-  seção 5.3). Conta com e-mail fictício em domínio que existe entregaria o link de redefinição a
-  quem administra esse domínio;
-- conta `ADMIN` com segundo fator, `ADMIN_EMAIL` que não seja previsível (como `admin@...`) nem o
-  endereço usado para escrever às organizações, e limite de taxa na borda também para o login: é a conta
-  que abre links de quem ainda não foi verificado e que um bloqueio por senha errada tira do ar
-  (RR-7, RR-23);
-- atrás de um proxy, a aplicação enxerga só o IP do proxy. Desde 2026-12-04 o Tsugira não tem
-  limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)): o
-  limite de taxa, quando vier, fica na borda, que vê o IP do cliente (RR-3, RR-17). Se algum
-  limite por IP voltar à aplicação, o IP tem de vir do proxy de confiança, e só dele.
+#### O que a publicação de teste atende
+
+| # | Condição | Na publicação de teste | Onde |
+|---|---|---|---|
+| 1 | HTTPS em tudo: o cookie do RS-07 é sempre `Secure` e não trafega sem HTTPS | **Atende**, a conferir no primeiro deploy: Netlify e Northflank entregam HTTPS; `FRONTEND_ORIGEM` só com `https`; o proxy repassa para um endereço `https`. O cookie `XSRF-TOKEN` sai sem `Secure` (a conferir), aceito | RS-07, RS-41, RS-54; RR-15 |
+| 2 | Frontend e API no mesmo host: em hosts diferentes, o cookie de sessão não é enviado e o token CSRF não é lido | **Atende**: o navegador só vê o host do Netlify, que repassa `/api/*`; os cabeçalhos `X-Forwarded-*` são ignorados. A API também responde direto no endereço do Northflank | RS-24, RS-54; RR-30 (c) |
+| 3 | Chave do token, senha do banco e senhas das contas novas, geradas para o ambiente | **Atende, por roteiro**: nenhum valor do `.env` local é reaproveitado; os segredos só existem na execução, nunca no build; `DB_URL` sem credencial; nenhuma captura de tela das variáveis; segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google | RS-27, RS-29, RS-53; RR-31 (d) |
+| 4 | Dados de demonstração desligados | **Não atende, por decisão do usuário** (decisões 5 e 6): ficam ligados, com o aviso fixo "Site de demonstração: as oportunidades são fictícias.", `DEMO_SENHA` só para quem avalia e diferente da senha do `ADMIN`, e restauração escrita | RS-29; RR-32 |
+| 5 | MySQL acessível só pela aplicação | **Atende, por roteiro** (a conferir no painel): addon sem acesso externo, usuário comum sem privilégio global, nunca o de administração | RS-19; RR-11 |
+| 6 | Política de conteúdo e proibição de quadro no servidor que entrega o frontend | **Atende**: cabeçalhos no `netlify.toml`, com teste lendo o arquivo | RS-54; o que sobra do RR-6 |
+| 7 | Limite de taxa na borda | **Não atende**: aceito pelo usuário com data, até a entrega; a resposta a um abuso é pausar o serviço | RR-30 (RR-3, RR-17, RR-20) |
+| 8 | Nunca o perfil `dev`: nele os links de redefinição vão para o console e a interface do Swagger fica pública | **Atende**: a imagem não ativa perfil, e o perfil `dev` com origem que não é local impede o início | RS-42, RS-53, RS-09 |
+| 9 | E-mail: credencial própria do ambiente, `FRONTEND_ORIGEM` com `https`, SPF e DKIM no domínio do remetente | **Atende em parte**: senha de app de uma caixa do Gmail usada só para enviar, com prazo de 10 s e trava de formato da origem. SPF e DKIM são os do Gmail, não de domínio próprio (a conferir), e a caixa guarda os enviados | RS-29, RS-41, RS-42; RR-29 |
+| 10 | `ADMIN_EMAIL` como caixa real, da equipe, com segundo fator | **Atende, por roteiro**: caixa dedicada ao projeto, diferente do `CONTATO_EMAIL` e da caixa de envio | RS-29 |
+| 11 | Conta `ADMIN` com segundo fator no Tsugira, `ADMIN_EMAIL` que não seja previsível e limite de taxa também no login | **Não atende**: o Tsugira não tem segundo fator, e não há limite na borda. O que há: uma só conta `ADMIN` ativa, senha exclusiva do site, linha no log a cada bloqueio | RS-55, RS-29, RS-04; RR-23, RR-30 (d) |
+| 12 | Atrás de um proxy, nenhum limite por IP dentro da aplicação; se voltar, o IP vem só do proxy de confiança | **Atende**: não há limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)), e nenhum cabeçalho encaminhado é lido | RS-24, RS-38 |
+| 13 | (Nova.) A pessoa sabe que o site é de demonstração e onde os dados ficam | **Atende**: aviso fixo e frase nova no aviso de privacidade | RS-31; RR-32 |
+| 14 | (Nova.) Nenhum dado pessoal no log da hospedagem nem em URL | **Atende**, com teste de log capturado e conferência depois da primeira subida | RS-33; RR-31 (c) |
+| 15 | (Nova.) Trocar o `ADMIN_EMAIL` tira o acesso da conta anterior | **Atende** | RS-55; RR-33 |
+| 16 | (Nova.) Só o código revisado é publicado | **Atende, por roteiro** (a conferir no painel): só a `main` publica, prévias de PR desligadas, endereço oficial no README | RR-31 (e) |
+
+O teste de vida da hospedagem usa `GET /api/categorias`, que já é público: nenhuma rota nova e
+nenhuma biblioteca de monitoramento entram por causa dele, e o RS-09 continua com 13 pares.
+
+#### Roteiro: o que só o usuário confere
+
+O que depende de painel ou do site já no ar não tem teste no CI. Quem faz é o usuário, e o
+resultado vai para o ADR-037 ou para `08-entrega.md`. Nenhuma senha, chave nem captura de tela
+de variável entra nesses arquivos.
+
+1. Antes de criar: segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google;
+   segredos novos, gerados para a publicação; três endereços diferentes para `ADMIN_EMAIL`,
+   `CONTATO_EMAIL` e a caixa de envio (RS-29).
+2. Banco: `SHOW GRANTS FOR CURRENT_USER()` com a credencial da aplicação, saída no ADR-037;
+   addon sem acesso externo (RS-19).
+3. Primeira subida: o log não tem e-mail nenhum (RS-33); a variável `ADMIN_SENHA` é apagada do
+   painel (RS-29).
+4. Cabeçalhos e cookie, com `curl -I`: os do RS-54 na página inicial e num caminho interno; os
+   do RS-25 em `/api/categorias`; o cookie de sessão com `HttpOnly`, `Secure`,
+   `SameSite=Strict` e `Path=/api`; `/swagger-ui/index.html` respondendo 401 no endereço da API.
+5. Proxy e cache (a conferir): duas sessões diferentes recebem, cada uma, os próprios dados em
+   `GET /api/usuarios/eu`, e a resposta chega com `Cache-Control: no-store`.
+6. Origem forjada: um `POST` direto ao endereço da API, com `Origin` e `X-Forwarded-Host` de
+   outro site, responde 403 (RS-24).
+7. E-mail: um pedido de nova senha feito no site chega à caixa, e o link abre a página de nova
+   senha do próprio site (RS-41, RS-42); depois dos testes, "Enviados" é esvaziado (RR-29).
+8. Publicação: só a `main` publica; nenhuma prévia de PR com proxy para a API (RR-31 e).
+9. Abuso: como pausar o serviço e como religá-lo (RR-30). Demonstração: como restaurá-la
+   (RR-32).
+10. Ao encerrar: tirar o site do ar, apagar o banco e os segredos do painel, revogar a senha de
+    app e esvaziar "Enviados".
+
+#### O que a publicação muda nos riscos anteriores
+
+- **RR-3, RR-17, RR-18, RR-20** pediam limite de taxa na borda "antes de uma implantação
+  pública". A publicação de teste vai ao ar sem ele, por decisão do usuário, com data: RR-30.
+- **RR-6** dizia que não havia política de conteúdo no HTML. Desde o RS-54 há, na publicação. O
+  que fica: um XSS que passe pela política ainda age dentro da sessão aberta.
+- **RR-7**: o bloqueio de conta por senha errada passa a deixar uma linha no log (RS-04).
+  Continua em memória, zerando a cada reinício, e a hospedagem reinicia a cada deploy.
+- **RR-11**: na publicação, o usuário do banco é o do addon, conferido com `SHOW GRANTS`
+  (RS-19). Ele continua criando e alterando tabelas, e o banco continua sem cifra da aplicação.
+- **RR-15**: atrás do proxy, o cookie `XSRF-TOKEN` sai sem `Secure` (a conferir), porque a API
+  ignora os cabeçalhos que diriam que a pessoa chegou por HTTPS (RS-24). O argumento do aceite
+  não muda: o token não é segredo de sessão.
+- **RR-22 (b), RR-24 (c), RR-25 (a)** pediam, antes de uma implantação pública, um usuário de
+  banco sem `UPDATE` nem `DELETE` nos históricos. Não entra na publicação de teste: os dados
+  são fictícios, e há uma só conta `ADMIN` (RS-55).
+- **RR-23** pedia segundo fator para o `ADMIN` e `ADMIN_EMAIL` que não fosse previsível. O
+  segundo fator não entra; o endereço é dedicado ao projeto, e a credencial só vai a quem
+  avalia (RS-29).
 
 ## 7. O que estes requisitos pedem às próximas fases
 
@@ -5495,6 +6332,48 @@ documento não os edita.
   linha "Exposição de dados", os três campos nulos com a oportunidade indisponível; na linha
   "Verificação", o aviso de edição depois da inscrição; na linha "LGPD", o aviso da lista de
   inscritos. Nenhuma dependência, migração nem variável nova.
+
+**Publicação de teste (2026-12-05): o que pede a outros documentos e à construção.** Este
+documento não os edita.
+
+- `02-requisitos.md`: em RNF-08, o aviso fixo "Site de demonstração: as oportunidades são
+  fictícias." enquanto `DEMO_ATIVA=true` (decisão 6); em RF-01 e RF-03, a frase nova do aviso
+  de privacidade (RS-31); em RF-25, os filtros de situação e de perfil, a busca e os limites do
+  termo (RS-16), com o padrão `ATIVAS`; em RF-01 / CA-4 ou no UC-33, os casos do RS-55.
+- **O sinal de demonstração para a tela** não abre operação pública nova nem variável com
+  prefixo de segredo: o RS-09 continua com 13 pares, e só o prefixo `CONTATO_` chega ao build
+  do frontend (RS-27). `DEMO_ATIVA` não é segredo: pode ir como um campo de verdadeiro ou falso
+  numa resposta pública que já existe. A forma é do contrato; se ele precisar de operação
+  pública nova, o RS-09 muda antes (PT-12).
+- Diagramas, antes do código (regra 3): UC-33 com a ordem do RS-55 (conferências, conta atual,
+  desativação das outras, registros, uma transação) e com as travas novas do RS-29 e do RS-41;
+  UC-31 com os filtros, a busca e a rota que o contrato escolher (RS-33); `er.md` e a migração
+  nova, que só tira a obrigação da coluna do autor em `decisao_usuario` (RS-51, RS-55).
+- `05-arquitetura.md` e `.env.example`: `server.forward-headers-strategy=none` nos dois
+  `application.properties` (RS-24); os três prazos do SMTP (RS-42); o `Dockerfile`, o
+  `.dockerignore` e o passo do CI (RS-53); o `netlify.toml` (RS-54); o Dependabot para a imagem
+  (RS-28, RS-53); as regras novas de `FRONTEND_ORIGEM`, `DEMO_SENHA`, `SMTP_USER` e
+  `EMAIL_REMETENTE`. Nenhuma biblioteca nova e nenhuma variável nova.
+- `06-rastreabilidade.md`: as linhas novas de RS-53, RS-54 e RS-55 e os testes novos listados
+  na [seção 4](#4-rastreabilidade).
+- `08-entrega.md` e README: o [roteiro](#condições-para-uma-implantação-pública), o endereço
+  oficial e o procedimento do `/gate` com outro `ADMIN_EMAIL` (RS-55), sem senha nenhuma.
+- Conferir na documentação oficial, antes do código, tudo o que está marcado "a conferir": no
+  Spring Boot, o padrão da estratégia de cabeçalhos encaminhados e o que `none` desliga, e o
+  atributo `Secure` do cookie `XSRF-TOKEN`; no Hibernate, o registrador que escreve o erro de
+  SQL; no Jakarta Mail, as três propriedades de prazo; no Netlify, a ordem das regras, em quais
+  respostas os cabeçalhos do arquivo são aplicados, o cache das respostas repassadas e as
+  prévias de PR; no Northflank, os privilégios do usuário do addon, o acesso externo, a
+  retenção do log, a saída pela porta 587 e como pausar o serviço; no Gmail, a senha de app, a
+  cópia em "Enviados" e a cota de envio.
+- `.claude/skills/security-baseline/SKILL.md`, depois de aprovados estes requisitos: "RS-01 a
+  RS-55" na primeira linha, com os ADR-042 e ADR-043; na linha "Login", a linha fixa do
+  bloqueio; na linha "Banco", o usuário do addon e o `SHOW GRANTS`; na linha "CORS e
+  cabeçalhos", `forward-headers-strategy=none` e o `netlify.toml` (RS-54); na linha "Abuso", a
+  lista de usuários com filtros; na linha "Segredos", as travas de `DEMO_SENHA` e da caixa de
+  envio, a conta `ADMIN` única (RS-55) e a imagem (RS-53); na linha "LGPD", a frase nova do
+  aviso, o termo de busca fora da URL e a chave única fora do log; na linha "Exposição de
+  dados", o formato de `FRONTEND_ORIGEM`.
 
 ## 8. Perguntas decididas pelo usuário
 
@@ -5921,3 +6800,50 @@ Pontos que a decisão não dizia:
 | SG-8 | A conferência do CNPJ conta para o mínimo de uma conferência? | Não: `CNPJ_CONFERIDO` sozinho responde 400 no campo `conferencias`. Ele confere um número público, não a organização; aprovar só com ele daria o selo a quem ninguém conferiu | Decisão técnica deste documento; **ajuste pedido a `02-requisitos.md`**: RF-08 / CA-37 ganha o caso, com a mensagem do 400 | RS-52, RS-15 |
 | SG-9 | Organização sem responsável conta na unicidade do CNPJ conferido? | Não: ela não tem mais oportunidade no ar (RS-50), e contá-la deixaria a organização falsa que excluiu a conta segurar o CNPJ da verdadeira. Ela continua contando no aviso ao `ADMIN` (CA-38) | Decisão técnica deste documento | RS-52; RR-27 |
 | SG-10 | Teto do valor bruto do CNPJ | 30 caracteres no valor recebido, conferidos antes de normalizar (o número formatado tem 18; a folga cobre espaços); acima, 400 no campo `cnpj` | Decisão técnica deste documento; **ajuste pedido a `02-requisitos.md`**: a regra "CNPJ" do vocabulário ganha o teto | RS-52 (no padrão de teto bruto do RS-16) |
+
+### Publicação de teste (2026-12-05)
+
+**Decidido pelo usuário em 2026-12-05**, sobre
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md): o plano está aprovado, os
+itens marcados "Agora" entram nesta etapa e os de "Fase 6" ficam para ela. Para a segurança:
+
+- **Decisão 5.** Demonstração ligada, com `DEMO_SENHA` forte, só para quem avalia; trava
+  `DEMO_SENHA` diferente de `ADMIN_SENHA`; restauração escrita ([RS-29](#rs-29), RR-32).
+- **Decisão 6.** Aviso fixo "Site de demonstração: as oportunidades são fictícias." enquanto
+  `DEMO_ATIVA=true`, e uma frase no aviso de privacidade sobre o lugar dos dados e o envio do
+  e-mail ([RS-31](#rs-31)).
+- **Decisão 7.** Conta `ADMIN` para quem avalia, com `ADMIN_EMAIL` dedicado ao projeto e
+  `ADMIN_SENHA` exclusiva do site; a credencial só pelo formulário de entrega (RS-29).
+- **Decisão 8.** Gmail só para envio, com segundo fator; `EMAIL_REMETENTE` no formato
+  `Tsugira <SMTP_USER>`; trava `SMTP_USER` e `EMAIL_REMETENTE` diferentes de `ADMIN_EMAIL`
+  (RS-29, RR-29).
+- **Decisão 9.** A falta de limite de taxa fica como risco residual com data, e "pausar o
+  serviço" entra no roteiro (RR-30).
+- **Pedido novo, obrigatório antes de publicar.** Só a conta do `ADMIN_EMAIL` atual é `ADMIN`
+  ativa, com os casos de borda (a) a (e) ([RS-55](#rs-55),
+  [ADR-042](decisoes/ADR-042-admin-unico-ativo.md)).
+- **Pedido novo.** Lista de usuários com filtros por situação (padrão: ativas) e por perfil,
+  busca por nome ou e-mail e paginação; o `ADMIN` não exclui contas
+  ([seção dos usuários](#usuários-registro-da-desativação-e-da-reativação)).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| PT-1 | Estratégia de cabeçalhos encaminhados: `none` ou `native` (que daria `Secure` ao cookie `XSRF-TOKEN`) | `none`: a API não confia em cabeçalho de fora; o `XSRF-TOKEN` sem `Secure` é aceito | Decidido com o item 14 dos cenários | RS-24; RR-15; ADR-043 |
+| PT-2 | A trava de `FRONTEND_ORIGEM` "fora do `dev`: `https`" pararia os testes, o CI e a máquina de quem avalia, que sobem o perfil padrão com `http://localhost` | `http` continua aceito com servidor local, em qualquer perfil; o formato (sem caminho, sem barra final) vale em todos os perfis | Decisão técnica deste documento | RS-41 |
+| PT-3 | A variável `ADMIN_SENHA` é apagada do painel depois da primeira subida: a trava `DEMO_SENHA` diferente de `ADMIN_SENHA` não teria com o que comparar numa restauração da demonstração | A trava compara também com a senha gravada da conta do `ADMIN_EMAIL`, pelo BCrypt; vale em qualquer perfil, só com `DEMO_ATIVA=true` | Decisão técnica deste documento. Consequência: um `.env` local com as duas senhas iguais e a demonstração ligada deixa de subir | RS-29 |
+| PT-4 | `EMAIL_REMETENTE` vem com nome de exibição | Compara-se o endereço entre `<` e `>`; sem eles, o valor inteiro | Decisão técnica deste documento | RS-29 |
+| PT-5 | A linha de log do bloqueio: a cada 429 ou só quando o bloqueio começa; com ou sem id da conta | Uma linha por bloqueio iniciado, sem id: o contador é por e-mail, e buscar a conta abriria uma consulta antes da senha | Decisão técnica deste documento | RS-04 |
+| PT-6 | Autor "sistema" no histórico de usuários, cuja coluna do autor é obrigatória desde a V4 | Autor nulo, com uma migração que só tira a obrigação. Descartados: o id 0, o id da conta `ADMIN` nova (ela não agiu) e uma conta "sistema" na tabela de usuários | Recomendação do pedido, confirmada: o código e o RS-51 só supõem autor na operação da API, que não muda | RS-51, RS-55; ADR-042 |
+| PT-7 | `ADMIN_EMAIL` preenchido, sem conta, e `ADMIN_SENHA` vazia. Hoje o backend sobe sem criar `ADMIN`, e nenhum teste cobre o caso | O backend não inicia, e a mensagem manda definir `ADMIN_SENHA`. Subir em silêncio deixaria a conta antiga ativa com quem configurou achando que trocou; desativar as outras deixaria o sistema sem `ADMIN` | **Decidido em 2026-12-05 pela recomendação** (registrado no PR): o backend não inicia. A alternativa descartada era "nada muda, com uma linha de aviso no log" | RS-55 |
+| PT-8 | O `ADMIN` atual reativa pela tela uma conta `ADMIN` antiga, e ela fica ativa até a próxima subida | Não é barrado: fica como risco (RR-33 a). Barrar seria um 409 novo em RF-25 | **Decidido em 2026-12-05 pela opção mais segura, e não pela recomendação ao lado** (registrado no PR): a reativação de conta `ADMIN` que não é a do `ADMIN_EMAIL` atual responde 409, sem gravar nada (UC-32; RF-25 / CA-18); o RR-33 (a) foi revisto | RS-55; RR-33 |
+| PT-9 | A busca por nome ou e-mail num `GET` põe dado pessoal na URL, o que o RS-33 proíbe e o revisor de segurança reprova | O termo viaja no corpo de um `POST`; recomendação ao contrato: `POST /api/usuarios/busca` no lugar de `GET /api/usuarios` | **Decidido em 2026-12-05 pela recomendação** (registrado no PR): `POST /api/usuarios/busca`; a paginação segue o padrão das outras listas e o termo não vai ao endereço da tela. Se o usuário preferir o `GET` com o termo na consulta, o RS-33 ganha a exceção por escrito e o RR-31 (b) passa a incluir nomes e e-mails nos registros de acesso das plataformas | RS-33, RS-26; seção dos usuários |
+| PT-10 | Limites do termo de busca e padrão dos filtros | Termo de 2 a 254 caracteres, com teto de 254 no valor bruto (o máximo de um e-mail); vazio é como ausente; `situacao` ausente vale `ATIVAS`; `perfil` ausente vale todos | Decisão técnica deste documento, pelo padrão do `termo` das cidades (RS-09); **ajuste pedido a `02-requisitos.md`** (RF-25) | RS-16; seção dos usuários |
+| PT-11 | Texto da frase nova do aviso de privacidade | "No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google.", nos dois cadastros, depois da frase do e-mail | Texto de tela decidido aqui, para constar no PR | RS-31 |
+| PT-12 | Como a tela sabe que a demonstração está ligada | Sem operação pública nova e sem variável de prefixo novo: um campo numa resposta pública que já existe; a forma é do contrato | Decisão técnica deste documento; se o contrato precisar de operação nova, o RS-09 muda antes | Seção 7; RS-09, RS-27 |
+| PT-13 | A caixa de envio também não pode ser o `CONTATO_EMAIL` ("Gmail só para envio") | Fica por roteiro e revisão; a trava compara só com o `ADMIN_EMAIL`, que é o que a decisão 8 aprovou | Decisão técnica deste documento. Estender a trava ao `CONTATO_EMAIL` custa uma comparação, se o usuário quiser | RS-29; RR-29 |
+| PT-14 | Versão fixa na imagem de base envelhece | O Dependabot passa a vigiar o `Dockerfile` | Decisão técnica deste documento; é configuração, não biblioteca | RS-53, RS-28 |
+
+Os riscos RR-29, RR-31, RR-32 e RR-33 aguardam o aceite do usuário; o RR-30 foi aceito na
+decisão 9.

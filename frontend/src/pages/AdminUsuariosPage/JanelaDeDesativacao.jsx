@@ -13,9 +13,8 @@ const TEXTO_DA_ORGANIZACAO = 'As oportunidades desta organização continuam pub
 
 // UC-32, RF-25 / CA-7, CA-8, RS-51, react-components regra 6: a janela de desativar a conta é a própria confirmação, com o motivo dentro dela.
 // `aoDesativar(motivo)` é da página: devolve a promessa do pedido, rejeita com o erro da API e, no sucesso, fecha a janela. O motivo vale no valor
-// bruto, como no servidor. A página que quiser o "Erro: " no título da aba (RNF-10 / CA-14) recebe a mensagem do motivo em `aoMudarErro` (vazia ao
-// corrigir ou fechar) e `aoRecusar` a cada envio recusado.
-export default function JanelaDeDesativacao({ usuario, aoDesativar, aoFechar, aoMudarErro, aoRecusar }) {
+// bruto, como no servidor.
+export default function JanelaDeDesativacao({ usuario, aoDesativar, aoFechar }) {
   const [motivo, setMotivo] = useState('');
   const [erroDoMotivo, setErroDoMotivo] = useState();
   const [falha, setFalha] = useState(null); // o objeto novo a cada falha leva o foco ao aviso de novo
@@ -30,11 +29,6 @@ export default function JanelaDeDesativacao({ usuario, aoDesativar, aoFechar, ao
     if (falha) alerta.current?.focus();
   }, [falha]);
 
-  useEffect(() => {
-    aoMudarErro?.(erroDoMotivo);
-    return () => aoMudarErro?.(undefined);
-  }, [erroDoMotivo]);
-
   // com o envio em andamento, Cancelar e Esc não fecham a janela
   const fechar = () => !enviando && aoFechar();
 
@@ -44,7 +38,6 @@ export default function JanelaDeDesativacao({ usuario, aoDesativar, aoFechar, ao
     const invalido = validarMotivo(motivo);
     setErroDoMotivo(invalido);
     if (invalido) {
-      aoRecusar?.();
       return campo.current.focus();
     }
 
@@ -55,7 +48,6 @@ export default function JanelaDeDesativacao({ usuario, aoDesativar, aoFechar, ao
       if (erro.campos?.motivo) {
         setErroDoMotivo(erro.campos.motivo); // RS-17: a mensagem da API fica ao lado do campo
         campo.current.focus();
-        aoRecusar?.();
       } else {
         setFalha({ texto: semConfirmacao(erro) ? `Não foi possível desativar a conta de '${usuario.nome}'. Verifique sua conexão e tente de novo.` : erro.message });
       }
