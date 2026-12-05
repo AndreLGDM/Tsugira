@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { semConfirmacao } from '../../mensagens';
+import { validarMotivo } from '../../validacao';
 import Alert from '../Alert/Alert';
 import Button from '../Button/Button';
 import FormField from '../FormField/FormField';
@@ -12,12 +13,6 @@ const TEXTO_DO_ADMIN =
 const DICA_DO_MOTIVO =
   'A organização vai ler este motivo. Diga qual regra a oportunidade não cumpre, em linguagem simples. Não escreva dados de outra pessoa, como o nome de quem reclamou.';
 const SEM_CONFIRMACAO = 'Não foi possível confirmar se a oportunidade foi removida. Feche esta janela e confira antes de tentar de novo.';
-
-// RF-18 / CA-3: o motivo não é aparado, o tamanho vale no valor bruto; só o vazio ou em branco tem mensagem própria.
-function validarMotivo(motivo) {
-  if (!motivo.trim()) return 'Informe o motivo.';
-  return motivo.length < 10 || motivo.length > 500 ? 'O motivo deve ter de 10 a 500 caracteres.' : undefined;
-}
 
 // UC-18, RF-14, RF-18, react-components regra 6: a janela de remover oportunidade é a própria confirmação. `comMotivo` é do ADMIN (a dona
 // remove sem motivo). `aoRemover(dados)` é da página: devolve a promessa do pedido, rejeita com o erro da API e, no sucesso, fecha a
