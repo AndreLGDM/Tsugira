@@ -167,8 +167,45 @@
   border-top: 1px solid var(--cor-ouro);
 }
 
-.sair > button {
+.icone {
+  flex: none;
+}
+
+/* "Sair": item comum do painel (herda o visual de .link), com ícone antes do texto; botão e não link, com o estado de carregando do Button. */
+.itemSair {
+  gap: var(--espaco-2);
   width: 100%;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  font: inherit;
+  font-weight: var(--peso-forte);
+  text-align: left;
+  cursor: pointer;
+}
+
+.itemSair:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.itemSair[aria-busy='true'] {
+  cursor: progress;
+}
+
+.itemSair[aria-busy='true']::after {
+  width: 1em;
+  height: 1em;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: '';
+  animation: girar 0.7s linear infinite;
+}
+
+/* "Buscar oportunidades": abaixo de 768 px é item comum da lista; só ganha ícone. */
+.buscar {
+  gap: var(--espaco-2);
 }
 
 /* "Criar conta": o único botão de cor viva do cabeçalho, em coral. */
@@ -213,6 +250,12 @@
   max-width: var(--largura-conteudo);
   margin: 0 auto;
   padding: 0 var(--espaco-4) var(--espaco-4);
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes crescer {
@@ -278,6 +321,26 @@
   .painel .link {
     display: flex;
     padding: 0 var(--espaco-3);
+  }
+
+  /* ação de busca: botão discreto com contorno dourado fino (o mesmo ouro do fio do cabeçalho); sem o sublinhado dos links.
+     A página atual fica com fundo dourado translúcido e contorno mais claro, além do aria-current. */
+  .link.buscar {
+    padding: 0 var(--espaco-4);
+    border: 1px solid var(--cor-ouro);
+    border-radius: var(--raio);
+    background-image: none;
+    transition:
+      background-color var(--duracao-curta),
+      border-color var(--duracao-curta),
+      color var(--duracao-curta),
+      transform 0.1s;
+  }
+
+  .link.buscar:hover,
+  .link.buscar[aria-current='page'] {
+    border-color: var(--cor-ouro-claro);
+    background-color: color-mix(in srgb, var(--cor-ouro) 22%, transparent);
   }
 
   .marca {

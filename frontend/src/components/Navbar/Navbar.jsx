@@ -30,6 +30,25 @@ const ADMINISTRACAO = [
 // RNF-10 / CA-4: escolher um item leva o foco ao título da tela nova (o Layout trata o state)
 export const IR_AO_TITULO = { focarTitulo: true };
 
+// Ícones decorativos em SVG inline (sem dependência): o nome acessível continua só o texto do link ou do botão.
+const Icone = ({ children }) => (
+  <svg className={styles.icone} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    {children}
+  </svg>
+);
+const Lupa = () => (
+  <Icone>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Icone>
+);
+const PortaComSeta = () => (
+  <Icone>
+    <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5" />
+    <path d="M16 8l4 4-4 4M20 12H9" />
+  </Icone>
+);
+
 // Menu suspenso no padrão disclosure (RNF-10 / CA-17): abaixo de 768 px o CSS mostra o rótulo e o painel já aberto dentro do "Menu".
 function Grupo({ nome, aberto, aoAlternar, aoFocar, children }) {
   const id = useId();
@@ -147,6 +166,15 @@ export default function Navbar() {
       </NavLink>
     </li>
   );
+  // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e, a partir de 768 px, contorno dourado fino
+  const buscar = (
+    <li key="buscar">
+      <NavLink to="/oportunidades" state={IR_AO_TITULO} className={`${styles.link} ${styles.buscar}`}>
+        <Lupa />
+        Buscar oportunidades
+      </NavLink>
+    </li>
+  );
 
   return (
     <header className={styles.cabecalho}>
@@ -175,7 +203,7 @@ export default function Navbar() {
           </button>
           <ul id={idDaLista} className={`${styles.lista} ${aberto === 'menu' ? styles.aberta : ''}`}>
             {/* RNF-10 / CA-1: a página inicial já tem a busca no conteúdo; nas demais, a busca é pública, então o item é de todos, primeiro da lista */}
-            {pathname !== '/' && itemDoMenu({ to: '/oportunidades', texto: 'Buscar oportunidades' })}
+            {pathname !== '/' && buscar}
             {!carregando && !usuario && (
               <>
                 {itemDoMenu({ to: '/entrar', texto: 'Entrar' })}
@@ -196,9 +224,17 @@ export default function Navbar() {
                 <Grupo nome="Minha conta" aberto={aberto === 'conta'} aoAlternar={() => alternar('conta')} aoFocar={fechar}>
                   {itens.map(itemDoMenu)}
                   <li className={styles.sair}>
-                    <Button variant="secondary" carregando={saindo} onClick={aoSair}>
+                    {/* mesmo comportamento do Button (RNF-09 / CA-2: desabilitado e aria-busy no envio), com o visual dos links do painel */}
+                    <button
+                      type="button"
+                      className={`${styles.link} ${styles.itemSair}`}
+                      disabled={saindo}
+                      aria-busy={saindo ? 'true' : undefined}
+                      onClick={aoSair}
+                    >
+                      <PortaComSeta />
                       {saindo ? 'Saindo...' : 'Sair'}
-                    </Button>
+                    </button>
                   </li>
                 </Grupo>
               </>
