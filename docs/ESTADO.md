@@ -8,8 +8,9 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** publicação de teste (Fase 8 adiantada), branch `feat/publicacao-de-teste`,
-  pronta para começar pelo `/feature publicacao-de-teste`.
+- **Etapa atual:** publicação de teste (Fase 8 adiantada), branch `feat/publicacao-de-teste`:
+  código, `/gate` e PR prontos; **parada antes de criar recursos** no Northflank e no Netlify (pedido
+  do usuário: "construa até o ponto de criar recursos e me chame").
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -46,6 +47,15 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Decisões do usuário
 
+- **Publicação de teste (2026-12-05):** riscos e decisões em `docs/cenarios/publicacao-de-teste.md`
+  (5, 6, 8 e 9 como recomendado; 7 com `ADMIN_EMAIL` dedicado e `ADMIN_SENHA` exclusiva; a caixa de
+  envio é um Gmail só para enviar, não o do `CONTATO_EMAIL`). ADMIN único ativo ao iniciar (RS-55,
+  ADR-042; PT-7 e PT-8 decididos pela opção mais segura). Título da aba: página inicial só
+  "Tsugira", `<title>` no `index.html`, nunca o prefixo "Erro: ". **Escopo deste PR:** publicação
+  de teste, correção do bootstrap do ADMIN, ajustes pequenos (rótulo "Pessoas moradoras de
+  periferia", zero sem corte, título da aba, botão do cabeçalho) e, já prontos e mantidos aqui por
+  decisão do usuário, a lista de usuários com filtros/busca/paginação e a busca por texto em título
+  e descrição.
 - **Ajustes de interface (2026-12-05):** riscos e decisões em `docs/cenarios/ajustes-de-interface.md` ("Sair" como último item de "Minha conta"; "Buscar oportunidades" sai do topo e do ☰ só na página inicial; senha nas decisões do ADMIN reavaliada na Fase 6). Pedidos extras no mesmo PR: lupa e contorno dourado em "Buscar oportunidades", "Sair" como item comum com ícone, e o "j" dos títulos vindo da Newsreader reduzida a U+006A (a Fraunces e a marca continuam). Antes do merge: busca no topo só para visitante e `CIDADAO` e fora das telas de acesso; "onde estou" discreto, sem sublinhado dourado na navegação; aviso de sessão expirada informativo, com texto novo; cartões sem o fio animado; traço do título na largura do texto.
 - **Depois do #27 (2026-12-05):** RR-27 (b) e RR-28 aceitos; a exclusão da conta de qualquer organização apaga o CNPJ da organização e de todas as decisões (RS-52; a cópia fica enquanto a conta existe, por causa do selo); arquitetos no Opus de novo enquanto a cota do Fable não voltava. Próximas etapas, nesta ordem: ajustes de interface, publicação de teste (Fase 8 adiantada), Fase 6.
 - **Fatia 6 (2026-12-04/05):** riscos de `docs/cenarios/fatia-6.md` decididos; "Esqueci minha senha" só com limite por e-mail (ADR-040); CNPJ opcional com selo (ADR-039); arquitetos no Opus enquanto a cota do Fable não voltava (o frontmatter continua `fable`); demonstração em `example.com` convivendo com SMTP e perfil `dev` só com origem local (ADR-041).
@@ -89,15 +99,29 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Próximo passo exato
 
-`/feature publicacao-de-teste` (Fase 8 adiantada, ADR-037). O que ela precisa:
-- **Arquivos:** Dockerfile da API, `netlify.toml` com proxy de `/api/*`, perfil de produção do
-  Spring (sem o perfil `dev`; o backend já sobe no perfil padrão com `CONTATO_EMAIL`, conferido em
-  2026-12-05) e um passo no CI que faz o build da imagem.
-- **E-mail:** SMTP do Gmail do `CONTATO_EMAIL` com senha de app; conferir a porta 587 no Northflank.
-- **Regras:** nenhum recurso criado no Northflank nem no Netlify sem confirmar com o usuário; o
-  usuário digita as variáveis no painel; segurança (RS-xx de transporte, cabeçalhos, CORS, segredos)
-  revista pelo `security-architect` antes do código.
-- **Depois:** Fase 6 (S5, resumo de erros no topo dos formulários, pendências abaixo).
+Nesta ordem:
+1. **Criar os recursos da publicação de teste** com o usuário, pelo roteiro `docs/09-publicacao.md`
+   (Northflank: projeto, addon MySQL 8.4, serviço da API; Netlify: site com o `netlify.toml`). O
+   usuário digita as variáveis no painel; depois, trocar `API_NORTHFLANK_A_DEFINIR` no
+   `netlify.toml` pelo endereço real.
+2. **PR logo depois da publicação: busca ampliada** (pedido do usuário, 2026-12-05, depois de testar):
+   - "O que você procura?" procura em tudo: título, descrição, cidade, nome da categoria e público
+     prioritário (rótulos de tela mapeados no backend para os códigos, sem acento nem maiúscula);
+     placeholder "Ex.: informática, Recife, mulheres";
+   - sai o campo Cidade (e a sugestão de cidades da busca); ficam Categoria e Público, combinados
+     por E; o atalho "Oportunidades para mulheres" continua no filtro de público;
+   - "Buscar" e "Limpar filtros" lado a lado logo abaixo dos campos; "Limpar filtros" só com filtro;
+     a lista vazia só com texto, sem botão: "Nenhuma oportunidade encontrada. Tente palavras como
+     curso, documento, Recife ou mulheres.";
+   - dicionário de sinônimos revisável no backend (arquivo próprio, com teste) para públicos e
+     categorias, por prefixo, sem acento nem maiúscula; a tela mostra só o nome oficial; o
+     `product-analyst` revisa a lista com linguagem respeitosa;
+   - várias palavras (proposta, a confirmar no plano): expressões de várias palavras primeiro, depois
+     cada palavra (sem as de ligação) tem de casar com algum campo, até 5 palavras;
+   - entram aí os 2 achados do `ux-reviewer` na busca por texto atual (validar ao sair do campo;
+     mensagem sem "caracteres" e com o que fazer, e dica no campo) e o `aria-current` de "Buscar
+     oportunidades" no detalhe.
+3. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
 
@@ -129,9 +153,9 @@ Nenhum.
   de um aceite (fatia 6).
 - **Da fatia 6** (lista completa no corpo e nos comentários do PR #27): `03-seguranca.md` e
   `06-rastreabilidade.md` incompletos no grafo (grandes demais para um agente; reextrair por faixas);
-  teste da trava do perfil `dev` sem os casos `localhost@...` e sem conferir a saída; busca na lista de usuários (#27); nova análise sem
+  teste da trava do perfil `dev` sem os casos `localhost@...` e sem conferir a saída; nova análise sem
   mudança (#28); "já analisada" e "dados mudaram" na mesma corrida de versão; `\s` do JavaScript mais
-  largo que o do Java no CNPJ; SMTP_USER/SMTP_PASSWORD vazios com SMTP_HOST; login com dois avisos
+  largo que o do Java no CNPJ; login com dois avisos
   depois da recusa; saturação da tabela do limite por volume (RR-3); textos de documentação apontados
   pelo `contract-guardian` (ordem do teto de 254 no UC-36, RS-37 sem o apagamento ao desativar).
 - **Dos ajustes de interface** (lista no corpo do PR): clique no véu da janela "Sair sem salvar?" fecha o
