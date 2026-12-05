@@ -20,8 +20,10 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -60,8 +62,12 @@ import br.com.tsugira.dto.UsuarioRequest;
 import br.com.tsugira.exception.MuitasTentativasException;
 import br.com.tsugira.exception.NaoEncontradoException;
 import br.com.tsugira.model.AcaoUsuario;
+import br.com.tsugira.model.ConferenciaAprovacao;
+import br.com.tsugira.model.DecisaoOrganizacao;
 import br.com.tsugira.model.DecisaoUsuario;
 import br.com.tsugira.model.Organizacao;
+import br.com.tsugira.model.StatusOrganizacao;
+import br.com.tsugira.repository.DecisaoOrganizacaoRepository;
 import br.com.tsugira.repository.DecisaoUsuarioRepository;
 import br.com.tsugira.repository.InscricaoRepository;
 import br.com.tsugira.repository.OrganizacaoRepository;
@@ -102,6 +108,10 @@ class UsuarioServiceTest {
 
     @Mock
     private DecisaoUsuarioRepository decisaoUsuarioRepository;
+
+    // RS-52: a exclusão da conta da organização apaga a cópia do CNPJ no histórico (classes.md)
+    @Mock
+    private DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
 
     // RS-04: o contador de verdade, com o mesmo relógio, para a senha atual contar falha como o login
     @Spy
@@ -624,6 +634,40 @@ class UsuarioServiceTest {
 
         verify(organizacaoRepository, never()).save(any());
         assertThat(campo(organizacao, "contaExcluidaEm")).isNull();
+    }
+
+    private static DecisaoOrganizacao decisaoComCnpj(Organizacao organizacao, LocalDateTime decididoEm) {
+        DecisaoOrganizacao decisao = new DecisaoOrganizacao();
+        decisao.setOrganizacao(organizacao);
+        decisao.setDecisao(StatusOrganizacao.APROVADA);
+        decisao.setDecididoEm(decididoEm);
+        decisao.setCnpj("11222333000181");
+        decisao.setConferencias(new HashSet<>(Set.of(ConferenciaAprovacao.CNPJ_CONFERIDO)));
+        return decisao;
+    }
+
+    @Test
+    @DisplayName("RS-52, RS-32: a exclusão da conta apaga o CNPJ da organização e a cópia de todas as decisões")
+    void excluirConta_deveApagarCnpjDaOrganizacaoEDasDecisoes_quandoOrganizacao() {
+        Organizacao organizacao = organizacaoDe(contaGravada(ID_DA_MARIA, Perfil.ORGANIZACAO));
+        organizacao.setCnpj("11222333000181");
+        LocalDateTime primeira = LocalDateTime.of(2026, 10, 2, 9, 0);
+        LocalDateTime segunda = LocalDateTime.of(2026, 11, 5, 14, 30);
+        DecisaoOrganizacao maisRecente = decisaoComCnpj(organizacao, segunda);
+        DecisaoOrganizacao maisAntiga = decisaoComCnpj(organizacao, primeira);
+        when(decisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc(30L))
+                .thenReturn(List.of(maisRecente, maisAntiga));
+
+        service.excluirConta(new ExclusaoContaRequest(SENHA), ID_DA_MARIA);
+
+        assertThat(organizacao.getCnpj()).isNull();
+        assertThat(maisRecente.getCnpj()).isNull();
+        assertThat(maisAntiga.getCnpj()).isNull();
+        // o histórico fica: a conferência e a data de cada decisão, sem o número
+        assertThat(maisRecente.getConferencias()).containsExactly(ConferenciaAprovacao.CNPJ_CONFERIDO);
+        assertThat(maisAntiga.getConferencias()).containsExactly(ConferenciaAprovacao.CNPJ_CONFERIDO);
+        assertThat(maisRecente.getDecididoEm()).isEqualTo(segunda);
+        assertThat(maisAntiga.getDecididoEm()).isEqualTo(primeira);
     }
 
     @Test
