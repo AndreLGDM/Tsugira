@@ -99,6 +99,8 @@ describe('textosDeLista', () => {
         ['CONTATO', 'Contato confirmado'],
         ['DESCRICAO_COMPATIVEL', 'Descrição compatível com as categorias do Tsugira'],
         ['NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO', 'Não se apresenta como órgão público'],
+        // fatia 6 (RF-08 / CA-37, RS-52): a quinta caixa, por último, só para organização com CNPJ
+        ['CNPJ_CONFERIDO', 'CNPJ conferido na Receita: ativo e com nome compatível'],
       ],
     ],
   ])('RNF-10 / CA-6: %s tem exatamente os códigos da tabela, com os textos de tela, nesta ordem', (_nome, constante, pares) => {
