@@ -39,3 +39,21 @@ aparecem uma vez só, com todas as origens. As decisões do usuário entram na c
 **Fora dos cenários, no mesmo PR (pedido do usuário, 2026-12-05):** "Moradores de periferia" passa a
 "Pessoas moradoras de periferia"; o zero da Atkinson Hyperlegible perde o corte (a fonte não tem o
 recurso OpenType `zero`; o glifo foi trocado por `scripts/fontes/zero-sem-corte.py`).
+
+## Decisões do usuário (2026-12-05)
+
+- Plano aprovado: os itens marcados "Agora" entram nesta etapa; os de "Fase 6" ficam para ela.
+- 5, 6, 8 e 9: aprovados como recomendado.
+- 7: aprovado, com `ADMIN_EMAIL` dedicado ao projeto (não o e-mail pessoal) e `ADMIN_SENHA` exclusiva
+  do site publicado; a credencial vai só pelo formulário de entrega.
+- Fonte: trocar o nome da família só se a OFL da Atkinson declarar nome reservado. Conferido: não
+  declara (a linha de copyright não lista nenhum), então o nome continua e a licença fica como está.
+- Pedidos novos no mesmo PR:
+  - **RS-55, obrigatório antes de publicar:** ao iniciar, só a conta do `ADMIN_EMAIL` atual é ADMIN
+    ativa; toda outra conta ADMIN é desativada com registro (autor: sistema, motivo "ADMIN_EMAIL
+    alterado"). O `gate.admin@exemplo.com` veio de um teste no navegador do `/gate` (3 e 4/12) que
+    subiu o backend com o `ADMIN_EMAIL` trocado; os testes automáticos só usam o `tsugira_test`.
+  - **Lista de usuários do ADMIN:** filtros por situação (padrão: ativas) e por perfil, busca por
+    nome ou e-mail (pendência do #27) e paginação. O ADMIN não exclui contas: a exclusão é da
+    própria pessoa (LGPD), e desativar preserva o histórico.
+  - Sai o subtítulo "Usuários", que repete o título da página.
