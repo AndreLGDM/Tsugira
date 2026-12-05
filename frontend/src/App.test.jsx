@@ -551,11 +551,14 @@ describe('App, fatia 2', () => {
     expect(window.location.pathname).toBe('/cadastro/organizacao');
   });
 
-  it('RF-03 / CA-7: no login, "Cadastrar uma organização" leva ao cadastro de organização', async () => {
+  it('RF-03 / CA-7 (pedido 16), RNF-10 / CA-18: no login, "Criar conta" e depois a aba "Para uma organização" levam ao cadastro de organização', async () => {
     const user = userEvent.setup();
     abrir('/entrar');
 
-    await user.click(await screen.findByRole('link', { name: 'Cadastrar uma organização' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cadastrar uma organização' })).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Criar conta' }));
+    await user.click(await screen.findByRole('link', { name: /Para uma organização/ }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/cadastro/organizacao'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();

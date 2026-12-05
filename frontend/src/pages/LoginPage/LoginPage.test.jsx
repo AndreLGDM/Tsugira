@@ -738,17 +738,13 @@ describe('LoginPage, fatia 2', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
   }
 
-  it('RF-03 / CA-7: tem o link "Cadastrar uma organização", que leva ao cadastro de organização sem chamar a API', async () => {
-    const user = userEvent.setup();
+  it('RF-03 / CA-7 (pedido 16): o login não tem "Representa uma organização?" nem o link "Cadastrar uma organização"; fica só "Ainda não tem conta? Criar conta", que leva a /cadastro', () => {
     renderizar();
 
-    const link = screen.getByRole('link', { name: 'Cadastrar uma organização' });
-    expect(link).toHaveAttribute('href', '/cadastro/organizacao');
-
-    await user.click(link);
-
-    expect(await screen.findByText('Local: /cadastro/organizacao')).toBeInTheDocument();
-    expect(authService.entrar).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Representa uma organização/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cadastrar uma organização' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Ainda não tem conta\?/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
   });
 
   it('RF-03 / CA-9, CA-10: vindo do cadastro de organização, mostra "Cadastro recebido...", o e-mail preenchido, o foco em "Senha" e o e-mail conferido com "Ajuda"', async () => {
