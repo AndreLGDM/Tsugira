@@ -303,8 +303,12 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   símbolos no PR de senhas; dica com maiúscula e minúscula decidida pelo usuário em 2026-12-02.
   PR de senhas, revisto após o teste do usuário em 2026-12-02: a dica em texto sai e a senha longa
   passa de erro só no envio a aviso imediato que bloqueia o envio.)
-- **CA-10 (PR 4):** dado o formulário de cadastro, quando é exibido, então tem o link "Já tem
-  conta? Entrar", que leva à tela de login sem enviar nada.
+- **CA-10 (PR 4; revisto em 2026-12-05, pedido 15 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** dado o formulário de
+  cadastro, quando é exibido, então tem, abaixo dele, só o link "Já tem conta? Entrar", que leva à
+  tela de login sem enviar nada; o caminho para o cadastro de organização fica na navegação "Tipo
+  de conta", no topo do cartão ([RNF-10](#rnf-10) / CA-18). (Antes: abaixo do formulário também
+  ficava "Representa uma organização? Cadastrar uma organização", de RF-03 / CA-7.)
 - **CA-11 (PR 4):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem "Conta criada. Entre para continuar.", o campo "E-mail" preenchido com
   `maria@exemplo.com`, o campo "Senha" vazio e com o foco; nenhuma sessão é aberta (não há login
@@ -646,9 +650,15 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   (no teste, com o valor `ADMIN`), um de cada vez no topo do corpo e dentro de `responsavel`,
   quando é enviado, então a API responde 400 nos dois casos e não são criados nem o usuário nem a
   organização, como em RF-01 / CA-4.
-- **CA-7 (fatia 2):** dada a tela de login ou a de cadastro de cidadão, quando é exibida, então tem
-  o link "Cadastrar uma organização", que leva ao cadastro de organização sem pedir login; e o
-  cadastro de organização tem o link "Já tem conta? Entrar", que leva à tela de login.
+- **CA-7 (fatia 2; revisto em 2026-12-05, pedido 15 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** dada a tela de login,
+  quando é exibida, então tem "Representa uma organização? Cadastrar uma organização", com o link
+  "Cadastrar uma organização", que leva ao cadastro de organização sem pedir login; o cadastro de
+  cidadão não tem mais esse link e chega ao de organização pelo link "Para uma organização" da
+  navegação "Tipo de conta" ([RNF-10](#rnf-10) / CA-18); e o cadastro de organização tem, abaixo
+  do formulário, só o link "Já tem conta? Entrar", que leva à tela de login, e no topo do cartão a
+  mesma navegação, com "Para mim" levando ao cadastro de cidadão. (Antes: o cadastro de cidadão
+  também tinha o link "Cadastrar uma organização" abaixo do formulário.)
 - **CA-8 (fatia 2):** dado o formulário de cadastro de organização, quando é exibido, então os
   dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com a mesma conferência;
   senhas diferentes não chamam a API), RF-01 / CA-9, CA-15, CA-16, CA-18 e CA-20 (aviso imediato
@@ -2923,8 +2933,9 @@ chegarem com o mesmo IP ([RS-38](03-seguranca.md#rs-38), ADR-040; item 9 de
 [RS-41](03-seguranca.md#rs-41) e [RS-42](03-seguranca.md#rs-42) (no ambiente de desenvolvimento, o
 link é escrito no console do backend).
 
-- **CA-1:** dada a tela de login, quando é exibida, então tem o link "Esqueci minha senha", que
-  leva, sem pedir login, à tela "Esqueci minha senha", com o campo "E-mail" e o botão "Enviar
+- **CA-1:** dada a tela de login, quando é exibida, então tem o link "Esqueci minha senha" (logo
+  abaixo do campo "Senha"; posição definida pelo usuário em 2026-12-05, pedido 14 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)), que leva, sem pedir login, à tela "Esqueci minha senha", com o campo "E-mail" e o botão "Enviar
   link"; enviando com o e-mail vazio, a tela mostra "Informe o e-mail." e a API não é chamada;
   pela API, o pedido com e-mail vazio responde 400.
 - **CA-2:** dado o usuário ativo `maria@exemplo.com`, quando ele pede o link informando esse
@@ -3273,7 +3284,7 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-17; CA-11 desde a fatia 4; CA-17 desde os ajustes de interface) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-18; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (17) têm critérios de aceitação numerados,
 22 ao todo; somados aos 300 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
@@ -3717,6 +3728,23 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   "Buscar oportunidades" aparece no cabeçalho nem dentro do "Menu"; com o `ADMIN` ou a
   `ORGANIZACAO` logados em `/oportunidades`, em 1280 px e em 360 px com o "Menu" aberto, nenhum
   link "Buscar oportunidades" aparece no cabeçalho, e a lista de oportunidades abre normalmente.
+- **CA-18 (fatia de ajustes de interface; pedido 15 do usuário em 2026-12-05, antes do merge do
+  PR #28, em [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** dado o
+  cadastro de cidadão (`/cadastro`) ou o de organização (`/cadastro/organizacao`), quando é
+  exibido, então o topo do cartão tem uma navegação com o nome acessível "Tipo de conta" e dois
+  links, cada um para a sua página: "Para mim", para `/cadastro`, com a frase "Para buscar e se
+  inscrever em oportunidades.", e "Para uma organização", para `/cadastro/organizacao`, com a
+  frase "Para publicar oportunidades gratuitas."; cada link tem um ícone decorativo
+  (`aria-hidden="true"`), e o da página atual tem `aria-current="page"`. Trocar de tipo com algum
+  campo alterado abre a janela "Sair sem salvar?" de CA-7 ("Continuar preenchendo" mantém a página
+  e os valores; "Sair sem salvar" abre a outra página com o formulário vazio); sem alteração, a
+  troca é direta. O "Criar conta" do cabeçalho leva a "Para mim" (`/cadastro`) e fica marcado como página atual nas duas abas, que são as duas formas de criar conta. A tela de login
+  mantém os links dela (RF-02 / CA-7 e RF-03 / CA-7). No teste: em `/cadastro`, "Para mim" tem
+  `aria-current="page"` e "Para uma organização" não; escolher "Para uma organização" sem digitar
+  nada abre o cadastro de organização, onde o `aria-current="page"` passa a "Para uma organização";
+  com "Ana" digitado em "Nome", escolher "Para uma organização" abre a janela "Sair sem salvar?",
+  e "Continuar preenchendo" mantém `/cadastro` com "Ana" no campo; o cadastro de cidadão não tem
+  o link "Cadastrar uma organização" (RF-01 / CA-10).
 
 ## Fora do escopo
 
@@ -3746,7 +3774,8 @@ a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5 e RNF-08 / CA-
 dos ajustes de interface, decididos pelo usuário em 2026-12-05
 ([`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), seção "Decisões do
 usuário"), removeram RF-30 / CA-4, substituíram a parte do menu de RNF-10 / CA-1 e acrescentaram
-RNF-10 / CA-17. Não há pergunta em aberto.
+RNF-10 / CA-17; os pedidos 14 e 15 do mesmo dia revisaram RF-01 / CA-10, RF-03 / CA-7 e RF-29 /
+CA-1 e acrescentaram RNF-10 / CA-18. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|

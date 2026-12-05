@@ -53,3 +53,18 @@ Resposta de 2026-12-05:
   animada no topo dos cartões de formulário; (10) o traço ondulado sublinha o título inteiro; (11)
   em "Entrar" e "Criar conta", a página atual é marcada só em negrito. Os itens 9 a 11 são de
   apresentação (sem RF novo).
+- **Pedidos 12 a 15 de 2026-12-05, antes do merge do PR #28:** (12) "Buscar oportunidades" sai do
+  topo e do ☰ também nas telas de acesso (`/entrar`, `/cadastro`, `/cadastro/organizacao`,
+  `/esqueci-minha-senha` e `/nova-senha`), e a marca continua levando à página inicial (RNF-10 /
+  CA-17); (13) confirmar que, depois de entrar ou de criar conta e entrar, a pessoa volta à
+  oportunidade de onde saiu, e que só caminho interno do site é aceito como destino: conferido no
+  Playwright, inclusive com destino externo levando a "/" (RF-02 / CA-8 e RF-16 / CA-12, sem
+  mudança de requisito); (14) no login, "Esqueci minha senha" fica logo abaixo do campo "Senha", e o
+  espaço de mensagem só existe onde uma mensagem aparece (apresentação; posição anotada em RF-29 /
+  CA-1); (15) no topo do cartão de "Criar conta", a navegação "Tipo de conta", com os links "Para
+  mim" (`/cadastro`, "Para buscar e se inscrever em oportunidades.") e "Para uma organização"
+  (`/cadastro/organizacao`, "Para publicar oportunidades gratuitas."), ícone decorativo e
+  `aria-current` na página atual; com dados digitados, trocar passa pela janela "Sair sem salvar?";
+  sai "Representa uma organização? Cadastrar uma organização" de baixo do cadastro de cidadão (fica
+  só "Já tem conta? Entrar"); o "Criar conta" do cabeçalho leva a "Para mim"; a tela de login
+  mantém os links dela. Registrado em RF-01 / CA-10, RF-03 / CA-7 e RNF-10 / CA-18.
