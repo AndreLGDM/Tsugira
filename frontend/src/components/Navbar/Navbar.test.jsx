@@ -971,4 +971,32 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     await waitFor(() => expect(aviso).toHaveFocus());
     expect(botao('Minha conta')).toHaveAttribute('aria-expanded', 'false');
   });
+
+  // 1ª rodada do portão: abaixo de 768 px o rótulo do grupo é texto (span), sem o botão; a lista leva o nome dele (WCAG 1.3.1)
+  it.each([
+    ['Minha conta', ADMIN],
+    ['Administração', ADMIN],
+  ])('RNF-10 / CA-17: a lista de "%s" tem o nome acessível do rótulo do grupo (aria-labelledby)', async (nome, quem) => {
+    renderizarCom('/ajuda', quem);
+
+    const lista = listaDe(await within(principal()).findByRole('button', { name: nome }));
+
+    expect(lista).toHaveAttribute('aria-labelledby');
+    expect(lista).toHaveAccessibleName(nome);
+    expect(within(principal()).getByRole('list', { name: nome, hidden: true })).toBe(lista);
+  });
+
+  // 1ª rodada do portão: o foco que passa de um grupo ao botão do outro fecha o grupo que ficou para trás
+  it('RNF-10 / CA-17: com "Administração" aberto, o Tab do último item até o botão "Minha conta" fecha "Administração"', async () => {
+    const user = userEvent.setup();
+    renderizarCom('/ajuda', ADMIN);
+    const lista = await abrirMenu(user, 'Administração');
+    act(() => within(lista).getByRole('link', { name: 'Usuários' }).focus());
+
+    await user.tab();
+
+    expect(botao('Minha conta')).toHaveFocus();
+    expect(botao('Administração')).toHaveAttribute('aria-expanded', 'false');
+    expect(botao('Minha conta')).toHaveAttribute('aria-expanded', 'false');
+  });
 });

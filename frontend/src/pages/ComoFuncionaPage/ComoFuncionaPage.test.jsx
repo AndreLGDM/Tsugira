@@ -8,7 +8,7 @@ const TITULO = 'Como funciona';
 const SECOES = [
   [
     'Para quem procura uma oportunidade',
-    ['Busque por cidade, categoria e público.', 'Crie sua conta, com 18 anos ou mais.', 'Inscreva-se e acompanhe a resposta em "Minhas inscrições".'],
+    ['Busque por cidade, categoria e público.', 'Crie sua conta, com 18 anos ou mais.', 'Inscreva-se e acompanhe a resposta em "Minha conta", "Minhas inscrições".'],
   ],
   ['Para organizações', ['Cadastre a organização.', 'Aguarde a análise da equipe.', 'Publique oportunidades gratuitas e responda às inscrições.']],
   [

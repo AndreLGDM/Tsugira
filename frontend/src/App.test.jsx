@@ -1585,3 +1585,109 @@ describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 /
     expect(authService.sair).not.toHaveBeenCalled();
   });
 });
+
+// 1ª rodada do portão dos ajustes de interface: o menu não fecha mais no clique do item, e sim quando a página muda. Uma navegação
+// barrada por "Sair sem salvar?" mantém o menu aberto, e a janela devolve o foco ao item escolhido, que continua visível.
+describe('App, ajustes de interface: item do menu barrado por "Sair sem salvar?" e menu que fecha com a troca de página (RNF-10 / CA-7, CA-17)', () => {
+  const conta = () => within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('button', { name: 'Minha conta' });
+
+  async function nomeAlteradoEmMeusDados(user) {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/meus-dados');
+    const nome = await screen.findByLabelText(/^Nome/);
+    await user.clear(nome);
+    await user.type(nome, 'Maria Souza Lima');
+  }
+
+  async function escolherMinhasInscricoes(user) {
+    await abrirMenu(user, 'Minha conta');
+    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    return screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+  }
+
+  it('RNF-10 / CA-7, CA-17: com o Nome alterado, "Minhas inscrições" em "Minha conta" abre "Sair sem salvar?"; "Continuar preenchendo" mantém o menu aberto e devolve o foco ao link "Minhas inscrições"', async () => {
+    const user = userEvent.setup();
+    await nomeAlteradoEmMeusDados(user);
+
+    const dialogo = await escolherMinhasInscricoes(user);
+    await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/meus-dados');
+    expect(conta()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toHaveFocus();
+    expect(screen.getByLabelText(/^Nome/)).toHaveValue('Maria Souza Lima');
+  });
+
+  it('RNF-10 / CA-7, CA-17: com o Nome alterado, Esc em "Sair sem salvar?" aberta por "Minhas inscrições" mantém o menu "Minha conta" aberto e devolve o foco ao link', async () => {
+    const user = userEvent.setup();
+    await nomeAlteradoEmMeusDados(user);
+
+    await escolherMinhasInscricoes(user);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/meus-dados');
+    expect(conta()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-17: com "Minha conta" aberto, a troca de página pelo histórico (sem clique no menu) fecha o menu', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    await abrirMenu(user, 'Minha conta');
+
+    navegarPara('/como-funciona');
+
+    await screen.findByRole('heading', { level: 1, name: 'Como funciona' });
+    expect(conta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('RNF-10 / CA-17: com "Minha conta" aberto, Voltar no navegador fecha o menu', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    navegarPara('/como-funciona');
+    await screen.findByRole('heading', { level: 1, name: 'Como funciona' });
+    await abrirMenu(user, 'Minha conta');
+
+    act(() => window.history.back());
+
+    await screen.findByRole('heading', { level: 1, name: 'Ajuda' });
+    expect(conta()).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// 1ª rodada do portão dos ajustes de interface: toda navegação por menu move o foco ao título (RNF-10 / CA-4, CA-17),
+// também a dos links do rodapé e a da marca no cabeçalho
+describe('App, ajustes de interface: rodapé e marca levam o foco ao título (RNF-10 / CA-4, CA-17)', () => {
+  const tituloDaTela = () => within(screen.getByRole('main')).getByRole('heading', { level: 1 });
+
+  it.each([
+    ['Como funciona', '/ajuda', '/como-funciona', 'Como funciona'],
+    ['Ajuda', '/como-funciona', '/ajuda', 'Ajuda'],
+  ])('RNF-10 / CA-4, CA-17: escolher "%s" no rodapé leva o foco ao título da tela nova', async (link, origem, destino, titulo) => {
+    const user = userEvent.setup();
+    abrir(origem);
+    await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Entrar' });
+
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: link }));
+
+    await waitFor(() => expect(window.location.pathname).toBe(destino));
+    await waitFor(() => expect(tituloDaTela()).toHaveTextContent(titulo));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+  });
+
+  it('RNF-10 / CA-4, CA-17: a marca no cabeçalho leva à página inicial com o foco no título', async () => {
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Entrar' });
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Tsugira' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(tituloDaTela()).toHaveTextContent('Oportunidades gratuitas para recomeçar'));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+  });
+});
