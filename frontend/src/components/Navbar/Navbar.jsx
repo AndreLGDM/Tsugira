@@ -202,8 +202,9 @@ export default function Navbar() {
             <span aria-hidden="true">☰</span> Menu
           </button>
           <ul id={idDaLista} className={`${styles.lista} ${aberto === 'menu' ? styles.aberta : ''}`}>
-            {/* RNF-10 / CA-1: a página inicial já tem a busca no conteúdo; nas demais, a busca é pública, então o item é de todos, primeiro da lista */}
-            {pathname !== '/' && buscar}
+            {/* RNF-10 / CA-17: a página inicial já tem a busca no conteúdo; nas demais, o item é só do visitante e do CIDADAO (decisão de 2026-12-05),
+                primeiro da lista; espera a sessão, para o ADMIN e a ORGANIZACAO não o verem piscar */}
+            {pathname !== '/' && !carregando && (!usuario || usuario.perfil === 'CIDADAO') && buscar}
             {!carregando && !usuario && (
               <>
                 {itemDoMenu({ to: '/entrar', texto: 'Entrar' })}
