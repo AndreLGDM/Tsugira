@@ -30,6 +30,11 @@
   min-height: var(--alvo-toque);
   color: var(--cor-primaria);
   font-weight: var(--peso-forte);
+}
+
+/* "a.link" vence o "text-decoration: none" do sublinhado composto, qualquer que seja a ordem em que os dois CSS chegam à página. */
+a.link,
+a.linkNoTexto {
   text-decoration: underline;
 }
 
@@ -37,7 +42,6 @@
   composes: sublinhado from '../../styles/efeitos.module.css';
   color: var(--cor-primaria);
   font-weight: var(--peso-forte);
-  text-decoration: underline;
 }
 
 @media (min-width: 768px) {

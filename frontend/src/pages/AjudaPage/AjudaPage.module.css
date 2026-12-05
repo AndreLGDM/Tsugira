@@ -9,8 +9,12 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-toque);
-  text-decoration: underline;
   color: var(--cor-primaria);
+}
+
+/* "a.link" vence o "text-decoration: none" do sublinhado composto, qualquer que seja a ordem dos CSS. */
+a.link {
+  text-decoration: underline;
 }
 
 .casos {
@@ -37,4 +41,8 @@
 
 .caso dd {
   margin: 0;
+}
+
+.acao {
+  margin-top: var(--espaco-2);
 }

@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './AjudaPage.module.css';
 
@@ -12,6 +13,7 @@ const CASOS = [
   [
     'Não recebo o e-mail para criar uma nova senha',
     'Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta.',
+    '/esqueci-minha-senha', // RF-29 / CA-1: o caso leva à tela que pede o link, sem login
   ],
 ];
 
@@ -38,10 +40,17 @@ export default function AjudaPage() {
         </p>
       )}
       <dl className={styles.casos}>
-        {CASOS.map(([caso, texto]) => (
+        {CASOS.map(([caso, texto, pedirLink]) => (
           <div key={caso} className={styles.caso}>
             <dt>{caso}</dt>
             <dd>{texto}</dd>
+            {pedirLink && (
+              <dd className={styles.acao}>
+                <Link to={pedirLink} className={styles.link}>
+                  Esqueci minha senha
+                </Link>
+              </dd>
+            )}
           </div>
         ))}
       </dl>
