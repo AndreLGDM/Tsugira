@@ -101,6 +101,12 @@ export default function SessaoProvider({ children }) {
         setUsuario(null);
         descartarRascunho();
       },
+      // UC-37: depois da redefinição o servidor já apagou o cookie; a tela só esquece quem estava logado, sem chamar a API nem navegar
+      esquecer: () => {
+        usuarioAtual.current = null;
+        setUsuario(null);
+        descartarRascunho();
+      },
       marcarFormularioAlterado: setFormularioAlterado,
       // RF-06 / CA-8: a página entrega os valores do formulário (nunca campo de senha) quando o envio volta 401.
       guardarRascunho: (caminho, valores) => {

@@ -1,0 +1,38 @@
+.tabela {
+  width: 100%;
+  margin: var(--espaco-5) 0 var(--espaco-2);
+  border-collapse: collapse;
+  background: var(--cor-superficie);
+}
+
+.tabela caption {
+  padding-bottom: var(--espaco-2);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-grande);
+  font-weight: var(--peso-titulo);
+  text-align: left;
+}
+
+.tabela th,
+.tabela td {
+  padding: var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda);
+  text-align: left;
+  overflow-wrap: anywhere; /* nome longo quebra linha em 360 px, sem rolagem lateral */
+}
+
+.tabela thead th {
+  border-bottom: 2px solid var(--cor-borda-campo);
+}
+
+
+.tabela .numero {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.zeros {
+  margin: 0 0 var(--espaco-5);
+  color: var(--cor-texto-suave);
+}

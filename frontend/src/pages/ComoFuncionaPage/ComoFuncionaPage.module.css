@@ -1,0 +1,47 @@
+.secao {
+  margin: 0 0 var(--espaco-5);
+  padding: var(--espaco-4);
+  border-left: 0.25rem solid var(--cor-ouro);
+  background: var(--cor-superficie);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+.secao h2 {
+  margin: 0 0 var(--espaco-3);
+  font-size: var(--fonte-grande);
+}
+
+.secao ol,
+.secao ul {
+  margin: 0 0 var(--espaco-3);
+  padding-left: var(--espaco-5);
+}
+
+.secao li + li {
+  margin-top: var(--espaco-2);
+}
+
+/* Link de próximo passo: alvo de toque de 44 px; o do texto corrido herda a linha, que já tem altura. */
+.link {
+  composes: sublinhado from '../../styles/efeitos.module.css';
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  color: var(--cor-primaria);
+  font-weight: var(--peso-forte);
+  text-decoration: underline;
+}
+
+.linkNoTexto {
+  composes: sublinhado from '../../styles/efeitos.module.css';
+  color: var(--cor-primaria);
+  font-weight: var(--peso-forte);
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .secao {
+    padding: var(--espaco-5);
+  }
+}
