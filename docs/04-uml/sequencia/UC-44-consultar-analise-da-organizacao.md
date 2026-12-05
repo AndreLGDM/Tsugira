@@ -98,7 +98,8 @@ própria, por ordem de cadastro. A resposta as devolve em `cnpjsRepetidos`, com 
 (`NomeRepetidoResponse`, o mesmo tipo de `nomesRepetidos`), **sem o número** de cada uma. Sem
 CNPJ, a consulta não é feita e a lista vem vazia. O `organizacao.cnpj` da resposta é o CNPJ
 normalizado da organização analisada; ele sai aqui e na lista porque as duas rotas são só do
-`ADMIN`.
+`ADMIN`. Desde 2026-12-05 a exclusão da conta apaga o CNPJ ([UC-08](UC-08-excluir-conta.md), RS-52):
+a organização sem responsável só entra no aviso por linha gravada antes dessa regra.
 
 | Resposta | Quando | Critério |
 |---|---|---|

@@ -204,8 +204,8 @@ conferido no service, e não por anotação no DTO, para sair com as outras regr
 (RF-08 / CA-36). A conferência do selo lê as outras organizações de mesma raiz de CNPJ (as 8
 primeiras posições) por `findByCnpjStartingWithAndIdNotOrderByIdAsc`, a mesma consulta do aviso do
 [UC-44](UC-44-consultar-analise-da-organizacao.md), fica só com as de CNPJ igual **e com
-responsável** (a de conta excluída não segura o número; SG-9 do RS-52, que no aviso do UC-44
-continua contando), busca a última
+responsável** (a de conta excluída não segura o número; SG-9 do RS-52; desde 2026-12-05 a
+exclusão da conta apaga o CNPJ, e o filtro só pesa para linhas gravadas antes dessa regra), busca a última
 decisão de cada uma por `buscarUltimasPorOrganizacao` e pergunta a
 `DecisaoOrganizacao.confereCnpj(String cnpj)`, a regra única do selo
 ([UC-11](UC-11-ver-detalhe-da-oportunidade.md)). CNPJ igual ao de organização sem selo não impede

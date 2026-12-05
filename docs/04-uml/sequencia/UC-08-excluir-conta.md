@@ -4,7 +4,7 @@
 |---|---|
 | Ator | Cidadão, Organização |
 | Requisitos | RF-27 (CA-1 a CA-12), RF-05 (CA-11), RF-06; RF-31 (CA-7 e CA-13, P-16: as denúncias, desejável); RNF-09 (CA-1, CA-5) e RNF-10 (CA-15, CA-16), só na tela |
-| Segurança | RS-02, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-17, RS-32, RS-33, RS-37, RS-46, RS-50; RS-45 (desejável); risco residual RR-27 |
+| Segurança | RS-02, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RS-11, RS-17, RS-32, RS-33, RS-37, RS-46, RS-50, RS-52; RS-45 (desejável); risco residual RR-27 |
 | Endpoint | `POST /api/usuarios/eu/exclusao` |
 | Perfil | `CIDADAO` e `ORGANIZACAO`; o `ADMIN` recebe 403 da configuração de segurança |
 | Página | `MeusDadosPage` |
@@ -67,6 +67,21 @@ desfeita (409), a data também não fica. A coluna é `organizacao.conta_excluid
 `V4_1`; nada mais a grava nem a altera depois. É a data que a lista do `ADMIN` mostra no filtro
 "Conta excluída" ([UC-25](UC-25-listar-organizacoes.md), RF-08 / CA-33, RF-27 / CA-6).
 
+**CNPJ apagado na exclusão (decisão do usuário em 2026-12-05;
+[RS-52](../../03-seguranca.md#rs-52)).** Na mesma transação, a exclusão da conta de `ORGANIZACAO`
+apaga o CNPJ da organização e de todo o histórico dela. Depois de remover as oportunidades, o
+`UsuarioService` lê as decisões da organização com
+`DecisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc(organizacaoId)`, a
+mesma consulta do [UC-43](UC-43-consultar-historico-de-decisoes.md), e põe `cnpj` em nulo em cada
+uma; as decisões lidas são entidades gerenciadas, e a transação grava a mudança sem `save` e sem
+método novo de repositório. Na organização, `cnpj` fica nulo junto do responsável e de
+`contaExcluidaEm`, antes do `save(organizacao)` que já existia. O histórico mantém a linha
+`CNPJ_CONFERIDO` de `decisao_conferencia` e a data de cada decisão, sem o número. Se a transação
+é desfeita (409), o CNPJ continua nas duas tabelas. Consequência para o RR-27: sem o número, a
+organização de conta excluída deixa de entrar no aviso de CNPJ repetido do
+[UC-44](UC-44-consultar-analise-da-organizacao.md); para o `ADMIN`, sobra o aviso de nome
+repetido.
+
 ```mermaid
 sequenceDiagram
     actor U as Cidadão ou Organização
@@ -83,6 +98,7 @@ sequenceDiagram
     participant OS as OportunidadeService
     participant ROP as OportunidadeRepository
     participant RDO as DecisaoOportunidadeRepository
+    participant RDG as DecisaoOrganizacaoRepository
     participant RR as RedefinicaoSenhaRepository
     participant RD as DenunciaRepository
     participant DB as MySQL
@@ -184,9 +200,15 @@ sequenceDiagram
                     else todas removidas
                         OS-->>S: concluído
                         Note over S,RD: nenhuma escrita em denúncia: as pendentes continuam PENDENTE (RS-45, RF-31 / CA-7)
-                        Note over S: usuario nulo e contaExcluidaEm com LocalDateTime.now(clock) (RF-27 / CA-6, RS-34)
+                        S->>RDG: findByOrganizacaoIdOrderByDecididoEmDescIdDesc(organizacaoId)
+                        RDG->>DB: SELECT decisao_organizacao WHERE organizacao_id = ? ORDER BY decidido_em DESC, id DESC
+                        loop cada decisão da organização (RS-52)
+                            S->>S: decisao.setCnpj(null), gravado pela transação, sem save
+                            RDG->>DB: UPDATE decisao_organizacao SET cnpj = NULL WHERE id = ?
+                        end
+                        Note over S: cnpj nulo, usuario nulo e contaExcluidaEm com LocalDateTime.now(clock) (RF-27 / CA-6, RS-34, RS-52)
                         S->>RO: save(organizacao)
-                        RO->>DB: UPDATE organizacao SET usuario_id = NULL, conta_excluida_em = ?
+                        RO->>DB: UPDATE organizacao SET cnpj = NULL, usuario_id = NULL, conta_excluida_em = ?
                         S->>RR: deleteByUsuarioId(usuarioId)
                         RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                         S->>RU: delete(usuario)
@@ -209,8 +231,8 @@ dela, e nenhuma das respostas de erro a fecha.
 | Resposta | Quando | Critério |
 |---|---|---|
 | 204 | conta de `CIDADAO` excluída: as inscrições, o pedido de redefinição de senha pendente e a linha do usuário são apagados; o e-mail fica livre e as vagas aceitas são liberadas. Com o RF-31, as denúncias da pessoa continuam, sem vínculo com ela e sem comentário | RF-27 / CA-1 a CA-3, RS-32, RS-37; RF-31 / CA-13 |
-| 204 | conta de `ORGANIZACAO` excluída: cada oportunidade não removida passa a `removida`, pela versão, e ganha um registro `REMOVIDA` com o perfil `ORGANIZACAO` (as que já estavam removidas não ganham outro); organização sem responsável e com `conta_excluida_em` igual à data e à hora do servidor (rodada 1 do `/gate`), pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, CA-11, RS-32, RS-37, RS-50; RF-31 / CA-7, RS-45 |
-| 409 | conta de `ORGANIZACAO`: outra gravação mudou uma das oportunidades entre a leitura e a gravação (uma edição, ou a remoção pelo `ADMIN`): "Os dados da oportunidade mudaram. Confira de novo."; a transação inteira é desfeita, nenhuma oportunidade fica removida por esta chamada, `conta_excluida_em` continua nula e a conta continua existindo | RF-27 / CA-11, RS-50, RS-23 |
+| 204 | conta de `ORGANIZACAO` excluída: cada oportunidade não removida passa a `removida`, pela versão, e ganha um registro `REMOVIDA` com o perfil `ORGANIZACAO` (as que já estavam removidas não ganham outro); organização sem responsável e com `conta_excluida_em` igual à data e à hora do servidor (rodada 1 do `/gate`), pedido de redefinição pendente e linha do usuário apagados; `cnpj` nulo na organização e em todas as decisões dela, que mantêm a linha `CNPJ_CONFERIDO` e a data (decisão de 2026-12-05); quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, CA-11, RS-32, RS-37, RS-50, RS-52; RF-31 / CA-7, RS-45 |
+| 409 | conta de `ORGANIZACAO`: outra gravação mudou uma das oportunidades entre a leitura e a gravação (uma edição, ou a remoção pelo `ADMIN`): "Os dados da oportunidade mudaram. Confira de novo."; a transação inteira é desfeita, nenhuma oportunidade fica removida por esta chamada, `conta_excluida_em` continua nula, o CNPJ continua na organização e nas decisões, e a conta continua existindo | RF-27 / CA-11, RS-50, RS-23, RS-52 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta.", também para senha atual com caractere fora do conjunto ou com mais de 72 caracteres; a conta e as inscrições continuam, e a falha entra no contador | RF-27 / CA-4, CA-8, RS-04, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |

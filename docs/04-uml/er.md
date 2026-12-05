@@ -85,7 +85,8 @@ do `ADMIN` sobre a oportunidade; a tela avisa para não escrever nele dados de o
 perfil `ORGANIZACAO` responde
 por uma organização; a organização publica oportunidades, cada uma em uma categoria; o cidadão
 se inscreve, no máximo uma vez em cada oportunidade; cada aprovação ou rejeição do `ADMIN` vira
-uma linha de `decisao_organizacao`, que nunca é alterada (RS-15). Desde a fatia 2, a aprovação
+uma linha de `decisao_organizacao`, que nunca é alterada (RS-15), salvo o `cnpj`, posto em nulo
+na exclusão da conta da organização (decisão do usuário em 2026-12-05, RS-52). Desde a fatia 2, a aprovação
 guarda também a `observacao` do `ADMIN` e, em `decisao_conferencia`, uma linha para cada item que
 ele conferiu; essas linhas também só recebem inserção, nunca alteração nem remoção (RS-15). Desde
 os cenários da fatia 2, cada linha de `decisao_organizacao` guarda ainda a cópia de nome,
@@ -162,7 +163,7 @@ erDiagram
         VARCHAR(80) cidade
         CHAR(2) uf
         VARCHAR(255) link "opcional"
-        CHAR(14) cnpj "opcional, normalizado, sem indice unico"
+        CHAR(14) cnpj "opcional, normalizado, sem indice unico, nulo depois da exclusao da conta"
         VARCHAR(20) status
         VARCHAR(500) motivo_rejeicao "opcional"
         DATETIME criado_em
@@ -183,7 +184,7 @@ erDiagram
         VARCHAR(80) cidade "copia, nula no registro anterior a regra"
         CHAR(2) uf "copia, nula no registro anterior a regra"
         VARCHAR(255) link "copia, nula tambem quando a organizacao nao tinha link"
-        CHAR(14) cnpj "copia, nula sem CNPJ e no registro anterior a V4"
+        CHAR(14) cnpj "copia, nula sem CNPJ, no registro anterior a V4 e depois da exclusao da conta"
     }
     decisao_conferencia {
         BIGINT decisao_id PK, FK
@@ -362,7 +363,10 @@ confere os dois comportamentos no MySQL real.
   como estavam, e a exclusão da conta da organização não apaga o histórico, que o `ADMIN` continua
   lendo (RS-32, ADR-036). Desde a fatia 6, vale também para a cópia do CNPJ
   (`decisao_organizacao.cnpj`), lida da linha da organização na mesma transação da decisão, nunca
-  do corpo (RS-12, RS-52).
+  do corpo (RS-12, RS-52), com uma exceção, decidida pelo usuário em 2026-12-05: a exclusão da
+  conta da organização põe `decisao_organizacao.cnpj` em nulo em todas as decisões dela, na mesma
+  transação, pela entidade (sem método de atualização no repositório); a linha `CNPJ_CONFERIDO` de
+  `decisao_conferencia` e `decidido_em` ficam (RS-52, UC-08).
 - **Histórico de desativação (fatia 6).** `decisao_usuario` também só recebe `INSERT`: uma linha
   por desativação ou reativação que muda `usuario.ativo`, gravada na mesma transação; se uma das
   duas gravações falha, nenhuma fica (RF-25 / CA-8, RS-51). Pedido que não muda a situação, ou
@@ -412,8 +416,8 @@ confere os dois comportamentos no MySQL real.
   (`OrganizacaoService.atualizarMinha`); aprovar e rejeitar não a alteram (RS-48).
 - **Data da exclusão da conta (fatia 6, rodada 1 do `/gate`).** `organizacao.conta_excluida_em`
   só é gravada por `UsuarioService.excluirConta`, com o relógio do servidor, na mesma gravação que
-  põe `usuario_id` em nulo e na transação da exclusão: desfeita a exclusão (409), a coluna continua
-  nula. Nenhuma rotina a altera depois, e ela não sai do pedido (RS-12, RS-34; UC-08).
+  põe `usuario_id` e, desde 2026-12-05, `cnpj` em nulo, e na transação da exclusão: desfeita a
+  exclusão (409), a coluna continua nula e o CNPJ continua gravado (RS-52). Nenhuma rotina a altera depois, e ela não sai do pedido (RS-12, RS-34; UC-08).
 - **Token de redefinição.** O banco guarda só `token_hash`; o token em claro nunca é gravado em
   coluna, log nem migração (RS-37).
 - **Comparação do e-mail.** `usuario.email` é comparado de forma exata: `maria@` e `mária@` são
@@ -447,7 +451,7 @@ Decisão do [ADR-014](../decisoes/ADR-014-remocao-logica-e-exclusao-de-conta.md)
 | Remover categoria (RF-09) | apaga a linha de `categoria`; recusada se houver qualquer oportunidade ligada, mesmo removida. Desde a fatia 3, na mesma transação, **acrescenta** a linha `REMOVIDA` em `decisao_categoria`, e os registros anteriores da categoria **ficam**, iguais, com o número do id e a cópia dos nomes (RF-09 / CA-10, RS-49) |
 | Criar ou renomear categoria (RF-09; fatia 3) | grava a linha de `categoria`, com o `nome` e a `chave`, e, na mesma transação, acrescenta a linha `CRIADA` ou `RENOMEADA` em `decisao_categoria`; renomear para o nome normalizado idêntico não grava nada (RF-09 / CA-18, RS-49) |
 | Excluir conta de `CIDADAO` (RF-27) | apaga as linhas de `inscricao` da pessoa, a linha de `redefinicao_senha` (se houver) e a linha de `usuario`; se o RF-31 existir, as linhas de `denuncia` da pessoa, pendentes ou decididas, **ficam**, com `usuario_id` e `comentario` nulos (P-16, RF-31 / CA-13, RS-32) |
-| Excluir conta de `ORGANIZACAO` (RF-27) | marca `removida` em todas as oportunidades não removidas da organização, uma a uma, somando 1 à `versao` de cada, e, desde a fatia 6, **acrescenta** uma linha `REMOVIDA` em `decisao_oportunidade` para cada, com o id do responsável, o perfil `ORGANIZACAO`, a data e a hora e a cópia do título, sem motivo (RS-50; RF-27 / CA-11); se uma delas mudou no meio, nada é gravado; se o RF-31 existir, **nenhuma linha de `denuncia` muda**: as `PENDENTE` continuam pendentes, sem `decisor_id` nem `decidido_em`, para o `ADMIN` decidir (RS-45); `organizacao.usuario_id` passa a nulo; apaga a linha de `redefinicao_senha` (se houver) e a linha de `usuario`. A organização e o histórico `decisao_organizacao` ficam, com a `observacao`, as linhas de `decisao_conferencia` de cada aprovação e a cópia dos dados analisados (RS-15, RS-30); o `ADMIN` continua lendo esse histórico pelo identificador da organização, sem nome nem e-mail do responsável (RF-08 / CA-33, RF-27 / CA-6, RS-32, [ADR-036](../decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)) |
+| Excluir conta de `ORGANIZACAO` (RF-27) | marca `removida` em todas as oportunidades não removidas da organização, uma a uma, somando 1 à `versao` de cada, e, desde a fatia 6, **acrescenta** uma linha `REMOVIDA` em `decisao_oportunidade` para cada, com o id do responsável, o perfil `ORGANIZACAO`, a data e a hora e a cópia do título, sem motivo (RS-50; RF-27 / CA-11); se uma delas mudou no meio, nada é gravado; se o RF-31 existir, **nenhuma linha de `denuncia` muda**: as `PENDENTE` continuam pendentes, sem `decisor_id` nem `decidido_em`, para o `ADMIN` decidir (RS-45); `organizacao.usuario_id` passa a nulo; desde 2026-12-05, `organizacao.cnpj` e `decisao_organizacao.cnpj` de todas as decisões da organização passam a nulos, e a linha `CNPJ_CONFERIDO` e `decidido_em` ficam (RS-52); apaga a linha de `redefinicao_senha` (se houver) e a linha de `usuario`. A organização e o histórico `decisao_organizacao` ficam, com a `observacao`, as linhas de `decisao_conferencia` de cada aprovação e a cópia dos dados analisados (RS-15, RS-30); o `ADMIN` continua lendo esse histórico pelo identificador da organização, sem nome nem e-mail do responsável (RF-08 / CA-33, RF-27 / CA-6, RS-32, [ADR-036](../decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md)) |
 | Desativar usuário (RF-25) | `usuario.ativo` passa a falso; nada é apagado. Um pedido de redefinição pendente fica, mas não vale: a conta é conferida de novo na hora do uso (RS-39). Desde a fatia 6, na mesma transação, **acrescenta** a linha `DESATIVAR` em `decisao_usuario`, com o alvo, o `ADMIN`, a data e a hora e o motivo (RS-51) |
 | Reativar usuário (RF-25; fatia 6) | `usuario.ativo` passa a verdadeiro e, na mesma transação, **acrescenta** a linha `REATIVAR` em `decisao_usuario`, sem motivo. Desativar quem já está inativo, ou reativar quem já está ativo, não grava nada (RS-51) |
 | Aprovar ou rejeitar organização (RF-08; fatia 6) | além do que já gravava, a linha de `decisao_organizacao` leva a cópia de `organizacao.cnpj` (nula sem CNPJ); a aprovação com a conferência do CNPJ grava a linha `CNPJ_CONFERIDO` em `decisao_conferencia`, junto das outras. Nada é gravado sobre o selo (RS-52) |

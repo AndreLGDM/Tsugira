@@ -1251,6 +1251,7 @@ classDiagram
     UsuarioService --> InscricaoRepository
     UsuarioService --> RedefinicaoSenhaRepository
     UsuarioService --> DecisaoUsuarioRepository
+    UsuarioService --> DecisaoOrganizacaoRepository
     UsuarioService --> Clock
     UsuarioService --> TentativaLoginService
     UsuarioService --> PasswordEncoder
@@ -1348,7 +1349,9 @@ função única da regra e os testes a chamam pelo nome.
 (RF-27 / CA-7, RS-10). O service trata os dois perfis que chegam: apaga as inscrições do cidadão,
 ou tira do ar as oportunidades e deixa a organização sem responsável (ADR-014; desde a fatia 6,
 por `OportunidadeService.removerDaOrganizacao`, que grava um registro `REMOVIDA` por oportunidade,
-[UC-08](sequencia/UC-08-excluir-conta.md)). Nos dois perfis, apaga
+[UC-08](sequencia/UC-08-excluir-conta.md)) e sem CNPJ, que também sai de todas as decisões dela,
+lidas por `DecisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc`
+(decisão do usuário em 2026-12-05, RS-52). Nos dois perfis, apaga
 antes o pedido de redefinição de senha pendente, com
 `RedefinicaoSenhaRepository.deleteByUsuarioId(usuarioId)` (RS-37; fatia 6). Se o RF-31 for
 construído, anonimiza também as denúncias do cidadão, pendentes ou decididas, sem apagá-las:
@@ -1685,7 +1688,10 @@ só no histórico de decisões (UC-43).
 derivada, `findByOrganizacaoIdOrderByDecididoEmDescIdDesc(Long organizacaoId)`: as decisões de uma
 organização, da mais recente à mais antiga, com o `id` decrescente como desempate (duas decisões
 no mesmo segundo saem na ordem inversa da gravação). Não declara método de atualização nem de
-remoção: o histórico só recebe inserções (RS-15). Desde os cenários da fatia 2, declara também a
+remoção: o histórico só recebe inserções (RS-15). A única alteração de um registro gravado é a do
+`cnpj`, posto em nulo por `UsuarioService.excluirConta` em cada decisão lida por essa consulta, na
+transação da exclusão da conta da organização, sem método novo (decisão do usuário em 2026-12-05,
+RS-52, [UC-08](sequencia/UC-08-excluir-conta.md)). Desde os cenários da fatia 2, declara também a
 consulta JPQL `buscarUltimasPorOrganizacao` (tabela acima), só de leitura.
 
 `DecisaoCategoriaRepository` (fatia 3; [RS-49](../03-seguranca.md#rs-49)) é o repositório do
@@ -2565,7 +2571,7 @@ consulta entra no 14. Os diagramas acima já trazem tudo; esta tabela diz o que 
 |---|---|---|
 | `ConferenciaAprovacao` | quinto valor, `CNPJ_CONFERIDO`; cabe no `VARCHAR(40)` de `decisao_conferencia.conferencia`, sem migração de tipo | RF-08 / CA-37, RS-52 |
 | `Organizacao` | `cnpj` (`String`, 14 posições normalizadas, ou nulo) e `normalizarCnpj(String cnpj)`, estático ([tabela dos métodos](#enumerações-e-entidades)). Trocar o CNPJ muda a `versao` como toda edição. **Correção do `/gate`:** `contaExcluidaEm` (`LocalDateTime`, coluna `conta_excluida_em` da `V4_1`), nula enquanto há responsável; só `UsuarioService.excluirConta` a grava | RF-03 / CA-14, RF-07 / CA-7, RS-52; RF-08 / CA-33, RF-27 / CA-6 |
-| `DecisaoOrganizacao` | `cnpj`, a **cópia** do CNPJ gravado no momento da decisão, lida da entidade (aprovação e rejeição; nula sem CNPJ e nos registros anteriores à V4), e `confereCnpj(String cnpj)`, a regra única do selo | RF-08 / CA-37, RF-16 / CA-14, RS-52 |
+| `DecisaoOrganizacao` | `cnpj`, a **cópia** do CNPJ gravado no momento da decisão, lida da entidade (aprovação e rejeição; nula sem CNPJ, nos registros anteriores à V4 e, desde 2026-12-05, depois da exclusão da conta da organização), e `confereCnpj(String cnpj)`, a regra única do selo | RF-08 / CA-37, RF-16 / CA-14, RS-52 |
 | `DecisaoUsuario` e `AcaoUsuario` (novas) | o histórico de desativação: `usuarioId` e `autorId` **como números**, sem `@ManyToOne` (o registro sobrevive à exclusão das contas, como `DecisaoCategoria`); `acao` gravada como texto; `decididoEm` do relógio injetado; `motivo` como veio, nulo na reativação. Só inserção; **sem leitura nesta fatia**: nenhuma rota, tela nem consulta declarada | RF-25 / CA-8, RS-51 |
 | `DecisaoUsuarioRepository` (novo) | `JpaRepository` de `DecisaoUsuario`, **sem método declarado**: o único usado é o `save` herdado, no UC-32 | RS-51 |
 | `SituacaoUsuarioRequest` | `motivo` ([regras dos DTOs](#dtos-de-entrada)) | RF-25 / CA-8, RS-16 |
@@ -2586,7 +2592,7 @@ consulta entra no 14. Os diagramas acima já trazem tudo; esta tabela diz o que 
 | `OportunidadeService.calcularIndicadores` (correção do `/gate`) | duas consultas agrupadas no lugar de uma contagem por categoria e uma por público (13 com os dados iniciais); os zeros são completados em memória: cada categoria de `findAllByOrderByNomeAsc()`, na ordem do nome, e cada valor de `PublicoPrioritario`, na ordem da enumeração, recebe o total da sua linha ou 0 quando a consulta não a trouxe. A resposta não muda ([UC-12](sequencia/UC-12-ver-indicadores.md)) | RF-26 / CA-1, CA-2, RS-14 |
 | `UsuarioService.atualizarEu` (correção do `/gate`) | o mesmo corte do nome de `criarUsuario`: apara as pontas (espaço comum e U+00A0), recusa o aparado com menos de 2 caracteres com `CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.")` (400 `campos.nome`, nada gravado) e grava o aparado ([UC-06](sequencia/UC-06-editar-proprios-dados.md)) | RF-05 / CA-2, RS-16 |
 | `UsuarioService.alterarSituacao` | com `ativo` falso, confere o `motivo` depois do 404; situação igual à gravada devolve sem gravar nem registrar; senão `save(usuario)` e `DecisaoUsuarioRepository.save(decisaoUsuario)`, na mesma transação (UC-32) | RF-25 / CA-8, RS-51 |
-| `UsuarioService.excluirConta` | para a `ORGANIZACAO`, chama `OportunidadeService.removerDaOrganizacao` no lugar da atualização em lote; a dependência `UsuarioService --> OportunidadeRepository` vira `--> OportunidadeService`. **Correção do `/gate`:** onde põe o responsável em nulo, grava também `contaExcluidaEm` com `LocalDateTime.now(clock)`, antes do `save(organizacao)`, na mesma transação (UC-08); nenhuma assinatura muda | RF-27 / CA-6, RS-50, RS-34 |
+| `UsuarioService.excluirConta` | para a `ORGANIZACAO`, chama `OportunidadeService.removerDaOrganizacao` no lugar da atualização em lote; a dependência `UsuarioService --> OportunidadeRepository` vira `--> OportunidadeService`. **Correção do `/gate`:** onde põe o responsável em nulo, grava também `contaExcluidaEm` com `LocalDateTime.now(clock)`, antes do `save(organizacao)`, na mesma transação (UC-08); nenhuma assinatura muda. **Decisão do usuário em 2026-12-05:** depois de `removerDaOrganizacao`, lê as decisões com `DecisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc(organizacao.getId())` e põe `cnpj` em nulo em cada uma (gravadas pela transação, sem `save`), e põe `cnpj` em nulo na organização antes do `save(organizacao)`; a dependência `UsuarioService --> DecisaoOrganizacaoRepository` entra, sem método novo | RF-27 / CA-6, RS-50, RS-34, RS-52 |
 | `AuthController`, `RedefinicaoSenhaService`, `LimiteRedefinicaoService` | sem IP: `pedirRedefinicao(request)`, `redefinirSenha(request)`, `registrarPedido(email)`; saem `conferirTentativa`, `registrarTentativaInvalida`, `MAXIMO_DE_PEDIDOS_POR_IP`, `MAXIMO_DE_TENTATIVAS_INVALIDAS` e `JANELA_DE_TENTATIVAS`. A redefinição não responde mais 429 (UC-36, UC-37) | RF-29 / CA-7, RS-38, ADR-040 |
 | `LinkRedefinicaoService.enviar` | captura qualquer exceção e escreve uma linha com o id da conta, quando o conhece, e o tipo do erro (nome simples da classe); o descarte da fila cheia e o 429 escrevem, cada um, uma linha sem e-mail nem IP. **Correção do `/gate`:** sem `@Transactional`, grava com `saveAndFlush` e só envia depois da gravação confirmada (UC-36) | RS-36, RS-33, RS-37, RS-42 |
 | `LimiteRedefinicaoService` (correção do `/gate`) | tabela fixa de 65 536 contadores (`CONTADORES`), escolhidos pelo SHA-256 do e-mail normalizado com sal secreto, sem despejo; sai `TETO_DE_ENTRADAS`. O 429 vem só do limite do contador (UC-36) | RS-38, ADR-040 |
