@@ -1471,7 +1471,7 @@ describe('App, rotas da fatia 6', () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     abrir('/meus-dados');
 
-    expect(await screen.findByDisplayValue('maria@exemplo.com')).toBeInTheDocument();
+    expect(await screen.findByLabelText('E-mail')).toHaveValue('maria@exemplo.com');
     expect(window.location.pathname).toBe('/meus-dados');
   });
 
