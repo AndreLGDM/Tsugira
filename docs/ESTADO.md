@@ -7,9 +7,9 @@
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
-  #27), com os PRs de senhas (#21) e 4 (#22). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** PR de ajustes de interface (branch `feat/ajustes-de-interface`) com `/gate`
-  verde, aguardando o merge do usuário. Depois dele, a publicação de teste.
+  #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
+- **Etapa atual:** publicação de teste (Fase 8 adiantada), branch `feat/publicacao-de-teste`,
+  pronta para começar pelo `/feature publicacao-de-teste`.
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -89,12 +89,15 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Próximo passo exato
 
-Merge do PR de ajustes de interface (do usuário). Ao "mergeado": rotina pós-merge e branch da publicação de teste.
-
-**Depois: publicação de teste (Fase 8 adiantada):** Dockerfile, `netlify.toml`, perfil de produção e
-um passo no CI que faz o build da imagem; SMTP do Gmail do `CONTATO_EMAIL` com senha de app (conferir
-a porta 587 no Northflank). Nenhum recurso criado no Northflank nem no Netlify sem confirmar com o
-usuário. Em seguida, a Fase 6 (S5, resumo de erros no topo dos formulários, pendências abaixo).
+`/feature publicacao-de-teste` (Fase 8 adiantada, ADR-037). O que ela precisa:
+- **Arquivos:** Dockerfile da API, `netlify.toml` com proxy de `/api/*`, perfil de produção do
+  Spring (sem o perfil `dev`; o backend já sobe no perfil padrão com `CONTATO_EMAIL`, conferido em
+  2026-12-05) e um passo no CI que faz o build da imagem.
+- **E-mail:** SMTP do Gmail do `CONTATO_EMAIL` com senha de app; conferir a porta 587 no Northflank.
+- **Regras:** nenhum recurso criado no Northflank nem no Netlify sem confirmar com o usuário; o
+  usuário digita as variáveis no painel; segurança (RS-xx de transporte, cabeçalhos, CORS, segredos)
+  revista pelo `security-architect` antes do código.
+- **Depois:** Fase 6 (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
 
