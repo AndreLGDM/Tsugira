@@ -1113,3 +1113,86 @@ describe('CadastroOrganizacaoPage, cenários da fatia 2', () => {
   });
 });
 
+
+// Fatia 6: CNPJ opcional no cadastro (RF-03 / CA-14, RS-52, RS-17; UC-02)
+describe('CadastroOrganizacaoPage, CNPJ (fatia 6)', () => {
+  const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço.';
+  const CNPJ_INVALIDO = 'CNPJ inválido. Confira os números e as letras ou deixe o campo em branco.';
+  const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+  const semPontuacao = (valor) => String(valor ?? '').replace(/[\s./-]/g, '').toUpperCase();
+
+  it('RF-03 / CA-14: o campo "CNPJ (opcional)" não é obrigatório, não tem limite de caracteres e tem a dica ligada a ele', async () => {
+    renderizar();
+
+    const elemento = await screen.findByLabelText(/^CNPJ \(opcional\)/);
+    expect(elemento).not.toBeRequired();
+    expect(elemento).not.toHaveAttribute('aria-required', 'true');
+    expect(elemento).not.toHaveAttribute('maxlength');
+    expect(elemento).toHaveAccessibleDescription(expect.stringContaining(DICA_CNPJ));
+  });
+
+  it('RF-03 / CA-14, RS-17: com 11.222.333/0001-82, ao sair do campo, mostra a mensagem junto dele; ao enviar, não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.type(campoCnpj(), '11.222.333/0001-82');
+    await user.tab();
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+
+    await preencherEEnviar(user);
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-14: com o campo vazio, sair dele não mostra erro', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.click(campoCnpj());
+    await user.tab();
+
+    expect(screen.queryByText(CNPJ_INVALIDO)).not.toBeInTheDocument();
+  });
+
+  it('RF-03 / CA-14: com o campo vazio, o cadastro vai sem CNPJ', async () => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    expect(organizacaoService.cadastrar.mock.calls[0][0].organizacao.cnpj ?? '').toBe('');
+  });
+
+  it.each([
+    ['11.222.333/0001-81', '11222333000181'],
+    ['12.abc.345/01de-35', '12ABC34501DE35'],
+  ])('RF-03 / CA-14, RS-52: com %s, o cadastro envia o CNPJ da organização', async (digitado, esperado) => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.type(campoCnpj(), digitado);
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    const corpo = organizacaoService.cadastrar.mock.calls[0][0];
+    expect(semPontuacao(corpo.organizacao.cnpj)).toBe(esperado);
+    expect(corpo.responsavel).not.toHaveProperty('cnpj');
+  });
+
+  it('RF-03 / CA-14, RS-16: o 400 em campos.organizacao.cnpj aparece junto do campo "CNPJ"', async () => {
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(400, 'Dados inválidos.', { 'organizacao.cnpj': CNPJ_INVALIDO }));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^CNPJ/);
+
+    await user.type(campoCnpj(), '11222333000181');
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+  });
+});

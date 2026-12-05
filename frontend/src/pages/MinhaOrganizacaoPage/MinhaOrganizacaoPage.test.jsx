@@ -776,3 +776,111 @@ describe('MinhaOrganizacaoPage, cenários da fatia 2', () => {
   });
 });
 
+
+// Fatia 6: CNPJ no perfil da organização (RF-07 / CA-7, RF-03 / CA-14, RS-52; UC-13, UC-14)
+describe('MinhaOrganizacaoPage, CNPJ (fatia 6)', () => {
+  const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço.';
+  const CNPJ_INVALIDO = 'CNPJ inválido. Confira os números e as letras ou deixe o campo em branco.';
+  const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+  const semPontuacao = (valor) => String(valor ?? '').replace(/[\s./-]/g, '').toUpperCase();
+  // o texto exato do aviso do selo não está no contrato (UC-14 só descreve o conteúdo): o teste confere que ele cita o selo
+  const avisoDoSelo = () => screen.queryByText(/selo/i);
+
+  it('RF-07 / CA-7: o campo "CNPJ (opcional)" mostra o CNPJ gravado formatado, com a dica do cadastro', async () => {
+    await aberta('PENDENTE', { cnpj: '11222333000181' });
+
+    expect(screen.getByLabelText(/^CNPJ \(opcional\)/)).toHaveValue('11.222.333/0001-81');
+    expect(campoCnpj()).not.toBeRequired();
+    expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(DICA_CNPJ));
+  });
+
+  it('RF-07 / CA-7: sem CNPJ gravado, o campo aparece vazio', async () => {
+    await aberta('PENDENTE', { cnpj: null });
+
+    expect(campoCnpj()).toHaveValue('');
+  });
+
+  it.each(['PENDENTE', 'APROVADA', 'REJEITADA'])('RF-07 / CA-7: o campo do CNPJ é editável com a organização %s', async (status) => {
+    await aberta(status, { cnpj: '11222333000181' });
+
+    expect(campoCnpj()).toBeEnabled();
+    expect(campoCnpj()).not.toHaveAttribute('readonly');
+  });
+
+  it('RF-07 / CA-7, RS-52: aprovada, trocar por 12.ABC.345/01DE-35 envia o novo CNPJ e o status continua aprovado', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { cnpj: '12ABC34501DE35' }));
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cnpj: '11222333000181' });
+
+    await user.clear(campoCnpj());
+    await user.type(campoCnpj(), '12.ABC.345/01DE-35');
+    await user.click(campo.salvar());
+
+    expect(await screen.findByText(ATUALIZADOS)).toBeInTheDocument();
+    expect(semPontuacao(organizacaoService.atualizarMinha.mock.calls[0][0].cnpj)).toBe('12ABC34501DE35');
+  });
+
+  it('RF-07 / CA-7: apagar o campo e salvar envia a organização sem CNPJ', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { cnpj: null }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', { cnpj: '11222333000181' });
+
+    await user.clear(campoCnpj());
+    await user.click(campo.salvar());
+
+    expect(await screen.findByText(ATUALIZADOS)).toBeInTheDocument();
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0].cnpj ?? '').toBe('');
+  });
+
+  it('RF-07 / CA-7, RF-16 / CA-14: aprovada, mudar o CNPJ mostra junto do campo o aviso de que o selo sai; voltar ao gravado tira o aviso', async () => {
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cnpj: '11222333000181' });
+    expect(avisoDoSelo()).not.toBeInTheDocument();
+
+    await user.clear(campoCnpj());
+    await user.type(campoCnpj(), '12.ABC.345/01DE-35');
+
+    const aviso = avisoDoSelo();
+    expect(aviso).toBeInTheDocument();
+    expect(depois(campoCnpj(), aviso)).toBe(true);
+    expect(depois(aviso, campo.salvar())).toBe(true);
+
+    await user.clear(campoCnpj());
+    await user.type(campoCnpj(), '11.222.333/0001-81');
+    expect(avisoDoSelo()).not.toBeInTheDocument();
+  });
+
+  it('RF-07 / CA-7: pendente, mudar o CNPJ não mostra o aviso do selo', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE', { cnpj: '11222333000181' });
+
+    await user.clear(campoCnpj());
+    await user.type(campoCnpj(), '12.ABC.345/01DE-35');
+
+    expect(avisoDoSelo()).not.toBeInTheDocument();
+  });
+
+  it('RF-07 / CA-7, RS-17: com 11.222.333/0001-82, ao sair do campo, mostra a mensagem junto dele e salvar não chama a API', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE', { cnpj: null });
+
+    await user.type(campoCnpj(), '11.222.333/0001-82');
+    await user.tab();
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+    await user.click(campo.salvar());
+
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+  });
+
+  it('RF-07 / CA-7, RS-16: o 400 em campos.cnpj aparece junto do campo "CNPJ"', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(erroApi(400, 'Dados inválidos.', { cnpj: CNPJ_INVALIDO }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', { cnpj: null });
+
+    await user.type(campoCnpj(), '11222333000181');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
+    expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
+  });
+});
