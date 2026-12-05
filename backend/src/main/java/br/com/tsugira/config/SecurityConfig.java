@@ -145,7 +145,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(operacoesPublicas).permitAll()
                         // o perfil por rota entra com cada fatia; o que não está na lista exige sessão (RS-09)
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios").hasAuthority(Perfil.ADMIN.name())
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios/busca").hasAuthority(Perfil.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/usuarios/*/situacao").hasAuthority(Perfil.ADMIN.name())
                         // o ADMIN não exclui a conta pela API (RS-32): 403
                         .requestMatchers(HttpMethod.POST, "/api/usuarios/eu/exclusao")

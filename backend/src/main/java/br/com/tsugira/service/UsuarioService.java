@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -14,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.tsugira.dto.BuscaUsuariosRequest;
 import br.com.tsugira.dto.CadastroUsuarioRequest;
 import br.com.tsugira.dto.ExclusaoContaRequest;
 import br.com.tsugira.dto.SenhaRequest;
@@ -54,12 +57,14 @@ public class UsuarioService {
     private final DecisaoUsuarioRepository decisaoUsuarioRepository;
     private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
     private final TentativaLoginService tentativaLoginService;
+    private final String adminEmail;
 
     public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, Clock clock,
             OrganizacaoRepository organizacaoRepository, OportunidadeService oportunidadeService,
             InscricaoRepository inscricaoRepository, RedefinicaoSenhaRepository redefinicaoSenhaRepository,
             DecisaoUsuarioRepository decisaoUsuarioRepository,
-            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, TentativaLoginService tentativaLoginService) {
+            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, TentativaLoginService tentativaLoginService,
+            @Value("${ADMIN_EMAIL:}") String adminEmail) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -70,6 +75,7 @@ public class UsuarioService {
         this.decisaoUsuarioRepository = decisaoUsuarioRepository;
         this.decisaoOrganizacaoRepository = decisaoOrganizacaoRepository;
         this.tentativaLoginService = tentativaLoginService;
+        this.adminEmail = adminEmail == null ? "" : Usuario.normalizarEmail(adminEmail);
     }
 
     @Transactional
@@ -186,10 +192,19 @@ public class UsuarioService {
         usuarioRepository.delete(usuario);
     }
 
+    /** UC-31: situação, perfil e busca opcionais; o termo nunca vai para o log (RS-33). */
     @Transactional(readOnly = true)
-    public Page<UsuarioResumoResponse> listar(Pageable pageable) {
+    public Page<UsuarioResumoResponse> listar(BuscaUsuariosRequest request, Pageable pageable) {
+        String busca = request.busca() == null ? "" : aparar(request.busca());
+        if (busca.length() == 1) {
+            throw new CampoInvalidoException("busca", "A busca deve ter de 2 a 254 caracteres.");
+        }
+        Boolean ativo = request.situacao() == null || request.situacao().equals("ATIVAS") ? Boolean.TRUE
+                : request.situacao().equals("DESATIVADAS") ? Boolean.FALSE : null;
+        Perfil perfil = request.perfil() == null ? null : Perfil.valueOf(request.perfil());
         // RS-26: o sort do cliente é descartado; a ordem é sempre a do id
-        return usuarioRepository.findAll(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id")))
+        return usuarioRepository.listarComFiltros(ativo, perfil, busca.isEmpty() ? null : busca.toLowerCase(Locale.ROOT),
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id")))
                 .map(UsuarioResumoResponse::de);
     }
 
@@ -204,6 +219,11 @@ public class UsuarioService {
         }
         if (usuario.isAtivo() == ativo) {
             return UsuarioResumoResponse.de(usuario);
+        }
+        // RS-55 (PT-8): só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa; sem ADMIN_EMAIL, nenhuma é a atual
+        if (ativo && usuario.getPerfil() == Perfil.ADMIN && !Usuario.normalizarEmail(usuario.getEmail()).equals(adminEmail)) {
+            throw new ConflitoException("Só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa. "
+                    + "Para reativar esta conta, troque o ADMIN_EMAIL e reinicie o sistema.");
         }
         usuario.setAtivo(ativo);
         usuarioRepository.save(usuario);

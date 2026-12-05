@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.tsugira.dto.BuscaUsuariosRequest;
 import br.com.tsugira.dto.CadastroUsuarioRequest;
 import br.com.tsugira.dto.ExclusaoContaRequest;
 import br.com.tsugira.dto.PaginaResponse;
@@ -69,9 +70,11 @@ public class UsuarioController {
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, tokenService.cookieDeEncerramento().toString()).build();
     }
 
-    @GetMapping
-    public ResponseEntity<PaginaResponse<UsuarioResumoResponse>> listar(Pageable pageable) {
-        return ResponseEntity.ok(PaginaResponse.de(usuarioService.listar(pageable)));
+    // POST e não GET: o termo da busca é dado pessoal e não viaja em URL (RS-33)
+    @PostMapping("/busca")
+    public ResponseEntity<PaginaResponse<UsuarioResumoResponse>> listar(@Valid @RequestBody BuscaUsuariosRequest request,
+            Pageable pageable) {
+        return ResponseEntity.ok(PaginaResponse.de(usuarioService.listar(request, pageable)));
     }
 
     @PutMapping("/{id}/situacao")
