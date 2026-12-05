@@ -19,8 +19,8 @@ export default function LinhaDeOrganizacao({ organizacao, controle }) {
         </td>
         <td>
           <Status status={status} />
-          <EditadaDepoisDaAprovacao organizacao={organizacao} />
-          <UltimaDecisao ultimaDecisao={organizacao.ultimaDecisao} />
+          <EditadaDepoisDaAprovacao organizacao={organizacao} controle={controle} />
+          <UltimaDecisao organizacao={organizacao} />
         </td>
         <td>{formatarData(criadoEm)}</td>
         <td>

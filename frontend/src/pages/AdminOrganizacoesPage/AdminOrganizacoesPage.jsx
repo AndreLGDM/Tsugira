@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import organizacaoService from '../../services/organizacaoService';
+import Alert from '../../components/Alert/Alert';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
 import Pagination from '../../components/Pagination/Pagination';
@@ -19,14 +20,18 @@ const VAZIA = {
   PENDENTE: 'Nenhuma organização esperando análise. Escolha outro status para ver as já analisadas.',
   TODOS: 'Nenhuma organização se cadastrou ainda. Quando alguma se cadastrar, ela aparece aqui para você analisar.',
   COM_FILTRO: 'Nenhuma organização com esse status. Escolha outro status para ver as demais.',
+  CONTA_EXCLUIDA: 'Nenhuma organização com a conta excluída.',
 };
+const JA_ANALISADA = 'Esta organização já foi analisada.'; // o 409 de quem chegou depois (RF-08 / CA-34); outro 409 fica na janela
+const JA_ANALISADA_NA_TELA = `${JA_ANALISADA} A lista foi atualizada.`;
 const COLUNAS = ['Organização', 'Local', 'Status', 'Cadastro', 'Ações'];
-const FILTROS = { TODOS: 'Todos', ...STATUS_ORGANIZACAO };
+const FILTROS = { TODOS: 'Todos', ...STATUS_ORGANIZACAO, CONTA_EXCLUIDA: 'Conta excluída' }; // a última só existe na tela: vira `contaExcluida` na API
 
 // RF-08 / CA-31: o texto que a região viva anuncia ao terminar a carga: o total do filtro (não o da página) ou a lista vazia.
 function anuncioDoTotal(filtro, total) {
   if (total === 0) return VAZIA[filtro] ?? VAZIA.COM_FILTRO;
   const organizacoes = total === 1 ? 'organização' : 'organizações';
+  if (filtro === 'CONTA_EXCLUIDA') return `${total} ${organizacoes} com a conta excluída.`;
   return filtro === 'TODOS' ? `${total} ${organizacoes} no total.` : `${total} ${organizacoes} com status ${STATUS_ORGANIZACAO[filtro]}.`;
 }
 
@@ -48,11 +53,13 @@ export default function AdminOrganizacoesPage() {
   const [errosDaJanela, setErrosDaJanela] = useState({}); // o erro do motivo, dentro da janela de rejeição
   const [aprovando, setAprovando] = useState(null); // { id, nome } da organização da janela de aprovação
   const [errosDaAprovacao, setErrosDaAprovacao] = useState({}); // conferências e observação, dentro da janela de aprovação
+  const [avisoDaLista, setAvisoDaLista] = useState(null); // o 409 de "já analisada" de uma organização que saiu da lista
   const [aviso, setAviso] = useState(null); // { id, texto }: resultado da última decisão; `id` nulo se a organização saiu da lista
   const [foco, setFoco] = useState(null); // id-base do elemento que recebe o foco depois da próxima atualização
   const motivoMudado = useRef(false); // RNF-10 / CA-13: o motivo é conferido ao sair só depois de a pessoa mudá-lo, mesmo que o tenha apagado
   const h1 = useRef(null);
   const tituloDaLista = useRef(null);
+  const avisoDaListaRef = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
   const pedido = useRef(0); // só a resposta do último pedido vale
@@ -64,7 +71,7 @@ export default function AdminOrganizacoesPage() {
     const meu = ++pedido.current;
     if (!silencioso) setEstado('carregando');
     return organizacaoService
-      .listar({ ...(filtro !== 'TODOS' && { status: filtro }), page: pagina - 1 })
+      .listar({ ...(filtro === 'CONTA_EXCLUIDA' ? { contaExcluida: true } : filtro !== 'TODOS' && { status: filtro }), page: pagina - 1 })
       .then((resultado) => {
         if (meu !== pedido.current) return null;
         // RF-08 / CA-32: a página deixou de existir (última decisão dela, ou endereço além da última): vai à última, sem nova entrada no histórico
@@ -98,6 +105,7 @@ export default function AdminOrganizacoesPage() {
   useEffect(() => {
     if (!foco) return;
     if (foco === 'titulo') h1.current.focus();
+    else if (foco === 'avisoDaLista') avisoDaListaRef.current?.focus();
     else {
       const elementos = ['cartao', 'tabela'].map((variante) => document.getElementById(`${foco}-${variante}`)).filter(Boolean);
       const alvo = elementos.find((elemento) => elemento.getClientRects().length) ?? elementos[0];
@@ -112,6 +120,7 @@ export default function AdminOrganizacoesPage() {
   function irPara(novoFiltro, novaPagina, replace = false) {
     setParametros({ status: novoFiltro, ...(novaPagina > 1 && { pagina: novaPagina }) }, { replace });
     if (novoFiltro !== filtro) {
+      setAvisoDaLista(null);
       setLista(null); // o total de páginas era do filtro anterior
       setEstado('carregando');
     }
@@ -124,14 +133,29 @@ export default function AdminOrganizacoesPage() {
   async function decidir(id, texto, chamada, aoDecidir) {
     setErros(({ [id]: _, ...resto }) => resto);
     setAviso(null);
+    setAvisoDaLista(null);
     marcar(id, true);
     try {
-      await chamada();
+      let jaAnalisada = false;
+      try {
+        await chamada();
+      } catch (erro) {
+        if (erro.status !== 409 || erro.message !== JA_ANALISADA) throw erro;
+        jaAnalisada = true; // RF-08 / CA-36: outra decisão chegou antes; a lista é pedida de novo e o aviso fica junto da organização
+      }
       const nova = await carregar(true);
       const ficou = Boolean(nova?.conteudo.some((organizacao) => organizacao.id === id));
       aoDecidir();
-      setAviso({ id: ficou ? id : null, texto });
-      setFoco(ficou ? `historico-${id}` : 'titulo');
+      if (!jaAnalisada) {
+        setAviso({ id: ficou ? id : null, texto });
+        setFoco(ficou ? `historico-${id}` : 'titulo');
+      } else if (ficou) {
+        setErros((atuais) => ({ ...atuais, [id]: JA_ANALISADA_NA_TELA }));
+        setFoco(`erro-${id}`);
+      } else {
+        setAvisoDaLista(JA_ANALISADA_NA_TELA);
+        setFoco('avisoDaLista');
+      }
     } finally {
       marcar(id, false);
     }
@@ -191,6 +215,7 @@ export default function AdminOrganizacoesPage() {
     ocupada: Boolean(ocupadas[id]),
     expandida: Boolean(expandidas[id]),
     alternar: () => setExpandidas({ ...expandidas, [id]: !expandidas[id] }),
+    somenteLeitura: filtro === 'CONTA_EXCLUIDA', // RF-08 / CA-33: só "Ver histórico"
     abrirAprovacao: () => setAprovando({ id, nome }),
     abrirRejeicao: () => {
       // RF-08 / CA-9: a organização aprovada tem janela única, com o motivo dentro dela
@@ -259,6 +284,9 @@ export default function AdminOrganizacoesPage() {
         />
       )}
       {lista && estado !== 'erro' && lista.conteudo.length > 0 && <TituloDaLista ref={tituloDaLista} rotulo="Organizações" pagina={pagina} totalPaginas={lista.totalPaginas} />}
+      {avisoDaLista && (
+        <Alert ref={avisoDaListaRef}>{avisoDaLista}</Alert>
+      )}
       {estado === 'pronto' && lista.conteudo.length > 0 && (
         <>
           {/* RF-08 / CA-12: cartões abaixo de 768 px e tabela a partir daí; o CSS esconde (display: none) a que não vale */}

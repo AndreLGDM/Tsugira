@@ -36,35 +36,46 @@ export function Status({ status }) {
   );
 }
 
-// RF-08 / CA-25: "Última decisão: Rejeitada em 25/11/2026 — motivo", só quando a última foi rejeição (só a data, sem a hora).
-export function UltimaDecisao({ ultimaDecisao }) {
+// RF-08 / CA-25: a rejeição, com a data (sem a hora) e o motivo. A REJEITADA só consulta e diz como volta para análise (CA-34); a PENDENTE
+// que já foi rejeitada mostra "Rejeitada antes", do histórico.
+export function UltimaDecisao({ organizacao: { status, ultimaDecisao } }) {
   if (ultimaDecisao?.decisao !== 'REJEITADA') return null;
-  return (
+  const data = formatarData(ultimaDecisao.decididoEm.slice(0, 10));
+  if (status === 'REJEITADA')
+    return (
+      <>
+        <p className={styles.campo}>
+          Rejeitada em {data}. Motivo: {ultimaDecisao.motivo}
+        </p>
+        <p className={styles.campo}>Ela volta para análise se a organização corrigir os dados.</p>
+      </>
+    );
+  return status === 'PENDENTE' ? (
     <p className={styles.campo}>
-      Última decisão: {STATUS_ORGANIZACAO.REJEITADA} em {formatarData(ultimaDecisao.decididoEm.slice(0, 10))} — {ultimaDecisao.motivo}
+      Rejeitada antes em {data}. Motivo: {ultimaDecisao.motivo}
     </p>
-  );
+  ) : null;
 }
 
 // RF-08 / CA-24, RS-48: o perfil mudou depois da aprovação, e o ADMIN precisa saber.
-export function EditadaDepoisDaAprovacao({ organizacao: { status, editadoEm, ultimaDecisao } }) {
-  if (status !== 'APROVADA' || !editadoEm || !ultimaDecisao || editadoEm <= ultimaDecisao.decididoEm) return null;
+export function EditadaDepoisDaAprovacao({ organizacao: { status, editadoEm, ultimaDecisao }, controle }) {
+  if (controle.somenteLeitura || status !== 'APROVADA' || !editadoEm || !ultimaDecisao || editadoEm <= ultimaDecisao.decididoEm) return null;
   return <p className={styles.campo}>Editada depois da aprovação em {formatarData(editadoEm.slice(0, 10))}</p>;
 }
 
 // RF-08 / CA-27: o nome acessível começa pelo rótulo visível e traz o nome da organização ("Aprovar Grupo Mulheres em Rede").
 // Os ids (`aprovar-1-cartao`, `rejeitar-1-tabela`) deixam a página devolver o foco ao botão certo, no cartão ou na linha visível.
-// "Aprovar" na PENDENTE e na REJEITADA; "Rejeitar" na PENDENTE e na APROVADA; "Ver histórico" em todas.
+// "Aprovar" só na PENDENTE (CA-34); "Rejeitar" na PENDENTE e na APROVADA; "Ver histórico" em todas. Na lista "Conta excluída" só o histórico (CA-33).
 export function Acoes({ organizacao, controle, variante }) {
   const { id, nome, status } = organizacao;
   return (
     <div className={styles.acoes}>
-      {status !== 'APROVADA' && (
+      {!controle.somenteLeitura && status === 'PENDENTE' && (
         <Button id={`aprovar-${id}-${variante}`} aria-label={`Aprovar ${nome}`} carregando={controle.ocupada} onClick={controle.abrirAprovacao}>
           Aprovar
         </Button>
       )}
-      {status !== 'REJEITADA' && (
+      {!controle.somenteLeitura && status !== 'REJEITADA' && (
         <Button id={`rejeitar-${id}-${variante}`} aria-label={`Rejeitar ${nome}`} variant="secondary" carregando={controle.ocupada} onClick={controle.abrirRejeicao}>
           Rejeitar
         </Button>

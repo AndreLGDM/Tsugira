@@ -22,8 +22,8 @@ export default function CartaoDeOrganizacao({ organizacao, controle }) {
       <p className={styles.campo}>
         <span className={styles.rotulo}>Cadastro</span> {formatarData(criadoEm)}
       </p>
-      <EditadaDepoisDaAprovacao organizacao={organizacao} />
-      <UltimaDecisao ultimaDecisao={organizacao.ultimaDecisao} />
+      <EditadaDepoisDaAprovacao organizacao={organizacao} controle={controle} />
+      <UltimaDecisao organizacao={organizacao} />
       <Acoes organizacao={organizacao} controle={controle} variante="cartao" />
       <Complementos organizacao={organizacao} controle={controle} variante="cartao" />
     </li>

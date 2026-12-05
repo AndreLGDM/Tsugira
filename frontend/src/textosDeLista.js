@@ -35,4 +35,5 @@ export const CONFERENCIA_APROVACAO = {
   CONTATO: 'Contato confirmado',
   DESCRICAO_COMPATIVEL: 'Descrição compatível com as categorias do Tsugira',
   NAO_SE_APRESENTA_COMO_ORGAO_PUBLICO: 'Não se apresenta como órgão público',
+  CNPJ_CONFERIDO: 'CNPJ conferido na Receita: ativo e com nome compatível', // RS-52: só para organização com CNPJ
 };

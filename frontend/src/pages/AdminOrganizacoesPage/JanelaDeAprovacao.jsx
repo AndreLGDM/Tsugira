@@ -7,19 +7,21 @@ import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
 import Input, { IconeDoAviso } from '../../components/Input/Input';
 import Modal from '../../components/Modal/Modal';
+import { formatarCnpj } from '../../cnpj';
 import { CONFERENCIA_APROVACAO, STATUS_ORGANIZACAO } from '../../textosDeLista';
 import { UltimaDecisao } from './PecasDaOrganizacao';
 import { mensagemDaFalha, validarAprovacao } from './validarDecisao';
 import styles from './JanelaDeAprovacao.module.css';
 
 const PRIMEIRA = Object.keys(CONFERENCIA_APROVACAO)[0];
+const DADOS_MUDARAM = 'Os dados da organização mudaram. Confira de novo.'; // o 409 da versão; outro 409 não refaz a consulta nem desmarca as caixas
 const DICA_OBSERVACAO = 'De 10 a 500 caracteres. Fica no histórico da organização.';
 // RS-30: a observação fica guardada mesmo que a organização exclua a conta
 const AVISO_DADOS_PESSOAIS =
   'Não escreva dados pessoais do responsável, como nome, e-mail, telefone ou documento: este registro continua guardado mesmo que a organização exclua a conta.';
 
 // UC-44, RF-08 / CA-20, CA-21, RS-48: o que o ADMIN confere antes de aprovar, tudo como texto (RS-20).
-function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepetidos } }) {
+function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepetidos, cnpjsRepetidos = [] } }) {
   return (
     <section className={styles.dados} aria-label="Dados para conferir">
       <p>{organizacao.descricao}</p>
@@ -34,7 +36,14 @@ function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepe
           uma imitação antes de aprovar.
         </p>
       )}
-      <UltimaDecisao ultimaDecisao={organizacao.ultimaDecisao} />
+      <p>{organizacao.cnpj ? `CNPJ informado: ${formatarCnpj(organizacao.cnpj)}` : 'Esta organização não informou CNPJ.'}</p>
+      {cnpjsRepetidos.length > 0 && (
+        <p className={styles.repetido}>
+          Outra organização informou o mesmo CNPJ ou um da mesma empresa: {cnpjsRepetidos.map(({ nome, status }) => `${nome} (${STATUS_ORGANIZACAO[status]})`).join(', ')}. Confira se não
+          é uma imitação antes de aprovar.
+        </p>
+      )}
+      <UltimaDecisao organizacao={organizacao} />
     </section>
   );
 }
@@ -128,10 +137,12 @@ export default function JanelaDeAprovacao({ organizacao, erros, setErros, aoRecu
       });
     } catch (erro) {
       if (erro.status === 409) {
-        // a conferência anterior foi feita sobre outros dados: as caixas voltam desmarcadas
         setFalha({ texto: erro.message });
-        setConferencias([]);
-        consultar(true);
+        // a conferência anterior foi feita sobre outros dados: as caixas voltam desmarcadas (o 409 do CNPJ já conferido as mantém, RF-08 / CA-39)
+        if (erro.message === DADOS_MUDARAM) {
+          setConferencias([]);
+          consultar(true);
+        }
       } else if (erro.campos?.conferencias || erro.campos?.observacao) {
         setErros({ conferencias: erro.campos.conferencias, observacao: erro.campos.observacao });
         aoRecusar();
@@ -169,15 +180,17 @@ export default function JanelaDeAprovacao({ organizacao, erros, setErros, aoRecu
                 (obrigatório)
               </span>
             </legend>
-            {Object.entries(CONFERENCIA_APROVACAO).map(([codigo, texto]) => (
-              <Fragment key={codigo}>
-                <div className={styles.caixa}>
-                  <Input type="checkbox" id={codigo} name={codigo} checked={conferencias.includes(codigo)} onChange={() => alternar(codigo)} />
-                  <label htmlFor={codigo}>{texto}</label>
-                </div>
-                {/* RF-08 / CA-20: sem link, a primeira conferência não tem o que conferir; o aviso fica junto dela */}
-                {codigo === PRIMEIRA && !analise.organizacao.link && <p className={styles.semLink}>Esta organização não informou link.</p>}
-              </Fragment>
+            {Object.entries(CONFERENCIA_APROVACAO)
+              .filter(([codigo]) => codigo !== 'CNPJ_CONFERIDO' || analise.organizacao.cnpj) // RS-52: a caixa do CNPJ só para organização com CNPJ
+              .map(([codigo, texto]) => (
+                <Fragment key={codigo}>
+                  <div className={styles.caixa}>
+                    <Input type="checkbox" id={codigo} name={codigo} checked={conferencias.includes(codigo)} onChange={() => alternar(codigo)} />
+                    <label htmlFor={codigo}>{texto}</label>
+                  </div>
+                  {/* RF-08 / CA-20: sem link, a primeira conferência não tem o que conferir; o aviso fica junto dela */}
+                  {codigo === PRIMEIRA && !analise.organizacao.link && <p className={styles.semLink}>Esta organização não informou link.</p>}
+                </Fragment>
             ))}
             <p id="conferencias-erro" className={styles.erro} aria-live="polite">
               {erros.conferencias && (
