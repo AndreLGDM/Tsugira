@@ -79,8 +79,6 @@ describe('Navbar', () => {
   it.each([
     ['visitante', null],
     ['CIDADAO', 'CIDADAO'],
-    ['ORGANIZACAO', 'ORGANIZACAO'],
-    ['ADMIN', 'ADMIN'],
   ])('RNF-10 / CA-1 (fatia 4): %s vê "Buscar oportunidades", que leva a /oportunidades, fora da página inicial', async (_caso, perfil) => {
     if (perfil) usuarioService.buscarEu.mockResolvedValue({ ...usuario(perfil), dataNascimento: perfil === 'ADMIN' ? null : '1990-05-10' });
     renderizar('/ajuda');
@@ -699,16 +697,34 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     expect(nomesNoMenu()).toEqual(['Entrar', 'Criar conta']);
   });
 
-  it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do ADMIN é "Buscar oportunidades", "Administração", "Minha conta"', async () => {
+  // decisão do usuário (2026-12-05): "Buscar oportunidades" é só de visitante e CIDADAO; ADMIN e ORGANIZACAO não o veem em rota nenhuma
+  it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do ADMIN é "Administração", "Minha conta", sem "Buscar oportunidades"', async () => {
     renderizarCom('/ajuda', ADMIN);
 
     const conta = await within(principal()).findByRole('button', { name: 'Minha conta' });
-    const buscar = within(principal()).getByRole('link', { name: 'Buscar oportunidades' });
     const administracao = botao('Administração');
-    expect(segue(buscar, administracao)).toBe(true);
     expect(segue(administracao, conta)).toBe(true);
-    // "Buscar oportunidades" é o primeiro link do menu
-    expect(within(principal()).getAllByRole('link')[0]).toBe(buscar);
+    expect(within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['ADMIN', ADMIN],
+    ['ORGANIZACAO', usuario('ORGANIZACAO')],
+  ])('RNF-10 / CA-17: fora da página inicial, %s não tem "Buscar oportunidades" no menu Principal (nem no topo nem no ☰)', async (_caso, quem) => {
+    renderizarCom('/ajuda', quem);
+
+    await within(principal()).findByRole('button', { name: 'Minha conta' });
+    expect(within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', usuario('CIDADAO')],
+  ])('RNF-10 / CA-17: fora da página inicial, %s tem "Buscar oportunidades" no menu Principal, levando a /oportunidades', async (_caso, quem) => {
+    renderizarCom('/ajuda', quem);
+
+    await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
+    expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 
   it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do CIDADAO é "Buscar oportunidades", "Minha conta"', async () => {
