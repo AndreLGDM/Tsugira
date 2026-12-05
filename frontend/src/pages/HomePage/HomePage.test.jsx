@@ -113,10 +113,17 @@ describe('HomePage, /gate da fatia 4', () => {
   });
 });
 
-describe('HomePage, fatia 6', () => {
-  it('RF-30 / CA-4: o conteúdo da página inicial tem o link "Como funciona" para /como-funciona', () => {
+// Ajustes de interface: o RF-30 / CA-4 (link "Como funciona" no conteúdo da página inicial) sai; o link fica só no rodapé
+describe('HomePage, ajustes de interface', () => {
+  it('RF-30: o conteúdo da página inicial não tem mais o link "Como funciona" (ele fica no rodapé)', () => {
     renderizar();
 
-    expect(screen.getByRole('link', { name: 'Como funciona' })).toHaveAttribute('href', '/como-funciona');
+    expect(screen.queryByRole('link', { name: 'Como funciona' })).not.toBeInTheDocument();
+  });
+
+  it('RF-17 / CA-2, CA-4: as ações da página inicial são exatamente "Buscar oportunidades" e "Oportunidades para mulheres"', () => {
+    renderizar();
+
+    expect(screen.getAllByRole('link').map((link) => link.textContent.trim())).toEqual(['Buscar oportunidades', 'Oportunidades para mulheres']);
   });
 });
