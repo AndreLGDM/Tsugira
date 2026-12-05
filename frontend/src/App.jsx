@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'rea
 // de react-router/dom: só ele liga o flushSync do react-dom, que o navigate da sessão vencida usa (SessaoProvider)
 import { RouterProvider } from 'react-router/dom';
 import SessaoProvider from './SessaoProvider';
+import { semConfirmacao } from './mensagens';
 import Alert from './components/Alert/Alert';
 import Footer from './components/Footer/Footer';
 import Navbar from './components/Navbar/Navbar';
@@ -66,8 +67,9 @@ function Layout() {
         consulta.current = 'respondeu';
         setDemonstracao(indicadores.demonstracao === true);
       })
-      .catch(() => {
-        consulta.current = 'livre';
+      .catch((erro) => {
+        // só rede caída e 5xx (inclusive o do proxy) valem outra tentativa; um 4xx é resposta definitiva da API
+        consulta.current = semConfirmacao(erro) ? 'livre' : 'respondeu';
       });
   }, [pathname]);
 
