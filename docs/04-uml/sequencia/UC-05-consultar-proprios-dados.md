@@ -42,7 +42,7 @@ sequenceDiagram
     alt sem sessão, token inválido ou vencido, usuário inativo ou excluído (RS-06, RS-09)
         SEG-->>A: 401, com o cookie de sessão apagado se havia um
         A->>P: chama a função registrada com aoReceber401 (PR 4)
-        Note over P: sem usuário em memória, não faz nada: sem "Sua sessão expirou." e sem ir ao login (RF-06 / CA-7)
+        Note over P: sem usuário em memória, não faz nada: sem "Sua sessão terminou por inatividade." e sem ir ao login (RF-06 / CA-7)
         A-->>P: erro 401
         P-->>U: navegação como visitante, sem o menu do perfil
     else sessão válida

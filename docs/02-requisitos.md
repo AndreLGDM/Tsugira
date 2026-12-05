@@ -842,8 +842,8 @@ A exclusão da conta é o [RF-27](#rf-27).
   senha em "Meus dados" no navegador A (CA-3), então a API responde 200 e as **outras** sessões
   são encerradas ([RS-40](03-seguranca.md#rs-40), PL-2): no navegador A, a pessoa continua logada
   (a própria resposta da troca traz a sessão nova) e a tela mostra "Senha alterada."; no navegador
-  B, a próxima ação responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." (RF-06 /
-  CA-7). A redefinição pelo "Esqueci minha senha" continua sem abrir sessão (RF-29 / CA-4,
+  B, a próxima ação responde 401 e a tela mostra "Sua sessão terminou por inatividade. Entre de
+  novo para continuar." (RF-06 / CA-7). A redefinição pelo "Esqueci minha senha" continua sem abrir sessão (RF-29 / CA-4,
   [RS-39](03-seguranca.md#rs-39)).
 - **CA-9 (fatia 6; critério registrado no PR de senhas):** dado o formulário de troca de senha,
   quando é exibido, então "Nova senha" tem o conjunto completo do cadastro: desde o início, a
@@ -961,13 +961,16 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   então a tela mostra "Você não tem permissão para acessar esta página."
 - **CA-7 (PR 4):** dado um `CIDADAO` que entrou e está em uma tela protegida (por exemplo, "Minhas
   inscrições") com a sessão vencida, quando a próxima requisição à API responde 401, então a tela
-  vai para o login com a mensagem "Sua sessão expirou. Entre de novo.", o menu volta ao de
-  visitante e, ao entrar de novo, a pessoa volta à tela em que estava (RF-04 / CA-8). Quando há o
-  que foi preenchido guardado (CA-8), a mensagem do login é "Sua sessão expirou. Entre de novo
-  para continuar de onde parou."; sem nada guardado, continua "Sua sessão expirou. Entre de
-  novo.". Não há
+  vai para o login com a mensagem "Sua sessão terminou por inatividade. Entre de novo para
+  continuar.", o menu volta ao de visitante e, ao entrar de novo, a pessoa volta à tela em que
+  estava (RF-04 / CA-8). Quando há o que foi preenchido guardado (CA-8), a mensagem do login é "Sua
+  sessão terminou por inatividade. Entre de novo para continuar de onde parou."; sem nada
+  guardado, continua "Sua sessão terminou por inatividade. Entre de novo para continuar.". Não há
   renovação automática da sessão. O 401 do próprio login (RF-04 / CA-2) e o de quem nunca entrou
-  (CA-1) não mostram essa mensagem.
+  (CA-1) não mostram essa mensagem. **Nota (decisão do usuário em 2026-12-05, PR #28):** o aviso é
+  informativo, não de erro: `role="status"`, sem o "!" de erro, fixo (não some sozinho) e no
+  próprio espaço acima do cartão de login, sem sobrepor nada; troca o texto anterior "Sua sessão
+  expirou. Entre de novo." (e a variante "... Entre de novo para continuar de onde parou.").
 - **CA-8 (PR 4; o mecanismo nasce no PR 4 e cada formulário que exige login o segue na sua
   fatia):** dada Maria, logada, em "Meus dados" com o nome alterado para "Maria Souza Lima" e
   `Tsugira#2026a` digitada em "Senha atual" da troca de senha, e a sessão vencida, quando ela salva
@@ -1367,8 +1370,8 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 - **CA-30 (fatia 2; decisão do usuário em 2026-12-03; item 26):** dada a janela de aprovação aberta
   com "Contato confirmado" marcado e a observação "Telefone e e-mail conferidos com a
   coordenadora." (ou o motivo da rejeição digitado) e a sessão vencida, quando o `ADMIN` envia e a
-  API responde 401, então a tela vai para o login de RF-06 / CA-7 com "Sua sessão expirou. Entre de
-  novo." e não guarda as caixas, a observação nem o motivo, porque as conferências seriam
+  API responde 401, então a tela vai para o login de RF-06 / CA-7 com "Sua sessão terminou por
+  inatividade. Entre de novo para continuar." e não guarda as caixas, a observação nem o motivo, porque as conferências seriam
   declaradas sobre dados que podem ter mudado (exceção a RF-06 / CA-8); depois de entrar de novo,
   a tela volta à lista de organizações, recarregada da API, com o mesmo filtro e a mesma página, e
   sem janela aberta.
@@ -3754,7 +3757,7 @@ RNF-10 / CA-17. Não há pergunta em aberto.
 | P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Decidida pelo usuário em 2026-12-01 |
 | P-9 | Há recuperação de senha? | Sim: "Esqueci minha senha" por link enviado ao e-mail, com resposta igual para e-mail existente ou não | RF-29, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-10 | Depois do cadastro, a pessoa já entra? | Não: a tela de login abre com o e-mail preenchido | RF-01, RF-03 | Decidida pelo usuário em 2026-12-02 |
-| P-11 | A sessão é renovada sozinha? | Não: no 401, "Sua sessão expirou. Entre de novo." e, depois de entrar, volta à tela de origem | RF-04, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-11 | A sessão é renovada sozinha? | Não: no 401, "Sua sessão terminou por inatividade. Entre de novo para continuar." (aviso informativo; texto trocado em 2026-12-05) e, depois de entrar, volta à tela de origem | RF-04, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-12 | A oportunidade informa onde e quando acontece? | Sim: local (endereço ou "Online") e data e horário de início | RF-11, RF-13, RF-15, RF-16, RF-20 | Decidida pelo usuário em 2026-12-02 |
 | P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
 | P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA` | RF-11 | Decidida pelo usuário em 2026-12-02 |

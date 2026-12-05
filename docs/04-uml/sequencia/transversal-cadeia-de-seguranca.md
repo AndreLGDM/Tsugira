@@ -217,8 +217,8 @@ outro lugar (RS-40). O `apiClient` avisa a função que o `SessaoProvider` regis
 `aoReceber401`; o provedor leva ao login, com o caminho atual em `state.destino` e
 `state.sessaoExpirada` verdadeiro, e só depois que a navegação termina (`await navigate(...)`)
 esquece o usuário: se o esquecesse antes, o `ProtectedRoute` da tela atual redirecionaria ao login
-com o próprio estado, sem `state.sessaoExpirada`. A `LoginPage` mostra "Sua sessão expirou.
-Entre de novo." (ou, com rascunho guardado, a variante do parágrafo seguinte) **só** quando lê
+com o próprio estado, sem `state.sessaoExpirada`. A `LoginPage` mostra "Sua sessão terminou por inatividade.
+Entre de novo para continuar." (ou, com rascunho guardado, a variante do parágrafo seguinte) **só** quando lê
 `state.sessaoExpirada` verdadeiro em `useLocation()`. Depois do portão de qualidade do PR 4, o
 `SessaoProvider` não guarda mais um `sessaoExpirada` próprio: guardado no provedor, ele ficava
 ligado e a mensagem reaparecia quando a pessoa voltava ao login por outro caminho (menu, link ou
@@ -250,8 +250,8 @@ vez, preenche o formulário, não envia nada sozinha e mostra "Mantivemos o que 
 preenchido. Confira e envie de novo."; nenhum valor da outra conta aparece em tela alguma.
 `sair()` e `esquecer()` também descartam o rascunho. Só um
 rascunho existe por vez: guardar outro substitui o anterior. Com rascunho guardado, a mensagem do
-login é "Sua sessão expirou. Entre de novo para continuar de onde parou."; sem rascunho, "Sua
-sessão expirou. Entre de novo." (RF-06 / CA-7). A `LoginPage` escolhe pelo `temRascunho` do
+login é "Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou."; sem rascunho, "Sua
+sessão terminou por inatividade. Entre de novo para continuar." (RF-06 / CA-7). A `LoginPage` escolhe pelo `temRascunho` do
 `SessaoProvider`, que é estado do React: como o rascunho chega depois da navegação ao login (a
 página só recebe o erro depois do `aoReceber401`), a mensagem se atualiza quando ele chega.
 
@@ -279,9 +279,9 @@ sequenceDiagram
         alt a chamada era o envio de um formulário com campo alterado (RF-06 / CA-8)
             PG->>SP: guardarRascunho(caminho, valores), sem campo de senha
             SP->>SP: temRascunho passa a verdadeiro
-            L-->>U: "Sua sessão expirou. Entre de novo para continuar de onde parou." e o menu de visitante
+            L-->>U: "Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou." e o menu de visitante
         else nenhum formulário alterado
-            L-->>U: "Sua sessão expirou. Entre de novo." e o menu de visitante
+            L-->>U: "Sua sessão terminou por inatividade. Entre de novo para continuar." e o menu de visitante
         end
     else visitante abre uma tela protegida (RF-04 / CA-8, RF-06 / CA-9)
         U->>PR: abre "/minhas-inscricoes" sem sessão
@@ -321,7 +321,7 @@ sequenceDiagram
 
 | Situação | O que a tela faz | Critério |
 |---|---|---|
-| 401 em qualquer chamada, com usuário em memória | o `SessaoProvider` esquece o usuário, o menu volta a ser o de visitante, e a `LoginPage` abre com "Sua sessão expirou. Entre de novo."; com rascunho guardado (`temRascunho`), "Sua sessão expirou. Entre de novo para continuar de onde parou." | RF-06 / CA-7, CA-8, RF-05 / CA-8 |
+| 401 em qualquer chamada, com usuário em memória | o `SessaoProvider` esquece o usuário, o menu volta a ser o de visitante, e a `LoginPage` abre com "Sua sessão terminou por inatividade. Entre de novo para continuar."; com rascunho guardado (`temRascunho`), "Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou." | RF-06 / CA-7, CA-8, RF-05 / CA-8 |
 | depois de entrar de novo | a pessoa volta à tela em que estava, com caminho, consulta e fragmento | RF-06 / CA-7, RF-04 / CA-8 |
 | 401 do próprio login | só "E-mail ou senha incorretos. Confira os dados e tente de novo."; sem a mensagem de sessão expirada | RF-06 / CA-7, RF-04 / CA-2 |
 | 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |

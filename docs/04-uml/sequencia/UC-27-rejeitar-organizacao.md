@@ -61,7 +61,7 @@ sequenceDiagram
         alt sem sessão ou sessão inválida (RS-06, RS-09)
             SEG-->>A: 401
             A-->>P: erro 401
-            P-->>U: vai para o login com "Sua sessão expirou. Entre de novo.", sem guardar o motivo (RF-08 / CA-30)
+            P-->>U: vai para o login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", sem guardar o motivo (RF-08 / CA-30)
         else perfil diferente de ADMIN (RS-10, RS-15)
             SEG-->>A: 403
         else autorizado
@@ -118,7 +118,7 @@ Na tela (`AdminOrganizacoesPage`, fatia 2; cenários da fatia 2, decisão do usu
 | Erro da ação, sem janela (organização `PENDENTE`) | falha de rede, 5xx ou falta de resposta em 20 s: "Não foi possível rejeitar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo." num `Alert` **dentro da linha ou do cartão** dessa organização, com o foco; a página não pula para o topo, o motivo digitado continua no campo e a organização continua `PENDENTE` | RF-08 / CA-29, RNF-10 / CA-4, CA-16 |
 | Erro da ação, na janela (organização `APROVADA`) | a mesma mensagem num `Alert` dentro da janela, junto dos botões, com o foco; a janela continua aberta, com o motivo preservado, e nada vai para um aviso atrás dela | RF-08 / CA-29 |
 | Erro do motivo | o 400 de `campos.motivo` continua junto ao campo | RF-08 / CA-3 |
-| Sessão vencida no envio | com o 401, a ida ao login com "Sua sessão expirou. Entre de novo.", **sem rascunho**: o motivo não é guardado. Depois de entrar, a tela volta à lista, recarregada da API, com o mesmo filtro e a mesma página | RF-08 / CA-30, RF-06 / CA-7 |
+| Sessão vencida no envio | com o 401, a ida ao login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", **sem rascunho**: o motivo não é guardado. Depois de entrar, a tela volta à lista, recarregada da API, com o mesmo filtro e a mesma página | RF-08 / CA-30, RF-06 / CA-7 |
 | Bloqueio por organização | enquanto a resposta não chega, os botões daquela organização ficam desabilitados, com `aria-busy="true"`; rejeitar outra organização nesse meio-tempo não os libera, e o histórico da primeira ganha um registro só | RNF-09 / CA-2 |
 | Quem tem "Rejeitar" | a `PENDENTE` e a `APROVADA`; a `REJEITADA` não mostra o botão. Desde a fatia 6, pela API, rejeitar uma `REJEITADA` responde 409 | RF-08 / CA-27, CA-34 |
 | 409 de organização já analisada (fatia 6) | a janela, se houver, fecha; a página pede a lista de novo, com o mesmo filtro e a mesma página, e mostra "Esta organização já foi analisada. A lista foi atualizada." num `Alert` junto da linha ou do cartão da organização, ou logo abaixo do título da lista quando ela saiu do filtro, com o foco | RF-08 / CA-36 |

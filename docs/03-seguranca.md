@@ -3899,7 +3899,7 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
 
 **A volta à tela de origem depois do login só aceita caminho interno.** Depois de entrar, a pessoa
 volta à tela em que estava: a que tentou abrir sem sessão (RF-04 / CA-8) ou a que usava quando a
-sessão venceu, depois de "Sua sessão expirou. Entre de novo." (RF-06 / CA-7). Se o destino
+sessão venceu, depois de "Sua sessão terminou por inatividade. Entre de novo para continuar." (RF-06 / CA-7). Se o destino
 viesse do endereço do login, que qualquer pessoa escreve, um link do próprio Tsugira levaria a
 pessoa, logo depois de digitar a senha, a um site falso.
 
@@ -5614,7 +5614,7 @@ respondidas pelo usuário em 2026-12-01, e o documento já segue as respostas.
   perfis, usa o SMTP configurado no `.env`. Token de uso único com validade curta, mesma resposta
   para e-mail existente ou não, e limite de tentativas. O RR-9 foi reaberto. Virou o fluxo F11, os
   RS-36 a RS-42 e o ADR-029.
-- Sem renovação de sessão: no 401, "Sua sessão expirou. Entre de novo." e, depois de entrar, a
+- Sem renovação de sessão: no 401, "Sua sessão terminou por inatividade. Entre de novo para continuar." e, depois de entrar, a
   volta à tela de origem. Virou o RS-43.
 - Mensagens novas do login e da senha longa, construídas no PR 4: o RS-03 e o RS-02 trazem o texto
   novo, sem mudança de regra.

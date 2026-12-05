@@ -72,7 +72,7 @@ sequenceDiagram
         alt sem sessão ou sessão inválida (RS-06, RS-09)
             SEG-->>A: 401
             A-->>P: erro 401
-            P-->>U: vai para o login com "Sua sessão expirou. Entre de novo.", sem guardar as caixas nem a observação (RF-08 / CA-30)
+            P-->>U: vai para o login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", sem guardar as caixas nem a observação (RF-08 / CA-30)
         else perfil diferente de ADMIN (RS-10, RS-15)
             SEG-->>A: 403
         else autorizado
@@ -265,7 +265,7 @@ consulta de análise, feita pela janela, e a aprovação e a lista, feitas pela 
 | "Cancelar" e `Esc` | fecham a janela sem requisição e descartam o que foi preenchido, sem a janela "Sair sem salvar?" (como no motivo da rejeição); o foco volta ao botão "Aprovar" da organização, pelo `Modal`; reaberta, a janela vem vazia e refaz a consulta de análise | RF-08 / CA-19 |
 | Sucesso | a janela fecha, a página pede a lista de novo, com o mesmo filtro e a mesma página, e "Organização aprovada." aparece num `Toast` renderizado no lugar ([contrato](../classes.md#componentes-reutilizáveis)): logo abaixo da linha ou do cartão da organização, com o foco no botão "Ver histórico" dela; com o filtro "Pendente", em que ela sai da lista, o aviso aparece logo abaixo do título da lista, que recebe o foco. O foco nunca fica no `body` | RF-08 / CA-16, CA-28, RNF-10 / CA-15, CA-4 |
 | Erro da ação | falha de rede, 5xx ou falta de resposta em 20 s: "Não foi possível aprovar a organização 'Coletivo Travessia'. Verifique sua conexão e tente de novo." num `Alert` dentro da janela, junto dos botões, com o foco; a janela continua aberta, com as caixas e a observação preservadas, e nada vai para um aviso atrás dela. Com o 404, a mensagem da API no mesmo lugar | RF-08 / CA-29, RNF-10 / CA-4, CA-16 |
-| Sessão vencida no envio | com o 401, a ida ao login do trecho comum ([seção 3](README.md)), com "Sua sessão expirou. Entre de novo.", mas **sem rascunho**: a página não chama `guardarRascunho`, porque as conferências seriam declaradas sobre dados que podem ter mudado. Depois de entrar, a tela volta à lista, pelo `state.destino` (com o filtro e a página do endereço), recarregada da API e sem janela aberta | RF-08 / CA-30, RF-06 / CA-7 |
+| Sessão vencida no envio | com o 401, a ida ao login do trecho comum ([seção 3](README.md)), com "Sua sessão terminou por inatividade. Entre de novo para continuar.", mas **sem rascunho**: a página não chama `guardarRascunho`, porque as conferências seriam declaradas sobre dados que podem ter mudado. Depois de entrar, a tela volta à lista, pelo `state.destino` (com o filtro e a página do endereço), recarregada da API e sem janela aberta | RF-08 / CA-30, RF-06 / CA-7 |
 | Bloqueio por organização | enquanto a resposta não chega, os botões daquela organização ficam desabilitados, com `aria-busy="true"`, e nenhuma ação em outra organização desfaz o bloqueio | RNF-09 / CA-2 |
 
 A observação é texto escrito pelo `ADMIN` e exibido só ao `ADMIN`, no histórico, sempre como texto

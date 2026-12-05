@@ -45,3 +45,11 @@ Resposta de 2026-12-05:
   mouse ou foco num item do menu clareia levemente o fundo da linha inteira, com o contorno no foco
   por teclado; (e) "Sair" sem divisória, separado só por espaçamento maior. Registrado em RNF-10 /
   CA-1 (nota) e CA-17.
+- **Pedidos 8 a 11 de 2026-12-05, antes do merge do PR #28:** (8) o aviso de sessão expirada na
+  tela Entrar continua fixo, mas passa a informativo (Alert `tipo="informativo"`, `role="status"`,
+  sem o "!" de erro), no próprio espaço acima do cartão, sem sobrepor nada, com o texto "Sua sessão
+  terminou por inatividade. Entre de novo para continuar." e, com rascunho guardado, "... Entre de
+  novo para continuar de onde parou." (RF-06 / CA-7 e CA-8; P-11); (9) sem a segunda linha dourada
+  animada no topo dos cartões de formulário; (10) o traço ondulado sublinha o título inteiro; (11)
+  em "Entrar" e "Criar conta", a página atual é marcada só em negrito. Os itens 9 a 11 são de
+  apresentação (sem RF novo).

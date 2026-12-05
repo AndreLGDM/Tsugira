@@ -119,7 +119,7 @@ sequenceDiagram
         N-->>U: a nova tela abre com o aviso ainda visível e "Tentar de novo", sem chamar sair() nem a API (RF-04 / CA-12)
     else a sessão vence (uma chamada qualquer responde 401)
         P->>P: ida forçada ao login, e o usuário é esquecido (RF-06 / CA-7)
-        N-->>U: sem usuário na sessão, o aviso sai, e o login mostra "Sua sessão expirou. Entre de novo."
+        N-->>U: sem usuário na sessão, o aviso sai, e o login mostra "Sua sessão terminou por inatividade. Entre de novo para continuar."
     else a pessoa escolhe "Tentar de novo", ou "Sair" no menu
         U->>N: escolhe "Tentar de novo"
         N->>P: sair(), com o botão "Tentar de novo" em carregando (disabled e aria-busy="true") até a resposta
@@ -188,6 +188,6 @@ no tempo calculado pelo texto (3 s para esta mensagem) ou por "Fechar aviso", a 
 mostra de novo naquela navegação; sair outra vez o mostra de novo. Com alguém logado (ou a sessão
 ainda carregando), a `HomePage` não mostra `state.mensagem`: voltar no histórico a uma entrada
 antiga de saída, logada, não reabre o aviso nem encerra a sessão, porque nenhuma localização
-dispara `sair()` (RNF-10 / CA-15). Quem saiu por vontade própria não vê "Sua sessão expirou. Entre
-de novo.": a mensagem vem só de `state.sessaoExpirada`, que apenas a ida forçada ao login põe
+dispara `sair()` (RNF-10 / CA-15). Quem saiu por vontade própria não vê "Sua sessão terminou por inatividade. Entre
+de novo para continuar.": a mensagem vem só de `state.sessaoExpirada`, que apenas a ida forçada ao login põe
 (RF-06 / CA-7).
