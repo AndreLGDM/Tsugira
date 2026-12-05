@@ -20,7 +20,7 @@
 /* RNF-08 / CA-4: aviso fixo de demonstração, na largura do conteúdo; só existe quando há aviso, então não abre faixa vazia. */
 .demonstracao {
   width: 100%;
-  max-width: var(--largura-conteudo);
+  max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4)); /* a mesma das páginas de lista: o aviso alinha com o título */
   margin: var(--espaco-3) auto 0;
   padding-inline: var(--espaco-4);
 }
@@ -46,7 +46,6 @@
 }
 
 @media (min-width: 768px) {
-  .demonstracao,
   .avisos {
     padding-inline: var(--espaco-5);
   }
