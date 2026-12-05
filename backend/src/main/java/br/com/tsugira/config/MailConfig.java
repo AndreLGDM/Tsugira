@@ -19,6 +19,13 @@ public class MailConfig {
     @ConditionalOnExpression("!'${SMTP_HOST:}'.isBlank()")
     public JavaMailSenderImpl javaMailSender(@Value("${SMTP_HOST}") String host, @Value("${SMTP_PORT:587}") int porta,
             @Value("${SMTP_USER}") String usuario, @Value("${SMTP_PASSWORD}") String senha) {
+        // RS-27, RS-42: credencial vazia com SMTP_HOST é configuração quebrada; a mensagem nunca mostra o valor
+        if (usuario.isBlank()) {
+            throw new IllegalStateException("SMTP_USER está ausente ou vazia. Defina SMTP_USER.");
+        }
+        if (senha.isBlank()) {
+            throw new IllegalStateException("SMTP_PASSWORD está ausente ou vazia. Defina SMTP_PASSWORD.");
+        }
         JavaMailSenderImpl remetente = new JavaMailSenderImpl();
         remetente.setHost(host);
         remetente.setPort(porta);
