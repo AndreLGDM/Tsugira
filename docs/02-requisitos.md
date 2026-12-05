@@ -3914,7 +3914,7 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   2026-12-05; seção 4 de
   [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md);
   vale para toda tela):** dada qualquer chamada da tela à API, quando a resposta é 502, 503 ou 504
-  com `Content-Type` que não começa com `application/problem+json` (no teste, `text/html` com uma
+  com `Content-Type` que não contém `application/problem+json` (ou sem o cabeçalho) (no teste, `text/html` com uma
   página do proxy), então a chamada é rejeitada com o status da resposta e a mensagem "O serviço
   não respondeu. Aguarde um minuto e tente de novo.", sem `campos` e sem mostrar o corpo
   recebido; as telas que mostram a mensagem do erro mostram esse texto, e as que tratam 5xx como

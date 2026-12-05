@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-25 (CA-1, CA-5; CA-9 e CA-10, só na tela), RF-27 (CA-2); RNF-10 (CA-8, CA-12), só na tela |
+| Requisitos | RF-25 (CA-1, CA-5, CA-11 a CA-14, CA-16 e CA-17; CA-9, CA-10 e CA-15, só na tela; CA-18, o 409 do [UC-32](UC-32-desativar-ou-reativar-usuario.md) mostrado junto do item), RF-27 (CA-2); RNF-10 (CA-8, CA-12), só na tela |
 | Segurança | RS-06, RS-07, RS-08, RS-09, RS-10, RS-16, RS-17, RS-18, RS-22, RS-23, RS-26, RS-33 |
 | Endpoint | `POST /api/usuarios/busca?page=&size=`, com `situacao`, `perfil` e `busca` no corpo |
 | Perfil | `ADMIN` |
@@ -99,16 +99,18 @@ página e a ordem fixa `id` crescente, sem repassar o `sort` do cliente.
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | página de usuários, sem senha e sem data de nascimento; sem `situacao`, só as contas ativas; `DESATIVADAS` traz só as desativadas, e `TODAS`, as duas; com `perfil`, só as contas daquele perfil; sem nenhum resultado, a página vem vazia, também com 200 | RF-25 / CA-1, RS-16, RS-22 |
-| 200 | com `busca` de 2 a 254 caracteres: só as contas cujo nome **ou** e-mail contém o trecho, sem diferenciar maiúsculas de minúsculas (no nome, também sem diferenciar acentos, pelo agrupamento da coluna); `%`, `_`, aspas e o caractere de escape valem como texto; `busca` ausente, nula, vazia ou só de espaços vale como sem busca | RF-25 / CA-1, RS-16, RS-18 |
-| 400, com `campos.situacao` ou `campos.perfil` e "Escolha uma das opções da lista." | `situacao` fora de `ATIVAS`, `DESATIVADAS` e `TODAS`, ou `perfil` fora de `CIDADAO`, `ORGANIZACAO` e `ADMIN`; a resposta não repete o valor recebido nem traz nome de enumeração, de classe ou de pacote | RS-16, RS-23 |
-| 400, com `campos.busca` e "A busca deve ter de 2 a 254 caracteres." | `busca` com mais de 254 caracteres no valor recebido, contados antes de aparar (2 letras seguidas de 253 espaços são recusadas), conferido no DTO; ou com 1 caractere depois de aparada, conferido no service. A resposta não repete o termo | RS-16, RS-23, RS-33 |
+| 200 | página de usuários, sem senha e sem data de nascimento; sem `situacao`, só as contas ativas; `DESATIVADAS` traz só as desativadas, e `TODAS`, as duas; com `perfil`, só as contas daquele perfil; sem nenhum resultado, a página vem vazia, também com 200 | RF-25 / CA-1, CA-11, RS-16, RS-22 |
+| 200 | com `busca` de 2 a 254 caracteres: só as contas cujo nome **ou** e-mail contém o trecho, sem diferenciar maiúsculas de minúsculas (no nome, também sem diferenciar acentos, pelo agrupamento da coluna); `%`, `_`, aspas e o caractere de escape valem como texto; `busca` ausente, nula, vazia ou só de espaços vale como sem busca | RF-25 / CA-1, CA-13, RS-16, RS-18 |
+| 400, com `campos.situacao` ou `campos.perfil` e "Escolha uma das opções da lista." | `situacao` fora de `ATIVAS`, `DESATIVADAS` e `TODAS`, ou `perfil` fora de `CIDADAO`, `ORGANIZACAO` e `ADMIN`; a resposta não repete o valor recebido nem traz nome de enumeração, de classe ou de pacote | RF-25 / CA-12, RS-16, RS-23 |
+| 400, com `campos.busca` e "A busca deve ter de 2 a 254 caracteres." | `busca` com mais de 254 caracteres no valor recebido, contados antes de aparar (2 letras seguidas de 253 espaços são recusadas), conferido no DTO; ou com 1 caractere depois de aparada, conferido no service. A resposta não repete o termo | RF-25 / CA-14, RS-16, RS-23, RS-33 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
-| 403 | sem o token CSRF | RS-08 |
+| 403 | sem o token CSRF | RF-25 / CA-11, RS-08 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-25 / CA-5, RS-10 |
 
 `size` acima de 50 é atendido com 50, e o `sort` do cliente é ignorado, com qualquer combinação
-de filtros (RS-26). Os 400 usam o que o `ApiExceptionHandler` já faz para DTO inválido e para
+de filtros (RS-26; RF-25 / CA-16). Nenhuma rota deixa o `ADMIN` excluir a conta de outra pessoa:
+`DELETE /api/usuarios/{id}` não existe, e a exclusão é só a da própria conta
+([UC-08](UC-08-excluir-conta.md); RF-25 / CA-17). Os 400 usam o que o `ApiExceptionHandler` já faz para DTO inválido e para
 `CampoInvalidoException` (tabela "Exceção e resposta" de
 [`../classes.md`](../classes.md#segurança-inicialização-e-erros)): nenhum tratador novo. O termo
 nunca vai para o log, nem quando é recusado (RS-33). No `SecurityConfig`, a regra de perfil de
@@ -121,13 +123,17 @@ menos o termo da busca:
 
 | Regra | Como | Critério |
 |---|---|---|
-| Situação, perfil e página no endereço | `/admin/usuarios?situacao=DESATIVADAS&perfil=ORGANIZACAO&pagina=2`, lidos e escritos com `useSearchParams`. Sem `situacao` no endereço, o filtro mostra "Ativas" e `dados` leva `situacao` igual a `ATIVAS`; sem `perfil`, "Todos os perfis", e `dados` não leva `perfil`. Valor fora da lista no endereço vale como ausente e não chega à API. Recarregar, voltar pelo navegador ou abrir o endereço em outra aba traz os mesmos filtros e a mesma página | RNF-10 / CA-12 |
-| O termo fica só na memória da tela | o termo aplicado é estado da página: **não** vai para o endereço (que o navegador guarda no histórico e envia à hospedagem ao recarregar), nem para `localStorage` ou `sessionStorage`, e a chamada o leva só no corpo. Recarregar a página volta à lista sem busca, com os filtros e a página do endereço | RS-33, RS-07 |
-| Busca aplicada só pela pessoa | o campo "Buscar por nome ou e-mail" só vira chamada com o botão "Buscar" ou `Enter`, nunca a cada letra; o texto é aparado, e vazio tira a busca. Com 1 caractere ou com mais de 254, "A busca deve ter de 2 a 254 caracteres." aparece junto do campo e a API não é chamada | RS-17 |
-| Mudar filtro ou busca volta à página 1 | escolher situação ou perfil, ou aplicar uma busca, tira `pagina` do endereço | RNF-10 / CA-12 |
-| Lista vazia | sem filtro além do padrão e sem busca, "Nenhum usuário cadastrado ainda."; com filtro ou busca, a mensagem de lista vazia com filtro, com o caminho para limpar (texto de tela, decidido na construção) | RNF-10 / CA-8 |
-| Depois de desativar ou reativar | o item é trocado pela resposta do [UC-32](UC-32-desativar-ou-reativar-usuario.md), sem nova chamada a esta rota: no filtro "Ativas", a conta que acabou de ser desativada continua na tela, já com "Reativar", até a lista ser pedida de novo | RF-25 / CA-9 |
-| Paginação | o `Pagination` de 20 por página, que mantém os filtros e o termo aplicado | RNF-10 / CA-8, CA-12 |
+| Situação, perfil e página no endereço | `/admin/usuarios?situacao=DESATIVADAS&perfil=ORGANIZACAO&pagina=2`, lidos e escritos com `useSearchParams`. Sem `situacao` no endereço, o filtro mostra "Ativas" e `filtros` leva `situacao` igual a `ATIVAS`; sem `perfil`, "Todos os perfis", e `filtros` não leva `perfil`. Valor fora da lista no endereço vale como ausente e não chega à API. Recarregar, voltar pelo navegador ou abrir o endereço em outra aba traz os mesmos filtros e a mesma página. Página além da última no endereço (`pagina=5` com uma página só) mostra a última, trocando a entrada do histórico; "Buscar" que não muda o endereço não cria entrada no histórico | RF-25 / CA-12, CA-15; RNF-10 / CA-12 |
+| O termo fica só na memória da tela | o termo aplicado é estado da página: **não** vai para o endereço (que o navegador guarda no histórico e envia à hospedagem ao recarregar), nem para `localStorage` ou `sessionStorage`, e a chamada o leva só no corpo. Recarregar a página volta à lista sem busca, com os filtros e a página do endereço | RF-25 / CA-15; RS-33, RS-07 |
+| Busca aplicada só pela pessoa | o campo "Buscar por nome ou e-mail" (dica: "Digite pelo menos 2 letras ou números.") vira chamada com o botão "Buscar" ou `Enter`, nunca a cada letra digitada; o texto é aparado, e vazio tira a busca. Escolher situação ou perfil aplica também o texto que está no campo. Com uma busca aplicada, apagar o campo ou `Esc` nele esvazia o campo e tira a busca, sem "Buscar". Com 1 caractere ou com mais de 254, "A busca deve ter de 2 a 254 caracteres." aparece junto do campo e a API não é chamada; quando a recusa vem da troca de filtro, o foco vai para o campo | RF-25 / CA-14, CA-15; RS-17 |
+| O 400 da API em `campos.busca` | a mensagem aparece só junto do campo: sem a mensagem de erro de carga e sem "Tentar de novo", com a lista anterior ainda na tela; sair do campo não apaga a mensagem que veio do servidor | RF-25 / CA-14; RS-16, RS-17 |
+| Mudar filtro ou busca volta à página 1 | escolher situação ou perfil, ou aplicar uma busca, tira `pagina` do endereço | RF-25 / CA-15; RNF-10 / CA-12 |
+| Anúncio do resultado (`/gate`; apresentação, sem chamada nova) | logo acima da lista, na região `role="status"` que anuncia "Carregando...": "3 usuários encontrados." ou "1 usuário encontrado.", com o total do filtro (`totalElementos`), não o da página, depois de abrir, de buscar, de mudar um filtro, de "Limpar filtros" e de trocar de página; com a lista vazia, a região anuncia a mensagem de lista vazia. Abaixo de 768 px, "Buscar" rola a página até essa linha só quando a resposta chega, e a troca de página termina no início da lista; a navegação que muda o endereço não leva a página ao topo. É o padrão da `BuscaPage` ([UC-10](UC-10-buscar-oportunidades.md), linha "Anúncio do resultado"; RF-15 / CA-12) | RF-25 / CA-15, CA-16; RNF-10 / CA-8, CA-12 |
+| Lista vazia | sem filtro além do padrão e sem busca, "Nenhum usuário cadastrado ainda."; com filtro ou busca, "Nenhum usuário encontrado. Mude os filtros ou a busca." e o botão "Limpar filtros", que volta a "Ativas" e "Todos os perfis", sem busca e na página 1 | RF-25 / CA-15; RNF-10 / CA-8 |
+| Um título só | só o título da página tem o texto "Usuários": a lista não repete o título num subtítulo | RF-25 / CA-15, CA-16 |
+| Sem excluir | cada linha ou cartão tem só "Desativar" ou "Reativar" (ou "Esta é a sua conta."): não há botão nem link de excluir | RF-25 / CA-17 |
+| Depois de desativar ou reativar | o item é trocado pela resposta do [UC-32](UC-32-desativar-ou-reativar-usuario.md), sem nova chamada a esta rota: no filtro "Ativas", a conta que acabou de ser desativada continua na tela, já com "Reativar", até a lista ser pedida de novo. O 409 da reativação de uma conta `ADMIN` antiga aparece junto do item, que continua "Inativo" (UC-32) | RF-25 / CA-9, CA-15, CA-18 |
+| Paginação | o `Pagination` de 20 por página, que mantém os filtros e o termo aplicado | RF-25 / CA-16; RNF-10 / CA-8, CA-12 |
 
 **Registrado para o usuário conferir no PR** (PT-9 de [`03-seguranca.md`](../../03-seguranca.md),
 decidido em 2026-12-05 pela recomendação mais segura). O plano falava em

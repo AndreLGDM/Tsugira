@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela; RNF-08 (o aviso de demonstração, diagrama 2) |
+| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela; RNF-08 (CA-4: o aviso de demonstração, diagrama 2) |
 | Segurança | RS-09, RS-14, RS-18, RS-22, RS-26, RS-27 |
 | Endpoint | `GET /api/indicadores` |
 | Perfil | público |
@@ -70,7 +70,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade; desde a publicação de teste, também `demonstracao`, verdadeiro só quando `DEMO_ATIVA` é `true` no ambiente do backend | RF-26 / CA-1, CA-2; RNF-08 |
+| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade; desde a publicação de teste, também `demonstracao`, verdadeiro só quando `DEMO_ATIVA` é `true` no ambiente do backend | RF-26 / CA-1, CA-2; RNF-08 / CA-4 |
 
 Não há fluxo 400, 401, 403, 404 nem 409: a operação é pública, só de leitura e sem parâmetros.
 No diagrama, `demonstracao` é o valor de `DEMO_ATIVA` que o `IndicadorController` recebe do
@@ -120,9 +120,9 @@ sequenceDiagram
 
 | Regra | Como | Origem |
 |---|---|---|
-| Uma resposta por carga do site | o `Layout` chama `indicadorService.consultar()` ao montar; enquanto não tiver uma resposta, chama de novo a cada mudança de rota; depois da primeira resposta, não chama mais. Assim a API que estava subindo na primeira tentativa não esconde o aviso pelo resto da visita | decisão 6; item 12 dos cenários |
-| Falha silenciosa | o erro desta chamada não vira mensagem: quem avisa a falha da API é a tela que a pessoa abriu. Um 401 não acontece, porque a operação é pública | RNF-10 |
-| O aviso | texto fixo, em toda tela, sem botão de fechar e sem receber o foco; elemento, posição e estilo são de tela | decisão 6 |
+| Uma resposta por carga do site | o `Layout` chama `indicadorService.consultar()` ao montar; enquanto não tiver uma resposta, chama de novo a cada mudança de rota; depois da primeira resposta, não chama mais. Assim a API que estava subindo na primeira tentativa não esconde o aviso pelo resto da visita | RNF-08 / CA-4 (decisão 6; item 12 dos cenários) |
+| Falha silenciosa | o erro desta chamada não vira mensagem: quem avisa a falha da API é a tela que a pessoa abriu. Um 401 não acontece, porque a operação é pública | RNF-08 / CA-4; RNF-10 |
+| O aviso | "Site de demonstração: as oportunidades são fictícias.", texto fixo, em toda tela, sem botão de fechar e sem receber o foco; elemento, posição e estilo são de tela | RNF-08 / CA-4 (decisão 6) |
 | Só o campo `demonstracao` é lido | as contagens desta resposta não são usadas pelo `Layout`; a `IndicadoresPage` continua fazendo a própria chamada | — |
 
 Custo conhecido: uma chamada a mais por carga do site, com as três consultas do diagrama 1. Se

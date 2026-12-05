@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Sistema (o backend, ao iniciar) |
-| Requisitos | RNF-08; RF-01 (CA-4): não existe cadastro público de `ADMIN` |
+| Requisitos | RNF-08 (CA-2 e CA-3: uma só conta `ADMIN` ativa e o que impede o início, diagrama 2); RF-01 (CA-4): não existe cadastro público de `ADMIN` |
 | Segurança | RS-01, RS-02, RS-03, RS-06, RS-12, RS-16, RS-27, RS-29, RS-33, RS-37, RS-41, RS-51, RS-55 |
 | Endpoint | nenhum |
 | Classe | `AdminInicializador` |

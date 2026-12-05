@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Vale para | todos os casos de uso com endpoint |
-| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (o erro do proxy, seção 4) |
+| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (CA-19: a resposta que não vem da API, seção 4) |
 | Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
 | Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) |
 
@@ -407,10 +407,10 @@ sequenceDiagram
 
 | Resposta recebida | O que o `apiClient` faz | Origem |
 |---|---|---|
-| 502, 503 ou 504 cujo cabeçalho `Content-Type` **não** começa com `application/problem+json` | rejeita com `ErroApi`: `status` igual ao da resposta, mensagem "O serviço não respondeu. Aguarde um minuto e tente de novo." e sem `campos`; o corpo não é lido como mensagem | item 12 dos cenários; RS-23 |
-| 502, 503 ou 504 em `application/problem+json` | como antes: `status`, o `detail` como mensagem e `campos` | RS-23 |
-| 2xx com corpo que não é vazio nem JSON | rejeita com `ErroApi`: `status` igual ao da resposta, mensagem "Ocorreu um erro inesperado. Tente de novo mais tarde." (a que o `apiClient` já usa quando o erro não traz `detail`) e sem `campos` | item 1 dos cenários; RS-23 |
-| 2xx com corpo vazio | como antes: resolve com `undefined` | UC-07, UC-36, UC-39 |
+| 502, 503 ou 504 cujo cabeçalho `Content-Type` **não** contém `application/problem+json` (ou sem o cabeçalho) | rejeita com `ErroApi`: `status` igual ao da resposta, mensagem "O serviço não respondeu. Aguarde um minuto e tente de novo." e sem `campos`; o corpo não é lido como mensagem | RNF-10 / CA-19 (item 12 dos cenários); RS-23 |
+| 502, 503 ou 504 em `application/problem+json` | como antes: `status`, o `detail` como mensagem e `campos` | RNF-10 / CA-19; RS-23 |
+| 2xx com corpo que não é vazio nem JSON | rejeita com `ErroApi`: `status` igual ao da resposta, mensagem "Ocorreu um erro inesperado. Tente de novo mais tarde." (a que o `apiClient` já usa quando o erro não traz `detail`) e sem `campos` | RNF-10 / CA-19 (item 1 dos cenários); RS-23 |
+| 2xx com corpo vazio | como antes: resolve com `undefined` | RNF-10 / CA-19; UC-07, UC-36, UC-39 |
 | qualquer outro erro sem `detail` | como antes: "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
 
 Nenhuma assinatura do `apiClient` muda, e quem chama não precisa distinguir os casos novos: as
