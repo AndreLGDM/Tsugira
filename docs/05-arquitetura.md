@@ -501,9 +501,10 @@ valor padrão no código.**
   100) e a política de rejeição ficam no bean `taskExecutor` do `AsyncConfig`; a política não lança
   exceção, então a requisição nunca fica sabendo do descarte (correção do `/gate` da fatia 6, RS-36
   alinhado ao código). Sem threads virtuais para esse executor (com elas não há fila).
-- **Trava da PL-13** (RS-29). Fora do perfil `dev`, `DEMO_ATIVA=true` com `SMTP_HOST` preenchido
-  impede o backend de iniciar, com o motivo e sem mostrar valor: os dados de demonstração não
-  convivem com envio de e-mail de verdade.
+- **Demonstração e SMTP** (RS-29, RS-42, [ADR-041](decisoes/ADR-041-demonstracao-com-smtp-em-dominio-reservado.md),
+  que tirou a trava da PL-13 em 2026-12-05). As contas de demonstração usam `example.com`, e o
+  `SmtpEmailSender` descarta o envio para esse domínio. O perfil `dev` só inicia com
+  `FRONTEND_ORIGEM` em `localhost`, `127.0.0.1` ou `[::1]`.
 - **Como o backend lê o `.env`.** Por um recurso do próprio Spring Boot, sem biblioteca extra:
   `spring.config.import=optional:file:../.env[.properties]`. No CI não há `.env`, e as variáveis
   vêm do ambiente do job. O arquivo é lido como `.properties`: uma barra invertida no valor
