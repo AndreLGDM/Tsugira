@@ -18,7 +18,8 @@ Desigualdades)** e, de forma secundária, à **ODS 5 (Igualdade de Gênero)**.
 > oportunidades e as contas são fictícias; não cadastre dados reais. Os dados ficam em servidores
 > fora do Brasil (Netlify e Northflank) e o e-mail de nova senha sai por uma caixa do Google.
 
-- **Endereço:** a preencher depois da publicação.
+- **Endereço:** <https://tsugira.netlify.app>
+- **Contrato da API (OpenAPI):** [`docs/openapi.json`](docs/openapi.json), gerado a partir do código; um teste falha no CI se o arquivo ficar diferente do contrato (regenerar: `cd backend; mvn test "-Dtest=ContratoOpenApiExportadoTest" "-Dopenapi.gravar=true"`). No site publicado o contrato não é servido (ADR-023).
 - **Roteiro curto para o avaliador:** [`docs/08-entrega.md`](docs/08-entrega.md#roteiro-curto-para-o-avaliador).
 - **Contas de demonstração** (só os e-mails; as senhas e a conta `ADMIN` vão pelo formulário de
   entrega, nunca no repositório): cidadã `marina.demo@example.com`; organizações
@@ -75,4 +76,5 @@ atuais.**
 | [`docs/07-testes.md`](docs/07-testes.md) | estratégia de testes e cobertura |
 | [`docs/08-entrega.md`](docs/08-entrega.md) | roteiro de demonstração |
 | [`docs/09-publicacao.md`](docs/09-publicacao.md) | roteiro da publicação de teste (Netlify e Northflank) |
+| [`docs/openapi.json`](docs/openapi.json) | contrato OpenAPI da API, gerado e conferido por teste |
 | [`docs/decisoes/`](docs/decisoes/) | registros de decisão (ADRs) |

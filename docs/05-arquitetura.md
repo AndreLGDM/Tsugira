@@ -436,7 +436,7 @@ do que o Boot gerencia.
 | `spring-boot-starter-security` | cadeia de segurança, BCrypt, CSRF, CORS |
 | `spring-boot-starter-oauth2-resource-server` | emissão e validação do JWT pelo próprio Spring Security ([ADR-008](decisoes/ADR-008-autenticacao-jwt.md)); **não há biblioteca JWT de terceiros** |
 | `mysql-connector-j` (escopo de execução) | driver do MySQL |
-| `springdoc-openapi-starter-webmvc-ui` | contrato OpenAPI e a interface do Swagger, desligada fora do perfil `dev` ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
+| `springdoc-openapi-starter-webmvc-ui` | contrato OpenAPI e interface do Swagger, os dois desligados fora do perfil `dev` ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)) |
 | `spring-boot-starter-mail` (fatia 6; versão do Boot) | envio do link de redefinição de senha por SMTP, com o `JavaMailSender`, só no `SmtpEmailSender` ([ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interface.md), RS-42). Nenhum SDK de serviço de e-mail. **Conferir na documentação oficial da biblioteca antes do código:** as propriedades `spring.mail.*` que obrigam TLS e autenticação e como registrar o `SmtpEmailSender` sem `JavaMailSender` configurado |
 | `spring-boot-starter-test`, `-webmvc-test`, `-security-test` e `-data-jpa-test` (escopo de teste) | JUnit, Mockito, MockMvc, apoio de teste do Spring Security e do JPA |
 
@@ -505,7 +505,7 @@ valor padrão no código.**
   [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md); PT-12 de
   [`03-seguranca.md`](03-seguranca.md)). O sinal chega à tela **sem operação pública nova e sem
   prefixo novo no build**: `vite.config.js` não muda (`envPrefix` continua só `'CONTATO_'`), e o
-  RS-09 continua com 13 pares públicos. `GET /api/indicadores`, que já é público, ganha o campo
+  a lista pública do RS-09 não ganha par. `GET /api/indicadores`, que já é público, ganha o campo
   `demonstracao`, com o valor de `DEMO_ATIVA` do backend; o `Layout` de `App.jsx` chama essa
   operação ao carregar o site e, com o campo verdadeiro, mostra o aviso fixo em toda tela
   ([UC-12, diagrama 2](04-uml/sequencia/UC-12-ver-indicadores.md#2-aviso-de-demonstração)). O
@@ -562,10 +562,11 @@ Propriedades do `application.properties` que um requisito fixa:
 |---|---|---|
 | `spring.datasource.url`, `.username` e `.password` | `${DB_URL}`, `${DB_USER}` e `${DB_PASSWORD}`, sem valor padrão | RS-19, RS-27 |
 | `spring.jpa.hibernate.ddl-auto` | `validate`: o schema é só do Flyway | RNF-06 |
+| `spring.jpa.open-in-view` (2026-12-05, depois da primeira subida) | `false`, escrito nos dois `application.properties` (principal e de teste) para não depender do padrão, que o Spring Boot avisa na subida. Sem efeito direto de segurança; o `ArquivosDeImplantacaoTest` lê os dois arquivos, junto com as propriedades do ADR-023 | — |
 | `spring.data.web.pageable.default-page-size` | `20` | RS-26 |
 | `spring.data.web.pageable.max-page-size` | `50` | RS-26 |
 | Jackson | nenhuma propriedade: valem os padrões do Jackson 3 (campo desconhecido é ignorado) | RS-12, ADR-015, ADR-020 |
-| `springdoc.swagger-ui.enabled` | `false` no `application.properties`; `true` só no `application-dev.properties`, junto com `springdoc.swagger-ui.csrf.enabled=true`. `springdoc.swagger-ui.query-config-enabled` nunca é ligado (carregaria configuração vinda da URL, vetor de XSS conhecido). O contrato fica no caminho padrão, `/v3/api-docs` | RS-08, RS-09, ADR-023 |
+| `springdoc.api-docs.enabled` (desde 2026-12-05) e `springdoc.swagger-ui.enabled` | `false` nos dois `application.properties` (principal e de teste); `true` só no `application-dev.properties`, junto com `springdoc.swagger-ui.csrf.enabled=true`. Fora do perfil `dev`, `/v3/api-docs` e a interface respondem 401. `springdoc.swagger-ui.query-config-enabled` nunca é ligado (carregaria configuração vinda da URL, vetor de XSS conhecido). No perfil `dev`, o contrato fica no caminho padrão, `/v3/api-docs` | RS-08, RS-09, ADR-023 |
 | registro de SQL com parâmetros | não é ligado | RS-33 |
 | `tsugira.pwned-passwords.url` (PR de senhas, depois do teste do usuário) | `https://api.pwnedpasswords.com` no `application.properties`; os testes a apontam para um servidor local, e nenhum teste chama o serviço de verdade. Não é segredo nem muda de máquina para máquina, por isso não é variável do `.env`. O `VazamentoSenhaService` acrescenta `/range/{prefixo}` | RS-47 |
 | registro do cliente HTTP do Spring | fica no nível padrão, sem `DEBUG`, em todos os perfis: o endereço da consulta leva o prefixo do hash | RS-33, RS-47 |
@@ -648,7 +649,7 @@ flowchart LR
 | Frontend no Netlify | o resultado de `npm run build` em `frontend/` (`frontend/dist`), publicado só a partir da `main`; prévias de PR desligadas no painel, para nenhum endereço do projeto servir um frontend de PR com proxy para a API real | uma única variável de build, `CONTATO_EMAIL`, que é pública e tem o mesmo valor do painel do backend; nenhum segredo no Netlify. O aviso de demonstração não depende do build: vem da API (UC-12) | RS-27, RS-29; itens 19 e 23 dos cenários |
 | `netlify.toml` (raiz do repositório) | duas regras de redirecionamento, **nesta ordem**: (1) `/api/*` para a API no Northflank, com status 200 (proxy), que vale mesmo existindo arquivo com o mesmo caminho; (2) `/*` para `/index.html`, com status 200, o retorno da página única, para recarregar `/oportunidades/12` ou abrir o link do e-mail não cair na página 404 da hospedagem. Com a ordem trocada, a API responderia `index.html` (o `apiClient` trata esse caso: [trecho comum, seção 4](04-uml/sequencia/transversal-cadeia-de-seguranca.md#4-resposta-que-não-vem-da-api)) | os cabeçalhos de resposta do HTML (`[[headers]]`): política de conteúdo (CSP) com `frame-ancestors 'none'`, `X-Frame-Options`, `X-Content-Type-Options: nosniff` e `Referrer-Policy`, com os valores do RS-54; um teste lê o arquivo e confere a ordem das regras e os cabeçalhos | RS-54, RS-24, RS-25; itens 1 e 13 |
 | Imagem Docker da API | `backend/Dockerfile`, com o contexto de build em `backend/`: dois estágios (o de build com Maven e JDK, o final só com o JRE 21 de versão fixa), processo com usuário não-root, `-XX:MaxRAMPercentage=60` e `-Duser.timezone=America/Sao_Paulo` (para a hora do log; as datas da aplicação já vêm do `Clock`); `backend/.dockerignore` deixa de fora `target/` e qualquer `.env` | o CI faz o build da imagem, sem publicar, e falha se o processo da imagem for `root` ou se houver `.env` dentro dela; nenhum segredo em `ARG` nem em `ENV` do Dockerfile. Docker só existe no CI e na hospedagem: o desenvolvimento local continua sem ele ([ADR-002](decisoes/ADR-002-mysql-local-sem-docker.md)) | RS-53, RS-27; itens 4, 15 e 27 |
-| Serviço da API no Northflank | um serviço, plano `nf-compute-20` (0,2 vCPU, 512 MiB), no perfil padrão do Spring (o perfil `dev` nunca é usado na publicação: ele escreve os links de redefinição no log, ADR-041). Conferência de saúde em `GET /api/categorias`, com atraso inicial longo (o Flyway e o BCrypt demoram com 0,2 vCPU); sem Actuator | pool de conexões pequeno (5) e menos threads do servidor web, para caber em 512 MiB; medir no primeiro deploy e subir para `nf-compute-50` se a memória passar de 85%. `server.forward-headers-strategy=none`: cabeçalhos `X-Forwarded-*` não mudam o que a aplicação entende como origem | RS-24; itens 4, 14 e 20 |
+| Serviço da API no Northflank | um serviço, plano `nf-compute-20` (0,2 vCPU, 512 MiB), no perfil padrão do Spring (o perfil `dev` nunca é usado na publicação: ele escreve os links de redefinição no log, ADR-041). Conferência de saúde em `GET /api/categorias`, com atraso inicial longo (o Flyway e o BCrypt demoram com 0,2 vCPU); sem Actuator | pool de conexões pequeno (5) e menos threads do servidor web, para caber em 512 MiB; medir no primeiro deploy e subir para `nf-compute-50` se a memória passar de 85%. `server.forward-headers-strategy=none`: cabeçalhos `X-Forwarded-*` não mudam o que a aplicação entende como origem. Desde 2026-12-05, depois da primeira subida: `springdoc.api-docs.enabled=false` e `springdoc.swagger-ui.enabled=false` (o contrato OpenAPI e o Swagger só existem no perfil `dev`; no endereço publicado, `/v3/api-docs` responde 401) e `spring.jpa.open-in-view=false`, escrito para não depender do padrão | RS-24, RS-09, ADR-023; itens 4, 14 e 20 |
 | Addon MySQL | MySQL **8.4**, escolhido à mão (o padrão do addon é 9.x), sem acesso externo; as tabelas são criadas pelo Flyway na primeira subida. As variáveis do addon entram no *secret group* com os nomes que a aplicação espera (`DB_URL`, sem credencial no endereço, `DB_USER` e `DB_PASSWORD`), nunca o usuário administrador do addon | `SHOW GRANTS FOR CURRENT_USER()` conferido e registrado; com privilégio global, criar o `tsugira_app` de privilégio mínimo. Migração que falha no meio: apagar o schema e refazer o deploy | RS-19; itens 10, 16 e 21 |
 | SMTP do Gmail | caixa usada **só para envio**, com segundo fator e senha de app; `SMTP_HOST`, `SMTP_PORT` 587, `SMTP_USER`, `SMTP_PASSWORD` e `EMAIL_REMETENTE` no formato `Tsugira <endereço de SMTP_USER>` | TLS e autenticação obrigatórios (já no `MailConfig`); prazo de 10 segundos de conexão, de leitura e de escrita, para uma porta bloqueada não prender as duas threads do envio; `SMTP_USER` e o endereço de `EMAIL_REMETENTE` diferentes de `ADMIN_EMAIL` (trava do [UC-33](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md)) | RS-42, RS-29; itens 3 e 8 |
 
@@ -661,14 +662,20 @@ a conta: depois da primeira subida ela sai do painel, e as subidas seguintes man
 
 ## Contrato OpenAPI
 
-O springdoc gera o contrato a partir dos controllers. `GET /v3/api-docs`, em JSON, é uma das
-operações da lista fechada do RS-09 (a nona na Fase 4; são doze desde os diagramas das
-lacunas e treze desde o teste do PR de senhas), em qualquer ambiente: `http://localhost:8080/v3/api-docs`.
-A interface do Swagger fica desligada no perfil padrão. No perfil `dev`
-(`cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"`) ela liga em
-`http://localhost:8080/swagger-ui.html` e envia o token CSRF; só então os pares
+O springdoc gera o contrato a partir dos controllers. **Desde 2026-12-05, por decisão do usuário
+depois da primeira subida, o contrato e a interface do Swagger só existem no perfil `dev`**
+([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md),
+[RS-09](03-seguranca.md#rs-09)). No perfil padrão, que é o da publicação,
+`springdoc.api-docs.enabled=false` e `springdoc.swagger-ui.enabled=false`, e `GET /v3/api-docs`
+responde 401, como toda rota fora da lista pública. Quem avalia não vê o contrato no site
+publicado; vê na própria máquina, com
+`cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"`: o contrato, em JSON, em
+`http://localhost:8080/v3/api-docs`, e a interface, que envia o token CSRF, em
+`http://localhost:8080/swagger-ui.html`. Só nesse perfil os pares `GET /v3/api-docs`,
 `GET /swagger-ui.html`, `GET /swagger-ui/**` e `GET /v3/api-docs/swagger-config` entram na lista
-pública ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)).
+pública (16 pares; 12 no perfil padrão). Até 2026-12-05, `GET /v3/api-docs` era público em
+qualquer ambiente: era o nono par da lista na Fase 4, e a lista chegou a doze com os diagramas
+das lacunas e a treze com o teste do PR de senhas.
 
 ## Endpoints
 
@@ -726,12 +733,14 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 40 | `POST /api/auth/senha/vazamento` | público | `AuthController.consultarVazamento` | UC-01 (diagrama 3); também chamado de UC-02, UC-07 e UC-37 | RF-01 (CA-19), RF-03, RF-05, RF-29 | RS-02, RS-08, RS-09, RS-33, RS-47 | PR de senhas |
 | 41 | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` | `OrganizacaoController.listarDecisoes` | UC-43 | RF-08 (CA-17, CA-18, CA-24, CA-33), RF-27 (CA-6) | RS-06, RS-09, RS-10, RS-15, RS-20, RS-22, RS-26, RS-32, RS-33 | 2 |
 | 42 | `GET /api/organizacoes/{id}/analise` | `ADMIN` | `OrganizacaoController.consultarAnalise` | UC-44; chamada pela janela de aprovação do UC-26 | RF-08 (CA-20, CA-21, CA-23, CA-25; na fatia 6, CA-38) | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48, RS-52 (`cnpj` e `cnpjsRepetidos`) | 2 |
-| — | `GET /v3/api-docs` | público | springdoc, sem controller próprio | — | RNF-06 | RS-09 | 1 |
+| — | `GET /v3/api-docs` | público, só no perfil `dev`; fora dele, 401 | springdoc, sem controller próprio | — | RNF-06 | RS-09, ADR-023 | 1; só no perfil `dev` desde 2026-12-05 |
 
-São doze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34, 35 e 40) e o contrato
-OpenAPI: treze pares, os mesmos treze do RS-09 (o 35, `GET /api/oportunidades/cidades`, entrou no
+São doze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34, 35 e 40): os doze
+pares do RS-09 no perfil padrão (o 35, `GET /api/oportunidades/cidades`, entrou no
 requisito com os diagramas das lacunas, antes do código da fatia 4; o 40,
-`POST /api/auth/senha/vazamento`, com a revisão de segurança do teste do PR de senhas). O RF-31
+`POST /api/auth/senha/vazamento`, com a revisão de segurança do teste do PR de senhas). O contrato
+OpenAPI, que completava os treze pares, só é público no perfil `dev` desde 2026-12-05
+([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). O RF-31
 não acrescenta operação pública. O 40 é o único endpoint que leva o backend a chamar um serviço
 externo, e não tem limite de uso próprio (RR-20). Responde 200 com o `VazamentoSenhaResponse`, 400
 com `campos.senha` (senha fora do RS-02), 403 sem o token CSRF e 503 com o serviço externo fora do
@@ -1219,7 +1228,9 @@ testes, código, e só então os recursos na hospedagem, criados com a confirma�
   ([UC-10](04-uml/sequencia/UC-10-buscar-oportunidades.md)).
 - **Sem diagrama de sequência** (não mudam mensagem entre camadas): a frase nova do aviso de
   privacidade (RS-31); log fixo no bloqueio do login (RS-04) e no conflito de chave única
-  (RS-33); `server.forward-headers-strategy=none` (RS-24); prazos do SMTP (RS-42); e o título da
+  (RS-33); `server.forward-headers-strategy=none` (RS-24); contrato OpenAPI e Swagger só no perfil
+  `dev` (RS-09, ADR-023; depois da primeira subida) e `spring.jpa.open-in-view=false`, nos
+  arquivos de propriedades e na lista de pares públicos; prazos do SMTP (RS-42); e o título da
   aba (decisão do usuário em 2026-12-05; RF-28 / CA-1, RNF-10 / CA-14): só "Tsugira" na página
   inicial e no `index.html`, e nunca com prefixo de erro ([Frontend](#frontend)).
 - **Hospedagem** ([implantação](#implantação-publicação-de-teste)): `backend/Dockerfile` e
@@ -1297,7 +1308,7 @@ este documento é corrigido antes de seguir.
 | O controller recebe o id da sessão com `@AuthenticationPrincipal Long` | primeiro teste de controller protegido (`GET /api/usuarios/eu`) | item 3 dos mecanismos confirmados |
 | O login funciona em `http://localhost` no Chrome e no Firefox, com o cookie `Secure` | teste manual pela tela de login | RS-07 |
 | O `.env` é lido por `spring.config.import` | o backend sobe com `mvn spring-boot:run` só com o `.env` preenchido | seção Configuração |
-| O contrato não mostra `usuarioId` como parâmetro; no perfil `dev`, a interface carrega sem rota pública além das três do ADR-023 (conferir se os arquivos estáticos vêm de `/swagger-ui/**` ou de `/webjars/**`) | `GET /v3/api-docs`; abrir `/swagger-ui.html` no perfil `dev` | ADR-023 |
+| O contrato não mostra `usuarioId` como parâmetro; no perfil `dev`, a interface carrega sem rota pública além das três do ADR-023 (conferir se os arquivos estáticos vêm de `/swagger-ui/**` ou de `/webjars/**`) | `GET /v3/api-docs`; abrir `/swagger-ui.html` no perfil `dev`. Desde 2026-12-05 as duas conferências são no perfil `dev`, o único em que o contrato existe (quatro pares públicos do ADR-023, e não três) | ADR-023 |
 | O OSV-Scanner alcança as dependências transitivas do Maven | job `seguranca` do CI no PR da fatia | RS-28, ADR-011 |
 | Os jobs de backend e de frontend do CI rodam de verdade | CI do PR da fatia, agora com `backend/pom.xml` e `frontend/package-lock.json` | RNF-07 |
 
@@ -1308,7 +1319,7 @@ este documento é corrigido antes de seguir.
 | Spring Boot 4.2, Jackson 3 com os padrões dele e o Flyway que o Boot gerencia | [ADR-020](decisoes/ADR-020-spring-boot-4-jackson-3-flyway-do-boot.md) |
 | `CsrfCookieFilter`: o cookie `XSRF-TOKEN` é garantido em toda resposta | [ADR-021](decisoes/ADR-021-filtro-do-cookie-csrf.md) |
 | Senha com mais de 72 bytes nunca chega ao BCrypt | [ADR-022](decisoes/ADR-022-senha-acima-de-72-bytes.md) |
-| `GET /v3/api-docs` público; interface do Swagger só no perfil `dev` | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) |
+| Contrato OpenAPI (`GET /v3/api-docs`) e interface do Swagger só no perfil `dev` (revisto em 2026-12-05; antes, o contrato era público em qualquer ambiente) | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) |
 | Agrupamento `utf8mb4_bin` no e-mail e o padrão na cidade | [`er.md`](04-uml/er.md#agrupamentos-collation) |
 | Variáveis `JWT_SECRET`, `FRONTEND_ORIGEM` e `DEMO_ATIVA`; nenhuma `ADMIN_DATA_NASCIMENTO` | seção [Configuração](#configuração) |
 | Pacotes por camada sob `br.com.tsugira`; caminhos das telas | seção [Estrutura de pastas](#estrutura-de-pastas) |

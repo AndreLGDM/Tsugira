@@ -107,6 +107,16 @@ class SecurityConfigTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-08, RS-24: o cookie XSRF-TOKEN sai sempre Secure, sem depender de HTTPS no pedido nem de cabeçalhos encaminhados (o SameSite, que o MockMvc não escreve, é conferido no pedido HTTP real)")
+    void cookieXsrf_deveSairSecure_semHttpsNoPedido() throws Exception {
+        MvcResult resultado = mvc.perform(get("/api/categorias").header("X-Forwarded-Proto", "http"))
+                .andExpect(status().isOk()).andReturn();
+
+        String xsrf = setCookie(resultado, "XSRF-TOKEN");
+        assertThat(xsrf).isNotNull().contains("Secure", "Path=/").doesNotContainIgnoringCase("HttpOnly");
+    }
+
+    @Test
     @DisplayName("RS-08: a primeira resposta, 200 ou 401, traz o cookie XSRF-TOKEN (200 com sessão)")
     void primeiraResposta_deveTrazerCookieXsrf_tambemEm200() throws Exception {
         cadastrar("Maria Souza", EMAIL, SENHA);
@@ -307,11 +317,11 @@ class SecurityConfigTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-09: GET /v3/api-docs é público")
-    void contratoOpenApi_deveSerPublico() throws Exception {
+    @DisplayName("RS-09, ADR-023: fora do perfil dev, GET /v3/api-docs responde 401")
+    void contratoOpenApi_deveResponder401_foraDoPerfilDev() throws Exception {
         mvc.perform(get("/v3/api-docs"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
@@ -379,18 +389,6 @@ class SecurityConfigTest extends TesteDeIntegracao {
     @DisplayName("RS-09: as demais rotas do springdoc respondem 401 no perfil padrão (ADR-023)")
     void demaisRotasDoSpringdoc_devemResponder401_noPerfilPadrao(String caminho) throws Exception {
         mvc.perform(get(caminho)).andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @DisplayName("RS-11, ADR-023: o contrato documenta GET /api/usuarios/eu e nenhuma operação mostra usuarioId como parâmetro")
-    void contratoOpenApi_naoDeveMostrarUsuarioIdComoParametro() throws Exception {
-        String contrato = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        Map<String, Object> caminhos = JsonPath.read(contrato, "$.paths");
-        assertThat(caminhos).containsKeys("/api/usuarios", "/api/usuarios/eu", "/api/auth/login", "/api/auth/logout");
-        List<String> parametros = JsonPath.read(contrato, "$..parameters[*].name");
-        assertThat(parametros).doesNotContain("usuarioId");
     }
 
     // ---------- RS-23, RS-24, RS-25 ----------
@@ -487,7 +485,7 @@ class SecurityConfigTest extends TesteDeIntegracao {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
     }
 
-    // ---------- RS-09 no perfil dev (ADR-023) ----------
+    // ---------- RS-09 e RS-11 no perfil dev (ADR-023) ----------
 
     @Nested
     @ActiveProfiles("dev")
@@ -502,6 +500,26 @@ class SecurityConfigTest extends TesteDeIntegracao {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("X-XSRF-TOKEN")));
             mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("ADR-023: no perfil dev, GET /v3/api-docs responde 200")
+        void contratoOpenApi_deveSerPublico_noPerfilDev() throws Exception {
+            mvc.perform(get("/v3/api-docs"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+        }
+
+        @Test
+        @DisplayName("RS-11, ADR-023: no perfil dev, o contrato documenta GET /api/usuarios/eu e nenhuma operação mostra usuarioId como parâmetro")
+        void contratoOpenApi_naoDeveMostrarUsuarioIdComoParametro() throws Exception {
+            String contrato = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            Map<String, Object> caminhos = JsonPath.read(contrato, "$.paths");
+            assertThat(caminhos).containsKeys("/api/usuarios", "/api/usuarios/eu", "/api/auth/login", "/api/auth/logout");
+            List<String> parametros = JsonPath.read(contrato, "$..parameters[*].name");
+            assertThat(parametros).doesNotContain("usuarioId");
         }
     }
 }

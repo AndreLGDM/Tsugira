@@ -100,10 +100,9 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 ## Próximo passo exato
 
 Nesta ordem:
-1. **Criar os recursos da publicação de teste** com o usuário, pelo roteiro `docs/09-publicacao.md`
-   (Northflank: projeto, addon MySQL 8.4, serviço da API; Netlify: site com o `netlify.toml`). O
-   usuário digita as variáveis no painel; depois, trocar `API_NORTHFLANK_A_DEFINIR` no
-   `netlify.toml` pelo endereço real.
+1. **Terminar a publicação de teste** (`docs/09-publicacao.md`, "Como foi feito em 2026-12-05"): recursos
+   criados no Netlify e no Northflank, API no ar; faltam o primeiro login do `ADMIN`, o teste do
+   e-mail (porta 587), apagar `ADMIN_SENHA`, o `SHOW GRANTS` e desligar as prévias do Netlify.
 2. **PR logo depois da publicação: busca ampliada** (pedido do usuário, 2026-12-05, depois de testar):
    - "O que você procura?" procura em tudo: título, descrição, cidade, nome da categoria e público
      prioritário (rótulos de tela mapeados no backend para os códigos, sem acento nem maiúscula);

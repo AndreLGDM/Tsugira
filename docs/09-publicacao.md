@@ -12,6 +12,17 @@ Checklist para colocar o Tsugira no ar, por poucos dias, só para a avaliação:
 - [ ] **Usuário.** Gerar valores novos, nunca os do `.env` local: `JWT_SECRET` (32 bytes ou mais; comando no [`.env.example`](../.env.example)), `ADMIN_SENHA` (exclusiva do site publicado) e `DEMO_SENHA` (forte, só para o avaliador).
 - [ ] **Usuário.** O PR da publicação de teste está mesclado na `main` com o CI verde (o Dockerfile e o `netlify.toml` precisam estar nela).
 
+## Como foi feito em 2026-12-05
+
+A ordem real foi Netlify primeiro (o nome do site define o `FRONTEND_ORIGEM` que o backend exige ao iniciar), depois projeto, banco, secret group e serviço no Northflank. Ficou assim:
+
+- **Netlify:** site `tsugira`, endereço `https://tsugira.netlify.app`, branch `main`, única variável de build `CONTATO_EMAIL`.
+- **Northflank:** projeto `tsugira`; addon `tsugira-db` (MySQL 8.4.11, só rede privada, TLS ligado, banco `tsugira`, plano Free); secret group `tsugira-api` (valores secretos, escopo Runtime); serviço combinado `tsugira-backend` (Dockerfile `/backend/Dockerfile`, contexto `/backend`, `nf-compute-20`, porta 8080 HTTP pública, prontidão em `/api/categorias` com 120 s de atraso), host `p01--tsugira-backend--8yb7dqcjqjk4.code.run`.
+- **Banco sem copiar senha:** o addon foi ligado ao secret group só com `USERNAME` (alias `DB_USER`) e `PASSWORD` (alias `DB_PASSWORD`); nenhum `*_ADMIN`. O `MYSQL_JDBC_URI` do addon não é usado porque leva usuário e senha no endereço (RS-27); o `DB_URL` foi digitado como `jdbc:mysql://<HOST>:<PORT>/tsugira?sslMode=REQUIRED`. `REQUIRED` cifra a conexão sem conferir o certificado (o certificado interno do Northflank não está na imagem); a rede é privada.
+- **Permissão do Flyway:** conferida pela primeira subida (as migrações rodaram e `/api/categorias` respondeu 200). O `SHOW GRANTS` (privilégio a mais, RS-19) fica para um terminal pelo `northflank forward`.
+- **E-mail:** a caixa de envio é a mesma do `CONTATO_EMAIL` (RR-29 aceito com essa variação). Se a saída SMTP 587 estiver bloqueada no plano gratuito (não confirmado na documentação), o pedido de nova senha registra o erro após 10 s; nesse caso, apagar `SMTP_HOST` e seguir sem e-mail.
+- **`ADMIN_EMAIL`:** um e-mail já existente do usuário (muda a decisão 7, que pedia caixa dedicada); continua diferente do `CONTATO_EMAIL` e da caixa de envio.
+
 ## 1. Northflank: projeto e banco
 
 - [ ] **Usuário.** Criar o projeto na região **us-central** (plano Developer Sandbox). A conferir no painel.
@@ -72,7 +83,7 @@ Não definir `SPRING_PROFILES_ACTIVE`: o perfil `dev` escreve os links de redefi
 
 ## 7. Netlify
 
-- [ ] **Usuário (ou Claude, por commit).** No `netlify.toml`, trocar `API_NORTHFLANK_A_DEFINIR` pelo host do passo 6. É uma alteração no repositório: sai por PR, com o CI verde, e **o usuário mescla**. Só depois disso o site funciona.
+- [x] **Claude, por commit.** No `netlify.toml`, trocar o marcador pelo host do passo 6 (feito em 2026-12-05). É uma alteração no repositório: sai por PR, com o CI verde, e **o usuário mescla**. Só depois disso o site funciona.
 - [ ] **Usuário.** Criar o site ligado ao repositório, branch de produção `main`; o `netlify.toml` já define pasta-base, comando e pasta publicada. A conferir no painel.
 - [ ] **Usuário.** Variável de build `CONTATO_EMAIL`, com o mesmo valor do backend (é pública e a única variável do Netlify; nenhum segredo vai para lá).
 - [ ] **Usuário.** Desligar as **prévias de pull request e de branch**: só a `main` publica (RR-31 e). A conferir no painel: "Deploy previews" e "Branch deploys" em "Build & deploy".
@@ -88,8 +99,8 @@ Cada item vem do roteiro de 10 passos em [`03-seguranca.md`](03-seguranca.md#rot
 
 - [ ] **Claude.** `curl -I https://<site>/` e `curl -I https://<site>/oportunidades/12`: status 200, com `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Frame-Options`, `X-Content-Type-Options: nosniff` e `Referrer-Policy` (RS-54).
 - [ ] **Claude.** `curl -I https://<site>/api/categorias`: cabeçalhos do RS-25. Sem `index.html` no corpo (a regra `/api/*` vale antes da `/*`).
-- [ ] **Claude.** `/api/usuarios/eu` com `Cache-Control: no-store`; no login, o cookie de sessão sai com `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api`; duas sessões diferentes recebem cada uma os próprios dados. O cookie `XSRF-TOKEN` pode sair sem `Secure` (RR-15). A conferir no primeiro deploy.
-- [ ] **Claude.** `/swagger-ui/index.html` no endereço da API responde 401.
+- [ ] **Claude.** `/api/usuarios/eu` com `Cache-Control: no-store`; no login, o cookie de sessão sai com `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api`; duas sessões diferentes recebem cada uma os próprios dados. O cookie `XSRF-TOKEN` sai com `Secure` e `SameSite=Strict`, sem `HttpOnly` (RS-24, revisto em 2026-12-05).
+- [ ] **Claude.** `/v3/api-docs` e `/swagger-ui/index.html` no endereço da API respondem 401 (ADR-023, revisto em 2026-12-05).
 - [ ] **Claude.** `POST` direto ao endereço da API, com `Origin` e `X-Forwarded-Host` de outro site, responde 403 (RS-24).
 - [ ] **Claude, com Playwright.** Recarregar uma rota profunda (`/oportunidades/12`) não cai na 404 do Netlify; o aviso "Site de demonstração" aparece; o cadastro, o login do cidadão e das organizações de demonstração funcionam (senha pelo usuário).
 - [ ] **Usuário.** Pedir um **link de nova senha** para uma caixa **Gmail** e outra de **outro provedor**: o e-mail chega (olhar também o spam), o remetente aparece como "Tsugira", e o **endereço do link** começa com o `FRONTEND_ORIGEM` e abre a página de nova senha do próprio site (RS-41, RS-42). O envio para `example.com` é descartado de propósito (ADR-041).

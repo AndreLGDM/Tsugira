@@ -31,6 +31,7 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -88,6 +89,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, UsuarioJwtConverter usuarioJwtConverter,
             JwtDecoder jwtDecoder, TokenService tokenService,
             @Value("${FRONTEND_ORIGEM}") String frontendOrigem,
+            @Value("${springdoc.api-docs.enabled:false}") boolean contratoLigado,
             @Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerLigado) throws Exception {
         // lista fechada do RS-09, uma vez, em pares (verbo, caminho): a mesma no permitAll e no resolvedor
         List<RequestMatcher> publicas = new ArrayList<>(List.of(
@@ -102,8 +104,10 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/categorias"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/cidades"),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}"),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs")));
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}")));
+        if (contratoLigado) { // perfil dev (ADR-023, revisto em 2026-12-05); ausente vale desligado
+            publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs"));
+        }
         if (swaggerLigado) { // perfil dev (ADR-023)
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui.html"));
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/swagger-ui/**"));
@@ -135,8 +139,11 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource fonteCors = new UrlBasedCorsConfigurationSource();
         fonteCors.registerCorsConfiguration("/api/**", cors);
 
+        // RS-24: atrás do proxy o pedido chega em http (cabeçalhos encaminhados ignorados); o Secure não depende dele
+        CookieCsrfTokenRepository repositorioCsrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repositorioCsrf.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict"));
         http
-                .csrf(csrf -> csrf.spa()) // RS-08: ligado, sem rota dispensada
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(repositorioCsrf)) // RS-08: ligado, sem rota dispensada
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .cors(c -> c.configurationSource(fonteCors))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
