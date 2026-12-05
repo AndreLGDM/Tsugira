@@ -28,6 +28,7 @@ import br.com.tsugira.model.AcaoUsuario;
 import br.com.tsugira.model.DecisaoUsuario;
 import br.com.tsugira.model.Perfil;
 import br.com.tsugira.model.Usuario;
+import br.com.tsugira.repository.DecisaoOrganizacaoRepository;
 import br.com.tsugira.repository.DecisaoUsuarioRepository;
 import br.com.tsugira.repository.InscricaoRepository;
 import br.com.tsugira.repository.OrganizacaoRepository;
@@ -51,12 +52,14 @@ public class UsuarioService {
     private final InscricaoRepository inscricaoRepository;
     private final RedefinicaoSenhaRepository redefinicaoSenhaRepository;
     private final DecisaoUsuarioRepository decisaoUsuarioRepository;
+    private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
     private final TentativaLoginService tentativaLoginService;
 
     public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, Clock clock,
             OrganizacaoRepository organizacaoRepository, OportunidadeService oportunidadeService,
             InscricaoRepository inscricaoRepository, RedefinicaoSenhaRepository redefinicaoSenhaRepository,
-            DecisaoUsuarioRepository decisaoUsuarioRepository, TentativaLoginService tentativaLoginService) {
+            DecisaoUsuarioRepository decisaoUsuarioRepository,
+            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, TentativaLoginService tentativaLoginService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -65,6 +68,7 @@ public class UsuarioService {
         this.inscricaoRepository = inscricaoRepository;
         this.redefinicaoSenhaRepository = redefinicaoSenhaRepository;
         this.decisaoUsuarioRepository = decisaoUsuarioRepository;
+        this.decisaoOrganizacaoRepository = decisaoOrganizacaoRepository;
         this.tentativaLoginService = tentativaLoginService;
     }
 
@@ -167,6 +171,10 @@ public class UsuarioService {
             // ADR-014: a organização fica, sem responsável, e as oportunidades dela saem do ar (RS-50)
             organizacaoRepository.findByUsuarioId(usuarioId).ifPresent(organizacao -> {
                 oportunidadeService.removerDaOrganizacao(organizacao.getId(), usuarioId);
+                // RS-52: o número não fica depois da exclusão; o histórico guarda a conferência e a data
+                decisaoOrganizacaoRepository.findByOrganizacaoIdOrderByDecididoEmDescIdDesc(organizacao.getId())
+                        .forEach(decisao -> decisao.setCnpj(null));
+                organizacao.setCnpj(null);
                 organizacao.setUsuario(null);
                 organizacao.setContaExcluidaEm(LocalDateTime.now(clock));
                 organizacaoRepository.save(organizacao);
