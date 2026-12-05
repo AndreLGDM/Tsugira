@@ -3064,7 +3064,8 @@ job de testes.
     inicia", parametrizado: valores idênticos, diferentes só em maiúsculas e iguais salvo
     espaços nas pontas, no perfil padrão e no `dev`. Em todos, a mensagem da falha e a saída do
     log capturada citam `CONTATO_EMAIL` e não contêm nenhum dos dois e-mails. "RS-29: fora do
-    perfil dev, sem CONTATO_EMAIL, o backend não inicia" (ausente, vazia e só de espaços), com a
+    perfil dev, sem CONTATO_EMAIL, o backend não inicia" (vazia e só de espaços; ausente cai no
+    mesmo valor vazio de `${CONTATO_EMAIL:}` e não é testada porque o CI define a variável), com a
     mensagem citando a variável; "RS-29: no perfil dev, sem CONTATO_EMAIL, o backend inicia";
     "RS-29: com CONTATO_EMAIL diferente de ADMIN_EMAIL, o backend inicia".
   - Inicialização (fatia 6) — "RS-29: com um e-mail de demonstração já cadastrado, o
@@ -3503,8 +3504,8 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
     descarta o excedente": a capacidade da fila é a configurada (não a ilimitada), e o pedido que
     o executor recusa é descartado, sem erro para a requisição.
   - Controller — "RS-36: com a fila cheia, o pedido responde 202 com o mesmo corpo": com um
-    executor de teste de 1 thread e fila de 1 e o remetente simulado parado, o terceiro pedido (de
-    e-mails diferentes) responde 202 com o mesmo corpo dos dois primeiros, o remetente não recebe
+    executor real (2 threads e fila de 100, fixos no `AsyncConfig`) cheio e o remetente simulado
+    parado, o pedido seguinte (de e-mail diferente) responde 202 com o mesmo corpo dos anteriores, o remetente não recebe
     o descartado e o log capturado não tem o e-mail; desde a fatia 6, tem a linha fixa do
     descarte (teste do RS-42).
   - Página (fatia 6) — "RS-36: depois do 202, a mensagem repete o e-mail digitado, como texto":
@@ -3623,6 +3624,10 @@ todas as outras. Fica um contador, de janela fixa:
   contador de outra pessoa. O 429 vem **só** do limite do contador; janela vencida recomeça no
   pedido seguinte. Reiniciar o backend zera os contadores, que não são compartilhados entre
   instâncias (atalho registrado no código: passar ao banco se o backend rodar em mais de uma).
+  Limite conhecido: com volume muito alto de e-mails diferentes, as colisões recusam também
+  e-mails legítimos por até 1 hora (cerca de 2,5% com 40 mil pedidos por hora, cerca de 58% com
+  200 mil). É indisponibilidade por volume, coberta pelo limite de taxa na borda (RR-3), e nunca
+  contorno do limite de alguém.
   Substitui o teto de 10 000 entradas com descarte, em que uma inundação de e-mails novos tirava
   a janela da vítima e devolvia a ela a cota (correção do `/gate` da fatia 6;
   [ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)).
