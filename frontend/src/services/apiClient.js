@@ -3,6 +3,7 @@ import { MSG_REDE } from '../mensagens';
 // Único ponto que fala com a rede (RS-24: caminho relativo; RS-07: nada no armazenamento do navegador).
 const PRAZO_MS = 20000;
 const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
+const MSG_SERVICO = 'O serviço não respondeu. Aguarde um minuto e tente de novo.';
 
 class ErroApi extends Error {
   constructor(status, mensagem, campos) {
@@ -45,12 +46,22 @@ async function requisitar(metodo, caminho, corpo) {
   if (resposta.ok) {
     // 204 e qualquer 2xx sem corpo (ex.: 202 do pedido de senha) resolvem com undefined, sem tentar ler JSON
     const texto = await resposta.text();
-    return texto ? JSON.parse(texto) : undefined;
+    if (!texto) return undefined;
+    try {
+      return JSON.parse(texto);
+    } catch {
+      // RNF-10 / CA-19: 2xx que não é JSON (o index.html devolvido no lugar da API) é erro, nunca um SyntaxError solto
+      throw new ErroApi(resposta.status, MSG_INESPERADO);
+    }
   }
 
   // application/problem+json (RS-23): só `detail` e `campos` chegam à tela, nunca o erro bruto.
   const problema = await resposta.json().catch(() => ({}));
   if (resposta.status === 401) quandoReceber401();
+  // RNF-10 / CA-19: 502, 503 e 504 que não vêm da API (proxy da hospedagem) não trazem application/problem+json
+  if ([502, 503, 504].includes(resposta.status) && !resposta.headers.get('Content-Type')?.includes('application/problem+json')) {
+    throw new ErroApi(resposta.status, MSG_SERVICO);
+  }
   const mensagem = typeof problema.detail === 'string' ? problema.detail : MSG_INESPERADO;
   throw new ErroApi(resposta.status, mensagem, problema.campos);
 }
