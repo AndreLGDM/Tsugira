@@ -215,9 +215,9 @@ depois da fatia 6, se houver tempo.
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
 | Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 249 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 79 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 78 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **344** |
+| **Total** | | **32** | **343** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -226,7 +226,8 @@ CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6. A contagem foi refeita na abertura da
 fatia 6, menos RF-29 / CA-8, removido; a lista está em
 [Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário).)
 
-Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8) continua
+Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
+CA-4, em 2026-12-05) continua
 no texto com o seu número, mas não entra na contagem.
 
 ### Conta e acesso
@@ -302,8 +303,12 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   símbolos no PR de senhas; dica com maiúscula e minúscula decidida pelo usuário em 2026-12-02.
   PR de senhas, revisto após o teste do usuário em 2026-12-02: a dica em texto sai e a senha longa
   passa de erro só no envio a aviso imediato que bloqueia o envio.)
-- **CA-10 (PR 4):** dado o formulário de cadastro, quando é exibido, então tem o link "Já tem
-  conta? Entrar", que leva à tela de login sem enviar nada.
+- **CA-10 (PR 4; revisto em 2026-12-05, pedido 15 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** dado o formulário de
+  cadastro, quando é exibido, então tem, abaixo dele, só o link "Já tem conta? Entrar", que leva à
+  tela de login sem enviar nada; o caminho para o cadastro de organização fica na navegação "Tipo
+  de conta", no topo do cartão ([RNF-10](#rnf-10) / CA-18). (Antes: abaixo do formulário também
+  ficava "Representa uma organização? Cadastrar uma organização", de RF-03 / CA-7.)
 - **CA-11 (PR 4):** dado o cadastro de CA-1 aceito pela API, quando a tela muda, então abre a tela
   de login com a mensagem "Conta criada. Entre para continuar.", o campo "E-mail" preenchido com
   `maria@exemplo.com`, o campo "Senha" vazio e com o foco; nenhuma sessão é aberta (não há login
@@ -645,9 +650,15 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   (no teste, com o valor `ADMIN`), um de cada vez no topo do corpo e dentro de `responsavel`,
   quando é enviado, então a API responde 400 nos dois casos e não são criados nem o usuário nem a
   organização, como em RF-01 / CA-4.
-- **CA-7 (fatia 2):** dada a tela de login ou a de cadastro de cidadão, quando é exibida, então tem
-  o link "Cadastrar uma organização", que leva ao cadastro de organização sem pedir login; e o
-  cadastro de organização tem o link "Já tem conta? Entrar", que leva à tela de login.
+- **CA-7 (fatia 2; revisto em 2026-12-05, pedido 15 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), e pedido 16 do mesmo
+  dia):** dada a tela de login, quando é exibida, então tem só "Ainda não tem conta? Criar conta",
+  sem "Representa uma organização?"; a organização chega ao cadastro dela por "Criar conta" e pela
+  aba "Para uma organização", sem pedir login; o cadastro de cidadão também não tem esse link e chega ao de organização pelo link "Para uma organização" da
+  navegação "Tipo de conta" ([RNF-10](#rnf-10) / CA-18); e o cadastro de organização tem, abaixo
+  do formulário, só o link "Já tem conta? Entrar", que leva à tela de login, e no topo do cartão a
+  mesma navegação, com "Para mim" levando ao cadastro de cidadão. (Antes: o login e o cadastro de
+  cidadão tinham "Representa uma organização? Cadastrar uma organização" abaixo do formulário.)
 - **CA-8 (fatia 2):** dado o formulário de cadastro de organização, quando é exibido, então os
   dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com a mesma conferência;
   senhas diferentes não chamam a API), RF-01 / CA-9, CA-15, CA-16, CA-18 e CA-20 (aviso imediato
@@ -722,7 +733,8 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   entra com esses dados, então a API responde 200, a resposta não contém a senha nem a data de
   nascimento, e a tela mostra o menu do perfil: "Minhas
   inscrições" para `CIDADAO`, "Minhas oportunidades" para `ORGANIZACAO`, "Administração" para
-  `ADMIN`.
+  `ADMIN`. (Desde 2026-12-05, esses itens ficam nos menus suspensos "Minha conta" e
+  "Administração" de [RNF-10](#rnf-10) / CA-17.)
 - **CA-2:** dado o mesmo usuário, quando tenta entrar com a senha `errada123`, então a API
   responde 401 e a tela mostra "E-mail ou senha incorretos. Confira os dados e tente de novo."
   (Mensagem alterada no PR 4 para dizer o que fazer, sem revelar se o e-mail existe;
@@ -840,8 +852,8 @@ A exclusão da conta é o [RF-27](#rf-27).
   senha em "Meus dados" no navegador A (CA-3), então a API responde 200 e as **outras** sessões
   são encerradas ([RS-40](03-seguranca.md#rs-40), PL-2): no navegador A, a pessoa continua logada
   (a própria resposta da troca traz a sessão nova) e a tela mostra "Senha alterada."; no navegador
-  B, a próxima ação responde 401 e a tela mostra "Sua sessão expirou. Entre de novo." (RF-06 /
-  CA-7). A redefinição pelo "Esqueci minha senha" continua sem abrir sessão (RF-29 / CA-4,
+  B, a próxima ação responde 401 e a tela mostra "Sua sessão terminou por inatividade. Entre de
+  novo para continuar." (RF-06 / CA-7). A redefinição pelo "Esqueci minha senha" continua sem abrir sessão (RF-29 / CA-4,
   [RS-39](03-seguranca.md#rs-39)).
 - **CA-9 (fatia 6; critério registrado no PR de senhas):** dado o formulário de troca de senha,
   quando é exibido, então "Nova senha" tem o conjunto completo do cadastro: desde o início, a
@@ -959,13 +971,16 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   então a tela mostra "Você não tem permissão para acessar esta página."
 - **CA-7 (PR 4):** dado um `CIDADAO` que entrou e está em uma tela protegida (por exemplo, "Minhas
   inscrições") com a sessão vencida, quando a próxima requisição à API responde 401, então a tela
-  vai para o login com a mensagem "Sua sessão expirou. Entre de novo.", o menu volta ao de
-  visitante e, ao entrar de novo, a pessoa volta à tela em que estava (RF-04 / CA-8). Quando há o
-  que foi preenchido guardado (CA-8), a mensagem do login é "Sua sessão expirou. Entre de novo
-  para continuar de onde parou."; sem nada guardado, continua "Sua sessão expirou. Entre de
-  novo.". Não há
+  vai para o login com a mensagem "Sua sessão terminou por inatividade. Entre de novo para
+  continuar.", o menu volta ao de visitante e, ao entrar de novo, a pessoa volta à tela em que
+  estava (RF-04 / CA-8). Quando há o que foi preenchido guardado (CA-8), a mensagem do login é "Sua
+  sessão terminou por inatividade. Entre de novo para continuar de onde parou."; sem nada
+  guardado, continua "Sua sessão terminou por inatividade. Entre de novo para continuar.". Não há
   renovação automática da sessão. O 401 do próprio login (RF-04 / CA-2) e o de quem nunca entrou
-  (CA-1) não mostram essa mensagem.
+  (CA-1) não mostram essa mensagem. **Nota (decisão do usuário em 2026-12-05, PR #28):** o aviso é
+  informativo, não de erro: `role="status"`, sem o "!" de erro, fixo (não some sozinho) e no
+  próprio espaço acima do cartão de login, sem sobrepor nada; troca o texto anterior "Sua sessão
+  expirou. Entre de novo." (e a variante "... Entre de novo para continuar de onde parou.").
 - **CA-8 (PR 4; o mecanismo nasce no PR 4 e cada formulário que exige login o segue na sua
   fatia):** dada Maria, logada, em "Meus dados" com o nome alterado para "Maria Souza Lima" e
   `Tsugira#2026a` digitada em "Senha atual" da troca de senha, e a sessão vencida, quando ela salva
@@ -1365,8 +1380,8 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 - **CA-30 (fatia 2; decisão do usuário em 2026-12-03; item 26):** dada a janela de aprovação aberta
   com "Contato confirmado" marcado e a observação "Telefone e e-mail conferidos com a
   coordenadora." (ou o motivo da rejeição digitado) e a sessão vencida, quando o `ADMIN` envia e a
-  API responde 401, então a tela vai para o login de RF-06 / CA-7 com "Sua sessão expirou. Entre de
-  novo." e não guarda as caixas, a observação nem o motivo, porque as conferências seriam
+  API responde 401, então a tela vai para o login de RF-06 / CA-7 com "Sua sessão terminou por
+  inatividade. Entre de novo para continuar." e não guarda as caixas, a observação nem o motivo, porque as conferências seriam
   declaradas sobre dados que podem ter mudado (exceção a RF-06 / CA-8); depois de entrar de novo,
   a tela volta à lista de organizações, recarregada da API, com o mesmo filtro e a mesma página, e
   sem janela aberta.
@@ -2918,8 +2933,9 @@ chegarem com o mesmo IP ([RS-38](03-seguranca.md#rs-38), ADR-040; item 9 de
 [RS-41](03-seguranca.md#rs-41) e [RS-42](03-seguranca.md#rs-42) (no ambiente de desenvolvimento, o
 link é escrito no console do backend).
 
-- **CA-1:** dada a tela de login, quando é exibida, então tem o link "Esqueci minha senha", que
-  leva, sem pedir login, à tela "Esqueci minha senha", com o campo "E-mail" e o botão "Enviar
+- **CA-1:** dada a tela de login, quando é exibida, então tem o link "Esqueci minha senha" (logo
+  abaixo do campo "Senha"; posição definida pelo usuário em 2026-12-05, pedido 14 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)), que leva, sem pedir login, à tela "Esqueci minha senha", com o campo "E-mail" e o botão "Enviar
   link"; enviando com o e-mail vazio, a tela mostra "Informe o e-mail." e a API não é chamada;
   pela API, o pedido com e-mail vazio responde 400.
 - **CA-2:** dado o usuário ativo `maria@exemplo.com`, quando ele pede o link informando esse
@@ -3058,7 +3074,7 @@ passos abaixo são os que os testes conferem.
 
 | Seção | Passos |
 |---|---|
-| Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minhas inscrições" (RF-19, RF-20). |
+| Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minha conta", "Minhas inscrições" (RF-19, RF-20; texto ajustado em 2026-12-05 para os menus suspensos de RNF-10 / CA-17). |
 | Para organizações | Cadastre a organização (RF-03). Aguarde a análise da equipe (RF-08). Publique oportunidades gratuitas e responda às inscrições (RF-11, RF-24). |
 | Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). Se alguém pedir pagamento, não pague. O Tsugira só envia e-mail quando você pede um link de nova senha e nunca pede senha, pagamento ou foto de documento. A análise da equipe não garante a oportunidade; avise a equipe pela página Ajuda. (Duas últimas frases acrescentadas na fatia 6, item 16 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md).) Com o RF-31 construído, o passo ganha: denuncie a oportunidade pelo botão "Denunciar oportunidade", no detalhe dela. |
 
@@ -3069,9 +3085,10 @@ passos abaixo são os que os testes conferem.
   completo e nenhuma mensagem de erro é mostrada; logado em qualquer perfil, o conteúdo é o mesmo.
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
   religião nem se dirige a menores de 18 anos (RF-10).
-- **CA-4:** dado um visitante sem login na página inicial, quando ela é exibida, então o conteúdo
-  principal (`main`) tem o link "Como funciona", que leva a `/como-funciona` sem pedir login (além
-  do link do rodapé de CA-1).
+- **CA-4 (removido na fatia de ajustes de interface; decisão do usuário em 2026-12-05, escopo de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** exigia o link "Como
+  funciona" no conteúdo principal (`main`) da página inicial. O link saiu do destaque da página
+  inicial e continua no rodapé (CA-1).
 - **CA-5 (fatia 6; item 16 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em
   2026-12-04):** dada a página "Como funciona", quando é exibida, então a seção "Cuidados" tem as
   frases "O Tsugira só envia e-mail quando você pede um link de nova senha e nunca pede senha,
@@ -3267,10 +3284,10 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-16; CA-11 desde a fatia 4) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-18; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (16) têm critérios de aceitação numerados,
-21 ao todo; somados aos 301 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (17) têm critérios de aceitação numerados,
+22 ao todo; somados aos 300 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
 
 ### RNF-01
 
@@ -3292,7 +3309,10 @@ de largura.
   de tela (no teste, o leitor de tela lê a mensagem de RNF-10 / CA-13 como "Erro: O nome deve
   ter de 2 a 120 caracteres.", e o texto visível não tem "Erro:"; decisão do usuário em 2026-12-02, no PR 4).
 - Tudo é operável por teclado, com foco visível; as janelas de confirmação prendem o foco e
-  fecham com `Esc`.
+  fecham com `Esc`. Exceção (decisão do usuário em 2026-12-05): os títulos (`h1`/`h2` com
+  `tabindex="-1"`, não interativos) recebem o foco movido por código só para o anúncio ao leitor
+  de tela (RNF-10 / CA-4) e não mostram contorno, também para quem usa teclado; avisos (`Alert`),
+  itens de lista, janelas (`Modal`) e controles mantêm o contorno de foco.
 - Texto e fundo têm contraste mínimo de 4,5:1, inclusive nas cores da identidade visual (vinho,
   coral e dourado, RF-28): cor que não atinge 4,5:1 sobre o fundo em que aparece é usada só como
   detalhe decorativo, nunca em texto.
@@ -3456,6 +3476,11 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   menor que 768 px, os itens ficam recolhidos atrás do botão "Menu" (`aria-expanded="false"`), que
   os mostra ao ser acionado (`aria-expanded="true"`) e os recolhe de novo com `Esc` ou ao escolher
   um item; a partir de 768 px, aparecem direto. A largura é conferida manualmente na Fase 6.
+  (Desde 2026-12-05, a organização dos itens no cabeçalho, "Administração" como botão de menu
+  suspenso no lugar de link, e o comportamento do botão "Menu" estão em CA-17, que substitui esta
+  parte; a tabela abaixo continua dizendo quais itens cada perfil tem. Exceção decidida pelo
+  usuário em 2026-12-05, antes do merge do PR #28: "Buscar oportunidades" fica só para visitante e
+  `CIDADAO` e sai do menu de `ORGANIZACAO` e `ADMIN`, como diz CA-17.)
 
   | Perfil | Itens do menu (fatia em que entram) |
   |---|---|
@@ -3478,7 +3503,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   título principal da nova tela (exceção: o campo "Senha" de RF-01 / CA-11); quando a tela não
   muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso,
   exceto quando ela é um aviso passageiro (CA-15): aí o foco fica onde estava.
-  Mensagens de erro e de sucesso são anunciadas por leitor de tela.
+  Mensagens de erro e de sucesso são anunciadas por leitor de tela. O título que recebe o foco
+  (`tabindex="-1"`) não mostra contorno de foco, também para quem usa teclado (exceção de
+  [RNF-02](#rnf-02), decisão do usuário em 2026-12-05).
 - **CA-5 (PR 4; início na fatia 4):** dada a data 2026-12-31, quando aparece em qualquer tela
   (prazo, data da inscrição, data de cadastro da organização, denúncia), então é mostrada como
   "31/12/2026"; data e horário, como o início 2027-01-05 às 14:00, aparecem como "05/01/2027 às
@@ -3649,6 +3676,75 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   sua internet e tente de novo."; nas listas, vale a mensagem com "Tentar de novo" de CA-8; no
   "Sair", o aviso de RF-04 / CA-12; na lista e na janela de organizações do `ADMIN`, os erros de
   RF-08 / CA-29. Nenhuma chamada fica esperando sem fim.
+- **CA-17 (fatia de ajustes de interface; decisões do usuário em 2026-12-05, itens 1 a 14 de
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), e pedidos do usuário de
+  2026-12-05 antes do merge do PR #28; substitui a organização do menu e o comportamento do botão
+  "Menu" de CA-1):** dado cada perfil, quando o cabeçalho é exibido a partir de 768 px, então o
+  menu mostra, nesta ordem: visitante, "Buscar oportunidades", "Entrar" e "Criar conta";
+  `CIDADAO`, "Buscar oportunidades" e "Minha conta ▾"; `ORGANIZACAO`, só "Minha conta ▾"; `ADMIN`,
+  "Administração ▾" e "Minha conta ▾". Os itens se agrupam assim:
+  - **"Buscar oportunidades" (só visitante e `CIDADAO`):** link direto, em toda página menos a
+    inicial, onde sai do topo e também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua);
+    os outros itens mantêm a ordem. Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
+    "Menu", em nenhuma página; a rota `/oportunidades` continua pública e abre para qualquer perfil.
+    Também não aparece nas telas de acesso (`/entrar`, `/cadastro`, `/cadastro/organizacao`,
+    `/esqueci-minha-senha` e `/nova-senha`; decisão do usuário, 2026-12-05); a marca continua
+    levando à página inicial.
+  - **"Administração ▾" (só `ADMIN`):** botão que abre "Organizações", "Categorias" e "Usuários".
+    Não aparece para visitante, `CIDADAO` nem `ORGANIZACAO`; o menu vem só do perfil devolvido por
+    `GET /api/usuarios/eu` (RS-06), e as rotas e a API continuam barrando (RS-09, RS-10).
+  - **"Minha conta ▾" (quem entrou):** botão que abre os itens do perfil ("Minhas inscrições" para
+    `CIDADAO`; "Minha organização" e "Minhas oportunidades" para `ORGANIZACAO`), "Meus dados" e,
+    por último e separado dos outros, "Sair", como item comum do menu com ícone de saída (um botão,
+    não um link). O visitante continua
+    com "Entrar" e "Criar conta" como links diretos.
+
+  Cada botão de grupo segue o padrão disclosure do
+  [APG do W3C](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/): tem texto visível, o ▾ com
+  `aria-hidden="true"` e `aria-expanded` (`"false"` fechado, `"true"` aberto); abre só no clique,
+  com `Enter` ou com `Espaço`, nunca ao passar o mouse; `Esc` fecha o grupo aberto e devolve o foco
+  ao botão dele; o grupo fecha ao clicar fora, quando o foco sai do menu ou chega ao botão do outro
+  grupo, sem mover o foco, e quando a página muda (inclusive pelo voltar do navegador); se a
+  janela "Sair sem salvar?" barrar a navegação, o grupo continua aberto e o foco volta ao item; só um
+  grupo fica aberto por vez (abrir um fecha o outro). Botões e itens têm alvo de pelo menos 44 px
+  de altura. Escolher um item navega e move o foco ao título principal da página nova (CA-4); o
+mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome", "Como funciona",
+"Indicadores" e "Ajuda").
+  Quando a página atual é um item de um grupo fechado, o botão do grupo aparece destacado só no
+  visual, e `aria-current="page"` fica no link do item. Apresentação (2026-12-05): uma só marcação
+  de "onde estou", discreta e sem sublinhado (o botão do grupo fechado só em negrito ou cor mais
+  clara; o item atual dentro do menu com uma barra vertical dourada à esquerda); no cabeçalho, o
+  dourado fica só na identidade (borda ondulada, traço do título) e no foco de teclado, sem
+  sublinhado dourado na navegação; passar o mouse ou focar um item clareia levemente o fundo da
+  linha inteira (com o contorno no foco por teclado); e "Sair" não tem divisória, só um
+  espaçamento maior acima. Abaixo de 768 px, todos os itens ficam
+  atrás do botão "Menu", com o texto "Menu" e o ☰ ao lado (`aria-hidden="true"`); dentro dele, os
+  grupos aparecem já abertos, sob os rótulos de texto "Administração" e "Minha conta", sem botão
+  interno. No teste: com o `ADMIN` logado em 1280 px, "Administração" tem `aria-expanded="false"`;
+  ao clicar, passa a `"true"` e mostra "Organizações", "Categorias" e "Usuários"; clicar em "Minha
+  conta" fecha "Administração" e abre "Minha conta", com "Sair" como último item; `Esc` fecha e o
+  foco volta a "Minha conta"; escolher "Organizações" leva à lista e o foco vai ao título dela; com
+  o `CIDADAO` logado, "Administração" não existe na página; na página inicial, nenhum link
+  "Buscar oportunidades" aparece no cabeçalho nem dentro do "Menu"; com o `ADMIN` ou a
+  `ORGANIZACAO` logados em `/oportunidades`, em 1280 px e em 360 px com o "Menu" aberto, nenhum
+  link "Buscar oportunidades" aparece no cabeçalho, e a lista de oportunidades abre normalmente.
+- **CA-18 (fatia de ajustes de interface; pedido 15 do usuário em 2026-12-05, antes do merge do
+  PR #28, em [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** dado o
+  cadastro de cidadão (`/cadastro`) ou o de organização (`/cadastro/organizacao`), quando é
+  exibido, então o topo do cartão tem uma navegação com o nome acessível "Tipo de conta" e dois
+  links, cada um para a sua página: "Para mim", para `/cadastro`, com a frase "Para buscar e se
+  inscrever em oportunidades.", e "Para uma organização", para `/cadastro/organizacao`, com a
+  frase "Para publicar oportunidades gratuitas."; cada link tem um ícone decorativo
+  (`aria-hidden="true"`), e o da página atual tem `aria-current="page"`. Trocar de tipo com algum
+  campo alterado abre a janela "Sair sem salvar?" de CA-7 ("Continuar preenchendo" mantém a página
+  e os valores; "Sair sem salvar" abre a outra página com o formulário vazio); sem alteração, a
+  troca é direta. O "Criar conta" do cabeçalho leva a "Para mim" (`/cadastro`) e fica marcado como página atual nas duas abas, que são as duas formas de criar conta. A tela de login
+  tem só "Ainda não tem conta? Criar conta" (RF-03 / CA-7, pedido 16). No teste: em `/cadastro`, "Para mim" tem
+  `aria-current="page"` e "Para uma organização" não; escolher "Para uma organização" sem digitar
+  nada abre o cadastro de organização, onde o `aria-current="page"` passa a "Para uma organização";
+  com "Ana" digitado em "Nome", escolher "Para uma organização" abre a janela "Sair sem salvar?",
+  e "Continuar preenchendo" mantém `/cadastro` com "Ana" no campo; o cadastro de cidadão não tem
+  o link "Cadastrar uma organização" (RF-01 / CA-10).
 
 ## Fora do escopo
 
@@ -3674,8 +3770,12 @@ decididos pelo usuário em 2026-12-04 ([`cenarios/fatia-6.md`](cenarios/fatia-6.
 CA-25 e CA-27), RF-25 / CA-2 e CA-7, RF-26 / CA-2, RF-27 / CA-1 e CA-5, RF-29 / CA-2 e CA-7
 (com CA-8 removido) e a tabela de RF-30, e acrescentaram RF-03 / CA-14, RF-05 / CA-11 a CA-13,
 RF-07 / CA-7, RF-08 / CA-34 a CA-39, RF-16 / CA-14 e CA-15, RF-25 / CA-8 a CA-10, RF-26 / CA-3
-a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5 e RNF-08 / CA-1. Não há
-pergunta em aberto.
+a CA-5, RF-27 / CA-9 a CA-12, RF-29 / CA-13 e CA-14, RF-30 / CA-5 e RNF-08 / CA-1. Os cenários
+dos ajustes de interface, decididos pelo usuário em 2026-12-05
+([`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), seção "Decisões do
+usuário"), removeram RF-30 / CA-4, substituíram a parte do menu de RNF-10 / CA-1 e acrescentaram
+RNF-10 / CA-17; os pedidos 14 e 15 do mesmo dia revisaram RF-01 / CA-10, RF-03 / CA-7 e RF-29 /
+CA-1 e acrescentaram RNF-10 / CA-18. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -3689,7 +3789,7 @@ pergunta em aberto.
 | P-8 | A organização que deixou de estar aprovada ainda lista e remove as próprias oportunidades? | Sim: lista e remove (a operação é da dona do registro); não cria nem edita | RF-06, RF-12, RF-13, RF-14 | Decidida pelo usuário em 2026-12-01 |
 | P-9 | Há recuperação de senha? | Sim: "Esqueci minha senha" por link enviado ao e-mail, com resposta igual para e-mail existente ou não | RF-29, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-10 | Depois do cadastro, a pessoa já entra? | Não: a tela de login abre com o e-mail preenchido | RF-01, RF-03 | Decidida pelo usuário em 2026-12-02 |
-| P-11 | A sessão é renovada sozinha? | Não: no 401, "Sua sessão expirou. Entre de novo." e, depois de entrar, volta à tela de origem | RF-04, RF-06 | Decidida pelo usuário em 2026-12-02 |
+| P-11 | A sessão é renovada sozinha? | Não: no 401, "Sua sessão terminou por inatividade. Entre de novo para continuar." (aviso informativo; texto trocado em 2026-12-05) e, depois de entrar, volta à tela de origem | RF-04, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-12 | A oportunidade informa onde e quando acontece? | Sim: local (endereço ou "Online") e data e horário de início | RF-11, RF-13, RF-15, RF-16, RF-20 | Decidida pelo usuário em 2026-12-02 |
 | P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
 | P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA` | RF-11 | Decidida pelo usuário em 2026-12-02 |

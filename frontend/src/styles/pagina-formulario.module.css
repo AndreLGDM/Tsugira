@@ -5,15 +5,17 @@
   padding: var(--espaco-6) var(--espaco-4) var(--espaco-8);
 }
 
-/* O fio de ouro sob o título: a rachadura que cresce uma vez ao abrir a página. */
+/* O fio de ouro sob o título: a rachadura que cresce uma vez ao abrir a página.
+   O h1 encolhe ao texto (e quebra linha em 360 px sem passar do contêiner); o fio acompanha essa largura. */
 .pagina h1 {
+  width: fit-content;
+  max-width: 100%;
   margin: 0 0 var(--espaco-5);
 }
 
-
 .pagina h1::after {
   display: block;
-  width: 7rem;
+  width: 100%;
   height: 0.5rem;
   margin-top: var(--espaco-3);
   background: linear-gradient(90deg, var(--cor-ouro), var(--cor-ouro-claro));
@@ -32,6 +34,14 @@
   align-items: center;
   min-height: var(--alvo-toque);
   font-weight: var(--peso-forte);
+}
+
+/* RF-29 / CA-1: "Esqueci minha senha" logo abaixo do campo Senha. O gap do formulário já separa os blocos; aqui ele é quase todo
+   desfeito (o alvo de 44 px do link ainda deixa ~10 px de ar acima do texto). Nenhuma altura é reservada: o aviso e o erro do campo
+   ficam dentro do próprio campo e empurram o link só quando aparecem. */
+.esqueci {
+  composes: alternativa;
+  margin-top: calc(-1 * var(--espaco-4));
 }
 
 /* RF-01 / CA-14: e-mail cadastrado e orientação, logo abaixo da mensagem de conta criada. */
@@ -77,4 +87,9 @@
   .acoes {
     flex-direction: row;
   }
+}
+
+/* RF-06 / CA-7: o aviso de sessão expirada ocupa o próprio espaço entre o título e o cartão, sem sobrepor nada. */
+.avisoDeSessao {
+  margin: 0 0 var(--espaco-5);
 }

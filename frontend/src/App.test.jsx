@@ -82,6 +82,16 @@ function navegarPara(caminho) {
   });
 }
 
+// ajustes de interface: "Sair" e os itens do perfil ficam no menu suspenso "Minha conta"; os do ADMIN, em "Administração"
+async function abrirMenu(user, nome) {
+  const botao = await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('button', { name: nome });
+  if (botao.getAttribute('aria-expanded') !== 'true') await user.click(botao);
+}
+async function sairPeloMenu(user) {
+  await abrirMenu(user, 'Minha conta');
+  await user.click(screen.getByRole('button', { name: 'Sair' }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
@@ -159,6 +169,7 @@ describe('App', () => {
     await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
+    await abrirMenu(user, 'Minha conta');
     expect(await screen.findByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
   });
 
@@ -176,7 +187,7 @@ describe('App', () => {
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
 
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     const mensagem = await screen.findByRole('status');
@@ -200,7 +211,7 @@ describe('App', () => {
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
 
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
 
     const mensagem = await screen.findByRole('status');
     const avisos = screen.getByRole('banner').nextElementSibling;
@@ -248,7 +259,7 @@ describe('App', () => {
     usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
     abrir('/sobre-o-nome');
 
-    await screen.findByRole('button', { name: 'Sair' });
+    await screen.findByRole('button', { name: 'Minha conta' });
     expect(window.location.pathname).toBe('/sobre-o-nome');
     await esperarSobreONomeCompleto();
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Sobre o nome' })).toHaveAttribute('href', '/sobre-o-nome');
@@ -266,7 +277,7 @@ describe('App', () => {
 });
 
 describe('App, PR 4 (base de usabilidade)', () => {
-  const MSG_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+  const MSG_SESSAO_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
   const CONFIRA_O_EMAIL =
     'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
 
@@ -373,7 +384,7 @@ describe('App, PR 4 (base de usabilidade)', () => {
     usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
     abrir('/ajuda');
 
-    await screen.findByRole('button', { name: 'Sair' });
+    await screen.findByRole('button', { name: 'Minha conta' });
     expect(window.location.pathname).toBe('/ajuda');
     expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
     expect(screen.getByText('Cadastrei o e-mail errado')).toBeInTheDocument();
@@ -456,11 +467,11 @@ describe('App, PR 4 (base de usabilidade)', () => {
     await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
   });
 
-  it('RF-06 / CA-7: com a pessoa logada, o 401 de uma chamada qualquer leva ao login com "Sua sessão expirou. Entre de novo.", o menu de visitante e, depois de entrar, a tela de origem', async () => {
+  it('RF-06 / CA-7: com a pessoa logada, o 401 de uma chamada qualquer leva ao login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", o menu de visitante e, depois de entrar, a tela de origem', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
-    await screen.findByRole('button', { name: 'Sair' });
+    await screen.findByRole('button', { name: 'Minha conta' });
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
@@ -477,19 +488,19 @@ describe('App, PR 4 (base de usabilidade)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
     expect(await screen.findByText(MSG_SESSAO_EXPIRADA)).toBeInTheDocument();
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Entrar' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument();
 
     loginAceito();
     await entrarComoMaria(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
-    expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
   });
 
   it('RNF-10 / CA-4: com a pessoa logada, o 401 de uma chamada qualquer leva ao login de sessão expirada com o foco em "E-mail"', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     abrir('/minhas-inscricoes');
-    await screen.findByRole('button', { name: 'Sair' });
+    await screen.findByRole('button', { name: 'Minha conta' });
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
@@ -540,11 +551,14 @@ describe('App, fatia 2', () => {
     expect(window.location.pathname).toBe('/cadastro/organizacao');
   });
 
-  it('RF-03 / CA-7: no login, "Cadastrar uma organização" leva ao cadastro de organização', async () => {
+  it('RF-03 / CA-7 (pedido 16), RNF-10 / CA-18: no login, "Criar conta" e depois a aba "Para uma organização" levam ao cadastro de organização', async () => {
     const user = userEvent.setup();
     abrir('/entrar');
 
-    await user.click(await screen.findByRole('link', { name: 'Cadastrar uma organização' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cadastrar uma organização' })).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Criar conta' }));
+    await user.click(await screen.findByRole('link', { name: /Para uma organização/ }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/cadastro/organizacao'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
@@ -555,7 +569,7 @@ describe('App, fatia 2', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
     expect(await screen.findByText('Entre para ver esta página.')).toBeInTheDocument();
-    expect(screen.queryByText('Sua sessão expirou. Entre de novo.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua sessão terminou por inatividade. Entre de novo para continuar.')).not.toBeInTheDocument();
   });
 
   it('RF-06 / CA-9: o login aberto pelo menu "Entrar" não mostra "Entre para ver esta página."', async () => {
@@ -694,7 +708,7 @@ describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF
     const user = userEvent.setup();
     await abertaComCidadeAlterada(user);
 
-    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
 
     const dialogo = await screen.findByRole('dialog');
     expect(dialogo).toHaveTextContent(/Sair sem salvar\?/);
@@ -704,7 +718,7 @@ describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF
     expect(authService.sair).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe('/minha-organizacao');
     expect(screen.getByRole('link', { name: 'Minha organização' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
     expect(cidade()).toHaveValue('Olinda');
   });
@@ -713,13 +727,13 @@ describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF
     const user = userEvent.setup();
     await abertaComCidadeAlterada(user);
 
-    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     await waitFor(() => expect(authService.sair).toHaveBeenCalledOnce());
     expect(await screen.findByRole('status')).toHaveTextContent('Você saiu da sua conta.');
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -740,7 +754,7 @@ describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF
     abrir('/minha-organizacao');
     await screen.findByDisplayValue('Coletivo Travessia');
 
-    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(authService.sair).toHaveBeenCalledOnce();
@@ -790,7 +804,7 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
   const continuaLogada = () => {
     expect(authService.sair).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'Minha organização' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
   };
 
@@ -798,7 +812,7 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
     const user = userEvent.setup();
     abrirComSaidaAntigaAntes('/minha-organizacao');
     await cidadeAlterada(user);
-    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -814,9 +828,10 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
     const user = userEvent.setup();
     abrirComSaidaAntigaAntes('/minha-organizacao');
     await cidadeAlterada(user);
-    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await abrirMenu(user, 'Minha conta');
     await user.click(screen.getByRole('link', { name: 'Minhas oportunidades' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair sem salvar' }));
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-oportunidades'));
@@ -830,7 +845,7 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
 
   it('RNF-10 / CA-15: logada, voltar no histórico a uma entrada antiga com "Você saiu da sua conta." não mostra o aviso passageiro', async () => {
     abrirComSaidaAntigaAntes('/ajuda');
-    await screen.findByRole('button', { name: 'Sair' });
+    await screen.findByRole('button', { name: 'Minha conta' });
 
     act(() => window.history.back());
 
@@ -867,8 +882,8 @@ describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 
 describe('App, fatia 2: sessão expirada numa tela protegida que chama a API (RF-06 / CA-7, CA-9)', () => {
   const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
   const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
-  const MSG_EXPIRADA_COM_RASCUNHO = 'Sua sessão expirou. Entre de novo para continuar de onde parou.';
-  const MSG_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+  const MSG_EXPIRADA_COM_RASCUNHO = 'Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.';
+  const MSG_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
   const MSG_TELA_PROTEGIDA = 'Entre para ver esta página.';
   const TRAVESSIA = {
     id: 7,
@@ -957,12 +972,12 @@ describe('App, fatia 2: Sair num navegador sem crypto.randomUUID (RF-04 / CA-5)'
     const user = userEvent.setup();
     abrir('/ajuda');
 
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(await screen.findByRole('status')).toHaveTextContent('Você saiu da sua conta.');
     await waitFor(() => expect(authService.sair).toHaveBeenCalledOnce());
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument());
   });
 });
 
@@ -979,13 +994,13 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     const user = userEvent.setup();
     abrir('/minhas-inscricoes');
 
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
 
     // cenários da fatia 2 (UC-04 reescrito): a navegação só vem depois do 204; com a falha, a tela não muda
     expect(await screen.findByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
     expect(window.location.pathname).toBe('/minhas-inscricoes');
     expect(screen.queryByText('Você saiu da sua conta.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
@@ -995,7 +1010,7 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveFocus());
     expect(mensagem).not.toHaveFocus();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Minha conta', hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Minhas inscrições' })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
     expect(authService.sair).toHaveBeenCalledTimes(2);
@@ -1006,16 +1021,17 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     authService.sair.mockRejectedValueOnce(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
     const user = userEvent.setup();
     abrir('/ajuda');
-    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+    await sairPeloMenu(user);
     expect(await screen.findByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
 
+    await abrirMenu(user, 'Minha conta');
     await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
     await waitFor(() => expect(document.title).toBe('Minhas inscrições · Tsugira'));
     expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
     expect(authService.sair).toHaveBeenCalledOnce();
   });
@@ -1097,7 +1113,7 @@ describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30,
     expect(organizacaoService.listar).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'REJEITADA', page: 1 }));
   });
 
-  it('RF-08 / CA-30: depois do 401 na aprovação, o login mostra Sua sessão expirou. Entre de novo. e, depois de entrar, a lista abre sem janela e sem o que foi preenchido', async () => {
+  it('RF-08 / CA-30: depois do 401 na aprovação, o login mostra Sua sessão terminou por inatividade. Entre de novo para continuar. e, depois de entrar, a lista abre sem janela e sem o que foi preenchido', async () => {
     usuarioService.buscarEu.mockResolvedValueOnce(ADMIN).mockRejectedValue(erroApi(401, 'Sessão inválida.'));
     organizacaoService.listar.mockResolvedValue({ conteudo: [TRAVESSIA], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
     organizacaoService.consultarAnalise.mockResolvedValue({ organizacao: TRAVESSIA, versao: 0, emailResponsavel: 'ana@exemplo.com', nomesRepetidos: [] });
@@ -1121,8 +1137,8 @@ describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30,
     await user.click(within(janela).getByRole('button', { name: 'Aprovar' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
-    expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeInTheDocument();
-    expect(screen.queryByText('Sua sessão expirou. Entre de novo para continuar de onde parou.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Sua sessão terminou por inatividade. Entre de novo para continuar.')).toBeInTheDocument();
+    expect(screen.queryByText('Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.')).not.toBeInTheDocument();
 
     authService.entrar.mockResolvedValue({ id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', perfil: 'ADMIN', ativo: true });
     usuarioService.buscarEu.mockResolvedValue(ADMIN);
@@ -1167,6 +1183,7 @@ describe('App, fatia 3: categorias do ADMIN (RF-09)', () => {
     const user = userEvent.setup();
     abrir('/admin/organizacoes');
 
+    await abrirMenu(user, 'Administração');
     await user.click(await screen.findByRole('link', { name: 'Categorias' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/admin/categorias'));
@@ -1238,12 +1255,12 @@ describe('App, fatia 4: rotas das oportunidades', () => {
     organizacaoService.listarMinhasOportunidades.mockResolvedValue(PAGINA_VAZIA);
   });
 
-  it('UC-10, RNF-10 / CA-1: o visitante escolhe "Buscar oportunidades" no menu e abre a busca em /oportunidades, sem login', async () => {
+  // ajustes de interface: na página inicial o menu não tem "Buscar oportunidades" (o conteúdo já tem, RF-17 / CA-4)
+  it('UC-10, RNF-10 / CA-1: o visitante escolhe "Buscar oportunidades" no menu de outra tela e abre a busca em /oportunidades, sem login', async () => {
     const user = userEvent.setup();
-    abrir('/');
+    abrir('/ajuda');
 
-    // a página inicial também tem um "Buscar oportunidades" (RF-17 / CA-4): aqui o que se confere é o do menu
-    await user.click(await within(screen.getByRole('navigation')).findByRole('link', { name: 'Buscar oportunidades' }));
+    await user.click(await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Buscar oportunidades' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/oportunidades'));
     await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalled());
@@ -1497,5 +1514,230 @@ describe('App, rotas da fatia 6', () => {
     expect((await screen.findAllByText('joana@exemplo.com')).length).toBeGreaterThan(0);
     expect(screen.queryByText(SEM_PERMISSAO)).not.toBeInTheDocument();
     expect(screen.queryByText(NAO_ENCONTRADA)).not.toBeInTheDocument();
+  });
+});
+
+// Ajustes de interface: menus suspensos no cabeçalho. Escolher um item fecha o menu e leva o foco ao título da tela de destino
+// (o Layout foca o h1 quando a navegação traz state.focarTitulo, RNF-10 / CA-4)
+describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 / CA-17, CA-4)', () => {
+  const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
+  const tituloDaTela = () => within(screen.getByRole('main')).getByRole('heading', { level: 1 });
+
+  it('RNF-10 / CA-17: na página inicial, "Buscar oportunidades" está no conteúdo e não no menu Principal', async () => {
+    abrir('/');
+
+    await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Entrar' });
+    expect(within(screen.getByRole('navigation', { name: 'Principal' })).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
+  });
+
+  it('RNF-10 / CA-17, CA-4: ADMIN escolhe "Categorias" em "Administração": o menu fecha e o foco vai ao título "Categorias"', async () => {
+    usuarioService.buscarEu.mockResolvedValue(ADMIN);
+    organizacaoService.listar.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
+    categoriaService.listar.mockResolvedValue([]);
+    const user = userEvent.setup();
+    abrir('/admin/organizacoes');
+
+    await abrirMenu(user, 'Administração');
+    await user.click(screen.getByRole('link', { name: 'Categorias' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/admin/categorias'));
+    await waitFor(() => expect(tituloDaTela()).toHaveTextContent('Categorias'));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Administração' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('RNF-10 / CA-17, CA-4: CIDADAO escolhe "Minhas inscrições" em "Minha conta": o menu fecha e o foco vai ao título da tela', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/ajuda');
+
+    await abrirMenu(user, 'Minha conta');
+    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
+    await waitFor(() => expect(tituloDaTela()).toHaveTextContent('Minhas inscrições'));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Minha conta' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('RF-04 / CA-5, RNF-10 / CA-7: com a cidade alterada, "Sair" em "Minha conta" leva o foco ao botão "Minha conta" antes de "Sair sem salvar?", e é a ele que "Continuar preenchendo" o devolve', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, id: 5, perfil: 'ORGANIZACAO' });
+    organizacaoService.buscarMinha.mockResolvedValue({
+      id: 7,
+      nome: 'Coletivo Travessia',
+      descricao: 'Oficinas gratuitas de documentação e renda.',
+      cidade: 'Recife',
+      uf: 'PE',
+      link: null,
+      status: 'PENDENTE',
+      motivoRejeicao: null,
+      criadoEm: '2026-12-01T10:00:00',
+    });
+    const user = userEvent.setup();
+    abrir('/minha-organizacao');
+    await screen.findByDisplayValue('Coletivo Travessia');
+    await user.clear(screen.getByLabelText(/^Cidade/));
+    await user.type(screen.getByLabelText(/^Cidade/), 'Olinda');
+
+    await sairPeloMenu(user);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Minha conta' })).toHaveFocus();
+    expect(authService.sair).not.toHaveBeenCalled();
+  });
+});
+
+// 1ª rodada do portão dos ajustes de interface: o menu não fecha mais no clique do item, e sim quando a página muda. Uma navegação
+// barrada por "Sair sem salvar?" mantém o menu aberto, e a janela devolve o foco ao item escolhido, que continua visível.
+describe('App, ajustes de interface: item do menu barrado por "Sair sem salvar?" e menu que fecha com a troca de página (RNF-10 / CA-7, CA-17)', () => {
+  const conta = () => within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('button', { name: 'Minha conta' });
+
+  async function nomeAlteradoEmMeusDados(user) {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/meus-dados');
+    const nome = await screen.findByLabelText(/^Nome/);
+    await user.clear(nome);
+    await user.type(nome, 'Maria Souza Lima');
+  }
+
+  async function escolherMinhasInscricoes(user) {
+    await abrirMenu(user, 'Minha conta');
+    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    return screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+  }
+
+  it('RNF-10 / CA-7, CA-17: com o Nome alterado, "Minhas inscrições" em "Minha conta" abre "Sair sem salvar?"; "Continuar preenchendo" mantém o menu aberto e devolve o foco ao link "Minhas inscrições"', async () => {
+    const user = userEvent.setup();
+    await nomeAlteradoEmMeusDados(user);
+
+    const dialogo = await escolherMinhasInscricoes(user);
+    await user.click(within(dialogo).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/meus-dados');
+    expect(conta()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toHaveFocus();
+    expect(screen.getByLabelText(/^Nome/)).toHaveValue('Maria Souza Lima');
+  });
+
+  it('RNF-10 / CA-7, CA-17: com o Nome alterado, Esc em "Sair sem salvar?" aberta por "Minhas inscrições" mantém o menu "Minha conta" aberto e devolve o foco ao link', async () => {
+    const user = userEvent.setup();
+    await nomeAlteradoEmMeusDados(user);
+
+    await escolherMinhasInscricoes(user);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/meus-dados');
+    expect(conta()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Minhas inscrições' })).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-17: com "Minha conta" aberto, a troca de página pelo histórico (sem clique no menu) fecha o menu', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    await abrirMenu(user, 'Minha conta');
+
+    navegarPara('/como-funciona');
+
+    await screen.findByRole('heading', { level: 1, name: 'Como funciona' });
+    expect(conta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('RNF-10 / CA-17: com "Minha conta" aberto, Voltar no navegador fecha o menu', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    navegarPara('/como-funciona');
+    await screen.findByRole('heading', { level: 1, name: 'Como funciona' });
+    await abrirMenu(user, 'Minha conta');
+
+    act(() => window.history.back());
+
+    await screen.findByRole('heading', { level: 1, name: 'Ajuda' });
+    expect(conta()).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// 1ª rodada do portão dos ajustes de interface: toda navegação por menu move o foco ao título (RNF-10 / CA-4, CA-17),
+// também a dos links do rodapé e a da marca no cabeçalho
+describe('App, ajustes de interface: rodapé e marca levam o foco ao título (RNF-10 / CA-4, CA-17)', () => {
+  const tituloDaTela = () => within(screen.getByRole('main')).getByRole('heading', { level: 1 });
+
+  it.each([
+    ['Como funciona', '/ajuda', '/como-funciona', 'Como funciona'],
+    ['Ajuda', '/como-funciona', '/ajuda', 'Ajuda'],
+  ])('RNF-10 / CA-4, CA-17: escolher "%s" no rodapé leva o foco ao título da tela nova', async (link, origem, destino, titulo) => {
+    const user = userEvent.setup();
+    abrir(origem);
+    await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Entrar' });
+
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: link }));
+
+    await waitFor(() => expect(window.location.pathname).toBe(destino));
+    await waitFor(() => expect(tituloDaTela()).toHaveTextContent(titulo));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+  });
+
+  it('RNF-10 / CA-4, CA-17: a marca no cabeçalho leva à página inicial com o foco no título', async () => {
+    const user = userEvent.setup();
+    abrir('/ajuda');
+    await within(screen.getByRole('navigation', { name: 'Principal' })).findByRole('link', { name: 'Entrar' });
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Tsugira' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(tituloDaTela()).toHaveTextContent('Oportunidades gratuitas para recomeçar'));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+  });
+});
+
+// Ajustes de interface, item 15 (pedido do usuário, 2026-12-05): as abas "Tipo de conta" no topo do cartão de "Criar conta"
+// trocam entre as rotas reais /cadastro e /cadastro/organizacao, passando por "Sair sem salvar?" quando há algo digitado.
+describe('App, ajustes de interface: abas do tipo de conta entre os dois cadastros (RF-03 / CA-7, RNF-10 / CA-7, CA-17)', () => {
+  const abas = () => within(screen.getByRole('main')).getByRole('navigation', { name: 'Tipo de conta' });
+  const aba = (nome) => within(abas()).getByRole('link', { name: new RegExp(`^${nome}`) });
+
+  it('RF-03 / CA-7, RNF-10 / CA-18: sem nada digitado, "Para uma organização" abre o cadastro de organização e "Para mim" volta ao de cidadão, sem "Sair sem salvar?"', async () => {
+    const user = userEvent.setup();
+    abrir('/cadastro');
+    await screen.findByRole('heading', { level: 1, name: 'Criar conta' });
+
+    await user.click(aba('Para uma organização'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro/organizacao');
+    expect(aba('Para uma organização')).toHaveAttribute('aria-current', 'page');
+    expect(aba('Para mim')).not.toHaveAttribute('aria-current');
+
+    await user.click(aba('Para mim'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Criar conta' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro');
+    expect(aba('Para mim')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-7: com o nome digitado em /cadastro, "Para uma organização" abre "Sair sem salvar?"; "Continuar preenchendo" fica no cadastro e "Sair sem salvar" vai ao de organização', async () => {
+    const user = userEvent.setup();
+    abrir('/cadastro');
+    await user.type(await screen.findByLabelText(/^Nome completo/), 'Maria Souza');
+
+    await user.click(aba('Para uma organização'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).getByRole('button', { name: 'Continuar preenchendo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/cadastro');
+    expect(screen.getByLabelText(/^Nome completo/)).toHaveValue('Maria Souza');
+
+    await user.click(aba('Para uma organização'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).getByRole('button', { name: 'Sair sem salvar' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/cadastro/organizacao');
+    expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
   });
 });

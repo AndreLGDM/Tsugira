@@ -8,6 +8,18 @@
   font-display: swap;
 }
 
+/* O "j" da Fraunces destoa nos títulos (decisão do usuário, 2026-12-05): só ele vem da Newsreader, reduzida a U+006A com
+   pyftsubset (2,5 KB). Vem depois da Fraunces porque o navegador procura as faces da última para a primeira, e repete o
+   font-weight dela: com descritores diferentes o unicode-range não combina as faces e a Fraunces nunca carrega. */
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/newsreader-j.woff') format('woff');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+006A;
+}
+
 @font-face {
   font-family: 'Atkinson Hyperlegible';
   src: url('/fonts/atkinson-400.woff2') format('woff2');
@@ -103,6 +115,12 @@ button:disabled {
 :focus-visible {
   outline: 3px solid var(--cor-foco);
   outline-offset: 3px;
+}
+
+/* RNF-10 / CA-4: o foco que o código move para o título da tela não desenha contorno (o título não é controle). */
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus-visible {
+  outline: none;
 }
 
 /* RNF-02: com movimento reduzido nada anima nem faz transição; o conteúdo já está no estado final. */

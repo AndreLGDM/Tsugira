@@ -7,6 +7,7 @@ import BotaoCancelar from '../../components/BotaoCancelar/BotaoCancelar';
 import Button from '../../components/Button/Button';
 import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import Card from '../../components/Card/Card';
+import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
 import { montarData } from './validacao';
@@ -86,6 +87,7 @@ export default function CadastroCidadaoPage() {
       <h1>Criar conta</h1>
       <AvisoDeSaida alterado={alterado} />
       <Card>
+        <TipoDeConta />
         <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
           {erroGeral && (
             <Alert tipo="erro" ref={alertaDoErro}>
@@ -106,9 +108,6 @@ export default function CadastroCidadaoPage() {
         <Link to="/entrar" state={destino && { destino }}>
           Entrar
         </Link>
-      </p>
-      <p className={layout.alternativa}>
-        Representa uma organização? <Link to="/cadastro/organizacao">Cadastrar uma organização</Link>
       </p>
     </div>
   );

@@ -9,6 +9,7 @@ import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
 import Card from '../../components/Card/Card';
 import Secao from '../../components/Secao/Secao';
+import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useCampoDeLink from '../../useCampoDeLink';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
 import useTituloDoFormulario from '../../useTituloDoFormulario';
@@ -121,6 +122,7 @@ export default function CadastroOrganizacaoPage() {
       <h1>Cadastrar organização</h1>
       <AvisoDeSaida alterado={alterado} />
       <Card>
+        <TipoDeConta />
         <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
           {erroGeral && (
             <Alert tipo="erro" ref={alertaDoErro}>
