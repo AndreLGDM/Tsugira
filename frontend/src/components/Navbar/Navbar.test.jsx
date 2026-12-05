@@ -727,6 +727,24 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 
+  // pedido do usuário (2026-12-05): nas telas de acesso o cabeçalho não oferece a busca; a marca continua levando à página inicial
+  it.each([
+    ['Entrar', '/entrar'],
+    ['Criar conta', '/cadastro'],
+    ['cadastro de organização', '/cadastro/organizacao'],
+    ['Esqueci minha senha', '/esqueci-minha-senha'],
+    ['Criar nova senha', '/nova-senha'],
+  ])('RNF-10 / CA-17: na tela %s (%s), o visitante não vê "Buscar oportunidades" no menu Principal, vê "Entrar" e "Criar conta", e a marca leva a "/"', async (_tela, caminho) => {
+    renderizarCom(caminho);
+
+    await within(principal()).findByRole('link', { name: 'Entrar' });
+    expect(within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true })).not.toBeInTheDocument();
+    expect(nomesNoMenu()).toEqual(['Entrar', 'Criar conta']);
+    expect(within(principal()).getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar');
+    expect(within(principal()).getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Tsugira' })).toHaveAttribute('href', '/');
+  });
+
   it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do CIDADAO é "Buscar oportunidades", "Minha conta"', async () => {
     renderizarCom('/ajuda', usuario('CIDADAO'));
 
