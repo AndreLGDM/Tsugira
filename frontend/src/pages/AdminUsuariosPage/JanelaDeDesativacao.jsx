@@ -69,7 +69,7 @@ export default function JanelaDeDesativacao({ usuario, aoDesativar, aoFechar, ao
       <form onSubmit={desativar} noValidate className={styles.formulario}>
         <p className={styles.dado}>E-mail: {usuario.email}</p>
         <p className={styles.dado}>Perfil: {PERFIL[usuario.perfil]}</p>
-        <p className={styles.dado}>Ela não vai conseguir entrar até ser reativada.</p>
+        <p className={styles.dado}>A pessoa não vai conseguir entrar até a conta ser reativada.</p>
         {usuario.perfil === 'ORGANIZACAO' && <p className={styles.dado}>{TEXTO_DA_ORGANIZACAO}</p>}
         <FormField
           id="motivo"

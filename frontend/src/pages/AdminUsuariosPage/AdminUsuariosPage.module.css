@@ -1,7 +1,11 @@
 /* A lista usa a largura toda do conteúdo. */
 .pagina {
   composes: pagina from '../../styles/pagina-formulario.module.css';
-  max-width: var(--largura-conteudo);
+}
+
+/* O seletor com elemento vence a largura de leitura do .pagina composto, qualquer que seja a ordem das regras. */
+div.pagina {
+  max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4));
 }
 
 /* Um cartão por usuário no celular; a partir de 768 px, a mesma marcação vira uma linha de quatro colunas. */
@@ -26,7 +30,7 @@
 .item p {
   margin: 0;
   min-width: 0;
-  overflow-wrap: anywhere; /* nome e e-mail longos quebram linha em 360 px, sem rolagem lateral */
+  overflow-wrap: break-word; /* nome e e-mail longos quebram linha em 360 px, sem rolagem lateral; "break-word" não corta palavras curtas em colunas estreitas */
 }
 
 .nome {
@@ -81,7 +85,7 @@
 
 @media (min-width: 768px) {
   .item {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 2fr) minmax(7.5rem, 1fr) minmax(0, 1fr) auto; /* "Administrador" cabe inteiro na coluna do perfil */
     align-items: center;
     column-gap: var(--espaco-4);
   }
