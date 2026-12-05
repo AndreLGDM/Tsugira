@@ -41,8 +41,11 @@ public class OportunidadeController {
     public ResponseEntity<PaginaResponse<OportunidadeResponse>> buscar(
             @RequestParam(required = false) @Size(min = 2, max = 80, message = "A cidade deve ter de 2 a 80 caracteres.") String cidade,
             @RequestParam(required = false) Long categoriaId,
-            @RequestParam(required = false) PublicoPrioritario publicoPrioritario, Pageable pageable) {
-        return ResponseEntity.ok(PaginaResponse.de(oportunidadeService.buscar(cidade, categoriaId, publicoPrioritario, pageable)));
+            @RequestParam(required = false) PublicoPrioritario publicoPrioritario,
+            @RequestParam(required = false) String texto, Pageable pageable) {
+        // o tamanho do texto é conferido no service, depois de aparado (RS-16)
+        return ResponseEntity.ok(PaginaResponse.de(
+                oportunidadeService.buscar(cidade, categoriaId, publicoPrioritario, texto, pageable)));
     }
 
     // required = false com @NotNull: o termo ausente sai em campos, com a mesma mensagem do tamanho (RS-16)

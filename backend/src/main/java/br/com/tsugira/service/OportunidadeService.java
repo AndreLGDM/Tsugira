@@ -95,12 +95,17 @@ public class OportunidadeService {
 
     @Transactional(readOnly = true)
     public Page<OportunidadeResponse> buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario,
-            Pageable pageable) {
+            String texto, Pageable pageable) {
+        String trecho = texto == null ? null : UsuarioService.aparar(texto);
+        // RS-16: o tamanho vale depois de aparar; o termo nunca vai para o log (RS-33)
+        if (trecho != null && (trecho.length() < 2 || trecho.length() > 80)) {
+            throw new CampoInvalidoException("texto", "O texto da busca deve ter de 2 a 80 caracteres.");
+        }
         LocalDate hoje = LocalDate.now(clock);
         // RS-26: a ordem (prazo, id) está na consulta; o sort do cliente não passa
         Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         return oportunidadeRepository
-                .buscarDisponiveisAbertas(comApostrofoComum(cidade), categoriaId, publicoPrioritario, hoje, pagina)
+                .buscarDisponiveisAbertas(comApostrofoComum(cidade), categoriaId, publicoPrioritario, trecho, hoje, pagina)
                 .map(o -> OportunidadeResponse.de(o, hoje));
     }
 
