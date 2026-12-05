@@ -8,6 +8,13 @@ div.pagina {
   max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4));
 }
 
+/* Filtros e busca: empilhados no celular; a partir de 768 px, situação e perfil lado a lado, e a busca e os botões na largura toda. */
+.filtros {
+  display: grid;
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-5);
+}
+
 /* Um cartão por usuário no celular; a partir de 768 px, a mesma marcação vira uma linha de quatro colunas. */
 .lista {
   display: grid;
@@ -86,6 +93,16 @@ div.pagina {
 }
 
 @media (min-width: 768px) {
+  .filtros {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .busca,
+  .filtros > .botoes {
+    grid-column: 1 / -1;
+  }
+
   .item {
     grid-template-columns: minmax(0, 2fr) minmax(7.5rem, 1fr) minmax(0, 1fr) auto; /* "Administrador" cabe inteiro na coluna do perfil */
     align-items: center;
