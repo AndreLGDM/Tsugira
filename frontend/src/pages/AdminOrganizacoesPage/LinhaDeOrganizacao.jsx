@@ -1,11 +1,11 @@
 import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
-import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, Status, UltimaDecisao } from './PecasDaOrganizacao';
+import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, Status, temUltimaDecisao, UltimaDecisao } from './PecasDaOrganizacao';
 import styles from './AdminOrganizacoesPage.module.css';
 
 // RF-08 / CA-12: a organização como linha da tabela, a partir de 768 px. O nome é o cabeçalho da linha.
 export default function LinhaDeOrganizacao({ organizacao, controle }) {
-  const { nome, cidade, uf, link, status, criadoEm } = organizacao;
+  const { nome, cidade, uf, link, criadoEm } = organizacao;
   return (
     <>
       <tr>
@@ -18,18 +18,19 @@ export default function LinhaDeOrganizacao({ organizacao, controle }) {
           {cidade}, {uf}
         </td>
         <td>
-          <Status status={status} />
+          <Status organizacao={organizacao} controle={controle} />
           <EditadaDepoisDaAprovacao organizacao={organizacao} controle={controle} />
-          <UltimaDecisao organizacao={organizacao} />
         </td>
         <td>{formatarData(criadoEm)}</td>
         <td>
           <Acoes organizacao={organizacao} controle={controle} variante="tabela" />
         </td>
       </tr>
-      {(controle.erro || controle.rejeicao || controle.aviso) && (
+      {(controle.erro || controle.rejeicao || controle.aviso || temUltimaDecisao(organizacao)) && (
         <tr>
           <td colSpan={5}>
+            {/* a coluna Status é estreita: o texto longo da rejeição fica na linha de baixo, com a largura toda */}
+            <UltimaDecisao organizacao={organizacao} />
             <Complementos organizacao={organizacao} controle={controle} variante="tabela" />
           </td>
         </tr>

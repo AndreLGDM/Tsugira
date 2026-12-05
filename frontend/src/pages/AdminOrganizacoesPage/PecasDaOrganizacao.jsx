@@ -27,8 +27,11 @@ export function Descricao({ organizacao, controle }) {
   );
 }
 
-// O status vem sempre escrito; a cor só reforça.
-export function Status({ status }) {
+// O status vem sempre escrito; a cor só reforça. Na lista "Conta excluída" (RF-08 / CA-33) ele dá lugar à data da exclusão, ou só ao aviso
+// quando a conta foi excluída antes de a data ser gravada.
+export function Status({ organizacao: { status, contaExcluidaEm }, controle }) {
+  if (controle.somenteLeitura)
+    return <span className={styles.status}>{contaExcluidaEm ? `Conta excluída em ${formatarData(contaExcluidaEm.slice(0, 10))}` : 'Conta excluída'}</span>;
   return (
     <span className={styles.status} data-status={status}>
       {STATUS_ORGANIZACAO[status]}
@@ -38,8 +41,11 @@ export function Status({ status }) {
 
 // RF-08 / CA-25: a rejeição, com a data (sem a hora) e o motivo. A REJEITADA só consulta e diz como volta para análise (CA-34); a PENDENTE
 // que já foi rejeitada mostra "Rejeitada antes", do histórico.
-export function UltimaDecisao({ organizacao: { status, ultimaDecisao } }) {
-  if (ultimaDecisao?.decisao !== 'REJEITADA') return null;
+export const temUltimaDecisao = ({ status, ultimaDecisao }) => ultimaDecisao?.decisao === 'REJEITADA' && (status === 'REJEITADA' || status === 'PENDENTE');
+
+export function UltimaDecisao({ organizacao }) {
+  if (!temUltimaDecisao(organizacao)) return null;
+  const { status, ultimaDecisao } = organizacao;
   const data = formatarData(ultimaDecisao.decididoEm.slice(0, 10));
   if (status === 'REJEITADA')
     return (
@@ -50,11 +56,11 @@ export function UltimaDecisao({ organizacao: { status, ultimaDecisao } }) {
         <p className={styles.campo}>Ela volta para análise se a organização corrigir os dados.</p>
       </>
     );
-  return status === 'PENDENTE' ? (
+  return (
     <p className={styles.campo}>
       Rejeitada antes em {data}. Motivo: {ultimaDecisao.motivo}
     </p>
-  ) : null;
+  );
 }
 
 // RF-08 / CA-24, RS-48: o perfil mudou depois da aprovação, e o ADMIN precisa saber.
