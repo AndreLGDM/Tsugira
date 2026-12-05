@@ -37,6 +37,7 @@ sequenceDiagram
     participant S as UsuarioService
     participant RU as UsuarioRepository
     participant RD as DecisaoUsuarioRepository
+    participant RR as RedefinicaoSenhaRepository
     participant DB as MySQL
     U->>P: escolhe Desativar ou Reativar em um usuário
     opt escolheu Desativar (RF-25 / CA-7)
@@ -84,6 +85,8 @@ sequenceDiagram
                     S->>RU: save(usuario)
                     RU->>DB: UPDATE usuario SET ativo = ?
                     S->>RD: save(decisaoUsuario)
+                    Note over S: ao desativar, apaga o pedido de redefinição pendente (RS-37)
+                    S->>RR: deleteByUsuarioId(id)
                     RD->>DB: INSERT decisao_usuario com o id do alvo, DESATIVAR ou REATIVAR, o id do ADMIN, data e hora e o motivo
                     S-->>C: UsuarioResumoResponse
                     C-->>A: 200 UsuarioResumoResponse
