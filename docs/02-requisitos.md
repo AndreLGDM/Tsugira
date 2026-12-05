@@ -214,10 +214,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 251 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 253 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 86 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **353** |
+| **Total** | | **32** | **355** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -225,7 +225,8 @@ CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6. A contagem foi refeita na abertura da
 2026-12-04: inclui os 17 critérios essenciais da fatia 5, que faltavam, e os 26 acrescentados pela
 fatia 6, menos RF-29 / CA-8, removido; a lista está em
 [Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário). A publicação de teste, em
-2026-12-05, acrescentou 10: RF-01 / CA-22, RF-03 / CA-15 e RF-25 / CA-11 a CA-18.)
+2026-12-05, acrescentou 10: RF-01 / CA-22, RF-03 / CA-15 e RF-25 / CA-11 a CA-18; o pedido do
+usuário do mesmo dia sobre a busca acrescentou 2: RF-15 / CA-14 e CA-15.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
 CA-4, em 2026-12-05) continua
@@ -2051,13 +2052,16 @@ RF-12 / CA-3.
 
 **Busca pública com filtros.** Atores: visitante e todos os perfis. Prioridade: essencial.
 
-> Como pessoa que procura um serviço gratuito, quero buscar oportunidades por cidade, categoria e
-> público prioritário, sem precisar de conta, para achar rápido o que serve para mim.
+> Como pessoa que procura um serviço gratuito, quero buscar oportunidades pelo que procuro, por
+> cidade, categoria e público prioritário, sem precisar de conta, para achar rápido o que serve
+> para mim.
 
 A busca mostra apenas oportunidades **disponíveis e abertas** (ver
 [vocabulário](#vocabulário-do-domínio)), da que tem o prazo mais próximo para a que tem o prazo
-mais distante. Os três filtros são opcionais e se combinam. O filtro de cidade compara o nome
-inteiro, sem diferenciar maiúsculas, minúsculas nem acentos.
+mais distante. Os quatro filtros ("O que você procura?", cidade, categoria e público prioritário)
+são opcionais e se combinam. O filtro de cidade compara o nome inteiro, sem diferenciar
+maiúsculas, minúsculas nem acentos; o de texto procura o trecho digitado no título e na descrição
+(CA-14; pedido do usuário, 2026-12-05).
 
 Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 
@@ -2079,9 +2083,11 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   `MULHERES`, quando a busca é feita, então o resultado é apenas O2.
 - **CA-5:** dado o filtro de cidade "Manaus", quando a busca é feita, então a API responde 200
   com lista vazia e a tela mostra "Nenhuma oportunidade encontrada. Tente mudar os filtros."
-  (Fatia 4; item 28 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md):) com algum filtro aplicado,
-  o botão "Limpar filtros" (CA-9) aparece também logo abaixo dessa mensagem, além do lugar de
-  sempre; sem filtro aplicado, não aparece em nenhum dos dois. (/gate da fatia 4, 2026-12-03:)
+  (Fatia 4; item 28 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), revisto por pedido do
+  usuário em 2026-12-05:) com algum filtro aplicado e a lista vazia, aparece um só botão "Limpar
+  filtros" (CA-9), logo abaixo dessa mensagem; o do lugar de sempre não aparece, e a tela nunca
+  mostra dois (no teste, com "Manaus" aplicado, há exatamente um botão "Limpar filtros", e ele vem
+  depois da mensagem). Sem filtro aplicado, não aparece nenhum. (/gate da fatia 4, 2026-12-03:)
   dado um banco sem nenhuma oportunidade disponível e aberta, quando a busca é feita sem filtro,
   então a API responde 200 com lista vazia e a tela mostra "Ainda não há oportunidades abertas.
   Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"; a região de CA-12
@@ -2110,8 +2116,9 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   que, a 360 px e com o teclado do celular aberto, o botão "Buscar" continua visível (conferido no
   teste no navegador e na Fase 6, RNF-07).
 - **CA-9 (fatia 4):** dados os filtros de CA-4 aplicados, quando a pessoa escolhe "Limpar
-  filtros", então os três filtros ficam vazios e o resultado volta a ser o de CA-1 (O1, O3 e O2);
-  sem nenhum filtro aplicado, o botão "Limpar filtros" não aparece.
+  filtros", então os filtros ficam vazios (os quatro, com o de texto de CA-14, que entrou em
+  2026-12-05) e o resultado volta a ser o de CA-1 (O1, O3 e O2); sem nenhum filtro aplicado, o
+  botão "Limpar filtros" não aparece. Com a lista vazia, o botão é só o de CA-5.
 - **CA-10 (fatia 4):** dadas 25 oportunidades disponíveis e abertas, 22 delas em Recife, quando a
   pessoa está na página 2 da busca sem filtros e escolhe a cidade "Recife", então a busca volta à
   página 1 ("Página 1 de 2", RNF-10 / CA-12); o mesmo vale para mudar a categoria, o público ou
@@ -2156,6 +2163,38 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   tela abre, então ela ignora o valor inválido, como já faz com `pagina=abc`: a busca é feita sem
   esse filtro, o campo ou o seletor correspondente fica vazio e nenhuma mensagem de erro aparece; os
   demais filtros válidos do endereço são aplicados.
+- **CA-14 (filtro de texto na API; pedido do usuário em 2026-12-05):** o parâmetro opcional
+  `texto` de `GET /api/oportunidades` tem as pontas aparadas pelo servidor e procura o trecho
+  (contém) no título e na descrição das oportunidades disponíveis e abertas, sem diferenciar
+  maiúsculas, minúsculas nem acentos; `%` e `_` contam como texto, não como curinga. Dados: O1 com
+  a descrição "Emissão gratuita de RG, CPF e segunda via de certidão de nascimento.", as
+  descrições de O2 a O5 sem "certidão", "gratuit" nem "informática", e nenhum título ou descrição
+  de O1 a O5 com `%` ou `_`. Dado `texto=oficina`, então a API responde 200
+  com O2 (O4, encerrada, não aparece); dado `texto=INFORMATICA`, o resultado é O3; dado
+  `texto=certidao` (trecho só da descrição), o resultado é O1; dado `texto=gratuit`, o resultado é
+  O1 (descrição) e O3 (título), nessa ordem; dado `texto=%20oficina%20`, o resultado é o mesmo de
+  "oficina"; dado `texto=%25` (o `%`) ou `texto=_`, a resposta é 200 com lista vazia. O texto se
+  combina com os outros filtros: com cidade "Recife" e público prioritário `MULHERES`, `texto=oficina`
+  dá só O2; com cidade "São Paulo", dá lista vazia. Dado `texto` com 1 caractere ("a" ou " a "),
+  só com espaços ou com 81 caracteres depois de aparar, então a API responde 400 com
+  `campos.texto` "O texto da busca deve ter de 2 a 80 caracteres." (como o de cidade em CA-7);
+  com 80 caracteres, responde 200.
+- **CA-15 (filtro de texto na tela; pedido do usuário em 2026-12-05):** dada a busca, quando é
+  exibida, então o primeiro campo, antes de cidade, categoria e público prioritário, é o de texto
+  com o rótulo visível "O que você procura?", sem `maxLength` (o que passa de 80 vira o erro do
+  campo). O texto é aplicado como a cidade (CA-11): digitar letra a letra não busca nem muda o
+  endereço; aplicam o botão "Buscar", a tecla `Enter` no campo e a escolha de uma sugestão de
+  cidade, de uma categoria ou de um público, que levam junto o texto atual, sem as pontas. Dado
+  "oficina" e o botão "Buscar", então a busca vai à página 1, o endereço contém `texto=oficina` e o
+  resultado é o de CA-14; ao abrir o detalhe de O2 e usar o voltar do navegador, "oficina" volta ao
+  campo com o mesmo resultado, e o endereço aberto em outra aba mostra a mesma busca (CA-10). Dado
+  "a" ou um texto de 81 caracteres, quando a pessoa aplica a busca, então a tela mostra junto ao
+  campo "O texto da busca deve ter de 2 a 80 caracteres.", a API não é chamada, o endereço não
+  muda e o foco vai para o campo; voltando a digitar nele, a mensagem some; com a cidade também
+  inválida, cada campo mostra a sua mensagem e o foco vai para o de texto, o primeiro. Com o campo
+  apagado (ou só com espaços), aplicar a busca tira o texto do endereço. "Limpar filtros" (CA-9)
+  esvazia o campo. Dado o endereço com `texto=a` ou com 81 caracteres, a tela ignora o valor como em
+  CA-13: o campo fica vazio, a busca é feita sem ele e nenhuma mensagem aparece.
 
 #### RF-16
 
@@ -3401,10 +3440,11 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-19; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
 São 10 requisitos não funcionais. RNF-08 (4), RNF-09 (5) e RNF-10 (19) têm critérios de aceitação
-numerados, 28 ao todo; somados aos 353 dos requisitos funcionais (tabela de
-[Prioridades](#prioridades)), o documento tem 381 critérios de aceitação. (Contagem refeita na
+numerados, 28 ao todo; somados aos 355 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 383 critérios de aceitação. (Contagem refeita na
 publicação de teste, em 2026-12-05: a anterior, de 322, não incluía RNF-08 / CA-1, RNF-10 / CA-18
-nem os critérios funcionais acrescentados desde a fatia 4.)
+nem os critérios funcionais acrescentados desde a fatia 4. Depois dela, o pedido do usuário sobre
+a busca, no mesmo dia, somou RF-15 / CA-14 e CA-15.)
 
 ### RNF-01
 
@@ -3848,8 +3888,10 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   `CIDADAO`, "Buscar oportunidades" e "Minha conta ▾"; `ORGANIZACAO`, só "Minha conta ▾"; `ADMIN`,
   "Administração ▾" e "Minha conta ▾". Os itens se agrupam assim:
   - **"Buscar oportunidades" (só visitante e `CIDADAO`):** link direto, em toda página menos a
-    inicial, onde sai do topo e também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua);
-    os outros itens mantêm a ordem. Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
+    inicial e a própria busca (`/oportunidades`; pedido do usuário em 2026-12-05), onde sai do topo
+    e também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua); os outros itens mantêm a
+    ordem. Onde aparece, tem cara de botão, com fundo preenchido discreto, e não de campo de texto
+    (apresentação; pedido do usuário em 2026-12-05). Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
     "Menu", em nenhuma página; a rota `/oportunidades` continua pública e abre para qualquer perfil.
     Também não aparece nas telas de acesso (`/entrar`, `/cadastro`, `/cadastro/organizacao`,
     `/esqueci-minha-senha` e `/nova-senha`; decisão do usuário, 2026-12-05); a marca continua
@@ -3888,8 +3930,9 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   ao clicar, passa a `"true"` e mostra "Organizações", "Categorias" e "Usuários"; clicar em "Minha
   conta" fecha "Administração" e abre "Minha conta", com "Sair" como último item; `Esc` fecha e o
   foco volta a "Minha conta"; escolher "Organizações" leva à lista e o foco vai ao título dela; com
-  o `CIDADAO` logado, "Administração" não existe na página; na página inicial, nenhum link
-  "Buscar oportunidades" aparece no cabeçalho nem dentro do "Menu"; com o `ADMIN` ou a
+  o `CIDADAO` logado, "Administração" não existe na página; na página inicial e em
+  `/oportunidades`, com o visitante e com o `CIDADAO`, nenhum link "Buscar oportunidades" aparece
+  no cabeçalho nem dentro do "Menu" (em `/como-funciona`, aparece); com o `ADMIN` ou a
   `ORGANIZACAO` logados em `/oportunidades`, em 1280 px e em 360 px com o "Menu" aberto, nenhum
   link "Buscar oportunidades" aparece no cabeçalho, e a lista de oportunidades abre normalmente.
 - **CA-18 (fatia de ajustes de interface; pedido 15 do usuário em 2026-12-05, antes do merge do
@@ -3956,7 +3999,9 @@ RNF-10 / CA-17; os pedidos 14 e 15 do mesmo dia revisaram RF-01 / CA-10, RF-03 /
 CA-1 e acrescentaram RNF-10 / CA-18. As decisões do usuário de 2026-12-05 sobre a publicação de
 teste ([`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), seção "Decisões do
 usuário") acrescentaram RF-01 / CA-22, RF-03 / CA-15, RF-25 / CA-11 a CA-18 (com a introdução de
-RF-25 revista), RNF-08 / CA-2 a CA-4 e RNF-10 / CA-19. Não há pergunta em aberto.
+RF-25 revista), RNF-08 / CA-2 a CA-4 e RNF-10 / CA-19. O pedido do usuário de 2026-12-05 sobre a
+busca revisou a introdução e a história de RF-15, RF-15 / CA-5 e CA-9 e RNF-10 / CA-17 e
+acrescentou RF-15 / CA-14 e CA-15. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
