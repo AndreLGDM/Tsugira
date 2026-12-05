@@ -3676,6 +3676,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
     inicial, onde sai do topo e também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua);
     os outros itens mantêm a ordem. Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
     "Menu", em nenhuma página; a rota `/oportunidades` continua pública e abre para qualquer perfil.
+    Também não aparece nas telas de acesso (`/entrar`, `/cadastro`, `/cadastro/organizacao`,
+    `/esqueci-minha-senha` e `/nova-senha`; decisão do usuário, 2026-12-05); a marca continua
+    levando à página inicial.
   - **"Administração ▾" (só `ADMIN`):** botão que abre "Organizações", "Categorias" e "Usuários".
     Não aparece para visitante, `CIDADAO` nem `ORGANIZACAO`; o menu vem só do perfil devolvido por
     `GET /api/usuarios/eu` (RS-06), e as rotas e a API continuam barrando (RS-09, RS-10).
