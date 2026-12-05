@@ -239,7 +239,7 @@ e RS-51, os fluxos F2 e F7 e a [implantação](#condições-para-uma-implantaç�
 6. A lista de operações públicas do RS-09 continua com 13 pares. O que depende de Spring Boot,
 Netlify, Northflank ou Gmail e não está no código do projeto está marcado **a conferir**. Os
 pontos que a decisão não dizia (PT-1 a PT-14) estão na
-[seção 8](#publicação-de-teste-2026-12-05); PT-7, PT-8 e PT-9 foram decididos pela recomendação mais segura em 2026-12-05 e ficam registrados no PR para o usuário conferir.
+[seção 8](#publicação-de-teste-2026-12-05); PT-7, PT-8 e PT-9 foram decididos pela opção mais segura em 2026-12-05 e ficam registrados no PR para o usuário conferir.
 
 ## Como ler
 
@@ -311,7 +311,7 @@ pontos que a decisão não dizia (PT-1 a PT-14) estão na
 | Campo de senha e medidor de força (2026-12-02; revisto no teste do PR de senhas) | copiar e recortar impedidos em todo campo de senha; colar impedido só nos campos de confirmação; medidor `zxcvbn-ts` com dicionários comum, inglês e português, mais o português sem acento e os dados pessoais do formulário, carregado só onde a senha é definida (cadastros, troca e redefinição) e calculado só no navegador | [ADR-032](decisoes/ADR-032-medidor-de-forca-da-senha.md); RS-46 |
 | Senha vazada ou repetida (2026-12-02; revisto no teste do PR de senhas) | aviso, não bloqueio: Pwned Passwords por k-anonimato, consultado pelo backend numa operação pública que responde só se a senha é vazada; no cadastro de cidadão desde o PR de senhas, no de organização na fatia 2, na troca e na redefinição na fatia 6; a tela consulta 500 ms depois de a pessoa parar de digitar e ao sair do campo, só com a senha dentro da regra e uma vez por senha, com um mapa só em memória (PS-16), e uma única nova tentativa quando a consulta falha (PS-17); aviso de nova senha igual à anterior (na redefinição, conferida contra o hash só ao gravar); sem resposta do serviço, a operação responde 503 com mensagem fixa (PS-19) e a tela segue sem aviso; sem limite de uso próprio | [ADR-033](decisoes/ADR-033-aviso-de-senha-vazada.md); RS-47, RS-09; RR-8, RR-20, RR-21 |
 | Publicação de teste (2026-12-05) | frontend no Netlify, com proxy de `/api/*`, e API e MySQL no Northflank; cabeçalhos `X-Forwarded-*` ignorados; `FRONTEND_ORIGEM` só como origem `https`, sem caminho nem barra final; imagem da API em dois estágios, sem `root`, sem `.env` e sem segredo de build; cabeçalhos de segurança e ordem das regras no `netlify.toml`; SMTP com prazo de 10 s; usuário do banco sem privilégio global; demonstração ligada, com aviso fixo e `DEMO_SENHA` diferente da senha do `ADMIN`; caixa do Gmail só para envio, diferente do `ADMIN_EMAIL`; aviso de privacidade com o lugar dos dados; sem limite de taxa na borda, aceito com data | [ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md), [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md); RS-19, RS-24, RS-29, RS-31, RS-33, RS-41, RS-42, RS-53, RS-54; RR-29 a RR-32 |
-| Uma só conta `ADMIN` ativa (2026-12-05) | em toda inicialização, só a conta do `ADMIN_EMAIL` atual fica como `ADMIN` ativa: as outras são desativadas, com registro de autor "sistema"; `ADMIN_EMAIL` vazio não muda nada; `ADMIN_EMAIL` de conta comum impede o início e nunca promove; a conta atual desativada é reativada, com registro | [ADR-042](decisoes/ADR-042-admin-unico-ativo.md); RS-55, RS-51; RR-33 |
+| Uma só conta `ADMIN` ativa (2026-12-05) | em toda inicialização, só a conta do `ADMIN_EMAIL` atual fica como `ADMIN` ativa: as outras são desativadas, com registro de autor "sistema"; `ADMIN_EMAIL` vazio não muda nada; `ADMIN_EMAIL` de conta comum impede o início e nunca promove; a conta atual desativada é reativada, com registro; pela tela, reativar conta `ADMIN` que não é a atual responde 409 | [ADR-042](decisoes/ADR-042-admin-unico-ativo.md); RS-55, RS-51; RR-33 |
 | Lista de usuários do `ADMIN` (2026-12-05) | filtros por situação (padrão: ativas) e por perfil, busca por nome ou e-mail e paginação; o termo da busca viaja no corpo, nunca na URL, e não vai para o log; `%` e `_` são texto; a busca só olha campos que a resposta já mostra; o `ADMIN` não exclui conta de ninguém | RS-16, RS-18, RS-26, RS-33; [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação) |
 
 ## 1. Ativos e atores
@@ -3464,12 +3464,21 @@ sem os caracteres invisíveis (RS-16).
   que o e-mail é usado (decisão do usuário na PL-7), com a frase "Usamos seu e-mail para você
   entrar e, se você pedir, para enviar o link de criar uma nova senha." logo depois da primeira.
   Antes da fatia 6 a frase não aparece: até lá o sistema não envia e-mail nenhum.
+- **No cadastro de organização, a frase do e-mail fala da pessoa responsável** (publicação de
+  teste; achado do `ux-reviewer` no `/gate` de 2026-12-05, texto de tela registrado no PR). O
+  aviso da organização dizia que a equipe pode escrever para o e-mail, mas não que ele serve
+  para entrar e para receber o link de nova senha, que a frase dos Estados Unidos, abaixo, cita.
+  Ele ganha, logo depois de "...para confirmar o contato.", a frase, com este texto exato:
+  "Usamos o e-mail da pessoa responsável para ela entrar e, se ela pedir, para enviar o link de
+  criar uma nova senha." É a frase da PL-7 em terceira pessoa, como o resto desse aviso; a do
+  cadastro de cidadão não muda.
 - **Onde os dados ficam e quem envia o e-mail** (publicação de teste; decisão 6 do usuário em
   2026-12-05, item 6 de [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)).
   Publicado, o Tsugira guarda os dados em servidores nos Estados Unidos (Northflank, região US
   Central, ADR-037) e envia o link de nova senha pelo Gmail: a pessoa precisa saber disso antes
   de aceitar (LGPD, art. 9º e art. 33). Os dois avisos, o do cadastro de cidadão e o do de
-  organização, ganham, logo depois da frase do e-mail, a frase, com este texto exato: "No site
+  organização, ganham, logo depois da frase do e-mail (no de organização, a da pessoa
+  responsável, acima), a frase, com este texto exato: "No site
   publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail
   com o link de nova senha é enviado pelo Gmail, do Google." A frase fala do site publicado, e
   por isso é verdadeira também na máquina de quem avalia, sem depender de variável nem de
@@ -3503,15 +3512,18 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     no de organização, na fatia 2. Na fatia 6, o texto esperado ganha a frase do e-mail, e o
     teste continua exigindo a ausência das três expressões.
   - Componente — "RS-31: o aviso de privacidade diz para que o e-mail é usado" (fatia 6), no
-    cadastro de cidadão e no de organização.
+    cadastro de cidadão e no de organização. No de organização, desde a publicação de teste, o
+    teste espera a frase da pessoa responsável, exata, logo depois de "...para confirmar o
+    contato.".
   - Componente (fatia 2; CN-7 fechada em 2026-12-04) — o uso do e-mail pela equipe não pede
     teste novo: o teste do texto exato (PS-18) espera, no cadastro de organização, o aviso do
     PR #23 inteiro, com a frase que diz que a equipe pode escrever para o e-mail da pessoa
     responsável; no de cidadão, continua o mesmo.
   - Componente (publicação de teste) — "RS-31: o aviso de privacidade diz onde os dados ficam e
     quem envia o e-mail", no cadastro de cidadão e no de organização: o aviso contém a frase
-    nova, exata, logo depois da frase do e-mail. O teste do texto exato (PS-18) passa a esperar
-    o aviso com ela e continua exigindo a ausência das três expressões.
+    nova, exata, logo depois da frase do e-mail (no de organização, a da pessoa responsável). O
+    teste do texto exato (PS-18) passa a esperar o aviso com elas e continua exigindo a ausência
+    das três expressões.
 
 #### RS-32
 
@@ -3641,7 +3653,11 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   regra: a corrida de cadastro, de cidadão e de organização, não deixa o e-mail no log. Se o
   teste confirmar a linha, esse registrador, e só ele, é silenciado na configuração de log, no
   arquivo principal e no dos testes; o erro continua chegando à aplicação como exceção. Na
-  publicação o log fica na hospedagem (RR-31), e por isso o caso deixou de ser tolerável.
+  publicação o log fica na hospedagem (RR-31), e por isso o caso deixou de ser tolerável. Custo
+  aceito (`/gate` de 2026-12-05): o registrador silenciado, `org.hibernate.orm.jdbc.error`, cala
+  todo erro de SQL do Hibernate, não só o de chave duplicada, e o diagnóstico de um erro de banco
+  em produção fica só com o nome da classe da exceção, que o tratador global escreve no erro
+  inesperado (RS-23).
 - **O termo da busca de usuários é dado pessoal** (2026-12-05). O `ADMIN` procura por nome ou
   por e-mail: o termo viaja só no corpo da requisição, nunca na consulta nem no caminho, e não
   vai para o log, nem inteiro nem em parte, nem quando é recusado. A tela não o põe no endereço
@@ -5151,13 +5167,23 @@ a conta `ADMIN` foi comprometida, e a conta comprometida continuaria valendo.
   dela responde o 401 genérico (RS-03); o pedido de redefinição pendente é apagado (RS-37), e
   um pedido novo não gera link (RS-36). Nenhum e-mail de aviso é enviado, como na desativação
   pelo `ADMIN`.
+- **Pela tela, a conta antiga não volta** (PT-8; decidido em 2026-12-05 pela opção mais segura,
+  registrado no PR). A reativação de RF-25 (UC-32) recusa a conta de perfil `ADMIN` cujo e-mail
+  não é o `ADMIN_EMAIL` atual, comparado depois da normalização do RS-16: responde 409, com a
+  mensagem de [RF-25 / CA-18](02-requisitos.md#rf-25), que não mostra e-mail nenhum; a conta
+  continua desativada e o histórico não ganha registro. A conferência é do service e vale igual
+  para a chamada direta à API. Com o `ADMIN_EMAIL` vazio, toda reativação de conta `ADMIN`
+  recebe o mesmo 409. Reativar conta de `CIDADAO` ou de `ORGANIZACAO` não muda, e reativar a
+  conta `ADMIN` que já está ativa continua sem efeito e sem erro (RS-51). Para a conta antiga
+  voltar, só trocando o `ADMIN_EMAIL` e reiniciando.
 - **O que a regra não faz.** Não exclui conta, não muda nome, e-mail, senha nem perfil: a conta
   antiga continua `ADMIN`, desativada. A conta reativada volta com a senha que tinha:
   `ADMIN_SENHA` só é lida na criação (RS-29), e quem não sabe mais a senha usa "Esqueci minha
   senha" (seção 5.3).
 - **Sem mudança, sem registro.** Subir de novo com o mesmo `ADMIN_EMAIL` não grava nada.
-- **Log (RS-33).** Uma linha de texto fixo para as desativações e outra para a reativação, só
-  com os ids das contas; nunca o e-mail, nem o novo nem os antigos.
+- **Log (RS-33).** Uma linha de texto fixo para as desativações, com os ids das contas
+  desativadas, e outra para a reativação, com o id da conta reativada; nunca o e-mail, nem o
+  novo nem os antigos.
 - **Procedimento do `/gate`.** O teste no navegador que sobe o backend contra o `tsugira_dev`
   com outro `ADMIN_EMAIL` passa a desativar a conta `ADMIN` real do `.env`, com registro, e a
   criar ou reativar a do teste. A subida normal seguinte, com o `.env`, desfaz: reativa a conta
@@ -5169,8 +5195,8 @@ a conta `ADMIN` foi comprometida, e a conta comprometida continuaria valendo.
   conta `gate.admin@exemplo.com` do `tsugira_dev` não veio de teste automático, e sim do
   procedimento acima.
 
-O que a regra não impede (o `ADMIN` atual reativar pela tela uma conta `ADMIN` antiga, quem tem
-o painel trocar a variável, a conta antiga que fica no banco) está no RR-33.
+O que a regra não impede (quem tem o painel trocar a variável, a conta antiga que fica no banco,
+a senha antiga que volta com a conta reativada na inicialização) está no RR-33.
 
 **Protege:** RF-01 (CA-4), RF-06, RF-25, RNF-05.
 
@@ -5207,7 +5233,8 @@ o painel trocar a variável, a conta antiga que fica no banco) está no RR-33.
     401 e o da nova, 200", com a senha certa de cada uma.
   - Inicialização, com a saída do log capturada — "RS-55, RS-33: a troca do ADMIN_EMAIL não
     escreve nenhum e-mail no log": a saída tem a linha fixa com o id da conta desativada e não
-    contém o e-mail antigo nem o novo.
+    contém o e-mail antigo nem o novo; ao subir de novo com o e-mail anterior, a saída tem a
+    linha fixa da reativação com o id da conta reativada, também sem e-mail.
   - Service e Controller — "RS-55: reativar pela tela uma conta ADMIN que não é a do ADMIN_EMAIL
     atual responde 409 e não grava nada" (PT-8, UC-32): a conta continua desativada e o histórico
     fica sem registro novo.
@@ -5765,7 +5792,7 @@ esquecimento.
 | RR-30 | **Entrou em 2026-12-05; aceito pelo usuário no mesmo dia (decisão 9), com data: vale para a publicação de teste, até a entrega de 2026-12-14, e é revisto nela.** Não há limite de taxa na borda, e a API roda com 0,2 vCPU: (a) cadastro, login e "senha atual" fazem um BCrypt de custo 12 por chamada, e poucas chamadas por segundo, de qualquer origem, deixam o site sem responder; (b) os limites que existem são por e-mail (RS-04, RS-38) e não seguram quem varia o e-mail; (c) a API também responde direto no endereço do Northflank, sem passar pelo Netlify: um limite posto só no Netlify seria contornado; (d) qualquer um bloqueia por 15 minutos, quantas vezes quiser, as contas de e-mail conhecido, entre elas a do `ADMIN` e as de demonstração (RR-7); (e) passam a valer na internet os volumes já aceitos em RR-3, RR-17, RR-18 e RR-20 | Decisão do usuário: é um site de teste, com dados fictícios, por poucos dias, para avaliação. O dano é indisponibilidade, não acesso nem exposição de dado. A resposta está no roteiro: pausar o serviço no painel (a conferir: como se pausa) e religar depois. O bloqueio de conta deixa uma linha no log (RS-04). Um contador próprio por IP foi descartado no ADR-040: atrás do proxy, todos chegam com o mesmo IP; se o plano gratuito oferece limite de taxa: a conferir | Na entrega (2026-12-14): tirar o site do ar, ou pôr limite de taxa na borda e fechar o acesso direto à API. Antes de uso real: obrigatório |
 | RR-31 | **Entrou em 2026-12-05, com a publicação de teste; aguarda o aceite.** A publicação depende de plataformas de terceiros, fora do Brasil: (a) o Netlify termina o HTTPS e vê todo o tráfego em claro, inclusive senhas e o cookie de sessão, antes de repassá-lo; o Northflank guarda o banco, que a aplicação não cifra (RR-11), e o log; (b) as duas plataformas guardam registros próprios de acesso (endereço IP, caminho, hora), que a aplicação não escreve e não controla; é por isso que nenhum dado pessoal viaja em URL (RS-33); (c) o log da aplicação fica na hospedagem, pelo tempo que ela decidir (a conferir): ele só tem ids e linhas fixas, mas uma mensagem de biblioteca que o projeto não previu pode levar um valor, como levava o "Duplicate entry"; (d) quem entra no painel de uma das plataformas, ou na conta do GitHub que publica, lê e troca todos os segredos, decide quem é `ADMIN` (RS-55) e publica outro código; (e) prévias de PR, se ligadas, servem um frontend não revisado com proxy para a API real; (f) a imagem de base da API não é varrida por ferramenta própria (RS-53); (g) o aviso de privacidade diz onde os dados ficam (RS-31), mas o projeto não avaliou a base legal da transferência para fora do país | (a) e (b) É o que uma hospedagem gratuita permite; os dados da publicação de teste são fictícios, e o aviso fixo e o de privacidade dizem isso a quem chegar (RS-31, RR-32). (c) O teste de log capturado cobre cadastro, login, inscrição, redefinição, desativação e busca (RS-33), e o roteiro confere o log depois da primeira subida. (d) Segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google; nenhuma captura de tela das variáveis; segredos gerados para a publicação (RS-27). (e) Roteiro: só a `main` publica (a conferir no painel), e o endereço oficial fica no README. (f) Versão fixa e Dependabot na imagem (RS-53); o OSV-Scanner cobre as bibliotecas (RS-28) | Antes de uso real: hospedagem no Brasil ou base legal avaliada, registro de atividade dos painéis conferido, varredura da imagem (com ADR) e retenção de log definida. Ao encerrar a publicação de teste: apagar o banco e os segredos do painel |
 | RR-32 | **Entrou em 2026-12-05 (decisões 5 e 6 do usuário); aguarda o aceite do texto.** A demonstração fica ligada num site público, o contrário do que esta seção pedia: (a) as cinco contas têm e-mail fixo no código, público no repositório, e uma senha só; quem a tiver entra como organização aprovada, publica com o selo de verificada, lê os inscritos, troca a senha ou exclui a conta; (b) a senha é dividida com quem avalia: não dá para saber quem fez o quê com uma conta de demonstração; (c) o carregamento não se refaz sozinho (RS-29): depois de uma conta excluída ou de uma senha trocada, a demonstração fica quebrada até a restauração, que é manual, e as contas de demonstração não recuperam a senha por e-mail (ADR-041); (d) uma pessoa real pode se cadastrar e se inscrever numa oportunidade fictícia, com endereço que parece real; (e) o aviso fixo depende de `DEMO_ATIVA=true`: desligar a variável tira o aviso e deixa os dados fictícios no banco; (f) qualquer um bloqueia as contas de demonstração errando a senha (RR-30 d) | Decisão do usuário: quem avalia precisa de um usuário de cada perfil sem cadastrar nada (RNF-08). `DEMO_SENHA` é forte, gerada para a publicação, vai só pelo formulário de entrega e é diferente da senha do `ADMIN`, por trava (RS-29); o aviso fixo "Site de demonstração: as oportunidades são fictícias." aparece enquanto a demonstração está ligada, e o aviso de privacidade diz onde os dados ficam (RS-31); o `ADMIN` rejeita a organização ou remove a oportunidade na hora (RS-14, RS-50); a restauração está escrita no roteiro; o site dura até a entrega | Na entrega (2026-12-14): tirar o site do ar, ou desligar a demonstração e apagar os dados dela. Antes de uso real: demonstração desligada, sem exceção |
-| RR-33 | **Entrou em 2026-12-05, com o [RS-55](#rs-55); aguarda o aceite.** Limites da conta `ADMIN` única: (a) a regra roda só na inicialização: o `ADMIN` atual pode reativar pela tela uma conta `ADMIN` antiga (RF-25), e ela fica ativa até a próxima subida, que a desativa de novo (PT-8); (b) a conta reativada pela inicialização volta com a senha que tinha: se foi desativada por estar comprometida e o `ADMIN_EMAIL` voltar a apontar para ela, a senha comprometida volta a valer; (c) o registro diz "sistema" e o motivo, não quem trocou a variável no painel (RR-31 d); (d) quem controla as variáveis controla quem é `ADMIN`: já podia criar uma conta nova, e agora também tira o acesso da atual; (e) a conta `ADMIN` antiga fica no banco, desativada: o `ADMIN` não exclui a própria conta (RS-10), e o e-mail dela não serve para outro cadastro; (f) se alguém se cadastrar como cidadão com o endereço que a equipe pretende usar como próximo `ADMIN_EMAIL` (o e-mail não é confirmado, RR-1), a troca não sobe até a equipe escolher outro endereço; (g) no `tsugira_dev`, cada teste no navegador do `/gate` com outro `ADMIN_EMAIL` desativa e depois reativa a conta real, e o histórico cresce | (a) Só o `ADMIN` atual faz isso, com a própria sessão, e a reativação fica registrada com ele como autor (RS-51); quem já tem a sessão do `ADMIN` não ganha nada reativando outra conta. (b) Decisão do usuário (caso c): voltar o `ADMIN_EMAIL` é um ato de quem configura, e a senha se troca por "Esqueci minha senha" (seção 5.3). (c) e (d) O painel já era a chave de tudo (RR-31 d): segundo fator nas contas. (e) A conta `ADMIN` não guarda dado pessoal além do e-mail: o nome é fixo, "Administração", e não há data de nascimento (ADR-017). (f) Não promover é o que impede a tomada da administração (RS-55); a dona da caixa recupera a conta pela redefinição de senha e a exclui. (g) Só local, e os registros dizem o que houve | Se houver mais de um `ADMIN`: a regra inteira muda. (a) Se o usuário decidir: recusar com 409 a reativação de conta `ADMIN` pela API (PT-8). (e) Antes de uso real: uma forma de excluir conta `ADMIN` antiga |
+| RR-33 | **Entrou em 2026-12-05, com o [RS-55](#rs-55); aguarda o aceite.** Limites da conta `ADMIN` única: (a) **revisto em 2026-12-05 (PT-8):** dizia que o `ADMIN` atual podia reativar pela tela uma conta `ADMIN` antiga (RF-25), que ficava ativa até a próxima subida; essa reativação passou a responder 409, sem gravar nada (RS-55). O que fica: a desativação das contas antigas roda só na inicialização, e trocar o `ADMIN_EMAIL` no painel só tira o acesso da conta anterior quando o backend reinicia; (b) a conta reativada pela inicialização volta com a senha que tinha: se foi desativada por estar comprometida e o `ADMIN_EMAIL` voltar a apontar para ela, a senha comprometida volta a valer; (c) o registro diz "sistema" e o motivo, não quem trocou a variável no painel (RR-31 d); (d) quem controla as variáveis controla quem é `ADMIN`: já podia criar uma conta nova, e agora também tira o acesso da atual; (e) a conta `ADMIN` antiga fica no banco, desativada: o `ADMIN` não exclui a própria conta (RS-10), e o e-mail dela não serve para outro cadastro; (f) se alguém se cadastrar como cidadão com o endereço que a equipe pretende usar como próximo `ADMIN_EMAIL` (o e-mail não é confirmado, RR-1), a troca não sobe até a equipe escolher outro endereço; (g) no `tsugira_dev`, cada teste no navegador do `/gate` com outro `ADMIN_EMAIL` desativa e depois reativa a conta real, e o histórico cresce | (a) A recusa é conferida no service, a cada pedido, e vale também para a chamada direta à API (RS-55); quem troca o `ADMIN_EMAIL` reinicia o serviço em seguida (a conferir: se a hospedagem reinicia sozinha ao salvar a variável), e essa subida desativa a conta anterior, com registro. (b) Decisão do usuário (caso c): voltar o `ADMIN_EMAIL` é um ato de quem configura, e a senha se troca por "Esqueci minha senha" (seção 5.3). (c) e (d) O painel já era a chave de tudo (RR-31 d): segundo fator nas contas. (e) A conta `ADMIN` não guarda dado pessoal além do e-mail: o nome é fixo, "Administração", e não há data de nascimento (ADR-017). (f) Não promover é o que impede a tomada da administração (RS-55); a dona da caixa recupera a conta pela redefinição de senha e a exclui. (g) Só local, e os registros dizem o que houve | Se houver mais de um `ADMIN`: a regra inteira muda, inclusive o 409 da reativação (a). (e) Antes de uso real: uma forma de excluir conta `ADMIN` antiga |
 
 ### Condições para uma implantação pública
 
@@ -6722,7 +6749,7 @@ Pontos que a decisão não dizia:
 | PT-5 | A linha de log do bloqueio: a cada 429 ou só quando o bloqueio começa; com ou sem id da conta | Uma linha por bloqueio iniciado, sem id: o contador é por e-mail, e buscar a conta abriria uma consulta antes da senha | Decisão técnica deste documento | RS-04 |
 | PT-6 | Autor "sistema" no histórico de usuários, cuja coluna do autor é obrigatória desde a V4 | Autor nulo, com uma migração que só tira a obrigação. Descartados: o id 0, o id da conta `ADMIN` nova (ela não agiu) e uma conta "sistema" na tabela de usuários | Recomendação do pedido, confirmada: o código e o RS-51 só supõem autor na operação da API, que não muda | RS-51, RS-55; ADR-042 |
 | PT-7 | `ADMIN_EMAIL` preenchido, sem conta, e `ADMIN_SENHA` vazia. Hoje o backend sobe sem criar `ADMIN`, e nenhum teste cobre o caso | O backend não inicia, e a mensagem manda definir `ADMIN_SENHA`. Subir em silêncio deixaria a conta antiga ativa com quem configurou achando que trocou; desativar as outras deixaria o sistema sem `ADMIN` | **Decidido em 2026-12-05 pela recomendação** (registrado no PR): o backend não inicia. A alternativa descartada era "nada muda, com uma linha de aviso no log" | RS-55 |
-| PT-8 | O `ADMIN` atual reativa pela tela uma conta `ADMIN` antiga, e ela fica ativa até a próxima subida | Não é barrado: fica como risco (RR-33 a). Barrar seria um 409 novo em RF-25 | **Decidido em 2026-12-05 pela recomendação** (registrado no PR): a reativação de conta `ADMIN` que não é a do `ADMIN_EMAIL` atual responde 409, sem gravar nada (UC-32) | RS-55; RR-33 |
+| PT-8 | O `ADMIN` atual reativa pela tela uma conta `ADMIN` antiga, e ela fica ativa até a próxima subida | Não é barrado: fica como risco (RR-33 a). Barrar seria um 409 novo em RF-25 | **Decidido em 2026-12-05 pela opção mais segura, e não pela recomendação ao lado** (registrado no PR): a reativação de conta `ADMIN` que não é a do `ADMIN_EMAIL` atual responde 409, sem gravar nada (UC-32; RF-25 / CA-18); o RR-33 (a) foi revisto | RS-55; RR-33 |
 | PT-9 | A busca por nome ou e-mail num `GET` põe dado pessoal na URL, o que o RS-33 proíbe e o revisor de segurança reprova | O termo viaja no corpo de um `POST`; recomendação ao contrato: `POST /api/usuarios/busca` no lugar de `GET /api/usuarios` | **Decidido em 2026-12-05 pela recomendação** (registrado no PR): `POST /api/usuarios/busca`; a paginação segue o padrão das outras listas e o termo não vai ao endereço da tela. Se o usuário preferir o `GET` com o termo na consulta, o RS-33 ganha a exceção por escrito e o RR-31 (b) passa a incluir nomes e e-mails nos registros de acesso das plataformas | RS-33, RS-26; seção dos usuários |
 | PT-10 | Limites do termo de busca e padrão dos filtros | Termo de 2 a 254 caracteres, com teto de 254 no valor bruto (o máximo de um e-mail); vazio é como ausente; `situacao` ausente vale `ATIVAS`; `perfil` ausente vale todos | Decisão técnica deste documento, pelo padrão do `termo` das cidades (RS-09); **ajuste pedido a `02-requisitos.md`** (RF-25) | RS-16; seção dos usuários |
 | PT-11 | Texto da frase nova do aviso de privacidade | "No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google.", nos dois cadastros, depois da frase do e-mail | Texto de tela decidido aqui, para constar no PR | RS-31 |

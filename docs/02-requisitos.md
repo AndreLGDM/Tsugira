@@ -729,11 +729,16 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-15 (publicação de teste; decisão 6 do usuário em 2026-12-05, item 6 de
   [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md);
   [RS-31](03-seguranca.md#rs-31), PT-11):** dado o formulário de cadastro de organização, quando é
-  exibido, então o aviso de privacidade contém, uma única vez, a mesma frase de RF-01 / CA-22 ("No
-  site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o
-  e-mail com o link de nova senha é enviado pelo Gmail, do Google."), logo depois da frase que diz
-  o uso do e-mail neste aviso, "A equipe do Tsugira usa esses dados para analisar o cadastro e pode
-  escrever para o e-mail da pessoa responsável para confirmar o contato." O resto do aviso não muda.
+  exibido, então o aviso de privacidade contém, logo depois de "A equipe do Tsugira usa esses dados
+  para analisar o cadastro e pode escrever para o e-mail da pessoa responsável para confirmar o
+  contato.", duas frases, uma única vez cada uma e nesta ordem: "Usamos o e-mail da pessoa
+  responsável para ela entrar e, se ela pedir, para enviar o link de criar uma nova senha." e a
+  mesma frase de RF-01 / CA-22 ("No site publicado na internet, seus dados ficam guardados em
+  servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do
+  Google."). O resto do aviso não muda. (A frase "Usamos o e-mail da pessoa responsável..." é
+  decisão de texto de tela do `/gate` de 2026-12-05, achado do `ux-reviewer`, registrada no PR: o
+  aviso da organização não dizia que o e-mail serve para entrar e para receber o link de nova
+  senha, que a frase seguinte cita; é a frase de RF-01 / CA-6 em terceira pessoa.)
 
 #### RF-04
 
