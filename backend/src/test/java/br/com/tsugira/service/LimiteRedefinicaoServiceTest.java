@@ -81,25 +81,33 @@ class LimiteRedefinicaoServiceTest {
     }
 
     @Test
-    @DisplayName("RS-38: descarta entradas vencidas e respeita o teto")
-    void registrarPedido_comOMapaCheioDeJanelasAtivas_deveRecusarOEmailNovo_eManterAVitimaBloqueada(CapturedOutput saida) {
-        // a vítima mais 9 999 e-mails diferentes enchem o teto de 10 000 janelas em vigor
+    @DisplayName("RS-38: com o mapa cheio, sai uma janela abaixo do limite, o e-mail novo entra e a vítima continua bloqueada")
+    void registrarPedido_comOMapaCheio_deveTirarSoJanelaAbaixoDoLimite_eManterAVitimaBloqueada() {
+        // a vítima mais 9 999 e-mails diferentes, com um pedido cada, enchem o teto de 10 000 janelas em vigor
         pedir(EMAIL, 3);
         relogio.avancar(Duration.ofMinutes(1));
         for (int i = 0; i < 9_999; i++) {
             service.registrarPedido("pessoa" + i + "@exemplo.com");
         }
 
+        // inundar o mapa não bloqueia quem pede pela primeira vez
+        assertThatCode(() -> service.registrarPedido("novo@exemplo.com")).doesNotThrowAnyException();
+        // nem tira a janela que já chegou ao limite: a vítima continua bloqueada no quarto pedido
+        assertThrows(MuitasTentativasException.class, () -> service.registrarPedido(EMAIL));
+    }
+
+    @Test
+    @DisplayName("RS-38, RS-33: com o mapa cheio só de janelas no limite, o e-mail novo recebe 429 sem ir para o log")
+    void registrarPedido_comOMapaCheioDeJanelasNoLimite_deveRecusarOEmailNovo(CapturedOutput saida) {
+        for (int i = 0; i < 10_000; i++) {
+            pedir("pessoa" + i + "@exemplo.com", 3);
+        }
+
         MuitasTentativasException erro = assertThrows(MuitasTentativasException.class,
                 () -> service.registrarPedido("novo@exemplo.com"));
 
         assertThat(erro.getMessage()).isEqualTo(MENSAGEM);
-        // nenhuma janela em vigor é removida: a vítima continua bloqueada no quarto pedido
-        assertThrows(MuitasTentativasException.class, () -> service.registrarPedido(EMAIL));
-        // quem já tem janela continua sendo contado normalmente
-        assertThatCode(() -> pedir("pessoa0@exemplo.com", 2)).doesNotThrowAnyException();
-        assertThrows(MuitasTentativasException.class, () -> service.registrarPedido("pessoa0@exemplo.com"));
-        assertThat(saida.getAll()).doesNotContain("novo@exemplo.com", EMAIL);
+        assertThat(saida.getAll()).doesNotContain("novo@exemplo.com");
     }
 
     @Test
