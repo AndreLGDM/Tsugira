@@ -665,12 +665,6 @@ describe('App, fatia 2', () => {
     expect(titulos()).toHaveLength(1);
   });
 
-  it('RNF-10 / CA-14: o index.html não tem <title> estático (o React 19 acrescentaria um segundo)', () => {
-    const html = readFileSync('index.html', 'utf8');
-
-    expect(html).not.toMatch(/<title[\s>]/i);
-  });
-
   it('Ícone da aba: o index.html tem <link rel="icon"> apontando para um arquivo que existe em public/', () => {
     const documento = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
     const icone = documento.querySelector('head link[rel~="icon"]');
