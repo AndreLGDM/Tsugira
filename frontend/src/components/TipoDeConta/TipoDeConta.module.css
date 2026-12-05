@@ -1,0 +1,63 @@
+/* RNF-10 / CA-18: duas abas no topo do cartão. Em 360 px empilhadas (cada uma precisa de ~14 rem para a frase caber); lado a lado quando
+   o cartão comporta duas colunas. A faixa é do tom do fundo da página: a aba atual "sai" dela com o fundo do cartão. */
+.abas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  margin-bottom: var(--espaco-5);
+  border-bottom: 1px solid var(--cor-borda);
+  background: var(--cor-fundo);
+  border-radius: var(--raio) var(--raio) 0 0;
+}
+
+.aba {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-bottom: 3px solid transparent;
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.aba:hover {
+  background: color-mix(in srgb, var(--cor-primaria) 8%, var(--cor-fundo));
+  color: var(--cor-texto);
+}
+
+.aba:active {
+  background: color-mix(in srgb, var(--cor-primaria) 14%, var(--cor-fundo));
+}
+
+/* a atual: fundo do cartão, linha inferior na cor primária e título em negrito (informação não só por cor) */
+.aba[aria-current='page'] {
+  border-bottom-color: var(--cor-primaria);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.icone {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.aba[aria-current='page'] .titulo {
+  font-weight: var(--peso-forte);
+}
+
+.frase {
+  font-size: var(--fonte-pequena);
+  color: var(--cor-texto-suave);
+}
+
+/* o foco fica dentro da faixa: o contorno global (offset 3 px) seria cortado pelo cartão nas pontas */
+.aba:focus-visible {
+  outline-offset: -3px;
+}
