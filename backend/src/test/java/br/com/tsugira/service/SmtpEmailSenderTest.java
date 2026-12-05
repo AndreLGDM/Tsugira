@@ -9,14 +9,18 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import jakarta.mail.internet.MimeMessage;
 
 /** A mensagem que o SmtpEmailSender monta (RS-41; UC-36). O JavaMailSender é simulado: nada é enviado. */
+@ExtendWith(OutputCaptureExtension.class)
 class SmtpEmailSenderTest {
 
     private static final String DESTINATARIO = "maria@exemplo.com";
@@ -51,5 +55,22 @@ class SmtpEmailSenderTest {
                 .contains("O Tsugira nunca pede sua senha por e-mail")
                 // nada sobre a conta: nem o e-mail, nem o id, nem nome, data de nascimento ou perfil
                 .doesNotContain(DESTINATARIO, "42", "Maria", "1990", "CIDADAO", "<");
+    }
+
+    @Test
+    @DisplayName("RS-42: o link para o domínio reservado example.com é descartado sem tentar enviar")
+    void enviarLinkRedefinicao_deveDescartar_quandoDestinatarioNoDominioReservado(CapturedOutput saida) {
+        JavaMailSender javaMailSender = mock(JavaMailSender.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provedor = mock(ObjectProvider.class);
+        when(provedor.getIfAvailable()).thenReturn(javaMailSender);
+        SmtpEmailSender remetente = new SmtpEmailSender(provedor, "nao-responda@exemplo.com");
+
+        // ADR-041: domínio das contas de demonstração, sem diferença de maiúsculas
+        remetente.enviarLinkRedefinicao(77L, "MARINA.demo@Example.com", LINK);
+
+        verify(javaMailSender, never()).send(any(SimpleMailMessage.class));
+        verify(provedor, never()).getIfAvailable();
+        assertThat(saida.getAll()).contains("77").doesNotContain("MARINA.demo@Example.com", "marina", LINK);
     }
 }

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -47,6 +48,26 @@ class EmailSenderInicializacaoTest {
         try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of("spring.profiles.active", "dev"))) {
             assertThat(app.getBeansOfType(ConsoleEmailSender.class)).hasSize(1);
             assertThat(app.getBeansOfType(SmtpEmailSender.class)).isEmpty();
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "https://tsugira.exemplo.org", "http://192.168.0.10:5173", "nao-e-endereco" })
+    @DisplayName("RS-42: no perfil dev, com FRONTEND_ORIGEM fora do localhost, o backend não inicia")
+    void perfilDev_deveImpedirInicio_comOrigemForaDoLocalhost(String origem, CapturedOutput saida) {
+        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(Map.of("spring.profiles.active", "dev",
+                "FRONTEND_ORIGEM", origem)).close());
+
+        assertThat(erro).isNotNull();
+        assertThat(Inicializacao.mensagens(erro)).contains("FRONTEND_ORIGEM").doesNotContain(origem);
+    }
+
+    @Test
+    @DisplayName("RS-42: no perfil dev, com FRONTEND_ORIGEM em 127.0.0.1, o backend inicia")
+    void perfilDev_deveIniciar_comOrigemEm127() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of("spring.profiles.active", "dev",
+                "FRONTEND_ORIGEM", "http://127.0.0.1:5173"))) {
+            assertThat(app.getBeansOfType(ConsoleEmailSender.class)).hasSize(1);
         }
     }
 

@@ -196,13 +196,24 @@ class DemoInicializadorTest {
     }
 
     @Test
-    @DisplayName("RS-29: com DEMO_ATIVA=true e SMTP configurado, fora do perfil dev, o backend não inicia")
-    void run_deveImpedirInicio_comSmtpForaDoPerfilDev(CapturedOutput saida) {
-        Throwable erro = catchThrowable(() -> Inicializacao.iniciar(demoLigada("SMTP_HOST", "smtp.exemplo.com")));
+    @DisplayName("RS-29: com DEMO_ATIVA=true e SMTP configurado, fora do perfil dev, o backend inicia e carrega a demonstração")
+    void run_deveCarregar_comSmtpForaDoPerfilDev(CapturedOutput saida) {
+        // ADR-041: contas em example.com, cujo envio é descartado; a trava da PL-13 saiu
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(demoLigada("SMTP_HOST", "smtp.exemplo.com",
+                "SMTP_USER", "envio@exemplo.com", "SMTP_PASSWORD", "segredo-ficticio-de-teste"))) {
+            assertThat(contar(app.getBean(JdbcTemplate.class), "SELECT COUNT(*) FROM organizacao")).isPositive();
+        }
+        assertThat(saida.getAll()).doesNotContain(DEMO_SENHA, "segredo-ficticio-de-teste");
+    }
 
-        assertThat(erro).isNotNull();
-        assertThat(Inicializacao.mensagens(erro)).doesNotContain("smtp.exemplo.com", DEMO_SENHA);
-        assertThat(saida.getAll()).doesNotContain(DEMO_SENHA);
+    @Test
+    @DisplayName("RS-29: as contas de demonstração usam o domínio reservado example.com")
+    void run_deveUsarODominioReservado() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(demoLigada())) {
+            List<String> emails = app.getBean(JdbcTemplate.class)
+                    .queryForList("SELECT email FROM usuario WHERE email <> ?", String.class, ADMIN_EMAIL);
+            assertThat(emails).isNotEmpty().allSatisfy(email -> assertThat(email).endsWith("@example.com"));
+        }
     }
 
     @Test
