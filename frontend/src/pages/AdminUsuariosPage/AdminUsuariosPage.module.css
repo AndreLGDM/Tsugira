@@ -15,6 +15,12 @@ div.pagina {
   margin-bottom: var(--espaco-5);
 }
 
+/* A região viva fica sempre na página; sem texto, não ocupa espaço. */
+.anuncio:not(:empty) {
+  margin-bottom: var(--espaco-4);
+  font-weight: var(--peso-forte);
+}
+
 /* Um cartão por usuário no celular; a partir de 768 px, a mesma marcação vira uma linha de quatro colunas. */
 .lista {
   display: grid;
