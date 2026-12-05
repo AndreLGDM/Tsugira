@@ -56,6 +56,27 @@ class ArquivosDeImplantacaoTest {
     }
 
     @Test
+    @DisplayName("RS-09, ADR-023: o application.properties de produção desliga o contrato OpenAPI, o Swagger e o open-in-view")
+    void applicationProperties_deveDesligarContratoSwaggerEOpenInView() throws IOException {
+        assertThat(linhas("src/main/resources/application.properties"))
+                .contains("springdoc.api-docs.enabled=false", "springdoc.swagger-ui.enabled=false", "spring.jpa.open-in-view=false");
+    }
+
+    @Test
+    @DisplayName("RS-09, ADR-023: o application.properties dos testes repete o contrato, o Swagger e o open-in-view desligados")
+    void applicationPropertiesDeTeste_deveRepetirContratoSwaggerEOpenInViewDesligados() throws IOException {
+        assertThat(linhas("src/test/resources/application.properties"))
+                .contains("springdoc.api-docs.enabled=false", "springdoc.swagger-ui.enabled=false", "spring.jpa.open-in-view=false");
+    }
+
+    @Test
+    @DisplayName("ADR-023: o application-dev.properties liga o contrato OpenAPI e o Swagger")
+    void applicationPropertiesDev_deveLigarContratoESwagger() throws IOException {
+        assertThat(linhas("src/main/resources/application-dev.properties"))
+                .contains("springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true");
+    }
+
+    @Test
     @DisplayName("RS-53: o Dockerfile tem dois estágios, versão fixa nas imagens de base e usuário sem privilégio")
     void dockerfile_deveTerDoisEstagiosVersaoFixaEUsuarioSemPrivilegio() throws IOException {
         List<String> linhas = linhas("Dockerfile");
