@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.web.filter.ForwardedHeaderFilter;
 
 import br.com.tsugira.Inicializacao;
 import br.com.tsugira.VerificacaoDoBancoDeTeste;
@@ -46,6 +47,17 @@ class SecurityConfigInicializacaoTest {
 
         try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of("JWT_SECRET", chave))) {
             assertThat(app.isActive()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("RS-24: a estratégia de cabeçalhos encaminhados é none e nenhum filtro de cabeçalhos encaminhados existe")
+    void iniciar_naoDeveConfiarEmCabecalhosEncaminhados() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of())) {
+            assertThat(app.getEnvironment().getProperty("server.forward-headers-strategy")).isEqualToIgnoringCase("none");
+            assertThat(app.getBeansOfType(ForwardedHeaderFilter.class)).isEmpty();
+            // nome do registro que o Spring Boot cria com a estratégia framework (ServletWebServerConfiguration)
+            assertThat(app.containsBean("forwardedHeaderFilter")).isFalse();
         }
     }
 }

@@ -16,10 +16,12 @@ import jakarta.servlet.http.Cookie;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.http.MediaType;
 
 import com.jayway.jsonpath.JsonPath;
 
+import br.com.tsugira.Inicializacao;
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.model.PublicoPrioritario;
 
@@ -109,5 +111,28 @@ class IndicadorControllerTest extends TesteDeIntegracao {
         mvc.perform(post("/api/indicadores").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    // ---------- aviso de demonstração (UC-12 diagrama 2; RNF-08 / CA-4, PT-12) ----------
+
+    @Test
+    @DisplayName("RNF-08 / CA-4: sem DEMO_ATIVA verdadeira, os indicadores trazem demonstracao falso")
+    void consultar_semDemo_deveTrazerDemonstracaoFalso() throws Exception {
+        // o contexto destes testes sobe com DEMO_ATIVA=false (TesteDeIntegracao)
+        mvc.perform(get("/api/indicadores"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.demonstracao").value(false));
+    }
+
+    @Test
+    @DisplayName("RNF-08 / CA-4, RS-09: com DEMO_ATIVA=true, os indicadores trazem demonstracao verdadeiro, sem sessão")
+    void consultar_comDemo_deveTrazerDemonstracaoVerdadeiro() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(java.util.Map.of(
+                "DEMO_ATIVA", "true", "DEMO_SENHA", "Demo#Tsugira2026"))) {
+            var resposta = Inicializacao.pedir(app, "GET", "/api/indicadores", null, null);
+
+            assertThat(resposta.statusCode()).isEqualTo(200);
+            assertThat(JsonPath.<Boolean>read(resposta.body(), "$.demonstracao")).isTrue();
+        }
     }
 }

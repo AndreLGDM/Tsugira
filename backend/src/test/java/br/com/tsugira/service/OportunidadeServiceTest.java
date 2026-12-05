@@ -1500,7 +1500,7 @@ class OportunidadeServiceTest {
         when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of(
                 new Object[] {PublicoPrioritario.GERAL, 1L}, new Object[] {PublicoPrioritario.MULHERES, 2L}));
 
-        IndicadoresResponse indicadores = service.calcularIndicadores();
+        IndicadoresResponse indicadores = service.calcularIndicadores(false);
 
         assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Documentação e cidadania", 1),
                 new ContagemResponse("Emprego e renda", 0), new ContagemResponse("Inclusão digital", 3));
@@ -1522,10 +1522,24 @@ class OportunidadeServiceTest {
         when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).thenReturn(List.of());
         when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of());
 
-        IndicadoresResponse indicadores = service.calcularIndicadores();
+        IndicadoresResponse indicadores = service.calcularIndicadores(false);
 
         assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Inclusão digital", 0));
         assertThat(indicadores.porPublicoPrioritario()).hasSize(PublicoPrioritario.values().length)
                 .allSatisfy(contagem -> assertThat(contagem.total()).isZero());
+    }
+
+    @ParameterizedTest(name = "demonstracao={0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("RNF-08 / CA-4: calcularIndicadores copia para a resposta o valor de demonstração recebido")
+    void calcularIndicadores_deveCopiarODemonstracaoRecebido(boolean demonstracao) {
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(List.of(categoria()));
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(HOJE)).thenReturn(List.of());
+        when(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(HOJE)).thenReturn(List.of());
+
+        IndicadoresResponse indicadores = service.calcularIndicadores(demonstracao);
+
+        assertThat(indicadores.demonstracao()).isEqualTo(demonstracao);
+        assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Inclusão digital", 0));
     }
 }

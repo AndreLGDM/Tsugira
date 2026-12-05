@@ -2,6 +2,7 @@ package br.com.tsugira.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -836,7 +837,43 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         mvc.perform(login("carla.admin@exemplo.com", SENHA)).andExpect(status().isOk());
     }
 
-    // ---------- GET /api/usuarios (UC-31) ----------
+    // ---------- POST /api/usuarios/busca (UC-31; publicação de teste: filtros e busca no corpo) ----------
+
+    private static final String MENSAGEM_BUSCA = "A busca deve ter de 2 a 254 caracteres.";
+    private static final String MENSAGEM_OPCAO = "Escolha uma das opções da lista.";
+
+    private MockHttpServletRequestBuilder buscar(Cookie sessao, Object corpo) {
+        return comCorpo(post("/api/usuarios/busca"), sessao, corpo);
+    }
+
+    /** Os quatro usuários de RF-25 / CA-11 a CA-16: Maria, João (inativo), José e a ADMIN Carla, que faz a busca. */
+    private Cookie gravarOsQuatroEEntrarComoCarla() {
+        maria();
+        long joao = gravarUsuario("João Lima", "joao@exemplo.com", SENHA, "CIDADAO");
+        jdbc.update("UPDATE usuario SET ativo = false WHERE id = ?", joao);
+        gravarUsuario("José Araújo", "contato@travessia.org", SENHA, "ORGANIZACAO");
+        return sessaoPorToken(gravarUsuario("Carla Mendes", "carla@exemplo.com", SENHA, "ADMIN"));
+    }
+
+    private List<String> nomesDaBusca(Cookie sessao, Object corpo) throws Exception {
+        String resposta = mvc.perform(buscar(sessao, corpo)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return com.jayway.jsonpath.JsonPath.read(resposta, "$.conteudo[*].nome");
+    }
+
+    private static Map<String, Object> corpoDaBusca(String situacao, String perfil, String busca) {
+        Map<String, Object> corpo = new HashMap<>();
+        if (situacao != null) {
+            corpo.put("situacao", situacao);
+        }
+        if (perfil != null) {
+            corpo.put("perfil", perfil);
+        }
+        if (busca != null) {
+            corpo.put("busca", busca);
+        }
+        return corpo;
+    }
 
     @Test
     @DisplayName("RF-25 / CA-1, RS-22: a lista de usuários traz o resumo, sem senha nem data de nascimento")
@@ -844,7 +881,7 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         long adminId = admin();
         maria();
 
-        String corpo = mvc.perform(get("/api/usuarios").cookie(sessaoPorToken(adminId)))
+        String corpo = mvc.perform(buscar(sessaoPorToken(adminId), Map.of()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElementos").value(2))
                 .andExpect(jsonPath("$.conteudo[0].email").value("carla.admin@exemplo.com"))
@@ -862,7 +899,7 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         long adminId = admin();
         maria();
 
-        mvc.perform(get("/api/usuarios").param("size", "100").param("sort", "email,desc").cookie(sessaoPorToken(adminId)))
+        mvc.perform(buscar(sessaoPorToken(adminId), Map.of()).param("size", "100").param("sort", "email,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tamanho").value(50))
                 .andExpect(jsonPath("$.conteudo[0].email").value("carla.admin@exemplo.com"));
@@ -874,9 +911,229 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         maria();
         joana("ORGANIZACAO");
 
-        mvc.perform(get("/api/usuarios").cookie(entrar("maria@exemplo.com", SENHA))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/usuarios").cookie(entrar("joana@exemplo.com", SENHA))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/usuarios")).andExpect(status().isUnauthorized());
+        mvc.perform(buscar(entrar("maria@exemplo.com", SENHA), Map.of())).andExpect(status().isForbidden());
+        mvc.perform(buscar(entrar("joana@exemplo.com", SENHA), Map.of())).andExpect(status().isForbidden());
+        mvc.perform(buscar(null, Map.of())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("RS-10, RS-09, RS-08: a busca de usuários é só do ADMIN, com sessão e token CSRF")
+    void listar_deveExigirAdminSessaoETokenCsrf() throws Exception {
+        maria();
+        joana("ORGANIZACAO");
+        long adminId = admin();
+
+        mvc.perform(buscar(entrar("maria@exemplo.com", SENHA), Map.of())).andExpect(status().isForbidden());
+        mvc.perform(buscar(entrar("joana@exemplo.com", SENHA), Map.of())).andExpect(status().isForbidden());
+        mvc.perform(buscar(null, Map.of())).andExpect(status().isUnauthorized());
+        // RF-25 / CA-11, RS-08: a busca só lê, mas é POST: sem o token CSRF, 403
+        mvc.perform(post("/api/usuarios/busca").cookie(sessaoPorToken(adminId))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of())))
+                .andExpect(status().isForbidden());
+        // controle: com tudo, 200
+        mvc.perform(buscar(sessaoPorToken(adminId), Map.of())).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("RF-25 / CA-11: GET /api/usuarios não devolve mais a lista (a lista tem um caminho só)")
+    void listarPorGet_naoDeveResponder200() throws Exception {
+        long adminId = admin();
+        maria();
+
+        int status = mvc.perform(get("/api/usuarios").cookie(sessaoPorToken(adminId))).andReturn().getResponse().getStatus();
+
+        assertThat(status).isNotEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RF-25 / CA-11, RS-16: sem filtro, a lista de usuários traz só as contas ativas")
+    void listar_semFiltro_deveTrazerSoAsAtivas() throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+
+        assertThat(nomesDaBusca(carla, Map.of())).containsExactly("Maria Souza", "José Araújo", "Carla Mendes");
+    }
+
+    static Stream<Arguments> filtrosDeSituacaoEPerfil() {
+        return Stream.of(
+                Arguments.of("DESATIVADAS", null, List.of("João Lima")),
+                Arguments.of("TODAS", null, List.of("Maria Souza", "João Lima", "José Araújo", "Carla Mendes")),
+                Arguments.of("ATIVAS", null, List.of("Maria Souza", "José Araújo", "Carla Mendes")),
+                Arguments.of(null, "CIDADAO", List.of("Maria Souza")),
+                Arguments.of("TODAS", "CIDADAO", List.of("Maria Souza", "João Lima")),
+                Arguments.of("TODAS", "ORGANIZACAO", List.of("José Araújo")),
+                Arguments.of("DESATIVADAS", "ADMIN", List.of()));
+    }
+
+    @ParameterizedTest(name = "situacao {0}, perfil {1}")
+    @MethodSource("filtrosDeSituacaoEPerfil")
+    @DisplayName("RF-25 / CA-11, RS-16: o filtro de perfil traz só o perfil pedido, combinado com a situação")
+    void listar_deveFiltrarPorSituacaoEPerfil(String situacao, String perfil, List<String> esperados) throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+
+        assertThat(nomesDaBusca(carla, corpoDaBusca(situacao, perfil, null))).containsExactlyElementsOf(esperados);
+    }
+
+    static Stream<Arguments> filtrosForaDaLista() {
+        return Stream.of(
+                Arguments.of("situacao", "INATIVAS"),
+                Arguments.of("perfil", "SUPERADMIN"),
+                Arguments.of("perfil", "cidadao"));
+    }
+
+    @ParameterizedTest(name = "{0} = {1}")
+    @MethodSource("filtrosForaDaLista")
+    @DisplayName("RF-25 / CA-12, RS-16, RS-23: situação ou perfil fora da lista responde 400 com campos, sem nome de classe")
+    void listar_deveResponder400_quandoFiltroForaDaLista(String campo, String valor) throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+
+        String corpo = mvc.perform(buscar(carla, Map.of(campo, valor)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos." + campo).value(MENSAGEM_OPCAO))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(corpo).doesNotContain(valor, "br.com", "java.", "Perfil", "Enum", "enum", "CIDADAO", "DESATIVADAS");
+    }
+
+    static Stream<Arguments> buscas() {
+        return Stream.of(
+                Arguments.of("TODAS", "SOUZA", List.of("Maria Souza")),
+                Arguments.of("TODAS", "travessia", List.of("José Araújo")),
+                Arguments.of("TODAS", "jose", List.of("José Araújo")),
+                Arguments.of("TODAS", "  lima  ", List.of("João Lima")),
+                Arguments.of("TODAS", "exemplo", List.of("Maria Souza", "João Lima", "Carla Mendes")),
+                Arguments.of("TODAS", "%%", List.of()),
+                Arguments.of("TODAS", "_o", List.of()),
+                Arguments.of("TODAS", "'a", List.of()),
+                Arguments.of(null, "lima", List.of()));
+    }
+
+    @ParameterizedTest(name = "situacao {0}, busca \"{1}\"")
+    @MethodSource("buscas")
+    @DisplayName("RF-25 / CA-13, RS-16, RS-18: a busca compara nome e e-mail, sem diferenciar maiúsculas e acentos no nome, com curingas como texto")
+    void listar_deveBuscarPorNomeOuEmail(String situacao, String busca, List<String> esperados) throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+
+        assertThat(nomesDaBusca(carla, corpoDaBusca(situacao, null, busca))).containsExactlyElementsOf(esperados);
+    }
+
+    static Stream<Arguments> buscasRecusadas() {
+        return Stream.of(
+                Arguments.of("1 caractere", "M"),
+                Arguments.of("1 caractere depois de aparada", " M "),
+                Arguments.of("255 caracteres", "a".repeat(255)),
+                Arguments.of("255 antes de aparar", "ab" + " ".repeat(253)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("buscasRecusadas")
+    @DisplayName("RF-25 / CA-14, RS-16: termo de busca com 1 caractere ou acima de 254 responde 400 em campos.busca")
+    void listar_deveResponder400_quandoBuscaForaDoTamanho(String caso, String busca) throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+
+        String corpo = mvc.perform(buscar(carla, Map.of("situacao", "TODAS", "busca", busca)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.busca").value(MENSAGEM_BUSCA))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        if (busca.trim().length() > 1) {
+            assertThat(corpo).doesNotContain(busca.trim());
+        }
+    }
+
+    static Stream<Arguments> buscasComoAusente() {
+        return Stream.of(
+                Arguments.of("vazia", ""),
+                Arguments.of("só de espaços", "     "),
+                Arguments.of("nula", null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("buscasComoAusente")
+    @DisplayName("RF-25 / CA-13, CA-14, RS-16: busca vazia, só de espaços ou nula é como ausente; 2 e 254 caracteres são aceitos")
+    void listar_deveTratarBuscaVaziaComoAusente(String caso, String busca) throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("situacao", "TODAS");
+        corpo.put("busca", busca);
+
+        assertThat(nomesDaBusca(carla, corpo)).hasSize(4);
+        assertThat(nomesDaBusca(carla, Map.of("situacao", "TODAS"))).hasSize(4);
+        assertThat(nomesDaBusca(carla, Map.of("situacao", "TODAS", "busca", "Ma"))).contains("Maria Souza");
+        assertThat(nomesDaBusca(carla, Map.of("situacao", "TODAS", "busca", "a".repeat(254)))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RF-25 / CA-1, RS-22: a lista filtrada traz só nome, e-mail, perfil e situação")
+    void listar_filtrada_deveTrazerSoOResumo() throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+
+        String corpo = mvc.perform(buscar(carla, Map.of("situacao", "TODAS", "perfil", "CIDADAO", "busca", "exemplo")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        List<Map<String, Object>> itens = com.jayway.jsonpath.JsonPath.read(corpo, "$.conteudo");
+        assertThat(itens).hasSize(2).allSatisfy(item ->
+                assertThat(item.keySet()).containsExactlyInAnyOrder("id", "nome", "email", "perfil", "ativo"));
+        assertThat(corpo).doesNotContain("senha", "dataNascimento", "1990-05-10", "$2");
+    }
+
+    @Test
+    @DisplayName("RS-26, RF-25 / CA-16: a lista de usuários com filtro e busca limita o tamanho a 50 e ignora o sort do cliente")
+    void listar_comFiltroEBusca_deveLimitarOTamanhoEIgnorarOSort() throws Exception {
+        Cookie carla = sessaoPorToken(admin());
+        for (int i = 0; i < 60; i++) {
+            jdbc.update("INSERT INTO usuario (nome, email, senha, data_nascimento, perfil, ativo, criado_em) "
+                    + "VALUES (?, ?, ?, '1990-05-10', 'CIDADAO', true, NOW())",
+                    "Pessoa " + i, "pessoa" + i + "@exemplo.com", "$2a$04$" + (char) ('z' - (i % 26)) + "x".repeat(52));
+        }
+        Map<String, Object> filtros = Map.of("situacao", "ATIVAS", "perfil", "CIDADAO", "busca", "pessoa");
+
+        mvc.perform(buscar(carla, filtros).param("size", "1000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tamanho").value(50))
+                .andExpect(jsonPath("$.conteudo.length()").value(50))
+                .andExpect(jsonPath("$.totalElementos").value(60));
+        mvc.perform(buscar(carla, filtros))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo.length()").value(20));
+        List<String> semSort = nomesDaBusca(carla, filtros);
+        String comSort = mvc.perform(buscar(carla, filtros).param("sort", "senha,asc"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(com.jayway.jsonpath.JsonPath.<List<String>>read(comSort, "$.conteudo[*].nome")).containsExactlyElementsOf(semSort);
+        assertThat(semSort.get(0)).isEqualTo("Pessoa 0");
+    }
+
+    @Test
+    @DisplayName("RS-33, RF-25 / CA-14: a busca de usuários não escreve o termo no log")
+    void listar_naoDeveEscreverOTermoNoLog(CapturedOutput saida) throws Exception {
+        Cookie carla = gravarOsQuatroEEntrarComoCarla();
+        String termoAceito = "maria@exemplo.com";
+        String termoRecusado = "termo-recusado-" + "q".repeat(240);
+
+        mvc.perform(buscar(carla, Map.of("situacao", "TODAS", "busca", termoAceito))).andExpect(status().isOk());
+        String corpo = mvc.perform(buscar(carla, Map.of("situacao", "TODAS", "busca", termoRecusado)))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(corpo).doesNotContain(termoRecusado);
+        assertThat(saida.getAll()).doesNotContain(termoAceito).doesNotContain(termoRecusado);
+    }
+
+    // ---------- o ADMIN não exclui contas (RF-25 / CA-17) ----------
+
+    @Test
+    @DisplayName("RF-25 / CA-17: com a sessão do ADMIN, DELETE de outra conta não é 2xx, e a conta continua e entra")
+    void excluirOutraConta_naoDeveSer2xx() throws Exception {
+        long mariaId = maria();
+        long adminId = admin();
+
+        int status = mvc.perform(delete("/api/usuarios/{id}", mariaId).cookie(sessaoPorToken(adminId)).with(comTokenCsrf()))
+                .andReturn().getResponse().getStatus();
+
+        assertThat(status / 100).as("status %d", status).isNotEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM usuario WHERE id = ?", Long.class, mariaId)).isEqualTo(1);
+        mvc.perform(login("maria@exemplo.com", SENHA)).andExpect(status().isOk());
     }
 
     // ---------- PUT /api/usuarios/{id}/situacao (UC-32, RS-51) ----------
@@ -1036,6 +1293,30 @@ class UsuarioControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-55, RF-25 / CA-18: reativar pela tela uma conta ADMIN que não é a do ADMIN_EMAIL atual responde 409 e não grava nada")
+    void alterarSituacao_deveResponder409_quandoReativaAdminAntigo() throws Exception {
+        // o contexto destes testes sobe com ADMIN_EMAIL admin.base@exemplo.com (TesteDeIntegracao)
+        long atual = gravarUsuario("Administração", "admin.base@exemplo.com", SENHA, "ADMIN");
+        long antiga = gravarUsuario("Teste do Gate", "gate.admin@exemplo.com", SENHA, "ADMIN");
+        jdbc.update("UPDATE usuario SET ativo = false WHERE id = ?", antiga);
+
+        String corpo = mvc.perform(alterarSituacao(sessaoPorToken(atual), antiga, situacao(true, null)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa. Para reativar esta "
+                        + "conta, troque o ADMIN_EMAIL e reinicie o sistema."))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(corpo).doesNotContain("@exemplo.com");
+        assertThat(ativo(antiga)).isFalse();
+        assertThat(contarRegistrosDeSituacao()).isZero();
+        // reativar uma conta que não é ADMIN continua valendo
+        long maria = maria();
+        jdbc.update("UPDATE usuario SET ativo = false WHERE id = ?", maria);
+        mvc.perform(alterarSituacao(sessaoPorToken(atual), maria, situacao(true, null))).andExpect(status().isOk());
+        assertThat(ativo(maria)).isTrue();
+    }
+
+    @Test
     @DisplayName("RF-25 / CA-6, RS-16: usuário inexistente responde 404 e corpo sem ativo, 400 em campos.ativo")
     void alterarSituacao_deveResponder404E400() throws Exception {
         long id = maria();
@@ -1057,8 +1338,11 @@ class UsuarioControllerTest extends TesteDeIntegracao {
         Cookie sessaoDoAdmin = sessaoPorToken(admin());
         mvc.perform(alterarSituacao(sessaoDoAdmin, id, situacao(false, MOTIVO))).andExpect(status().isOk());
 
-        String corpo = mvc.perform(get("/api/usuarios").cookie(sessaoDoAdmin))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        // TODAS: sem filtro de situação, a conta desativada não apareceria (UC-31)
+        String corpo = mvc.perform(buscar(sessaoDoAdmin, Map.of("situacao", "TODAS")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[?(@.id == " + id + ")].ativo").value(false))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(corpo).doesNotContain(MOTIVO, "motivo", "autor", "decididoEm");
     }

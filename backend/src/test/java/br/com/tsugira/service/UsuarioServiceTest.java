@@ -50,6 +50,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import br.com.tsugira.RelogioAjustavel;
+import br.com.tsugira.dto.BuscaUsuariosRequest;
 import br.com.tsugira.dto.CadastroUsuarioRequest;
 import br.com.tsugira.dto.UsuarioResponse;
 import br.com.tsugira.dto.UsuarioResumoResponse;
@@ -684,21 +685,173 @@ class UsuarioServiceTest {
         verify(usuarioRepository, never()).delete(any());
     }
 
-    // ---------- listar (UC-31) ----------
+    // ---------- listar (UC-31; publicação de teste: filtros e busca no corpo) ----------
+
+    private static final String MENSAGEM_BUSCA = "A busca deve ter de 2 a 254 caracteres.";
+
+    private void listarDevolve(Usuario... usuarios) {
+        when(usuarioRepository.listarComFiltros(any(), any(), any(), any(org.springframework.data.domain.Pageable.class)))
+                .thenAnswer(invocacao -> new PageImpl<>(List.of(usuarios), invocacao.getArgument(3), usuarios.length));
+    }
 
     @Test
-    @DisplayName("RF-25 / CA-1, RS-26: a lista de usuários descarta o sort do cliente e devolve o resumo, sem senha nem data de nascimento")
+    @DisplayName("RF-25 / CA-1, RS-26: a lista de usuários descarta o sort do cliente, ordena por id e devolve o resumo, sem senha nem data de nascimento")
     void listar_deveDescartarOSortEDevolverOResumo() {
         Usuario maria = conta(ID_DA_MARIA, Perfil.CIDADAO, true);
-        when(usuarioRepository.findAll(any(org.springframework.data.domain.Pageable.class)))
+        when(usuarioRepository.listarComFiltros(any(), any(), any(), any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(maria), PageRequest.of(1, 10), 11));
 
-        Page<UsuarioResumoResponse> pagina = service.listar(PageRequest.of(1, 10, Sort.by(Sort.Direction.DESC, "email")));
+        Page<UsuarioResumoResponse> pagina = service.listar(new BuscaUsuariosRequest(null, null, null),
+                PageRequest.of(1, 10, Sort.by(Sort.Direction.DESC, "senha")));
 
-        verify(usuarioRepository).findAll(PageRequest.of(1, 10, Sort.by(Sort.Direction.ASC, "id")));
+        verify(usuarioRepository).listarComFiltros(true, null, null, PageRequest.of(1, 10, Sort.by(Sort.Direction.ASC, "id")));
         assertThat(pagina.getContent()).containsExactly(new UsuarioResumoResponse(ID_DA_MARIA, "Maria Souza", "maria7@exemplo.com",
                 Perfil.CIDADAO, true));
         assertThat(pagina.getTotalElements()).isEqualTo(11);
+    }
+
+    static Stream<Arguments> situacoes() {
+        return Stream.of(
+                Arguments.of(null, true),
+                Arguments.of("ATIVAS", true),
+                Arguments.of("DESATIVADAS", false),
+                Arguments.of("TODAS", null));
+    }
+
+    @ParameterizedTest(name = "situacao {0} -> ativo {1}")
+    @MethodSource("situacoes")
+    @DisplayName("RF-25 / CA-11, RS-16: sem situação, só as ativas; DESATIVADAS vira ativo falso e TODAS, sem filtro")
+    void listar_deveConverterASituacao(String situacao, Boolean ativo) {
+        listarDevolve();
+
+        service.listar(new BuscaUsuariosRequest(situacao, null, null), PageRequest.of(0, 20));
+
+        verify(usuarioRepository).listarComFiltros(ativo, null, null, PageRequest.of(0, 20, Sort.by("id")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.EnumSource(Perfil.class)
+    @DisplayName("RF-25 / CA-11, RS-16: o perfil do pedido vira o valor de Perfil")
+    void listar_deveConverterOPerfil(Perfil perfil) {
+        listarDevolve();
+
+        service.listar(new BuscaUsuariosRequest("TODAS", perfil.name(), null), PageRequest.of(0, 20));
+
+        verify(usuarioRepository).listarComFiltros(null, perfil, null, PageRequest.of(0, 20, Sort.by("id")));
+    }
+
+    static Stream<Arguments> buscasAceitas() {
+        return Stream.of(
+                Arguments.of("SOUZA", "souza"),
+                Arguments.of("  lima  ", "lima"),
+                Arguments.of("\u00A0Ma\u00A0", "ma"),
+                Arguments.of("Ma", "ma"),
+                Arguments.of("Maria@Exemplo.com", "maria@exemplo.com"),
+                Arguments.of(null, null),
+                Arguments.of("", null),
+                Arguments.of("     ", null));
+    }
+
+    @ParameterizedTest(name = "busca \"{0}\" -> {1}")
+    @MethodSource("buscasAceitas")
+    @DisplayName("RF-25 / CA-13, RS-16: a busca é aparada e passada a minúsculas; vazia ou só de espaços vale como sem busca")
+    void listar_deveApararEPassarAMinusculas(String busca, String esperada) {
+        listarDevolve();
+
+        service.listar(new BuscaUsuariosRequest(null, null, busca), PageRequest.of(0, 20));
+
+        verify(usuarioRepository).listarComFiltros(true, null, esperada, PageRequest.of(0, 20, Sort.by("id")));
+    }
+
+    @ParameterizedTest(name = "busca \"{0}\"")
+    @ValueSource(strings = {"M", " M ", "\u00A0x\u00A0"})
+    @DisplayName("RF-25 / CA-14, RS-16: busca com 1 caractere depois de aparada lança CampoInvalidoException em busca e não consulta")
+    void listar_deveRecusarBuscaDeUmCaractere(String busca) {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.listar(new BuscaUsuariosRequest(null, null, busca), PageRequest.of(0, 20)));
+
+        assertThat(erro.getCampo()).isEqualTo("busca");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_BUSCA).doesNotContain(busca.trim());
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    // ---------- alterarSituacao: conta ADMIN antiga (RS-55, PT-8; RF-25 / CA-18) ----------
+
+    private static final String MENSAGEM_ADMIN_ANTIGO = "Só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa. Para reativar esta conta, "
+            + "troque o ADMIN_EMAIL e reinicie o sistema.";
+
+    /**
+     * O UsuarioService com o valor de ADMIN_EMAIL (classes.md: "o service passa a receber o valor de ADMIN_EMAIL do
+     * ambiente"). O contrato não fixa a posição do parâmetro: cada dependência entra pelo tipo, e o texto é o e-mail.
+     */
+    private UsuarioService serviceComAdminEmail(String adminEmail) {
+        java.lang.reflect.Constructor<?> construtor = java.util.Arrays.stream(UsuarioService.class.getConstructors())
+                .max(java.util.Comparator.comparingInt(java.lang.reflect.Constructor::getParameterCount)).orElseThrow();
+        List<Object> dependencias = List.of(usuarioRepository, passwordEncoder, relogio, organizacaoRepository, oportunidadeService,
+                inscricaoRepository, redefinicaoSenhaRepository, decisaoUsuarioRepository, decisaoOrganizacaoRepository,
+                tentativaLoginService);
+        Object[] argumentos = java.util.Arrays.stream(construtor.getParameterTypes())
+                .map(tipo -> tipo == String.class ? adminEmail : dependencias.stream().filter(tipo::isInstance).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("dependência sem dublê no teste: " + tipo.getSimpleName())))
+                .toArray();
+        try {
+            return (UsuarioService) construtor.newInstance(argumentos);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Usuario adminDesativado(Long id, String email) {
+        Usuario admin = conta(id, Perfil.ADMIN, false);
+        admin.setEmail(email);
+        admin.setDataNascimento(null);
+        when(usuarioRepository.findById(id)).thenReturn(Optional.of(admin));
+        return admin;
+    }
+
+    @ParameterizedTest(name = "ADMIN_EMAIL \"{0}\"")
+    @ValueSource(strings = {"admin@exemplo.org", "", "   "})
+    @DisplayName("RS-55: reativar pela tela uma conta ADMIN que não é a do ADMIN_EMAIL atual responde 409 e não grava nada")
+    void alterarSituacao_deveRecusarReativarAdminAntigo(String adminEmail) {
+        Usuario antiga = adminDesativado(9L, "gate.admin@exemplo.com");
+
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> serviceComAdminEmail(adminEmail)
+                .alterarSituacao(9L, new SituacaoUsuarioRequest(true, null), ID_DO_ADMIN));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_ADMIN_ANTIGO).doesNotContain("@");
+        assertThat(antiga.isAtivo()).isFalse();
+        verify(usuarioRepository, never()).save(any());
+        verifyNoInteractions(decisaoUsuarioRepository);
+    }
+
+    @Test
+    @DisplayName("RS-55, RF-25 / CA-18: a conta ADMIN do ADMIN_EMAIL atual, comparada depois de normalizar, é reativada")
+    void alterarSituacao_deveReativarAdminDoAdminEmailAtual() {
+        Usuario atual = adminDesativado(9L, "gate.admin@exemplo.com");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        UsuarioResumoResponse resposta = serviceComAdminEmail(" Gate.Admin@Exemplo.com ")
+                .alterarSituacao(9L, new SituacaoUsuarioRequest(true, null), ID_DO_ADMIN);
+
+        assertThat(resposta.ativo()).isTrue();
+        assertThat(atual.isAtivo()).isTrue();
+        assertThat(campo(registroGravado(), "acao")).isEqualTo(AcaoUsuario.REATIVAR);
+    }
+
+    @Test
+    @DisplayName("RS-55: a regra da conta ADMIN antiga não alcança outros perfis nem a ADMIN já ativa")
+    void alterarSituacao_naoDeveRecusar_quandoNaoEAdminDesativada() {
+        Usuario cidada = conta(ID_DA_MARIA, Perfil.CIDADAO, false);
+        when(usuarioRepository.findById(ID_DA_MARIA)).thenReturn(Optional.of(cidada));
+        Usuario adminAtiva = conta(9L, Perfil.ADMIN, true);
+        when(usuarioRepository.findById(9L)).thenReturn(Optional.of(adminAtiva));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+        UsuarioService comAdminEmail = serviceComAdminEmail("admin@exemplo.org");
+
+        assertThat(comAdminEmail.alterarSituacao(ID_DA_MARIA, new SituacaoUsuarioRequest(true, null), ID_DO_ADMIN).ativo()).isTrue();
+        // a ADMIN já ativa cai em "nada muda" (200), antes da regra nova
+        assertThat(comAdminEmail.alterarSituacao(9L, new SituacaoUsuarioRequest(true, null), ID_DO_ADMIN).ativo()).isTrue();
+        verify(usuarioRepository, times(1)).save(any(Usuario.class));
     }
 
     // ---------- alterarSituacao (UC-32, RS-51) ----------

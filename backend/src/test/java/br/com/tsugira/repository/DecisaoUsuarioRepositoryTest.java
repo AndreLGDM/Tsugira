@@ -25,7 +25,7 @@ class DecisaoUsuarioRepositoryTest extends TesteDeIntegracao {
     private DecisaoUsuarioRepository decisaoUsuarioRepository;
 
     /** Os campos são os de classes.md (DecisaoUsuario); entram por reflexão, sem supor construtor nem setters. */
-    private static DecisaoUsuario registro(long usuarioId, AcaoUsuario acao, long autorId, LocalDateTime decididoEm, String motivo) {
+    private static DecisaoUsuario registro(long usuarioId, AcaoUsuario acao, Long autorId, LocalDateTime decididoEm, String motivo) {
         DecisaoUsuario registro = BeanUtils.instantiateClass(DecisaoUsuario.class);
         ReflectionTestUtils.setField(registro, "usuarioId", usuarioId);
         ReflectionTestUtils.setField(registro, "acao", acao);
@@ -79,5 +79,25 @@ class DecisaoUsuarioRepositoryTest extends TesteDeIntegracao {
         assertThat(jdbc.queryForList("SHOW COLUMNS FROM decisao_usuario"))
                 .extracting(coluna -> coluna.get("Field"))
                 .containsExactlyInAnyOrder("id", "usuario_id", "acao", "autor_id", "decidido_em", "motivo");
+    }
+
+    @Test
+    @DisplayName("RS-55, RS-51: o histórico aceita registro sem autor")
+    void save_deveAceitarRegistroSemAutor() {
+        long antiga = gravarUsuario("Teste do Gate", "gate.admin@exemplo.com", "Tsugira#2026a", "ADMIN");
+        LocalDateTime quando = LocalDateTime.of(2026, 12, 1, 10, 30);
+
+        // autor nulo quer dizer "sistema" (V4_2): a desativação feita pela inicialização (UC-33)
+        decisaoUsuarioRepository.save(registro(antiga, AcaoUsuario.DESATIVAR, null, quando, "ADMIN_EMAIL alterado"));
+
+        List<Map<String, Object>> registros = registrosNoBanco();
+        assertThat(registros).hasSize(1);
+        assertThat(((Number) registros.get(0).get("usuario_id")).longValue()).isEqualTo(antiga);
+        assertThat(registros.get(0).get("acao")).isEqualTo("DESATIVAR");
+        assertThat(registros.get(0).get("autor_id")).isNull();
+        assertThat(registros.get(0).get("decidido_em")).isEqualTo(quando);
+        assertThat(registros.get(0).get("motivo")).isEqualTo("ADMIN_EMAIL alterado");
+        DecisaoUsuario lido = decisaoUsuarioRepository.findAll().get(0);
+        assertThat(ReflectionTestUtils.getField(lido, "autorId")).isNull();
     }
 }

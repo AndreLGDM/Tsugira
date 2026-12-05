@@ -434,6 +434,36 @@ class SecurityConfigTest extends TesteDeIntegracao {
                 .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 
+    private long contarCategorias() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM categoria", Long.class);
+    }
+
+    @Test
+    @DisplayName("RS-24: POST de outra origem é recusado mesmo com X-Forwarded-Host forjado")
+    void post_deOutraOrigem_deveSerRecusado_mesmoComCabecalhosEncaminhadosForjados() throws Exception {
+        long admin = gravarUsuario("Carla Mendes", "carla.admin@exemplo.com", "Tsugira#2026a", "ADMIN");
+        long antes = contarCategorias();
+
+        mvc.perform(post("/api/categorias").cookie(sessaoPorToken(admin)).with(comTokenCsrf())
+                        .header(HttpHeaders.ORIGIN, "https://site-falso.example")
+                        .header("X-Forwarded-Host", "site-falso.example")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("Forwarded", "host=site-falso.example;proto=https")
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("nome", "Finanças pessoais"))))
+                .andExpect(status().isForbidden());
+        assertThat(contarCategorias()).isEqualTo(antes);
+
+        // controle: a origem configurada, com os mesmos cabeçalhos forjados, é aceita
+        mvc.perform(post("/api/categorias").cookie(sessaoPorToken(admin)).with(comTokenCsrf())
+                        .header(HttpHeaders.ORIGIN, ORIGEM_DO_FRONTEND)
+                        .header("X-Forwarded-Host", "site-falso.example")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("Forwarded", "host=site-falso.example;proto=https")
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("nome", "Finanças pessoais"))))
+                .andExpect(status().isCreated());
+        assertThat(contarCategorias()).isEqualTo(antes + 1);
+    }
+
     @Test
     @DisplayName("RS-25: as respostas trazem os cabeçalhos de segurança padrão (resposta pública)")
     void respostaPublica_deveTrazerCabecalhosDeSeguranca() throws Exception {
