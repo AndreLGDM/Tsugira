@@ -105,6 +105,12 @@ button:disabled {
   outline-offset: 3px;
 }
 
+/* RNF-10 / CA-4: o foco que o código move para o título da tela não desenha contorno (o título não é controle). */
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 /* RNF-02: com movimento reduzido nada anima nem faz transição; o conteúdo já está no estado final. */
 @media (prefers-reduced-motion: reduce) {
   *,

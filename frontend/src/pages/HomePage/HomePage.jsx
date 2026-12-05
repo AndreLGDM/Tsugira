@@ -49,10 +49,6 @@ export default function HomePage() {
             <Link to="/oportunidades?publicoPrioritario=MULHERES" className={styles.atalho}>
               Oportunidades para mulheres
             </Link>
-            {/* RF-30 / CA-4 */}
-            <Link to="/como-funciona" className={styles.atalho}>
-              Como funciona
-            </Link>
           </div>
         </div>
         <svg className={styles.cacos} viewBox="0 0 400 360" aria-hidden="true" focusable="false">
