@@ -29,6 +29,10 @@ public class MailConfig {
         propriedades.put("mail.smtp.starttls.enable", "true");
         propriedades.put("mail.smtp.starttls.required", "true");
         propriedades.put("mail.smtp.ssl.checkserveridentity", "true");
+        // RS-42: sem prazo, um servidor que não responde prende a thread de envio
+        propriedades.put("mail.smtp.connectiontimeout", "10000");
+        propriedades.put("mail.smtp.timeout", "10000");
+        propriedades.put("mail.smtp.writetimeout", "10000");
         return remetente;
     }
 }
