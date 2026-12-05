@@ -6,7 +6,10 @@ import Secao from '../Secao/Secao';
 import styles from './CamposDaConta.module.css';
 
 const AVISO_DO_CIDADAO =
-  'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). Quando você se ' +
+  'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). ' +
+  'Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha. ' +
+  'No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google. ' +
+  'Quando você se ' +
   'inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. Não pedimos documentos, endereço, ' +
   'telefone nem renda. Você pode corrigir seus dados e excluir sua conta quando quiser, em "Meus dados".';
 
