@@ -82,15 +82,36 @@ class LimiteRedefinicaoServiceTest {
 
     @Test
     @DisplayName("RS-38: descarta entradas vencidas e respeita o teto")
-    void registrarPedido_deveRespeitarOTetoDeEntradas() {
-        // a entrada mais antiga sai quando o teto de 10 000 é passado; com ela, o limite daquele e-mail recomeça
+    void registrarPedido_comOMapaCheioDeJanelasAtivas_deveRecusarOEmailNovo_eManterAVitimaBloqueada(CapturedOutput saida) {
+        // a vítima mais 9 999 e-mails diferentes enchem o teto de 10 000 janelas em vigor
         pedir(EMAIL, 3);
         relogio.avancar(Duration.ofMinutes(1));
-        for (int i = 0; i < 10_000; i++) {
+        for (int i = 0; i < 9_999; i++) {
             service.registrarPedido("pessoa" + i + "@exemplo.com");
         }
 
-        assertThatCode(() -> service.registrarPedido(EMAIL)).doesNotThrowAnyException();
+        MuitasTentativasException erro = assertThrows(MuitasTentativasException.class,
+                () -> service.registrarPedido("novo@exemplo.com"));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM);
+        // nenhuma janela em vigor é removida: a vítima continua bloqueada no quarto pedido
+        assertThrows(MuitasTentativasException.class, () -> service.registrarPedido(EMAIL));
+        // quem já tem janela continua sendo contado normalmente
+        assertThatCode(() -> pedir("pessoa0@exemplo.com", 2)).doesNotThrowAnyException();
+        assertThrows(MuitasTentativasException.class, () -> service.registrarPedido("pessoa0@exemplo.com"));
+        assertThat(saida.getAll()).doesNotContain("novo@exemplo.com", EMAIL);
+    }
+
+    @Test
+    @DisplayName("RS-38: com o mapa cheio e janelas vencidas, as vencidas saem e o e-mail novo entra")
+    void registrarPedido_comOMapaCheioEJanelasVencidas_deveAceitarOEmailNovo() {
+        for (int i = 0; i < 10_000; i++) {
+            service.registrarPedido("pessoa" + i + "@exemplo.com");
+        }
+        relogio.avancar(Duration.ofMinutes(61));
+
+        assertThatCode(() -> pedir("novo@exemplo.com", 3)).doesNotThrowAnyException();
+        assertThrows(MuitasTentativasException.class, () -> service.registrarPedido("novo@exemplo.com"));
     }
 
     @Test
