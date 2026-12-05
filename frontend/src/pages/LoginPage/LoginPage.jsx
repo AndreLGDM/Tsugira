@@ -157,9 +157,6 @@ export default function LoginPage() {
           Criar conta
         </Link>
       </p>
-      <p className={layout.alternativa}>
-        Representa uma organização? <Link to="/cadastro/organizacao">Cadastrar uma organização</Link>
-      </p>
     </div>
   );
 }
