@@ -651,14 +651,14 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   quando é enviado, então a API responde 400 nos dois casos e não são criados nem o usuário nem a
   organização, como em RF-01 / CA-4.
 - **CA-7 (fatia 2; revisto em 2026-12-05, pedido 15 de
-  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md)):** dada a tela de login,
-  quando é exibida, então tem "Representa uma organização? Cadastrar uma organização", com o link
-  "Cadastrar uma organização", que leva ao cadastro de organização sem pedir login; o cadastro de
-  cidadão não tem mais esse link e chega ao de organização pelo link "Para uma organização" da
+  [`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), e pedido 16 do mesmo
+  dia):** dada a tela de login, quando é exibida, então tem só "Ainda não tem conta? Criar conta",
+  sem "Representa uma organização?"; a organização chega ao cadastro dela por "Criar conta" e pela
+  aba "Para uma organização", sem pedir login; o cadastro de cidadão também não tem esse link e chega ao de organização pelo link "Para uma organização" da
   navegação "Tipo de conta" ([RNF-10](#rnf-10) / CA-18); e o cadastro de organização tem, abaixo
   do formulário, só o link "Já tem conta? Entrar", que leva à tela de login, e no topo do cartão a
-  mesma navegação, com "Para mim" levando ao cadastro de cidadão. (Antes: o cadastro de cidadão
-  também tinha o link "Cadastrar uma organização" abaixo do formulário.)
+  mesma navegação, com "Para mim" levando ao cadastro de cidadão. (Antes: o login e o cadastro de
+  cidadão tinham "Representa uma organização? Cadastrar uma organização" abaixo do formulário.)
 - **CA-8 (fatia 2):** dado o formulário de cadastro de organização, quando é exibido, então os
   dados do responsável seguem RF-01 / CA-12 (campo "Confirmar senha" com a mesma conferência;
   senhas diferentes não chamam a API), RF-01 / CA-9, CA-15, CA-16, CA-18 e CA-20 (aviso imediato
@@ -3739,7 +3739,7 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   campo alterado abre a janela "Sair sem salvar?" de CA-7 ("Continuar preenchendo" mantém a página
   e os valores; "Sair sem salvar" abre a outra página com o formulário vazio); sem alteração, a
   troca é direta. O "Criar conta" do cabeçalho leva a "Para mim" (`/cadastro`) e fica marcado como página atual nas duas abas, que são as duas formas de criar conta. A tela de login
-  mantém os links dela (RF-02 / CA-7 e RF-03 / CA-7). No teste: em `/cadastro`, "Para mim" tem
+  tem só "Ainda não tem conta? Criar conta" (RF-03 / CA-7, pedido 16). No teste: em `/cadastro`, "Para mim" tem
   `aria-current="page"` e "Para uma organização" não; escolher "Para uma organização" sem digitar
   nada abre o cadastro de organização, onde o `aria-current="page"` passa a "Para uma organização";
   com "Ana" digitado em "Nome", escolher "Para uma organização" abre a janela "Sair sem salvar?",

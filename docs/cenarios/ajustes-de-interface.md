@@ -68,3 +68,7 @@ Resposta de 2026-12-05:
   sai "Representa uma organização? Cadastrar uma organização" de baixo do cadastro de cidadão (fica
   só "Já tem conta? Entrar"); o "Criar conta" do cabeçalho leva a "Para mim"; a tela de login
   mantém os links dela. Registrado em RF-01 / CA-10, RF-03 / CA-7 e RNF-10 / CA-18.
+- **Pedido 16 de 2026-12-05, antes do merge do PR #28:** o login perde "Representa uma organização?"
+  e fica só com "Ainda não tem conta? Criar conta"; as abas do cadastro já oferecem a opção de
+  organização (RF-03 / CA-7). Para a Fase 7: no topo, a página atual é indicada só pela cor (WCAG
+  1.4.1); avaliar um segundo sinal discreto.

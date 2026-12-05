@@ -68,6 +68,8 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 - Esqueci minha senha (fluxo completo), o RF-05 com confirmação e a página "Como funciona": fatia 6.
   Paginação e filtro de cidade: fatia 4. Próximo passo depois da inscrição: fatia 5.
 - Fase 6: S5 (colar uma data em outro formato) e o resumo de erros no topo dos formulários.
+- **Fase 7 (pedido do usuário, 2026-12-05):** no topo, a página atual é indicada só pela cor (WCAG
+  1.4.1); avaliar um segundo sinal discreto, mantendo a marcação sem sublinhado.
 - **Respostas ao PR #23 (2026-12-03):** o aviso de privacidade da organização fala dos dados da
   organização e do responsável, para análise e publicação (texto no RS-31); o `Table` sai das
   listas; a conta de teste do `ux-reviewer` pode ser apagada.
