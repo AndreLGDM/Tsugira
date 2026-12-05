@@ -130,7 +130,7 @@ public class OportunidadeService {
 
     /** UC-12, RF-26: contagens por categoria (na ordem do nome) e por cada público prioritário, com zero onde não há. */
     @Transactional(readOnly = true)
-    public IndicadoresResponse calcularIndicadores() {
+    public IndicadoresResponse calcularIndicadores(boolean demonstracao) {
         LocalDate hoje = LocalDate.now(clock);
         Map<Object, Long> porCategoria = totais(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorCategoria(hoje));
         Map<Object, Long> porPublico = totais(oportunidadeRepository.contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(hoje));
@@ -140,7 +140,8 @@ public class OportunidadeService {
                         .toList(),
                 java.util.Arrays.stream(PublicoPrioritario.values())
                         .map(p -> new ContagemResponse(p.name(), porPublico.getOrDefault(p, 0L)))
-                        .toList());
+                        .toList(),
+                demonstracao);
     }
 
     private static Map<Object, Long> totais(List<Object[]> linhas) {
