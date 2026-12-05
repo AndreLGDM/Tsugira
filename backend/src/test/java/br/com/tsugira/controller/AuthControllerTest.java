@@ -602,8 +602,10 @@ class AuthControllerTest extends TesteDeIntegracao {
     void redefinicao_tentativasInvalidas_naoDevemBloquearOLinkValido() throws Exception {
         mariaCadastrada();
         String token = tokenRecebido(EMAIL);
+        // troca o 1º caractere por outro que com certeza é diferente
+        String outro = (token.charAt(0) == 'x' ? "y" : "x") + token.substring(1);
         for (int i = 0; i < 15; i++) {
-            assertLinkNaoVale(redefinir("x" + token.substring(1), NOVA_SENHA));
+            assertLinkNaoVale(redefinir(outro, NOVA_SENHA));
         }
 
         assertThat(redefinir(token, NOVA_SENHA).getResponse().getStatus()).isEqualTo(200);
