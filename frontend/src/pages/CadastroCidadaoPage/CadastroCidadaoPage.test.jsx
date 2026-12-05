@@ -46,9 +46,15 @@ const AVISO_VAZADA = 'Esta senha já apareceu em vazamentos de dados. Recomendam
 const INDISPONIVEL = 'A consulta de senha vazada está indisponível agora.';
 const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
-// RS-31 (PS-18): o texto do aviso de privacidade, sem a senha e sem a consulta de vazamento
+// RS-31 (PS-18): o texto do aviso de privacidade, sem a senha e sem a consulta de vazamento.
+// Fatia 6 (PL-7): a frase do e-mail logo depois da primeira; publicação de teste (PT-11): a dos servidores logo depois dela.
+const FRASE_DO_EMAIL = 'Usamos seu e-mail para você entrar e, se você pedir, para enviar o link de criar uma nova senha.';
+const FRASE_DOS_SERVIDORES =
+  'No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google.';
 const AVISO_PRIVACIDADE =
   'Para criar sua conta, guardamos seu nome, seu e-mail e sua data de nascimento (só para confirmar que você tem 18 anos ou mais). ' +
+  `${FRASE_DO_EMAIL} ` +
+  `${FRASE_DOS_SERVIDORES} ` +
   'Quando você se inscreve em uma oportunidade, a organização responsável vê seu nome, seu e-mail e a mensagem que você escrever. ' +
   'Não pedimos documentos, endereço, telefone nem renda. ' +
   'Você pode corrigir seus dados e excluir sua conta quando quiser, em "Meus dados".';
@@ -287,6 +293,33 @@ describe('CadastroCidadaoPage', () => {
     const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar sua conta'));
     const texto = aviso.textContent.replace(/\s+/g, ' ').trim();
     expect(texto.replace(/'Meus dados'/, '"Meus dados"')).toBe(AVISO_PRIVACIDADE);
+    expect(texto).not.toMatch(/sua senha/i);
+    expect(texto).not.toMatch(/protegida/i);
+    expect(texto).not.toMatch(/vazamento/i);
+  });
+
+  // o texto do aviso, em frases, na ordem da tela
+  const frasesDoAviso = () => {
+    const aviso = screen.getByText((_conteudo, elemento) => elemento.tagName === 'P' && elemento.textContent.includes('Para criar sua conta'));
+    return aviso.textContent.replace(/\s+/g, ' ').trim().split(/(?<=\.) /);
+  };
+
+  it('RF-01 / CA-6, RS-31: o aviso de privacidade diz para que o e-mail é usado, logo depois da primeira frase', () => {
+    renderizar();
+
+    const frases = frasesDoAviso();
+    expect(frases).toContain(FRASE_DO_EMAIL);
+    expect(frases[frases.indexOf(FRASE_DO_EMAIL) - 1]).toMatch(/^Para criar sua conta/);
+  });
+
+  it('RF-01 / CA-22, RS-31: o aviso de privacidade diz, uma única vez e logo depois da frase do e-mail, onde os dados ficam e quem envia o e-mail', () => {
+    renderizar();
+
+    const frases = frasesDoAviso();
+    expect(frases.filter((frase) => frase === FRASE_DOS_SERVIDORES)).toHaveLength(1);
+    expect(frases[frases.indexOf(FRASE_DOS_SERVIDORES) - 1]).toBe(FRASE_DO_EMAIL);
+    expect(document.body.textContent.split(FRASE_DOS_SERVIDORES)).toHaveLength(2);
+    const texto = frases.join(' ');
     expect(texto).not.toMatch(/sua senha/i);
     expect(texto).not.toMatch(/protegida/i);
     expect(texto).not.toMatch(/vazamento/i);

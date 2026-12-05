@@ -65,6 +65,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import App from './App';
 // o apiClient é o de verdade: o 401 de uma chamada qualquer chega ao SessaoProvider pela função de aoReceber401 (RF-06 / CA-7)
 import apiClient from './services/apiClient';
+// RNF-08 / CA-4: o Layout lê o campo demonstracao de indicadorService.consultar(); o bloco do aviso substitui a função com vi.spyOn
+import indicadorService from './services/indicadorService';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
 const CIDADAO = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO' };
@@ -1739,5 +1741,95 @@ describe('App, ajustes de interface: abas do tipo de conta entre os dois cadastr
     expect(await screen.findByRole('heading', { level: 1, name: 'Cadastrar organização' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/cadastro/organizacao');
     expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+  });
+});
+
+// Publicação de teste (UC-12, diagrama 2; RNF-08 / CA-4): o Layout chama indicadorService.consultar() ao montar e, enquanto não
+// tiver uma resposta, a cada mudança de rota; com demonstracao verdadeiro, o aviso fixo aparece em toda tela.
+describe('App, publicação de teste: aviso de demonstração (RNF-08 / CA-4)', () => {
+  const AVISO = 'Site de demonstração: as oportunidades são fictícias.';
+  const PAGINA_VAZIA = { conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
+  const indicadores = (demonstracao) => ({ porCategoria: [], porPublicoPrioritario: [], demonstracao });
+  let consultar;
+
+  beforeEach(() => {
+    consultar = vi.spyOn(indicadorService, 'consultar');
+    categoriaService.listar.mockResolvedValue([{ id: 4, nome: 'Inclusão digital' }]);
+    oportunidadeService.buscar.mockResolvedValue(PAGINA_VAZIA);
+    oportunidadeService.sugerirCidades.mockResolvedValue([]);
+  });
+  afterEach(() => consultar.mockRestore());
+
+  it.each(['/', '/oportunidades', '/entrar'])('RNF-08 / CA-4: com demonstracao verdadeiro, %s mostra o aviso fixo, sem botão de fechar e sem receber o foco', async (caminho) => {
+    consultar.mockResolvedValue(indicadores(true));
+    abrir(caminho);
+
+    const aviso = await screen.findByText(AVISO);
+    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+    expect(aviso.closest('button')).toBeNull();
+    expect(within(aviso.parentElement).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /fechar/i })).not.toBeInTheDocument();
+    expect(aviso.closest('[tabindex]')).toBeNull();
+    expect(aviso.contains(document.activeElement)).toBe(false);
+    expect(consultar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-08 / CA-4: o aviso continua ao navegar entre as telas, e a consulta não se repete depois da primeira resposta', async () => {
+    consultar.mockResolvedValue(indicadores(true));
+    abrir('/');
+    await screen.findByText(AVISO);
+
+    navegarPara('/entrar');
+    await screen.findByRole('heading', { level: 1, name: 'Entrar' });
+    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+
+    navegarPara('/oportunidades');
+    await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalled());
+    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+    expect(consultar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-08 / CA-4: com demonstracao falso, nenhum aviso, e a consulta não se repete ao navegar', async () => {
+    consultar.mockResolvedValue(indicadores(false));
+    abrir('/');
+    await waitFor(() => expect(consultar).toHaveBeenCalledOnce());
+    await screen.findByRole('main');
+
+    navegarPara('/entrar');
+    await screen.findByRole('heading', { level: 1, name: 'Entrar' });
+
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(consultar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-08 / CA-4: a 1ª chamada falha sem aviso nem mensagem; ao navegar, a 2ª responde com true e o aviso aparece; navegar mais uma vez não faz uma 3ª', async () => {
+    consultar
+      .mockRejectedValueOnce(Object.assign(new Error('O serviço não respondeu. Aguarde um minuto e tente de novo.'), { status: 503 }))
+      .mockResolvedValueOnce(indicadores(true))
+      .mockResolvedValue(indicadores(true));
+    abrir('/');
+    await waitFor(() => expect(consultar).toHaveBeenCalledOnce());
+    await screen.findByRole('main');
+
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(/O serviço não respondeu|Não foi possível|erro inesperado/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    navegarPara('/entrar');
+    await waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(AVISO)).toBeInTheDocument();
+
+    navegarPara('/ajuda');
+    await screen.findByRole('heading', { level: 1, name: 'Ajuda' });
+    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+    expect(consultar).toHaveBeenCalledTimes(2);
+  });
+
+  it('RNF-08 / CA-4: o Layout só usa o campo demonstracao: a chamada é a do indicadorService, sem parâmetros', async () => {
+    consultar.mockResolvedValue(indicadores(true));
+    abrir('/entrar');
+
+    await screen.findByText(AVISO);
+    expect(consultar).toHaveBeenCalledWith();
   });
 });

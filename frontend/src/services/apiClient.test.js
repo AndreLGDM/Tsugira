@@ -276,3 +276,90 @@ describe('apiClient, prazo de 20 segundos (RNF-10 / CA-16)', () => {
     expect(resultado.erro.message).toBe(MSG_REDE);
   });
 });
+
+// RNF-10 / CA-19 (seção 4 de transversal-cadeia-de-seguranca.md): resposta que não vem da API (proxy da hospedagem)
+describe('apiClient, resposta que não vem da API (RNF-10 / CA-19)', () => {
+  const MSG_SERVICO = 'O serviço não respondeu. Aguarde um minuto e tente de novo.';
+  const MSG_INESPERADO = 'Ocorreu um erro inesperado. Tente de novo mais tarde.';
+  const PAGINA_DO_PROXY = '<!DOCTYPE html><html><body><h1>Bad Gateway</h1><p>detalhe interno do proxy</p></body></html>';
+  const INDEX_HTML = '<!DOCTYPE html><html><head><title>Tsugira</title></head><body><div id="root"></div></body></html>';
+
+  const html = (status, corpo) => new Response(corpo, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+
+  it.each([502, 503, 504])(
+    'RNF-10 / CA-19: %i com text/html rejeita com o status, a mensagem do serviço fora do ar e sem campos, sem o corpo recebido',
+    async (status) => {
+      fetchMock.mockResolvedValueOnce(html(status, PAGINA_DO_PROXY));
+
+      const erro = await apiClient.get('/api/indicadores').catch((e) => e);
+
+      expect(erro.status).toBe(status);
+      expect(erro.message).toBe(MSG_SERVICO);
+      expect(erro.campos).toBeUndefined();
+      expect(erro.message).not.toContain('Bad Gateway');
+    },
+  );
+
+  it('RNF-10 / CA-19: 502 sem Content-Type, em post, também rejeita com a mensagem do serviço fora do ar', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
+
+    const erro = await apiClient.post('/api/usuarios/busca?page=0', { situacao: 'ATIVAS' }).catch((e) => e);
+
+    expect(erro.status).toBe(502);
+    expect(erro.message).toBe(MSG_SERVICO);
+  });
+
+  it('RNF-10 / CA-19: 503 da própria API em application/problem+json mantém o detail e os campos', async () => {
+    const detail = 'Não foi possível conferir a senha agora. Tente de novo em instantes.';
+    fetchMock.mockResolvedValueOnce(resposta(503, { type: 'about:blank', status: 503, detail, campos: { senha: 'Mensagem de teste.' } }));
+
+    const erro = await apiClient.post('/api/usuarios', {}).catch((e) => e);
+
+    expect(erro.status).toBe(503);
+    expect(erro.message).toBe(detail);
+    expect(erro.campos).toEqual({ senha: 'Mensagem de teste.' });
+  });
+
+  it('RNF-10 / CA-19: 500 com text/html continua com a mensagem de erro inesperado', async () => {
+    fetchMock.mockResolvedValueOnce(html(500, PAGINA_DO_PROXY));
+
+    const erro = await apiClient.get('/api/indicadores').catch((e) => e);
+
+    expect(erro.status).toBe(500);
+    expect(erro.message).toBe(MSG_INESPERADO);
+  });
+
+  it.each([
+    ['get', () => apiClient.get('/api/indicadores')],
+    ['post', () => apiClient.post('/api/usuarios/busca?page=0', { situacao: 'ATIVAS' })],
+  ])('RNF-10 / CA-19: 200 com o index.html rejeita com ErroApi e a mensagem de erro inesperado, sem SyntaxError (%s)', async (_verbo, chamar) => {
+    fetchMock.mockResolvedValueOnce(html(200, INDEX_HTML));
+
+    const erro = await chamar().then(
+      () => 'resolveu',
+      (e) => e,
+    );
+
+    expect(erro, 'a chamada resolveu com o HTML').not.toBe('resolveu');
+    expect(erro).not.toBeInstanceOf(SyntaxError);
+    expect(erro.status).toBe(200);
+    expect(erro.message).toBe(MSG_INESPERADO);
+    expect(erro.campos).toBeUndefined();
+  });
+
+  it('RNF-10 / CA-19: 200 com corpo vazio continua resolvendo com undefined', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 200, headers: { 'Content-Type': 'text/html' } }));
+
+    await expect(apiClient.get('/api/recurso-de-teste')).resolves.toBeUndefined();
+  });
+
+  it('RNF-10 / CA-19: 503 do proxy não chama a função do 401', async () => {
+    const funcao = vi.fn();
+    apiClient.aoReceber401(funcao);
+    fetchMock.mockResolvedValueOnce(html(503, PAGINA_DO_PROXY));
+
+    await apiClient.get('/api/usuarios/eu').catch(() => {});
+
+    expect(funcao).not.toHaveBeenCalled();
+  });
+});

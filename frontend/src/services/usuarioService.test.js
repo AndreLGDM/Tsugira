@@ -79,14 +79,35 @@ describe('usuarioService', () => {
     await expect(usuarioService.excluirConta({ senhaAtual: 'errada123' })).rejects.toBe(erro);
   });
 
-  it('UC-31: listar(parametros) faz get("/api/usuarios", parametros) e devolve a página', async () => {
+  it('UC-31: listar(filtros, page) faz post("/api/usuarios/busca?page=" + page, filtros) e devolve a página', async () => {
     const pagina = { conteudo: [], pagina: 1, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
-    apiClient.get.mockResolvedValue(pagina);
+    apiClient.post.mockResolvedValue(pagina);
+    const filtros = { situacao: 'DESATIVADAS', perfil: 'ORGANIZACAO' };
 
-    await expect(usuarioService.listar({ page: 1 })).resolves.toEqual(pagina);
+    await expect(usuarioService.listar(filtros, 1)).resolves.toEqual(pagina);
 
-    expect(apiClient.get).toHaveBeenCalledOnce();
-    expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios', { page: 1 }]);
+    expect(apiClient.get).not.toHaveBeenCalled();
+    expect(apiClient.post).toHaveBeenCalledOnce();
+    expect(apiClient.post.mock.calls[0].slice(0, 2)).toEqual(['/api/usuarios/busca?page=1', filtros]);
+  });
+
+  it('UC-31, RS-33: listar leva o termo da busca só no corpo, nunca no caminho', async () => {
+    apiClient.post.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
+    const filtros = { situacao: 'ATIVAS', busca: 'maria@exemplo.com' };
+
+    await usuarioService.listar(filtros, 0);
+
+    const [caminho, corpo] = apiClient.post.mock.calls[0];
+    expect(caminho).toBe('/api/usuarios/busca?page=0');
+    expect(caminho).not.toContain('maria');
+    expect(corpo).toEqual(filtros);
+  });
+
+  it('UC-31: listar repassa o erro do apiClient', async () => {
+    const erro = Object.assign(new Error('A busca deve ter de 2 a 254 caracteres.'), { status: 400, campos: { busca: 'A busca deve ter de 2 a 254 caracteres.' } });
+    apiClient.post.mockRejectedValue(erro);
+
+    await expect(usuarioService.listar({ situacao: 'ATIVAS', busca: 'a' }, 0)).rejects.toBe(erro);
   });
 
   it('UC-32, RS-51: alterarSituacao(id, dados) faz put("/api/usuarios/{id}/situacao", dados), com o motivo ao desativar', async () => {
