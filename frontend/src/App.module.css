@@ -17,6 +17,14 @@
   flex: 1 0 auto;
 }
 
+/* RNF-08 / CA-4: aviso fixo de demonstração, na largura do conteúdo; só existe quando há aviso, então não abre faixa vazia. */
+.demonstracao {
+  width: 100%;
+  max-width: var(--largura-conteudo);
+  margin: var(--espaco-3) auto 0;
+  padding-inline: var(--espaco-4);
+}
+
 /* Regra 12 de interface: avisos passageiros (Toast) logo abaixo do cabeçalho e colados ao topo da janela se a pessoa agiu lá embaixo.
    Altura zero: o aviso aparece por cima do conteúdo, sem abrir uma faixa nem empurrar a página. Fica abaixo do cabeçalho (z-index 3),
    que leva o menu aberto do celular. */
@@ -38,6 +46,7 @@
 }
 
 @media (min-width: 768px) {
+  .demonstracao,
   .avisos {
     padding-inline: var(--espaco-5);
   }
