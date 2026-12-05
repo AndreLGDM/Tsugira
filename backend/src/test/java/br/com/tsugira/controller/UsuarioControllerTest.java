@@ -786,6 +786,27 @@ class UsuarioControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-52, RS-32: no banco, a exclusão da conta deixa o CNPJ nulo na organização e no histórico, que mantém a conferência")
+    void excluirConta_daOrganizacao_deveDeixarCnpjNuloNoBanco_eManterConferencia() throws Exception {
+        String cnpj = "11222333000181";
+        LocalDateTime decididoEm = LocalDateTime.of(2026, 11, 20, 10, 30);
+        long organizacao = gravarOrganizacao(joana("ORGANIZACAO"), "Coletivo Travessia", "APROVADA", cnpj);
+        jdbc.update("INSERT INTO decisao_organizacao (organizacao_id, decisao, autor_id, decidido_em, nome, cnpj) "
+                + "VALUES (?, 'APROVADA', ?, ?, 'Coletivo Travessia', ?)", organizacao, admin(), decididoEm, cnpj);
+        long decisao = jdbc.queryForObject("SELECT MAX(id) FROM decisao_organizacao", Long.class);
+        jdbc.update("INSERT INTO decisao_conferencia (decisao_id, conferencia) VALUES (?, 'CNPJ_CONFERIDO')", decisao);
+
+        mvc.perform(excluir(entrar("joana@exemplo.com", SENHA), SENHA)).andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT cnpj FROM organizacao WHERE id = ?", String.class, organizacao)).isNull();
+        Map<String, Object> registro = jdbc.queryForMap("SELECT cnpj, decidido_em FROM decisao_organizacao WHERE id = ?", decisao);
+        assertThat(registro.get("cnpj")).isNull();
+        assertThat(registro.get("decidido_em")).isEqualTo(decididoEm);
+        assertThat(jdbc.queryForList("SELECT conferencia FROM decisao_conferencia WHERE decisao_id = ?", String.class, decisao))
+                .containsExactly("CNPJ_CONFERIDO");
+    }
+
+    @Test
     @DisplayName("RF-27 / CA-4: senha atual errada na exclusão responde 400 em campos.senhaAtual, e a conta continua")
     void excluirConta_deveResponder400_quandoSenhaAtualErrada() throws Exception {
         maria();

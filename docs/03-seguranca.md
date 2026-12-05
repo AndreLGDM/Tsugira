@@ -4843,6 +4843,11 @@ Esse limite e os demais estão no RR-28, aceito pelo usuário em 2026-12-05.
     as decisões" (`UsuarioServiceTest`, 2026-12-05): excluir a conta de uma organização com CNPJ
     e com duas decisões que guardam a cópia deixa nulos o CNPJ da organização e as duas cópias, e
     o histórico mantém a conferência `CNPJ_CONFERIDO` e a data de cada decisão.
+  - Controller, contra o `tsugira_test` — "RS-52, RS-32: no banco, a exclusão da conta deixa o
+    CNPJ nulo na organização e no histórico, que mantém a conferência" (`UsuarioControllerTest`,
+    2026-12-05): depois de `POST /api/usuarios/eu/exclusao`, `organizacao.cnpj` e
+    `decisao_organizacao.cnpj` ficam nulos, e a linha `CNPJ_CONFERIDO` de `decisao_conferencia` e
+    o `decidido_em` continuam.
   - Controller, com a saída do log capturada — o teste do RS-33, que na fatia 6 cadastra uma
     organização com CNPJ e tenta outra com CNPJ inválido.
   - Componente — o teste do RS-17 para o campo do CNPJ, no cadastro e no perfil; "RS-52, RS-31:
