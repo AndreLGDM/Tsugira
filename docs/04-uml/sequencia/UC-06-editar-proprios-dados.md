@@ -63,7 +63,8 @@ sequenceDiagram
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | sem o token CSRF | RS-08 |
 
-Depois do 200, o `SessaoProvider` atualiza o nome que guarda em memória. A resposta é o mesmo
+Depois do 200, a página mostra os dados da resposta; o `SessaoProvider` não muda, porque nenhuma
+tela exibe o nome guardado na sessão (fatia 6). A resposta é o mesmo
 `UsuarioResponse` do UC-05, com a data de nascimento: é a tela "Meus dados" da própria pessoa
 (RS-22). Login e cadastro é que não a trazem.
 
