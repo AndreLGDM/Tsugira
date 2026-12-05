@@ -3464,15 +3464,15 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
   pedido (RS-42, RS-33). Assim, pedidos em massa para muitos e-mails, cada um abaixo do limite
   do RS-38, que não tem contador por IP
   ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)), não fazem a memória
-  crescer sem fim nem chegam todos ao provedor de e-mail (F11, RR-3, RR-17). O descarte usa o que
-  a plataforma oferece, sem fila própria (SG-2): com a fila cheia, a política padrão do executor
-  do Spring recusa a tarefa e a chamada ao método `@Async` lança `TaskRejectedException` na
-  thread da requisição; quem chama a captura, escreve a linha do log e responde o 202 de sempre.
-  Não se troca a política por uma de descarte silencioso, que apagaria o sinal. Os números são
-  2 threads e fila de 100 (PL-13), fixados em `05-arquitetura.md`, pelas propriedades
-  `spring.task.execution.pool.core-size`, `max-size` (igual ao `core-size`) e `queue-capacity`,
-  conferidas no Context7 em 2026-12-04; o Spring Boot não tem propriedade para a política de
-  rejeição, e a padrão é a que serve.
+  crescer sem fim nem chegam todos ao provedor de e-mail (F11, RR-3, RR-17). O descarte fica no
+  próprio executor, sem fila própria (SG-2): o bean do executor (`AsyncConfig`, fora do contrato
+  de classes) tem uma **política de rejeição própria**, que escreve essa linha e descarta a
+  tarefa sem lançar exceção; a requisição não fica sabendo e responde o 202 de sempre. Não é o
+  descarte silencioso, que apagaria o sinal, nem a política padrão, que lançaria
+  `TaskRejectedException` na thread da requisição (correção do `/gate` da fatia 6, alinhada ao
+  código). Os números são 2 threads (núcleo e máximo iguais) e fila de 100 (PL-13), fixados no
+  bean do executor e em `05-arquitetura.md`; o Spring Boot não tem propriedade para a política de
+  rejeição, e por isso ela fica no bean.
 - **O pedido não muda a conta.** A senha atual continua valendo até a redefinição ser concluída:
   quem dispara pedidos para o e-mail de outra pessoa não tira o acesso dela.
 - O pedido não confere o formato do e-mail, como o login (RS-16): e-mail vazio responde 400, e
@@ -3613,9 +3613,19 @@ todas as outras. Fica um contador, de janela fixa:
   trabalho assíncrono tem capacidade fixa e descarta o excedente (RS-36). O que sobra, uma
   origem só pedindo links para muitos e-mails, está no RR-17.
 - O pedido recusado com 429 escreve uma linha no log, sem o e-mail nem o IP (RS-42).
-- **Estado.** Fica na memória do backend, com o relógio injetado, como no RS-04: entradas
-  vencidas são descartadas, e o contador tem teto de 10 000 entradas; atingido o teto, sai a mais
-  antiga que ainda não chegou ao limite (RR-7).
+- **Estado.** Fica na memória do backend, com o relógio injetado, numa **tabela fixa de 65 536
+  contadores**, cada um com o início da janela e o número de pedidos. O contador de um e-mail é
+  escolhido pelo SHA-256 do e-mail normalizado com um **sal secreto** (32 bytes de `SecureRandom`,
+  sorteados a cada início do backend, nunca gravados nem escritos em log). **Não há despejo**:
+  inundar o backend com e-mails novos não apaga o contador de ninguém, e a memória não cresce
+  (RR-7). Dois e-mails no mesmo contador somam juntos: a colisão só deixa o limite **mais
+  rígido** para os dois, nunca mais frouxo, e o sal impede escolher um e-mail que caia no
+  contador de outra pessoa. O 429 vem **só** do limite do contador; janela vencida recomeça no
+  pedido seguinte. Reiniciar o backend zera os contadores, que não são compartilhados entre
+  instâncias (atalho registrado no código: passar ao banco se o backend rodar em mais de uma).
+  Substitui o teto de 10 000 entradas com descarte, em que uma inundação de e-mails novos tirava
+  a janela da vítima e devolvia a ela a cota (correção do `/gate` da fatia 6;
+  [ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)).
 - E-mail com mais de 254 caracteres não entra no contador e não agenda nada (RS-36): recebe a
   resposta única.
 
@@ -3625,10 +3635,13 @@ todas as outras. Fica um contador, de janela fixa:
 
   - Service — "RS-38: o quarto pedido para o mesmo e-mail em 60 minutos é recusado e o limite
     acaba com a janela" (relógio fixo); "RS-38: o limite por e-mail vale igual para e-mail sem
-    conta"; "RS-38: variação de maiúsculas e espaços nas pontas contam no mesmo e-mail"; "RS-38:
-    descarta entradas vencidas e respeita o teto". Saíram, com os contadores por IP, "o décimo
-    primeiro pedido do mesmo IP é recusado" e "dez tentativas com link que não vale bloqueiam o
-    IP".
+    conta, e um e-mail não conta no outro"; "RS-38: variação de maiúsculas e espaços nas pontas
+    contam no mesmo e-mail"; "RS-38, RS-36: e-mail com mais de 254 caracteres não entra no
+    contador"; "RS-38: dois pedidos para a vítima, uma inundação de e-mails diferentes e mais
+    pedidos dela não passam de 3 na hora" (no lugar de "descarta entradas vencidas e respeita o
+    teto", que saiu com o teto); "RS-33, RS-38: o 429 não escreve o e-mail no log". Saíram, com os
+    contadores por IP, "o décimo primeiro pedido do mesmo IP é recusado" e "dez tentativas com link
+    que não vale bloqueiam o IP".
   - Controller — "RS-38: pedido acima do limite responde 429 e nenhum link é enviado" (RF-29 /
     CA-7), com um caso para e-mail com conta e outro para e-mail sem conta, de corpos iguais.
   - Controller — "RS-38: não há limite por IP nos pedidos": onze pedidos seguidos da mesma

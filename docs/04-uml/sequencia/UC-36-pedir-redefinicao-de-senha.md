@@ -19,8 +19,9 @@ existir (a consulta ao banco, o token, a gravação e o envio) roda em
 não espera esse trabalho, que pode começar antes ou depois de a resposta sair: o tempo de resposta
 não revela se a conta existe porque nada na resposta depende do resultado, e uma falha no envio
 não muda a resposta. O executor tem **2 threads e fila de 100**, nunca ilimitada; com a fila
-cheia, o pedido novo é **descartado** pela política de descarte do próprio executor,
-sem fila própria: a resposta continua 202, com o mesmo corpo
+cheia, o pedido novo é **descartado** pela política de rejeição própria do executor (no
+`AsyncConfig`, fora do contrato de classes), que escreve uma linha fixa no log e não lança
+exceção, sem fila própria: a resposta continua 202, com o mesmo corpo
 (RS-36, PL-13; números em [`05-arquitetura.md`](../../05-arquitetura.md#configuração)). O pedido
 não muda a senha. O envio
 fica atrás da interface `EmailSender`
@@ -36,6 +37,15 @@ parâmetro (`HttpServletRequest httpRequest` e `String ip`), e a constante
 `LinkRedefinicaoService.enviar` captura **qualquer** falha (do banco, do token ou do envio) e
 escreve uma linha de log só com o id da conta, quando já o conhece, e o tipo do erro; o descarte
 por fila cheia e o 429 escrevem uma linha cada, sem e-mail nem IP (RS-33, RS-42).
+
+**Correções do `/gate` da fatia 6.** (1) O contador por e-mail é uma **tabela fixa de 65 536
+posições**, escolhida pelo SHA-256 do e-mail normalizado com um sal secreto sorteado ao iniciar,
+**sem despejo**: inundar o backend com e-mails novos não apaga o contador de ninguém; dois e-mails
+no mesmo contador só deixam o limite mais rígido, e o sal impede escolher a colisão; o 429 vem só
+do limite do contador ([RS-38](../../03-seguranca.md#rs-38), ADR-040). (2) `enviar` não é
+transacional: grava com `saveAndFlush`, que confirma a gravação ali mesmo, e só então chama o
+`EmailSender`; com o envio dentro da transação, quem abrisse o link, ou pedisse de novo, antes do
+commit não acharia o registro.
 
 ```mermaid
 sequenceDiagram
@@ -66,7 +76,7 @@ sequenceDiagram
             else DTO válido
                 C->>S: pedirRedefinicao(request)
                 S->>L: registrarPedido(email)
-                alt quarto pedido do e-mail normalizado em 60 minutos (RS-38, ADR-040)
+                alt quarto pedido no contador do e-mail normalizado em 60 minutos (RS-38, ADR-040)
                     L-->>S: MuitasTentativasException, e uma linha de log sem e-mail nem IP
                     S-->>C: MuitasTentativasException
                     C-->>A: 429
@@ -94,8 +104,9 @@ sequenceDiagram
         LS->>LS: gera o token e calcula RedefinicaoSenha.hashDe(token)
         LS->>RR: findByUsuarioId(usuarioId)
         RR->>DB: SELECT redefinicao_senha WHERE usuario_id = ?
-        LS->>RR: save(redefinicaoSenha)
-        RR->>DB: INSERT ou UPDATE redefinicao_senha com o hash novo e o vencimento em 30 minutos
+        LS->>RR: saveAndFlush(redefinicaoSenha)
+        RR->>DB: INSERT ou UPDATE redefinicao_senha com o hash novo e o vencimento em 30 minutos, confirmado ali mesmo (sem transação em volta)
+        Note over LS,E: o envio só sai depois da gravação confirmada
         LS->>E: enviarLinkRedefinicao(usuarioId, destinatario, link)
         alt perfil dev (RS-42)
             Note over E: ConsoleEmailSender escreve o link no console, sem e-mail nem nome
@@ -124,11 +135,11 @@ que a pessoa recebeu):
 |---|---|---|
 | Conta | só conta que existe e está ativa; para as demais, o método termina em silêncio | RS-36 |
 | Token | 32 bytes de `SecureRandom`, em Base64 para URL sem preenchimento: 43 caracteres. O banco recebe só `RedefinicaoSenha.hashDe(token)` | RS-37 |
-| Um por conta | se a conta já tem registro (`findByUsuarioId`), ele recebe o hash e o vencimento novos; senão, nasce um. O link anterior deixa de valer | RS-37 |
+| Um por conta | se a conta já tem registro (`findByUsuarioId`), ele recebe o hash e o vencimento novos; senão, nasce um, gravado com `saveAndFlush`, sem transação em volta; o e-mail só sai depois da gravação confirmada. O link anterior deixa de valer | RS-37 |
 | Vencimento | `venceEm` é o instante do relógio injetado mais 30 minutos | RS-37 |
 | Link | `FRONTEND_ORIGEM`, mais `/nova-senha`, mais o fragmento `#token=` e o token; nada do pedido (`Host`, `X-Forwarded-Host`, `Origin`, `Referer`) entra no link | RS-41 |
 | Destinatário | o e-mail **gravado na conta**, nunca o texto digitado no pedido | RS-41 |
-| Falha em qualquer passo (fatia 6) | o método captura toda exceção, do banco, do token ou do envio, e nenhuma escapa para o executor; o log recebe só o id da conta (quando a conta já foi lida) e o tipo do erro (o nome da classe), nunca a mensagem do erro, o link, o token nem o e-mail | RS-42, RS-33 |
+| Falha em qualquer passo (fatia 6) | o método captura toda exceção, do banco, do token ou do envio, e nenhuma escapa para o executor; o log recebe só o id da conta (quando a conta já foi lida) e o tipo do erro (o nome simples da classe), nunca a mensagem do erro, o link, o token nem o e-mail | RS-42, RS-33 |
 
 Na tela (`EsqueciSenhaPage`): o campo "E-mail" é `FormField` com `obrigatorio`, `type="email"`,
 `autocomplete="email"` e `inputmode="email"` (RNF-10 / CA-9); "Enviar link" é o `Button` com
@@ -145,6 +156,6 @@ Conferir na documentação oficial da biblioteca antes do código (seção 7 de
 [`03-seguranca.md`](../../03-seguranca.md#7-o-que-estes-requisitos-pedem-às-próximas-fases)): a
 execução assíncrona do Spring (`@Async` em um bean separado de quem chama, com `@EnableAsync`),
 que é a razão de `enviar` ficar em `LinkRedefinicaoService` e não no próprio
-`RedefinicaoSenhaService`; as propriedades `spring.task.execution.pool.*` (2 threads, fila de 100)
-e como definir a política de rejeição de descarte; e as propriedades de TLS do
+`RedefinicaoSenhaService`; o executor de 2 threads e fila de 100, com a política de rejeição
+própria no bean (o Spring Boot não tem propriedade para ela); e as propriedades de TLS do
 `spring-boot-starter-mail`.

@@ -46,6 +46,13 @@ aprovação e a rejeição de demonstração valem para organização `PENDENTE`
 ([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)), que é o status em
 que todas nascem.
 
+**Correção do `/gate` da fatia 6.** O `DemoInicializador` recebe também o `Clock` injetado: o
+prazo de cada oportunidade é o dia do relógio mais alguns dias, e o início, uma semana depois do
+prazo, às 14:00, para a demonstração nunca nascer encerrada nem recusada pelo teto de um ano. A
+categoria de cada oportunidade é um dos ids 1 a 6 das seis categorias que a migração V2 insere
+(UC-09), usado direto, sem consulta: atalho registrado no código, a trocar pela leitura das
+categorias se a V2 mudar.
+
 ```mermaid
 sequenceDiagram
     participant SB as Spring Boot
@@ -101,6 +108,7 @@ sequenceDiagram
         SO->>DB: UPDATE organizacao e INSERT decisao_organizacao
         loop para cada oportunidade de demonstração
             DI->>RU: findByEmail(emailDoResponsavel)
+            Note over DI: prazo e início pelo Clock injetado, categoria por um dos ids 1 a 6 da V2 (correção do /gate da fatia 6)
             DI->>SOP: criar(request, usuarioId)
             SOP->>DB: INSERT oportunidade
         end

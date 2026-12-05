@@ -46,12 +46,19 @@ sequenceDiagram
             C->>S: atualizarEu(request, usuarioId)
             S->>RU: findById(usuarioId)
             RU->>DB: SELECT usuario WHERE id = ?
-            S->>RU: save(usuario)
-            RU->>DB: UPDATE usuario SET nome = ?
-            S-->>C: UsuarioResponse
-            C-->>A: 200 UsuarioResponse
-            A-->>P: usuário atualizado
-            P-->>U: "Dados atualizados."
+            alt nome aparado com menos de 2 caracteres, inclusive o nome só de espaços não separáveis (RS-16, correção do /gate da fatia 6)
+                S-->>C: CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.")
+                C-->>A: 400 com campos.nome, e nada é gravado
+                A-->>P: erro com campos
+                P-->>U: a mensagem junto do campo "Nome"
+            else nome aparado com 2 caracteres ou mais
+                S->>RU: save(usuario)
+                RU->>DB: UPDATE usuario SET nome = ?, com o nome aparado
+                S-->>C: UsuarioResponse
+                C-->>A: 200 UsuarioResponse
+                A-->>P: usuário atualizado
+                P-->>U: "Dados atualizados."
+            end
         end
     end
 ```
@@ -59,7 +66,7 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | nome alterado; `email`, `dataNascimento` e `perfil` do corpo, se vierem, não têm efeito | RF-05 / CA-2, CA-5, RS-12 |
-| 400 `campos.nome` | nome fora das regras | RS-16 |
+| 400 `campos.nome` | nome fora das regras: vazio ou fora de 2 a 120 caracteres no DTO; ou, no service, aparado das pontas (espaço comum e U+00A0) com menos de 2 caracteres (`"  M  "`, ou só U+00A0): "O nome deve ter de 2 a 120 caracteres.", como no cadastro (RF-01 / CA-21). Com `"  Maria Souza  "`, 200 e o nome gravado é `Maria Souza` | RS-16, RF-05 / CA-2 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | sem o token CSRF | RS-08 |
 
