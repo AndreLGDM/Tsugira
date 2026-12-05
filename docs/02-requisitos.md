@@ -214,17 +214,18 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 249 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 78 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 251 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 86 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **343** |
+| **Total** | | **32** | **353** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
 CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6. A contagem foi refeita na abertura da fatia 6, em
 2026-12-04: inclui os 17 critérios essenciais da fatia 5, que faltavam, e os 26 acrescentados pela
 fatia 6, menos RF-29 / CA-8, removido; a lista está em
-[Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário).)
+[Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário). A publicação de teste, em
+2026-12-05, acrescentou 10: RF-01 / CA-22, RF-03 / CA-15 e RF-25 / CA-11 a CA-18.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
 CA-4, em 2026-12-05) continua
@@ -576,6 +577,15 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   ter de 2 a 120 caracteres." e a API não é chamada; enviado direto à API, sem a tela, com o nome
   "  M  ", ela responde 400 indicando o campo `nome`, com a mesma mensagem, e nenhum usuário é
   criado. (Critério acrescentado no PR 4, aprovado pelo usuário em 2026-12-02.)
+- **CA-22 (publicação de teste; decisão 6 do usuário em 2026-12-05, item 6 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md);
+  [RS-31](03-seguranca.md#rs-31), PT-11):** dado o formulário de cadastro de cidadão, quando é
+  exibido, então o aviso de privacidade contém, uma única vez, a frase exata "No site publicado na
+  internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de
+  nova senha é enviado pelo Gmail, do Google.", logo depois da frase "Usamos seu e-mail para você
+  entrar e, se você pedir, para enviar o link de criar uma nova senha." (CA-6). A frase aparece em
+  qualquer ambiente, sem depender de variável, e o resto do aviso não muda: continua sem "sua
+  senha", "protegida" e "vazamento" (CA-6).
 
 #### RF-02
 
@@ -716,6 +726,14 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   o cadastro com o mesmo CNPJ responde 201, com o mesmo corpo de um CNPJ novo, e a tela não diz
   que o número já existe (o aviso vai só ao `ADMIN`, RF-08 / CA-38). A resposta do cadastro não
   devolve o CNPJ.
+- **CA-15 (publicação de teste; decisão 6 do usuário em 2026-12-05, item 6 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md);
+  [RS-31](03-seguranca.md#rs-31), PT-11):** dado o formulário de cadastro de organização, quando é
+  exibido, então o aviso de privacidade contém, uma única vez, a mesma frase de RF-01 / CA-22 ("No
+  site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o
+  e-mail com o link de nova senha é enviado pelo Gmail, do Google."), logo depois da frase que diz
+  o uso do e-mail neste aviso, "A equipe do Tsugira usa esses dados para analisar o cadastro e pode
+  escrever para o e-mail da pessoa responsável para confirmar o contato." O resto do aviso não muda.
 
 #### RF-04
 
@@ -2643,7 +2661,13 @@ decididos pelo usuário em 2026-12-04, e são construídos na fatia 5.
 Desativar impede o login, mas não apaga dados. Para tirar do ar as oportunidades de uma
 organização, o `ADMIN` rejeita a organização (RF-08). Reativar desfaz a desativação. Desde a
 fatia 6, desativar exige um motivo, e cada desativação e reativação fica num histórico só de
-inserção, com autor e data (CA-8; critério 6 da skill `criterios-do-andre`).
+inserção, com autor e data (CA-8; critério 6 da skill `criterios-do-andre`). Desde a publicação
+de teste (decisões do usuário em 2026-12-05,
+[`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md);
+[UC-31](04-uml/sequencia/UC-31-listar-usuarios.md)), a lista tem filtros por situação (padrão: só
+as contas ativas) e por perfil, busca por nome ou e-mail e paginação (CA-11 a CA-16). O `ADMIN`
+não exclui a conta de ninguém: a exclusão é da própria pessoa (RF-27, LGPD), e desativar preserva
+o histórico (CA-17).
 
 - **CA-1:** dado o `ADMIN`, quando lista os usuários, então a API responde 200 com nome, e-mail,
   perfil e situação (ativo ou inativo) de cada um, sem senha e sem data de nascimento.
@@ -2706,6 +2730,90 @@ decididos pelo usuário em 2026-12-04, e são construídos na fatia 6.
 - **CA-10 (a própria conta; item 19):** dado o `ADMIN` "Carla Mendes" na lista de usuários,
   quando a linha ou o cartão dela é exibido, então mostra "Esta é a sua conta." no lugar do botão
   "Desativar"; pela API, desativar a própria conta continua respondendo 409 (CA-4).
+
+Os critérios CA-11 a CA-18 vêm das decisões do usuário de 2026-12-05 sobre a publicação de teste
+([`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), "Pedidos novos no mesmo
+PR"; PT-8 a PT-10 de [`03-seguranca.md`](03-seguranca.md)) e são construídos nela. Contrato:
+[UC-31](04-uml/sequencia/UC-31-listar-usuarios.md) (`POST /api/usuarios/busca`, com `situacao`,
+`perfil` e `busca` no corpo) e [UC-32](04-uml/sequencia/UC-32-desativar-ou-reativar-usuario.md).
+Dados usados em CA-11 a CA-16: "Maria Souza", `maria@exemplo.com`, `CIDADAO`, ativa; "João Lima",
+`joao@exemplo.com`, `CIDADAO`, inativo; "José Araújo", `contato@travessia.org`, `ORGANIZACAO`,
+ativo; e o `ADMIN` "Carla Mendes", `carla@exemplo.com`, ativo.
+
+- **CA-11 (filtros por situação e perfil):** dados os quatro usuários, quando o `ADMIN` envia
+  `POST /api/usuarios/busca` com o corpo `{}`, então a API responde 200 só com Maria, José e Carla
+  (sem `situacao`, só as contas ativas); com `{"situacao": "DESATIVADAS"}`, só com João; com
+  `{"situacao": "TODAS"}`, com os quatro; com `{"perfil": "CIDADAO"}`, só com Maria; com
+  `{"situacao": "TODAS", "perfil": "CIDADAO"}`, com Maria e João; com
+  `{"situacao": "DESATIVADAS", "perfil": "ADMIN"}`, com a página vazia, também 200. Cada item
+  continua só com `id`, nome, e-mail, perfil e situação (CA-1). Sem o token CSRF, a resposta é 403
+  ([RS-08](03-seguranca.md#rs-08)); e `GET /api/usuarios` não devolve mais a lista (não responde
+  200), porque a lista tem um caminho só. (Antes: a lista trazia todas as contas, sem filtro.)
+- **CA-12 (filtro fora da lista):** dado o `ADMIN`, quando envia `{"situacao": "INATIVAS"}` ou
+  `{"perfil": "SUPERADMIN"}`, um de cada vez, então a API responde 400 com "Escolha uma das opções
+  da lista." no campo `situacao` ou `perfil`, e o corpo da resposta não contém `INATIVAS`,
+  `SUPERADMIN`, nome de enumeração, de classe nem de pacote ([RS-23](03-seguranca.md#rs-23)). Na
+  tela, o endereço `/admin/usuarios?situacao=INATIVAS&perfil=SUPERADMIN` vale como sem filtro: os
+  filtros mostram "Ativas" e "Todos os perfis", e a chamada leva `{"situacao": "ATIVAS"}`, sem
+  `perfil`.
+- **CA-13 (busca por nome ou e-mail):** dado o `ADMIN`, com `{"situacao": "TODAS"}`, quando envia a
+  `busca` "SOUZA", então a API responde 200 só com Maria; com "travessia", só com José (pelo
+  e-mail); com "jose", só com José (no nome, sem diferenciar acentos nem maiúsculas); com
+  "  lima  ", só com João (o termo é aparado); com "exemplo", com Maria, João e Carla; com "%%" ou
+  com "_o", com a página vazia (`%`, `_`, aspas e o caractere de escape valem como texto); com a
+  `busca` vazia, só de espaços, nula ou ausente, com os quatro, como sem busca. A busca combina com
+  os filtros: "lima" sem `situacao` (só as ativas) traz a página vazia. A busca compara só com o
+  nome e o e-mail, que a resposta já mostra ([RS-16](03-seguranca.md#rs-16)).
+- **CA-14 (tamanho da busca):** dado o `ADMIN`, quando envia a `busca` "M", " M " (1 caractere
+  depois de aparada), um texto de 255 caracteres ou "ab" seguido de 253 espaços (255 caracteres
+  antes de aparar), um de cada vez, então a API responde 400 com "A busca deve ter de 2 a 254
+  caracteres." no campo `busca`, e nem a resposta nem o log contêm o termo
+  ([RS-33](03-seguranca.md#rs-33)); com "Ma" ou com um texto de 254 caracteres, responde 200. Na
+  tela, com "M" ou com 255 caracteres no campo "Buscar por nome ou e-mail", "Buscar" mostra a
+  mesma mensagem junto do campo e a API não é chamada.
+- **CA-15 (filtros e busca na tela):** dado o `ADMIN` em `/admin/usuarios`, sem nada no endereço,
+  quando a página abre, então os filtros mostram "Ativas" e "Todos os perfis", a chamada leva só
+  `{"situacao": "ATIVAS"}`, e só um título da página tem o texto "Usuários" (sai o subtítulo que
+  repetia o título acima da lista). Quando ele escolhe "Desativadas" e "Cidadão", então o endereço
+  passa a `/admin/usuarios?situacao=DESATIVADAS&perfil=CIDADAO`, sem `pagina`, e recarregar,
+  voltar pelo navegador ou abrir o endereço em outra aba traz os mesmos filtros (RNF-10 / CA-12).
+  Quando digita "souza" no campo "Buscar por nome ou e-mail", nenhuma chamada sai enquanto digita;
+  com "Buscar" ou `Enter`, sai uma chamada com `busca` igual a "souza" só no corpo, e nem o
+  endereço, nem o `localStorage`, nem o `sessionStorage` contêm "souza"
+  ([RS-33](03-seguranca.md#rs-33)); recarregar volta à lista sem busca, com os filtros e a página
+  do endereço; apagar o campo e escolher "Buscar" tira a busca. Escolher outro filtro ou aplicar
+  uma busca volta à página 1. Com a lista vazia, sem filtro além do padrão e sem busca, a tela
+  mostra "Nenhum usuário cadastrado ainda."; com filtro ou busca, "Nenhum usuário encontrado. Mude
+  os filtros ou a busca." e o botão "Limpar filtros", que volta a "Ativas" e "Todos os perfis",
+  sem busca e na página 1 (texto de tela decidido aqui, no padrão de RF-15 / CA-5 e CA-9). No
+  filtro "Ativas", a conta que acabou de ser desativada continua na tela, já com "Reativar"
+  (CA-9), até a lista ser pedida de novo.
+- **CA-16 (paginação):** dadas 25 contas ativas, quando o `ADMIN` abre a lista, então a tela mostra
+  20 e "Página 1 de 2"; "Próxima" mostra as 5 restantes, na ordem crescente de `id`, e o foco vai a
+  um elemento cujo texto anunciado inclui "Página 2 de 2" (RNF-10 / CA-12), sem o subtítulo
+  "Usuários" de antes. Com a busca "exemplo" aplicada e 22 resultados, trocar de página mantém os
+  filtros e a busca: a chamada da página 2 vai a `/api/usuarios/busca?page=1`, com o mesmo corpo.
+  Pela API, `size=100` responde no máximo 50 itens, e `sort=senha,asc` (como qualquer `sort`) é
+  ignorado: a ordem continua a de `id` crescente, com qualquer combinação de filtros
+  ([RS-26](03-seguranca.md#rs-26)).
+- **CA-17 (o `ADMIN` não exclui contas):** dado o `ADMIN` na lista de usuários, quando a linha ou o
+  cartão de Maria é exibido, então não há botão nem link de excluir, só "Desativar" ou "Reativar";
+  e nenhuma operação da API deixa o `ADMIN` excluir a conta de outra pessoa: com a sessão do
+  `ADMIN`, `DELETE /api/usuarios/{id}` com o `id` de Maria não responde 2xx, Maria continua na
+  lista e entra com a senha correta. A exclusão é só da própria pessoa (RF-27); quem precisa ser
+  afastado é desativado, com histórico (CA-8).
+- **CA-18 (conta `ADMIN` antiga; PT-8, [RS-55](03-seguranca.md#rs-55)):** dado o `ADMIN_EMAIL`
+  igual a `admin@exemplo.org`, com a conta `ADMIN` ativa desse e-mail na sessão, e a conta `ADMIN`
+  `gate.admin@exemplo.com` desativada (por exemplo, pela inicialização, RNF-08 / CA-2), quando o
+  `ADMIN` escolhe "Reativar" na linha dela, ou envia a reativação direto à API, então a API
+  responde 409 com "Só a conta do ADMIN_EMAIL atual pode ser ADMIN ativa. Para reativar esta
+  conta, troque o ADMIN_EMAIL e reinicie o sistema.", a resposta não contém e-mail nenhum, a conta
+  continua desativada e o histórico não ganha registro; a tela mostra a mensagem junto da linha
+  ou do cartão dela, que continua "Inativo", com o botão "Reativar". A comparação usa o e-mail
+  normalizado: no teste do service, com `ADMIN_EMAIL` igual a ` Gate.Admin@Exemplo.com `, a
+  reativação de `gate.admin@exemplo.com` não responde 409. Com `ADMIN_EMAIL` vazio, toda reativação de conta `ADMIN` responde o mesmo 409.
+  Reativar uma conta desativada de `CIDADAO` ou `ORGANIZACAO` continua como em CA-3, e reativar uma
+  conta `ADMIN` que já está ativa não muda nada e não responde erro (CA-8).
 
 #### RF-26
 
@@ -3282,12 +3390,15 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-05](#rnf-05) | Segurança | `RS-xx` da Fase 2 |
 | [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
-| [RNF-08](#rnf-08) | Dados de demonstração | Roteiro de demonstração (Fase 8) |
+| [RNF-08](#rnf-08) | Dados de demonstração | Testes de inicialização (CA-1 a CA-3), de API e de componente (CA-4) e roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-18; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-19; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-09 (5) e RNF-10 (17) têm critérios de aceitação numerados,
-22 ao todo; somados aos 300 dos requisitos funcionais, o documento tem 322 critérios de aceitação.
+São 10 requisitos não funcionais. RNF-08 (4), RNF-09 (5) e RNF-10 (19) têm critérios de aceitação
+numerados, 28 ao todo; somados aos 353 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 381 critérios de aceitação. (Contagem refeita na
+publicação de teste, em 2026-12-05: a anterior, de 322, não incluía RNF-08 / CA-1, RNF-10 / CA-18
+nem os critérios funcionais acrescentados desde a fatia 4.)
 
 ### RNF-01
 
@@ -3395,6 +3506,54 @@ publicação (Fase 8), as senhas das contas de demonstração ficam fora do READ
   de demonstração do cidadão excluída (RF-27), o backend inicia de novo sem erro e os demais dados
   de demonstração continuam como estavam; com só a conta de demonstração da organização no banco,
   também. Dado já existente nunca impede o backend de iniciar.
+
+Os critérios CA-2 a CA-4 vêm das decisões do usuário de 2026-12-05 sobre a publicação de teste
+([`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md): o pedido do RS-55 e a
+decisão 6) e são construídos nela. Contrato: [UC-33](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md)
+(diagrama 2) para CA-2 e CA-3, e [UC-12](04-uml/sequencia/UC-12-ver-indicadores.md) (diagrama 2)
+para CA-4. Em CA-2 e CA-3, o `ADMIN_EMAIL` é `admin@exemplo.org` e o relógio está fixo em
+2026-12-01 às 10:30.
+
+- **CA-2 (uma só conta `ADMIN` ativa; [RS-55](03-seguranca.md#rs-55),
+  [ADR-042](decisoes/ADR-042-admin-unico-ativo.md)):** dadas as contas `ADMIN` ativas
+  `admin@exemplo.org` e `gate.admin@exemplo.com`, esta com um pedido de redefinição de senha
+  pendente, quando o backend inicia, então só `admin@exemplo.org` continua `ADMIN` ativa;
+  `gate.admin@exemplo.com` fica desativada, com exatamente um registro no histórico de usuários
+  (ação de desativar, autor nulo, que quer dizer "sistema", 2026-12-01 10:30 e o motivo "ADMIN_EMAIL
+  alterado"), e o pedido de redefinição dela é apagado; o login de `gate.admin@exemplo.com` com a
+  senha correta responde 401, e um token dela emitido antes da inicialização recebe 401 na
+  requisição seguinte. Iniciar de novo com o mesmo `ADMIN_EMAIL` não grava registro nenhum. Os
+  demais casos, cada um com a conta `gate.admin@exemplo.com` ativa, que é desativada como acima:
+  sem conta com `admin@exemplo.org` e com `ADMIN_SENHA` dentro da política, a conta é criada como
+  `ADMIN` ativa, sem data de nascimento e com a senha em BCrypt; com a conta `admin@exemplo.org`
+  `ADMIN` desativada, ela é reativada, com um registro de reativar, autor nulo e o motivo
+  "ADMIN_EMAIL atual", e a senha não muda; com ela `ADMIN` ativa, nada muda nela, nem a senha,
+  mesmo com `ADMIN_SENHA` preenchida. `ADMIN_EMAIL` igual a ` Admin@Exemplo.org ` vale como
+  `admin@exemplo.org`. Com `ADMIN_EMAIL` ausente, vazio ou só de espaços, com `ADMIN_SENHA`
+  preenchida ou não, nenhuma conta é criada, desativada nem reativada, e o backend inicia. Contas
+  `ADMIN` que já estavam desativadas não mudam, nenhum e-mail de aviso é enviado e o log não contém
+  e-mail nem senha.
+- **CA-3 (o que impede o início, sem gravar nada; [RS-55](03-seguranca.md#rs-55)):** dadas as
+  contas `ADMIN` ativas `carla@exemplo.com` e `gate.admin@exemplo.com`, quando o backend inicia
+  com o `ADMIN_EMAIL` igual a `maria@exemplo.com`, que é de uma conta `CIDADAO`, então o backend
+  não inicia, com "ADMIN_EMAIL é o e-mail de uma conta que não é ADMIN. Troque ADMIN_EMAIL.", sem
+  mostrar o e-mail; Maria continua `CIDADAO` (nenhuma conta é promovida) e as duas contas `ADMIN`
+  continuam ativas. Com `ADMIN_EMAIL` igual a `admin@exemplo.org`, sem conta com esse e-mail:
+  com `ADMIN_SENHA` ausente ou vazia, o backend não inicia, com "ADMIN_EMAIL não tem conta. Defina
+  ADMIN_SENHA para criar a conta.", e as duas contas continuam ativas; com `ADMIN_SENHA` fora da
+  política, também não inicia, sem mostrar a senha, e nada é gravado. Se a gravação de um registro
+  do histórico falha (no teste, simulada), nada muda: nem a conta nova, nem as desativações, e o
+  backend não inicia.
+- **CA-4 (aviso de demonstração; decisão 6, PT-12 de [`03-seguranca.md`](03-seguranca.md)):** dado
+  o backend com `DEMO_ATIVA=true`, quando `GET /api/indicadores` é pedido, então a resposta traz
+  `demonstracao` igual a `true`; com `DEMO_ATIVA` falsa ou ausente, `false`. Dada essa resposta com
+  `true`, quando qualquer página abre (no teste, `/`, `/oportunidades` e `/entrar`), então a tela
+  mostra o aviso fixo "Site de demonstração: as oportunidades são fictícias.", sem botão de fechar
+  e sem receber o foco, e o aviso continua ao navegar entre as telas; com `false`, nenhum aviso.
+  Quando essa chamada falha (rede, 5xx ou 20 s sem resposta), nenhum aviso e nenhuma mensagem de
+  erro aparecem por causa dela, e a chamada é feita de novo na mudança de rota seguinte; depois da
+  primeira resposta, não é feita mais (no teste: a 1ª chamada falha, ao navegar a 2ª responde com
+  `true` e o aviso aparece, e navegar mais uma vez não faz uma 3ª chamada).
 
 ### RNF-09
 
@@ -3745,6 +3904,20 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   com "Ana" digitado em "Nome", escolher "Para uma organização" abre a janela "Sair sem salvar?",
   e "Continuar preenchendo" mantém `/cadastro` com "Ana" no campo; o cadastro de cidadão não tem
   o link "Cadastrar uma organização" (RF-01 / CA-10).
+- **CA-19 (publicação de teste; item 12 de
+  [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), decisão do usuário em
+  2026-12-05; seção 4 de
+  [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md);
+  vale para toda tela):** dada qualquer chamada da tela à API, quando a resposta é 502, 503 ou 504
+  com `Content-Type` que não começa com `application/problem+json` (no teste, `text/html` com uma
+  página do proxy), então a chamada é rejeitada com o status da resposta e a mensagem "O serviço
+  não respondeu. Aguarde um minuto e tente de novo.", sem `campos` e sem mostrar o corpo
+  recebido; as telas que mostram a mensagem do erro mostram esse texto, e as que tratam 5xx como
+  envio sem confirmação (por exemplo, RF-19 / CA-12) continuam como estão. O 503 em
+  `application/problem+json`, como o da consulta de senha vazada (RF-01 / CA-19), continua
+  mostrando o `detail` dele. Quando um caminho de `/api` responde 200 com HTML (o `index.html` da
+  página única), a chamada é rejeitada com "Ocorreu um erro inesperado. Tente de novo mais tarde.",
+  sem `SyntaxError` nem o corpo na tela; um 2xx com corpo vazio continua sendo aceito.
 
 ## Fora do escopo
 
@@ -3775,7 +3948,10 @@ dos ajustes de interface, decididos pelo usuário em 2026-12-05
 ([`cenarios/ajustes-de-interface.md`](cenarios/ajustes-de-interface.md), seção "Decisões do
 usuário"), removeram RF-30 / CA-4, substituíram a parte do menu de RNF-10 / CA-1 e acrescentaram
 RNF-10 / CA-17; os pedidos 14 e 15 do mesmo dia revisaram RF-01 / CA-10, RF-03 / CA-7 e RF-29 /
-CA-1 e acrescentaram RNF-10 / CA-18. Não há pergunta em aberto.
+CA-1 e acrescentaram RNF-10 / CA-18. As decisões do usuário de 2026-12-05 sobre a publicação de
+teste ([`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), seção "Decisões do
+usuário") acrescentaram RF-01 / CA-22, RF-03 / CA-15, RF-25 / CA-11 a CA-18 (com a introdução de
+RF-25 revista), RNF-08 / CA-2 a CA-4 e RNF-10 / CA-19. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
