@@ -53,6 +53,23 @@ class SecurityConfigInicializacaoTest {
     }
 
     @Test
+    @DisplayName("RS-08, RS-24: num pedido HTTP real, sem HTTPS e com X-Forwarded-Proto http, o cookie XSRF-TOKEN sai Secure e SameSite=Strict, sem HttpOnly")
+    void cookieXsrf_deveSairSecureESameSiteStrict_noPedidoHttpReal() throws Exception {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(Map.of())) {
+            String porta = app.getEnvironment().getProperty("local.server.port");
+            java.net.http.HttpRequest pedido = java.net.http.HttpRequest
+                    .newBuilder(java.net.URI.create("http://localhost:" + porta + "/api/categorias"))
+                    .header("X-Forwarded-Proto", "http").GET().build();
+            HttpResponse<String> resposta = java.net.http.HttpClient.newHttpClient()
+                    .send(pedido, HttpResponse.BodyHandlers.ofString());
+
+            String xsrf = resposta.headers().allValues("Set-Cookie").stream()
+                    .filter(c -> c.startsWith("XSRF-TOKEN=")).findFirst().orElse(null);
+            assertThat(xsrf).isNotNull().contains("Secure", "SameSite=Strict", "Path=/").doesNotContainIgnoringCase("HttpOnly");
+        }
+    }
+
+    @Test
     @DisplayName("RS-27: o backend inicia com chave de exatamente 32 bytes")
     void iniciar_deveSubir_quandoChaveTem32Bytes() {
         String chave = TesteDeIntegracao.textoAleatorio(48).substring(0, 32);

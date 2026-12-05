@@ -107,13 +107,13 @@ class SecurityConfigTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-08, RS-24: o cookie XSRF-TOKEN sai sempre Secure e SameSite=Strict, sem depender de HTTPS no pedido nem de cabeçalhos encaminhados")
-    void cookieXsrf_deveSairSecureESameSiteStrict_semHttpsNoPedido() throws Exception {
+    @DisplayName("RS-08, RS-24: o cookie XSRF-TOKEN sai sempre Secure, sem depender de HTTPS no pedido nem de cabeçalhos encaminhados (o SameSite, que o MockMvc não escreve, é conferido no pedido HTTP real)")
+    void cookieXsrf_deveSairSecure_semHttpsNoPedido() throws Exception {
         MvcResult resultado = mvc.perform(get("/api/categorias").header("X-Forwarded-Proto", "http"))
                 .andExpect(status().isOk()).andReturn();
 
         String xsrf = setCookie(resultado, "XSRF-TOKEN");
-        assertThat(xsrf).isNotNull().contains("Secure", "SameSite=Strict", "Path=/").doesNotContainIgnoringCase("HttpOnly");
+        assertThat(xsrf).isNotNull().contains("Secure", "Path=/").doesNotContainIgnoringCase("HttpOnly");
     }
 
     @Test
