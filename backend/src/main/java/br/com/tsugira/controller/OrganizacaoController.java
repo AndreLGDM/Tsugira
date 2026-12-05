@@ -66,8 +66,9 @@ public class OrganizacaoController {
 
     @GetMapping
     public ResponseEntity<PaginaResponse<OrganizacaoResponse>> listar(
-            @RequestParam(required = false) StatusOrganizacao status, Pageable pageable) {
-        return ResponseEntity.ok(PaginaResponse.de(organizacaoService.listar(status, pageable)));
+            @RequestParam(required = false) StatusOrganizacao status,
+            @RequestParam(defaultValue = "false") boolean contaExcluida, Pageable pageable) {
+        return ResponseEntity.ok(PaginaResponse.de(organizacaoService.listar(status, contaExcluida, pageable)));
     }
 
     @PostMapping("/{id}/aprovacao")

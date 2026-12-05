@@ -3,35 +3,69 @@ package br.com.tsugira.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.tsugira.dto.CadastroUsuarioRequest;
+import br.com.tsugira.dto.ExclusaoContaRequest;
+import br.com.tsugira.dto.SenhaRequest;
+import br.com.tsugira.dto.SituacaoUsuarioRequest;
+import br.com.tsugira.dto.UsuarioRequest;
 import br.com.tsugira.dto.UsuarioResponse;
 import br.com.tsugira.dto.UsuarioResumoResponse;
 import br.com.tsugira.exception.CampoInvalidoException;
 import br.com.tsugira.exception.ConflitoException;
 import br.com.tsugira.exception.NaoEncontradoException;
+import br.com.tsugira.model.AcaoUsuario;
+import br.com.tsugira.model.DecisaoUsuario;
 import br.com.tsugira.model.Perfil;
 import br.com.tsugira.model.Usuario;
+import br.com.tsugira.repository.DecisaoUsuarioRepository;
+import br.com.tsugira.repository.InscricaoRepository;
+import br.com.tsugira.repository.OrganizacaoRepository;
+import br.com.tsugira.repository.RedefinicaoSenhaRepository;
 import br.com.tsugira.repository.UsuarioRepository;
+import br.com.tsugira.validation.SenhaValidaValidator;
 
 @Service
 public class UsuarioService {
 
     private static final String EMAIL_REPETIDO = "Este e-mail já está cadastrado.";
+    private static final String NAO_ENCONTRADO = "Usuário não encontrado.";
+
+    private static final String SENHA_ATUAL_INCORRETA = "Senha atual incorreta.";
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final OrganizacaoRepository organizacaoRepository;
+    private final OportunidadeService oportunidadeService;
+    private final InscricaoRepository inscricaoRepository;
+    private final RedefinicaoSenhaRepository redefinicaoSenhaRepository;
+    private final DecisaoUsuarioRepository decisaoUsuarioRepository;
+    private final TentativaLoginService tentativaLoginService;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, Clock clock) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, Clock clock,
+            OrganizacaoRepository organizacaoRepository, OportunidadeService oportunidadeService,
+            InscricaoRepository inscricaoRepository, RedefinicaoSenhaRepository redefinicaoSenhaRepository,
+            DecisaoUsuarioRepository decisaoUsuarioRepository, TentativaLoginService tentativaLoginService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.organizacaoRepository = organizacaoRepository;
+        this.oportunidadeService = oportunidadeService;
+        this.inscricaoRepository = inscricaoRepository;
+        this.redefinicaoSenhaRepository = redefinicaoSenhaRepository;
+        this.decisaoUsuarioRepository = decisaoUsuarioRepository;
+        this.tentativaLoginService = tentativaLoginService;
     }
 
     @Transactional
@@ -44,10 +78,7 @@ public class UsuarioService {
         // RF-01 / CA-21: o nome vale sem os espaços das pontas, e a conferência vem antes da de idade
         // strip() não remove o espaço não separável (U+00A0); espaços Unicode mais raros (U+2007, U+202F, U+FEFF)
         // continuam, e só o trim() da tela os barra
-        String nome = aparar(request.nome());
-        if (nome.length() < 2) {
-            throw new CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.");
-        }
+        String nome = nomeAparado(request.nome());
         LocalDate nascimento = request.dataNascimento();
         if (nascimento == null) {
             throw new CampoInvalidoException("dataNascimento", "Informe a data de nascimento.");
@@ -76,6 +107,14 @@ public class UsuarioService {
         }
     }
 
+    private static String nomeAparado(String bruto) {
+        String nome = aparar(bruto);
+        if (nome.length() < 2) {
+            throw new CampoInvalidoException("nome", "O nome deve ter de 2 a 120 caracteres.");
+        }
+        return nome;
+    }
+
     /**
      * Tira os espaços das pontas, inclusive o não separável (U+00A0), que o strip() não remove.
      * Laço de índices em vez de regex: tempo linear mesmo com milhares de espaços (RS-16).
@@ -98,8 +137,88 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public UsuarioResponse buscarEu(Long usuarioId) {
-        return usuarioRepository.findById(usuarioId)
-                .map(UsuarioResponse::de)
-                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
+        return UsuarioResponse.de(daSessao(usuarioId));
+    }
+
+    /** UC-06: só o nome muda; e-mail, data de nascimento e perfil não vêm do corpo (RS-12). */
+    @Transactional
+    public UsuarioResponse atualizarEu(UsuarioRequest request, Long usuarioId) {
+        Usuario usuario = daSessao(usuarioId);
+        usuario.setNome(nomeAparado(request.nome()));
+        return UsuarioResponse.de(usuarioRepository.save(usuario));
+    }
+
+    /** UC-07, RS-40: a troca grava o corte das sessões; o controller emite o cookie novo depois. */
+    @Transactional
+    public void alterarSenha(SenhaRequest request, Long usuarioId) {
+        Usuario usuario = daSessao(usuarioId);
+        conferirSenhaAtual(usuario, request.senhaAtual());
+        usuario.setSenha(passwordEncoder.encode(request.novaSenha()));
+        usuario.setSenhaAlteradaEm(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+        usuarioRepository.save(usuario);
+    }
+
+    /** UC-08, RS-32: tudo numa transação; qualquer falha, inclusive a de versão de uma oportunidade, desfaz tudo. */
+    @Transactional
+    public void excluirConta(ExclusaoContaRequest request, Long usuarioId) {
+        Usuario usuario = daSessao(usuarioId);
+        conferirSenhaAtual(usuario, request.senhaAtual());
+        if (usuario.getPerfil() == Perfil.ORGANIZACAO) {
+            // ADR-014: a organização fica, sem responsável, e as oportunidades dela saem do ar (RS-50)
+            organizacaoRepository.findByUsuarioId(usuarioId).ifPresent(organizacao -> {
+                oportunidadeService.removerDaOrganizacao(organizacao.getId(), usuarioId);
+                organizacao.setUsuario(null);
+                organizacaoRepository.save(organizacao);
+            });
+        } else {
+            inscricaoRepository.deleteByUsuarioId(usuarioId);
+        }
+        redefinicaoSenhaRepository.deleteByUsuarioId(usuarioId);
+        usuarioRepository.delete(usuario);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UsuarioResumoResponse> listar(Pageable pageable) {
+        // RS-26: o sort do cliente é descartado; a ordem é sempre a do id
+        return usuarioRepository.findAll(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id")))
+                .map(UsuarioResumoResponse::de);
+    }
+
+    /** UC-32, RS-51: a mudança e o registro são gravados juntos; o motivo só vale para desativar e fica como veio. */
+    @Transactional
+    public UsuarioResumoResponse alterarSituacao(Long id, SituacaoUsuarioRequest request, Long usuarioId) {
+        Usuario usuario = usuarioRepository.findById(id).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
+        boolean ativo = request.ativo();
+        String motivo = ativo ? null : OportunidadeService.motivoDoAdmin(request.motivo());
+        if (!ativo && id.equals(usuarioId)) {
+            throw new ConflitoException("Você não pode desativar a própria conta.");
+        }
+        if (usuario.isAtivo() == ativo) {
+            return UsuarioResumoResponse.de(usuario);
+        }
+        usuario.setAtivo(ativo);
+        usuarioRepository.save(usuario);
+        DecisaoUsuario registro = new DecisaoUsuario();
+        registro.setUsuarioId(id);
+        registro.setAcao(ativo ? AcaoUsuario.REATIVAR : AcaoUsuario.DESATIVAR);
+        registro.setAutorId(usuarioId);
+        registro.setDecididoEm(LocalDateTime.now(clock));
+        registro.setMotivo(motivo);
+        // a falha daqui não é tratada: a transação desfaz a mudança da conta (RS-51)
+        decisaoUsuarioRepository.save(registro);
+        return UsuarioResumoResponse.de(usuario);
+    }
+
+    private Usuario daSessao(Long usuarioId) {
+        return usuarioRepository.findById(usuarioId).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
+    }
+
+    /** RS-04, RS-32: a senha atual conta no mesmo contador do login; caractere fora do conjunto é senha incorreta (ADR-022). */
+    private void conferirSenhaAtual(Usuario usuario, String senhaAtual) {
+        boolean confere = tentativaLoginService.tentar(usuario.getEmail(),
+                () -> SenhaValidaValidator.conferivel(senhaAtual) && passwordEncoder.matches(senhaAtual, usuario.getSenha()));
+        if (!confere) {
+            throw new CampoInvalidoException("senhaAtual", SENHA_ATUAL_INCORRETA);
+        }
     }
 }

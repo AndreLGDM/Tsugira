@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +41,9 @@ import br.com.tsugira.repository.UsuarioRepository;
 public class OrganizacaoService {
 
     private static final String NAO_ENCONTRADA = "Organização não encontrada.";
+    private static final String JA_ANALISADA = "Esta organização já foi analisada.";
+    // as 8 primeiras posições do CNPJ são a raiz da empresa; as filiais mudam só a ordem e o dígito (RS-52)
+    private static final int TAMANHO_DA_RAIZ = 8;
 
     private final OrganizacaoRepository organizacaoRepository;
     private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
@@ -74,7 +79,7 @@ public class OrganizacaoService {
         organizacao.setStatus(StatusOrganizacao.PENDENTE);
         organizacao.setCriadoEm(LocalDateTime.now(clock));
         preencher(organizacao, request.organizacao(), nome);
-        return OrganizacaoResponse.de(organizacaoRepository.save(organizacao));
+        return OrganizacaoResponse.de(organizacaoRepository.save(organizacao)).semCnpj();
     }
 
     @Transactional(readOnly = true)
@@ -105,18 +110,22 @@ public class OrganizacaoService {
     }
 
     @Transactional(readOnly = true)
-    public Page<OrganizacaoResponse> listar(StatusOrganizacao status, Pageable pageable) {
+    public Page<OrganizacaoResponse> listar(StatusOrganizacao status, boolean contaExcluida, Pageable pageable) {
         // RS-26: o sort do cliente é descartado; a ordem é sempre a do id
         Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
-        Page<Organizacao> organizacoes = status == null
-                ? organizacaoRepository.findByUsuarioIsNotNull(pagina)
+        // RF-08 / CA-33: "conta excluída" ignora o status, que continua valendo no histórico da organização
+        Page<Organizacao> organizacoes = contaExcluida ? organizacaoRepository.findByUsuarioIsNull(pagina)
+                : status == null ? organizacaoRepository.findByUsuarioIsNotNull(pagina)
                 : organizacaoRepository.findByStatusAndUsuarioIsNotNull(status, pagina);
         // uma consulta por página, nunca uma por organização
         Map<Long, DecisaoOrganizacao> ultimas = ultimasDecisoes(organizacoes.map(Organizacao::getId).getContent());
         return organizacoes.map(organizacao -> OrganizacaoResponse.de(organizacao, ultimas.get(organizacao.getId())));
     }
 
-    /** RS-15: a observação é conferida depois de aparada e a versão, depois da observação; nada é gravado antes. */
+    /**
+     * RS-15, RS-52: depois do 404, a observação aparada, a caixa do CNPJ sozinha, a caixa do CNPJ sem CNPJ, o status, a
+     * versão e, por último, o selo de outra organização sobre o mesmo CNPJ; nada é gravado antes.
+     */
     @Transactional
     public OrganizacaoResponse aprovar(Long id, AprovacaoRequest request, Long usuarioId) {
         Organizacao organizacao = comResponsavel(id);
@@ -124,19 +133,35 @@ public class OrganizacaoService {
         if (observacao.length() < 10 || observacao.length() > 500) {
             throw new CampoInvalidoException("observacao", "A observação deve ter de 10 a 500 caracteres.");
         }
+        Set<ConferenciaAprovacao> conferencias = request.conferencias().stream().map(ConferenciaAprovacao::valueOf)
+                .collect(Collectors.toSet());
+        boolean conferiuCnpj = conferencias.contains(ConferenciaAprovacao.CNPJ_CONFERIDO);
+        if (conferiuCnpj && conferencias.size() == 1) {
+            throw new CampoInvalidoException("conferencias", "Marque pelo menos um item além do CNPJ.");
+        }
+        if (conferiuCnpj && organizacao.getCnpj() == null) {
+            throw new CampoInvalidoException("conferencias", "Esta organização não informou CNPJ.");
+        }
+        exigirPendente(organizacao);
         if (!request.versao().equals(organizacao.getVersao())) {
             throw new ConflitoException("Os dados da organização mudaram. Confira de novo.");
         }
+        if (conferiuCnpj) {
+            exigirCnpjSemSelo(organizacao);
+        }
         DecisaoOrganizacao registro = decidir(organizacao, StatusOrganizacao.APROVADA, null, usuarioId);
         registro.setObservacao(observacao);
-        registro.setConferencias(request.conferencias().stream().map(ConferenciaAprovacao::valueOf)
-                .collect(Collectors.toSet()));
+        registro.setConferencias(conferencias);
         return gravar(organizacao, registro);
     }
 
+    /** RF-08 / CA-34: só a PENDENTE ou a APROVADA é rejeitada. */
     @Transactional
     public OrganizacaoResponse rejeitar(Long id, RejeicaoRequest request, Long usuarioId) {
         Organizacao organizacao = comResponsavel(id);
+        if (organizacao.getStatus() == StatusOrganizacao.REJEITADA) {
+            throw new ConflitoException(JA_ANALISADA);
+        }
         return gravar(organizacao, decidir(organizacao, StatusOrganizacao.REJEITADA, request.motivo(), usuarioId));
     }
 
@@ -163,7 +188,10 @@ public class OrganizacaoService {
         String chave = TextoNormalizado.chaveDeComparacao(organizacao.getNome());
         List<Organizacao> repetidas = organizacaoRepository.findByIdNotOrderByIdAsc(id).stream()
                 .filter(outra -> TextoNormalizado.chaveDeComparacao(outra.getNome()).equals(chave)).toList();
-        return AnaliseOrganizacaoResponse.de(organizacao, ultima, repetidas);
+        // RS-52: o aviso conta toda organização da mesma raiz, em qualquer status e com ou sem responsável
+        List<Organizacao> mesmaRaiz = organizacao.getCnpj() == null ? List.of()
+                : organizacaoRepository.findByCnpjStartingWithAndIdNotOrderByIdAsc(raizDe(organizacao), id);
+        return AnaliseOrganizacaoResponse.de(organizacao, ultima, repetidas, mesmaRaiz);
     }
 
     private Organizacao daSessao(Long usuarioId) {
@@ -201,11 +229,43 @@ public class OrganizacaoService {
         registro.setCidade(organizacao.getCidade());
         registro.setUf(organizacao.getUf());
         registro.setLink(organizacao.getLink());
+        registro.setCnpj(organizacao.getCnpj());
         return registro;
     }
 
+    private static void exigirPendente(Organizacao organizacao) {
+        if (organizacao.getStatus() != StatusOrganizacao.PENDENTE) {
+            throw new ConflitoException(JA_ANALISADA);
+        }
+    }
+
+    private static String raizDe(Organizacao organizacao) {
+        return organizacao.getCnpj().substring(0, TAMANHO_DA_RAIZ);
+    }
+
+    /** RS-52 (SG-9): só a organização com responsável, com a última decisão conferindo o selo sobre o mesmo número, segura o CNPJ. */
+    private void exigirCnpjSemSelo(Organizacao organizacao) {
+        List<Organizacao> iguais = organizacaoRepository
+                .findByCnpjStartingWithAndIdNotOrderByIdAsc(raizDe(organizacao), organizacao.getId()).stream()
+                .filter(outra -> organizacao.getCnpj().equals(outra.getCnpj()) && outra.getUsuario() != null).toList();
+        if (iguais.isEmpty()) {
+            return;
+        }
+        Map<Long, DecisaoOrganizacao> ultimas = ultimasDecisoes(iguais.stream().map(Organizacao::getId).toList());
+        iguais.stream().filter(outra -> ultimas.containsKey(outra.getId())
+                && ultimas.get(outra.getId()).confereCnpj(outra.getCnpj())).findFirst().ifPresent(outra -> {
+                    throw new ConflitoException("Este CNPJ já foi conferido para outra organização: " + outra.getNome()
+                            + ". Confira os dados antes de aprovar.");
+                });
+    }
+
+    /** RS-15: saveAndFlush faz a falha de versão aparecer aqui; quem perdeu a corrida recebe o 409 e não deixa registro. */
     private OrganizacaoResponse gravar(Organizacao organizacao, DecisaoOrganizacao registro) {
-        organizacaoRepository.save(organizacao);
+        try {
+            organizacaoRepository.saveAndFlush(organizacao);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ConflitoException(JA_ANALISADA);
+        }
         decisaoOrganizacaoRepository.save(registro);
         return OrganizacaoResponse.de(organizacao);
     }
@@ -233,5 +293,7 @@ public class OrganizacaoService {
         organizacao.setUf(Uf.valueOf(dados.uf()));
         // link vazio é o mesmo que sem link
         organizacao.setLink(dados.link() == null || dados.link().isEmpty() ? null : dados.link());
+        // RS-52: repetido não é recusado nem revelado
+        organizacao.setCnpj(Organizacao.normalizarCnpj(dados.cnpj()));
     }
 }

@@ -94,6 +94,9 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/senha/vazamento"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/senha/pedido"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/senha/redefinicao"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/indicadores"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/usuarios"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/organizacoes"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/categorias"),
@@ -142,6 +145,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(operacoesPublicas).permitAll()
                         // o perfil por rota entra com cada fatia; o que não está na lista exige sessão (RS-09)
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios").hasAuthority(Perfil.ADMIN.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/usuarios/*/situacao").hasAuthority(Perfil.ADMIN.name())
+                        // o ADMIN não exclui a conta pela API (RS-32): 403
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios/eu/exclusao")
+                                .hasAnyAuthority(Perfil.CIDADAO.name(), Perfil.ORGANIZACAO.name())
                         .requestMatchers("/api/organizacoes/minha").hasAuthority(Perfil.ORGANIZACAO.name())
                         .requestMatchers(HttpMethod.GET, "/api/organizacoes").hasAuthority(Perfil.ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/api/organizacoes/*/aprovacao", "/api/organizacoes/*/rejeicao")

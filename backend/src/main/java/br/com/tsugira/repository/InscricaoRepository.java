@@ -22,4 +22,7 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, Long> {
     Page<Inscricao> findByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId, Pageable pageable);
 
     boolean existsByUsuarioIdAndOportunidadeId(Long usuarioId, Long oportunidadeId);
+
+    // UC-08: roda dentro da transação de UsuarioService.excluirConta
+    long deleteByUsuarioId(Long usuarioId);
 }

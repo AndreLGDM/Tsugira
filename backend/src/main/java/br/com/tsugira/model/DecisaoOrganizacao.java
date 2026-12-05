@@ -68,6 +68,25 @@ public class DecisaoOrganizacao {
 
     private String link;
 
+    // cópia do CNPJ gravado na decisão; nula sem CNPJ e nos registros anteriores à V4 (RS-52)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(length = 14)
+    private String cnpj;
+
+    /** A regra única do selo "CNPJ verificado" (RS-52): aprovada, com a conferência e a cópia igual ao CNPJ gravado agora. */
+    public boolean confereCnpj(String cnpjGravado) {
+        return decisao == StatusOrganizacao.APROVADA && conferencias.contains(ConferenciaAprovacao.CNPJ_CONFERIDO)
+                && cnpj != null && cnpj.equals(cnpjGravado);
+    }
+
+    public String getCnpj() {
+        return cnpj;
+    }
+
+    public void setCnpj(String cnpj) {
+        this.cnpj = cnpj;
+    }
+
     public Organizacao getOrganizacao() {
         return organizacao;
     }

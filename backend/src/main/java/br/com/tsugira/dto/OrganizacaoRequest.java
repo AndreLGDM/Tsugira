@@ -1,6 +1,7 @@
 package br.com.tsugira.dto;
 
 import br.com.tsugira.model.Uf;
+import br.com.tsugira.validation.CnpjValido;
 import br.com.tsugira.validation.LinkValido;
 import br.com.tsugira.validation.ValorDeEnum;
 import jakarta.validation.constraints.NotBlank;
@@ -25,7 +26,11 @@ public record OrganizacaoRequest(
         String uf,
 
         @LinkValido
-        String link) {
+        String link,
+
+        // opcional; o service grava o valor normalizado (RS-52)
+        @CnpjValido
+        String cnpj) {
 
     // RS-16: apara antes da validação, para o tamanho mínimo valer para o que será gravado; o nome não, que o service normaliza
     public OrganizacaoRequest {
