@@ -46,6 +46,7 @@ const AVISO_DE_PRIVACIDADE =
   'Para criar a conta da organização, guardamos o nome, o e-mail e a data de nascimento da pessoa responsável (a data só para confirmar que ela ' +
   'tem 18 anos ou mais) e o nome, a descrição, a cidade, a UF e o link da organização. A equipe do Tsugira usa esses dados para analisar o cadastro ' +
   'e pode escrever para o e-mail da pessoa responsável para confirmar o contato. ' +
+  'Usamos o e-mail da pessoa responsável para ela entrar e, se ela pedir, para enviar o link de criar uma nova senha. ' +
   'No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google. ' +
   'Depois da aprovação, o nome e a descrição da organização aparecem para o público junto das oportunidades que ela publicar. Os dados da pessoa responsável não são publicados. O CNPJ é opcional e o número ' +
   'só é visto pela equipe do Tsugira e pela própria organização. Não pedimos foto de documento, endereço, telefone nem renda. Você pode corrigir os dados da organização em "Minha organização" e os seus em "Meus dados".';
