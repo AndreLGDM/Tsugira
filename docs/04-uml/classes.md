@@ -1951,7 +1951,7 @@ da tela (regra da página no endereço, [`05-arquitetura.md`](../05-arquitetura.
 
 Páginas e os casos de uso que cada uma dispara. Os componentes reutilizáveis (`Navbar`, `Footer`,
 `Card`, `Button`, `Input`, `FormField`, `Modal`, `Alert`, `Toast`, `Pagination`,
-`ProtectedRoute`, `Marca`, `FraseDestaque`, `RegrasDaSenha`) não chamam a API (a consulta de senha vazada é chamada pelo hook [`useConsultaDeVazamento`](#consulta-de-senha-vazada-no-frontend), que a página usa, e não pelo `RegrasDaSenha` nem pelo `FormField`); os que têm comportamento fixado por
+`ProtectedRoute`, `Marca`, `FraseDestaque`, `RegrasDaSenha`, `TipoDeConta`) não chamam a API (a consulta de senha vazada é chamada pelo hook [`useConsultaDeVazamento`](#consulta-de-senha-vazada-no-frontend), que a página usa, e não pelo `RegrasDaSenha` nem pelo `FormField`); os que têm comportamento fixado por
 requisito estão na [tabela de componentes](#componentes-reutilizáveis), e os demais seguem
 as regras de interface (RNF-09). Os caminhos do React
 Router de cada página estão em [`05-arquitetura.md`](../05-arquitetura.md#rotas-do-frontend).
