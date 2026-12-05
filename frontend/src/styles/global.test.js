@@ -57,6 +57,9 @@ describe('global.css', () => {
     expect(faces[j]).toMatch(/url\('\/fonts\/newsreader-j\.woff'\)/);
     // o navegador procura as faces da última para a primeira: a do "j" precisa vir depois da Fraunces inteira
     expect(j).toBeGreaterThan(fraunces);
+    // com descritores diferentes o navegador escolhe uma face só e a Fraunces nunca carrega: o unicode-range só combina faces iguais
+    const descritores = (corpo) => [...corpo.matchAll(/(font-weight|font-style)\s*:\s*([^;]+);/g)].map(([, n, v]) => `${n}:${v.trim()}`);
+    expect(descritores(faces[j])).toEqual(descritores(faces[fraunces]));
   });
 
   it('RNF-02: a regra geral de :focus-visible continua com o contorno de 3 px', () => {
