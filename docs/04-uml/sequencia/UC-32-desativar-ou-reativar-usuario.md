@@ -85,9 +85,10 @@ sequenceDiagram
                     S->>RU: save(usuario)
                     RU->>DB: UPDATE usuario SET ativo = ?
                     S->>RD: save(decisaoUsuario)
+                    RD->>DB: INSERT decisao_usuario com o id do alvo, DESATIVAR ou REATIVAR, o id do ADMIN, data e hora e o motivo
                     Note over S: ao desativar, apaga o pedido de redefinição pendente (RS-37)
                     S->>RR: deleteByUsuarioId(id)
-                    RD->>DB: INSERT decisao_usuario com o id do alvo, DESATIVAR ou REATIVAR, o id do ADMIN, data e hora e o motivo
+                    RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                     S-->>C: UsuarioResumoResponse
                     C-->>A: 200 UsuarioResumoResponse
                     A-->>P: usuário atualizado
