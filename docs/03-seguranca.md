@@ -4703,7 +4703,7 @@ antes dos indicadores e sai da fatia se em 06/12 ainda faltar.
   organização. Ele não vai para o log nem para URL (RS-33): o CNPJ de MEI e de empresário
   individual leva, pela consulta pública da Receita, ao nome civil e ao endereço de uma pessoa.
   Junto do campo, o cadastro diz quem vê o número (RS-31; texto proposto, o final é de RF-03:
-  "O CNPJ é opcional. Só a equipe do Tsugira vê o número.").
+  "Opcional. Coletivos e grupos sem CNPJ também podem se cadastrar. O número só aparece para a equipe do Tsugira e para a sua organização.").
 - **Na análise do `ADMIN`.** A consulta de análise (RS-48) traz o CNPJ gravado e avisa quando
   outra organização tem o mesmo número ou a mesma raiz (as 8 primeiras posições, a mesma
   empresa; RF-08 / CA-38), em qualquer status, contando as organizações sem responsável, como no
