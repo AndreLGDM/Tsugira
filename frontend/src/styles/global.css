@@ -8,6 +8,17 @@
   font-display: swap;
 }
 
+/* O "j" da Fraunces destoa nos títulos (decisão do usuário, 2026-12-05): só ele vem da Newsreader, reduzida a U+006A com
+   pyftsubset (2,5 KB). Vem depois da Fraunces porque o navegador procura as faces da última para a primeira. */
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/newsreader-j.woff') format('woff');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+006A;
+}
+
 @font-face {
   font-family: 'Atkinson Hyperlegible';
   src: url('/fonts/atkinson-400.woff2') format('woff2');
