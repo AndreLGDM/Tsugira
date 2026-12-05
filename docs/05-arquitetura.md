@@ -283,13 +283,16 @@ navegador. Como o `destinoSeguro.js`, é comprovado pelos testes de página, os 
 `CadastroOrganizacaoPage.test.jsx`; o contrato está em
 [`classes.md`](04-uml/classes.md#regra-do-link-no-frontend).
 
-**Título da aba (RNF-10 / CA-14, fatia 2).** Cada página renderiza o próprio `<title>`, que o
-React 19 leva ao `<head>`: "Nome da tela · Tsugira" e, só depois de um envio recusado com erro de
-campo, "Erro: Nome da tela · Tsugira". A `HomePage` renderiza o título de RF-28 / CA-1, e o `App`
-deixa de atribuir `document.title`. O `<title>` estático de `frontend/index.html` **sai**: o React
-acrescenta o `<title>` do componente ao `<head>` sem tirar o que já está lá, e com dois títulos o
-resultado não é definido (documentação do React, conferida no Context7 em 2026-12-03). O filho do
-`<title>` é uma só string, um template literal. As telas sem `h1` próprio têm nome fixo:
+**Título da aba (RNF-10 / CA-14, fatia 2; revisto em 2026-12-05).** Cada página renderiza o
+próprio `<title>`, que o React 19 leva ao `<head>`: "Nome da tela · Tsugira". O título nunca leva
+prefixo de erro, nem depois de um envio recusado: a decisão do usuário de 2026-12-05 substituiu a
+de 2026-12-03, e o erro é anunciado pelo foco no campo e pela mensagem ligada a ele (RNF-10 /
+CA-13). A `HomePage` renderiza o título de RF-28 / CA-1, só "Tsugira", e o `App` não atribui
+`document.title`. O `frontend/index.html` tem `<title>Tsugira</title>`, que vale até o React
+carregar (na fatia 2, o `<title>` estático tinha saído): o React acrescenta o `<title>` da tela
+ao `<head>` sem tirar o estático e o põe antes dele, e a aba mostra o da tela;
+`frontend/src/indexHtml.test.js` confere que o arquivo tem um só `<title>`. O filho do `<title>`
+é uma só string, um template literal. As telas sem `h1` próprio têm nome fixo:
 "Carregando · Tsugira" e "Sem permissão · Tsugira", no `ProtectedRoute`, e "Em breve · Tsugira",
 no marcador `emBreve` do `App.jsx`. Nenhuma biblioteca nova e nenhum componente novo; o contrato
 está na [tabela do RNF-10](04-uml/classes.md#componentes-reutilizáveis) de `classes.md`.
@@ -1216,7 +1219,9 @@ testes, código, e só então os recursos na hospedagem, criados com a confirma�
   ([UC-10](04-uml/sequencia/UC-10-buscar-oportunidades.md)).
 - **Sem diagrama de sequência** (não mudam mensagem entre camadas): a frase nova do aviso de
   privacidade (RS-31); log fixo no bloqueio do login (RS-04) e no conflito de chave única
-  (RS-33); `server.forward-headers-strategy=none` (RS-24); prazos do SMTP (RS-42).
+  (RS-33); `server.forward-headers-strategy=none` (RS-24); prazos do SMTP (RS-42); e o título da
+  aba (decisão do usuário em 2026-12-05; RF-28 / CA-1, RNF-10 / CA-14): só "Tsugira" na página
+  inicial e no `index.html`, e nunca com prefixo de erro ([Frontend](#frontend)).
 - **Hospedagem** ([implantação](#implantação-publicação-de-teste)): `backend/Dockerfile` e
   `backend/.dockerignore`, com o build da imagem no CI (RS-53); `netlify.toml`, com o teste que o
   lê (RS-54).
@@ -1318,6 +1323,7 @@ este documento é corrigido antes de seguir.
 | Critérios de tela de 2026-12-03 (fatia 2, decisão do usuário): aviso no login de quem veio de uma tela protegida (`state.telaProtegida`), mensagens do login que somem em qualquer erro do envio, cartões na lista de organizações abaixo de 768 px (botão da descrição a partir de 161 caracteres, corte por `line-clamp`) e título da aba por página, com o `<title>` do React 19, sem biblioteca nova, sem o `<title>` estático de `index.html` e com o prefixo "Erro: " só depois do envio recusado | RF-04 / CA-11, RF-06 / CA-9, RF-08 / CA-12 e RNF-10 / CA-14 de [`02-requisitos.md`](02-requisitos.md); [`classes.md`](04-uml/classes.md#o-que-a-fatia-2-acrescentou) |
 | Cenários antecipados da fatia 2 (2026-12-03, decisões do usuário): versão da organização pelo `@Version` do JPA, enviada na aprovação (409 quando os dados mudaram), com a falha de versão na gravação tratada num lugar só, o `ApiExceptionHandler`; cópia dos dados em cada decisão, sem preencher os registros antigos; consulta de análise em endpoint próprio (o 42), para o e-mail do responsável não ir na lista; nome repetido pelo agrupamento padrão do MySQL, sem coluna nem biblioteca; última decisão da lista numa consulta só por página; histórico legível depois da exclusão da conta; prazo de 20 s no `apiClient`, com `AbortSignal.timeout`; "Sair" que só navega depois da resposta. Nenhuma dependência nova | [ADR-036](decisoes/ADR-036-historico-de-decisoes-depois-da-exclusao.md); RS-15, RS-48 e CN-1 a CN-9 de [`03-seguranca.md`](03-seguranca.md); [`classes.md`](04-uml/classes.md#cenários-antecipados-da-fatia-2) |
 | Publicação de teste (2026-12-05, plano aprovado pelo usuário): conta `ADMIN` única a cada inicialização, com o sistema como autor do registro (`autorId` nulo, migração `V4_2`); travas de ambiente no `AdminInicializador`, sem classe nova; lista de usuários por `POST /api/usuarios/busca`, com filtros e termo no corpo e consulta JPQL, no lugar de `GET /api/usuarios` (endpoint 8); 409 ao reativar conta `ADMIN` antiga; resposta do proxy tratada no `apiClient`; aviso de demonstração por um campo de `GET /api/indicadores`, sem operação pública nova e sem prefixo novo no build; implantação em Netlify e Northflank. Nenhuma dependência nova no backend nem no frontend | [ADR-037](decisoes/ADR-037-publicacao-netlify-e-northflank.md), [ADR-041](decisoes/ADR-041-demonstracao-com-smtp-em-dominio-reservado.md), [ADR-042](decisoes/ADR-042-admin-unico-ativo.md), [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md); RS-29, RS-33, RS-41 e RS-53 a RS-55 e PT-1 a PT-14 de [`03-seguranca.md`](03-seguranca.md); seções [Configuração](#configuração), [Implantação](#implantação-publicação-de-teste) e [Backlog](#publicação-de-teste-após-a-fatia-6); [`classes.md`](04-uml/classes.md#o-que-a-publicação-de-teste-acrescentou) |
+| Título da aba revisto (2026-12-05, decisão do usuário): só "Tsugira" na página inicial e no `<title>` do `index.html`, que volta a existir e vale até o React carregar; nenhum prefixo de erro no título. Substitui, nesses pontos, os critérios de tela de 2026-12-03, acima (o `index.html` sem `<title>` e o prefixo depois do envio recusado) | RF-28 / CA-1 e RNF-10 / CA-14 de [`02-requisitos.md`](02-requisitos.md); seção [Frontend](#frontend); [`classes.md`](04-uml/classes.md#o-que-a-publicação-de-teste-acrescentou) |
 
 Os 14 mecanismos do Spring que a Fase 3 deixou para confirmar estão resolvidos, com a fonte, no
 fim de [`classes.md`](04-uml/classes.md#mecanismos-do-spring-confirmados-na-fase-4).

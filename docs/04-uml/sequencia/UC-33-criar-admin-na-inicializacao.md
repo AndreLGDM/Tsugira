@@ -159,8 +159,11 @@ não são lidas nem alteradas. `findByPerfilAndAtivoTrueAndIdNot` é a única co
 deixa de ser chamado pelo `AdminInicializador`.
 
 O e-mail é normalizado por `Usuario.normalizarEmail`, como em todo o sistema (RS-16). O log desta
-classe nunca registra e-mail nem senha (RS-33): a reativação escreve uma linha de texto fixo, e
-as desativações, outra, só com os ids das contas.
+classe nunca registra e-mail nem senha (RS-33): a reativação escreve uma linha de texto fixo com
+o id da conta reativada, e as desativações, outra, só com os ids das contas desativadas (testes
+"RS-55, RS-33: a reativação da conta do ADMIN_EMAIL atual escreve uma linha de log com o id da
+conta, sem e-mail" e "RS-55, RS-33: a troca do ADMIN_EMAIL não escreve nenhum e-mail no log", do
+`AdminInicializadorTest`).
 
 **Registrado para o usuário conferir no PR** (PT-7 e PT-8 de
 [`03-seguranca.md`](../../03-seguranca.md), decididos em 2026-12-05 pela recomendação mais

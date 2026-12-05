@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-28 (CA-1 a CA-5); RNF-02 (o revelar ao rolar não esconde conteúdo); RNF-10 (CA-14, o título da aba, fatia 2) |
+| Requisitos | RF-28 (CA-1 a CA-5); RNF-02 (o revelar ao rolar não esconde conteúdo); RNF-10 (CA-14, o título da aba, fatia 2; o da página inicial só "Tsugira", publicação de teste) |
 | Segurança | nenhum RS próprio: a rota é pública, não há endpoint, o texto é fixo no componente e o caminho não leva dado |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
@@ -50,7 +50,7 @@ sequenceDiagram
     end
     N-->>U: marca "TSUGIRA" (Marca), "A reconstrução de uma sociedade mais justa." e o link "Sobre o nome"
     APP->>H: rota "/"
-    H-->>U: título da aba "Tsugira — A reconstrução de uma sociedade mais justa.", marca "TSUGIRA" (Marca) e a frase de destaque (FraseDestaque)
+    H-->>U: título da aba "Tsugira", marca "TSUGIRA" (Marca) e a frase de destaque (FraseDestaque)
     F-->>U: link "Sobre o nome"
     U->>F: escolhe "Sobre o nome"
     F->>APP: navega para "/sobre-o-nome"
@@ -69,7 +69,7 @@ sequenceDiagram
 
 | Onde | O que mostra | Critério |
 |---|---|---|
-| Título da aba da página inicial, definido pela `HomePage` desde a fatia 2 (antes, pelo `App`); o `<title>` estático de `frontend/index.html` sai na mesma fatia, para o documento não ficar com dois títulos | "Tsugira — A reconstrução de uma sociedade mais justa." | RF-28 / CA-1, RNF-10 / CA-14 |
+| Título da aba da página inicial, definido pela `HomePage` desde a fatia 2 (antes, pelo `App`). **Publicação de teste (decisão do usuário em 2026-12-05):** sem slogan nem travessão; o `frontend/index.html` tem `<title>Tsugira</title>`, que vale até o React carregar, e o React 19 põe o `<title>` da tela antes dele (na fatia 2, o `<title>` estático tinha saído) | "Tsugira" (antes, "Tsugira — A reconstrução de uma sociedade mais justa.") | RF-28 / CA-1, RNF-10 / CA-14 |
 | Título da aba em `/sobre-o-nome`, definido pela `SobreONomePage` (fatia 2) | "Sobre o nome · Tsugira" | RNF-10 / CA-14 |
 | `Navbar`, com ou sem sessão | a marca "TSUGIRA" (`Marca`, dentro do link para `/`), com "TSUGI" e "RA" separados pelo fio dourado, "A reconstrução de uma sociedade mais justa." e o link "Sobre o nome" para `/sobre-o-nome` | RF-28 / CA-1, CA-4, CA-5 |
 | `HomePage`, dentro do `main` do `App` | a marca "TSUGIRA" (`Marca`, com os mesmos trechos) e "Não podemos construir uma sociedade justa ignorando as rupturas que existem nela." (`FraseDestaque`) | RF-28 / CA-2 |
