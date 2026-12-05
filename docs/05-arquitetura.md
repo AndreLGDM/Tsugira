@@ -228,7 +228,7 @@ usado por quatro telas. O `apiClient` usa o `fetch` do navegador: não há bibli
 
 ```
 frontend/
-├── index.html               # desde a fatia 2, sem <title>: cada tela renderiza o seu (RNF-10 / CA-14)
+├── index.html               # <title>Tsugira</title> até o React carregar; cada tela renderiza o seu, que o React 19 põe antes (RF-28 / CA-1, RNF-10 / CA-14)
 ├── package.json
 ├── vite.config.js           # proxy de /api para http://localhost:8080, configuração do Vitest e,
 │                            # no PR 4, envDir na raiz e envPrefix só CONTATO_ (RS-27)
