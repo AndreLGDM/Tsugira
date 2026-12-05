@@ -64,6 +64,7 @@ Não definir `SPRING_PROFILES_ACTIVE`: o perfil `dev` escreve os links de redefi
 ## 5. Apagar `ADMIN_SENHA`
 
 - [ ] **Usuário.** Com a conta `ADMIN` criada e o login conferido (passo 9), **apagar `ADMIN_SENHA` do painel** e reiniciar o serviço (RS-29). As subidas seguintes mantêm a conta do `ADMIN_EMAIL` como a única `ADMIN` ativa (RS-55). Com `DEMO_ATIVA=true` a carga já foi feita; a `DEMO_SENHA` pode ficar.
+- [ ] **Usuário.** Se um dia trocar o `ADMIN_EMAIL` no painel, **reinicie o serviço** logo em seguida: a conta anterior só é desativada na inicialização (RS-55, RR-33 a).
 
 ## 6. Pegar o endereço da API
 
