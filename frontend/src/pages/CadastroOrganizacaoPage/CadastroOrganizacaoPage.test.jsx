@@ -768,8 +768,10 @@ describe('CadastroOrganizacaoPage', () => {
       expect(obter()).toBeInTheDocument(),
     );
     [campo.nomeOrganizacao, campo.descricao, campo.cidade, campo.uf, campo.link].forEach((obter) => expect(obter()).toBeInTheDocument());
-    // 8 do responsável (a data em três) e 5 da organização: nada de CNPJ, telefone, endereço ou documento (P-4)
-    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(13);
+    expect(screen.getByLabelText(/^CNPJ \(opcional\)/)).not.toBeRequired();
+    // 8 do responsável (a data em três) e 6 da organização, com o CNPJ opcional (ADR-039 reverteu a P-4): nada de telefone,
+    // endereço ou documento
+    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(14);
   });
 
   it('RS-31: a caixa de aceite começa desmarcada, com o aviso de privacidade, e sem ela a API não é chamada', async () => {

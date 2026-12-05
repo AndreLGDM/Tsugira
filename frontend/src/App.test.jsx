@@ -1484,10 +1484,17 @@ describe('App, rotas da fatia 6', () => {
 
   it('RF-25: o ADMIN abre /admin/usuarios sem a mensagem de permissão nem "Página não encontrada."', async () => {
     usuarioService.buscarEu.mockResolvedValue(ADMIN);
-    usuarioService.listar.mockReturnValue(new Promise(() => {}));
+    usuarioService.listar.mockResolvedValue({
+      conteudo: [{ id: 3, nome: 'Joana Prado', email: 'joana@exemplo.com', perfil: 'CIDADAO', ativo: true }],
+      pagina: 0,
+      tamanho: 20,
+      totalElementos: 1,
+      totalPaginas: 1,
+    });
     abrir('/admin/usuarios');
 
-    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    // espera o conteúdo da tela: o "Carregando..." do ProtectedRoute some e daria corrida
+    expect((await screen.findAllByText('joana@exemplo.com')).length).toBeGreaterThan(0);
     expect(screen.queryByText(SEM_PERMISSAO)).not.toBeInTheDocument();
     expect(screen.queryByText(NAO_ENCONTRADA)).not.toBeInTheDocument();
   });
