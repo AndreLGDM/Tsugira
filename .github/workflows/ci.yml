@@ -145,7 +145,6 @@ jobs:
       # RS-53. Fica neste job (e não no backend) porque confere a receita da imagem, não o código Java:
       # não precisa de JDK nem de MySQL, só do Docker que o runner já tem. Constrói sem enviar a registro
       # e sem segredo; quem constrói a imagem que roda é o Northflank, a partir do mesmo Dockerfile.
-      # backend/Dockerfile só existe depois que a publicação de teste entra; até lá os passos são pulados.
       - if: hashFiles('backend/Dockerfile') != ''
         name: "RS-53: constrói a imagem da API (sem enviar)"
         run: docker build -t tsugira-api:ci backend
