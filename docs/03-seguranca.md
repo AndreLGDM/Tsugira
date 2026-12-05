@@ -3013,13 +3013,13 @@ job de testes.
   configurado (RS-42), `ADMIN_EMAIL` é uma caixa real, controlada pela equipe e com segundo fator
   no provedor: é para ela que vai o link de redefinição de senha da conta `ADMIN`
   ([seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha)). Endereço fictício só
-  serve onde não há SMTP: no perfil `dev` ou sem configuração de envio. Pelo mesmo motivo, os
-  dados de demonstração, que têm e-mails fictícios, ficam desligados onde há SMTP.
-- **Trava (PL-13).** Fora do perfil `dev`, com
-  `DEMO_ATIVA=true` e `SMTP_HOST` preenchido, o backend não inicia e diz o motivo, sem mostrar
-  valores, como faz sem `JWT_SECRET` (RS-27). No perfil `dev` as variáveis de SMTP não são lidas, e
-  a trava não age. A caixa real do `ADMIN_EMAIL` não tem como ser conferida pelo código e continua
-  por revisão.
+  serve onde não há SMTP: no perfil `dev` ou sem configuração de envio. A caixa real do
+  `ADMIN_EMAIL` não tem como ser conferida pelo código e continua por revisão.
+- **Demonstração onde há SMTP (ADR-041, revê a PL-13 em 2026-12-05).** As contas de demonstração
+  usam o domínio reservado `example.com` (RFC 2606), e o envio para ele é descartado (RS-42): o
+  link de uma conta de demonstração nunca sai do backend, e ninguém toma a conta pela caixa de um
+  domínio com dono. Por isso a demonstração e o SMTP convivem; a trava antiga, que impedia o
+  backend de iniciar com `DEMO_ATIVA=true` e `SMTP_HOST` fora do perfil `dev`, saiu.
 - **Trava do e-mail da equipe (IN-5; decisão do usuário em 2026-12-04, com o item 12 de
   [`cenarios/fatia-6.md`](cenarios/fatia-6.md)).** É a verificação da condição do aceite do RR-23:
   o `ADMIN` escreve às organizações pelo `CONTATO_EMAIL`, que não pode ser o e-mail de login. O
@@ -3057,9 +3057,10 @@ job de testes.
     (entre os casos, uma sem maiúscula, uma sem minúscula, uma sem símbolo e uma com acento);
     "RS-29: sem as variáveis, nenhum ADMIN é criado".
   - Inicialização — "RS-29: os dados de demonstração não são carregados por padrão".
-  - Inicialização (PL-13; fatia 6) — "RS-29: com DEMO_ATIVA=true e SMTP
-    configurado, fora do perfil dev, o backend não inicia"; "RS-29: com DEMO_ATIVA=true e sem SMTP,
-    o backend inicia".
+  - Inicialização (ADR-041, revê a PL-13) — "RS-29: com DEMO_ATIVA=true e SMTP configurado, fora
+    do perfil dev, o backend inicia e carrega a demonstração"; "RS-29: com DEMO_ATIVA=true e sem
+    SMTP, o backend inicia"; "RS-29: as contas de demonstração usam o domínio reservado
+    example.com" (todas as contas gravadas, fora a do ADMIN, terminam em `@example.com`).
   - Inicialização (IN-5; fatia 6) — "RS-29: com CONTATO_EMAIL igual a ADMIN_EMAIL, o backend não
     inicia", parametrizado: valores idênticos, diferentes só em maiúsculas e iguais salvo
     espaços nas pontas, no perfil padrão e no `dev`. Em todos, a mensagem da falha e a saída do
@@ -3812,6 +3813,10 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
   só o link e, no máximo, o id da conta: nunca o e-mail nem o nome. É a única exceção ao RS-33. Ao
   iniciar nesse perfil, o backend avisa no console que os links de redefinição serão escritos ali
   e que o perfil não serve para ambiente público.
+- **Perfil `dev` só na máquina local** (ADR-041, 2026-12-05). Com o perfil `dev` ativo e
+  `FRONTEND_ORIGEM` cujo host não é `localhost`, `127.0.0.1` nem `[::1]` (ou que não é um endereço
+  válido), o backend não inicia e diz qual variável conferir, sem mostrar o valor: um `dev` ligado
+  por engano na publicação escreveria no log os links de quem pede uma nova senha.
 - **SMTP, nos demais perfis.** Servidor, porta, usuário, senha e remetente vêm do ambiente
   (RS-27). A conexão exige TLS (STARTTLS obrigatório ou TLS desde o início) e autenticação, e o
   certificado do servidor é validado: nunca se configura confiança em qualquer certificado. Sem
@@ -3819,6 +3824,11 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
 - **Sem SMTP configurado, fora do `dev`,** nada é enviado e nada é escrito. O backend inicia,
   avisa uma vez, sem mostrar valores, que a redefinição de senha não envia e-mails, e o pedido
   responde como sempre (RS-36). A falta de SMTP nunca faz o link cair no console.
+- **Domínio reservado, descartado** (ADR-041, 2026-12-05). Com SMTP configurado, o link para
+  destinatário em `example.com` (o domínio das contas de demonstração, RS-29) não é enviado:
+  nenhuma conexão com o servidor é aberta, e uma linha de texto fixo vai para o log, com o id da
+  conta e sem o e-mail. A comparação é feita no domínio depois de `@`, sem diferença entre
+  maiúsculas e minúsculas.
 - **Log.** Fora da exceção do console, nunca vão para o log: o token, o hash dele, o link, o
   e-mail do destinatário, o corpo da mensagem e a credencial do SMTP. Falha no envio registra só o
   id da conta e o tipo do erro, nunca a mensagem do erro: o servidor SMTP costuma repetir nela o
@@ -3868,6 +3878,12 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
     endereço de origem da requisição simulada.
   - Inicialização — "RS-42: a configuração de SMTP exige TLS e autenticação"; "RS-42: sem
     configuração de SMTP, o backend inicia e não envia".
+  - Inicialização (ADR-041) — "RS-42: no perfil dev, com FRONTEND_ORIGEM fora do localhost, o
+    backend não inicia": com `https://tsugira.exemplo.org` e com um valor que não é endereço, a
+    falha cita `FRONTEND_ORIGEM` e não contém o valor; com `http://127.0.0.1:5173`, inicia.
+  - Service (ADR-041), com a saída do log capturada — "RS-42: o link para o domínio reservado
+    example.com é descartado sem tentar enviar": `MARINA.demo@Example.com` não chega ao
+    `JavaMailSender`, e o log tem o id da conta e não tem o e-mail.
   - CI — job `seguranca`, passo de varredura de segredos (RS-27).
   - Revisão — nenhuma propriedade de depuração de e-mail; `.env.example` só com os nomes; nenhuma
     resposta com o link.
@@ -5618,7 +5634,7 @@ decididas.
 |---|---|---|---|---|
 | PL-11 | Denúncias pendentes quando a organização remove a oportunidade (RF-14) ou exclui a conta (RF-27) | Arquivar as pendentes, sem `ADMIN` e com a data da remoção, como os diagramas desenhavam | Do usuário: continuam `PENDENTE` para o `ADMIN`, com a observação de que a organização removeu a oportunidade; só o `ADMIN` as decide, e com a oportunidade já removida só arquiva (retirar responde 409, RF-31 / CA-14) | RS-45; RS-32; RS-44; F12; RR-4 |
 | PL-12 | E-mail de contato da página "Ajuda" (PR 4) | Um `.env` próprio do frontend, que o isolaria fisicamente dos segredos | Do usuário: `CONTATO_EMAIL` no `.env` da raiz, levado ao frontend pelo Vite (`envDir` na raiz, `envPrefix` só `CONTATO_`); o CI confere que o bundle não leva segredo | RS-27; F10 |
-| PL-13 | Dados de demonstração onde há SMTP | Só revisão do `.env.example` e das instruções | Decisão técnica da coordenação: fora do perfil `dev`, `DEMO_ATIVA=true` com `SMTP_HOST` preenchido impede o backend de iniciar. Na mesma rodada, o executor do RS-36 ficou com 2 threads e fila de 100, fixados em `05-arquitetura.md` | RS-29; RS-36 |
+| PL-13 | Dados de demonstração onde há SMTP | Só revisão do `.env.example` e das instruções | Decisão técnica da coordenação: fora do perfil `dev`, `DEMO_ATIVA=true` com `SMTP_HOST` preenchido impede o backend de iniciar. Na mesma rodada, o executor do RS-36 ficou com 2 threads e fila de 100, fixados em `05-arquitetura.md`. **Revista em 2026-12-05 ([ADR-041](decisoes/ADR-041-demonstracao-com-smtp-em-dominio-reservado.md)):** a trava sai; as contas de demonstração usam `example.com` e o envio para esse domínio é descartado | RS-29; RS-36; RS-42 |
 
 ### PR de senhas (2026-12-02)
 

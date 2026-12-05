@@ -110,6 +110,8 @@ sequenceDiagram
         LS->>E: enviarLinkRedefinicao(usuarioId, destinatario, link)
         alt perfil dev (RS-42)
             Note over E: ConsoleEmailSender escreve o link no console, sem e-mail nem nome
+        else demais perfis, com SMTP configurado e destinatário em example.com (ADR-041)
+            Note over E: SmtpEmailSender descarta sem abrir conexão e escreve uma linha com o id da conta, sem o e-mail
         else demais perfis, com SMTP configurado
             Note over E: SmtpEmailSender envia o e-mail de texto fixo, com TLS e autenticação
         else demais perfis, sem SMTP configurado

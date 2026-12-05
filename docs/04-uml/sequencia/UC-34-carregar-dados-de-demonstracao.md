@@ -19,12 +19,11 @@ mínima e pelo BCrypt, as organizações nascem `PENDENTE` e só mudam de status
 `rejeitar`, com registro no histórico. Roda depois do [UC-33](UC-33-criar-admin-na-inicializacao.md),
 porque as decisões precisam do id do `ADMIN`, e dentro de uma única transação.
 
-Logo depois da ativação, e antes da senha, vem a **trava da PL-13** (RS-29, fatia 6): fora do
-perfil `dev`, a carga ligada com `SMTP_HOST` preenchido impede o backend de iniciar, porque os
-dados de demonstração têm e-mails fictícios e não convivem com envio de e-mail de verdade. A
-conferência lê só o perfil ativo e a variável, sem método público novo; o
-`DemoInicializador` passa a receber o `Environment` do Spring (conferir na documentação oficial da biblioteca como ler o
-perfil ativo).
+As contas de demonstração usam o domínio reservado `example.com` (RFC 2606), e o
+`SmtpEmailSender` descarta o envio para ele (RS-42, UC-36): por isso a carga convive com SMTP
+configurado. A trava da PL-13, que impedia o backend de iniciar com a carga ligada e `SMTP_HOST`
+preenchido fora do perfil `dev`, saiu em 2026-12-05
+([ADR-041](../../decisoes/ADR-041-demonstracao-com-smtp-em-dominio-reservado.md)).
 
 A senha é a primeira coisa conferida depois da trava, antes de qualquer leitura do banco: a
 carga ligada sem `DEMO_SENHA`, ou com uma senha fora da política do RS-02, **impede o backend de
@@ -67,8 +66,6 @@ sequenceDiagram
     SB->>DI: run(args)
     alt DEMO_ATIVA ausente ou diferente de true, que é o padrão (RS-29)
         DI-->>SB: termina sem gravar nada
-    else carga ativada fora do perfil dev com SMTP_HOST preenchido (RS-29, trava da PL-13, fatia 6)
-        DI-->>SB: falha dizendo que os dados de demonstração não podem ser carregados onde há envio de e-mail, sem mostrar valores, e o backend não inicia
     else carga ativada sem a variável DEMO_SENHA (RS-27, RS-29)
         DI-->>SB: falha dizendo que a senha de demonstração não foi definida, e o backend não inicia
     else DEMO_SENHA fora da política do RS-02
@@ -123,7 +120,6 @@ sequenceDiagram
 | Resultado | Quando | Requisito |
 |---|---|---|
 | nada é gravado | a carga não foi ativada: `DEMO_ATIVA` ausente ou diferente de `true` (padrão) | RS-29 |
-| o backend não inicia, e a mensagem não mostra valores | fora do perfil `dev`, a carga foi ativada com `SMTP_HOST` preenchido (trava da PL-13, fatia 6); no perfil `dev` as variáveis de SMTP não são lidas e a trava não age; sem SMTP, a carga segue | RS-29 |
 | o backend não inicia, e a mensagem não mostra a senha | a carga foi ativada sem `DEMO_SENHA`, ou com senha fora da política | RS-27, RS-29, RS-02 |
 | nada é gravado, e o backend inicia | qualquer e-mail de demonstração já existe: os dados foram carregados antes, por inteiro ou em parte | RNF-08 / CA-1 |
 | a inicialização falha com mensagem clara | a carga foi ativada sem a conta `ADMIN` | RS-29 |
