@@ -6,19 +6,18 @@
 
 ## Onde estamos
 
-- **Fase atual:** 5 — Construção. Fatias 1 a 5 mescladas (#15, #23, #24, #25, #26), com os PRs
-  de senhas (#21) e 4 (#22). Os três CRUDs do edital estão operáveis pela interface.
-- **Fatia 6 (usuários e indicadores, última da Fase 5): PR aberto**, branch
-  `feat/usuarios-e-indicadores`, com `/gate` verde (duas rodadas), teste no navegador sem defeito
-  e CI verde. Aguarda o merge do usuário.
-- **Repositório:** `AndreLGDM/tsugira`. A cópia local `backup/fatia-2-gate9` pode ser apagada.
+- **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
+  #27), com os PRs de senhas (#21) e 4 (#22). Os três CRUDs do edital estão operáveis pela interface.
+- **Etapa atual:** PR pequeno de ajustes de interface (pedido do usuário em 2026-12-05), branch
+  `feat/ajustes-de-interface`, a começar. Depois dele, a publicação de teste.
+- **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
 
 | Fases | Prazo | Situação |
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
-| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 5 mescladas; PR da 6 aberto em 5/12 |
+| 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 6 mescladas (a 6 em 5/12) |
 | 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
@@ -43,10 +42,11 @@ Northflank, ADR-037) em **08/12**; se a 6 fechar antes, publicação de teste.
   fatia 6.
 
 **Ao fim de cada fase, dizer ao usuário se o projeto está dentro deste calendário.**
-Situação em 5/12: adiantado. A fatia 6 chegou ao PR dois dias antes da meta de 7/12.
+Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12.
 
 ## Decisões do usuário
 
+- **Depois do #27 (2026-12-05):** RR-27 (b) e RR-28 aceitos; a exclusão da conta de qualquer organização apaga o CNPJ da organização e de todas as decisões (RS-52; a cópia fica enquanto a conta existe, por causa do selo); arquitetos no Opus de novo enquanto a cota do Fable não voltava. Próximas etapas, nesta ordem: ajustes de interface, publicação de teste (Fase 8 adiantada), Fase 6.
 - **Fatia 6 (2026-12-04/05):** riscos de `docs/cenarios/fatia-6.md` decididos; "Esqueci minha senha" só com limite por e-mail (ADR-040); CNPJ opcional com selo (ADR-039); arquitetos no Opus enquanto a cota do Fable não voltava (o frontmatter continua `fable`); demonstração em `example.com` convivendo com SMTP e perfil `dev` só com origem local (ADR-041).
 - **Fatia 5 (2026-12-04):** trava da edição com cidade e UF confirmada; IN-5 = sim (fatia 6); REJEITADA só volta por nova análise (fatia 6).
 
@@ -61,7 +61,9 @@ Situação em 5/12: adiantado. A fatia 6 chegou ao PR dois dias antes da meta de
 - **Sucesso passageiro vai num `Toast`.** Erros e avisos que pedem ação ficam fixos num `Alert`.
 - **Publicação, Fase 8 (ADR-037, substitui o ADR-035):** frontend no Netlify com proxy de `/api/*`;
   API e MySQL 8.4 no Northflank (Developer Sandbox, US Central). Dockerfile, `netlify.toml` e perfil
-  de produção só em 08/12; nenhum recurso criado sem confirmação; o usuário digita o `.env` no painel.
+  de produção na publicação de teste, logo depois dos ajustes de interface (decisão de 2026-12-05);
+  nenhum recurso criado no Northflank nem no Netlify sem confirmação; o usuário digita as variáveis
+  no painel.
 - Esqueci minha senha (fluxo completo), o RF-05 com confirmação e a página "Como funciona": fatia 6.
   Paginação e filtro de cidade: fatia 4. Próximo passo depois da inscrição: fatia 5.
 - Fase 6: S5 (colar uma data em outro formato) e o resumo de erros no topo dos formulários.
@@ -77,18 +79,37 @@ Situação em 5/12: adiantado. A fatia 6 chegou ao PR dois dias antes da meta de
 ## Pendências do usuário
 
 1. Acrescentar `CONTATO_EMAIL` ao `.env`: fora do perfil `dev`, o backend não inicia sem ela (RS-29).
-2. Aceitar ou não os riscos residuais RR-27 (b) e RR-28, em `docs/03-seguranca.md`.
-3. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
+2. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
    `DEMO_ATIVA=true` carrega a nova (`@example.com`) ao lado dela; apagar a antiga ou recriar o schema.
-4. Contas de teste no `tsugira_dev` das fatias anteriores (`ux-reviewer` e fatia 5), com os scripts já
+   Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
+3. Contas de teste no `tsugira_dev` das fatias anteriores (`ux-reviewer` e fatia 5), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
 
 ## Próximo passo exato
 
-Merge do PR da fatia 6 pelo usuário. Depois, a rotina pós-merge e a **Fase 6 — Integração** (10/12):
-S5 (colar data em outro formato), resumo de erros no topo dos formulários e as pendências técnicas
-abaixo que couberem. Publicação de teste (Netlify + Northflank, ADR-037) em 08/12, tentando SMTP do
-Gmail do `CONTATO_EMAIL` com senha de app (conferir a porta 587 no Northflank).
+`/retomar` chama `/feature ajustes-de-interface`: PR pequeno, só de apresentação (sem diagrama de
+sequência nem matriz; o menu entra na lista de componentes de `classes.md`). Pedido do usuário:
+
+1. **Página inicial:** sai o botão "Como funciona" do hero (já está no rodapé). Ficam "Buscar
+   oportunidades" (principal) e "Oportunidades para mulheres".
+2. **Foco movido por código** para títulos (`tabindex="-1"`) depois do login e da navegação: sem
+   contorno visível (`:focus-visible`; contorno só para foco por teclado); o anúncio ao leitor de
+   tela continua. Revisar todos os pontos onde o foco é movido por código.
+3. **Menu do topo com menus suspensos**, padrão *disclosure* acessível: botão com `aria-expanded`;
+   abre e fecha com clique, Enter e Espaço; Esc fecha e devolve o foco ao botão; fecha ao clicar fora.
+   "Administração ▾" (Organizações, Categorias, Usuários; só `ADMIN`) e "Minha conta ▾" (Meus dados
+   e Sair, mais Minha organização, Minhas oportunidades ou Minhas inscrições conforme o perfil). Topo:
+   Buscar oportunidades, [Administração ▾], Minha conta ▾. Abaixo de 768 px, tudo no menu ☰.
+4. **"Buscar oportunidades" sai do topo só na página inicial** (o botão principal do hero cumpre o
+   papel); nas outras páginas continua.
+
+Registrar o padrão do menu suspenso na skill `react-components` e a regra do foco movido por código
+na `criterios-do-andre`. Playwright em 360 e 1280 px, inclusive por teclado.
+
+**Depois: publicação de teste (Fase 8 adiantada):** Dockerfile, `netlify.toml`, perfil de produção e
+um passo no CI que faz o build da imagem; SMTP do Gmail do `CONTATO_EMAIL` com senha de app (conferir
+a porta 587 no Northflank). Nenhum recurso criado no Northflank nem no Netlify sem confirmar com o
+usuário. Em seguida, a Fase 6 (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
 
@@ -118,7 +139,9 @@ Nenhum.
   Minhas oportunidades e "N inscrições, M aceitas" na janela de remoção (Fase 6); 409 de inscrição
   repetida e de vagas trazem da API o texto antigo, que a tela troca; `deleteByUsuarioId` no meio
   de um aceite (fatia 6).
-- **Da fatia 6** (lista completa no corpo do PR): busca na lista de usuários (#27); nova análise sem
+- **Da fatia 6** (lista completa no corpo e nos comentários do PR #27): `03-seguranca.md` e
+  `06-rastreabilidade.md` incompletos no grafo (grandes demais para um agente; reextrair por faixas);
+  teste da trava do perfil `dev` sem os casos `localhost@...` e sem conferir a saída; busca na lista de usuários (#27); nova análise sem
   mudança (#28); "já analisada" e "dados mudaram" na mesma corrida de versão; `\s` do JavaScript mais
   largo que o do Java no CNPJ; SMTP_USER/SMTP_PASSWORD vazios com SMTP_HOST; login com dois avisos
   depois da recusa; saturação da tabela do limite por volume (RR-3); textos de documentação apontados
