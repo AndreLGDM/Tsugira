@@ -31,6 +31,7 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -138,8 +139,11 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource fonteCors = new UrlBasedCorsConfigurationSource();
         fonteCors.registerCorsConfiguration("/api/**", cors);
 
+        // RS-24: atrás do proxy o pedido chega em http (cabeçalhos encaminhados ignorados); o Secure não depende dele
+        CookieCsrfTokenRepository repositorioCsrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repositorioCsrf.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict"));
         http
-                .csrf(csrf -> csrf.spa()) // RS-08: ligado, sem rota dispensada
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(repositorioCsrf)) // RS-08: ligado, sem rota dispensada
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .cors(c -> c.configurationSource(fonteCors))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
