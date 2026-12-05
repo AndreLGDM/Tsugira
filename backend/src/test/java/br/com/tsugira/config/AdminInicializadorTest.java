@@ -309,6 +309,23 @@ class AdminInicializadorTest {
         }
     }
 
+    @Test
+    @DisplayName("RS-55, RS-33: a reativação da conta do ADMIN_EMAIL atual escreve uma linha de log com o id da conta, sem e-mail")
+    void run_deveEscreverIdNoLog_quandoReativaAContaAtual(CapturedOutput saida) {
+        long[] id = new long[1];
+        Inicializacao.prepararBanco(jdbc -> id[0] = inserirConta(jdbc, "Administração", EMAIL_ATUAL, SENHA_ATUAL, "ADMIN", false));
+
+        try (ConfigurableApplicationContext app = Inicializacao.reiniciar(adminAtual(SENHA_ATUAL))) {
+            assertThat(ativa(app.getBean(JdbcTemplate.class), id[0])).isTrue();
+        }
+
+        // sem outra conta ADMIN, a única linha do AdminInicializador com o id é a da reativação (o texto é do backend-dev)
+        Pattern linhaComId = Pattern.compile("AdminInicializador.*\\b" + id[0] + "\\b");
+        assertThat(saida.getAll().lines().anyMatch(linha -> linhaComId.matcher(linha).find()))
+                .as("uma linha do AdminInicializador com o id da conta reativada").isTrue();
+        assertThat(saida.getAll()).doesNotContainIgnoringCase(EMAIL_ATUAL);
+    }
+
     static Stream<Arguments> adminEmailVazio() {
         List<Arguments> casos = new ArrayList<>();
         for (String email : List.of("", "   ")) {

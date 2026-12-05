@@ -44,6 +44,12 @@ class ArquivosDeImplantacaoTest {
     }
 
     @Test
+    @DisplayName("RS-33: o application.properties de produção silencia o registrador de erros do JDBC do Hibernate")
+    void applicationProperties_deveSilenciarErroDoJdbc() throws IOException {
+        assertThat(linhas("src/main/resources/application.properties")).contains("logging.level.org.hibernate.orm.jdbc.error=OFF");
+    }
+
+    @Test
     @DisplayName("RS-24: o application.properties dos testes repete server.forward-headers-strategy=none")
     void applicationPropertiesDeTeste_deveRepetirEstrategiaNone() throws IOException {
         assertThat(linhas("src/test/resources/application.properties")).contains("server.forward-headers-strategy=none");

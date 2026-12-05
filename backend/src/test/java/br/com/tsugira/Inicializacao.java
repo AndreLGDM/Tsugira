@@ -80,6 +80,12 @@ public final class Inicializacao {
      */
     public static HttpResponse<String> pedir(ConfigurableApplicationContext app, String metodo, String caminho,
             String corpoJson, String cookieDeSessao) {
+        return pedir(app, metodo, caminho, corpoJson, cookieDeSessao, Map.of());
+    }
+
+    /** Igual à anterior, com cabeçalhos extras (RS-24: Origin e X-Forwarded-* forjados). */
+    public static HttpResponse<String> pedir(ConfigurableApplicationContext app, String metodo, String caminho,
+            String corpoJson, String cookieDeSessao, Map<String, String> cabecalhos) {
         String porta = app.getEnvironment().getProperty("local.server.port");
         String tokenCsrf = UUID.randomUUID().toString();
         String cookies = "XSRF-TOKEN=" + tokenCsrf + (cookieDeSessao == null ? "" : "; " + cookieDeSessao);
@@ -91,6 +97,7 @@ public final class Inicializacao {
         if (corpoJson != null) {
             pedido.header("Content-Type", "application/json");
         }
+        cabecalhos.forEach(pedido::header);
         try {
             return HTTP.send(pedido.build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
