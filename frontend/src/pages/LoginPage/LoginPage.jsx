@@ -91,9 +91,13 @@ export default function LoginPage() {
       <title>{titulo}</title>
       <h1>Entrar</h1>
       {sessaoExpirada && (
-        <Alert tipo="erro">
-          {temRascunho ? 'Sua sessão expirou. Entre de novo para continuar de onde parou.' : 'Sua sessão expirou. Entre de novo.'}
-        </Alert>
+        <div className={layout.avisoDeSessao}>
+          <Alert tipo="informativo">
+            {temRascunho
+              ? 'Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.'
+              : 'Sua sessão terminou por inatividade. Entre de novo para continuar.'}
+          </Alert>
+        </div>
       )}
       {/* RF-04 / CA-11, RF-06 / CA-9: depois de uma recusa do envio, as mensagens de chegada somem; o e-mail conferido continua */}
       {telaProtegida && !sessaoExpirada && !recusado && <Alert tipo="informativo">Entre para ver esta página.</Alert>}

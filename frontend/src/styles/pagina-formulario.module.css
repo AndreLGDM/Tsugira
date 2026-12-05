@@ -78,3 +78,8 @@
     flex-direction: row;
   }
 }
+
+/* RF-06 / CA-7: o aviso de sessão expirada ocupa o próprio espaço entre o título e o cartão, sem sobrepor nada. */
+.avisoDeSessao {
+  margin: 0 0 var(--espaco-5);
+}
