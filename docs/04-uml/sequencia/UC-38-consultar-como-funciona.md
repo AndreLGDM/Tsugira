@@ -3,12 +3,17 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-30 (CA-1 a CA-5) |
+| Requisitos | RF-30 (CA-1 a CA-3 e CA-5; o CA-4, o link no conteúdo da página inicial, foi removido em 2026-12-05) |
 | Segurança | nenhum RS próprio: a rota é pública, não há endpoint, o texto é fixo no componente e o caminho não leva dado |
 | Endpoint | nenhum (só frontend) |
 | Perfil | público |
-| Página | `ComoFuncionaPage`, em `/como-funciona`; o link "Como funciona" fica no `Footer` e no conteúdo principal da `HomePage` |
+| Página | `ComoFuncionaPage`, em `/como-funciona`; o link "Como funciona" fica só no `Footer` |
 | Fatia | 6 |
+
+**Ajustes de interface (escopo pedido pelo usuário e item 7 de
+[`cenarios/ajustes-de-interface.md`](../../cenarios/ajustes-de-interface.md), em 2026-12-05; só
+apresentação, sem chamada).** O link "Como funciona" saiu do conteúdo principal da
+`HomePage` (RF-30 / CA-4 removido) e fica só no `Footer`; o resto do caso de uso não muda.
 
 **Fatia 6 (item 16 de [`cenarios/fatia-6.md`](../../cenarios/fatia-6.md), decisão do usuário em
 2026-12-04; RF-30 / CA-5; só texto, sem chamada).** A seção "Cuidados" traz "O Tsugira só envia
@@ -43,7 +48,7 @@ sequenceDiagram
     else sessão de CIDADAO, ORGANIZACAO ou ADMIN
         A-->>SP: usuário
     end
-    F-->>U: link "Como funciona" (também no main da HomePage, RF-30 / CA-4)
+    F-->>U: link "Como funciona", só no rodapé (RF-30 / CA-1)
     U->>F: escolhe "Como funciona"
     F->>APP: navega para "/como-funciona"
     APP->>P: rota "/como-funciona", fora do ProtectedRoute
@@ -54,7 +59,7 @@ sequenceDiagram
 | Onde | O que mostra | Critério |
 |---|---|---|
 | `Footer`, com ou sem sessão | link "Como funciona" para `/como-funciona` | RF-30 / CA-1 |
-| `HomePage`, no `main`, sem pedir login | link "Como funciona" para `/como-funciona`, além do link do rodapé | RF-30 / CA-4 |
+| `HomePage`, no `main` | nenhum link "Como funciona" (desde 2026-12-05; antes, o link repetia o do rodapé) | RF-30 / CA-4, removido |
 | `ComoFuncionaPage`, sem pedir login | título "Como funciona" (`h1`) e as seções (`h2`) "Para quem procura uma oportunidade", "Para organizações" e "Cuidados", cada uma com os passos da tabela do [RF-30](../../02-requisitos.md#rf-30) | RF-30 / CA-1 |
 | `ComoFuncionaPage`, com a API fora do ar ou com sessão de qualquer perfil | o mesmo conteúdo, completo, sem mensagem de erro | RF-30 / CA-2 |
 | Texto da página | não trata de saúde, esporte nem religião nem se dirige a menores de 18 anos | RF-30 / CA-3, RF-10 |

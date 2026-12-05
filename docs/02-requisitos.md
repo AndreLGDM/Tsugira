@@ -723,7 +723,8 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   entra com esses dados, então a API responde 200, a resposta não contém a senha nem a data de
   nascimento, e a tela mostra o menu do perfil: "Minhas
   inscrições" para `CIDADAO`, "Minhas oportunidades" para `ORGANIZACAO`, "Administração" para
-  `ADMIN`.
+  `ADMIN`. (Desde 2026-12-05, esses itens ficam nos menus suspensos "Minha conta" e
+  "Administração" de [RNF-10](#rnf-10) / CA-17.)
 - **CA-2:** dado o mesmo usuário, quando tenta entrar com a senha `errada123`, então a API
   responde 401 e a tela mostra "E-mail ou senha incorretos. Confira os dados e tente de novo."
   (Mensagem alterada no PR 4 para dizer o que fazer, sem revelar se o e-mail existe;
@@ -3059,7 +3060,7 @@ passos abaixo são os que os testes conferem.
 
 | Seção | Passos |
 |---|---|
-| Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minhas inscrições" (RF-19, RF-20). |
+| Para quem procura uma oportunidade | Busque por cidade, categoria e público (RF-15). Crie sua conta, com 18 anos ou mais (RF-01, RF-02). Inscreva-se e acompanhe a resposta em "Minha conta", "Minhas inscrições" (RF-19, RF-20; texto ajustado em 2026-12-05 para os menus suspensos de RNF-10 / CA-17). |
 | Para organizações | Cadastre a organização (RF-03). Aguarde a análise da equipe (RF-08). Publique oportunidades gratuitas e responda às inscrições (RF-11, RF-24). |
 | Cuidados | Tudo no Tsugira é gratuito: ninguém pode cobrar para você participar (RF-16 / CA-6). Se alguém pedir pagamento, não pague. O Tsugira só envia e-mail quando você pede um link de nova senha e nunca pede senha, pagamento ou foto de documento. A análise da equipe não garante a oportunidade; avise a equipe pela página Ajuda. (Duas últimas frases acrescentadas na fatia 6, item 16 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md).) Com o RF-31 construído, o passo ganha: denuncie a oportunidade pelo botão "Denunciar oportunidade", no detalhe dela. |
 
@@ -3294,7 +3295,10 @@ de largura.
   de tela (no teste, o leitor de tela lê a mensagem de RNF-10 / CA-13 como "Erro: O nome deve
   ter de 2 a 120 caracteres.", e o texto visível não tem "Erro:"; decisão do usuário em 2026-12-02, no PR 4).
 - Tudo é operável por teclado, com foco visível; as janelas de confirmação prendem o foco e
-  fecham com `Esc`.
+  fecham com `Esc`. Exceção (decisão do usuário em 2026-12-05): os títulos (`h1`/`h2` com
+  `tabindex="-1"`, não interativos) recebem o foco movido por código só para o anúncio ao leitor
+  de tela (RNF-10 / CA-4) e não mostram contorno, também para quem usa teclado; avisos (`Alert`),
+  itens de lista, janelas (`Modal`) e controles mantêm o contorno de foco.
 - Texto e fundo têm contraste mínimo de 4,5:1, inclusive nas cores da identidade visual (vinho,
   coral e dourado, RF-28): cor que não atinge 4,5:1 sobre o fundo em que aparece é usada só como
   detalhe decorativo, nunca em texto.
@@ -3483,7 +3487,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   título principal da nova tela (exceção: o campo "Senha" de RF-01 / CA-11); quando a tela não
   muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso,
   exceto quando ela é um aviso passageiro (CA-15): aí o foco fica onde estava.
-  Mensagens de erro e de sucesso são anunciadas por leitor de tela.
+  Mensagens de erro e de sucesso são anunciadas por leitor de tela. O título que recebe o foco
+  (`tabindex="-1"`) não mostra contorno de foco, também para quem usa teclado (exceção de
+  [RNF-02](#rnf-02), decisão do usuário em 2026-12-05).
 - **CA-5 (PR 4; início na fatia 4):** dada a data 2026-12-31, quando aparece em qualquer tela
   (prazo, data da inscrição, data de cadastro da organização, denúncia), então é mostrada como
   "31/12/2026"; data e horário, como o início 2027-01-05 às 14:00, aparecem como "05/01/2027 às
@@ -3675,7 +3681,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   com `Enter` ou com `Espaço`, nunca ao passar o mouse; `Esc` fecha o grupo aberto e devolve o foco
   ao botão dele; o grupo fecha ao clicar fora e quando o foco sai do menu, sem mover o foco; só um
   grupo fica aberto por vez (abrir um fecha o outro). Botões e itens têm alvo de pelo menos 44 px
-  de altura. Escolher um item navega e move o foco ao título principal da página nova (CA-4).
+  de altura. Escolher um item navega e move o foco ao título principal da página nova (CA-4); o
+mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome", "Como funciona",
+"Indicadores" e "Ajuda").
   Quando a página atual é um item de um grupo fechado, o botão do grupo aparece destacado só no
   visual, e `aria-current="page"` fica no link do item. Abaixo de 768 px, todos os itens ficam
   atrás do botão "Menu", com o texto "Menu" e o ☰ ao lado (`aria-hidden="true"`); dentro dele, os
