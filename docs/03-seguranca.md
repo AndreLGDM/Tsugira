@@ -241,6 +241,17 @@ Netlify, Northflank ou Gmail e não está no código do projeto está marcado **
 pontos que a decisão não dizia (PT-1 a PT-14) estão na
 [seção 8](#publicação-de-teste-2026-12-05); PT-7, PT-8 e PT-9 foram decididos pela opção mais segura em 2026-12-05 e ficam registrados no PR para o usuário conferir.
 
+**Texto na busca pública (2026-12-05; pedido do usuário).** `GET /api/oportunidades` (RF-15,
+UC-10) ganha o parâmetro opcional `texto`, de 2 a 80 caracteres depois de aparado, procurado no
+título e na descrição das oportunidades disponíveis e abertas, e a tela o leva para o endereço
+(`?texto=`). Não há RS novo nem operação pública nova: a lista do RS-09 continua com 13 pares.
+Mudaram o RS-16 (tamanho, 400 em `campos.texto` sem repetir o valor), o RS-18 (parâmetro com
+escape de `%`, `_` e do caractere de escape; só `titulo` e `descricao`; na consulta que já filtra
+disponível e aberta), o RS-33 (o texto procurado não é dado pessoal e pode ficar na URL, com o
+limite dessa leitura registrado lá) e o fluxo F9. Dois pontos que o pedido não dizia: não há teto
+separado no valor bruto (o tamanho é contado depois de aparar, como o pedido diz), e o `texto`
+vazio depois de aparado fica com o critério de RF-15, em `02-requisitos.md` (RS-16).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -610,6 +621,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | E | Visitante alcança uma operação protegida porque uma rota pública foi delimitada de forma larga demais | Alto | RS-09 (lista fechada de operações públicas), RS-10 |
 | I | As sugestões de cidade revelam a cidade de oportunidade de organização não aprovada, ou trazem dado da organização ou de pessoa | Médio | RS-09 (só uma lista de nomes, tirada de oportunidade disponível e aberta), RS-14, RS-22 |
 | D | Termo de uma letra ou com curinga (`%`, `_`) nas sugestões de cidade varre a lista inteira ou pesa na consulta | Baixo | RS-09 (termo de 2 a 80 caracteres, até 10 nomes), RS-16, RS-18; o volume é aceito: RR-3 |
+| T, D, I | (2026-12-05.) O `texto` da busca pública: aspas, `%` ou `_` viram comando ou curinga; texto de uma letra varre o catálogo; a busca compara com um campo que a resposta não mostra, ou traz oportunidade indisponível ou encerrada; o erro repete o valor enviado | Médio | RS-18 (parâmetro com escape, só `titulo` e `descricao`, na consulta que já filtra disponível e aberta), RS-16 (2 a 80 caracteres depois de aparar, 400 em `campos.texto` sem o valor), RS-14, RS-23, RS-26; o texto no endereço da tela: RS-33; o volume é aceito: RR-3, RR-30 |
 | R | Não se aplica: a consulta pública é anônima e só de leitura, não há ação que alguém possa negar | — | — |
 
 ### F10 — Base técnica: banco, segredos, dependências e CI
@@ -2410,6 +2422,23 @@ função, na inscrição e na edição:
 - A tela envia o texto como foi digitado ou colado, sem cortar; o contador de caracteres é
   critério de tela (RF-19).
 
+**Texto da busca pública (2026-12-05; pedido do usuário).** `GET /api/oportunidades` aceita o
+parâmetro opcional `texto` (RF-15, UC-10), procurado no título e na descrição (RS-18):
+
+- **De 2 a 80 caracteres, contados depois de aparar as pontas.** Com 1 caractere, ou com 81 ou
+  mais, a resposta é 400 com `campos.texto`, como no item "Parâmetro de consulta inválido",
+  acima, e nenhuma consulta é feita. A mensagem é fixa e **não repete o valor enviado**, nem no
+  campo nem em outra parte do corpo (RS-23). Com 2 e com 80, a busca é feita.
+- **Sem teto separado no valor bruto.** O aparo é uma passada só pelo texto, sem expressão
+  regular, e nenhuma outra transformação roda sobre ele; os espaços das pontas não contam para
+  os 80. Ao contrário do corpo JSON, o valor de um parâmetro de consulta chega limitado pelo
+  tamanho máximo da linha da requisição do servidor (a conferir o número na versão em uso).
+- **Vazio depois de aparado.** Tratar como ausente ou responder 400 é critério de RF-15, em
+  `02-requisitos.md`: para a segurança, as duas respostas servem.
+- **Na tela.** O valor inválido que vem do endereço (`?texto=a`) é ignorado, como a cidade (item
+  acima); o que o campo confere antes de buscar é critério de RF-15. O texto vindo do endereço
+  é exibido como texto, nunca como HTML (RS-20). O que fica no endereço está no RS-33.
+
 **Protege:** RF-01 (CA-3), RF-03 (CA-2), RF-07 (CA-4), RF-08 (CA-3), RF-09 (CA-3, CA-11, CA-14 a
   CA-16), RF-11 (CA-3, CA-4), RF-13 (CA-3), RF-15 (CA-7, CA-8), RF-19 (CA-3), RF-21 (CA-3), RF-24
   (CA-5), RF-31 (CA-2, CA-11); na fatia 4, também RF-03 (CA-13), RF-07 (CA-6), RF-08 (CA-21),
@@ -2576,6 +2605,14 @@ função, na inscrição e na edição:
     e a lista de inscritos da organização devolvem as 499 letras.
   - Revisão (fatia 5) — a mensagem usa a função do passo 2 da descrição, sem cópia, na inscrição
     e na edição, depois do teto do valor bruto e não no construtor do DTO.
+  - Controller (2026-12-05) — "RS-16, RS-23: texto da busca fora de 2 a 80 caracteres responde
+    400 em campos.texto, sem repetir o valor": `GET /api/oportunidades` com `texto=~`, com
+    `texto= ~ ` (1 caractere depois de aparado) e com `texto` de 81 letras `q` responde 400 em
+    `application/problem+json`, com `campos.texto`, e o corpo não contém `~`, a sequência de 81
+    letras, `java.`, `org.`, `Exception` nem nome de tipo.
+  - Controller (2026-12-05) — "RS-16: o texto da busca é contado depois de aparado": com 2
+    letras, com 80 letras e com 80 letras entre dois espaços (82 no valor bruto), a resposta é
+    200.
 
 #### RS-17
 
@@ -2619,6 +2656,18 @@ a denúncia (motivo obrigatório e comentário até 500 caracteres; RF-31 / CA-2
 JPQL com parâmetros nomeados ou a API de critérios. Nenhuma consulta JPQL ou SQL é montada
 juntando texto com valor vindo de fora, e não há consulta nativa montada a partir de entrada.
 
+**Texto da busca pública (2026-12-05; pedido do usuário).** O `texto` de `GET /api/oportunidades`
+(RS-16) é texto, não padrão: entra na consulta como parâmetro, com `%`, `_` e o caractere de
+escape escapados antes, pelo mesmo recurso do Spring Data que o termo das sugestões de cidade e
+a busca de usuários já usam, sem função nova. É comparado só com `titulo` e `descricao` da
+oportunidade, que a busca e o detalhe já mostram; nunca com campo da organização, do
+responsável, da inscrição ou do registro de remoção, para a busca não virar um jeito de deduzir
+o que a resposta não mostra (como o `sort` do RS-26). Campo novo na comparação exige alterar
+este requisito antes. A condição do texto entra na consulta que já filtra oportunidade
+disponível e aberta (organização `APROVADA`, não removida e prazo de hoje em diante; RS-14), e
+não em consulta à parte. A comparação sem diferenciar maiúsculas e acentos é a do agrupamento
+das duas colunas, como na cidade: nada além do aparo e do escape roda sobre o texto.
+
 **Protege:** RF-15, RNF-05, RNF-06.
 
 **Verificação:**
@@ -2627,6 +2676,28 @@ juntando texto com valor vindo de fora, e não há consulta nativa montada a par
     `Recife' OR '1'='1` e com `'; DROP TABLE oportunidade; --` devolve lista vazia, e a busca
     seguinte continua funcionando.
   - Revisão — busca no diff por texto concatenado dentro de consultas.
+  - Repository (MySQL real; 2026-12-05) — "RS-18: o texto da busca pública trata aspas, %, _ e
+    barra invertida como texto": com "Curso gratuito de informática básica" disponível e aberta,
+    os textos `%%`, `_urso`, `curs_`, `cu%so`, `' OR '1'='1`, `'; DROP TABLE oportunidade; --`,
+    `"` e a barra invertida devolvem lista vazia, e a busca seguinte por `curso` continua achando
+    a oportunidade.
+  - Repository (MySQL real; 2026-12-05) — "RS-18: o texto da busca pública encontra %, _, aspas e
+    a barra invertida quando estão no título ou na descrição": `100%` acha "Feirão 100% gratuito"
+    e não "Feirão 1000 vagas"; `ficha_de` acha a descrição com "ficha_de_inscricao" e não a que
+    tem "ficha de inscrição"; `d'o` acha o título com "d'Oeste"; e a barra invertida acha a
+    descrição que tem uma.
+  - Repository (2026-12-05) — "RS-18: o texto da busca pública só compara título e descrição":
+    com uma oportunidade disponível e aberta cujo título e cuja descrição não têm essas palavras,
+    o texto igual ao nome da organização, à cidade, ao local, ao nome da categoria, a um trecho
+    do link e ao nome e ao e-mail do responsável devolve lista vazia; um trecho do título e um
+    trecho da descrição a encontram.
+  - Repository (2026-12-05) — "RS-18, RS-14: o texto da busca pública só encontra oportunidade
+    disponível e aberta": com "informática" no título e na descrição de cinco oportunidades (a
+    de organização aprovada, aberta; a de organização pendente; a de rejeitada; a removida; e a
+    encerrada), o texto `informática` devolve só a primeira.
+  - Revisão (2026-12-05) — a condição do `texto` usa parâmetro com o escape do Spring Data, como
+    as outras duas consultas com `LIKE`; compara só `titulo` e `descricao`; e está na consulta
+    que já filtra disponível e aberta.
 
 #### RS-19
 
@@ -3663,6 +3734,14 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   vai para o log, nem inteiro nem em parte, nem quando é recusado. A tela não o põe no endereço
   da página nem no armazenamento do navegador (RS-07). As regras estão na
   [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação).
+- **O `texto` da busca pública não é dado pessoal** (2026-12-05; pedido do usuário). É um termo
+  procurado no título e na descrição de oportunidades públicas, como a `cidade`, e não um dado
+  que o Tsugira guarda sobre alguém, ao contrário do termo da busca de usuários: por isso pode
+  viajar na consulta de `GET /api/oportunidades` e ficar no endereço da tela (`?texto=`). O
+  limite dessa leitura: é texto livre, e o que a pessoa escrever ali fica no histórico do
+  navegador e no registro de acesso da hospedagem, junto do IP (RR-31 b), como já ficam a
+  cidade, a categoria e o público escolhidos; a aplicação não o escreve no log (conferido na
+  revisão das chamadas de log, abaixo), e o 400 não o repete (RS-16).
 - Senha, e-mail e os demais dados pessoais nunca viajam em URL, nem no caminho nem na consulta: só
   no corpo. Vale para o login, a troca de senha, a confirmação da exclusão da conta, as duas
   operações de redefinição de senha e a consulta de senha vazada. Nessa consulta, o que o servidor
