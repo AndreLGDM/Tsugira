@@ -60,6 +60,13 @@ transação da exclusão: se uma edição simultânea vence a corrida pela vers�
 residual RR-27: o que sobra dele para o `ADMIN` são o aviso de nome repetido e o de CNPJ repetido
 ([UC-44](UC-44-consultar-analise-da-organizacao.md)), que contam a organização sem responsável.
 
+**Rodada 1 do `/gate` da fatia 6.** No mesmo ponto em que o responsável vira nulo, antes do
+`save(organizacao)`, o `UsuarioService` grava `Organizacao.contaExcluidaEm` com
+`LocalDateTime.now(clock)`, o relógio do servidor (RS-34), na transação da exclusão: se ela é
+desfeita (409), a data também não fica. A coluna é `organizacao.conta_excluida_em`, da migração
+`V4_1`; nada mais a grava nem a altera depois. É a data que a lista do `ADMIN` mostra no filtro
+"Conta excluída" ([UC-25](UC-25-listar-organizacoes.md), RF-08 / CA-33, RF-27 / CA-6).
+
 ```mermaid
 sequenceDiagram
     actor U as Cidadão ou Organização
@@ -177,8 +184,9 @@ sequenceDiagram
                     else todas removidas
                         OS-->>S: concluído
                         Note over S,RD: nenhuma escrita em denúncia: as pendentes continuam PENDENTE (RS-45, RF-31 / CA-7)
+                        Note over S: usuario nulo e contaExcluidaEm com LocalDateTime.now(clock) (RF-27 / CA-6, RS-34)
                         S->>RO: save(organizacao)
-                        RO->>DB: UPDATE organizacao SET usuario_id = NULL
+                        RO->>DB: UPDATE organizacao SET usuario_id = NULL, conta_excluida_em = ?
                         S->>RR: deleteByUsuarioId(usuarioId)
                         RR->>DB: DELETE redefinicao_senha WHERE usuario_id = ?
                         S->>RU: delete(usuario)
@@ -201,8 +209,8 @@ dela, e nenhuma das respostas de erro a fecha.
 | Resposta | Quando | Critério |
 |---|---|---|
 | 204 | conta de `CIDADAO` excluída: as inscrições, o pedido de redefinição de senha pendente e a linha do usuário são apagados; o e-mail fica livre e as vagas aceitas são liberadas. Com o RF-31, as denúncias da pessoa continuam, sem vínculo com ela e sem comentário | RF-27 / CA-1 a CA-3, RS-32, RS-37; RF-31 / CA-13 |
-| 204 | conta de `ORGANIZACAO` excluída: cada oportunidade não removida passa a `removida`, pela versão, e ganha um registro `REMOVIDA` com o perfil `ORGANIZACAO` (as que já estavam removidas não ganham outro); organização sem responsável, pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, CA-11, RS-32, RS-37, RS-50; RF-31 / CA-7, RS-45 |
-| 409 | conta de `ORGANIZACAO`: outra gravação mudou uma das oportunidades entre a leitura e a gravação (uma edição, ou a remoção pelo `ADMIN`): "Os dados da oportunidade mudaram. Confira de novo."; a transação inteira é desfeita, nenhuma oportunidade fica removida por esta chamada e a conta continua existindo | RF-27 / CA-11, RS-50, RS-23 |
+| 204 | conta de `ORGANIZACAO` excluída: cada oportunidade não removida passa a `removida`, pela versão, e ganha um registro `REMOVIDA` com o perfil `ORGANIZACAO` (as que já estavam removidas não ganham outro); organização sem responsável e com `conta_excluida_em` igual à data e à hora do servidor (rodada 1 do `/gate`), pedido de redefinição pendente e linha do usuário apagados; quem estava inscrito vê "Oportunidade indisponível". Com o RF-31, nenhuma denúncia muda: as pendentes continuam `PENDENTE` | RF-27 / CA-6, CA-11, RS-32, RS-37, RS-50; RF-31 / CA-7, RS-45 |
+| 409 | conta de `ORGANIZACAO`: outra gravação mudou uma das oportunidades entre a leitura e a gravação (uma edição, ou a remoção pelo `ADMIN`): "Os dados da oportunidade mudaram. Confira de novo."; a transação inteira é desfeita, nenhuma oportunidade fica removida por esta chamada, `conta_excluida_em` continua nula e a conta continua existindo | RF-27 / CA-11, RS-50, RS-23 |
 | 400 `campos.senhaAtual` | "Senha atual incorreta.", também para senha atual com caractere fora do conjunto ou com mais de 72 caracteres; a conta e as inscrições continuam, e a falha entra no contador | RF-27 / CA-4, CA-8, RS-04, RS-32 |
 | 401 | sem sessão ou sessão inválida | RF-27 / CA-7, RS-09 |
 | 403 | perfil `ADMIN`: a rota só aceita `CIDADAO` e `ORGANIZACAO`; nada muda, e a conta continua entrando | RF-27 / CA-7, RF-06, RS-10 |

@@ -905,7 +905,10 @@ construídos na fatia 6.
 - **CA-12 (e-mail somente leitura; item 29):** dado o campo "E-mail" de "Meus dados", somente
   leitura (CA-5), quando é exibido, então tem a dica "O e-mail não pode ser trocado. Se estiver
   errado, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` (RF-32), ligada ao campo por
-  `aria-describedby`.
+  `aria-describedby`. Do mesmo modo, a "Data de nascimento", somente leitura (CA-5), tem a dica "A
+  data de nascimento não pode ser trocada. Se estiver errada, veja a página Ajuda.", com "Ajuda"
+  como link para `/ajuda`, ligada ao campo por `aria-describedby`. (Dica da data de nascimento
+  acrescentada na 1ª rodada do portão de qualidade da fatia 6.)
 - **CA-13 (troca sem confirmação; item 6):** dada a troca de CA-3 enviada, quando a rede cai ou a
   API não responde em 20 s (RNF-10 / CA-16), então, no lugar da falha de rede de RNF-10 / CA-16,
   aparece junto do botão da troca o aviso fixo "Não sabemos se a senha foi alterada. Na próxima vez
@@ -1387,7 +1390,13 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
   organização não aparece na lista de CA-1, e `ORGANIZACAO`, `CIDADAO` e visitante continuam
   recebendo 403 e 401 (CA-18). A tela que leva a esse histórico, o filtro "Conta excluída", só
   para leitura, entra na fatia 6, junto com a exclusão de conta. É a exceção ao RF-27 / CA-6
-  registrada no ADR-036: o histórico trata da organização, não da pessoa.
+  registrada no ADR-036: o histórico trata da organização, não da pessoa. Quando o responsável
+  exclui a conta, a data da exclusão fica gravada na organização; dado que o responsável de
+  "Coletivo Travessia" excluiu a conta em 2026-12-04, quando o `ADMIN` escolhe o filtro "Conta
+  excluída", então o cartão dela mostra "Conta excluída em 04/12/2026" no lugar do status (que não
+  aparece), e a lista do `ADMIN` traz essa data, ainda sem nome nem e-mail do responsável. (Data no
+  cartão acrescentada na 1ª rodada do portão de qualidade da fatia 6; antes, o cartão mostrava o
+  status que a organização tinha.)
 
 Os critérios CA-34 a CA-36 vêm dos itens 1 e 13 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md);
 CA-37 a CA-39, da decisão "CNPJ" do mesmo arquivo, dos itens 2, 3 e 6 de
@@ -2639,7 +2648,7 @@ inserção, com autor e data (CA-8; critério 6 da skill `criterios-do-andre`).
   ativa "Maria Souza", `maria@exemplo.com`, perfil `CIDADAO`, quando o `ADMIN` escolhe "Desativar"
   na linha dela, então abre uma única janela, com o título `Desativar a conta de "Maria Souza"?`,
   as linhas "E-mail: maria@exemplo.com" e "Perfil: Cidadão" (para não confundir homônimas), o
-  texto "Ela não vai conseguir entrar até ser reativada.", o campo obrigatório "Motivo" com a dica
+  texto "A pessoa não vai conseguir entrar até a conta ser reativada.", o campo obrigatório "Motivo" com a dica
   "Fica registrado no histórico da conta. De 10 a 500 caracteres." e o contador "0 de 500
   caracteres (mínimo 10)", que se comporta como o de RF-08 / CA-26, o botão principal "Desativar
   conta", com estilo destrutivo, e "Cancelar"; ao abrir, o foco está no campo "Motivo".
@@ -2649,7 +2658,9 @@ inserção, com autor e data (CA-8; critério 6 da skill `criterios-do-andre`).
   Travessia", a janela mostra também "As oportunidades desta organização continuam publicadas.
   Para tirá-las do ar, rejeite a organização." Reativar não pede confirmação nem motivo. (Antes: a
   janela "Desativar a conta de 'Maria Souza'? Ela não vai conseguir entrar até ser reativada.",
-  com o botão "Desativar" e sem motivo.)
+  com o botão "Desativar" e sem motivo; "Ela não vai conseguir entrar até ser reativada." trocado
+  por "A pessoa não vai conseguir entrar até a conta ser reativada." no portão de qualidade da
+  fatia 6, porque a conta pode ser de uma organização.)
 
 Os critérios CA-8 a CA-10 vêm dos itens 2 e 19 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
 decididos pelo usuário em 2026-12-04, e são construídos na fatia 6.
@@ -2919,10 +2930,17 @@ link é escrito no console do backend).
   [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em 2026-12-04; antes, "Se este
   e-mail estiver cadastrado, ...", sem foco definido), seguida de "O link vale por 30 minutos. Se você pedir outro, só o mais
   recente vai funcionar.", de "Se o e-mail não chegar, veja a página Ajuda.", com "Ajuda" como
-  link para `/ajuda` (RF-32), e do link "Voltar para entrar", e um link de redefinição é enviado
-  para `maria@exemplo.com`. (Segunda frase e troca do formulário pela mensagem acrescentadas em
-  2026-12-02; frase da Ajuda acrescentada na 2ª rodada do portão de qualidade; o corpo da resposta da API não
-  muda, [RS-36](03-seguranca.md#rs-36).)
+  link para `/ajuda` (RF-32), do botão "Usar outro e-mail" e do link "Voltar para entrar", e um
+  link de redefinição é enviado para `maria@exemplo.com`; na mensagem, o e-mail digitado aparece em
+  negrito. "Usar outro e-mail" volta ao formulário com `maria@exemplo.com` já preenchido no campo
+  "E-mail" e o foco nele, sem chamar a API. Antes do envio, ao sair do campo "E-mail" com
+  `maria@`, a tela mostra junto do campo "Informe um e-mail válido, só com letras sem acento,
+  números e símbolos comuns.", com a mesma regra e a mesma mensagem do cadastro (RF-01 / CA-3 e a
+  regra "E-mail" do [vocabulário](#vocabulário-do-domínio)), e enviar assim não chama a API. (Segunda frase e troca do formulário pela
+  mensagem acrescentadas em 2026-12-02; frase da Ajuda acrescentada na 2ª rodada do portão de
+  qualidade; e-mail em negrito, "Usar outro e-mail" e conferência ao sair do campo acrescentados na
+  1ª rodada do portão de qualidade da fatia 6; o corpo da resposta da API não muda,
+  [RS-36](03-seguranca.md#rs-36).)
 - **CA-3:** dados, um de cada vez, o e-mail não cadastrado `ninguem@exemplo.com` e o e-mail de um
   usuário desativado (RF-25), quando o link é pedido, então a API responde 202 com o mesmo corpo de
   CA-2, a tela mostra a mesma mensagem e nenhum link é enviado.
@@ -3217,13 +3235,15 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | Caso "Minha conta foi desativada" | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
 | Caso "Cadastrei o e-mail errado" | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
 | Caso "Minha organização foi rejeitada e eu discordo" | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. |
-| Caso "Não recebo o e-mail para criar uma nova senha" (fatia 6) | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. |
+| Caso "Não recebo o e-mail para criar uma nova senha" (fatia 6) | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. Seguido do link "Esqueci minha senha", para a tela de RF-29 / CA-1 |
 
 - **CA-1:** dado o frontend construído com `CONTATO_EMAIL=equipe@tsugira.exemplo`, quando um visitante sem
   login escolhe o link "Ajuda" no rodapé, então a rota muda para `/ajuda` sem pedir login e a página
   mostra o título, a abertura e os três casos do PR 4 com os textos exatos da tabela (o quarto,
   "Não recebo o e-mail para criar uma nova senha", entra na fatia 6, junto com o RF-29, porque o
-  recurso ainda não existe; decisão do usuário em 2026-12-02), e o link
+  recurso ainda não existe; decisão do usuário em 2026-12-02; o quarto caso tem o link "Esqueci
+  minha senha", que abre a tela de RF-29 / CA-1 sem pedir login, acrescentado na 1ª rodada do portão de
+  qualidade da fatia 6), e o link
   "equipe@tsugira.exemplo" com o destino `mailto:equipe@tsugira.exemplo`; a página não tem nenhum
   campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição à API. Logado
   em qualquer perfil, o conteúdo é o mesmo.
