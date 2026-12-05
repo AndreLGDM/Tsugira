@@ -9,8 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,11 +38,11 @@ import jakarta.validation.Validator;
 @Order(2) // depois do AdminInicializador, que cria o ADMIN de que as decisões precisam
 public class DemoInicializador implements ApplicationRunner {
 
-    private static final String EMAIL_CIDADA = "marina.demo@exemplo.org";
-    private static final String EMAIL_TRILHA = "responsavel.trilha.demo@exemplo.org";
-    private static final String EMAIL_REDE = "responsavel.rede.demo@exemplo.org";
-    private static final String EMAIL_PRIMEIRO_PASSO = "responsavel.primeiropasso.demo@exemplo.org";
-    private static final String EMAIL_NOVO_RUMO = "responsavel.novorumo.demo@exemplo.org";
+    private static final String EMAIL_CIDADA = "marina.demo@example.com";
+    private static final String EMAIL_TRILHA = "responsavel.trilha.demo@example.com";
+    private static final String EMAIL_REDE = "responsavel.rede.demo@example.com";
+    private static final String EMAIL_PRIMEIRO_PASSO = "responsavel.primeiropasso.demo@example.com";
+    private static final String EMAIL_NOVO_RUMO = "responsavel.novorumo.demo@example.com";
     private static final Set<String> CONFERENCIAS = Set.of("SITE_OU_REDE_SOCIAL", "CONTATO");
 
     private final Validator validator;
@@ -53,30 +51,26 @@ public class DemoInicializador implements ApplicationRunner {
     private final OrganizacaoService organizacaoService;
     private final OportunidadeService oportunidadeService;
     private final InscricaoService inscricaoService;
-    private final Environment environment;
     private final Clock clock;
     private final boolean ativa;
     private final String senha;
     private final String adminEmail;
-    private final String smtpHost;
 
     public DemoInicializador(Validator validator, UsuarioRepository usuarioRepository, UsuarioService usuarioService,
             OrganizacaoService organizacaoService, OportunidadeService oportunidadeService,
-            InscricaoService inscricaoService, Environment environment, Clock clock,
+            InscricaoService inscricaoService, Clock clock,
             @Value("${DEMO_ATIVA:false}") boolean ativa, @Value("${DEMO_SENHA:}") String senha,
-            @Value("${ADMIN_EMAIL:}") String adminEmail, @Value("${SMTP_HOST:}") String smtpHost) {
+            @Value("${ADMIN_EMAIL:}") String adminEmail) {
         this.validator = validator;
         this.usuarioRepository = usuarioRepository;
         this.usuarioService = usuarioService;
         this.organizacaoService = organizacaoService;
         this.oportunidadeService = oportunidadeService;
         this.inscricaoService = inscricaoService;
-        this.environment = environment;
         this.clock = clock;
         this.ativa = ativa;
         this.senha = senha;
         this.adminEmail = adminEmail;
-        this.smtpHost = smtpHost;
     }
 
     @Override
@@ -84,11 +78,6 @@ public class DemoInicializador implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (!ativa) {
             return;
-        }
-        // PL-13: dados com e-mails fictícios não convivem com envio de e-mail de verdade; a mensagem não mostra valor
-        if (!environment.acceptsProfiles(Profiles.of("dev")) && !smtpHost.isBlank()) {
-            throw new IllegalStateException("Os dados de demonstração não podem ser carregados onde há envio de e-mail. "
-                    + "Desligue DEMO_ATIVA ou deixe SMTP_HOST vazio.");
         }
         if (senha.isBlank()) {
             throw new IllegalStateException("DEMO_SENHA não foi definida. Defina DEMO_SENHA para carregar os dados de demonstração.");

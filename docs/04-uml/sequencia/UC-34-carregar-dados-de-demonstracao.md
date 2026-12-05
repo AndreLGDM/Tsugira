@@ -39,8 +39,8 @@ só o do cidadão: o inicializador pergunta `UsuarioRepository.existsByEmail(ema
 até o primeiro que existe, e termina sem gravar nada. Assim um dado que já existe (uma carga
 anterior, ou uma conta de demonstração que sobrou depois de outra ser excluída) **nunca impede o
 backend de iniciar**: sem isso, o cadastro repetido responderia 409 dentro do `run` e derrubaria a
-inicialização. As falhas que continuam impedindo o início são só as de configuração: a trava da
-PL-13, a senha ausente ou fora da política e a conta `ADMIN` inexistente. Desde a fatia 6, a
+inicialização. As falhas que continuam impedindo o início são só as de configuração: a
+senha ausente ou fora da política e a conta `ADMIN` inexistente. Desde a fatia 6, a
 aprovação e a rejeição de demonstração valem para organização `PENDENTE`
 ([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)), que é o status em
 que todas nascem.

@@ -18,6 +18,9 @@ public class SmtpEmailSender implements EmailSender {
 
     private static final Logger LOG = LoggerFactory.getLogger(SmtpEmailSender.class);
 
+    // ADR-041: domínio das contas de demonstração, reservado pela RFC 2606; o link para ele nunca sai
+    static final String DOMINIO_RESERVADO = "example.com";
+
     private final ObjectProvider<JavaMailSender> remetente;
     private final String enderecoDeOrigem;
 
@@ -35,6 +38,10 @@ public class SmtpEmailSender implements EmailSender {
 
     @Override
     public void enviarLinkRedefinicao(Long usuarioId, String destinatario, String link) {
+        if (destinatario.substring(destinatario.lastIndexOf('@') + 1).equalsIgnoreCase(DOMINIO_RESERVADO)) {
+            LOG.info("Link de redefinição da conta {} descartado: domínio reservado da demonstração.", usuarioId);
+            return;
+        }
         JavaMailSender sender = remetente.getIfAvailable();
         if (sender == null) {
             return;
