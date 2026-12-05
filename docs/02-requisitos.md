@@ -3679,7 +3679,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   [APG do W3C](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/): tem texto visível, o ▾ com
   `aria-hidden="true"` e `aria-expanded` (`"false"` fechado, `"true"` aberto); abre só no clique,
   com `Enter` ou com `Espaço`, nunca ao passar o mouse; `Esc` fecha o grupo aberto e devolve o foco
-  ao botão dele; o grupo fecha ao clicar fora e quando o foco sai do menu, sem mover o foco; só um
+  ao botão dele; o grupo fecha ao clicar fora, quando o foco sai do menu ou chega ao botão do outro
+  grupo, sem mover o foco, e quando a página muda (inclusive pelo voltar do navegador); se a
+  janela "Sair sem salvar?" barrar a navegação, o grupo continua aberto e o foco volta ao item; só um
   grupo fica aberto por vez (abrir um fecha o outro). Botões e itens têm alvo de pelo menos 44 px
   de altura. Escolher um item navega e move o foco ao título principal da página nova (CA-4); o
 mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome", "Como funciona",
