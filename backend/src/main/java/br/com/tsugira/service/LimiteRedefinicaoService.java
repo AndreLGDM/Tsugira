@@ -73,10 +73,16 @@ public class LimiteRedefinicaoService {
             return;
         }
         janelas.values().removeIf(janela -> janela.vencida(agora));
-        if (janelas.size() >= TETO_DE_ENTRADAS) {
-            // nunca tira janela em vigor: senão quem inunda e-mails apaga o limite da vítima (RS-38)
-            LOG.warn("Pedido de redefinição de senha recusado: limite de e-mails acompanhados atingido");
-            throw new MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.");
+        if (janelas.size() < TETO_DE_ENTRADAS) {
+            return;
         }
+        // só sai janela abaixo do limite: quem inunda e-mails não apaga o bloqueio da vítima nem trava quem chega (RS-38)
+        var abaixoDoLimite = janelas.values().stream().filter(janela -> janela.pedidos < MAXIMO_DE_PEDIDOS_POR_EMAIL).findFirst();
+        if (abaixoDoLimite.isPresent()) {
+            janelas.values().remove(abaixoDoLimite.get());
+            return;
+        }
+        LOG.warn("Pedido de redefinição de senha recusado: limite de e-mails acompanhados atingido");
+        throw new MuitasTentativasException("Muitos pedidos. Aguarde até 1 hora e tente de novo.");
     }
 }
