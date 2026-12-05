@@ -851,3 +851,102 @@ describe('LoginPage, portão da fatia 2', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+// Fatia 6 (UC-03, UC-36, UC-37): o link "Esqueci minha senha", o e-mail levado pelo estado e o aviso de senha igual à anterior
+describe('LoginPage, fatia 6', () => {
+  const SENHA_ALTERADA = 'Senha alterada. Entre com a nova senha.';
+  const IGUAL_ANTERIOR = 'A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.';
+
+  // a tela "Esqueci minha senha" de mentira mostra o endereço e o estado que o login mandou
+  function TelaEsqueci() {
+    const { pathname, search, hash, state } = useLocation();
+    return (
+      <>
+        <h1>Tela Esqueci minha senha</h1>
+        <p>Local: {pathname + search + hash}</p>
+        <pre aria-label="Estado da navegação">{JSON.stringify(state ?? null)}</pre>
+      </>
+    );
+  }
+
+  function renderizarComEsqueci(entrada = '/entrar') {
+    return render(
+      <MemoryRouter initialEntries={[entrada]}>
+        <SessaoProvider>
+          <Routes>
+            <Route path="/entrar" element={<LoginPage />} />
+            <Route path="/esqueci-minha-senha" element={<TelaEsqueci />} />
+            <Route path="*" element={<Destino />} />
+          </Routes>
+        </SessaoProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  beforeEach(() => {
+    usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
+  });
+
+  it('RF-29 / CA-1: a tela de login tem o link "Esqueci minha senha", que leva a /esqueci-minha-senha sem chamar a API', async () => {
+    const user = userEvent.setup();
+    renderizarComEsqueci();
+
+    await user.click(await screen.findByRole('link', { name: 'Esqueci minha senha' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tela Esqueci minha senha' })).toBeInTheDocument();
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-29 / CA-9, RS-33: com maria@exemplo.com digitado, "Esqueci minha senha" leva o e-mail no estado da navegação, nunca no endereço', async () => {
+    const user = userEvent.setup();
+    renderizarComEsqueci();
+
+    await user.type(await screen.findByLabelText(/e-mail/i), 'maria@exemplo.com');
+    await user.click(screen.getByRole('link', { name: 'Esqueci minha senha' }));
+
+    await screen.findByRole('heading', { name: 'Tela Esqueci minha senha' });
+    expect(screen.getByText('Local: /esqueci-minha-senha')).toBeInTheDocument();
+    expect(JSON.parse(screen.getByLabelText('Estado da navegação').textContent)).toEqual(expect.objectContaining({ email: 'maria@exemplo.com' }));
+    expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-29 / CA-9: com o campo do login vazio, "Esqueci minha senha" não leva e-mail', async () => {
+    const user = userEvent.setup();
+    renderizarComEsqueci();
+
+    await user.click(await screen.findByRole('link', { name: 'Esqueci minha senha' }));
+
+    await screen.findByRole('heading', { name: 'Tela Esqueci minha senha' });
+    expect(JSON.parse(screen.getByLabelText('Estado da navegação').textContent)?.email).toBeFalsy();
+  });
+
+  it('RF-04 / CA-6, RF-29 / CA-1: com o 429, o link "Esqueci minha senha" aparece junto da mensagem de bloqueio', async () => {
+    authService.entrar.mockRejectedValue(erroApi(429, MUITAS_TENTATIVAS));
+    const user = userEvent.setup();
+    renderizarComEsqueci();
+
+    await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent(MUITAS_TENTATIVAS);
+    // dentro do aviso ou logo depois dele, nunca em outro canto da tela (critério 1)
+    const junto = screen
+      .getAllByRole('link', { name: 'Esqueci minha senha' })
+      .some((link) => alerta.contains(link) || alerta.nextElementSibling?.contains(link));
+    expect(junto).toBe(true);
+  });
+
+  it('RF-29 / CA-12, RS-47: com state.aviso, o login mostra "Senha alterada." e o aviso de senha igual à anterior', async () => {
+    renderizarComEsqueci({ pathname: '/entrar', state: { mensagem: SENHA_ALTERADA, aviso: IGUAL_ANTERIOR } });
+
+    expect(await screen.findByText(SENHA_ALTERADA)).toBeInTheDocument();
+    expect(screen.getByText(IGUAL_ANTERIOR)).toBeInTheDocument();
+  });
+
+  it('RF-29 / CA-4: sem state.aviso, o login mostra só "Senha alterada. Entre com a nova senha."', async () => {
+    renderizarComEsqueci({ pathname: '/entrar', state: { mensagem: SENHA_ALTERADA } });
+
+    expect(await screen.findByText(SENHA_ALTERADA)).toBeInTheDocument();
+    expect(screen.queryByText(IGUAL_ANTERIOR)).not.toBeInTheDocument();
+  });
+});
