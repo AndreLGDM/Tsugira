@@ -8,8 +8,9 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** busca ampliada mesclada (#38, 2026-12-06) e conferida no site publicado com a
-  carga real; próxima, a cidade pela lista do IBGE, num PR próprio (branch `feat/cidade-ibge`).
+- **Etapa atual:** cidade pela lista do IBGE concluída na branch `feat/cidade-ibge`, com o PR aberto
+  aguardando o merge do usuário (`/gate` verde na rodada 2). Próxima etapa: `acesso-e-ajuda` (pedido
+  em `docs/cenarios/acesso-e-ajuda.md`).
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -108,13 +109,8 @@ Nesta ordem:
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
    roteiro: memória do serviço no painel e o percurso completo no navegador do site publicado
    (a busca, o selo e a frase de demonstração já conferidos lá em 2026-12-06).
-2. **Cidade pela lista oficial do IBGE** (pedido do usuário, 2026-12-05; **pronta para começar**,
-   PR próprio): arquivo estático versionado (sem chamar a API do IBGE em execução); UF e cidade com
-   autocompletar acessível (combobox) no cadastro de organização e na criação e edição de
-   oportunidade, a partir da lista da UF; o backend confere que a cidade existe na UF (400 "Escolha
-   uma cidade da lista.") e guarda o código IBGE; dados existentes que não baterem ficam
-   sinalizados para correção, sem apagar. Precisa de: cenários, migração (código IBGE), RS de
-   entrada, sequências de UC-01/UC-15/UC-17 (cadastro de organização, criar e editar oportunidade).
+2. **Cidade pela lista oficial do IBGE:** feita (ADR-045), PR aberto aguardando o merge do usuário.
+   Depois: **`acesso-e-ajuda`** (`docs/cenarios/acesso-e-ajuda.md`).
 3. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
