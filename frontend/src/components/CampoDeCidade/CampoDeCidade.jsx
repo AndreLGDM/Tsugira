@@ -167,7 +167,8 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, original, opci
     if (window.matchMedia?.('(max-width: 767px)').matches) raiz.current?.scrollIntoView?.({ block: 'start' });
   }
 
-  // uma mensagem por vez, na ordem de importância (RF-03 / CA-18): de quem usa, a falha da lista, e só então as do próprio campo.
+  // o erro de quem usa vem primeiro; a dica de quem usa passa por `...rest` e convive com o erro e o aviso, mas as mensagens do próprio campo
+  // (falha da lista, carregando, sem estado e as do texto) ocupam a dica enquanto aparecem (RF-03 / CA-18).
   // Sem nenhuma sugestão, a mensagem de bairros e distritos é orientação enquanto a pessoa digita e erro ao sair e no envio; "Escolha uma
   // cidade da lista." é só para o texto que tem sugestões não escolhidas. Cidade e UF como vieram (`original`) não são conferidas.
   const semMudanca = Boolean(original) && uf === original.uf && chaveDoTexto === chaveDeComparacao(original.cidade);
@@ -227,7 +228,9 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, original, opci
           para a tela não ganhar uma segunda região de status */}
       {focado && (
         <div role="status" className={styles.oculto}>
-          {aberta && `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.${todas.length > MAXIMO ? ` ${CONTINUE}` : ''}`}
+          {aberta
+            ? `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.${todas.length > MAXIMO ? ` ${CONTINUE}` : ''}`
+            : propria?.dica /* RNF-10 / CA-20: a dica neutra da digitação (sem sugestões) é anunciada aqui, na região que já existia */}
         </div>
       )}
       {aberta && (

@@ -24,7 +24,7 @@ const CAMPOS = ['nomeOrganizacao', 'descricao', 'uf', 'cidade', 'link', 'cnpj'];
 const EM_ANALISE =
   'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
 const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação.';
-const AVISO_DO_SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
+const DICA_DO_SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
 // RF-07 / CA-9: o aviso fixo e o aviso junto do campo, do dado antigo (cidade que a lista do IBGE não tem); o texto gravado não é trocado
 const CIDADE_FORA_DA_LISTA = 'A cidade da sua organização não está na lista de cidades do IBGE. Escolha a cidade na lista e salve.';
 const MENSAGEM_DE_RASCUNHO = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
@@ -227,7 +227,7 @@ export default function MinhaOrganizacaoPage() {
                 dicaDaCidade={organizacao.cidadeForaDaLista && !cidadeMudou ? AVISO_DE_CIDADE : undefined}
                 cidadeOriginal={original}
                 nomeBloqueado={organizacao.status === 'APROVADA'}
-                avisoDoSelo={organizacao.status === 'APROVADA' && semPontuacao(valores.cnpj) !== semPontuacao(original.cnpj) ? AVISO_DO_SELO : undefined}
+                dicaDoSelo={organizacao.status === 'APROVADA' && semPontuacao(valores.cnpj) !== semPontuacao(original.cnpj) ? DICA_DO_SELO : undefined}
               />
               <div className={layout.acoes}>
                 <Button ref={botaoSalvar} type="submit" carregando={enviando}>
