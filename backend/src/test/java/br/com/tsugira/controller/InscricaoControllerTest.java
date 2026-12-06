@@ -704,7 +704,7 @@ class InscricaoControllerTest extends TesteDeIntegracao {
         List<Number> ids = JsonPath.read(corpo, "$.inscricoes.conteudo[*].id");
         assertThat(ids.stream().map(Number::longValue).toList()).containsExactly(dia28, dia29, dia30);
         Map<String, Object> raiz = JsonPath.read(corpo, "$");
-        assertThat(raiz.keySet()).containsExactlyInAnyOrder("vagas", "vagasPreenchidas", "inscricoes");
+        assertThat(raiz.keySet()).containsExactlyInAnyOrder("vagas", "vagasPreenchidas", "inscricoes", "cidadeForaDaLista");
         Map<String, Object> pagina = JsonPath.read(corpo, "$.inscricoes");
         assertThat(pagina.keySet()).containsExactlyInAnyOrder("conteudo", "pagina", "tamanho", "totalElementos", "totalPaginas");
         Map<String, Object> inscrito = JsonPath.read(corpo, "$.inscricoes.conteudo[0]");
