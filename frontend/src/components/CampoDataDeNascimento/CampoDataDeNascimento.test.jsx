@@ -502,6 +502,47 @@ describe('CampoDataDeNascimento', () => {
       },
     );
 
+    // correção do /gate da Fase 6: a data colada só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100; "20081202" (ano 1202)
+    // e "20270105" (mês 27) eram lidos como ddmmaaaa
+    it.each([
+      ['Dia', '20081202'],
+      ['Mês', '20081202'],
+      ['Ano', '20081202'],
+      ['Dia', '20270105'],
+      ['Ano', '20270105'],
+      ['Dia', '32/01/2000'],
+      ['Dia', '00/01/2000'],
+      ['Mês', '10/13/2000'],
+      ['Mês', '10/00/2000'],
+      ['Ano', '10/05/1899'],
+      ['Ano', '10/05/2101'],
+    ])('RF-01 / CA-13, RS-34: colar em "%s" o texto "%s", fora da faixa (dia 1 a 31, mês 1 a 12, ano 1900 a 2100), não preenche nada e mostra a mensagem', async (rotulo, colado) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(screen.getByLabelText(rotulo));
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([]);
+      for (const elemento of Object.values(campos())) expect(elemento).toHaveValue('');
+      expect(within(grupo()).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['01/01/1900', { dia: '01', mes: '01', ano: '1900' }],
+      ['31/12/2100', { dia: '31', mes: '12', ano: '2100' }],
+      ['31122000', { dia: '31', mes: '12', ano: '2000' }],
+    ])('RF-01 / CA-13, RS-34: colar "%s", nos limites da faixa, preenche os três', async (colado, esperado) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([esperado]);
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
     it('RS-34: colar 2008-12-02 e 02/12/2008 dão a mesma data', async () => {
       const user = userEvent.setup();
       montar();

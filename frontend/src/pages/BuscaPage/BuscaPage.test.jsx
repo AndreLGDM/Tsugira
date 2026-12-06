@@ -1321,13 +1321,14 @@ describe('BuscaPage, ordem dos dados no cartão (RF-15 / CA-6; RF-17 / CA-1)', (
 });
 
 // Fase 6, item 10 de cenarios/fase-6.md (RF-15 / CA-20; UC-10, linha "Dica do público geral"): com o público prioritário no endereço,
-// a dica leva à mesma busca sem ele, pela mesma operação de busca
+// a dica leva à mesma busca com publicoPrioritario=GERAL, pela mesma operação de busca (acompanhou o contrato, correção do /gate da Fase 6:
+// antes, a dica levava à busca sem o público)
 describe('BuscaPage, dica do público geral (RF-15 / CA-20)', () => {
   const DICA_GERAL = 'Veja também as oportunidades para o público geral.';
   const linkDaDica = () => screen.queryByRole('link', { name: DICA_GERAL });
   const parametrosDoLink = (link) => new URL(link.getAttribute('href'), 'http://localhost').searchParams;
 
-  it('RF-15 / CA-20: com publicoPrioritario=MULHERES e resultado, mostra a dica como link para a mesma busca sem o público (mesmo texto e categoria, sem pagina), logo abaixo da linha do resultado e fora da região role="status"', async () => {
+  it('RF-15 / CA-20: com publicoPrioritario=MULHERES e resultado, mostra a dica como link para a mesma busca com publicoPrioritario=GERAL (mesmo texto e categoria, sem pagina), logo abaixo da linha do resultado e fora da região role="status"', async () => {
     oportunidadeService.buscar.mockImplementation(paginada);
     renderizar('/oportunidades?texto=oficina&categoriaId=5&publicoPrioritario=MULHERES&pagina=2');
     await screen.findByText('22 oportunidades encontradas.');
@@ -1338,14 +1339,14 @@ describe('BuscaPage, dica do público geral (RF-15 / CA-20)', () => {
     expect(new URL(link.getAttribute('href'), 'http://localhost').pathname).toBe('/oportunidades');
     expect(parametros.get('texto')).toBe('oficina');
     expect(parametros.get('categoriaId')).toBe('5');
-    expect(parametros.has('publicoPrioritario')).toBe(false);
+    expect(parametros.get('publicoPrioritario')).toBe('GERAL');
     expect(parametros.has('pagina')).toBe(false);
     expect(link.closest('[role="status"]')).toBeNull();
     expect(ordem(anuncioDoResultado(), link)).toBe(true);
     expect(ordem(link, screen.getAllByRole('heading', { level: 3 })[0])).toBe(true);
   });
 
-  it('RF-15 / CA-20, RF-17 / CA-2: escolher a dica busca sem o público, como "Buscar": o seletor fica vazio, o endereço muda, a dica some e voltar traz a busca com MULHERES', async () => {
+  it('RF-15 / CA-20, RF-17 / CA-2: escolher a dica busca com o público GERAL, como "Buscar": o seletor fica em GERAL, o endereço muda, a dica some e voltar traz a busca com MULHERES', async () => {
     oportunidadeService.buscar.mockImplementation(async (parametros) => pagina(parametros?.publicoPrioritario === 'MULHERES' ? [O2] : [O1, O3, O2]));
     const user = userEvent.setup();
     renderizar('/oportunidades?publicoPrioritario=MULHERES');
@@ -1353,17 +1354,33 @@ describe('BuscaPage, dica do público geral (RF-15 / CA-20)', () => {
 
     await user.click(await screen.findByRole('link', { name: DICA_GERAL }));
 
-    await waitFor(() => expect(endereco().has('publicoPrioritario')).toBe(false));
+    await waitFor(() => expect(endereco().get('publicoPrioritario')).toBe('GERAL'));
     await screen.findByText(O1.titulo);
-    expect(ultimaBusca().publicoPrioritario).toBeFalsy();
+    expect(ultimaBusca().publicoPrioritario).toBe('GERAL');
     expect(paginaDaBusca(ultimaBusca())).toBe(0);
-    expect(publico()).toHaveValue('');
+    expect(publico()).toHaveValue('GERAL');
     expect(linkDaDica()).not.toBeInTheDocument();
 
     await act(async () => roteador.navigate(-1));
 
     await waitFor(() => expect(endereco().get('publicoPrioritario')).toBe('MULHERES'));
     await waitFor(() => expect(ultimaBusca().publicoPrioritario).toBe('MULHERES'));
+  });
+
+  // correção do /gate da Fase 6 (RNF-10 / CA-4): o link some com a nova busca; o foco não pode ficar no body
+  it('RF-15 / CA-20, RNF-10 / CA-4: ativada a dica pelo teclado, quando o resultado chega o foco fica em "Buscar", não no body', async () => {
+    oportunidadeService.buscar.mockImplementation(async (parametros) => pagina(parametros?.publicoPrioritario === 'MULHERES' ? [O2] : [O1, O3, O2]));
+    const user = userEvent.setup();
+    renderizar('/oportunidades?texto=oficina&publicoPrioritario=MULHERES');
+    const link = await screen.findByRole('link', { name: DICA_GERAL });
+
+    act(() => link.focus());
+    await user.keyboard('{Enter}');
+
+    await screen.findByText(O1.titulo);
+    expect(linkDaDica()).not.toBeInTheDocument();
+    await waitFor(() => expect(buscarBotao()).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it.each([

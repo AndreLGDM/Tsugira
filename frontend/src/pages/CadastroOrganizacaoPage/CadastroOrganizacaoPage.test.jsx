@@ -1541,4 +1541,30 @@ describe('CadastroOrganizacaoPage, resumo de erros (Fase 6; RNF-10 / CA-21)', ()
     expect(campo.descricao()).toHaveAccessibleDescription(contem(campos['organizacao.descricao']));
     for (const proibido of ['status', campos['organizacao.status'], campos['responsavel.email']]) expect(resumo().textContent).not.toContain(proibido);
   });
+
+  // correção do /gate da Fase 6 (RNF-10 / CA-21, CA-13): enquanto o resumo está na tela, o erro mostrado ao sair de um campo entra nele
+  it('RNF-10 / CA-21, CA-13: com o resumo na tela, "ftp://x" no Link e "123" no CNPJ entram no resumo ao sair de cada campo, na ordem da tela, e a contagem sobe sem mover o foco', async () => {
+    const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { nomeOrganizacao: '', descricao: '' });
+    await waitFor(() => expect(resumo()).toHaveFocus());
+
+    await user.type(campo.link(), 'ftp://x');
+    await user.click(campoCnpj());
+
+    await waitFor(() => expect(campo.link()).toHaveAccessibleDescription(contem(MSG_LINK_INVALIDO)));
+    expect(resumo(), 'o resumo continua na tela').not.toBeNull();
+    expect(resumo()).toHaveAccessibleName('Corrija 3 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nome da organização', 'Descrição', 'Link']);
+    expect(campoCnpj()).toHaveFocus();
+
+    await user.type(campoCnpj(), '123');
+    await user.click(campo.nomeOrganizacao());
+
+    await waitFor(() => expect(resumo()).toHaveAccessibleName('Corrija 4 campos para continuar.'));
+    expect(linksDoResumo()).toEqual(['Nome da organização', 'Descrição', 'Link', 'CNPJ']);
+    expect(campo.nomeOrganizacao()).toHaveFocus();
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
 });

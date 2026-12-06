@@ -61,13 +61,13 @@ const SEM_COPIA = {
 };
 
 let roteador;
-function renderizar({ id = '7', state } = {}) {
+function renderizar({ id = '7', state, search = '' } = {}) {
   roteador = createMemoryRouter(
     [
       { path: '/admin/organizacoes/:id/historico', element: <HistoricoOrganizacaoPage /> },
       { path: '/admin/organizacoes', element: <h1>Lista de organizações</h1> },
     ],
-    { initialEntries: [{ pathname: `/admin/organizacoes/${id}/historico`, state }] },
+    { initialEntries: [{ pathname: `/admin/organizacoes/${id}/historico`, search, state }] },
   );
   return render(<RouterProvider router={roteador} />);
 }
@@ -273,6 +273,16 @@ describe('HistoricoOrganizacaoPage, Fase 6 (RF-08 / CA-25)', () => {
 
     await decisoes();
     expect(screen.getByRole('heading', { name: 'Rejeitada em 25/11/2026 às 14:15, por Bruno Lima' })).toBeInTheDocument();
+    expect(screen.queryByText(VOLTA_PARA_ANALISE)).not.toBeInTheDocument();
+  });
+
+  // correção do /gate da Fase 6 (RS-15, RS-33): o status só vale vindo do estado da navegação; o endereço não o fornece
+  it('RS-15, RF-08 / CA-25: aberta com ?status=REJEITADA no endereço e sem estado, não mostra a frase', async () => {
+    organizacaoService.listarDecisoes.mockResolvedValue([REJEICAO]);
+    renderizar({ search: '?status=REJEITADA' });
+
+    await decisoes();
+    expect(roteador.state.location.search).toBe('?status=REJEITADA');
     expect(screen.queryByText(VOLTA_PARA_ANALISE)).not.toBeInTheDocument();
   });
 });

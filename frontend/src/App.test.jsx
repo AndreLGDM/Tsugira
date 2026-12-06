@@ -229,11 +229,11 @@ describe('App', () => {
     expect(screen.getByRole('main')).not.toContainElement(mensagem);
   });
 
-  it('RF-06 / CA-6: CIDADAO que abre uma página de administração vê "Você não tem permissão para acessar esta página."', async () => {
+  it('RF-06 / CA-6: CIDADAO que abre uma página de administração vê "Esta página é de outro tipo de conta."', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     abrir('/admin/organizacoes');
 
-    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta página é de outro tipo de conta.')).toBeInTheDocument();
   });
 
   it('RF-28 / CA-1: na página inicial, o cabeçalho mostra a marca "TSUGIRA" e o slogan, e o título da aba é o exato', async () => {
@@ -644,19 +644,19 @@ describe('App, fatia 2', () => {
     expect(await screen.findByText('Nenhuma organização esperando análise. Escolha outro status para ver as já analisadas.')).toBeInTheDocument();
   });
 
-  it('RF-06 / CA-6: ORGANIZACAO que abre /admin/organizacoes vê "Você não tem permissão para acessar esta página."', async () => {
+  it('RF-06 / CA-6: ORGANIZACAO que abre /admin/organizacoes vê "Esta página é de outro tipo de conta."', async () => {
     usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
     abrir('/admin/organizacoes');
 
-    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta página é de outro tipo de conta.')).toBeInTheDocument();
     expect(organizacaoService.listar).not.toHaveBeenCalled();
   });
 
-  it('RF-06 / CA-6: CIDADAO que abre /minha-organizacao vê "Você não tem permissão para acessar esta página."', async () => {
+  it('RF-06 / CA-6: CIDADAO que abre /minha-organizacao vê "Esta página é de outro tipo de conta."', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     abrir('/minha-organizacao');
 
-    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta página é de outro tipo de conta.')).toBeInTheDocument();
     expect(organizacaoService.buscarMinha).not.toHaveBeenCalled();
   });
 
@@ -1082,7 +1082,7 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
 describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30, CA-32)', () => {
   const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
   const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
-  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const SEM_PERMISSAO = 'Esta página é de outro tipo de conta.';
   const organizacao = (id, extra = {}) => ({
     id,
     nome: `Organização ${id}`,
@@ -1203,7 +1203,7 @@ describe('App, fatia 2: histórico e aprovação do ADMIN (RF-08 / CA-18, CA-30,
 describe('App, fatia 3: categorias do ADMIN (RF-09)', () => {
   const ADMIN = { id: 9, nome: 'Equipe Tsugira', email: 'admin@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
   const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
-  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const SEM_PERMISSAO = 'Esta página é de outro tipo de conta.';
 
   it('UC-09, RF-09 / CA-4: ADMIN abre /admin/categorias e vê o título, as categorias e o título da aba', async () => {
     usuarioService.buscarEu.mockResolvedValue(ADMIN);
@@ -1233,7 +1233,7 @@ describe('App, fatia 3: categorias do ADMIN (RF-09)', () => {
   it.each([
     ['ORGANIZACAO', ORGANIZACAO],
     ['CIDADAO', CIDADAO],
-  ])('RF-06 / CA-6, RF-09 / CA-9: %s que abre /admin/categorias vê "Você não tem permissão para acessar esta página."', async (_perfil, usuario) => {
+  ])('RF-06 / CA-6, RF-09 / CA-9: %s que abre /admin/categorias vê "Esta página é de outro tipo de conta."', async (_perfil, usuario) => {
     usuarioService.buscarEu.mockResolvedValue(usuario);
     abrir('/admin/categorias');
 
@@ -1349,12 +1349,12 @@ describe('App, fatia 4: rotas das oportunidades', () => {
   });
 
   it.each(['/minhas-oportunidades', '/minhas-oportunidades/nova', '/minhas-oportunidades/3/editar'])(
-    'RF-06 / CA-6, RS-10: CIDADAO que abre %s vê "Você não tem permissão para acessar esta página."',
+    'RF-06 / CA-6, RS-10: CIDADAO que abre %s vê "Esta página é de outro tipo de conta."',
     async (caminho) => {
       usuarioService.buscarEu.mockResolvedValue(CIDADAO);
       abrir(caminho);
 
-      expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+      expect(await screen.findByText('Esta página é de outro tipo de conta.')).toBeInTheDocument();
       expect(oportunidadeService.criar).not.toHaveBeenCalled();
       expect(organizacaoService.listarMinhasOportunidades).not.toHaveBeenCalled();
     },
@@ -1363,7 +1363,7 @@ describe('App, fatia 4: rotas das oportunidades', () => {
 
 // fatia 5: as rotas novas, protegidas por perfil (05-arquitetura.md, rotas do frontend; RS-10)
 describe('App, fatia 5: rotas das inscrições (UC-19, UC-22; RS-10, RF-06 / CA-6)', () => {
-  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const SEM_PERMISSAO = 'Esta página é de outro tipo de conta.';
   const ORGANIZACAO = { id: 5, nome: 'Carla Mendes', email: 'carla@exemplo.com', dataNascimento: '1985-03-12', perfil: 'ORGANIZACAO' };
 
   it('UC-22: CIDADAO abre /minhas-inscricoes e a tela pede a primeira página de listarMinhas', async () => {
@@ -1495,7 +1495,7 @@ describe('App, fatia 5: do "Inscrever-se" do visitante ao cadastro e de volta ao
 // Fatia 6: rotas novas (UC-05 a UC-08, UC-31, UC-32, UC-36, UC-37, RF-26, RF-30)
 describe('App, rotas da fatia 6', () => {
   const ADMIN = { id: 9, nome: 'Carla Mendes', email: 'carla@tsugira.exemplo', dataNascimento: null, perfil: 'ADMIN' };
-  const SEM_PERMISSAO = 'Você não tem permissão para acessar esta página.';
+  const SEM_PERMISSAO = 'Esta página é de outro tipo de conta.';
   const NAO_ENCONTRADA = 'Página não encontrada.';
 
   it.each([
@@ -2233,8 +2233,9 @@ describe('App, Fase 6: foco na chegada ao login e em "Sem permissão" (RF-06 / C
     const titulo = await within(await screen.findByRole('main')).findByRole('heading', { level: 1, name: 'Sem permissão' });
     expect(titulo).toHaveAttribute('tabindex', '-1');
     await waitFor(() => expect(titulo).toHaveFocus());
-    const mensagem = screen.getByText('Você não tem permissão para acessar esta página.');
+    const mensagem = screen.getByText('Esta página é de outro tipo de conta.');
     expect(titulo.compareDocumentPosition(mensagem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Ir para a página inicial' })).toHaveAttribute('href', '/');
     await waitFor(() => expect(document.title).toBe('Sem permissão · Tsugira'));
   });
 });

@@ -2338,4 +2338,94 @@ describe('CadastroCidadaoPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => 
     expect(aviso).toHaveTextContent(DADOS_INVALIDOS);
     expect(resumo()).not.toBeInTheDocument();
   });
+
+  // correções do /gate da Fase 6 (RNF-10 / CA-21, CA-13): o resumo, enquanto está na tela, acompanha os erros que aparecem ao sair de um
+  // campo e os campos que a validação do envio ainda recusa; depois que some, só um novo envio o traz de volta
+  it('RNF-10 / CA-21, CA-13: com o resumo na tela, um erro novo mostrado ao sair de um campo entra no resumo, na ordem da tela, e a contagem sobe sem mover o foco', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { nome: '', dataNascimento: '' });
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(linksDoResumo()).toEqual(['Nome completo', 'Data de nascimento']);
+
+    await user.clear(campo.email());
+    await user.type(campo.email(), 'maria@');
+    await user.click(campo.senha());
+
+    await waitFor(() => expect(campo.email()).toHaveAccessibleDescription(contem(MSG_EMAIL)));
+    expect(resumo(), 'o resumo continua na tela').not.toBeNull();
+    expect(resumo()).toHaveAccessibleName('Corrija 3 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nome completo', 'E-mail', 'Data de nascimento']);
+    expect(campo.senha()).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-21: senha de 7 caracteres e confirmação diferente continuam contadas enquanto a validação do envio falha', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { senha: 'Abc12#x', confirmacao: 'Outra#2026' });
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Senha', 'Confirmar senha']);
+
+    // 6 caracteres: a senha continua curta, e a confirmação continua diferente
+    await user.type(campo.senha(), '{Backspace}');
+
+    expect(resumo(), 'o resumo continua na tela').not.toBeNull();
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Senha', 'Confirmar senha']);
+    expect(campo.senha()).toHaveFocus();
+
+    await user.type(campo.confirmacao(), 'z');
+
+    expect(resumo(), 'o resumo continua na tela').not.toBeNull();
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Senha', 'Confirmar senha']);
+    expect(campo.confirmacao()).toHaveFocus();
+
+    // a senha passa a valer; a confirmação continua diferente
+    await user.clear(campo.senha());
+    await user.type(campo.senha(), 'Tsugira#2026a');
+
+    await waitFor(() => expect(resumo()).toHaveAccessibleName('Corrija 1 campo para continuar.'));
+    expect(linksDoResumo()).toEqual(['Confirmar senha']);
+
+    await user.clear(campo.confirmacao());
+    await user.type(campo.confirmacao(), 'Tsugira#2026a');
+
+    await waitFor(() => expect(resumo()).not.toBeInTheDocument());
+    expect(campo.confirmacao()).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-21, CA-13: depois que o resumo chega a 0 e some, sair de um campo com valor inválido não o traz de volta', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { nome: '', email: 'maria@' });
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    await user.type(campo.nome(), 'Ana');
+    await user.clear(campo.email());
+    await user.type(campo.email(), 'maria@exemplo.com');
+    await waitFor(() => expect(resumo()).not.toBeInTheDocument());
+
+    await user.clear(campo.email());
+    await user.type(campo.email(), 'ana@');
+    await user.click(campo.senha());
+
+    await waitFor(() => expect(campo.email()).toHaveAccessibleDescription(contem(MSG_EMAIL)));
+    expect(resumo()).not.toBeInTheDocument();
+    expect(campo.senha()).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-21: num 400 com campos fora da ordem da tela ({ email, nome }), os links do resumo seguem a ordem da tela', async () => {
+    usuarioService.cadastrarCidadao.mockRejectedValue(
+      erroApi(400, DADOS_INVALIDOS, { email: 'Mensagem do servidor sobre o e-mail.', nome: 'Mensagem do servidor sobre o nome.' }),
+    );
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, {});
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nome completo', 'E-mail']);
+  });
 });

@@ -124,20 +124,25 @@ describe('ProtectedRoute, fatia 2', () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     renderizarCom(['ORGANIZACAO']);
 
-    expect(await screen.findByText('Você não tem permissão para acessar esta página.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta página é de outro tipo de conta.')).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Sem permissão · Tsugira'));
     expect(document.querySelectorAll('title')).toHaveLength(1);
   });
   // Fase 6, item 7 (RF-06 / CA-6; RNF-10 / CA-4, CA-14): a tela "Sem permissão" ganha o título principal, que recebe o foco
-  it('RF-06 / CA-6, RNF-10 / CA-4: com o perfil errado, mostra o h1 "Sem permissão" com tabindex -1 e o foco nele, e logo abaixo a mensagem', async () => {
+  // correção do /gate da Fase 6: o texto diz o motivo e a saída vem logo abaixo, como link para a página inicial
+  it('RF-06 / CA-6, RNF-10 / CA-4: com o perfil errado, mostra o h1 "Sem permissão" com tabindex -1 e o foco nele, e logo abaixo "Esta página é de outro tipo de conta." e o link "Ir para a página inicial"', async () => {
     usuarioService.buscarEu.mockResolvedValue(CIDADAO);
     renderizarCom(['ORGANIZACAO']);
 
     const titulo = await screen.findByRole('heading', { level: 1, name: 'Sem permissão' });
     expect(titulo).toHaveAttribute('tabindex', '-1');
     await waitFor(() => expect(titulo).toHaveFocus());
-    const mensagem = screen.getByText('Você não tem permissão para acessar esta página.');
+    const mensagem = screen.getByText('Esta página é de outro tipo de conta.');
     expect(titulo.compareDocumentPosition(mensagem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Ir para a página inicial' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(mensagem.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('Você não tem permissão para acessar esta página.')).not.toBeInTheDocument();
     expect(screen.queryByText('Conteúdo protegido')).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Sem permissão · Tsugira'));
   });

@@ -125,13 +125,13 @@ describe('Toast', () => {
     const { aoFechar } = renderizar();
 
     passar(1000);
-    fireEvent.pointerDown(aviso());
+    fireEvent.pointerDown(aviso(), { pointerType: 'touch' });
     passar(9000);
     // aos 10 s, continua na tela
     expect(aoFechar).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent(MENSAGEM);
 
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Antes do aviso' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Antes do aviso' }), { pointerType: 'touch' });
     // faltavam 2 s dos 3 s quando a pessoa tocou no aviso
     passar(1900);
     expect(aoFechar).not.toHaveBeenCalled();
@@ -143,13 +143,41 @@ describe('Toast', () => {
     const { aoFechar } = renderizar();
 
     passar(1000);
-    fireEvent.pointerDown(fechar());
+    fireEvent.pointerDown(fechar(), { pointerType: 'touch' });
     act(() => fechar().focus());
     passar(9000);
     expect(aoFechar).not.toHaveBeenCalled();
 
     act(() => screen.getByRole('button', { name: 'Antes do aviso' }).focus());
     passar(2000);
+    expect(aoFechar).toHaveBeenCalledOnce();
+  });
+
+  // correção do /gate da Fase 6: só o toque pausa; o clique do mouse não, senão o aviso clicado e depois deixado ficaria parado para sempre
+  it('RNF-10 / CA-15: o pointerdown do mouse (pointerType "mouse") não pausa: depois que o mouse sai, a contagem continua de onde parou', () => {
+    const { aoFechar } = renderizar();
+
+    passar(1000);
+    mouseEntra(aviso());
+    fireEvent.pointerDown(aviso(), { pointerType: 'mouse' });
+    passar(5000);
+    expect(aoFechar).not.toHaveBeenCalled();
+
+    mouseSai(aviso());
+    // faltavam 2 s dos 3 s quando o mouse entrou
+    passar(1900);
+    expect(aoFechar).not.toHaveBeenCalled();
+    passar(100);
+    expect(aoFechar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-10 / CA-15: o pointerdown do mouse sobre "Fechar aviso", sem o mouse em cima, não segura a contagem', () => {
+    const { aoFechar } = renderizar();
+
+    passar(1000);
+    fireEvent.pointerDown(fechar(), { pointerType: 'mouse' });
+    passar(2000);
+
     expect(aoFechar).toHaveBeenCalledOnce();
   });
 
@@ -329,5 +357,69 @@ describe('Toast, cenários da fatia 2', () => {
     // resultado de navegação: no contêiner de avisos do Layout, logo abaixo do cabeçalho
     expect(screen.getByTestId('avisos')).toContainElement(screen.getByText('Você saiu da sua conta.'));
     expect(screen.getByTestId('topo')).not.toContainElement(screen.getByText('Você saiu da sua conta.'));
+  });
+});
+
+// correção do /gate da Fase 6 (RNF-10 / CA-15, subitem "Celular"; regra 12): abaixo de 768 px, o aviso do topo que cruzaria o título
+// principal da tela faz o contêiner de avisos ocupar a altura dele; de 768 px para cima, só os controles contam. O jsdom não calcula
+// posição nem media query: getBoundingClientRect e matchMedia são simulados.
+describe('Toast, espaço aberto pelo aviso do topo', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const retangulo = (top, bottom) => ({ top, bottom, left: 0, right: 360, width: 360, height: bottom - top, x: 0, y: top, toJSON: () => ({}) });
+
+  function simularTela({ celular }) {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((consulta) => ({
+        matches: celular && consulta === '(max-width: 767px)',
+        media: consulta,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    // o contêiner fica logo abaixo do cabeçalho, sem altura; o aviso desce sobre o título; os controles ficam longe dele
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function medir() {
+      if (this.dataset?.testid === 'avisos') return retangulo(56, 56);
+      if (this.querySelector?.(':scope > [role="status"]')) return retangulo(56, 120);
+      if (this.tagName === 'H1') return retangulo(80, 110);
+      return retangulo(600, 640);
+    });
+  }
+
+  function Tela() {
+    const [conteiner, setConteiner] = useState(null);
+    return (
+      <AvisosContext value={conteiner}>
+        <div data-testid="avisos" ref={setConteiner} />
+        <main>
+          <h1>Minha organização</h1>
+          <button type="button">Editar dados</button>
+          {conteiner && <Toast aoFechar={() => {}}>Você saiu da sua conta.</Toast>}
+        </main>
+      </AvisosContext>
+    );
+  }
+
+  it('RNF-10 / CA-15: abaixo de 768 px, com o aviso cruzando o h1, o contêiner de avisos abre espaço (style.height)', () => {
+    simularTela({ celular: true });
+
+    render(<Tela />);
+
+    expect(screen.getByTestId('avisos')).toContainElement(screen.getByText('Você saiu da sua conta.'));
+    expect(screen.getByTestId('avisos').style.height).not.toBe('');
+  });
+
+  it('RNF-10 / CA-15: de 768 px para cima, com só o h1 cruzando o aviso, o contêiner não abre espaço', () => {
+    simularTela({ celular: false });
+
+    render(<Tela />);
+
+    expect(screen.getByTestId('avisos')).toContainElement(screen.getByText('Você saiu da sua conta.'));
+    expect(screen.getByTestId('avisos').style.height).toBe('');
   });
 });

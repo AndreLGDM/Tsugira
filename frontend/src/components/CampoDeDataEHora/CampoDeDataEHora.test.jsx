@@ -315,6 +315,42 @@ describe('CampoDeDataEHora', () => {
       },
     );
 
+    // correção do /gate da Fase 6: dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100; "20081202" (ano 1202) e "20270105" (mês 27) eram
+    // lidos como ddmmaaaa
+    it.each([
+      ['Prazo', 'Dia', '20081202'],
+      ['Prazo', 'Ano', '20270105'],
+      ['Prazo', 'Mês', '32/12/2026'],
+      ['Prazo', 'Mês', '31/13/2026'],
+      ['Prazo', 'Ano', '31/12/1899'],
+      ['Prazo', 'Ano', '31/12/2101'],
+      ['Início', 'Dia', '20081202'],
+      ['Início', 'Mês', '20270105'],
+      ['Início', 'Dia', '05/13/2027 14:30'],
+    ])('RNF-10 / CA-11, RS-34: em "%s", colar em "%s" o texto "%s", fora da faixa, não preenche nada e mostra a mensagem junto do grupo', async (legenda, rotulo, colado) => {
+      const user = userEvent.setup();
+      const comHora = legenda === 'Início';
+      montar({ comHora });
+
+      await user.click(campo(legenda, rotulo));
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([]);
+      for (const nome of comHora ? ['Dia', 'Mês', 'Ano', 'Hora', 'Minuto'] : ['Dia', 'Mês', 'Ano']) expect(campo(legenda, nome)).toHaveValue('');
+      expect(within(grupo(legenda)).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+    });
+
+    it.each([['Hora'], ['Minuto']])('RNF-10 / CA-11: no início, colar "5/1/2027 9:30" em "%s" preenche os cinco campos, com zero à esquerda', async (rotulo) => {
+      const user = userEvent.setup();
+      montar({ comHora: true });
+
+      await user.click(campo('Início', rotulo));
+      await user.paste('5/1/2027 9:30');
+
+      expect(recebidos).toEqual([{ dia: '05', mes: '01', ano: '2027', hora: '09', minuto: '30' }]);
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
     it('RNF-10 / CA-11: no prazo, que não tem horário, colar "05/01/2027 14:30" não preenche nada e mostra a mensagem', async () => {
       const user = userEvent.setup();
       montar();

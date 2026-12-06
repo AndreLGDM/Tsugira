@@ -508,6 +508,21 @@ describe('AjudaPage, Fase 6: e-mail ou data de nascimento errados (RF-32 / CA-4,
     },
   );
 
+  // correção do /gate da Fase 6: o texto do visitante manda entrar na conta; o caso leva também o link "Entrar", além de "Criar conta"
+  it('RF-32: para o visitante, o caso de e-mail ou data errados tem também o link "Entrar", para /entrar', async () => {
+    comSessao(null);
+    await renderizar('equipe@tsugira.exemplo');
+
+    const titulo = await waitFor(() => {
+      const elemento = document.getElementById(ID_DO_CASO);
+      expect(elemento, 'o título do caso tem o id email-ou-data-errados').not.toBeNull();
+      return elemento;
+    });
+    const links = [...trechoDoCaso(titulo).cloneContents().querySelectorAll('a')].map((link) => [link.textContent.trim(), link.getAttribute('href')]);
+    expect(links).toContainEqual(['Entrar', '/entrar']);
+    expect(links).toContainEqual(CASO.emailOuDataVisitante.link);
+  });
+
   it('RF-32 / CA-4, RF-05 / CA-12: o ADMIN não vê o caso de e-mail ou data errados nem o id email-ou-data-errados', async () => {
     comSessao(usuario('ADMIN'));
     await renderizar('equipe@tsugira.exemplo');
