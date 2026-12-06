@@ -354,7 +354,7 @@ revelar, uma animação ligada à rolagem) também pode ficar dentro da consulta
 Caminhos do React Router de cada página de [`classes.md`](04-uml/classes.md#frontend-páginas-serviços-e-chamadas).
 São endereços de tela, em português e sem acento; não se confundem com as rotas da API, que
 começam todas por `/api`. As páginas com perfil ficam atrás do `ProtectedRoute`: sem sessão, ele
-leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para acessar esta página."
+leva a `/entrar`; com o perfil errado, mostra o título "Sem permissão", com o foco, o texto "Esta página é de outro tipo de conta." e o link "Ir para a página inicial" (Fase 6)
 (RF-06 / CA-6). Desde a etapa acesso-e-ajuda (2026-12-06), as quatro telas de acesso (`/entrar`,
 `/cadastro`, `/cadastro/organizacao` e `/esqueci-minha-senha`) ficam dentro da `RotaDeVisitante`:
 com sessão ativa, ela leva ao destino de retorno, conferido por `destinoSeguro`, ou à página

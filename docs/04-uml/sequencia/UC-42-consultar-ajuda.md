@@ -44,8 +44,9 @@ perfil é conforto, não controle ([RS-10](../../03-seguranca.md#rs-10)).
 sem chamada nova).** O caso
 "Cadastrei o e-mail errado", do grupo "Escreva para a equipe", **saiu**: a equipe não troca e-mail
 nem data de nascimento à mão. No lugar dele entra "Cadastrei o e-mail ou a data de nascimento
-errados", no grupo "Você resolve aqui", para o visitante (com o link "Criar conta", para
-`/cadastro`), o `CIDADAO` e a `ORGANIZACAO` (os dois com o link "Excluir conta", para
+errados", no grupo "Você resolve aqui", para o visitante (com os links "Entrar", para `/entrar`, e
+"Criar conta", para `/cadastro`; o "Entrar" entrou no `/gate` da Fase 6), o `CIDADAO` e a
+`ORGANIZACAO` (os dois com o link "Excluir conta", para
 `/meus-dados#excluir-conta`); o `ADMIN` não o vê. Com isso o visitante passa a ver os dois grupos,
 e o `CIDADAO` fica com "Escreva para a equipe" só com o contato, sem a abertura e sem casos, como
 o `ADMIN`. O título desse caso tem o `id` `email-ou-data-errados` e `tabindex="-1"`: aberta como
@@ -103,9 +104,9 @@ sequenceDiagram
         else "Minhas inscrições", "Minhas oportunidades" ou "Minha organização"
             P->>APP: navega para o caminho do link, com state.focarTitulo verdadeiro
             APP-->>U: a tela, com o foco no título (RNF-10 / CA-4), ou, sem sessão, o login com "Entre para ver esta página." (ProtectedRoute)
-        else "Esqueci minha senha" ou "Criar conta", que só o visitante vê
-            P->>APP: navega para "/esqueci-minha-senha" ou para "/cadastro"
-            APP-->>U: a tela de pedir o link (UC-36) ou a de cadastro (UC-01)
+        else "Esqueci minha senha", "Entrar" ou "Criar conta", que só o visitante vê
+            P->>APP: navega para "/esqueci-minha-senha", para "/entrar" ou para "/cadastro"
+            APP-->>U: a tela de pedir o link (UC-36), a de login (UC-03) ou a de cadastro (UC-01)
         end
     end
 ```
@@ -116,13 +117,13 @@ Casos e links de cada perfil (os textos exatos são os da tabela do
 | Quem abre | "Você resolve aqui" | "Escreva para a equipe" | Critério |
 |---|---|---|---|
 | sessão ainda desconhecida (`carregando`) | não aparece | não aparece: no lugar dos dois grupos, "Carregando...", anunciado por leitor de tela; o título "Ajuda" e o contato (ou o texto de reserva) já aparecem | RF-32 / CA-6, CA-2 |
-| visitante | desde a Fase 6, só "Cadastrei o e-mail ou a data de nascimento errados" (link "Criar conta"); antes, não aparecia | o contato, a abertura e "Minha conta foi desativada", "Minha organização foi rejeitada e eu discordo" (com o link "Minha organização") e "Não recebo o e-mail para criar uma nova senha" (com o link "Esqueci minha senha") | RF-32 / CA-1, CA-4 |
+| visitante | desde a Fase 6, só "Cadastrei o e-mail ou a data de nascimento errados" (links "Entrar" e "Criar conta"); antes, não aparecia | o contato, a abertura e "Minha conta foi desativada", "Minha organização foi rejeitada e eu discordo" (com o link "Minha organização") e "Não recebo o e-mail para criar uma nova senha" (com o link "Esqueci minha senha") | RF-32 / CA-1, CA-4 |
 | `CIDADAO` | "Quero trocar minha senha" (link "Trocar senha"), "Quero cancelar uma inscrição" (link "Minhas inscrições"), "Quero excluir minha conta" (link "Excluir conta") e, desde a Fase 6, "Cadastrei o e-mail ou a data de nascimento errados" (link "Excluir conta") | desde a Fase 6, só o contato, sem a abertura e sem casos | RF-32 / CA-4 |
 | `ORGANIZACAO` | "Quero trocar minha senha" (link "Trocar senha"), "Não consigo mudar o local ou a data de uma oportunidade" (link "Minhas oportunidades"), "Quero excluir a conta da organização" (link "Excluir conta") e, desde a Fase 6, "Cadastrei o e-mail ou a data de nascimento errados" (link "Excluir conta") | o contato, a abertura e "Minha organização foi rejeitada e eu discordo" (com o link "Minha organização") | RF-32 / CA-4, RS-48 |
 | `ADMIN` | só "Quero trocar minha senha" (link "Trocar senha") | só o contato, sem a abertura e sem casos | RF-32 / CA-4 |
 
 Nenhum perfil logado vê "Minha conta foi desativada", "Não recebo o e-mail para criar uma nova
-senha" nem os links "Esqueci minha senha" e "Criar conta": com sessão, esses links levariam à
+senha" nem os links "Esqueci minha senha", "Entrar" e "Criar conta": com sessão, esses links levariam à
 página inicial, pela `RotaDeVisitante` ([UC-36](UC-36-pedir-redefinicao-de-senha.md); RF-04 /
 CA-13). O texto da trava de local e data segue a redação do
 [RS-48](../../03-seguranca.md#rs-48) e não cita a recusa das inscrições aceitas. "Cadastrei o
@@ -135,6 +136,7 @@ e-mail errado", que mandava escrever para a equipe, não aparece mais para ningu
 | "Minhas inscrições", "Minhas oportunidades" | `/minhas-inscricoes`, `/minhas-oportunidades` | navegação com `state.focarTitulo`, que o `Layout` já trata: o foco vai ao título da tela | RF-32 / CA-5, RNF-10 / CA-4 |
 | "Minha organização" | `/minha-organizacao` | para a `ORGANIZACAO`, a tela, com o foco no título; para o visitante, o `ProtectedRoute` leva ao login com "Entre para ver esta página." e, depois de entrar como `ORGANIZACAO`, a pessoa volta a "Minha organização" ([UC-03](UC-03-entrar.md)) | RF-32 / CA-5, RF-06 / CA-9, RF-04 / CA-8 |
 | "Esqueci minha senha" (só visitante) | `/esqueci-minha-senha` | a tela do [UC-36](UC-36-pedir-redefinicao-de-senha.md), sem pedir login | RF-32 / CA-1, RF-29 / CA-1 |
+| "Entrar" (só visitante; `/gate` da Fase 6) | `/entrar` | a tela do [UC-03](UC-03-entrar.md) | RF-32 / CA-4 |
 | "Criar conta" (só visitante; Fase 6) | `/cadastro` | a tela do [UC-01](UC-01-cadastrar-cidadao.md), sem pedir login | RF-32 / CA-4 |
 
 | Chegada com fragmento (Fase 6) | O que acontece | Critério |

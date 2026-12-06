@@ -252,8 +252,10 @@ Desde a fatia 2 (decisão do usuário em 2026-12-03), o `ProtectedRoute` põe ta
 a Fase 6 (item 7 de [`cenarios/fase-6.md`](../../cenarios/fase-6.md)), o mesmo estado do
 `ProtectedRoute` leva `state.focarTitulo` verdadeiro, e o `Layout` põe o foco no título principal
 da tela de login; a ida por sessão expirada não leva essa chave. Com perfil sem permissão, o
-`ProtectedRoute` mostra o título principal "Sem permissão", que recebe o foco, e "Você não tem
-permissão para acessar esta página." (RF-06 / CA-6).
+`ProtectedRoute` mostra o título principal "Sem permissão", que recebe o foco, e, logo abaixo,
+"Esta página é de outro tipo de conta." seguido do link "Ir para a página inicial", que leva a `/`
+(RF-06 / CA-6; texto revisto no `/gate` da Fase 6: antes, "Você não tem permissão para acessar
+esta página.").
 
 **O que estava preenchido não se perde** (RF-06 / CA-8; PR 4, e cada formulário que exige login o
 segue na sua fatia). Quando o 401 chega no envio de um formulário de RNF-10 / CA-7 (por exemplo,

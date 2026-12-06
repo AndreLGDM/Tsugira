@@ -123,7 +123,10 @@ trata essa chave, põe o foco no título principal da tela de login, com "Entre 
 página." logo depois dele na leitura (antes, o foco ficava no `body`). Só esse desvio muda: a
 chegada depois do cadastro continua com o foco em "Senha" (RF-01 / CA-11), e a chegada por sessão
 expirada continua como está (a função de `aoReceber401` não põe `state.focarTitulo`). A tela "Sem
-permissão" do `ProtectedRoute` ganha o título principal "Sem permissão", que recebe o foco
+permissão" do `ProtectedRoute` ganha o título principal "Sem permissão", que recebe o foco, e,
+logo abaixo dele, "Esta página é de outro tipo de conta." seguido do link "Ir para a página
+inicial", que leva a `/` (texto revisto no `/gate` da Fase 6: antes, "Você não tem permissão para
+acessar esta página.", que repetia o título e não dizia o que fazer)
 ([`../classes.md`](../classes.md#o-que-a-fase-6-integração-acrescentou)).
 
 ```mermaid

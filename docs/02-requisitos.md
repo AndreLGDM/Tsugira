@@ -401,7 +401,13 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   nenhum desses formatos (no teste, `10/05/00`, `2000-5-10`, `2000/12/07` e `10 de maio de 2000`)
   não preenche nada, nem o campo em que se colou, e mostra junto à data, no estilo de aviso de erro
   (RNF-10 / CA-20), "Não entendemos a data colada. Digite o dia, o mês e o ano."; essa mensagem
-  sai na próxima mudança em qualquer dos três campos, quando volta a valer a regra abaixo. Nenhuma
+  sai na próxima mudança em qualquer dos três campos, quando volta a valer a regra abaixo. Em
+  qualquer formato, a colagem só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100;
+  fora disso, nada é preenchido e aparece a mesma mensagem. No teste, `20081202` (que seria dia 20,
+  mês 08 e ano 1202) e `20270105` (que seria dia 20, mês 27 e ano 0105) não preenchem nada e
+  mostram "Não entendemos a data colada. Digite o dia, o mês e o ano." (Alterado na Fase 6,
+  `/gate`: faixas acrescentadas; sem elas, o texto `aaaammdd` colado era lido como `ddmmaaaa` e preenchia uma data
+  absurda em silêncio.) Nenhuma
   data é adivinhada (mês antes do dia, ano de 2 algarismos ou leitura livre do texto). (Alterado
   na Fase 6, item 2 de [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em
   2026-12-06: colar `2000-05-10` deixava "20" em "Dia" em silêncio, e `10/05/00` deixava só "10";
@@ -1213,11 +1219,14 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
 - **CA-6:** dado um `CIDADAO` que entrou, quando olha o menu, então não vê "Minhas oportunidades"
   nem "Administração"; e, quando abre diretamente o endereço de uma página de administração,
   então a tela mostra o título principal (`h1`) "Sem permissão", que recebe o foco
-  (`tabindex="-1"`, sem contorno, RNF-10 / CA-4), e logo abaixo "Você não tem permissão para
-  acessar esta página."; a aba continua "Sem permissão · Tsugira" (RNF-10 / CA-14). (Título e foco
-  acrescentados na Fase 6, item 7 de [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do
-  usuário em 2026-12-06: sem `h1`, o foco ficava no `body` e o leitor de tela não anunciava a
-  tela; antes, só o texto.)
+  (`tabindex="-1"`, sem contorno, RNF-10 / CA-4), e logo abaixo "Esta página é de outro tipo de
+  conta." seguido do link "Ir para a página inicial", que leva a `/`; a aba continua "Sem
+  permissão · Tsugira" (RNF-10 / CA-14). (Título e foco acrescentados na Fase 6, item 7 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em 2026-12-06: sem `h1`, o foco
+  ficava no `body` e o leitor de tela não anunciava a tela; antes, só o texto. Alterado na Fase 6,
+  `/gate`: o texto "Você não tem permissão para acessar esta página." repetia o título e não
+  dizia o que fazer; passou a "Esta página é de outro tipo de conta." com o link para a página
+  inicial.)
 - **CA-7 (PR 4):** dado um `CIDADAO` que entrou e está em uma tela protegida (por exemplo, "Minhas
   inscrições") com a sessão vencida, quando a próxima requisição à API responde 401, então a tela
   vai para o login com a mensagem "Sua sessão terminou por inatividade. Entre de novo para
@@ -2700,17 +2709,19 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   atalho de RF-17 / CA-2, resultado O2), quando o resultado chega com pelo menos uma
   oportunidade, então logo abaixo da linha do resultado (CA-12), fora da região `role="status"`,
   aparece "Veja também as oportunidades para o público geral.", com essa frase inteira como link
-  (`<a>`) para o endereço da mesma busca sem `publicoPrioritario`: o mesmo texto e a mesma
-  categoria aplicados, na página 1, pela mesma operação de busca, sem endpoint nem parâmetro
-  novo. Escolher o link faz a busca como o botão "Buscar" (CA-11): o seletor de público fica vazio,
-  o endereço muda (voltar do navegador traz a busca com `MULHERES`), o resultado é o de CA-1 (O1,
-  O3 e O2) e a dica some. Com o público `GERAL` aplicado, sem público aplicado ou com a lista vazia
+  (`<a>`) para o endereço da mesma busca com `publicoPrioritario=GERAL`: o mesmo `texto` e a mesma
+  `categoriaId` aplicados, sem `pagina` (página 1), pela mesma operação de busca, sem endpoint nem
+  parâmetro novo. Escolher o link faz a busca como o botão "Buscar" (CA-11): o seletor de público
+  passa a "Público geral", o endereço muda (voltar do navegador traz a busca com `MULHERES`), o
+  resultado é só O1 e a dica some. Com o público `GERAL` aplicado, sem público aplicado ou com a lista vazia
   (em que vale "Ou limpe os filtros acima.", CA-5), a dica não aparece. Com o texto
   "bolsa familia" aplicado sem filtro de público, a dica não aparece, porque a tela não sabe que o
   texto casou com um público. **Pendência (depois da entrega):** mostrar a dica também quando o
   público vem do texto pelo dicionário exige um campo novo na resposta da busca, dizendo que o
   texto casou com um público, e fica de fora desta fase (decisão de 2026-12-06). (Critério novo
-  da Fase 6.)
+  da Fase 6. Alterado na Fase 6, `/gate`: o link levava à busca sem `publicoPrioritario`, que
+  mostra todos os públicos e não só o geral; passou a `publicoPrioritario=GERAL`, para o destino
+  bater com o texto.)
 
 #### RF-16
 
@@ -4006,7 +4017,7 @@ requisito indicado.
 | Caso "Quero excluir minha conta" (RF-27) | `CIDADAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados e todas as suas inscrições são apagados, inclusive as já aceitas, e não dá para desfazer. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
 | Caso "Não consigo mudar o local ou a data de uma oportunidade" (RF-13 / CA-8, [RS-48](03-seguranca.md#rs-48)) | `ORGANIZACAO` | Quando uma oportunidade já tem inscrições aceitas, local, cidade, UF, início e modalidade não podem mudar. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos. Ao remover, quem já tem inscrição aceita perde a vaga. Seguido do link "Minhas oportunidades", para `/minhas-oportunidades` |
 | Caso "Quero excluir a conta da organização" (RF-27 / CA-6 e CA-9) | `ORGANIZACAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados, a organização e todas as oportunidades dela saem do Tsugira, e não dá para desfazer. Quem se inscreveu passa a ver a oportunidade como indisponível. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
-| Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27; Fase 6) | visitante | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise. Seguido do link "Criar conta", para `/cadastro` |
+| Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27; Fase 6) | visitante | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise. Seguido dos links "Entrar", para `/entrar`, e "Criar conta", para `/cadastro` (link "Entrar" alterado na Fase 6, `/gate`: o primeiro passo é entrar e excluir a conta, e antes só havia "Criar conta") |
 | Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27 / CA-1; Fase 6) | `CIDADAO` | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Exclua a conta em Meus dados e cadastre-se de novo com os dados certos. Ao excluir, suas inscrições também são apagadas. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
 | Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27 / CA-6 e CA-9; Fase 6) | `ORGANIZACAO` | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Exclua a conta em Meus dados e cadastre a organização de novo com os dados certos. Atenção: excluir a conta tira do ar todas as oportunidades da organização, e a nova conta passa por uma nova análise antes de publicar. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
 | Grupo "Escreva para a equipe" | todos | Título de seção "Escreva para a equipe", seguido do contato e, quando o perfil tem caso neste grupo (visitante e `ORGANIZACAO`; desde a Fase 6, não `CIDADAO` nem `ADMIN`), da abertura e dos casos do perfil |
@@ -4476,10 +4487,15 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   vazio volta ao anterior, colagem da data inteira nos formatos de RF-01 / CA-13 (os do PR 4 e
   `aaaa-mm-dd`; no início, o foco vai então para "Hora"), colagem do horário em "Hora" ("14:30" ou
   "14h30" preenche hora e minuto) e validação do grupo ao sair dele, só se algo foi digitado
-  (RNF-10 / CA-13). No início, colar em "Dia", "Mês" ou "Ano" também aceita a data e o horário
-  juntos, `dd/mm/aaaa hh:mm` (dia e mês com 1 ou 2 algarismos, como na data; hora e minuto com 2):
-  `05/01/2027 14:30` e `5/1/2027 14:30` preenchem os cinco campos com 05, 01, 2027, 14 e 30, e o
-  foco fica no campo em que se colou; no prazo, que não tem horário, esse formato não é aceito.
+  (RNF-10 / CA-13). No início, colar em qualquer um dos cinco campos ("Dia", "Mês", "Ano", "Hora"
+  ou "Minuto") também aceita a data e o horário juntos, `dd/mm/aaaa hh:mm` (dia e mês com 1 ou 2
+  algarismos, como na data; hora com 1 ou 2; minuto sempre com 2): `05/01/2027 14:30` e
+  `5/1/2027 14:30` preenchem os cinco campos com 05, 01, 2027, 14 e 30, `5/1/2027 9:30` colado em
+  "Minuto" preenche 05, 01, 2027, 09 e 30, e o foco fica no campo em que se colou; no prazo, que
+  não tem horário, esse formato não é aceito. As faixas de RF-01 / CA-13 (dia de 1 a 31, mês de 1
+  a 12, ano de 1900 a 2100) valem para toda colagem de data, no prazo e no início. (Alterado na
+  Fase 6, `/gate`: antes, a data com horário só era aceita em "Dia", "Mês" ou "Ano" e com hora de
+  2 algarismos.)
   Texto colado com outros caracteres que não forma uma data em nenhum desses formatos (no teste,
   `05/01/27`, `2027-1-5` e `05/01/2027 às 14:30` no "Dia" do início) não preenche nada e mostra
   junto ao grupo a mensagem de RF-01 / CA-13, "Não entendemos a data colada. Digite o dia, o mês e
@@ -4578,15 +4594,21 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
     em 2026-12-06):** abaixo de 768 px, o aviso do topo (o resultado de navegação, como "Você saiu
     da sua conta." e "Sua conta foi excluída.") nunca cobre o título principal da tela nem um
     controle: quando, logo abaixo do cabeçalho, ele cruzaria o título ou um controle, a página abre
-    espaço para ele, e o espaço sai quando o aviso fecha. Nessa largura, a contagem do tempo também
-    pausa quando a pessoa toca no aviso (`pointerdown`) e volta quando ela toca fora dele ou quando
-    o foco sai dele. Os avisos junto do item da lista ou do botão de salvar (RF-08 / CA-28, RF-05 /
-    CA-11) não mudam. No teste no navegador, a 360 px, depois de "Sair": a caixa do aviso não se
-    sobrepõe à do `h1` da página inicial nem à de nenhum controle. No teste do componente, com
-    relógio simulado, um `pointerdown` no aviso a 1 s o mantém na tela aos 10 s, e um `pointerdown`
-    fora dele retoma a contagem. (Antes, o espaço
+    espaço para ele, e o espaço sai quando o aviso fecha. Em qualquer largura, a contagem do tempo
+    de qualquer aviso passageiro também pausa quando a pessoa toca no aviso com o dedo ou a caneta
+    (`pointerdown` com `pointerType` `touch` ou `pen`) e volta quando ela toca fora dele ou quando
+    o foco sai dele; o clique do mouse não pausa por esse caminho (o mouse já pausa ao passar por
+    cima). O espaço aberto para o aviso do topo vale só abaixo de 768 px. Os avisos junto do item
+    da lista ou do botão de salvar (RF-08 / CA-28, RF-05 / CA-11) não mudam de posição. No teste no
+    navegador, a 360 px, depois de "Sair": a caixa do aviso não se sobrepõe à do `h1` da página
+    inicial nem à de nenhum controle. No teste do componente, com relógio simulado, um
+    `pointerdown` de toque no aviso a 1 s o mantém na tela aos 10 s, e um `pointerdown` de toque
+    fora dele retoma a contagem; um `pointerdown` de mouse no aviso, sem o evento de o mouse
+    entrar nele, não pausa (o aviso de 3 s some aos 3 s). (Antes, o espaço
     era aberto só quando o aviso cobriria um controle, e ele cobria o título a 360 px; a pausa era
-    só com o mouse ou o foco.)
+    só com o mouse ou o foco. Alterado na Fase 6, `/gate`: a pausa pelo toque valia só abaixo de
+    768 px e para qualquer `pointerdown`; passou a valer em qualquer largura, só para toque e
+    caneta, porque um tablet de 1024 px também não tem mouse.)
   - **Fixos:** erros (por exemplo, "Sua conta continua aberta neste computador…", RF-04 / CA-12),
     avisos que exigem ação e as mensagens que orientam o próximo passo ("Conta criada. Entre para
     continuar.", "Cadastro recebido…", "Dados enviados para nova análise…", RF-01 / CA-11, RF-03 /
@@ -4721,20 +4743,21 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   Uma mensagem nova junto de campo entra num dos dois estilos pelo mesmo critério: barra o envio ou
   falhou, aviso de erro; senão, dica neutra.
 - **CA-21 (resumo de erros no envio; item 5 de [`cenarios/fase-6.md`](cenarios/fase-6.md),
-  decisão do usuário em 2026-12-06):** vale para os formulários de cadastro e de edição de CA-7
-  que ficam na página (cadastro de cidadão e de organização, categoria, publicar e editar
-  oportunidade, "Minha organização", os formulários de "Meus dados", inscrição e denúncia) e para
-  "Criar nova senha" (RF-29 / CA-10). Ficam sem resumo o login e "Esqueci minha senha" (a resposta
-  de RF-04 / CA-2 e de RF-29 / CA-2 é única, [RS-03](03-seguranca.md#rs-03) e
-  [RS-36](03-seguranca.md#rs-36)), a busca (um campo
-  de texto) e as janelas (`Modal`), em que todos os campos ficam à vista juntos (por exemplo, a
-  aprovação de RF-08 / CA-19 continua levando o foco à primeira caixa).
+  decisão do usuário em 2026-12-06):** vale exatamente para estes formulários: cadastro de
+  cidadão, cadastro de organização, "Minha organização", oportunidade (publicar e editar), "Trocar
+  senha" em "Meus dados" e "Criar nova senha" (RF-29 / CA-10). Ficam sem resumo a categoria, a
+  inscrição e a denúncia (janela ou campo único), os dados de "Meus dados" (um só campo editável),
+  o login e "Esqueci minha senha" (a resposta de RF-04 / CA-2 e de RF-29 / CA-2 é única,
+  [RS-03](03-seguranca.md#rs-03) e [RS-36](03-seguranca.md#rs-36)), a busca (um campo de texto) e
+  as janelas (`Modal`), em que todos os campos ficam à vista juntos (por exemplo, a aprovação de
+  RF-08 / CA-19 continua levando o foco à primeira caixa). (Lista alterada na Fase 6, `/gate`:
+  antes, incluía a categoria, a inscrição, a denúncia e os dados de "Meus dados".)
   - **Quando:** só no envio, e só quando há dois ou mais campos com erro, somando os erros achados
     pela tela e os do `campos` de um 400 da API. Com um só, não há resumo e o foco vai para o
     campo (CA-4). Sair de um campo (CA-13) nunca cria o resumo.
   - **Onde e como:** dentro de um aviso fixo de erro (`Alert`) no início do próprio formulário,
-    antes do primeiro campo; em "Meus dados", no início da seção do formulário enviado (dados ou
-    troca de senha), um por formulário, e nenhum aparece no outro (RF-05 / CA-11). O aviso recebe
+    antes do primeiro campo; em "Meus dados", só no início da seção "Trocar senha", e nunca na
+    seção dos dados (RF-05 / CA-11). O aviso recebe
     o foco no lugar do primeiro campo, com o contorno de foco visível (critério 15 da skill
     `criterios-do-andre`), e mostra o texto "Corrija N campos para continuar.", com N em
     algarismos e igual ao número de campos com erro, seguido de uma lista (`<ul>`)
@@ -4745,13 +4768,18 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
     repete e nunca mostra o valor digitado.
   - **Links:** escolher um link leva o foco ao campo; num grupo de data, ao "Dia" (o do prazo ou o
     do início, conforme o link); num grupo de caixas de seleção, à primeira caixa.
-  - **Correção:** quando a mensagem de um campo some (o valor ficou válido, CA-13, ou a mensagem
-    do servidor saiu), o link dele sai da lista, sem mover o foco, e o texto passa a contar os
-    campos que ainda têm erro ("Corrija 2 campos para continuar."); quando sobra um, o texto é
-    "Corrija 1 campo para continuar." (o resumo só aparece com dois ou mais no envio, mas pode
-    cair para um ao corrigir); quando a lista fica vazia, o aviso some. Um novo envio refaz o resumo: com dois ou mais
-    erros, um resumo novo, com o N novo, que recebe o foco; com um, nenhum resumo e o foco no
-    campo; com nenhum, nenhum resumo.
+  - **Contagem depois do envio:** enquanto o resumo está na tela, ele lista todo campo para o qual
+    a validação do envio falha agora (inclusive o erro que aparece ao sair de um campo, a senha com
+    regra pendente e a confirmação diferente), mais os erros do servidor ainda não corrigidos, na
+    ordem dos campos na tela, com N igual a essa quantidade; a lista e o N mudam a cada alteração,
+    sem mover o foco. Um campo que passa a falhar entra na lista; um que fica válido (ou cuja
+    mensagem do servidor saiu) sai dela. Com um só, o texto é "Corrija 1 campo para continuar." (o
+    resumo só aparece com dois ou mais no envio, mas pode cair para um depois). Quando N chega a 0,
+    o aviso some e só volta no próximo envio: sair de um campo nunca o cria de novo. Um novo envio
+    refaz o resumo: com dois ou mais erros, um resumo novo, com o N novo, que recebe o foco; com
+    um, nenhum resumo e o foco no campo; com nenhum, nenhum resumo. (Alterado na Fase 6, `/gate`:
+    antes, a lista só perdia itens, conforme cada mensagem sumia, e um campo que passava a falhar
+    depois do envio não entrava nela.)
 
   No teste: o cadastro de cidadão enviado com "Nome" vazio, `maria@` em "E-mail" e a data de
   nascimento vazia não chama a API e mostra, no início do formulário, "Corrija 3 campos para
@@ -4760,7 +4788,12 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   "E-mail" e da data; escolher "Data de nascimento" leva o foco ao "Dia"; digitar "Ana" em "Nome"
   tira o link "Nome", o texto passa a "Corrija 2 campos para continuar." e o foco fica em "Nome";
   corrigir o e-mail deixa "Corrija 1 campo para continuar." só com o link "Data de nascimento";
-  corrigir a data tira o aviso. Enviado só com "Nome"
+  corrigir a data tira o aviso; depois disso, apagar o "Nome" e sair dele mostra a mensagem junto
+  ao campo, mas não traz o aviso de volta, que só reaparece no próximo envio. No mesmo cadastro
+  enviado com "Nome" vazio e `maria@` em "E-mail" (os outros campos válidos), o aviso mostra
+  "Corrija 2 campos para continuar."; digitar em "Confirmar senha" um valor diferente de "Senha"
+  e sair dele faz o aviso passar a "Corrija 3 campos para continuar.", com o link "Confirmar
+  senha" depois de "E-mail" (na ordem da tela), e o foco continua em "Confirmar senha". Enviado só com "Nome"
   vazio, não há aviso e o foco vai para "Nome". Dado o cadastro válido na tela e um 400 da API com
   `campos` para `nome` e `email`, o aviso mostra "Corrija 2 campos para continuar." com "Nome" e
   "E-mail". Em "Meus dados", enviar a troca de senha com os três campos vazios mostra o aviso
