@@ -1258,6 +1258,8 @@ classDiagram
         ~palavras(String texto) List~String~$
     }
     class SinonimosDaBusca {
+        +SinonimosDaBusca()
+        ~SinonimosDaBusca(String recurso)
         +termos(String texto, List~Categoria~ categorias) List~TermoDaBusca~
     }
     CategoriaService ..> TextoNormalizado
@@ -1375,7 +1377,9 @@ listas e com o dicionário, é a de `chaveDeComparacao`, que não muda.
 `SinonimosDaBusca` (busca ampliada; [ADR-044](../decisoes/ADR-044-busca-ampliada.md)) é a classe
 pequena do pacote `service` que guarda o dicionário da busca: um componente do Spring, sem
 dependência injetada, que lê `busca/sinonimos.txt` do classpath (UTF-8) **uma vez**, no
-construtor, e depois só responde a `termos(texto, categorias)`
+construtor, e depois só responde a `termos(texto, categorias)` (o construtor público lê pelo construtor de pacote
+`SinonimosDaBusca(String recurso)`, que o teste usa com um arquivo malformado: linha fora do
+formato impede o início com `IllegalStateException`, com o número da linha e sem o conteúdo)
 ([regra](#services), na tabela abaixo). O arquivo é versionado e revisável sem mexer em código:
 
 | Linha do arquivo | O que é |
