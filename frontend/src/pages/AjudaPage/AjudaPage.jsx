@@ -55,7 +55,7 @@ const VOCE_RESOLVE = [
     titulo: TITULO_EMAIL_OU_DATA,
     texto: `${NAO_TROCA} Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise.`,
     perfis: ['VISITANTE'],
-    link: irPara('Criar conta', '/cadastro'),
+    link: [irPara('Entrar', '/entrar'), irPara('Criar conta', '/cadastro')], // o texto manda entrar na conta; sem ela, criar outra
   },
   {
     id: ID_EMAIL_OU_DATA,
@@ -109,13 +109,13 @@ function Casos({ casos }) {
         <div key={titulo} className={styles.caso}>
           <dt id={id} tabIndex={id ? -1 : undefined}>{titulo}</dt>
           <dd>{texto}</dd>
-          {link && (
-            <dd className={styles.acao}>
-              <Link to={link.para} state={link.state} className={styles.link}>
-                {link.rotulo}
+          {[link ?? []].flat().map(({ rotulo, para, state }) => (
+            <dd key={para} className={styles.acao}>
+              <Link to={para} state={state} className={styles.link}>
+                {rotulo}
               </Link>
             </dd>
-          )}
+          ))}
         </div>
       ))}
     </dl>
