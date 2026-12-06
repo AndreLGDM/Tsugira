@@ -59,6 +59,7 @@ export default function BuscaPage() {
   const botaoBuscar = useRef(null);
   const tituloDaLista = useRef(null);
   const rolarAoChegar = useRef(false); // a pessoa agiu e espera ver o resultado: a rolagem só vem com a resposta
+  const voltarAoBuscar = useRef(false); // "Buscar" estava com o foco ao enviar: desabilitado em "Buscando...", o navegador o tira dele
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const aplicado = Boolean(texto || categoriaId || publicoPrioritario);
 
@@ -98,7 +99,10 @@ export default function BuscaPage() {
     if (estado === 'pronto' && refazendo.current) botaoBuscar.current.focus();
     if (estado === 'pronto' && rolarAoChegar.current) anuncio.current.scrollIntoView?.({ block: 'start' });
     if (estado === 'erro' && rolarAoChegar.current) falha.current.scrollIntoView?.({ block: 'start' }); // RF-15 / CA-12: o aviso de falha também é o resultado
+    // RF-15 / CA-12, RNF-10 / CA-4: Tab até "Buscar" e Enter ou espaço: com a resposta (lista, vazia ou falha) o foco volta a ele, se está no body
+    if (estado !== 'carregando' && voltarAoBuscar.current && document.activeElement === document.body) botaoBuscar.current.focus();
     if (estado !== 'carregando') {
+      voltarAoBuscar.current = false;
       refazendo.current = false;
       rolarAoChegar.current = false;
     }
@@ -125,7 +129,9 @@ export default function BuscaPage() {
     setCampos(aparados);
     const novoEndereco = new URLSearchParams(Object.entries(aparados).filter(([, valor]) => valor));
     // sem mudar o endereço não há nova busca, e a rolagem ficaria pendente para a próxima
-    rolarAoChegar.current = rolar && novoEndereco.toString() !== parametros.toString() && Boolean(window.matchMedia?.('(max-width: 767px)').matches);
+    const mudou = rolar && novoEndereco.toString() !== parametros.toString();
+    voltarAoBuscar.current = mudou && document.activeElement === botaoBuscar.current;
+    rolarAoChegar.current = mudou && Boolean(window.matchMedia?.('(max-width: 767px)').matches);
     setParametros(novoEndereco, { preventScrollReset: true }); // RNF-10 / CA-12: a página fica parada até a resposta; a rolagem até o total vem depois dela
   }
 
@@ -135,7 +141,10 @@ export default function BuscaPage() {
     setCampos({ ...campos, texto: valor });
     if (erroDoTexto || valor.trim().length > 80) setErroDoTexto(validarTexto(valor));
   };
-  const sairDoTexto = () => {
+  // RF-15 / CA-15: o foco que vai a um botão ou link (mousedown em "Limpar filtros", no título de um cartão, em "Próxima") não mostra a mensagem agora:
+  // ela empurraria o alvo antes do mouseup e o clique se perderia; o envio por "Buscar" a mostra do mesmo jeito
+  const sairDoTexto = ({ relatedTarget }) => {
+    if (relatedTarget?.matches('button, a')) return;
     const erro = validarTexto(campos.texto);
     if (erro) setErroDoTexto(erro);
   };

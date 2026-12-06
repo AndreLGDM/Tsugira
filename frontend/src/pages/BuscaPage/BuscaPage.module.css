@@ -25,6 +25,7 @@ div.pagina {
 
 .botoes > * {
   flex: 1 1 8rem;
+  min-width: 0; /* o "Buscando..." com o ícone é mais largo que "Buscar": sem isto o "Limpar filtros" caía para a linha de baixo a 360 px */
 }
 
 .anuncio {
