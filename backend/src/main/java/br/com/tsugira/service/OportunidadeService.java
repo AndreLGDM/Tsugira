@@ -238,7 +238,7 @@ public class OportunidadeService {
             definirCidade(oportunidade, request);
         }
 
-        // só aqui a entidade muda: edição recusada não deixa rastro (RS-48)
+        // definirCidade já gravou a cidade; se uma recusa vier depois, a transação desfaz tudo (RS-48), e o texto só muda a partir daqui
         preencher(oportunidade, request, textos, categoria, chave);
         oportunidade.setEditadaEm(agora);
         return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), demonstracao(oportunidade));
