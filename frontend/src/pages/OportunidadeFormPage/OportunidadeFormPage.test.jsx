@@ -1128,7 +1128,9 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
   const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
   // etapa acesso-e-ajuda (RF-13 / CA-13, P4 e item 7): a dica diz o que fazer, com e sem a trava
   const DICA_SEM_TRAVA = 'Cidade fora da lista do IBGE. Escolha a cidade na lista para atualizar.';
-  const DICA_COM_TRAVA = 'Cidade fora da lista do IBGE. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos.';
+  // RF-13 / CA-13 revisto no gate da etapa (e3dd708): com a trava, o motivo (a nota curta) vem antes do caminho, no texto junto do campo
+  const CAMINHO_DA_TRAVA = 'Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos.';
+  const DICA_COM_TRAVA = `Cidade fora da lista do IBGE. Não pode mudar: esta oportunidade já tem inscrição aceita. ${CAMINHO_DA_TRAVA}`;
   const PARA_ATUALIZAR = 'Escolha a cidade na lista para atualizar.';
   const cidadeOpcional = () => screen.getByRole('combobox', { name: 'Cidade (opcional)' });
   const semCidade = (dados) => expect(dados.cidade || null).toBeNull();
@@ -1262,7 +1264,7 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       await edicao(ANTIGA);
 
       await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(DICA_SEM_TRAVA)));
-      expect(document.body.textContent).not.toContain(DICA_COM_TRAVA);
+      expect(document.body.textContent).not.toContain(CAMINHO_DA_TRAVA);
       expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
       expect(document.body.textContent).not.toContain(AVISO_LONGO);
       expect(campo.cidade()).toHaveValue('Recif');
@@ -1282,15 +1284,15 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    // RF-13 / CA-11 revisto na etapa acesso-e-ajuda (CA-13): com a trava, a dica passou de "Cidade fora da lista do IBGE." ao texto do que fazer com a trava
-    it('RF-13 / CA-11, CA-13, RS-48: sinalizada e com inscrição aceita, a cidade abre desativada, junto da trava aparece "Cidade fora da lista do IBGE. Para mudar, remova a oportunidade…", sem "Escolha a cidade na lista para atualizar.", e salvar só a descrição envia a cidade como estava', async () => {
+    // RF-13 / CA-11 revisto na etapa acesso-e-ajuda (CA-13) e no gate da etapa (e3dd708): com a trava, o texto junto do campo traz o motivo antes do caminho
+    it('RF-13 / CA-11, CA-13, RS-48: sinalizada e com inscrição aceita, a cidade abre desativada, junto do campo aparece "Cidade fora da lista do IBGE. Não pode mudar: esta oportunidade já tem inscrição aceita. Para mudar, remova a oportunidade…", sem "Escolha a cidade na lista para atualizar.", e salvar só a descrição envia a cidade como estava', async () => {
       oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
       inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(1), cidadeForaDaLista: true });
       const user = userEvent.setup();
       await edicao(ANTIGA);
       await waitFor(() => expect(campo.cidade()).toBeDisabled());
 
-      expect(screen.getAllByText(contem(DICA_COM_TRAVA)).length).toBeGreaterThan(0);
+      expect(campo.cidade()).toHaveAccessibleDescription(contem(DICA_COM_TRAVA));
       expect(document.body.textContent).not.toContain(AVISO_LONGO);
       expect(document.body.textContent).not.toContain(PARA_ATUALIZAR);
 

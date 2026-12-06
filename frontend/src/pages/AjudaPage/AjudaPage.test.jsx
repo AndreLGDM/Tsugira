@@ -410,3 +410,31 @@ describe('AjudaPage, por perfil (RF-32 / CA-4 a CA-6)', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+// /gate da etapa acesso-e-ajuda, rodada 1
+describe('AjudaPage, gate da etapa (RF-32 / CA-4, CA-6)', () => {
+  it.each(PERFIS)('RF-32 / CA-4: para %s, nenhuma lista da página fica sem itens (o ADMIN não tem <dl> vazio)', async (_perfil, quem) => {
+    comSessao(quem);
+    const { container } = await renderizar('equipe@tsugira.exemplo');
+
+    await screen.findByRole('heading', { level: 2, name: ESCREVA });
+    for (const lista of container.querySelectorAll('dl, ul, ol')) {
+      expect(lista.querySelector('dt, dd, li'), `<${lista.tagName.toLowerCase()}> sem itens`).not.toBeNull();
+    }
+  });
+
+  it('RF-32 / CA-6: com o foco no link do e-mail da equipe durante o "Carregando...", quando a sessão responde, o foco continua no mesmo link', async () => {
+    let responder;
+    usuarioService.buscarEu.mockReturnValue(new Promise((resolver) => (responder = resolver)));
+    await renderizar('equipe@tsugira.exemplo', { esperarSessao: false });
+    const link = screen.getByRole('link', { name: 'equipe@tsugira.exemplo' });
+    act(() => link.focus());
+    expect(link).toHaveFocus();
+
+    await act(async () => responder(usuario('CIDADAO')));
+
+    await screen.findByRole('heading', { level: 2, name: ESCREVA });
+    expect(screen.getByRole('link', { name: 'equipe@tsugira.exemplo' })).toBe(link);
+    expect(link).toHaveFocus();
+  });
+});

@@ -675,3 +675,24 @@ describe('CampoDeCidade, dica neutra e aviso de erro (RNF-10 / CA-20)', () => {
     expect(temClasseDeAlerta(aviso)).toBe(true);
   });
 });
+
+// /gate da etapa acesso-e-ajuda, rodada 1 (WCAG 4.1.3; NBR 17225): a dica neutra que muda durante a digitação continua anunciada. O texto
+// entra numa região viva que já estava na página antes de ele aparecer (W3C ARIA22), e numa região só, para não ser lido duas vezes.
+describe('CampoDeCidade, dica neutra anunciada (RNF-10 / CA-20)', () => {
+  const regioesVivas = () => [...document.querySelectorAll('[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"]')];
+
+  it('RNF-10 / CA-20, RF-03 / CA-18: durante a digitação de "Capão Redondo", a mensagem de bairros e distritos entra numa região viva que já existia, e numa só', async () => {
+    const user = userEvent.setup();
+    await carregado('SP');
+    await user.click(cidade());
+    const antes = regioesVivas();
+
+    await user.type(cidade(), 'Capão Redondo');
+
+    await waitFor(() => expect(cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    const comOTexto = regioesVivas().filter((regiao) => regiao.textContent.includes(NENHUMA));
+    expect(comOTexto, 'a mensagem não está numa região viva, ou está em mais de uma').toHaveLength(1);
+    expect(antes, 'a região viva da mensagem não existia antes de o texto aparecer').toContain(comOTexto[0]);
+    expect(cidade()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+});

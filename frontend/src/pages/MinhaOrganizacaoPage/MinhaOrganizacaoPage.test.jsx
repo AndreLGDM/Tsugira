@@ -1161,3 +1161,27 @@ describe('MinhaOrganizacaoPage, dica neutra (RNF-10 / CA-20)', () => {
     esperarDicaNeutra(campo.cidade(), FORA_DA_LISTA);
   });
 });
+
+// /gate da etapa acesso-e-ajuda, rodada 1 (WCAG 4.1.3; NBR 17225): a dica do selo aparece com a troca do CNPJ e continua anunciada, numa região
+// viva que já estava na página antes da troca (W3C ARIA22), e numa só
+describe('MinhaOrganizacaoPage, dica do selo anunciada (RNF-10 / CA-20, RF-07 / CA-7)', () => {
+  const SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
+  const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+  const regioesVivas = () => [...document.querySelectorAll('[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"]')];
+
+  it('RNF-10 / CA-20, RF-07 / CA-7: aprovada, ao trocar o CNPJ, a dica do selo entra numa região viva que já existia antes da troca, e numa só', async () => {
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cnpj: '11222333000181' });
+    expect(screen.queryByText(contem(SELO))).not.toBeInTheDocument();
+    const antes = regioesVivas();
+
+    await user.clear(campoCnpj());
+    await user.type(campoCnpj(), '12.ABC.345/01DE-35');
+
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(contem(SELO)));
+    const comOTexto = regioesVivas().filter((regiao) => regiao.textContent.includes(SELO));
+    expect(comOTexto, 'a dica do selo não está numa região viva, ou está em mais de uma').toHaveLength(1);
+    expect(antes, 'a região viva da dica não existia antes da troca').toContain(comOTexto[0]);
+    expect(campoCnpj()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+});

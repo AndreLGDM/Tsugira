@@ -49,3 +49,17 @@ describe('destinoSeguro', () => {
     },
   );
 });
+
+// /gate da etapa acesso-e-ajuda, rodada 1: o React Router não diferencia maiúsculas, então /Entrar abre a tela de entrar e também não é destino
+describe('destinoSeguro, maiúsculas (RS-43)', () => {
+  it.each(['/Entrar', '/NOVA-SENHA', '/Cadastro/Organizacao', '/Esqueci-Minha-Senha', '/CADASTRO', '/Entrar?x=1', '/Cadastro/'])(
+    'RS-43: tela de acesso escrita com maiúsculas também vira a página inicial (%s)',
+    (destino) => {
+      expect(destinoSeguro(destino)).toBe('/');
+    },
+  );
+
+  it('RS-43: caminho interno com maiúsculas que não é tela de acesso é devolvido igual', () => {
+    expect(destinoSeguro('/Minhas-Inscricoes')).toBe('/Minhas-Inscricoes');
+  });
+});
