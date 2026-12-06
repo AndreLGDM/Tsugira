@@ -16,10 +16,9 @@
   composes: oculto from '../../styles/efeitos.module.css';
 }
 
-/* Posição sob o rótulo e o campo: o `top` em calc deixa a lista logo abaixo do campo, não da mensagem. */
+/* O `top` vem do componente (logo abaixo do campo, não da mensagem). */
 .sugestoes {
   position: absolute;
-  top: calc(var(--alvo-toque) + 1.75rem);
   right: 0;
   left: 0;
   z-index: 10;

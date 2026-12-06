@@ -14,6 +14,8 @@ const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
 // comparações usam a chave (sem expressão regular montada com o que a pessoa digita: RS-20).
 export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opcional = false, desativado = false, onFocus, onBlur, ...rest }) {
   const idDaLista = useId();
+  const raiz = useRef(null);
+  const entrada = useRef(null);
   const [carga, setCarga] = useState({ uf: '', estado: 'sem', lista: null });
   const [tentativa, setTentativa] = useState(0);
   const [focado, setFocado] = useState(false);
@@ -143,7 +145,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   function entrar(evento) {
     setFocado(true);
     // celular (item 18 dos cenários): a lista abre abaixo do campo, então o campo sobe para o alto da área visível
-    if (window.matchMedia?.('(max-width: 767px)').matches) evento.target.scrollIntoView?.({ block: 'start' });
+    if (window.matchMedia?.('(max-width: 767px)').matches) raiz.current?.scrollIntoView?.({ block: 'start' });
     onFocus?.(evento);
   }
 
@@ -161,7 +163,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   else if (aviso) mensagem = { aviso };
 
   return (
-    <div className={styles.campo}>
+    <div ref={raiz} className={styles.campo}>
       <FormField
         label={opcional ? 'Cidade (opcional)' : 'Cidade'}
         obrigatorio={!opcional}
@@ -169,6 +171,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
         maxLength={80}
         {...rest}
         {...mensagem}
+        ref={entrada}
         role="combobox"
         aria-expanded={aberta}
         aria-controls={aberta ? idDaLista : undefined}
@@ -194,7 +197,8 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
         </div>
       )}
       {aberta && (
-        <div className={styles.sugestoes}>
+        // a lista começa logo abaixo do campo, qualquer que seja a altura do rótulo acima dele
+        <div className={styles.sugestoes} style={{ top: entrada.current ? entrada.current.offsetTop + entrada.current.offsetHeight + 4 : undefined }}>
           <ul id={idDaLista} role="listbox" aria-label="Sugestões de cidade" className={styles.lista}>
             {sugestoes.map((nome, i) => (
               // o toque não tira o foco do campo (mousedown cancelado): a escolha vale no clique, sem perder-se no blur
