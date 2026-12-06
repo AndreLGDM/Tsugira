@@ -40,12 +40,14 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   const texto = Children.toArray(children).join('');
   const [mouse, setMouse] = useState(false);
   const [foco, setFoco] = useState(false);
+  const [toque, setToque] = useState(false); // RNF-10 / CA-15: no celular não há hover; o toque no aviso pausa até o toque fora dele ou a saída do foco
   const [textoAnterior, setTextoAnterior] = useState(texto);
   if (textoAnterior !== texto) {
     // o aviso pode sumir com o mouse ou o foco em cima, sem mouseleave nem blur: a próxima mensagem começa livre
     setTextoAnterior(texto);
     setMouse(false);
     setFoco(false);
+    setToque(false);
   }
 
   const conteiner = useContext(AvisosContext);
@@ -66,6 +68,15 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
     };
   }, [destino, texto]);
 
+  useEffect(() => {
+    if (!toque) return;
+    const fora = (evento) => {
+      if (!caixa.current?.contains(evento.target)) setToque(false);
+    };
+    document.addEventListener('pointerdown', fora);
+    return () => document.removeEventListener('pointerdown', fora);
+  }, [toque]);
+
   // critério 1: o aviso de uma ação entra na área visível, mesmo no celular (o jsdom não tem scrollIntoView)
   useEffect(() => {
     if (noLugar && texto) caixa.current.scrollIntoView?.({ block: 'nearest' });
@@ -80,17 +91,20 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   };
 
   const aviso = (
-    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)}>
+    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)} onPointerDown={() => setToque(true)}>
       <div role="status" aria-live="polite" className={texto ? styles.mensagem : undefined}>
         {children}
       </div>
       {texto && (
         <>
-          <button type="button" aria-label="Fechar aviso" className={styles.fechar} onClick={fechar} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}>
+          <button type="button" aria-label="Fechar aviso" className={styles.fechar} onClick={fechar} onFocus={() => setFoco(true)} onBlur={() => {
+              setFoco(false);
+              setToque(false);
+            }}>
             <span aria-hidden="true">×</span>
           </button>
-          <div className={styles.barra} style={{ animationDuration: `${segundosDe(texto)}s` }} aria-hidden="true" />
-          <Contagem key={texto} ms={segundosDe(texto) * 1000} pausado={mouse || foco} aoFechar={aoFechar} />
+          <div className={styles.barra} style={{ animationDuration: `${segundosDe(texto)}s`, ...(toque && { animationPlayState: 'paused' }) }} aria-hidden="true" />
+          <Contagem key={texto} ms={segundosDe(texto) * 1000} pausado={mouse || foco || toque} aoFechar={aoFechar} />
         </>
       )}
     </div>
