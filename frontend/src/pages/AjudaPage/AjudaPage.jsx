@@ -4,61 +4,73 @@ import { useSessao } from '../../SessaoProvider';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './AjudaPage.module.css';
 
-// RF-32 / CA-4: [título, texto, perfis que veem, link [rótulo, destino, state]], na ordem da tabela do requisito.
+// RF-32 / CA-4: casos na ordem da tabela do requisito, com os perfis que os veem.
 // RS-10: escolher os casos pelo perfil é conforto; os links levam a telas que a API protege como sempre.
 const LOGADOS = ['CIDADAO', 'ORGANIZACAO', 'ADMIN'];
-const MEUS_DADOS = (rotulo, ancora) => [rotulo, `/meus-dados#${ancora}`]; // sem state.focarTitulo: o foco vai ao título da seção
+const meusDados = (rotulo, ancora) => ({ rotulo, para: `/meus-dados#${ancora}` }); // sem state.focarTitulo: o foco vai ao título da seção
+const irPara = (rotulo, para) => ({ rotulo, para, state: IR_AO_TITULO });
 const VOCE_RESOLVE = [
-  [
-    'Quero trocar minha senha',
-    'Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use \'Esqueci minha senha\' na tela de entrar.',
-    LOGADOS,
-    MEUS_DADOS('Trocar senha', 'trocar-senha'),
-  ],
-  [
-    'Quero cancelar uma inscrição',
-    'Em Minhas inscrições, escolha "Cancelar inscrição" e confirme. Se a inscrição já foi aceita, você perde a vaga. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo.',
-    ['CIDADAO'],
-    ['Minhas inscrições', '/minhas-inscricoes', IR_AO_TITULO],
-  ],
-  [
-    'Quero excluir minha conta',
-    'Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados e todas as suas inscrições são apagados, inclusive as já aceitas, e não dá para desfazer.',
-    ['CIDADAO'],
-    MEUS_DADOS('Excluir conta', 'excluir-conta'),
-  ],
-  [
-    'Não consigo mudar o local ou a data de uma oportunidade',
-    'Quando uma oportunidade já tem inscrições aceitas, local, cidade, UF, início e modalidade não podem mudar. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos. Ao remover, quem já tem inscrição aceita perde a vaga.',
-    ['ORGANIZACAO'],
-    ['Minhas oportunidades', '/minhas-oportunidades', IR_AO_TITULO],
-  ],
-  [
-    'Quero excluir a conta da organização',
-    'Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados, a organização e todas as oportunidades dela saem do Tsugira, e não dá para desfazer. Quem se inscreveu passa a ver a oportunidade como indisponível.',
-    ['ORGANIZACAO'],
-    MEUS_DADOS('Excluir conta', 'excluir-conta'),
-  ],
+  {
+    titulo: 'Quero trocar minha senha',
+    texto:
+      'Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use \'Esqueci minha senha\' na tela de entrar.',
+    perfis: LOGADOS,
+    link: meusDados('Trocar senha', 'trocar-senha'),
+  },
+  {
+    titulo: 'Quero cancelar uma inscrição',
+    texto:
+      'Em Minhas inscrições, escolha "Cancelar inscrição" e confirme. Se a inscrição já foi aceita, você perde a vaga. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo.',
+    perfis: ['CIDADAO'],
+    link: irPara('Minhas inscrições', '/minhas-inscricoes'),
+  },
+  {
+    titulo: 'Quero excluir minha conta',
+    texto:
+      'Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados e todas as suas inscrições são apagados, inclusive as já aceitas, e não dá para desfazer.',
+    perfis: ['CIDADAO'],
+    link: meusDados('Excluir conta', 'excluir-conta'),
+  },
+  {
+    titulo: 'Não consigo mudar o local ou a data de uma oportunidade',
+    texto:
+      'Quando uma oportunidade já tem inscrições aceitas, local, cidade, UF, início e modalidade não podem mudar. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos. Ao remover, quem já tem inscrição aceita perde a vaga.',
+    perfis: ['ORGANIZACAO'],
+    link: irPara('Minhas oportunidades', '/minhas-oportunidades'),
+  },
+  {
+    titulo: 'Quero excluir a conta da organização',
+    texto:
+      'Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados, a organização e todas as oportunidades dela saem do Tsugira, e não dá para desfazer. Quem se inscreveu passa a ver a oportunidade como indisponível.',
+    perfis: ['ORGANIZACAO'],
+    link: meusDados('Excluir conta', 'excluir-conta'),
+  },
 ];
 const ESCREVA = [
-  ['Minha conta foi desativada', 'Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu.', ['VISITANTE']],
-  [
-    'Cadastrei o e-mail errado',
-    'O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo.',
-    ['VISITANTE', 'CIDADAO', 'ORGANIZACAO'],
-  ],
-  [
-    'Minha organização foi rejeitada e eu discordo',
-    'Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê.',
-    ['VISITANTE', 'ORGANIZACAO'],
-    ['Minha organização', '/minha-organizacao', IR_AO_TITULO],
-  ],
-  [
-    'Não recebo o e-mail para criar uma nova senha',
-    'Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta.',
-    ['VISITANTE'], // RF-04 / CA-13: com sessão, o link levaria à página inicial
-    ['Esqueci minha senha', '/esqueci-minha-senha', IR_AO_TITULO],
-  ],
+  {
+    titulo: 'Minha conta foi desativada',
+    texto: 'Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu.',
+    perfis: ['VISITANTE'],
+  },
+  {
+    titulo: 'Cadastrei o e-mail errado',
+    texto: 'O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo.',
+    perfis: ['VISITANTE', 'CIDADAO', 'ORGANIZACAO'],
+  },
+  {
+    titulo: 'Minha organização foi rejeitada e eu discordo',
+    texto:
+      'Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê.',
+    perfis: ['VISITANTE', 'ORGANIZACAO'],
+    link: irPara('Minha organização', '/minha-organizacao'),
+  },
+  {
+    titulo: 'Não recebo o e-mail para criar uma nova senha',
+    texto:
+      'Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta.',
+    perfis: ['VISITANTE'], // RF-04 / CA-13: com sessão, o link levaria à página inicial
+    link: irPara('Esqueci minha senha', '/esqueci-minha-senha'),
+  },
 ];
 const ABERTURA =
   'Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento.';
@@ -69,23 +81,23 @@ const CONTATO = import.meta.env.CONTATO_EMAIL;
 const comQuebras = (email) => email.split(/(?<=[@.])/).flatMap((parte, i) => (i ? [<wbr key={i} />, parte] : [parte]));
 
 function Casos({ casos, perfil }) {
+  const visiveis = casos.filter(({ perfis }) => perfis.includes(perfil));
+  if (!visiveis.length) return null; // RF-32 / CA-4: nenhuma lista sem itens (o ADMIN não tem casos em "Escreva para a equipe")
   return (
     <dl className={styles.casos}>
-      {casos
-        .filter(([, , perfis]) => perfis.includes(perfil))
-        .map(([titulo, texto, , link]) => (
-          <div key={titulo} className={styles.caso}>
-            <dt>{titulo}</dt>
-            <dd>{texto}</dd>
-            {link && (
-              <dd className={styles.acao}>
-                <Link to={link[1]} state={link[2]} className={styles.link}>
-                  {link[0]}
-                </Link>
-              </dd>
-            )}
-          </div>
-        ))}
+      {visiveis.map(({ titulo, texto, link }) => (
+        <div key={titulo} className={styles.caso}>
+          <dt>{titulo}</dt>
+          <dd>{texto}</dd>
+          {link && (
+            <dd className={styles.acao}>
+              <Link to={link.para} state={link.state} className={styles.link}>
+                {link.rotulo}
+              </Link>
+            </dd>
+          )}
+        </div>
+      ))}
     </dl>
   );
 }
@@ -108,27 +120,25 @@ export default function AjudaPage() {
     <div className={layout.pagina}>
       <title>Ajuda · Tsugira</title>
       <h1>Ajuda</h1>
-      {carregando ? (
-        <>
-          {contato}
+      {!carregando && perfil !== 'VISITANTE' && (
+        <section className={styles.grupo}>
+          <h2>Você resolve aqui</h2>
+          <Casos casos={VOCE_RESOLVE} perfil={perfil} />
+        </section>
+      )}
+      {/* RF-32 / CA-6: o contato fica no mesmo lugar da árvore com a sessão desconhecida e depois dela, para o link (e o foco nele) não ser recriado */}
+      <section className={styles.grupo}>
+        {!carregando && <h2>Escreva para a equipe</h2>}
+        {contato}
+        {carregando ? (
           <p role="status">Carregando...</p>
-        </>
-      ) : (
-        <>
-          {perfil !== 'VISITANTE' && (
-            <section className={styles.grupo}>
-              <h2>Você resolve aqui</h2>
-              <Casos casos={VOCE_RESOLVE} perfil={perfil} />
-            </section>
-          )}
-          <section className={styles.grupo}>
-            <h2>Escreva para a equipe</h2>
-            {contato}
+        ) : (
+          <>
             {perfil !== 'ADMIN' && <p>{ABERTURA}</p>}
             <Casos casos={ESCREVA} perfil={perfil} />
-          </section>
-        </>
-      )}
+          </>
+        )}
+      </section>
     </div>
   );
 }
