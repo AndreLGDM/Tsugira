@@ -2300,7 +2300,10 @@ e é construído na etapa acesso-e-ajuda.
   (a segunda frase é a mesma do caso "Não consigo mudar o local ou a data de uma oportunidade" da
   Ajuda, RF-32), sem "Escolha a cidade na lista para atualizar.", que mandaria mexer num campo
   desativado; a consequência para quem já foi aceito continua na mensagem da trava de CA-8, junto
-  do grupo. Dada uma oportunidade com código, nenhuma das duas dicas aparece.
+  do grupo. O campo desativado também traz a nota curta da trava, e o motivo vem antes do caminho
+  (gate da etapa, sugestão de leitura): "Cidade fora da lista do IBGE. Não pode mudar: esta
+  oportunidade já tem inscrição aceita. Para mudar, remova a oportunidade em Minhas oportunidades e
+  publique outra com os dados certos." Dada uma oportunidade com código, nenhuma das duas dicas aparece.
 
 #### RF-14
 
@@ -3883,7 +3886,7 @@ requisito indicado.
 |---|---|---|
 | Título | todos | Ajuda |
 | Grupo "Você resolve aqui" | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Título de seção "Você resolve aqui", seguido dos casos do perfil |
-| Caso "Quero trocar minha senha" (RF-05) | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use 'Esqueci minha senha' na tela de entrar. Seguido do link "Trocar senha", para `/meus-dados#trocar-senha` |
+| Caso "Quero trocar minha senha" (RF-05) | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use "Esqueci minha senha" na tela de entrar. Seguido do link "Trocar senha", para `/meus-dados#trocar-senha` |
 | Caso "Quero cancelar uma inscrição" (RF-22) | `CIDADAO` | Em Minhas inscrições, escolha "Cancelar inscrição" e confirme. Se a inscrição já foi aceita, você perde a vaga. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo. Seguido do link "Minhas inscrições", para `/minhas-inscricoes` |
 | Caso "Quero excluir minha conta" (RF-27) | `CIDADAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados e todas as suas inscrições são apagados, inclusive as já aceitas, e não dá para desfazer. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
 | Caso "Não consigo mudar o local ou a data de uma oportunidade" (RF-13 / CA-8, [RS-48](03-seguranca.md#rs-48)) | `ORGANIZACAO` | Quando uma oportunidade já tem inscrições aceitas, local, cidade, UF, início e modalidade não podem mudar. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos. Ao remover, quem já tem inscrição aceita perde a vaga. Seguido do link "Minhas oportunidades", para `/minhas-oportunidades` |
