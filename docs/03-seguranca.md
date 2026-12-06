@@ -2788,7 +2788,7 @@ resultado registrado. O que o usuário do banco continua podendo (criar e altera
     configuração e CI.
   - Roteiro (publicação de teste) — "RS-19: o usuário do banco da publicação não tem privilégio
     global": a saída de `SHOW GRANTS FOR CURRENT_USER()`, rodado com a credencial de `DB_USER`,
-    está no ADR-037, sem `ON *.*` além de `USAGE` e sem `GRANT OPTION`; o addon aparece sem
+    está no ADR-043 (conferida em 2026-12-05), sem `ON *.*` além de `USAGE` e sem `GRANT OPTION`; o addon aparece sem
     acesso externo no painel; `DB_USER` não é o `ADMIN_USERNAME`.
   - Revisão (publicação de teste) — nenhum arquivo do repositório cita o `ADMIN_USERNAME` como
     valor de conexão; o roteiro de `08-entrega.md` traz os três passos acima e o `DB_URL` sem
@@ -5973,7 +5973,7 @@ de variável entra nesses arquivos.
 1. Antes de criar: segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google;
    segredos novos, gerados para a publicação; três endereços diferentes para `ADMIN_EMAIL`,
    `CONTATO_EMAIL` e a caixa de envio (RS-29).
-2. Banco: `SHOW GRANTS FOR CURRENT_USER()` com a credencial da aplicação, saída no ADR-037;
+2. Banco: `SHOW GRANTS FOR CURRENT_USER()` com a credencial da aplicação, saída no ADR-043;
    addon sem acesso externo (RS-19).
 3. Primeira subida: o log não tem e-mail nenhum (RS-33); a variável `ADMIN_SENHA` é apagada do
    painel (RS-29).
@@ -6001,8 +6001,8 @@ de variável entra nesses arquivos.
   que fica: um XSS que passe pela política ainda age dentro da sessão aberta.
 - **RR-7**: o bloqueio de conta por senha errada passa a deixar uma linha no log (RS-04).
   Continua em memória, zerando a cada reinício, e a hospedagem reinicia a cada deploy.
-- **RR-11**: na publicação, o usuário do banco é o do addon, conferido com `SHOW GRANTS`
-  (RS-19). Ele continua criando e alterando tabelas, e o banco continua sem cifra da aplicação.
+- **RR-11**: na publicação, o usuário do banco é o do addon, conferido com `SHOW GRANTS` em
+  2026-12-05 (`ALL PRIVILEGES` só em `tsugira`.*, sem privilégio global; ADR-043, RS-19). Ele continua criando e alterando tabelas, e o banco continua sem cifra da aplicação.
 - **RR-12** dizia que o contrato OpenAPI era público. Desde 2026-12-05, depois da primeira
   subida, ele só existe no perfil `dev`, que nunca vale na publicação (RS-09, ADR-023).
 - **RR-15**: deixou de valer a parte do cookie `XSRF-TOKEN` sem `Secure` atrás do proxy: desde

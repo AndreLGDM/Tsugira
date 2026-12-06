@@ -8,9 +8,8 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** publicação de teste (Fase 8 adiantada), branch `feat/publicacao-de-teste`:
-  código, `/gate` e PR prontos; **parada antes de criar recursos** no Northflank e no Netlify (pedido
-  do usuário: "construa até o ponto de criar recursos e me chame").
+- **Etapa atual:** publicação de teste no ar (#29 e #35 mesclados); próxima, a busca ampliada, na
+  branch `feat/busca-ampliada`.
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -100,10 +99,11 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 ## Próximo passo exato
 
 Nesta ordem:
-1. **Terminar a publicação de teste** (`docs/09-publicacao.md`): site em <https://tsugira.netlify.app>,
-   API no Northflank com o `c8c8e78`; login do `ADMIN` e e-mail pela porta 587 conferidos em
-   2026-12-05 (1 `ADMIN` ativa + 5 de demonstração); prévias do Netlify desligadas. Faltam apagar
-   `ADMIN_SENHA` e reiniciar, o `SHOW GRANTS` (RS-19) e esvaziar "Enviados" da caixa de envio.
+1. **Publicação de teste: concluída em 2026-12-05** (`docs/09-publicacao.md`, ADR-043): site em
+   <https://tsugira.netlify.app>, API no Northflank (`c8c8e78`); `ADMIN` único, e-mail pela 587,
+   `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
+   roteiro: memória do serviço no painel e o percurso no navegador do site publicado, este depois
+   do PR abaixo (o aviso de demonstração muda).
 2. **PR logo depois da publicação: busca ampliada** (pedido do usuário, 2026-12-05, depois de testar):
    - "O que você procura?" procura em tudo: título, descrição, cidade, nome da categoria e público
      prioritário (rótulos de tela mapeados no backend para os códigos, sem acento nem maiúscula);
