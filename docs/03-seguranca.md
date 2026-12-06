@@ -6373,7 +6373,7 @@ pela chave dentro da UF e grava código e nome da lista.**
   organização nem de pessoa.
 - **Arquivo que falha não vira lista vazia.** No Netlify, um caminho que não existe cai no
   retorno para o `index.html` (RS-54) e pode chegar com status 200. O frontend só aceita como
-  lista uma resposta que seja uma lista de textos; erro de rede, outro status ou conteúdo de
+  lista uma resposta que seja uma lista não vazia de objetos `{ codigo, nome }` (IB-3); erro de rede, outro status ou conteúdo de
   outro formato é falha de carregamento, com o aviso e o "Tentar de novo" (item 9), e nunca
   "essa cidade não existe".
 - **Combobox sem biblioteca, opções como texto** (item 8). O campo de cidade é componente do
@@ -6402,8 +6402,9 @@ pela chave dentro da UF e grava código e nome da lista.**
     dobro).
   - Repository (MySQL real; lê os arquivos do frontend como texto, como a camada Configuração) —
     "RS-57: os 27 arquivos de municípios do frontend são iguais à tabela": existem exatamente
-    os 27 arquivos `frontend/public/municipios/{UF}.json`; cada um é uma lista de textos; para
-    cada UF, os nomes do arquivo e os da tabela são os mesmos, sem sobra de nenhum lado.
+    os 27 arquivos `frontend/public/municipios/{UF}.json`; cada um é uma lista de objetos
+    `{ codigo, nome }`; para cada UF, os códigos e nomes do arquivo e os da tabela são os mesmos,
+    sem sobra de nenhum lado.
   - Configuração — "RS-57: a migração da lista só cria a tabela e insere linhas de forma fixa":
     lido como texto, o arquivo não tem `LOAD DATA`, `UPDATE`, `DELETE`, `DROP`, `ALTER` nem
     `GRANT`; depois do `CREATE TABLE`, toda linha de valores tem a forma fixa (código de 7

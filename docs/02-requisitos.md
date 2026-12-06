@@ -124,15 +124,17 @@ Regras que valem em vários requisitos:
   A lista fica versionada no repositório, com origem, data e SHA-256 no ADR-045 e a conferência de
   [RS-57](03-seguranca.md#rs-57); a aplicação nunca chama o IBGE e não há operação de API que
   liste cidades: a tela usa um arquivo estático por UF (item 9 de `cenarios/cidade-ibge.md`).
-  - *Pedido.* Continua só com `cidade` e `uf`. O valor bruto da cidade tem teto de 80
-    caracteres, conferido antes de normalizar (item 20); depois vem a normalização (regra "Texto
+  - *Pedido.* Continua só com `cidade` e `uf`. O valor bruto da cidade tem teto de 200
+    caracteres, conferido antes de normalizar (item 20; RS-16), e de 2 a 80 depois de
+    normalizada; depois vem a normalização (regra "Texto
     normalizado", que passa a valer também para a cidade da organização). Código IBGE, nome
     oficial ou marca de cidade fora da lista vindos no corpo são ignorados
     ([RS-12](03-seguranca.md#rs-12); item 4).
   - *Conferência.* O servidor procura, só dentro da UF informada, o município com a mesma chave
     de comparação da cidade: o texto sem acentos, em minúsculas e sem espaço, hífen e apóstrofo
-    (reto, `'`, ou curvo, `’`, que o teclado do celular costuma inserir); qualquer outro caractere
-    fica na chave. Achou: grava o código IBGE e o nome oficial da lista ("recife" com UF `PE` grava
+    (reto, `'`, ou curvo, `’`, que o teclado do celular costuma inserir); a chave é a mesma
+    `TextoNormalizado.chaveDeComparacao` do resto da aplicação, e a regra do campo (só letras,
+    espaço, hífen e apóstrofo) recusa antes qualquer outro caractere. Achou: grava o código IBGE e o nome oficial da lista ("recife" com UF `PE` grava
     "Recife"; "embu guacu" com UF `SP` grava "Embu-Guaçu"; "Bonito" grava o Bonito de `PE` ou o de
     `MS`, conforme a UF). Não achou: 400 no campo `cidade` com "Escolha uma cidade da lista.", a
     mesma mensagem para nome inexistente ("Cidade Inventada"), com número ou símbolo ("Recife 2"),

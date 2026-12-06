@@ -119,7 +119,7 @@ flowchart TB
         service --> repository
     end
     banco[("MySQL 8.4: schemas tsugira_dev e tsugira_test, usuário tsugira_app")]
-    flyway["Flyway: migrações V1 e V2; V2_1 na fatia 2; V2_2 na fatia 3; V3 e V3_1 na fatia 4; V4 e V4_1 na fatia 6 (V5 com o RF-31)"]
+    flyway["Flyway: migrações V1 e V2; V2_1 na fatia 2; V2_2 na fatia 3; V3 e V3_1 na fatia 4; V4 e V4_1 na fatia 6; V5 a V5_2 com a cidade do IBGE (V6 com o RF-31)"]
     smtp["Servidor SMTP do ambiente, com TLS (fatia 6; no perfil dev, o console)"]
     pwned["Serviço Pwned Passwords, por HTTPS (PR de senhas)"]
     cliente -- "caminho relativo /api, pelo proxy do Vite, com o cookie tsugira_sessao e o cabeçalho X-XSRF-TOKEN" --> cadeia
@@ -139,7 +139,7 @@ O que cada camada faz, e o que ela não faz:
 | Controller | recebe e valida o DTO (`@Valid`), chama o service e devolve o DTO de saída | não tem regra de negócio nem devolve entidade (RS-22) |
 | Service | regras de negócio, dono do registro (RS-11), organização aprovada (RS-13), transações, ordem fixa das listagens (RS-26) | não recebe a requisição nem devolve `ResponseEntity` |
 | Repository | consultas derivadas ou JPQL com parâmetros nomeados (RS-18) | não tem regra de negócio |
-| MySQL | tabelas ligadas por chave estrangeira: seis na V1, sete com `decisao_conferencia` (fatia 2), oito com `decisao_categoria` (fatia 3), nove com `redefinicao_senha` (fatia 6) e dez com `denuncia` (desejável) ([`er.md`](04-uml/er.md)) | não é criado nem alterado pelo JPA, que só valida o schema |
+| MySQL | tabelas ligadas por chave estrangeira: seis na V1, sete com `decisao_conferencia` (fatia 2), oito com `decisao_categoria` (fatia 3), nove com `redefinicao_senha` (fatia 6), mais `municipio` (cidade do IBGE) e `denuncia` (desejável) ([`er.md`](04-uml/er.md)) | não é criado nem alterado pelo JPA, que só valida o schema |
 
 O caminho de uma requisição dentro da cadeia de segurança, com todas as respostas 401 e 403, está
 em [`transversal-cadeia-de-seguranca.md`](04-uml/sequencia/transversal-cadeia-de-seguranca.md).
@@ -210,7 +210,8 @@ backend/
     │                               # oportunidade; histórico das remoções);
     │                               # V3_1 (fatia 4: versão da oportunidade);
     │                               # V4 e V4_1 (fatia 6); V4_2 (publicação de teste: autor
-    │                               # opcional em decisao_usuario); planejada: V5 (desejável)
+    │                               # opcional em decisao_usuario); V5, V5_1 e V5_2 (cidade
+    │                               # do IBGE, ADR-045); planejada: V6 (desejável)
     └── test/java/br/com/tsugira/     # espelha os pacotes: <Classe>Test
 ```
 
@@ -577,8 +578,8 @@ Propriedades do `application.properties` que um requisito fixa:
 
 O modelo está em [`04-uml/er.md`](04-uml/er.md): seis tabelas na V1, sete com
 `decisao_conferencia` (fatia 2), oito com `decisao_categoria` (fatia 3), nove com
-`decisao_oportunidade` (fatia 4), onze com `redefinicao_senha` e `decisao_usuario` (fatia 6) e
-doze com `denuncia` (desejável), chaves e restrições nomeadas.
+`decisao_oportunidade` (fatia 4), onze com `redefinicao_senha` e `decisao_usuario` (fatia 6),
+doze com `municipio` (cidade do IBGE, ADR-045) e treze com `denuncia` (desejável), chaves e restrições nomeadas.
 Esta fase fechou as duas pendências que ele trazia.
 
 - **Agrupamentos.** `usuario.email` usa `utf8mb4_bin`, que compara byte a byte, com a restrição
@@ -601,7 +602,10 @@ Esta fase fechou as duas pendências que ele trazia.
   | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL` (RS-37, RS-40). **Contrato da fatia 6:** também a tabela `decisao_usuario` (histórico só de inserção das desativações e reativações, `usuario_id` e `autor_id` sem chave estrangeira; RS-51), `organizacao.cnpj CHAR(14) NULL`, sem índice único, e `decisao_organizacao.cnpj CHAR(14) NULL`, a cópia (RS-52). Só estrutura, sem `INSERT`, `UPDATE` nem `DELETE`; `CNPJ_CONFERIDO` cabe no `VARCHAR(40)` de `decisao_conferencia` | 6 |
   | V4_1 | `organizacao.conta_excluida_em DATETIME NULL`, a data da exclusão da conta da organização (RF-08 / CA-33, RF-27 / CA-6; rodada 1 do `/gate` da fatia 6). Só estrutura; migração nova porque a V4 já foi aplicada, e a V5 não muda de número | 6 |
   | V4_2 | `decisao_usuario.autor_id` passa de `NOT NULL` a `NULL`: nulo é o registro gravado pelo sistema na inicialização (UC-33, RS-55, RS-51). O arquivo é `V4_2__autor_da_decisao_de_usuario_opcional.sql`, com uma instrução só, sem `INSERT`, `UPDATE` nem `DELETE`; a V5 não muda de número | publicação de teste |
-  | V5 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
+  | V5 | tabela `municipio` (código IBGE, UF, nome oficial) com os 5.571 municípios, gerada por `scripts/gerar-municipios.mjs` (RS-57, ADR-045) | cidade do IBGE |
+  | V5_1 | `codigo_ibge INT NULL` com chave estrangeira para `municipio` em `organizacao` e `oportunidade`; `oportunidade.cidade` passa a `NULL` (oportunidade online sem cidade). Só estrutura | cidade do IBGE |
+  | V5_2 | reconciliação: preenche código e nome oficial só onde UF e nome casam com um único município; só `UPDATE`, reexecutável, sem tocar datas, versão nem o histórico de decisões | cidade do IBGE |
+  | V6 | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em` (RF-31) | desejável, depois da 6 |
 
   `inicio` nasce `NOT NULL` sem valor padrão porque `oportunidade` não tem linhas antes da fatia
   4; o detalhe de cada uma está em [`er.md`](04-uml/er.md#chaves-unicidade-e-índices).
@@ -1250,7 +1254,7 @@ depende dele.
 | Endpoints | 36, 37, 38, 39 |
 | Sequências | [`UC-39`](04-uml/sequencia/UC-39-denunciar-oportunidade.md), [`UC-40`](04-uml/sequencia/UC-40-listar-denuncias.md), [`UC-41`](04-uml/sequencia/UC-41-decidir-denuncia.md); os blocos `opt` de [`UC-08`](04-uml/sequencia/UC-08-excluir-conta.md), [`UC-11`](04-uml/sequencia/UC-11-ver-detalhe-da-oportunidade.md) e [`UC-18`](04-uml/sequencia/UC-18-remover-oportunidade.md) |
 | Telas | "Denunciar oportunidade" e "Você já denunciou esta oportunidade." na `OportunidadeDetalhePage`; `AdminDenunciasPage`; item "Denúncias" em "Administração" no `Navbar`; `denunciaService` |
-| Banco | migração **V5** (`denuncia`, com `usuario_id` e `comentario` anuláveis, para a anonimização, e `uk_denuncia_usuario_oportunidade`, que aceita várias linhas com `usuario_id` nulo); consultas JPQL `listarParaAnalise` (sem filtrar oportunidade removida nem organização sem usuário, RS-45), `decidirSePendente`, `decidirPendentesDaOportunidade` e `anonimizarDoUsuario` |
+| Banco | migração **V6** (`denuncia`, com `usuario_id` e `comentario` anuláveis, para a anonimização, e `uk_denuncia_usuario_oportunidade`, que aceita várias linhas com `usuario_id` nulo); consultas JPQL `listarParaAnalise` (sem filtrar oportunidade removida nem organização sem usuário, RS-45), `decidirSePendente`, `decidirPendentesDaOportunidade` e `anonimizarDoUsuario` |
 | Depende de | todas as fatias |
 
 A retirada do ar não é mecanismo novo: o `DenunciaService` chama o `OportunidadeService.remover`
