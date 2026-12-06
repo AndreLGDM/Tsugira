@@ -1,4 +1,5 @@
 import { NOMES_DAS_UFS, UFS } from '../../validarOrganizacao';
+import styles from './CamposDaOrganizacao.module.css';
 import CampoDeCidade from '../CampoDeCidade/CampoDeCidade';
 import FormField from '../FormField/FormField';
 
@@ -8,9 +9,9 @@ const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.
 // Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21);
 // `aoSair` confere os outros campos ao sair deles (RNF-10 / CA-13).
 // RF-07 / CA-6: com `nomeBloqueado`, o nome só se lê, com a explicação ligada ao campo (readOnly: continua focável e lido).
-// RF-03 / CA-17: "Estado (UF)" vem antes da cidade; `aoMudarCidade(cidade, naLista)`, `avisoDaCidade` e `cidadeOriginal` ({ cidade, uf } carregados) são do CampoDeCidade (RF-07 / CA-8, CA-9).
-// RF-07 / CA-7: `avisoDoSelo` (texto) avisa junto do CNPJ que trocá-lo tira o selo; a página decide quando.
-export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, aoMudarCidade, avisoDaCidade, cidadeOriginal, nomeBloqueado = false, avisoDoSelo }) {
+// RF-03 / CA-17: "Estado (UF)" vem antes da cidade; `aoMudarCidade(cidade, naLista)`, `dicaDaCidade` e `cidadeOriginal` ({ cidade, uf } carregados) são do CampoDeCidade (RF-07 / CA-8, CA-9).
+// RF-07 / CA-7: `dicaDoSelo` (texto, dica neutra) avisa junto do CNPJ que trocá-lo tira o selo; a página decide quando.
+export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, aoMudarCidade, dicaDaCidade, cidadeOriginal, nomeBloqueado = false, dicaDoSelo }) {
   return (
     <>
       <FormField
@@ -47,7 +48,7 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair,
           </option>
         ))}
       </FormField>
-      <CampoDeCidade id="cidade" uf={valores.uf} valor={valores.cidade} aoMudar={aoMudarCidade} erro={erros.cidade} aviso={avisoDaCidade} original={cidadeOriginal} />
+      <CampoDeCidade id="cidade" uf={valores.uf} valor={valores.cidade} aoMudar={aoMudarCidade} erro={erros.cidade} dica={dicaDaCidade} original={cidadeOriginal} />
       <FormField
         id="link"
         label="Link (opcional)"
@@ -61,18 +62,24 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair,
         onBlur={aoSairDoLink}
         erro={erros.link}
       />
-      <FormField
-        id="cnpj"
-        label="CNPJ (opcional)"
-        autoComplete="off"
-        spellCheck={false}
-        dica={DICA_CNPJ}
-        aviso={avisoDoSelo}
-        value={valores.cnpj}
-        onChange={aoAlterar}
-        onBlur={aoSair}
-        erro={erros.cnpj}
-      />
+      <div>
+        <FormField
+          id="cnpj"
+          label="CNPJ (opcional)"
+          autoComplete="off"
+          spellCheck={false}
+          dica={DICA_CNPJ}
+          aria-describedby={dicaDoSelo ? 'cnpj-selo' : undefined}
+          value={valores.cnpj}
+          onChange={aoAlterar}
+          onBlur={aoSair}
+          erro={erros.cnpj}
+        />
+        {/* RF-07 / CA-7, RNF-10 / CA-20: a dica do selo é neutra (não é erro); a região viva existe antes da troca e o leitor de tela anuncia o texto (ARIA22) */}
+        <p id="cnpj-selo" className={styles.dicaDoSelo} aria-live="polite">
+          {dicaDoSelo}
+        </p>
+      </div>
     </>
   );
 }

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante: pessoa com conta de qualquer perfil (`CIDADAO`, `ORGANIZACAO` ou `ADMIN`, P-18) que não consegue entrar |
-| Requisitos | RF-29 (CA-1 a CA-3, CA-7, CA-9); RNF-09 (CA-2, CA-3) e RNF-10 (CA-9), só na tela |
-| Segurança | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42 |
+| Requisitos | RF-29 (CA-1 a CA-3, CA-7, CA-9, CA-15); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-2, CA-3) e RNF-10 (CA-9), só na tela |
+| Segurança | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42, RS-43 |
 | Endpoint | `POST /api/auth/senha/pedido` |
 | Perfil | público |
 | Página | `EsqueciSenhaPage`, em `/esqueci-minha-senha`; chega-se a ela pelo link "Esqueci minha senha" da `LoginPage` |
@@ -47,9 +47,22 @@ transacional: grava com `saveAndFlush`, que confirma a gravação ali mesmo, e s
 `EmailSender`; com o envio dentro da transação, quem abrisse o link, ou pedisse de novo, antes do
 commit não acharia o registro.
 
+**Acesso com sessão ativa (etapa acesso-e-ajuda, 2026-12-06; itens 1, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md), decisão do usuário; RF-29 /
+CA-15, RF-04 / CA-13 e CA-14, [RS-43](../../03-seguranca.md#rs-43)).** Só na tela, sem chamada
+nova. A rota `/esqueci-minha-senha` passa a ficar dentro da `RotaDeVisitante`
+([trecho comum, seção 5](transversal-cadeia-de-seguranca.md#5-telas-de-acesso-com-sessão-ativa)):
+com usuário na sessão, nem o formulário nem a mensagem do 202 aparecem, a API não é chamada e a
+tela vai para `destinoSeguro(state.destino)`, que sem destino é a página inicial, trocando a
+entrada do histórico, mesmo com `state.email` na navegação (o estado de chegada leva só
+`focarTitulo`); enquanto a sessão não é conhecida, só "Carregando...". Com sessão, a Ajuda não
+mostra o link "Esqueci minha senha" ([UC-42](UC-42-consultar-ajuda.md)). É conforto, não controle:
+a API continua aceitando o pedido com sessão ativa (RS-10, RR-36).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
+    participant RV as RotaDeVisitante
     participant P as EsqueciSenhaPage
     participant A as apiClient
     participant SEG as SecurityFilterChain
@@ -61,6 +74,16 @@ sequenceDiagram
     participant RR as RedefinicaoSenhaRepository
     participant DB as MySQL
     participant E as EmailSender
+    U->>RV: abre "/esqueci-minha-senha", pelo link do login, pelo endereço ou pelo voltar do navegador
+    alt sessão ainda desconhecida, com carregando do SessaoProvider verdadeiro (RF-04 / CA-14)
+        RV-->>U: só "Carregando...", sem nenhum campo
+    else há usuário na sessão e state.sessaoExpirada não é verdadeiro (RF-29 / CA-15, RF-04 / CA-13, RS-43)
+        RV->>RV: destinoSeguro(state.destino)
+        RV-->>U: Navigate para o caminho devolvido, com replace e o estado só com focarTitulo: a tela de destino ou, sem destino, a página inicial, sem o formulário e sem chamar a API
+    else sem usuário na sessão
+        RV->>P: desenha a EsqueciSenhaPage
+    end
+    Note over RV,P: o que segue só acontece no último ramo, com a EsqueciSenhaPage na tela
     U->>P: informa o e-mail e escolhe "Enviar link"
     alt e-mail vazio (RS-17)
         P-->>U: "Informe o e-mail.", sem chamar a API

@@ -3,7 +3,7 @@ import CampoDeCidade from '../../components/CampoDeCidade/CampoDeCidade';
 import CampoDeDataEHora from '../../components/CampoDeDataEHora/CampoDeDataEHora';
 import FormField from '../../components/FormField/FormField';
 import { contarPontos, normalizarTexto } from '../../normalizarTexto';
-import { AVISO_DE_CIDADE, MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
+import { AVISO_DE_CIDADE, CAMINHO_DA_TRAVA, DICA_CIDADE_FORA_DA_LISTA, MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
 import { NOMES_DAS_UFS, UFS } from '../../validarOrganizacao';
 
 // RF-13 / CA-8: o mesmo texto da API (409), mostrado antes de a pessoa tentar mudar.
@@ -22,7 +22,7 @@ const opcoes = (textos) =>
   ));
 
 // RF-11 / CA-18, CA-19: "Estado (UF)" vem antes da cidade; a cidade é o CampoDeCidade (`aoMudarCidade(cidade, naLista)`), opcional com "Online"; `foraDaLista`
-// (RF-13 / CA-11) é o dado antigo: o aviso junto do campo, ou, com a trava, junto da explicação; `cidadeOriginal` ({ cidade, uf } carregados) é do CampoDeCidade.
+// (RF-13 / CA-11, CA-13) é o dado antigo: a dica neutra junto do campo, que diz o que fazer; com a trava, o motivo e depois o caminho; `cidadeOriginal` ({ cidade, uf } carregados) é do CampoDeCidade.
 // RF-11, RF-13: os campos da oportunidade, iguais ao publicar e ao editar. `aoAlterar` e `aoSair` são dos campos de texto e seletores (o nome
 // do campo é a chave do erro); com `travados` (inscrição aceita, RF-13 / CA-8, RS-48), modalidade, cidade, UF, local e início ficam desativados, cada um com a explicação junto dele; os dois grupos de data têm `aoMudarGrupo(nome, valores)` e `aoSairDoGrupo(nome)`; `aoSairDoLink` completa e confere o link (RS-21).
 export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink, aoMudarCidade, cidadeOriginal, foraDaLista = false, travados = false }) {
@@ -114,8 +114,7 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         aoMudar={aoMudarCidade}
         opcional={valores.modalidade === 'ONLINE'}
         desativado={travados}
-        dica={travados ? comNota(foraDaLista ? AVISO_DE_CIDADE : undefined) : undefined}
-        aviso={!travados && foraDaLista ? AVISO_DE_CIDADE : undefined}
+        dica={foraDaLista && travados ? `${comNota(AVISO_DE_CIDADE)} ${CAMINHO_DA_TRAVA}` : comNota(foraDaLista ? DICA_CIDADE_FORA_DA_LISTA : undefined)}
         original={cidadeOriginal}
         erro={erros.cidade}
       />

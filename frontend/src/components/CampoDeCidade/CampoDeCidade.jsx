@@ -16,7 +16,7 @@ const CONTINUE = 'Continue digitando para ver menos.';
 // true/false com a lista carregada e undefined sem ela. Não valida o envio nem chama a API. As opções e o texto são sempre texto, e as
 // comparações usam a chave (sem expressão regular montada com o que a pessoa digita: RS-20). `original` ({ cidade, uf }, o valor carregado da
 // edição): com a mesma UF e a mesma chave, o campo trata como "sem mudança" e não acusa erro (o dado antigo segue ao servidor, que decide).
-export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, original, opcional = false, desativado = false, ...rest }) {
+export default function CampoDeCidade({ uf, valor, aoMudar, erro, original, opcional = false, desativado = false, ...rest }) {
   const idDaLista = useId();
   const raiz = useRef(null);
   const entrada = useRef(null);
@@ -167,7 +167,8 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, origina
     if (window.matchMedia?.('(max-width: 767px)').matches) raiz.current?.scrollIntoView?.({ block: 'start' });
   }
 
-  // uma mensagem por vez, na ordem de importância (RF-03 / CA-18): de quem usa, a falha da lista, e só então as do próprio campo.
+  // o erro de quem usa vem primeiro; a dica de quem usa passa por `...rest` e convive com o erro e o aviso, mas as mensagens do próprio campo
+  // (falha da lista, carregando, sem estado e as do texto) ocupam a dica enquanto aparecem (RF-03 / CA-18).
   // Sem nenhuma sugestão, a mensagem de bairros e distritos é orientação enquanto a pessoa digita e erro ao sair e no envio; "Escolha uma
   // cidade da lista." é só para o texto que tem sugestões não escolhidas. Cidade e UF como vieram (`original`) não são conferidas.
   const semMudanca = Boolean(original) && uf === original.uf && chaveDoTexto === chaveDeComparacao(original.cidade);
@@ -176,19 +177,18 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, origina
   if (!semMudanca && valor.trim()) {
     if (outraUf) propria = { erro: NAO_E_DO_ESTADO };
     else if (naLista === false && saiu) propria = { erro: semSugestao ? NENHUMA : ESCOLHA_DA_LISTA };
-    else if (semSugestao) propria = { aviso: NENHUMA };
+    else if (semSugestao) propria = { dica: NENHUMA }; // RNF-10 / CA-20: enquanto digita é orientação, dica neutra
   }
   // o erro genérico do envio ("Escolha uma cidade da lista.") dá lugar à mensagem mais específica do campo
   const generico = erro === ESCOLHA_DA_LISTA;
   const especifica = propria?.erro ?? (semSugestao && digitou.current ? NENHUMA : undefined);
   let mensagem = {};
   if (erro && !(generico && semMudanca)) mensagem = { erro: generico && especifica ? especifica : erro };
-  else if (desativado) mensagem = { aviso }; // campo travado: só valem o erro, o aviso e a explicação (`dica`) de quem usa
+  else if (desativado) mensagem = {}; // campo travado: só valem o erro e a explicação (`dica`) de quem usa
   else if (estado === 'falha') mensagem = { aviso: 'Não foi possível carregar as cidades do estado. Confira sua internet e tente de novo.' };
   else if (estado === 'carregando') mensagem = { dica: 'Carregando as cidades do estado.' };
   else if (estado === 'sem') mensagem = { dica: 'Escolha primeiro o estado.' };
   else if (propria) mensagem = propria;
-  else if (aviso) mensagem = { aviso };
 
   return (
     <div ref={raiz} className={styles.campo}>
@@ -228,7 +228,9 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, origina
           para a tela não ganhar uma segunda região de status */}
       {focado && (
         <div role="status" className={styles.oculto}>
-          {aberta && `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.${todas.length > MAXIMO ? ` ${CONTINUE}` : ''}`}
+          {aberta
+            ? `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.${todas.length > MAXIMO ? ` ${CONTINUE}` : ''}`
+            : propria?.dica /* RNF-10 / CA-20: a dica neutra da digitação (sem sugestões) é anunciada aqui, na região que já existia */}
         </div>
       )}
       {aberta && (

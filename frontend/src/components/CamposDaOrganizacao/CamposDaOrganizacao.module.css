@@ -1,0 +1,8 @@
+/* RF-07 / CA-7: a dica do selo, logo abaixo do campo do CNPJ, com a aparência de dica (neutra); vazia, não ocupa espaço. */
+.dicaDoSelo {
+  composes: dica from '../FormField/FormField.module.css';
+}
+
+.dicaDoSelo:not(:empty) {
+  margin-top: var(--espaco-1);
+}

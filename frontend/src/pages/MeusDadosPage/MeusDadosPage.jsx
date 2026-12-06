@@ -13,7 +13,7 @@ import styles from './MeusDadosPage.module.css';
 
 // UC-05 a UC-08, RF-05, RF-27: os dados da própria conta, a troca de senha e, separada no fim, a exclusão.
 export default function MeusDadosPage() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const { guardarRascunho, retomarRascunho } = useSessao();
   const [estado, setEstado] = useState('carregando'); // carregando | erro | pronto
   const [tentativa, setTentativa] = useState(0);
@@ -49,6 +49,12 @@ export default function MeusDadosPage() {
     if (estado === 'erro' && refazendo.current) tentarDeNovo.current.focus();
     if (estado !== 'carregando') refazendo.current = false;
   }, [estado]);
+
+  // RF-32 / CA-5: aberta pelo fragmento da Ajuda (#trocar-senha, #excluir-conta), depois de carregar leva o foco ao título da seção
+  useEffect(() => {
+    const secao = estado === 'pronto' && document.getElementById(hash.slice(1));
+    if (secao?.tagName === 'H2') secao.focus();
+  }, [estado, hash]);
 
   // RF-06 / CA-8: no 401 de qualquer um dos dois envios, o nome alterado é guardado; as senhas nunca
   const aoVencer = () => nome !== usuario.nome && guardarRascunho(pathname, { nome });
@@ -91,7 +97,7 @@ export default function MeusDadosPage() {
             />
           </Card>
           <section aria-labelledby="trocar-senha" className={styles.secao}>
-            <h2 id="trocar-senha">Trocar senha</h2>
+            <h2 id="trocar-senha" tabIndex="-1">Trocar senha</h2>
             <Card>
               <FormularioDaSenha usuario={usuario} aoVencer={aoVencer} />
             </Card>

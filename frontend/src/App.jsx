@@ -8,6 +8,7 @@ import Footer from './components/Footer/Footer';
 import { DemonstracaoContext } from './components/LinhaDeSiteDeTeste/LinhaDeSiteDeTeste';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
+import RotaDeVisitante from './components/RotaDeVisitante/RotaDeVisitante';
 import { AvisosContext } from './components/Toast/Toast';
 import indicadorService from './services/indicadorService';
 import AjudaPage from './pages/AjudaPage/AjudaPage';
@@ -108,14 +109,14 @@ const rotas = [
     element: <Layout />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/cadastro', element: <CadastroCidadaoPage /> },
-      { path: '/cadastro/organizacao', element: <CadastroOrganizacaoPage /> },
-      { path: '/entrar', element: <LoginPage /> },
+      { path: '/cadastro', element: <RotaDeVisitante><CadastroCidadaoPage /></RotaDeVisitante> },
+      { path: '/cadastro/organizacao', element: <RotaDeVisitante><CadastroOrganizacaoPage /></RotaDeVisitante> },
+      { path: '/entrar', element: <RotaDeVisitante><LoginPage /></RotaDeVisitante> },
       { path: '/sobre-o-nome', element: <SobreONomePage /> },
       { path: '/ajuda', element: <AjudaPage /> },
       { path: '/como-funciona', element: <ComoFuncionaPage /> },
       { path: '/indicadores', element: <IndicadoresPage /> },
-      { path: '/esqueci-minha-senha', element: <EsqueciSenhaPage /> },
+      { path: '/esqueci-minha-senha', element: <RotaDeVisitante><EsqueciSenhaPage /></RotaDeVisitante> },
       { path: '/nova-senha', element: <NovaSenhaPage /> },
       { path: '/meus-dados', element: <ProtectedRoute><MeusDadosPage /></ProtectedRoute> },
       { path: '/minhas-inscricoes', element: protegida('CIDADAO', <MinhasInscricoesPage />) },

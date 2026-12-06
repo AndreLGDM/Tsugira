@@ -505,3 +505,196 @@ describe('NovaSenhaPage', () => {
     });
   });
 });
+
+// Etapa acesso-e-ajuda (RF-29 / CA-16 e CA-17, RF-04 / CA-5 com a exceção desta tela, RS-41, RS-22, RS-30, RS-07; UC-37):
+// o link do e-mail aberto num navegador com uma conta aberta, que pode ser de outra pessoa
+describe('NovaSenhaPage, com sessão ativa', () => {
+  const MARIA = { id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'CIDADAO' };
+  const CONTA_ABERTA = 'Há uma conta aberta neste navegador. Para criar a nova senha, saia dessa conta.';
+  const SAIU = 'Você saiu da sua conta.';
+  const NAO_SAIU = 'Não foi possível sair. A conta continua aberta neste navegador. Tente sair de novo.';
+  const titulo = () => screen.getByRole('heading', { level: 1, name: TITULO });
+  const sair = () => screen.getByRole('button', { name: 'Sair' });
+
+  // o sessao simulado não é reativo: esquecer() o esvazia, e a página se desenha de novo pelo próprio estado (o fim do "Saindo...")
+  beforeEach(() => {
+    sessao.usuario = MARIA;
+    sessao.carregando = false;
+    sessao.esquecer.mockImplementation(() => {
+      sessao.usuario = null;
+    });
+  });
+  afterEach(() => {
+    sessao.usuario = null;
+    sessao.carregando = false;
+  });
+
+  function semDadosDaConta() {
+    const texto = document.body.textContent;
+    expect(texto).not.toContain('Maria');
+    expect(texto).not.toContain('maria@exemplo.com');
+    expect(texto).not.toMatch(/CIDADAO|Cidadão/i);
+  }
+
+  function semFormulario() {
+    expect(screen.queryByLabelText(/^Nova senha/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Confirmar nova senha/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar nova senha' })).not.toBeInTheDocument();
+  }
+
+  it.each([
+    ['ainda carregando', { usuario: null, carregando: true }],
+    ['ativa', { usuario: MARIA, carregando: false }],
+  ])('RS-41: com sessão ativa ou ainda carregando, a página de nova senha tira o token do endereço no primeiro desenho (sessão %s)', async (_caso, estado) => {
+    Object.assign(sessao, estado);
+    renderizar();
+
+    await waitFor(() => expect(local().hash).toBe(''));
+    expect(local().pathname).toBe('/nova-senha');
+    expect(roteador.state.historyAction).toBe('REPLACE');
+    expect(JSON.stringify(local().state ?? null)).not.toContain(TOKEN);
+    semFormulario();
+    // RF-29 / CA-16: carregando, só "Carregando..."; com a sessão conhecida, o aviso de conta aberta
+    if (estado.carregando) {
+      expect(screen.getByText('Carregando...')).toBeInTheDocument();
+      expect(screen.queryByText(CONTA_ABERTA)).not.toBeInTheDocument();
+    } else {
+      expect(screen.getByText(CONTA_ABERTA)).toBeInTheDocument();
+    }
+    expect(authService.sair).not.toHaveBeenCalled();
+    expect(authService.redefinirSenha).not.toHaveBeenCalled();
+  });
+
+  it('RS-41, RS-22: com sessão ativa, a página de nova senha mostra o aviso de conta aberta, sem nome nem e-mail, e não mostra o formulário', async () => {
+    renderizar();
+
+    expect(await screen.findByRole('heading', { level: 1, name: TITULO })).toBeInTheDocument();
+    const aviso = screen.getByText(CONTA_ABERTA);
+    // RF-29 / CA-16: aviso informativo, não de erro
+    expect(aviso.closest('[role]')).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toEqual([sair()]);
+    expect(screen.queryByRole('link', { name: 'Voltar para entrar' })).not.toBeInTheDocument();
+    expect(screen.queryByText(SEM_TOKEN)).not.toBeInTheDocument();
+    semFormulario();
+    semDadosDaConta();
+    expect(authService.sair).not.toHaveBeenCalled();
+    expect(authService.redefinirSenha).not.toHaveBeenCalled();
+    expect(authService.consultarVazamento).not.toHaveBeenCalled();
+  });
+
+  it('RF-29 / CA-16: aberta sem token e com sessão ativa, mostra o mesmo aviso e o mesmo "Sair"; depois da saída, a orientação da tela sem token', async () => {
+    authService.sair.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderizar('/nova-senha');
+
+    expect(await screen.findByText(CONTA_ABERTA)).toBeInTheDocument();
+    expect(screen.queryByText(SEM_TOKEN)).not.toBeInTheDocument();
+    semFormulario();
+
+    await user.click(sair());
+
+    expect(await screen.findByText(SEM_TOKEN)).toBeInTheDocument();
+    expect(screen.queryByText(CONTA_ABERTA)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Esqueci minha senha' })).toBeInTheDocument();
+    semFormulario();
+  });
+
+  it('RF-29 / CA-17, RF-04 / CA-5: enquanto a saída não responde, o botão mostra "Saindo...", desabilitado e com aria-busy, e o formulário não aparece', async () => {
+    const resposta = adiada();
+    authService.sair.mockReturnValue(resposta.promise);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    const botao = screen.getByRole('button', { name: 'Saindo...' });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('aria-busy', 'true');
+    await user.click(botao);
+    expect(authService.sair).toHaveBeenCalledOnce();
+    expect(sessao.esquecer).not.toHaveBeenCalled();
+    semFormulario();
+    expect(screen.getByText(CONTA_ABERTA)).toBeInTheDocument();
+
+    await act(async () => resposta.resolve(undefined));
+    expect(await screen.findByLabelText(/^Nova senha/)).toBeInTheDocument();
+  });
+
+  it('RS-41: Sair na página de nova senha mantém o token só em memória e mostra o formulário só depois do 204', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    authService.sair.mockResolvedValue(undefined);
+    authService.redefinirSenha.mockResolvedValue({ senhaIgualAnterior: false });
+    const user = userEvent.setup();
+    try {
+      renderizar();
+      await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+      // RF-29 / CA-17: continua em /nova-senha, sem navegar, com o aviso passageiro e o foco no título
+      expect(await screen.findByLabelText(/^Nova senha/)).toBeInTheDocument();
+      expect(authService.sair).toHaveBeenCalledOnce();
+      expect(sessao.esquecer).toHaveBeenCalledOnce();
+      expect(sessao.sair).not.toHaveBeenCalled();
+      expect(local().pathname + local().search + local().hash).toBe('/nova-senha');
+      expect(JSON.stringify(local().state ?? null)).not.toContain(TOKEN);
+      expect(screen.queryByText(CONTA_ABERTA)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+      const mensagem = screen.getByText(SAIU);
+      expect(mensagem.closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+      expect(screen.getByRole('button', { name: 'Fechar aviso' })).toBeInTheDocument();
+      await waitFor(() => expect(titulo()).toHaveFocus());
+      expect(setItem).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+      expect(sessionStorage.length).toBe(0);
+
+      // RF-29 / CA-17: a redefinição segue CA-4, com o mesmo token do link
+      await preencher(user);
+      await user.click(campo.salvar());
+
+      expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+      expect(authService.redefinirSenha.mock.calls[0][0]).toEqual({ token: TOKEN, senha: 'Travessia#2027' });
+      expect(estadoDoLogin()).toEqual(expect.objectContaining({ mensagem: SENHA_ALTERADA }));
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it.each([
+    ['falha de rede', erroApi(0, 'Não foi possível conectar ao servidor. Confira sua internet e tente de novo.')],
+    ['resposta 500', erroApi(500, 'Erro interno no servidor.')],
+  ])('RS-41: quando a saída falha na página de nova senha, a conta continua aberta e a tela diz isso (%s)', async (_caso, erro) => {
+    authService.sair.mockRejectedValueOnce(erro).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    // RF-29 / CA-17: "Saindo..." volta a "Sair", o aviso fixo de erro recebe o foco, uma mensagem só
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent(NAO_SAIU);
+    await waitFor(() => expect(alerta).toHaveFocus());
+    expect(screen.queryByText(erro.message)).not.toBeInTheDocument();
+    expect(sair()).toBeEnabled();
+    expect(sair()).not.toHaveAttribute('aria-busy');
+    expect(sessao.esquecer).not.toHaveBeenCalled();
+    expect(sessao.sair).not.toHaveBeenCalled();
+    expect(sessao.usuario).toBe(MARIA);
+    semFormulario();
+    semDadosDaConta();
+    expect(screen.queryByText(SAIU)).not.toBeInTheDocument();
+    expect(local().pathname + local().hash).toBe('/nova-senha');
+
+    // a nova tentativa que recebe o 204 segue o caso de sucesso, com o mesmo token
+    authService.redefinirSenha.mockResolvedValue({ senhaIgualAnterior: false });
+    await user.click(sair());
+
+    expect(await screen.findByLabelText(/^Nova senha/)).toBeInTheDocument();
+    expect(authService.sair).toHaveBeenCalledTimes(2);
+    expect(sessao.esquecer).toHaveBeenCalledOnce();
+    expect(screen.queryByText(NAO_SAIU)).not.toBeInTheDocument();
+    await preencher(user);
+    await user.click(campo.salvar());
+    await screen.findByRole('heading', { name: 'Tela de login' });
+    expect(authService.redefinirSenha.mock.calls[0][0]).toEqual({ token: TOKEN, senha: 'Travessia#2027' });
+  });
+});

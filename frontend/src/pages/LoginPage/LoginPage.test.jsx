@@ -285,6 +285,18 @@ describe('LoginPage', () => {
       },
     );
 
+    // acesso com sessão ativa (RS-43, AS-1): tela de acesso não é destino
+    it('RF-04 / CA-8, RS-43: entrar com o destino /cadastro no estado leva à página inicial', async () => {
+      loginAceito();
+      const user = userEvent.setup();
+      renderizar({ pathname: '/entrar', state: { destino: '/cadastro' } });
+
+      await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
+
+      expect(await screen.findByText(/^Local: /)).toHaveTextContent(/^Local: \/$/);
+      expect(screen.getByText('Focar título: sim')).toBeInTheDocument();
+    });
+
     it('RS-43: destino no endereço do login é ignorado (/entrar?destino=/minhas-inscricoes, sem estado, leva à página inicial)', async () => {
       loginAceito();
       const user = userEvent.setup();

@@ -1126,6 +1126,12 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
   const AVISO_CAMPO = 'Cidade fora da lista do IBGE.';
   const AVISO_LONGO = 'Cidade fora da lista do IBGE. Escolha uma cidade da lista.';
   const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
+  // etapa acesso-e-ajuda (RF-13 / CA-13, P4 e item 7): a dica diz o que fazer, com e sem a trava
+  const DICA_SEM_TRAVA = 'Cidade fora da lista do IBGE. Escolha a cidade na lista para atualizar.';
+  // RF-13 / CA-13 revisto no gate da etapa (e3dd708): com a trava, o motivo (a nota curta) vem antes do caminho, no texto junto do campo
+  const CAMINHO_DA_TRAVA = 'Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos.';
+  const DICA_COM_TRAVA = `Cidade fora da lista do IBGE. Não pode mudar: esta oportunidade já tem inscrição aceita. ${CAMINHO_DA_TRAVA}`;
+  const PARA_ATUALIZAR = 'Escolha a cidade na lista para atualizar.';
   const cidadeOpcional = () => screen.getByRole('combobox', { name: 'Cidade (opcional)' });
   const semCidade = (dados) => expect(dados.cidade || null).toBeNull();
   const ANTIGA = { ...DETALHE, cidade: 'Recif' };
@@ -1252,11 +1258,13 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
   });
 
   describe('editar', () => {
-    it('RF-13 / CA-11: sinalizada e sem inscrição aceita, a cidade abre com o texto gravado e, desde a abertura, só "Cidade fora da lista do IBGE." junto do campo', async () => {
+    // RF-13 / CA-11 revisto na etapa acesso-e-ajuda (CA-13): a dica junto do campo passou de "Cidade fora da lista do IBGE." ao texto que diz o que fazer
+    it('RF-13 / CA-11, CA-13: sinalizada e sem inscrição aceita, a cidade abre com o texto gravado e, desde a abertura, "Cidade fora da lista do IBGE. Escolha a cidade na lista para atualizar." junto do campo', async () => {
       inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true });
       await edicao(ANTIGA);
 
-      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(AVISO_CAMPO)));
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(DICA_SEM_TRAVA)));
+      expect(document.body.textContent).not.toContain(CAMINHO_DA_TRAVA);
       expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
       expect(document.body.textContent).not.toContain(AVISO_LONGO);
       expect(campo.cidade()).toHaveValue('Recif');
@@ -1276,21 +1284,59 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('RF-13 / CA-11, RS-48: sinalizada e com inscrição aceita, a cidade abre desativada, junto da trava aparece "Cidade fora da lista do IBGE.", e salvar só a descrição envia a cidade como estava', async () => {
+    // RF-13 / CA-11 revisto na etapa acesso-e-ajuda (CA-13) e no gate da etapa (e3dd708): com a trava, o texto junto do campo traz o motivo antes do caminho
+    it('RF-13 / CA-11, CA-13, RS-48: sinalizada e com inscrição aceita, a cidade abre desativada, junto do campo aparece "Cidade fora da lista do IBGE. Não pode mudar: esta oportunidade já tem inscrição aceita. Para mudar, remova a oportunidade…", sem "Escolha a cidade na lista para atualizar.", e salvar só a descrição envia a cidade como estava', async () => {
       oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
       inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(1), cidadeForaDaLista: true });
       const user = userEvent.setup();
       await edicao(ANTIGA);
       await waitFor(() => expect(campo.cidade()).toBeDisabled());
 
-      expect(screen.getAllByText(contem(FORA_DA_LISTA)).length).toBeGreaterThan(0);
+      expect(campo.cidade()).toHaveAccessibleDescription(contem(DICA_COM_TRAVA));
       expect(document.body.textContent).not.toContain(AVISO_LONGO);
+      expect(document.body.textContent).not.toContain(PARA_ATUALIZAR);
 
       await escrever(user, campo.descricao(), `${DESCRICAO} Traga um documento com foto.`);
       await user.click(enviar());
 
       await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
       expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE' }));
+    });
+
+    // RNF-10 / CA-20: dado antigo não barra o envio, então a dica é neutra. No Vitest o CSS Module vira "_nome_hash": as classes de alerta do
+    // FormField são as de erro, aviso e balão
+    const temClasseDeAlerta = (elemento) => elemento.className.split(/\s+/).some((classe) => /^_(erro|aviso|balao)_/.test(classe));
+    function esperarNeutra(elemento) {
+      expect(elemento.querySelector('svg')).toBeNull();
+      expect(temClasseDeAlerta(elemento)).toBe(false);
+      expect(elemento).not.toHaveTextContent('Erro:');
+    }
+
+    it('RNF-10 / CA-20, RF-13 / CA-13: sem trava, a dica da cidade fora da lista é neutra e ligada ao campo: sem ícone de alerta, sem a classe de alerta e sem aria-invalid', async () => {
+      inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true });
+      await edicao(ANTIGA);
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(DICA_SEM_TRAVA)));
+      await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+      const dica = campo
+        .cidade()
+        .getAttribute('aria-describedby')
+        .split(' ')
+        .map((id) => document.getElementById(id))
+        .find((elemento) => elemento?.textContent.includes(DICA_SEM_TRAVA));
+      esperarNeutra(dica);
+      expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+      expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+    });
+
+    it('RNF-10 / CA-20, RF-13 / CA-13: com a trava, a dica da cidade fora da lista também é neutra, e o campo desativado não fica inválido', async () => {
+      inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(1), cidadeForaDaLista: true });
+      await edicao(ANTIGA);
+      await waitFor(() => expect(campo.cidade()).toBeDisabled());
+
+      const [dica] = screen.getAllByText(contem(DICA_COM_TRAVA));
+      esperarNeutra(dica);
+      expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
     });
 
     it.each([

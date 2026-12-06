@@ -313,6 +313,22 @@ organização. **Nenhuma operação nova: a lista do RS-09 continua com 11 pares
 biblioteca nem variável de ambiente nova; há migração nova. Os pontos que a decisão não dizia
 (IB-1 a IB-9) estão na [seção 8](#cidade-pela-lista-do-ibge-2026-12-06).
 
+**Acesso com sessão ativa e Ajuda por perfil (2026-12-06; decisões do usuário sobre
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md)).** O usuário aprovou os 14 itens como
+recomendados: 1 a 12 e 14 entram agora, e o 13 vira risco residual, sem código. Para a segurança,
+muda o seguinte: com sessão ativa, `/entrar`, `/cadastro`, `/cadastro/organizacao` e
+`/esqueci-minha-senha` desviam para o destino de retorno ou para a página inicial, por um único
+componente, que lê só `location.state.destino` e usa o mesmo `destinoSeguro` do login, e destino
+que é tela de acesso vira `/` (itens 1, 3, 4 e 5; RS-43); na `/nova-senha` com sessão ativa, o
+token sai do endereço no primeiro desenho, o aviso não leva nome nem e-mail da conta aberta, e o
+"Sair" dali encerra a sessão sem sair da tela, com o token só em memória e o formulário só depois
+do 204 (item 2; RS-41, RS-22, RS-30); a "Ajuda" por perfil é filtro de tela, com todos os textos
+no pacote público (itens 10 a 12; RS-10). Entrou o risco RR-36 (o desvio confia no usuário em
+memória; item 13); mudaram RS-10, RS-41 e RS-43 e os fluxos F2 e F11. **Nenhuma operação nova: a
+lista do RS-09 continua com 11 pares**; não há RS, ADR, biblioteca, variável de ambiente nem
+migração nova, e o backend não muda. Os pontos que a decisão não dizia (AS-1 a AS-6) estão na
+[seção 8](#acesso-com-sessão-ativa-e-ajuda-por-perfil-2026-12-06).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -389,6 +405,7 @@ biblioteca nem variável de ambiente nova; há migração nova. Os pontos que a 
 | Busca ampliada (2026-12-05) | o `texto` é aparado, conferido de 2 a 80 e só então separado em palavras, sem expressão regular além de `\p{M}`; palavras de ligação, de intenção e sigla de UF acompanhada são descartadas, e no máximo 5 chegam à consulta; cada palavra é comparada, pelo começo de palavra, só com título, descrição, cidade, nome da categoria e nome da organização, e o público entra por código, com `in`; escape num ponto só, só parâmetros, dentro do filtro de disponível e aberta; o dicionário de sinônimos não sai em resposta nem em log e não tem termo de saúde, religião, etnia nem orientação sexual; saem o parâmetro `cidade` e as sugestões de cidade, e a lista pública fica com 11 pares | RS-16, RS-18, RS-14, RS-33, RS-09; RR-3, RR-30, RR-34 |
 | Marca de demonstração (2026-12-05; revê a decisão 6) | a faixa fixa sai; a busca, o detalhe e as respostas de criar e de editar (BA-8) trazem `demonstracao`, calculado no servidor pela organização dona (responsável na lista fixa de e-mails da carga), nunca lido da requisição nem de `DEMO_ATIVA`; selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se"; a inscrição não é bloqueada; linha de site de teste no rodapé e no cadastro, enquanto `DEMO_ATIVA=true` | RS-56, RS-12, RS-22; RR-32 |
 | Cidade pela lista do IBGE (2026-12-06) | lista de municípios versionada no repositório, gerada uma vez por `scripts/gerar-municipios.mjs` e nunca consultada em execução; tabela `municipio` por migração Flyway e 27 arquivos estáticos por UF, iguais por teste; o pedido leva só `cidade` e `uf`, e o servidor resolve pela chave dentro da UF e grava código e nome da lista, com o mesmo 400 para a cidade que não existe e para a de outra UF; código e marca no corpo são ignorados; `cidadeForaDaLista` é calculada no servidor; a trava com inscrição aceita compara pelo código, e o dado antigo sem mudança é aceito e sinalizado; cidade opcional no `ONLINE`; nenhum endpoint novo | RS-57, RS-16, RS-48, RS-12, RS-09; ADR-045; RR-35 |
+| Acesso com sessão ativa e Ajuda por perfil (2026-12-06) | com sessão ativa, as quatro telas de acesso desviam por um único componente, que lê só o estado da navegação e usa o `destinoSeguro` do login; destino que é tela de acesso vira `/`; na `/nova-senha`, o token sai do endereço no primeiro desenho, o aviso de conta aberta não leva nome nem e-mail, e o "Sair" dali fica na tela, com o token só em memória e o formulário só depois do 204; a "Ajuda" por perfil é filtro de tela, com todos os textos no pacote público; o desvio confia no usuário em memória, e a API continua aceitando login, cadastro e pedido de link com sessão ativa | RS-43, RS-41, RS-10; RR-36 |
 
 ## 1. Ativos e atores
 
@@ -525,6 +542,8 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Sessão esquecida aberta em aparelho compartilhado | Alto: quem usa o aparelho em seguida age pela pessoa | RS-05 (30 minutos), RS-07 (sair), RS-32 (senha nas ações críticas) |
 | S | Num computador compartilhado, a saída falha (rede lenta ou fora do ar) e a pessoa vai embora achando que saiu: o cookie continua valendo, mesmo com o navegador fechado, e quem senta em seguida usa a conta, inclusive a do `ADMIN` | Alto | RF-04 / CA-12 (o aviso diz que a conta continua aberta, não some quando a pessoa navega e não manda fechar o navegador, que não encerra a sessão), RS-05 (a sessão acaba sozinha em até 30 minutos, sem renovação), RS-32 (senha nas ações críticas); o que fica: RR-23 |
 | S | O endereço do login traz um destino externo (`https://site-falso.example`, `//site-falso.example`): logo depois de entrar, a pessoa é levada a um site que imita o Tsugira e pede a senha de novo | Alto: a senha é entregue ao golpista | RS-43 (a volta à tela de origem só aceita caminho interno) |
+| S, D | (Acesso com sessão ativa.) O desvio das telas de acesso é um segundo ponto que navega para um destino: se ler o endereço ou pular a conferência, um link do próprio Tsugira leva a pessoa logada a um site falso, que pede a senha; destino que é a própria tela de acesso prende a pessoa num laço | Alto: a senha é entregue ao golpista | RS-43 (um componente só, que lê o estado da navegação, usa a mesma função do login e não repassa destino; tela de acesso como destino vira `/`) |
+| S | (Acesso com sessão ativa.) O desvio decide pelo usuário que a tela tem em memória: com o cookie vencido, depois de sair em outra aba ou com outra conta aberta em outra aba, a tela trata como logada uma pessoa que já não está, ou que é outra | Baixo: a tela não decide acesso, e a primeira ação protegida é respondida pelo cookie | RS-06, RS-10 (quem decide é o servidor); aceito: RR-36 |
 | I | A mensagem revela se o e-mail existe ou se a conta está desativada; o tempo de resposta revela se o e-mail existe | Médio | RS-03 |
 | I | O tempo de resposta revela que uma conta está desativada, porque essa conferência acontece antes da de senha | Baixo: só expõe contas que o `ADMIN` desativou | Aceito: RR-13 |
 | I | O token aparece em URL, corpo de resposta, log ou armazenamento do navegador | Alto | RS-07, RS-33 |
@@ -737,6 +756,7 @@ e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na
 | I | O link do perfil `dev` é escrito no console de um ambiente público, ou a falta de SMTP faz o link cair no log: quem lê o log fica com qualquer conta | Alto | RS-42 (console só no perfil `dev`; sem SMTP, nada é escrito); [condições de implantação](#condições-para-uma-implantação-pública) |
 | I | O token aparece em log do backend, em erro do envio, na resposta da API, no cabeçalho `Referer`, em log de servidor web ou no armazenamento do navegador | Alto | RS-41 (token no fragmento do endereço e no corpo do `POST`), RS-42, RS-33 |
 | I | O link fica no histórico do navegador de um aparelho compartilhado | Médio | RS-41 (o token sai da barra de endereço ao abrir); RS-37 (deixa de valer no primeiro uso ou em 30 minutos) |
+| I, S | (Acesso com sessão ativa.) O link é aberto num navegador com uma conta aberta, que pode ser de outra pessoa: se a tela esperar a sessão para limpar o endereço, o token fica na barra e no histórico; se o aviso disser de quem é a conta, expõe nome ou e-mail; se "Sair" levar à página inicial, o token se perde; se o formulário aparecer antes de a saída ser confirmada, a tela afirma uma saída que não houve | Alto (computador compartilhado) | RS-41 (o token sai do endereço no primeiro desenho, com qualquer estado da sessão; aviso sem nome nem e-mail; "Sair" fica na tela, com o token só em memória, e o formulário só aparece depois do 204), RS-22, RS-30 |
 | S | Quem controla a caixa de e-mail da pessoa passa a controlar a conta, inclusive a do `ADMIN`; um e-mail falso imita o do Tsugira e pede a senha | Alto | Próprio de toda recuperação por e-mail; limitado por RS-37, RS-40 e RS-41 (o texto diz que a senha nunca é pedida por e-mail); aceito: RR-16; para o `ADMIN`, [seção 5.3](#53-avaliação-de-p-18-o-admin-usa-esqueci-minha-senha) |
 | S | Adivinhar o token por tentativa | Alto: tomada de conta | RS-37 (256 bits aleatórios, válidos por 30 minutos e gastos no primeiro uso): a tentativa não tem chance prática, com limite ou sem. O limite de tentativas de uso por IP saiu em 2026-12-04 (ADR-040); RS-38 (o link que não vale custa um SHA-256 e uma consulta, sem BCrypt) |
 | S | Usar de novo um link já usado, vencido ou trocado por um pedido mais recente; dois usos ao mesmo tempo do mesmo link | Alto | RS-37 (uso único, 30 minutos, consumo atômico) |
@@ -850,7 +870,7 @@ o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify 
 | [RS-40](#rs-40) | Trocar ou redefinir a senha encerra as outras sessões da conta | Sessão | F2, F8, F11 |
 | [RS-41](#rs-41) | Link com base fixa e token só no fragmento; e-mail sem dados pessoais | Exposição de dados | F11, F13 |
 | [RS-42](#rs-42) | Envio de e-mail: console só no perfil `dev`, SMTP com TLS, nada sensível em log | Segredos | F11, F13 |
-| [RS-43](#rs-43) | A volta à tela de origem depois do login só aceita caminho interno | Sessão | F2 |
+| [RS-43](#rs-43) | A volta à tela de origem, depois do login ou pelo desvio das telas de acesso com sessão ativa, só aceita caminho interno | Sessão | F1, F2, F3, F11 |
 | [RS-44](#rs-44) | Denúncia sem efeito até a decisão do `ADMIN`, uma por pessoa e decidida uma única vez | Verificação | F12 |
 | [RS-45](#rs-45) | Denúncia pendente só sai da fila pela decisão do `ADMIN` | Verificação | F4, F8, F12 |
 | [RS-46](#rs-46) | A senha digitada não sai do campo, salvo para a API: sem copiar nem recortar, sem colar na confirmação, medidor só no navegador | Autenticação | F1, F2, F3, F8, F11 |
@@ -1625,6 +1645,16 @@ tabela de [RF-06](02-requisitos.md#rf-06) permite. Outro perfil recebe 403 e nad
 vive no backend, em um único lugar da configuração de segurança. Esconder menu ou rota no
 frontend (RF-06 / CA-6) é conforto para a pessoa, não controle de acesso.
 
+A página "Ajuda" por perfil (RF-32; itens 10 a 12 de
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06) é o
+mesmo caso: escolher os itens pelo perfil é filtro de tela, conforto e não controle. Os textos de
+todos os perfis estão no pacote público, que qualquer visitante baixa: nenhum deles descreve
+procedimento interno da equipe nem ensina a contornar uma regra (o item da trava de local e data
+usa a redação do [RS-48](#rs-48), sem citar a recusa dos aceitos), e os links levam a telas que a
+API protege como sempre. O desvio das telas de acesso com sessão ativa ([RS-43](#rs-43)) também
+é conforto: a API não passa a recusar login, cadastro nem pedido de link de quem tem sessão
+(RR-36).
+
 A regra não tem exceção. A exclusão da própria conta (`POST /api/usuarios/eu/exclusao`) só é
 permitida a `CIDADAO` e `ORGANIZACAO`: o `ADMIN` que a tenta recebe 403 por esta mesma regra de
 perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
@@ -1676,6 +1706,10 @@ abaixo, e o teste da rota antiga está no RS-50.
   - Controller (RF-31, desejável) — "RS-10: a consulta já denunciou é só do CIDADAO":
     `GET /api/denuncias/minha?oportunidadeId=` responde 403 para `ORGANIZACAO` e para `ADMIN`, e
     401 sem sessão; o `CIDADAO` recebe 200.
+  - Revisão (acesso com sessão ativa e Ajuda por perfil) — nos textos da "Ajuda", de todos os
+    perfis: nenhum procedimento interno da equipe, nenhum contorno de regra e nenhum dado de
+    conta; a escolha dos itens por perfil e o desvio das telas de acesso não substituem a regra
+    de perfil de nenhuma operação, e nenhuma regra do backend muda nesta etapa.
 
 #### RS-11
 
@@ -4694,6 +4728,38 @@ e-mail redefine a senha, a senha de quem criou deixa de valer e a sessão dele c
   (trocando a entrada do histórico, sem criar outra) e o mantém só na memória da página: nada em
   `localStorage` nem `sessionStorage` (RS-07), nada em `console` (RS-33). O endereço que o
   histórico do navegador ainda guardar deixa de valer no primeiro uso ou em 30 minutos (RS-37).
+- **Na página, com sessão ativa** (item 2 de
+  [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06).
+  O link pode ser aberto num navegador em que há uma conta aberta, que pode ser de outra pessoa
+  (telecentro). Valem quatro regras:
+  - **O endereço é limpo antes de tudo.** O token sai da barra de endereço e do histórico no
+    primeiro desenho da página, do mesmo modo (a entrada é trocada), qualquer que seja o estado
+    da sessão: ainda sendo carregada, ativa ou ausente. A limpeza não espera a resposta da
+    consulta da sessão, e nenhuma tela de espera ou de desvio fica na frente dela. `/nova-senha`
+    não passa pelo desvio das telas de acesso ([RS-43](#rs-43)), que levaria a pessoa embora e
+    perderia o token. Como o usuário só entra na memória da tela depois da resposta do servidor,
+    o endereço já está limpo quando alguma navegação guarda o caminho atual como destino (sessão
+    vencida, RS-43): o token nunca vai para o estado do histórico.
+  - **O aviso não diz de quem é a conta.** Com sessão ativa e token no link, a página não mostra
+    o formulário: mostra "Há uma conta aberta neste navegador. Para criar a nova senha, saia
+    dessa conta.", com "Sair" como única ação. O aviso não leva nome, e-mail nem perfil da conta
+    aberta (RS-22, RS-30): quem abriu o link pode não ser a dona dela, e "você já está
+    conectado" seria falso.
+  - **"Sair" fica na tela.** O "Sair" desse aviso encerra a sessão pela operação de saída de
+    sempre e, só nesta tela, não leva à página inicial (exceção a RF-04 / CA-5, decidida pelo
+    usuário). O token continua onde estava, na memória da página, que continua aberta: não volta
+    ao endereço e não vai para o estado da navegação nem para `localStorage` ou `sessionStorage`
+    (RS-07). O formulário só aparece depois de a API confirmar a saída (204); então a tela
+    esquece o usuário e o rascunho, como em toda saída (RS-07).
+  - **Saída que falha não vira formulário.** Sem o 204 (falha de rede, erro da API, sem
+    resposta), o formulário não aparece, a pessoa continua logada na tela, o token continua em
+    memória para a nova tentativa, e a tela diz, junto do botão, que a conta continua aberta:
+    sem nome nem e-mail, e sem mandar fechar o navegador, que não encerra a sessão (RF-04 /
+    CA-12).
+
+  O aviso pode aparecer sem necessidade: se o cookie já venceu e a tela ainda tem o usuário em
+  memória, ela pede uma saída que já aconteceu. "Sair" é operação pública (RS-09, ADR-016) e
+  responde 204 também sem sessão válida, de modo que o formulário aparece em um toque (RR-36).
 - **Para a API.** O token vai só no corpo do `POST` da redefinição (RS-33).
 - **O e-mail.** Texto puro, com assunto e corpo fixos, para um único destinatário, sem cópia. O
   destinatário é o e-mail gravado na conta (validado no cadastro, RS-16), nunca o texto digitado
@@ -4722,8 +4788,30 @@ esta mensagem: sua senha continua a mesma. O Tsugira nunca pede sua senha por e-
   - Página — "RS-41: a página de nova senha tira o token da barra de endereço e o envia só no
     corpo": depois de abrir com `#token=`, o endereço não tem mais o fragmento; ao enviar, o
     `apiClient` recebe o token no corpo, e o caminho chamado não o contém.
+  - Página (acesso com sessão ativa) — "RS-41: com sessão ativa ou ainda carregando, a página de
+    nova senha tira o token do endereço no primeiro desenho", parametrizado pelo estado da
+    sessão: a consulta da sessão ainda sem resposta (a promessa não resolve) e a sessão ativa.
+    Nos dois, logo depois de abrir com `#token=`, o endereço não tem o fragmento, a entrada do
+    histórico foi trocada (o total de entradas não cresce) e o estado da navegação não contém o
+    token.
+  - Página (acesso com sessão ativa) — "RS-41, RS-22: com sessão ativa, a página de nova senha
+    mostra o aviso de conta aberta, sem nome nem e-mail, e não mostra o formulário": com a conta
+    de Maria Souza aberta, a tela tem o aviso e o botão "Sair", não tem os campos de senha, e o
+    texto da página não contém o nome nem o e-mail dela.
+  - Página (acesso com sessão ativa) — "RS-41: Sair na página de nova senha mantém o token só em
+    memória e mostra o formulário só depois do 204": com a saída ainda sem resposta, os campos
+    de senha não existem; com o 204, aparecem, o caminho continua `/nova-senha`, sem fragmento,
+    o estado da navegação, `localStorage` e `sessionStorage` não contêm o token, e a sessão em
+    memória fica vazia; ao enviar a nova senha, o `apiClient` recebe no corpo o mesmo token do
+    link.
+  - Página (acesso com sessão ativa) — "RS-41: quando a saída falha na página de nova senha, a
+    conta continua aberta e a tela diz isso", parametrizado: falha de rede e resposta 500. Os
+    campos de senha não aparecem, a sessão em memória continua, o aviso de que a conta continua
+    aberta aparece junto do botão, sem o nome nem o e-mail da conta, e um novo "Sair" que recebe
+    204 mostra o formulário com o mesmo token.
   - Revisão — nenhuma rota recebe o token em URL; nenhuma leitura de `Host` ou de cabeçalho
-    encaminhado para montar endereço.
+    encaminhado para montar endereço. Desde o acesso com sessão ativa: a limpeza do endereço em
+    `/nova-senha` não depende do estado da sessão, e a rota não está entre as do desvio (RS-43).
   - Inicialização (publicação de teste) — "RS-41: fora do perfil dev, FRONTEND_ORIGEM sem https,
     com caminho ou com barra final impede o início", parametrizado:
     `http://tsugira.exemplo.org`, `https://tsugira.exemplo.org/`,
@@ -4846,7 +4934,8 @@ alternativas estão no [ADR-029](decisoes/ADR-029-envio-de-email-atras-de-interf
 
 #### RS-43
 
-**A volta à tela de origem depois do login só aceita caminho interno.** Depois de entrar, a pessoa
+**A volta à tela de origem, depois do login ou pelo desvio das telas de acesso com sessão ativa,
+só aceita caminho interno.** Depois de entrar, a pessoa
 volta à tela em que estava: a que tentou abrir sem sessão (RF-04 / CA-8) ou a que usava quando a
 sessão venceu, depois de "Sua sessão terminou por inatividade. Entre de novo para continuar." (RF-06 / CA-7). Se o destino
 viesse do endereço do login, que qualquer pessoa escreve, um link do próprio Tsugira levaria a
@@ -4864,7 +4953,16 @@ pessoa, logo depois de digitar a senha, a um site falso.
   inicial (`/`): endereço absoluto (`https://exemplo.org`), endereço sem esquema
   (`//exemplo.org`), barra invertida (`/\exemplo.org`), esquema (`javascript:`, `data:`) e texto
   vazio.
-- A regra é aplicada em um só lugar, antes de navegar.
+- **Tela de acesso não é destino** (acesso com sessão ativa, item 3). Destino cujo caminho, sem
+  a consulta, o fragmento e a barra final, e sem diferenciar maiúsculas, é `/entrar`, `/cadastro`, `/cadastro/organizacao`,
+  `/esqueci-minha-senha` ou `/nova-senha` também vira `/`: voltar a uma tela de acesso depois de
+  entrar não serve a ninguém, com sessão ativa viraria laço, e `/nova-senha` como destino nunca
+  tem o token (RS-41).
+- A regra vive em uma só função (`destinoSeguro`), chamada antes de navegar pelos dois únicos
+  pontos do frontend que navegam para um destino de retorno: a página de login, depois de
+  entrar, e o componente de desvio das telas de acesso (abaixo). Não existe segunda
+  implementação da conferência, e nenhum dos dois navega com o valor sem passar por ela. (Até
+  2026-12-06 o texto dizia "aplicada em um só lugar": o login era o único ponto.)
 - A navegação é feita pelo roteador do frontend, com o caminho já conferido. O valor nunca é
   atribuído a `window.location` nem usado como `href`.
 - O destino fica no frontend: não é enviado à API, e a API nunca responde com redirecionamento
@@ -4872,7 +4970,34 @@ pessoa, logo depois de digitar a senha, a um site falso.
 - Chegando ao destino, valem as regras de sempre: se o perfil que entrou não pode ver aquela tela,
   aparece a mensagem de RF-06 / CA-6.
 
-**Protege:** RF-04 (CA-8), RF-06 (CA-7), RF-16 (CA-1), RNF-05.
+**Desvio das telas de acesso com sessão ativa** (itens 1, 3, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06).
+Com sessão ativa, `/entrar`, `/cadastro`, `/cadastro/organizacao` e `/esqueci-minha-senha` não
+mostram formulário: levam ao destino de retorno ou, sem ele, à página inicial, inclusive quando
+a pessoa chega pelo botão voltar. É o segundo ponto que navega para um destino, e um segundo
+ponto feito de outro jeito reabriria o risco que este requisito fecha.
+
+- **Um componente só**, o mesmo nas quatro rotas. `/nova-senha` não passa por ele
+  ([RS-41](#rs-41)).
+- **Mesma fonte.** Lê o destino só de `location.state.destino`. Não lê a consulta nem o
+  fragmento do endereço: `/entrar?destino=...`, aberto com sessão ativa, leva à página inicial.
+- **Mesma função.** O valor passa por `destinoSeguro` antes de navegar, como no login.
+- **Mesmo meio, sem repassar destino.** Navega pelo roteador, trocando a entrada do histórico
+  (o voltar não devolve à tela de acesso; item 4). O estado dessa navegação leva só o pedido de
+  foco no título, como no login: nunca `destino` nem mensagem de outra tela. Por isso não há
+  laço, nem com um caminho que a lista acima não reconheça (maiúsculas, `%65ntrar`): ele cai de
+  novo na tela de acesso, que desvia outra vez, agora sem destino, para `/`.
+- **Quando não age.** Enquanto a sessão não é conhecida, a tela mostra "Carregando..." e o
+  desvio espera (item 5). Com `state.sessaoExpirada`, não desvia: nesse instante o usuário ainda
+  está em memória, mas a sessão acabou, e desviar apagaria "Sua sessão terminou por inatividade.
+  Entre de novo para continuar." e a volta à tela de origem (RF-06 / CA-7; item 1). No instante
+  em que o login acabou de dar certo, o desvio e a página de login leem o mesmo estado e usam a
+  mesma função: quem navegar primeiro chega ao mesmo lugar.
+- **É conforto, não controle** ([RS-10](#rs-10)). O desvio decide pelo usuário que a tela tem em
+  memória, e a API continua aceitando login, cadastro e pedido de link com sessão ativa: RR-36.
+
+**Protege:** RF-04 (CA-8), RF-06 (CA-7), RF-16 (CA-1), RNF-05, e os critérios do acesso com
+sessão ativa, numerados em `02-requisitos.md`.
 
 **Verificação:**
 
@@ -4885,9 +5010,31 @@ pessoa, logo depois de digitar a senha, a um site falso.
     `/entrar?destino=/minhas-inscricoes`, sem estado da navegação, a página leva à página inicial
     depois do login.
   - Página — "RS-43: sessão expirada volta à tela de origem depois do login" (RF-06 / CA-7).
+  - Componente (a função `destinoSeguro`, sem tela; acesso com sessão ativa) — "RS-43: destino
+    que é tela de acesso vira a página inicial", parametrizado: `/entrar`, `/cadastro`,
+    `/cadastro/organizacao`, `/esqueci-minha-senha`, `/nova-senha`, `/entrar?x=1`,
+    `/nova-senha#token=abc` e `/cadastro/` devolvem `/`. "RS-43: caminho que só começa como
+    tela de acesso é devolvido igual": `/entrar-depois` e `/cadastro/organizacao/7`.
+  - Componente (o desvio) — "RS-43: com sessão ativa, o desvio das telas de acesso só leva a
+    caminho interno", parametrizado pelas quatro rotas e pelo valor de `location.state.destino`:
+    `//exemplo.com`, `https://exemplo.com`, `/\exemplo.com` e destino ausente levam a `/`;
+    `/entrar` e `/nova-senha` levam a `/`; `/minhas-inscricoes?pagina=2#topo` é respeitado, com
+    consulta e fragmento.
+  - Componente (o desvio) — "RS-43: o desvio ignora destino no endereço": abertas com sessão
+    ativa e sem estado da navegação, `/entrar?destino=/minhas-inscricoes`,
+    `/cadastro?destino=//exemplo.com` e `/entrar#destino=/minhas-inscricoes` levam a `/`.
+  - Componente (o desvio) — "RS-43: o desvio troca a entrada do histórico e não repassa destino
+    nem mensagem": na tela de chegada, o estado da navegação não tem `destino` nem `mensagem`,
+    o total de entradas do histórico não cresce, e dois "Voltar" seguidos não mostram a tela de
+    acesso (item 4).
+  - Página — "RS-43, RF-06 / CA-7: com state.sessaoExpirada, o desvio não age e o login mostra o
+    aviso de sessão terminada", com o usuário ainda em memória; "RS-43, RF-04 / CA-8: com o
+    desvio montado, quem entra pelo detalhe volta ao detalhe" (item 1).
   - Revisão — nenhum `window.location` nem `href` recebendo valor vindo de URL; a página de login
     não usa a consulta do endereço para o destino; nenhum redirecionamento no backend com destino
-    vindo do pedido.
+    vindo do pedido. Desde o acesso com sessão ativa: só a página de login e o componente de
+    desvio navegam para um destino de retorno, os dois por `destinoSeguro`; o desvio não lê a
+    consulta nem o fragmento; `/nova-senha` não está entre as rotas dele.
 
 ### Denúncias (desejável)
 
@@ -6519,7 +6666,7 @@ Onde cada requisito é comprovado:
 | RS-07 | Controller, Cliente HTTP, Página/Componente, Lint |
 | RS-08 | Controller, Cliente HTTP, Revisão |
 | RS-09 | Controller, Configuração, Roteiro, Revisão (o Repository saiu com as sugestões de cidade, na busca ampliada) |
-| RS-10 | Controller |
+| RS-10 | Controller, Revisão |
 | RS-11 | Service, Controller, Repository, Revisão |
 | RS-12 | Controller |
 | RS-13 | Service, Controller |
@@ -6552,7 +6699,7 @@ Onde cada requisito é comprovado:
 | RS-40 | Controller, Service, Página |
 | RS-41 | Service, Controller, Página, Revisão |
 | RS-42 | Inicialização, Service, Controller, CI, Revisão |
-| RS-43 | Página, Revisão |
+| RS-43 | Página, Componente, Revisão |
 | RS-44 | Service, Controller, Repository |
 | RS-45 | Service, Repository, Controller |
 | RS-46 | Componente, Página, Revisão |
@@ -6567,6 +6714,16 @@ Onde cada requisito é comprovado:
 | RS-55 | Inicialização, Repository, Revisão |
 | RS-56 | Service, Controller, Componente, Página, Revisão |
 | RS-57 | Repository, Configuração, Service, Controller, Componente, Revisão, Roteiro |
+
+No acesso com sessão ativa e na Ajuda por perfil (2026-12-06) ganham testes novos, todos no
+frontend: RS-43 (Componente, camada nova para ele: a função `destinoSeguro` com as telas de
+acesso, e o desvio com destino externo, destino no endereço, troca da entrada do histórico e
+estado sem destino; Página: `state.sessaoExpirada` e a volta ao detalhe com o desvio montado;
+Revisão) e RS-41 (Página: o endereço limpo com a sessão ativa ou carregando, o aviso sem nome
+nem e-mail, o "Sair" que mantém o token em memória e a saída que falha; Revisão). O RS-10 ganha
+só um item de Revisão, para os textos da "Ajuda". Nenhum RS é novo, o backend não muda, e o
+teste dos 11 pares do RS-09 continua provando que nenhuma operação foi aberta. O RR-36 não tem
+teste: é risco aceito, sem código.
 
 Na cidade pela lista do IBGE (2026-12-06) ganham testes novos: RS-16 (Controller, Service e
 Revisão: a cidade da organização na regra, a cidade opcional no `ONLINE`, o dado antigo sem
@@ -6753,6 +6910,7 @@ esquecimento.
 | RR-33 | **Entrou em 2026-12-05, com o [RS-55](#rs-55); aceito pelo usuário em 2026-12-05.** Limites da conta `ADMIN` única: (a) **revisto em 2026-12-05 (PT-8):** dizia que o `ADMIN` atual podia reativar pela tela uma conta `ADMIN` antiga (RF-25), que ficava ativa até a próxima subida; essa reativação passou a responder 409, sem gravar nada (RS-55). O que fica: a desativação das contas antigas roda só na inicialização, e trocar o `ADMIN_EMAIL` no painel só tira o acesso da conta anterior quando o backend reinicia; (b) a conta reativada pela inicialização volta com a senha que tinha: se foi desativada por estar comprometida e o `ADMIN_EMAIL` voltar a apontar para ela, a senha comprometida volta a valer; (c) o registro diz "sistema" e o motivo, não quem trocou a variável no painel (RR-31 d); (d) quem controla as variáveis controla quem é `ADMIN`: já podia criar uma conta nova, e agora também tira o acesso da atual; (e) a conta `ADMIN` antiga fica no banco, desativada: o `ADMIN` não exclui a própria conta (RS-10), e o e-mail dela não serve para outro cadastro; (f) se alguém se cadastrar como cidadão com o endereço que a equipe pretende usar como próximo `ADMIN_EMAIL` (o e-mail não é confirmado, RR-1), a troca não sobe até a equipe escolher outro endereço; (g) no `tsugira_dev`, cada teste no navegador do `/gate` com outro `ADMIN_EMAIL` desativa e depois reativa a conta real, e o histórico cresce | (a) A recusa é conferida no service, a cada pedido, e vale também para a chamada direta à API (RS-55); quem troca o `ADMIN_EMAIL` reinicia o serviço em seguida (a conferir: se a hospedagem reinicia sozinha ao salvar a variável), e essa subida desativa a conta anterior, com registro. (b) Decisão do usuário (caso c): voltar o `ADMIN_EMAIL` é um ato de quem configura, e a senha se troca por "Esqueci minha senha" (seção 5.3). (c) e (d) O painel já era a chave de tudo (RR-31 d): segundo fator nas contas. (e) A conta `ADMIN` não guarda dado pessoal além do e-mail: o nome é fixo, "Administração", e não há data de nascimento (ADR-017). (f) Não promover é o que impede a tomada da administração (RS-55); a dona da caixa recupera a conta pela redefinição de senha e a exclui. (g) Só local, e os registros dizem o que houve | Se houver mais de um `ADMIN`: a regra inteira muda, inclusive o 409 da reativação (a). (e) Antes de uso real: uma forma de excluir conta `ADMIN` antiga |
 | RR-34 | **Entrou em 2026-12-05, por decisão do usuário nos cenários da busca ampliada (item 17 de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md): "registrar como risco residual").** Com a busca procurando cada palavra também na descrição (RS-18), uma organização aprovada enche a descrição de nomes de cidade, de públicos e de palavras procuradas e põe a oportunidade em quase toda busca, na frente de quem procura outra coisa ou outro lugar. A edição guarda a data, não o que mudou (RR-25 b); a ordem dos resultados é fixa e não distingue o campo que casou (RS-26); e a resposta não diz por que a oportunidade veio (RS-33) | Só organização aprovada publica (RS-13), depois de análise humana (RS-15). A cidade e a UF da oportunidade aparecem sempre no cartão: a pessoa vê que a oportunidade é de outro lugar antes de abri-la, e encher a descrição não muda esses campos. A descrição tem teto de 2 000 caracteres (RS-16). O `ADMIN` remove a oportunidade com registro (RS-50) e rejeita a organização, o que tira tudo do ar na hora (RS-15, RS-14). O dano é perda de tempo e de confiança na busca, não exposição de dado | Depois da entrega: ordenar pelo campo que casou (título, cidade, categoria e público antes da descrição), o que muda a ordem fixa do RS-26, revisto antes. Se o RF-31 (desejável) for construído, a denúncia avisa o `ADMIN` mais cedo. Antes de uso real, junto com o RR-3 |
 | RR-35 | **Entrou em 2026-12-06, com as decisões do usuário sobre a cidade pela lista do IBGE (perguntas A e B e itens 5, 11 e 12 de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)).** (a) A cidade antiga que a migração não casou continua gravada como texto livre e **segue na busca pública, sem prazo para correção** (pergunta B): a organização de má-fé simplesmente não corrige, e quem busca não vê aviso nenhum; (b) a oportunidade antiga com inscrição aceita não pode ter a cidade corrigida enquanto houver aceitas (pergunta A), e a trava continua contornável por quem ela trava (RR-25 b); (c) a lista diz que o município existe, não que a organização ou a oportunidade está nele: escolher "Recife" não é conferido por ninguém, e o `ADMIN` não age sobre a cidade; (d) a lista é uma cópia datada: município criado ou renomeado depois do download não entra até alguém gerar a lista de novo, e até lá aquela cidade não se cadastra; bairro, distrito e região administrativa não são municípios (no Distrito Federal, só Brasília); (e) o teste de estrutura pega linha a mais, a menos ou fora da forma, mas não a troca de um nome por outro com o total igual: essa só aparece na revisão do PR e na comparação com um novo download (o SHA-256 do ADR-045 diz qual arquivo foi baixado, não que ele estava certo), e o checksum do Flyway só protege o banco onde a migração já foi aplicada; (f) entre a publicação do frontend e a do backend, se a lista mudar, os arquivos do navegador e a tabela ficam diferentes por alguns minutos, e a pessoa pode escolher uma cidade que o servidor ainda recusa | (a) Decisão do usuário (pergunta B): a etapa não piora o que já é público; a organização vê o aviso toda vez que abre o perfil ou a oportunidade, o `ADMIN` vê "Cidade fora da lista do IBGE." (RS-48) e pode rejeitar a organização ou remover a oportunidade, com efeito imediato (RS-15, RS-50, RS-14); e, desde esta etapa, nenhuma gravação nova deixa cidade sem código (RS-57). (b) Decisão do usuário (pergunta A): liberar a correção abriria a troca de cidade depois de aceitar pessoas; os demais campos continuam editáveis. (c) A organização passa por análise humana (RS-15), o detalhe mantém o aviso contra golpe (RF-16), e a tela não mostra selo nem "verificada". (d) A fonte é oficial e muda raramente; o bairro vai no campo "Local". (e) O arquivo gerado tem a forma conferida por teste, as duas cópias são iguais por teste, e a origem fica registrada. (f) Só acontece numa atualização da lista; quem decide é o servidor, e o erro aparece junto do campo | (a) Na Fase 6: o prazo para corrigir e o que acontece com a sinalizada depois dele (decisão B). (b) Junto com o RR-25 (b). (c) Junto com o RR-23. (d) e (e) Antes de uso real: rotina para gerar a lista de novo e comparar com a anterior. (f) Se a lista passar a mudar com frequência |
+| RR-36 | **Entrou em 2026-12-06, por decisão do usuário nos cenários do acesso com sessão ativa (item 13 de [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md): "o 13 vira risco residual em `docs/03-seguranca.md`, sem código"); a parte (d) foi anotada por este documento e aceita na construção (limite da regra aprovada no item 1, sem dano; registrado no PR) (AS-5).** O desvio das telas de acesso ([RS-43](#rs-43)) e o aviso da `/nova-senha` ([RS-41](#rs-41)) decidem pelo usuário que a tela tem em memória, sem perguntar ao servidor: (a) com o cookie vencido (30 minutos, RS-05) ou depois de sair em outra aba, esta aba ainda acha que há sessão: `/entrar` leva à página inicial em vez de mostrar o login, e a `/nova-senha` mostra o aviso de conta aberta quando ela já não está; (b) com duas abas e contas diferentes, o cookie é um só por navegador e vale a conta que entrou por último: a aba antiga continua mostrando o nome e o menu da outra conta e desvia como se fosse ela, e as respostas da API que chegam a essa aba são as da conta do cookie. Isso já era assim antes desta etapa; o desvio só passa a depender do mesmo estado; (c) a API continua aceitando login, cadastro e pedido de link com sessão ativa: as três são operações públicas, que ignoram o cookie (RS-09, ADR-016), e quem chama a API direto, ou usa outra aba, entra em outra conta por cima da atual, cria conta ou pede link como qualquer visitante; (d) a entrada do histórico de `/entrar` criada quando uma sessão venceu guarda `state.sessaoExpirada`: quem volta a ela pelo botão voltar, ou recarrega essa aba, já com sessão ativa, vê o formulário de login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", porque o desvio não age com essa marca (item 1) | (a) Decisão do usuário (item 13): conferir a sessão no servidor a cada abertura dessas telas seria uma chamada nova. A tela nunca decide acesso (RS-10): a primeira ação protegida responde 401, apaga o cookie (RS-07) e leva ao login com o aviso de sessão terminada e a volta à tela de origem (RF-06 / CA-7, RS-43); o menu continua oferecendo "Sair", que responde 204 também sem sessão válida; na `/nova-senha`, o aviso a mais custa um toque em "Sair" (RS-41); e recarregar a página refaz a consulta da sessão (RF-05 / CA-1). (b) Quem decide é o cookie: cada resposta é a da conta que entrou por último neste navegador, com o usuário, o perfil e o dono conferidos no servidor (RS-06, RS-10, RS-11); nenhuma das duas contas ganha o que não tinha, e recarregar a aba mostra a conta certa. (c) Não há ganho de privilégio: entrar em outra conta pede a senha dela, com o limite de tentativas (RS-03, RS-04); o cadastro e o pedido de link não usam nada da sessão atual e respondem como a um visitante (no pedido de link, RS-36 e RS-38); outro site não consegue disparar essas operações no navegador da vítima, porque as três exigem o token CSRF (RS-08); e recusá-las a quem tem sessão obrigaria as operações públicas a ler o cookie, contra o ADR-016, sem proteger nada. (d) É o comportamento de antes desta etapa, só nesse caso: a tela mostra um formulário, não um dado; entrar por ele troca a conta em memória e descarta o rascunho de outra conta (RS-07) | (a), (b) e (d) Antes de uso real em computador compartilhado, junto com o RR-23 (a saída que falha): avisar as outras abas da saída e da troca de conta, ou conferir a sessão ao abrir essas telas (mecanismo novo, com ADR). (d) Também se o desenho do desvio passar a distinguir a ida forçada da sessão vencida da volta pelo histórico. (c) Se alguma operação pública passar a depender de quem está logado |
 
 ### Condições para uma implantação pública
 
@@ -7349,6 +7507,28 @@ documento não os edita.
   sem biblioteca, com opções como texto e sem `RegExp`; na linha "Verificação", a trava pelo
   código e o aviso "Cidade fora da lista do IBGE.".
 
+**Acesso com sessão ativa e Ajuda por perfil (2026-12-06): o que pede a outros documentos e à
+construção.** Este documento não os edita.
+
+- `02-requisitos.md`: os critérios do desvio (as quatro rotas, o destino de retorno, o botão
+  voltar, "Carregando..." e a exceção de `state.sessaoExpirada`); em RF-29, o aviso de conta
+  aberta sem nome nem e-mail, o "Sair" que fica na tela (exceção a RF-04 / CA-5), o formulário
+  só depois do 204 e o texto da saída que falha, sem mandar fechar o navegador (RF-04 / CA-12);
+  em RF-32, os itens por perfil, sem procedimento interno e com a redação do RS-48 na trava; e
+  o que o "Sair" do menu faz na `/nova-senha` (AS-6).
+- Diagramas, antes do código (regra 3): o componente de desvio como único ponto novo que chama
+  `destinoSeguro`, com a lista das telas de acesso dentro da função; na nova senha, a limpeza
+  do endereço antes de qualquer espera pela sessão e o "Sair" que não navega, com os efeitos da
+  saída comum (usuário e rascunho esquecidos, RS-07). Nenhuma operação nova: o total de
+  operações e os 11 pares públicos não mudam.
+- `06-rastreabilidade.md`: os testes novos de RS-41 e RS-43 da [seção 4](#4-rastreabilidade).
+- Nenhuma biblioteca, variável de ambiente, migração nem mudança no backend.
+- `.claude/skills/security-baseline/SKILL.md`, depois de aprovados estes requisitos: na linha
+  "Autorização", a "Ajuda" por perfil e o desvio como conforto; na lista de quem revisa, junto
+  de "redirecionamento com destino vindo da URL", os dois pontos que navegam para um destino,
+  os dois por `destinoSeguro`, e o token da `/nova-senha` fora do endereço com qualquer estado
+  da sessão.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -7931,3 +8111,38 @@ Pontos que a decisão não dizia:
 
 O risco RR-35 reúne o que as decisões A e B deixam e os limites da lista. O RR-25 (c) foi
 resolvido na parte da cidade da organização; o resto dele continua.
+
+### Acesso com sessão ativa e Ajuda por perfil (2026-12-06)
+
+**Decidido pelo usuário em 2026-12-06**, sobre
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md): todos os itens como recomendados; 1 a
+12 e 14 entram agora, e o 13 vira risco residual, sem código. Para a segurança:
+
+- **Itens 1, 3, 4 e 5.** Um único componente de desvio para as quatro telas de acesso, lendo só
+  `location.state.destino` pelo `destinoSeguro`, com troca da entrada do histórico, sem agir
+  enquanto a sessão carrega nem com `state.sessaoExpirada` ([RS-43](#rs-43)).
+- **Item 2.** Na `/nova-senha` com sessão ativa: token fora do endereço no primeiro desenho,
+  aviso neutro sem nome nem e-mail, "Sair" que fica na tela com o mesmo token e formulário só
+  depois do sucesso. Contraria RF-04 / CA-5 só nessa tela ([RS-41](#rs-41), RS-22, RS-30).
+- **Itens 10, 11 e 12.** A "Ajuda" escolhe os itens pelo perfil; o texto da trava segue a
+  redação do RS-48, sem citar a recusa; o `ADMIN` vê só "Quero trocar minha senha" e o e-mail
+  da equipe ([RS-10](#rs-10)).
+- **Item 13.** Conferir a sessão no servidor a cada abertura dessas telas não entra: RR-36.
+- **Itens 6 a 9 e 14.** Sem regra de segurança nova: links para as telas de acesso só para
+  visitante, dica neutra e erro em vermelho, grupos da "Ajuda" e o botão "Buscar
+  oportunidades". No item 8, continua em vermelho o que barra o envio, como o aviso de
+  caractere fora da regra da senha (RS-02).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| AS-1 | Onde fica a regra "tela de acesso não é destino" | Dentro de `destinoSeguro`, para os dois pontos que navegam (login e desvio), comparando o caminho sem a consulta, o fragmento e a barra final, e sem diferenciar maiúsculas (o React Router também não diferencia) | Decisão técnica deste documento: uma função só mantém a regra em um lugar; aplicada só no desvio, o login ainda levaria a `/entrar` e dependeria de um segundo salto | RS-43 |
+| AS-2 | O que impede o laço se a lista não reconhecer o caminho (maiúsculas, `%65ntrar`) | O desvio nunca repassa `destino` no estado da navegação: a segunda passagem termina em `/` | Decisão técnica deste documento: a garantia é de estrutura e não depende de a lista prever toda grafia que o roteador aceita | RS-43 |
+| AS-3 | Como a `/nova-senha` espera a sessão sem deixar o token no endereço | A limpeza do endereço acontece no primeiro desenho e não depende da sessão; a rota fica fora do desvio | Decisão técnica deste documento, pelo item 2: uma tela de espera posta na frente da página deixaria o token na barra enquanto a sessão carrega | RS-41 |
+| AS-4 | O que o "Sair" da `/nova-senha` faz além de não navegar | Os mesmos efeitos da saída comum: cookie apagado pelo servidor, usuário e rascunho esquecidos. Na falha, nada muda, e a tela diz que a conta continua aberta, sem nome nem e-mail e sem mandar fechar o navegador | Decisão técnica deste documento, por RS-07 e RF-04 / CA-12: um caminho de saída próprio não pode deixar rascunho de outra conta | RS-41, RS-07 |
+| AS-5 | A entrada antiga de `/entrar` com `state.sessaoExpirada`, revisitada com sessão ativa (voltar ou recarregar) | Fica como está: o desvio não age, e o formulário de login aparece com o aviso de sessão terminada | **Decidido na construção (2026-12-06), registrado no PR.** É limite da regra aprovada no item 1, sem dano (RR-36 d); distinguir a ida forçada da volta pelo histórico é desenho do componente, e este documento não o impõe | RR-36 |
+| AS-6 | O "Sair" do menu do topo, na `/nova-senha` com sessão ativa | Para a segurança, as duas saídas servem: se o do menu levar à página inicial, o token em memória se perde, e a pessoa reabre o link do e-mail, que continua valendo até o primeiro uso ou por 30 minutos (RS-37), sem novo pedido | **Aguarda `02-requisitos.md`**: se o "Sair" do menu se comporta, nessa tela, como o do aviso, é critério de tela | RS-41, RS-37 |
+
+O risco RR-36 reúne o que o item 13 deixa, o que a API continua aceitando com sessão ativa e o
+limite da marca `state.sessaoExpirada`.

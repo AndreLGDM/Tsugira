@@ -109,22 +109,23 @@ function TelaInicial() {
 }
 
 let roteador;
-function renderizar() {
+// RF-32 / CA-5: a Ajuda abre a página com o fragmento da seção (`/meus-dados#trocar-senha`)
+function renderizar(entrada = '/meus-dados') {
   roteador = createMemoryRouter(
     [
       { path: '/meus-dados', element: <MeusDadosPage /> },
       { path: '/', element: <TelaInicial /> },
       { path: '/ajuda', element: <h1>Ajuda</h1> },
     ],
-    { initialEntries: ['/meus-dados'] },
+    { initialEntries: [entrada] },
   );
   return render(<RouterProvider router={roteador} />);
 }
 
-async function aberta(usuario = MARIA) {
+async function aberta(usuario = MARIA, entrada) {
   sessao.usuario = usuario;
   usuarioService.buscarEu.mockResolvedValue(usuario);
-  renderizar();
+  renderizar(entrada);
   await screen.findByDisplayValue(usuario.nome);
 }
 
@@ -881,5 +882,43 @@ describe('MeusDadosPage: excluir a conta (UC-08)', () => {
     expect(senhaDaJanela(janela)).toHaveValue('Tsugira#2026a');
     expect(fireEvent.copy(senhaDaJanela(janela))).toBe(false);
     expect(fireEvent.cut(senhaDaJanela(janela))).toBe(false);
+  });
+});
+
+// etapa acesso-e-ajuda (UC-42, tabela dos links): a Ajuda leva a "Meus dados" com o fragmento da seção, sem state.focarTitulo; a página, depois
+// de carregar os dados (UC-05), lê useLocation().hash e põe o foco no título da seção com esse id (critério 15: h2 com tabindex="-1")
+describe('MeusDadosPage: foco na seção pelo fragmento (RF-32 / CA-5)', () => {
+  it.each([
+    ['CIDADAO', '#trocar-senha', 'Trocar senha', MARIA],
+    ['CIDADAO', '#excluir-conta', 'Excluir conta', MARIA],
+    ['ORGANIZACAO', '#excluir-conta', 'Excluir conta', ANA],
+    ['ADMIN', '#trocar-senha', 'Trocar senha', CARLA],
+  ])('RF-32 / CA-5: %s, aberta com %s, depois de os dados carregarem, tem o foco no título da seção "%s"', async (_perfil, fragmento, titulo, usuario) => {
+    await aberta(usuario, `/meus-dados${fragmento}`);
+
+    const secao = screen.getByRole('heading', { level: 2, name: titulo });
+    expect(secao).toHaveAttribute('id', fragmento.slice(1));
+    await waitFor(() => expect(secao).toHaveFocus());
+    expect(secao).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('RF-32 / CA-5: enquanto os dados carregam, o foco não muda; quando chegam, vai ao título da seção "Trocar senha"', async () => {
+    const resposta = adiada();
+    usuarioService.buscarEu.mockReturnValue(resposta.promise);
+    renderizar('/meus-dados#trocar-senha');
+    expect(await screen.findByText('Carregando...')).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.body);
+
+    await act(async () => resposta.resolve(MARIA));
+
+    const secao = await screen.findByRole('heading', { level: 2, name: 'Trocar senha' });
+    await waitFor(() => expect(secao).toHaveFocus());
+  });
+
+  it('RF-32 / CA-5: sem fragmento, o foco não muda quando os dados carregam', async () => {
+    await aberta(MARIA);
+    await act(() => new Promise((resolver) => setTimeout(resolver, 0)));
+
+    expect(document.activeElement).toBe(document.body);
   });
 });

@@ -259,11 +259,13 @@ frontend/
     │                        # Modal, AvisoDeSaida e CampoDataDeNascimento (PR 4),
     │                        # CampoDeDataEHora e LinkExterno (fatia 4),
     │                        # CampoDeCidade e AvisoDeCidade (cidade do IBGE, RS-57),
+    │                        # RotaDeVisitante (acesso-e-ajuda: telas de acesso com sessão ativa, RS-43),
     │                        # Toast (fatia 2: aviso passageiro, RNF-10 / CA-15): uma
     │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
     │   ├── SobreONomePage/  # exemplo: página estática do RF-28, sem serviço
-    │   ├── AjudaPage/       # PR 4: página estática do RF-32; lê import.meta.env.CONTATO_EMAIL
+    │   ├── AjudaPage/       # PR 4: página do RF-32, sem serviço; lê import.meta.env.CONTATO_EMAIL
+    │   │                    # e, desde a etapa acesso-e-ajuda, o perfil de useSessao() (casos por perfil)
     │   └── NaoEncontradaPage/ # PR 4: a rota *, sem serviço (RNF-10 / CA-3)
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
@@ -353,7 +355,12 @@ Caminhos do React Router de cada página de [`classes.md`](04-uml/classes.md#fro
 São endereços de tela, em português e sem acento; não se confundem com as rotas da API, que
 começam todas por `/api`. As páginas com perfil ficam atrás do `ProtectedRoute`: sem sessão, ele
 leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para acessar esta página."
-(RF-06 / CA-6).
+(RF-06 / CA-6). Desde a etapa acesso-e-ajuda (2026-12-06), as quatro telas de acesso (`/entrar`,
+`/cadastro`, `/cadastro/organizacao` e `/esqueci-minha-senha`) ficam dentro da `RotaDeVisitante`:
+com sessão ativa, ela leva ao destino de retorno, conferido por `destinoSeguro`, ou à página
+inicial, sem mostrar o formulário (RF-04 / CA-13, RS-43); `/nova-senha` fica fora dela e, com
+sessão ativa, mostra o aviso de conta aberta
+([UC-37](04-uml/sequencia/UC-37-redefinir-senha.md); RF-29 / CA-16).
 
 | Página | Caminho | Quem acessa |
 |---|---|---|
@@ -774,7 +781,8 @@ caminho nem na consulta (RS-33): o e-mail do pedido, o token da redefinição, a
 de senha vazada, a observação da aprovação e, desde a fatia 3, o motivo da renomeação e da
 remoção de categoria vão no corpo (RS-49).
 UC-33 e UC-34 não têm endpoint: rodam na inicialização do backend. UC-35, UC-38 e UC-42 também
-não têm: são páginas estáticas do frontend.
+não têm: são páginas do frontend sem chamada própria à API (desde a etapa acesso-e-ajuda, UC-38 e
+UC-42 leem a sessão que o `SessaoProvider` já tem).
 
 Mudou o contrato de um endpoint já desenhado: o 6, a troca de senha, passa de 204 a **200 sem
 corpo, com o cookie de sessão novo** no `Set-Cookie`, e encerra as outras sessões da conta

@@ -2,7 +2,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const usuarioService = vi.hoisted(() => ({ buscarEu: vi.fn(), cadastrarCidadao: vi.fn(), listar: vi.fn() }));
-const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn() }));
+// acesso-e-ajuda: pedirRedefinicao e redefinirSenha entram para os testes de /esqueci-minha-senha e /nova-senha com sessão ativa
+const authService = vi.hoisted(() => ({ entrar: vi.fn(), sair: vi.fn(), consultarVazamento: vi.fn(), pedirRedefinicao: vi.fn(), redefinirSenha: vi.fn() }));
 vi.mock('./services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('./services/authService', () => ({ default: authService, ...authService }));
 // fatia 2: as telas de organização chamam o organizacaoService (classes.md), simulado como os outros serviços
@@ -388,14 +389,29 @@ describe('App, PR 4 (base de usabilidade)', () => {
     expect(screen.getByText('Minha conta foi desativada')).toBeInTheDocument();
   });
 
-  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])('RF-32 / CA-1: logado como %s, /ajuda mostra o mesmo conteúdo', async (perfil) => {
+  // RF-32 / CA-4 (acesso-e-ajuda): o caso "Cadastrei o e-mail errado" é de CIDADAO e ORGANIZACAO; o ADMIN tem o caso próprio, abaixo
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-32 / CA-1, CA-4: logado como %s, /ajuda abre sem pedir login, com "Cadastrei o e-mail errado"', async (perfil) => {
     usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
     abrir('/ajuda');
 
     await screen.findByRole('button', { name: 'Minha conta' });
     expect(window.location.pathname).toBe('/ajuda');
     expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
-    expect(screen.getByText('Cadastrei o e-mail errado')).toBeInTheDocument();
+    expect(await screen.findByText('Cadastrei o e-mail errado')).toBeInTheDocument();
+  });
+
+  it('RF-32 / CA-1, CA-4: logado como ADMIN, /ajuda abre sem pedir login, só com "Quero trocar minha senha" e nenhum caso de quem escreve à equipe', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil: 'ADMIN' });
+    abrir('/ajuda');
+
+    await screen.findByRole('button', { name: 'Minha conta' });
+    expect(window.location.pathname).toBe('/ajuda');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+    expect(await screen.findByText('Quero trocar minha senha')).toBeInTheDocument();
+    expect(screen.getByText('Escreva para a equipe')).toBeInTheDocument();
+    for (const caso of ['Cadastrei o e-mail errado', 'Minha conta foi desativada', 'Minha organização foi rejeitada e eu discordo', 'Não recebo o e-mail para criar uma nova senha']) {
+      expect(screen.queryByText(caso)).not.toBeInTheDocument();
+    }
   });
 
   it('RF-01 / CA-10: no cadastro, "Já tem conta? Entrar" leva ao login sem enviar nada', async () => {
@@ -645,15 +661,28 @@ describe('App, fatia 2', () => {
     await waitFor(() => expect(document.title).toBe(TITULO_ABA));
     expect(titulos()).toHaveLength(1);
 
+    // acesso-e-ajuda (RF-04 / CA-13): com sessão, /cadastro e /entrar desviam; os títulos delas estão no teste do visitante, abaixo
     for (const [caminho, titulo] of [
-      ['/cadastro', 'Criar conta · Tsugira'],
-      ['/entrar', 'Entrar · Tsugira'],
       ['/sobre-o-nome', 'Sobre o nome · Tsugira'],
       ['/ajuda', 'Ajuda · Tsugira'],
       ['/pagina-que-nao-existe', 'Página não encontrada · Tsugira'],
       // fatia 5: Minhas inscrições deixou de ser o marcador emBreve ("Nome da tela · Tsugira", RNF-10 / CA-14)
       ['/minhas-inscricoes', 'Minhas inscrições · Tsugira'],
       ['/', TITULO_ABA],
+    ]) {
+      navegarPara(caminho);
+      await waitFor(() => expect(document.title).toBe(titulo));
+      expect(titulos()).toHaveLength(1);
+    }
+  });
+
+  it('RNF-10 / CA-14: as telas de acesso, abertas pelo visitante, definem o título da aba', async () => {
+    abrir('/');
+    await waitFor(() => expect(document.title).toBe(TITULO_ABA));
+
+    for (const [caminho, titulo] of [
+      ['/cadastro', 'Criar conta · Tsugira'],
+      ['/entrar', 'Entrar · Tsugira'],
     ]) {
       navegarPara(caminho);
       await waitFor(() => expect(document.title).toBe(titulo));
@@ -1028,7 +1057,8 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
 
     await abrirMenu(user, 'Minha conta');
-    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    // RF-32 / CA-4: a Ajuda do CIDADAO também tem o link "Minhas inscrições"; o deste teste é o do menu
+    await user.click(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Minhas inscrições' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
     await waitFor(() => expect(document.title).toBe('Minhas inscrições · Tsugira'));
@@ -1556,7 +1586,8 @@ describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 /
     abrir('/ajuda');
 
     await abrirMenu(user, 'Minha conta');
-    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    // RF-32 / CA-4: a Ajuda do CIDADAO também tem o link "Minhas inscrições"; o deste teste é o do menu
+    await user.click(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Minhas inscrições' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
     await waitFor(() => expect(tituloDaTela()).toHaveTextContent('Minhas inscrições'));
@@ -1933,5 +1964,200 @@ describe('App, busca ampliada: foco no detalhe aberto pela busca (RF-16 / CA-16)
     const h1 = await screen.findByRole('heading', { level: 1, name: O2.titulo });
     await waitFor(() => expect(h1).toHaveFocus());
     expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+// Etapa acesso-e-ajuda (itens 1 a 5 de cenarios/acesso-e-ajuda.md; trecho comum, seção 5; UC-01, UC-02, UC-03, UC-36 e UC-37):
+// com sessão ativa, as quatro telas de acesso ficam na RotaDeVisitante; /nova-senha fica fora dela e tem regra própria
+describe('App, acesso com sessão ativa (RF-04 / CA-13, CA-14; RF-01 / CA-23; RF-03 / CA-19; RF-29 / CA-15 a CA-17; RS-43, RS-41)', () => {
+  const PAGINA_VAZIA = { conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
+  const DETALHE = {
+    id: 3,
+    titulo: 'Curso gratuito de informática básica',
+    descricao: 'Aulas de computador para quem nunca usou, com apostila gratuita.',
+    link: null,
+    organizacaoNome: 'Coletivo Travessia',
+    organizacaoDescricao: 'Oficinas gratuitas de documentação e renda.',
+    categoriaId: 4,
+    categoriaNome: 'Inclusão digital',
+    publicoPrioritario: 'GERAL',
+    modalidade: 'PRESENCIAL',
+    cidade: 'Recife',
+    uf: 'PE',
+    local: 'Rua da Aurora, 100 — Boa Vista',
+    inicio: '2027-01-05T14:00:00',
+    prazo: '2026-12-31',
+    vagas: 30,
+    aberta: true,
+    criadaEm: '2026-12-01T10:00:00',
+    editadaEm: null,
+  };
+  // 43 caracteres de Base64 para URL, como o token do RS-42 (fictício)
+  const TOKEN = 'k3Jx9Qw2-Lm7Tz5_'.repeat(3).slice(0, 43);
+  const CONTA_ABERTA = 'Há uma conta aberta neste navegador. Para criar a nova senha, saia dessa conta.';
+  const MSG_SESSAO_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
+  // o botão de envio identifica o formulário de cada tela de acesso
+  const FORMULARIO = {
+    '/entrar': () => screen.queryByRole('button', { name: 'Entrar' }),
+    '/cadastro': () => screen.queryByRole('button', { name: 'Criar conta' }),
+    '/cadastro/organizacao': () => screen.queryByRole('button', { name: 'Enviar cadastro' }),
+    '/esqueci-minha-senha': () => screen.queryByRole('button', { name: 'Enviar link' }),
+  };
+  const tituloDaTela = () => within(screen.getByRole('main')).getByRole('heading', { level: 1 });
+
+  function loginAceito() {
+    authService.entrar.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+  }
+
+  beforeEach(() => {
+    categoriaService.listar.mockResolvedValue([{ id: 4, nome: 'Inclusão digital' }]);
+    oportunidadeService.buscar.mockResolvedValue(PAGINA_VAZIA);
+    oportunidadeService.detalhar.mockResolvedValue(DETALHE);
+  });
+
+  it.each(Object.keys(FORMULARIO))(
+    'RF-04 / CA-13, RF-01 / CA-23, RF-03 / CA-19, RF-29 / CA-15, RS-43: com sessão ativa, %s não mostra o formulário e leva à página inicial, com o foco no título',
+    async (rota) => {
+      usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+      abrir(rota);
+      // RF-04 / CA-14: nem no primeiro desenho, com a sessão ainda desconhecida
+      expect(FORMULARIO[rota]()).not.toBeInTheDocument();
+
+      await waitFor(() => expect(window.location.pathname).toBe('/'));
+      await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+      expect(FORMULARIO[rota]()).not.toBeInTheDocument();
+      expect(authService.pedirRedefinicao).not.toHaveBeenCalled();
+      expect(authService.entrar).not.toHaveBeenCalled();
+    },
+  );
+
+  it('RF-04 / CA-13, RF-01 / CA-23, RS-43: com o histórico /ajuda, /cadastro e /oportunidades, o primeiro "Voltar" mostra a página inicial, sem o cadastro, e o segundo, a Ajuda', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    window.history.pushState({}, '', '/ajuda');
+    window.history.pushState({}, '', '/cadastro');
+    abrir('/oportunidades');
+    await screen.findByRole('button', { name: 'Minha conta' });
+    const entradas = window.history.length;
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(FORMULARIO['/cadastro']()).not.toBeInTheDocument();
+    expect(window.history.length).toBe(entradas);
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+  });
+
+  it('RF-29 / CA-15, RS-43: depois de entrar, voltar a "Esqueci minha senha" aberta com o e-mail no estado não mostra o formulário nem a mensagem do envio e não chama a API', async () => {
+    const user = userEvent.setup();
+    abrir('/entrar');
+    await user.type(await screen.findByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Esqueci minha senha' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/esqueci-minha-senha'));
+    expect(await screen.findByDisplayValue('maria@exemplo.com')).toBeInTheDocument();
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Voltar para entrar' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    loginAceito();
+    await user.type(await screen.findByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+
+    // espera o voltar chegar: a tela de partida e a de chegada têm o mesmo endereço
+    const voltou = new Promise((resolver) => window.addEventListener('popstate', resolver, { once: true }));
+    act(() => window.history.back());
+    await act(() => voltou);
+
+    // a entrada de "Esqueci minha senha" é trocada pela página inicial
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+    expect(FORMULARIO['/esqueci-minha-senha']()).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('maria@exemplo.com')).not.toBeInTheDocument();
+    expect(screen.queryByText(/você vai receber um link/)).not.toBeInTheDocument();
+    expect(authService.pedirRedefinicao).not.toHaveBeenCalled();
+  });
+
+  it('RS-43, RF-06 / CA-7: com state.sessaoExpirada, o desvio não age e o login mostra o aviso de sessão terminada', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/minhas-inscricoes');
+    await screen.findByRole('button', { name: 'Minha conta' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: 401, detail: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }),
+        ),
+      ),
+    );
+
+    await act(async () => {
+      await apiClient.get('/api/inscricoes/minhas').catch(() => {});
+    });
+
+    expect(await screen.findByText(MSG_SESSAO_EXPIRADA)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/entrar');
+    expect(FORMULARIO['/entrar']()).toBeInTheDocument();
+  });
+
+  it('RS-43, RF-04 / CA-8: com o desvio montado, quem entra pelo detalhe volta ao detalhe', async () => {
+    const user = userEvent.setup();
+    abrir('/oportunidades/3');
+    await user.click(await within(await screen.findByRole('main')).findByRole('link', { name: 'Inscrever-se' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    loginAceito();
+
+    await user.type(await screen.findByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/oportunidades/3'));
+    expect(await within(screen.getByRole('main')).findByRole('heading', { level: 1, name: DETALHE.titulo })).toBeInTheDocument();
+  });
+
+  it('RF-29 / CA-16, RS-41: /nova-senha fica fora do desvio: com sessão ativa, a página aparece com o aviso de conta aberta e o token sai do endereço', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir(`/nova-senha#token=${TOKEN}`);
+
+    expect(await screen.findByText(CONTA_ABERTA)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/nova-senha');
+    expect(window.location.hash).toBe('');
+    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1, name: 'Criar nova senha' })).toBeInTheDocument();
+  });
+
+  it('RF-29 / CA-17, RF-04 / CA-5 (exceção): o "Sair" do aviso fica em /nova-senha, com o menu de visitante, "Você saiu da sua conta." e o formulário com o foco no título', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir(`/nova-senha#token=${TOKEN}`);
+    await screen.findByText(CONTA_ABERTA);
+
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Sair' }));
+
+    expect(await screen.findByLabelText(/^Nova senha/)).toBeInTheDocument();
+    expect(authService.sair).toHaveBeenCalledOnce();
+    expect(window.location.pathname).toBe('/nova-senha');
+    expect(window.location.hash).toBe('');
+    expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Minha conta' })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('heading', { level: 1, name: 'Criar nova senha' })).toHaveFocus());
+  });
+
+  it('RF-29 / CA-17, RF-04 / CA-5: o "Sair" do menu em /nova-senha continua indo à página inicial', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    const user = userEvent.setup();
+    abrir(`/nova-senha#token=${TOKEN}`);
+    await screen.findByRole('button', { name: 'Minha conta' });
+
+    // o "Sair" do aviso também está na tela: o do menu é o da navegação
+    await abrirMenu(user, 'Minha conta');
+    await user.click(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
   });
 });
