@@ -11,9 +11,9 @@ export const PUBLICO_PRIORITARIO = {
 
 // RF-07 / CA-9, RF-12 / CA-7: o aviso do dado antigo, em um lugar só (junto do campo, no cartão e na análise do ADMIN)
 export const AVISO_DE_CIDADE = 'Cidade fora da lista do IBGE.';
-// RF-13 / CA-13: a dica da edição diz o que fazer; com a trava (inscrição aceita), a saída é a mesma do caso da Ajuda (RF-32)
+// RF-13 / CA-13: a dica da edição diz o que fazer; com a trava (inscrição aceita), vem o motivo e depois o caminho, o mesmo do caso da Ajuda (RF-32)
 export const DICA_CIDADE_FORA_DA_LISTA = `${AVISO_DE_CIDADE} Escolha a cidade na lista para atualizar.`;
-export const DICA_CIDADE_TRAVADA = `${AVISO_DE_CIDADE} Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos.`;
+export const CAMINHO_DA_TRAVA = 'Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos.';
 
 export const MODALIDADE = { PRESENCIAL: 'Presencial', ONLINE: 'Online', HIBRIDA: 'Híbrida' };
 
