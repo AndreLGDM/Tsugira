@@ -389,14 +389,29 @@ describe('App, PR 4 (base de usabilidade)', () => {
     expect(screen.getByText('Minha conta foi desativada')).toBeInTheDocument();
   });
 
-  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])('RF-32 / CA-1: logado como %s, /ajuda mostra o mesmo conteúdo', async (perfil) => {
+  // RF-32 / CA-4 (acesso-e-ajuda): o caso "Cadastrei o e-mail errado" é de CIDADAO e ORGANIZACAO; o ADMIN tem o caso próprio, abaixo
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-32 / CA-1, CA-4: logado como %s, /ajuda abre sem pedir login, com "Cadastrei o e-mail errado"', async (perfil) => {
     usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
     abrir('/ajuda');
 
     await screen.findByRole('button', { name: 'Minha conta' });
     expect(window.location.pathname).toBe('/ajuda');
     expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
-    expect(screen.getByText('Cadastrei o e-mail errado')).toBeInTheDocument();
+    expect(await screen.findByText('Cadastrei o e-mail errado')).toBeInTheDocument();
+  });
+
+  it('RF-32 / CA-1, CA-4: logado como ADMIN, /ajuda abre sem pedir login, só com "Quero trocar minha senha" e nenhum caso de quem escreve à equipe', async () => {
+    usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil: 'ADMIN' });
+    abrir('/ajuda');
+
+    await screen.findByRole('button', { name: 'Minha conta' });
+    expect(window.location.pathname).toBe('/ajuda');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+    expect(await screen.findByText('Quero trocar minha senha')).toBeInTheDocument();
+    expect(screen.getByText('Escreva para a equipe')).toBeInTheDocument();
+    for (const caso of ['Cadastrei o e-mail errado', 'Minha conta foi desativada', 'Minha organização foi rejeitada e eu discordo', 'Não recebo o e-mail para criar uma nova senha']) {
+      expect(screen.queryByText(caso)).not.toBeInTheDocument();
+    }
   });
 
   it('RF-01 / CA-10: no cadastro, "Já tem conta? Entrar" leva ao login sem enviar nada', async () => {
@@ -1042,7 +1057,8 @@ describe('App, fatia 2: saída que falha (RF-04 / CA-12)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
 
     await abrirMenu(user, 'Minha conta');
-    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    // RF-32 / CA-4: a Ajuda do CIDADAO também tem o link "Minhas inscrições"; o deste teste é o do menu
+    await user.click(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Minhas inscrições' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
     await waitFor(() => expect(document.title).toBe('Minhas inscrições · Tsugira'));
@@ -1570,7 +1586,8 @@ describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 /
     abrir('/ajuda');
 
     await abrirMenu(user, 'Minha conta');
-    await user.click(screen.getByRole('link', { name: 'Minhas inscrições' }));
+    // RF-32 / CA-4: a Ajuda do CIDADAO também tem o link "Minhas inscrições"; o deste teste é o do menu
+    await user.click(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Minhas inscrições' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/minhas-inscricoes'));
     await waitFor(() => expect(tituloDaTela()).toHaveTextContent('Minhas inscrições'));
