@@ -1164,3 +1164,154 @@ describe('BuscaPage, a página não volta ao topo ao buscar ou trocar de página
     semVoltarAoTopo();
   });
 });
+
+// /gate da busca ampliada, rodada 1 (B1): "Buscar" acionado pelo teclado fica desabilitado em "Buscando..." (RNF-09 / CA-2) e o navegador
+// tira o foco do botão desabilitado, que caía no body. Decisão do orquestrador: com a resposta (lista, lista vazia ou falha), o foco volta a
+// "Buscar" se era ele que estava focado ao enviar, como depois de "Tentar de novo"; pelo Enter no campo, o foco fica no campo.
+describe('BuscaPage, foco depois de "Buscar" pelo teclado (RF-15 / CA-12; RNF-10 / CA-4)', () => {
+  async function focarBuscarPeloTab(user) {
+    await user.click(campoTexto());
+    for (let i = 0; i < 6 && document.activeElement !== buscarBotao(); i++) await user.tab();
+    expect(buscarBotao()).toHaveFocus();
+  }
+  // o jsdom não faz o "focus fixup" do navegador (o elemento focado que fica desabilitado perde o foco): o teste o reproduz
+  const navegadorTiraOFocoDoDesabilitado = () => act(() => document.activeElement.blur());
+
+  it.each([
+    ['Enter', 'com a lista', '{Enter}', (nova) => nova.resolver(pagina([O3])), () => screen.findByText(O3.titulo)],
+    ['espaço', 'com a lista', ' ', (nova) => nova.resolver(pagina([O3])), () => screen.findByText(O3.titulo)],
+    ['Enter', 'com a lista vazia', '{Enter}', (nova) => nova.resolver(pagina([])), () => waitFor(() => expect(anuncioDoResultado()).toHaveTextContent(VAZIA))],
+    ['Enter', 'com a falha', '{Enter}', (nova) => nova.rejeitar(erroApi(0, MSG_REDE)), () => screen.findByText(CARREGAR_FALHOU)],
+  ])('RF-15 / CA-12, RNF-10 / CA-4: Tab até "Buscar" e %s: %s, o foco volta a "Buscar", nunca ao body', async (_tecla, _caso, tecla, responder, esperarResposta) => {
+    const nova = pendente();
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina([O1, O3])).mockReturnValueOnce(nova.promessa);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(O1.titulo);
+    await user.type(campoTexto(), 'Recife');
+
+    await focarBuscarPeloTab(user);
+    await user.keyboard(tecla);
+    expect(await screen.findByRole('button', { name: 'Buscando...' })).toBeDisabled();
+    await navegadorTiraOFocoDoDesabilitado();
+    await act(async () => responder(nova));
+
+    await esperarResposta();
+    await waitFor(() => expect(buscarBotao()).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(endereco().get('texto')).toBe('Recife');
+  });
+
+  it.each([
+    ['com a lista', (nova) => nova.resolver(pagina([O3])), () => screen.findByText(O3.titulo)],
+    ['com a falha', (nova) => nova.rejeitar(erroApi(0, MSG_REDE)), () => screen.findByText(CARREGAR_FALHOU)],
+  ])('RF-15 / CA-12: Enter no campo, %s, mantém o foco no campo, e não o leva a "Buscar"', async (_caso, responder, esperarResposta) => {
+    const nova = pendente();
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina([O1, O3])).mockReturnValueOnce(nova.promessa);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(O1.titulo);
+
+    await user.type(campoTexto(), 'Recife{Enter}');
+    await screen.findByRole('button', { name: 'Buscando...' });
+    await act(async () => responder(nova));
+
+    await esperarResposta();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(campoTexto()).toHaveFocus();
+  });
+});
+
+// /gate da busca ampliada, rodada 1 (B2, critério 1 da skill criterios-do-andre): com "a" no campo, o mousedown num botão ou link tirava o foco
+// do campo, a mensagem do blur aparecia antes do mouseup, empurrava o alvo e o clique se perdia. Decisão do orquestrador: no blur, a mensagem
+// curta não aparece quando o foco vai para um botão ou link; o clique segue. Tab para Categoria e o envio por "Buscar" continuam mostrando.
+describe('BuscaPage, o clique que sai do campo inválido não se perde (RF-15 / CA-9, CA-15; RNF-10 / CA-12)', () => {
+  // aperta o botão do mouse sobre o alvo, confere a tela entre o mousedown e o mouseup e só então solta
+  async function clicarConferindoNoMeio(user, alvo) {
+    await user.pointer({ keys: '[MouseLeft>]', target: alvo });
+    expect(screen.queryByText(CURTO)).not.toBeInTheDocument();
+    await user.pointer({ keys: '[/MouseLeft]', target: alvo });
+  }
+
+  it('RF-15 / CA-9, CA-15: com "a" no campo, o mousedown em "Limpar filtros" não mostra a mensagem, e o clique limpa os filtros', async () => {
+    oportunidadeService.buscar.mockResolvedValueOnce(pagina([O2])).mockResolvedValue(pagina([O1]));
+    const user = userEvent.setup();
+    renderizar('/oportunidades?texto=oficina');
+    await screen.findByText(O2.titulo);
+    await user.clear(campoTexto());
+    await user.type(campoTexto(), 'a');
+
+    await clicarConferindoNoMeio(user, screen.getByRole('button', { name: 'Limpar filtros' }));
+
+    await waitFor(() => expect(endereco().toString()).toBe(''));
+    expect(campoTexto()).toHaveValue('');
+    expect(screen.queryByText(CURTO)).not.toBeInTheDocument();
+  });
+
+  it('RF-16, RF-15 / CA-15: com "a" no campo, o mousedown no título de um cartão não mostra a mensagem, e o clique abre o detalhe', async () => {
+    const user = userEvent.setup();
+    await aberta([O1, O3]);
+    await user.type(campoTexto(), 'a');
+
+    await clicarConferindoNoMeio(user, screen.getByRole('link', { name: O1.titulo }));
+
+    expect(await screen.findByRole('heading', { name: 'Detalhe da oportunidade 1' })).toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-12, RF-15 / CA-15: com "a" no campo, o mousedown em "Próxima" não mostra a mensagem, e o clique leva à página 2', async () => {
+    oportunidadeService.buscar.mockImplementation(paginada);
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText('Oportunidade 1');
+    await user.type(campoTexto(), 'a');
+
+    await clicarConferindoNoMeio(user, screen.getByRole('button', { name: /Próxima/ }));
+
+    await waitFor(() => expect(endereco().get('pagina')).toBe('2'));
+  });
+
+  it('RF-15 / CA-15: com "a" no campo, Tab para "Categoria" continua mostrando a mensagem, sem devolver o foco', async () => {
+    const user = userEvent.setup();
+    await aberta();
+    await user.type(campoTexto(), 'a');
+
+    await user.tab();
+
+    expect(categoria()).toHaveFocus();
+    expect(await screen.findByText(CURTO)).toBeInTheDocument();
+    expect(campoTexto()).toHaveAccessibleDescription(contem(CURTO));
+  });
+
+  it('RF-15 / CA-15, RS-17: com "a" no campo, "Buscar" sem sair dele mostra a mensagem no envio, leva o foco ao campo e não chama a API', async () => {
+    const user = userEvent.setup();
+    await aberta();
+    await user.type(campoTexto(), 'a');
+
+    await user.click(buscarBotao());
+
+    expect(await screen.findByText(CURTO)).toBeInTheDocument();
+    expect(campoTexto()).toHaveFocus();
+    expect(oportunidadeService.buscar).toHaveBeenCalledOnce();
+    expect(roteador.state.location.search).toBe('');
+  });
+});
+
+// pedido do usuário (apresentação, /gate da busca ampliada, rodada 1): no cartão, "Público" é a última linha dos dados, para que a falta dela
+// (com o selo "Para mulheres") não troque os outros campos de lado na grade de duas colunas. O detalhe não muda (DadosDaOportunidade.test.jsx).
+describe('BuscaPage, ordem dos dados no cartão (RF-15 / CA-6; RF-17 / CA-1)', () => {
+  const DEMAIS = ['Organização', 'Categoria', 'Modalidade', 'Cidade', 'Local', 'Início', 'Prazo para se inscrever', 'Vagas'];
+  const rotulos = (titulo) => within(cartaoDe(titulo)).getAllByRole('term').map((termo) => normal(termo.textContent));
+
+  it('RF-15 / CA-6: no cartão de público GERAL, "Público" é o último rótulo dos dados', async () => {
+    await aberta([O1]);
+
+    expect(rotulos(O1.titulo)).toEqual([...DEMAIS, 'Público']);
+  });
+
+  it('RF-17 / CA-1: no cartão para mulheres, sem "Público", os demais rótulos vêm na mesma ordem do cartão GERAL', async () => {
+    await aberta([O1, O2]);
+
+    expect(rotulos(O2.titulo)).toEqual(DEMAIS);
+    expect(rotulos(O1.titulo).slice(0, DEMAIS.length)).toEqual(DEMAIS);
+  });
+});
