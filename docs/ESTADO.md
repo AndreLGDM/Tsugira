@@ -2,14 +2,14 @@
 
 > Arquivo curto e sempre reescrito (não é um diário). Ao retomar o trabalho, leia este arquivo primeiro.
 
-**Atualizado em:** 2026-12-05
+**Atualizado em:** 2026-12-06
 
 ## Onde estamos
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** publicação de teste no ar (#29 e #35 mesclados); próxima, a busca ampliada, na
-  branch `feat/busca-ampliada`.
+- **Etapa atual:** busca ampliada no PR, aguardando o merge do usuário (`/gate` verde em duas rodadas);
+  depois, a cidade pela lista do IBGE, num PR próprio.
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -95,6 +95,9 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
    Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
 2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
+3. **`DEMO_SENHA` do `.env` local fora da política de senha** (visto em 2026-12-06): com
+   `DEMO_ATIVA=true` o backend local não sobe; trocar por uma senha com maiúscula, minúscula,
+   número e símbolo para ver a carga de demonstração localmente.
 
 ## Próximo passo exato
 
@@ -104,29 +107,18 @@ Nesta ordem:
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
    roteiro: memória do serviço no painel e o percurso no navegador do site publicado, este depois
    do PR abaixo (o aviso de demonstração muda).
-2. **PR logo depois da publicação: busca ampliada** (pedido do usuário, 2026-12-05, depois de testar):
-   - "O que você procura?" procura em tudo: título, descrição, cidade, nome da categoria e público
-     prioritário (rótulos de tela mapeados no backend para os códigos, sem acento nem maiúscula);
-     placeholder "Ex.: informática, Recife, mulheres";
-   - sai o campo Cidade (e a sugestão de cidades da busca); ficam Categoria e Público, combinados
-     por E; o atalho "Oportunidades para mulheres" continua no filtro de público;
-   - "Buscar" e "Limpar filtros" lado a lado logo abaixo dos campos; "Limpar filtros" só com filtro;
-     a lista vazia só com texto, sem botão: "Nenhuma oportunidade encontrada. Tente palavras como
-     curso, documento, Recife ou mulheres.";
-   - dicionário de sinônimos revisável no backend (arquivo próprio, com teste) para públicos e
-     categorias, por prefixo, sem acento nem maiúscula; a tela mostra só o nome oficial; o
-     `product-analyst` revisa a lista com linguagem respeitosa;
-   - várias palavras (proposta, a confirmar no plano): expressões de várias palavras primeiro, depois
-     cada palavra (sem as de ligação) tem de casar com algum campo, até 5 palavras;
-   - entram aí os 2 achados do `ux-reviewer` na busca por texto atual (validar ao sair do campo;
-     mensagem sem "caracteres" e com o que fazer, e dica no campo) e o `aria-current` de "Buscar
-     oportunidades" no detalhe.
-   - **Aviso de demonstração (revê a decisão 6, 2026-12-05):** sai a faixa fixa do topo (empurra o
-     conteúdo); com `DEMO_ATIVA` ligada, um selo discreto "Demonstração" nos cartões das
-     oportunidades de demonstração e, no detalhe, perto do local: "Oportunidade fictícia, criada
-     para demonstração." Ajustar RNF-08 / CA-4, RS-31 (aviso de que os dados são fictícios), o
-     contrato (como a tela sabe que a oportunidade é de demonstração) e os testes.
-3. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
+2. **Busca ampliada: PR aberto, aguardando o merge** (cenários e decisões em
+   `docs/cenarios/busca-ampliada.md`; ADR-044; RS-56). Inclui as atualizações do Dependabot #37 (JRE
+   21.0.13.1) e a pausa do Dependabot (abaixo). Depois do merge: fechar o #37 com "Aplicado
+   manualmente no PR #n" e fazer o percurso no navegador do site publicado (item 1).
+3. **Cidade pela lista oficial do IBGE** (pedido do usuário, 2026-12-05; PR próprio logo depois da
+   busca): arquivo estático versionado (sem chamar a API do IBGE em execução); UF e cidade com
+   autocompletar acessível (combobox) no cadastro de organização e na criação e edição de
+   oportunidade, a partir da lista da UF; o backend confere que a cidade existe na UF (400 "Escolha
+   uma cidade da lista.") e guarda o código IBGE; dados existentes que não baterem ficam
+   sinalizados para correção, sem apagar. Precisa de: cenários, migração (código IBGE), RS de
+   entrada, sequências de UC-01/UC-15/UC-17 (cadastro de organização, criar e editar oportunidade).
+4. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
 
@@ -176,6 +168,12 @@ Nenhum.
   "Saindo..." (já existia); 
   contagem de critérios divergente em `02-requisitos.md` (343 × 300, de antes) para a recontagem da entrega;
   outros avisos do login (sucesso, "Entre para ver esta página") sem espaço antes do cartão.
+- **Da busca ampliada** (lista completa no corpo do PR): contador de letras no campo da busca (Fase 6);
+  `categoriaId` inexistente no endereço; texto só com sinais ("!!!") vale como vazio; "cin" casa
+  "cinquenta" pelo prefixo; troca do apóstrofo repetida no service; `PageRequest.of` redundante;
+  link "Buscar oportunidades" aparece em `/oportunidades/` (com barra); seletor CSS morto
+  `.link.buscar[aria-current='page']`; "Minhas inscrições" sem a marca de demonstração (RR-32 g);
+  dica "público geral" no atalho para mulheres (item 24, Fase 6).
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright
