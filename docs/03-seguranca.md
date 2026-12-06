@@ -4954,7 +4954,7 @@ pessoa, logo depois de digitar a senha, a um site falso.
   (`//exemplo.org`), barra invertida (`/\exemplo.org`), esquema (`javascript:`, `data:`) e texto
   vazio.
 - **Tela de acesso não é destino** (acesso com sessão ativa, item 3). Destino cujo caminho, sem
-  a consulta, o fragmento e a barra final, é `/entrar`, `/cadastro`, `/cadastro/organizacao`,
+  a consulta, o fragmento e a barra final, e sem diferenciar maiúsculas, é `/entrar`, `/cadastro`, `/cadastro/organizacao`,
   `/esqueci-minha-senha` ou `/nova-senha` também vira `/`: voltar a uma tela de acesso depois de
   entrar não serve a ninguém, com sessão ativa viraria laço, e `/nova-senha` como destino nunca
   tem o token (RS-41).
@@ -8137,7 +8137,7 @@ Pontos que a decisão não dizia:
 
 | # | Ponto | Decisão | Situação | Onde ficou |
 |---|---|---|---|---|
-| AS-1 | Onde fica a regra "tela de acesso não é destino" | Dentro de `destinoSeguro`, para os dois pontos que navegam (login e desvio), comparando o caminho sem a consulta, o fragmento e a barra final | Decisão técnica deste documento: uma função só mantém a regra em um lugar; aplicada só no desvio, o login ainda levaria a `/entrar` e dependeria de um segundo salto | RS-43 |
+| AS-1 | Onde fica a regra "tela de acesso não é destino" | Dentro de `destinoSeguro`, para os dois pontos que navegam (login e desvio), comparando o caminho sem a consulta, o fragmento e a barra final, e sem diferenciar maiúsculas (o React Router também não diferencia) | Decisão técnica deste documento: uma função só mantém a regra em um lugar; aplicada só no desvio, o login ainda levaria a `/entrar` e dependeria de um segundo salto | RS-43 |
 | AS-2 | O que impede o laço se a lista não reconhecer o caminho (maiúsculas, `%65ntrar`) | O desvio nunca repassa `destino` no estado da navegação: a segunda passagem termina em `/` | Decisão técnica deste documento: a garantia é de estrutura e não depende de a lista prever toda grafia que o roteador aceita | RS-43 |
 | AS-3 | Como a `/nova-senha` espera a sessão sem deixar o token no endereço | A limpeza do endereço acontece no primeiro desenho e não depende da sessão; a rota fica fora do desvio | Decisão técnica deste documento, pelo item 2: uma tela de espera posta na frente da página deixaria o token na barra enquanto a sessão carrega | RS-41 |
 | AS-4 | O que o "Sair" da `/nova-senha` faz além de não navegar | Os mesmos efeitos da saída comum: cookie apagado pelo servidor, usuário e rascunho esquecidos. Na falha, nada muda, e a tela diz que a conta continua aberta, sem nome nem e-mail e sem mandar fechar o navegador | Decisão técnica deste documento, por RS-07 e RF-04 / CA-12: um caminho de saída próprio não pode deixar rascunho de outra conta | RS-41, RS-07 |
