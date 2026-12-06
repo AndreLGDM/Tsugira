@@ -1360,8 +1360,9 @@ describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA
     await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
 
     await escrever(user, campo.descricao(), NOVA_DESCRICAO);
-    // o aviso do dado antigo (RF-13 / CA-11) continua junto do campo; o que não pode haver é erro
+    // o aviso do dado antigo (RF-13 / CA-11) continua junto do campo; o que não pode haver é erro, nem pelo atributo nem pelo texto
     expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
     await user.click(enviar());
 
     // depois de salvar, a tela volta a Minhas oportunidades (RF-13 / CA-10): o campo não existe mais, confere-se o corpo enviado

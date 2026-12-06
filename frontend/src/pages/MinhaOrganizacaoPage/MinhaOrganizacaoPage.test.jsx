@@ -1080,8 +1080,9 @@ describe('MinhaOrganizacaoPage, dado antigo sem mudança (RF-07 / CA-8, decisão
 
     await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
     expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
-    // o aviso do dado antigo (RF-07 / CA-9) continua junto do campo; o que não pode haver é erro
+    // o aviso do dado antigo (RF-07 / CA-9) continua junto do campo; o que não pode haver é erro, nem pelo atributo nem pelo texto
     expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
   });
 
   // /gate, rodada 1: "mudou" se compara pela chave (sem acento, maiúscula, espaço nem pontuação), como o servidor (critério 14)
