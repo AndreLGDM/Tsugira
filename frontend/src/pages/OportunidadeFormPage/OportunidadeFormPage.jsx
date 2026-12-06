@@ -12,6 +12,7 @@ import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import { semConfirmacao } from '../../mensagens';
+import { chaveDeComparacao } from '../../normalizarTexto';
 import useCampoDeLink from '../../useCampoDeLink';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import layout from '../../styles/pagina-formulario.module.css';
@@ -142,20 +143,23 @@ export default function OportunidadeFormPage() {
     const { name, value } = evento.target;
     const limpo = name === 'vagas' ? value.replace(/[^0-9]/g, '') : value; // só algarismos nas vagas, também ao colar
     mudar(name, limpo);
-    setErros((atuais) => ({ ...atuais, [name]: undefined }));
+    // RF-11 / CA-19: com "Online" a cidade vazia deixa de ser erro, e o "Informe a cidade." sai na hora
+    const cidadeDispensada = name === 'modalidade' && value === 'ONLINE' && !valores.cidade.trim();
+    setErros((atuais) => ({ ...atuais, [name]: undefined, ...(cidadeDispensada && { cidade: undefined }) }));
     if (name === 'link') campoDoLink.aoAlterar(value);
     else aoSair.aoAlterar({ target: { name, value: limpo } }); // a mensagem se refaz com o valor que ficou no campo
   };
 
-  // RNF-10 / CA-11, CA-13: a data é conferida ao sair do grupo, só se algo foi digitado; com a mensagem na tela, a cada mudança
   // RF-11 / CA-18: o CampoDeCidade chama a cada texto novo e quando a lista chega; só o texto diferente conta como alteração
   const mudarCidade = (cidade, daLista) => {
     setNaLista(daLista);
     if (cidade !== valores.cidade) alterar({ target: { name: 'cidade', value: cidade } });
   };
-  // decisão A (RF-13 / CA-11): o dado antigo sem mudança (cidade e UF como vieram) segue ao servidor, que decide; só cidade ou UF mudadas são barradas pela lista
-  const cidadeMudou = valores.cidade !== inicial.cidade || valores.uf !== inicial.uf;
+  // decisão A (RF-13 / CA-11): o dado antigo sem mudança (cidade e UF como vieram, a cidade comparada pela chave, como o servidor) segue ao
+  // servidor, que decide; só cidade ou UF mudadas são barradas pela lista
+  const cidadeMudou = chaveDeComparacao(valores.cidade) !== chaveDeComparacao(inicial.cidade) || valores.uf !== inicial.uf;
 
+  // RNF-10 / CA-11, CA-13: a data é conferida ao sair do grupo, só se algo foi digitado; com a mensagem na tela, a cada mudança
   const mudarGrupo = (nome, novos) => {
     mudar(nome, novos);
     if (erros[nome]) setErros((atuais) => ({ ...atuais, [nome]: validarOportunidade({ ...valores, [nome]: novos }, new Date(), modo)[nome] }));
@@ -289,6 +293,7 @@ export default function OportunidadeFormPage() {
                 aoSairDoGrupo={sairDoGrupo}
                 aoSairDoLink={campoDoLink.aoSair}
                 aoMudarCidade={mudarCidade}
+                cidadeOriginal={inicial}
                 foraDaLista={foraDaLista && !cidadeMudou}
                 travados={travados}
               />

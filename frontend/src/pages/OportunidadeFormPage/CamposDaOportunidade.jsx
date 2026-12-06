@@ -3,7 +3,7 @@ import CampoDeCidade from '../../components/CampoDeCidade/CampoDeCidade';
 import CampoDeDataEHora from '../../components/CampoDeDataEHora/CampoDeDataEHora';
 import FormField from '../../components/FormField/FormField';
 import { contarPontos, normalizarTexto } from '../../normalizarTexto';
-import { MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
+import { AVISO_DE_CIDADE, MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
 import { NOMES_DAS_UFS, UFS } from '../../validarOrganizacao';
 
 // RF-13 / CA-8: o mesmo texto da API (409), mostrado antes de a pessoa tentar mudar.
@@ -11,9 +11,6 @@ const TRAVA =
   'Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.';
 // RS-48: a explicação curta que fica junto de cada campo travado, dentro da descrição dele (aria-describedby).
 const TRAVA_CURTA = 'Não pode mudar: esta oportunidade já tem inscrição aceita.';
-// RF-13 / CA-11: o aviso do dado antigo; com a trava, a cidade não muda, então só se diz que ela está fora da lista.
-const AVISO_ANTIGO = 'Cidade fora da lista do IBGE. Escolha uma cidade da lista.';
-const AVISO_ANTIGO_TRAVADO = 'Cidade fora da lista do IBGE.';
 const DICA_PESSOAS = 'Este texto aparece para todas as pessoas. Não escreva telefone nem endereço de uma pessoa.';
 
 // Opções de um seletor a partir de um objeto { CODIGO: texto }.
@@ -25,10 +22,10 @@ const opcoes = (textos) =>
   ));
 
 // RF-11 / CA-18, CA-19: "Estado (UF)" vem antes da cidade; a cidade é o CampoDeCidade (`aoMudarCidade(cidade, naLista)`), opcional com "Online"; `foraDaLista`
-// (RF-13 / CA-11) é o dado antigo: o aviso junto do campo, ou, com a trava, junto da explicação.
+// (RF-13 / CA-11) é o dado antigo: o aviso junto do campo, ou, com a trava, junto da explicação; `cidadeOriginal` ({ cidade, uf } carregados) é do CampoDeCidade.
 // RF-11, RF-13: os campos da oportunidade, iguais ao publicar e ao editar. `aoAlterar` e `aoSair` são dos campos de texto e seletores (o nome
 // do campo é a chave do erro); com `travados` (inscrição aceita, RF-13 / CA-8, RS-48), modalidade, cidade, UF, local e início ficam desativados, cada um com a explicação junto dele; os dois grupos de data têm `aoMudarGrupo(nome, valores)` e `aoSairDoGrupo(nome)`; `aoSairDoLink` completa e confere o link (RS-21).
-export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink, aoMudarCidade, foraDaLista = false, travados = false }) {
+export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink, aoMudarCidade, cidadeOriginal, foraDaLista = false, travados = false }) {
   const trava = travados ? { disabled: true } : {};
   const comNota = (dica) => (travados ? [dica, TRAVA_CURTA].filter(Boolean).join(' ') : dica);
   return (
@@ -117,8 +114,9 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         aoMudar={aoMudarCidade}
         opcional={valores.modalidade === 'ONLINE'}
         desativado={travados}
-        dica={travados ? comNota(foraDaLista ? AVISO_ANTIGO_TRAVADO : undefined) : undefined}
-        aviso={!travados && foraDaLista ? AVISO_ANTIGO : undefined}
+        dica={travados ? comNota(foraDaLista ? AVISO_DE_CIDADE : undefined) : undefined}
+        aviso={!travados && foraDaLista ? AVISO_DE_CIDADE : undefined}
+        original={cidadeOriginal}
         erro={erros.cidade}
       />
       {/* RF-11 / CA-7: o local some com "Online"; o que foi digitado fica guardado e só é descartado no envio */}

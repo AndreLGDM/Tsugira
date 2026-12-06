@@ -11,7 +11,8 @@ import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import Toast from '../../components/Toast/Toast';
 import { formatarCnpj, semPontuacao } from '../../cnpj';
-import { STATUS_ORGANIZACAO } from '../../textosDeLista';
+import { chaveDeComparacao } from '../../normalizarTexto';
+import { AVISO_DE_CIDADE, STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
@@ -26,7 +27,6 @@ const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar 
 const AVISO_DO_SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
 // RF-07 / CA-9: o aviso fixo e o aviso junto do campo, do dado antigo (cidade que a lista do IBGE não tem); o texto gravado não é trocado
 const CIDADE_FORA_DA_LISTA = 'A cidade da sua organização não está na lista de cidades do IBGE. Escolha a cidade na lista e salve.';
-const AVISO_DA_CIDADE = 'Cidade fora da lista do IBGE. Escolha uma cidade da lista.';
 const MENSAGEM_DE_RASCUNHO = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
 
 // A API chama o nome de "nome"; na tela ele é "nomeOrganizacao", como no cadastro, para os campos serem os mesmos.
@@ -125,8 +125,9 @@ export default function MinhaOrganizacaoPage() {
     setNaLista(daLista);
     if (cidade !== valores.cidade) alterar({ target: { name: 'cidade', value: cidade } });
   };
-  // decisão A: o dado antigo sem mudança (cidade e UF como vieram) segue ao servidor, que decide; só cidade ou UF mudadas são barradas pela lista
-  const cidadeMudou = estado === 'pronto' && (valores.cidade !== original.cidade || valores.uf !== original.uf);
+  // decisão A: o dado antigo sem mudança (cidade e UF como vieram, a cidade comparada pela chave, como o servidor) segue ao servidor, que decide;
+  // só cidade ou UF mudadas são barradas pela lista
+  const cidadeMudou = estado === 'pronto' && (chaveDeComparacao(valores.cidade) !== chaveDeComparacao(original.cidade) || valores.uf !== original.uf);
 
   async function salvar(evento) {
     evento.preventDefault();
@@ -199,7 +200,11 @@ export default function MinhaOrganizacaoPage() {
               </p>
             </>
           )}
-          {organizacao.cidadeForaDaLista && <Alert tipo="informativo">{CIDADE_FORA_DA_LISTA}</Alert>}
+          {organizacao.cidadeForaDaLista && (
+            <div className={styles.avisoDaCidade}>
+              <Alert tipo="informativo">{CIDADE_FORA_DA_LISTA}</Alert>
+            </div>
+          )}
           <Card>
             <form ref={formulario} onSubmit={salvar} noValidate className={layout.formulario}>
               {mensagem && (
@@ -219,7 +224,8 @@ export default function MinhaOrganizacaoPage() {
                 aoSair={aoSair.aoSair}
                 aoSairDoLink={campoDoLink.aoSair}
                 aoMudarCidade={mudarCidade}
-                avisoDaCidade={organizacao.cidadeForaDaLista && !cidadeMudou ? AVISO_DA_CIDADE : undefined}
+                avisoDaCidade={organizacao.cidadeForaDaLista && !cidadeMudou ? AVISO_DE_CIDADE : undefined}
+                cidadeOriginal={original}
                 nomeBloqueado={organizacao.status === 'APROVADA'}
                 avisoDoSelo={organizacao.status === 'APROVADA' && semPontuacao(valores.cnpj) !== semPontuacao(original.cnpj) ? AVISO_DO_SELO : undefined}
               />
