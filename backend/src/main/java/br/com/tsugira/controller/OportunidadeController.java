@@ -1,7 +1,6 @@
 package br.com.tsugira.controller;
 
 import java.net.URI;
-import java.util.List;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -23,8 +22,6 @@ import br.com.tsugira.dto.RemocaoOportunidadeRequest;
 import br.com.tsugira.model.PublicoPrioritario;
 import br.com.tsugira.service.OportunidadeService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 /** O perfil de cada rota está no SecurityConfig (RS-10). DELETE não tem método: a remoção é o POST em /remocao (RS-50). */
 @RestController
@@ -45,14 +42,6 @@ public class OportunidadeController {
         // o tamanho do texto é conferido no service, depois de aparado (RS-16)
         return ResponseEntity.ok(PaginaResponse.de(
                 oportunidadeService.buscar(categoriaId, publicoPrioritario, texto, pageable)));
-    }
-
-    // required = false com @NotNull: o termo ausente sai em campos, com a mesma mensagem do tamanho (RS-16)
-    @GetMapping("/cidades")
-    public ResponseEntity<List<String>> sugerirCidades(
-            @RequestParam(required = false) @NotNull(message = "O termo deve ter de 2 a 80 caracteres.")
-            @Size(min = 2, max = 80, message = "O termo deve ter de 2 a 80 caracteres.") String termo) {
-        return ResponseEntity.ok(oportunidadeService.sugerirCidades(termo));
     }
 
     @GetMapping("/{id}")

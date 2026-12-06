@@ -43,8 +43,9 @@ public class DemoInicializador implements ApplicationRunner {
     private static final String EMAIL_REDE = "responsavel.rede.demo@example.com";
     private static final String EMAIL_PRIMEIRO_PASSO = "responsavel.primeiropasso.demo@example.com";
     private static final String EMAIL_NOVO_RUMO = "responsavel.novorumo.demo@example.com";
-    // esqueleto do contrato da busca ampliada (classes.md, RS-56); a lista vem no passo verde
-    public static final Set<String> EMAILS_DA_DEMONSTRACAO = Set.of();
+    // RS-56: a marca "demonstracao" da busca vem desta lista, a mesma que a carga percorre
+    public static final Set<String> EMAILS_DA_DEMONSTRACAO = Set.of(EMAIL_CIDADA, EMAIL_TRILHA, EMAIL_REDE,
+            EMAIL_PRIMEIRO_PASSO, EMAIL_NOVO_RUMO);
     private static final Set<String> CONFERENCIAS = Set.of("SITE_OU_REDE_SOCIAL", "CONTATO");
 
     private final Validator validator;
@@ -90,7 +91,7 @@ public class DemoInicializador implements ApplicationRunner {
                     + violacoes.stream().map(ConstraintViolation::getMessage).findFirst().orElse(""));
         }
         // RNF-08 / CA-1: qualquer e-mail da demonstração já no banco quer dizer "já carregada"; nunca derruba o início
-        for (String email : new String[] { EMAIL_CIDADA, EMAIL_TRILHA, EMAIL_REDE, EMAIL_PRIMEIRO_PASSO, EMAIL_NOVO_RUMO }) {
+        for (String email : EMAILS_DA_DEMONSTRACAO) {
             if (usuarioRepository.existsByEmail(email)) {
                 return;
             }

@@ -20,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.tsugira.config.DemoInicializador;
 import br.com.tsugira.dto.ContagemResponse;
 import br.com.tsugira.dto.IndicadoresResponse;
 import br.com.tsugira.dto.MinhaOportunidadeResponse;
@@ -49,6 +50,7 @@ import br.com.tsugira.repository.DecisaoOrganizacaoRepository;
 import br.com.tsugira.repository.InscricaoRepository;
 import br.com.tsugira.repository.OportunidadeRepository;
 import br.com.tsugira.repository.OrganizacaoRepository;
+import br.com.tsugira.repository.TermoDaBusca;
 import br.com.tsugira.repository.UsuarioRepository;
 
 @Service
@@ -77,12 +79,13 @@ public class OportunidadeService {
     private final UsuarioRepository usuarioRepository;
     private final DecisaoOportunidadeRepository decisaoOportunidadeRepository;
     private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
+    private final SinonimosDaBusca sinonimos;
     private final Clock clock;
 
     public OportunidadeService(OportunidadeRepository oportunidadeRepository, OrganizacaoRepository organizacaoRepository,
             CategoriaRepository categoriaRepository, InscricaoRepository inscricaoRepository,
             UsuarioRepository usuarioRepository, DecisaoOportunidadeRepository decisaoOportunidadeRepository,
-            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, Clock clock) {
+            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, SinonimosDaBusca sinonimos, Clock clock) {
         this.oportunidadeRepository = oportunidadeRepository;
         this.organizacaoRepository = organizacaoRepository;
         this.categoriaRepository = categoriaRepository;
@@ -90,19 +93,36 @@ public class OportunidadeService {
         this.usuarioRepository = usuarioRepository;
         this.decisaoOportunidadeRepository = decisaoOportunidadeRepository;
         this.decisaoOrganizacaoRepository = decisaoOrganizacaoRepository;
+        this.sinonimos = sinonimos;
         this.clock = clock;
     }
 
-    // esqueleto do contrato da busca ampliada (classes.md); o comportamento vem no passo verde
     @Transactional(readOnly = true)
     public Page<OportunidadeResponse> buscar(Long categoriaId, PublicoPrioritario publicoPrioritario, String texto,
             Pageable pageable) {
-        throw new UnsupportedOperationException("vermelho");
+        List<TermoDaBusca> termos = List.of();
+        if (texto != null) {
+            // RS-16: o tamanho vale depois de aparar; o texto, os termos e o dicionário nunca vão para o log (RS-33)
+            String aparado = UsuarioService.aparar(texto);
+            if (aparado.length() < 2) {
+                throw new CampoInvalidoException("texto", "Digite pelo menos 2 letras ou apague o campo.");
+            }
+            if (aparado.length() > 80) {
+                throw new CampoInvalidoException("texto", "Use no máximo 80 letras.");
+            }
+            termos = sinonimos.termos(aparado, categoriaRepository.findAllByOrderByNomeAsc());
+        }
+        LocalDate hoje = LocalDate.now(clock);
+        // RS-26: a ordem (prazo, id) está no repository; o sort do cliente não passa
+        Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return oportunidadeRepository.buscarDisponiveisAbertas(categoriaId, publicoPrioritario, termos, hoje, pagina)
+                .map(o -> OportunidadeResponse.de(o, hoje, demonstracao(o)));
     }
 
-    @Transactional(readOnly = true)
-    public List<String> sugerirCidades(String termo) {
-        return oportunidadeRepository.sugerirCidades(comApostrofoComum(termo), LocalDate.now(clock), PageRequest.of(0, 10));
+    /** RS-56: a marca vem do e-mail do responsável, já carregado com a organização; organização sem responsável não leva. */
+    private static boolean demonstracao(Oportunidade oportunidade) {
+        Usuario responsavel = oportunidade.getOrganizacao().getUsuario();
+        return responsavel != null && DemoInicializador.EMAILS_DA_DEMONSTRACAO.contains(responsavel.getEmail());
     }
 
     @Transactional(readOnly = true)
@@ -112,7 +132,7 @@ public class OportunidadeService {
                 .findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADA));
         return OportunidadeDetalheResponse.de(oportunidade, LocalDate.now(clock), seloDoCnpj(oportunidade.getOrganizacao()),
-                false);
+                demonstracao(oportunidade));
     }
 
     /** RS-52: o selo é calculado a cada leitura, pela última decisão da organização; sem CNPJ, nem consulta. */
@@ -162,7 +182,7 @@ public class OportunidadeService {
         oportunidade.setRemovida(false);
         oportunidade.setCriadaEm(agora);
         preencher(oportunidade, request, textos, categoria, chave);
-        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), false);
+        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), demonstracao(oportunidade));
     }
 
     @Transactional(readOnly = true)
@@ -214,7 +234,7 @@ public class OportunidadeService {
         // só aqui a entidade muda: edição recusada não deixa rastro (RS-48)
         preencher(oportunidade, request, textos, categoria, chave);
         oportunidade.setEditadaEm(agora);
-        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), false);
+        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), demonstracao(oportunidade));
     }
 
     /** RS-50: a dona remove sem motivo, em qualquer status; o ADMIN remove com motivo. As duas remoções deixam registro. */
