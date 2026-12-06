@@ -1320,3 +1320,38 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
     });
   });
 });
+
+// decisão A (RF-13 / CA-11): sem inscrição aceita, a página só barra pelo naLista falso quando a cidade ou a UF mudaram em relação ao que foi
+// carregado; o dado antigo sem mudança é enviado, e quem decide é o servidor
+describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA-11, decisão A)', () => {
+  const ANTIGA = { ...DETALHE, cidade: 'Recif' };
+  const NOVA_DESCRICAO = `${DESCRICAO} Traga um documento com foto.`;
+
+  beforeEach(() => inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true }));
+
+  it('RF-13 / CA-11: sinalizada com "Recif"/PE e sem inscrição aceita, salvar só a descrição envia "Recif" e PE, sem "Escolha uma cidade da lista."', async () => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await escrever(user, campo.descricao(), NOVA_DESCRICAO);
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+  });
+
+  it('RF-13 / CA-11, RS-17: sinalizada e sem inscrição aceita, mudar a cidade para "Ceilândia" continua barrado com "Escolha uma cidade da lista.", sem chamar a API', async () => {
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await escrever(user, campo.cidade(), 'Ceilândia');
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    expect(oportunidadeService.atualizar).not.toHaveBeenCalled();
+  });
+});

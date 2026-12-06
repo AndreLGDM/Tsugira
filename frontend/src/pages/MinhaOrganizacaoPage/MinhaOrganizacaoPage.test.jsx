@@ -1031,3 +1031,38 @@ describe('MinhaOrganizacaoPage, cidade pela lista do IBGE (RF-07 / CA-8, CA-9)',
     expect(document.body.textContent).not.toMatch(/cidade[^.]*verificad/i);
   });
 });
+
+// decisão A (RF-07 / CA-8): a página só barra pelo naLista falso quando a cidade ou a UF mudaram em relação ao que foi carregado; o dado
+// antigo sem mudança é enviado, e quem decide é o servidor
+describe('MinhaOrganizacaoPage, dado antigo sem mudança (RF-07 / CA-8, decisão A)', () => {
+  const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+  const SINALIZADA = { cidade: 'Recif', cidadeForaDaLista: true };
+  const NOVA_DESCRICAO = 'Oficinas gratuitas de documentação, orientação e renda.';
+
+  it('RF-07 / CA-8: sinalizada com "Recif"/PE, salvar só a descrição envia "Recif" e PE, sem "Escolha uma cidade da lista."', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { ...SINALIZADA, descricao: NOVA_DESCRICAO }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), NOVA_DESCRICAO);
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+  });
+
+  it('RF-07 / CA-8, RS-17: sinalizada, mudar a cidade para "Ceilândia" continua barrado com "Escolha uma cidade da lista.", sem chamar a API', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await trocarCidade(user, 'Ceilândia');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+  });
+});
