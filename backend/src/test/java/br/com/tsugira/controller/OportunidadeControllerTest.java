@@ -1781,6 +1781,12 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         List<Number> peloTipografico = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")
                 .param("texto", "Santa Bárbara d’Oeste")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
         assertThat(comoLong(peloTipografico)).containsExactlyInAnyOrder(comApostrofoComum, publicada);
+        // o título guarda o ’ como veio: as duas grafias digitadas o acham
+        for (String grafia : List.of("d’Arte", "d'Arte")) {
+            List<Number> peloTitulo = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades").param("texto", grafia))
+                    .andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
+            assertThat(comoLong(peloTitulo)).as("texto=%s", grafia).containsExactly(publicada);
+        }
     }
 
     @Test

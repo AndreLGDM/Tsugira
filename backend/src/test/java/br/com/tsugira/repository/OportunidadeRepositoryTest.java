@@ -388,6 +388,16 @@ class OportunidadeRepositoryTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-16: palavra com apóstrofo comum casa com o texto gravado com o comum ou com o tipográfico (RF-11 / CA-11, CO-3)")
+    void buscarDisponiveisAbertas_deveCasarOApostrofoNasDuasGrafias() {
+        long tituloTipografico = comValorNaColuna("titulo", "Oficina d’Arte para iniciantes", HOJE.plusDays(1));
+        long cidadeComum = comValorNaColuna("cidade", "Santa Bárbara d'Oeste", HOJE.plusDays(2));
+
+        assertThat(buscar(termo("d'arte"))).containsExactly(tituloTipografico);
+        assertThat(buscar(termo("d'oeste"))).containsExactly(cidadeComum);
+    }
+
+    @Test
     @DisplayName("RS-18: a busca pública só compara os seis campos da lista")
     void buscarDisponiveisAbertas_deveCompararSoOsSeisCampos() {
         // organização "Coletivo Travessia", de Recife, com "Oficinas gratuitas de leitura e escrita." na descrição e a
