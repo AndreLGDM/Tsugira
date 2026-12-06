@@ -1,0 +1,4 @@
+# Dicionario de teste do ADR-044: tabulacao separa o tipo do codigo, como o espaco.
+
+PUBLICO	MULHERES = mulheres, mulher
+CATEGORIA 	inclusaodigital = informatica, celular

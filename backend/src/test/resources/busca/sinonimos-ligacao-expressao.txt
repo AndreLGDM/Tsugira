@@ -1,0 +1,8 @@
+# Dicionario de teste do ADR-044: a linha 8 traz um termo de LIGACAO com mais de uma palavra.
+
+PUBLICO MULHERES = mulheres, mulher
+
+LIGACAO = de, para
+
+
+LIGACAO = em, ligacaosecreta expressaosecreta

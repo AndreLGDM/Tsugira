@@ -1,0 +1,6 @@
+# Dicionario de teste do ADR-044: a linha 6 traz CATEGORIA sem codigo.
+
+PUBLICO MULHERES = mulheres, mulher
+LIGACAO = de, para
+
+CATEGORIA = categoriasemcodigosecreta

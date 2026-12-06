@@ -234,7 +234,30 @@ class SinonimosDaBuscaTest {
         return Stream.of(
                 Arguments.of("linha sem '='", "busca/sinonimos-malformado.txt", 7, List.of("conteudosecretodalinha", "qualquer pessoa")),
                 Arguments.of("código que não é PublicoPrioritario", "busca/sinonimos-codigo-invalido.txt", 5,
-                        List.of("CODIGOSECRETOINEXISTENTE", "palavrasecretadalinha")));
+                        List.of("CODIGOSECRETOINEXISTENTE", "palavrasecretadalinha")),
+                Arguments.of("termo vazio entre vírgulas", "busca/sinonimos-termo-vazio.txt", 4,
+                        List.of("DESEMPREGADOS", "vaziosecretoum", "vaziosecretodois")),
+                Arguments.of("LIGACAO com código", "busca/sinonimos-ligacao-com-codigo.txt", 5,
+                        List.of("CODIGOLIGACAOSECRETO", "ligacaosecreta")),
+                Arguments.of("PUBLICO sem código", "busca/sinonimos-publico-sem-codigo.txt", 3, List.of("publicosemcodigosecreto")),
+                Arguments.of("CATEGORIA sem código", "busca/sinonimos-categoria-sem-codigo.txt", 6,
+                        List.of("categoriasemcodigosecreta")),
+                Arguments.of("tipo desconhecido", "busca/sinonimos-tipo-desconhecido.txt", 4,
+                        List.of("TIPOSECRETOINEXISTENTE", "termodotiposecreto")),
+                Arguments.of("termo de LIGACAO com mais de uma palavra", "busca/sinonimos-ligacao-expressao.txt", 8,
+                        List.of("ligacaosecreta", "expressaosecreta")));
+    }
+
+    @Test
+    @DisplayName("ADR-044: tabulação separa o tipo do código como o espaço comum")
+    void construtor_deveAceitarTabulacaoEntreTipoECodigo() {
+        SinonimosDaBusca comTabulacao = new SinonimosDaBusca("busca/sinonimos-tabulacao.txt");
+
+        List<TermoDaBusca> termos = comTabulacao.termos("mulher informática", CATEGORIAS);
+
+        assertThat(termos).extracting(TermoDaBusca::palavra).containsExactly("mulher", "informática");
+        assertThat(termos.get(0).publicos()).isEqualTo(Set.of(PublicoPrioritario.MULHERES));
+        assertThat(termos.get(1).categoriaIds()).isEqualTo(Set.of(INCLUSAO_DIGITAL));
     }
 
     @ParameterizedTest(name = "{0}")

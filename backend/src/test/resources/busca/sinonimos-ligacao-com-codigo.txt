@@ -1,0 +1,5 @@
+# Dicionario de teste do ADR-044: a linha 5 traz LIGACAO com codigo.
+
+PUBLICO MULHERES = mulheres, mulher
+
+LIGACAO CODIGOLIGACAOSECRETO = ligacaosecreta

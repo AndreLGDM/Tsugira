@@ -1369,10 +1369,10 @@ class OportunidadeServiceTest {
         verify(oportunidadeRepository).buscarDisponiveisAbertas(ID_DA_CATEGORIA, PublicoPrioritario.MULHERES, termos, HOJE,
                 PageRequest.of(2, 30));
 
-        // só as pontas: o apóstrofo tipográfico e os espaços do meio chegam ao dicionário como vieram
-        doReturn(List.of()).when(sinonimos).termos("curso  d’ávila", categorias);
+        // só as pontas e o apóstrofo: os espaços do meio chegam ao dicionário como vieram, o tipográfico como o comum
+        doReturn(List.of()).when(sinonimos).termos("curso  d'ávila", categorias);
         service.buscar(null, null, " curso  d’ávila ", PageRequest.of(0, 20));
-        verify(sinonimos).termos("curso  d’ávila", categorias);
+        verify(sinonimos).termos("curso  d'ávila", categorias);
 
         // sem texto: nem categorias nem dicionário, e a lista de termos vazia
         service.buscar(null, PublicoPrioritario.GERAL, null, PageRequest.of(0, 20));
@@ -1410,6 +1410,15 @@ class OportunidadeServiceTest {
         List<TermoDaBusca> termos = buscarTexto("curso informática básica aulas computador Recife Manaus");
 
         assertThat(termos).extracting(TermoDaBusca::palavra).containsExactly("curso", "informática", "básica", "aulas", "computador");
+    }
+
+    @Test
+    @DisplayName("RS-16: o apóstrofo tipográfico do texto chega ao dicionário e à consulta como o comum, a grafia gravada da cidade (RF-11 / CA-11, CO-3)")
+    void buscar_deveTrocarOApostrofoTipograficoPeloComum_antesDoDicionario() {
+        List<TermoDaBusca> termos = buscarTexto("Santa Bárbara d’Oeste");
+
+        verify(sinonimos).termos(eq("Santa Bárbara d'Oeste"), anyList());
+        assertThat(termos).extracting(TermoDaBusca::palavra).containsExactly("Santa", "Bárbara", "d'Oeste");
     }
 
     @Test

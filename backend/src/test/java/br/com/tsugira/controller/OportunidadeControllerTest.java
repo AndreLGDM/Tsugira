@@ -1777,6 +1777,10 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         List<Number> encontradas = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")
                 .param("texto", "Santa Bárbara")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
         assertThat(comoLong(encontradas)).containsExactlyInAnyOrder(comApostrofoComum, publicada);
+        // RF-11 / CA-11: o d’Oeste do teclado do celular (U+2019) acha a cidade gravada com o apóstrofo comum
+        List<Number> peloTipografico = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")
+                .param("texto", "Santa Bárbara d’Oeste")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
+        assertThat(comoLong(peloTipografico)).containsExactlyInAnyOrder(comApostrofoComum, publicada);
     }
 
     @Test
