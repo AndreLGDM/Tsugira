@@ -1,6 +1,7 @@
 package br.com.tsugira.service;
 
 import java.text.Normalizer;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -58,6 +59,11 @@ final class TextoNormalizado {
             throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
         }
         return motivo;
+    }
+
+    // esqueleto do contrato da busca ampliada (classes.md); o comportamento vem no passo verde
+    static List<String> palavras(String texto) {
+        throw new UnsupportedOperationException("vermelho");
     }
 
     /** Chave de unicidade da categoria (RF-09 / CA-19): sem acento, em minúsculas e só com letras. */

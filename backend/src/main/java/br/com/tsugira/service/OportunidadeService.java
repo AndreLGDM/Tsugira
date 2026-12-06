@@ -93,20 +93,11 @@ public class OportunidadeService {
         this.clock = clock;
     }
 
+    // esqueleto do contrato da busca ampliada (classes.md); o comportamento vem no passo verde
     @Transactional(readOnly = true)
-    public Page<OportunidadeResponse> buscar(String cidade, Long categoriaId, PublicoPrioritario publicoPrioritario,
-            String texto, Pageable pageable) {
-        String trecho = texto == null ? null : UsuarioService.aparar(texto);
-        // RS-16: o tamanho vale depois de aparar; o termo nunca vai para o log (RS-33)
-        if (trecho != null && (trecho.length() < 2 || trecho.length() > 80)) {
-            throw new CampoInvalidoException("texto", "O texto da busca deve ter de 2 a 80 caracteres.");
-        }
-        LocalDate hoje = LocalDate.now(clock);
-        // RS-26: a ordem (prazo, id) está na consulta; o sort do cliente não passa
-        Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return oportunidadeRepository
-                .buscarDisponiveisAbertas(comApostrofoComum(cidade), categoriaId, publicoPrioritario, trecho, hoje, pagina)
-                .map(o -> OportunidadeResponse.de(o, hoje));
+    public Page<OportunidadeResponse> buscar(Long categoriaId, PublicoPrioritario publicoPrioritario, String texto,
+            Pageable pageable) {
+        throw new UnsupportedOperationException("vermelho");
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +111,8 @@ public class OportunidadeService {
         Oportunidade oportunidade = oportunidadeRepository
                 .findByIdAndRemovidaFalseAndOrganizacaoStatus(id, StatusOrganizacao.APROVADA)
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADA));
-        return OportunidadeDetalheResponse.de(oportunidade, LocalDate.now(clock), seloDoCnpj(oportunidade.getOrganizacao()));
+        return OportunidadeDetalheResponse.de(oportunidade, LocalDate.now(clock), seloDoCnpj(oportunidade.getOrganizacao()),
+                false);
     }
 
     /** RS-52: o selo é calculado a cada leitura, pela última decisão da organização; sem CNPJ, nem consulta. */
@@ -170,7 +162,7 @@ public class OportunidadeService {
         oportunidade.setRemovida(false);
         oportunidade.setCriadaEm(agora);
         preencher(oportunidade, request, textos, categoria, chave);
-        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate());
+        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), false);
     }
 
     @Transactional(readOnly = true)
@@ -222,7 +214,7 @@ public class OportunidadeService {
         // só aqui a entidade muda: edição recusada não deixa rastro (RS-48)
         preencher(oportunidade, request, textos, categoria, chave);
         oportunidade.setEditadaEm(agora);
-        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate());
+        return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), false);
     }
 
     /** RS-50: a dona remove sem motivo, em qualquer status; o ADMIN remove com motivo. As duas remoções deixam registro. */

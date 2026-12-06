@@ -57,24 +57,11 @@ public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long
             """)
     List<Object[]> contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(@Param("hoje") LocalDate hoje);
 
-    // RS-14: a disponibilidade é filtrada aqui, na consulta; a comparação da cidade usa o agrupamento da coluna.
-    // RS-18: o texto procura em título e descrição, e escape() faz de % e _ texto.
-    @Query("""
-            select o from Oportunidade o
-            where o.removida = false
-              and o.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
-              and o.prazo >= :hoje
-              and (:cidade is null or o.cidade = :cidade)
-              and (:categoriaId is null or o.categoria.id = :categoriaId)
-              and (:publicoPrioritario is null or o.publicoPrioritario = :publicoPrioritario)
-              and (:texto is null
-                   or o.titulo like %:#{escape([3] ?: '')}% escape :#{escapeCharacter()}
-                   or o.descricao like %:#{escape([3] ?: '')}% escape :#{escapeCharacter()})
-            order by o.prazo, o.id
-            """)
-    Page<Oportunidade> buscarDisponiveisAbertas(@Param("cidade") String cidade, @Param("categoriaId") Long categoriaId,
-            @Param("publicoPrioritario") PublicoPrioritario publicoPrioritario, @Param("texto") String texto,
-            @Param("hoje") LocalDate hoje, Pageable pageable);
+    // esqueleto do contrato da busca ampliada (classes.md); o comportamento vem no passo verde
+    default Page<Oportunidade> buscarDisponiveisAbertas(Long categoriaId, PublicoPrioritario publicoPrioritario,
+            List<TermoDaBusca> termos, LocalDate hoje, Pageable pageable) {
+        throw new UnsupportedOperationException("vermelho");
+    }
 
     // O GROUP BY, não o DISTINCT, junta as grafias que só diferem em maiúsculas ou acentos (agrupamento da coluna), e o
     // limite do Pageable conta cidades. Agrupar e escolher a cidade na mesma consulta dá uma grafia qualquer do grupo

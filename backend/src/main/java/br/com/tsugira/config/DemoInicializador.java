@@ -43,6 +43,8 @@ public class DemoInicializador implements ApplicationRunner {
     private static final String EMAIL_REDE = "responsavel.rede.demo@example.com";
     private static final String EMAIL_PRIMEIRO_PASSO = "responsavel.primeiropasso.demo@example.com";
     private static final String EMAIL_NOVO_RUMO = "responsavel.novorumo.demo@example.com";
+    // esqueleto do contrato da busca ampliada (classes.md, RS-56); a lista vem no passo verde
+    public static final Set<String> EMAILS_DA_DEMONSTRACAO = Set.of();
     private static final Set<String> CONFERENCIAS = Set.of("SITE_OU_REDE_SOCIAL", "CONTATO");
 
     private final Validator validator;
