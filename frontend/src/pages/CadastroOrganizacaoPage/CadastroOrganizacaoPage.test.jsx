@@ -1378,7 +1378,7 @@ describe('CadastroOrganizacaoPage, cidade pela lista do IBGE (RF-03 / CA-16 a CA
     expect(depoisNoDocumento(uf, campo.cidade())).toBe(true);
     const opcoes = [...uf.options].filter((opcao) => opcao.value);
     expect(opcoes.map((opcao) => opcao.value).sort()).toEqual([...SIGLAS].sort());
-    for (const opcao of opcoes) expect(opcao.textContent).toMatch(new RegExp(`^\S.* \(${opcao.value}\)$`));
+    for (const opcao of opcoes) expect(opcao.textContent).toMatch(new RegExp(String.raw`^\S.* \(${opcao.value}\)$`));
     expect(screen.getByRole('option', { name: 'Mato Grosso do Sul (MS)' })).toHaveValue('MS');
     expect(screen.getByRole('option', { name: 'Mato Grosso (MT)' })).toHaveValue('MT');
     expect(screen.getByRole('option', { name: 'Pernambuco (PE)' })).toHaveValue('PE');

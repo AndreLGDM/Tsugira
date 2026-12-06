@@ -1311,7 +1311,8 @@ describe('BuscaPage, ordem dos dados no cartão (RF-15 / CA-6; RF-17 / CA-1)', (
   it('RF-17 / CA-1: no cartão para mulheres, sem "Público", os demais rótulos vêm na mesma ordem do cartão GERAL', async () => {
     await aberta([O1, O2]);
 
-    expect(rotulos(O2.titulo)).toEqual(DEMAIS);
+    // O2 é ONLINE: "Online" uma vez só, no lugar do local, da cidade e da UF, sem a linha "Cidade" (RF-15 / CA-6, RF-16 / CA-17)
+    expect(rotulos(O2.titulo)).toEqual(DEMAIS.filter((rotulo) => rotulo !== 'Cidade'));
     expect(rotulos(O1.titulo).slice(0, DEMAIS.length)).toEqual(DEMAIS);
   });
 });

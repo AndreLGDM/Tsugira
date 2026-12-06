@@ -1336,11 +1336,13 @@ describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA
     await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
 
     await escrever(user, campo.descricao(), NOVA_DESCRICAO);
+    // o aviso do dado antigo (RF-13 / CA-11) também diz "Escolha uma cidade da lista."; o que não pode haver é erro no campo
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
     await user.click(enviar());
 
+    // depois de salvar, a tela volta a Minhas oportunidades (RF-13 / CA-10): o campo não existe mais, confere-se o corpo enviado
     await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
     expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
-    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
   });
 
   it('RF-13 / CA-11, RS-17: sinalizada e sem inscrição aceita, mudar a cidade para "Ceilândia" continua barrado com "Escolha uma cidade da lista.", sem chamar a API', async () => {

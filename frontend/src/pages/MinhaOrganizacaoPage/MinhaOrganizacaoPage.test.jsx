@@ -1051,7 +1051,8 @@ describe('MinhaOrganizacaoPage, dado antigo sem mudança (RF-07 / CA-8, decisão
 
     await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
     expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
-    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+    // o aviso do dado antigo (RF-07 / CA-9) continua junto do campo e também diz "Escolha uma cidade da lista."; o que não pode haver é erro
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('RF-07 / CA-8, RS-17: sinalizada, mudar a cidade para "Ceilândia" continua barrado com "Escolha uma cidade da lista.", sem chamar a API', async () => {

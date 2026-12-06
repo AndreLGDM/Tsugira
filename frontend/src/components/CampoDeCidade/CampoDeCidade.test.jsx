@@ -96,7 +96,8 @@ function Formulario({ ufInicial = '', valorInicial = '', ...props }) {
 
 const cidade = () => screen.getByRole('combobox', { name: /^Cidade/ });
 const estado = () => screen.getByLabelText('Estado (UF)');
-const opcoes = () => screen.queryAllByRole('option');
+// só as opções da lista do combobox: o <select> de estado do Formulario também tem <option>
+const opcoes = () => screen.queryAllByRole('option').filter((opcao) => opcao.closest('select') === null);
 const nomes = () => opcoes().map((opcao) => opcao.textContent);
 const ultimaChamada = () => aoMudar.mock.calls.at(-1);
 
