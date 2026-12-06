@@ -4,6 +4,6 @@ import java.util.Set;
 
 import br.com.tsugira.model.PublicoPrioritario;
 
-/** Esqueleto do contrato da busca ampliada (classes.md); o comportamento vem no passo verde. */
+/** Um termo da busca ampliada: a palavra ou expressão digitada e os públicos e categorias que o dicionário de sinônimos liga a ela. */
 public record TermoDaBusca(String palavra, Set<PublicoPrioritario> publicos, Set<Long> categoriaIds) {
 }
