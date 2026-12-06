@@ -372,8 +372,9 @@ describe('BuscaPage, selo de demonstração no cartão (RNF-08 / CA-4, RS-56)', 
     await aberta([O2, O3]);
 
     const deMulheres = cartaoDe(O2.titulo);
-    expect(within(deMulheres).queryByText('Público')).not.toBeInTheDocument();
-    expect(within(deMulheres).getAllByText(contem('Mulheres'))).toHaveLength(1);
+    expect(within(deMulheres).queryByText(/^Público/)).not.toBeInTheDocument();
+    expect(within(deMulheres).queryByText('Mulheres')).not.toBeInTheDocument();
+    expect(within(deMulheres).getAllByText('Para mulheres')).toHaveLength(1);
     const deOutroPublico = cartaoDe(O3.titulo);
     expect(within(deOutroPublico).getByText('Público')).toBeInTheDocument();
     expect(within(deOutroPublico).getByText(contem('Pessoas com 50 anos ou mais'))).toBeInTheDocument();
