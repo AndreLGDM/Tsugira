@@ -100,9 +100,10 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 ## Próximo passo exato
 
 Nesta ordem:
-1. **Terminar a publicação de teste** (`docs/09-publicacao.md`, "Como foi feito em 2026-12-05"): recursos
-   criados no Netlify e no Northflank, API no ar; faltam o primeiro login do `ADMIN`, o teste do
-   e-mail (porta 587), apagar `ADMIN_SENHA`, o `SHOW GRANTS` e desligar as prévias do Netlify.
+1. **Terminar a publicação de teste** (`docs/09-publicacao.md`): site em <https://tsugira.netlify.app>,
+   API no Northflank com o `c8c8e78`; login do `ADMIN` e e-mail pela porta 587 conferidos em
+   2026-12-05 (1 `ADMIN` ativa + 5 de demonstração); prévias do Netlify desligadas. Faltam apagar
+   `ADMIN_SENHA` e reiniciar, o `SHOW GRANTS` (RS-19) e esvaziar "Enviados" da caixa de envio.
 2. **PR logo depois da publicação: busca ampliada** (pedido do usuário, 2026-12-05, depois de testar):
    - "O que você procura?" procura em tudo: título, descrição, cidade, nome da categoria e público
      prioritário (rótulos de tela mapeados no backend para os códigos, sem acento nem maiúscula);
@@ -120,6 +121,11 @@ Nesta ordem:
    - entram aí os 2 achados do `ux-reviewer` na busca por texto atual (validar ao sair do campo;
      mensagem sem "caracteres" e com o que fazer, e dica no campo) e o `aria-current` de "Buscar
      oportunidades" no detalhe.
+   - **Aviso de demonstração (revê a decisão 6, 2026-12-05):** sai a faixa fixa do topo (empurra o
+     conteúdo); com `DEMO_ATIVA` ligada, um selo discreto "Demonstração" nos cartões das
+     oportunidades de demonstração e, no detalhe, perto do local: "Oportunidade fictícia, criada
+     para demonstração." Ajustar RNF-08 / CA-4, RS-31 (aviso de que os dados são fictícios), o
+     contrato (como a tela sabe que a oportunidade é de demonstração) e os testes.
 3. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
