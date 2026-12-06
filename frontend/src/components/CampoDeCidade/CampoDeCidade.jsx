@@ -147,6 +147,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   // uma mensagem por vez, na ordem de importância (RF-03 / CA-18): de quem usa, a falha da lista, e só então as do próprio campo
   let mensagem = {};
   if (erro) mensagem = { erro };
+  else if (desativado) mensagem = { aviso }; // campo travado: só valem o erro, o aviso e a explicação (`dica`) de quem usa
   else if (estado === 'falha') mensagem = { aviso: `Não foi possível carregar as cidades de ${uf}. Confira sua internet e tente de novo.` };
   else if (estado === 'carregando') mensagem = { dica: `Carregando as cidades de ${uf}.` };
   else if (estado === 'sem') mensagem = { dica: 'Escolha primeiro o estado.' };
@@ -177,15 +178,18 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
         onFocus={entrar}
         onBlur={sair}
       />
-      {estado === 'falha' && (
+      {estado === 'falha' && !desativado && (
         <Button variant="secondary" onClick={() => { setCarga({ uf, estado: 'carregando', lista: null }); setTentativa((n) => n + 1); }}>
           Tentar de novo
         </Button>
       )}
-      {/* a região viva está sempre na página; só o texto entra e sai dela (ARIA22) */}
-      <div role="status" className={styles.oculto}>
-        {aberta && `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.`}
-      </div>
+      {/* ARIA22: a região viva nasce com o foco, antes de a pessoa digitar, e só o texto entra e sai dela; fora do campo ela não existe,
+          para a tela não ganhar uma segunda região de status */}
+      {focado && (
+        <div role="status" className={styles.oculto}>
+          {aberta && `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.`}
+        </div>
+      )}
       {aberta && (
         <div className={styles.sugestoes}>
           <ul id={idDaLista} role="listbox" aria-label="Sugestões de cidade" className={styles.lista}>

@@ -26,8 +26,8 @@ const CAMPOS = [
   ['dataNascimento', 'dia'],
   ['nomeOrganizacao', 'nomeOrganizacao'],
   ['descricao', 'descricao'],
-  ['cidade', 'cidade'],
   ['uf', 'uf'],
+  ['cidade', 'cidade'],
   ['link', 'link'],
   ['cnpj', 'cnpj'],
   ['aceitePrivacidade', 'aceitePrivacidade'],
@@ -56,6 +56,7 @@ export default function CadastroOrganizacaoPage() {
   const { valores, setValores, erros, setErros, alterar, validar } = conta;
   const [erroGeral, setErroGeral] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [naLista, setNaLista] = useState(); // RF-03 / CA-18: dito pelo CampoDeCidade; indefinido sem a lista da UF, e então o servidor decide
   const [emailCriado, setEmailCriado] = useState(null); // com valor, o cadastro foi aceito e a tela vai ao login
   const navigate = useNavigate();
   const formulario = useRef(null);
@@ -84,11 +85,17 @@ export default function CadastroOrganizacaoPage() {
     else aoSair.aoAlterar(evento);
   };
 
+  // RF-03 / CA-18: o CampoDeCidade chama a cada texto novo e quando a lista chega; só o texto diferente conta como alteração
+  const mudarCidade = (cidade, daLista) => {
+    setNaLista(daLista);
+    if (cidade !== valores.cidade) alterarCampo({ target: { name: 'cidade', value: cidade } });
+  };
+
   async function enviar(evento) {
     evento.preventDefault();
     setErroGeral('');
     campoDoLink.aoEnviar();
-    const invalidos = { ...validar(), ...validarOrganizacao(valores) };
+    const invalidos = { ...validar(), ...validarOrganizacao({ ...valores, naLista }) };
     setErros(invalidos);
     const focar = (erros) => {
       const primeiro = CAMPOS.find(([chave]) => erros[chave]);
@@ -130,7 +137,7 @@ export default function CadastroOrganizacaoPage() {
           )}
           <CamposDaConta conta={conta} titulo="Seus dados" dicaDoEmail="Use um e-mail diferente do da sua conta de cidadão." avisoDePrivacidade={AVISO_DE_PRIVACIDADE}>
             <Secao titulo="Dados da organização">
-              <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSair={aoSair.aoSair} aoSairDoLink={campoDoLink.aoSair} />
+              <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSair={aoSair.aoSair} aoSairDoLink={campoDoLink.aoSair} aoMudarCidade={mudarCidade} />
             </Secao>
           </CamposDaConta>
           <div className={layout.acoes}>

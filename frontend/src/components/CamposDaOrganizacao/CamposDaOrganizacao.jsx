@@ -1,4 +1,5 @@
-import { UFS } from '../../validarOrganizacao';
+import { NOMES_DAS_UFS, UFS } from '../../validarOrganizacao';
+import CampoDeCidade from '../CampoDeCidade/CampoDeCidade';
 import FormField from '../FormField/FormField';
 
 const DICA_CNPJ = 'Coletivos e grupos sem CNPJ também podem se cadastrar. Se tiver, digite com ou sem pontos, barra e traço. O número só aparece para a equipe do Tsugira e para a sua organização.';
@@ -7,8 +8,9 @@ const MSG_NOME_BLOQUEADO = 'O nome não pode ser alterado depois da aprovação.
 // Campos da organização (RF-03, RF-07), iguais no cadastro e em "Minha organização". `aoSairDoLink` completa e confere o link (RS-21);
 // `aoSair` confere os outros campos ao sair deles (RNF-10 / CA-13).
 // RF-07 / CA-6: com `nomeBloqueado`, o nome só se lê, com a explicação ligada ao campo (readOnly: continua focável e lido).
+// RF-03 / CA-17: "Estado (UF)" vem antes da cidade; `aoMudarCidade(cidade, naLista)` e `avisoDaCidade` são do CampoDeCidade (RF-07 / CA-9).
 // RF-07 / CA-7: `avisoDoSelo` (texto) avisa junto do CNPJ que trocá-lo tira o selo; a página decide quando.
-export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, nomeBloqueado = false, avisoDoSelo }) {
+export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair, aoSairDoLink, aoMudarCidade, avisoDaCidade, nomeBloqueado = false, avisoDoSelo }) {
   return (
     <>
       <FormField
@@ -37,15 +39,15 @@ export default function CamposDaOrganizacao({ valores, erros, aoAlterar, aoSair,
         onBlur={aoSair}
         erro={erros.descricao}
       />
-      <FormField id="cidade" label="Cidade" autoComplete="address-level2" obrigatorio value={valores.cidade} onChange={aoAlterar} onBlur={aoSair} erro={erros.cidade} />
-      <FormField id="uf" label="UF" type="select" autoComplete="address-level1" obrigatorio value={valores.uf} onChange={aoAlterar} onBlur={aoSair} erro={erros.uf}>
+      <FormField id="uf" label="Estado (UF)" type="select" autoComplete="address-level1" obrigatorio value={valores.uf} onChange={aoAlterar} onBlur={aoSair} erro={erros.uf}>
         <option value="">Escolha o estado</option>
         {UFS.map((uf) => (
           <option key={uf} value={uf}>
-            {uf}
+            {NOMES_DAS_UFS[uf]} ({uf})
           </option>
         ))}
       </FormField>
+      <CampoDeCidade id="cidade" uf={valores.uf} valor={valores.cidade} aoMudar={aoMudarCidade} erro={erros.cidade} aviso={avisoDaCidade} />
       <FormField
         id="link"
         label="Link (opcional)"
