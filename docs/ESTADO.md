@@ -8,8 +8,8 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** busca ampliada no PR, aguardando o merge do usuário (`/gate` verde em duas rodadas);
-  depois, a cidade pela lista do IBGE, num PR próprio.
+- **Etapa atual:** busca ampliada mesclada (#38, 2026-12-06) e conferida no site publicado com a
+  carga real; próxima, a cidade pela lista do IBGE, num PR próprio (branch `feat/cidade-ibge`).
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -95,9 +95,10 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
    Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
 2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
-3. **`DEMO_SENHA` do `.env` local fora da política de senha** (visto em 2026-12-06): com
-   `DEMO_ATIVA=true` o backend local não sobe; trocar por uma senha com maiúscula, minúscula,
-   número e símbolo para ver a carga de demonstração localmente.
+3. **Carga de demonstração local não sobe** (2026-12-06; a `DEMO_SENHA` já segue a política): o
+   `DemoInicializador` usa as categorias 1 a 6 da V2 pelo id (`shortcut:`), e uma delas foi
+   removida no `tsugira_dev` em testes antigos ("A categoria escolhida foi removida."). Recriar o
+   schema `tsugira_dev` resolve este item e o 1. O site publicado não é afetado.
 
 ## Próximo passo exato
 
@@ -105,20 +106,16 @@ Nesta ordem:
 1. **Publicação de teste: concluída em 2026-12-05** (`docs/09-publicacao.md`, ADR-043): site em
    <https://tsugira.netlify.app>, API no Northflank (`c8c8e78`); `ADMIN` único, e-mail pela 587,
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
-   roteiro: memória do serviço no painel e o percurso no navegador do site publicado, este depois
-   do PR abaixo (o aviso de demonstração muda).
-2. **Busca ampliada: PR aberto, aguardando o merge** (cenários e decisões em
-   `docs/cenarios/busca-ampliada.md`; ADR-044; RS-56). Inclui as atualizações do Dependabot #37 (JRE
-   21.0.13.1) e a pausa do Dependabot (abaixo). Depois do merge: fechar o #37 com "Aplicado
-   manualmente no PR #n" e fazer o percurso no navegador do site publicado (item 1).
-3. **Cidade pela lista oficial do IBGE** (pedido do usuário, 2026-12-05; PR próprio logo depois da
-   busca): arquivo estático versionado (sem chamar a API do IBGE em execução); UF e cidade com
+   roteiro: memória do serviço no painel e o percurso completo no navegador do site publicado
+   (a busca, o selo e a frase de demonstração já conferidos lá em 2026-12-06).
+2. **Cidade pela lista oficial do IBGE** (pedido do usuário, 2026-12-05; **pronta para começar**,
+   PR próprio): arquivo estático versionado (sem chamar a API do IBGE em execução); UF e cidade com
    autocompletar acessível (combobox) no cadastro de organização e na criação e edição de
    oportunidade, a partir da lista da UF; o backend confere que a cidade existe na UF (400 "Escolha
    uma cidade da lista.") e guarda o código IBGE; dados existentes que não baterem ficam
    sinalizados para correção, sem apagar. Precisa de: cenários, migração (código IBGE), RS de
    entrada, sequências de UC-01/UC-15/UC-17 (cadastro de organização, criar e editar oportunidade).
-4. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
+3. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
 
 ## Bloqueios
 
@@ -127,11 +124,14 @@ Nenhum.
 ## Pendências técnicas conhecidas
 
 - **Dependabot pausado até a entrega (decisão do usuário, 2026-12-05):** `open-pull-requests-limit: 0`
-  em todos os ecossistemas de `.github/dependabot.yml`; os PRs de segurança continuam. **Depois de
+  em todos os ecossistemas de `.github/dependabot.yml`. **Depois de
   14/12:** tirar as quatro linhas `open-pull-requests-limit: 0`, mantendo as regras do `docker`
   (imagem `maven` sem nenhuma atualização automática, porque a tag embute o JDK; `eclipse-temurin`
   só com correções da linha 21; ADR-003). O `ignore` vale também para os PRs de segurança: a imagem
   `maven` (só do estágio de build) é atualizada à mão.
+  **Segurança (decisão do usuário, 2026-12-06):** os alertas do Dependabot
+  estão ligados no repositório; os PRs automáticos de segurança ficam desligados. Alerta novo:
+  a correção é aplicada à mão num PR próprio, como no #36.
 
 - **Sugestões do `/gate` da fatia 2 que não foram feitas** (estão no corpo do PR #23):
   - a mensagem de saída é a mesma para falha de rede e erro 500, e diz "conexão" onde o resto da

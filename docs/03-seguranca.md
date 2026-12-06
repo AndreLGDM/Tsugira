@@ -3513,9 +3513,10 @@ job de testes.
   estes dois a partir do PR que criar cada projeto, e, desde a publicação de teste, `docker` em
   `/backend` (RS-53). **Pausa até a entrega** (decisão do usuário, 2026-12-05, registrada em
   `ESTADO.md`): até 2026-12-14, `open-pull-requests-limit: 0` nos quatro ecossistemas suspende
-  os PRs de atualização de versão. Os PRs de segurança das bibliotecas `maven` e `npm` têm
-  limite próprio e continuam (a conferir nas configurações do repositório: atualizações de
-  segurança do Dependabot ligadas), e o job `seguranca`, abaixo, não muda. As imagens não têm
+  os PRs de atualização de versão. **Alertas e PRs de segurança** (decisão do usuário,
+  2026-12-06): os alertas do Dependabot estão ligados no repositório e os PRs automáticos de
+  segurança, desligados; a cada alerta, a correção é aplicada à mão num PR próprio (como no
+  #36), com o `/gate`. O job `seguranca`, abaixo, não muda. As imagens não têm
   PR de segurança: RS-53 e RR-31 (f).
 - O job `seguranca` reprova o PR quando há vulnerabilidade conhecida: no frontend,
   `npm audit --audit-level=high` (já ativo); no backend, OSV-Scanner sobre `backend/pom.xml`,
@@ -5860,8 +5861,8 @@ Acrescentado em 2026-12-05 (itens 10 e 15 de
     principal e secundária são ignoradas.
   - **Pausa até a entrega** (decisão do usuário, 2026-12-05, registrada em `ESTADO.md`). Até
     2026-12-14, `open-pull-requests-limit: 0` nos quatro ecossistemas suspende os PRs de
-    atualização de versão. Os PRs de segurança das bibliotecas `maven` e `npm` continuam
-    (RS-28); as imagens, que só teriam PR de versão, ficam **sem nenhuma atualização
+    atualização de versão. Os PRs automáticos de segurança estão desligados (RS-28: os
+    alertas ficam ligados e a correção entra à mão num PR próprio); as imagens, que só teriam PR de versão, ficam **sem nenhuma atualização
     automática** durante a pausa. A atualização é à mão: em 2026-12-05, o JRE foi à 21.0.13.1.
     Depois de 2026-12-14, as quatro linhas saem e voltam os PRs de correção do
     `eclipse-temurin`. É risco aceito até a entrega (RR-31 f; PT-14).
