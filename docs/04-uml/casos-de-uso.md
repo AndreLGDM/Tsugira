@@ -11,7 +11,10 @@
 > UC-43 (RF-08 / CA-17 e CA-18), no diagrama do Admin. Nos **cenários antecipados da fatia 2**
 > (2026-12-03, decisões do usuário sobre os riscos de `docs/cenarios/fatia-2.md`), entrou UC-44
 > (RF-08 / CA-20, CA-21, CA-23 e CA-25), a consulta que preenche a janela de aprovação, também no
-> diagrama do Admin.
+> diagrama do Admin. Na etapa **acesso-e-ajuda** (2026-12-06, decisões do usuário sobre
+> `docs/cenarios/acesso-e-ajuda.md`), nenhum caso de uso entrou nem saiu, e nenhum diagrama desta
+> página mudou: mudou a cobertura de RF-04 e de RF-32 na tabela do fim, e o UC-42 deixou de ser
+> página estática.
 
 São 44 casos de uso, numerados de UC-01 a UC-44; UC-39 a UC-41 são do RF-31, de prioridade
 **desejável**, e só são construídos depois da fatia 6, se houver tempo. Cada um tem
@@ -30,7 +33,10 @@ qual ator alcança qual caso, e aparece como fluxo 401 ou 403 em cada diagrama d
 Quem não tem sessão: cadastra-se, entra e consulta o que é público. Os casos UC-09 a UC-12 são as
 consultas públicas do [RS-09](../03-seguranca.md#rs-09) e valem também para os três perfis
 autenticados; por isso não são repetidos nos diagramas seguintes. UC-35, UC-38 e UC-42 são
-páginas estáticas do frontend, sem endpoint, e também valem para os três perfis. UC-36 e UC-37 são a
+páginas do frontend, sem endpoint, e também valem para os três perfis (desde a etapa
+acesso-e-ajuda, o UC-42 mostra os casos conforme o perfil da sessão, sem chamada própria à API).
+Com sessão ativa, as telas de UC-01, UC-02, UC-03 e UC-36 não aparecem: levam ao destino de
+retorno ou à página inicial (RF-04 / CA-13). UC-36 e UC-37 são a
 redefinição de senha: quem os usa é a pessoa que tem conta, de qualquer perfil, mas não consegue
 entrar; por isso o ator é o Visitante, e as duas operações são públicas (RS-09).
 
@@ -289,7 +295,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-01 | UC-01; UC-03 (login depois do cadastro, CA-11 e CA-14) |
 | RF-02 | UC-01, UC-02 |
 | RF-03 | UC-02; UC-03 (login depois do cadastro, CA-9 e CA-10) |
-| RF-04 | UC-03, UC-04, UC-05; UC-11 (volta ao detalhe depois do login, CA-8) |
+| RF-04 | UC-03, UC-04, UC-05; UC-11 (volta ao detalhe depois do login, CA-8); UC-01, UC-02 e UC-36 (o desvio das telas de acesso com sessão ativa, CA-13 e CA-14, etapa acesso-e-ajuda); UC-37 (o "Sair" que fica na tela do link, exceção do CA-5) |
 | RF-05 | UC-05, UC-06, UC-07 |
 | RF-06 | todos os casos com endpoint (fluxos 401 e 403) e o trecho comum da cadeia de segurança; UC-03 (aviso no login de quem abriu uma tela protegida sem sessão, CA-9, fatia 2) |
 | RF-07 | UC-13, UC-14 |
@@ -317,7 +323,7 @@ Todo RF tem pelo menos um caso de uso.
 | RF-29 | UC-36, UC-37; UC-03 (link "Esqueci minha senha", com o e-mail digitado, e mensagem e aviso de senha igual à anterior depois da redefinição) |
 | RF-30 | UC-38 |
 | RF-31 (desejável) | UC-39, UC-40, UC-41; UC-11 (botão "Denunciar oportunidade" e o aviso "Você já denunciou esta oportunidade."); UC-08 (anonimiza as denúncias do cidadão que exclui a conta, sem vínculo e sem comentário, CA-13; a exclusão da conta da organização não muda denúncia, CA-7, RS-45); UC-18 (a remoção pelo `ADMIN` passa as pendentes a `RETIRADA`, CA-10; a remoção pela organização não muda denúncia, CA-7, RS-45) |
-| RF-32 | UC-42 (os links "Ajuda" de outras telas são links de entrada da página, sem caso de uso próprio) |
+| RF-32 | UC-42 (os links "Ajuda" de outras telas são links de entrada da página, sem caso de uso próprio; desde a etapa acesso-e-ajuda, os casos por perfil e os links dos casos, que levam às telas de UC-05 (com as seções de UC-07 e de UC-08), UC-13, UC-16, UC-22 e UC-36, CA-4 a CA-6) |
 
 O RNF-10 (base de usabilidade) não é caso de uso: são regras de tela que valem para todos. As que
 mudam uma chamada ou o percurso de uma tela estão nos casos de uso alterados acima e no

@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Ator | Visitante (com conta de qualquer perfil) |
-| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-11), RF-06 (CA-7 a CA-9), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9, CA-12); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-9), só na tela |
+| Requisitos | RF-04 (CA-1 a CA-4, CA-6 a CA-11, CA-13, CA-14), RF-06 (CA-7 a CA-9), RF-01 (CA-11, CA-14), RF-03 (CA-7, CA-9, CA-10), RF-29 (CA-1, CA-9, CA-12); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-9), só na tela |
 | Segurança | RS-02, RS-03, RS-04, RS-05, RS-07, RS-08, RS-16, RS-17, RS-22, RS-33, RS-43, RS-46, RS-47 |
 | Endpoint | `POST /api/auth/login`; no `entrar`, desde o PR 4, também `GET /api/usuarios/eu` ([UC-05](UC-05-consultar-proprios-dados.md)) e, se ele falhar, `POST /api/auth/logout` ([UC-04](UC-04-sair.md)) |
 | Perfil | público (o `GET /api/usuarios/eu`, com a sessão que o login acabou de abrir) |
-| Página | `LoginPage`, pelo `entrar` do `SessaoProvider` |
+| Página | `LoginPage`, pelo `entrar` do `SessaoProvider`; desde a etapa acesso-e-ajuda, a rota `/entrar` fica dentro da `RotaDeVisitante` |
 
 A pessoa entra com e-mail e senha, enviados no corpo, nunca na URL (RS-33). O `LoginRequest` não
 tem validação: e-mail vazio, malformado ou com acento recebe o mesmo 401 de senha errada (RS-03,
@@ -93,9 +93,28 @@ só a mensagem do cadastro, não "Entre para ver esta página.". O cadastro de c
 destino e leva à página inicial. O prazo de 20 s do `apiClient` (RNF-10 / CA-16) vale aqui como
 falha de rede: a mesma mensagem e o botão liberado.
 
+Acesso com sessão ativa (etapa acesso-e-ajuda, 2026-12-06; itens 1, 3, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md), decisão do usuário; RF-04 /
+CA-13 e CA-14, [RS-43](../../03-seguranca.md#rs-43)), só na tela, sem chamada nova. A rota
+`/entrar` passa a ficar dentro da `RotaDeVisitante`, o mesmo componente das rotas `/cadastro`,
+`/cadastro/organizacao` e `/esqueci-minha-senha`
+([trecho comum, seção 5](transversal-cadeia-de-seguranca.md#5-telas-de-acesso-com-sessão-ativa)).
+Com usuário na sessão, o formulário de login não aparece: o componente navega, trocando a entrada
+do histórico, para `destinoSeguro(state.destino)`, com o estado só com `focarTitulo`, sem repassar
+destino nem mensagem. Ele **não age** em dois casos: enquanto a sessão não é conhecida
+(`carregando`), em que mostra só "Carregando..."; e com `state.sessaoExpirada` verdadeiro, porque
+na ida forçada ao login o usuário ainda está em memória por um instante, e desviar apagaria "Sua
+sessão terminou por inatividade. Entre de novo para continuar.". Quando o login acaba de dar
+certo, o `entrar` guarda o usuário antes de a `LoginPage` navegar: a `RotaDeVisitante` e a
+`LoginPage` leem o mesmo `state.destino` e usam a mesma `destinoSeguro`, com o mesmo estado de
+chegada, então quem navegar primeiro chega ao mesmo lugar (quem entrou pelo detalhe volta ao
+detalhe). `destinoSeguro` passa a devolver `/` também para destino que é tela de acesso. É
+conforto, não controle: a API continua aceitando o login com sessão ativa (RS-10, RR-36).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
+    participant RV as RotaDeVisitante
     participant P as LoginPage
     participant SP as SessaoProvider
     participant A as apiClient
@@ -109,6 +128,16 @@ sequenceDiagram
     participant RU as UsuarioRepository
     participant DB as MySQL
     participant TK as TokenService
+    U->>RV: abre "/entrar", pelo endereço, por um link ou pelo voltar do navegador
+    alt sessão ainda desconhecida, com carregando do SessaoProvider verdadeiro (RF-04 / CA-14)
+        RV-->>U: só "Carregando...", sem nenhum campo
+    else há usuário na sessão e state.sessaoExpirada não é verdadeiro (RF-04 / CA-13, RS-43)
+        RV->>RV: destinoSeguro(state.destino)
+        RV-->>U: Navigate para o caminho devolvido, com replace e o estado só com focarTitulo: a tela de destino ou a página inicial, sem o formulário e sem chamar a API
+    else sem usuário na sessão, ou com state.sessaoExpirada verdadeiro (RF-04 / CA-14, RF-06 / CA-7)
+        RV->>P: desenha a LoginPage
+    end
+    Note over RV,P: o que segue só acontece no último ramo, com a LoginPage na tela
     Note over P: ao abrir, lê useLocation().state: com state.email (só os cadastros o põem), mostra state.mensagem,<br/>o e-mail cadastrado e a frase do RF-01 / CA-14 com o link "Ajuda" para /ajuda, preenche "E-mail" e põe o foco em "Senha" com focus({ preventScroll: true }) (PR 4)<br/>ou "Sua sessão terminou por inatividade. Entre de novo para continuar." quando state.sessaoExpirada é verdadeiro (posto só pela ida forçada ao login, trecho comum, seção 3)<br/>(com temRascunho do SessaoProvider, "Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.")
     Note over P: fatia 2: com state.telaProtegida verdadeiro (posto só pelo ProtectedRoute) e sem state.sessaoExpirada, mostra "Entre para ver esta página." (RF-06 / CA-9)
     loop a cada caractere digitado, colado ou apagado em "Senha" (PR de senhas)
@@ -213,9 +242,10 @@ sequenceDiagram
                 SP->>SP: guarda o UsuarioResponse como usuário da sessão e, se o id difere do dono do rascunho, descarta o rascunho
                 SP-->>P: entrar concluído
                 P->>P: navigate(destinoSeguro(destino), { replace: true, state: { focarTitulo: true }, flushSync: true })
-                alt destino é caminho interno (RS-43)
+                Note over RV,P: com o usuário já guardado pelo entrar, a RotaDeVisitante pode desviar antes: ela lê o mesmo state.destino e usa a mesma destinoSeguro, e o destino é o mesmo (RF-04 / CA-14, RS-43)
+                alt destino é caminho interno e não é tela de acesso (RS-43)
                     P-->>U: menu do perfil e a tela de origem, com o foco no título dela (RNF-10 / CA-4)
-                else sem destino, ou destino que não é caminho interno (RS-43)
+                else sem destino, destino que não é caminho interno ou destino que é tela de acesso (RS-43)
                     P-->>U: menu do perfil e a página inicial, com o foco no título dela (RNF-10 / CA-4)
                 end
             end
@@ -273,6 +303,10 @@ O que o planejamento das lacunas acrescenta à tela, sem mudar a chamada:
 | Links | "Ainda não tem conta? Criar conta" leva a `/cadastro`; "Cadastrar uma organização", a `/cadastro/organizacao`; "Esqueci minha senha", a `/esqueci-minha-senha`. Nenhum pede login | RF-04 / CA-7, RF-03 / CA-7, RF-29 / CA-1 | PR 4; fatia 2; fatia 6 |
 | "Esqueci minha senha" com o e-mail | o link leva o que está digitado em "E-mail" em `state.email` (nunca no endereço); campo vazio não leva nada ([UC-36](UC-36-pedir-redefinicao-de-senha.md)) | RF-29 / CA-9, RS-33 | fatia 6 |
 | Atributos dos campos | "E-mail" com `type="email"`, `autocomplete="email"` e `inputmode="email"`; "Senha" com `autocomplete="current-password"` | RNF-10 / CA-9 | PR 4 |
+| Aberta com sessão ativa | a `RotaDeVisitante`, que envolve a rota, não desenha a `LoginPage`: navega com `replace` para `destinoSeguro(state.destino)`, com o estado só com `focarTitulo` (sem `destino`, `mensagem` nem `email`). No teste: `/entrar` sem destino vai para `/`; com o destino `/minhas-inscricoes`, para "Minhas inscrições", com o foco no título; com `//exemplo.com`, `https://exemplo.org`, `/cadastro` ou `/nova-senha`, para `/`, sem laço; `/entrar?destino=/minhas-inscricoes`, sem estado, para `/`; com "Conta criada. Entre para continuar." e o destino no estado, a tela de destino abre sem essa mensagem; chegando pelo voltar do navegador, o formulário não aparece e o voltar seguinte mostra a tela anterior à de acesso. Vale para os três perfis. Não chama a API | RF-04 / CA-13, RS-43 | acesso-e-ajuda |
+| Sessão ainda desconhecida | enquanto `carregando` do `SessaoProvider` é verdadeiro, a `RotaDeVisitante` mostra só "Carregando...", anunciado por leitor de tela, com a aba "Carregando · Tsugira" e sem nenhum campo; quando a consulta responde sem sessão, a `LoginPage` aparece; com sessão, vale a linha acima | RF-04 / CA-14, RNF-10 / CA-14 | acesso-e-ajuda |
+| Sessão que acaba de mudar | com `state.sessaoExpirada` verdadeiro, a `RotaDeVisitante` desenha a `LoginPage` mesmo com usuário ainda em memória, e a mensagem de sessão expirada aparece; depois do 200 do login, a `RotaDeVisitante` e a `LoginPage` chegam ao mesmo `destinoSeguro(state.destino)`: quem entrou pelo "Inscrever-se" do detalhe volta ao detalhe | RF-04 / CA-14, RF-06 / CA-7, RF-04 / CA-8 | acesso-e-ajuda |
+| Tela de acesso não é destino | `destinoSeguro(destino)` devolve `/` também quando o caminho do destino, sem a consulta, o fragmento e a barra final, é `/entrar`, `/cadastro`, `/cadastro/organizacao`, `/esqueci-minha-senha` ou `/nova-senha` (`/entrar?x=1`, `/nova-senha#token=abc` e `/cadastro/` viram `/`; `/entrar-depois` e `/cadastro/organizacao/7` são devolvidos iguais). Vale no login e na `RotaDeVisitante`, os dois únicos pontos que navegam para um destino recebido | RF-04 / CA-8, RS-43 | acesso-e-ajuda |
 
 O que o PR de senhas acrescenta à tela, sem mudar a chamada:
 

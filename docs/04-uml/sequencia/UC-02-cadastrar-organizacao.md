@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17 e CA-18, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
-| Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47, RS-57 |
+| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-43, RS-46, RS-47, RS-57 |
 | Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3). O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | público |
 | Página | `CadastroOrganizacaoPage`, com o `CampoDeCidade` |
@@ -125,9 +125,23 @@ desenhava, passou a ser critério: o responsável menor de 18 anos com e-mail j�
 o 400 da idade, e `existsByEmail` nem é chamado (RF-02 / CA-5, RS-34). A chamada, o corpo e as
 respostas da API não mudam.
 
+Acesso com sessão ativa (etapa acesso-e-ajuda, 2026-12-06; itens 1, 4, 5 e 6 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md), decisão do usuário; RF-03 /
+CA-19, RF-04 / CA-13 e CA-14, [RS-43](../../03-seguranca.md#rs-43)), só na tela, sem chamada nova.
+A rota `/cadastro/organizacao` passa a ficar dentro da `RotaDeVisitante`
+([trecho comum, seção 5](transversal-cadeia-de-seguranca.md#5-telas-de-acesso-com-sessão-ativa)):
+com usuário na sessão, de qualquer perfil, o formulário não aparece em nenhum momento e a tela vai
+para `destinoSeguro(state.destino)`, que sem destino é a página inicial, trocando a entrada do
+histórico (também para quem volta, pelo navegador, à aba "Para uma organização" aberta antes de
+entrar); enquanto a sessão não é conhecida, só "Carregando...". Para quem está logado, o caminho
+para cadastrar outra organização é a frase de RF-30 / CA-6
+([UC-38](UC-38-consultar-como-funciona.md)). É conforto, não controle: a API continua aceitando o
+cadastro com sessão ativa (RS-10, RR-36).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
+    participant RV as RotaDeVisitante
     participant P as CadastroOrganizacaoPage
     participant CC as CampoDeCidade
     participant A as apiClient
@@ -142,6 +156,16 @@ sequenceDiagram
     participant RO as OrganizacaoRepository
     participant RM as MunicipioRepository
     participant DB as MySQL
+    U->>RV: abre "/cadastro/organizacao", pelo endereço, por um link ou pelo voltar do navegador
+    alt sessão ainda desconhecida, com carregando do SessaoProvider verdadeiro (RF-04 / CA-14)
+        RV-->>U: só "Carregando...", sem nenhum campo
+    else há usuário na sessão e state.sessaoExpirada não é verdadeiro (RF-03 / CA-19, RF-04 / CA-13, RS-43)
+        RV->>RV: destinoSeguro(state.destino)
+        RV-->>U: Navigate para o caminho devolvido, com replace e o estado só com focarTitulo: a tela de destino ou, sem destino, a página inicial, sem o formulário e sem chamar a API
+    else sem usuário na sessão
+        RV->>P: desenha a CadastroOrganizacaoPage
+    end
+    Note over RV,P: o que segue só acontece no último ramo, com a CadastroOrganizacaoPage na tela
     opt escolhe o estado (RF-03 / CA-17, RS-57)
         U->>P: escolhe "Pernambuco (PE)" em "Estado (UF)"
         P->>CC: uf "PE"

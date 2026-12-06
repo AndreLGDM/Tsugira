@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Ator | Visitante: pessoa que recebeu o link do [UC-36](UC-36-pedir-redefinicao-de-senha.md) |
-| Requisitos | RF-29 (CA-4 a CA-6, CA-10 a CA-14; o CA-8 foi removido na fatia 6); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-7, CA-9, CA-10, CA-16), só na tela |
-| Segurança | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-46, RS-47 |
-| Endpoint | `POST /api/auth/senha/redefinicao`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3) |
+| Requisitos | RF-29 (CA-4 a CA-6, CA-10 a CA-14, CA-16 e CA-17; o CA-8 foi removido na fatia 6); RF-04 (CA-5: a exceção do "Sair" que fica na tela); RNF-09 (CA-1, CA-2, CA-5) e RNF-10 (CA-7, CA-9, CA-10, CA-15, CA-16), só na tela |
+| Segurança | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-22, RS-30, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-46, RS-47 |
+| Endpoint | `POST /api/auth/senha/redefinicao`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3); com sessão ativa, o "Sair" do aviso chama `POST /api/auth/logout`, a operação do [UC-04](UC-04-sair.md) (etapa acesso-e-ajuda) |
 | Perfil | público |
 | Página | `NovaSenhaPage`, em `/nova-senha` |
 | Fatia | 6 |
@@ -59,10 +59,33 @@ e `registrarTentativaInvalida` **saíram do contrato**, com as constantes
 troca os campos por um aviso fixo (RF-29 / CA-13), e a falha de rede ou de prazo no envio mostra
 o aviso próprio de resultado desconhecido (RF-29 / CA-14).
 
+**Com sessão ativa (etapa acesso-e-ajuda, 2026-12-06; itens 2 e 5 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md), decisão do usuário; RF-29 / CA-16
+e CA-17, [RS-41](../../03-seguranca.md#rs-41)).** O link pode ser aberto num navegador em que há
+uma conta aberta, que pode ser de outra pessoa. A página passa a ler `usuario`, `carregando` e
+`esquecer` de `useSessao()`, do `SessaoProvider` (os três já existiam). **Nenhum endpoint nem
+método novo.** (1) O token sai do endereço **no primeiro desenho**, qualquer que seja o estado da
+sessão (carregando, ativa ou ausente): a limpeza não espera a consulta da sessão, e a rota
+`/nova-senha` **não** fica dentro da `RotaDeVisitante`
+([trecho comum, seção 5](transversal-cadeia-de-seguranca.md#5-telas-de-acesso-com-sessão-ativa)),
+que levaria a pessoa embora e perderia o token. (2) Enquanto a sessão não é conhecida, a tela
+mostra só "Carregando...". (3) Com usuário na sessão, com ou sem token, a tela mostra só o aviso
+informativo "Há uma conta aberta neste navegador. Para criar a nova senha, saia dessa conta." e o
+botão "Sair", sem os campos, sem "Salvar nova senha", sem "Voltar para entrar" e sem nome, e-mail
+nem perfil da conta (RS-22, RS-30); abrir a tela continua sem chamar a API. (4) O "Sair" do aviso
+chama `authService.sair()`, o `POST /api/auth/logout` do [UC-04](UC-04-sair.md), **direto**, e não
+o `sair()` do `SessaoProvider`, que navega para a página inicial: com o 204, a página chama
+`esquecer()` (usuário e rascunho esquecidos, sem navegar e sem chamar a API; RS-07) e **fica** em
+`/nova-senha`, com o mesmo token na memória dela; é a exceção a RF-04 / CA-5, só nesta tela e só
+neste botão. (5) Sem o 204, nada muda: a conta continua aberta, o formulário não aparece e o aviso
+de erro fica junto do botão. O "Sair" do menu, nesta tela, continua o do UC-04 (vai à página
+inicial; quem saiu por ele reabre o link do e-mail, que vale até o primeiro uso ou 30 minutos).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
     participant P as NovaSenhaPage
+    participant SP as SessaoProvider
     participant H as useConsultaDeVazamento
     participant A as apiClient
     participant SEG as SecurityFilterChain
@@ -75,8 +98,30 @@ sequenceDiagram
     participant DB as MySQL
     participant TK as TokenService
     U->>P: abre o link recebido por e-mail
-    P->>P: lê o token do fragmento, guarda só na memória e tira o fragmento da barra de endereço
+    P->>P: lê o token do fragmento, guarda só na memória e tira o fragmento da barra de endereço, no primeiro desenho, com a sessão carregando, ativa ou ausente (RS-41)
     Note over P: abrir a página não chama a API (RS-37)
+    P->>SP: useSessao()
+    SP-->>P: usuario, carregando e esquecer
+    opt carregando verdadeiro: a sessão ainda não é conhecida (RF-29 / CA-16)
+        P-->>U: só "Carregando...", com o endereço já sem o token
+    end
+    opt há usuario na sessão, com ou sem token (RF-29 / CA-16, CA-17, RS-41)
+        P-->>U: título "Criar nova senha", o aviso "Há uma conta aberta neste navegador. Para criar a nova senha, saia dessa conta." e o botão "Sair", sem os campos, sem "Voltar para entrar" e sem nome, e-mail nem perfil da conta (RS-22, RS-30)
+        U->>P: aciona "Sair"
+        Note over P: o botão mostra "Saindo...", com disabled e aria-busy="true", e o formulário não aparece
+        P->>A: post("/api/auth/logout"), pelo authService.sair(), a chamada do UC-04
+        alt 204 (RF-29 / CA-17)
+            A-->>P: saída confirmada
+            P->>SP: esquecer()
+            SP->>SP: esquece o usuário e descarta o rascunho, sem navegar e sem chamar a API (RS-07)
+            P-->>U: continua em "/nova-senha", com o mesmo token na memória, o menu de visitante, o aviso passageiro "Você saiu da sua conta." e o foco no título "Criar nova senha"
+        else falha de rede, 20 s sem resposta, 403 ou 5xx (RF-29 / CA-17, RS-41)
+            A-->>P: erro
+            P-->>U: "Saindo..." volta a "Sair" e, junto do botão, com o foco, "Não foi possível sair. A conta continua aberta neste navegador. Tente sair de novo.", sem o formulário e com o menu do perfil
+            Note over P: nada muda na sessão nem no token, e acionar "Sair" de novo repete este bloco
+        end
+    end
+    Note over P: o que segue só acontece sem usuario na sessão: desde a abertura, ou depois do 204 do "Sair"
     alt endereço sem token no fragmento (RF-29 / CA-10)
         P-->>U: "Abra de novo o link que enviamos para o seu e-mail ou peça um novo." e o link "Esqueci minha senha", sem os campos e sem chamar a API
     else token lido
@@ -195,6 +240,11 @@ Na tela (`NovaSenhaPage`):
 | Link que não vale (revisto na fatia 6) | resposta 400 com `campos.token`: os campos "Nova senha" e "Confirmar nova senha" e o botão "Salvar nova senha" dão lugar a um `Alert` fixo com "Este link não vale mais. Peça um novo." e o link "Esqueci minha senha", que leva a `/esqueci-minha-senha`; o aviso recebe o foco, e "Voltar para entrar" continua. O 400 de `campos.senha` não troca os campos: a mensagem fica junto de "Nova senha" e o link continua valendo | RF-29 / CA-5, CA-13 |
 | Redefinição sem confirmação (fatia 6) | falha de rede ou 20 s sem resposta (`semConfirmacao(erro)`, de `mensagens.js`): no lugar da falha de rede comum, o aviso fixo "Não sabemos se a senha foi alterada. Tente entrar com a nova senha. Se não der certo, peça um novo link." junto do botão "Salvar nova senha", com "entrar" como link para `/entrar` e "peça um novo link" como link para `/esqueci-minha-senha`; o aviso recebe o foco e os campos de senha ficam vazios | RF-29 / CA-14, RNF-10 / CA-16 |
 | Aberta sem token | endereço sem fragmento (digitado à mão): "Abra de novo o link que enviamos para o seu e-mail ou peça um novo.", com o link "Esqueci minha senha", sem os campos; a API não é chamada | RF-29 / CA-10 |
+| Sessão ainda desconhecida (etapa acesso-e-ajuda) | com `carregando` de `useSessao()` verdadeiro, só "Carregando...", como nas telas de acesso (RF-04 / CA-14); o token já saiu do endereço no primeiro desenho, e o voltar do navegador não o traz de volta; o estado da navegação não contém o token | RF-29 / CA-16, RS-41 |
+| Conta aberta no navegador (etapa acesso-e-ajuda) | com `usuario` de `useSessao()`, com ou sem token: o título "Criar nova senha", um `Alert` informativo (não de erro) com o texto exato "Há uma conta aberta neste navegador. Para criar a nova senha, saia dessa conta." e o botão "Sair", única ação da tela: sem os campos de senha, sem "Salvar nova senha" e sem "Voltar para entrar". O aviso não mostra nome, e-mail nem perfil da conta aberta, e a tela não chama a API ao abrir | RF-29 / CA-16, RS-41, RS-22, RS-30 |
+| "Sair" do aviso (etapa acesso-e-ajuda; exceção a RF-04 / CA-5) | "Sair" é o `Button` com `carregando` e o texto "Saindo..." até a resposta; chama `authService.sair()` (`POST /api/auth/logout`, [UC-04](UC-04-sair.md)), e não o `sair()` do `SessaoProvider`. Com o 204: a página chama `esquecer()` do `SessaoProvider` e **não navega**; o token continua só na memória da página (nunca no endereço, no estado da navegação, em `localStorage` nem em `sessionStorage`); o menu volta ao de visitante; "Você saiu da sua conta." aparece num `Toast` (RNF-10 / CA-15); o aviso e o botão dão lugar ao formulário (ou, sem token, à mensagem da linha "Aberta sem token"), e o foco vai para o título "Criar nova senha". A redefinição segue como nas linhas acima, com o mesmo token do link | RF-29 / CA-17, RF-04 / CA-5, RS-41, RS-07 |
+| Saída que falha (etapa acesso-e-ajuda) | sem o 204 (falha de rede, 20 s sem resposta, 403 ou 5xx): "Saindo..." volta a "Sair", a página **não** chama `esquecer()`, a conta continua aberta, com o menu do perfil, o formulário não aparece e, junto do botão, um `Alert` de erro fixo, que recebe o foco, mostra "Não foi possível sair. A conta continua aberta neste navegador. Tente sair de novo.", sem nome nem e-mail e sem mandar fechar o navegador; o aviso do `Navbar` de RF-04 / CA-12 não aparece (uma mensagem só). Um novo "Sair" que recebe 204 segue a linha acima, com o mesmo token | RF-29 / CA-17, RS-41, RNF-10 / CA-16 |
+| "Sair" do menu nesta tela | sem mudança: é o do [UC-04](UC-04-sair.md), que leva à página inicial (RF-04 / CA-5) e, na falha, mostra o aviso de RF-04 / CA-12; o token em memória se perde, e a pessoa reabre o link do e-mail, que vale até o primeiro uso ou 30 minutos (RS-37) | RF-29 / CA-17, RF-04 / CA-5, CA-12 |
 
 Conferir na documentação oficial da biblioteca antes do código: a navegação do React Router que troca a entrada do
 histórico (`replace`), usada para tirar o fragmento da barra de endereço (RS-41).

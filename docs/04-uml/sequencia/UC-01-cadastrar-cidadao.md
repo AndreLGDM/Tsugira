@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-01 (CA-1 a CA-21; o CA-21, nome aparado, é a decisão (b) do PR 4), RF-02 (CA-1 a CA-4, CA-6); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-13), só na tela |
-| Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47 |
+| Requisitos | RF-01 (CA-1 a CA-21; o CA-21, nome aparado, é a decisão (b) do PR 4; CA-23, o desvio com sessão ativa, na etapa acesso-e-ajuda), RF-02 (CA-1 a CA-4, CA-6), RF-04 (CA-13, CA-14: o desvio); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-13), só na tela |
+| Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34, RS-43, RS-46, RS-47 |
 | Endpoint | `POST /api/usuarios` (diagrama 1); `POST /api/auth/senha/vazamento` (diagrama 3) |
 | Perfil | público (os dois) |
 | Página | `CadastroCidadaoPage` |
@@ -109,9 +109,21 @@ atendido", com ícone e cor de erro, no lugar de "Pendente" (campo novo `naoAten
 O envio não espera a consulta de senha vazada nem depende dela: com o aviso na tela, a chamada e
 o corpo são os mesmos de sem aviso, e a resposta também (RS-47).
 
+Acesso com sessão ativa (etapa acesso-e-ajuda, 2026-12-06; itens 1, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md), decisão do usuário; RF-01 /
+CA-23, RF-04 / CA-13 e CA-14, [RS-43](../../03-seguranca.md#rs-43)), só na tela, sem chamada nova.
+A rota `/cadastro` passa a ficar dentro da `RotaDeVisitante`
+([trecho comum, seção 5](transversal-cadeia-de-seguranca.md#5-telas-de-acesso-com-sessão-ativa)):
+com usuário na sessão, o formulário não aparece em nenhum momento e a tela vai para
+`destinoSeguro(state.destino)`, que sem destino é a página inicial, trocando a entrada do
+histórico; enquanto a sessão não é conhecida, só "Carregando...". O ramo está no começo do diagrama
+abaixo e vale também para os diagramas 2 e 3, que começam com a página já na tela. É conforto,
+não controle: a API continua aceitando o cadastro com sessão ativa (RS-10, RR-36).
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
+    participant RV as RotaDeVisitante
     participant P as CadastroCidadaoPage
     participant A as apiClient
     participant SEG as SecurityFilterChain
@@ -120,6 +132,16 @@ sequenceDiagram
     participant PE as PasswordEncoder
     participant RU as UsuarioRepository
     participant DB as MySQL
+    U->>RV: abre "/cadastro", pelo endereço, por um link ou pelo voltar do navegador
+    alt sessão ainda desconhecida, com carregando do SessaoProvider verdadeiro (RF-04 / CA-14)
+        RV-->>U: só "Carregando...", sem nenhum campo
+    else há usuário na sessão e state.sessaoExpirada não é verdadeiro (RF-01 / CA-23, RF-04 / CA-13, RS-43)
+        RV->>RV: destinoSeguro(state.destino)
+        RV-->>U: Navigate para o caminho devolvido, com replace e o estado só com focarTitulo: a tela de destino ou, sem destino, a página inicial, sem o formulário e sem chamar a API
+    else sem usuário na sessão
+        RV->>P: desenha a CadastroCidadaoPage
+    end
+    Note over RV,P: o que segue só acontece no último ramo, com a CadastroCidadaoPage na tela
     opt o foco sai de "Nome" ou de "E-mail" com algo digitado (RNF-10 / CA-13, PR 4)
         U->>P: sai do campo, com o valor não vazio
         P->>P: sairDoCampo(evento), que guarda em erros[campo] o que validarCadastro(valores)[campo] devolver

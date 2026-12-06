@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Vale para | todos os casos de uso com endpoint |
-| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (CA-19: a resposta que não vem da API, seção 4) |
+| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (CA-19: a resposta que não vem da API, seção 4); RF-01 (CA-23), RF-03 (CA-19) e RF-29 (CA-15), pelo desvio das telas de acesso da seção 5 |
 | Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
-| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) |
+| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) e `RotaDeVisitante` (etapa acesso-e-ajuda) |
 
 Este arquivo não é um caso de uso: é o que o participante `SecurityFilterChain` dos outros
 diagramas faz antes de o controller ser chamado. Fica separado para não ser redesenhado em cada
@@ -22,6 +22,11 @@ Publicação de teste (2026-12-05). A seção 4 é nova: o que o `apiClient` faz
 vem da API, e sim do proxy da hospedagem (itens 1 e 12 de
 [`cenarios/publicacao-de-teste.md`](../../cenarios/publicacao-de-teste.md)). Só frontend, sem
 endpoint nem método de backend novo.
+
+Acesso com sessão ativa (2026-12-06). A seção 5 é nova: o que as telas de acesso fazem quando são
+abertas por quem já tem sessão (itens 1, 3, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md)). Só frontend, sem endpoint, sem
+chamada à API e sem método de backend novo.
 
 ## 1. Da requisição ao controller
 
@@ -350,7 +355,9 @@ O destino só existe no **estado da navegação** do React Router (`state.destin
 endereço, não é enviado à API e não é gravado em `localStorage` nem em `sessionStorage` (RS-07,
 RS-33). A navegação é sempre do roteador, com `navigate`; o valor nunca é atribuído a
 `window.location` nem usado como `href` (RS-43). `destinoSeguro` é o único lugar da regra do
-caminho interno, e a `LoginPage` é a única que navega para um destino recebido. Não há endpoint
+caminho interno, e só dois pontos navegam para um destino recebido, os dois por ela: a `LoginPage`
+e, desde a etapa acesso-e-ajuda, a `RotaDeVisitante` ([seção 5](#5-telas-de-acesso-com-sessão-ativa);
+até então, a `LoginPage` era a única). Não há endpoint
 novo neste trecho: por isso o diagrama não tem controller, service, repository nem `MySQL`. Os
 contratos de `aoReceber401`, `state.sessaoExpirada`, `state.telaProtegida`, `esquecer`,
 `guardarRascunho`, `retomarRascunho`, `temRascunho` e `destinoSeguro` estão em
@@ -424,3 +431,67 @@ telas que já tratam `status` 0 e 5xx como "sem confirmação" (`semConfirmacao`
 erro passam a mostrar o texto novo. O 401 não muda: `aoReceber401` continua sendo chamado só com
 status 401. O texto novo é uma constante do próprio `apiClient.js`, ao lado da do erro
 inesperado. Os testes ficam em `frontend/src/services/apiClient.test.js`.
+
+## 5. Telas de acesso com sessão ativa
+
+Etapa acesso-e-ajuda (2026-12-06; itens 1, 3, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md), decisão do usuário; RF-04 / CA-13
+e CA-14, RF-01 / CA-23, RF-03 / CA-19, RF-29 / CA-15; [RS-43](../../03-seguranca.md#rs-43)). Quem
+já entrou não vê o formulário de login, de cadastro nem o de pedir o link: as rotas `/entrar`,
+`/cadastro`, `/cadastro/organizacao` e `/esqueci-minha-senha` ficam dentro de **um único
+componente**, a `RotaDeVisitante`, que segue o molde do `ProtectedRoute` com a regra invertida.
+Ela lê `usuario` e `carregando` de `useSessao()` e o estado da navegação de `useLocation().state`,
+e **não chama a API**. É o segundo ponto do frontend que navega para um destino recebido, e por
+isso usa a mesma fonte (só `state.destino`, nunca a consulta nem o fragmento do endereço), a mesma
+função (`destinoSeguro`) e o mesmo meio (o roteador) da `LoginPage`. A rota `/nova-senha` **não**
+passa por ela: tem regra própria, no [UC-37](UC-37-redefinir-senha.md), porque o desvio perderia o
+token do link ([RS-41](../../03-seguranca.md#rs-41)).
+
+```mermaid
+sequenceDiagram
+    actor U as Pessoa
+    participant RV as RotaDeVisitante
+    participant SP as SessaoProvider
+    participant PA as Tela de acesso
+    participant PG as Tela de destino
+    U->>RV: chega a "/entrar", "/cadastro", "/cadastro/organizacao" ou "/esqueci-minha-senha", pelo endereço, por um link ou pelo voltar do navegador
+    RV->>SP: useSessao()
+    SP-->>RV: usuario e carregando
+    Note over RV: lê useLocation().state, e nunca a consulta nem o fragmento do endereço (RS-43)
+    alt carregando verdadeiro: a sessão ainda não é conhecida (RF-04 / CA-14)
+        RV-->>U: só "Carregando...", com a aba "Carregando · Tsugira", sem nenhum campo
+        Note over RV: quando a consulta da sessão responde, o componente é desenhado de novo e segue um dos ramos abaixo
+    else há usuario e state.sessaoExpirada não é verdadeiro (RF-04 / CA-13, RS-43)
+        RV->>RV: destinoSeguro(state.destino)
+        RV->>PG: Navigate para o caminho devolvido, com replace e o estado só com focarTitulo verdadeiro, sem destino nem mensagem
+        PG-->>U: a tela de destino ou, sem destino seguro, a página inicial, com o foco no título (RNF-10 / CA-4), sem o formulário da tela de acesso
+    else há usuario e state.sessaoExpirada é verdadeiro (RF-04 / CA-14, RF-06 / CA-7)
+        RV->>PA: desenha a tela, que aqui é a LoginPage da ida forçada ao login (seção 3)
+        PA-->>U: "Sua sessão terminou por inatividade. Entre de novo para continuar."
+    else sem usuario
+        RV->>PA: desenha a tela
+        PA-->>U: o formulário da tela de acesso
+    end
+```
+
+| Situação | O que a tela faz | Critério |
+|---|---|---|
+| sessão ativa, de qualquer perfil, e chegada pelo endereço, por um link ou pelo voltar do navegador | o formulário não aparece em nenhum momento; `Navigate` com `replace` para `destinoSeguro(state.destino)`: o destino de retorno, com consulta e fragmento, ou `/` quando não há destino. A entrada do histórico é trocada, não acrescentada: com o histórico `/ajuda`, `/cadastro` e `/oportunidades` (a atual), o primeiro "Voltar" mostra a página inicial, sem que o cadastro apareça, e o segundo, `/ajuda` | RF-04 / CA-13, RF-01 / CA-23, RF-03 / CA-19, RF-29 / CA-15 |
+| destino que não é caminho interno (`//exemplo.com`, `https://exemplo.org`, `/\exemplo.com`) ou que é tela de acesso (`/entrar`, `/cadastro`, `/nova-senha`) | `destinoSeguro` devolve `/`: a pessoa vai para a página inicial, sem mensagem e sem laço | RF-04 / CA-8, CA-13, RS-43 |
+| destino escrito no endereço (`/entrar?destino=/minhas-inscricoes`, `/entrar#destino=/minhas-inscricoes`), sem estado da navegação | ignorado: leva a `/` | RS-43 |
+| estado da navegação de chegada | só `focarTitulo` verdadeiro, para o `Layout` pôr o foco no `h1` do destino; nunca `destino`, `mensagem`, `email` nem `aviso`: "Conta criada. Entre para continuar." guardada para o login não aparece no destino. Como o destino não é repassado, um caminho que a lista de telas de acesso não reconheça (maiúsculas, `%65ntrar`) cai de novo numa tela de acesso, que desvia outra vez, agora sem destino, para `/` | RF-04 / CA-13, RNF-10 / CA-4, RS-43 |
+| sessão ainda desconhecida (`carregando`) | só "Carregando...", anunciado por leitor de tela, com a aba "Carregando · Tsugira" e sem nenhum campo; quando a consulta responde sem sessão, a tela aparece; com sessão, vale a primeira linha | RF-04 / CA-14, RNF-10 / CA-14 |
+| ida forçada ao login por sessão vencida (seção 3), com o usuário ainda em memória | com `state.sessaoExpirada` verdadeiro, não desvia: a `LoginPage` aparece com a mensagem de sessão expirada, e a volta à tela de origem depois de entrar continua | RF-04 / CA-14, RF-06 / CA-7 |
+| o login acabou de dar certo, e o `entrar` guardou o usuário antes de a `LoginPage` navegar | a `RotaDeVisitante` e a `LoginPage` leem o mesmo `state.destino` e usam a mesma `destinoSeguro`, com o mesmo estado de chegada: quem navegar primeiro chega ao mesmo lugar ([UC-03](UC-03-entrar.md)) | RF-04 / CA-14, RF-04 / CA-8, RS-43 |
+
+O desvio é **conforto, não controle** ([RS-10](../../03-seguranca.md#rs-10)): decide pelo usuário
+que a tela tem em memória, e a API continua aceitando login, cadastro e pedido de link de quem tem
+sessão. Com o cookie vencido, ou depois de sair em outra aba, a tela pode desviar quem já não tem
+sessão; a primeira ação protegida responde 401 e leva ao login, pela seção 3. Esse limite, e o de
+`state.sessaoExpirada` numa entrada antiga do histórico revisitada com sessão ativa, são o risco
+aceito RR-36. Não há endpoint neste trecho: por isso o diagrama não tem `apiClient`, controller,
+service, repository nem `MySQL`. Os contratos da `RotaDeVisitante` e de `destinoSeguro` estão em
+[`../classes.md`](../classes.md#sessão-expirada-e-volta-à-tela-de-origem); o ramo do desvio
+aparece no começo dos diagramas de [UC-01](UC-01-cadastrar-cidadao.md),
+[UC-02](UC-02-cadastrar-organizacao.md), [UC-03](UC-03-entrar.md) e
+[UC-36](UC-36-pedir-redefinicao-de-senha.md).

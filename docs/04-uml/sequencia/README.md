@@ -35,7 +35,10 @@
 > Nos **cenários antecipados da fatia 2** (2026-12-03, decisões do usuário sobre os riscos de
 > `docs/cenarios/fatia-2.md`), entrou UC-44 (`GET /api/organizacoes/{id}/analise`, endpoint novo,
 > só `ADMIN`) e mudaram UC-02, UC-03, UC-04, UC-13, UC-14, UC-25, UC-26, UC-27, UC-34 e UC-43
-> ([lista](#cenários-antecipados-da-fatia-2)).
+> ([lista](#cenários-antecipados-da-fatia-2)). Na etapa **acesso-e-ajuda** (2026-12-06, decisões
+> do usuário sobre `docs/cenarios/acesso-e-ajuda.md`), mudaram UC-01, UC-02, UC-03, UC-36, UC-37,
+> UC-42 e o trecho comum, que ganhou a seção 5, só no frontend, sem endpoint novo
+> ([lista](#acesso-com-sessão-ativa-e-ajuda-por-perfil)).
 
 Um arquivo por caso de uso, do clique na tela até o MySQL e de volta. Junto com
 [`../classes.md`](../classes.md), é o contrato do código: todo método público de controller,
@@ -81,6 +84,7 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Operação protegida com token emitido antes da última troca ou redefinição de senha da conta | 401, com o cookie apagado ([trecho comum](transversal-cadeia-de-seguranca.md), diagrama 1) | RS-40 |
 | 401 em qualquer chamada, com a pessoa logada | o `apiClient` avisa o `SessaoProvider` (`aoReceber401`), que esquece o usuário e leva ao login com "Sua sessão terminou por inatividade. Entre de novo para continuar." (com rascunho guardado, "Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou."); depois de entrar, a pessoa volta à tela de origem. O 401 do próprio login, o da recuperação da sessão (UC-05) e o de quem nunca entrou não mostram a mensagem. No envio de um formulário alterado, a ida ao login não abre "Sair sem salvar?", e o que foi preenchido (sem senhas) volta depois de entrar com a mesma conta, só em memória ([trecho comum](transversal-cadeia-de-seguranca.md#3-sessão-expirada-no-frontend)). **Exceção (cenários da fatia 2):** a aprovação e a rejeição de organização não guardam rascunho; depois de entrar, o `ADMIN` volta à lista, recarregada, sem janela aberta ([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)) | RF-06 / CA-1, CA-7, CA-8; RF-04 / CA-8; RF-08 / CA-30; RS-07; RS-43 |
 | Tela protegida aberta sem sessão | o `ProtectedRoute` leva ao login com `state.destino` e, desde a fatia 2, `state.telaProtegida`, e a `LoginPage` mostra "Entre para ver esta página."; depois de entrar, a pessoa vai para a tela pedida, conferida por `destinoSeguro` | RF-04 / CA-8, RF-06 / CA-9, RS-43 |
+| Tela de acesso aberta com sessão ativa (etapa acesso-e-ajuda) | a `RotaDeVisitante`, que envolve `/entrar`, `/cadastro`, `/cadastro/organizacao` e `/esqueci-minha-senha`, não desenha o formulário: navega, trocando a entrada do histórico, para `destinoSeguro(state.destino)` (sem destino, `/`), com o foco no título da tela de chegada; enquanto a sessão não é conhecida, mostra "Carregando..."; com `state.sessaoExpirada`, não desvia. Não chama a API. Está desenhado no [trecho comum, seção 5](transversal-cadeia-de-seguranca.md#5-telas-de-acesso-com-sessão-ativa), e no primeiro `alt` de UC-01, UC-02, UC-03 e UC-36. `/nova-senha` tem regra própria ([UC-37](UC-37-redefinir-senha.md)) | RF-04 / CA-13, CA-14; RF-01 / CA-23; RF-03 / CA-19; RF-29 / CA-15; RS-43; RS-10 |
 | Campo de link, em qualquer formulário (fatia 2) | ao sair do campo e no envio, `completarLink` põe `https://` no texto sem `:`, sem espaço e com ponto e sem `@` no nome de servidor, e `validarLink` confere o resultado (o endereço com `@` antes da primeira `/` depois de `https://` é recusado na tela e no servidor, LK-4); o link recusado mostra a mensagem junto ao campo e não chega à API. O servidor não completa nada (`LinkValidoValidator`): 400 no campo do link, com "Endereços com http:// não são aceitos. Use um que comece com https://." para o que começa com `http://` e "Digite um endereço válido, como https://exemplo.org." para o resto. Está desenhado em [UC-02](UC-02-cadastrar-organizacao.md) e vale para UC-14, UC-15 e UC-17 | RS-21, RS-17, RF-03 / CA-3, RF-11 / CA-5 |
 | Título da aba, em toda tela (fatia 2) | cada página define o seu, "Nome da tela · Tsugira", com o nome igual ao título principal, sem ponto final; a página inicial tem só "Tsugira"; o título nunca leva prefixo de erro, nem depois de um envio recusado (decisões do usuário em 2026-12-05; antes, "Tsugira — A reconstrução de uma sociedade mais justa." e o prefixo depois do envio recusado); tela sem título principal próprio tem "Carregando · Tsugira", "Sem permissão · Tsugira" ou "Em breve · Tsugira"; o `index.html` tem `<title>Tsugira</title>`, que vale até o React carregar. Sem chamada de API e sem diagrama próprio: o contrato está em [`../classes.md`](../classes.md#componentes-reutilizáveis) | RNF-10 / CA-14 |
 | Resposta de sucesso sem corpo (204, e o 200, o 201 e o 202 vazios) | o `apiClient` resolve com `undefined` | UC-07, UC-36, UC-39 |
@@ -154,8 +158,10 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-43 (fatia 2) | [`UC-43-consultar-historico-de-decisoes.md`](UC-43-consultar-historico-de-decisoes.md) | `GET /api/organizacoes/{id}/decisoes` | `ADMIN` |
 | UC-44 (fatia 2) | [`UC-44-consultar-analise-da-organizacao.md`](UC-44-consultar-analise-da-organizacao.md) | `GET /api/organizacoes/{id}/analise` | `ADMIN` |
 
-UC-35, UC-38 e UC-42 são páginas estáticas: o diagrama deles só tem participantes do frontend, sem
-controller, service, repository nem `MySQL`.
+UC-35, UC-38 e UC-42 são páginas sem chamada própria à API: o diagrama deles só tem participantes
+do frontend, sem controller, service, repository nem `MySQL`. Desde a etapa acesso-e-ajuda, a
+`AjudaPage` (UC-42) e a `ComoFuncionaPage` (UC-38) leem a sessão que o `SessaoProvider` já tem,
+para escolher o que mostrar; continuam sem endpoint.
 
 São 44 casos de uso e **37 endpoints** nas fatias (os 32 anteriores, os dois da redefinição de
 senha, desde o PR de senhas, o da consulta de senha vazada e, desde a fatia 2, o do histórico de
@@ -494,3 +500,28 @@ O selo no cartão, o aviso no detalhe, a linha de site de teste no rodapé e no 
 detalhe e o foco no `h1` são apresentação: estão na
 [lista de componentes de `classes.md`](../classes.md#o-que-a-busca-ampliada-acrescentou), sem
 diagrama próprio.
+
+### Acesso com sessão ativa e Ajuda por perfil
+
+Em 2026-12-06, com as decisões do usuário sobre
+[`docs/cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md). Nenhum caso de uso novo (44)
+e **nenhum endpoint novo** (37; 41 com os do RF-31): só frontend, sem método de controller, de
+service nem de repository. A única chamada à API que aparece é uma que já existia,
+`post("/api/auth/logout")`, de `authService.sair()`, agora também no "Sair" do aviso da
+`NovaSenhaPage`.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`transversal`](transversal-cadeia-de-seguranca.md) | seção 5, nova: a `RotaDeVisitante`, com `useSessao()`, `destinoSeguro(state.destino)` e o `Navigate` com `replace`; a seção 3 passa a dizer que dois pontos navegam para um destino recebido | RF-04 / CA-13, CA-14; RS-43; RS-10 | acesso-e-ajuda |
+| [`UC-03`](UC-03-entrar.md) | participante `RotaDeVisitante` e o `alt` inicial (carregando, sessão ativa, sem sessão ou `state.sessaoExpirada`); nota na navegação depois do login; `destinoSeguro` com tela de acesso como destino | RF-04 / CA-8, CA-13, CA-14; RF-06 / CA-7; RS-43 | acesso-e-ajuda |
+| [`UC-01`](UC-01-cadastrar-cidadao.md), [`UC-02`](UC-02-cadastrar-organizacao.md), [`UC-36`](UC-36-pedir-redefinicao-de-senha.md) | o mesmo participante e o mesmo `alt` inicial, no começo do diagrama (no UC-01, o diagrama 1, e vale para os diagramas 2 e 3) | RF-01 / CA-23; RF-03 / CA-19; RF-29 / CA-15; RF-04 / CA-13, CA-14; RS-43 | acesso-e-ajuda |
+| [`UC-37`](UC-37-redefinir-senha.md) | participante `SessaoProvider`; o token fora do endereço com a sessão em qualquer estado; "Carregando..."; o aviso de conta aberta e o "Sair", com `post("/api/auth/logout")` (a chamada do UC-04) e `esquecer()` depois do 204, sem navegar; o ramo da saída que falha | RF-29 / CA-16, CA-17; RF-04 / CA-5 (exceção); RS-41, RS-22, RS-30, RS-07 | acesso-e-ajuda |
+| [`UC-42`](UC-42-consultar-ajuda.md) | a `AjudaPage` deixa de ser estática: participante `SessaoProvider`, o `alt` por estado da sessão e por perfil, e os links dos casos, com a `MeusDadosPage` pondo o foco na seção do fragmento | RF-32 / CA-1 a CA-6; RS-10, RS-48 | acesso-e-ajuda |
+
+O [UC-04](UC-04-sair.md) não mudou: o "Sair" do menu continua indo à página inicial, também na
+`/nova-senha`. O [UC-38](UC-38-consultar-como-funciona.md) ganhou só uma linha na tabela (a frase
+no lugar do link "Cadastrar uma organização", RF-30 / CA-6), sem mudança no diagrama. O botão
+"Buscar oportunidades" sem a lupa (RNF-10 / CA-17), a dica neutra junto do campo (RNF-10 / CA-20) e
+o texto do que fazer com a cidade fora da lista (RF-13 / CA-13) são apresentação: estão em
+[`classes.md`](../classes.md#o-que-o-acesso-com-sessão-ativa-e-a-ajuda-por-perfil-acrescentaram),
+sem diagrama próprio.
