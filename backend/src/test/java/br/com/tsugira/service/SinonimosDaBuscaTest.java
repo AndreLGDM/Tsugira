@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.tsugira.model.Categoria;
@@ -162,6 +163,31 @@ class SinonimosDaBuscaTest {
         assertThat(termo.palavra()).isEqualTo(texto);
         assertThat(termo.publicos()).isEqualTo(publicos);
         assertThat(termo.categoriaIds()).isEqualTo(categoriaIds);
+    }
+
+    // ---------- RF-15 / CA-16: termos de baixa renda (Fase 6, itens 9 e 11 de cenarios/fase-6.md) ----------
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"baixa renda", "renda baixa", "sem renda", "pouca renda", "CadÚnico", "cad unico", "cadastro único",
+            "Bolsa Família", "bolsa-familia", "BPC", "beneficio de prestacao continuada", "auxílio", "auxilios", "vulnerável",
+            "vulneraveis", "vulnerabilidade", "vulnerabilidade social"})
+    @DisplayName("RF-15 / CA-16: cada variação digitada de baixa renda e de benefício vale um termo que leva a BAIXA_RENDA")
+    void termos_deveLevarABaixaRenda_quandoVariacaoDeBaixaRendaOuBeneficio(String texto) {
+        List<TermoDaBusca> termos = termos(texto);
+
+        assertThat(termos).as("\"%s\" deveria ser um termo só do dicionário", texto).extracting(TermoDaBusca::palavra)
+                .containsExactly(texto);
+        assertThat(termos.get(0).publicos()).as("públicos de \"%s\"", texto).contains(PublicoPrioritario.BAIXA_RENDA);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"pobre", "Pobre", "pobres", "carente", "Carente", "carentes"})
+    @DisplayName("RF-15 / CA-16: \"pobre\" e \"carente\" não levam a público nem a categoria (pergunta C)")
+    void termos_naoDeveLevarAPublicoNemCategoria_quandoTermoPejorativo(String texto) {
+        TermoDaBusca termo = unico(texto);
+
+        assertThat(termo.publicos()).isEmpty();
+        assertThat(termo.categoriaIds()).isEmpty();
     }
 
     // ---------- RF-15 / CA-16, CA-17: expressões ----------
