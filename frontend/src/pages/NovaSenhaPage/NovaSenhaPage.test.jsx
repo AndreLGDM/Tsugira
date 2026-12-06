@@ -698,3 +698,60 @@ describe('NovaSenhaPage, com sessão ativa', () => {
     expect(authService.redefinirSenha.mock.calls[0][0]).toEqual({ token: TOKEN, senha: 'Travessia#2027' });
   });
 });
+
+// Fase 6 (item 5 de cenarios/fase-6.md): resumo de erros em "Criar nova senha" (RNF-10 / CA-21, RF-29 / CA-10; RS-17; UC-37)
+describe('NovaSenhaPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => {
+  const resumo = () => screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+  const linksDoResumo = () => within(resumo()).getAllByRole('link').map((link) => link.textContent.trim());
+
+  it('RNF-10 / CA-21: com os dois campos vazios, não chama a API e mostra "Corrija 2 campos para continuar." com o foco no aviso', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^Nova senha/);
+
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nova senha', 'Confirmar nova senha']);
+    expect(campo.salvar().closest('form')).toContainElement(resumo());
+    expect(Boolean(resumo().compareDocumentPosition(campo.senha()) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(authService.redefinirSenha).not.toHaveBeenCalled();
+
+    await user.click(within(resumo()).getByRole('link', { name: 'Confirmar nova senha' }));
+    expect(campo.confirmacao()).toHaveFocus();
+    expect(local().pathname).toBe('/nova-senha');
+  });
+
+  it('RNF-10 / CA-21, CA-4: com só a confirmação vazia, não há resumo e o foco vai para "Confirmar nova senha"', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByLabelText(/^Nova senha/);
+
+    await user.type(campo.senha(), 'Travessia#2027');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.confirmacao()).toHaveFocus());
+    expect(resumo()).not.toBeInTheDocument();
+  });
+
+  it('RS-41: a página de nova senha não tem campo de usuário e ignora e-mail vindo no endereço', async () => {
+    const VITIMA = 'vitima@example.com';
+    authService.redefinirSenha.mockResolvedValue({ senhaIgualAnterior: false });
+    const user = userEvent.setup();
+    const { container } = renderizar(`/nova-senha?email=${VITIMA}#token=${TOKEN}`);
+    await screen.findByLabelText(/^Nova senha/);
+
+    const campos = [...container.querySelectorAll('input, select, textarea')];
+    expect(campos).toHaveLength(2);
+    expect(container.querySelector('[autocomplete="username"], input[type="email"]')).toBeNull();
+    expect(container.textContent).not.toContain(VITIMA);
+    for (const elemento of campos) expect(elemento.value).not.toContain(VITIMA);
+
+    await preencher(user);
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(authService.redefinirSenha).toHaveBeenCalledOnce());
+    expect(authService.redefinirSenha.mock.calls[0]).toEqual([{ token: TOKEN, senha: 'Travessia#2027' }]);
+  });
+});

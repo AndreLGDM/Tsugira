@@ -1465,3 +1465,81 @@ describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA
     expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ uf: 'PE' }));
   });
 });
+
+// Fase 6 (item 5 de cenarios/fase-6.md): resumo de erros no envio (RNF-10 / CA-21, CA-4; RS-17; UC-15, UC-17)
+describe('OportunidadeFormPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => {
+  const resumo = () => screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+  const linksDoResumo = () => within(resumo()).getAllByRole('link').map((link) => link.textContent.trim());
+  const depois = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('RNF-10 / CA-21: título e vagas vazios não chamam a API e mostram "Corrija 2 campos para continuar." com o foco no aviso, no início do formulário', async () => {
+    const user = userEvent.setup();
+    await nova();
+    await preencher(user, { titulo: '', vagas: '' });
+
+    await user.click(enviar());
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Título', 'Vagas']);
+    expect(enviar().closest('form')).toContainElement(resumo());
+    expect(depois(resumo(), campo.titulo())).toBe(true);
+    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-21: com o formulário vazio, a contagem é o número de links, e os links das datas levam o foco ao "Dia" do prazo e do início', async () => {
+    const user = userEvent.setup();
+    await nova();
+
+    await user.click(enviar());
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    const links = linksDoResumo();
+    expect(resumo()).toHaveAccessibleName(`Corrija ${links.length} campos para continuar.`);
+    expect(links).toEqual(expect.arrayContaining(['Título', 'Descrição', 'Prazo para se inscrever', 'Início', 'Vagas']));
+    expect(links.indexOf('Título')).toBeLessThan(links.indexOf('Prazo para se inscrever'));
+    expect(links.indexOf('Prazo para se inscrever')).toBeLessThan(links.indexOf('Início'));
+
+    await user.click(within(resumo()).getByRole('link', { name: 'Prazo para se inscrever' }));
+    expect(parte('Prazo', 'Dia')).toHaveFocus();
+    expect(parte('Prazo', 'Dia')).toHaveAttribute('id', 'prazo-dia');
+
+    await user.click(within(resumo()).getByRole('link', { name: 'Início' }));
+    expect(parte('Início', 'Dia')).toHaveFocus();
+    expect(parte('Início', 'Dia')).toHaveAttribute('id', 'inicio-dia');
+    expect(roteador.state.location.pathname).toBe('/minhas-oportunidades/nova');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-21, CA-4: com um só campo com erro, não há resumo e o foco vai para o campo', async () => {
+    const user = userEvent.setup();
+    await nova();
+    await preencher(user, { titulo: '' });
+
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.titulo()).toHaveFocus());
+    expect(resumo()).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-21, RS-17: o 400 da API com campos em título e descrição entra no resumo; a chave sem campo na tela fica de fora', async () => {
+    oportunidadeService.criar.mockRejectedValue(
+      erroApi(400, 'Um ou mais campos estão inválidos.', {
+        titulo: 'Mensagem do servidor sobre o título.',
+        descricao: 'Mensagem do servidor sobre a descrição.',
+        organizacaoId: 'Mensagem do servidor sobre um campo que a tela não tem.',
+      }),
+    );
+    const user = userEvent.setup();
+    await nova();
+    await preencher(user);
+
+    await user.click(enviar());
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Título', 'Descrição']);
+    expect(campo.titulo()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre o título.'));
+    expect(resumo().textContent).not.toContain('organizacaoId');
+  });
+});
