@@ -113,7 +113,7 @@ flowchart TB
         cadeia["Cadeia de segurança: CORS, CSRF, CsrfCookieFilter, leitura da sessão, perfil por rota"]
         controller["controller: 7 controllers e o ApiExceptionHandler (8 com o DenunciaController, desejável)"]
         service["service: regras de negócio, dono do registro, transações, envio do link de redefinição"]
-        repository["repository: 7 interfaces Spring Data JPA (8 com o DenunciaRepository, desejável)"]
+        repository["repository: 11 interfaces Spring Data JPA (12 com o DenunciaRepository, desejável)"]
         cadeia --> controller
         controller --> service
         service --> repository
@@ -173,17 +173,24 @@ backend/
     │   │                           # LimiteRedefinicaoService, EmailSender, ConsoleEmailSender,
     │   │                           # SmtpEmailSender; no PR de senhas, VazamentoSenhaService;
     │   │                           # na fatia 4, TextoNormalizado (normalização e chaves, RS-16);
+    │   │                           # na busca ampliada, SinonimosDaBusca (ADR-044);
+    │   │                           # na cidade do IBGE, MunicipioService (RS-57, ADR-045);
     │   │                           # DenunciaService (desejável)
-    │   ├── repository/             # UsuarioRepository, OrganizacaoRepository,
+    │   ├── repository/             # as 11 interfaces (12 com o DenunciaRepository, desejável):
+    │   │                           # UsuarioRepository, OrganizacaoRepository,
     │   │                           # DecisaoOrganizacaoRepository, CategoriaRepository,
     │   │                           # DecisaoCategoriaRepository (fatia 3),
     │   │                           # DecisaoOportunidadeRepository (fatia 4),
     │   │                           # OportunidadeRepository, InscricaoRepository;
-    │   │                           # RedefinicaoSenhaRepository (fatia 6); DenunciaRepository (desejável)
-    │   ├── model/                  # as 8 entidades e as 8 enumerações (9 e 10 com o RF-31);
+    │   │                           # RedefinicaoSenhaRepository e DecisaoUsuarioRepository (fatia 6);
+    │   │                           # MunicipioRepository (cidade do IBGE); e o record
+    │   │                           # TermoDaBusca, parâmetro da busca (busca ampliada)
+    │   ├── model/                  # as 11 entidades e as 10 enumerações (12 e 12 com o RF-31);
     │   │                           # a 7ª enumeração é ConferenciaAprovacao (fatia 2); na fatia 3,
     │   │                           # a entidade DecisaoCategoria e a enumeração AcaoCategoria;
-    │   │                           # na fatia 4, DecisaoOportunidade e AcaoOportunidade
+    │   │                           # na fatia 4, DecisaoOportunidade e AcaoOportunidade;
+    │   │                           # na fatia 6, RedefinicaoSenha, DecisaoUsuario e AcaoUsuario;
+    │   │                           # na cidade do IBGE, a entidade Municipio (só leitura; RS-57)
     │   ├── dto/                    # os 20 records de entrada e os 17 de saída (22 e 19 com o RF-31);
     │   │                           # na fatia 4, RemocaoOportunidadeRequest e
     │   │                           # MinhaOportunidadeResponse;
@@ -251,6 +258,7 @@ frontend/
     │                        # RegrasDaSenha (PR de senhas: lista de regras, medidor e motivo),
     │                        # Modal, AvisoDeSaida e CampoDataDeNascimento (PR 4),
     │                        # CampoDeDataEHora e LinkExterno (fatia 4),
+    │                        # CampoDeCidade e AvisoDeCidade (cidade do IBGE, RS-57),
     │                        # Toast (fatia 2: aviso passageiro, RNF-10 / CA-15): uma
     │                        # pasta para cada um, com .jsx, .module.css e .test.jsx
     ├── pages/               # uma pasta por tela, com .jsx, .module.css e .test.jsx
@@ -260,6 +268,8 @@ frontend/
     ├── services/            # apiClient.js, authService.js, usuarioService.js,
     │                        # organizacaoService.js, categoriaService.js,
     │                        # oportunidadeService.js, inscricaoService.js, indicadorService.js;
+    │                        # municipioService.js (cidade do IBGE: lê o arquivo estático
+    │                        # /municipios/{UF}.json, de frontend/public/municipios/, fora de /api);
     │                        # denunciaService.js (desejável)
     └── styles/              # variaveis.css (paleta, tipografia, espaçamentos, larguras),
                              # global.css (base, foco visível e movimento reduzido) e

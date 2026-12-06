@@ -52,6 +52,7 @@ aceitas, das vagas e da trava; o percurso completo está no
 | Na tela (cidade do IBGE) | Como | Critério |
 |---|---|---|
 | Estado e cidade | como no [UC-15](UC-15-criar-oportunidade.md): `select` de nomes e `CampoDeCidade`, que pede a lista da UF gravada ao abrir e a cada troca de estado; a cidade abre com o texto gravado, e nada é trocado sozinho (sair sem mexer não pergunta "Sair sem salvar?") | RF-13 / CA-11, RF-11 / CA-18 |
+| Validação espelhada | a `OportunidadeFormPage` guarda o `naLista` do `CampoDeCidade` e o passa a `validarOportunidade`, nos valores, **só quando a cidade ou a UF mudaram** em relação ao que foi carregado: a UF pelo valor, e a cidade pela chave (`chaveDeComparacao`, de `src/normalizarTexto.js`, do texto da tela e do carregado). Com a mudança: cidade vazia fora de "Online", "Informe a cidade."; texto fora da lista carregada (`naLista` falso), "Escolha uma cidade da lista."; nos dois, a API não é chamada. Sem mudança (o dado antigo como veio, ou em outra grafia de mesma chave), a página passa `naLista` indefinido e envia: quem decide é o servidor, pelo caminho "dado antigo sem mudança" ou pela trava. Sem a lista (`naLista` indefinido), também envia | RF-13 / CA-11, RF-11 / CA-18; RS-17 |
 | Aviso do dado antigo | com `cidadeForaDaLista` verdadeiro na resposta do UC-19: sem `ACEITA`, "Cidade fora da lista do IBGE. Escolha uma cidade da lista." junto do campo, desde a abertura (prop `aviso`); com `ACEITA`, o campo abre desativado, como os outros da trava, e junto do grupo aparece, além da mensagem da trava, "Cidade fora da lista do IBGE.". Se a chamada do UC-19 falha, nenhum aviso aparece, e quem decide é o servidor. É apresentação | RF-13 / CA-11 |
 
 CRUD 2, atualizar. Valem as validações do [UC-15](UC-15-criar-oportunidade.md), mais três: a
@@ -181,7 +182,7 @@ sequenceDiagram
                 S-->>C: AcessoNegadoException
                 C-->>A: 403
             else título, descrição ou local fora das regras depois de normalizados (RS-16)
-                Note over S: TextoNormalizado.normalizar em título, cidade e local,<br/>TextoNormalizado.semInvisiveis na descrição
+                Note over S: TextoNormalizado.normalizar em título e local,<br/>TextoNormalizado.semInvisiveis na descrição.<br/>A cidade saiu desta conferência e é normalizada na última, antes da gravação (diagrama 2)
                 S-->>C: CampoInvalidoException(campo, mensagem)
                 C-->>A: 400 com campos
             else prazo anterior a hoje ou posterior a hoje mais um ano (RF-13 / CA-3, RF-11 / CA-12)

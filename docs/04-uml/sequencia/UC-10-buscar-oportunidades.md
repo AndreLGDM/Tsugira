@@ -14,8 +14,10 @@
 Nenhuma chamada, consulta nem assinatura muda. O `OportunidadeResponse` continua com os mesmos
 campos: **não** traz `cidadeForaDaLista` nem o código do IBGE (a marca é só da dona e do `ADMIN`),
 e `cidade` pode vir nula na oportunidade `ONLINE` sem cidade. A oportunidade com cidade fora da
-lista continua na busca, como as outras (decisão B). Na tela, o cartão da `ONLINE` mostra "Online"
-no lugar de cidade e UF, com ou sem cidade gravada (só apresentação).
+lista continua na busca, como as outras (decisão B). Na tela, o cartão da `ONLINE`, com ou sem
+cidade gravada, não tem a linha "Local" nem a linha "Cidade" (nem cidade, nem UF), e "Online"
+aparece uma vez só, na linha "Modalidade" (só apresentação; decisão da rodada 1 do `/gate` desta
+etapa: antes, "Online" ficava no lugar do local, da cidade e da UF).
 
 A busca mostra só oportunidades **disponíveis e abertas**: de organização `APROVADA`, não
 removidas e com prazo igual ou posterior à data do servidor. Esse filtro é feito na consulta ao
@@ -249,7 +251,7 @@ de RF-15, em [`02-requisitos.md`](../../02-requisitos.md).
 | Validar o texto | ao sair do campo e ao aplicar, a mesma regra do servidor: uma mensagem só por vez, "Digite pelo menos 2 letras ou apague o campo." ou "Use no máximo 80 letras." (`erro` do `FormField`), mantida no envio. O foco só vai ao campo ao aplicar, nunca ao sair dele nem ao escolher numa lista. Com o texto inválido, a API não é chamada e o endereço não muda | RF-15 / CA-15, RS-17 |
 | "Buscar" enquanto carrega | o `Button` com `carregando` e o texto "Buscando..."; o aviso de falha aparece logo acima da lista, onde fica o anúncio do resultado | RF-15 / CA-11, CA-12; RNF-10 / CA-8 |
 | Limpar filtros | o botão só aparece com algum filtro aplicado; acionado, esvazia texto, categoria e público, tira os filtros e a página do endereço e busca de novo, sem parâmetros | RF-15 / CA-9, CA-10 |
-| Cartão | título, nome da organização, categoria, público prioritário, modalidade, cidade e UF, local, início, prazo e vagas. Quando a modalidade é `ONLINE`, `local` vem nulo e o cartão mostra "Online" no lugar do endereço. Público e modalidade aparecem com os textos de tela, e as datas, como "31/12/2026" e "05/01/2027 às 14:00" | RF-15 / CA-6, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
+| Cartão | título, nome da organização, categoria, público prioritário, modalidade, cidade e UF, local, início, prazo e vagas. Quando a modalidade é `ONLINE`, `local` vem nulo e, desde a etapa da cidade do IBGE, o cartão não tem as linhas "Local" e "Cidade": "Online" aparece uma vez só, na linha "Modalidade" (antes, no lugar do endereço). Público e modalidade aparecem com os textos de tela, e as datas, como "31/12/2026" e "05/01/2027 às 14:00" | RF-15 / CA-6, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
 | Selo "Para mulheres" | quando o público é `MULHERES`; é texto, não só cor | RF-17 / CA-1, CA-3 |
 | Selo de demonstração | com `demonstracao` verdadeiro no item, "Exemplo fictício": texto comum depois do título, fora do link, com estilo próprio (contorno neutro), sem região viva. Sem o campo ou com falso, nada aparece | RNF-08 / CA-4, RS-56 |
 | Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Depois de "Próxima" ou "Anterior", o foco vai para o título da lista de resultados, cujo texto anunciado inclui "Página N de M", e a tela rola até o início da lista. `pagina` além da última mostra a última página, com exatamente 2 chamadas à API. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |

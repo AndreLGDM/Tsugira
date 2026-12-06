@@ -42,7 +42,7 @@ substituído por isto:
 | Na tela (cidade do IBGE) | Como | Critério |
 |---|---|---|
 | Estado e cidade | "Estado (UF)" antes de "Cidade", com o `select` de nomes (`NOMES_DAS_UFS`) e o `CampoDeCidade`, como no [UC-02](UC-02-cadastrar-organizacao.md). Com a modalidade "Online", o campo passa `opcional` ("Cidade (opcional)"), continua na tela e guarda o que foi escolhido ao trocar de modalidade; a dica da modalidade passa a "Para oportunidades online, não é preciso informar o endereço nem a cidade." | RF-11 / CA-18, CA-19; RF-03 / CA-17, CA-18 |
-| Validação espelhada | `validarOportunidade` deixa de ter a regra dos caracteres da cidade: cidade vazia fora de "Online", "Informe a cidade."; texto fora da lista carregada (`naLista` falso), "Escolha uma cidade da lista."; nos dois, a API não é chamada | RF-11 / CA-11, CA-19; RS-17 |
+| Validação espelhada | `validarOportunidade` deixa de ter a regra dos caracteres da cidade e recebe, nos valores, o `naLista` que a `OportunidadeFormPage` guardou do `CampoDeCidade`: cidade vazia fora de "Online", "Informe a cidade."; texto fora da lista carregada (`naLista` falso), "Escolha uma cidade da lista."; nos dois, a API não é chamada. Sem a lista (`naLista` indefinido), a tela envia, e quem decide é o servidor | RF-11 / CA-11, CA-19; RS-17 |
 
 CRUD 2, criar. A dona da oportunidade é sempre a organização do usuário da sessão: o
 `OportunidadeRequest` não tem campo de dona, e um identificador de outra organização no corpo é
@@ -140,7 +140,7 @@ sequenceDiagram
                 A-->>P: erro 403
                 P-->>U: "Sua organização ainda não foi aprovada para publicar."
             else título, descrição ou local fora das regras depois de normalizados (RS-16)
-                Note over S: TextoNormalizado.normalizar em título, cidade e local,<br/>TextoNormalizado.semInvisiveis na descrição
+                Note over S: TextoNormalizado.normalizar em título e local,<br/>TextoNormalizado.semInvisiveis na descrição.<br/>A cidade saiu desta conferência e é normalizada na última, antes da gravação (ramos da cidade, adiante)
                 S-->>C: CampoInvalidoException(campo, mensagem)
                 C-->>A: 400 com campos
             else prazo anterior a hoje ou posterior a hoje mais um ano (RF-11 / CA-3, CA-12)

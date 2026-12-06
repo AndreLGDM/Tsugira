@@ -6341,10 +6341,13 @@ pela chave dentro da UF e grava código e nome da lista.**
   recusa.
 - **Marca `cidadeForaDaLista`** (item 11). Verdadeira quando o registro tem cidade preenchida
   e código nulo; falsa nos demais casos, inclusive o da oportunidade `ONLINE` sem cidade.
-  Calculada no servidor a cada resposta, sem coluna própria e **nunca lida do pedido**. Sai nas
-  respostas que a própria organização lê (o perfil, "Minhas oportunidades" e as respostas de
-  criar e de editar) e nas do `ADMIN` (lista de organizações e consulta de análise, RS-48); se
-  sai também na busca e no detalhe públicos é do contrato (IB-4). O código do IBGE não sai em
+  Calculada no servidor a cada resposta, sem coluna própria e **nunca lida do pedido**. Sai em
+  `OrganizacaoResponse` (para a dona, no perfil e nas respostas de cadastrar e de editar a
+  organização; para o `ADMIN`, na lista de organizações e na consulta de análise, RS-48), em
+  `MinhaOportunidadeResponse` ("Minhas oportunidades") e em `InscricoesOportunidadeResponse`
+  (UC-19, só a dona: é por ela que a tela de edição sabe da marca ao abrir). **Não sai** nas
+  respostas de criar e de editar oportunidade: o `OportunidadeResponse` é o formato do item da
+  busca pública, e a marca não sai na busca nem no detalhe públicos (IB-4; RS-56). O código do IBGE não sai em
   resposta: nenhuma tela precisa dele (RS-22; IB-5). Nada é corrigido ao abrir: leitura não
   grava (RS-08). Só registro antigo fica marcado; depois desta etapa, nenhuma gravação nova
   deixa cidade sem código.
@@ -7919,7 +7922,7 @@ Pontos que a decisão não dizia:
 | IB-1 | Ordem, na edição, entre a trava (409), a regra do campo (400) e a lista (400) | Teto e normalização primeiro. Com inscrição aceita, a trava decide antes: cidade alterada responde 409, e a igual não grava nada da cidade. Sem aceita, o dado antigo sem mudança nunca responde 400. Nos demais casos, a regra do campo e depois a lista | Decisão técnica deste documento, pela pergunta A: de outro modo a oportunidade travada com cidade antiga receberia 400 e não salvaria nada (item 1) | RS-16, RS-48 |
 | IB-2 | Dado antigo sem mudança cuja chave existe na lista (a migração compara pelo banco, mais estreito que a chave) | Sem inscrição aceita, é corrigido na gravação, com código e nome da lista. Com aceita, nada é gravado e o registro continua sinalizado | Decisão técnica deste documento: sem a correção, quem escolhesse na lista a cidade de mesma chave continuaria sinalizado para sempre; com aceita, vale a letra da decisão A | RS-16, RS-48 |
 | IB-3 | O que vai nos arquivos `{UF}.json` | Objetos `{ "codigo", "nome" }`, ordenados pelo nome; o pedido continua sem o código (RS-12) | Decisão do orquestrador ao gerar a lista (2026-12-06): o código é dado público, e com ele o teste de igualdade compara código e nome, o que pega um código trocado. MG, o maior, tem 35 KB | RS-57 |
-| IB-4 | Quais respostas levam `cidadeForaDaLista` | As que a própria organização lê (perfil, "Minhas oportunidades", criar e editar) e as do `ADMIN` (lista e consulta de análise). Na busca e no detalhe públicos, fica para o contrato: o valor é calculável por qualquer pessoa com a lista, que é pública, e a tela pública não mostra aviso nem selo | Decisão técnica deste documento; a tela pública sem aviso é a decisão B | RS-57, RS-48, RS-22 |
+| IB-4 | Quais respostas levam `cidadeForaDaLista` | `OrganizacaoResponse` (a dona, no perfil e nas respostas de cadastrar e de editar a organização; o `ADMIN`, na lista e na consulta de análise), `MinhaOportunidadeResponse` e `InscricoesOportunidadeResponse` (UC-19, só a dona). Não sai nas respostas de criar e de editar oportunidade (`OportunidadeResponse` é o item da busca pública) nem na busca e no detalhe públicos: a tela pública não mostra aviso nem selo | Decisão técnica deste documento; a tela pública sem aviso é a decisão B | RS-57, RS-48, RS-22 |
 | IB-5 | O código do IBGE sai em resposta? | Não: nenhuma tela precisa dele | Decisão técnica deste documento (RS-22). O código é dado público; a razão é não crescer o contrato | RS-57 |
 | IB-6 | Cidade vazia na oportunidade `ONLINE` | Ausente, nula ou vazia depois de normalizada vira nula, sem erro, como a mensagem da inscrição (IN-1). A UF continua obrigatória, pela decisão técnica registrada nos cenários | Decisão técnica deste documento, pela pergunta D | RS-16 |
 | IB-7 | A regra dos caracteres da cidade (RF-11 / CA-11) continua, agora que há a lista? | Continua, como passo anterior à lista, e passa a valer para a organização, mas responde a mesma mensagem da lista, "Escolha uma cidade da lista." (RF-11 / CA-11 revisto): uma mensagem por vez (item 17). A regra só limita o que chega à consulta | Decisão técnica deste documento, alinhada com `02-requisitos.md` | RS-16 |

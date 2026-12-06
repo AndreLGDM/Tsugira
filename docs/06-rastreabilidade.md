@@ -2013,13 +2013,13 @@ Decisões do usuário de 2026-12-06 sobre [`cenarios/cidade-ibge.md`](cenarios/c
 RF-11 / CA-18 e CA-19 (com CA-7 e CA-11 revistos), RF-12 / CA-7, RF-13 / CA-11 e CA-12 (com CA-8
 revisto), RF-15 / CA-19 (com CA-6 revisto) e RF-16 / CA-17. Uma tabela (`municipio`), duas colunas
 (`codigo_ibge`) e três migrações (V5, V5_1 e V5_2). Classes novas: `Municipio`,
-`MunicipioRepository` e `MunicipioService`; no frontend, `municipioService` e `CampoDeCidade`. Os
-nomes de teste abaixo são **os do `03-seguranca.md`**, propostos antes do código; os arquivos de
+`MunicipioRepository` e `MunicipioService`; no frontend, `municipioService`, `CampoDeCidade` e
+`AvisoDeCidade` (este, só de apresentação). Os nomes de teste abaixo são **os do `03-seguranca.md`**, propostos antes do código; os arquivos de
 teste indicados são os da camada, e os nomes reais são conferidos no `/gate`.
 
 | Requisito | UC e sequência | Endpoint | Testes |
 |---|---|---|---|
-| RS-57, ADR-045: a lista é a do IBGE, igual no banco e nos arquivos da tela, e só a migração a grava | [`er.md`](04-uml/er.md) (`municipio`, V5); `Municipio` e `MunicipioRepository.findByUf(uf)` em `classes.md`; UC-02, primeira parte do diagrama (`get("/municipios/PE.json")`) | nenhum; arquivo estático `/municipios/{UF}.json` | Repository (MySQL real, depois do Flyway), `MunicipioRepositoryTest`: "RS-57: a tabela de municípios tem as 27 UFs, o total do ADR-045 e códigos de 7 dígitos com o prefixo da UF"; "RS-57: nenhuma chave de comparação se repete dentro da UF, e todo nome da lista resolve para o próprio código" (com o `MunicipioService` real); "RS-57: os 27 arquivos de municípios do frontend são iguais à tabela" (cada arquivo é uma lista de `{ codigo, nome }`: ver "A acertar"). Configuração: "RS-57: a migração da lista só cria a tabela e insere linhas de forma fixa". Controller: o teste dos 11 pares do RS-09, sem mudança |
+| RS-57, ADR-045: a lista é a do IBGE, igual no banco e nos arquivos da tela, e só a migração a grava | [`er.md`](04-uml/er.md) (`municipio`, V5); `Municipio` e `MunicipioRepository.findByUf(uf)` em `classes.md`; UC-02, primeira parte do diagrama (`get("/municipios/PE.json")`) | nenhum; arquivo estático `/municipios/{UF}.json` | Repository (MySQL real, depois do Flyway), `MunicipioRepositoryTest`: "RS-57: a tabela de municípios tem as 27 UFs, o total do ADR-045 e códigos de 7 dígitos com o prefixo da UF"; "RS-57: nenhuma chave de comparação se repete dentro da UF, e todo nome da lista resolve para o próprio código" (com o `MunicipioService` real); "RS-57: os 27 arquivos de municípios do frontend são iguais à tabela" (cada arquivo é uma lista de `{ codigo, nome }`, como no RS-57). Configuração: "RS-57: a migração da lista só cria a tabela e insere linhas de forma fixa". Controller: o teste dos 11 pares do RS-09, sem mudança |
 | RS-57, RS-15: a reconciliação preenche só o que casa e não toca datas, versão nem histórico | [`er.md`](04-uml/er.md) (V5_1 e V5_2, e a regra "Lista de municípios") | nenhum | Configuração: "RS-57: a reconciliação só tem UPDATE em organizacao e oportunidade". Repository (MySQL real): "RS-57: a reconciliação preenche código e grafia só do que casa, e não toca editadoEm, editadaEm, versao nem o histórico de decisões" |
 | RF-03 / CA-16, RF-07 / CA-8, RF-11 / CA-11 e CA-18, RS-16, RS-57: a cidade é conferida pela chave dentro da UF e gravada com o nome e o código da lista; o que não resolve responde o mesmo 400 | UC-02 e UC-15 (ramos da cidade); UC-14 e UC-17, diagrama 2: `MunicipioService.resolver(uf, cidade)`, `MunicipioService.buscar(uf, cidade)` e `MunicipioRepository.findByUf(uf)`, chamados por `OrganizacaoService.cadastrar(request)`, `atualizarMinha(request, usuarioId)`, `OportunidadeService.criar(request, usuarioId)` e `atualizar(id, request, usuarioId)` | `POST /api/organizacoes`, `PUT /api/organizacoes/minha`, `POST /api/oportunidades`, `PUT /api/oportunidades/{id}` | Controller, nas quatro operações (`OrganizacaoControllerTest` e `OportunidadeControllerTest`): "RS-57, RS-16: a cidade é resolvida pela chave dentro da UF e gravada com o nome e o código da lista"; "RS-57, RS-16: cidade que não existe e cidade de outra UF respondem o mesmo 400 no campo cidade"; "RS-57, RS-16: cidade de vários KB responde 400 no campo, sem repetir o valor". Service, `MunicipioServiceTest`, com o `MunicipioRepository` dublê: "RS-57: cidade fora da regra do campo não chega à consulta de municípios". Controller, cadastro e edição da organização: "RS-16: a cidade da organização segue a regra da cidade da oportunidade". No cadastro de organização, a chave do erro é `campos.organizacao.cidade` |
 | RS-12, RS-57: código e marca no corpo são ignorados | UC-02, UC-14, UC-15 e UC-17 (texto da etapa e tabela "Resposta (cidade do IBGE)"); `OrganizacaoRequest` e `OportunidadeRequest` sem os campos, em `classes.md` | os quatro da linha acima | Controller, nas quatro operações: "RS-12, RS-57: código do município e cidadeForaDaLista no corpo são ignorados". Nas duas operações de oportunidade, a marca é conferida na linha gravada (`Oportunidade.cidadeForaDaLista()`), porque o `OportunidadeResponse` não a traz (ver "Decisões do contrato") |
@@ -2042,9 +2042,9 @@ componentes estão em
 | Mensagens do campo, sugestões, teclado, toque e troca de estado | `CampoDeCidade` | RF-03 / CA-17, CA-18 | `CampoDeCidade.test.jsx` |
 | "Cidade (opcional)" e a dica nova com a modalidade "Online" | `CamposDaOportunidade` | RF-11 / CA-19 | `OportunidadeFormPage.test.jsx` |
 | Aviso fixo e aviso junto do campo, com `cidadeForaDaLista` | `MinhaOrganizacaoPage`; `OportunidadeFormPage` (com e sem a trava) | RF-07 / CA-9, RF-13 / CA-11 | de tela, nas duas páginas |
-| "Cidade fora da lista do IBGE." no cartão, com "Veja os detalhes em Editar." | `MinhasOportunidadesPage` | RF-12 / CA-7 | `MinhasOportunidadesPage.test.jsx` |
-| "Cidade fora da lista do IBGE." na lista e na janela do `ADMIN` | `AdminOrganizacoesPage`, `JanelaDeAprovacao` | RF-08 / CA-40, RS-48 | o teste de componente do RS-48, acima |
-| "Online" no lugar de cidade e UF | `DadosDaOportunidade` (cartão e detalhe) | RF-15 / CA-6, RF-16 / CA-17 | `DadosDaOportunidade.test.jsx`, `BuscaPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
+| "Cidade fora da lista do IBGE." no cartão, com "Veja os detalhes em Editar." | `MinhasOportunidadesPage` (`OportunidadeNaLista`), pelo `AvisoDeCidade` | RF-12 / CA-7 | `MinhasOportunidadesPage.test.jsx` |
+| "Cidade fora da lista do IBGE." na lista e na janela do `ADMIN` | `AdminOrganizacoesPage` (`CartaoDeOrganizacao` e `LinhaDeOrganizacao`) e `JanelaDeAprovacao`, pelo `AvisoDeCidade` | RF-08 / CA-40, RS-48 | o teste de componente do RS-48, acima |
+| Na `ONLINE`, sem as linhas "Local" e "Cidade"; "Online" uma vez só, na linha "Modalidade" (rodada 1 do `/gate`; antes, "Online" no lugar do local, da cidade e da UF) | `DadosDaOportunidade` (cartão e detalhe) | RF-15 / CA-6, RF-16 / CA-17, RF-11 / CA-7 | `DadosDaOportunidade.test.jsx`, `BuscaPage.test.jsx`, `OportunidadeDetalhePage.test.jsx` |
 
 **Decisões do contrato, para o usuário confirmar no PR:**
 
@@ -2056,7 +2056,7 @@ componentes estão em
 | A marca nas respostas de criar e de editar oportunidade | **não entra** em `OportunidadeResponse`, que é o formato do item da busca pública (RS-56, RF-15 / CA-19). A dona a recebe em `MinhaOportunidadeResponse` |
 | A marca na abertura da edição | em `InscricoesOportunidadeResponse` (`GET /api/inscricoes`, UC-19), a chamada só da dona que a tela de edição já faz; o detalhe público, que preenche o formulário, não a traz |
 | Como a tela lê o arquivo | `municipioService.listarPorUf(uf)` chama `apiClient.get`, e não um `fetch` próprio: só o `apiClient` fala com a rede, e o prazo de 20 s e a recusa do 2xx que não é JSON já existem nele |
-| Envio sem a lista carregada | a tela envia e o servidor decide; o envio só é barrado quando a lista está carregada e o texto não casa |
+| Envio sem a lista carregada | a tela envia e o servidor decide; o envio só é barrado quando a lista está carregada e o texto não casa. Quem barra é o validador (`validarOrganizacao` e `validarOportunidade`), que recebe o `naLista` da página; na edição, a página só o passa quando a cidade ou a UF mudaram em relação ao carregado (a cidade, pela `chaveDeComparacao`), para o dado antigo sem mudança seguir ao servidor (decisão A) |
 | Carga de demonstração | sem chamada nova: uma cidade da carga que não resolve impede o backend de iniciar, como qualquer falha da carga |
 
 **A acertar nos outros documentos** (não são deste contrato):
@@ -2065,20 +2065,16 @@ componentes estão em
   bruto ("uma cidade com 81 caracteres ... antes de qualquer normalização"); o RS-16 fixa 200 no
   valor bruto e 2 a 80 depois de normalizar, com teste ("Recife" e 194 espaços é aceita). O
   contrato segue o RS-16: 81 letras respondem o mesmo 400, pela regra do campo.
-- O RS-57 diz, no teste dos 27 arquivos, que cada arquivo "é uma lista de textos"; o IB-3 e os
-  arquivos gerados trazem objetos `{ codigo, nome }`. O contrato segue os arquivos.
-- O RS-57 (IB-4) lista as respostas de criar e de editar oportunidade entre as que levam a marca;
-  o contrato a deixa fora de `OportunidadeResponse` (decisão acima), e os testes das "quatro
-  operações" a conferem, na oportunidade, pela linha gravada.
-- `02-requisitos.md` diz que "qualquer outro caractere fica na chave"; a
-  `TextoNormalizado.chaveDeComparacao`, que já existia, só mantém letras e algarismos. Sem efeito
-  na conferência, porque a regra do campo recusa antes o que não é letra, espaço, hífen ou
-  apóstrofo.
 - A linha "Revisão" do RS-16 pede "uma função só" para conferir a cidade: é
   `MunicipioService.buscar`, e `resolver` só troca o vazio pela exceção.
-- [`05-arquitetura.md`](05-arquitetura.md) não foi editado nesta rodada: não cita `municipio`, o
-  `MunicipioService`, as migrações V5, V5_1 e V5_2 nem o arquivo estático, e ainda reserva a V5
-  à denúncia.
+
+Rodada 1 do `/gate` desta etapa, só texto, sem mudar a estrutura de nenhum diagrama: o
+`AvisoDeCidade` entrou na lista de componentes; `validarOrganizacao` e `validarOportunidade`
+passaram a ter o `naLista` descrito (e a regra da edição, pela chave); a nota da normalização de
+UC-15 e de UC-17 deixou de citar a cidade; a `ONLINE` ficou sem as linhas "Local" e "Cidade" em
+UC-10, UC-11 e UC-16; e [`05-arquitetura.md`](05-arquitetura.md) ganhou `Municipio`,
+`MunicipioRepository`, `MunicipioService` e o arquivo estático nas árvores de pacotes. Saíram da
+lista acima os três pontos que os outros documentos já acertaram.
 
 Conferência desta rodada: `resolver(uf, cidade)`, `buscar(uf, cidade)`, `findByUf(uf)`,
 `cidadeForaDaLista()` e `get("/municipios/{UF}.json")` têm a mesma grafia em UC-02, UC-14, UC-15 e
