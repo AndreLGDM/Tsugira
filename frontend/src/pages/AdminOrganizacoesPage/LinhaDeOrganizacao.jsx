@@ -1,3 +1,4 @@
+import AvisoDeCidade from '../../components/AvisoDeCidade/AvisoDeCidade';
 import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
 import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, Status, temUltimaDecisao, UltimaDecisao } from './PecasDaOrganizacao';
@@ -16,6 +17,7 @@ export default function LinhaDeOrganizacao({ organizacao, controle }) {
         </th>
         <td>
           {cidade}, {uf}
+          {organizacao.cidadeForaDaLista && <AvisoDeCidade />}
         </td>
         <td>
           <Status organizacao={organizacao} controle={controle} />

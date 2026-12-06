@@ -41,6 +41,9 @@ const inscricaoService = vi.hoisted(() => ({
   alterarStatus: vi.fn(),
 }));
 vi.mock('./services/inscricaoService', () => ({ default: inscricaoService, ...inscricaoService }));
+// cidade pela lista do IBGE: o CampoDeCidade de Minha organização pede a lista da UF a municipioService.listarPorUf
+const municipioService = vi.hoisted(() => ({ listarPorUf: vi.fn() }));
+vi.mock('./services/municipioService', () => ({ default: municipioService, ...municipioService }));
 // RF-01 / CA-18: a fábrica de cada mock roda quando o pacote do medidor é importado pela primeira vez e marca a importação
 const medidor = vi.hoisted(() => ({ carregados: [] }));
 vi.mock('@zxcvbn-ts/core', () => {
@@ -98,6 +101,10 @@ beforeEach(() => {
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
   authService.sair.mockResolvedValue(undefined);
   authService.consultarVazamento.mockResolvedValue({ vazada: false });
+  municipioService.listarPorUf.mockResolvedValue([
+    { codigo: 2611606, nome: 'Recife' },
+    { codigo: 2609600, nome: 'Olinda' },
+  ]);
   inscricaoService.listarMinhas.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
   inscricaoService.listarPorOportunidade.mockResolvedValue({
     vagas: 30,
@@ -679,7 +686,7 @@ describe('App, fatia 2', () => {
 // saída antes de encerrar a sessão; "Continuar preenchendo" não pode encerrá-la
 describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF-10 / CA-7)', () => {
   const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
-  const cidade = () => screen.getByLabelText(/^Cidade/);
+  const cidade = () => screen.getByRole('combobox', { name: /^Cidade/ });
 
   async function abertaComCidadeAlterada(user) {
     usuarioService.buscarEu.mockResolvedValue(ORGANIZACAO);
@@ -765,7 +772,7 @@ describe('App, fatia 2: Sair com Minha organização alterada (RF-04 / CA-5, RNF
 describe('App, fatia 2: saída pendente e entradas antigas do histórico (RF-04 / CA-5, RNF-10 / CA-7, CA-15)', () => {
   const ORGANIZACAO = { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' };
   const SAIDA_ANTIGA = { mensagem: 'Você saiu da sua conta.', focarTitulo: true, saida: true };
-  const cidade = () => screen.getByLabelText(/^Cidade/);
+  const cidade = () => screen.getByRole('combobox', { name: /^Cidade/ });
 
   // o estado no histórico segue o formato do roteador do navegador ({ usr, key, idx }): a entrada anterior é a de uma saída antiga
   function abrirComSaidaAntigaAntes(caminho) {
@@ -911,7 +918,7 @@ describe('App, fatia 2: sessão expirada numa tela protegida que chama a API (RF
     const user = userEvent.setup();
     abrir('/minha-organizacao');
     await screen.findByDisplayValue('Coletivo Travessia');
-    const cidade = screen.getByLabelText(/^Cidade/);
+    const cidade = screen.getByRole('combobox', { name: /^Cidade/ });
     await user.clear(cidade);
     await user.type(cidade, 'Olinda');
     apiResponde401();
@@ -1573,8 +1580,8 @@ describe('App, ajustes de interface: menus suspensos e foco no título (RNF-10 /
     const user = userEvent.setup();
     abrir('/minha-organizacao');
     await screen.findByDisplayValue('Coletivo Travessia');
-    await user.clear(screen.getByLabelText(/^Cidade/));
-    await user.type(screen.getByLabelText(/^Cidade/), 'Olinda');
+    await user.clear(screen.getByRole('combobox', { name: /^Cidade/ }));
+    await user.type(screen.getByRole('combobox', { name: /^Cidade/ }), 'Olinda');
 
     await sairPeloMenu(user);
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar preenchendo' }));

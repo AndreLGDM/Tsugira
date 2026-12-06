@@ -1,0 +1,4 @@
+.aviso {
+  composes: aviso from '../Input/Input.module.css';
+  overflow-wrap: anywhere; /* a mensagem quebra linha em 360 px, sem rolagem lateral */
+}

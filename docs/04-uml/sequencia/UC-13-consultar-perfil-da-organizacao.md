@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-07 (CA-1, CA-7), RF-08 (CA-4), RF-11 (CA-9, só na tela) |
-| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-52 |
+| Requisitos | RF-07 (CA-1, CA-7, CA-9), RF-08 (CA-4), RF-11 (CA-9, só na tela) |
+| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-22, RS-52, RS-57 |
 | Endpoint | `GET /api/organizacoes/minha` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
 | Página | `MinhaOrganizacaoPage`; também `OportunidadeFormPage`, em "Nova oportunidade" (fatia 4) |
@@ -16,6 +16,13 @@ CA-7):** o `OrganizacaoResponse` traz também `cnpj`, o valor normalizado gravad
 rota só devolve a organização da sessão, o número chega só à própria organização. A
 `MinhaOrganizacaoPage` o mostra formatado no campo "CNPJ (opcional)" (`formatarCnpj`, de
 `cnpj.js`: `11222333000181` vira `11.222.333/0001-81`). Nenhuma chamada nova.
+
+**Cidade pela lista do IBGE (2026-12-06; RS-57, RF-07 / CA-9).** O `OrganizacaoResponse` traz
+`cidadeForaDaLista`, calculada no servidor a cada resposta por `Organizacao.cidadeForaDaLista()`:
+verdadeira quando a organização tem cidade e não tem `codigoIbge` (dado antigo que a migração não
+casou), falsa nos demais casos. A leitura não corrige nem grava nada, e o código do IBGE não sai
+na resposta (IB-5). Com a marca verdadeira, a `MinhaOrganizacaoPage` mostra os avisos de RF-07 /
+CA-9 ([UC-14](UC-14-editar-perfil-da-organizacao.md)). Nenhuma chamada nova no diagrama.
 
 Planejamento das lacunas (2026-12-02). Com o `status` da resposta, a página mostra no topo o aviso
 de organização ainda não aprovada (RF-11 / CA-9, fatia 2). A `OportunidadeFormPage`, ao abrir
@@ -61,6 +68,7 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | sempre que a sessão é de `ORGANIZACAO`: dados, `status` e `motivoRejeicao`. Desde os cenários da fatia 2, o `OrganizacaoResponse` traz também `editadoEm` (nulo se o perfil nunca foi editado) e `ultimaDecisao`, que aqui vem sempre nula: só a lista do `ADMIN` e a consulta de análise a preenchem (RS-22, RS-48). A tela não mostra nenhum dos dois | RF-07 / CA-1, RF-08 / CA-4 |
+| 200 (cidade do IBGE) | a organização com "Recif", `PE` e sem código vem com `cidadeForaDaLista: true`; a que tem código, com `false`. Nenhuma das duas traz o código | RF-07 / CA-9, RS-22, RS-57 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RF-06, RS-10 |
 

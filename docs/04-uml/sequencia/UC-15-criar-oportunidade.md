@@ -3,11 +3,46 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-11 (CA-1 a CA-17), RF-10 (CA-2, CA-4), RF-06 (CA-2), RF-13 (CA-7, a data de criação); RNF-10 (CA-5, CA-7, CA-9, CA-11, CA-13, CA-15, CA-16), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-17, RS-20, RS-21, RS-23, RS-34, RS-48 |
-| Endpoint | `POST /api/oportunidades` |
+| Requisitos | RF-11 (CA-1 a CA-19), RF-10 (CA-2, CA-4), RF-06 (CA-2), RF-13 (CA-7, a data de criação); RF-03 (CA-17, CA-18) e RNF-10 (CA-5, CA-7, CA-9, CA-11, CA-13, CA-15, CA-16), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-17, RS-20, RS-21, RS-23, RS-34, RS-48, RS-57 |
+| Endpoint | `POST /api/oportunidades`. O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | `ORGANIZACAO`, com a organização `APROVADA` |
-| Página | `OportunidadeFormPage` |
+| Página | `OportunidadeFormPage`, com o `CampoDeCidade` |
+
+**Cidade pela lista do IBGE (2026-12-06; decisões do usuário sobre
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md), itens 2, 4, 16 e 20 e pergunta D;
+[ADR-045](../../decisoes/ADR-045-lista-de-municipios-do-ibge.md); RS-16, RS-57; RF-11 / CA-11
+revisto, CA-18 e CA-19).** O que este arquivo dizia da cidade (a regra dos caracteres com a
+mensagem própria, a cidade obrigatória no DTO e a troca do apóstrofo antes de gravar) é
+substituído por isto:
+
+- **DTO.** `OportunidadeRequest.cidade` deixa de ser obrigatória no DTO e fica só com o teto de
+  200 do valor bruto. A obrigatoriedade passa ao service, que conhece a modalidade.
+- **Service.** A cidade é a **última conferência antes da gravação**, depois do título repetido
+  (na edição ela precisa vir depois da trava, e as duas operações ficam com a mesma ordem). O
+  service a normaliza (`TextoNormalizado.normalizar`; ausente vale vazia). Vazia: com `ONLINE`,
+  grava `cidade` e `codigoIbge` nulos, sem erro; com `PRESENCIAL` ou `HIBRIDA`, 400 com "Informe a
+  cidade.". Preenchida, em qualquer modalidade: `MunicipioService.resolver(uf, cidade)`, o mesmo
+  ponto do [UC-02](UC-02-cadastrar-organizacao.md), que devolve o `Municipio` ou responde 400 com
+  "Escolha uma cidade da lista."; são gravados o nome e o código da lista. O apóstrofo
+  tipográfico não precisa mais de troca: o que se grava é o nome da lista.
+- **UF.** Continua obrigatória em todas as modalidades, pelo DTO.
+- **Resposta.** O `OportunidadeResponse` não muda de campos: `cidade` pode vir nula (`ONLINE` sem
+  cidade), e a resposta **não** traz `cidadeForaDaLista` nem o código, porque é o formato do item
+  da busca pública (RS-56, RF-15 / CA-19). Uma oportunidade nova nunca nasce sinalizada.
+  `codigoIbge` e `cidadeForaDaLista` no corpo são ignorados (RS-12).
+
+| Resposta (cidade do IBGE) | Quando | Critério |
+|---|---|---|
+| 201 | "recife" com `PE`: grava "Recife" e `2611606`; "Santa Bárbara d’Oeste" com `SP`: grava "Santa Bárbara d'Oeste". Com `ONLINE`, `cidade` ausente, nula, vazia, só de espaços ou só de U+200B: grava `cidade` e `codigoIbge` nulos, e a resposta traz `cidade` nula; com `ONLINE` e "recife", grava "Recife" e o código | RF-11 / CA-11, CA-18, CA-19; RS-16, RS-57 |
+| 400 `campos.cidade` | `PRESENCIAL` ou `HIBRIDA` sem cidade, ou com ela vazia depois de normalizada: "Informe a cidade." | RF-11 / CA-10, CA-19; RS-16 |
+| 400 `campos.cidade` | valor bruto com mais de 200 caracteres (DTO), "Recife 2", "81 99999-0000", "PIX: Recife", mais de 80 caracteres depois de normalizada, "Olinda" com `SP`, "Ceilândia" com `DF`, em qualquer modalidade, inclusive `ONLINE`: "Escolha uma cidade da lista.", o mesmo corpo em todos os casos; nada é criado | RF-11 / CA-11, CA-18, CA-19; RS-16, RS-57 |
+| 400 `campos.uf` | sem `uf`, também com `ONLINE` e sem cidade | RF-11 / CA-19, RS-16 |
+
+| Na tela (cidade do IBGE) | Como | Critério |
+|---|---|---|
+| Estado e cidade | "Estado (UF)" antes de "Cidade", com o `select` de nomes (`NOMES_DAS_UFS`) e o `CampoDeCidade`, como no [UC-02](UC-02-cadastrar-organizacao.md). Com a modalidade "Online", o campo passa `opcional` ("Cidade (opcional)"), continua na tela e guarda o que foi escolhido ao trocar de modalidade; a dica da modalidade passa a "Para oportunidades online, não é preciso informar o endereço nem a cidade." | RF-11 / CA-18, CA-19; RF-03 / CA-17, CA-18 |
+| Validação espelhada | `validarOportunidade` deixa de ter a regra dos caracteres da cidade e recebe, nos valores, o `naLista` que a `OportunidadeFormPage` guardou do `CampoDeCidade`: cidade vazia fora de "Online", "Informe a cidade."; texto fora da lista carregada (`naLista` falso), "Escolha uma cidade da lista."; nos dois, a API não é chamada. Sem a lista (`naLista` indefinido), a tela envia, e quem decide é o servidor | RF-11 / CA-11, CA-19; RS-17 |
 
 CRUD 2, criar. A dona da oportunidade é sempre a organização do usuário da sessão: o
 `OportunidadeRequest` não tem campo de dona, e um identificador de outra organização no corpo é
@@ -58,14 +93,26 @@ não chega à API. O servidor não completa nada: o `LinkValidoValidator` respon
 sequenceDiagram
     actor U as Organização
     participant P as OportunidadeFormPage
+    participant CC as CampoDeCidade
     participant A as apiClient
+    participant EST as Arquivos estáticos
     participant SEG as SecurityFilterChain
     participant C as OportunidadeController
     participant S as OportunidadeService
+    participant SM as MunicipioService
     participant RO as OrganizacaoRepository
     participant RC as CategoriaRepository
     participant ROP as OportunidadeRepository
+    participant RM as MunicipioRepository
     participant DB as MySQL
+    opt escolhe o estado (RF-11 / CA-18, RS-57)
+        U->>P: escolhe o estado em "Estado (UF)"
+        P->>CC: uf escolhida
+        CC->>A: get("/municipios/{UF}.json")
+        A->>EST: GET /municipios/{UF}.json
+        EST-->>A: 200 com a lista de codigo e nome, ou a falha de carregamento, como no UC-02
+        A-->>CC: lista de municípios
+    end
     U->>P: preenche o formulário e envia
     P->>P: completarLink(link), validarLink(link completado) e validarOportunidade(valores, hoje, modo)
     alt campo recusado na tela (RS-17, RS-21)
@@ -92,8 +139,8 @@ sequenceDiagram
                 C-->>A: 403
                 A-->>P: erro 403
                 P-->>U: "Sua organização ainda não foi aprovada para publicar."
-            else título, descrição, cidade ou local fora das regras depois de normalizados (RS-16)
-                Note over S: TextoNormalizado.normalizar em título, cidade e local,<br/>TextoNormalizado.semInvisiveis na descrição
+            else título, descrição ou local fora das regras depois de normalizados (RS-16)
+                Note over S: TextoNormalizado.normalizar em título e local,<br/>TextoNormalizado.semInvisiveis na descrição.<br/>A cidade saiu desta conferência e é normalizada na última, antes da gravação (ramos da cidade, adiante)
                 S-->>C: CampoInvalidoException(campo, mensagem)
                 C-->>A: 400 com campos
             else prazo anterior a hoje ou posterior a hoje mais um ano (RF-11 / CA-3, CA-12)
@@ -115,7 +162,31 @@ sequenceDiagram
                 C-->>A: 409
                 A-->>P: erro 409
                 P-->>U: a mensagem junto ao campo "Título"
-            else sem repetição
+            else cidade vazia depois de normalizada, com modalidade PRESENCIAL ou HIBRIDA (RS-16, RF-11 / CA-19)
+                S-->>C: CampoInvalidoException("cidade", "Informe a cidade.")
+                C-->>A: 400 com campos
+            else cidade preenchida e fora da regra do campo, em qualquer modalidade (RS-16, RF-11 / CA-11)
+                S->>SM: resolver(uf, cidade)
+                SM-->>S: CampoInvalidoException("cidade", "Escolha uma cidade da lista."), sem consultar a lista
+                S-->>C: CampoInvalidoException("cidade", "Escolha uma cidade da lista.")
+                C-->>A: 400 com campos
+            else cidade preenchida e nenhum município da UF enviada tem a chave dela (RS-57, RF-11 / CA-18)
+                S->>SM: resolver(uf, cidade)
+                SM->>RM: findByUf(uf)
+                RM->>DB: SELECT municipio WHERE uf = ?
+                SM-->>S: CampoInvalidoException("cidade", "Escolha uma cidade da lista.")
+                S-->>C: CampoInvalidoException("cidade", "Escolha uma cidade da lista.")
+                C-->>A: 400 com campos
+                A-->>P: erro 400
+                P-->>U: "Escolha uma cidade da lista.", junto do campo "Cidade"
+            else sem repetição, com a cidade da lista ou, se ONLINE, sem cidade
+                opt cidade preenchida
+                    S->>SM: resolver(uf, cidade)
+                    SM->>RM: findByUf(uf)
+                    RM->>DB: SELECT municipio WHERE uf = ?
+                    SM-->>S: Municipio, com o código e o nome oficial
+                end
+                Note over S: cidade e codigoIbge do Municipio, ou os dois nulos se ONLINE sem cidade
                 Note over S: criadaEm = LocalDateTime.now(clock), editadaEm nulo, chaveTitulo = chave
                 S->>ROP: saveAndFlush(oportunidade)
                 ROP->>DB: INSERT oportunidade da organização da sessão, com o local nulo se a modalidade é ONLINE
@@ -153,7 +224,7 @@ chama sem a tela. A recarga das categorias depois do 400 em `campos.categoriaId`
 | 400 `campos` | campo obrigatório ausente; valor bruto acima do teto (título 200, cidade 200, local 400, descrição 2000); vagas, público, modalidade ou UF fora das regras | RF-11 / CA-4, RS-16 |
 | 400 `campos.titulo` | vazio depois de normalizado: "Informe o título."; fora de 5 a 120 caracteres depois de normalizado; sem letra: "Escreva o título com pelo menos uma letra." | RF-11 / CA-4, CA-10; RS-16 |
 | 400 `campos.descricao` | menos de 20 caracteres depois de tirados os invisíveis | RF-11 / CA-10, RS-16 |
-| 400 `campos.cidade` | vazia depois de normalizada: "Informe a cidade."; fora de 2 a 80; com número ou símbolo que não é letra, espaço, hífen nem apóstrofo: "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos." | RF-11 / CA-10, CA-11; RS-16 |
+| 400 `campos.cidade` | **revisto na cidade pela lista do IBGE:** ver a tabela "Resposta (cidade do IBGE)", no começo deste arquivo. (Antes: vazia, "Informe a cidade."; fora de 2 a 80; com número ou símbolo, "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.") | RF-11 / CA-10, CA-11, CA-18, CA-19; RS-16, RS-57 |
 | 400 `campos.local` | modalidade `PRESENCIAL` ou `HIBRIDA` sem local, ou com local vazio depois de normalizado: "Informe o endereço onde a oportunidade acontece."; local fora de 5 a 200 caracteres depois de normalizado | RF-11 / CA-7, CA-10; RS-16 |
 | 400 `campos.link` | o link começa com `http://`: "Endereços com http:// não são aceitos. Use um que comece com https://."; qualquer outro que não é endereço completo com `https://`: "Digite um endereço válido, como https://exemplo.org."; nada é criado | RF-11 / CA-5, RS-21 |
 | 400 `campos.prazo` | anterior a hoje: "O prazo deve ser hoje ou uma data futura."; posterior a hoje mais um ano: "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." | RF-11 / CA-3, CA-12 |
@@ -167,7 +238,9 @@ chama sem a tela. A recarga das categorias depois do 400 em `campos.categoriaId`
 | 409 | a mesma repetição, descoberta só na gravação (dois pedidos ao mesmo tempo): "Sua organização já tem uma oportunidade com este título. Mude o título ou edite a que já existe." | RF-11 / CA-13, RS-23 |
 
 **Ordem das conferências no service:** o status da organização; os textos normalizados (título,
-descrição, cidade, local); o prazo; o início; a categoria; o título repetido; a gravação. A
+descrição, local); o prazo; o início; a categoria; o título repetido; a cidade (vazia conforme a
+modalidade, depois `MunicipioService.resolver`; até a cidade pela lista do IBGE, ela era conferida
+junto dos outros textos); a gravação. A
 consulta do título repetido é sempre pela organização da sessão: a oportunidade de outra
 organização nunca conta nem é citada (RS-11), e a removida não conta. "Curso gratuito de
 informática básica — turma 2" convive com "Curso gratuito de informática básica", porque o número

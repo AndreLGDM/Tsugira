@@ -7,8 +7,8 @@ import styles from './CartaoDeOportunidade.module.css';
 // um link para o detalhe; as ações (`children`) e a situação vêm de quem usa. Os selos ("Para mulheres" e, com `demonstracao`, "Exemplo fictício",
 // RNF-08 / CA-4, RS-56) são texto comum numa faixa que vem logo depois do título no código, para o leitor de tela ouvir o título primeiro, e
 // o CSS sobe ao topo do cartão. A faixa existe também vazia: ela reserva a altura de uma linha, e os títulos de uma mesma linha da grade se alinham.
-// Com o selo "Para mulheres" a linha "Público" não se repete (CA-1).
-export default function CartaoDeOportunidade({ oportunidade, linkDoTitulo, situacao, children }) {
+// Com o selo "Para mulheres" a linha "Público" não se repete (CA-1). `aposACidade` (RF-12 / CA-7) é o aviso que fica junto da linha da cidade.
+export default function CartaoDeOportunidade({ oportunidade, linkDoTitulo, situacao, aposACidade, children }) {
   const paraMulheres = oportunidade.publicoPrioritario === 'MULHERES';
   return (
     <Card>
@@ -23,7 +23,7 @@ export default function CartaoDeOportunidade({ oportunidade, linkDoTitulo, situa
           {oportunidade.demonstracao && <span className={`${styles.selo} ${styles.demonstracao}`}>Exemplo fictício</span>}
         </div>
         {situacao && <p className={styles.situacao}>{situacao}</p>}
-        <DadosDaOportunidade oportunidade={oportunidade} semPublico={paraMulheres} publicoPorUltimo />
+        <DadosDaOportunidade oportunidade={oportunidade} semPublico={paraMulheres} publicoPorUltimo aposACidade={aposACidade} />
         {children}
       </div>
     </Card>

@@ -1,0 +1,64 @@
+/* Referência das sugestões: elas ficam sobrepostas logo abaixo do campo, então não ocupam espaço e nada sobe antes de o clique soltar. */
+.campo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  scroll-margin-top: var(--espaco-4);
+}
+
+.campo > :first-child {
+  align-self: stretch;
+}
+
+.oculto {
+  composes: oculto from '../../styles/efeitos.module.css';
+}
+
+/* O `top` vem do componente (logo abaixo do campo, não da mensagem). */
+.sugestoes {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 10;
+  border: 2px solid var(--cor-borda-campo);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+}
+
+/* Até 5 sugestões à vista (5 × 44 px) e o resto rola. */
+.lista {
+  max-height: calc(5 * var(--alvo-toque));
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sugestao {
+  display: flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  cursor: pointer;
+}
+
+.sugestao:hover,
+.sugestao[aria-selected='true'] {
+  background: var(--cor-coral-suave);
+  font-weight: var(--peso-forte);
+}
+
+.sugestao:active {
+  background: var(--cor-coral-suave);
+}
+
+.mais {
+  margin: 0;
+  padding: var(--espaco-2) var(--espaco-3);
+  border-top: 1px solid var(--cor-borda-campo);
+  font-size: var(--fonte-pequena);
+  color: var(--cor-texto-suave);
+}

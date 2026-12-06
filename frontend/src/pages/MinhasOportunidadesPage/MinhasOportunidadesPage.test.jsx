@@ -761,3 +761,64 @@ describe('MinhasOportunidadesPage, lote de correções do /gate da fatia 5', () 
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
 });
+
+// cidade pela lista do IBGE (RF-12 / CA-7; UC-16): a marca cidadeForaDaLista vem pronta do servidor; o cartão só a mostra, como texto
+describe('MinhasOportunidadesPage, cidade fora da lista do IBGE (RF-12 / CA-7)', () => {
+  const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
+  const VEJA_EM_EDITAR = 'Veja os detalhes em Editar.';
+  const ANTIGA = minha(21, { titulo: 'Oficina de currículo para jovens adultos', cidade: 'Recif', cidadeForaDaLista: true });
+  const MUTIRAO = minha(22, { titulo: 'Mutirão de emissão de documentos', cidadeForaDaLista: false });
+
+  it('RF-12 / CA-7: o cartão da oportunidade sinalizada mostra "Cidade fora da lista do IBGE." e, com "Editar", "Veja os detalhes em Editar."; o da que tem código, nada', async () => {
+    await aberta([ANTIGA, MUTIRAO]);
+
+    const antiga = textoDe(cartao(ANTIGA.titulo));
+    expect(antiga).toContain(FORA_DA_LISTA);
+    expect(antiga).toContain(VEJA_EM_EDITAR);
+    expect(acoes(ANTIGA.titulo, 'Editar')).toHaveLength(1);
+    expect(textoDe(cartao(MUTIRAO.titulo))).not.toContain(FORA_DA_LISTA);
+    expect(textoDe(cartao(MUTIRAO.titulo))).not.toContain(VEJA_EM_EDITAR);
+  });
+
+  // /gate, rodada 1: o aviso fica junto do dado que ele explica, logo depois da linha "Cidade" (critério 1)
+  it('RF-12 / CA-7: no cartão, o aviso "Cidade fora da lista do IBGE." fica logo depois da linha "Cidade", antes da linha seguinte', async () => {
+    await aberta([ANTIGA, MUTIRAO]);
+
+    const doCartao = within(cartao(ANTIGA.titulo));
+    const aviso = doCartao.getByText(contem(FORA_DA_LISTA));
+    const termos = doCartao.getAllByRole('term');
+    const indiceDaCidade = termos.findIndex((termo) => termo.textContent === 'Cidade');
+    expect(segue(termos[indiceDaCidade], aviso)).toBe(true);
+    expect(segue(aviso, termos[indiceDaCidade + 1])).toBe(true);
+  });
+
+  it.each(['PENDENTE', 'REJEITADA'])('RF-12 / CA-7: organização %s, sem "Editar" no cartão, vê o aviso sem "Veja os detalhes em Editar."', async (status) => {
+    await aberta([ANTIGA], { status });
+
+    const antiga = textoDe(cartao(ANTIGA.titulo));
+    expect(antiga).toContain(FORA_DA_LISTA);
+    expect(antiga).not.toContain(VEJA_EM_EDITAR);
+  });
+
+  it('RF-12 / CA-7: o cartão da oportunidade removida pelo ADMIN não mostra o aviso, mesmo sinalizada', async () => {
+    await aberta([{ ...REMOVIDA_PELO_ADMIN, cidade: 'Recif', cidadeForaDaLista: true }]);
+
+    expect(textoDe(cartao(REMOVIDA_PELO_ADMIN.titulo))).not.toContain(FORA_DA_LISTA);
+  });
+
+  it('RF-12 / CA-7: sem o campo cidadeForaDaLista, o cartão não mostra o aviso, e nenhum texto diz que a cidade foi verificada', async () => {
+    await aberta([CURSO, ANTIGA]);
+
+    expect(textoDe(cartao(CURSO.titulo))).not.toContain(FORA_DA_LISTA);
+    expect(textoDe(document.body)).not.toMatch(/verificad/i);
+  });
+
+  it('RF-15 / CA-6: o cartão da oportunidade ONLINE sem cidade mostra "Online", sem "null" nem a UF', async () => {
+    const online = minha(23, { titulo: 'Curso online de planilhas', modalidade: 'ONLINE', cidade: null, local: null, cidadeForaDaLista: false });
+    await aberta([online]);
+
+    const texto = textoDe(cartao(online.titulo));
+    expect(texto).toContain('Online');
+    expect(texto).not.toMatch(/null|undefined|\bPE\b/);
+  });
+});

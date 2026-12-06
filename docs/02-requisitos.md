@@ -47,9 +47,10 @@ dados que o produto precisa e os limites usados nos critérios de aceitação.
 | Entidade | Dados | Relações |
 |---|---|---|
 | `Usuario` | `nome` (2 a 120 caracteres), `email` (único, até 254 caracteres; ver regra "E-mail"), `senha` (ver regra "Senha"), `dataNascimento`, `perfil`, situação (ativo ou inativo) e o registro de cada desativação e reativação pelo `ADMIN` (RF-25 / CA-8; fatia 6) | um `Usuario` de perfil `ORGANIZACAO` tem uma `Organizacao` |
-| `Organizacao` | `nome` (2 a 120, depois de normalizado; ver regra "Texto normalizado"), `descricao` (20 a 1000), `cidade` (2 a 80), `uf`, `link` (opcional; ver regra "Link"), `cnpj` (opcional; ver regra "CNPJ"; fatia 6), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
+| `Organizacao` | `nome` (2 a 120, depois de normalizado; ver regra "Texto normalizado"), `descricao` (20 a 1000), `cidade` (nome oficial do município; ver regra "Cidade"), `codigoIbge` (código do município, vazio só em dado antigo fora da lista; ver regra "Cidade"; etapa cidade-ibge), `uf`, `link` (opcional; ver regra "Link"), `cnpj` (opcional; ver regra "CNPJ"; fatia 6), `status`, motivo da rejeição, data e hora da última edição pelo responsável ("editada em") e versão dos dados (RF-08 / CA-23 e CA-24; fatia 2) | pertence a um `Usuario`; tem várias `Oportunidade` |
 | `Categoria` | `nome` (3 a 60, único sem diferenciar maiúsculas de minúsculas) | tem várias `Oportunidade` |
-| `Oportunidade` | `titulo` (5 a 120, depois de normalizado), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (2 a 80; ver regra "Cidade"), `uf`, `prazo` (data limite para se inscrever; ver regra "Prazo e início"), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200, depois de normalizado; ver regra "Local"), `inicio` (data e horário de início; ver regra "Prazo e início"), data e hora da criação e da última edição pela organização (`criadaEm` e `editadaEm`, gravadas pelo servidor; RF-13 / CA-7; fatia 4) e, quando removida, o registro da remoção (RF-14 / CA-6 e RF-18 / CA-5; fatia 4) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
+| `Oportunidade` | `titulo` (5 a 120, depois de normalizado), `descricao` (20 a 2000), `publicoPrioritario`, `modalidade`, `cidade` (nome oficial do município; opcional na modalidade `ONLINE`; ver regra "Cidade"), `codigoIbge` (código do município, vazio sem cidade ou em dado antigo fora da lista; etapa cidade-ibge), `uf` (obrigatória em todas as modalidades), `prazo` (data limite para se inscrever; ver regra "Prazo e início"), `vagas` (inteiro de 1 a 9999), `link` (opcional; ver regra "Link"), `local` (endereço onde acontece, 5 a 200, depois de normalizado; ver regra "Local"), `inicio` (data e horário de início; ver regra "Prazo e início"), data e hora da criação e da última edição pela organização (`criadaEm` e `editadaEm`, gravadas pelo servidor; RF-13 / CA-7; fatia 4) e, quando removida, o registro da remoção (RF-14 / CA-6 e RF-18 / CA-5; fatia 4) | pertence a uma `Organizacao` e a uma `Categoria`; tem várias `Inscricao` |
+| `Municipio` (etapa cidade-ibge) | `codigoIbge` (7 dígitos, chave; os dois primeiros são o código da UF), `uf`, `nome` (nome oficial, como na lista do IBGE). Lista fixa versionada no repositório e carregada pela migração (ADR-045, [RS-57](03-seguranca.md#rs-57)); não tem tela nem operação de manutenção | referenciado por `Organizacao` e por `Oportunidade` |
 | `Inscricao` | `mensagem` (opcional, até 500 caracteres), `status`, data da inscrição | liga um `Usuario` de perfil `CIDADAO` a uma `Oportunidade`; no máximo uma por pessoa em cada oportunidade |
 
 | Lista de valores | Valores |
@@ -117,11 +118,44 @@ Regras que valem em vários requisitos:
   (`12.ABC.345/01DE-35`). O número aparece só para o `ADMIN` e para a própria organização; o
   público vê só o selo de RF-16 / CA-14. CNPJ repetido em outra organização é aceito no cadastro
   e na edição, sem revelar que já existe; só o `ADMIN` é avisado (RF-08 / CA-38).
-- **Cidade.** De 2 a 80 caracteres, no cadastro e no filtro da busca ([RS-16](03-seguranca.md#rs-16)).
-  Na oportunidade (RF-11, RF-13; fatia 4), a cidade é normalizada (regra "Texto normalizado") e
-  aceita só letras, com ou sem acento, espaço, hífen e apóstrofo (`'` ou `’`, que o teclado do
-  celular costuma inserir), como "Recife", "Embu-Guaçu" e "Santa Bárbara d'Oeste"; número ou
-  outro símbolo recebe 400 no campo `cidade`, na API e na tela (RF-11 / CA-11).
+- **Cidade (revista na etapa cidade-ibge, 2026-12-06; decisões do usuário em
+  [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)).** A cidade da organização (RF-03, RF-07)
+  e a da oportunidade (RF-11, RF-13) é um município da lista oficial do IBGE, da UF escolhida.
+  A lista fica versionada no repositório, com origem, data e SHA-256 no ADR-045 e a conferência de
+  [RS-57](03-seguranca.md#rs-57); a aplicação nunca chama o IBGE e não há operação de API que
+  liste cidades: a tela usa um arquivo estático por UF (item 9 de `cenarios/cidade-ibge.md`).
+  - *Pedido.* Continua só com `cidade` e `uf`. O valor bruto da cidade tem teto de 200
+    caracteres, conferido antes de normalizar (item 20; RS-16), e de 2 a 80 depois de
+    normalizada; depois vem a normalização (regra "Texto
+    normalizado", que passa a valer também para a cidade da organização). Código IBGE, nome
+    oficial ou marca de cidade fora da lista vindos no corpo são ignorados
+    ([RS-12](03-seguranca.md#rs-12); item 4).
+  - *Conferência.* O servidor procura, só dentro da UF informada, o município com a mesma chave
+    de comparação da cidade: o texto sem acentos, em minúsculas e sem espaço, hífen e apóstrofo
+    (reto, `'`, ou curvo, `’`, que o teclado do celular costuma inserir); a chave é a mesma
+    `TextoNormalizado.chaveDeComparacao` do resto da aplicação, e a regra do campo (só letras,
+    espaço, hífen e apóstrofo) recusa antes qualquer outro caractere. Achou: grava o código IBGE e o nome oficial da lista ("recife" com UF `PE` grava
+    "Recife"; "embu guacu" com UF `SP` grava "Embu-Guaçu"; "Bonito" grava o Bonito de `PE` ou o de
+    `MS`, conforme a UF). Não achou: 400 no campo `cidade` com "Escolha uma cidade da lista.", a
+    mesma mensagem para nome inexistente ("Cidade Inventada"), com número ou símbolo ("Recife 2"),
+    de bairro ou distrito ("Ceilândia", "Capão Redondo"; no Distrito Federal, a cidade é
+    Brasília) e para cidade de outra UF ("Olinda" com UF `SP`), sem revelar qual foi o caso
+    (itens 2, 4 e 6). Cidade vazia depois da normalização, onde é obrigatória: 400 com "Informe a
+    cidade.".
+  - *Obrigatoriedade.* Obrigatória na organização e nas modalidades `PRESENCIAL` e `HIBRIDA`; na
+    modalidade `ONLINE` é opcional, e a UF continua obrigatória (decisão D). Toda oportunidade
+    `ONLINE`, com ou sem cidade, aparece no cartão e no detalhe sem as linhas "Local" e "Cidade",
+    com "Online" uma vez só, na linha "Modalidade" (RF-15 / CA-6, RF-16 / CA-17).
+  - *Dado antigo.* A migração preenche código e nome oficial só quando nome e UF gravados casam
+    com um único município, e não toca "editada em", `editadaEm`, versão dos dados nem o
+    histórico de decisões (item 3). O que não casar fica com o texto gravado, sem código, e é
+    **sinalizado**: a marca `cidadeForaDaLista` é calculada pelo servidor (cidade preenchida e
+    código vazio), nunca lida do pedido, e só a dona do registro e o `ADMIN` a recebem (item 11).
+    Nada é corrigido sozinho. Na edição, cidade e UF sem mudança (cidade comparada pela chave, no
+    servidor e na tela) são aceitas sem conferência; mudar uma das duas passa pela conferência
+    acima.
+  - (Antes desta etapa: texto livre de 2 a 80 caracteres; na oportunidade, só letras, espaço,
+    hífen e apóstrofo, com a mensagem de caracteres de RF-11 / CA-11.)
 - **Texto normalizado (fatia 4).** O título, o local e a cidade da oportunidade e o nome da
   organização passam pela normalização do nome da categoria (RF-09 / CA-14) antes de validar,
   comparar e gravar: perdem os caracteres invisíveis, os espaços Unicode viram espaço comum, as
@@ -743,6 +777,78 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
   aviso da organização não dizia que o e-mail serve para entrar e para receber o link de nova
   senha, que a frase seguinte cita; é a frase de RF-01 / CA-6 em terceira pessoa.)
 
+Os critérios CA-16 a CA-18 vêm dos riscos de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md),
+decididos pelo usuário em 2026-12-06, e valem também na edição do perfil (RF-07 / CA-8) e nos
+formulários de publicar e de editar oportunidade (RF-11 / CA-18).
+
+- **CA-16 (cidade da lista do IBGE; itens 2, 4, 6 e 20 de `cenarios/cidade-ibge.md`):** dado o
+  cadastro de CA-1 com a cidade "recife" (ou "RECIFE ", ou "Récife") e a UF `PE`, quando é enviado
+  direto à API, então ela responde 201 e a organização é gravada com a cidade "Recife" e o código
+  IBGE `2611606`; com "embu guacu" e UF `SP`, grava "Embu-Guaçu" e `3515103`; com "Bonito" e UF
+  `MS`, grava o código `5002209`, e com UF `PE`, `2602308`. Enviados um de cada vez, "Olinda" com
+  UF `SP`, "Cidade Inventada" com UF `PE`, "Ceilândia" com UF `DF` e "Recife 2" com UF `PE`
+  recebem 400 com "Escolha uma cidade da lista." no campo `cidade`, o mesmo corpo nos quatro
+  casos; a cidade vazia recebe 400 com "Informe a cidade."; uma cidade com 201 caracteres, ou com
+  vários KB, recebe 400 no campo `cidade` antes de qualquer normalização ou procura (teto de 200
+  no valor bruto, [RS-16](03-seguranca.md#rs-16)); uma com 81 caracteres depois de normalizada
+  recebe 400 no campo `cidade` sem procura na lista (2 a 80 depois de normalizar; regra "Cidade"
+  do vocabulário; texto alinhado na rodada 1 do /gate da etapa cidade-ibge); em nenhum
+  desses casos são criados o usuário ou a organização. Dado o corpo com a cidade "Recife", a UF
+  `PE` e também `codigoIbge` igual a `2609600` (Olinda) e `cidadeForaDaLista: true`, então a API
+  responde 201 e grava "Recife" com `2611606`, sem marca: esses campos do corpo são ignorados.
+- **CA-17 (campos de estado e cidade; itens 7, 9, 15 e 18):** dado o formulário de cadastro de
+  organização, quando é exibido, então o campo "Estado (UF)" vem antes do campo "Cidade"; é um
+  `select` nativo com as 27 unidades da federação pelo nome e pela sigla, como "Mato Grosso do Sul
+  (MS)" e "Mato Grosso (MT)", e envia a sigla. Sem estado escolhido, o campo "Cidade" continua
+  focável (não é desativado) e mostra junto dele, ligado como descrição acessível, "Escolha
+  primeiro o estado."; ao escolher "Pernambuco (PE)", a tela pede o arquivo estático das cidades de
+  PE (nenhuma chamada à API do Tsugira) e, enquanto ele não chega, mostra junto do campo
+  "Carregando as cidades do estado."; se o arquivo não chegar (rede, erro ou 20 s sem resposta,
+  RNF-10 / CA-16), mostra junto do campo "Não foi possível carregar as cidades do estado. Confira
+  sua internet e tente de novo." com o botão "Tentar de novo", que pede só esse arquivo outra vez,
+  e nunca a mensagem de cidade não encontrada; quando "Tentar de novo" dá certo, o foco volta ao
+  campo "Cidade". (Rodada 1 do /gate da etapa cidade-ibge, 2026-12-06: as mensagens deixam de
+  levar a sigla da UF, que produzia "de DF"; antes, "Carregando as cidades de PE." e "Não foi
+  possível carregar as cidades de PE. …".) A 360 px, ao focar o campo "Cidade" ele rola para o
+  alto da tela, a lista mostra até 5 sugestões sem rolar e cada sugestão tem alvo de pelo menos
+  44 px de altura (conferido no teste no navegador).
+- **CA-18 (sugestões, escolha e troca de estado; itens 2, 6, 8, 9, 13, 14 e 17):** dado o campo
+  "Cidade" com o estado `SP` carregado, quando a pessoa digita, então ele segue o padrão de
+  combobox do APG (WAI-ARIA), sem biblioteca nova: as sugestões vêm da chave de RF-03 / CA-16
+  aplicada ao começo de qualquer palavra do nome, as que começam pelo texto primeiro, no máximo 8,
+  com "Continue digitando para ver menos." quando houver mais; com "barbara d’o" (apóstrofo curvo)
+  aparece "Santa Bárbara d'Oeste" (como grafada na lista); uma região `role="status"` anuncia
+  quantas sugestões há e, quando há mais de 8, também "Continue digitando para ver menos."; as
+  opções são texto puro; a lista abre ao digitar ou com a seta para baixo, e não só porque o campo
+  recebeu o foco (assim ela não cobre a mensagem do campo depois de um erro no envio); a opção
+  marcada pelas setas fica sempre visível dentro da lista; Enter escolhe a sugestão marcada, ou a
+  única sugestão quando há uma só, e nunca envia o formulário; Esc só fecha a lista; tocar numa
+  sugestão no celular a escolhe mesmo com o leitor de tela. Com "Capão Redondo", nenhuma sugestão
+  aparece e, no lugar da lista, um retorno neutro, que não é erro (o campo não recebe
+  `aria-invalid`), mostra "Nenhuma cidade com esse nome nesse estado. Bairros e distritos não
+  aparecem: escolha o município. No Distrito Federal, escolha Brasília." (padrão Input e
+  Autocomplete do Design System gov.br). Ao sair do campo, um texto cuja chave é igual à de uma
+  cidade da UF é escolhido sozinho e o campo passa a mostrar o nome oficial ("sao paulo" vira "São
+  Paulo"). Ao sair do campo e no envio, sem chamar a API: um texto que não casa com nenhuma cidade
+  da UF e não tem sugestão, como "Capão Redondo", mostra junto do campo, agora como erro
+  (`aria-invalid="true"`), o mesmo texto "Nenhuma cidade com esse nome nesse estado. Bairros e
+  distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília." (NBR 17225
+  5.9.10: sugestão de correção quando conhecida); um texto que tem sugestões, mas nenhuma
+  escolhida, como "Campi" (ou "Reci" com o estado `PE`), mostra "Escolha uma cidade da lista.";
+  o campo vazio mostra "Informe a cidade.". Com "Bonito" escolhido em "Pernambuco (PE)", trocar o
+  estado para "Mato Grosso do Sul (MS)" mantém "Bonito"; com "Recife" escolhido, trocar para "São
+  Paulo (SP)" deixa o texto no campo e mostra "Essa cidade não fica nesse estado. Escolha uma
+  cidade da lista.", sem apagar nada. Nenhuma mensagem do campo leva a sigla da UF. O campo mostra
+  uma mensagem por vez, com ponto final; o 400 da API aparece no mesmo lugar, com o texto dela
+  ("Escolha uma cidade da lista." ou "Informe a cidade."). (Rodada 1 do /gate da etapa
+  cidade-ibge, 2026-12-06: retorno neutro durante a digitação e o mesmo texto como erro ao sair e
+  no envio, mensagens sem a sigla, anúncio do "Continue digitando", Enter com sugestão única,
+  opção marcada visível e lista que não abre só com o foco; antes, "Nenhuma cidade de SP com esse
+  nome. …" como mensagem do campo, "Escolha uma cidade da lista." para todo texto que não casava e
+  "Esta cidade não é de SP. Escolha uma cidade da lista." na troca de estado.) Para o
+  preenchimento automático do navegador e o rascunho que volta depois da sessão expirada, vale a
+  escolha ao sair do campo e, no envio, a conferência do servidor (itens 2 e 21).
+
 #### RF-04
 
 **Entrar e sair.** Atores: `CIDADAO`, `ORGANIZACAO`, `ADMIN`. Prioridade: essencial.
@@ -1085,6 +1191,40 @@ ver P-7).
   o selo "CNPJ verificado", ele sai na hora (RF-16 / CA-14), porque o número conferido não é mais o
   gravado. Com a organização `REJEITADA`, trocar o CNPJ é uma correção e segue CA-3. Nenhum outro
   perfil recebe o CNPJ por este perfil nem pela busca (RF-16 / CA-15).
+
+Os critérios CA-8 e CA-9 vêm dos itens 10 e 11 de
+[`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), decididos pelo usuário em 2026-12-06. A
+correção da cidade usa a mesma edição do perfil (`PUT` que já existe); não há operação só para
+corrigir a cidade.
+
+- **CA-8 (cidade conferida na edição; item 10):** dada a organização `APROVADA` "Coletivo
+  Travessia" com a cidade "Recife" e o código `2611606`, quando o responsável abre o perfil, então
+  os campos "Estado (UF)" e "Cidade" seguem RF-03 / CA-17 e CA-18, já com "Pernambuco (PE)" e
+  "Recife"; salvar com a cidade "Olinda" grava "Olinda" e `2609600` (200; o status continua
+  `APROVADA` e "editada em" muda, como em CA-2); com "Ceilândia" e UF `PE`, ou com a UF trocada
+  para `SP` mantendo "Recife", a API responde 400 com "Escolha uma cidade da lista." no campo
+  `cidade` e nada muda. Dada a organização com dado antigo, cidade "Recif", UF `PE` e sem código
+  (sinalizada), quando o responsável muda só a descrição e envia "Recif" e `PE` como estavam (ou
+  "RECIF"), então a API responde 200, a cidade continua "Recif", sem código, e a marca
+  `cidadeForaDaLista` continua `true`; quando envia a cidade "Recife", então grava "Recife" com
+  `2611606` e a marca passa a `false`; quando envia "Recif" com a UF `SP`, então responde 400 com
+  "Escolha uma cidade da lista." e nada muda. Com a organização `REJEITADA`, corrigir a cidade é
+  uma correção e segue CA-3.
+- **CA-9 (aviso da cidade fora da lista para a dona; item 11):** dada a organização sinalizada de
+  CA-8, quando o responsável abre "Minha organização", então a resposta da API traz
+  `cidadeForaDaLista: true` e a tela mostra, abaixo dos avisos de situação, o aviso fixo (`Alert`)
+  "A cidade da sua organização não está na lista de cidades do IBGE. Escolha a cidade na lista e
+  salve." e, junto do campo "Cidade", desde a abertura e ligado como descrição acessível, só
+  "Cidade fora da lista do IBGE." (o que fazer fica no aviso do topo: uma mensagem só); o campo
+  abre com o texto gravado, "Recif", nada é trocado sozinho, e sair da tela sem mexer em nada não
+  pergunta "Sair sem salvar?". Na tela, a cidade é comparada com a carregada pela chave de
+  comparação, como no servidor (CA-8): "Recif " ou "RECIF" com `PE` não é mudança e não passa pela
+  lista; trocar a UF mantendo "Recif" mostra "Essa cidade não fica nesse estado. Escolha uma
+  cidade da lista." (RF-03 / CA-18); quando cidade e UF voltam ao valor carregado, o erro do campo
+  sai. Depois de salvar com uma cidade da lista, os dois avisos somem. (Rodada 1 do /gate da etapa
+  cidade-ibge, 2026-12-06; antes, o aviso do campo era "Cidade fora da lista do IBGE. Escolha uma
+  cidade da lista.".) Dada uma organização com código, a
+  marca é `false` e nenhum dos avisos aparece. Nenhum texto diz que a cidade foi "verificada".
 
 #### RF-08
 
@@ -1501,6 +1641,15 @@ ainda faltarem; item 11).
   mensagem aparece dentro da janela, junto dos botões, e recebe o foco, com as caixas e a
   observação preservadas (como em CA-29). Aprovar a mesma organização sem marcar `CNPJ_CONFERIDO`
   responde 200, sem selo. CNPJ igual ao de uma organização sem selo não impede a conferência.
+- **CA-40 (cidade fora da lista do IBGE; item 11 de
+  [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), decisão do usuário em 2026-12-06):** dada
+  a organização `PENDENTE` com o dado antigo "Recif", UF `PE` e sem código (RF-07 / CA-8), quando o
+  `ADMIN` lista as organizações e abre a janela de análise dela, então a resposta traz
+  `cidadeForaDaLista: true` e, junto da cidade e da UF, a linha (ou o cartão) da lista e a janela
+  mostram "Cidade fora da lista do IBGE."; dada uma organização com código, a marca é `false` e o
+  texto não aparece. O aviso não impede aprovar nem rejeitar, não acrescenta conferência nem ação
+  do `ADMIN` sobre a cidade, e nem a lista nem a janela mostram selo ou "verificada" para a cidade
+  com código. A cópia do histórico (CA-17) guarda a cidade como estava, sem a marca.
 
 ### Categorias
 
@@ -1787,7 +1936,9 @@ A oportunidade pertence sempre à organização do usuário que a criou.
   aberto: com "Rua da Aurora, 100 — Boa Vista" digitado, trocar a modalidade para "Online" e voltar
   para "Presencial" mostra o campo com o mesmo valor; ele só é descartado no envio com "Online".
   Junto da modalidade aparece a dica "Para oportunidades online, não é preciso informar o
-  endereço."
+  endereço." (texto trocado na etapa cidade-ibge; ver CA-19). Desde a rodada 1 do /gate da etapa
+  cidade-ibge, o cartão e o detalhe da `ONLINE` não têm a linha "Local": "Online" aparece só na
+  linha "Modalidade" (RF-15 / CA-6, RF-16 / CA-17).
 - **CA-8 (fatia 4):** dado o relógio fixo em 2026-12-01 às 10:00, quando a oportunidade é
   publicada sem início, então a API responde 400 indicando o campo `inicio` com "Informe a data e o
   horário de início." e nada é criado; com o início 2026-11-30 às 09:00 ou 2026-12-01 às 09:00 (já
@@ -1824,12 +1975,16 @@ decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
   espaços, 400 com a mensagem de CA-7; em todos os casos nada é criado. Dada a descrição com uma
   quebra de linha entre dois parágrafos e U+202E no meio de uma palavra, a oportunidade é gravada
   com a quebra de linha e sem o U+202E. A mesma normalização vale na edição (RF-13).
-- **CA-11 (caracteres da cidade; item 6):** dadas as cidades "Recife 2", "81 99999-0000" e "PIX:
-  Recife", uma de cada vez, quando a oportunidade é enviada à API, então ela responde 400 com "O
-  nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos."
-  no campo `cidade` e nada é criado; na tela, a mesma mensagem aparece junto ao campo ao sair dele
-  (RNF-10 / CA-13) e no envio, sem chamar a API. "Embu-Guaçu", "Santa Bárbara d'Oeste" e "Santa
-  Bárbara d’Oeste" são aceitas (201). Vale também na edição (RF-13).
+- **CA-11 (caracteres da cidade; item 6; revisto na etapa cidade-ibge, 2026-12-06, itens 2 e 17
+  de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)):** dadas as cidades "Recife 2", "81
+  99999-0000" e "PIX: Recife" com a UF `PE`, uma de cada vez, quando a oportunidade é enviada à
+  API, então ela responde 400 com "Escolha uma cidade da lista." no campo `cidade` (regra
+  "Cidade" do vocabulário) e nada é criado; na tela, a mesma mensagem aparece junto ao campo ao
+  sair dele (RF-03 / CA-18) e no envio, sem chamar a API. "Embu-Guaçu", "Santa Bárbara d'Oeste" e
+  "Santa Bárbara d’Oeste" com a UF `SP` são aceitas (201) e gravadas com o nome oficial. Vale
+  também na edição (RF-13). (Antes: 400 com "O nome da cidade só pode ter letras, espaço, hífen e
+  apóstrofo. Apague números e outros símbolos.", mensagem que deixa de existir, para o campo ter
+  uma mensagem por vez.)
 - **CA-12 (teto de um ano; item 20):** dado o relógio fixo em 2026-12-01 às 10:00, quando a
   oportunidade é publicada com o prazo 2027-12-02, então a API responde 400 com "O prazo pode ser
   de até um ano a partir de hoje. Escolha uma data até 01/12/2027." no campo `prazo` e nada é
@@ -1876,6 +2031,32 @@ decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
   publica a de CA-1, então a tela vai para "Minhas oportunidades" na página 1, com a nova no
   primeiro cartão (RF-12 / CA-5), o aviso passageiro `Oportunidade "Curso gratuito de informática
   básica" publicada.` aparece junto desse cartão (RNF-10 / CA-15) e o foco vai para o cartão.
+
+Os critérios CA-18 e CA-19 vêm dos riscos de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)
+e da decisão D do usuário, de 2026-12-06, e valem também na edição (RF-13).
+
+- **CA-18 (cidade da lista do IBGE; itens 2, 4, 6, 7 e 20 de `cenarios/cidade-ibge.md`):** dada a
+  publicação de CA-1 com a cidade "recife" e a UF `PE`, quando é enviada, então a API responde 201
+  e a oportunidade é gravada com "Recife" e o código `2611606`; "Olinda" com UF `SP`, "Ceilândia"
+  com UF `DF`, uma cidade com 201 caracteres (teto do valor bruto, antes de normalizar) e uma com
+  81 caracteres depois de normalizada seguem os 400 de RF-03 / CA-16, no campo `cidade`, e
+  nada é criado; `codigoIbge` e `cidadeForaDaLista` no corpo são ignorados, como em RF-03 / CA-16.
+  No formulário de publicar e no de editar, "Estado (UF)" vem antes de "Cidade", e os dois seguem
+  RF-03 / CA-17 e CA-18, com a mesma mensagem de cidade não encontrada; o bairro vai no campo
+  "Local" (CA-7), que não é conferido com a lista.
+- **CA-19 (cidade opcional na oportunidade online; decisão D e item 16):** dada a publicação de
+  CA-1 com a modalidade `ONLINE`, sem local, sem cidade e com a UF `PE`, quando é enviada, então a
+  API responde 201, a oportunidade fica sem cidade e sem código e aparece na busca (RF-15 / CA-19);
+  com a cidade só com espaços ou só com U+200B, também 201, sem cidade; com a cidade "recife", 201
+  com "Recife" e `2611606`; com "Recife 2", 400 com "Escolha uma cidade da lista.": cidade
+  informada é sempre conferida. Sem a UF, `ONLINE` recebe 400 no campo `uf`. Dada a modalidade
+  `PRESENCIAL` ou `HIBRIDA` sem cidade, a API responde 400 com "Informe a cidade." no campo
+  `cidade` (como em CA-10) e nada é criado. No formulário, com a modalidade "Online" o rótulo do
+  campo passa a "Cidade (opcional)" e a dica junto da modalidade passa a "Para oportunidades
+  online, não é preciso informar o endereço nem a cidade."; o campo continua na tela, e o que foi
+  escolhido nele fica guardado ao trocar de modalidade, como o local (CA-7). Com o campo vazio e o
+  erro "Informe a cidade." na tela, mudar a modalidade para "Online" tira esse erro na hora
+  (rodada 1 do /gate da etapa cidade-ibge, 2026-12-06).
 
 #### RF-12
 
@@ -1924,6 +2105,17 @@ decididos pelo usuário em 2026-12-03, e são construídos na fatia 4.
   análise. Depois que ela for aprovada, você poderá publicar e suas oportunidades aparecerão na
   busca. Acompanhe o resultado em Minha organização.", com "Minha organização" como link e sem
   "Veja o motivo"; os cartões seguem a mesma regra (sem "Editar", com "Remover").
+- **CA-7 (cidade fora da lista do IBGE; item 11 de
+  [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), decisão do usuário em 2026-12-06):** dada
+  a organização A com a oportunidade não removida "Oficina de currículo", de dado antigo com a
+  cidade "Recif", UF `PE` e sem código, e a oportunidade "Mutirão de emissão de documentos" com
+  código, quando A abre "Minhas oportunidades", então a resposta traz `cidadeForaDaLista: true` só
+  na primeira e o cartão dela mostra o aviso fixo "Cidade fora da lista do IBGE." logo abaixo da
+  linha da cidade (posição definida na rodada 1 do /gate da etapa cidade-ibge); quando o cartão
+  tem "Editar" (CA-6), o aviso continua com "Veja os detalhes em Editar." (a correção pode estar
+  travada por inscrição aceita, RF-13 / CA-11); o cartão do
+  mutirão não mostra aviso. Cartão de oportunidade removida pelo `ADMIN` (CA-3) não mostra o
+  aviso. A marca nunca aparece na busca nem no detalhe públicos (RF-15 / CA-19).
 
 #### RF-13
 
@@ -1979,8 +2171,11 @@ com o prazo ainda aberto.
   grupo "Início", ligada aos campos de cada grupo como descrição acessível (gate da fatia 5,
   2026-12-04); sem inscrição `ACEITA`, os cinco ficam ativos e a mensagem não aparece.
   Na mesma oportunidade, mudar a descrição, o prazo ou o link responde 200 (as vagas
-  seguem CA-4). Enviar os mesmos valores (local e cidade comparados depois da normalização) não é
-  mudança. Sem inscrição `ACEITA` (só `PENDENTE` ou `RECUSADA`), mudar local, cidade, UF, início e
+  seguem CA-4). Enviar os mesmos valores (local comparado depois da normalização; cidade, desde a
+  etapa cidade-ibge, pelo código IBGE que o servidor acha para o texto enviado, e, no dado antigo
+  sem código, pela chave da cidade do texto gravado; regra "Cidade" do vocabulário) não é
+  mudança: com a cidade gravada "Recife" (`2611606`), enviar "recife" não é mudança e enviar
+  "Olinda" é. Sem inscrição `ACEITA` (só `PENDENTE` ou `RECUSADA`), mudar local, cidade, UF, início e
   modalidade é aceito (200).
 - **CA-9 (campos de controle no corpo; fatia 4):** dada uma oportunidade própria, quando a
   organização envia a edição com `removida: true`, outro `id`, o identificador de outra
@@ -1991,6 +2186,39 @@ com o prazo ainda aberto.
   oportunidades", quando edita uma oportunidade dessa página e salva com sucesso, então a tela
   volta para "Minhas oportunidades" na página 2, o aviso passageiro "Alterações salvas." aparece
   junto do cartão dela (RNF-10 / CA-15) e o foco vai para o cartão.
+
+Os critérios CA-11 e CA-12 vêm dos itens 1 e 11 e das decisões A e D de
+[`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), decididas pelo usuário em 2026-12-06. Valem
+também na edição RF-11 / CA-11, CA-18 e CA-19.
+
+- **CA-11 (dado antigo fora da lista; item 1, decisão A):** dada a oportunidade "Oficina de
+  currículo", `PRESENCIAL`, de dado antigo com a cidade "Recif", UF `PE` e sem código, sem
+  inscrição `ACEITA`, quando a organização muda as vagas para 40 e envia "Recif" e `PE` como
+  estavam, então a API responde 200, a cidade continua "Recif", sem código, e
+  `cidadeForaDaLista` continua `true`; quando envia a cidade "Recife", então responde 200, grava
+  "Recife" com `2611606` e a marca passa a `false`; quando envia "Recif" com a UF `SP`, ou
+  "Ceilândia", então responde 400 com "Escolha uma cidade da lista." no campo `cidade` e nada muda.
+  Dada a mesma oportunidade com uma inscrição `ACEITA`, quando a organização muda só a descrição e
+  envia cidade e UF como estavam, então a API responde 200 e a oportunidade continua sinalizada;
+  quando tenta corrigir a cidade para "Recife", então responde 409 com a mensagem de CA-8 e nada
+  muda: a trava continua valendo para dado antigo. Na tela de edição, a cidade abre com o texto
+  gravado e nada é trocado sozinho (sair sem mexer não pergunta "Sair sem salvar?"); sem inscrição
+  `ACEITA`, aparece junto do campo, desde a abertura e ligado como descrição acessível, só "Cidade
+  fora da lista do IBGE."; com inscrição `ACEITA`, o campo abre desativado como em CA-8, e junto
+  do grupo aparece, além da mensagem da trava, "Cidade fora da lista do IBGE.". Na tela, a cidade
+  é comparada com a carregada pela chave de comparação, como no servidor (CA-8): "Recif " ou
+  "RECIF" com `PE` não é mudança e não passa pela lista; trocar a UF mantendo "Recif" mostra "Essa
+  cidade não fica nesse estado. Escolha uma cidade da lista." (RF-03 / CA-18); quando cidade e UF
+  voltam ao valor carregado, o erro do campo sai. (Rodada 1 do /gate da etapa cidade-ibge,
+  2026-12-06; antes, o aviso do campo sem inscrição `ACEITA` era "Cidade fora da lista do IBGE.
+  Escolha uma cidade da lista.".)
+- **CA-12 (edição da oportunidade online; decisão D):** dada a oportunidade `ONLINE` com a cidade
+  "Recife" e a UF `PE`, sem inscrição `ACEITA`, quando a organização apaga a cidade e salva, então
+  a API responde 200 e a oportunidade fica sem cidade e sem código, com a UF `PE`; quando, depois,
+  muda a modalidade para `PRESENCIAL`, com o local "Rua da Aurora, 100 — Boa Vista" e sem
+  cidade, então responde 400 com "Informe a
+  cidade." no campo `cidade` e nada muda. Com uma inscrição `ACEITA`, apagar a cidade é mudança e
+  recebe o 409 de CA-8.
 
 #### RF-14
 
@@ -2112,7 +2340,12 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   UF, local (ou "Online"), início, prazo e vagas, com os textos de tela de RNF-10 / CA-6 e as
   datas em dd/mm/aaaa (RNF-10 / CA-5). (Local e início acrescentados na fatia 4.) As vagas
   aparecem como total, "30 vagas no total" (com 1, "1 vaga no total"), no cartão e no detalhe
-  (fatia 4; item 30); as vagas restantes ficam para depois.
+  (fatia 4; item 30); as vagas restantes ficam para depois. (Etapa cidade-ibge, decisão D de
+  [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), 2026-12-06:) na oportunidade `ONLINE`, com
+  ou sem cidade gravada, o cartão não tem a linha "Local" nem a linha "Cidade" (nem cidade, nem
+  UF) e "Online" aparece uma vez só, na linha "Modalidade" (rodada 1 do /gate da etapa
+  cidade-ibge; antes, "Online" no lugar do local, da cidade e da UF); nas modalidades `PRESENCIAL`
+  e `HIBRIDA`, nada muda.
 - **CA-7:** dado o filtro de público prioritário com o valor `XYZ`, quando a busca é feita, então
   a API responde 400. (Fatia 4; item 22:) a resposta indica o parâmetro em `campos`
   (`publicoPrioritario`), como os erros de campo dos formulários. (Busca ampliada, item 21:) o
@@ -2268,6 +2501,16 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   emprego formal"; "mulheres", as mesmas duas; "informática em Recife", "Informática básica para
   adultos". O teste de backend usa essas palavras literais; trocar o texto de tela ou os dados de
   demonstração exige trocar o teste junto.
+- **CA-19 (busca sem mudança na etapa cidade-ibge; itens 12 e 19 e decisões B e D de
+  [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), 2026-12-06):** a busca não ganha parâmetro
+  novo (`cidade` continua ignorado, CA-7) e o texto continua procurando a cidade pelo nome gravado,
+  que passa a ser o oficial. Dada O3 como dado antigo, sem código (sinalizada), quando a busca é
+  feita com "recife", então O3 continua no resultado, e nem a busca nem o detalhe trazem
+  `cidadeForaDaLista` ou qualquer aviso sobre a cidade (a marca é só da dona e do `ADMIN`; o prazo
+  para corrigir fica para a Fase 6). Dada uma oportunidade disponível e aberta `ONLINE` sem cidade,
+  com a UF `PE`, então ela aparece na busca sem filtros e com a categoria dela, e o texto "recife"
+  não a encontra; dada uma `ONLINE` com a cidade "Recife", "recife" a encontra, e o cartão mostra
+  "Online" (CA-6).
 
 #### RF-16
 
@@ -2374,6 +2617,15 @@ prazo permitir (item 11).
   cabeçalho (RNF-10 / CA-17) tem `aria-current="true"`, e não `"page"`, porque o detalhe faz parte
   da busca sem ser a página dela; nas páginas que não são o detalhe, esse link não tem
   `aria-current`.
+- **CA-17 (oportunidade online; decisão D de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md),
+  2026-12-06):** dada uma oportunidade `ONLINE` sem cidade e outra `ONLINE` com a cidade "Recife",
+  ambas com a UF `PE`, quando qualquer pessoa abre o detalhe de cada uma, então ele não tem a
+  linha "Local" nem a linha "Cidade", mostra "Online" uma vez só, na linha "Modalidade", e nem
+  "Recife" nem `PE` aparecem (rodada 1 do /gate da etapa cidade-ibge; antes, "Online" no lugar
+  do local, da cidade e da UF); o
+  aviso contra golpe segue CA-6, sem a frase do endereço. Dada O2 (`PRESENCIAL`, Recife/PE), o
+  detalhe continua com local, cidade e UF. Dada uma oportunidade sinalizada (cidade fora da lista,
+  RF-13 / CA-11), o detalhe público mostra a cidade gravada sem nenhum aviso (RF-15 / CA-19).
 
 #### RF-17
 
@@ -4113,7 +4365,13 @@ a 23 como recomendado, sem bloqueio da inscrição em oportunidade fictícia, se
 "carente" e "pobre" no dicionário) revisaram a introdução, a história e os dados de RF-15, RF-15 /
 CA-2 a CA-5, CA-7 e CA-9 a CA-15, RNF-08 / CA-4 e RNF-10 / CA-13, removeram RF-15 / CA-8 (e a
 linha da cidade da busca em RNF-10 / CA-9) e acrescentaram RF-15 / CA-16 a CA-18, RF-16 / CA-16 e
-RNF-08 / CA-5. Não há pergunta em aberto.
+RNF-08 / CA-5. As decisões do usuário de 2026-12-06 sobre a cidade pela lista do IBGE
+([`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), seção "Decisões do usuário": itens 1 a 15
+e 17 a 22 como recomendado, A a C como recomendado e D com a cidade opcional na oportunidade
+`ONLINE`) revisaram as linhas de `Organizacao` e `Oportunidade` do vocabulário (com a entidade
+`Municipio` nova), a regra "Cidade", RF-11 / CA-11, RF-13 / CA-8, RF-15 / CA-6 e a P-14, e
+acrescentaram RF-03 / CA-16 a CA-18, RF-07 / CA-8 e CA-9, RF-08 / CA-40, RF-11 / CA-18 e CA-19,
+RF-12 / CA-7, RF-13 / CA-11 e CA-12, RF-15 / CA-19 e RF-16 / CA-17. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -4130,7 +4388,7 @@ RNF-08 / CA-5. Não há pergunta em aberto.
 | P-11 | A sessão é renovada sozinha? | Não: no 401, "Sua sessão terminou por inatividade. Entre de novo para continuar." (aviso informativo; texto trocado em 2026-12-05) e, depois de entrar, volta à tela de origem | RF-04, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-12 | A oportunidade informa onde e quando acontece? | Sim: local (endereço ou "Online") e data e horário de início | RF-11, RF-13, RF-15, RF-16, RF-20 | Decidida pelo usuário em 2026-12-02 |
 | P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
-| P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA` | RF-11 | Decidida pelo usuário em 2026-12-02 |
+| P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA`. Desde a etapa cidade-ibge, a cidade também é opcional no `ONLINE` (a UF continua obrigatória), e o cartão e o detalhe mostram "Online" no lugar do local, da cidade e da UF (RF-11 / CA-19, RF-15 / CA-6, RF-16 / CA-17) | RF-11, RF-13, RF-15, RF-16 | Decidida pelo usuário em 2026-12-02; cidade opcional decidida pelo usuário em 2026-12-06 (decisão D de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)) |
 | P-15 | Que regra vale para o início? | Na publicação, o início não pode estar no passado (RF-11 / CA-8); não tem relação com o prazo de inscrição | RF-11, RF-13 | Decidida pelo usuário em 2026-12-02 |
 | P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia). Quando o cidadão exclui a conta, as denúncias dele ficam anonimizadas: sem o vínculo com ele e sem o comentário, mantidos o motivo e a decisão (revisto pelo usuário em 2026-12-02; antes, eram apagadas) | RF-31, RF-27, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |

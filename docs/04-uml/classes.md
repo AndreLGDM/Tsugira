@@ -94,7 +94,15 @@
 > `CampoDeCidade`; entraram `SinonimosDaBusca`, `TextoNormalizado.palavras`, o record
 > `TermoDaBusca`, a constante `DemoInicializador.EMAILS_DA_DEMONSTRACAO` e o campo `demonstracao`
 > em `OportunidadeResponse` e em `OportunidadeDetalheResponse`
-> ([resumo](#o-que-a-busca-ampliada-acrescentou)).
+> ([resumo](#o-que-a-busca-ampliada-acrescentou)). Na **cidade pela lista do IBGE** (aprovada pelo
+> usuário em 2026-12-06 sobre [`cenarios/cidade-ibge.md`](../cenarios/cidade-ibge.md);
+> [ADR-045](../decisoes/ADR-045-lista-de-municipios-do-ibge.md)), entraram a entidade `Municipio`,
+> o `MunicipioRepository`, o `MunicipioService` (`buscar` e `resolver`), o campo `codigoIbge` e o
+> método `cidadeForaDaLista()` em `Organizacao` e em `Oportunidade`, o campo `cidadeForaDaLista`
+> em `OrganizacaoResponse`, `MinhaOportunidadeResponse` e `InscricoesOportunidadeResponse` e, no
+> frontend, o `municipioService`, o `CampoDeCidade`, que volta com outro papel, e o
+> `AvisoDeCidade`, só de apresentação. Nenhum endpoint novo
+> ([resumo](#o-que-a-cidade-pela-lista-do-ibge-acrescentou)).
 
 Este documento e os arquivos de [`sequencia/`](sequencia/README.md) são o **contrato do código**:
 nenhum método público de controller, service ou repository e nenhuma chamada de API do frontend
@@ -287,6 +295,7 @@ classDiagram
         -String descricao
         -String cidade
         -Uf uf
+        -Integer codigoIbge
         -String link
         -String cnpj
         -StatusOrganizacao status
@@ -296,7 +305,15 @@ classDiagram
         -LocalDateTime contaExcluidaEm
         -Long versao
         +normalizarCnpj(String cnpj) String$
+        +cidadeForaDaLista() boolean
     }
+    class Municipio {
+        <<entity>>
+        -Integer codigo
+        -Uf uf
+        -String nome
+    }
+    Municipio --> Uf
     class DecisaoOrganizacao {
         <<entity>>
         -Long id
@@ -364,6 +381,7 @@ classDiagram
         -Modalidade modalidade
         -String cidade
         -Uf uf
+        -Integer codigoIbge
         -String local
         -LocalDateTime inicio
         -LocalDate prazo
@@ -377,6 +395,7 @@ classDiagram
         +estaDisponivel() boolean
         +estaAberta(LocalDate hoje) boolean
         +pertenceA(Long usuarioId) boolean
+        +cidadeForaDaLista() boolean
     }
     class AcaoOportunidade {
         <<enumeration>>
@@ -441,6 +460,19 @@ Métodos das entidades (os únicos além de getters e setters):
 | `RedefinicaoSenha.hashDe(String token) String` | estático; SHA-256 do token, em hexadecimal: 64 caracteres. É o único lugar onde a regra existe: quem grava o pedido (`LinkRedefinicaoService`) e quem confere o link (`RedefinicaoSenhaService`) chamam este método. O token em claro nunca é gravado (RS-37) |
 | `Organizacao.normalizarCnpj(String cnpj) String` (fatia 6) | estático; nulo, vazio ou só de espaços devolve nulo ("sem CNPJ"); senão tira espaços, pontos, barra e hífen e passa as letras a maiúsculas com `Locale.ROOT`. Único lugar da regra: `CnpjValidoValidator`, `cadastrar` e `atualizarMinha` chamam este método (RS-52) |
 | `DecisaoOrganizacao.confereCnpj(String cnpj) boolean` (fatia 6) | verdadeiro só quando `decisao` é `APROVADA`, `conferencias` tem `CNPJ_CONFERIDO`, a cópia `this.cnpj` não é nula e é igual a `cnpj` (o CNPJ gravado agora na organização). É a regra única do selo: chamada sobre a **última** decisão da organização, no detalhe da oportunidade (UC-11) e na unicidade entre conferidos (UC-26) (RS-52) |
+| `Organizacao.cidadeForaDaLista() boolean` (cidade pela lista do IBGE) | verdadeiro quando `cidade` não é nula e `codigoIbge` é nulo: a cidade é dado antigo, que não está na lista do IBGE. É a regra única da marca da organização: as fábricas de `OrganizacaoResponse` chamam este método (RS-57, IB-4) |
+| `Oportunidade.cidadeForaDaLista() boolean` (cidade pela lista do IBGE) | verdadeiro quando `cidade` não é nula e `codigoIbge` é nulo; falso na `ONLINE` sem cidade (os dois nulos). Regra única da marca da oportunidade: `MinhaOportunidadeResponse.de` e `InscricoesOportunidadeResponse.de` chamam este método (RS-57, IB-4) |
+
+**Cidade pela lista do IBGE (RS-57, [ADR-045](../decisoes/ADR-045-lista-de-municipios-do-ibge.md)).**
+`Municipio` é a tabela `municipio`, criada e preenchida pela migração `V5`: `codigo` é o código
+do IBGE, de 7 dígitos, e é o `@Id`, **sem** geração automática; `uf` é a enumeração `Uf`, gravada
+como texto; `nome` é o nome oficial. A aplicação só lê esta entidade: nenhum service a grava, e
+ela não tem método além dos getters. `Organizacao.codigoIbge` e `Oportunidade.codigoIbge` são a
+coluna `codigo_ibge`, anulável, mapeada como `Integer` simples, **sem** relacionamento JPA com
+`Municipio` (por isso o diagrama não tem seta entre elas): a chave estrangeira existe só no banco
+([`er.md`](er.md)). `Oportunidade.cidade` passa a aceitar nulo, só na `ONLINE` sem cidade;
+`Organizacao.cidade` continua obrigatória. Código nulo com cidade preenchida é o dado antigo que
+a migração `V5_2` não casou.
 
 `DecisaoOrganizacao.decisao` só recebe `APROVADA` ou `REJEITADA`; `autorId` é o id do `ADMIN` da
 sessão e `motivo` só existe na rejeição. `observacao` e `conferencias` só existem na aprovação
@@ -671,7 +703,7 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `busca` | **opcional**. No DTO, só o teto no valor bruto: `@Size(max = 254)`, "A busca deve ter de 2 a 254 caracteres.", em `campos.busca`. O service apara as pontas: vazia, vale como ausente; com 1 caractere, `CampoInvalidoException` em `busca`, com a mesma mensagem (RS-16, PT-10) |
 | `OrganizacaoRequest` | `nome` | obrigatório, 2 a 120. **Fatia 4 (RS-16, RF-03 / CA-13):** no DTO, só o **valor bruto**: obrigatório e `@Size(max = 200)`, contados como chegaram; o construtor do record **deixa de aparar o nome** (continua aparando `descricao` e `cidade`, RR-25). A normalização (`TextoNormalizado.normalizar`) roda depois, no `OrganizacaoService`, que confere sobre o nome normalizado, com `CampoInvalidoException` em `nome` (`organizacao.nome` no cadastro): vazio; fora de 2 a 120; sem letra, "Escreva o nome com pelo menos uma letra." As mensagens de vazio e de tamanho são as que o campo já tinha |
 | | `descricao` | obrigatória, 20 a 1000 |
-| | `cidade` | obrigatória, 2 a 80 |
+| | `cidade` | obrigatória, 2 a 80. **Cidade pela lista do IBGE (RS-16, RS-57; RF-03 / CA-16, RF-07 / CA-8):** no DTO, só o **valor bruto**: `@NotNull`, "Informe a cidade.", e `@Size(max = 200)`, "Escolha uma cidade da lista.", contados como chegaram (201 caracteres respondem 400 sem normalizar); saem o `@NotBlank` e o `@Size(min = 2, max = 80)`, e o construtor do record **deixa de aparar a cidade** (continua aparando `descricao`). O `OrganizacaoService` normaliza (`TextoNormalizado.normalizar`) e confere, por `CampoInvalidoException` em `cidade` (`organizacao.cidade` no cadastro): vazia, "Informe a cidade."; todo o resto, pelo `MunicipioService` ([regra](#o-que-a-cidade-pela-lista-do-ibge-acrescentou)), "Escolha uma cidade da lista." O DTO não tem `codigoIbge` nem `cidadeForaDaLista`: enviados, são ignorados (RS-12) |
 | | `uf` | obrigatória, `@ValorDeEnum(Uf.class)` |
 | | `link` | opcional; `@LinkValido` (fatia 2; RS-21, [ADR-034](../decisoes/ADR-034-link-completado-na-tela.md)): endereço completo que começa com `https://`, tem nome de servidor e até 255 caracteres, sem `@` antes da primeira `/` depois de `https://` (LK-4). O servidor não completa nem corrige o valor. Uma mensagem por valor recusado: o que começa com `http://`, "Endereços com http:// não são aceitos. Use um que comece com https://."; qualquer outro, inclusive o endereço sem esquema (`exemplo.org`), "Digite um endereço válido, como https://exemplo.org." Detalhe no [`LinkValidoValidator`](#segurança-inicialização-e-erros). Antes da fatia 2, a recusa tinha uma mensagem única |
 | | `cnpj` (fatia 6; RF-03 / CA-14, RF-07 / CA-7, RS-52) | opcional; `@CnpjValido`, pelo `CnpjValidoValidator`: nulo, vazio ou só de espaços passa ("sem CNPJ"); valor bruto com mais de 30 caracteres, fora de 14 posições depois de `Organizacao.normalizarCnpj`, com letra nas duas últimas, com caractere fora de `0-9` e `A-Z`, com as 14 posições iguais ou com dígito verificador errado: "CNPJ inválido. Confira os números e as letras ou deixe o campo em branco.", em `campos.cnpj` (`campos.organizacao.cnpj` no cadastro). O record não normaliza: quem grava o valor normalizado é o service |
@@ -689,8 +721,8 @@ por requisito; as demais são escritas na Fase 5, em português.
 | | `categoriaId` | obrigatório; a existência é conferida no service: "A categoria escolhida foi removida. Escolha outra." (RF-11 / CA-14) |
 | | `publicoPrioritario` | obrigatório, `@ValorDeEnum(PublicoPrioritario.class)` |
 | | `modalidade` | obrigatória, `@ValorDeEnum(Modalidade.class)` |
-| | `cidade` | obrigatória, 2 a 80. **Fatia 4 (RS-16, RF-11 / CA-10, CA-11):** no DTO, `@NotNull`, "Informe a cidade.", e `@Size(max = 200)` no valor bruto. O service normaliza e confere, por `CampoInvalidoException` em `cidade`: vazia, "Informe a cidade."; fora de 2 a 80; com caractere que não é letra, espaço, hífen (U+002D) nem apóstrofo (U+0027 ou U+2019), "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos."; aceita, o U+2019 é trocado por U+0027 antes de gravar (CO-3) |
-| | `uf` | obrigatória, `@ValorDeEnum(Uf.class)` |
+| | `cidade` | obrigatória, 2 a 80. **Fatia 4 (RS-16, RF-11 / CA-10, CA-11):** no DTO, `@NotNull`, "Informe a cidade.", e `@Size(max = 200)` no valor bruto. O service normaliza e confere, por `CampoInvalidoException` em `cidade`: vazia, "Informe a cidade."; fora de 2 a 80; com caractere que não é letra, espaço, hífen (U+002D) nem apóstrofo (U+0027 ou U+2019), "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos."; aceita, o U+2019 é trocado por U+0027 antes de gravar (CO-3). **Cidade pela lista do IBGE (RS-16, RS-57; RF-11 / CA-11, CA-18, CA-19):** o que este campo dizia do service é substituído. No DTO, sai o `@NotNull` e fica só `@Size(max = 200)` no valor bruto, com "Escolha uma cidade da lista."; ausente ou nula passa pelo DTO. O `OportunidadeService` normaliza (ausente vale vazia) e confere, por `CampoInvalidoException` em `cidade`: vazia com `PRESENCIAL` ou `HIBRIDA`, "Informe a cidade."; vazia com `ONLINE`, aceita e gravada nula; preenchida, em qualquer modalidade, pelo `MunicipioService` ([regra](#o-que-a-cidade-pela-lista-do-ibge-acrescentou)), "Escolha uma cidade da lista." A mensagem dos caracteres e a troca do apóstrofo saem: grava-se o nome da lista. O DTO não tem `codigoIbge` nem `cidadeForaDaLista` (RS-12) |
+| | `uf` | obrigatória, `@ValorDeEnum(Uf.class)`, também na `ONLINE` sem cidade (RF-11 / CA-19) |
 | | `local` | no DTO, opcional e com até 200 caracteres (**fatia 4:** até 400 no valor bruto; o service normaliza e confere de 5 a 200 sobre o resultado; o local vazio depois de normalizado é local ausente). O que depende da modalidade é conferido no service: com `PRESENCIAL` ou `HIBRIDA`, obrigatório ("Informe o endereço onde a oportunidade acontece.") e com pelo menos 5 caracteres; com `ONLINE`, o valor enviado é descartado e o campo é gravado nulo (RF-11 / CA-7; fatia 4) |
 | | `inicio` | obrigatório: "Informe a data e o horário de início." No **criar**, o service recusa início anterior ao instante do servidor: "Essa data já passou. Escolha uma data e um horário a partir de agora."; no **editar**, só a obrigatoriedade vale (RF-11 / CA-8, RF-13, P-15; fatia 4). **Teto (RF-11 / CA-12):** no criar e no editar, o service recusa o início posterior ao fim do dia de hoje mais um ano: "O início pode ser em até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." |
 | | `prazo` | obrigatório; "O prazo deve ser hoje ou uma data futura." é conferido no service, com o relógio injetado. **Teto (fatia 4; RF-11 / CA-12):** no criar e no editar, o service recusa o prazo posterior a hoje mais um ano: "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." |
@@ -774,6 +806,7 @@ classDiagram
         +LocalDateTime editadoEm
         +LocalDateTime contaExcluidaEm
         +UltimaDecisaoResponse ultimaDecisao
+        +boolean cidadeForaDaLista
         +de(Organizacao organizacao) OrganizacaoResponse$
         +de(Organizacao organizacao, DecisaoOrganizacao ultimaDecisao) OrganizacaoResponse$
         +semCnpj() OrganizacaoResponse
@@ -881,6 +914,7 @@ classDiagram
         +boolean aberta
         +LocalDateTime removidaPeloAdminEm
         +String motivoRemocao
+        +boolean cidadeForaDaLista
         +de(Oportunidade oportunidade, LocalDate hoje, DecisaoOportunidade remocaoPeloAdmin) MinhaOportunidadeResponse$
     }
     class InscricaoResponse {
@@ -941,6 +975,7 @@ classDiagram
         <<record>>
         +int vagas
         +long vagasPreenchidas
+        +boolean cidadeForaDaLista
         +PaginaResponse~InscritoResponse~ inscricoes
         +de(Oportunidade oportunidade, long vagasPreenchidas, Page~InscritoResponse~ inscricoes) InscricoesOportunidadeResponse$
     }
@@ -1243,6 +1278,14 @@ classDiagram
         +listarDecisoes(Long id) List~DecisaoResponse~
         +consultarAnalise(Long id) AnaliseOrganizacaoResponse
     }
+    class MunicipioService {
+        +buscar(Uf uf, String cidade) Optional~Municipio~
+        +resolver(Uf uf, String cidade) Municipio
+    }
+    MunicipioService --> MunicipioRepository
+    MunicipioService ..> TextoNormalizado
+    OrganizacaoService --> MunicipioService
+    OportunidadeService --> MunicipioService
     class CategoriaService {
         +listar() List~CategoriaResponse~
         +criar(CategoriaRequest request, Long usuarioId) CategoriaResponse
@@ -1466,6 +1509,7 @@ Regras dos métodos que o planejamento das lacunas acrescentou ou mudou:
 | `UsuarioService.excluirConta` (PR de senhas) | a mesma conferência da senha atual que `alterarSenha`, com `SenhaValidaValidator.conferivel(senhaAtual)` antes do `matches` | RF-27 / CA-8, RS-02, RS-32 | fatia 6 |
 | `OportunidadeService.criar` | confere `local` conforme a modalidade (obrigatório e com 5 a 200 caracteres em `PRESENCIAL` e `HIBRIDA`; descartado em `ONLINE`) e recusa `inicio` anterior ao instante do servidor; as duas recusas saem como `CampoInvalidoException`, com `local` e `inicio` como chave | RF-11 / CA-7, CA-8 | fatia 4 |
 | `OportunidadeService.atualizar` | a mesma regra de `local`; `inicio` só precisa existir: início no passado é aceito na edição | RF-13, P-15 | fatia 4 |
+| `MunicipioService.buscar` e `resolver`; a cidade em `OrganizacaoService.cadastrar` e `atualizarMinha` e em `OportunidadeService.criar` e `atualizar` | a cidade é conferida na lista do IBGE da UF enviada e gravada com o nome e o código do município; na oportunidade `ONLINE` é opcional; na edição, a trava do RS-48 decide antes, e o dado antigo sem mudança é aceito. Onde esta tabela ou as seguintes dizem que a cidade é conferida com os outros textos, que tem a mensagem dos caracteres ou que o apóstrofo é trocado antes de gravar, vale o [contrato da etapa](#o-que-a-cidade-pela-lista-do-ibge-acrescentou) | RF-03 / CA-16, RF-07 / CA-8, RF-11 / CA-11, CA-18, CA-19, RF-13 / CA-8, CA-11, CA-12; RS-16, RS-48, RS-57 | cidade pela lista do IBGE |
 | ~~`OportunidadeService.sugerirCidades`~~ | **saiu do contrato na busca ampliada** (2026-12-05), com `OportunidadeController.sugerirCidades`, `OportunidadeRepository.sugerirCidades` e `GET /api/oportunidades/cidades` | RS-09 | busca ampliada |
 | `OportunidadeService.buscar` (mudou na busca ampliada: perdeu a `cidade`; antes, na publicação de teste, ganhou o `texto`) | só leitura. `texto` nulo (parâmetro ausente): lista de termos vazia. Senão, **antes de qualquer outro processamento**, `UsuarioService.aparar(texto)` e a conferência do tamanho do aparado (pelo tamanho do `String`): menos de 2, `CampoInvalidoException("texto", "Digite pelo menos 2 letras ou apague o campo.")`; mais de 80, `CampoInvalidoException("texto", "Use no máximo 80 letras.")`; nos dois casos, sem consultar repositório nem chamar o `SinonimosDaBusca`. Vale para "a", " a ", só espaços, texto vazio, 81 caracteres e um texto de vários KB. Texto aceito: o apóstrofo tipográfico (`’`, U+2019) é trocado pelo comum (`'`, U+0027), a grafia com que a cidade é gravada (RF-11 / CA-11, CO-3), **depois** da conferência do tamanho, que a troca não muda, e **antes** do dicionário; então `CategoriaRepository.findAllByOrderByNomeAsc()` e `SinonimosDaBusca.termos(texto, categorias)`, com o texto aparado e trocado. Depois: `hoje` do relógio injetado, um `PageRequest` novo só com o número e o tamanho da página (o `sort` do cliente não passa) e `OportunidadeRepository.buscarDisponiveisAbertas(categoriaId, publicoPrioritario, termos, hoje, pageable)`; lista de termos vazia é busca sem filtro de texto. Cada item vira `OportunidadeResponse.de(oportunidade, hoje, demonstracao)`, com `demonstracao` calculado como na linha seguinte. O texto, os termos e o dicionário nunca vão para o log (RS-33) | RF-15; RF-11 / CA-11; RS-14, RS-16, RS-18, RS-23, RS-26, RS-33, RS-56 | busca ampliada |
 | `demonstracao`, em `OportunidadeService.buscar`, `detalhar`, `criar` e `atualizar` (busca ampliada; as assinaturas de `detalhar`, `criar` e `atualizar` não mudam) | regra única, num método privado do service: verdadeiro quando `oportunidade.getOrganizacao().getUsuario()` não é nulo e o e-mail dele está em `DemoInicializador.EMAILS_DA_DEMONSTRACAO`. `Organizacao.usuario` é `@ManyToOne` e chega carregado com a organização: **nenhuma consulta a mais**, nem por item nem por página, e nenhum método novo de repositório. Não lê `DEMO_ATIVA`, a requisição nem coluna nova; organização sem responsável (conta excluída) dá falso. O valor vai às fábricas `OportunidadeResponse.de` e `OportunidadeDetalheResponse.de`; do responsável, nada sai na resposta | RS-56, RS-22, RNF-08 | busca ampliada |
@@ -1736,6 +1780,11 @@ classDiagram
         +countByOportunidadeIdAndStatus(Long oportunidadeId, StatusInscricao status) long
         +deleteByUsuarioId(Long usuarioId) long
     }
+    class MunicipioRepository {
+        <<interface>>
+        +findByUf(Uf uf) List~Municipio~
+    }
+    MunicipioRepository ..> Municipio
     class RedefinicaoSenhaRepository {
         <<interface>>
         +findByTokenHash(String tokenHash) Optional~RedefinicaoSenha~
@@ -2020,7 +2069,14 @@ sua linha na tabela de páginas, de onde sai a mensagem para o `apiClient` nos d
 `InscricaoNoDetalhe` (fatia 5; UC-11 e UC-21) e o `InscricaoNaLista` (fatia 5; UC-23). O
 `CampoDeCidade` (fatia 4), que era o terceiro, saiu na busca ampliada, e não tem mais linha na
 tabela de páginas (o registro está em
-[o que a busca ampliada acrescentou](#o-que-a-busca-ampliada-acrescentou)).
+[o que a busca ampliada acrescentou](#o-que-a-busca-ampliada-acrescentou)). Na **cidade pela
+lista do IBGE**, o nome `CampoDeCidade` volta com outro papel: é um componente comum, em
+`components/CampoDeCidade/`, usado nos formulários de organização e de oportunidade, e é ele
+quem chama `municipioService.listarPorUf(uf)`; nos diagramas de UC-02, UC-14, UC-15 e UC-17, a
+mensagem para o `apiClient` sai dele
+([contrato](#o-que-a-cidade-pela-lista-do-ibge-acrescentou)). O caminho dessa chamada,
+`/municipios/{UF}.json`, é o único fora de `/api`: é um arquivo estático do próprio site, e não
+uma operação da API.
 
 | `apiClient` | Comportamento |
 |---|---|
@@ -2066,6 +2122,7 @@ tabela de páginas (o registro está em
 | | `listarPorOportunidade(parametros)` | `get("/api/inscricoes", parametros)` | UC-19; UC-17 (carga da edição) |
 | | `alterarStatus(id, dados)` | `put("/api/inscricoes/{id}/status", dados)` | UC-20 |
 | `indicadorService` | `consultar()` | `get("/api/indicadores")` | UC-12 (desde a publicação de teste, chamada também pelo `Layout`, para o aviso de demonstração) |
+| `municipioService` (cidade pela lista do IBGE) | `listarPorUf(uf)` | `get("/municipios/" + uf + ".json")`: arquivo estático do site, fora de `/api`, sem operação no backend. Chamada só pelo `CampoDeCidade`. Resolve com a lista de `{ codigo, nome }` da UF; rejeita em todo o resto ([regra](#o-que-a-cidade-pela-lista-do-ibge-acrescentou)) | UC-02, UC-14, UC-15, UC-17 |
 | `denunciaService` (desejável) | `criar(dados)` | `post("/api/denuncias", dados)` | UC-39 |
 | | `listar(parametros)` | `get("/api/denuncias", parametros)` | UC-40 |
 | | `decidir(id, dados)` | `put("/api/denuncias/{id}/situacao", dados)` | UC-41 |
@@ -2885,7 +2942,7 @@ usuário de 2026-12-02) fica nesta lista, sem diagrama de sequência:
 | ~~`CampoDeCidade`~~ (pasta da `BuscaPage`) | **retirado**: o arquivo é apagado | RF-15 |
 | `BuscaPage` | deixa de chamar as sugestões de cidade; os três filtros só valem em "Buscar"; mensagens novas do texto; "Buscando..." no `Button`; lista vazia sem botão ([UC-10](sequencia/UC-10-buscar-oportunidades.md), tabela "Na tela") | RF-15 / CA-5, CA-9 a CA-13, CA-15; RS-17 |
 | `CartaoDeOportunidade` (só apresentação) | com `oportunidade.demonstracao` verdadeiro, mostra "Exemplo fictício" depois do título, fora do link, com estilo próprio (contorno neutro, diferente da pílula "Para mulheres"), sem região viva. Vale na `BuscaPage`; em "Minhas oportunidades" o campo não vem, e nada aparece. Os selos ("Para mulheres" e "Exemplo fictício") ficam numa faixa logo depois do título, que existe também vazia; com o selo "Para mulheres", o cartão passa `semPublico` ao `DadosDaOportunidade`, e a linha "Público" não se repete nele. Sem arquivo de teste próprio: é exercitado por `BuscaPage.test.jsx` | RNF-08 / CA-4, RS-56; RF-17 / CA-1 |
-| `OportunidadeDetalhePage` e `DadosDaOportunidade` (só apresentação) | com `oportunidade.demonstracao` verdadeiro, "Oportunidade fictícia, criada para demonstração." junto do local e, de novo, junto da área de inscrição; a inscrição não é bloqueada. **Props do `DadosDaOportunidade`:** `DadosDaOportunidade({ oportunidade, semPublico, aposOLocal })`, com duas novas: `aposOLocal` (opcional) é o que aparece logo depois do endereço, na linha "Local", e é por ela que a página passa a frase de demonstração; `semPublico` (booleano, padrão falso) omite a linha "Público", e `publicoPorUltimo` (booleano, padrão falso) põe a linha "Público" no fim, para a falta dela não trocar os outros campos de lado; só o `CartaoDeOportunidade` passa as duas (`semPublico` só quando mostra o selo "Para mulheres"); o detalhe mostra a linha sempre, no lugar de antes. "Buscar oportunidades" com `aria-current="true"` no detalhe, e não `"page"`, posto pelo `Navbar`, e o foco no `h1` ao abrir pelo cartão | RNF-08 / CA-4, RS-56; RF-17 / CA-1; RF-16 / CA-16, RNF-02 |
+| `OportunidadeDetalhePage` e `DadosDaOportunidade` (só apresentação) | com `oportunidade.demonstracao` verdadeiro, "Oportunidade fictícia, criada para demonstração." junto do local e, de novo, junto da área de inscrição; a inscrição não é bloqueada. **Props do `DadosDaOportunidade`:** `DadosDaOportunidade({ oportunidade, semPublico, aposOLocal })`, com duas novas: `aposOLocal` (opcional) é o que aparece logo depois do endereço, na linha "Local" (na `ONLINE`, que não tem essa linha, logo depois de "Modalidade"), e é por ela que a página passa a frase de demonstração; `aposACidade` (nó opcional, cidade pela lista do IBGE) vai dentro da linha "Cidade", e é por ela que `OportunidadeNaLista` põe o `AvisoDeCidade`, repassada pelo `CartaoDeOportunidade`; `semPublico` (booleano, padrão falso) omite a linha "Público", e `publicoPorUltimo` (booleano, padrão falso) põe a linha "Público" no fim, para a falta dela não trocar os outros campos de lado; só o `CartaoDeOportunidade` passa as duas (`semPublico` só quando mostra o selo "Para mulheres"); o detalhe mostra a linha sempre, no lugar de antes. "Buscar oportunidades" com `aria-current="true"` no detalhe, e não `"page"`, posto pelo `Navbar`, e o foco no `h1` ao abrir pelo cartão | RNF-08 / CA-4, RS-56; RF-17 / CA-1; RF-16 / CA-16, RNF-02 |
 | `Layout` de `App.jsx` (só apresentação) | **sai a faixa fixa do topo** ("Site de demonstração: as oportunidades são fictícias."). A chamada a `indicadorService.consultar()` não muda; o `demonstracao` dos indicadores vai ao `Footer`, pela prop `demonstracao`, e aos cadastros, pelo `DemonstracaoContext` ([componentes](#componentes-reutilizáveis)) | RNF-08 / CA-4, CA-5 |
 | `Footer` e as duas páginas de cadastro (só apresentação) | a linha de site de teste, com o texto de RNF-08 / CA-5, só com `demonstracao` verdadeiro nos indicadores: no rodapé de toda tela (`Footer`, prop `demonstracao`) e, na `CadastroCidadaoPage` e na `CadastroOrganizacaoPage`, junto do aviso de privacidade. O texto do aviso de privacidade (RS-31) não muda: a linha é o `LinhaDeSiteDeTeste`, da linha seguinte, montado pelo `Footer` e pelo `CamposDaConta`, que as duas páginas usam, logo depois do aviso de privacidade, fora do texto dele e antes do aceite. Sem chamada nova: o dado é o que o `Layout` já tem | RNF-08 / CA-5, RS-56, RS-31 |
 | `LinhaDeSiteDeTeste` e `DemonstracaoContext` (novos; `frontend/src/components/LinhaDeSiteDeTeste/LinhaDeSiteDeTeste.jsx`; só apresentação) | `LinhaDeSiteDeTeste()`, exportado por padrão, sem props: um parágrafo de texto comum com a frase de RNF-08 / CA-5, sem botão, sem foco e sem região viva; não decide se aparece. `DemonstracaoContext`, exportado pelo mesmo arquivo: contexto do React com o booleano `demonstracao`, falso por padrão (fora do `Layout`). O `Layout` de `App.jsx` o fornece em volta do `<Outlet />`, com o valor lido dos indicadores, e o `CamposDaConta` o lê, com `useContext`, para montar a linha; o `Footer` não usa o contexto, recebe a prop `demonstracao`. Nenhum dos dois chama a API. Sem arquivo de teste próprio: são exercitados por `App.test.jsx` e por `Footer.test.jsx` | RNF-08 / CA-5, RS-56, RS-31 |
@@ -2905,6 +2962,82 @@ constante pública do `DemoInicializador`, o dono dela. A conferir na documenta�
 chamando `findAll(Specification, Pageable)`; o `like` com caractere de escape do
 `CriteriaBuilder`, e que o Hibernate envia o padrão como parâmetro; a classe `EscapeCharacter`
 usada fora de `@Query`; e a contagem derivada com as junções de categoria e de organização.
+
+## O que a cidade pela lista do IBGE acrescentou
+
+Aprovada pelo usuário em 2026-12-06, sobre os riscos de
+[`cenarios/cidade-ibge.md`](../cenarios/cidade-ibge.md) (decisões A, B, C e D), com as escolhas
+técnicas em [ADR-045](../decisoes/ADR-045-lista-de-municipios-do-ibge.md) e as regras de
+segurança em [RS-57](../03-seguranca.md#rs-57), RS-16 e RS-48. **Nenhum endpoint novo:**
+continuam 37 próprios (41 com os do RF-31) e 11 pares públicos no perfil padrão (15 no `dev`); a
+lista de cidades da tela é um arquivo estático por UF, fora de `/api`. Uma entidade nova
+(`Municipio`), um repository novo (`MunicipioRepository`) e um service novo (`MunicipioService`);
+uma tabela, duas colunas e três migrações ([`er.md`](er.md)); nenhuma enumeração, controller nem
+dependência nova. Os diagramas acima já trazem tudo; estas tabelas dizem o que mudou e onde. Os
+percursos estão em [UC-02](sequencia/UC-02-cadastrar-organizacao.md),
+[UC-14](sequencia/UC-14-editar-perfil-da-organizacao.md),
+[UC-15](sequencia/UC-15-criar-oportunidade.md) e
+[UC-17](sequencia/UC-17-editar-oportunidade.md); as respostas com a marca, em
+[UC-13](sequencia/UC-13-consultar-perfil-da-organizacao.md),
+[UC-16](sequencia/UC-16-listar-minhas-oportunidades.md),
+[UC-19](sequencia/UC-19-listar-inscricoes-da-oportunidade.md),
+[UC-25](sequencia/UC-25-listar-organizacoes.md) e
+[UC-44](sequencia/UC-44-consultar-analise-da-organizacao.md).
+
+| Classe ou peça | O que mudou | Requisito |
+|---|---|---|
+| `Municipio` (novo; pacote `model`) | entidade só de leitura da tabela `municipio`: `codigo` (`Integer`, `@Id`, o código do IBGE, sem geração), `uf` (`Uf`) e `nome` (`String`). Sem método além dos getters | RS-57, ADR-045 |
+| `MunicipioRepository` (novo) | `JpaRepository<Municipio, Integer>` com um método declarado, `findByUf(Uf uf) List<Municipio>`: consulta derivada, com parâmetro (RS-18), que lê só os municípios da UF pedida. Nenhum método que grave é chamado | RS-57, RS-18 |
+| `MunicipioService.buscar(Uf uf, String cidade) Optional<Municipio>` (novo; pacote `service`) | recebe a cidade **já normalizada** por quem chama. Primeiro a **regra do campo** (passo 4 do RS-16): de 2 a 80 caracteres, pelo menos uma letra, e só letras, espaço, hífen (U+002D) e apóstrofo (U+0027 ou U+2019); fora dela, devolve vazio **sem chamar o repositório**. Dentro dela, calcula `TextoNormalizado.chaveDeComparacao(cidade)`, chama `findByUf(uf)` **uma vez** e devolve o município cujo `nome` tem a mesma chave (na lista, nenhuma chave se repete dentro da UF: teste do RS-57). Não grava e **nunca lança exceção** | RS-16, RS-57 (IB-1) |
+| `MunicipioService.resolver(Uf uf, String cidade) Municipio` (novo) | o ponto único de conferência: o resultado de `buscar(uf, cidade)` ou, se vazio, `CampoInvalidoException("cidade", "Escolha uma cidade da lista.")`, a mesma exceção para cidade fora da regra do campo, inexistente ou de outra UF. A mensagem é fixa e não repete o valor enviado (RS-23) | RS-16, RS-57; RF-03 / CA-16 |
+| `TextoNormalizado` | sem mudança. `normalizar` e `chaveDeComparacao` passam a ser usados também na cidade da organização e pelo `MunicipioService` (mesmo pacote). Relação nova: `MunicipioService ..> TextoNormalizado` | RS-16 |
+| `Organizacao` | `codigoIbge` (`Integer`, coluna `codigo_ibge`, anulável, sem relacionamento JPA) e `cidadeForaDaLista() boolean` ([métodos das entidades](#enumerações-e-entidades)) | RS-57 |
+| `Oportunidade` | `codigoIbge` e `cidadeForaDaLista() boolean`, como na organização; `cidade` passa a aceitar nulo (`ONLINE` sem cidade) | RS-57, RS-16; RF-11 / CA-19 |
+| `OrganizacaoService.cadastrar(CadastroOrganizacaoRequest request) OrganizacaoResponse` | **mesma assinatura.** Depois do nome e **antes** de `usuarioService.criarUsuario`: normaliza a cidade (`TextoNormalizado.normalizar`); vazia, `CampoInvalidoException("organizacao.cidade", "Informe a cidade.")`; senão `municipioService.resolver(uf, cidade)`, com a exceção dele repassada com o campo `organizacao.cidade` (como já faz com `responsavel.`). Grava `cidade` com o `nome` e `codigoIbge` com o `codigo` do município ([UC-02](sequencia/UC-02-cadastrar-organizacao.md)) | RF-03 / CA-16; RS-16, RS-57 |
+| `OrganizacaoService.atualizarMinha(OrganizacaoRequest request, Long usuarioId) OrganizacaoResponse` | **mesma assinatura.** Depois do nome (e do 400 do RS-35) e antes de gravar: cidade normalizada; vazia, `CampoInvalidoException("cidade", "Informe a cidade.")`. **Dado antigo sem mudança** (`codigoIbge` nulo, `uf` enviada igual à gravada e `chaveDeComparacao` da enviada igual à da gravada): `municipioService.buscar(uf, cidade)`; achou, grava nome e código da lista; não achou, `cidade`, `uf` e `codigoIbge` ficam como estavam, sem 400. Qualquer outro caso: `municipioService.resolver(uf, cidade)` ([UC-14](sequencia/UC-14-editar-perfil-da-organizacao.md), diagrama 2). `aprovar`, `rejeitar`, `listar`, `buscarMinha` e `consultarAnalise` não leem nem alteram cidade, UF ou código | RF-07 / CA-8; RS-16 (IB-2), RS-57 |
+| `OportunidadeService.criar(OportunidadeRequest request, Long usuarioId) OportunidadeResponse` | **mesma assinatura.** A cidade sai da conferência dos textos e passa a ser a **última conferência antes da gravação**, depois do título repetido: normalizada (ausente vale vazia); vazia com `ONLINE`, grava `cidade` e `codigoIbge` nulos; vazia com `PRESENCIAL` ou `HIBRIDA`, `CampoInvalidoException("cidade", "Informe a cidade.")`; preenchida, `municipioService.resolver(uf, cidade)`, e grava nome e código da lista. Saem a mensagem dos caracteres e a troca do apóstrofo da cidade ([UC-15](sequencia/UC-15-criar-oportunidade.md)) | RF-11 / CA-11, CA-18, CA-19; RS-16, RS-57 |
+| `OportunidadeService.atualizar(Long id, OportunidadeRequest request, Long usuarioId) OportunidadeResponse` | **mesma assinatura.** A cidade passa a ser a última conferência, depois da contagem das aceitas, do 409 das vagas e da trava. **Com inscrição `ACEITA`** (nunca 400 da cidade): `uf` diferente é alteração; oportunidade com código, cidade vazia é alteração, e a preenchida vai a `municipioService.buscar(uf, cidade)`, em que vazio ou outro código é alteração; oportunidade antiga (cidade sem código), chave diferente da gravada é alteração, sem ler a lista; `ONLINE` sem cidade, cidade preenchida é alteração. Alteração: `ConflitoException` com a mensagem da trava. Sem alteração, `cidade`, `uf` e `codigoIbge` **não são atribuídos**. **Sem inscrição `ACEITA`:** vazia, como no `criar`; dado antigo sem mudança, `buscar` (corrige ou mantém, sem 400); demais casos, `resolver`. No máximo uma leitura da lista por pedido ([UC-17](sequencia/UC-17-editar-oportunidade.md), diagrama 2) | RF-13 / CA-8, CA-11, CA-12; RS-48, RS-16 (IB-1, IB-2), RS-57 |
+| `OrganizacaoRequest.cidade` e `OportunidadeRequest.cidade` | só o teto de 200 no valor bruto, com "Escolha uma cidade da lista."; na organização, também `@NotNull`, e o construtor do record deixa de aparar a cidade; na oportunidade, sai o `@NotNull` ([regras dos DTOs](#dtos-de-entrada)). Nenhum DTO de entrada ganha campo | RS-16, RS-12 |
+| `OrganizacaoResponse` | ganha `boolean cidadeForaDaLista`, de `Organizacao.cidadeForaDaLista()`, nas duas fábricas `de` (assinaturas iguais); `semCnpj()` a mantém. Sai em UC-02, UC-13, UC-14, UC-25, UC-26, UC-27 e, dentro de `AnaliseOrganizacaoResponse.organizacao`, em UC-44: todas respostas da própria organização ou do `ADMIN` | RS-57 (IB-4), RS-48; RF-07 / CA-9, RF-08 / CA-40 |
+| `MinhaOportunidadeResponse` | ganha `boolean cidadeForaDaLista`, de `Oportunidade.cidadeForaDaLista()`; a fábrica `de(Oportunidade oportunidade, LocalDate hoje, DecisaoOportunidade remocaoPeloAdmin)` não muda. `cidade` pode vir nula | RS-57 (IB-4); RF-12 / CA-7 |
+| `InscricoesOportunidadeResponse` | ganha `boolean cidadeForaDaLista`, pela fábrica que já recebe a oportunidade: é por ela que a tela de edição sabe da marca ao abrir ([UC-19](sequencia/UC-19-listar-inscricoes-da-oportunidade.md)) | RS-57; RF-13 / CA-11 |
+| `OportunidadeResponse` e `OportunidadeDetalheResponse` | **não ganham campo**: são as respostas públicas, e a marca nunca sai nelas (RF-15 / CA-19, RF-16 / CA-17). `cidade` pode vir nula (`ONLINE` sem cidade). `DecisaoResponse`, `InscricaoResponse` e `InscritoResponse` também não mudam. **Nenhuma resposta traz o código do IBGE** (IB-5) | RS-22, RS-56, RS-57 |
+| `DemoInicializador` | nenhuma chamada nova: as cidades da carga passam por `cadastrar` e `criar` ([UC-34](sequencia/UC-34-carregar-dados-de-demonstracao.md)) | RNF-08, RS-57 |
+| `SecurityConfig` e controllers | sem mudança: nenhum par novo, nenhuma assinatura de controller alterada | RS-09 |
+
+No frontend, uma função de serviço nova, dois componentes novos (`CampoDeCidade` e
+`AvisoDeCidade`) e uma função de texto nova. O que é só apresentação (decisão do usuário de
+2026-12-02) fica nesta lista, sem diagrama de sequência:
+
+| Peça | Contrato | Requisito |
+|---|---|---|
+| `municipioService.listarPorUf(uf)` (novo; `frontend/src/services/municipioService.js`) | `get("/municipios/" + uf + ".json")`, pelo `apiClient`: caminho relativo, prazo de 20 s e os erros de sempre. `uf` fora de `UFS` (de `validarOrganizacao.js`) rejeita **sem pedir nada**. Resolve só com uma lista não vazia de objetos `{ codigo, nome }`; rejeita em todo o resto: falha de rede, prazo, status de erro, 2xx que não é JSON (a página do site devolvida no lugar do arquivo) e JSON em outro formato. **Nunca resolve com lista vazia.** Não guarda nada no armazenamento do navegador (RS-07) | RS-57; RF-03 / CA-17 |
+| `CampoDeCidade` (novo; `frontend/src/components/CampoDeCidade/CampoDeCidade.jsx`) | `CampoDeCidade({ uf, valor, aoMudar, erro, aviso, original, opcional, desativado })`; o que não é prop vai para o `input`. `uf`: a sigla escolhida, ou vazia. `valor`: o texto da cidade, que é de quem usa. `aoMudar(cidade, naLista)`: chamado ao digitar, ao escolher uma sugestão, ao sair do campo (quando o texto vira o nome oficial) e quando a lista da UF chega ou troca; `naLista` é `true` quando a chave do texto é a de um município da lista carregada, `false` quando a lista está carregada e não é, e `undefined` sem lista (sem estado, carregando ou falha). `erro`: mensagem de quem usa (validação do envio ou 400 da API), no mesmo lugar das mensagens do campo. `aviso`: texto fixo do dado antigo. `original`: `{ cidade, uf }`, o valor carregado da edição; com a UF igual e a chave de `valor` igual à de `original.cidade`, o campo trata como "sem mudança" e não acusa erro (nem ao sair, nem o "Escolha uma cidade da lista." do envio). `opcional` (padrão falso): rótulo "Cidade (opcional)". `desativado` (padrão falso): o campo da trava. O componente chama `municipioService.listarPorUf(uf)` a cada `uf` não vazia e em "Tentar de novo"; segue o combobox do APG, sem biblioteca; as opções e o texto digitado são sempre texto (nunca HTML, nunca expressão regular montada com o que a pessoa digita: RS-20); as mensagens e o comportamento de teclado e de toque são os de RF-03 / CA-17 e CA-18. Não valida o envio nem chama a API | RF-03 / CA-17, CA-18; RS-20, RS-57 |
+| `AvisoDeCidade` (novo; `frontend/src/components/AvisoDeCidade/AvisoDeCidade.jsx`; só apresentação) | `AvisoDeCidade({ children })`: o aviso do dado antigo, um parágrafo com ícone e texto (nunca só cor), sem ação sobre a cidade; sem `children`, o texto é "Cidade fora da lista do IBGE.". Usado, com `cidadeForaDaLista` verdadeiro, pelo `CartaoDeOrganizacao`, pela `LinhaDeOrganizacao` e pela `JanelaDeAprovacao` (pasta da `AdminOrganizacoesPage`) e pelo `OportunidadeNaLista` (pasta da `MinhasOportunidadesPage`), que passa o texto com "Veja os detalhes em Editar." quando o cartão tem "Editar". Tudo entra como texto (RS-20). Não chama a API | RF-08 / CA-40, RF-12 / CA-7; RS-20 |
+| `src/normalizarTexto.js` | ganha `chaveDeComparacao(texto)`, o espelho de `TextoNormalizado.chaveDeComparacao`: sem acentos, em minúsculas, só letras e algarismos, com expressões fixas. Usada pelo `CampoDeCidade` para as sugestões e para o `naLista`, e pelas páginas de edição, para saber se a cidade mudou (linha seguinte). Não chama a API | RF-03 / CA-18; RS-17 |
+| Páginas dos três formulários (`CadastroOrganizacaoPage`, `MinhaOrganizacaoPage`, `OportunidadeFormPage`) | guardam o `naLista` recebido do `CampoDeCidade` e, no envio, o **passam ao validador**, dentro dos valores: `validarOrganizacao({ ...valores, naLista })` e `validarOportunidade({ ...valores, naLista }, hoje, modo)`. As mensagens são do validador (cidade vazia onde é obrigatória, "Informe a cidade."; `naLista` falso com texto, "Escolha uma cidade da lista."), e com elas a API não é chamada. No cadastro da organização, o `naLista` vai sempre. **Na edição** (`MinhaOrganizacaoPage` e `OportunidadeFormPage`), só quando a cidade ou a UF mudaram em relação ao que foi carregado: a UF pelo valor, e a cidade pela chave (`chaveDeComparacao`, de `src/normalizarTexto.js`, do texto da tela e do carregado). Sem mudança, a página passa `naLista` indefinido, e o dado antigo segue ao servidor, que decide (decisão A; é o mesmo critério de "dado antigo sem mudança" de `OrganizacaoService.atualizarMinha` e de `OportunidadeService.atualizar`). Na `OportunidadeFormPage`, a comparação é com o que a tela abriu mostrando, que na publicação é o formulário vazio: toda cidade digitada conta como mudança. Com `naLista` indefinido, enviam, e quem decide é o servidor. O corpo enviado continua só com `cidade` e `uf` | RF-03 / CA-18; RF-07 / CA-8; RF-13 / CA-11; RS-17 |
+| `regrasDaOportunidade.js` (pasta da `OportunidadeFormPage`) | `validarOportunidade(valores, hoje, modo)`: sai a regra dos caracteres da cidade, e `valores` passa a trazer `naLista`, posto pela página. Cidade vazia só é erro fora da modalidade `ONLINE` ("Informe a cidade."); com texto e `valores.naLista === false`, devolve "Escolha uma cidade da lista."; com `naLista` verdadeiro ou indefinido, a cidade não tem mensagem | RF-11 / CA-11, CA-18, CA-19; RS-17 |
+| `OportunidadeFormPage` | na edição, lê `cidadeForaDaLista` da resposta de `inscricaoService.listarPorOportunidade(parametros)`, a chamada que já fazia; nenhuma chamada nova ([UC-17](sequencia/UC-17-editar-oportunidade.md)) | RF-13 / CA-11 |
+| `validarOrganizacao.js` | `validarOrganizacao({ nomeOrganizacao, descricao, cidade, uf, link, cnpj, naLista })` passa a receber `naLista` nos valores, posto pela página, e **perde a regra de 2 a 80 caracteres da cidade**: vazia, "Informe a cidade."; com texto e `naLista === false`, "Escolha uma cidade da lista."; com `naLista` verdadeiro ou indefinido, a cidade não tem mensagem, e tamanho e caracteres ficam com o servidor (`MunicipioService.buscar`). Não chama a API. **Só de apresentação** é `NOMES_DAS_UFS`, que entra ao lado de `UFS`: o nome de cada uma das 27 siglas, para o `select` "Estado (UF)" mostrar "Pernambuco (PE)" e enviar a sigla | RF-03 / CA-17, CA-18; RF-07 / CA-8; RS-17 |
+| `CamposDaOrganizacao` e `CamposDaOportunidade` (só apresentação) | "Estado (UF)" antes de "Cidade"; o `select` com os nomes; a cidade pelo `CampoDeCidade`. No `CamposDaOportunidade`, `opcional` com a modalidade "Online" e a dica nova da modalidade | RF-03 / CA-17; RF-11 / CA-18, CA-19 |
+| `MinhaOrganizacaoPage`, `MinhasOportunidadesPage`, `AdminOrganizacoesPage` e `JanelaDeAprovacao` (só apresentação) | com `cidadeForaDaLista` verdadeiro, os avisos de RF-07 / CA-9, RF-12 / CA-7 e RF-08 / CA-40, como texto; em "Minhas oportunidades" e na lista e na janela do `ADMIN`, pelo `AvisoDeCidade` | RF-07 / CA-9, RF-12 / CA-7, RF-08 / CA-40; RS-20 |
+| `DadosDaOportunidade` (só apresentação) | com a modalidade `ONLINE`, com ou sem cidade gravada, o cartão e o detalhe **não têm a linha "Local" nem a linha "Cidade"** (nem cidade, nem UF), e "Online" aparece uma vez só, na linha "Modalidade"; `cidade` nula nunca vira texto na tela. Em `PRESENCIAL` e `HIBRIDA`, nada muda. Decisão da rodada 1 do `/gate` desta etapa; antes, "Online" ficava no lugar do local, da cidade e da UF | RF-15 / CA-6, RF-16 / CA-17, RF-11 / CA-7 |
+
+Decidido no contrato, para o usuário confirmar no PR. **(1)** O `MunicipioService` tem dois
+métodos, e não só `resolver`: a trava do RS-48 e o dado antigo sem mudança precisam consultar a
+lista **sem** responder 400, e capturar a exceção do `resolver` para seguir não serve, porque a
+exceção que atravessa outro bean dentro da transação de quem chama a marca para desfazer; `buscar`
+não lança. **(2)** A chave do município é calculada na aplicação, sobre a lista da UF (no máximo
+853 linhas, a de MG), porque a tabela da `V5` não tem coluna de chave; sem cache. **(3)**
+`municipioService.listarPorUf` usa o `apiClient`, e não um `fetch` próprio: a regra "só o
+`apiClient` fala com a rede" continua valendo, e o prazo de 20 s e o erro do 2xx que não é JSON já
+existem nele. **(4)** A marca da oportunidade não entra em `OportunidadeResponse`, que é o
+formato do item da busca pública (RS-56, RF-15 / CA-19), como diz o RS-57 (IB-4): a dona a recebe em "Minhas oportunidades" e, na abertura da edição, em
+`InscricoesOportunidadeResponse`. **(5)** Sem a lista carregada, a tela envia e o servidor decide:
+o critério só proíbe o envio do texto que a tela **sabe** que não casa. A conferir na
+documentação oficial (Context7) antes do código: entidade com `@Id` `Integer` atribuído, sem
+`@GeneratedValue`, só lida; e o mapeamento de `Municipio.uf` igual ao de `Organizacao.uf`, para a
+validação do schema aceitar o `CHAR(2)`.
 
 ## Mecanismos do Spring confirmados na Fase 4
 

@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -36,6 +37,7 @@ import br.com.tsugira.model.AcaoOportunidade;
 import br.com.tsugira.model.Categoria;
 import br.com.tsugira.model.DecisaoOportunidade;
 import br.com.tsugira.model.Modalidade;
+import br.com.tsugira.model.Municipio;
 import br.com.tsugira.model.Oportunidade;
 import br.com.tsugira.model.Organizacao;
 import br.com.tsugira.model.Perfil;
@@ -61,7 +63,6 @@ public class OportunidadeService {
     private static final String ACESSO_NEGADO = "Você não tem permissão para realizar esta operação.";
     private static final String NAO_APROVADA = "Sua organização ainda não foi aprovada para publicar.";
     private static final String CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
-    private static final String CIDADE_COM_SIMBOLO = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
     // a tela depende de o 409 de título começar com "Sua organização já tem" (aqui e em exigirTituloLivre)
     private static final String TITULO_REPETIDO_NA_CORRIDA = "Sua organização já tem uma oportunidade com este título. "
             + "Mude o título ou edite a que já existe.";
@@ -79,13 +80,14 @@ public class OportunidadeService {
     private final UsuarioRepository usuarioRepository;
     private final DecisaoOportunidadeRepository decisaoOportunidadeRepository;
     private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
+    private final MunicipioService municipioService;
     private final SinonimosDaBusca sinonimos;
     private final Clock clock;
 
     public OportunidadeService(OportunidadeRepository oportunidadeRepository, OrganizacaoRepository organizacaoRepository,
             CategoriaRepository categoriaRepository, InscricaoRepository inscricaoRepository,
             UsuarioRepository usuarioRepository, DecisaoOportunidadeRepository decisaoOportunidadeRepository,
-            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, SinonimosDaBusca sinonimos, Clock clock) {
+            DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, MunicipioService municipioService, SinonimosDaBusca sinonimos, Clock clock) {
         this.oportunidadeRepository = oportunidadeRepository;
         this.organizacaoRepository = organizacaoRepository;
         this.categoriaRepository = categoriaRepository;
@@ -93,6 +95,7 @@ public class OportunidadeService {
         this.usuarioRepository = usuarioRepository;
         this.decisaoOportunidadeRepository = decisaoOportunidadeRepository;
         this.decisaoOrganizacaoRepository = decisaoOrganizacaoRepository;
+        this.municipioService = municipioService;
         this.sinonimos = sinonimos;
         this.clock = clock;
     }
@@ -178,6 +181,7 @@ public class OportunidadeService {
         exigirTituloLivre(organizacao.getId(), chave, null);
 
         Oportunidade oportunidade = new Oportunidade();
+        definirCidade(oportunidade, request);
         oportunidade.setOrganizacao(organizacao);
         oportunidade.setRemovida(false);
         oportunidade.setCriadaEm(agora);
@@ -223,15 +227,18 @@ public class OportunidadeService {
             throw new ConflitoException(VAGAS_ABAIXO_DAS_ACEITAS);
         }
         // RF-13 / CA-8: quem foi aceito já combinou local, cidade, UF, início e modalidade; texto vai comparado já normalizado
-        if (aceitas > 0 && (!Objects.equals(textos.local(), oportunidade.getLocal())
-                || !textos.cidade().equals(oportunidade.getCidade())
-                || Uf.valueOf(request.uf()) != oportunidade.getUf()
-                || !request.inicio().equals(oportunidade.getInicio())
-                || Modalidade.valueOf(request.modalidade()) != oportunidade.getModalidade())) {
-            throw new ConflitoException(TRAVA_COM_ACEITAS);
+        if (aceitas > 0) {
+            if (!Objects.equals(textos.local(), oportunidade.getLocal())
+                    || !request.inicio().equals(oportunidade.getInicio())
+                    || Modalidade.valueOf(request.modalidade()) != oportunidade.getModalidade()
+                    || cidadeMudou(oportunidade, request)) {
+                throw new ConflitoException(TRAVA_COM_ACEITAS);
+            }
+        } else {
+            definirCidade(oportunidade, request);
         }
 
-        // só aqui a entidade muda: edição recusada não deixa rastro (RS-48)
+        // definirCidade já gravou a cidade; se uma recusa vier depois, a transação desfaz tudo (RS-48), e o texto só muda a partir daqui
         preencher(oportunidade, request, textos, categoria, chave);
         oportunidade.setEditadaEm(agora);
         return OportunidadeResponse.de(gravar(oportunidade), agora.toLocalDate(), demonstracao(oportunidade));
@@ -286,7 +293,7 @@ public class OportunidadeService {
         }
     }
 
-    private record Textos(String titulo, String descricao, String cidade, String local) {
+    private record Textos(String titulo, String descricao, String local) {
     }
 
     private static void exigirAprovada(Organizacao organizacao) {
@@ -311,16 +318,6 @@ public class OportunidadeService {
             throw new CampoInvalidoException("descricao", "Informe a descrição.");
         }
         conferirTamanho("descricao", descricao, 20, 2000, "A descrição deve ter de 20 a 2000 caracteres.");
-
-        String cidade = TextoNormalizado.normalizar(request.cidade());
-        if (cidade.isEmpty()) {
-            throw new CampoInvalidoException("cidade", "Informe a cidade.");
-        }
-        conferirTamanho("cidade", cidade, 2, 80, "A cidade deve ter de 2 a 80 caracteres.");
-        if (!cidade.codePoints().allMatch(cp -> Character.isLetter(cp) || cp == ' ' || cp == '-' || cp == '\''
-                || cp == APOSTROFO_TIPOGRAFICO)) {
-            throw new CampoInvalidoException("cidade", CIDADE_COM_SIMBOLO);
-        }
 
         // com ONLINE o local enviado é descartado, antes de conferir (RF-11 / CA-7)
         String local = null;
@@ -349,7 +346,60 @@ public class OportunidadeService {
             throw new CampoInvalidoException("inicio",
                     "O início pode ser em até um ano a partir de hoje. Escolha uma data até " + DATA_DA_TELA.format(teto) + ".");
         }
-        return new Textos(titulo, descricao, cidade.replace(APOSTROFO_TIPOGRAFICO, '\''), local);
+        return new Textos(titulo, descricao, local);
+    }
+
+    /** RS-16: a cidade ausente vale vazia. */
+    private static String cidadeNormalizada(OportunidadeRequest request) {
+        return request.cidade() == null ? "" : TextoNormalizado.normalizar(request.cidade());
+    }
+
+    /**
+     * RS-48, IB-1: a trava da inscrição aceita decide só por comparação, sem 400: buscar nunca lança, e o registro com
+     * código é comparado pelo código; o antigo (sem código), pela chave da cidade gravada, sem ler a lista.
+     */
+    private boolean cidadeMudou(Oportunidade oportunidade, OportunidadeRequest request) {
+        Uf uf = Uf.valueOf(request.uf());
+        String cidade = cidadeNormalizada(request);
+        if (uf != oportunidade.getUf()) {
+            return true;
+        }
+        if (oportunidade.getCodigoIbge() != null) {
+            return cidade.isEmpty() || municipioService.buscar(uf, cidade).map(Municipio::getCodigo)
+                    .filter(oportunidade.getCodigoIbge()::equals).isEmpty();
+        }
+        if (oportunidade.getCidade() != null) {
+            return !TextoNormalizado.chaveDeComparacao(cidade).equals(TextoNormalizado.chaveDeComparacao(oportunidade.getCidade()));
+        }
+        return !cidade.isEmpty();
+    }
+
+    /**
+     * RS-16, RS-57, IB-2: o ponto único da conferência da cidade (publicar e editar sem inscrição aceita), a última
+     * conferência antes da gravação; só grava na entidade depois de conferir. Dado antigo sem mudança passa por buscar
+     * e nunca responde 400; o resto, por resolver.
+     */
+    private void definirCidade(Oportunidade oportunidade, OportunidadeRequest request) {
+        Uf uf = Uf.valueOf(request.uf());
+        String cidade = cidadeNormalizada(request);
+        Municipio municipio = null;
+        if (cidade.isEmpty()) {
+            if (Modalidade.valueOf(request.modalidade()) != Modalidade.ONLINE) {
+                throw new CampoInvalidoException("cidade", "Informe a cidade.");
+            }
+        } else if (oportunidade.getCodigoIbge() == null && oportunidade.getCidade() != null && uf == oportunidade.getUf()
+                && TextoNormalizado.chaveDeComparacao(cidade).equals(TextoNormalizado.chaveDeComparacao(oportunidade.getCidade()))) {
+            Optional<Municipio> achado = municipioService.buscar(uf, cidade);
+            if (achado.isEmpty()) {
+                return;
+            }
+            municipio = achado.get();
+        } else {
+            municipio = municipioService.resolver(uf, cidade);
+        }
+        oportunidade.setUf(uf);
+        oportunidade.setCidade(municipio == null ? null : municipio.getNome());
+        oportunidade.setCodigoIbge(municipio == null ? null : municipio.getCodigo());
     }
 
     private static void conferirTamanho(String campo, String texto, int minimo, int maximo, String mensagem) {
@@ -383,8 +433,6 @@ public class OportunidadeService {
         oportunidade.setDescricao(textos.descricao());
         oportunidade.setPublicoPrioritario(PublicoPrioritario.valueOf(request.publicoPrioritario()));
         oportunidade.setModalidade(Modalidade.valueOf(request.modalidade()));
-        oportunidade.setCidade(textos.cidade());
-        oportunidade.setUf(Uf.valueOf(request.uf()));
         oportunidade.setLocal(textos.local());
         oportunidade.setInicio(request.inicio());
         oportunidade.setPrazo(request.prazo());

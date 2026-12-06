@@ -2,6 +2,7 @@ import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import organizacaoService from '../../services/organizacaoService';
 import Alert from '../../components/Alert/Alert';
+import AvisoDeCidade from '../../components/AvisoDeCidade/AvisoDeCidade';
 import Button from '../../components/Button/Button';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import FormField from '../../components/FormField/FormField';
@@ -28,6 +29,7 @@ function DadosParaConferir({ analise: { organizacao, emailResponsavel, nomesRepe
       <p>
         {organizacao.cidade}, {organizacao.uf}
       </p>
+      {organizacao.cidadeForaDaLista && <AvisoDeCidade />}
       <LinkExterno link={organizacao.link} />
       <p>E-mail informado no cadastro (não confirmado): {emailResponsavel}</p>
       {nomesRepetidos.length > 0 && (

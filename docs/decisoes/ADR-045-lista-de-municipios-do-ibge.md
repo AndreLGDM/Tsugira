@@ -1,0 +1,15 @@
+# ADR-045 — Lista de municípios do IBGE: tabela e arquivos por UF gerados de uma fonte única
+
+- **Situação:** Aceito em 2026-12-06, com as decisões do usuário sobre `docs/cenarios/cidade-ibge.md` (itens 1 a 22, perguntas A a D). As escolhas técnicas abaixo vão no PR, para ele conferir. Requisito: [RS-57](../03-seguranca.md#rs-57).
+- **Contexto.** A cidade era texto livre em `Organizacao` e `Oportunidade`: aceitava cidade inventada, e a trava do RS-48 comparava texto. Ela passa a ser um município da lista oficial, com o código gravado. A lista precisa existir no banco (quem decide) e no navegador (o combobox), sem operação pública nova num servidor de 0,2 vCPU (RS-09, RR-3) e sem depender de serviço externo para cadastrar.
+- **Decisão.**
+  1. **Fonte única.** `scripts/gerar-municipios.mjs` (Node, sem dependência) baixa a lista da API de localidades do IBGE **uma vez** e, da mesma leitura, gera a migração Flyway que cria e preenche a tabela `municipio` (código de 7 dígitos, UF, nome oficial) e os 27 arquivos `frontend/public/municipios/{UF}.json`. Nada é escrito à mão; o script confere a estrutura e interrompe, sem gerar nada, se uma linha fugir dela.
+  2. **Sem endpoint e sem chamar o IBGE.** O navegador pede o arquivo estático da UF escolhida, servido pelo Netlify, fora de `/api`: a lista de operações públicas continua com 11 pares. Backend, navegador, testes e CI nunca chamam o IBGE; só o script, quando alguém o roda.
+  3. **Quem decide é o servidor.** O pedido leva só `cidade` e `uf`; o servidor resolve pela chave de comparação dentro da UF e grava código e nome da tabela. `codigo_ibge` é anulável, com chave estrangeira, em `organizacao` e `oportunidade`; o dado antigo que não casar fica com o código nulo, sinalizado (`cidadeForaDaLista`).
+- **Origem da lista.**
+  - Endereço (URL): `https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado`
+  - Data do download: 2026-12-06
+  - SHA-256 do arquivo baixado: `28df854e73f8664a78049fed4bd0ca281047cb69dff73ae7e3660812938feb98`
+  - Total de municípios (valor esperado do teste de estrutura): 5.571
+- **Alternativas.** Chamar o IBGE do navegador ou do backend a cada cadastro: dependência externa em execução, texto digitado saindo do Tsugira e a CSP do site (`connect-src 'self'`, RS-54) no caminho. `GET` público de cidades na API: operação pública nova, sem limite de taxa (RS-09, RR-3). Um arquivo só, com todos os municípios: pesa no 3G. Lista só no frontend: o servidor não teria com o que conferir. Pacote npm de municípios ou biblioteca de combobox: dependência nova para o que a plataforma resolve (RS-28). `LOAD DATA` de um CSV: pede privilégio que o `tsugira_app` não tem (RS-19).
+- **Consequência.** A migração e os 27 arquivos são grandes no diff e conferidos por teste (estrutura, forma do arquivo e igualdade entre as duas cópias), não linha a linha. A lista é uma cópia datada: município novo ou renomeado só entra com migração nova, arquivos gerados de novo no mesmo commit e os quatro campos acima atualizados; editar a migração já aplicada é acusado pelo checksum do Flyway. O que fica está no RR-35.

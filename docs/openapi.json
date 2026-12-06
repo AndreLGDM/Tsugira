@@ -300,6 +300,9 @@
       },
       "InscricoesOportunidadeResponse" : {
         "properties" : {
+          "cidadeForaDaLista" : {
+            "type" : "boolean"
+          },
           "inscricoes" : {
             "$ref" : "#/components/schemas/PaginaResponseInscritoResponse"
           },
@@ -361,6 +364,9 @@
           },
           "cidade" : {
             "type" : "string"
+          },
+          "cidadeForaDaLista" : {
+            "type" : "boolean"
           },
           "id" : {
             "format" : "int64",
@@ -553,7 +559,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "categoriaId", "cidade", "descricao", "inicio", "prazo", "titulo", "vagas" ],
+        "required" : [ "categoriaId", "descricao", "inicio", "prazo", "titulo", "vagas" ],
         "type" : "object"
       },
       "OportunidadeResponse" : {
@@ -613,8 +619,8 @@
       "OrganizacaoRequest" : {
         "properties" : {
           "cidade" : {
-            "maxLength" : 80,
-            "minLength" : 2,
+            "maxLength" : 200,
+            "minLength" : 0,
             "type" : "string"
           },
           "cnpj" : {
@@ -644,6 +650,9 @@
         "properties" : {
           "cidade" : {
             "type" : "string"
+          },
+          "cidadeForaDaLista" : {
+            "type" : "boolean"
           },
           "cnpj" : {
             "type" : "string"

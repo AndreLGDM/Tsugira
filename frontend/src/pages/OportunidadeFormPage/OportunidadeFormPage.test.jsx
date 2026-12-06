@@ -24,6 +24,20 @@ const inscricaoService = vi.hoisted(() => ({
   alterarStatus: vi.fn(),
 }));
 vi.mock('../../services/inscricaoService', () => ({ default: inscricaoService, ...inscricaoService }));
+// cidade pela lista do IBGE (UC-15, UC-17): o CampoDeCidade pede a lista da UF a municipioService.listarPorUf; aqui, recortes das listas
+const municipioService = vi.hoisted(() => ({ listarPorUf: vi.fn() }));
+vi.mock('../../services/municipioService', () => ({ default: municipioService, ...municipioService }));
+const MUNICIPIOS = {
+  PE: [
+    { codigo: 2611606, nome: 'Recife' },
+    { codigo: 2609600, nome: 'Olinda' },
+  ],
+  SP: [
+    { codigo: 3550308, nome: 'São Paulo' },
+    { codigo: 3515103, nome: 'Embu-Guaçu' },
+    { codigo: 3545803, nome: "Santa Bárbara d'Oeste" },
+  ],
+};
 // a sessão guarda um rascunho só em memória (RF-06 / CA-8): aqui, um objeto simples com guardar e retomar uma vez
 const sessao = vi.hoisted(() => ({
   usuario: { id: 5, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil: 'ORGANIZACAO' },
@@ -48,10 +62,17 @@ const EM_ANALISE =
 const NAO_APROVADA = 'Sua organização não foi aprovada. Veja o motivo em Minha organização, corrija os dados e salve para pedir uma nova análise.';
 const NAO_APROVADA_403 = 'Sua organização ainda não foi aprovada para publicar.';
 const DICA_PESSOAS = 'Este texto aparece para todas as pessoas. Não escreva telefone nem endereço de uma pessoa.';
-const DICA_ONLINE = 'Para oportunidades online, não é preciso informar o endereço.';
+// cidade pela lista do IBGE (RF-11 / CA-7 e CA-19): a dica da modalidade passa a falar também da cidade
+const DICA_ONLINE = 'Para oportunidades online, não é preciso informar o endereço nem a cidade.';
 const INFORME_TITULO = 'Informe o título.';
 const TITULO_SEM_LETRA = 'Escreva o título com pelo menos uma letra.';
+// RF-11 / CA-11 revisto na cidade pela lista do IBGE: a mensagem dos caracteres deixa de existir, e fica a da lista
 const CIDADE_SIMBOLOS = 'O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.';
+const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+// /gate da cidade pelo IBGE, rodada 1: sem nenhuma sugestão, o erro ao sair do campo e no envio é a mensagem de bairros e distritos
+const NENHUMA =
+  'Nenhuma cidade com esse nome nesse estado. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.';
+const NAO_E_DE = 'Essa cidade não fica nesse estado. Escolha uma cidade da lista.';
 const INFORME_LOCAL = 'Informe o endereço onde a oportunidade acontece.';
 const INICIO_PASSOU = 'Essa data já passou. Escolha uma data e um horário a partir de agora.';
 const INFORME_PRAZO = 'Informe o prazo de inscrição.';
@@ -124,7 +145,9 @@ const rotulo = (texto) => new RegExp(`^${texto}`);
 const campo = {
   titulo: () => screen.getByRole('textbox', { name: rotulo('Título') }),
   descricao: () => screen.getByRole('textbox', { name: rotulo('Descrição') }),
-  cidade: () => screen.getByRole('textbox', { name: rotulo('Cidade') }),
+  // cidade pela lista do IBGE (RF-11 / CA-18): a cidade é um combobox, e a UF, o select "Estado (UF)", que vem antes dela
+  cidade: () => screen.getByRole('combobox', { name: rotulo('Cidade') }),
+  uf: () => screen.getByRole('combobox', { name: /^Estado \(UF\)/ }),
   local: () => screen.queryByRole('textbox', { name: rotulo('Local') }),
   vagas: () => screen.getByLabelText(rotulo('Vagas')),
   link: () => screen.getByLabelText(rotulo('Link')),
@@ -182,8 +205,8 @@ async function preencher(user, extra = {}) {
   await escolher(user, 'Categoria', v.categoria);
   await escolher(user, 'Público', v.publico);
   await escolher(user, 'Modalidade', v.modalidade);
+  await escolher(user, 'Estado \\(UF\\)', v.uf);
   await escrever(user, campo.cidade(), v.cidade);
-  await escolher(user, 'UF', v.uf);
   if (campo.local()) await escrever(user, campo.local(), v.local);
   await data(user, 'Prazo', v.prazo);
   await data(user, 'Início', v.inicio);
@@ -253,6 +276,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 1, 10, 0));
   categoriaService.listar.mockResolvedValue(CATEGORIAS);
   inscricaoService.listarPorOportunidade.mockResolvedValue(inscricoesDa(0));
+  municipioService.listarPorUf.mockImplementation(async (uf) => {
+    if (!MUNICIPIOS[uf]) throw erroApi(404, 'Ocorreu um erro inesperado. Tente de novo mais tarde.');
+    return MUNICIPIOS[uf];
+  });
   sessao.rascunho = null;
   sessao.guardarRascunho.mockImplementation((caminho, valores) => {
     sessao.rascunho = { caminho, valores };
@@ -406,30 +433,41 @@ describe('OportunidadeFormPage, publicar (UC-15; RF-11)', () => {
     expect(oportunidadeService.criar).not.toHaveBeenCalled();
   });
 
-  it.each(['Recife 2', '81 99999-0000', 'PIX: Recife'])('RF-11 / CA-11: cidade "%s" mostra a mensagem ao sair do campo e não chama a API', async (cidade) => {
+  // revisto na cidade pela lista do IBGE (RF-11 / CA-11) e no /gate, rodada 1: sem sugestão, a mensagem é a de bairros e distritos, como erro
+  it.each(['Recife 2', '81 99999-0000', 'PIX: Recife'])('RF-11 / CA-11: cidade "%s" com PE, sem sugestão, mostra como erro a mensagem de bairros e distritos ao sair do campo e no envio, sem a mensagem antiga, e não chama a API', async (cidade) => {
     const user = userEvent.setup();
     await nova();
 
+    await escolher(user, 'Estado \\(UF\\)', 'PE');
     await escrever(user, campo.cidade(), cidade);
     await user.tab();
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS)));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
 
     await preencher(user, { cidade });
     await user.click(enviar());
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS)));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS));
     expect(oportunidadeService.criar).not.toHaveBeenCalled();
   });
 
-  it.each(['Embu-Guaçu', "Santa Bárbara d'Oeste", 'Santa Bárbara d’Oeste'])('RF-11 / CA-11: cidade "%s" é aceita ao sair do campo', async (cidade) => {
+  it.each([
+    ['Embu-Guaçu', 'Embu-Guaçu'],
+    ["Santa Bárbara d'Oeste", "Santa Bárbara d'Oeste"],
+    ['Santa Bárbara d’Oeste', "Santa Bárbara d'Oeste"],
+  ])('RF-11 / CA-11: cidade "%s" com SP é aceita ao sair do campo, com o nome da lista', async (cidade, oficial) => {
     const user = userEvent.setup();
     await nova();
 
+    await escolher(user, 'Estado \\(UF\\)', 'SP');
     await escrever(user, campo.cidade(), cidade);
     await user.tab();
 
-    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS));
+    await waitFor(() => expect(campo.cidade()).toHaveValue(oficial));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
     expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -910,16 +948,18 @@ describe('OportunidadeFormPage, /gate da fatia 4 (RF-11 / CA-3, CA-9, CA-10, CA-
     expect(oportunidadeService.criar).not.toHaveBeenCalled();
   });
 
-  // o servidor aceita só letras (Character.isLetter) e não junta a marca combinante à letra: "São" decomposto (NFD) é recusado lá, e a tela segue
-  it('RF-11 / CA-11: cidade com marca combinante solta ("São Paulo" em NFD) mostra a mesma mensagem do servidor e não chama a API', async () => {
+  // revisto na cidade pela lista do IBGE: a tela compara pela chave (sem acentos), então "São" decomposto (NFD) casa com São Paulo da lista e é
+  // trocado pelo nome oficial ao sair do campo (RF-03 / CA-18); o servidor recebe o nome da lista
+  it('RF-11 / CA-11, RF-03 / CA-18: cidade com marca combinante solta ("São Paulo" em NFD) e SP vira "São Paulo" da lista, e o envio leva o nome oficial', async () => {
+    oportunidadeService.criar.mockResolvedValue({ ...CRIADA, cidade: 'São Paulo', uf: 'SP' });
     const user = userEvent.setup();
     await nova();
 
-    await preencher(user, { cidade: 'Sa\u0303o Paulo' });
+    await preencher(user, { cidade: 'Sa\u0303o Paulo', uf: 'SP' });
     await user.click(enviar());
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS)));
-    expect(oportunidadeService.criar).not.toHaveBeenCalled();
+    await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.criar)).toEqual(expect.objectContaining({ cidade: 'São Paulo', uf: 'SP' }));
   });
 
   it('RNF-09 / CA-2: enquanto o envio não termina, "Cancelar" fica desabilitado', async () => {
@@ -1020,7 +1060,7 @@ describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-1
     await edicaoCom(1);
     await waitFor(() => expect(campo.local()).toBeDisabled());
 
-    const uf = screen.getByRole('combobox', { name: rotulo('UF') });
+    const uf = campo.uf();
     for (const elemento of [campo.local(), campo.cidade(), uf, modalidade()]) {
       expect(elemento).toBeDisabled();
       expect(juntoDe(elemento, explicacaoDe(elemento))).toBe(true);
@@ -1076,5 +1116,306 @@ describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-1
     expect(campo.titulo()).not.toHaveAccessibleDescription(contem(TRAVA));
     expect(Boolean(campo.vagas().compareDocumentPosition(mensagem) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(mensagem.closest('form')).toBe(enviar().closest('form'));
+  });
+});
+
+// cidade pela lista do IBGE (RF-11 / CA-18, CA-19; RF-13 / CA-11, CA-12; UC-15, UC-17, UC-19)
+describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19; RF-13 / CA-11, CA-12)', () => {
+  const INFORME_CIDADE = 'Informe a cidade.';
+  // /gate, rodada 1: junto do campo, só o fato, com ou sem a trava; o texto longo não aparece mais
+  const AVISO_CAMPO = 'Cidade fora da lista do IBGE.';
+  const AVISO_LONGO = 'Cidade fora da lista do IBGE. Escolha uma cidade da lista.';
+  const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
+  const cidadeOpcional = () => screen.getByRole('combobox', { name: 'Cidade (opcional)' });
+  const semCidade = (dados) => expect(dados.cidade || null).toBeNull();
+  const ANTIGA = { ...DETALHE, cidade: 'Recif' };
+  const ONLINE_SEM_CIDADE = { ...DETALHE, modalidade: 'ONLINE', local: null, cidade: null };
+
+  describe('publicar', () => {
+    it('RF-11 / CA-18: "Estado (UF)" vem antes de "Cidade", com o select nativo pelo nome e pela sigla', async () => {
+      await nova();
+
+      expect(campo.uf().tagName).toBe('SELECT');
+      expect(Boolean(campo.uf().compareDocumentPosition(campo.cidade()) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+      expect(within(campo.uf()).getByRole('option', { name: 'Pernambuco (PE)' })).toHaveValue('PE');
+      expect(within(campo.uf()).getByRole('option', { name: 'Mato Grosso do Sul (MS)' })).toHaveValue('MS');
+    });
+
+    it('RF-11 / CA-18, RS-12: "recife" com PE vira "Recife" ao sair do campo, e o corpo leva só cidade e uf, sem código nem marca', async () => {
+      oportunidadeService.criar.mockResolvedValue(CRIADA);
+      const user = userEvent.setup();
+      await nova();
+
+      await preencher(user, { cidade: 'recife' });
+      await user.click(enviar());
+
+      await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+      const dados = dadosEnviados(oportunidadeService.criar);
+      expect(dados).toEqual(expect.objectContaining({ cidade: 'Recife', uf: 'PE' }));
+      for (const campoDeMais of ['codigoIbge', 'codigo_ibge', 'municipio', 'cidadeForaDaLista', 'naLista']) expect(dados).not.toHaveProperty(campoDeMais);
+    });
+
+    it('RF-11 / CA-18, RS-17: "Ceilândia" com PE mostra como erro a mensagem de bairros e distritos junto do campo no envio, e a API não é chamada', async () => {
+      const user = userEvent.setup();
+      await nova();
+
+      await preencher(user, { cidade: 'Ceilândia' });
+      await user.click(enviar());
+
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+      expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+      expect(oportunidadeService.criar).not.toHaveBeenCalled();
+    });
+
+    it('RS-57, RF-11 / CA-18: sem a lista (falha ao carregar), a tela envia o que foi digitado, e o 400 em campos.cidade aparece junto do campo', async () => {
+      municipioService.listarPorUf.mockRejectedValue(erroApi(0, MSG_REDE));
+      oportunidadeService.criar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { cidade: ESCOLHA_DA_LISTA }));
+      const user = userEvent.setup();
+      await nova();
+
+      await preencher(user, { cidade: 'Recif' });
+      await user.click(enviar());
+
+      await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+      expect(dadosEnviados(oportunidadeService.criar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE' }));
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    });
+
+    it('RF-11 / CA-19: com "Online", o rótulo passa a "Cidade (opcional)", a dica fala da cidade e o campo continua na tela com o que foi escolhido; de volta a "Presencial", a cidade continua', async () => {
+      const user = userEvent.setup();
+      await nova();
+      await escolher(user, 'Modalidade', 'Presencial');
+      await escolher(user, 'Estado \\(UF\\)', 'PE');
+      await escrever(user, campo.cidade(), 'Recife');
+
+      await escolher(user, 'Modalidade', 'Online');
+
+      expect(cidadeOpcional()).toHaveValue('Recife');
+      expect(cidadeOpcional()).not.toHaveAttribute('aria-required', 'true');
+      expect(screen.getByText(DICA_ONLINE)).toBeInTheDocument();
+
+      await escolher(user, 'Modalidade', 'Presencial');
+
+      expect(campo.cidade()).toHaveValue('Recife');
+      expect(screen.queryByRole('combobox', { name: 'Cidade (opcional)' })).not.toBeInTheDocument();
+    });
+
+    it('RF-11 / CA-19: com "Online" e sem cidade, publica, e o corpo vai sem cidade e com a UF', async () => {
+      oportunidadeService.criar.mockResolvedValue({ ...CRIADA, modalidade: 'ONLINE', local: null, cidade: null });
+      const user = userEvent.setup();
+      await nova();
+
+      await preencher(user, { modalidade: 'Online', cidade: '' });
+      await user.click(enviar());
+
+      await waitFor(() => expect(oportunidadeService.criar).toHaveBeenCalledOnce());
+      const dados = dadosEnviados(oportunidadeService.criar);
+      semCidade(dados);
+      expect(dados.uf).toBe('PE');
+      expect(dados.modalidade).toBe('ONLINE');
+    });
+
+    it('RF-11 / CA-19: com "Online", a cidade informada continua conferida: "Recife 2" mostra o erro de bairros e distritos e não chama a API', async () => {
+      const user = userEvent.setup();
+      await nova();
+
+      await preencher(user, { modalidade: 'Online', cidade: 'Recife 2' });
+      await user.click(enviar());
+
+      await waitFor(() => expect(cidadeOpcional()).toHaveAccessibleDescription(contem(NENHUMA)));
+      expect(oportunidadeService.criar).not.toHaveBeenCalled();
+    });
+
+    it.each(['Presencial', 'Híbrida'])('RF-11 / CA-19: com "%s" e sem cidade, mostra "Informe a cidade." e não chama a API', async (modalidade) => {
+      const user = userEvent.setup();
+      await nova();
+
+      await preencher(user, { modalidade, cidade: '' });
+      await user.click(enviar());
+
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(INFORME_CIDADE)));
+      expect(oportunidadeService.criar).not.toHaveBeenCalled();
+    });
+
+    it('RF-11 / CA-19: depois de enviar sem cidade ("Informe a cidade."), escolher "Online" tira o erro da cidade na hora', async () => {
+      const user = userEvent.setup();
+      await nova();
+      await preencher(user, { modalidade: 'Presencial', cidade: '' });
+      await user.click(enviar());
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(INFORME_CIDADE)));
+
+      await escolher(user, 'Modalidade', 'Online');
+
+      expect(cidadeOpcional()).not.toHaveAccessibleDescription(contem(INFORME_CIDADE));
+      expect(cidadeOpcional()).not.toHaveAttribute('aria-invalid', 'true');
+    });
+  });
+
+  describe('editar', () => {
+    it('RF-13 / CA-11: sinalizada e sem inscrição aceita, a cidade abre com o texto gravado e, desde a abertura, só "Cidade fora da lista do IBGE." junto do campo', async () => {
+      inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true });
+      await edicao(ANTIGA);
+
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(AVISO_CAMPO)));
+      expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+      expect(document.body.textContent).not.toContain(AVISO_LONGO);
+      expect(campo.cidade()).toHaveValue('Recif');
+      expect(campo.cidade()).toBeEnabled();
+    });
+
+    it('RF-13 / CA-11: sinalizada, sair sem mexer em nada não pergunta "Sair sem salvar?"', async () => {
+      inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true });
+      await edicao(ANTIGA);
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(AVISO_CAMPO)));
+      await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+      await act(() => roteador.navigate('/anterior'));
+
+      expect(await screen.findByRole('heading', { name: 'Tela anterior' })).toBeInTheDocument();
+      expect(screen.queryByText(SAIR_SEM_SALVAR)).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('RF-13 / CA-11, RS-48: sinalizada e com inscrição aceita, a cidade abre desativada, junto da trava aparece "Cidade fora da lista do IBGE.", e salvar só a descrição envia a cidade como estava', async () => {
+      oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
+      inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(1), cidadeForaDaLista: true });
+      const user = userEvent.setup();
+      await edicao(ANTIGA);
+      await waitFor(() => expect(campo.cidade()).toBeDisabled());
+
+      expect(screen.getAllByText(contem(FORA_DA_LISTA)).length).toBeGreaterThan(0);
+      expect(document.body.textContent).not.toContain(AVISO_LONGO);
+
+      await escrever(user, campo.descricao(), `${DESCRICAO} Traga um documento com foto.`);
+      await user.click(enviar());
+
+      await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+      expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE' }));
+    });
+
+    it.each([
+      ['a marca falsa', () => inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: false })],
+      ['a consulta das inscrições com falha', () => inscricaoService.listarPorOportunidade.mockRejectedValue(erroApi(0, MSG_REDE))],
+    ])('RF-13 / CA-11: com %s, nenhum aviso de cidade fora da lista aparece', async (_caso, preparar) => {
+      preparar();
+      await edicao(ANTIGA);
+      await waitFor(() => expect(inscricaoService.listarPorOportunidade).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 30));
+
+      expect(screen.queryByText(contem(FORA_DA_LISTA))).not.toBeInTheDocument();
+    });
+
+    it('RF-13 / CA-12: a ONLINE sem cidade abre com "Cidade (opcional)" vazia, sem "null", e salvar envia sem cidade', async () => {
+      oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, modalidade: 'ONLINE', local: null, cidade: null, vagas: 40 });
+      const user = userEvent.setup();
+      await edicao(ONLINE_SEM_CIDADE);
+
+      expect(cidadeOpcional()).toHaveValue('');
+      await escrever(user, campo.vagas(), '40');
+      await user.click(enviar());
+
+      await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+      semCidade(dadosEnviados(oportunidadeService.atualizar));
+      expect(dadosEnviados(oportunidadeService.atualizar).uf).toBe('PE');
+    });
+
+    it('RF-13 / CA-12: apagar a cidade de uma ONLINE com "Recife" e salvar envia sem cidade', async () => {
+      oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, modalidade: 'ONLINE', local: null, cidade: null });
+      const user = userEvent.setup();
+      await edicao({ ...ONLINE_SEM_CIDADE, cidade: 'Recife' });
+
+      await user.clear(cidadeOpcional());
+      await user.click(enviar());
+
+      await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+      semCidade(dadosEnviados(oportunidadeService.atualizar));
+    });
+
+    it('RF-13 / CA-12: a ONLINE sem cidade trocada para "Presencial", com o local e sem cidade, mostra "Informe a cidade." e não chama a API', async () => {
+      const user = userEvent.setup();
+      await edicao(ONLINE_SEM_CIDADE);
+
+      await escolher(user, 'Modalidade', 'Presencial');
+      await escrever(user, campo.local(), LOCAL);
+      await user.click(enviar());
+
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(INFORME_CIDADE)));
+      expect(oportunidadeService.atualizar).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// decisão A (RF-13 / CA-11): sem inscrição aceita, a página só barra pelo naLista falso quando a cidade ou a UF mudaram em relação ao que foi
+// carregado; o dado antigo sem mudança é enviado, e quem decide é o servidor
+describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA-11, decisão A)', () => {
+  const ANTIGA = { ...DETALHE, cidade: 'Recif' };
+  const NOVA_DESCRICAO = `${DESCRICAO} Traga um documento com foto.`;
+
+  beforeEach(() => inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true }));
+
+  it('RF-13 / CA-11: sinalizada com "Recif"/PE e sem inscrição aceita, salvar só a descrição envia "Recif" e PE, sem "Escolha uma cidade da lista."', async () => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await escrever(user, campo.descricao(), NOVA_DESCRICAO);
+    // o aviso do dado antigo (RF-13 / CA-11) continua junto do campo; o que não pode haver é erro, nem pelo atributo nem pelo texto
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+    await user.click(enviar());
+
+    // depois de salvar, a tela volta a Minhas oportunidades (RF-13 / CA-10): o campo não existe mais, confere-se o corpo enviado
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
+  });
+
+  it('RF-13 / CA-11, RS-17: sinalizada e sem inscrição aceita, mudar a cidade para "Ceilândia" continua barrado com o erro de bairros e distritos, sem chamar a API', async () => {
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await escrever(user, campo.cidade(), 'Ceilândia');
+    await user.click(enviar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+    expect(oportunidadeService.atualizar).not.toHaveBeenCalled();
+  });
+
+  it('RF-13 / CA-11, RS-17: sinalizada, trocar a UF para SP mostra o erro da troca de estado e barra o envio; voltar para PE, o valor carregado, tira o erro do campo', async () => {
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await escolher(user, 'Estado \\(UF\\)', 'SP');
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NAO_E_DE)));
+    await user.click(enviar());
+    await waitFor(() => expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true'));
+    expect(oportunidadeService.atualizar).not.toHaveBeenCalled();
+
+    await escolher(user, 'Estado \\(UF\\)', 'PE');
+
+    await waitFor(() => expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true'));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(NAO_E_DE));
+    expect(campo.cidade()).toHaveValue('Recif');
+  });
+
+  // critério 14: "mudou" se compara pela chave (sem acento, maiúscula, espaço nem pontuação), como o servidor
+  it.each([
+    ['com espaço no fim', 'Recif '],
+    ['em maiúsculas', 'RECIF'],
+  ])('RF-13 / CA-11: sinalizada com "Recif"/PE, a cidade redigitada %s ("%s") tem a mesma chave: salva sem erro', async (_caso, texto) => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await user.clear(campo.cidade());
+    await user.type(campo.cidade(), texto);
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ uf: 'PE' }));
   });
 });

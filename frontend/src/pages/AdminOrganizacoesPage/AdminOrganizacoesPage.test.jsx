@@ -2191,3 +2191,60 @@ describe('AdminOrganizacoesPage, fatia 6', () => {
     });
   });
 });
+
+// cidade pela lista do IBGE (RF-08 / CA-40; UC-25, UC-44): a marca cidadeForaDaLista vem pronta do servidor; a lista e a janela de análise só
+// a mostram, como texto, junto da cidade e da UF. O aviso não impede decidir nem acrescenta ação sobre a cidade.
+describe('AdminOrganizacoesPage, cidade fora da lista do IBGE (RF-08 / CA-40; RS-48)', () => {
+  const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
+  const ANTIGA = { ...TRAVESSIA, cidade: 'Recif', cidadeForaDaLista: true };
+  const COM_CODIGO = { ...AURORA, cidadeForaDaLista: false };
+  const SEM_MARCA = organizacao(9, { nome: 'Rede Recomeço' });
+  // a linha (tabela) ou o cartão (celular) de cada aviso
+  const lugarDe = (elemento) => elemento.closest('tr, li, article');
+
+  it('RS-48: a lista e a janela do ADMIN avisam a cidade fora da lista do IBGE', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([ANTIGA, COM_CODIGO, SEM_MARCA]));
+    organizacaoService.consultarAnalise.mockImplementation(async (id) => analise(id === 7 ? ANTIGA : COM_CODIGO));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    const avisos = screen.getAllByText(FORA_DA_LISTA);
+    expect(avisos.length).toBeGreaterThan(0);
+    for (const aviso of avisos) {
+      expect(textoDe(lugarDe(aviso))).toContain('Coletivo Travessia');
+      expect(textoDe(lugarDe(aviso))).toContain('Recif');
+    }
+
+    const janela = await abrirAprovacao(user);
+    expect(within(janela).getByText(FORA_DA_LISTA)).toBeInTheDocument();
+    expect(within(janela).getByRole('button', { name: 'Aprovar' })).toBeEnabled();
+    expect(within(janela).queryByRole('textbox', { name: /Cidade/ })).not.toBeInTheDocument();
+    expect(within(janela).queryByRole('combobox', { name: /Cidade/ })).not.toBeInTheDocument();
+    expect(textoDe(document.body)).not.toMatch(/verificad/i);
+  });
+
+  it('RF-08 / CA-40: com cidadeForaDaLista falso ou ausente, nem a lista nem a janela mostram o aviso, nem "verificada" junto da cidade', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([COM_CODIGO, SEM_MARCA]));
+    organizacaoService.consultarAnalise.mockImplementation(async (id) => analise(id === 8 ? COM_CODIGO : SEM_MARCA));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findAllByText('Associação Nova Aurora');
+
+    expect(screen.queryByText(FORA_DA_LISTA)).not.toBeInTheDocument();
+    const janela = await abrirAprovacao(user, 'Associação Nova Aurora');
+    expect(within(janela).queryByText(FORA_DA_LISTA)).not.toBeInTheDocument();
+    expect(textoDe(document.body)).not.toMatch(/verificad/i);
+  });
+
+  it('RF-08 / CA-40: o aviso não impede rejeitar e não acrescenta ação sobre a cidade na lista', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([ANTIGA]));
+    renderizar();
+    await screen.findAllByText('Coletivo Travessia');
+
+    expect(botoes('Aprovar').length).toBeGreaterThan(0);
+    expect(botoes('Rejeitar').length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: /cidade/i })).toHaveLength(0);
+    expect(screen.queryAllByRole('link', { name: /cidade/i })).toHaveLength(0);
+  });
+});

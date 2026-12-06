@@ -1,9 +1,10 @@
 import Alert from '../../components/Alert/Alert';
+import CampoDeCidade from '../../components/CampoDeCidade/CampoDeCidade';
 import CampoDeDataEHora from '../../components/CampoDeDataEHora/CampoDeDataEHora';
 import FormField from '../../components/FormField/FormField';
 import { contarPontos, normalizarTexto } from '../../normalizarTexto';
-import { MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
-import { UFS } from '../../validarOrganizacao';
+import { AVISO_DE_CIDADE, MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
+import { NOMES_DAS_UFS, UFS } from '../../validarOrganizacao';
 
 // RF-13 / CA-8: o mesmo texto da API (409), mostrado antes de a pessoa tentar mudar.
 const TRAVA =
@@ -20,9 +21,11 @@ const opcoes = (textos) =>
     </option>
   ));
 
+// RF-11 / CA-18, CA-19: "Estado (UF)" vem antes da cidade; a cidade é o CampoDeCidade (`aoMudarCidade(cidade, naLista)`), opcional com "Online"; `foraDaLista`
+// (RF-13 / CA-11) é o dado antigo: o aviso junto do campo, ou, com a trava, junto da explicação; `cidadeOriginal` ({ cidade, uf } carregados) é do CampoDeCidade.
 // RF-11, RF-13: os campos da oportunidade, iguais ao publicar e ao editar. `aoAlterar` e `aoSair` são dos campos de texto e seletores (o nome
 // do campo é a chave do erro); com `travados` (inscrição aceita, RF-13 / CA-8, RS-48), modalidade, cidade, UF, local e início ficam desativados, cada um com a explicação junto dele; os dois grupos de data têm `aoMudarGrupo(nome, valores)` e `aoSairDoGrupo(nome)`; `aoSairDoLink` completa e confere o link (RS-21).
-export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink, travados = false }) {
+export default function CamposDaOportunidade({ valores, erros, categorias, aoAlterar, aoSair, aoMudarGrupo, aoSairDoGrupo, aoSairDoLink, aoMudarCidade, cidadeOriginal, foraDaLista = false, travados = false }) {
   const trava = travados ? { disabled: true } : {};
   const comNota = (dica) => (travados ? [dica, TRAVA_CURTA].filter(Boolean).join(' ') : dica);
   return (
@@ -86,7 +89,7 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         label="Modalidade"
         type="select"
         obrigatorio
-        dica={comNota('Para oportunidades online, não é preciso informar o endereço.')}
+        dica={comNota('Para oportunidades online, não é preciso informar o endereço nem a cidade.')}
         {...trava}
         value={valores.modalidade}
         onChange={aoAlterar}
@@ -96,26 +99,26 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         <option value="">Escolha a modalidade</option>
         {opcoes(MODALIDADE)}
       </FormField>
-      <FormField
-        id="cidade"
-        label="Cidade"
-        autoComplete="address-level2"
-        obrigatorio
-        dica={comNota()}
-        {...trava}
-        value={valores.cidade}
-        onChange={aoAlterar}
-        onBlur={aoSair}
-        erro={erros.cidade}
-      />
-      <FormField id="uf" label="UF" type="select" autoComplete="address-level1" obrigatorio dica={comNota()} {...trava} value={valores.uf} onChange={aoAlterar} onBlur={aoSair} erro={erros.uf}>
+      <FormField id="uf" label="Estado (UF)" type="select" autoComplete="address-level1" obrigatorio dica={comNota()} {...trava} value={valores.uf} onChange={aoAlterar} onBlur={aoSair} erro={erros.uf}>
         <option value="">Escolha o estado</option>
         {UFS.map((uf) => (
           <option key={uf} value={uf}>
-            {uf}
+            {NOMES_DAS_UFS[uf]} ({uf})
           </option>
         ))}
       </FormField>
+      <CampoDeCidade
+        id="cidade"
+        uf={valores.uf}
+        valor={valores.cidade}
+        aoMudar={aoMudarCidade}
+        opcional={valores.modalidade === 'ONLINE'}
+        desativado={travados}
+        dica={travados ? comNota(foraDaLista ? AVISO_DE_CIDADE : undefined) : undefined}
+        aviso={!travados && foraDaLista ? AVISO_DE_CIDADE : undefined}
+        original={cidadeOriginal}
+        erro={erros.cidade}
+      />
       {/* RF-11 / CA-7: o local some com "Online"; o que foi digitado fica guardado e só é descartado no envio */}
       {valores.modalidade !== 'ONLINE' && (
         <FormField

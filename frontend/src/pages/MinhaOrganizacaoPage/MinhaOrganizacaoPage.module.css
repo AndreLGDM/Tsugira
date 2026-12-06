@@ -12,6 +12,10 @@
   background: var(--cor-superficie);
 }
 
+.avisoDaCidade {
+  margin: 0 0 var(--espaco-4); /* o mesmo espaço do aviso de situação acima dele */
+}
+
 .motivo {
   margin: 0 0 var(--espaco-5);
   overflow-wrap: anywhere; /* motivo longo quebra linha em 360 px, sem rolagem lateral */

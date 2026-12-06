@@ -3,11 +3,38 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10 e CA-14; CA-11 e CA-12, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
-| Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47 |
-| Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3) |
+| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17 e CA-18, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-46, RS-47, RS-57 |
+| Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3). O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | público |
-| Página | `CadastroOrganizacaoPage` |
+| Página | `CadastroOrganizacaoPage`, com o `CampoDeCidade` |
+
+**Cidade pela lista do IBGE (2026-12-06; decisões do usuário sobre
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md);
+[ADR-045](../../decisoes/ADR-045-lista-de-municipios-do-ibge.md); RS-57, RS-16; RF-03 / CA-16 a
+CA-18).** O pedido continua só com `cidade` e `uf`. A cidade deixa de ser gravada como veio: o
+`OrganizacaoService.cadastrar` a normaliza (`TextoNormalizado.normalizar`), recusa a vazia e chama
+`MunicipioService.resolver(uf, cidade)`, o ponto único de conferência
+([contrato](../classes.md#o-que-a-cidade-pela-lista-do-ibge-acrescentou)), que devolve o
+`Municipio` da UF enviada com a mesma chave de comparação. São gravados o **nome** e o **código**
+desse município (`Organizacao.cidade` e `Organizacao.codigoIbge`), nunca o texto digitado. A
+conferência vem depois do nome e **antes** de `criarUsuario`: cidade recusada não cria usuário nem
+organização. O `MunicipioService` aponta o campo `cidade`, e o `cadastrar` repassa o erro com o
+prefixo `organizacao.`, como já faz com `responsavel.`. `codigoIbge`, `codigo_ibge`, `municipio` e
+`cidadeForaDaLista` no corpo são ignorados: o `OrganizacaoRequest` não tem esses campos (RS-12). A
+resposta, o `OrganizacaoResponse`, ganhou `cidadeForaDaLista`, que aqui é sempre `false`; o código
+não sai em resposta (IB-5).
+
+| Resposta (cidade do IBGE) | Quando | Critério |
+|---|---|---|
+| 201 | "recife", "RECIFE " ou "Récife" com `PE`: grava "Recife" e `2611606`; "embu guacu" com `SP`: "Embu-Guaçu" e `3515103`; "Bonito" com `MS`: `5002209`, e com `PE`: `2602308`. Com `codigoIbge` de Olinda e `cidadeForaDaLista: true` no corpo, grava Recife, e a resposta traz `cidadeForaDaLista: false` | RF-03 / CA-16, RS-12, RS-16, RS-57 |
+| 400 `campos.organizacao.cidade` | ausente, ou vazia depois de normalizada: "Informe a cidade." | RF-03 / CA-16, RS-16 |
+| 400 `campos.organizacao.cidade` | valor bruto com mais de 200 caracteres (recusado pelo DTO, sem normalizar), fora de 2 a 80 depois de normalizada, com número ou símbolo ("Recife 2"), que não existe ("Cidade Inventada", "Ceilândia" com `DF`) ou de outra UF ("Olinda" com `SP`): "Escolha uma cidade da lista.", o mesmo corpo em todos os casos, sem repetir o valor enviado. Nem usuário nem organização são criados | RF-03 / CA-16, RS-16, RS-23, RS-57 |
+
+| Na tela (cidade do IBGE) | Como | Critério |
+|---|---|---|
+| Estado e cidade | no `CamposDaOrganizacao`, "Estado (UF)" vem antes de "Cidade": `select` nativo com o nome e a sigla (`NOMES_DAS_UFS`), que envia a sigla. "Cidade" é o `CampoDeCidade`, que recebe a UF e pede a lista dela por `municipioService.listarPorUf(uf)`. Mensagens, sugestões, teclado e toque são apresentação, descritos em RF-03 / CA-17 e CA-18 | RF-03 / CA-17, CA-18; RS-20, RS-57 |
+| Envio | com a lista carregada e o texto fora dela (`naLista` falso), "Escolha uma cidade da lista." junto do campo, sem chamar a API. Sem a lista (falha de carregamento), a tela envia, e quem decide é o servidor | RF-03 / CA-18, RS-17 |
 
 **Fatia 6: CNPJ opcional
 ([ADR-039](../../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte mínimo; RS-52;
@@ -102,15 +129,33 @@ respostas da API não mudam.
 sequenceDiagram
     actor U as Visitante
     participant P as CadastroOrganizacaoPage
+    participant CC as CampoDeCidade
     participant A as apiClient
+    participant EST as Arquivos estáticos
     participant SEG as SecurityFilterChain
     participant C as OrganizacaoController
     participant S as OrganizacaoService
+    participant SM as MunicipioService
     participant SU as UsuarioService
     participant PE as PasswordEncoder
     participant RU as UsuarioRepository
     participant RO as OrganizacaoRepository
+    participant RM as MunicipioRepository
     participant DB as MySQL
+    opt escolhe o estado (RF-03 / CA-17, RS-57)
+        U->>P: escolhe "Pernambuco (PE)" em "Estado (UF)"
+        P->>CC: uf "PE"
+        CC->>A: get("/municipios/PE.json")
+        A->>EST: GET /municipios/PE.json
+        alt falha de rede, 20 s sem resposta, status de erro ou resposta que não é a lista de municípios (RS-57)
+            A-->>CC: erro
+            CC-->>U: "Não foi possível carregar as cidades de PE. Confira sua internet e tente de novo.", com "Tentar de novo", que repete só este pedido
+        else lista recebida
+            EST-->>A: 200 com a lista de codigo e nome dos municípios de PE
+            A-->>CC: lista de municípios
+            CC-->>U: sugestões ao digitar e, ao sair do campo, o texto que casa vira o nome oficial
+        end
+    end
     opt sai do campo do link com texto (RS-21, ADR-034)
         U->>P: digita o link e sai do campo
         P->>P: completarLink(link) e validarLink(link completado)
@@ -118,7 +163,7 @@ sequenceDiagram
     end
     U->>P: preenche os dados do responsável e da organização, confirma a senha, marca o aceite e envia
     P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao), completarLink(link), validarLink(link completado) e os demais campos da organização
-    alt formulário com erro, senha fora da regra, responsável menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
+    alt formulário com erro, cidade fora da lista carregada, senha fora da regra, responsável menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
         P-->>U: mensagem junto ao campo, sem chamar a API (na senha, a primeira regra que falha, como no UC-01)
     else "Confirmar senha" vazio ou diferente de "Senha" (RF-03 / CA-8, RF-01 / CA-12, P-17)
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
@@ -138,7 +183,29 @@ sequenceDiagram
             alt nome da organização vazio, fora de 2 a 120 caracteres ou sem letra, depois de normalizado (RS-16, RF-03 / CA-13)
                 S-->>C: CampoInvalidoException("organizacao.nome", mensagem)
                 C-->>A: 400 com campos
-            else nome válido
+            else cidade vazia depois de normalizada (RS-16, RF-03 / CA-16)
+                Note over S: cidade = TextoNormalizado.normalizar(request.organizacao.cidade)
+                S-->>C: CampoInvalidoException("organizacao.cidade", "Informe a cidade.")
+                C-->>A: 400 com campos
+            else cidade fora da regra do campo (RS-16, RF-03 / CA-16)
+                S->>SM: resolver(uf, cidade)
+                SM-->>S: CampoInvalidoException("cidade", "Escolha uma cidade da lista."), sem consultar a lista
+                S-->>C: CampoInvalidoException("organizacao.cidade", "Escolha uma cidade da lista.")
+                C-->>A: 400 com campos
+            else nenhum município da UF enviada tem a chave da cidade (RS-57, RF-03 / CA-16)
+                S->>SM: resolver(uf, cidade)
+                SM->>RM: findByUf(uf)
+                RM->>DB: SELECT municipio WHERE uf = ?
+                SM-->>S: CampoInvalidoException("cidade", "Escolha uma cidade da lista.")
+                S-->>C: CampoInvalidoException("organizacao.cidade", "Escolha uma cidade da lista.")
+                C-->>A: 400 com campos
+                A-->>P: erro 400
+                P-->>U: "Escolha uma cidade da lista.", junto do campo "Cidade"
+            else nome válido e cidade da lista
+            S->>SM: resolver(uf, cidade)
+            SM->>RM: findByUf(uf)
+            RM->>DB: SELECT municipio WHERE uf = ?
+            SM-->>S: Municipio, com o código e o nome oficial
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
             alt responsável com menos de 18 anos (RS-34)
                 SU-->>S: CampoInvalidoException("dataNascimento")
@@ -159,7 +226,7 @@ sequenceDiagram
                 RU->>DB: INSERT usuario
                 SU-->>S: Usuario
                 S->>RO: save(organizacao)
-                RO->>DB: INSERT organizacao com status PENDENTE
+                RO->>DB: INSERT organizacao com status PENDENTE, a cidade e o codigo_ibge do Municipio
                 S-->>C: OrganizacaoResponse
                 C-->>A: 201 OrganizacaoResponse
                 A-->>P: cadastro recebido

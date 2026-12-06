@@ -13,6 +13,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -28,12 +29,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -117,7 +120,8 @@ class OportunidadeServiceTest {
     private static final String MENSAGEM_SEM_TITULO = "Informe o título.";
     private static final String MENSAGEM_TITULO_SEM_LETRA = "Escreva o título com pelo menos uma letra.";
     private static final String MENSAGEM_SEM_CIDADE = "Informe a cidade.";
-    private static final String MENSAGEM_CIDADE = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
+    // cidade pela lista do IBGE (RF-11 / CA-11): a mensagem dos caracteres deixou de existir; vale a da lista
+    private static final String MENSAGEM_CIDADE_FORA_DA_LISTA = MunicipiosDeTeste.CIDADE_FORA_DA_LISTA;
     private static final String MENSAGEM_SEM_LOCAL = "Informe o endereço onde a oportunidade acontece.";
     private static final String MENSAGEM_PRAZO_PASSADO = "O prazo deve ser hoje ou uma data futura.";
     private static final String MENSAGEM_TETO_PRAZO = "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até 01/12/2027.";
@@ -166,8 +170,17 @@ class OportunidadeServiceTest {
     @Spy
     private SinonimosDaBusca sinonimos = new SinonimosDaBusca();
 
+    // cidade pela lista do IBGE: o dublê responde como o MunicipioService do contrato, sobre uma lista curta e real
+    @Mock
+    private MunicipioService municipioService;
+
     @InjectMocks
     private OportunidadeService service;
+
+    @BeforeEach
+    void dubleDaListaDeMunicipios() {
+        MunicipiosDeTeste.imitarALista(municipioService);
+    }
 
     // ---------- montagem dos dados (fictícios) ----------
 
@@ -218,6 +231,8 @@ class OportunidadeServiceTest {
         ReflectionTestUtils.setField(oportunidade, "modalidade", Modalidade.PRESENCIAL);
         ReflectionTestUtils.setField(oportunidade, "cidade", "Recife");
         ReflectionTestUtils.setField(oportunidade, "uf", Uf.PE);
+        // cidade pela lista do IBGE: o registro atual tem o código de Recife (o dado antigo, sem código, é montado no teste)
+        ReflectionTestUtils.setField(oportunidade, "codigoIbge", 2611606);
         ReflectionTestUtils.setField(oportunidade, "local", LOCAL);
         ReflectionTestUtils.setField(oportunidade, "inicio", LocalDateTime.of(2027, 1, 5, 14, 0));
         ReflectionTestUtils.setField(oportunidade, "prazo", LocalDate.of(2026, 12, 31));
@@ -457,9 +472,6 @@ class OportunidadeServiceTest {
                 Arguments.of("título com 4 caracteres", "titulo", "Abcd", "titulo", null),
                 Arguments.of("título com 4 caracteres depois de aparar", "titulo", "  Ab​cd  ", "titulo", null),
                 Arguments.of("título com 121 caracteres", "titulo", "a".repeat(121), "titulo", null),
-                Arguments.of("cidade só com U+200B", "cidade", "​", "cidade", MENSAGEM_SEM_CIDADE),
-                Arguments.of("cidade com 1 letra", "cidade", " R ", "cidade", null),
-                Arguments.of("cidade com 81 letras", "cidade", "a".repeat(81), "cidade", null),
                 Arguments.of("local só com espaços", "local", "     ", "local", MENSAGEM_SEM_LOCAL),
                 Arguments.of("local só com invisíveis", "local", "​‮﻿", "local", MENSAGEM_SEM_LOCAL),
                 Arguments.of("local com 4 caracteres", "local", "Ru a", "local", null),
@@ -487,25 +499,28 @@ class OportunidadeServiceTest {
     }
 
     @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {"Recife 2", "81 99999-0000", "PIX: Recife", "Rec.", "Recife_PE"})
-    @DisplayName("RS-16: a cidade da oportunidade só aceita letras, espaço, hífen e apóstrofo (RF-11 / CA-11)")
+    @ValueSource(strings = {"Recife 2", "81 99999-0000", "PIX: Recife", "Rec.", "Recife_PE", " R ",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+    @DisplayName("RF-11 / CA-11, RS-16: cidade com número ou símbolo, ou fora de 2 a 80, responde \"Escolha uma cidade da lista.\" no campo cidade, na última conferência, e nada é gravado")
     void criar_deveRecusarCidadeComOutrosCaracteres(String cidade) {
-        sessaoDaOrganizacao(aprovada());
+        criarChegaAGravar();
 
         CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
                 () -> service.criar(pedidoCom("cidade", cidade), ID_DA_RESPONSAVEL));
 
-        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE);
+        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE_FORA_DA_LISTA);
         verify(oportunidadeRepository, never()).saveAndFlush(any());
     }
 
     @ParameterizedTest(name = "\"{0}\" é gravada como \"{1}\"")
     @MethodSource("cidadesAceitas")
-    @DisplayName("RS-16: o apóstrofo tipográfico da cidade é gravado como apóstrofo comum (RF-11 / CA-11, CO-3)")
+    @DisplayName("RF-11 / CA-11, RS-57: a cidade com hífen ou apóstrofo (comum ou tipográfico) é gravada com o nome da lista")
     void criar_deveAceitarCidadeEGravarApostrofoComum(String cidade, String gravada) {
         criarChegaAGravar();
 
-        OportunidadeResponse resposta = service.criar(pedidoCom("cidade", cidade), ID_DA_RESPONSAVEL);
+        // cidade pela lista do IBGE: as quatro são de SP, e o nome gravado é o da lista
+        OportunidadeResponse resposta = service.criar(new Pedido().com("cidade", cidade).com("uf", "SP").montar(),
+                ID_DA_RESPONSAVEL);
 
         assertThat(campo(oportunidadeGravada(), "cidade")).isEqualTo(gravada);
         assertThat(resposta.cidade()).isEqualTo(gravada);
@@ -871,10 +886,12 @@ class OportunidadeServiceTest {
 
         CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
                 () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("cidade", "Recife 2"), ID_DA_RESPONSAVEL));
-        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE);
+        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE_FORA_DA_LISTA);
         assertThat(campo(existente, "cidade")).isEqualTo("Recife");
 
-        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("cidade", " Santa Bárbara d’Oeste​ "), ID_DA_RESPONSAVEL);
+        // cidade pela lista do IBGE: Santa Bárbara d'Oeste é de SP
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("cidade", " Santa Bárbara d’Oeste​ ").com("uf", "SP").montar(),
+                ID_DA_RESPONSAVEL);
         assertThat(campo(oportunidadeGravada(), "cidade")).isEqualTo("Santa Bárbara d'Oeste");
     }
 
@@ -987,8 +1004,13 @@ class OportunidadeServiceTest {
     @DisplayName("RF-13 / CA-8, RS-48: sem inscrição aceita, local, cidade, UF, início e modalidade mudam")
     void atualizar_deveGravarLocalInicioEModalidade_quandoNaoHaAceita(String campoTravado, Object valor) {
         atualizarChegaAGravar();
+        Pedido pedido = new Pedido().com(campoTravado, valor);
+        if ("uf".equals(campoTravado)) {
+            // cidade pela lista do IBGE: trocar a UF exige uma cidade dela (PB)
+            pedido.com("cidade", "João Pessoa");
+        }
 
-        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom(campoTravado, valor), ID_DA_RESPONSAVEL);
+        service.atualizar(ID_DA_OPORTUNIDADE, pedido.montar(), ID_DA_RESPONSAVEL);
 
         Object esperado = switch (campoTravado) {
             case "modalidade" -> Modalidade.valueOf((String) valor);
@@ -1709,5 +1731,344 @@ class OportunidadeServiceTest {
 
         assertThat(indicadores.demonstracao()).isEqualTo(demonstracao);
         assertThat(indicadores.porCategoria()).containsExactly(new ContagemResponse("Inclusão digital", 0));
+    }
+
+    // ---------- cidade pela lista do IBGE (UC-15; UC-17, diagrama 2; RS-16, RS-48, RS-57) ----------
+
+    /** A oportunidade da sessão para editar, com a modalidade, a cidade e o código dados (código nulo é o dado antigo). */
+    private Oportunidade paraEditarCom(Modalidade modalidade, String cidade, Integer codigo, long aceitas) {
+        Oportunidade existente = atualizarChegaAGravar();
+        ReflectionTestUtils.setField(existente, "modalidade", modalidade);
+        ReflectionTestUtils.setField(existente, "local", modalidade == Modalidade.ONLINE ? null : LOCAL);
+        ReflectionTestUtils.setField(existente, "cidade", cidade);
+        ReflectionTestUtils.setField(existente, "codigoIbge", codigo);
+        lenient().when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.ACEITA))
+                .thenReturn(aceitas);
+        return existente;
+    }
+
+    /** Publica ou edita (sem inscrição aceita) até a gravação; devolve a oportunidade gravada. */
+    private Oportunidade gravarPor(String operacao, OportunidadeRequest pedido) {
+        if ("publicar".equals(operacao)) {
+            criarChegaAGravar();
+            service.criar(pedido, ID_DA_RESPONSAVEL);
+        } else {
+            atualizarChegaAGravar();
+            service.atualizar(ID_DA_OPORTUNIDADE, pedido, ID_DA_RESPONSAVEL);
+        }
+        return oportunidadeGravada();
+    }
+
+    /** Publica ou edita (sem inscrição aceita) esperando o 400 do campo cidade; nada é gravado. */
+    private CampoInvalidoException recusadaPor(String operacao, OportunidadeRequest pedido) {
+        CampoInvalidoException erro;
+        if ("publicar".equals(operacao)) {
+            criarChegaAGravar();
+            erro = assertThrows(CampoInvalidoException.class, () -> service.criar(pedido, ID_DA_RESPONSAVEL));
+        } else {
+            atualizarChegaAGravar();
+            erro = assertThrows(CampoInvalidoException.class,
+                    () -> service.atualizar(ID_DA_OPORTUNIDADE, pedido, ID_DA_RESPONSAVEL));
+        }
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        return erro;
+    }
+
+    static Stream<Arguments> cidadesVaziasNasDuasOperacoes() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("publicar", "editar")) {
+            for (String cidade : new String[] {null, "", "   ", "​"}) {
+                casos.add(Arguments.of(operacao, cidade));
+            }
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0} com a cidade [{1}]")
+    @MethodSource("cidadesVaziasNasDuasOperacoes")
+    @DisplayName("RS-16: na oportunidade ONLINE a cidade é opcional, e nas outras modalidades é obrigatória (ONLINE sem cidade grava cidade e código nulos, sem consultar a lista)")
+    void criarEAtualizar_deveGravarCidadeNula_quandoOnlineSemCidade(String operacao, String cidade) {
+        Oportunidade gravada = gravarPor(operacao, new Pedido().com("modalidade", "ONLINE").com("cidade", cidade).montar());
+
+        assertThat(campo(gravada, "cidade")).isNull();
+        assertThat(campo(gravada, "codigoIbge")).isNull();
+        assertThat(campo(gravada, "uf")).isEqualTo(Uf.PE);
+        assertThat(gravada.cidadeForaDaLista()).isFalse();
+        verifyNoInteractions(municipioService);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"publicar", "editar"})
+    @DisplayName("RS-16: na oportunidade ONLINE a cidade é opcional, e nas outras modalidades é obrigatória (cidade informada na ONLINE é sempre conferida)")
+    void criarEAtualizar_deveConferirACidade_quandoOnlineComCidade(String operacao) {
+        Oportunidade gravada = gravarPor(operacao, new Pedido().com("modalidade", "ONLINE").com("cidade", "recife").montar());
+
+        assertThat(campo(gravada, "cidade")).isEqualTo("Recife");
+        assertThat(campo(gravada, "codigoIbge")).isEqualTo(2611606);
+    }
+
+    static Stream<Arguments> onlineComCidadeForaDaLista() {
+        return Stream.of(Arguments.of("publicar", "Xyzópolis"), Arguments.of("editar", "Xyzópolis"),
+                Arguments.of("publicar", "Recife 2"), Arguments.of("editar", "Recife 2"));
+    }
+
+    @ParameterizedTest(name = "{0} \"{1}\"")
+    @MethodSource("onlineComCidadeForaDaLista")
+    @DisplayName("RS-16: na oportunidade ONLINE a cidade é opcional, e nas outras modalidades é obrigatória (ONLINE com cidade fora da lista responde 400 no campo cidade)")
+    void criarEAtualizar_deveRecusar_quandoOnlineComCidadeForaDaLista(String operacao, String cidade) {
+        CampoInvalidoException erro = recusadaPor(operacao,
+                new Pedido().com("modalidade", "ONLINE").com("cidade", cidade).montar());
+
+        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE_FORA_DA_LISTA);
+    }
+
+    static Stream<Arguments> presencialOuHibridaSemCidade() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("publicar", "editar")) {
+            for (String modalidade : List.of("PRESENCIAL", "HIBRIDA")) {
+                for (String cidade : new String[] {null, "", "​"}) {
+                    casos.add(Arguments.of(operacao, modalidade, cidade));
+                }
+            }
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0} {1} com a cidade [{2}]")
+    @MethodSource("presencialOuHibridaSemCidade")
+    @DisplayName("RS-16: na oportunidade ONLINE a cidade é opcional, e nas outras modalidades é obrigatória (PRESENCIAL e HIBRIDA sem cidade respondem 400 com \"Informe a cidade.\")")
+    void criarEAtualizar_deveExigirCidade_quandoPresencialOuHibrida(String operacao, String modalidade, String cidade) {
+        CampoInvalidoException erro = recusadaPor(operacao,
+                new Pedido().com("modalidade", modalidade).com("cidade", cidade).montar());
+
+        assertCampoInvalido(erro, "cidade", MENSAGEM_SEM_CIDADE);
+        verifyNoInteractions(municipioService);
+    }
+
+    @ParameterizedTest(name = "\"{0}\" com {1} grava \"{2}\"")
+    @CsvSource(delimiter = '|', value = {
+            "recife|PE|Recife|2611606",
+            "'  RÉCIFE '|PE|Recife|2611606",
+            "embu guacu|SP|Embu-Guaçu|3515103",
+            "Bonito|MS|Bonito|5002209",
+            "Bonito|PE|Bonito|2602308",
+            "Bom Jesus|PI|Bom Jesus|2201903"})
+    @DisplayName("RF-11 / CA-18, RS-57: ao publicar, a cidade é resolvida na lista da UF enviada e gravada com o nome e o código da lista")
+    void criar_deveResolverACidadeEGravarNomeECodigoDaLista(String enviada, String uf, String nomeDaLista, int codigo) {
+        Oportunidade gravada = gravarPor("publicar", new Pedido().com("cidade", enviada).com("uf", uf).montar());
+
+        assertThat(campo(gravada, "cidade")).isEqualTo(nomeDaLista);
+        assertThat(campo(gravada, "codigoIbge")).isEqualTo(codigo);
+        assertThat(campo(gravada, "uf")).isEqualTo(Uf.valueOf(uf));
+        verify(municipioService).resolver(Uf.valueOf(uf), enviada.strip());
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-18, RS-16: a cidade é a última conferência antes da gravação: o título repetido responde antes dela")
+    void criar_deveConferirACidadeDepoisDoTituloRepetido() {
+        sessaoDaOrganizacao(aprovada());
+        when(categoriaRepository.findById(ID_DA_CATEGORIA)).thenReturn(Optional.of(categoria()));
+        when(oportunidadeRepository.findByOrganizacaoIdAndChaveTituloAndRemovidaFalse(ID_DA_ORGANIZACAO, CHAVE_DO_TITULO))
+                .thenReturn(Optional.of(oportunidade(77L, aprovada(), TITULO)));
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.criar(pedidoCom("cidade", "Xyzópolis"), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TITULO_REPETIDO);
+        verifyNoInteractions(municipioService);
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-8, RS-48 (IB-1): na edição, o 409 das vagas vem antes da conferência da cidade")
+    void atualizar_deveConferirACidadeDepoisDasVagas() {
+        paraEditarCom(Modalidade.PRESENCIAL, "Recife", 2611606, 3L);
+
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> service.atualizar(ID_DA_OPORTUNIDADE,
+                new Pedido().com("vagas", 2).com("cidade", "Xyzópolis").montar(), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_VAGAS);
+        verifyNoInteractions(municipioService);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"Recife 2", "recife 2", " RECIFE  2 "})
+    @DisplayName("RS-16: dado antigo sem mudança é aceito e continua sinalizado")
+    void atualizar_deveAceitarDadoAntigoSemMudanca(String enviada) {
+        paraEditarCom(Modalidade.PRESENCIAL, "Recife 2", null, 0L);
+        String outraDescricao = "Oficina gratuita para montar o primeiro currículo, com computador.";
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("cidade", enviada).com("descricao", outraDescricao).montar(),
+                ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "descricao")).isEqualTo(outraDescricao);
+        assertThat(campo(gravada, "cidade")).isEqualTo("Recife 2");
+        assertThat(campo(gravada, "uf")).isEqualTo(Uf.PE);
+        assertThat(campo(gravada, "codigoIbge")).isNull();
+        assertThat(gravada.cidadeForaDaLista()).isTrue();
+        verify(municipioService, never()).resolver(any(), any());
+    }
+
+    @ParameterizedTest(name = "\"{0}\" ({1}) com \"{2}\" ({3}) grava \"{4}\"")
+    @CsvSource(delimiter = '|', value = {
+            "Recife 2|PE|Recife|PE|Recife|2611606",
+            "Recif|PE|Recife|PE|Recife|2611606",
+            "São  Paulo|SP|São  Paulo|SP|São Paulo|3550308"})
+    @DisplayName("RS-16: dado antigo é corrigido quando a cidade enviada resolve, e recusado quando muda e não resolve (correção)")
+    void atualizar_deveCorrigirDadoAntigo_quandoACidadeEnviadaResolve(String gravadaAntes, Uf ufGravada, String enviada,
+            String ufEnviada, String nomeDaLista, int codigo) {
+        Oportunidade existente = paraEditarCom(Modalidade.PRESENCIAL, gravadaAntes, null, 0L);
+        ReflectionTestUtils.setField(existente, "uf", ufGravada);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("cidade", enviada).com("uf", ufEnviada).montar(),
+                ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "cidade")).isEqualTo(nomeDaLista);
+        assertThat(campo(gravada, "codigoIbge")).isEqualTo(codigo);
+        assertThat(gravada.cidadeForaDaLista()).isFalse();
+    }
+
+    @ParameterizedTest(name = "\"{0}\" (código {1}) com \"{2}\" ({3})")
+    @CsvSource(delimiter = '|', nullValues = "nulo", value = {
+            "Recife 2|nulo|Olinda 2|PE",
+            "Recife 2|nulo|Recife 2|PB",
+            "Recif|nulo|Recif|SP",
+            "Recif|nulo|Ceilândia|PE",
+            "Recife|2611606|Recife 2|PE",
+            "Recife|2611606|Olinda 2|PE",
+            "Recife|2611606|Ceilândia|PE"})
+    @DisplayName("RS-16: dado antigo é corrigido quando a cidade enviada resolve, e recusado quando muda e não resolve (recusa); o atalho não vale para registro com código")
+    void atualizar_deveRecusar_quandoACidadeMudaENaoResolve(String gravadaAntes, Integer codigo, String enviada,
+            String ufEnviada) {
+        Oportunidade existente = paraEditarCom(Modalidade.PRESENCIAL, gravadaAntes, codigo, 0L);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class, () -> service.atualizar(ID_DA_OPORTUNIDADE,
+                new Pedido().com("cidade", enviada).com("uf", ufEnviada).montar(), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "cidade", MENSAGEM_CIDADE_FORA_DA_LISTA);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "cidade")).isEqualTo(gravadaAntes);
+        assertThat(campo(existente, "uf")).isEqualTo(Uf.PE);
+        assertThat(campo(existente, "codigoIbge")).isEqualTo(codigo);
+        assertThat(campo(existente, "editadaEm")).isNull();
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"recife", "RECIFE", " Recife "})
+    @DisplayName("RS-48: com inscrição aceita, a mesma cidade em outra grafia não é alteração, e outra cidade responde 409 (mesma cidade)")
+    void atualizar_deveGravar_quandoHaAceitaEAMesmaCidadeEmOutraGrafia(String enviada) {
+        paraEditarCom(Modalidade.PRESENCIAL, "Recife", 2611606, 1L);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("cidade", enviada).com("vagas", 40).montar(), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "vagas")).isEqualTo(40);
+        assertThat(campo(gravada, "cidade")).isEqualTo("Recife");
+        assertThat(campo(gravada, "uf")).isEqualTo(Uf.PE);
+        assertThat(campo(gravada, "codigoIbge")).isEqualTo(2611606);
+        // a trava consulta a lista no máximo uma vez, por buscar, e nunca responde 400 (IB-1)
+        verify(municipioService, times(1)).buscar(Uf.PE, enviada.strip());
+        verify(municipioService, never()).resolver(any(), any());
+    }
+
+    @ParameterizedTest(name = "\"{0}\" com {1}")
+    @CsvSource(delimiter = '|', nullValues = "nulo", value = {
+            "Olinda|PE", "Recife|PB", "Xyzópolis|PE", "Recife 2|PE", "''|PE", "nulo|PE"})
+    @DisplayName("RS-48: com inscrição aceita, a mesma cidade em outra grafia não é alteração, e outra cidade responde 409 (outra cidade, sem 400)")
+    void atualizar_deveLancarConflito_quandoHaAceitaEOutraCidade(String enviada, String uf) {
+        Oportunidade existente = paraEditarCom(Modalidade.PRESENCIAL, "Recife", 2611606, 1L);
+
+        ConflitoException erro = assertThrows(ConflitoException.class, () -> service.atualizar(ID_DA_OPORTUNIDADE,
+                new Pedido().com("cidade", enviada).com("uf", uf).com("vagas", 40).montar(), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TRAVA);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        verify(municipioService, never()).resolver(any(), any());
+        assertThat(campo(existente, "cidade")).isEqualTo("Recife");
+        assertThat(campo(existente, "codigoIbge")).isEqualTo(2611606);
+        assertThat(campo(existente, "vagas")).isEqualTo(30);
+        assertThat(campo(existente, "editadaEm")).isNull();
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"Recife 2", "recife 2"})
+    @DisplayName("RS-48: oportunidade antiga com inscrição aceita salva sem mudar a cidade e continua sinalizada")
+    void atualizar_deveGravarSemMudarACidade_quandoAntigaComAceita(String enviada) {
+        paraEditarCom(Modalidade.PRESENCIAL, "Recife 2", null, 1L);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("cidade", enviada).com("vagas", 40).montar(), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "vagas")).isEqualTo(40);
+        assertThat(campo(gravada, "cidade")).isEqualTo("Recife 2");
+        assertThat(campo(gravada, "codigoIbge")).isNull();
+        assertThat(gravada.cidadeForaDaLista()).isTrue();
+        // na oportunidade antiga, a trava decide pela chave, sem ler a lista
+        verifyNoInteractions(municipioService);
+    }
+
+    @Test
+    @DisplayName("RS-48: oportunidade antiga com inscrição aceita salva sem mudar a cidade e continua sinalizada (a correção é alteração e responde 409)")
+    void atualizar_deveLancarConflito_quandoAntigaComAceitaECorrecaoDaCidade() {
+        Oportunidade existente = paraEditarCom(Modalidade.PRESENCIAL, "Recife 2", null, 1L);
+
+        ConflitoException erro = assertThrows(ConflitoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("cidade", "Recife"), ID_DA_RESPONSAVEL));
+
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_TRAVA);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "cidade")).isEqualTo("Recife 2");
+        assertThat(campo(existente, "codigoIbge")).isNull();
+    }
+
+    @Test
+    @DisplayName("RS-48: inscrição pendente ou recusada não trava a correção da cidade antiga")
+    void atualizar_deveCorrigirACidadeAntiga_quandoSoHaPendentesERecusadas() {
+        paraEditarCom(Modalidade.PRESENCIAL, "Recife 2", null, 0L);
+        lenient().when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.PENDENTE)).thenReturn(4L);
+        lenient().when(inscricaoRepository.countByOportunidadeIdAndStatus(ID_DA_OPORTUNIDADE, StatusInscricao.RECUSADA)).thenReturn(2L);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("cidade", "Recife"), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "cidade")).isEqualTo("Recife");
+        assertThat(campo(gravada, "codigoIbge")).isEqualTo(2611606);
+        assertThat(gravada.cidadeForaDaLista()).isFalse();
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-12, RS-48: com inscrição aceita, a ONLINE sem cidade continua sem cidade, e cidade preenchida é alteração")
+    void atualizar_deveTravarACidade_quandoOnlineSemCidadeComAceita() {
+        Oportunidade existente = paraEditarCom(Modalidade.ONLINE, null, null, 1L);
+
+        assertThrows(ConflitoException.class, () -> service.atualizar(ID_DA_OPORTUNIDADE,
+                new Pedido().com("modalidade", "ONLINE").com("cidade", "Recife").montar(), ID_DA_RESPONSAVEL));
+        assertThat(campo(existente, "cidade")).isNull();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("modalidade", "ONLINE").com("cidade", "").com("vagas", 40).montar(),
+                ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "vagas")).isEqualTo(40);
+        assertThat(campo(gravada, "cidade")).isNull();
+        assertThat(campo(gravada, "codigoIbge")).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-12, RS-16: sem inscrição aceita, a ONLINE que apaga a cidade fica sem cidade e sem código, com a UF; PRESENCIAL sem cidade responde 400")
+    void atualizar_deveApagarACidade_quandoOnlineSemAceita() {
+        paraEditarCom(Modalidade.ONLINE, "Recife", 2611606, 0L);
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("modalidade", "ONLINE").com("cidade", "").montar(), ID_DA_RESPONSAVEL);
+
+        Oportunidade gravada = oportunidadeGravada();
+        assertThat(campo(gravada, "cidade")).isNull();
+        assertThat(campo(gravada, "codigoIbge")).isNull();
+        assertThat(campo(gravada, "uf")).isEqualTo(Uf.PE);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class, () -> service.atualizar(ID_DA_OPORTUNIDADE,
+                new Pedido().com("modalidade", "PRESENCIAL").com("cidade", null).montar(), ID_DA_RESPONSAVEL));
+        assertCampoInvalido(erro, "cidade", MENSAGEM_SEM_CIDADE);
     }
 }

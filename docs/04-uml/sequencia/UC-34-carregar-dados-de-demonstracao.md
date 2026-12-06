@@ -139,6 +139,17 @@ vez de supor o número; a decisão de demonstração guarda a cópia dos dados c
 caminho completo de cada service é o do caso de uso correspondente (UC-01, UC-02, UC-26, UC-27,
 UC-15 e UC-21).
 
+**Cidade pela lista do IBGE (2026-12-06; item 22 de
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md); RS-57).** O diagrama não muda: a carga
+continua chamando `OrganizacaoService.cadastrar` e `OportunidadeService.criar`, e são eles que
+conferem a cidade por `MunicipioService.resolver`
+([UC-02](UC-02-cadastrar-organizacao.md), [UC-15](UC-15-criar-oportunidade.md)). O
+`DemoInicializador` não chama o `MunicipioService` nem escreve código do IBGE: envia `cidade` e
+`uf`, e o que é gravado é o nome e o código da lista. As cidades da carga precisam ser municípios
+reais da UF informada (Recife, Olinda, Salvador, Fortaleza e Belém já são); uma cidade que não
+resolve lança `CampoInvalidoException` dentro do `run` e impede o backend de iniciar, como
+qualquer outra falha da carga.
+
 O **conteúdo** dos dados (nomes fictícios, cidades, textos) é definido na Fase 4 na
 etapa de banco de dados e conferido na Fase 7: nenhum dado é de pessoa real, e nenhuma categoria,
 organização ou oportunidade trata de saúde, esporte ou religião nem se dirige a menores de 18

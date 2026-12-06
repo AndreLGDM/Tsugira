@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-12 (CA-1 a CA-6); RF-11 (CA-17), RF-13 (CA-10) e RF-14 (CA-7), a volta à lista; RNF-10 (CA-5, CA-8, CA-12, CA-15), só na tela |
-| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26, RS-50 |
+| Requisitos | RF-12 (CA-1 a CA-7); RF-11 (CA-17), RF-13 (CA-10) e RF-14 (CA-7), a volta à lista; RNF-10 (CA-5, CA-8, CA-12, CA-15), só na tela |
+| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26, RS-50, RS-57 |
 | Endpoint | `GET /api/organizacoes/minha/oportunidades?page=&size=` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
 | Página | `MinhasOportunidadesPage` |
@@ -22,6 +22,13 @@ removida **pelo `ADMIN`** passa a aparecer, com a data e o motivo da remoção, 
 de `decisao_oportunidade` ([RS-50](../../03-seguranca.md#rs-50)), e sem a identidade de quem
 removeu (RS-22). A ordem é a da criação, a mais recente primeiro (RF-12 / CA-5). O item da lista
 passa a ser `MinhaOportunidadeResponse`.
+
+**Cidade pela lista do IBGE (2026-12-06; RS-57, RF-12 / CA-7).** O `MinhaOportunidadeResponse`
+ganha `cidadeForaDaLista`, calculada no servidor por `Oportunidade.cidadeForaDaLista()`:
+verdadeira quando a oportunidade tem cidade e não tem `codigoIbge`; falsa nas demais, inclusive na
+`ONLINE` sem cidade, em que `cidade` vem nula. O código do IBGE não sai na resposta (IB-5), e a
+marca não existe na busca nem no detalhe públicos (RF-15 / CA-19). Nenhuma chamada, consulta nem
+assinatura muda: a fábrica continua `de(oportunidade, hoje, remocaoPeloAdmin)`.
 
 ```mermaid
 sequenceDiagram
@@ -68,6 +75,7 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | só as oportunidades da organização da sessão: as não removidas, com `aberta` indicando a situação, e as removidas pelo `ADMIN`, com `removidaPeloAdminEm` e `motivoRemocao`; a removida pela própria organização não vem; a mais recente primeiro | RF-12 / CA-1 a CA-3, CA-5; RS-11, RS-22, RS-50 |
+| 200 (cidade do IBGE) | cada item traz `cidadeForaDaLista`: `true` em "Oficina de currículo", de dado antigo ("Recif", `PE`, sem código), e `false` em "Mutirão de emissão de documentos", com código; nenhum item traz o código | RF-12 / CA-7, RS-22, RS-57 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RF-12 / CA-4, RS-10 |
 
@@ -98,6 +106,7 @@ aqui para os testes de página.
 | Carregando, vazia e erro | "Carregando..."; "Você ainda não publicou oportunidades."; erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo" | RF-12 / CA-2, RNF-10 / CA-8 |
 | Prazo | em dd/mm/aaaa, pelo `formatarData.js` | RNF-10 / CA-5 |
 | Removida pelo `ADMIN` | item com `removidaPeloAdminEm`: o título, o selo "Removida" no lugar de "Aberta" ou "Encerrada" (texto, não só cor), **sem prazo nem vagas** e, dentro do cartão, o aviso fixo em destaque "Removida pelo administrador em dd/mm/aaaa. Motivo: <motivo>." (sem repetir o ponto final quando o motivo já termina com ponto); sem "Editar", "Remover" nem "Ver inscrições". O selo, o aviso em destaque e a linha sem prazo e vagas entraram no `/gate` da fatia 4 | RF-12 / CA-3, RNF-10 / CA-15 |
+| Cidade fora da lista (cidade do IBGE; só apresentação) | no cartão do item com `cidadeForaDaLista` verdadeiro e sem `removidaPeloAdminEm`, o aviso fixo "Cidade fora da lista do IBGE."; quando o cartão tem "Editar", o aviso continua com "Veja os detalhes em Editar."; cartão de removida pelo `ADMIN` não mostra o aviso. O aviso é o componente `AvisoDeCidade`, usado pelo `OportunidadeNaLista`. O cartão da `ONLINE` não tem as linhas "Local" e "Cidade", e "Online" aparece uma vez só, na linha "Modalidade" | RF-12 / CA-7, RF-15 / CA-6 |
 | Organização fora de `APROVADA` | ao montar, a página chama também `organizacaoService.buscarMinha()` ([UC-13](UC-13-consultar-perfil-da-organizacao.md)); com `status` diferente de `APROVADA`, mostra no topo um `Alert` fixo, com "Minha organização" como link, e os cartões ficam sem "Editar" e com "Remover". O texto depende do status (`/gate` da fatia 4): com `REJEITADA`, "Suas oportunidades não aparecem na busca enquanto a organização não for aprovada. Veja o motivo em Minha organização."; com `PENDENTE`, recém-cadastrada ou depois de uma rejeição, "Sua organização está em análise. Depois que ela for aprovada, você poderá publicar e suas oportunidades aparecerão na busca. Acompanhe o resultado em Minha organização.", sem "Veja o motivo", porque o motivo é apagado quando a rejeitada salva o perfil ([UC-14](UC-14-editar-perfil-da-organizacao.md)) | RF-12 / CA-6, P-8 |
 | Chegada depois de publicar | a `OportunidadeFormPage` navega para `/minhas-oportunidades` (página 1) com `state.mensagem` (`Oportunidade "<título>" publicada.`) e `state.oportunidadeId`; o `Toast` aparece junto do cartão dela, e o foco vai para o cartão | RF-11 / CA-17, RNF-10 / CA-15 |
 | Chegada depois de editar | a mesma navegação, para a página de onde a edição partiu (`state.origem`, que a lista põe no link "Editar"), com "Alterações salvas." | RF-13 / CA-10 |

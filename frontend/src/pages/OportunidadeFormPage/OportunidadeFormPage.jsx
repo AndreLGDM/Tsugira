@@ -12,6 +12,7 @@ import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import { semConfirmacao } from '../../mensagens';
+import { chaveDeComparacao } from '../../normalizarTexto';
 import useCampoDeLink from '../../useCampoDeLink';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import layout from '../../styles/pagina-formulario.module.css';
@@ -19,7 +20,7 @@ import CamposDaOportunidade from './CamposDaOportunidade';
 import { VAZIO_DATA, VAZIO_DATA_E_HORA, dadosDaOportunidade, daOportunidade, validarOportunidade } from './regrasDaOportunidade';
 
 // Ordem da tela: o foco vai ao primeiro campo com erro; as datas levam o foco ao "Dia" do grupo.
-const CAMPOS = ['titulo', 'descricao', 'categoriaId', 'publicoPrioritario', 'modalidade', 'cidade', 'uf', 'local', 'prazo', 'inicio', 'vagas', 'link'];
+const CAMPOS = ['titulo', 'descricao', 'categoriaId', 'publicoPrioritario', 'modalidade', 'uf', 'cidade', 'local', 'prazo', 'inicio', 'vagas', 'link'];
 const GRUPOS = ['prazo', 'inicio'];
 const INICIAL = {
   titulo: '',
@@ -53,6 +54,8 @@ export default function OportunidadeFormPage() {
   const [categorias, setCategorias] = useState([]);
   const [inicial, setInicial] = useState(INICIAL); // o que a tela abriu mostrando, para saber se algo mudou
   const [valores, setValores] = useState(INICIAL);
+  const [naLista, setNaLista] = useState(); // RF-11 / CA-18: dito pelo CampoDeCidade; indefinido sem a lista da UF, e então o servidor decide
+  const [foraDaLista, setForaDaLista] = useState(false); // RF-13 / CA-11: a marca do dado antigo, vinda da consulta das inscrições
   const [travados, setTravados] = useState(false); // RF-13 / CA-8: há inscrição aceita; local, início e modalidade não mudam
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
@@ -94,6 +97,7 @@ export default function OportunidadeFormPage() {
           if (!ativo) return;
           setCategorias(lista);
           setTravados((inscricoes?.vagasPreenchidas ?? 0) > 0);
+          setForaDaLista(inscricoes?.cidadeForaDaLista === true);
           const aberta = detalhe ? daOportunidade(detalhe) : INICIAL;
           // RF-06 / CA-8: depois de um 401 no envio, a tela volta preenchida, sem enviar nada
           const rascunho = retomarRascunho(pathname);
@@ -139,10 +143,21 @@ export default function OportunidadeFormPage() {
     const { name, value } = evento.target;
     const limpo = name === 'vagas' ? value.replace(/[^0-9]/g, '') : value; // só algarismos nas vagas, também ao colar
     mudar(name, limpo);
-    setErros((atuais) => ({ ...atuais, [name]: undefined }));
+    // RF-11 / CA-19: com "Online" a cidade vazia deixa de ser erro, e o "Informe a cidade." sai na hora
+    const cidadeDispensada = name === 'modalidade' && value === 'ONLINE' && !valores.cidade.trim();
+    setErros((atuais) => ({ ...atuais, [name]: undefined, ...(cidadeDispensada && { cidade: undefined }) }));
     if (name === 'link') campoDoLink.aoAlterar(value);
     else aoSair.aoAlterar({ target: { name, value: limpo } }); // a mensagem se refaz com o valor que ficou no campo
   };
+
+  // RF-11 / CA-18: o CampoDeCidade chama a cada texto novo e quando a lista chega; só o texto diferente conta como alteração
+  const mudarCidade = (cidade, daLista) => {
+    setNaLista(daLista);
+    if (cidade !== valores.cidade) alterar({ target: { name: 'cidade', value: cidade } });
+  };
+  // decisão A (RF-13 / CA-11): o dado antigo sem mudança (cidade e UF como vieram, a cidade comparada pela chave, como o servidor) segue ao
+  // servidor, que decide; só cidade ou UF mudadas são barradas pela lista
+  const cidadeMudou = chaveDeComparacao(valores.cidade) !== chaveDeComparacao(inicial.cidade) || valores.uf !== inicial.uf;
 
   // RNF-10 / CA-11, CA-13: a data é conferida ao sair do grupo, só se algo foi digitado; com a mensagem na tela, a cada mudança
   const mudarGrupo = (nome, novos) => {
@@ -177,7 +192,7 @@ export default function OportunidadeFormPage() {
     setSemConfirmar(false);
     setMensagem('');
     campoDoLink.aoEnviar();
-    const invalidos = validarOportunidade(valores, new Date(), modo);
+    const invalidos = validarOportunidade({ ...valores, naLista: cidadeMudou ? naLista : undefined }, new Date(), modo);
     setErros(invalidos);
     if (focar(invalidos)) return;
 
@@ -277,6 +292,9 @@ export default function OportunidadeFormPage() {
                 aoMudarGrupo={mudarGrupo}
                 aoSairDoGrupo={sairDoGrupo}
                 aoSairDoLink={campoDoLink.aoSair}
+                aoMudarCidade={mudarCidade}
+                cidadeOriginal={inicial}
+                foraDaLista={foraDaLista && !cidadeMudou}
                 travados={travados}
               />
               {erroGeral && (

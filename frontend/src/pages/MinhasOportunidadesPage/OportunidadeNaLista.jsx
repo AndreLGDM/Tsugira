@@ -1,9 +1,11 @@
 import Alert from '../../components/Alert/Alert';
+import AvisoDeCidade from '../../components/AvisoDeCidade/AvisoDeCidade';
 import Button from '../../components/Button/Button';
 import CartaoDeOportunidade from '../../components/CartaoDeOportunidade/CartaoDeOportunidade';
 import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
 import Toast from '../../components/Toast/Toast';
 import formatarData from '../../formatarData';
+import { AVISO_DE_CIDADE } from '../../textosDeLista';
 import styles from './MinhasOportunidadesPage.module.css';
 
 // RF-12 / CA-3, RS-50: a removida pelo ADMIN fica na lista, sem ações, com a data e o motivo (o ponto final do motivo não se repete).
@@ -22,7 +24,14 @@ export default function OportunidadeNaLista({ oportunidade, podeEditar, origem, 
           {aviso}
         </Toast>
       )}
-      <CartaoDeOportunidade oportunidade={oportunidade} situacao={removidaPeloAdmin ? 'Removida' : oportunidade.aberta ? 'Aberta' : 'Encerrada'}>
+      <CartaoDeOportunidade
+        oportunidade={oportunidade}
+        situacao={removidaPeloAdmin ? 'Removida' : oportunidade.aberta ? 'Aberta' : 'Encerrada'}
+        /* RF-12 / CA-7: o dado antigo é avisado só a quem pode corrigi-lo, logo depois da linha da cidade; a removida pelo ADMIN não tem ação */
+        aposACidade={
+          !removidaPeloAdmin && oportunidade.cidadeForaDaLista && <AvisoDeCidade>{AVISO_DE_CIDADE}{podeEditar && ' Veja os detalhes em Editar.'}</AvisoDeCidade>
+        }
+      >
         {removidaPeloAdmin ? (
           <div className={styles.removida}>
             <Alert tipo="informativo">{avisoDaRemocao(oportunidade)}</Alert>

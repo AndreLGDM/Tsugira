@@ -51,7 +51,12 @@
 > de teste** (plano aprovado pelo usuário em 2026-12-05; RS-55), a migração `V4_2` torna
 > `decisao_usuario.autor_id` anulável: o registro gravado pelo sistema na inicialização
 > ([UC-33](sequencia/UC-33-criar-admin-na-inicializacao.md)) não tem autor. Nenhuma tabela nem
-> coluna nova.
+> coluna nova. Na **cidade pela lista do IBGE** (aprovada pelo usuário em 2026-12-06;
+> [ADR-045](../decisoes/ADR-045-lista-de-municipios-do-ibge.md), RS-57), a `V5` cria e preenche a
+> tabela `municipio`, a `V5_1` cria `organizacao.codigo_ibge` e `oportunidade.codigo_ibge`, com
+> chave estrangeira para ela, e torna `oportunidade.cidade` anulável, e a `V5_2` preenche o código
+> das cidades já gravadas que casam com a lista. A denúncia, se for construída, passa à próxima
+> versão livre.
 
 O banco é MySQL 8.4, criado só pelo Flyway; o JPA apenas valida o schema. Cada tabela corresponde a
 uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e no singular. A
@@ -71,14 +76,19 @@ uma entidade de [`classes.md`](classes.md), com o mesmo nome em `snake_case` e n
 | `inscricao` | `Inscricao` |
 | `redefinicao_senha` (fatia 6) | `RedefinicaoSenha` |
 | `decisao_usuario` (fatia 6) | `DecisaoUsuario`, com a ação em `AcaoUsuario` |
+| `municipio` (cidade pela lista do IBGE) | `Municipio`, só de leitura |
 | `denuncia` (desejável, depois da fatia 6) | `Denuncia` |
 
 ## Diagrama
 
-Onze tabelas (RNF-06), e a décima segunda, `denuncia`, se o RF-31 for construído (eram sete e oito
+Doze tabelas (RNF-06), e a décima terceira, `denuncia`, se o RF-31 for construído (eram sete e oito
 até a fatia 2, que acrescentou `decisao_conferencia`, oito e nove até a fatia 3, que acrescentou
-`decisao_categoria`, nove e dez até a fatia 4, que acrescentou `decisao_oportunidade`, e dez e
-onze até a fatia 6, que acrescentou `decisao_usuario`). As ligadas por chave estrangeira são
+`decisao_categoria`, nove e dez até a fatia 4, que acrescentou `decisao_oportunidade`, dez e
+onze até a fatia 6, que acrescentou `decisao_usuario`, e onze e doze até a cidade pela lista do
+IBGE, que acrescentou `municipio`). `municipio` é a lista oficial dos 5.571 municípios do IBGE
+(ADR-045): só a migração `V5` a grava, e a aplicação só a lê. `organizacao` e `oportunidade`
+apontam para ela por `codigo_ibge`, que aceita nulo: o dado antigo que não casou com a lista e,
+na oportunidade, a `ONLINE` sem cidade. As ligadas por chave estrangeira são
 todas, menos os dois históricos que guardam ids como números, `decisao_categoria` e
 `decisao_usuario`, para o registro sobreviver à remoção da categoria e à exclusão das contas. Desde a fatia 4, cada remoção de oportunidade, da dona ou do `ADMIN`,
 vira uma linha de `decisao_oportunidade`, com a ação, o id e o perfil de quem removeu, a data e a
@@ -130,7 +140,14 @@ erDiagram
     usuario |o--o{ denuncia : "faz"
     oportunidade ||--o{ denuncia : "recebe"
     usuario |o--o{ denuncia : "decide como ADMIN"
+    municipio |o--o{ organizacao : "e a cidade de"
+    municipio |o--o{ oportunidade : "e a cidade de"
 
+    municipio {
+        INT codigo PK "codigo do IBGE, 7 digitos, sem AUTO_INCREMENT"
+        CHAR(2) uf
+        VARCHAR(80) nome "nome oficial"
+    }
     usuario {
         BIGINT id PK
         VARCHAR(120) nome
@@ -166,6 +183,7 @@ erDiagram
         VARCHAR(1000) descricao
         VARCHAR(80) cidade
         CHAR(2) uf
+        INT codigo_ibge FK "nulo no dado antigo que nao casou com a lista"
         VARCHAR(255) link "opcional"
         CHAR(14) cnpj "opcional, normalizado, sem indice unico, nulo depois da exclusao da conta"
         VARCHAR(20) status
@@ -227,8 +245,9 @@ erDiagram
         VARCHAR(2000) descricao
         VARCHAR(30) publico_prioritario
         VARCHAR(20) modalidade
-        VARCHAR(80) cidade "agrupamento padrao utf8mb4_0900_ai_ci"
+        VARCHAR(80) cidade "agrupamento padrao utf8mb4_0900_ai_ci, nula so na ONLINE sem cidade"
         CHAR(2) uf
+        INT codigo_ibge FK "nulo no dado antigo que nao casou com a lista e na ONLINE sem cidade"
         VARCHAR(200) local "nulo quando a modalidade e ONLINE"
         DATETIME inicio
         DATE prazo
@@ -263,7 +282,8 @@ erDiagram
 
 Toda tabela tem `id BIGINT AUTO_INCREMENT PRIMARY KEY`, menos `decisao_conferencia`, cuja chave
 primária é o par (`decisao_id`, `conferencia`): a mesma conferência não se repete na mesma
-decisão. Chaves estrangeiras e restrições de
+decisão, e menos `municipio`, cuja chave primária é `codigo INT`, o código do IBGE, sem
+`AUTO_INCREMENT`. Chaves estrangeiras e restrições de
 unicidade são nomeadas. Todas as colunas são `NOT NULL`,
 salvo as marcadas como opcionais ou nulas no diagrama.
 
@@ -294,6 +314,10 @@ salvo as marcadas como opcionais ou nulas no diagrama.
 | `fk_redefinicao_senha_usuario` | `redefinicao_senha.usuario_id` → `usuario.id` | a conta do pedido |
 | nenhuma, de propósito (fatia 6) | `decisao_usuario.usuario_id` e `decisao_usuario.autor_id` | **sem chave estrangeira** para `usuario.id` (SG-6 do RS-51): a conta desativada e depois reativada pode excluir a própria conta (RF-27), e o registro não pode impedir a exclusão nem ser apagado por ela; ficam os dois números. Nome e e-mail nunca são copiados (RS-32, RS-51). **Publicação de teste (`V4_2`):** `autor_id` passa de `NOT NULL` a `NULL`; nulo é o registro gravado pelo sistema na inicialização (UC-33, RS-55), e todo registro do `ADMIN` continua com o id dele |
 | nenhuma, de propósito (fatia 6) | `organizacao.cnpj` | **sem índice único**: CNPJ repetido é aceito com a mesma resposta, para não revelar quais números estão na base nem deixar quem chegou primeiro barrar a entidade verdadeira; o `ADMIN` é avisado na análise (RF-08 / CA-38). A unicidade entre organizações com o selo é conferida pela aplicação, na aprovação, com 409 (RF-08 / CA-39): depende da última decisão de cada organização, que nenhuma restrição de tabela enxerga (RS-52) |
+| `fk_organizacao_municipio` (cidade pela lista do IBGE) | `organizacao.codigo_ibge` → `municipio.codigo` | a cidade da organização na lista do IBGE. Anulável: nulo é o dado antigo que não casou. Sem cascata, e `municipio` nunca perde linha, então a chave não impede operação nenhuma. O índice dela é `idx_organizacao_codigo_ibge` (RS-57) |
+| `fk_oportunidade_municipio` (cidade pela lista do IBGE) | `oportunidade.codigo_ibge` → `municipio.codigo` | a cidade da oportunidade na lista do IBGE. Anulável: o dado antigo que não casou e a `ONLINE` sem cidade. O índice dela é `idx_oportunidade_codigo_ibge` (RS-57, RS-16) |
+| `idx_municipio_uf` (cidade pela lista do IBGE; índice, não restrição) | `municipio (uf)` | a leitura do `MunicipioRepository.findByUf`, a única consulta da tabela: no máximo 853 linhas (MG) por pedido |
+| nenhuma, de propósito (cidade pela lista do IBGE) | `municipio (uf, nome)` | **sem índice único** e sem coluna de chave: a unicidade que importa é a da chave de comparação dentro da UF (`TextoNormalizado.chaveDeComparacao`), que o SQL não reproduz; quem a garante é o teste do RS-57 sobre a lista, e não o banco |
 | `uk_denuncia_usuario_oportunidade` (desejável) | `denuncia (usuario_id, oportunidade_id)` | uma denúncia por pessoa em cada oportunidade (RF-31 / CA-2, RS-44); o MySQL aceita várias linhas com `usuario_id` nulo, então as denúncias anonimizadas não colidem entre si, e a conta nova criada com o mesmo e-mail denuncia de novo (RF-31 / CA-13) |
 | `fk_denuncia_usuario` (desejável) | `denuncia.usuario_id` → `usuario.id` | quem denunciou; nula depois da exclusão da conta (RS-32) |
 | `fk_denuncia_oportunidade` (desejável) | `denuncia.oportunidade_id` → `oportunidade.id` | a oportunidade denunciada |
@@ -315,7 +339,10 @@ Colunas novas e migrações planejadas. As migrações são da etapa de banco de
 | V3_1 (versão 3.1 do Flyway; `V3_1__versao_da_oportunidade.sql`; rodada 1 do `/gate` da fatia 4) | `oportunidade.versao BIGINT NOT NULL DEFAULT 0`, com uma única instrução: `ALTER TABLE oportunidade ADD COLUMN versao BIGINT NOT NULL DEFAULT 0;` | a mesma forma de `organizacao.versao`, da `V2_1`. Só estrutura: **sem `INSERT`, `UPDATE` nem `DELETE`**; as oportunidades que já existem ficam com `versao` 0, pelo valor padrão, e é por ele que os testes que inserem oportunidade por SQL não precisam informar a coluna. Sem índice. Migração nova, e não uma linha a mais na V3, porque a V3 já foi aplicada no banco de desenvolvimento e uma migração aplicada não é alterada. A versão 3.1 fica entre a V3 e a V4, já planejada: V4 e V5 não são renumeradas | fatia 4 |
 | V4 | tabela `redefinicao_senha` e `usuario.senha_alterada_em DATETIME NULL`. **Contrato da fatia 6 (2026-12-04):** também a tabela `decisao_usuario` (`id BIGINT AUTO_INCREMENT PRIMARY KEY`, `usuario_id BIGINT NOT NULL` e `autor_id BIGINT NOT NULL`, os dois sem chave estrangeira, `acao VARCHAR(20) NOT NULL`, `decidido_em DATETIME NOT NULL` e `motivo VARCHAR(500) NULL`), `organizacao.cnpj CHAR(14) NULL` e `decisao_organizacao.cnpj CHAR(14) NULL` | `senha_alterada_em` nasce nula: conta que nunca trocou a senha não tem corte (RS-40). Só estrutura: **sem `INSERT`, `UPDATE` nem `DELETE`**. As organizações que já existem ficam sem CNPJ, e as decisões já gravadas, sem cópia e sem `CNPJ_CONFERIDO`: nenhuma aprovação anterior dá selo (RS-52). `decisao_usuario` nasce vazia: as desativações anteriores à V4 não têm registro. `CNPJ_CONFERIDO` (14 caracteres) cabe no `VARCHAR(40)` de `decisao_conferencia.conferencia`, sem `ALTER`. Sem índice novo: `decisao_usuario` não é lida nesta fatia, e a busca por raiz de CNPJ percorre poucas linhas (atalho: índice em `organizacao (cnpj)` se o número de organizações crescer). A V4 ainda não tinha sido aplicada no contrato, então recebeu tudo da fatia até a rodada 1 do `/gate`; o que veio depois está na `V4_1`. A V5 continua reservada à denúncia | fatia 6 |
 | V4_1 (versão 4.1 do Flyway; rodada 1 do `/gate` da fatia 6) | `organizacao.conta_excluida_em DATETIME NULL` | só estrutura: **sem `INSERT`, `UPDATE` nem `DELETE`**. As organizações que já existem ficam com a coluna nula, inclusive a que ficou sem responsável antes da migração: a data da exclusão dela não é conhecida, e a tela mostra só "Conta excluída" (UC-25). Sem índice: a lista com `contaExcluida=true` filtra por `usuario_id IS NULL`, não por esta coluna. Migração nova, e não uma linha a mais na V4, porque a V4 já foi aplicada no banco de desenvolvimento (a mesma razão da `V3_1`); a versão 4.1 fica entre a V4 e a V5, que não muda de número | fatia 6 |
-| V5 (desejável) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério da etapa de banco de dados | depois da fatia 6 |
+| V5 (`V5__municipios_do_ibge.sql`) | a tabela `municipio`: `codigo INT NOT NULL PRIMARY KEY`, `uf CHAR(2) NOT NULL`, `nome VARCHAR(80) NOT NULL` e o índice `idx_municipio_uf (uf)`; e as 5.571 linhas da lista | gerada por `scripts/gerar-municipios.mjs`, nunca editada à mão; origem, data e SHA-256 no cabeçalho do arquivo e no ADR-045. Só `CREATE TABLE` e `INSERT` de forma fixa em `municipio`: nenhuma outra tabela é tocada (teste do RS-57). O número V5 estava reservado à denúncia, que ainda não foi construída | cidade pela lista do IBGE |
+| V5_1 (`V5_1__codigo_ibge_em_organizacao_e_oportunidade.sql`) | `organizacao.codigo_ibge INT NULL`, com `idx_organizacao_codigo_ibge` e `fk_organizacao_municipio`; `oportunidade.codigo_ibge INT NULL`, com `idx_oportunidade_codigo_ibge` e `fk_oportunidade_municipio`; e `oportunidade.cidade` passa a `VARCHAR(80) NULL` | só estrutura: **sem `INSERT`, `UPDATE` nem `DELETE`**. As linhas que já existem ficam com o código nulo até a `V5_2`. O tipo e o agrupamento de `oportunidade.cidade` continuam os da V1; `organizacao.cidade` continua `NOT NULL` | cidade pela lista do IBGE |
+| V5_2 (`V5_2__reconciliacao_da_cidade.sql`) | nenhuma estrutura: dois `UPDATE`, um em `organizacao` e um em `oportunidade` | preenche `codigo_ibge` e troca `cidade` pelo nome oficial **só** na linha sem código cuja UF é igual e cujo nome casa, pela igualdade do banco (`utf8mb4_0900_ai_ci`), com **um único** município da UF; o que não casa fica como está e passa a ser sinalizado (`cidadeForaDaLista`). Rodar de novo não muda nada. Não toca `editado_em`, `editada_em`, `versao` nem `decisao_organizacao`, cujas cópias da cidade ficam como estavam (RS-15). Em arquivo próprio para o teste do RS-57 rodar este mesmo SQL sobre linhas preparadas. A igualdade do banco é mais estreita que a chave da aplicação ("embu guacu" não casa com "Embu-Guaçu"): essas linhas ficam sinalizadas e são corrigidas pela dona, na edição | cidade pela lista do IBGE |
+| próxima versão livre (desejável; era V5) | tabela `denuncia`, com `situacao`, `decisor_id` e `decidido_em`; `usuario_id`, `comentario`, `decisor_id` e `decidido_em` aceitam nulo | só se o RF-31 for construído; índice em `denuncia (situacao)` para a ordem da lista do `ADMIN` fica a critério da etapa de banco de dados. Onde este documento ou outro ainda dizem "V5 da denúncia", vale esta linha | depois da fatia 6 |
 
 `senha_alterada_em` e `vence_em` são `DATETIME` sem fração de segundo: o corte de sessões é
 gravado já truncado para o segundo, porque o `iat` do token é contado em segundos (RS-40).
@@ -345,7 +372,8 @@ texto fica com esse padrão, salvo uma.
 | Coluna | Agrupamento | Efeito | Requisito |
 |---|---|---|---|
 | `usuario.email` | `utf8mb4_bin`, declarado na coluna | compara byte a byte: `maria@` e `mária@` são e-mails diferentes, e `ｍaria@` (letra de largura cheia) também, na busca e na unicidade | RS-04, RS-16 |
-| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo". **Fatia 4:** as sugestões de cidade (`OportunidadeRepository.sugerirCidades`) são **agrupadas** por esta coluna (`GROUP BY`), então "Recife" e "RECIFE" saem uma vez só. O agrupamento não iguala o apóstrofo comum (U+0027) ao tipográfico (U+2019): por isso o `OportunidadeService` troca o U+2019 por U+0027 antes de gravar a cidade e antes de comparar o filtro `cidade` e o `termo` (RS-16, CO-3). **Busca ampliada:** o filtro `cidade`, o `termo` e `sugerirCidades` saíram; a troca do apóstrofo fica só na gravação, e a cidade é uma das cinco colunas do texto da busca (linha seguinte) | RF-15 / CA-2, CA-3, CA-8; RS-16 |
+| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo". **Fatia 4:** as sugestões de cidade (`OportunidadeRepository.sugerirCidades`) são **agrupadas** por esta coluna (`GROUP BY`), então "Recife" e "RECIFE" saem uma vez só. O agrupamento não iguala o apóstrofo comum (U+0027) ao tipográfico (U+2019): por isso o `OportunidadeService` troca o U+2019 por U+0027 antes de gravar a cidade e antes de comparar o filtro `cidade` e o `termo` (RS-16, CO-3). **Busca ampliada:** o filtro `cidade`, o `termo` e `sugerirCidades` saíram; a troca do apóstrofo fica só na gravação, e a cidade é uma das cinco colunas do texto da busca (linha seguinte). **Cidade pela lista do IBGE:** a troca na gravação também saiu, porque o que se grava é o nome da lista, que usa o apóstrofo comum ("Santa Bárbara d'Oeste"); a coluna aceita nulo, e a linha nula não casa com palavra nenhuma da busca | RF-15 / CA-2, CA-3, CA-8; RS-16 |
+| `municipio.nome` e `municipio.uf` (cidade pela lista do IBGE) | `utf8mb4_0900_ai_ci`, o padrão da tabela, declarado na `V5` | a aplicação **não** compara a cidade por esta coluna: lê os municípios da UF (`MunicipioRepository.findByUf`) e compara pela chave, no Java (`TextoNormalizado.chaveDeComparacao`), que iguala também espaço, hífen e apóstrofo. O agrupamento só participa da reconciliação da `V5_2`, que casa nome com nome sem diferenciar acentos nem maiúsculas | RS-57, RS-16 |
 | `oportunidade.titulo` (`VARCHAR(120)`) e `oportunidade.descricao` (`VARCHAR(2000)`) (publicação de teste) | `utf8mb4_0900_ai_ci`, o padrão da tabela desde a V1, sem declaração própria | o filtro de texto da busca pública (`OportunidadeRepository.buscarDisponiveisAbertas`, parâmetro `texto`) procura o trecho nas duas colunas com `LIKE`: "INFORMATICA" encontra "informática" e "certidao" encontra "certidão". O `LIKE` usa o agrupamento da coluna; `%`, `_` e o caractere de escape do trecho contam como texto, pela cláusula `ESCAPE`. Nenhuma coluna, índice nem migração novos. **Busca ampliada:** a consulta recebe `termos` no lugar de `texto` e procura cada palavra no **começo de palavra** (o campo começa com ela, ou contém um espaço ou uma quebra de linha seguidos dela) destas duas colunas e também de `oportunidade.cidade`, `categoria.nome` e `organizacao.nome`, as cinco com este mesmo agrupamento: "informatica" encontra "Informática básica", e "rio" não encontra "horário" | RF-15 / CA-14; RS-18 |
 | `oportunidade.chave_titulo` e `oportunidade.chave_ativa` (fatia 4) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras e números (`TextoNormalizado.chaveDeComparacao`). Fica o padrão para a consulta `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` e o índice `uk_oportunidade_organizacao_chave_ativa` compararem do mesmo jeito, como em `categoria.chave`: o que a consulta não encontra, o índice não recusa, salvo na corrida | RF-11 / CA-13; RS-16 |
 | `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a chave única `uk_categoria_nome`; a letra acentuada composta e a decomposta ("a" seguido de U+0303) também, e a chave da linha seguinte as iguala do mesmo jeito, o que dispensa converter o nome para a forma composta. Espaços a mais e caracteres invisíveis **não** são igualados pelo agrupamento: quem os tira, antes de gravar, é `TextoNormalizado.normalizar` (fatia 3). Desde a chave da linha seguinte, a conferência de nome repetido não é feita por esta coluna | RF-09 / CA-2, CA-14; RS-16 |
@@ -369,6 +397,14 @@ confere os dois comportamentos no MySQL real.
 
 ## Regras que o banco precisa respeitar
 
+- **Lista de municípios (cidade pela lista do IBGE; RS-57, ADR-045).** `municipio` só recebe as
+  linhas da `V5`: nenhum método de repositório, service ou rotina a grava, altera ou apaga, e uma
+  lista nova entra por migração nova, gerada pelo mesmo script. `codigo_ibge` de `organizacao` e
+  de `oportunidade` só recebe um código que existe em `municipio` (a chave estrangeira garante) e
+  sai sempre do `MunicipioService`, nunca do corpo do pedido (RS-12). Com `codigo_ibge`
+  preenchido, `cidade` é o `nome` desse município. `cidade` preenchida com `codigo_ibge` nulo é o
+  dado antigo, sinalizado nas respostas da dona e do `ADMIN`; os dois nulos, só na oportunidade
+  `ONLINE`. `municipio.uf` é gravada como texto, com a sigla da enumeração `Uf`.
 - **Listas de valores** (`perfil`, `status`, `decisao`, `publico_prioritario`, `modalidade`, `uf`,
   desde a fatia 2, `decisao_conferencia.conferencia`, desde a fatia 3, `decisao_categoria.acao`,
   desde a fatia 4, `decisao_oportunidade.acao` e `decisao_oportunidade.autor_perfil`, desde a

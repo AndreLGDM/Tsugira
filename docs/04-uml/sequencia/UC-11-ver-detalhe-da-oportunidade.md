@@ -3,11 +3,22 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-16 (CA-1 a CA-15), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-08 (CA-4: o aviso de oportunidade fictícia, busca ampliada); RNF-10 (CA-5, CA-6, CA-14), só na tela |
+| Requisitos | RF-16 (CA-1 a CA-15 e CA-17), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-08 (CA-4: o aviso de oportunidade fictícia, busca ampliada); RNF-10 (CA-5, CA-6, CA-14), só na tela |
 | Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52, RS-56 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
 | Página | `OportunidadeDetalhePage`, com o componente `InscricaoNoDetalhe`, da pasta dela (a área de inscrição do `CIDADAO`); também `OportunidadeFormPage`, para carregar a edição |
+
+**Cidade pela lista do IBGE (2026-12-06; decisão D de
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md); RS-57; RF-16 / CA-17).** Nenhuma
+chamada, consulta nem assinatura muda. O `OportunidadeDetalheResponse` continua com os mesmos
+campos: **não** traz `cidadeForaDaLista` nem o código do IBGE, e `cidade` pode vir nula na
+oportunidade `ONLINE` sem cidade. Na tela, o detalhe da `ONLINE`, com ou sem cidade gravada, não
+tem a linha "Local" nem a linha "Cidade" (nem cidade, nem UF), e "Online" aparece uma vez só, na
+linha "Modalidade" (só apresentação; decisão da rodada 1 do `/gate` desta etapa: antes, "Online"
+ficava no lugar do local, da cidade e da UF). A `OportunidadeFormPage`, que usa esta resposta
+para preencher a edição, lê a marca em outra chamada, só da dona ([UC-17](UC-17-editar-oportunidade.md),
+[UC-19](UC-19-listar-inscricoes-da-oportunidade.md)).
 
 **Busca ampliada: oportunidade de demonstração (decisão do usuário em 2026-12-05, itens 1 e 2 de
 [`cenarios/busca-ampliada.md`](../../cenarios/busca-ampliada.md);
@@ -160,7 +171,7 @@ O que a página mostra a partir da resposta e da sessão, sem outra regra no bac
 | `ADMIN`, depois do 204 da remoção (fatia 4) | o conteúdo dá lugar ao aviso fixo `Oportunidade "<título>" removida. Ela não aparece mais na busca.`, com o foco e o link "Voltar para a busca" ([UC-18](UC-18-remover-oportunidade.md)); o título principal passa a "Oportunidade removida"; recarregar mostra "Oportunidade não encontrada." | RF-18 / CA-4 |
 | título da aba (`/gate` da fatia 4) | "Carregando · Tsugira" enquanto a API não responde; "<título da oportunidade> · Tsugira" com o detalhe carregado; "Oportunidade não encontrada · Tsugira" no 404; "Oportunidade removida · Tsugira" depois da remoção pelo `ADMIN` | RNF-10 / CA-14, RF-16 / CA-5, RF-18 / CA-4 |
 | `aberta` falso | "Inscrições encerradas", sem botão | RF-16 / CA-4 |
-| sempre (fatia 4) | o local, ou "Online" quando `local` é nulo, e o início como "05/01/2027 às 14:00"; prazo em dd/mm/aaaa; público e modalidade com os textos de tela | RF-16 / CA-1, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
+| sempre (fatia 4) | o local e o início como "05/01/2027 às 14:00"; prazo em dd/mm/aaaa; público e modalidade com os textos de tela. Na `ONLINE` (`local` nulo), desde a etapa da cidade do IBGE, sem as linhas "Local" e "Cidade": "Online" aparece uma vez só, na linha "Modalidade" (antes, no lugar do local) | RF-16 / CA-1, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
 | visitante, `aberta` verdadeiro | botão "Inscrever-se", que leva ao login com `state.destino` igual ao caminho deste detalhe; depois de entrar, a pessoa volta para cá ([UC-03](UC-03-entrar.md)) | RF-16 / CA-1, RF-04 / CA-8, RS-43 |
 | depois de se inscrever (fatia 5) | "Próximo passo: a organização vai analisar sua inscrição. Acompanhe a resposta em Minhas inscrições.", com o link "Minhas inscrições" ([UC-21](UC-21-inscrever-se.md)) | RF-19 / CA-10 |
 | `CIDADAO` (desejável) | botão "Denunciar oportunidade" ([UC-39](UC-39-denunciar-oportunidade.md)); o visitante que o escolhe vai ao login e volta para cá; `ORGANIZACAO` e `ADMIN` não veem o botão | RF-31 / CA-1, CA-3 |

@@ -10,6 +10,16 @@ vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...us
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
 vi.mock('../../services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
 vi.mock('../../services/apiClient', () => ({ default: apiClient, ...apiClient }));
+// cidade pela lista do IBGE (UC-14): o CampoDeCidade pede a lista da UF a municipioService.listarPorUf; aqui, recortes das listas
+const municipioService = vi.hoisted(() => ({ listarPorUf: vi.fn() }));
+vi.mock('../../services/municipioService', () => ({ default: municipioService, ...municipioService }));
+const MUNICIPIOS = {
+  PE: [
+    { codigo: 2611606, nome: 'Recife' },
+    { codigo: 2609600, nome: 'Olinda' },
+  ],
+  SP: [{ codigo: 3550308, nome: 'São Paulo' }],
+};
 
 import SessaoProvider from '../../SessaoProvider';
 import MinhaOrganizacaoPage from './MinhaOrganizacaoPage';
@@ -55,8 +65,9 @@ const organizacao = (status, extra = {}) => ({
 const campo = {
   nome: () => screen.getByLabelText(/^Nome da organização/),
   descricao: () => screen.getByLabelText(/^Descrição/),
-  cidade: () => screen.getByLabelText(/^Cidade/),
-  uf: () => screen.getByLabelText(/^UF/),
+  // cidade pela lista do IBGE (RF-07 / CA-8): a cidade é um combobox, e a UF, o select "Estado (UF)"
+  cidade: () => screen.getByRole('combobox', { name: /^Cidade/ }),
+  uf: () => screen.getByRole('combobox', { name: /^Estado \(UF\)/ }),
   link: () => screen.getByLabelText(/^Link/),
   salvar: () => screen.getByRole('button', { name: 'Salvar' }),
 };
@@ -84,6 +95,12 @@ function renderizar() {
   return render(<RouterProvider router={roteador} />);
 }
 
+// cidade pela lista do IBGE: um texto fora da lista carregada barra o envio na tela; para mudar a organização, outra cidade da lista
+async function trocarCidade(user, nome) {
+  await user.clear(campo.cidade());
+  await user.type(campo.cidade(), nome);
+}
+
 async function aberta(status, extra) {
   organizacaoService.buscarMinha.mockResolvedValue(organizacao(status, extra));
   renderizar();
@@ -93,6 +110,10 @@ async function aberta(status, extra) {
 beforeEach(() => {
   vi.resetAllMocks();
   usuarioService.buscarEu.mockResolvedValue(RESPONSAVEL);
+  municipioService.listarPorUf.mockImplementation(async (uf) => {
+    if (!MUNICIPIOS[uf]) throw erroApi(404, 'Ocorreu um erro inesperado. Tente de novo mais tarde.');
+    return MUNICIPIOS[uf];
+  });
 });
 
 describe('MinhaOrganizacaoPage', () => {
@@ -241,7 +262,7 @@ describe('MinhaOrganizacaoPage', () => {
     const user = userEvent.setup();
     await aberta('PENDENTE');
 
-    await user.type(campo.cidade(), ' Antigo');
+    await trocarCidade(user, 'Olinda');
     await user.click(campo.salvar());
 
     await waitFor(() => expect(campo.descricao()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a descrição.')));
@@ -253,7 +274,7 @@ describe('MinhaOrganizacaoPage', () => {
     const user = userEvent.setup();
     await aberta('PENDENTE');
 
-    await user.type(campo.cidade(), ' Centro');
+    await trocarCidade(user, 'Olinda');
     await user.click(campo.salvar());
 
     await waitFor(() => expect(campo.nome()).toHaveAccessibleDescription(contem(NOME_BLOQUEADO)));
@@ -295,7 +316,7 @@ describe('MinhaOrganizacaoPage', () => {
     const user = userEvent.setup();
     await aberta('PENDENTE');
 
-    await user.type(campo.cidade(), ' Centro');
+    await trocarCidade(user, 'Olinda');
     await user.dblClick(campo.salvar());
 
     await waitFor(() => expect(campo.salvar()).toHaveAttribute('aria-busy', 'true'));
@@ -483,7 +504,6 @@ describe('MinhaOrganizacaoPage, portão da fatia 2', () => {
     it.each([
       ['nome', 'Nome da organização', 'X', 'a'],
       ['descricao', 'Descrição', 'curta', ' demais para a análise.'],
-      ['cidade', 'Cidade', 'R', 'e'],
     ])('RNF-10 / CA-13: "%s" (%s) trocado por "%s" mostra a mensagem ao sair do campo; ficando válido enquanto digita, ela some', async (chave, _rotulo, invalido, complemento) => {
       const user = userEvent.setup();
       await aberta('PENDENTE');
@@ -499,6 +519,24 @@ describe('MinhaOrganizacaoPage, portão da fatia 2', () => {
 
       await waitFor(() => expect(campo[chave]()).not.toHaveAttribute('aria-invalid'));
       expect(campo[chave]()).not.toHaveAccessibleDescription(/Erro:/);
+      expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+    });
+
+    // cidade pela lista do IBGE: a cidade sai da tabela acima, porque agora é conferida com a lista da UF (RF-07 / CA-8, RF-03 / CA-18)
+    it('RNF-10 / CA-13, RF-07 / CA-8: "Cidade" trocada por "Reci", fora da lista de PE, mostra "Escolha uma cidade da lista." ao sair do campo; completando "Recife", ela some', async () => {
+      const user = userEvent.setup();
+      await aberta('PENDENTE');
+      await trocarCidade(user, 'Reci');
+
+      await user.tab();
+
+      await waitFor(() => expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo.cidade()).toHaveAccessibleDescription(contem('Escolha uma cidade da lista.'));
+
+      await user.type(campo.cidade(), 'fe');
+
+      await waitFor(() => expect(campo.cidade()).not.toHaveAttribute('aria-invalid'));
+      expect(campo.cidade()).not.toHaveAccessibleDescription(contem('Escolha uma cidade da lista.'));
       expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
     });
 
@@ -640,7 +678,7 @@ describe('MinhaOrganizacaoPage, portão da fatia 2 (quarta rodada)', () => {
     organizacaoService.atualizarMinha.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { cidade: 'Mensagem do servidor sobre a cidade.' }));
     const user = userEvent.setup();
     await aberta('PENDENTE');
-    await user.type(campo.cidade(), ' Centro');
+    await trocarCidade(user, 'Olinda');
     await user.click(campo.salvar());
     await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem('Mensagem do servidor sobre a cidade.')));
 
@@ -882,5 +920,201 @@ describe('MinhaOrganizacaoPage, CNPJ (fatia 6)', () => {
 
     await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(expect.stringContaining(CNPJ_INVALIDO)));
     expect(screen.queryByText(ATUALIZADOS)).not.toBeInTheDocument();
+  });
+});
+
+// cidade pela lista do IBGE (RF-07 / CA-8, CA-9; UC-13, UC-14): a marca cidadeForaDaLista vem pronta do servidor; a tela só avisa
+describe('MinhaOrganizacaoPage, cidade pela lista do IBGE (RF-07 / CA-8, CA-9)', () => {
+  const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+  const ALERTA_CIDADE = 'A cidade da sua organização não está na lista de cidades do IBGE. Escolha a cidade na lista e salve.';
+  // /gate, rodada 1: junto do campo, só o fato; o que fazer fica no Alert do topo
+  const AVISO_CAMPO = 'Cidade fora da lista do IBGE.';
+  const NENHUMA =
+    'Nenhuma cidade com esse nome nesse estado. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.';
+  const NAO_E_DE = 'Essa cidade não fica nesse estado. Escolha uma cidade da lista.';
+  const SINALIZADA = { cidade: 'Recif', cidadeForaDaLista: true };
+  const listaCarregada = () => waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+  it('RF-07 / CA-8: o perfil abre com "Pernambuco (PE)" e "Recife", com "Estado (UF)" antes de "Cidade", e pede a lista de PE ao abrir', async () => {
+    await aberta('APROVADA', { cidadeForaDaLista: false });
+
+    await listaCarregada();
+    expect(campo.uf()).toHaveValue('PE');
+    expect(campo.uf().selectedOptions[0]).toHaveTextContent('Pernambuco (PE)');
+    expect(campo.cidade()).toHaveValue('Recife');
+    expect(depois(campo.uf(), campo.cidade())).toBe(true);
+  });
+
+  it('RF-07 / CA-8, RS-12: salvar com "Olinda" envia cidade "Olinda" e uf "PE", sem código nem marca no corpo', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('APROVADA', { cidade: 'Olinda', cidadeForaDaLista: false }));
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cidadeForaDaLista: false });
+    await listaCarregada();
+
+    await trocarCidade(user, 'Olinda');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+    const corpo = organizacaoService.atualizarMinha.mock.calls[0][0];
+    expect(corpo).toEqual(expect.objectContaining({ cidade: 'Olinda', uf: 'PE' }));
+    for (const campoDeMais of ['codigoIbge', 'codigo_ibge', 'municipio', 'cidadeForaDaLista', 'naLista']) expect(corpo).not.toHaveProperty(campoDeMais);
+  });
+
+  // /gate, rodada 1: sem nenhuma sugestão, o erro do envio é a mensagem de bairros e distritos, não "Escolha uma cidade da lista."
+  it('RF-07 / CA-8, RS-17: "Ceilândia" com PE, ao salvar, mostra como erro a mensagem de bairros e distritos junto do campo, e a API não é chamada', async () => {
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cidadeForaDaLista: false });
+    await listaCarregada();
+
+    await trocarCidade(user, 'Ceilândia');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+  });
+
+  it('RF-07 / CA-8, RS-17: com a UF trocada para SP mantendo "Recife", mostra "Essa cidade não fica nesse estado. Escolha uma cidade da lista." e salvar não chama a API', async () => {
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cidadeForaDaLista: false });
+    await listaCarregada();
+
+    await user.selectOptions(campo.uf(), 'SP');
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NAO_E_DE)));
+    expect(campo.cidade()).toHaveValue('Recife');
+    await user.click(campo.salvar());
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+  });
+
+  it('RF-07 / CA-9: com cidadeForaDaLista, mostra o aviso fixo completo abaixo dos avisos de situação e, junto do campo, só "Cidade fora da lista do IBGE.", com o texto gravado', async () => {
+    await aberta('PENDENTE', SINALIZADA);
+    await listaCarregada();
+
+    const alerta = screen.getByText(ALERTA_CIDADE);
+    expect(alerta.closest('[role="alert"], [role="status"]')).not.toBeNull();
+    expect(depois(screen.getByText(contem('Sua organização está em análise.')), alerta)).toBe(true);
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(AVISO_CAMPO)));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).toHaveValue('Recif');
+    expect(campo.uf()).toHaveValue('PE');
+  });
+
+  it('RF-07 / CA-8, RS-17: sinalizada, trocar a UF para SP mostra o erro da troca de estado e barra o envio; voltar para PE, o valor carregado, tira o erro do campo', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await listaCarregada();
+
+    await user.selectOptions(campo.uf(), 'SP');
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NAO_E_DE)));
+    await user.click(campo.salvar());
+    await waitFor(() => expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true'));
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+
+    await user.selectOptions(campo.uf(), 'PE');
+
+    await waitFor(() => expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true'));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(NAO_E_DE));
+    expect(campo.cidade()).toHaveAccessibleDescription(contem(AVISO_CAMPO));
+    expect(campo.cidade()).toHaveValue('Recif');
+  });
+
+  it.each([
+    ['sinalizada', SINALIZADA],
+    ['com código', { cidadeForaDaLista: false }],
+  ])('RF-07 / CA-9: organização %s, sair da tela sem mexer em nada não pergunta "Sair sem salvar?" (a lista que chega não conta como alteração)', async (_caso, extra) => {
+    await aberta('PENDENTE', extra);
+    await listaCarregada();
+
+    await act(() => roteador.navigate('/outra'));
+
+    expect(await screen.findByRole('link', { name: 'Voltar para Minha organização' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RF-07 / CA-9: depois de salvar com uma cidade da lista, o aviso fixo e o aviso junto do campo somem', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { cidade: 'Recife', cidadeForaDaLista: false }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await listaCarregada();
+
+    await trocarCidade(user, 'Recife');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(expect.objectContaining({ cidade: 'Recife', uf: 'PE' }));
+    await waitFor(() => expect(screen.queryByText(ALERTA_CIDADE)).not.toBeInTheDocument());
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(AVISO_CAMPO));
+  });
+
+  it('RF-07 / CA-9: com cidadeForaDaLista falso, nenhum dos dois avisos aparece, e nenhum texto diz que a cidade foi verificada', async () => {
+    await aberta('APROVADA', { cidadeForaDaLista: false });
+    await listaCarregada();
+
+    expect(screen.queryByText(ALERTA_CIDADE)).not.toBeInTheDocument();
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(AVISO_CAMPO));
+    expect(document.body.textContent).not.toMatch(/cidade[^.]*verificad/i);
+  });
+});
+
+// decisão A (RF-07 / CA-8): a página só barra pelo naLista falso quando a cidade ou a UF mudaram em relação ao que foi carregado; o dado
+// antigo sem mudança é enviado, e quem decide é o servidor
+describe('MinhaOrganizacaoPage, dado antigo sem mudança (RF-07 / CA-8, decisão A)', () => {
+  const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+  const SINALIZADA = { cidade: 'Recif', cidadeForaDaLista: true };
+  const NOVA_DESCRICAO = 'Oficinas gratuitas de documentação, orientação e renda.';
+  const NENHUMA =
+    'Nenhuma cidade com esse nome nesse estado. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.';
+
+  it('RF-07 / CA-8: sinalizada com "Recif"/PE, salvar só a descrição envia "Recif" e PE, sem "Escolha uma cidade da lista."', async () => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', { ...SINALIZADA, descricao: NOVA_DESCRICAO }));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), NOVA_DESCRICAO);
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
+    // o aviso do dado antigo (RF-07 / CA-9) continua junto do campo; o que não pode haver é erro, nem pelo atributo nem pelo texto
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+  });
+
+  // /gate, rodada 1: "mudou" se compara pela chave (sem acento, maiúscula, espaço nem pontuação), como o servidor (critério 14)
+  it.each([
+    ['com espaço no fim', 'Recif '],
+    ['em maiúsculas', 'RECIF'],
+  ])('RF-07 / CA-8: sinalizada com "Recif"/PE, a cidade redigitada %s ("%s") tem a mesma chave: salva sem erro no campo', async (_caso, texto) => {
+    organizacaoService.atualizarMinha.mockResolvedValue(organizacao('PENDENTE', SINALIZADA));
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await user.clear(campo.cidade());
+    await user.type(campo.cidade(), texto);
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce());
+    expect(organizacaoService.atualizarMinha.mock.calls[0][0]).toEqual(expect.objectContaining({ uf: 'PE' }));
+    expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+  });
+
+  it('RF-07 / CA-8, RS-17: sinalizada, mudar a cidade para "Ceilândia" continua barrado com a mensagem de bairros e distritos como erro, sem chamar a API', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE', SINALIZADA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await trocarCidade(user, 'Ceilândia');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
   });
 });

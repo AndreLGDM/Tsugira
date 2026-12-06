@@ -11,7 +11,8 @@ import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
 import Toast from '../../components/Toast/Toast';
 import { formatarCnpj, semPontuacao } from '../../cnpj';
-import { STATUS_ORGANIZACAO } from '../../textosDeLista';
+import { chaveDeComparacao } from '../../normalizarTexto';
+import { AVISO_DE_CIDADE, STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
@@ -19,11 +20,13 @@ import layout from '../../styles/pagina-formulario.module.css';
 import styles from './MinhaOrganizacaoPage.module.css';
 
 // Ordem da tela: o foco vai ao primeiro com erro.
-const CAMPOS = ['nomeOrganizacao', 'descricao', 'cidade', 'uf', 'link', 'cnpj'];
+const CAMPOS = ['nomeOrganizacao', 'descricao', 'uf', 'cidade', 'link', 'cnpj'];
 const EM_ANALISE =
   'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
 const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação.';
 const AVISO_DO_SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
+// RF-07 / CA-9: o aviso fixo e o aviso junto do campo, do dado antigo (cidade que a lista do IBGE não tem); o texto gravado não é trocado
+const CIDADE_FORA_DA_LISTA = 'A cidade da sua organização não está na lista de cidades do IBGE. Escolha a cidade na lista e salve.';
 const MENSAGEM_DE_RASCUNHO = 'Mantivemos o que você tinha preenchido. Confira e envie de novo.';
 
 // A API chama o nome de "nome"; na tela ele é "nomeOrganizacao", como no cadastro, para os campos serem os mesmos.
@@ -51,6 +54,7 @@ export default function MinhaOrganizacaoPage() {
   const [novaAnalise, setNovaAnalise] = useState(false); // RF-07 / CA-3: o aviso fixo logo abaixo do botão, com o foco; sai o aviso de situação do topo
   const [sucesso, setSucesso] = useState(''); // RNF-10 / CA-15: "Dados atualizados.", num Toast sem foco, junto do botão
   const [enviando, setEnviando] = useState(false);
+  const [naLista, setNaLista] = useState(); // RF-07 / CA-8: dito pelo CampoDeCidade; indefinido sem a lista da UF, e então o servidor decide
   const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
   const formulario = useRef(null);
   const alerta = useRef(null);
@@ -116,6 +120,15 @@ export default function MinhaOrganizacaoPage() {
     else aoSair.aoAlterar({ target });
   };
 
+  // RF-07 / CA-8: o CampoDeCidade chama a cada texto novo e quando a lista chega; só o texto diferente conta como alteração
+  const mudarCidade = (cidade, daLista) => {
+    setNaLista(daLista);
+    if (cidade !== valores.cidade) alterar({ target: { name: 'cidade', value: cidade } });
+  };
+  // decisão A: o dado antigo sem mudança (cidade e UF como vieram, a cidade comparada pela chave, como o servidor) segue ao servidor, que decide;
+  // só cidade ou UF mudadas são barradas pela lista
+  const cidadeMudou = estado === 'pronto' && (chaveDeComparacao(valores.cidade) !== chaveDeComparacao(original.cidade) || valores.uf !== original.uf);
+
   async function salvar(evento) {
     evento.preventDefault();
     setErroGeral('');
@@ -123,7 +136,7 @@ export default function MinhaOrganizacaoPage() {
     setNovaAnalise(false);
     setSucesso('');
     campoDoLink.aoEnviar();
-    const invalidos = validarOrganizacao(valores);
+    const invalidos = validarOrganizacao({ ...valores, naLista: cidadeMudou ? naLista : undefined });
     setErros(invalidos);
     const focar = (erros) => {
       const primeiro = CAMPOS.find((chave) => erros[chave]);
@@ -187,6 +200,11 @@ export default function MinhaOrganizacaoPage() {
               </p>
             </>
           )}
+          {organizacao.cidadeForaDaLista && (
+            <div className={styles.avisoDaCidade}>
+              <Alert tipo="informativo">{CIDADE_FORA_DA_LISTA}</Alert>
+            </div>
+          )}
           <Card>
             <form ref={formulario} onSubmit={salvar} noValidate className={layout.formulario}>
               {mensagem && (
@@ -205,6 +223,9 @@ export default function MinhaOrganizacaoPage() {
                 aoAlterar={alterar}
                 aoSair={aoSair.aoSair}
                 aoSairDoLink={campoDoLink.aoSair}
+                aoMudarCidade={mudarCidade}
+                avisoDaCidade={organizacao.cidadeForaDaLista && !cidadeMudou ? AVISO_DE_CIDADE : undefined}
+                cidadeOriginal={original}
                 nomeBloqueado={organizacao.status === 'APROVADA'}
                 avisoDoSelo={organizacao.status === 'APROVADA' && semPontuacao(valores.cnpj) !== semPontuacao(original.cnpj) ? AVISO_DO_SELO : undefined}
               />

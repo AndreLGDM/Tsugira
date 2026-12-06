@@ -40,6 +40,9 @@ public class Organizacao {
     @Column(length = 2)
     private Uf uf;
 
+    // código do município na lista do IBGE (RS-57); nulo no dado antigo
+    private Integer codigoIbge;
+
     private String link;
 
     // 14 posições normalizadas, ou nulo (RS-52)
@@ -108,6 +111,19 @@ public class Organizacao {
 
     public void setCidade(String cidade) {
         this.cidade = cidade;
+    }
+
+    public Integer getCodigoIbge() {
+        return codigoIbge;
+    }
+
+    public void setCodigoIbge(Integer codigoIbge) {
+        this.codigoIbge = codigoIbge;
+    }
+
+    /** RS-57: cidade preenchida sem código é dado antigo, que não está na lista do IBGE. */
+    public boolean cidadeForaDaLista() {
+        return cidade != null && codigoIbge == null;
     }
 
     public Uf getUf() {

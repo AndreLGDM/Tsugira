@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-23 (CA-1 a CA-8), RF-13 (CA-8: a tela de edição lê `vagasPreenchidas`); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
-| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26 |
+| Requisitos | RF-23 (CA-1 a CA-8), RF-13 (CA-8: a tela de edição lê `vagasPreenchidas`; CA-11: e `cidadeForaDaLista`); RNF-10 (CA-5, CA-6, CA-8, CA-12), só na tela |
+| Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26, RS-57 |
 | Endpoint | `GET /api/inscricoes?oportunidadeId=&page=&size=` |
 | Perfil | `ORGANIZACAO`, dona da oportunidade e com a organização `APROVADA` |
 | Página | `InscricoesOportunidadePage`; também `OportunidadeFormPage`, na edição, só para ler `vagasPreenchidas` ([UC-17](UC-17-editar-oportunidade.md)) |
@@ -28,6 +28,14 @@ não muda. A `OportunidadeFormPage` usa a mesma chamada na edição, com
 `{ oportunidadeId, size: 1 }`, só para saber se `vagasPreenchidas` é maior que zero e desativar
 local, cidade, UF, início e modalidade ([UC-17](UC-17-editar-oportunidade.md), RF-13 / CA-8): por isso o
 dado não precisa sair no detalhe público (RS-22).
+
+**Cidade pela lista do IBGE (2026-12-06; RS-57, RF-13 / CA-11; decisão do contrato).** O
+`InscricoesOportunidadeResponse` ganha `cidadeForaDaLista`, de `Oportunidade.cidadeForaDaLista()`
+(cidade preenchida e `codigoIbge` nulo), pela mesma razão de `vagasPreenchidas`: a tela de edição
+precisa da marca **ao abrir**, o formulário é preenchido pelo detalhe público, que não pode
+trazê-la (RF-15 / CA-19), e esta é a leitura, só da dona, que a edição já faz. A fábrica continua
+`de(oportunidade, vagasPreenchidas, inscricoes)`, que já recebe a oportunidade: nenhuma consulta,
+chamada nem assinatura nova. A `InscricoesOportunidadePage` não usa o campo.
 
 ```mermaid
 sequenceDiagram
@@ -86,6 +94,7 @@ sequenceDiagram
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | oportunidade própria de organização aprovada: `vagas`, `vagasPreenchidas` e, de cada pessoa, só nome, e-mail, mensagem, data e status, da inscrição mais antiga para a mais recente | RF-23 / CA-1, CA-3, CA-6, CA-7; RS-22 |
+| 200 (cidade do IBGE) | a resposta traz também `cidadeForaDaLista`: `true` na oportunidade de dado antigo, com cidade e sem código, e `false` nas demais, inclusive na `ONLINE` sem cidade; o código não sai | RF-13 / CA-11, RS-22, RS-57 |
 | 400 | `oportunidadeId` ausente ou inválido | RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RS-10 |

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-20, CA-21, CA-23, CA-25 e, na fatia 6, CA-37 e CA-38; CA-22, só na tela); RNF-10 (CA-5, CA-6, CA-8, CA-16), só na tela |
-| Segurança | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48, RS-52 |
+| Requisitos | RF-08 (CA-20, CA-21, CA-23, CA-25, na fatia 6, CA-37 e CA-38, e, na cidade pela lista do IBGE, CA-40; CA-22, só na tela); RNF-10 (CA-5, CA-6, CA-8, CA-16), só na tela |
+| Segurança | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48, RS-52, RS-57 |
 | Endpoint | `GET /api/organizacoes/{id}/analise` |
 | Perfil | `ADMIN` |
 | Página | `JanelaDeAprovacao`, componente da `AdminOrganizacoesPage` (a janela de aprovação do [UC-26](UC-26-aprovar-organizacao.md)) |
@@ -18,6 +18,15 @@ a lista ([UC-25](UC-25-listar-organizacoes.md)), a aprovação, a rejeição e o
 ([UC-43](UC-43-consultar-historico-de-decisoes.md)) não o trazem. `CIDADAO` e `ORGANIZACAO`,
 inclusive a própria organização, recebem 403. A organização que não existe, ou cujo responsável
 excluiu a conta, responde 404, como a aprovação.
+
+**Cidade pela lista do IBGE (2026-12-06; RS-48, RS-57; RF-08 / CA-40).** O `organizacao` do
+`AnaliseOrganizacaoResponse` (o `OrganizacaoResponse`) traz `cidadeForaDaLista`, calculada no
+servidor por `Organizacao.cidadeForaDaLista()`; o código do IBGE não sai. Com a marca verdadeira,
+a `JanelaDeAprovacao` mostra "Cidade fora da lista do IBGE." junto da cidade e da UF, como texto;
+não há conferência nova, caixa, campo nem botão sobre a cidade, e o aviso não impede a decisão
+([UC-26](UC-26-aprovar-organizacao.md), [UC-27](UC-27-rejeitar-organizacao.md)). O histórico
+([UC-43](UC-43-consultar-historico-de-decisoes.md)) continua com a cópia da cidade como estava,
+sem a marca. Nenhuma chamada, consulta nem assinatura muda.
 
 ```mermaid
 sequenceDiagram
