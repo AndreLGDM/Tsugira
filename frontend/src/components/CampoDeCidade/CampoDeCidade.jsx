@@ -16,7 +16,7 @@ const CONTINUE = 'Continue digitando para ver menos.';
 // true/false com a lista carregada e undefined sem ela. Não valida o envio nem chama a API. As opções e o texto são sempre texto, e as
 // comparações usam a chave (sem expressão regular montada com o que a pessoa digita: RS-20). `original` ({ cidade, uf }, o valor carregado da
 // edição): com a mesma UF e a mesma chave, o campo trata como "sem mudança" e não acusa erro (o dado antigo segue ao servidor, que decide).
-export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, original, opcional = false, desativado = false, ...rest }) {
+export default function CampoDeCidade({ uf, valor, aoMudar, erro, original, opcional = false, desativado = false, ...rest }) {
   const idDaLista = useId();
   const raiz = useRef(null);
   const entrada = useRef(null);
@@ -176,19 +176,18 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, origina
   if (!semMudanca && valor.trim()) {
     if (outraUf) propria = { erro: NAO_E_DO_ESTADO };
     else if (naLista === false && saiu) propria = { erro: semSugestao ? NENHUMA : ESCOLHA_DA_LISTA };
-    else if (semSugestao) propria = { aviso: NENHUMA };
+    else if (semSugestao) propria = { dica: NENHUMA }; // RNF-10 / CA-20: enquanto digita é orientação, dica neutra
   }
   // o erro genérico do envio ("Escolha uma cidade da lista.") dá lugar à mensagem mais específica do campo
   const generico = erro === ESCOLHA_DA_LISTA;
   const especifica = propria?.erro ?? (semSugestao && digitou.current ? NENHUMA : undefined);
   let mensagem = {};
   if (erro && !(generico && semMudanca)) mensagem = { erro: generico && especifica ? especifica : erro };
-  else if (desativado) mensagem = { aviso }; // campo travado: só valem o erro, o aviso e a explicação (`dica`) de quem usa
+  else if (desativado) mensagem = {}; // campo travado: só valem o erro e a explicação (`dica`) de quem usa
   else if (estado === 'falha') mensagem = { aviso: 'Não foi possível carregar as cidades do estado. Confira sua internet e tente de novo.' };
   else if (estado === 'carregando') mensagem = { dica: 'Carregando as cidades do estado.' };
   else if (estado === 'sem') mensagem = { dica: 'Escolha primeiro o estado.' };
   else if (propria) mensagem = propria;
-  else if (aviso) mensagem = { aviso };
 
   return (
     <div ref={raiz} className={styles.campo}>

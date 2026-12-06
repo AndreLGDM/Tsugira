@@ -3,7 +3,7 @@ import CampoDeCidade from '../../components/CampoDeCidade/CampoDeCidade';
 import CampoDeDataEHora from '../../components/CampoDeDataEHora/CampoDeDataEHora';
 import FormField from '../../components/FormField/FormField';
 import { contarPontos, normalizarTexto } from '../../normalizarTexto';
-import { AVISO_DE_CIDADE, MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
+import { DICA_CIDADE_FORA_DA_LISTA, DICA_CIDADE_TRAVADA, MODALIDADE, PUBLICO_PRIORITARIO } from '../../textosDeLista';
 import { NOMES_DAS_UFS, UFS } from '../../validarOrganizacao';
 
 // RF-13 / CA-8: o mesmo texto da API (409), mostrado antes de a pessoa tentar mudar.
@@ -114,8 +114,7 @@ export default function CamposDaOportunidade({ valores, erros, categorias, aoAlt
         aoMudar={aoMudarCidade}
         opcional={valores.modalidade === 'ONLINE'}
         desativado={travados}
-        dica={travados ? comNota(foraDaLista ? AVISO_DE_CIDADE : undefined) : undefined}
-        aviso={!travados && foraDaLista ? AVISO_DE_CIDADE : undefined}
+        dica={comNota(foraDaLista ? (travados ? DICA_CIDADE_TRAVADA : DICA_CIDADE_FORA_DA_LISTA) : undefined)}
         original={cidadeOriginal}
         erro={erros.cidade}
       />

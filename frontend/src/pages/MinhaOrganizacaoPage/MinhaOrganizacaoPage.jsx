@@ -224,7 +224,7 @@ export default function MinhaOrganizacaoPage() {
                 aoSair={aoSair.aoSair}
                 aoSairDoLink={campoDoLink.aoSair}
                 aoMudarCidade={mudarCidade}
-                avisoDaCidade={organizacao.cidadeForaDaLista && !cidadeMudou ? AVISO_DE_CIDADE : undefined}
+                dicaDaCidade={organizacao.cidadeForaDaLista && !cidadeMudou ? AVISO_DE_CIDADE : undefined}
                 cidadeOriginal={original}
                 nomeBloqueado={organizacao.status === 'APROVADA'}
                 avisoDoSelo={organizacao.status === 'APROVADA' && semPontuacao(valores.cnpj) !== semPontuacao(original.cnpj) ? AVISO_DO_SELO : undefined}
