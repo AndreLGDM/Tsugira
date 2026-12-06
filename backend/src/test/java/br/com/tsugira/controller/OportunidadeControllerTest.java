@@ -1,7 +1,6 @@
 package br.com.tsugira.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -27,15 +26,20 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.validation.Validator;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -43,11 +47,18 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 
 import br.com.tsugira.TesteDeIntegracao;
+import br.com.tsugira.config.DemoInicializador;
+import br.com.tsugira.repository.UsuarioRepository;
+import br.com.tsugira.service.InscricaoService;
+import br.com.tsugira.service.OportunidadeService;
+import br.com.tsugira.service.OrganizacaoService;
 import br.com.tsugira.service.TokenService;
+import br.com.tsugira.service.UsuarioService;
 
 /**
  * Endpoints de oportunidade (fatia 4), pela aplicação inteira, com a cadeia de segurança ativa e o
- * schema tsugira_test (UC-10, UC-11, UC-15 a UC-18; RF-11 a RF-18; RS-08 a RS-14, RS-16, RS-22, RS-23, RS-26, RS-48, RS-50).
+ * schema tsugira_test (UC-10, UC-11, UC-15 a UC-18; RF-11 a RF-18; RS-08 a RS-14, RS-16, RS-22, RS-23, RS-26, RS-48, RS-50;
+ * busca ampliada: RS-18, RS-33, RS-56).
  * RF-13 / CA-8 (trava com inscrição aceita) entrou na fatia 5.
  */
 class OportunidadeControllerTest extends TesteDeIntegracao {
@@ -66,9 +77,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
             + "podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.";
     private static final String MENSAGEM_SEM_MOTIVO = "Informe o motivo.";
     private static final String MENSAGEM_TAMANHO_MOTIVO = "O motivo deve ter de 10 a 500 caracteres.";
-    private static final String MENSAGEM_TAMANHO_CIDADE = "A cidade deve ter de 2 a 80 caracteres.";
-    private static final String MENSAGEM_TAMANHO_TERMO = "O termo deve ter de 2 a 80 caracteres.";
-    private static final String MENSAGEM_TAMANHO_TEXTO = "O texto da busca deve ter de 2 a 80 caracteres.";
+    private static final String MENSAGEM_TEXTO_CURTO = "Digite pelo menos 2 letras ou apague o campo.";
+    private static final String MENSAGEM_TEXTO_LONGO = "Use no máximo 80 letras.";
     private static final String VALOR_INVALIDO = "Valor inválido.";
     private static final String MENSAGEM_SEM_TITULO = "Informe o título.";
     private static final String MENSAGEM_SEM_DESCRICAO = "Informe a descrição.";
@@ -696,7 +706,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         semDetalheInterno(resultado);
     }
 
-    // ---------- busca e sugestões (UC-10) ----------
+    // ---------- busca (UC-10; busca ampliada: RF-15, RS-09, RS-14, RS-16, RS-18, RS-23, RS-26, RS-33, RS-56) ----------
 
     @Test
     @DisplayName("RF-15 / CA-1, RS-14, RS-26: a busca pública traz só as disponíveis e abertas, por prazo, e ignora o sort do cliente")
@@ -720,72 +730,29 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.totalPaginas").value(1));
     }
 
-    @Test
-    @DisplayName("RS-16: o apóstrofo tipográfico do filtro cidade encontra a cidade gravada com o comum (CO-3)")
-    void buscar_deveTrocarOApostrofoDaCidade() throws Exception {
-        long id = inserirOportunidade(organizacaoDe(dona()), "Oficina de curriculo", "oficinadecurriculo", "Santa Bárbara d'Oeste",
-                hoje.plusDays(10), false, LocalDateTime.of(2026, 11, 1, 9, 0));
-
-        mvc.perform(get("/api/oportunidades").param("cidade", "santa barbara d’oeste"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conteudo[*].id").value(org.hamcrest.Matchers.contains((int) id)));
-    }
-
     static Stream<Arguments> filtrosInvalidos() {
         return Stream.of(
-                Arguments.of("/api/oportunidades", "cidade", "R", "cidade", MENSAGEM_TAMANHO_CIDADE),
-                Arguments.of("/api/oportunidades", "cidade", "a".repeat(81), "cidade", MENSAGEM_TAMANHO_CIDADE),
-                Arguments.of("/api/oportunidades", "publicoPrioritario", "XYZ", "publicoPrioritario", VALOR_INVALIDO),
-                Arguments.of("/api/oportunidades", "categoriaId", "abc", "categoriaId", VALOR_INVALIDO),
-                Arguments.of("/api/oportunidades/cidades", "termo", "R", "termo", MENSAGEM_TAMANHO_TERMO),
-                Arguments.of("/api/oportunidades/cidades", "termo", "a".repeat(81), "termo", MENSAGEM_TAMANHO_TERMO));
+                Arguments.of("publicoPrioritario", "XYZ"),
+                Arguments.of("categoriaId", "abc"));
     }
 
-    @ParameterizedTest(name = "{0}?{1}={2}")
+    @ParameterizedTest(name = "{0}={1}")
     @MethodSource("filtrosInvalidos")
     @DisplayName("RS-16, RS-23: parâmetro de consulta inválido responde 400 com campos, sem nome de classe nem de tipo (RF-15 / CA-7)")
-    void consulta_deveResponder400ComCampos_quandoParametroInvalido(String rota, String parametro, String valor, String campo,
-            String mensagem) throws Exception {
-        MvcResult resultado = mvc.perform(get(rota).param(parametro, valor))
+    void consulta_deveResponder400ComCampos_quandoParametroInvalido(String parametro, String valor) throws Exception {
+        MvcResult resultado = mvc.perform(get("/api/oportunidades").param(parametro, valor))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.campos." + campo).value(mensagem))
+                .andExpect(jsonPath("$.campos." + parametro).value(VALOR_INVALIDO))
                 .andReturn();
 
         semDetalheInterno(resultado);
     }
 
-    @Test
-    @DisplayName("RS-16, RS-23: sugestões sem termo respondem 400 em campos.termo (UC-10)")
-    void sugerirCidades_deveResponder400_quandoSemTermo() throws Exception {
-        mvc.perform(get("/api/oportunidades/cidades"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.termo").value(MENSAGEM_TAMANHO_TERMO));
-    }
-
-    @Test
-    @DisplayName("RF-15 / CA-8: as sugestões são públicas, sem repetir a cidade que só difere em maiúsculas ou acentos, e o apóstrofo tipográfico vira o comum")
-    void sugerirCidades_deveResponder200SemRepetir() throws Exception {
-        long organizacao = organizacaoDe(dona());
-        inserirOportunidade(organizacao, "Oficina um", "oficinaum", "São Paulo", hoje.plusDays(5), false, LocalDateTime.of(2026, 11, 1, 9, 0));
-        inserirOportunidade(organizacao, "Oficina dois", "oficinadois", "SAO PAULO", hoje.plusDays(5), false,
-                LocalDateTime.of(2026, 11, 1, 9, 0));
-        inserirOportunidade(organizacao, "Oficina tres", "oficinatres", "Santa Bárbara d'Oeste", hoje.plusDays(5), false,
-                LocalDateTime.of(2026, 11, 1, 9, 0));
-
-        mvc.perform(get("/api/oportunidades/cidades").param("termo", "sao"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Santa Bárbara d’"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0]").value("Santa Bárbara d'Oeste"));
-    }
-
-    // ---------- busca por texto (UC-10, publicação de teste; RF-15 / CA-14, RS-16, RS-18, RS-23, RS-26) ----------
-
     private long o1;
     private long o2;
     private long o3;
+    private int sequencia;
 
     /** Oportunidade aberta com descrição, categoria, público e cidade escolhidos. */
     private long inserirOportunidadeCom(long organizacaoId, String titulo, String descricao, String nomeDaCategoria,
@@ -799,25 +766,37 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
     }
 
+    /** Como a de cima, com removida escolhida e a chave do título única (a mesma oportunidade repetida não colide). */
+    private long inserirParaBusca(long organizacaoId, String titulo, String descricao, String nomeDaCategoria, String publico,
+            String cidade, LocalDate prazo, boolean removida) {
+        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
+                + "cidade, uf, local, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) "
+                + "SELECT ?, id, ?, ?, ?, 'PRESENCIAL', ?, 'PE', 'Rua da Aurora, 100', ?, 30, NULL, ?, ?, NOW(), ? "
+                + "FROM categoria WHERE nome = ?",
+                organizacaoId, titulo, descricao, publico, cidade, prazo, removida, prazo.plusDays(5).atTime(14, 0),
+                "busca" + (++sequencia), nomeDaCategoria);
+        return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
+    }
+
     /**
-     * O1 a O5 de RF-15, com o prazo contado de hoje (O1, O3 e O2, nessa ordem; O4 encerrada; O5 de organização REJEITADA).
-     * Só O1 tem "certidão" e "gratuit" na descrição; nenhum título ou descrição tem %, _ nem aspas (CA-14).
+     * O1 a O5 de RF-15 (02-requisitos.md), com o prazo contado de hoje: O1, O3 e O2, nessa ordem; O4 encerrada; O5 de
+     * organização REJEITADA. A cidade do cadastro das organizações é sempre Recife, que a busca não procura.
      */
     private void dadosDoRf15() {
-        long organizacao = organizacaoDe(dona());
-        o1 = inserirOportunidadeCom(organizacao, "Mutirão de emissão de documentos",
+        long bairroUnido = organizacaoDe(responsavelDe("ana@exemplo.com", "Associação Bairro Unido", "APROVADA"));
+        long travessia = organizacaoDe(dona());
+        long ponte = organizacaoDe(responsavelDe("joana@exemplo.com", "Instituto Ponte", "REJEITADA"));
+        o1 = inserirOportunidadeCom(bairroUnido, "Mutirão de emissão de documentos",
                 "Emissão gratuita de RG, CPF e segunda via de certidão de nascimento.", "Documentação e cidadania", "GERAL",
                 "São Paulo", "SP", hoje.plusDays(9));
-        o2 = inserirOportunidadeCom(organizacao, "Oficina de empreendedorismo para mulheres",
-                "Encontros para planejar e divulgar o próprio negócio.", "Empreendedorismo", "MULHERES", "Recife", "PE",
+        o2 = inserirOportunidadeCom(travessia, "Oficina de empreendedorismo para mulheres",
+                "Como formalizar o seu negócio, com horário flexível.", "Empreendedorismo", "MULHERES", "Recife", "PE",
                 hoje.plusDays(19));
-        o3 = inserirOportunidadeCom(organizacao, "Curso gratuito de informática básica",
-                "Aulas de computador para quem nunca usou um, em grupos pequenos.", "Inclusão digital", "PESSOAS_50_MAIS",
-                "Recife", "PE", hoje.plusDays(14));
-        inserirOportunidadeCom(organizacao, "Oficina de currículo", "Montagem do primeiro currículo e simulação de entrevista.",
+        o3 = inserirOportunidadeCom(travessia, "Curso gratuito de informática básica", "Aulas de computador para iniciantes.",
+                "Inclusão digital", "PESSOAS_50_MAIS", "Recife", "PE", hoje.plusDays(14));
+        inserirOportunidadeCom(travessia, "Oficina de currículo", "Montagem de currículo e simulação de entrevista.",
                 "Emprego e renda", "DESEMPREGADOS", "Recife", "PE", hoje.minusDays(1));
-        long rejeitada = organizacaoDe(responsavelDe("joana@exemplo.com", "Associação Nova Aurora", "REJEITADA"));
-        inserirOportunidadeCom(rejeitada, "Plantão de orientação jurídica", "Atendimento sobre direitos, com oficina de documentos.",
+        inserirOportunidadeCom(ponte, "Plantão de orientação jurídica", "Atendimento com advogados voluntários.",
                 "Orientação jurídica", "GERAL", "Recife", "PE", hoje.plusDays(17));
     }
 
@@ -832,29 +811,49 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         return get("/api/oportunidades").param("texto", texto);
     }
 
+    private long categoriaChamada(String nome) {
+        return jdbc.queryForObject("SELECT id FROM categoria WHERE nome = ?", Long.class, nome);
+    }
+
     @Test
-    @DisplayName("RF-15 / CA-14: o texto procura o trecho no título e na descrição, sem diferenciar maiúsculas nem acentos, na ordem do prazo")
-    void buscar_deveProcurarOTrechoNoTituloENaDescricao() throws Exception {
+    @DisplayName("RF-15 / CA-2, CA-3: o texto acha pela cidade e pelo nome da organização, pelo começo da palavra e sem acento")
+    void buscar_deveAcharPelaCidadeEPeloNomeDaOrganizacao() throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(buscarTexto("recife"), o3, o2);
+        deveTrazer(buscarTexto("rec"), o3, o2);
+        deveTrazer(buscarTexto("travessia"), o3, o2);
+        deveTrazer(buscarTexto("bairro"), o1);
+        deveTrazer(buscarTexto("sao paulo"), o1);
+        deveTrazer(buscarTexto("São Paulo SP"), o1);
+        deveTrazer(buscarTexto("Paulo SP"), o1);
+        // "horário", na descrição de O2, contém "rio" mas não começa por ele
+        deveTrazer(buscarTexto("rio"));
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14: o texto acha no título, na descrição e no nome da categoria, na ordem do prazo")
+    void buscar_deveAcharNoTituloNaDescricaoENoNomeDaCategoria() throws Exception {
         dadosDoRf15();
 
         deveTrazer(buscarTexto("oficina"), o2);
         deveTrazer(buscarTexto("INFORMATICA"), o3);
         deveTrazer(buscarTexto("certidao"), o1);
         deveTrazer(buscarTexto("gratuit"), o1, o3);
+        deveTrazer(buscarTexto("empreendedorismo"), o2);
+        deveTrazer(buscarTexto(" oficina "), o2);
+        deveTrazer(buscarTexto("oficina."), o2);
     }
 
     @Test
-    @DisplayName("RF-15 / CA-14: o texto chega aparado à consulta e se combina com cidade, categoria e público")
-    void buscar_deveAplicarOTextoAparadoJuntoDosOutrosFiltros() throws Exception {
+    @DisplayName("RF-15 / CA-4, CA-14: o texto se combina por E com a categoria e o público")
+    void buscar_deveCombinarOTextoComCategoriaEPublico() throws Exception {
         dadosDoRf15();
-        long empreendedorismo = jdbc.queryForObject("SELECT id FROM categoria WHERE nome = 'Empreendedorismo'", Long.class);
+        String empreendedorismo = String.valueOf(categoriaChamada("Empreendedorismo"));
 
-        deveTrazer(buscarTexto(" oficina "), o2);
-        deveTrazer(buscarTexto("oficina").param("cidade", "Recife").param("publicoPrioritario", "MULHERES"), o2);
-        deveTrazer(buscarTexto("oficina").param("categoriaId", String.valueOf(empreendedorismo)), o2);
+        deveTrazer(buscarTexto("Recife").param("categoriaId", empreendedorismo).param("publicoPrioritario", "MULHERES"), o2);
+        deveTrazer(buscarTexto("oficina").param("publicoPrioritario", "MULHERES"), o2);
         deveTrazer(buscarTexto("oficina").param("categoriaId", String.valueOf(categoria)));
-        deveTrazer(buscarTexto("oficina").param("cidade", "São Paulo"));
-        deveTrazer(buscarTexto("gratuit").param("cidade", "recife"), o3);
     }
 
     @Test
@@ -867,24 +866,59 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
 
     static Stream<Arguments> textosForaDoTamanho() {
         return Stream.of(
-                Arguments.of("um caractere", "~"),
-                Arguments.of("um caractere entre espaços", " ~ "),
-                Arguments.of("81 letras", "w".repeat(81)));
+                Arguments.of("um caractere", "~", MENSAGEM_TEXTO_CURTO),
+                Arguments.of("um caractere entre espaços", " ~ ", MENSAGEM_TEXTO_CURTO),
+                Arguments.of("81 letras", "q".repeat(81), MENSAGEM_TEXTO_LONGO));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("textosForaDoTamanho")
     @DisplayName("RS-16, RS-23: texto da busca fora de 2 a 80 caracteres responde 400 em campos.texto, sem repetir o valor")
-    void buscar_deveResponder400EmTexto_quandoForaDoTamanho(String caso, String texto) throws Exception {
+    void buscar_deveResponder400EmTexto_quandoForaDoTamanho(String caso, String texto, String mensagem) throws Exception {
         dadosDoRf15();
 
         MvcResult resultado = mvc.perform(buscarTexto(texto))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.campos.texto").value(MENSAGEM_TAMANHO_TEXTO))
+                .andExpect(jsonPath("$.campos.texto").value(mensagem))
                 .andReturn();
 
         assertThat(corpoDe(resultado)).doesNotContain(texto.strip());
+        semDetalheInterno(resultado);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"", "   ", ESPACO_QUE_NAO_QUEBRA + " " + ESPACO_QUE_NAO_QUEBRA})
+    @DisplayName("RF-15 / CA-14, RS-16: texto só de espaços ou vazio responde 400 em campos.texto")
+    void buscar_deveResponder400EmTexto_quandoVazioOuSoEspacos(String texto) throws Exception {
+        dadosDoRf15();
+
+        mvc.perform(buscarTexto(texto))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.texto").value(MENSAGEM_TEXTO_CURTO));
+    }
+
+    @Test
+    @DisplayName("RS-16, RS-23: texto de vários KB responde 400 sem repetir o valor")
+    void buscar_deveResponder400SemRepetir_quandoTextoDeVariosKb() throws Exception {
+        List<String> palavras = List.of("kzw", "qjx", "vyq", "zxk");
+        StringBuilder texto = new StringBuilder();
+        for (int i = 0; texto.length() < 4_000; i++) {
+            texto.append(palavras.get(i % palavras.size())).append(i % 2 == 0 ? " " : ", ");
+        }
+
+        MvcResult resultado = mvc.perform(buscarTexto(texto.substring(0, 4_000)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.texto").value(MENSAGEM_TEXTO_LONGO))
+                .andReturn();
+
+        String corpo = corpoDe(resultado);
+        assertThat(corpo).hasSizeLessThan(1_000);
+        for (String palavra : palavras) {
+            assertThat(corpo).doesNotContain(palavra);
+        }
         semDetalheInterno(resultado);
     }
 
@@ -898,24 +932,31 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         deveTrazer(buscarTexto(" " + "w".repeat(80) + " "));
     }
 
-    @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {"", "   ", ESPACO_QUE_NAO_QUEBRA + " " + ESPACO_QUE_NAO_QUEBRA})
-    @DisplayName("RF-15 / CA-14, RS-16: texto só de espaços ou vazio responde 400 em campos.texto")
-    void buscar_deveResponder400EmTexto_quandoVazioOuSoEspacos(String texto) throws Exception {
+    @Test
+    @DisplayName("RS-16: a sexta palavra do texto é ignorada sem erro")
+    void buscar_deveIgnorarASextaPalavra() throws Exception {
         dadosDoRf15();
 
-        mvc.perform(buscarTexto(texto))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.campos.texto").value(MENSAGEM_TAMANHO_TEXTO));
+        deveTrazer(buscarTexto("curso informática básica aulas computador Manaus"), o3);
+        deveTrazer(buscarTexto("curso informática básica aulas computador Recife Manaus"), o3);
     }
 
     @Test
-    @DisplayName("RF-15 / CA-14, RS-16: com a cidade também inválida, o 400 traz só campos.cidade")
-    void buscar_deveResponder400SoEmCidade_quandoCidadeETextoInvalidos() throws Exception {
-        mvc.perform(buscarTexto("a").param("cidade", "R"))
+    @DisplayName("RS-16: o parâmetro cidade da busca é ignorado")
+    void buscar_deveIgnorarOParametroCidade() throws Exception {
+        dadosDoRf15();
+
+        for (String cidade : List.of("R", "a".repeat(81), "Recife")) {
+            deveTrazer(get("/api/oportunidades").param("cidade", cidade), o1, o3, o2);
+        }
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-14, RS-16: com o público também inválido, o 400 traz só campos.publicoPrioritario")
+    void buscar_deveResponder400SoEmPublico_quandoPublicoETextoInvalidos() throws Exception {
+        mvc.perform(buscarTexto("a").param("publicoPrioritario", "XYZ"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_TAMANHO_CIDADE))
+                .andExpect(jsonPath("$.campos.publicoPrioritario").value(VALOR_INVALIDO))
                 .andExpect(jsonPath("$.campos", not(hasKey("texto"))));
     }
 
@@ -926,6 +967,116 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         dadosDoRf15();
 
         deveTrazer(buscarTexto(texto));
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-17: várias palavras, com ligação, intenção e sigla de UF")
+    void buscar_deveCombinarVariasPalavrasSemLigacaoNemSigla() throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(buscarTexto("Quero um curso gratuito de informática em Recife."), o3);
+        deveTrazer(buscarTexto("oficina mulheres"), o2);
+        deveTrazer(buscarTexto("oficina São Paulo"));
+        deveTrazer(buscarTexto("Recife PE"), o3, o2);
+        deveTrazer(buscarTexto("pessoas com 50 anos ou mais"), o3);
+        deveTrazer(buscarTexto("curso informática básica aulas computador Recife Manaus"), o3);
+        // a única palavra nunca é descartada: "para" está na descrição de O3 e no título de O2
+        deveTrazer(buscarTexto("para"), o3, o2);
+        // só palavras de ligação: o resultado da busca sem texto
+        deveTrazer(buscarTexto("de para"), o1, o3, o2);
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-16: rótulo e sinônimo acham pelo público e pela categoria")
+    void buscar_deveAcharPeloRotuloEPeloSinonimo() throws Exception {
+        dadosDoRf15();
+
+        deveTrazer(buscarTexto("mulher"), o2);
+        deveTrazer(buscarTexto("idosos"), o3);
+        deveTrazer(buscarTexto("pessoas com 50 anos ou mais"), o3);
+        deveTrazer(buscarTexto("empreender"), o2);
+        deveTrazer(buscarTexto("celular"), o3);
+        deveTrazer(buscarTexto("geral"), o1);
+        // só disponível e aberta, qualquer que seja o campo que casou: O5 é de organização rejeitada e O4 está encerrada
+        deveTrazer(buscarTexto("advogado"));
+        deveTrazer(buscarTexto("desempregadas"));
+        deveTrazer(buscarTexto("ponte"));
+
+        // duas letras não casam por começo
+        jdbc.update("UPDATE oportunidade SET publico_prioritario = 'MORADORES_DE_PERIFERIA' WHERE id = ?", o3);
+        deveTrazer(buscarTexto("per"), o3);
+        deveTrazer(buscarTexto("pe"));
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-16: com a categoria renomeada, o sinônimo dela deixa de achar, sem erro, e o nome novo acha")
+    void buscar_deveIgnorarOSinonimoDaCategoriaRenomeada() throws Exception {
+        dadosDoRf15();
+        deveTrazer(buscarTexto("celular"), o3);
+
+        jdbc.update("UPDATE categoria SET nome = 'Mundo digital' WHERE nome = 'Inclusão digital'");
+
+        deveTrazer(buscarTexto("celular"));
+        deveTrazer(buscarTexto("mundo"), o3);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("RS-33: a busca pública não escreve o texto no log nem diz qual sinônimo casou")
+    void buscar_naoDeveEscreverOTextoNoLogNemDizerOSinonimo(CapturedOutput saida) throws Exception {
+        dadosDoRf15();
+        String recusado = "k".repeat(81);
+
+        String semTexto = corpoDe(mvc.perform(get("/api/oportunidades")).andExpect(status().isOk()).andReturn());
+        String aceito = corpoDe(mvc.perform(buscarTexto("idosos")).andExpect(status().isOk()).andReturn());
+        mvc.perform(buscarTexto(recusado)).andExpect(status().isBadRequest());
+
+        List<Number> ids = JsonPath.read(aceito, "$.conteudo[*].id");
+        assertThat(comoLong(ids)).containsExactly(o3);
+        assertThat(aceito).doesNotContain("idosos");
+        Map<String, Object> itemSemTexto = JsonPath.read(semTexto, "$.conteudo[0]");
+        Map<String, Object> itemAceito = JsonPath.read(aceito, "$.conteudo[0]");
+        assertThat(itemAceito.keySet()).isEqualTo(itemSemTexto.keySet());
+        assertThat(saida.getAll()).doesNotContain("idosos", recusado);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"só pela cidade", "só pelo nome da categoria", "só pelo público, pelo rótulo de tela",
+            "só por um sinônimo do dicionário", "só pelo nome da organização", "duas palavras em campos diferentes"})
+    @DisplayName("RS-14, RS-18: a busca ampliada só traz oportunidade disponível e aberta, qualquer que seja o campo que casa")
+    void buscar_deveTrazerSoDisponivelEAberta_qualquerQueSejaOCampo(String jeito) throws Exception {
+        boolean pelaOrganizacao = jeito.contains("organização");
+        long aprovada = organizacaoDe(responsavelDe("maria@exemplo.com", pelaOrganizacao ? "Rede Girassol" : "Coletivo Travessia",
+                "APROVADA"));
+        long pendente = organizacaoDe(responsavelDe("joana@exemplo.com",
+                pelaOrganizacao ? "Rede Girassol Norte" : "Associação Nova Aurora", "PENDENTE"));
+        long rejeitada = organizacaoDe(responsavelDe("rita@exemplo.com", pelaOrganizacao ? "Rede Girassol Sul" : "Rede Ponte Aberta",
+                "REJEITADA"));
+        String cidade = jeito.contains("cidade") || jeito.startsWith("duas") ? "Caruaru" : "Olinda";
+        String nomeDaCategoria = jeito.contains("categoria") || jeito.contains("sinônimo") || jeito.startsWith("duas")
+                ? "Qualificação profissional" : "Documentação e cidadania";
+        String publico = jeito.contains("público") ? "MIGRANTES" : "GERAL";
+        String texto = switch (jeito) {
+            case "só pela cidade" -> "caruaru";
+            case "só pelo nome da categoria" -> "qualificação";
+            case "só pelo público, pelo rótulo de tela" -> "Pessoas migrantes";
+            case "só por um sinônimo do dicionário" -> "costura";
+            case "só pelo nome da organização" -> "girassol";
+            default -> "caruaru costura";
+        };
+
+        long certa = inserirParaBusca(aprovada, "Encontro aberto", "Atividade em grupo.", nomeDaCategoria, publico, cidade,
+                hoje.plusDays(5), false);
+        inserirParaBusca(pendente, "Encontro aberto", "Atividade em grupo.", nomeDaCategoria, publico, cidade, hoje.plusDays(5),
+                false);
+        inserirParaBusca(rejeitada, "Encontro aberto", "Atividade em grupo.", nomeDaCategoria, publico, cidade, hoje.plusDays(5),
+                false);
+        inserirParaBusca(aprovada, "Encontro aberto", "Atividade em grupo.", nomeDaCategoria, publico, cidade, hoje.plusDays(5),
+                true);
+        inserirParaBusca(aprovada, "Encontro aberto", "Atividade em grupo.", nomeDaCategoria, publico, cidade, hoje.minusDays(1),
+                false);
+
+        deveTrazer(buscarTexto(texto), certa);
     }
 
     @Test
@@ -950,6 +1101,164 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
 
         List<Number> ids = JsonPath.read(corpo, "$.conteudo[*].id");
         assertThat(ids.stream().map(Number::longValue).toList()).containsExactlyElementsOf(porPrazo.subList(0, 50));
+    }
+
+    // ---------- RF-15 / CA-18 e RS-56: os dados de demonstração ----------
+
+    @Autowired
+    private Validator validator;
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private UsuarioService usuarioService;
+
+    @Autowired
+    private OrganizacaoService organizacaoService;
+
+    @Autowired
+    private OportunidadeService oportunidadeService;
+
+    @Autowired
+    private InscricaoService inscricaoService;
+
+    /** A carga do UC-34, como a inicialização a faz com DEMO_ATIVA ligada, sobre o banco limpo deste teste. */
+    private void carregarDemonstracao() throws Exception {
+        String adminEmail = "admin.carga@exemplo.com";
+        gravarUsuario("Administração Fictícia", adminEmail, "Adm1n#Carga2026", "ADMIN");
+        new DemoInicializador(validator, usuarioRepository, usuarioService, organizacaoService, oportunidadeService,
+                inscricaoService, relogio, true, "Demo#Tsugira2026", adminEmail).run(new DefaultApplicationArguments());
+    }
+
+    private List<String> titulosDaBusca(String texto) throws Exception {
+        return JsonPath.read(corpoDe(mvc.perform(buscarTexto(texto)).andExpect(status().isOk()).andReturn()), "$.conteudo[*].titulo");
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-18: curso, internet, Salvador, mulheres e informática em Recife acham oportunidade nos dados de demonstração")
+    void buscar_deveAcharAsPalavrasDeExemploNosDadosDeDemonstracao() throws Exception {
+        carregarDemonstracao();
+
+        assertThat(titulosDaBusca("curso")).contains("Costura e geração de renda para mulheres");
+        assertThat(titulosDaBusca("internet")).contains("Informática básica para adultos", "Segurança na internet e golpes digitais");
+        assertThat(titulosDaBusca("Salvador")).contains("Costura e geração de renda para mulheres",
+                "Orientação para primeiro emprego formal");
+        assertThat(titulosDaBusca("mulheres")).contains("Costura e geração de renda para mulheres",
+                "Orientação para primeiro emprego formal");
+        assertThat(titulosDaBusca("informática em Recife")).contains("Informática básica para adultos");
+    }
+
+    @Test
+    @DisplayName("RS-56: EMAILS_DA_DEMONSTRACAO é a lista das contas que a carga de demonstração grava")
+    void emailsDaDemonstracao_devemSerOsDaCarga() throws Exception {
+        carregarDemonstracao();
+
+        List<String> gravados = jdbc.queryForList("SELECT email FROM usuario WHERE perfil <> 'ADMIN'", String.class);
+        assertThat(DemoInicializador.EMAILS_DA_DEMONSTRACAO).containsExactlyInAnyOrderElementsOf(gravados);
+    }
+
+    /** Um e-mail da lista da carga; a lista vazia já é a falha do RS-56. */
+    private static String umEmailDaDemonstracao() {
+        assertThat(DemoInicializador.EMAILS_DA_DEMONSTRACAO).as("DemoInicializador.EMAILS_DA_DEMONSTRACAO").isNotEmpty();
+        return DemoInicializador.EMAILS_DA_DEMONSTRACAO.stream().sorted().findFirst().orElseThrow();
+    }
+
+    private long responsavelDaDemonstracao() {
+        return responsavelDe(umEmailDaDemonstracao(), "Casa Fictícia de Demonstração", "APROVADA");
+    }
+
+    private static Object demonstracaoNaBusca(String corpo, long id) {
+        List<Object> valores = JsonPath.read(corpo, "$.conteudo[?(@.id == " + id + ")].demonstracao");
+        assertThat(valores).as("oportunidade %d na busca", id).hasSize(1);
+        return valores.get(0);
+    }
+
+    private String corpoDaBusca(MockHttpServletRequestBuilder pedido) throws Exception {
+        return corpoDe(mvc.perform(pedido).andExpect(status().isOk()).andReturn());
+    }
+
+    private static long idDoCorpo(MvcResult resultado) throws Exception {
+        return ((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue();
+    }
+
+    @Test
+    @DisplayName("RS-56: a busca e o detalhe marcam a oportunidade de demonstração com DEMO_ATIVA desligada")
+    void demonstracao_deveMarcarABuscaEODetalhe_comDemoAtivaDesligada() throws Exception {
+        long daDemonstracao = oportunidadeDe(responsavelDaDemonstracao());
+        long comum = inserirOportunidade(organizacaoDe(dona()), "Oficina de leitura", "oficinadeleitura", "Recife",
+                hoje.plusDays(40), false, LocalDateTime.of(2026, 11, 20, 9, 0));
+
+        String busca = corpoDaBusca(get("/api/oportunidades"));
+        assertThat(demonstracaoNaBusca(busca, daDemonstracao)).isEqualTo(true);
+        assertThat(demonstracaoNaBusca(busca, comum)).isEqualTo(false);
+        mvc.perform(get("/api/oportunidades/{id}", daDemonstracao)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demonstracao").value(true));
+        mvc.perform(get("/api/oportunidades/{id}", comum)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demonstracao").value(false));
+        // a linha de site de teste continua seguindo DEMO_ATIVA, que está desligada nos testes
+        mvc.perform(get("/api/indicadores")).andExpect(status().isOk()).andExpect(jsonPath("$.demonstracao").value(false));
+    }
+
+    @Test
+    @DisplayName("RS-56: a oportunidade publicada depois pela conta de demonstração também sai marcada")
+    void demonstracao_deveMarcarAOportunidadePublicadaDepois() throws Exception {
+        long responsavel = responsavelDaDemonstracao();
+
+        long publicada = idDoCorpo(mvc.perform(publicar(sessaoDe(responsavel), corpoValido()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demonstracao").value(true))
+                .andReturn());
+
+        assertThat(demonstracaoNaBusca(corpoDaBusca(get("/api/oportunidades")), publicada)).isEqualTo(true);
+        mvc.perform(get("/api/oportunidades/{id}", publicada)).andExpect(jsonPath("$.demonstracao").value(true));
+    }
+
+    @Test
+    @DisplayName("RS-12, RS-56: demonstracao no corpo de criar e de editar oportunidade é ignorado")
+    void demonstracao_doCorpoDeveSerIgnorada() throws Exception {
+        long comum = dona();
+        Map<String, Object> corpo = corpoValido();
+        corpo.put("demonstracao", true);
+        long daComum = idDoCorpo(mvc.perform(publicar(sessaoDe(comum), corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demonstracao").value(false))
+                .andReturn());
+        Map<String, Object> edicao = corpoCom("vagas", 40);
+        edicao.put("demonstracao", true);
+        mvc.perform(editar(sessaoDe(comum), daComum, edicao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.demonstracao").value(false));
+
+        Map<String, Object> corpoDaDemonstracao = corpoCom("titulo", "Oficina de costura para iniciantes");
+        corpoDaDemonstracao.put("demonstracao", false);
+        long daDemonstracao = idDoCorpo(mvc.perform(publicar(sessaoDe(responsavelDaDemonstracao()), corpoDaDemonstracao))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demonstracao").value(true))
+                .andReturn());
+
+        for (MockHttpServletRequestBuilder pedido : List.of(get("/api/oportunidades"),
+                get("/api/oportunidades").param("demonstracao", "false"), get("/api/oportunidades").param("demonstracao", "true"))) {
+            String busca = corpoDaBusca(pedido);
+            assertThat(demonstracaoNaBusca(busca, daComum)).isEqualTo(false);
+            assertThat(demonstracaoNaBusca(busca, daDemonstracao)).isEqualTo(true);
+        }
+    }
+
+    @Test
+    @DisplayName("RS-22, RS-56: a marca de demonstração não traz nada do responsável")
+    void demonstracao_naoDeveTrazerNadaDoResponsavel() throws Exception {
+        long id = oportunidadeDe(responsavelDaDemonstracao());
+        String email = umEmailDaDemonstracao();
+
+        String busca = corpoDaBusca(get("/api/oportunidades"));
+        String detalhe = corpoDaBusca(get("/api/oportunidades/{id}", id));
+
+        for (String corpo : List.of(busca, detalhe)) {
+            assertThat(corpo).contains("\"demonstracao\":true");
+            assertThat(corpo).doesNotContain(email, "example.com", "Pessoa Fictícia", "usuario", "responsavel", "email",
+                    "EMAILS_DA_DEMONSTRACAO");
+        }
     }
 
     // ---------- remover (UC-18; RS-50) ----------
@@ -1228,15 +1537,13 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-09: busca, detalhe e sugestões são públicos, sem sessão")
+    @DisplayName("RS-09: busca e detalhe são públicos, sem sessão")
     void leituras_devemSerPublicas() throws Exception {
         long id = oportunidadeDe(dona());
 
         mvc.perform(get("/api/oportunidades")).andExpect(status().isOk());
         mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk())
                 .andExpect(header().doesNotExist("WWW-Authenticate"));
-        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Re")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0]").value(endsWith("ecife")));
     }
 
     // ---------- rodada 1 do /gate da fatia 4: faltas apontadas pelo security-reviewer ----------
@@ -1266,39 +1573,21 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     // RS-09
 
     @Test
-    @DisplayName("RS-09: as sugestões de cidade não exigem sessão")
-    void sugerirCidades_naoDeveExigirSessao_eOPostNoMesmoCaminhoExige() throws Exception {
+    @DisplayName("RS-09: as sugestões de cidade deixaram de existir")
+    void sugestoesDeCidade_deixaramDeExistir() throws Exception {
         oportunidadeDe(dona());
 
-        mvc.perform(get("/api/oportunidades/cidades").param("termo", "re"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0]").value("Recife"));
+        MvcResult resultado = mvc.perform(get("/api/oportunidades/cidades").param("termo", "re"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.id").value(VALOR_INVALIDO))
+                .andReturn();
+
+        assertThat(corpoDe(resultado)).startsWith("{").doesNotContain("Recife");
+        semDetalheInterno(resultado);
         mvc.perform(post("/api/oportunidades/cidades").with(comTokenCsrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
-    }
-
-    @Test
-    @DisplayName("RS-09: as sugestões de cidade são uma lista de até 10 nomes")
-    void sugerirCidades_deveDevolverSoUmaListaDe10Nomes_eIgnorarSizeESort() throws Exception {
-        long organizacao = organizacaoDe(dona());
-        String[] cidades = {"Recife L", "Recife K", "Recife J", "Recife I", "Recife H", "Recife G", "Recife F", "Recife E",
-                "Recife D", "Recife C", "Recife B", "Recife A"};
-        for (int i = 0; i < cidades.length; i++) {
-            inserirOportunidade(organizacao, "Oficina " + i, "oficina" + i, cidades[i], hoje.plusDays(5), false,
-                    LocalDateTime.of(2026, 11, 1, 9, 0));
-        }
-
-        String corpo = corpoDe(mvc.perform(get("/api/oportunidades/cidades").param("termo", "rec"))
-                .andExpect(status().isOk()).andReturn());
-        String comPaginacaoDoCliente = corpoDe(mvc.perform(get("/api/oportunidades/cidades").param("termo", "rec")
-                .param("size", "50").param("sort", "cidade,desc")).andExpect(status().isOk()).andReturn());
-
-        List<Object> nomes = JsonPath.read(corpo, "$");
-        assertThat(nomes).allSatisfy(nome -> assertThat(nome).isInstanceOf(String.class));
-        assertThat(nomes).containsExactly("Recife A", "Recife B", "Recife C", "Recife D", "Recife E", "Recife F", "Recife G",
-                "Recife H", "Recife I", "Recife J");
-        assertThat(comPaginacaoDoCliente).isEqualTo(corpo);
     }
 
     // RS-12
@@ -1466,7 +1755,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
 
     @Test
     @DisplayName("RS-16: o apóstrofo tipográfico da cidade é gravado como apóstrofo comum (RF-11 / CA-11, CO-3)")
-    void criar_deveGravarOApostrofoComumEASugestaoSaiUmaVezSo() throws Exception {
+    void criar_deveGravarOApostrofoComumEAcharPeloTexto() throws Exception {
         long responsavel = dona();
         long comApostrofoComum = inserirOportunidade(organizacaoDe(responsavel), "Oficina de curriculo", "oficinadecurriculo",
                 "Santa Bárbara d'Oeste", hoje.plusDays(10), false, LocalDateTime.of(2026, 11, 1, 9, 0));
@@ -1484,13 +1773,20 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         mvc.perform(get("/api/oportunidades/{id}", publicada))
                 .andExpect(jsonPath("$.cidade").value("Santa Bárbara d'Oeste"))
                 .andExpect(jsonPath("$.titulo").value("Oficina d’Arte para iniciantes"));
-        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Santa"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0]").value("Santa Bárbara d'Oeste"));
+        // busca ampliada: a cidade é procurada pelo texto, e as duas grafias gravadas são a mesma
         List<Number> encontradas = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")
-                .param("cidade", "Santa Bárbara d’Oeste")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
+                .param("texto", "Santa Bárbara")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
         assertThat(comoLong(encontradas)).containsExactlyInAnyOrder(comApostrofoComum, publicada);
+        // RF-11 / CA-11: o d’Oeste do teclado do celular (U+2019) acha a cidade gravada com o apóstrofo comum
+        List<Number> peloTipografico = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")
+                .param("texto", "Santa Bárbara d’Oeste")).andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
+        assertThat(comoLong(peloTipografico)).containsExactlyInAnyOrder(comApostrofoComum, publicada);
+        // o título guarda o ’ como veio: as duas grafias digitadas o acham
+        for (String grafia : List.of("d’Arte", "d'Arte")) {
+            List<Number> peloTitulo = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades").param("texto", grafia))
+                    .andExpect(status().isOk()).andReturn()), "$.conteudo[*].id");
+            assertThat(comoLong(peloTitulo)).as("texto=%s", grafia).containsExactly(publicada);
+        }
     }
 
     @Test

@@ -18,8 +18,10 @@ function SeloDoCnpj({ conferidoEm }) {
 
 // RNF-10 / CA-5, CA-6: o que o cartão e o detalhe da oportunidade mostram, com os textos de tela (nunca os códigos) e as datas como
 // "31/12/2026" e "05/01/2027 às 14:00". ONLINE vem sem local: a tela mostra "Online" no lugar do endereço (RF-11 / CA-7).
-// RS-20: tudo entra como texto.
-export default function DadosDaOportunidade({ oportunidade: o }) {
+// RS-20: tudo entra como texto. `semPublico`: o cartão com o selo "Para mulheres" não repete a linha (o detalhe a mostra sempre);
+// `publicoPorUltimo` (o cartão): "Público" fecha a lista, e a falta dela não troca os outros campos de lado na grade de duas colunas;
+// `aposOLocal`: um aviso que fica junto do endereço (a frase de demonstração do detalhe).
+export default function DadosDaOportunidade({ oportunidade: o, semPublico = false, publicoPorUltimo = false, aposOLocal }) {
   const linhas = [
     [
       'Organização',
@@ -32,13 +34,22 @@ export default function DadosDaOportunidade({ oportunidade: o }) {
     ['Público', PUBLICO_PRIORITARIO[o.publicoPrioritario]],
     ['Modalidade', MODALIDADE[o.modalidade]],
     ['Cidade', `${o.cidade}, ${o.uf}`],
-    ['Local', o.local ?? 'Online'],
+    [
+      'Local',
+      <>
+        {o.local ?? 'Online'}
+        {aposOLocal}
+      </>,
+    ],
     ['Início', formatarData(o.inicio)],
     ['Prazo para se inscrever', formatarData(o.prazo)],
     ['Vagas', `${o.vagas} ${o.vagas === 1 ? 'vaga' : 'vagas'} no total`],
   ];
   // RF-12 / CA-3: a removida pelo ADMIN já não aceita inscrição; prazo e vagas não fazem sentido
-  const mostradas = o.removidaPeloAdminEm ? linhas.filter(([rotulo]) => !SEM_INSCRICAO.includes(rotulo)) : linhas;
+  const ocultas = [...(o.removidaPeloAdminEm ? SEM_INSCRICAO : []), ...(semPublico ? ['Público'] : [])];
+  const mostradas = linhas.filter(([rotulo]) => !ocultas.includes(rotulo));
+  const publico = mostradas.findIndex(([rotulo]) => rotulo === 'Público');
+  if (publicoPorUltimo && publico >= 0) mostradas.push(...mostradas.splice(publico, 1));
   return (
     <dl className={styles.dados}>
       {mostradas.map(([rotulo, valor]) => (

@@ -103,7 +103,6 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/organizacoes"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/categorias"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades"),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/cidades"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/oportunidades/{id}")));
         if (contratoLigado) { // perfil dev (ADR-023, revisto em 2026-12-05); ausente vale desligado
             publicas.add(PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/v3/api-docs"));

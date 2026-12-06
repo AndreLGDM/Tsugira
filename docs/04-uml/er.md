@@ -325,7 +325,16 @@ gravado já truncado para o segundo, porque o `iat` do token é contado em segun
 nomes dos índices e as migrações são da etapa de banco de dados, na Fase 4. O filtro de texto
 (RF-15 / CA-14, publicação de teste) é a exceção, sem índice: procura o trecho no meio de `titulo`
 e de `descricao`, e o `LIKE` com o trecho no meio não usa índice comum; um índice de texto
-completo compararia palavras inteiras, e não o trecho que o critério pede.
+completo compararia palavras inteiras, e não o trecho que o critério pede. **Busca ampliada
+(2026-12-05; [ADR-044](../decisoes/ADR-044-busca-ampliada.md)):** o filtro `cidade` saiu da busca,
+e o índice `oportunidade (cidade)` continua no banco, sem uso por ela (não há migração nesta
+mudança). O texto passa a procurar o começo de palavra em `oportunidade.titulo`, `descricao` e
+`cidade`, em `categoria.nome` e em `organizacao.nome`: o padrão "começa com a palavra" poderia
+usar índice, mas o "espaço (ou quebra de linha) seguido da palavra" não, e os três vão juntos
+num `OU`; por isso
+continua **sem índice novo**. O custo é limitado pelo teto de 80 caracteres e de 5 termos, pelas
+condições de disponibilidade e pela página; limite de taxa ou índice de texto completo ficam para
+antes de uso real (item 18 de [`cenarios/busca-ampliada.md`](../cenarios/busca-ampliada.md)).
 
 ## Agrupamentos (collation)
 
@@ -336,8 +345,8 @@ texto fica com esse padrão, salvo uma.
 | Coluna | Agrupamento | Efeito | Requisito |
 |---|---|---|---|
 | `usuario.email` | `utf8mb4_bin`, declarado na coluna | compara byte a byte: `maria@` e `mária@` são e-mails diferentes, e `ｍaria@` (letra de largura cheia) também, na busca e na unicidade | RS-04, RS-16 |
-| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo". **Fatia 4:** as sugestões de cidade (`OportunidadeRepository.sugerirCidades`) são **agrupadas** por esta coluna (`GROUP BY`), então "Recife" e "RECIFE" saem uma vez só. O agrupamento não iguala o apóstrofo comum (U+0027) ao tipográfico (U+2019): por isso o `OportunidadeService` troca o U+2019 por U+0027 antes de gravar a cidade e antes de comparar o filtro `cidade` e o `termo` (RS-16, CO-3) | RF-15 / CA-2, CA-3, CA-8; RS-16 |
-| `oportunidade.titulo` (`VARCHAR(120)`) e `oportunidade.descricao` (`VARCHAR(2000)`) (publicação de teste) | `utf8mb4_0900_ai_ci`, o padrão da tabela desde a V1, sem declaração própria | o filtro de texto da busca pública (`OportunidadeRepository.buscarDisponiveisAbertas`, parâmetro `texto`) procura o trecho nas duas colunas com `LIKE`: "INFORMATICA" encontra "informática" e "certidao" encontra "certidão". O `LIKE` usa o agrupamento da coluna; `%`, `_` e o caractere de escape do trecho contam como texto, pela cláusula `ESCAPE`. Nenhuma coluna, índice nem migração novos | RF-15 / CA-14; RS-18 |
+| `oportunidade.cidade` | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | "recife" encontra "Recife" e "sao paulo" encontra "São Paulo". **Fatia 4:** as sugestões de cidade (`OportunidadeRepository.sugerirCidades`) são **agrupadas** por esta coluna (`GROUP BY`), então "Recife" e "RECIFE" saem uma vez só. O agrupamento não iguala o apóstrofo comum (U+0027) ao tipográfico (U+2019): por isso o `OportunidadeService` troca o U+2019 por U+0027 antes de gravar a cidade e antes de comparar o filtro `cidade` e o `termo` (RS-16, CO-3). **Busca ampliada:** o filtro `cidade`, o `termo` e `sugerirCidades` saíram; a troca do apóstrofo fica só na gravação, e a cidade é uma das cinco colunas do texto da busca (linha seguinte) | RF-15 / CA-2, CA-3, CA-8; RS-16 |
+| `oportunidade.titulo` (`VARCHAR(120)`) e `oportunidade.descricao` (`VARCHAR(2000)`) (publicação de teste) | `utf8mb4_0900_ai_ci`, o padrão da tabela desde a V1, sem declaração própria | o filtro de texto da busca pública (`OportunidadeRepository.buscarDisponiveisAbertas`, parâmetro `texto`) procura o trecho nas duas colunas com `LIKE`: "INFORMATICA" encontra "informática" e "certidao" encontra "certidão". O `LIKE` usa o agrupamento da coluna; `%`, `_` e o caractere de escape do trecho contam como texto, pela cláusula `ESCAPE`. Nenhuma coluna, índice nem migração novos. **Busca ampliada:** a consulta recebe `termos` no lugar de `texto` e procura cada palavra no **começo de palavra** (o campo começa com ela, ou contém um espaço ou uma quebra de linha seguidos dela) destas duas colunas e também de `oportunidade.cidade`, `categoria.nome` e `organizacao.nome`, as cinco com este mesmo agrupamento: "informatica" encontra "Informática básica", e "rio" não encontra "horário" | RF-15 / CA-14; RS-18 |
 | `oportunidade.chave_titulo` e `oportunidade.chave_ativa` (fatia 4) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras e números (`TextoNormalizado.chaveDeComparacao`). Fica o padrão para a consulta `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` e o índice `uk_oportunidade_organizacao_chave_ativa` compararem do mesmo jeito, como em `categoria.chave`: o que a consulta não encontra, o índice não recusa, salvo na corrida | RF-11 / CA-13; RS-16 |
 | `categoria.nome` | `utf8mb4_0900_ai_ci`, o padrão | "inclusão digital" e "Inclusao digital" são o mesmo nome para a chave única `uk_categoria_nome`; a letra acentuada composta e a decomposta ("a" seguido de U+0303) também, e a chave da linha seguinte as iguala do mesmo jeito, o que dispensa converter o nome para a forma composta. Espaços a mais e caracteres invisíveis **não** são igualados pelo agrupamento: quem os tira, antes de gravar, é `TextoNormalizado.normalizar` (fatia 3). Desde a chave da linha seguinte, a conferência de nome repetido não é feita por esta coluna | RF-09 / CA-2, CA-14; RS-16 |
 | `categoria.chave` (fatia 3, depois do teste do usuário) | `utf8mb4_0900_ai_ci`, o padrão, sem declaração própria | a chave já chega sem acentos, em minúsculas e só com letras (`TextoNormalizado.chaveDeCategoria`), então o agrupamento quase não tem o que igualar. Fica o padrão para a consulta `CategoriaRepository.findByChave` e o índice `uk_categoria_chave` compararem do mesmo jeito: o que a consulta não encontra, o índice não recusa, salvo na corrida entre dois pedidos | RF-09 / CA-19, CA-16; RS-16 |
@@ -437,8 +446,9 @@ confere os dois comportamentos no MySQL real.
   e-mails diferentes (RS-16). O agrupamento padrão do MySQL 8 ignora acentos, então a coluna usa
   `utf8mb4_bin` (seção [Agrupamentos](#agrupamentos-collation)). Maiúsculas não importam,
   porque o e-mail é gravado e buscado já em minúsculas.
-- **Comparação da cidade.** O filtro de cidade compara o nome inteiro sem diferenciar maiúsculas,
-  minúsculas nem acentos (RF-15 / CA-2 e CA-3). É o comportamento do agrupamento padrão,
+- **Comparação da cidade.** A cidade é procurada pelo texto da busca, pelo começo de palavra, sem
+  diferenciar maiúsculas, minúsculas nem acentos (RF-15; até a busca ampliada, havia um filtro
+  próprio, que comparava o nome inteiro). É o comportamento do agrupamento padrão,
   `utf8mb4_0900_ai_ci`, mantido em `oportunidade.cidade`.
 - **Categorias iniciais.** Uma migração insere as seis categorias de RF-10 / CA-1, e nenhuma
   outra: "Documentação e cidadania", "Orientação jurídica", "Qualificação profissional",

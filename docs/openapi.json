@@ -444,6 +444,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "demonstracao" : {
+            "type" : "boolean"
+          },
           "descricao" : {
             "type" : "string"
           },
@@ -563,6 +566,9 @@
           },
           "cidade" : {
             "type" : "string"
+          },
+          "demonstracao" : {
+            "type" : "boolean"
           },
           "id" : {
             "format" : "int64",
@@ -1519,15 +1525,6 @@
         "operationId" : "buscar",
         "parameters" : [ {
           "in" : "query",
-          "name" : "cidade",
-          "required" : false,
-          "schema" : {
-            "maxLength" : 80,
-            "minLength" : 2,
-            "type" : "string"
-          }
-        }, {
-          "in" : "query",
           "name" : "categoriaId",
           "required" : false,
           "schema" : {
@@ -1589,37 +1586,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OportunidadeResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "oportunidade-controller" ]
-      }
-    },
-    "/api/oportunidades/cidades" : {
-      "get" : {
-        "operationId" : "sugerirCidades",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "termo",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 80,
-            "minLength" : 2,
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "type" : "string"
-                  },
-                  "type" : "array"
                 }
               }
             },

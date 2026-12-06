@@ -171,10 +171,12 @@ export default function Navbar() {
   // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e fundo claro e translúcido, com cara de botão
   const buscar = (
     <li key="buscar">
-      <NavLink to="/oportunidades" state={IR_AO_TITULO} className={`${styles.link} ${styles.buscar}`}>
+      {/* RF-16 / CA-16: só no detalhe (/oportunidades/:id) o link tem aria-current, "true" no lugar de "page", que diria à pessoa que ela está na página da busca;
+          na própria busca (/oportunidades/ inclusive) não tem nenhum, por isso é Link e não NavLink (que poria "page") */}
+      <Link to="/oportunidades" state={IR_AO_TITULO} aria-current={/^\/oportunidades\/[^/]/.test(pathname) ? 'true' : undefined} className={`${styles.link} ${styles.buscar}`}>
         <Lupa />
         Buscar oportunidades
-      </NavLink>
+      </Link>
     </li>
   );
 

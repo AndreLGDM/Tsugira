@@ -8,7 +8,6 @@ const categoriaService = vi.hoisted(() => ({ listar: vi.fn(), criar: vi.fn(), at
 vi.mock('../../services/categoriaService', () => ({ default: categoriaService, ...categoriaService }));
 const oportunidadeService = vi.hoisted(() => ({
   buscar: vi.fn(),
-  sugerirCidades: vi.fn(),
   detalhar: vi.fn(),
   criar: vi.fn(),
   atualizar: vi.fn(),

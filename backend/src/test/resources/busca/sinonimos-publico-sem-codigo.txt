@@ -1,0 +1,3 @@
+# Dicionario de teste do ADR-044: a linha 3 traz PUBLICO sem codigo.
+
+PUBLICO = publicosemcodigosecreto

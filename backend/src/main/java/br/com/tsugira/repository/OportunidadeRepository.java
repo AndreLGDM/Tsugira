@@ -1,20 +1,30 @@
 package br.com.tsugira.repository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.query.EscapeCharacter;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Predicate;
 
 import br.com.tsugira.model.Oportunidade;
 import br.com.tsugira.model.PublicoPrioritario;
 import br.com.tsugira.model.StatusOrganizacao;
 
-public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long> {
+public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long>, JpaSpecificationExecutor<Oportunidade> {
 
     // conta a oportunidade removida também: a remoção é só uma marca (ADR-014)
     boolean existsByCategoriaId(Long categoriaId);
@@ -57,37 +67,50 @@ public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long
             """)
     List<Object[]> contarDisponiveisAbertasAgrupadasPorPublicoPrioritario(@Param("hoje") LocalDate hoje);
 
-    // RS-14: a disponibilidade é filtrada aqui, na consulta; a comparação da cidade usa o agrupamento da coluna.
-    // RS-18: o texto procura em título e descrição, e escape() faz de % e _ texto.
-    @Query("""
-            select o from Oportunidade o
-            where o.removida = false
-              and o.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
-              and o.prazo >= :hoje
-              and (:cidade is null or o.cidade = :cidade)
-              and (:categoriaId is null or o.categoria.id = :categoriaId)
-              and (:publicoPrioritario is null or o.publicoPrioritario = :publicoPrioritario)
-              and (:texto is null
-                   or o.titulo like %:#{escape([3] ?: '')}% escape :#{escapeCharacter()}
-                   or o.descricao like %:#{escape([3] ?: '')}% escape :#{escapeCharacter()})
-            order by o.prazo, o.id
-            """)
-    Page<Oportunidade> buscarDisponiveisAbertas(@Param("cidade") String cidade, @Param("categoriaId") Long categoriaId,
-            @Param("publicoPrioritario") PublicoPrioritario publicoPrioritario, @Param("texto") String texto,
-            @Param("hoje") LocalDate hoje, Pageable pageable);
+    /**
+     * RS-14: disponível e aberta entram sempre, fora de qualquer OU. Cada termo é um grupo de OU (começo de palavra em
+     * cinco colunas, público em {@code publicos}, categoria em {@code categoriaIds}); entre termos, E. RS-26: a ordem
+     * (prazo, id) é fixada aqui e a do Pageable cai. RS-18: só parâmetros; o escape de % e _ está em um ponto, abaixo.
+     */
+    default Page<Oportunidade> buscarDisponiveisAbertas(Long categoriaId, PublicoPrioritario publicoPrioritario,
+            List<TermoDaBusca> termos, LocalDate hoje, Pageable pageable) {
+        Specification<Oportunidade> consulta = (oportunidade, query, cb) -> {
+            List<Predicate> condicoes = new ArrayList<>();
+            condicoes.add(cb.isFalse(oportunidade.get("removida")));
+            condicoes.add(cb.equal(oportunidade.get("organizacao").get("status"), StatusOrganizacao.APROVADA));
+            condicoes.add(cb.greaterThanOrEqualTo(oportunidade.<LocalDate>get("prazo"), hoje));
+            if (categoriaId != null) {
+                condicoes.add(cb.equal(oportunidade.get("categoria").get("id"), categoriaId));
+            }
+            if (publicoPrioritario != null) {
+                condicoes.add(cb.equal(oportunidade.get("publicoPrioritario"), publicoPrioritario));
+            }
+            for (TermoDaBusca termo : termos) {
+                List<Predicate> ou = new ArrayList<>();
+                List<Expression<String>> colunas = List.of(oportunidade.get("titulo"), oportunidade.get("descricao"),
+                        oportunidade.get("cidade"), oportunidade.get("categoria").get("nome"),
+                        oportunidade.get("organizacao").get("nome"));
+                for (String padrao : padroesDeComecoDePalavra(termo.palavra())) {
+                    colunas.forEach(coluna -> ou.add(cb.like(coluna, padrao, EscapeCharacter.DEFAULT.getEscapeCharacter())));
+                }
+                if (!termo.publicos().isEmpty()) {
+                    ou.add(oportunidade.get("publicoPrioritario").in(termo.publicos()));
+                }
+                if (!termo.categoriaIds().isEmpty()) {
+                    ou.add(oportunidade.get("categoria").get("id").in(termo.categoriaIds()));
+                }
+                condicoes.add(cb.or(ou.toArray(Predicate[]::new)));
+            }
+            return cb.and(condicoes.toArray(Predicate[]::new));
+        };
+        return findAll(consulta, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("prazo", "id")));
+    }
 
-    // O GROUP BY, não o DISTINCT, junta as grafias que só diferem em maiúsculas ou acentos (agrupamento da coluna), e o
-    // limite do Pageable conta cidades. Agrupar e escolher a cidade na mesma consulta dá uma grafia qualquer do grupo
-    // (MIN também), então vale a da oportunidade mais antiga do grupo. escape() faz de % e _ do termo texto (RS-18).
-    @Query("""
-            select o.cidade from Oportunidade o
-            where o.id in (select min(x.id) from Oportunidade x
-                           where x.removida = false
-                             and x.organizacao.status = br.com.tsugira.model.StatusOrganizacao.APROVADA
-                             and x.prazo >= :hoje
-                             and x.cidade like :#{escape([0])}% escape :#{escapeCharacter()}
-                           group by x.cidade)
-            order by o.cidade
-            """)
-    List<String> sugerirCidades(String termo, @Param("hoje") LocalDate hoje, Pageable pageable);
+    // o único ponto que monta padrão de busca pública: começo do campo, depois de espaço, depois de quebra de linha,
+    // com o apóstrofo nas duas grafias (comum e tipográfico), pois o texto gravado pode ter qualquer uma
+    private static List<String> padroesDeComecoDePalavra(String palavra) {
+        String comum = palavra.replace('’', '\'');
+        return Stream.of(comum, comum.replace('\'', '’')).distinct().map(EscapeCharacter.DEFAULT::escape)
+                .flatMap(texto -> Stream.of(texto + "%", "% " + texto + "%", "%\n" + texto + "%")).toList();
+    }
 }

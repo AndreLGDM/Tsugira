@@ -1,6 +1,8 @@
 package br.com.tsugira.service;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -14,6 +16,7 @@ import br.com.tsugira.exception.CampoInvalidoException;
 final class TextoNormalizado {
 
     private static final Pattern MARCAS = Pattern.compile("\\p{M}");
+    private static final String SINAIS = ",.;:!?\"()";
 
     private TextoNormalizado() {
     }
@@ -58,6 +61,28 @@ final class TextoNormalizado {
             throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
         }
         return motivo;
+    }
+
+    /** Palavras da busca (RS-16, passo 3): espaços e nove sinais separam; o resto fica como foi digitado. Linear. */
+    static List<String> palavras(String texto) {
+        List<String> palavras = new ArrayList<>();
+        StringBuilder atual = new StringBuilder();
+        for (int i = 0; i < texto.length();) {
+            int cp = texto.codePointAt(i);
+            i += Character.charCount(cp);
+            if (ehEspaco(cp) || SINAIS.indexOf(cp) >= 0) {
+                if (atual.length() > 0) {
+                    palavras.add(atual.toString());
+                    atual.setLength(0);
+                }
+            } else {
+                atual.appendCodePoint(cp);
+            }
+        }
+        if (atual.length() > 0) {
+            palavras.add(atual.toString());
+        }
+        return palavras;
     }
 
     /** Chave de unicidade da categoria (RF-09 / CA-19): sem acento, em minúsculas e só com letras. */

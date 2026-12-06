@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
@@ -13,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * A normalização e as duas chaves num lugar só (classes.md, "O que a fatia 4 acrescentou"; RS-16, ADR-038).
@@ -204,5 +206,37 @@ class TextoNormalizadoTest {
         assertThat(TextoNormalizado.chaveDeComparacao(bruto)).isEqualTo("coletivotravessia");
         assertThat(TextoNormalizado.chaveDeComparacao(bruto)).isEqualTo(TextoNormalizado.chaveDeComparacao(TextoNormalizado.normalizar(bruto)));
         assertThat(TextoNormalizado.chaveDeCategoria(bruto)).isEqualTo("coletivotravessia");
+    }
+
+    // ---------- palavras: o passo 3 do RS-16, na busca ampliada (RF-15 / CA-14; classes.md) ----------
+
+    static Stream<Arguments> textosParaSeparar() {
+        return Stream.of(
+                Arguments.of("espaços e ponto final", "Quero um curso gratuito de informática em Recife.",
+                        List.of("Quero", "um", "curso", "gratuito", "de", "informática", "em", "Recife")),
+                Arguments.of("os nove sinais", "a,b.c;d:e!f?g\"h(i)j",
+                        List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j")),
+                Arguments.of("hífen, barra, apóstrofos, % e _ ficam na palavra", "Embu-Guaçu d'Oeste d’Ávila S/A 100% ficha_de a\\i",
+                        List.of("Embu-Guaçu", "d'Oeste", "d’Ávila", "S/A", "100%", "ficha_de", "a\\i")),
+                Arguments.of("tabulação, quebra de linha, U+00A0 e espaços seguidos separam", "  Recife\tPE\nOlinda\u00A0BA   ,  SP ",
+                        List.of("Recife", "PE", "Olinda", "BA", "SP")),
+                Arguments.of("maiúsculas e acentos ficam como foram digitados", "INFORMÁTICA Básica",
+                        List.of("INFORMÁTICA", "Básica")),
+                Arguments.of("aspas simples e comandos ficam dentro da palavra", "' OR '1'='1",
+                        List.of("'", "OR", "'1'='1")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("textosParaSeparar")
+    @DisplayName("RF-15 / CA-14: palavras separa por espaço e pelos nove sinais e mantém hífen, barra, apóstrofo, % e _ dentro da palavra, como foram digitados")
+    void palavras_deveSepararPorEspacoEPelosNoveSinais(String caso, String texto, List<String> esperadas) {
+        assertThat(TextoNormalizado.palavras(texto)).containsExactlyElementsOf(esperadas);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"..", " , ; ", "()!?\"", ":", ""})
+    @DisplayName("RF-15 / CA-14: texto só com separadores não tem palavra")
+    void palavras_deveSerVazia_quandoSoSeparadores(String texto) {
+        assertThat(TextoNormalizado.palavras(texto)).isEmpty();
     }
 }

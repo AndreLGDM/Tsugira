@@ -3,13 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import Footer from './Footer';
 
-function renderizar() {
+function renderizar(props = {}) {
   return render(
     <MemoryRouter>
-      <Footer />
+      <Footer {...props} />
     </MemoryRouter>,
   );
 }
+
+// RNF-08 / CA-5 (busca ampliada, item 4 de cenarios/busca-ampliada.md): a linha de site de teste
+const LINHA = 'Site de teste: as oportunidades são exemplos e as contas podem ser apagadas. Não use seus dados verdadeiros.';
 
 describe('Footer', () => {
   it('RNF-02: é o rodapé da página (região contentinfo)', () => {
@@ -66,4 +69,22 @@ describe('Footer', () => {
       expect(state).toEqual(expect.objectContaining({ focarTitulo: true }));
     },
   );
+
+  it('RNF-08 / CA-5, RS-56: com demonstracao, o rodapé mostra a linha de site de teste, em texto comum: sem botão, sem foco e sem região viva', () => {
+    renderizar({ demonstracao: true });
+
+    const linha = within(screen.getByRole('contentinfo')).getByText(LINHA);
+    expect(linha.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(linha.closest('[tabindex], button, a')).toBeNull();
+    expect(within(screen.getByRole('contentinfo')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['falso', { demonstracao: false }],
+    ['ausente', {}],
+  ])('RNF-08 / CA-5: com demonstracao %s, a linha não aparece', (_caso, props) => {
+    renderizar(props);
+
+    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
+  });
 });

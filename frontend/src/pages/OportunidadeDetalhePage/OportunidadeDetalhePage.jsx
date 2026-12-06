@@ -14,6 +14,7 @@ import InscricaoNoDetalhe from './InscricaoNoDetalhe';
 import styles from './OportunidadeDetalhePage.module.css';
 
 const AVISO_GOLPE = 'As oportunidades do Tsugira são gratuitas: você não precisa pagar nada. Desconfie de quem pedir pagamento, senha ou foto de documento.';
+const FRASE_DE_DEMONSTRACAO = 'Oportunidade fictícia, criada para demonstração.';
 const CONFIRA_ENDERECO = 'Antes de ir, confira o endereço e avise alguém de confiança.';
 
 // UC-11, UC-18, UC-21, RF-16, RF-18, RF-19: o detalhe público da oportunidade. O visitante vê "Inscrever-se" (leva ao login); o CIDADAO se inscreve
@@ -29,6 +30,7 @@ export default function OportunidadeDetalhePage() {
   const [removendo, setRemovendo] = useState(false); // a janela de remoção está aberta
   const [removida, setRemovida] = useState(false); // RF-18 / CA-4: o conteúdo deu lugar ao aviso
   const aviso = useRef(null);
+  const titulo = useRef(null);
   const tentarDeNovo = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const voltar = { pathname: '/oportunidades', search: state?.busca ?? '' }; // aberto a partir da busca, volta a ela com os mesmos filtros e página
@@ -37,6 +39,8 @@ export default function OportunidadeDetalhePage() {
     evento.preventDefault();
     navigate(-1);
   };
+  // RNF-08 / CA-4, RS-56: o campo `demonstracao` é calculado pelo servidor; a frase é texto comum, junto do endereço e da área de inscrição
+  const frase = oportunidade?.demonstracao && <p className={styles.demonstracao}>{FRASE_DE_DEMONSTRACAO}</p>;
   const nomeDaAba =
     estado === 'carregando' ? 'Carregando' : estado === 'naoEncontrada' ? 'Oportunidade não encontrada' : estado === 'pronto' ? (removida ? 'Oportunidade removida' : oportunidade.titulo) : 'Oportunidade';
 
@@ -67,6 +71,11 @@ export default function OportunidadeDetalhePage() {
     if (estado === 'erro' && refazendo.current) tentarDeNovo.current.focus();
     if (estado !== 'carregando') refazendo.current = false;
   }, [estado]);
+
+  // RF-16 / CA-16, RNF-02: aberto pelo título do cartão da busca, o foco vai ao título principal quando a oportunidade chega
+  useEffect(() => {
+    if (estado === 'pronto' && state?.busca !== undefined) titulo.current?.focus();
+  }, [estado]); // só a chegada da oportunidade move o foco
 
   // RF-18 / CA-4: o aviso da remoção recebe o foco
   useEffect(() => {
@@ -123,9 +132,11 @@ export default function OportunidadeDetalhePage() {
               <Link to={{ pathname: '/minhas-inscricoes', search: state.minhasInscricoes }}>Voltar para Minhas inscrições</Link>
             )}
           </p>
-          <h1>{oportunidade.titulo}</h1>
+          <h1 ref={titulo} tabIndex="-1">
+            {oportunidade.titulo}
+          </h1>
           {oportunidade.publicoPrioritario === 'MULHERES' && <p className={styles.selo}>Para mulheres</p>}
-          <DadosDaOportunidade oportunidade={oportunidade} />
+          <DadosDaOportunidade oportunidade={oportunidade} aposOLocal={frase} />
           <p className={styles.descricao}>{oportunidade.descricao}</p>
           {oportunidade.editadaEm && <p className={styles.atualizada}>Atualizada em {formatarData(oportunidade.editadaEm.slice(0, 10))}</p>}
           <LinkExterno link={oportunidade.link} />
@@ -137,20 +148,23 @@ export default function OportunidadeDetalhePage() {
             {AVISO_GOLPE}
             {oportunidade.modalidade !== 'ONLINE' && ` ${CONFIRA_ENDERECO}`}
           </Alert>
-          <div className={styles.acoes}>
-            {!oportunidade.aberta && <p className={styles.encerrada}>Inscrições encerradas</p>}
-            {oportunidade.aberta && !usuario && (
-              <LinkComoBotao to="/entrar" state={{ destino: `/oportunidades/${oportunidade.id}` }}>
-                Inscrever-se
-              </LinkComoBotao>
-            )}
-            {usuario?.perfil === 'ADMIN' && (
-              <Button variant="secondary" onClick={() => setRemovendo(true)}>
-                Remover oportunidade
-              </Button>
-            )}
+          <div className={styles.inscricao}>
+            {frase}
+            <div className={styles.acoes}>
+              {!oportunidade.aberta && <p className={styles.encerrada}>Inscrições encerradas</p>}
+              {oportunidade.aberta && !usuario && (
+                <LinkComoBotao to="/entrar" state={{ destino: `/oportunidades/${oportunidade.id}` }}>
+                  Inscrever-se
+                </LinkComoBotao>
+              )}
+              {usuario?.perfil === 'ADMIN' && (
+                <Button variant="secondary" onClick={() => setRemovendo(true)}>
+                  Remover oportunidade
+                </Button>
+              )}
+            </div>
+            {usuario?.perfil === 'CIDADAO' && <InscricaoNoDetalhe oportunidade={oportunidade} usuario={usuario} focarBotao={Boolean(state?.focarTitulo)} />}
           </div>
-          {usuario?.perfil === 'CIDADAO' && <InscricaoNoDetalhe oportunidade={oportunidade} usuario={usuario} focarBotao={Boolean(state?.focarTitulo)} />}
         </article>
       )}
       {removendo && (

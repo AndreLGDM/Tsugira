@@ -54,9 +54,9 @@ As mensagens são os nomes reais dos métodos e das rotas.
   `apiClient`. A função do serviço não é desenhada: a mensagem da página para o `apiClient` já é
   a chamada. Em UC-26 e UC-44, quem faz a consulta de análise é a `JanelaDeAprovacao`, componente
   da pasta da `AdminOrganizacoesPage`, desenhada como participante entre a página e o `apiClient`.
-  O mesmo vale para o `CampoDeCidade` (diagrama 2 do UC-10), para o `InscricaoNoDetalhe` (UC-11 e
-  UC-21) e para o `InscricaoNaLista` (UC-23): quando quem chama o serviço é um componente da pasta
-  da página, o participante que fala com o `apiClient` é ele.
+  O mesmo vale para o `InscricaoNoDetalhe` (UC-11 e UC-21) e para o `InscricaoNaLista` (UC-23):
+  quando quem chama o serviço é um componente da pasta da página, o participante que fala com o
+  `apiClient` é ele. O `CampoDeCidade`, do antigo diagrama 2 do UC-10, saiu na busca ampliada.
 - **`usuarioId`** é sempre o usuário da sessão, entregue pela cadeia de segurança, nunca um valor
   enviado pelo cliente (RS-06, RS-11).
 - **Fluxos alternativos** ficam em blocos `alt` e `else`, na ordem em que o sistema responde. A
@@ -112,7 +112,7 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 | UC-07 | [`UC-07-trocar-senha.md`](UC-07-trocar-senha.md) | `PUT /api/usuarios/eu/senha` | qualquer perfil |
 | UC-08 | [`UC-08-excluir-conta.md`](UC-08-excluir-conta.md) | `POST /api/usuarios/eu/exclusao` | `CIDADAO`, `ORGANIZACAO` |
 | UC-09 | [`UC-09-listar-categorias.md`](UC-09-listar-categorias.md) | `GET /api/categorias` | público |
-| UC-10 | [`UC-10-buscar-oportunidades.md`](UC-10-buscar-oportunidades.md) | `GET /api/oportunidades`; `GET /api/oportunidades/cidades` | público |
+| UC-10 | [`UC-10-buscar-oportunidades.md`](UC-10-buscar-oportunidades.md) | `GET /api/oportunidades` | público |
 | UC-11 | [`UC-11-ver-detalhe-da-oportunidade.md`](UC-11-ver-detalhe-da-oportunidade.md) | `GET /api/oportunidades/{id}` | público |
 | UC-12 | [`UC-12-ver-indicadores.md`](UC-12-ver-indicadores.md) | `GET /api/indicadores` | público |
 | UC-13 | [`UC-13-consultar-perfil-da-organizacao.md`](UC-13-consultar-perfil-da-organizacao.md) | `GET /api/organizacoes/minha` | `ORGANIZACAO` |
@@ -151,10 +151,10 @@ todo requisito de autorização precisa aparecer no diagrama do caso de uso.
 UC-35, UC-38 e UC-42 são páginas estáticas: o diagrama deles só tem participantes do frontend, sem
 controller, service, repository nem `MySQL`.
 
-São 44 casos de uso e 38 endpoints nas fatias (os 32 anteriores, os dois da redefinição de senha,
-o das sugestões de cidade, desde o PR de senhas, o da consulta de senha vazada e, desde a fatia
-2, o do histórico de decisões e o da consulta de análise da organização), 42 com os
-quatro do RF-31, que é desejável. O RF-32 não tem
+São 44 casos de uso e **37 endpoints** nas fatias (os 32 anteriores, os dois da redefinição de
+senha, desde o PR de senhas, o da consulta de senha vazada e, desde a fatia 2, o do histórico de
+decisões e o da consulta de análise da organização; o das sugestões de cidade, que fazia 38, saiu
+na [busca ampliada](#busca-ampliada)), 41 com os quatro do RF-31, que é desejável. O RF-32 não tem
 endpoint. A lista final, com o requisito, a fatia de
 construção e a rota do contrato OpenAPI (`GET /v3/api-docs`), está em
 [`../../05-arquitetura.md`](../../05-arquitetura.md#endpoints).
@@ -470,3 +470,21 @@ diagrama 2). A hospedagem (Netlify, imagem Docker, addon MySQL e SMTP) está no 
 bloqueio do login (RS-04), o da chave única (RS-33), o prazo do SMTP (RS-42), a estratégia de
 cabeçalhos encaminhados (RS-24) e a frase nova do aviso de privacidade (RS-31) não mudam mensagem
 entre camadas: ficam na [matriz](../../06-rastreabilidade.md#publicação-de-teste).
+
+### Busca ampliada
+
+Em 2026-12-05, com as decisões do usuário sobre
+[`docs/cenarios/busca-ampliada.md`](../../cenarios/busca-ampliada.md) e as escolhas técnicas do
+[ADR-044](../../decisoes/ADR-044-busca-ampliada.md). Nenhum caso de uso novo (44) e **um endpoint
+a menos** (37; 41 com os do RF-31): saiu `GET /api/oportunidades/cidades`. Nenhuma migração.
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-10`](UC-10-buscar-oportunidades.md) | arquivo reescrito, com um diagrama só. `buscar(categoriaId, publicoPrioritario, texto, pageable)` no controller e no service (eram com `cidade` na frente); participantes novos `SinonimosDaBusca` e `CategoriaRepository`, com `findAllByOrderByNomeAsc()` e `termos(texto, categorias)`; `buscarDisponiveisAbertas(categoriaId, publicoPrioritario, termos, hoje, pageable)` no repositório; dois ramos de 400 em `campos.texto`, um por mensagem; `demonstracao` em cada `OportunidadeResponse`; na tela, os três filtros só valem em "Buscar". **Apagado o diagrama 2**, das sugestões de cidade, com `sugerirCidades(termo)` nas três camadas e o `CampoDeCidade` | RF-15 / CA-1 a CA-7, CA-9 a CA-18; RS-09, RS-14, RS-16, RS-18, RS-23, RS-26, RS-33, RS-56 | busca ampliada |
+| [`UC-11`](UC-11-ver-detalhe-da-oportunidade.md) | `demonstracao` no `OportunidadeDetalheResponse`, calculado pelo service, sem consulta nova; na tela, "Oportunidade fictícia, criada para demonstração." junto do local e da área de inscrição; o 400 de `campos.id` passa a ser também a resposta de `GET /api/oportunidades/cidades` | RNF-08 / CA-4, RS-56, RS-09 | busca ampliada |
+| [`UC-12`](UC-12-ver-indicadores.md) | diagrama 2: a chamada do `Layout` não muda; sai a faixa fixa do topo, e o `demonstracao` dos indicadores passa a mostrar a linha de site de teste no rodapé e junto do aviso de privacidade dos cadastros | RNF-08 / CA-5, RS-56 | busca ampliada |
+
+O selo no cartão, o aviso no detalhe, a linha de site de teste no rodapé e no cadastro, o `aria-current` do
+detalhe e o foco no `h1` são apresentação: estão na
+[lista de componentes de `classes.md`](../classes.md#o-que-a-busca-ampliada-acrescentou), sem
+diagrama próprio.

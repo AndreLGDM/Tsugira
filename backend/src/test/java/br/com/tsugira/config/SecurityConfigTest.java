@@ -336,11 +336,12 @@ class SecurityConfigTest extends TesteDeIntegracao {
     }
 
     @Test
-    @DisplayName("RS-09: busca, detalhe e sugestões de oportunidade são públicos e ignoram o cookie inválido; POST e PUT nos mesmos caminhos exigem sessão (UC-10, UC-11, UC-15, UC-17)")
+    @DisplayName("RS-09: busca e detalhe de oportunidade são públicos e ignoram o cookie inválido; POST e PUT nos mesmos caminhos exigem sessão (UC-10, UC-11, UC-15, UC-17)")
     void leiturasDeOportunidade_devemSerPublicas() throws Exception {
         Cookie invalido = new Cookie(COOKIE_DE_SESSAO, "token.vencido.invalido");
         mvc.perform(get("/api/oportunidades").cookie(invalido)).andExpect(status().isOk());
-        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Re").cookie(invalido)).andExpect(status().isOk());
+        // busca ampliada (BA-3): sem as sugestões de cidade, o caminho cai no par público do detalhe, com id que não é número
+        mvc.perform(get("/api/oportunidades/cidades").param("termo", "Re").cookie(invalido)).andExpect(status().isBadRequest());
         // sem oportunidade gravada, o detalhe público chega ao controller e responde 404, não 401
         mvc.perform(get("/api/oportunidades/{id}", 999_999_999L).cookie(invalido)).andExpect(status().isNotFound());
         mvc.perform(post("/api/oportunidades").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))

@@ -271,7 +271,9 @@ UC-02 (confirmar senha só na tela e login com o e-mail preenchido), UC-03 (mens
 tela de origem), UC-04 ("Você saiu da sua conta."), UC-07 (corte de sessões e cookie novo), UC-08
 (apaga o pedido de redefinição; com o RF-31, anonimiza as denúncias do cidadão, sem apagá-las; a
 exclusão da conta da organização não muda denúncia, RS-45), UC-10 (paginação, sugestões de cidade,
-"Limpar filtros" e filtros e página no endereço), UC-11 (com o RF-31, a consulta "já denunciou"),
+"Limpar filtros" e filtros e página no endereço; as sugestões e o filtro de cidade saíram na busca
+ampliada, em 2026-12-05, quando o texto passou a procurar também a cidade, sem mudar o nome nem o
+ator do caso de uso), UC-11 (com o RF-31, a consulta "já denunciou"),
 UC-11, UC-15 e UC-17 (local e início), UC-13 (aviso de organização pendente ou rejeitada), UC-16
 e UC-25 (paginação de 20, com a página no endereço), UC-18 (com o RF-31, a remoção pelo `ADMIN`
 fecha as denúncias pendentes; a da organização não muda denúncia), UC-22 (próximo passo da

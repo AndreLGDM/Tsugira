@@ -757,6 +757,39 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('href', '/oportunidades');
   });
 
+  // busca ampliada, item 16 de cenarios/busca-ampliada.md: o detalhe faz parte da busca sem ser a página dela
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', usuario('CIDADAO')],
+  ])('RF-16 / CA-16: no detalhe /oportunidades/3, o "Buscar oportunidades" de %s tem aria-current="true", e não "page"', async (_caso, quem) => {
+    renderizarCom('/oportunidades/3', quem);
+
+    await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
+    expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  // /gate da busca ampliada, rodada 1: em /oportunidades/ (barra no fim, a mesma página da busca) o link aparecia com aria-current="true".
+  // Aparecer ou não segue a regra de RNF-10 / CA-17; aqui só se exige que, se aparecer, não diga que a pessoa está no detalhe.
+  it.each([
+    ['visitante', '/oportunidades', null],
+    ['visitante', '/oportunidades/', null],
+    ['CIDADAO', '/oportunidades', usuario('CIDADAO')],
+    ['CIDADAO', '/oportunidades/', usuario('CIDADAO')],
+  ])('RF-16 / CA-16: na própria busca, %s em %s não tem "Buscar oportunidades" com aria-current', async (_caso, caminho, quem) => {
+    renderizarCom(caminho, quem);
+
+    await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
+    const link = within(principal()).queryByRole('link', { name: 'Buscar oportunidades', hidden: true });
+    expect(link?.getAttribute('aria-current') ?? null).toBeNull();
+  });
+
+  it.each(['/ajuda', '/minhas-inscricoes'])('RF-16 / CA-16: fora do detalhe (%s), o "Buscar oportunidades" não tem aria-current', async (caminho) => {
+    renderizarCom(caminho, usuario('CIDADAO'));
+
+    await within(principal()).findByRole('button', { name: 'Minha conta' });
+    expect(within(principal()).getByRole('link', { name: 'Buscar oportunidades' })).not.toHaveAttribute('aria-current');
+  });
+
   // pedido do usuário (2026-12-05): nas telas de acesso o cabeçalho não oferece a busca; a marca continua levando à página inicial
   it.each([
     ['Entrar', '/entrar'],

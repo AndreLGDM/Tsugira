@@ -1,6 +1,8 @@
+import { useContext } from 'react';
 import { AVISO_DE_SENHA_VAZADA, avisoDaConfirmacao, avisoDaSenha } from '../../regraDaSenha';
 import CampoDataDeNascimento from '../CampoDataDeNascimento/CampoDataDeNascimento';
 import FormField from '../FormField/FormField';
+import LinhaDeSiteDeTeste, { DemonstracaoContext } from '../LinhaDeSiteDeTeste/LinhaDeSiteDeTeste';
 import RegrasDaSenha from '../RegrasDaSenha/RegrasDaSenha';
 import Secao from '../Secao/Secao';
 import styles from './CamposDaConta.module.css';
@@ -18,6 +20,7 @@ const AVISO_DO_CIDADAO =
 // Com `titulo`, os campos da conta ficam numa seção com esse título. `dicaDoEmail`: orientação do campo E-mail (RF-03).
 // `avisoDePrivacidade`: o texto do aviso (RS-31); sem ele, vale o do cadastro de cidadão.
 export default function CamposDaConta({ conta, titulo, dicaDoEmail, avisoDePrivacidade = AVISO_DO_CIDADAO, children }) {
+  const demonstracao = useContext(DemonstracaoContext);
   const { valores, erros, alterar, sairDoCampo, alterarData, sairDaData, sairDaConfirmacao, confirmacaoConferida, vazada, consultarAoSair, dadosDoMedidor } = conta;
   const dados = (
     <>
@@ -62,6 +65,8 @@ export default function CamposDaConta({ conta, titulo, dicaDoEmail, avisoDePriva
         <h2>Aviso de privacidade</h2>
         <p>{avisoDePrivacidade}</p>
       </div>
+      {/* RNF-08 / CA-5, RS-31: fora do texto do aviso de privacidade, que não muda */}
+      {demonstracao && <LinhaDeSiteDeTeste />}
       <FormField
         id="aceitePrivacidade"
         label="Li o aviso de privacidade e concordo com o uso dos meus dados."

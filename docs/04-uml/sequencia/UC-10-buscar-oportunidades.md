@@ -3,132 +3,131 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-15), RF-17 (CA-1 a CA-4); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
-| Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 |
-| Endpoint | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&texto=&page=&size=` (`texto`, desde a publicação de teste); `GET /api/oportunidades/cidades?termo=` (sugestões de cidade, fatia 4) |
+| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-18; o CA-8, das sugestões de cidade, foi removido), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
+| Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26, RS-33, RS-56 |
+| Endpoint | `GET /api/oportunidades?texto=&categoriaId=&publicoPrioritario=&page=&size=` |
 | Perfil | público |
-| Página | `BuscaPage`, com o componente `CampoDeCidade`, da pasta dela (o campo de cidade e as sugestões, diagrama 2) |
+| Página | `BuscaPage` |
 
 A busca mostra só oportunidades **disponíveis e abertas**: de organização `APROVADA`, não
 removidas e com prazo igual ou posterior à data do servidor. Esse filtro é feito na consulta ao
-banco, não na memória nem no frontend (RS-14). Os quatro filtros (`texto`, `cidade`,
-`categoriaId` e `publicoPrioritario`) são opcionais e se combinam; a cidade compara o nome
-inteiro, e o texto procura o trecho no título e na descrição, os dois sem diferenciar maiúsculas,
-minúsculas nem acentos. A consulta é JPQL com parâmetros nomeados (RS-18). O resultado é paginado e vem do prazo mais próximo para o
-mais distante. A resposta não traz dado de nenhum usuário: da organização, só o nome (RS-22). O
-atalho "Oportunidades para mulheres" da `HomePage` abre esta página com
-`publicoPrioritario=MULHERES` (RF-17 / CA-2); o link "Buscar oportunidades", que a `HomePage`
-mostra antes dele desde o `/gate` da fatia 4, abre-a sem filtros (RF-17 / CA-4; só navegação, sem
-chamada nova).
+banco, não na memória nem no frontend, e vale em todos os ramos dela (RS-14). Os três filtros
+(`texto`, `categoriaId` e `publicoPrioritario`) são opcionais e se combinam por E. O resultado é
+paginado e vem do prazo mais próximo para o mais distante. A resposta não traz dado de nenhum
+usuário: da organização, só o nome, e o booleano `demonstracao`, calculado pelo servidor (RS-22,
+RS-56). O atalho "Oportunidades para mulheres" da `HomePage` abre esta página com
+`publicoPrioritario=MULHERES` (RF-17 / CA-2); o link "Buscar oportunidades" abre-a sem filtros
+(RF-17 / CA-4; só navegação, sem chamada nova).
 
-Planejamento das lacunas (2026-12-02; fatia 4). O cartão ganha o **local** (ou "Online") e o
-**início** (RF-15 / CA-6). A tela mostra 20 itens por página, com "Anterior" e "Próxima"
-(RNF-10 / CA-12). O campo de cidade ganha **sugestões**, que vêm de um endpoint novo (diagrama
-2), e o botão "Limpar filtros" (RF-15 / CA-8 e CA-9).
+**Busca ampliada (aprovada pelo usuário em 2026-12-05 sobre
+[`cenarios/busca-ampliada.md`](../../cenarios/busca-ampliada.md);
+[ADR-044](../../decisoes/ADR-044-busca-ampliada.md)).** O campo "O que você procura?" passa a
+procurar em tudo: título, descrição, cidade, nome da categoria, nome da organização, público
+prioritário e os sinônimos do dicionário. O que mudou no contrato:
 
-**Filtros e página no endereço** (RF-15 / CA-10, RNF-10 / CA-12; fatia 4). O endereço da tela é a
-fonte do estado da busca: `/oportunidades?texto=oficina&cidade=Recife&categoriaId=2&publicoPrioritario=MULHERES&pagina=2`
-(`texto`, desde a publicação de teste; RF-15 / CA-15),
-com `pagina` contada a partir de 1 e ausente na primeira. A `BuscaPage` lê e escreve a consulta com
-`useSearchParams` do React Router (conferir na documentação oficial da biblioteca) e monta `parametros` a partir dela, com
-`page` igual a `pagina - 1`; a API não muda. Mudar o texto, a cidade, a categoria ou o público, ou escolher
-"Limpar filtros", grava o novo filtro e **tira `pagina`** (volta à página 1); trocar de página só
-muda `pagina` e mantém os filtros. Cada mudança cria uma entrada no histórico: abrir o detalhe e
-usar o botão voltar do navegador devolve a busca com os mesmos filtros no formulário, a mesma
-página e os mesmos resultados, e o mesmo endereço aberto em outra aba mostra a mesma busca. Valor
-inválido na consulta (`pagina=abc`, `pagina=0`, categoria que não é número) é ignorado: vale a
-página 1 ou o filtro vazio, sem erro na tela. Nenhum dado pessoal vai para o endereço (RS-33): só
-os filtros da oportunidade; o `texto` é o termo que a pessoa procura nas oportunidades, não é dado
-pessoal e vai para o endereço como os outros filtros (RS-33, RF-15 / CA-15). A mesma regra da página no endereço (`?pagina=`) vale para toda lista
-paginada ([`05-arquitetura.md`](../../05-arquitetura.md#rotas-do-frontend)).
+- **Saiu a cidade como filtro.** `OportunidadeController.buscar`, `OportunidadeService.buscar` e
+  `OportunidadeRepository.buscarDisponiveisAbertas` perdem o parâmetro `cidade`; a cidade é
+  procurada pelo texto. Enviado por quem chama a API direto, `cidade` é parâmetro desconhecido:
+  ignorado, sem erro.
+- **Saiu a operação `GET /api/oportunidades/cidades`**, com `sugerirCidades` no controller, no
+  service e no repositório, `oportunidadeService.sugerirCidades(termo)` e o componente
+  `CampoDeCidade` (o antigo diagrama 2 deste arquivo). O par sai da lista pública do
+  [RS-09](../../03-seguranca.md#rs-09). O caminho passa a casar só com
+  `GET /api/oportunidades/{id}`, que é público: `cidades` não é número, e a resposta é o 400 com
+  `campos.id` do [UC-11](UC-11-ver-detalhe-da-oportunidade.md), sem consulta ao banco.
+- **Entraram** a classe `SinonimosDaBusca`, o método `TextoNormalizado.palavras(texto)`, o record
+  `TermoDaBusca` e o campo `demonstracao` de `OportunidadeResponse`
+  ([`classes.md`](../classes.md#o-que-a-busca-ampliada-acrescentou)). Nenhuma tabela, coluna,
+  índice nem migração.
 
-**Cidade aplicada só pela pessoa** (RF-15 / CA-11; fatia 4). O texto do campo de cidade fica no
-estado do formulário: digitar não faz a busca, não muda o endereço e não cria entrada no
-histórico; só as sugestões do diagrama 2 aparecem. A cidade é aplicada pelo botão "Buscar", pela
-tecla `Enter` no campo (com uma sugestão destacada, `Enter` escolhe a sugestão), ao escolher uma
-sugestão e também ao escolher uma categoria ou um público: a categoria e o público, que são
-listas, continuam aplicados assim que um valor é escolhido, e levam junto o texto atual do campo
-de cidade. Só então o valor vai para o endereço, sem `pagina`, e a busca é feita. Ao aplicar, por
-qualquer desses caminhos, a tela tira os espaços das pontas do texto e confere a mesma regra: com
-uma única letra ("R"), mostra junto ao campo "A cidade precisa ter pelo menos 2 letras. Digite
-mais letras ou apague o campo.", e a API não é chamada nem o endereço muda; com o campo vazio, a
-cidade sai do endereço e a busca é feita sem ela. A mensagem some assim que a pessoa volta a
-digitar no campo.
+**O texto, passo a passo** (os cinco passos do [RS-16](../../03-seguranca.md#rs-16); RS-18,
+RS-33; RF-15 / CA-14, CA-16 e CA-17). A ordem é fixa, nenhum passo roda antes do anterior, e o
+tamanho é conferido antes de qualquer outro processamento:
 
-**Página além da última** (RNF-10 / CA-12; fatia 4). Se o endereço pede uma página que não existe
-mais (`pagina=9` com 2 páginas), a primeira resposta vem sem itens e com `totalPaginas` igual a 2.
-Com `pagina` maior que `totalPaginas` e `totalPaginas` de pelo menos 1, a `BuscaPage` troca
-`pagina` no endereço pelo valor de `totalPaginas`, substituindo a entrada do histórico (sem criar
-outra). A segunda requisição, com `page = totalPaginas - 1`, é a leitura normal do endereço depois
-dessa troca, a mesma de qualquer mudança da consulta: não há chamada explícita a mais. A tela
-mostra a última página ("Página 2 de 2"), e o teste da `BuscaPage` fixa exatamente 2 chamadas a
+| # | Passo | Quem faz | Regra |
+|---|---|---|---|
+| 1 | Aparar as pontas | `OportunidadeService.buscar`, com `UsuarioService.aparar(texto)` | `texto` ausente: sem filtro de texto, e nenhum passo roda. Presente: as pontas são aparadas (espaços e U+00A0), numa passada, sem expressão regular |
+| 2 | Conferir o tamanho | `OportunidadeService.buscar` | o aparado tem de ter de 2 a 80 caracteres; senão, `CampoInvalidoException` em `texto`, com "Digite pelo menos 2 letras ou apague o campo." (menos de 2) ou "Use no máximo 80 letras." (mais de 80), sem separar palavras, sem chamar o dicionário e sem consultar o banco. Vale para "a", " a ", só espaços, `texto=` vazio e um texto de vários KB |
+| 2a | Trocar o apóstrofo tipográfico | `OportunidadeService.buscar` | no texto aceito, o apóstrofo tipográfico (`’`, U+2019) vira o comum (`'`, U+0027), a grafia com que a cidade é gravada ([UC-15](UC-15-criar-oportunidade.md); RF-11 / CA-11, CO-3). É um caractere por outro: o tamanho não muda, e por isso a troca vem depois da conferência. O texto trocado é o que vai a `SinonimosDaBusca.termos` |
+| 3 | Separar em palavras | `TextoNormalizado.palavras(texto)`, chamado por `SinonimosDaBusca.termos` | uma passada, ponto de código a ponto de código, **sem expressão regular**. Separam os espaços (os do passo 1 da normalização do RS-16, que a classe já reconhece) e os nove sinais `,` `.` `;` `:` `!` `?` `"` `(` `)`. Todo outro caractere fica **dentro** da palavra, inclusive hífen, barra, apóstrofo, `%` e `_`. As palavras saem **como foram digitadas** (só o apóstrofo chega já trocado, pelo passo 2a), na ordem: é assim que vão ao `LIKE` (RS-18). Para comparar com as listas e com o dicionário, o `SinonimosDaBusca` usa a **chave** de cada palavra, `TextoNormalizado.chaveDeComparacao(palavra)`, que já existe: sem acento, em minúsculas, só letras e dígitos. É o único ponto em que a expressão `\p{M}` toca o texto |
+| 4 | Descartar o que não é procurado | `SinonimosDaBusca.termos` | nesta ordem (RF-15 / CA-17), sempre por igualdade de chave: **(a)** palavras seguidas cujas chaves são as de uma expressão do dicionário viram **um** termo, a expressão mais longa primeiro, da esquerda para a direita; **(b)** sai a palavra da lista `LIGACAO` (ligação e intenção); texto com um termo só: ele fica, qualquer que seja; texto com dois ou mais, todos de ligação: nenhum termo; **(c)** sai a palavra igual a uma sigla de `Uf`, quando sobra termo que não é sigla |
+| 5 | Teto de 5 | `SinonimosDaBusca.termos` | ficam os 5 primeiros termos que restaram; do 6º em diante, ignorados, sem erro |
+
+Depois dos cinco passos, o que o dicionário acrescenta e o caso sem termo:
+
+| O quê | Quem faz | Regra |
+|---|---|---|
+| Públicos e categorias do termo (RF-15 / CA-16) | `SinonimosDaBusca.termos` | a expressão leva os públicos e as categorias das linhas do dicionário em que ela está. A palavra com chave de 3 letras ou mais leva os das linhas que têm um sinônimo **de uma palavra só** que **começa** com a chave; com 1 ou 2 letras, só os de sinônimo **igual** a ela ("pe" não vira "periferia"). A linha de categoria vale para a categoria, entre as `categorias` recebidas, cujo nome tem `TextoNormalizado.chaveDeComparacao` igual à chave escrita na linha; linha sem categoria correspondente (renomeada ou removida) é ignorada, sem erro. O que sai daqui é valor do servidor: código de público e id de categoria, nunca o texto do cliente |
+| Nenhum termo (RF-15 / CA-17) | `OportunidadeService.buscar` | lista de termos vazia (texto só com palavras de ligação, como "de para", ou só com sinais que separam, como `..`): a busca é feita **sem filtro de texto**, como se o parâmetro não viesse |
+
+**A consulta** (RS-14, RS-18). `OportunidadeRepository.buscarDisponiveisAbertas(categoriaId,
+publicoPrioritario, termos, hoje, pageable)` exige, além das três condições de disponível e
+aberta e dos filtros `categoriaId` e `publicoPrioritario` (cada um ignorado quando nulo), que
+**cada termo** (E entre termos) case com **pelo menos um** destes (OU):
+
+- a palavra no **começo de uma palavra** de `titulo`, `descricao`, `cidade`, do nome da categoria
+  ou do nome da organização (as cinco colunas de texto da lista fechada do RS-18). "Começo de
+  palavra" são três `LIKE` por coluna, com o caractere de escape declarado em cada um: o campo
+  começa com a palavra; contém um espaço seguido dela; ou contém uma quebra de linha seguida dela
+  (RF-15 / CA-14). O `%`, o espaço e a quebra de linha dos padrões são fixos, do código. `%`, `_`
+  e a barra invertida da palavra são escapados **num ponto só**, um método privado deste
+  repositório por onde passa toda palavra. **Palavra com apóstrofo:** esse mesmo método monta os
+  três padrões nas duas grafias, com `'` (U+0027) e com `’` (U+2019), seis por coluna, porque na
+  oportunidade só a `cidade` troca o apóstrofo ao gravar, e os outros campos guardam a grafia
+  digitada (RF-11 / CA-11, CO-3); sem assinatura nova. O escape usa o recurso do Spring Data
+  (`EscapeCharacter`, o mesmo da função `escape` que a busca de usuários usa); a palavra vai
+  sempre como parâmetro, nunca concatenada na consulta, e nenhum parâmetro é referido por
+  posição. A comparação usa o agrupamento das colunas (`utf8mb4_0900_ai_ci`): sem diferenciar
+  maiúsculas, minúsculas nem acentos;
+- `publicoPrioritario` **na lista** de códigos do termo (`in`, sem `LIKE`);
+- a categoria **na lista** de ids do termo (`in`).
+
+Lista vazia de públicos ou de categorias não entra na consulta. A ordem (`prazo`, `id`) é fixada
+dentro do método, e a paginação é a do `Pageable` recebido (RS-26). A consulta é montada pela API
+de critérios do JPA, porque o número de termos varia de zero a 5
+([`classes.md`](../classes.md#repositories), ADR-044). Sem índice novo: o teto de 80 caracteres e
+de 5 termos limita o custo (item 18 dos cenários).
+
+**O dicionário** (`backend/src/main/resources/busca/sinonimos.txt`; RS-33). Lido uma vez, quando
+o backend inicia, pelo `SinonimosDaBusca`. Nunca é devolvido pela API nem escrito em log, e a
+resposta não diz qual campo, rótulo ou sinônimo casou. Formato em
+[`classes.md`](../classes.md#services).
+
+**Demonstração** (RS-56, RNF-08). Cada `OportunidadeResponse` traz `demonstracao`, verdadeiro
+quando o e-mail da conta responsável pela organização dona está em
+`DemoInicializador.EMAILS_DA_DEMONSTRACAO`. É calculado no service a cada leitura, nunca lido da
+requisição nem gravado, e não depende de `DEMO_ATIVA`. Não custa consulta: `Organizacao.usuario`
+chega carregado com a organização.
+
+**Filtros e página no endereço** (RF-15 / CA-10, RNF-10 / CA-12). O endereço da tela é a fonte do
+estado da busca: `/oportunidades?texto=oficina&categoriaId=2&publicoPrioritario=MULHERES&pagina=2`,
+com `pagina` contada a partir de 1 e ausente na primeira. A `BuscaPage` lê e escreve a consulta
+com `useSearchParams` do React Router e monta `parametros` a partir dela, com `page` igual a
+`pagina - 1`. Aplicar os filtros ou escolher "Limpar filtros" grava os filtros e **tira `pagina`**
+(volta à página 1); trocar de página só muda `pagina` e mantém os filtros. Cada aplicação cria uma
+entrada no histórico: abrir o detalhe e usar o botão voltar do navegador devolve a busca com os
+mesmos filtros no formulário, a mesma página e os mesmos resultados, e o mesmo endereço aberto em
+outra aba mostra a mesma busca. Valor inválido na consulta (`pagina=abc`, `pagina=0`, categoria
+que não é número, público fora da lista, `texto` fora de 2 a 80 caracteres) é ignorado: vale a
+página 1 ou o filtro vazio, sem erro na tela. `cidade` num endereço antigo também é ignorado: não
+é mais filtro. Nenhum dado pessoal vai para o endereço (RS-33): o `texto` é o termo que a pessoa
+procura nas oportunidades. A mesma regra da página no endereço vale para toda lista paginada
+([`05-arquitetura.md`](../../05-arquitetura.md#rotas-do-frontend)).
+
+**Os três filtros só valem ao tocar em "Buscar"** (item 7 dos cenários; revê o "aplica ao
+escolher" da fatia 4). Digitar no campo de texto e escolher uma categoria ou um público, com o
+mouse ou pelas setas, ficam no estado do formulário: não buscam, não mudam o endereço e não criam
+entrada no histórico. Aplicam os três, juntos, o botão "Buscar" e a tecla `Enter` no campo de
+texto. A chamada à API não muda, só o momento dela.
+
+**Página além da última** (RNF-10 / CA-12). Se o endereço pede uma página que não existe mais
+(`pagina=9` com 2 páginas), a primeira resposta vem sem itens e com `totalPaginas` igual a 2. Com
+`pagina` maior que `totalPaginas` e `totalPaginas` de pelo menos 1, a `BuscaPage` troca `pagina`
+no endereço pelo valor de `totalPaginas`, substituindo a entrada do histórico (sem criar outra). A
+segunda requisição, com `page = totalPaginas - 1`, é a leitura normal do endereço depois dessa
+troca: não há chamada explícita a mais, e o teste da `BuscaPage` fixa exatamente 2 chamadas a
 `get("/api/oportunidades", parametros)` para `pagina=9` com 2 páginas. Com `totalPaginas` igual a
-0, vale a mensagem de lista vazia, sem segunda requisição. O `replace` do `setSearchParams`:
-conferir na documentação oficial da biblioteca antes do código. A mesma regra vale para toda lista paginada.
-
-**Fatia 4 (decisões do usuário em 2026-12-03 sobre
-[`cenarios/fatia-4.md`](../../cenarios/fatia-4.md); RF-15 / CA-12 e CA-13, RS-16, RS-23).**
-
-- **Apóstrofo.** A cidade é gravada com o apóstrofo comum (U+0027,
-  [UC-15](UC-15-criar-oportunidade.md)). Por isso o `OportunidadeService` troca o tipográfico
-  (U+2019) pelo comum no filtro `cidade` e no `termo` das sugestões antes de consultar: quem
-  digita "Santa Bárbara d’Oeste" no celular encontra a cidade gravada (CO-3). É a única troca: o
-  filtro não é normalizado nem tem os espaços aparados pelo servidor.
-- **Parâmetro inválido responde 400 com `campos`.** `cidade` ou `termo` fora de 2 a 80
-  caracteres, `publicoPrioritario` fora da lista e `categoriaId` que não é número respondem 400
-  em `problem+json` com a lista `campos`, a chave igual ao nome do parâmetro e a mensagem fixa em
-  português, sem nome de classe nem de tipo (RS-23): "A cidade deve ter de 2 a 80 caracteres.",
-  "O termo deve ter de 2 a 80 caracteres." e, para o valor que não converte, "Valor inválido.".
-  Antes, o valor que não convertia saía no formato padrão, sem `campos`.
-- **Sugestões sem repetição.** `sugerirCidades` agrupa pelo agrupamento da coluna
-  `oportunidade.cidade` (`GROUP BY`): "Recife" e "RECIFE" saem uma vez só, e o limite de 10 conta
-  cidades, não linhas (RF-15 / CA-8).
-- **Valor inválido no endereço da tela** é ignorado pela `BuscaPage`, que nem o envia
-  (RF-15 / CA-13): o 400 acima é a resposta a quem chama a API direto.
-
-**Filtro de texto, "O que você procura?"** (pedido do usuário em 2026-12-05, na publicação de
-teste; RF-15 / CA-14, a API, e CA-15, a tela; RS-16, RS-18, RS-23, RS-26). Nenhum endpoint, DTO
-nem classe novos: `OportunidadeController.buscar`, `OportunidadeService.buscar` e
-`OportunidadeRepository.buscarDisponiveisAbertas` ganham o parâmetro `texto`.
-
-- **Parâmetro `texto`, opcional.** Ausente, a busca é feita sem esse filtro. Presente, o
-  `OportunidadeService` tira os espaços das pontas com `UsuarioService.aparar(texto)` (o corte das
-  pontas do projeto: espaços e U+00A0, em tempo linear) e confere o tamanho **do texto aparado**:
-  com menos de 2 ou mais de 80 caracteres, lança
-  `CampoInvalidoException("texto", "O texto da busca deve ter de 2 a 80 caracteres.")`, antes de
-  qualquer consulta, e o `ApiExceptionHandler.tratarCampoInvalido`, que já existe, responde 400
-  com `campos.texto`. Entram na recusa "a", " a ", o texto só de espaços, o parâmetro presente e
-  vazio (`texto=`) e o texto de 81 caracteres; 80 caracteres são aceitos, também quando vêm com
-  espaços nas pontas.
-- **O UC-10 não apara a `cidade`, mas apara o `texto`.** A `cidade` continua conferida no valor
-  recebido, pelo `@Size` do parâmetro no controller, e só tem o apóstrofo trocado. O `texto`
-  **não leva `@Size` no controller**: o `@Size` contaria o valor recebido, e o critério conta o
-  texto aparado (" a " tem 3 caracteres recebidos e 1 aparado). Por isso a conferência do `texto`
-  é uma só, no service, com uma mensagem só. O valor recebido não tem teto próprio: é limitado
-  pelo tamanho máximo da linha de requisição do servidor, e o corte das pontas é linear (RS-16).
-- **Ordem dos 400.** O controller confere `cidade`, `categoriaId` e `publicoPrioritario` antes de
-  chamar o service: com um deles inválido no mesmo pedido, a resposta traz só o campo dele, sem
-  `campos.texto`.
-- **A consulta.** Com o texto aparado, `buscarDisponiveisAbertas` exige que `titulo` **ou**
-  `descricao` contenha o trecho (`LIKE` com o trecho no meio), e `%`, `_` e o caractere de escape
-  do trecho contam como texto, pela cláusula `ESCAPE`, como em
-  `UsuarioRepository.listarComFiltros` ([UC-31](UC-31-listar-usuarios.md)) e em `sugerirCidades`
-  (RS-18). A comparação usa o agrupamento das duas colunas, `utf8mb4_0900_ai_ci`, o padrão da
-  tabela `oportunidade` desde a V1 (`titulo VARCHAR(120)` e `descricao VARCHAR(2000)`, sem
-  agrupamento próprio): "INFORMATICA" encontra "informática". O texto só é aparado: não é
-  normalizado, nem tem o apóstrofo trocado. A ordem (`prazo`, `id`) e a paginação não mudam
-  (RS-26).
-- **Sem índice novo e sem migração.** O `LIKE` com o trecho no meio não usa índice comum, e um
-  índice de texto completo mudaria a regra de comparação (palavras inteiras, e não trecho). A
-  consulta continua limitada pelas condições de disponibilidade e pelo prazo, e a resposta, pela
-  página. É a exceção à regra "índice em toda coluna de filtro da busca pública".
-- **Um só `%` ou `_`** tem 1 caractere e cai na regra do tamanho (400). O curinga como texto é
-  conferido com 2 caracteres ou mais: `texto=%25%25` (`%%`) e `texto=__` respondem 200 com lista
-  vazia, com os dados dos critérios.
-- **Na tela**, o campo "O que você procura?" é o primeiro do formulário e é aplicado como a
-  cidade: só por "Buscar", `Enter`, sugestão de cidade ou escolha de categoria ou de público. A
-  tela confere a mesma regra antes de chamar a API e ignora o valor inválido do endereço: o 400 em
-  `campos.texto` é a resposta a quem chama a API direto.
+0, vale a mensagem de lista vazia, sem segunda requisição.
 
 ## 1. Buscar, com filtros e paginação
 
@@ -140,32 +139,46 @@ sequenceDiagram
     participant SEG as SecurityFilterChain
     participant C as OportunidadeController
     participant S as OportunidadeService
+    participant SIN as SinonimosDaBusca
+    participant RC as CategoriaRepository
     participant ROP as OportunidadeRepository
     participant DB as MySQL
-    Note over U,P: digitar no campo "O que você procura?" ou no de cidade não busca, não muda o endereço nem o histórico: só as sugestões de cidade do diagrama 2 (RF-15 / CA-11, CA-15)
-    U->>P: abre a busca (também pelo voltar do navegador ou por um endereço com consulta), aplica o texto e a cidade ("Buscar", Enter ou sugestão de cidade), escolhe categoria ou público (que aplicam também o que está nos campos de texto e de cidade), troca de página ou escolhe "Limpar filtros"
-    alt ao aplicar, sem os espaços das pontas, o campo "O que você procura?" tem 1 caractere ou mais de 80 (RF-15 / CA-15), ou o de cidade tem uma única letra (RF-15 / CA-11)
-        P-->>U: junto a cada campo inválido, a mensagem dele, "O texto da busca deve ter de 2 a 80 caracteres." ou "A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo.", sem chamar a API e sem mudar o endereço, e o foco vai para o primeiro campo inválido
-        Note over U,P: a mensagem de um campo some quando a pessoa volta a digitar nele
+    Note over U,P: digitar em "O que você procura?" e escolher categoria ou público não buscam, não mudam o endereço nem o histórico: os três só valem ao tocar em "Buscar" ou com Enter no campo de texto
+    U->>P: abre a busca (também pelo voltar do navegador ou por um endereço com consulta), toca em "Buscar", troca de página ou escolhe "Limpar filtros"
+    alt ao aplicar, sem os espaços das pontas, o texto tem 1 caractere ou mais de 80
+        P-->>U: junto ao campo, "Digite pelo menos 2 letras ou apague o campo." ou "Use no máximo 80 letras.", sem chamar a API e sem mudar o endereço, com o foco no campo
     else filtros aplicados
-        Note over P: o endereço guarda texto, cidade, categoriaId, publicoPrioritario e pagina (RF-15 / CA-10, CA-15), campo de texto ou de cidade vazio ao aplicar tira o filtro dele do endereço, mudar filtro ou "Limpar filtros" tira pagina (página 1), e trocar de página mantém os filtros
+        Note over P: o endereço guarda texto, categoriaId, publicoPrioritario e pagina. Campo de texto vazio ao aplicar tira texto do endereço, aplicar ou "Limpar filtros" tira pagina (página 1), e trocar de página mantém os filtros
         P->>P: lê a consulta do endereço e monta parametros, com page = pagina - 1
         P->>A: get("/api/oportunidades", parametros)
         A->>SEG: GET /api/oportunidades
-        SEG->>C: buscar(cidade, categoriaId, publicoPrioritario, texto, pageable)
-        alt publicoPrioritario fora da lista, categoriaId não numérico ou cidade fora de 2 a 80 caracteres (RS-16, RS-23)
+        SEG->>C: buscar(categoriaId, publicoPrioritario, texto, pageable)
+        alt publicoPrioritario fora da lista ou categoriaId não numérico (RS-16, RS-23)
             C-->>A: 400 com campos
         else parâmetros aceitos pelo controller
-            C->>S: buscar(cidade, categoriaId, publicoPrioritario, texto, pageable)
-            Note over S: o texto, quando vem, tem as pontas aparadas com aparar(texto), e o tamanho é contado depois disso (RF-15 / CA-14)
-            alt texto presente e, depois de aparado, com menos de 2 ou mais de 80 caracteres (RF-15 / CA-14, RS-16, RS-23)
+            C->>S: buscar(categoriaId, publicoPrioritario, texto, pageable)
+            Note over S: o texto, quando vem, tem as pontas aparadas com aparar(texto), e o tamanho é contado depois disso, antes de qualquer outro processamento
+            alt texto presente e, depois de aparado, com menos de 2 caracteres (RS-16, RS-23)
                 S-->>C: CampoInvalidoException
-                C-->>A: 400 com campos.texto e "O texto da busca deve ter de 2 a 80 caracteres."
+                C-->>A: 400 com campos.texto e "Digite pelo menos 2 letras ou apague o campo."
+            else texto presente e, depois de aparado, com mais de 80 caracteres (RS-16, RS-23)
+                S-->>C: CampoInvalidoException
+                C-->>A: 400 com campos.texto e "Use no máximo 80 letras."
             else texto ausente ou, depois de aparado, de 2 a 80 caracteres
-                Note over S: na cidade, troca U+2019 por U+0027 (CO-3), sem aparar
-                S->>ROP: buscarDisponiveisAbertas(cidade, categoriaId, publicoPrioritario, texto, hoje, pageable)
-                ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje e, com texto, com titulo ou descricao contendo o trecho (LIKE com ESCAPE), ORDER BY prazo, id
-                S-->>C: página de OportunidadeResponse
+                opt texto presente
+                    Note over S: o apóstrofo tipográfico (U+2019) do texto vira o comum (U+0027), depois da conferência do tamanho e antes do dicionário (RF-11 / CA-11, CO-3)
+                    S->>RC: findAllByOrderByNomeAsc()
+                    RC->>DB: SELECT categoria ORDER BY nome
+                    S->>SIN: termos(texto, categorias)
+                    Note over SIN: separa as palavras com TextoNormalizado.palavras(texto), reconhece as expressões do dicionário, ignora palavras de ligação e de intenção e a sigla de UF, fica com os 5 primeiros termos e junta a cada um os públicos e as categorias do dicionário. Nada disso consulta o banco nem vai para o log
+                    SIN-->>S: lista de TermoDaBusca, de zero a 5
+                end
+                Note over S: sem texto ou sem nenhum termo, a lista de termos vai vazia, e a consulta não tem filtro de texto
+                S->>ROP: buscarDisponiveisAbertas(categoriaId, publicoPrioritario, termos, hoje, pageable)
+                ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje, com a categoria e o público dos filtros e, para cada termo, com a palavra no começo de uma palavra de titulo, descricao, cidade, nome da categoria ou nome da organização (LIKE com ESCAPE, nas duas grafias do apóstrofo quando a palavra tem um), ou com publico_prioritario IN os códigos do termo, ou com categoria_id IN os ids do termo, ORDER BY prazo, id
+                ROP-->>S: página de Oportunidade
+                Note over S: demonstracao de cada item é verdadeiro quando o e-mail do responsável pela organização dona está em DemoInicializador.EMAILS_DA_DEMONSTRACAO, sem consulta a mais (RS-56)
+                S-->>C: página de OportunidadeResponse, com demonstracao
                 C-->>A: 200 página de OportunidadeResponse
                 A-->>P: página de oportunidades
                 alt pagina além da última: pagina maior que totalPaginas, e totalPaginas de pelo menos 1 (RNF-10 / CA-12)
@@ -173,11 +186,11 @@ sequenceDiagram
                     Note over P,DB: a troca do endereço leva à leitura normal da consulta (o passo "lê a consulta do endereço" acima), que faz a segunda requisição, com page = totalPaginas - 1, pelo mesmo percurso até o 200, sem chamada explícita a mais: pagina=9 com 2 páginas são exatamente 2 chamadas a get
                     P-->>U: os cartões da última página e "Página 2 de 2"
                 else nenhum resultado, com algum filtro aplicado (RF-15 / CA-5)
-                    P-->>U: "Nenhuma oportunidade encontrada. Tente mudar os filtros." e, logo abaixo, o único "Limpar filtros" da tela
+                    P-->>U: a mensagem de lista vazia com filtro, sem botão
                 else nenhum resultado, sem filtro aplicado (RF-15 / CA-5)
-                    P-->>U: "Ainda não há oportunidades abertas. Volte mais tarde.", sem "Limpar filtros"
+                    P-->>U: "Ainda não há oportunidades abertas. Volte mais tarde."
                 else há resultados em uma só página
-                    P-->>U: um cartão por oportunidade, sem paginação
+                    P-->>U: um cartão por oportunidade, com "Exemplo fictício" nos de demonstracao verdadeiro, sem paginação
                 else há resultados em mais de uma página
                     P-->>U: os cartões da página, "Página 1 de 2" e os botões "Anterior" e "Próxima"
                     opt depois de "Próxima" ou "Anterior" (RNF-10 / CA-12)
@@ -191,120 +204,62 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | sempre que os filtros são válidos, inclusive com lista vazia | RF-15 / CA-1 a CA-5 |
-| 200 | com `texto` de 2 a 80 caracteres depois de aparado: só as oportunidades disponíveis e abertas cujo título **ou** descrição contém o trecho, sem diferenciar maiúsculas, minúsculas nem acentos, na ordem do prazo e combinado com os outros filtros. Com os dados de RF-15: `texto=oficina` traz O2 (O4, encerrada, não); `texto=INFORMATICA`, O3; `texto=certidao`, O1 (trecho só da descrição); `texto=gratuit`, O1 e O3, nessa ordem; `texto=%20oficina%20`, o mesmo de "oficina"; com cidade "Recife" e público `MULHERES`, `texto=oficina` traz só O2, e com cidade "São Paulo", lista vazia. `%`, `_`, aspas e o caractere de escape contam como texto: `texto=%25%25` e `texto=__` trazem lista vazia. `texto` ausente: sem esse filtro | RF-15 / CA-14, RS-16, RS-18 |
-| 400 `campos` | filtro inválido: `cidade` com 1 ou com 81 caracteres (`campos.cidade`), `publicoPrioritario=XYZ` (`campos.publicoPrioritario`), `categoriaId=abc` (`campos.categoriaId`); o corpo não tem nome de classe nem de tipo | RF-15 / CA-7, RS-16, RS-23 |
-| 400 `campos.texto` e "O texto da busca deve ter de 2 a 80 caracteres." | `texto` presente e, **depois de aparado**, com menos de 2 ou mais de 80 caracteres: "a", " a ", só espaços, `texto=` vazio e 81 caracteres; com 80 caracteres, 200. Conferido no service (`CampoInvalidoException`), sem consultar o banco; a resposta não repete o texto recebido | RF-15 / CA-14, RS-16, RS-23 |
+| 200 | sempre que os filtros são válidos, inclusive com lista vazia. Cada item traz `demonstracao` | RF-15 / CA-1, CA-5; RS-56 |
+| 200 | com `texto` de 2 a 80 caracteres depois de aparado: só as oportunidades disponíveis e abertas em que **cada termo** casa com o começo de uma palavra do título, da descrição, da cidade, do nome da categoria ou do nome da organização, ou com o público ou a categoria que o dicionário liga ao termo; sem diferenciar maiúsculas, minúsculas nem acentos; na ordem do prazo; combinado por E com `categoriaId` e `publicoPrioritario`. Texto sem nenhum termo (só palavras de ligação, ou só sinais que separam): o mesmo resultado da busca sem `texto`. `texto=%25%25` (`%%`) e `texto=__`: lista vazia, porque são palavras, procuradas como texto. `texto` ausente: sem esse filtro. A resposta não diz qual campo, palavra ou sinônimo casou | RF-15 / CA-2 a CA-4, CA-14, CA-16, CA-17; RS-14, RS-16, RS-18, RS-33 |
+| 400 `campos` | filtro inválido: `publicoPrioritario=XYZ` (`campos.publicoPrioritario`), `categoriaId=abc` (`campos.categoriaId`), com "Valor inválido."; o corpo não tem nome de classe nem de tipo | RF-15 / CA-7, RS-16, RS-23 |
+| 400 `campos.texto` e "Digite pelo menos 2 letras ou apague o campo." | `texto` presente e, **depois de aparado**, com menos de 2 caracteres: "a", " a ", só espaços e `texto=` vazio. Conferido no service (`CampoInvalidoException`), sem consultar o banco; a resposta não repete o texto recebido | RF-15 / CA-14, RS-16, RS-23 |
+| 400 `campos.texto` e "Use no máximo 80 letras." | `texto` que, depois de aparado, tem mais de 80 caracteres, inclusive um texto de vários KB: recusado antes de separar palavras e sem consultar o banco. Com 80 caracteres, 200, também quando vêm com espaços nas pontas | RF-15 / CA-14, RS-16, RS-23 |
 
 `size` acima de 50 é atendido com 50; sem parâmetros, a página tem 20 itens; o `sort` do cliente
-é ignorado, e a ordem é sempre a do prazo, também com `texto` (RS-26). Texto com
-aspas ou comandos SQL no filtro de cidade ou no de texto é tratado como texto e devolve lista
-vazia (RS-18). Os dois 400 usam o que o `ApiExceptionHandler` já faz para parâmetro inválido e
-para `CampoInvalidoException`: nenhum tratador novo. A conferir no teste, antes do código: o
-parâmetro presente e vazio (`texto=`) chega ao controller como texto vazio, e não como nulo (é o
-que faz dele um 400, e não uma busca sem filtro); e a expressão `escape` do Spring Data com o
-parâmetro nulo, na forma que `UsuarioRepository.listarComFiltros` já usa nesta branch.
+é ignorado, e a ordem é sempre a do prazo, também com `texto` (RS-26). Aspas, comandos SQL, `%`,
+`_` e barra invertida no texto nunca mudam a consulta (RS-18): ficam dentro da palavra (passo 3)
+e chegam ao repositório como texto, pelo escape e como parâmetro. O apóstrofo também é texto:
+`d’Oeste` (U+2019) acha a cidade gravada como `d'Oeste`, e as duas grafias vão como parâmetro
+(passo 2a). **Ordem dos 400:** o controller confere `categoriaId` e `publicoPrioritario` antes de
+chamar o service; com um deles inválido no mesmo pedido, a resposta traz só o campo dele, sem
+`campos.texto`. Os dois 400 do texto usam a `CampoInvalidoException` e o
+`ApiExceptionHandler.tratarCampoInvalido` que já existem: nenhum tratador novo. O `texto` não leva
+`@Size` no controller, porque o tamanho é contado depois de aparar. O parâmetro presente e vazio
+(`texto=`) chega ao controller como texto vazio, e não como nulo: é 400, e não busca sem filtro.
 
-Na tela (`BuscaPage`):
+A conferir na documentação oficial (Context7) antes do código: o método `default` na interface do
+repositório chamando `findAll(Specification, Pageable)`, de `JpaSpecificationExecutor`; o
+`like` com caractere de escape da API de critérios, e que o Hibernate envia o padrão como
+parâmetro; a classe `EscapeCharacter` do Spring Data JPA usada fora de uma `@Query` (se não
+servir, a troca é feita à mão, no mesmo método privado, que continua sendo o ponto único); a
+contagem das páginas que o Spring Data deriva de uma consulta com as junções de categoria e de
+organização.
+
+Na tela (`BuscaPage`). Textos, posição e foco são apresentação (decisão do usuário de
+2026-12-02): estão aqui para a tela e o diagrama não se contradizerem, e os textos exatos são os
+de RF-15, em [`02-requisitos.md`](../../02-requisitos.md).
 
 | Regra | Como | Critério |
 |---|---|---|
+| Formulário | "O que você procura?", o primeiro campo, de texto comum, sem sugestões e sem `maxLength`, com a dica visível ligada por `aria-describedby` e o placeholder "Ex.: informática em Recife"; depois "Categoria" e "Público"; logo abaixo, lado a lado, "Buscar" e "Limpar filtros". Não há mais campo "Cidade". O que vem do endereço aparece como texto do campo, nunca como HTML (RS-20) | RF-15 / CA-9, CA-15; RS-20 |
+| Aplicar | só por "Buscar" ou `Enter` no campo de texto, que aplicam texto, categoria e público juntos, sem os espaços das pontas do texto. Escolher categoria ou público, inclusive a cada passo das setas, não busca nem muda o endereço. Com o campo de texto apagado ou só com espaços, aplicar tira `texto` do endereço e busca sem ele | RF-15 / CA-11 |
+| Validar o texto | ao sair do campo e ao aplicar, a mesma regra do servidor: uma mensagem só por vez, "Digite pelo menos 2 letras ou apague o campo." ou "Use no máximo 80 letras." (`erro` do `FormField`), mantida no envio. O foco só vai ao campo ao aplicar, nunca ao sair dele nem ao escolher numa lista. Com o texto inválido, a API não é chamada e o endereço não muda | RF-15 / CA-15, RS-17 |
+| "Buscar" enquanto carrega | o `Button` com `carregando` e o texto "Buscando..."; o aviso de falha aparece logo acima da lista, onde fica o anúncio do resultado | RF-15 / CA-11, CA-12; RNF-10 / CA-8 |
+| Limpar filtros | o botão só aparece com algum filtro aplicado; acionado, esvazia texto, categoria e público, tira os filtros e a página do endereço e busca de novo, sem parâmetros | RF-15 / CA-9, CA-10 |
 | Cartão | título, nome da organização, categoria, público prioritário, modalidade, cidade e UF, local, início, prazo e vagas. Quando a modalidade é `ONLINE`, `local` vem nulo e o cartão mostra "Online" no lugar do endereço. Público e modalidade aparecem com os textos de tela, e as datas, como "31/12/2026" e "05/01/2027 às 14:00" | RF-15 / CA-6, RF-11 / CA-7, RNF-10 / CA-5, CA-6 |
-| Selo | "Para mulheres" quando o público é `MULHERES`; é texto, não só cor | RF-17 / CA-1, CA-3 |
-| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Depois de "Próxima" ou "Anterior", o foco vai para o título da lista de resultados, no topo dela, cujo texto anunciado inclui "Página N de M", e a tela rola até o início da lista (revisto pelo usuário em 2026-12-04, na fatia 5; antes, o foco ia para o texto "Página N de M", junto dos botões; o `Pagination` recebe a prop `titulo`, [`classes.md`](../classes.md#componentes-reutilizáveis)). `pagina` além da última mostra a última página: a troca de `pagina` no endereço (com `replace`) leva à segunda requisição pela leitura normal do endereço, sem chamada explícita a mais; `pagina=9` com 2 páginas faz exatamente 2 chamadas à API. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
-| Endereço da busca | na página 2 da busca por "Recife", o endereço contém a cidade e `pagina=2`; escolher "Recife" estando na página 2 sem filtros volta a "Página 1 de 2"; o mesmo ao mudar categoria, público ou "Limpar filtros"; voltar do detalhe pelo navegador mostra "Recife" no campo, "Página 2 de 2" e os mesmos resultados; o endereço em outra aba mostra a mesma busca. Com o texto (publicação de teste): "oficina" e "Buscar" levam à página 1 com `texto=oficina` no endereço; voltar do detalhe de O2 pelo navegador traz "oficina" de volta ao campo, com o mesmo resultado, e o endereço em outra aba mostra a mesma busca | RF-15 / CA-10, CA-15, RNF-10 / CA-12 |
-| Campo "O que você procura?" (publicação de teste) | o **primeiro** campo do formulário, antes de cidade, categoria e público, com esse rótulo visível; campo de texto comum, sem sugestões e sem `maxLength` (o que passa de 80 vira o erro do campo). O valor fica no estado do formulário, como o da cidade, e vai em `parametros.texto` só quando aplicado; o que vem do endereço aparece como texto do campo, nunca como HTML (RS-20) | RF-15 / CA-15, RS-20 |
-| Aplicar o texto (publicação de teste) | digitar "oficina" letra a letra não busca, não muda o endereço e não cria entrada no histórico. Aplicam o texto o botão "Buscar", `Enter` no campo e a escolha de uma sugestão de cidade, de uma categoria ou de um público, que levam junto o texto atual, sem os espaços das pontas. Com 1 caractere ("a") ou com mais de 80, a tela mostra junto ao campo "O texto da busca deve ter de 2 a 80 caracteres." (`erro` do `FormField`), não chama a API, não muda o endereço e leva o foco ao campo; a mensagem some quando a pessoa volta a digitar nele. Com a cidade também inválida, cada campo mostra a sua mensagem, e o foco vai para o de texto, o primeiro. Com o campo apagado ou só com espaços, aplicar tira `texto` do endereço e busca sem ele | RF-15 / CA-15, CA-11 |
-| Limpar filtros | o botão só aparece com algum filtro aplicado; acionado, esvazia texto, cidade, categoria e público, tira os filtros e a página do endereço e busca de novo, sem parâmetros. Com a lista vazia, o botão do formulário não aparece: fica só o de baixo da mensagem (linha "Lista vazia com filtro") | RF-15 / CA-9, CA-10, CA-5 |
-| Campo de cidade | `autocomplete="off"`, para o preenchimento do navegador não cobrir a lista de sugestões | RNF-10 / CA-9, RF-15 / CA-8 |
-| Aplicar a cidade | digitar "Recife" letra a letra não busca, não muda o endereço e não cria entrada no histórico; "Buscar", `Enter` ou a escolha de uma sugestão aplicam a cidade e buscam, e escolher uma categoria ou um público também aplica o texto atual do campo. Ao aplicar, a tela tira os espaços das pontas: "R" (ou " R ") mostra "A cidade precisa ter pelo menos 2 letras. Digite mais letras ou apague o campo." junto ao campo (`erro` do `FormField`), sem chamar a API e sem mudar o endereço, também quando a aplicação vem da categoria ou do público (a escolha continua marcada no seletor e é aplicada junto na próxima aplicação válida, e o foco vai para o campo de cidade); o campo vazio tira a cidade do endereço e busca sem ela; a mensagem some quando a pessoa volta a digitar no campo. "Manaus", sem sugestão, com "Buscar": a busca é feita e mostra a mensagem de lista vazia | RF-15 / CA-11 |
+| Selo "Para mulheres" | quando o público é `MULHERES`; é texto, não só cor | RF-17 / CA-1, CA-3 |
+| Selo de demonstração | com `demonstracao` verdadeiro no item, "Exemplo fictício": texto comum depois do título, fora do link, com estilo próprio (contorno neutro), sem região viva. Sem o campo ou com falso, nada aparece | RNF-08 / CA-4, RS-56 |
+| Paginação | a página não envia `size`: vale o padrão de 20 da API. Com `totalPaginas` maior que 1, o `Pagination` mostra "Página 1 de 2", "Anterior" (desabilitado na primeira) e "Próxima" (desabilitado na última); trocar de página muda `pagina` no endereço, envia `page` e mantém os filtros. Depois de "Próxima" ou "Anterior", o foco vai para o título da lista de resultados, cujo texto anunciado inclui "Página N de M", e a tela rola até o início da lista. `pagina` além da última mostra a última página, com exatamente 2 chamadas à API. Com 20 itens ou menos, a paginação não aparece | RNF-10 / CA-12, RS-26 |
+| Endereço da busca | "oficina" e "Buscar" levam à página 1 com `texto=oficina` no endereço; voltar do detalhe pelo navegador traz "oficina" de volta ao campo, com a mesma página e o mesmo resultado; o endereço em outra aba mostra a mesma busca | RF-15 / CA-10, RNF-10 / CA-12 |
 | Carregando e erro | "Carregando...", anunciado por leitor de tela, enquanto a API não responde; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de novo" | RNF-10 / CA-8 |
-| Anúncio do resultado (fatia 4) | logo acima da lista, numa região `role="status"`: "2 oportunidades encontradas.", "1 oportunidade encontrada." (o total da busca, `totalElementos`, não o da página); com a lista vazia, a região anuncia a mensagem de lista vazia. Abaixo de 768 px, a aplicação por "Buscar", `Enter` ou sugestão rola a página até essa linha, sem tirar o foco do controle; a escolha de categoria ou de público não rola | RF-15 / CA-12 |
-| Só a última resposta (fatia 4) | categoria e público são aplicados a cada valor escolhido, inclusive a cada passo das setas no seletor, sem mover o foco; com vários pedidos em andamento, a tela mostra só a resposta do último pedido feito, e descarta as que chegam depois dele fora de ordem | RF-15 / CA-11 |
-| Valor inválido no endereço (fatia 4) | `cidade` com 1 ou com mais de 80 caracteres, `publicoPrioritario` fora da lista, `categoriaId` que não é número e `pagina` inválida são ignorados ao ler o endereço: a busca é feita sem esse filtro, o campo ou o seletor fica vazio e nenhuma mensagem de erro aparece; os filtros válidos são aplicados. O mesmo vale para `texto` com 1 caractere ou com mais de 80, contados sem os espaços das pontas (publicação de teste) | RF-15 / CA-13, CA-15 |
-| Lista vazia com filtro (fatia 4; revisto em 2026-12-05) | "Nenhuma oportunidade encontrada. Tente mudar os filtros." e, logo abaixo da mensagem, **um só** "Limpar filtros": com a lista vazia, o botão do formulário não aparece, e a tela nunca mostra dois (antes, os dois apareciam). O texto aplicado conta como filtro. Só apresentação: nenhuma chamada muda | RF-15 / CA-5, CA-9 |
-| Lista vazia sem filtro (`/gate` da fatia 4) | sem nenhum filtro aplicado e sem oportunidade disponível e aberta: "Ainda não há oportunidades abertas. Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"; a região do anúncio do resultado anuncia essa mensagem | RF-15 / CA-5, CA-12 |
-| Sugestões (fatia 4) | pelo componente `CampoDeCidade`: o campo de cidade e a lista seguem o padrão ARIA de caixa de combinação (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant` e a lista com `role="listbox"`), operável por setas, `Enter` e `Esc` | RF-15 / CA-8, RNF-02 |
+| Anúncio do resultado | logo acima da lista, numa região `role="status"`: "2 oportunidades encontradas.", "1 oportunidade encontrada." (o total da busca, `totalElementos`, não o da página); com a lista vazia, a região anuncia a mensagem de lista vazia. Abaixo de 768 px, aplicar rola a página até essa linha, sem tirar o foco do controle | RF-15 / CA-12 |
+| Só a última resposta | com vários pedidos em andamento, a tela mostra só a resposta do último pedido feito, e descarta as que chegam depois dele fora de ordem | RF-15 / CA-11 |
+| Valor inválido no endereço | `publicoPrioritario` fora da lista, `categoriaId` que não é número, `pagina` inválida e `texto` com 1 caractere ou com mais de 80, contados sem os espaços das pontas, são ignorados ao ler o endereço: a busca é feita sem esse filtro, o campo ou o seletor fica vazio e nenhuma mensagem de erro aparece. `cidade`, de um endereço antigo, é ignorada | RF-15 / CA-13 |
+| Lista vazia com filtro | a mensagem de RF-15 ("Nenhuma oportunidade encontrada." e as palavras de exemplo, que um teste confere contra os dados de demonstração), **sem botão**; com categoria ou público aplicado, também "Ou limpe os filtros acima." | RF-15 / CA-5 |
+| Lista vazia sem filtro | sem nenhum filtro aplicado e sem oportunidade disponível e aberta: "Ainda não há oportunidades abertas. Volte mais tarde."; a região do anúncio do resultado anuncia essa mensagem | RF-15 / CA-5, CA-12 |
 
-## 2. Sugestões de cidade
+## O que saiu deste arquivo
 
-Endpoint novo, **público**: `GET /api/oportunidades/cidades?termo=`. Devolve até 10 nomes de
-cidade, em ordem alfabética, tirados só das oportunidades disponíveis e abertas (o mesmo filtro da
-busca, RS-14) e que **começam** com o termo. A comparação usa o agrupamento da coluna
-`oportunidade.cidade`, o mesmo do filtro da busca: "rec" encontra "Recife" e "sao" encontra "São
-Paulo", e toda sugestão escolhida encontra resultado na busca. O termo tem de 2 a 80 caracteres,
-como o filtro `cidade`: com um só caractere, a tela não chama a API e não mostra lista. A resposta
-é uma lista de textos, sem dado de pessoa nem de organização.
-
-Quem chama a API aqui é o **`CampoDeCidade`**, componente da pasta da `BuscaPage`
-([contrato](../classes.md#frontend-páginas-serviços-e-chamadas)): ele renderiza o campo e a lista,
-no padrão de caixa de combinação, e chama `oportunidadeService.sugerirCidades(termo)`. O texto do
-campo fica na página, que o recebe por `aoMudar(texto)` e o devolve na prop `valor`; a sugestão
-escolhida volta à página por `aoEscolher(cidade)`, e é a página que aplica a cidade e busca
-(diagrama 1). Só a resposta do último pedido vale; se o pedido falha, o campo fica sem sugestões,
-sem mensagem, e a busca continua valendo.
-
-```mermaid
-sequenceDiagram
-    actor U as Pessoa
-    participant P as BuscaPage
-    participant CC as CampoDeCidade
-    participant A as apiClient
-    participant SEG as SecurityFilterChain
-    participant C as OportunidadeController
-    participant S as OportunidadeService
-    participant ROP as OportunidadeRepository
-    participant DB as MySQL
-    U->>CC: digita no campo de cidade
-    CC->>P: aoMudar(texto)
-    P-->>CC: valor, o texto do campo
-    alt menos de 2 caracteres, sem os espaços das pontas, ou texto que acabou de vir de uma sugestão escolhida
-        CC-->>U: nenhuma lista, sem chamar a API
-    else 2 caracteres ou mais
-        CC->>A: get("/api/oportunidades/cidades", parametros)
-        A->>SEG: GET /api/oportunidades/cidades
-        SEG->>C: sugerirCidades(termo)
-        alt termo ausente ou fora de 2 a 80 caracteres (RS-16)
-            C-->>A: 400 com campos
-        else termo válido
-            C->>S: sugerirCidades(termo)
-            Note over S: no termo, troca U+2019 por U+0027 (CO-3)
-            S->>ROP: sugerirCidades(termo, hoje, pageable)
-            ROP->>DB: SELECT cidade de oportunidade disponível e aberta que começa com o termo, GROUP BY cidade, ORDER BY cidade, até 10
-            S-->>C: lista de nomes de cidade
-            C-->>A: 200 lista de nomes de cidade
-            A-->>CC: sugestões
-            CC-->>U: lista de sugestões junto ao campo
-            opt a pessoa escolhe uma sugestão, com clique ou com as setas e Enter
-                CC->>P: aoEscolher(cidade)
-                P->>P: preenche o campo de cidade
-                P->>A: get("/api/oportunidades", parametros)
-                Note over P,A: segue o diagrama 1, com o filtro cidade e com o texto atual do campo "O que você procura?" (RF-15 / CA-15)
-            end
-        end
-    end
-```
-
-| Resposta | Quando | Critério |
-|---|---|---|
-| 200 | lista com zero a 10 nomes de cidade, em ordem alfabética, sem repetir a cidade que só difere em maiúsculas ou acentos | RF-15 / CA-8 |
-| 400 `campos.termo` | termo ausente, com 1 caractere ou com mais de 80: "O termo deve ter de 2 a 80 caracteres." | RS-16, RS-23 |
-
-Do grupo de cidades que o agrupamento iguala ("Recife" e "RECIFE"), a sugestão traz uma grafia, a
-que o banco devolver; como toda cidade é gravada normalizada e com o apóstrofo comum
-([UC-15](UC-15-criar-oportunidade.md)), as grafias de um grupo só diferem em maiúsculas e
-acentos, e qualquer uma delas encontra todas na busca.
-
-O termo é tratado como texto: `%` e `_` não funcionam como curinga, e aspas ou comandos SQL não
-mudam a consulta, que é JPQL com parâmetros nomeados (RS-18). O limite de 10 é fixo no service
-(`PageRequest.of(0, 10)`): o cliente não escolhe tamanho nem ordem (RS-26). As sugestões aparecem
-como texto, nunca como HTML (RS-20). A lista de sugestões é operável por teclado e anunciada a
-leitores de tela (RNF-02).
-
-**Operação pública nova.** O par `GET /api/oportunidades/cidades` já está na lista fechada do
-[RS-09](../../03-seguranca.md#rs-09) (acrescentado com os diagramas das lacunas, antes do código
-da fatia 4, como o requisito exige), com as regras de resposta e os testes dele. Ele não se sobrepõe a nenhuma operação protegida
-([ADR-018](../../decisoes/ADR-018-desenho-das-rotas.md)): o caminho só casa com o padrão de
-`GET /api/oportunidades/{id}`, que também é público. Conferir na documentação oficial da biblioteca antes do código: a
-cláusula `ESCAPE` do `LIKE` em JPQL e o limite de resultados em consulta com `GROUP BY` (antes da
-fatia 4, `DISTINCT`).
+O diagrama 2, "Sugestões de cidade", com `GET /api/oportunidades/cidades`, `sugerirCidades(termo)`
+nas três camadas, `get("/api/oportunidades/cidades", parametros)` e o participante
+`CampoDeCidade`, foi apagado na busca ampliada (item 21 dos cenários). Saíram com ele as regras
+da fatia 4 que só valiam para o filtro `cidade` e para o `termo`: os 400 de `campos.cidade` e de
+`campos.termo` e a aplicação da cidade pela escolha de uma sugestão. **A troca do apóstrofo
+tipográfico não saiu:** deixou o filtro `cidade` e o `termo`, que não existem mais, e vale para o
+`texto` (passo 2a de "O texto, passo a passo"), porque a cidade continua gravada com o apóstrofo
+comum ([UC-15](UC-15-criar-oportunidade.md)) e agora é procurada por esse campo.

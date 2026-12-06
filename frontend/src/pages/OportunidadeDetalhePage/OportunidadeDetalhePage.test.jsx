@@ -4,7 +4,6 @@ import { RouterProvider, createMemoryRouter, useLocation } from 'react-router';
 
 const oportunidadeService = vi.hoisted(() => ({
   buscar: vi.fn(),
-  sugerirCidades: vi.fn(),
   detalhar: vi.fn(),
   criar: vi.fn(),
   atualizar: vi.fn(),
@@ -146,7 +145,6 @@ beforeEach(() => {
   sessao.usuario = null;
   sessao.retomarRascunho.mockReturnValue(null);
   categoriaService.listar.mockResolvedValue([]);
-  oportunidadeService.sugerirCidades.mockResolvedValue([]);
   inscricaoService.listarMinhas.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
 });
 
@@ -331,6 +329,95 @@ describe('OportunidadeDetalhePage, ações por perfil (RF-16 / CA-1, CA-4, CA-9;
   });
 });
 
+// Busca ampliada, itens 1 a 3 de cenarios/busca-ampliada.md e pergunta A: a frase vem do campo `demonstracao` calculado pelo servidor,
+// junto do local e, de novo, junto da área de inscrição; a inscrição não é bloqueada
+describe('OportunidadeDetalhePage, marca de demonstração (RNF-08 / CA-4, RS-56)', () => {
+  const FRASE = 'Oportunidade fictícia, criada para demonstração.';
+  const normal = (texto) => texto.replace(/\s+/g, ' ').trim();
+  const frases = () =>
+    screen.queryAllByText((_conteudo, elemento) => normal(elemento.textContent) === FRASE && ![...elemento.children].some((filho) => normal(filho.textContent) === FRASE));
+  const segue = (antes, depois) => Boolean(antes.compareDocumentPosition(depois) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // "junto": o menor bloco que contém os dois não contém o que fica longe
+  const ancestralComum = (a, b) => {
+    let atual = a.parentElement;
+    while (!atual.contains(b)) atual = atual.parentElement;
+    return atual;
+  };
+  const juntos = (a, b, ...longe) => longe.every((elemento) => !ancestralComum(a, b).contains(elemento));
+  const local = () => screen.getByText(O3.local);
+  const descricao = () => screen.getByText(contem('Aulas de computador para quem nunca usou.'));
+  const DEMO = detalhe({ demonstracao: true });
+
+  it('RNF-08 / CA-4, RS-56: com demonstracao verdadeiro, o visitante vê a frase duas vezes, junto do local e junto de "Inscrever-se", que continua lá', async () => {
+    await aberto(DEMO);
+
+    expect(frases()).toHaveLength(2);
+    const [primeira, segunda] = frases();
+    expect(juntos(primeira, local(), descricao(), inscreverSe())).toBe(true);
+    expect(juntos(segunda, inscreverSe(), descricao(), local())).toBe(true);
+    expect(inscreverSe()).toBeInTheDocument();
+  });
+
+  it('RNF-08 / CA-4: a frase é texto comum, sem role="status", sem aria-live e sem receber o foco', async () => {
+    await aberto(DEMO);
+
+    for (const frase of frases()) {
+      expect(frase.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+      expect(frase.closest('[tabindex], button, a')).toBeNull();
+    }
+  });
+
+  it('RNF-08 / CA-4, RF-16 / CA-4: na oportunidade encerrada, a segunda frase fica junto de "Inscrições encerradas"', async () => {
+    await aberto(detalhe({ demonstracao: true, aberta: false }));
+
+    expect(frases()).toHaveLength(2);
+    expect(juntos(frases()[1], screen.getByText('Inscrições encerradas'), descricao(), local())).toBe(true);
+  });
+
+  it('RNF-08 / CA-4, RF-16 / CA-2: o CIDADAO sem inscrição vê a segunda frase junto de "Inscrever-se", que abre o formulário normalmente', async () => {
+    sessao.usuario = CIDADAO;
+    const user = userEvent.setup();
+    await aberto(DEMO);
+    const botao = await screen.findByRole('button', { name: 'Inscrever-se' });
+
+    expect(frases()).toHaveLength(2);
+    expect(juntos(frases()[1], botao, descricao(), local())).toBe(true);
+    await user.click(botao);
+    expect(await screen.findByRole('textbox', { name: /^Mensagem/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['ORGANIZACAO', ORGANIZACAO],
+    ['ADMIN', ADMIN],
+  ])('RNF-08 / CA-4, RF-16 / CA-9: %s, que não vê "Inscrever-se", vê a frase junto do local e de novo no lugar da inscrição, depois da descrição', async (_perfil, usuario) => {
+    sessao.usuario = usuario;
+    await aberto(DEMO);
+
+    expect(frases()).toHaveLength(2);
+    expect(juntos(frases()[0], local(), descricao())).toBe(true);
+    expect(segue(descricao(), frases()[1])).toBe(true);
+  });
+
+  it.each([
+    ['falso', detalhe({ demonstracao: false })],
+    ['ausente', detalhe()],
+  ])('RNF-08 / CA-4: com demonstracao %s, a frase não aparece', async (_caso, dados) => {
+    await aberto(dados);
+
+    expect(frases()).toHaveLength(0);
+    expect(screen.queryByText(/fictíci/i)).not.toBeInTheDocument();
+  });
+
+  // pedido do usuário (2026-12-05): no cartão, o selo "Para mulheres" substitui a linha "Público"; o detalhe não muda
+  it('RF-16 / CA-1, RF-17 / CA-1: no detalhe da oportunidade para mulheres, a linha "Público: Mulheres" continua junto do selo', async () => {
+    await aberto(detalhe({ publicoPrioritario: 'MULHERES' }));
+
+    expect(screen.getByText('Para mulheres')).toBeInTheDocument();
+    expect(screen.getByText('Público')).toBeInTheDocument();
+    expect(screen.getByText('Mulheres')).toBeInTheDocument();
+  });
+});
+
 describe('OportunidadeDetalhePage, voltar para os resultados (RF-16 / CA-8)', () => {
   it('RF-16 / CA-8: aberto a partir da busca, "Voltar para os resultados" volta à busca com os mesmos filtros e a mesma página', async () => {
     const lista = Array.from({ length: 22 }, (_, i) => ({ ...detalhe({ id: i + 1, titulo: `Oportunidade ${i + 1}` }) }));
@@ -343,7 +430,7 @@ describe('OportunidadeDetalhePage, voltar para os resultados (RF-16 / CA-8)', ()
     }));
     oportunidadeService.detalhar.mockResolvedValue(detalhe({ id: 21, titulo: 'Oportunidade 21' }));
     const user = userEvent.setup();
-    renderizar(['/oportunidades?cidade=Recife&pagina=2']);
+    renderizar(['/oportunidades?texto=Recife&pagina=2']);
     await user.click(await screen.findByRole('link', { name: contem('Oportunidade 21') }));
     await screen.findByRole('heading', { level: 1, name: 'Oportunidade 21' });
 
@@ -352,7 +439,7 @@ describe('OportunidadeDetalhePage, voltar para os resultados (RF-16 / CA-8)', ()
     expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
     expect(roteador.state.location.pathname).toBe('/oportunidades');
     const consulta = new URLSearchParams(roteador.state.location.search);
-    expect(consulta.get('cidade')).toBe('Recife');
+    expect(consulta.get('texto')).toBe('Recife');
     expect(consulta.get('pagina')).toBe('2');
   });
 
@@ -641,7 +728,7 @@ describe('OportunidadeDetalhePage, voltar pelo histórico (RF-16 / CA-8)', () =>
     oportunidadeService.buscar.mockResolvedValue({ conteudo: [O3], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
     oportunidadeService.detalhar.mockResolvedValue(O3);
     const user = userEvent.setup();
-    renderizar(['/', '/oportunidades?cidade=Recife'], 1);
+    renderizar(['/', '/oportunidades?texto=Recife'], 1);
     await user.click(await screen.findByRole('link', { name: contem(O3.titulo) }));
     await screen.findByRole('heading', { level: 1, name: O3.titulo });
 
@@ -649,7 +736,7 @@ describe('OportunidadeDetalhePage, voltar pelo histórico (RF-16 / CA-8)', () =>
 
     await waitFor(() => expect(roteador.state.location.pathname).toBe('/oportunidades'));
     expect(roteador.state.historyAction).toBe('POP');
-    expect(roteador.state.location.search).toBe('?cidade=Recife');
+    expect(roteador.state.location.search).toBe('?texto=Recife');
     // de volta à busca, o "voltar" seguinte do navegador sai dela (a página inicial), em vez de cair no detalhe ou numa segunda busca
     await act(async () => roteador.navigate(-1));
     await waitFor(() => expect(roteador.state.location.pathname).toBe('/'));

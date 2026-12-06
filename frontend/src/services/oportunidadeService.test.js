@@ -40,7 +40,7 @@ beforeEach(() => vi.resetAllMocks());
 
 describe('oportunidadeService', () => {
   it('UC-10, RF-15 / CA-1: buscar(parametros) faz get("/api/oportunidades", parametros) e devolve a página', async () => {
-    const parametros = { cidade: 'Recife', categoriaId: 4, publicoPrioritario: 'MULHERES', page: 1 };
+    const parametros = { texto: 'Recife', categoriaId: 4, publicoPrioritario: 'MULHERES', page: 1 };
     const pagina = { conteudo: [OPORTUNIDADE], pagina: 1, tamanho: 20, totalElementos: 21, totalPaginas: 2 };
     apiClient.get.mockResolvedValue(pagina);
 
@@ -51,7 +51,7 @@ describe('oportunidadeService', () => {
   });
 
   it('UC-10, RF-15 / CA-15: buscar(parametros) leva texto no get("/api/oportunidades", parametros)', async () => {
-    const parametros = { texto: 'oficina', cidade: 'Recife', page: 0 };
+    const parametros = { texto: 'oficina', page: 0 };
     apiClient.get.mockResolvedValue({ conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 });
 
     await oportunidadeService.buscar(parametros);
@@ -60,13 +60,10 @@ describe('oportunidadeService', () => {
     expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/oportunidades', parametros]);
   });
 
-  it('UC-10, RF-15 / CA-8: sugerirCidades(termo) faz get("/api/oportunidades/cidades", { termo })', async () => {
-    apiClient.get.mockResolvedValue(['Recife']);
-
-    await expect(oportunidadeService.sugerirCidades('rec')).resolves.toEqual(['Recife']);
-
-    expect(apiClient.get).toHaveBeenCalledOnce();
-    expect(apiClient.get.mock.calls[0].slice(0, 2)).toEqual(['/api/oportunidades/cidades', { termo: 'rec' }]);
+  // busca ampliada (item 21 dos cenários): a operação de sugestões de cidade saiu da API, e a função com ela
+  it('RS-09, RF-15 / CA-7: o serviço não tem mais sugerirCidades (GET /api/oportunidades/cidades saiu)', () => {
+    expect(oportunidadeService.sugerirCidades).toBeUndefined();
+    expect(modulo.sugerirCidades).toBeUndefined();
   });
 
   it('UC-11, RF-16 / CA-1: detalhar(id) faz get("/api/oportunidades/{id}")', async () => {

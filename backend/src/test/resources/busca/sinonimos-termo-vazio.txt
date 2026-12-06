@@ -1,0 +1,4 @@
+# Dicionario de teste do ADR-044: a linha 4 traz um termo vazio entre virgulas.
+
+PUBLICO MULHERES = mulheres, mulher
+PUBLICO DESEMPREGADOS = vaziosecretoum, , vaziosecretodois

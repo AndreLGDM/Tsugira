@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -23,6 +25,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -82,11 +85,12 @@ import br.com.tsugira.repository.DecisaoOrganizacaoRepository;
 import br.com.tsugira.repository.InscricaoRepository;
 import br.com.tsugira.repository.OportunidadeRepository;
 import br.com.tsugira.repository.OrganizacaoRepository;
+import br.com.tsugira.repository.TermoDaBusca;
 import br.com.tsugira.repository.UsuarioRepository;
 
 /**
  * Regras de negócio do OportunidadeService, sem banco (UC-10, UC-11, UC-15, UC-16, UC-17, UC-18;
- * RF-11 a RF-18, RS-11 a RS-13, RS-16, RS-23, RS-26, RS-48, RS-50). RF-13 / CA-8 (trava com
+ * RF-11 a RF-18, RS-11 a RS-13, RS-16, RS-23, RS-26, RS-48, RS-50; busca ampliada: RS-56). RF-13 / CA-8 (trava com
  * inscrição aceita) entrou na fatia 5.
  */
 @ExtendWith(MockitoExtension.class)
@@ -157,6 +161,10 @@ class OportunidadeServiceTest {
 
     @Spy
     private RelogioAjustavel relogio = RelogioAjustavel.em(AGORA);
+
+    // busca ampliada (UC-10): o dicionário real, lido do classpath; dublê só onde o teste o pede
+    @Spy
+    private SinonimosDaBusca sinonimos = new SinonimosDaBusca();
 
     @InjectMocks
     private OportunidadeService service;
@@ -1305,97 +1313,194 @@ class OportunidadeServiceTest {
         verify(decisaoOportunidadeRepository).findByOportunidadeIdInAndAutorPerfil(any(), eq(Perfil.ADMIN));
     }
 
-    // ---------- buscar, sugestões e detalhe (UC-10, UC-11) ----------
+    // ---------- buscar (UC-10; busca ampliada: RF-15 / CA-14, CA-16, CA-17; RS-16, RS-26, RS-56) ----------
 
-    @Test
-    @DisplayName("RS-16: o apóstrofo tipográfico do filtro cidade vira o comum antes da consulta (CO-3)")
-    void buscar_deveTrocarOApostrofoDaCidade() {
-        when(oportunidadeRepository.buscarDisponiveisAbertas(anyString(), any(), any(), any(), any(LocalDate.class),
-                any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+    private static final String MENSAGEM_TEXTO_CURTO = "Digite pelo menos 2 letras ou apague o campo.";
+    private static final String MENSAGEM_TEXTO_LONGO = "Use no máximo 80 letras.";
 
-        service.buscar("Santa Bárbara d’Oeste", null, PublicoPrioritario.MULHERES, null, PageRequest.of(0, 20));
-        service.buscar("Embu-Guaçu", ID_DA_CATEGORIA, null, null, PageRequest.of(0, 20));
-
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Santa Bárbara d'Oeste"), eq(null),
-                eq(PublicoPrioritario.MULHERES), eq(null), eq(HOJE), any(Pageable.class));
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Embu-Guaçu"), eq(ID_DA_CATEGORIA), eq(null), eq(null),
-                eq(HOJE), any(Pageable.class));
+    /** As seis categorias da V2, como findAllByOrderByNomeAsc as devolve (ordem do nome). */
+    private static List<Categoria> categoriasDaV2() {
+        String[][] nomes = {{"6", "Emprego e renda"}, {"1", "Documentação e cidadania"}, {"5", "Empreendedorismo"},
+                {"4", "Inclusão digital"}, {"3", "Qualificação profissional"}, {"2", "Orientação jurídica"}};
+        List<Categoria> categorias = new java.util.ArrayList<>();
+        for (String[] nome : nomes) {
+            Categoria categoria = new Categoria();
+            ReflectionTestUtils.setField(categoria, "id", Long.valueOf(nome[0]));
+            ReflectionTestUtils.setField(categoria, "nome", nome[1]);
+            categorias.add(categoria);
+        }
+        categorias.sort(java.util.Comparator.comparing(Categoria::getNome));
+        return categorias;
     }
 
-    // ---------- busca por texto (UC-10, publicação de teste; RF-15 / CA-14) ----------
-
-    private static final String MENSAGEM_TAMANHO_TEXTO = "O texto da busca deve ter de 2 a 80 caracteres.";
-
     private void repositorioDaBuscaResponde() {
-        when(oportunidadeRepository.buscarDisponiveisAbertas(any(), any(), any(), any(), any(LocalDate.class), any(Pageable.class)))
+        when(oportunidadeRepository.buscarDisponiveisAbertas(any(), any(), anyList(), any(LocalDate.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
     }
 
-    @Test
-    @DisplayName("RF-15 / CA-14: buscar apara o texto e passa o trecho ao repositório; sem texto, passa nulo")
-    void buscar_deveApararOTextoEPassarAoRepositorio() {
+    /** Os termos que a consulta recebeu, na única chamada ao repositório. */
+    @SuppressWarnings("unchecked")
+    private List<TermoDaBusca> termosDaConsulta() {
+        ArgumentCaptor<List<TermoDaBusca>> termos = ArgumentCaptor.forClass(List.class);
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(any(), any(), termos.capture(), eq(HOJE), any(Pageable.class));
+        return termos.getValue();
+    }
+
+    private List<TermoDaBusca> buscarTexto(String texto) {
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(categoriasDaV2());
         repositorioDaBuscaResponde();
-        String oitentaLetras = "w".repeat(80);
-
-        service.buscar(null, null, null, "  oficina ", PageRequest.of(0, 20));
-        // só as pontas: os espaços do meio e o apóstrofo tipográfico ficam como vieram
-        service.buscar(null, null, null, " curso  d’ávila ", PageRequest.of(0, 20));
-        service.buscar(null, null, null, " " + oitentaLetras + " ", PageRequest.of(0, 20));
-        service.buscar("Recife", null, null, null, PageRequest.of(0, 20));
-
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(null), eq(null), eq(null), eq("oficina"), eq(HOJE),
-                any(Pageable.class));
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(null), eq(null), eq(null), eq("curso  d’ávila"), eq(HOJE),
-                any(Pageable.class));
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(null), eq(null), eq(null), eq(oitentaLetras), eq(HOJE),
-                any(Pageable.class));
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq("Recife"), eq(null), eq(null), eq(null), eq(HOJE),
-                any(Pageable.class));
+        service.buscar(null, null, texto, PageRequest.of(0, 20));
+        return termosDaConsulta();
     }
 
     @Test
-    @DisplayName("RF-15 / CA-14: buscar não apara a cidade, só troca o apóstrofo")
-    void buscar_naoDeveApararACidade() {
+    @DisplayName("RF-15 / CA-14: buscar apara o texto, lê as categorias, pede os termos e os passa ao repositório; sem texto, passa a lista vazia e não lê as categorias")
+    void buscar_deveApararLerAsCategoriasPedirOsTermosEPassarAoRepositorio() {
+        List<Categoria> categorias = categoriasDaV2();
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(categorias);
+        List<TermoDaBusca> termos = List.of(new TermoDaBusca("oficina", Set.of(), Set.of()));
+        doReturn(termos).when(sinonimos).termos("oficina", categorias);
         repositorioDaBuscaResponde();
 
-        service.buscar(" Santa Bárbara d’Oeste ", null, null, " oficina ", PageRequest.of(0, 20));
+        // RS-26: o sort do cliente não passa; a ordem é a da consulta
+        service.buscar(ID_DA_CATEGORIA, PublicoPrioritario.MULHERES, "  oficina ", PageRequest.of(2, 30, Sort.by("titulo")));
 
-        verify(oportunidadeRepository).buscarDisponiveisAbertas(eq(" Santa Bárbara d'Oeste "), eq(null), eq(null), eq("oficina"),
-                eq(HOJE), any(Pageable.class));
+        verify(sinonimos).termos("oficina", categorias);
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(ID_DA_CATEGORIA, PublicoPrioritario.MULHERES, termos, HOJE,
+                PageRequest.of(2, 30));
+
+        // só as pontas e o apóstrofo: os espaços do meio chegam ao dicionário como vieram, o tipográfico como o comum
+        doReturn(List.of()).when(sinonimos).termos("curso  d'ávila", categorias);
+        service.buscar(null, null, " curso  d’ávila ", PageRequest.of(0, 20));
+        verify(sinonimos).termos("curso  d'ávila", categorias);
+
+        // sem texto: nem categorias nem dicionário, e a lista de termos vazia
+        service.buscar(null, PublicoPrioritario.GERAL, null, PageRequest.of(0, 20));
+        verify(oportunidadeRepository).buscarDisponiveisAbertas(null, PublicoPrioritario.GERAL, List.of(), HOJE,
+                PageRequest.of(0, 20));
+        verify(categoriaRepository, org.mockito.Mockito.times(2)).findAllByOrderByNomeAsc();
+        verify(sinonimos, org.mockito.Mockito.times(2)).termos(anyString(), any());
     }
 
     static Stream<Arguments> textosForaDoTamanho() {
         return Stream.of(
-                Arguments.of("1 caractere", "a"),
-                Arguments.of("1 caractere entre espaços", " a "),
-                Arguments.of("só espaços", "   "),
-                Arguments.of("vazio", ""),
-                Arguments.of("81 caracteres", "w".repeat(81)),
-                Arguments.of("81 caracteres entre espaços", " " + "w".repeat(81) + " "));
+                Arguments.of("1 caractere", "a", MENSAGEM_TEXTO_CURTO),
+                Arguments.of("1 caractere entre espaços", " a ", MENSAGEM_TEXTO_CURTO),
+                Arguments.of("só espaços", "   ", MENSAGEM_TEXTO_CURTO),
+                Arguments.of("vazio", "", MENSAGEM_TEXTO_CURTO),
+                Arguments.of("81 caracteres", "w".repeat(81), MENSAGEM_TEXTO_LONGO),
+                Arguments.of("81 caracteres entre espaços", " " + "w".repeat(81) + " ", MENSAGEM_TEXTO_LONGO),
+                Arguments.of("4 000 caracteres", "abc, ".repeat(800), MENSAGEM_TEXTO_LONGO));
     }
 
-    @ParameterizedTest(name = "RF-15 / CA-14, RS-16: texto com {0} depois de aparado lança CampoInvalidoException em texto e não consulta")
+    @ParameterizedTest(name = "RS-16: texto com {0} não é separado nem consultado")
     @MethodSource("textosForaDoTamanho")
-    @DisplayName("RF-15 / CA-14, RS-16: texto com menos de 2 ou mais de 80 caracteres depois de aparado lança CampoInvalidoException em texto e não consulta")
-    void buscar_deveRecusarTextoForaDoTamanho(String caso, String texto) {
+    @DisplayName("RS-16: texto fora de 2 a 80 não é separado nem consultado")
+    void buscar_deveRecusarTextoForaDoTamanho_semSepararNemConsultar(String caso, String texto, String mensagem) {
         CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
-                () -> service.buscar(null, null, null, texto, PageRequest.of(0, 20)));
+                () -> service.buscar(null, null, texto, PageRequest.of(0, 20)));
 
-        assertCampoInvalido(erro, "texto", MENSAGEM_TAMANHO_TEXTO);
-        verifyNoInteractions(oportunidadeRepository);
+        assertCampoInvalido(erro, "texto", mensagem);
+        verifyNoInteractions(oportunidadeRepository, categoriaRepository, sinonimos);
     }
 
     @Test
-    @DisplayName("RS-16: o apóstrofo tipográfico do termo das sugestões vira o comum, e o limite é 10 (RF-15 / CA-8, RS-26)")
-    void sugerirCidades_deveTrocarOApostrofoELimitarA10() {
-        when(oportunidadeRepository.sugerirCidades(anyString(), any(LocalDate.class), any(Pageable.class)))
-                .thenReturn(List.of("Santa Bárbara d'Oeste"));
+    @DisplayName("RS-16: só as cinco primeiras palavras do texto chegam à consulta")
+    void buscar_deveLevarSoAsCincoPrimeirasPalavras() {
+        List<TermoDaBusca> termos = buscarTexto("curso informática básica aulas computador Recife Manaus");
 
-        List<String> sugestoes = service.sugerirCidades("Santa Bárbara d’");
-
-        assertThat(sugestoes).containsExactly("Santa Bárbara d'Oeste");
-        verify(oportunidadeRepository).sugerirCidades("Santa Bárbara d'", HOJE, PageRequest.of(0, 10));
+        assertThat(termos).extracting(TermoDaBusca::palavra).containsExactly("curso", "informática", "básica", "aulas", "computador");
     }
+
+    @Test
+    @DisplayName("RS-16: o apóstrofo tipográfico do texto chega ao dicionário e à consulta como o comum, a grafia gravada da cidade (RF-11 / CA-11, CO-3)")
+    void buscar_deveTrocarOApostrofoTipograficoPeloComum_antesDoDicionario() {
+        List<TermoDaBusca> termos = buscarTexto("Santa Bárbara d’Oeste");
+
+        verify(sinonimos).termos(eq("Santa Bárbara d'Oeste"), anyList());
+        assertThat(termos).extracting(TermoDaBusca::palavra).containsExactly("Santa", "Bárbara", "d'Oeste");
+    }
+
+    @Test
+    @DisplayName("RS-16: palavra de ligação, palavra de intenção e sigla de UF acompanhada não chegam à consulta")
+    void buscar_naoDeveLevarLigacaoIntencaoNemSiglaAcompanhada() {
+        assertThat(buscarTexto("quero curso de costura Recife PE")).extracting(TermoDaBusca::palavra)
+                .containsExactly("curso", "costura", "Recife");
+    }
+
+    static Stream<Arguments> textosDeUmaPalavraOuSoDeLigacao() {
+        return Stream.of(
+                Arguments.of("PE", List.of("PE")),
+                Arguments.of("para", List.of("para")),
+                Arguments.of("de para", List.of()),
+                Arguments.of("quero uma", List.of()),
+                Arguments.of("..", List.of()));
+    }
+
+    @ParameterizedTest(name = "\"{0}\" -> {1}")
+    @MethodSource("textosDeUmaPalavraOuSoDeLigacao")
+    @DisplayName("RF-15 / CA-17: a única palavra nunca é descartada, e texto só com ligação ou só com sinais busca sem filtro de texto")
+    void buscar_deveManterAUnicaPalavraEBuscarSemFiltro_quandoSoLigacao(String texto, List<String> esperadas) {
+        assertThat(buscarTexto(texto)).extracting(TermoDaBusca::palavra).containsExactlyElementsOf(esperadas);
+    }
+
+    @Test
+    @DisplayName("RS-16: entrada do dicionário que aponta para categoria que não existe é ignorada, sem erro")
+    void buscar_deveIgnorarEntradaDoDicionarioSemCategoria() {
+        assertThat(buscarTexto("celular")).containsExactly(new TermoDaBusca("celular", Set.of(), Set.of(4L)));
+
+        org.mockito.Mockito.clearInvocations(oportunidadeRepository);
+        List<Categoria> renomeada = categoriasDaV2();
+        renomeada.stream().filter(c -> c.getId().equals(4L)).forEach(c -> ReflectionTestUtils.setField(c, "nome", "Mundo digital"));
+        when(categoriaRepository.findAllByOrderByNomeAsc()).thenReturn(renomeada);
+
+        assertThatCode(() -> service.buscar(null, null, "celular", PageRequest.of(0, 20))).doesNotThrowAnyException();
+        assertThat(termosDaConsulta()).containsExactly(new TermoDaBusca("celular", Set.of(), Set.of()));
+    }
+
+    // ---------- demonstracao (RS-56; RNF-08 / CA-4) ----------
+
+    private static final String OUTRO_EMAIL_EM_EXAMPLE_COM = "outra.conta@example.com";
+
+    /** Um e-mail da lista da carga; a lista vazia já é a falha do RS-56. */
+    private static String umEmailDaDemonstracao() {
+        assertThat(br.com.tsugira.config.DemoInicializador.EMAILS_DA_DEMONSTRACAO)
+                .as("DemoInicializador.EMAILS_DA_DEMONSTRACAO").isNotEmpty();
+        return br.com.tsugira.config.DemoInicializador.EMAILS_DA_DEMONSTRACAO.stream().sorted().findFirst().orElseThrow();
+    }
+
+    static Stream<Arguments> responsaveis() {
+        return Stream.of(
+                Arguments.of("responsável com e-mail da lista da carga", "LISTA", true),
+                Arguments.of("responsável com outro e-mail", "pessoa7@exemplo.com", false),
+                Arguments.of("responsável com outro endereço em example.com", OUTRO_EMAIL_EM_EXAMPLE_COM, false),
+                Arguments.of("organização sem responsável (conta excluída)", null, false));
+    }
+
+    @ParameterizedTest(name = "{0}: {2}")
+    @MethodSource("responsaveis")
+    @DisplayName("RS-56: demonstracao é verdadeiro só quando o responsável da organização dona está na lista da carga")
+    void demonstracao_deveSerVerdadeiroSoComResponsavelDaLista(String caso, String email, boolean esperado) {
+        Organizacao dona = aprovada();
+        if (email == null) {
+            dona.setUsuario(null);
+        } else {
+            dona.getUsuario().setEmail("LISTA".equals(email) ? umEmailDaDemonstracao() : email);
+        }
+        Oportunidade oportunidade = oportunidade(ID_DA_OPORTUNIDADE, dona, TITULO);
+        when(oportunidadeRepository.findByIdAndRemovidaFalseAndOrganizacaoStatus(ID_DA_OPORTUNIDADE, StatusOrganizacao.APROVADA))
+                .thenReturn(Optional.of(oportunidade));
+        when(oportunidadeRepository.buscarDisponiveisAbertas(any(), any(), anyList(), any(LocalDate.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(oportunidade)));
+
+        assertThat(service.detalhar(ID_DA_OPORTUNIDADE).demonstracao()).isEqualTo(esperado);
+        assertThat(service.buscar(null, null, null, PageRequest.of(0, 20)).getContent())
+                .extracting(OportunidadeResponse::demonstracao).containsExactly(esperado);
+        // sem consulta a mais: o responsável chega com a organização
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    // ---------- detalhe (UC-11) ----------
 
     @Test
     @DisplayName("RF-16 / CA-5, RS-14: o detalhe só existe para oportunidade disponível")

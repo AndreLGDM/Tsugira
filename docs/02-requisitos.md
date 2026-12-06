@@ -133,7 +133,8 @@ Regras que valem em vários requisitos:
   [`cenarios/fatia-4.md`](cenarios/fatia-4.md); decisão do usuário em 2026-12-03.)
 - **Chave de comparação (fatia 4).** Onde um nome é comparado com outro (título repetido na
   mesma organização, RF-11 / CA-13; nome de organização igual, RF-08 / CA-21; trava do nome
-  depois da aprovação, RF-07 / CA-6; sugestões de cidade, RF-15 / CA-8), a comparação usa uma
+  depois da aprovação, RF-07 / CA-6; linha da categoria no dicionário da busca, RF-15 / CA-16;
+  até a busca ampliada, também as sugestões de cidade, RF-15 / CA-8), a comparação usa uma
   chave tirada do texto já normalizado: sem acentos, em minúsculas e só com letras e números, sem
   espaços, pontuação nem símbolos. "Coletivo Travessia", "COLETIVO TRAVÉSSIA" e
   "Coletivo-Travessia" têm a mesma chave; "Turma 1" e "Turma 2" não. Só a chave da categoria
@@ -214,10 +215,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 253 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 256 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 86 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **355** |
+| **Total** | | **32** | **358** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -226,10 +227,11 @@ CA-10, RF-17 / CA-4 e RF-18 / CA-3 a CA-6. A contagem foi refeita na abertura da
 fatia 6, menos RF-29 / CA-8, removido; a lista está em
 [Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário). A publicação de teste, em
 2026-12-05, acrescentou 10: RF-01 / CA-22, RF-03 / CA-15 e RF-25 / CA-11 a CA-18; o pedido do
-usuário do mesmo dia sobre a busca acrescentou 2: RF-15 / CA-14 e CA-15.)
+usuário do mesmo dia sobre a busca acrescentou 2: RF-15 / CA-14 e CA-15; a busca ampliada, no
+mesmo dia, acrescentou 4, RF-15 / CA-16 a CA-18 e RF-16 / CA-16, e removeu RF-15 / CA-8.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
-CA-4, em 2026-12-05) continua
+CA-4 e RF-15 / CA-8, em 2026-12-05) continua
 no texto com o seu número, mas não entra na contagem.
 
 ### Conta e acesso
@@ -2052,46 +2054,59 @@ RF-12 / CA-3.
 
 **Busca pública com filtros.** Atores: visitante e todos os perfis. Prioridade: essencial.
 
-> Como pessoa que procura um serviço gratuito, quero buscar oportunidades pelo que procuro, por
-> cidade, categoria e público prioritário, sem precisar de conta, para achar rápido o que serve
-> para mim.
+> Como pessoa que procura um serviço gratuito, quero buscar oportunidades escrevendo o que procuro
+> com as minhas palavras (o tema, a cidade, o público ou a organização) e escolhendo categoria e
+> público prioritário, sem precisar de conta, para achar rápido o que serve para mim.
 
 A busca mostra apenas oportunidades **disponíveis e abertas** (ver
 [vocabulário](#vocabulário-do-domínio)), da que tem o prazo mais próximo para a que tem o prazo
-mais distante. Os quatro filtros ("O que você procura?", cidade, categoria e público prioritário)
-são opcionais e se combinam. O filtro de cidade compara o nome inteiro, sem diferenciar
-maiúsculas, minúsculas nem acentos; o de texto procura o trecho digitado no título e na descrição
-(CA-14; pedido do usuário, 2026-12-05).
+mais distante. Os três filtros ("O que você procura?", categoria e público prioritário) são
+opcionais e se combinam por E. O texto procura cada palavra pelo começo da palavra, sem diferenciar
+maiúsculas, minúsculas nem acentos, no título, na descrição, na cidade, no nome da categoria e no
+nome da organização, e também no público prioritário e na categoria por um dicionário de rótulos e
+sinônimos (CA-14, CA-16 e CA-17). Modalidade, local e UF não são procurados. (Busca ampliada,
+decisões do usuário de 2026-12-05, itens 1 a 23 de
+[`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md): saem o campo de cidade e as sugestões
+de cidade, e categoria e público passam a valer só ao tocar em "Buscar". Antes, o filtro de cidade
+comparava o nome inteiro e o texto procurava o trecho só no título e na descrição.)
 
 Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
 
-| | Título | Categoria | Público | Cidade/UF | Prazo |
-|---|---|---|---|---|---|
-| O1 | Mutirão de emissão de documentos | Documentação e cidadania | `GERAL` | São Paulo/SP | 2026-12-10 |
-| O2 | Oficina de empreendedorismo para mulheres | Empreendedorismo | `MULHERES` | Recife/PE | 2026-12-20 |
-| O3 | Curso gratuito de informática básica | Inclusão digital | `PESSOAS_50_MAIS` | Recife/PE | 2026-12-15 |
-| O4 | Oficina de currículo | Emprego e renda | `DESEMPREGADOS` | Recife/PE | 2026-11-30 (encerrada) |
-| O5 | Plantão de orientação jurídica | Orientação jurídica | `GERAL` | Recife/PE | 2026-12-18 (organização `REJEITADA`) |
+| | Título | Descrição | Categoria | Público | Organização | Cidade/UF | Prazo |
+|---|---|---|---|---|---|---|---|
+| O1 | Mutirão de emissão de documentos | Emissão gratuita de RG, CPF e segunda via de certidão de nascimento. | Documentação e cidadania | `GERAL` | Associação Bairro Unido | São Paulo/SP | 2026-12-10 |
+| O2 | Oficina de empreendedorismo para mulheres | Como formalizar o seu negócio, com horário flexível. | Empreendedorismo | `MULHERES` | Coletivo Travessia | Recife/PE | 2026-12-20 |
+| O3 | Curso gratuito de informática básica | Aulas de computador para iniciantes. | Inclusão digital | `PESSOAS_50_MAIS` | Coletivo Travessia | Recife/PE | 2026-12-15 |
+| O4 | Oficina de currículo | Montagem de currículo e simulação de entrevista. | Emprego e renda | `DESEMPREGADOS` | Coletivo Travessia | Recife/PE | 2026-11-30 (encerrada) |
+| O5 | Plantão de orientação jurídica | Atendimento com advogados voluntários. | Orientação jurídica | `GERAL` | Instituto Ponte (`REJEITADA`) | Recife/PE | 2026-12-18 |
 
 - **CA-1:** dado um visitante sem login, quando abre a busca sem filtros, então a API responde
   200 com O1, O3 e O2, nessa ordem; O4 e O5 não aparecem.
-- **CA-2:** dado o filtro de cidade "recife", quando a busca é feita, então o resultado é O3 e
-  O2.
-- **CA-3:** dado o filtro de cidade "sao paulo" (sem acento), quando a busca é feita, então o
-  resultado é O1.
-- **CA-4:** dados os filtros cidade "Recife", categoria "Empreendedorismo" e público prioritário
-  `MULHERES`, quando a busca é feita, então o resultado é apenas O2.
-- **CA-5:** dado o filtro de cidade "Manaus", quando a busca é feita, então a API responde 200
-  com lista vazia e a tela mostra "Nenhuma oportunidade encontrada. Tente mudar os filtros."
-  (Fatia 4; item 28 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), revisto por pedido do
-  usuário em 2026-12-05:) com algum filtro aplicado e a lista vazia, aparece um só botão "Limpar
-  filtros" (CA-9), logo abaixo dessa mensagem; o do lugar de sempre não aparece, e a tela nunca
-  mostra dois (no teste, com "Manaus" aplicado, há exatamente um botão "Limpar filtros", e ele vem
-  depois da mensagem). Sem filtro aplicado, não aparece nenhum. (/gate da fatia 4, 2026-12-03:)
-  dado um banco sem nenhuma oportunidade disponível e aberta, quando a busca é feita sem filtro,
-  então a API responde 200 com lista vazia e a tela mostra "Ainda não há oportunidades abertas.
-  Volte mais tarde.", sem "Tente mudar os filtros." e sem "Limpar filtros"; a região de CA-12
-  anuncia essa mensagem.
+- **CA-2 (revisto na busca ampliada, 2026-12-05; antes, filtro de cidade):** dado o texto
+  "recife" (ou "rec", começo da palavra), quando a busca é feita, então o resultado é O3 e O2,
+  nessa ordem; dado o texto "travessia" (nome da organização), também O3 e O2; dado "bairro", O1.
+  Dado o texto "rio", então a lista vem vazia: "horário", na descrição de O2, contém "rio" mas não
+  começa por ele (item 10).
+- **CA-3 (revisto na busca ampliada):** dado o texto "sao paulo" (sem acento), quando a busca é
+  feita, então o resultado é O1; com "São Paulo SP" ou "Paulo SP", também O1 (a sigla de UF é
+  ignorada, CA-17).
+- **CA-4 (revisto na busca ampliada):** dados o texto "Recife", a categoria "Empreendedorismo" e o
+  público prioritário `MULHERES`, quando a busca é aplicada, então o resultado é apenas O2.
+- **CA-5 (revisto na busca ampliada, itens 9 e 13; antes, "Tente mudar os filtros." com o botão
+  "Limpar filtros" logo abaixo):** dado o texto "Manaus" aplicado, sem categoria nem público,
+  quando a busca é feita, então a API responde 200 com lista vazia e a tela mostra só o texto
+  "Nenhuma oportunidade encontrada. Tente palavras como curso, internet, Salvador ou mulheres.",
+  sem botão junto da mensagem (o "Limpar filtros" de CA-9 continua ao lado de "Buscar", porque há
+  filtro aplicado; no teste, há exatamente um botão "Limpar filtros", e ele vem antes da
+  mensagem). Dada a lista vazia com a categoria ou o público prioritário aplicados, com ou sem
+  texto (no teste, a categoria "Orientação jurídica", que só O5 tem), então a mensagem ganha no fim
+  "Ou limpe os filtros acima.": "Nenhuma oportunidade encontrada. Tente palavras como curso,
+  internet, Salvador ou mulheres. Ou limpe os filtros acima.", também sem botão; só com o texto
+  aplicado, essa frase não aparece. (/gate da fatia 4, 2026-12-03:) dado um banco sem nenhuma
+  oportunidade disponível e aberta, quando a busca é feita sem filtro, então a API responde 200
+  com lista vazia e a tela mostra "Ainda não há oportunidades abertas. Volte mais tarde.", sem
+  "Tente palavras" e sem "Limpar filtros"; a região de CA-12 anuncia a mensagem que aparecer. As
+  palavras de exemplo acham algo nos dados de demonstração (CA-18).
 - **CA-6:** dado o resultado de CA-1, quando a tela é exibida, então cada oportunidade aparece em
   um cartão com título, nome da organização, categoria, público prioritário, modalidade, cidade e
   UF, local (ou "Online"), início, prazo e vagas, com os textos de tela de RNF-10 / CA-6 e as
@@ -2100,101 +2115,159 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   (fatia 4; item 30); as vagas restantes ficam para depois.
 - **CA-7:** dado o filtro de público prioritário com o valor `XYZ`, quando a busca é feita, então
   a API responde 400. (Fatia 4; item 22:) a resposta indica o parâmetro em `campos`
-  (`publicoPrioritario`), como os erros de campo dos formulários; o mesmo vale para a cidade com 1
-  ou com 81 caracteres pedida direto à API (`campos.cidade`).
-- **CA-8 (fatia 4):** dado o campo de cidade da busca, quando a pessoa digita "rec", então aparece
-  uma lista de sugestões com "Recife"; digitando "sao", aparece "São Paulo"; com um só caractere,
-  não aparece lista. As sugestões vêm só das cidades de oportunidades disponíveis e abertas.
-  Escolher uma sugestão, com clique ou com as setas e `Enter`, preenche o campo e faz a busca: com
-  "Recife", o resultado é o de CA-2. (Itens 6 e 17 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md),
-  decisão do usuário em 2026-12-03:) o campo segue o padrão combobox: tem `role="combobox"`,
-  `aria-expanded="true"` com a lista aberta e `"false"` com ela fechada, e `aria-activedescendant`
-  apontando para a sugestão destacada pelas setas; `Esc` fecha a lista sem apagar o que foi
-  digitado; ao abrir ou mudar a lista, uma região `role="status"` anuncia "2 sugestões." (com uma,
-  "1 sugestão."). Cidades de mesma chave (regra "Chave de comparação"), como "Recife" e "RECIFE" em
-  oportunidades diferentes, aparecem como uma sugestão só. A lista tem altura limitada, de modo
-  que, a 360 px e com o teclado do celular aberto, o botão "Buscar" continua visível (conferido no
-  teste no navegador e na Fase 6, RNF-07).
-- **CA-9 (fatia 4):** dados os filtros de CA-4 aplicados, quando a pessoa escolhe "Limpar
-  filtros", então os filtros ficam vazios (os quatro, com o de texto de CA-14, que entrou em
-  2026-12-05) e o resultado volta a ser o de CA-1 (O1, O3 e O2); sem nenhum filtro aplicado, o
-  botão "Limpar filtros" não aparece. Com a lista vazia, o botão é só o de CA-5.
-- **CA-10 (fatia 4):** dadas 25 oportunidades disponíveis e abertas, 22 delas em Recife, quando a
-  pessoa está na página 2 da busca sem filtros e escolhe a cidade "Recife", então a busca volta à
-  página 1 ("Página 1 de 2", RNF-10 / CA-12); o mesmo vale para mudar a categoria, o público ou
-  "Limpar filtros". Quando ela vai para a página 2 da busca por "Recife", então o endereço da tela
-  contém a cidade e o número da página; quando abre o detalhe de uma oportunidade e usa o botão
-  voltar do navegador, então a busca reaparece com "Recife" no campo de cidade, "Página 2 de 2" e
-  os mesmos resultados; e abrir esse endereço em outra aba mostra a mesma busca.
-- **CA-11 (fatia 4):** dado o campo de cidade da busca, quando a pessoa digita "Recife" letra a
-  letra, então nenhuma busca é feita, o endereço da tela não muda e nenhuma entrada é criada no
-  histórico do navegador (só aparecem as sugestões de CA-8). A cidade digitada é aplicada somente
-  pelo botão "Buscar", pela tecla `Enter` no campo (com uma sugestão destacada, `Enter` escolhe a
-  sugestão, CA-8), ao escolher uma sugestão ou ao escolher uma categoria ou um público prioritário
-  (que, por serem listas, são aplicados assim que um valor é escolhido, sem precisar de "Buscar",
-  e levam junto o texto atual do campo de cidade); só então a busca é feita e o endereço muda
-  (CA-10). Ao aplicar, os espaços do começo e do fim do campo são removidos antes de contar as
-  letras. Dado "R" (ou " R ") no campo, quando a pessoa escolhe "Buscar", tecla `Enter` ou escolhe
-  uma categoria ou um público, então a tela mostra junto ao campo "A cidade precisa ter pelo menos
-  2 letras. Digite mais letras ou apague o campo.", a API não é chamada e o endereço não muda;
-  a categoria ou o público escolhido continua marcado no seletor e é aplicado junto com a cidade
-  na próxima aplicação válida, e o foco vai para o campo de cidade; quando ela volta a digitar no campo, a mensagem some. Dada a busca aplicada com "Recife", quando
-  a pessoa apaga o campo de cidade (ou deixa só espaços) e escolhe "Buscar", tecla `Enter` ou
-  escolhe uma categoria ou um público, então a cidade sai do endereço e a busca é feita sem ela.
-  Dado "Manaus", que não tem sugestão, quando a pessoa escolhe "Buscar", então a busca é feita e o
-  resultado é o de CA-5 ("Nenhuma oportunidade encontrada. Tente mudar os filtros.").
-  (Acrescentado na 2ª rodada do portão de qualidade e revisto na 3ª, 2026-12-02.) (Fatia 4; item
-  16 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md):) a categoria e o público continuam aplicados
-  assim que um valor é escolhido, inclusive a cada passo das setas do teclado no seletor, sem mover
-  o foco nem rolar a página; quando vários pedidos seguidos estão em andamento, a tela mostra só a
-  resposta do último: no teste, escolhendo "Inclusão digital" e logo depois "Empreendedorismo", com
-  a resposta do primeiro pedido chegando por último, a lista mostra o resultado de
-  "Empreendedorismo".
+  (`publicoPrioritario`), como os erros de campo dos formulários. (Busca ampliada, item 21:) o
+  parâmetro `cidade` saiu: `GET /api/oportunidades?cidade=Manaus` responde 200 com o resultado de
+  CA-1, sem filtrar nada, e a operação de sugestões de cidade (`GET /api/oportunidades/cidades`)
+  deixa de existir: o endereço não devolve lista de cidades.
+- **CA-8 (removido na busca ampliada, 2026-12-05, itens 1 e 21 de
+  [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md)):** era a lista de sugestões do campo
+  de cidade (combobox, fatia 4), que saiu com o campo. A cidade passou a ser procurada pelo texto
+  (CA-2).
+- **CA-9 (fatia 4; revisto na busca ampliada):** dada a busca, quando é exibida, então logo
+  abaixo dos três campos ficam, lado a lado e nessa ordem, o botão "Buscar" e, só com algum filtro
+  aplicado (texto, categoria ou público prioritário no endereço), o botão "Limpar filtros", também
+  lado a lado a 360 px. Dados os filtros de CA-4 aplicados, quando a pessoa escolhe "Limpar
+  filtros", então os três campos ficam vazios, o endereço fica sem filtros, o resultado volta a ser
+  o de CA-1 (O1, O3 e O2) na página 1, o botão "Limpar filtros" some e o foco vai para o campo "O
+  que você procura?". Sem nenhum filtro aplicado, o botão não aparece, nem com uma categoria
+  escolhida e ainda não aplicada (CA-11). A lista vazia não tem botão (CA-5).
+- **CA-10 (fatia 4; revisto na busca ampliada):** dadas 25 oportunidades disponíveis e abertas, 22
+  delas em Recife, quando a pessoa está na página 2 da busca sem filtros, escreve "Recife" em "O
+  que você procura?" e toca em "Buscar", então a busca volta à página 1 ("Página 1 de 2", RNF-10 /
+  CA-12); o mesmo vale para aplicar uma categoria ou um público e para "Limpar filtros". Quando ela
+  vai para a página 2 da busca por "Recife", então o endereço da tela contém `texto=Recife` e o
+  número da página; quando abre o detalhe de uma oportunidade e usa o botão voltar do navegador,
+  então a busca reaparece com "Recife" no campo de texto, "Página 2 de 2" e os mesmos resultados; e
+  abrir esse endereço em outra aba mostra a mesma busca.
+- **CA-11 (fatia 4; revisto na busca ampliada, itens 6 e 7, que revêem o "aplica ao escolher"
+  da categoria e do público):** dada a busca, quando a pessoa digita "Recife" letra a letra em "O
+  que você procura?" ou escolhe uma categoria ou um público prioritário, com clique ou a cada passo
+  das setas do teclado no seletor, então nenhuma busca é feita, o endereço da tela não muda e
+  nenhuma entrada é criada no histórico do navegador (no teste: passando por "Inclusão digital"
+  com as setas, nenhuma chamada à API). Os três filtros são aplicados juntos, somente pelo botão
+  "Buscar" ou pela tecla `Enter` no campo de texto; só então a busca é feita, na página 1, e o
+  endereço muda (CA-10): com a categoria "Inclusão digital" escolhida, tocar em "Buscar" faz uma
+  chamada com essa categoria e o resultado é O3. A categoria ou o público escolhido continua
+  marcado no seletor enquanto não é aplicado. Ao aplicar, o texto vai sem os espaços das pontas;
+  dada a busca aplicada com "Recife", com o campo apagado (ou só com espaços), aplicar tira o texto
+  do endereço e a busca é feita sem ele. Enquanto a resposta não chega, o botão mostra "Buscando..."
+  (o estado de carregando do `Button`) e volta a "Buscar" com a resposta ou com a falha. Quando
+  vários pedidos seguidos estão em andamento (no teste, `Enter` no campo com "Inclusão digital"
+  escolhida e, antes da resposta, `Enter` de novo com "Empreendedorismo"), a tela mostra só a
+  resposta do último, mesmo que a do primeiro chegue por último: a lista mostra o resultado de
+  "Empreendedorismo". (Acrescentado na 2ª rodada do portão de qualidade de 2026-12-02 e revisto na
+  fatia 4, item 16 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md); antes da busca ampliada, a
+  categoria e o público eram aplicados assim que um valor era escolhido.)
 - **CA-12 (anúncio do resultado; fatia 4; item 11 de
-  [`cenarios/fatia-4.md`](cenarios/fatia-4.md)):** dada a busca aplicada com a cidade "Recife",
-  quando o resultado chega, então logo acima da lista aparece "2 oportunidades encontradas." numa
-  região `role="status"` (com uma, "1 oportunidade encontrada."; com 22 em duas páginas, "22
-  oportunidades encontradas.", o total e não o da página); com a lista vazia, a região anuncia a
-  mensagem de CA-5. Em largura menor que 768 px, quando a busca é aplicada pelo botão "Buscar",
-  pela tecla `Enter` ou pela escolha de uma sugestão, a página rola até essa linha sem tirar o foco
-  do controle usado; a escolha de categoria ou de público não rola a página (CA-11).
-- **CA-13 (valor inválido no endereço; fatia 4; item 22):** dado o endereço da busca com
-  `cidade=R` (1 letra), com uma cidade de 81 caracteres ou com `publicoPrioritario=XYZ`, quando a
-  tela abre, então ela ignora o valor inválido, como já faz com `pagina=abc`: a busca é feita sem
-  esse filtro, o campo ou o seletor correspondente fica vazio e nenhuma mensagem de erro aparece; os
-  demais filtros válidos do endereço são aplicados.
-- **CA-14 (filtro de texto na API; pedido do usuário em 2026-12-05):** o parâmetro opcional
-  `texto` de `GET /api/oportunidades` tem as pontas aparadas pelo servidor e procura o trecho
-  (contém) no título e na descrição das oportunidades disponíveis e abertas, sem diferenciar
-  maiúsculas, minúsculas nem acentos; `%` e `_` contam como texto, não como curinga. Dados: O1 com
-  a descrição "Emissão gratuita de RG, CPF e segunda via de certidão de nascimento.", as
-  descrições de O2 a O5 sem "certidão", "gratuit" nem "informática", e nenhum título ou descrição
-  de O1 a O5 com `%` ou `_`. Dado `texto=oficina`, então a API responde 200
-  com O2 (O4, encerrada, não aparece); dado `texto=INFORMATICA`, o resultado é O3; dado
-  `texto=certidao` (trecho só da descrição), o resultado é O1; dado `texto=gratuit`, o resultado é
-  O1 (descrição) e O3 (título), nessa ordem; dado `texto=%20oficina%20`, o resultado é o mesmo de
+  [`cenarios/fatia-4.md`](cenarios/fatia-4.md); revisto na busca ampliada, item 6):** dada a busca
+  aplicada com o texto "Recife", quando o resultado chega, então logo acima da lista aparece "2
+  oportunidades encontradas." numa região `role="status"` (com uma, "1 oportunidade encontrada.";
+  com 22 em duas páginas, "22 oportunidades encontradas.", o total e não o da página); com a lista
+  vazia, a região anuncia a mensagem de CA-5. Em largura menor que 768 px, quando a busca é
+  aplicada pelo botão "Buscar" ou pela tecla `Enter`, a página rola até essa linha sem tirar o foco
+  do controle usado. Quando a busca falha (rede, 5xx ou 20 s sem resposta, RNF-10 / CA-16), o aviso
+  de falha aparece nesse mesmo lugar, logo acima da lista, e a página rola até ele do mesmo jeito;
+  a 360 px, depois de aplicar, a linha do resultado ou o aviso de falha fica dentro da área visível
+  (conferido no teste no navegador).
+- **CA-13 (valor inválido no endereço; fatia 4; item 22; revisto na busca ampliada):** dado o
+  endereço da busca com `texto=a` (1 letra), com um texto de 81 caracteres ou com
+  `publicoPrioritario=XYZ`, quando a tela abre, então ela ignora o valor inválido, como já faz com
+  `pagina=abc`: a busca é feita sem esse filtro, o campo ou o seletor correspondente fica vazio e
+  nenhuma mensagem de erro aparece; os demais filtros válidos do endereço são aplicados. Dado um
+  endereço antigo com `cidade=Recife`, a tela ignora esse parâmetro: o campo de texto fica vazio e
+  o resultado é o de CA-1.
+- **CA-14 (filtro de texto na API; pedido do usuário em 2026-12-05; revisto na busca ampliada,
+  itens 10, 15, 19 e 22):** o parâmetro opcional `texto` de `GET /api/oportunidades` tem as pontas
+  aparadas pelo servidor, e o tamanho (2 a 80 caracteres) é conferido antes de qualquer outro
+  passo. Depois, o texto é separado em palavras: espaços e os sinais `,` `.` `;` `:` `!` `?` `"`
+  `(` `)` separam; hífen, barra, apóstrofo, `%` e `_` ficam dentro da palavra e contam como texto,
+  nunca como curinga. Cada palavra (com as regras de CA-17) procura, nas oportunidades disponíveis
+  e abertas, uma palavra que **comece** por ela, sem diferenciar maiúsculas, minúsculas nem
+  acentos, no título, na descrição, na cidade, no nome da categoria ou no nome da organização (uma
+  palavra do campo começa no início dele ou logo depois de um espaço ou de uma quebra de linha), ou
+  casa com o público prioritário ou a categoria pelo dicionário (CA-16). Dado `texto=oficina`,
+  então a API responde 200 com O2 (O4, encerrada, não aparece); dado `texto=INFORMATICA`, o
+  resultado é O3; dado `texto=certidao` (só na descrição), o resultado é O1; dado `texto=gratuit`,
+  o resultado é O1 (descrição) e O3 (título), nessa ordem; dado `texto=empreendedorismo` (nome da
+  categoria), O2; dado `texto=%20oficina%20` ou `texto=oficina.`, o resultado é o mesmo de
   "oficina"; dado `texto=%25%25` (`%%`) ou `texto=__`, a resposta é 200 com lista vazia. O texto se
-  combina com os outros filtros: com cidade "Recife" e público prioritário `MULHERES`, `texto=oficina`
-  dá só O2; com cidade "São Paulo", dá lista vazia. Dado `texto` com 1 caractere ("a" ou " a "),
-  só com espaços ou com 81 caracteres depois de aparar, então a API responde 400 com
-  `campos.texto` "O texto da busca deve ter de 2 a 80 caracteres." (como o de cidade em CA-7);
-  com 80 caracteres, responde 200.
-- **CA-15 (filtro de texto na tela; pedido do usuário em 2026-12-05):** dada a busca, quando é
-  exibida, então o primeiro campo, antes de cidade, categoria e público prioritário, é o de texto
-  com o rótulo visível "O que você procura?", sem `maxLength` (o que passa de 80 vira o erro do
-  campo). O texto é aplicado como a cidade (CA-11): digitar letra a letra não busca nem muda o
-  endereço; aplicam o botão "Buscar", a tecla `Enter` no campo e a escolha de uma sugestão de
-  cidade, de uma categoria ou de um público, que levam junto o texto atual, sem as pontas. Dado
-  "oficina" e o botão "Buscar", então a busca vai à página 1, o endereço contém `texto=oficina` e o
-  resultado é o de CA-14; ao abrir o detalhe de O2 e usar o voltar do navegador, "oficina" volta ao
-  campo com o mesmo resultado, e o endereço aberto em outra aba mostra a mesma busca (CA-10). Dado
-  "a" ou um texto de 81 caracteres, quando a pessoa aplica a busca, então a tela mostra junto ao
-  campo "O texto da busca deve ter de 2 a 80 caracteres.", a API não é chamada, o endereço não
-  muda e o foco vai para o campo; voltando a digitar nele, a mensagem some; com a cidade também
-  inválida, cada campo mostra a sua mensagem e o foco vai para o de texto, o primeiro. Com o campo
-  apagado (ou só com espaços), aplicar a busca tira o texto do endereço. "Limpar filtros" (CA-9)
-  esvazia o campo. Dado o endereço com `texto=a` ou com 81 caracteres, a tela ignora o valor como em
-  CA-13: o campo fica vazio, a busca é feita sem ele e nenhuma mensagem aparece.
+  combina por E com os outros filtros: com público prioritário `MULHERES`, `texto=oficina` dá só
+  O2; com `texto=oficina` e a categoria "Inclusão digital", lista vazia. Dado `texto` com 1
+  caractere ("a" ou " a "), só com espaços, com 81 caracteres depois de aparar ou com vários KB,
+  então a API responde 400 com `campos.texto` "Digite pelo menos 2 letras ou apague o campo." (curto)
+  ou "Use no máximo 80 letras." (longo), os mesmos textos da tela,
+  sem separar palavras nem consultar o banco; com 80 caracteres, responde 200. A resposta não diz
+  qual campo, palavra ou sinônimo casou.
+- **CA-15 (filtro de texto na tela; pedido do usuário em 2026-12-05; revisto na busca ampliada,
+  itens 9 e 12):** dada a busca, quando é exibida, então o primeiro campo, antes da categoria e do
+  público prioritário, é o de texto, com o rótulo visível "O que você procura?", o placeholder
+  "Ex.: informática em Recife" (sem vírgulas) e, visível junto do campo e ligada a ele por
+  `aria-describedby`, a dica "Procure pelo tema, pela cidade, pelo público ou pelo nome da
+  organização.", que não repete o placeholder; o campo não tem `maxLength` e tem
+  `autocomplete="off"`, para os termos não ficarem no histórico de um computador compartilhado (item 20). Dado "oficina" e o
+  botão "Buscar", então a busca vai à página 1, o endereço contém `texto=oficina` e o resultado é o
+  de CA-14; ao abrir o detalhe de O2 e usar o voltar do navegador, "oficina" volta ao campo com o
+  mesmo resultado, e o endereço aberto em outra aba mostra a mesma busca (CA-10). Validação (o
+  campo passa a seguir RNF-10 / CA-13, com o tamanho contado sem as pontas): quando o foco sai do
+  campo com "a" (ou " a "), a tela mostra junto dele "Digite pelo menos 2 letras ou apague o
+  campo."; com 81 caracteres, "Use no máximo 80 letras."; há uma mensagem só por vez, ligada ao
+  campo por `aria-describedby` junto com a dica, recalculada a cada mudança e que some quando o
+  valor fica válido; sair do campo vazio ou só com espaços não mostra mensagem. Sair do campo
+  inválido para escolher uma categoria ou um público não devolve o foco a ele (o teclado do celular
+  não abre de novo). Quando a pessoa aplica a busca ("Buscar" ou `Enter`) com o campo inválido,
+  então a mesma mensagem continua na tela, sem sumir e voltar nem aparecer duas vezes, a API não é
+  chamada, o endereço não muda e só então o foco vai para o campo. "Limpar filtros" (CA-9) esvazia
+  o campo e tira a mensagem. Dado o endereço com `texto=a` ou com 81 caracteres, a tela ignora o
+  valor como em CA-13: o campo fica vazio, a busca é feita sem ele e nenhuma mensagem aparece.
+
+Os critérios CA-16 a CA-18 vêm dos itens 5, 8, 9, 11, 14 e 20 de
+[`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md) e das perguntas B e C, decididos pelo
+usuário em 2026-12-05, e são construídos na busca ampliada.
+
+- **CA-16 (dicionário de rótulos e sinônimos; itens 8, 11, 14 e 20, pergunta C):** o dicionário
+  fica em `backend/src/main/resources/busca/sinonimos.txt`, revisável sem mudar o código, com uma
+  linha por público prioritário (pelo código, como `MULHERES`), uma por categoria (pela chave de
+  comparação do nome, regra do [vocabulário](#vocabulário-do-domínio), como `inclusaodigital`) e a
+  lista das palavras de ligação e de intenção (CA-17). Uma palavra digitada com 3 letras ou mais
+  casa com um sinônimo de uma palavra só que comece por ela; com 1 ou 2 letras, só com um sinônimo
+  igual a ela; uma expressão do dicionário (várias palavras) casa só inteira. Com O1 a O5: "mulher"
+  dá O2; "idosos" dá O3, só pelo dicionário (nenhum campo de O3 tem a palavra); "pessoas com 50
+  anos ou mais", o rótulo de tela de RNF-10 / CA-6, também dá O3; "empreender" dá O2, pelo
+  sinônimo da categoria ("empreendedorismo" não começa por "empreender"); "celular" dá O3, pelo
+  sinônimo de "Inclusão digital"; "geral" dá O1. A busca continua só nas disponíveis e abertas,
+  qualquer que seja o campo que casou: "advogado" (sinônimo de "Orientação jurídica", que só O5
+  tem), "desempregadas" (só O4, encerrada) e "ponte" (organização de O5, rejeitada) dão lista
+  vazia. Duas letras não casam por começo: dado O3 com o público `MORADORES_DE_PERIFERIA`, "per" dá
+  O3 e "pe" dá lista vazia. Dada "Inclusão digital" renomeada para "Mundo digital" (RF-09),
+  "celular" passa a dar lista vazia, porque a linha da chave antiga fica órfã e é ignorada sem
+  erro, e "mundo" dá O3, pelo nome, que é sempre procurado. Os testes conferem, contra a migração
+  das categorias iniciais e a tabela de RNF-10 / CA-6, que cada categoria inicial tem a sua linha e
+  que cada rótulo de público está no dicionário do seu código. O dicionário não tem termo de saúde,
+  religião, etnia ou orientação sexual nem termo pejorativo ("carente" e "pobre" ficam fora,
+  pergunta C); não é devolvido pela API nem escrito em log, e a tela continua mostrando só o nome
+  oficial da categoria e o rótulo do público.
+- **CA-17 (várias palavras; itens 5 e 11 e pergunta B):** dado o texto de busca, depois de
+  conferido o tamanho e separado em palavras (CA-14), então, nesta ordem: (1) as expressões do
+  dicionário são reconhecidas primeiro, cada uma valendo uma palavra; (2) as palavras de ligação e
+  de intenção do dicionário são ignoradas, mas a única palavra do texto nunca é ignorada, e um
+  texto com duas ou mais palavras, todas de ligação ou de intenção, conta como vazio; (3) a sigla
+  de uma UF é ignorada quando sobra outra palavra; (4) valem as 5 primeiras palavras que sobram, e
+  da 6ª em diante são ignoradas, sem erro; (5) cada palavra que vale tem de casar com a
+  oportunidade (E), sem volta a OU quando o resultado é vazio. Com O1 a O5: "Quero um curso
+  gratuito de informática em Recife." dá O3 (valem "curso", "informatica" e "recife"); "oficina
+  mulheres" dá O2; "oficina São Paulo" dá lista vazia; "Recife PE" dá O3 e O2; "pessoas com 50
+  anos ou mais" dá O3, como expressão; "curso informática básica aulas computador Recife Manaus"
+  dá O3, com 200, porque "Recife" e "Manaus" são a 6ª e a 7ª palavras; "para" sozinha dá O3 e O2
+  (descrição de O3 e título de O2); "de para" dá o resultado de CA-1.
+- **CA-18 (exemplos que acham algo; item 9):** dados os dados de demonstração de RNF-08 carregados
+  num banco sem outras oportunidades, quando a busca é feita com cada palavra de exemplo da lista
+  vazia (CA-5) e com o texto do placeholder (CA-15) sem o "Ex.: ", então cada uma acha pelo menos
+  uma oportunidade: "curso", "Costura e geração de renda para mulheres" (a descrição começa por
+  "Curso"); "internet", "Informática básica para adultos" e "Segurança na internet e golpes
+  digitais"; "Salvador", "Costura e geração de renda para mulheres" e "Orientação para primeiro
+  emprego formal"; "mulheres", as mesmas duas; "informática em Recife", "Informática básica para
+  adultos". O teste de backend usa essas palavras literais; trocar o texto de tela ou os dados de
+  demonstração exige trocar o teste junto.
 
 #### RF-16
 
@@ -2294,6 +2367,13 @@ prazo permitir (item 11).
   `ORGANIZACAO` abre o detalhe de O2 ou faz a busca (RF-15), então nenhuma resposta da API traz o
   número do CNPJ, só a indicação do selo e a data dele; o número chega só à própria organização
   (RF-07 / CA-7) e ao `ADMIN` (RF-08 / CA-37 e CA-38).
+- **CA-16 (onde estou e foco; item 16 de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md),
+  decisão do usuário em 2026-12-05):** dado um visitante ou um `CIDADAO` na busca, quando abre o
+  detalhe de O2 pelo título do cartão, então, assim que o detalhe carrega, o foco vai para o título
+  principal, "Oficina de empreendedorismo para mulheres", e o link "Buscar oportunidades" do
+  cabeçalho (RNF-10 / CA-17) tem `aria-current="true"`, e não `"page"`, porque o detalhe faz parte
+  da busca sem ser a página dela; nas páginas que não são o detalhe, esse link não tem
+  `aria-current`.
 
 #### RF-17
 
@@ -3435,16 +3515,17 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-05](#rnf-05) | Segurança | `RS-xx` da Fase 2 |
 | [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
-| [RNF-08](#rnf-08) | Dados de demonstração | Testes de inicialização (CA-1 a CA-3), de API e de componente (CA-4) e roteiro de demonstração (Fase 8) |
+| [RNF-08](#rnf-08) | Dados de demonstração | Testes de inicialização (CA-1 a CA-3), de API e de componente (CA-4 e CA-5) e roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-19; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-08 (4), RNF-09 (5) e RNF-10 (19) têm critérios de aceitação
-numerados, 28 ao todo; somados aos 355 dos requisitos funcionais (tabela de
-[Prioridades](#prioridades)), o documento tem 383 critérios de aceitação. (Contagem refeita na
+São 10 requisitos não funcionais. RNF-08 (5), RNF-09 (5) e RNF-10 (19) têm critérios de aceitação
+numerados, 29 ao todo; somados aos 358 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 387 critérios de aceitação. (Contagem refeita na
 publicação de teste, em 2026-12-05: a anterior, de 322, não incluía RNF-08 / CA-1, RNF-10 / CA-18
 nem os critérios funcionais acrescentados desde a fatia 4. Depois dela, o pedido do usuário sobre
-a busca, no mesmo dia, somou RF-15 / CA-14 e CA-15.)
+a busca, no mesmo dia, somou RF-15 / CA-14 e CA-15, e a busca ampliada somou RF-15 / CA-16 a
+CA-18, RF-16 / CA-16 e RNF-08 / CA-5 e removeu RF-15 / CA-8.)
 
 ### RNF-01
 
@@ -3531,7 +3612,7 @@ As escolhas e versões estão na seção de versões fixadas de [`05-arquitetura
 **Qualidade verificável.** Todo critério de aceitação deste documento tem ao menos um teste
 automatizado, com exceção de RF-10 / CA-5, que é uma conferência manual dos dados de demonstração
 na Fase 7, e de RNF-09 / CA-4, RF-28 / CA-6 e as partes de larguras de RNF-10 /
-CA-1 e de RF-08 / CA-12 (com o corte da descrição em 3 linhas), a posição do aviso passageiro de RNF-10 / CA-15 (onde aparece e o que não pode cobrir) e a altura da lista de sugestões de cidade de RF-15 / CA-8 (o botão "Buscar" visível a 360 px com o teclado aberto; fatia 4), que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
+CA-1 e de RF-08 / CA-12 (com o corte da descrição em 3 linhas), a posição do aviso passageiro de RNF-10 / CA-15 (onde aparece e o que não pode cobrir) e a linha do resultado ou o aviso de falha da busca dentro da área visível a 360 px depois de aplicar (RF-15 / CA-12; antes da busca ampliada, a altura da lista de sugestões de cidade de RF-15 / CA-8, removido), que são aparência e são conferidos manualmente nas três larguras na Fase 6. A integração contínua roda os testes a cada pull request e falha abaixo dos limites
 de cobertura definidos em [`07-testes.md`](07-testes.md).
 
 ### RNF-08
@@ -3555,9 +3636,10 @@ publicação (Fase 8), as senhas das contas de demonstração ficam fora do READ
 
 Os critérios CA-2 a CA-4 vêm das decisões do usuário de 2026-12-05 sobre a publicação de teste
 ([`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md): o pedido do RS-55 e a
-decisão 6) e são construídos nela. Contrato: [UC-33](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md)
+decisão 6) e são construídos nela; CA-4 foi reescrito e CA-5 acrescentado pela busca ampliada, no
+mesmo dia (o aviso de CA-4 virou a linha de CA-5). Contrato: [UC-33](04-uml/sequencia/UC-33-criar-admin-na-inicializacao.md)
 (diagrama 2) para CA-2 e CA-3, e [UC-12](04-uml/sequencia/UC-12-ver-indicadores.md) (diagrama 2)
-para CA-4. Em CA-2 e CA-3, o `ADMIN_EMAIL` é `admin@exemplo.org` e o relógio está fixo em
+para CA-5; para CA-4, os diagramas da busca e do detalhe. Em CA-2 e CA-3, o `ADMIN_EMAIL` é `admin@exemplo.org` e o relógio está fixo em
 2026-12-01 às 10:30.
 
 - **CA-2 (uma só conta `ADMIN` ativa; [RS-55](03-seguranca.md#rs-55),
@@ -3590,16 +3672,38 @@ para CA-4. Em CA-2 e CA-3, o `ADMIN_EMAIL` é `admin@exemplo.org` e o relógio e
   política, também não inicia, sem mostrar a senha, e nada é gravado. Se a gravação de um registro
   do histórico falha (no teste, simulada), nada muda: nem a conta nova, nem as desativações, e o
   backend não inicia.
-- **CA-4 (aviso de demonstração; decisão 6, PT-12 de [`03-seguranca.md`](03-seguranca.md)):** dado
-  o backend com `DEMO_ATIVA=true`, quando `GET /api/indicadores` é pedido, então a resposta traz
-  `demonstracao` igual a `true`; com `DEMO_ATIVA` falsa ou ausente, `false`. Dada essa resposta com
-  `true`, quando qualquer página abre (no teste, `/`, `/oportunidades` e `/entrar`), então a tela
-  mostra o aviso fixo "Site de demonstração: as oportunidades são fictícias.", sem botão de fechar
-  e sem receber o foco, e o aviso continua ao navegar entre as telas; com `false`, nenhum aviso.
-  Quando essa chamada falha (rede, 5xx ou 20 s sem resposta), nenhum aviso e nenhuma mensagem de
-  erro aparecem por causa dela, e a chamada é feita de novo na mudança de rota seguinte; depois da
-  primeira resposta, não é feita mais (no teste: a 1ª chamada falha, ao navegar a 2ª responde com
-  `true` e o aviso aparece, e navegar mais uma vez não faz uma 3ª chamada).
+- **CA-4 (marca de demonstração nas oportunidades; decisão 6, PT-12 de
+  [`03-seguranca.md`](03-seguranca.md), revista pelo usuário em 2026-12-05, itens 1 a 3 e 23 de
+  [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md); [RS-56](03-seguranca.md#rs-56)):**
+  dada uma oportunidade de organização cujo responsável tem um dos e-mails da carga de
+  demonstração (a lista fixa `DemoInicializador.EMAILS_DA_DEMONSTRACAO`), quando a busca (RF-15) ou o detalhe
+  (RF-16) são pedidos, então a oportunidade vem com `demonstracao` igual a `true`, com
+  `DEMO_ATIVA` ligada, desligada ou ausente, inclusive a que essa organização publicar depois da
+  carga; a oportunidade de qualquer outra organização (como O2, do "Coletivo Travessia") vem com
+  `false`. O valor é calculado pelo servidor a cada leitura, pela organização dona: enviar
+  `demonstracao=true` na consulta ou no corpo de qualquer requisição não muda nada. Na tela, com
+  `true`: o cartão da busca mostra o selo "Exemplo fictício" logo depois do título, fora do link
+  dele (o nome do link continua só o título), em texto comum, sem `role="status"` nem
+  `aria-live`, e com estilo próprio (contorno neutro), diferente da pílula "Para mulheres" de
+  RF-17; o detalhe mostra "Oportunidade fictícia, criada para demonstração." duas vezes, junto do
+  local e junto da área de inscrição (o botão "Inscrever-se", o texto de inscrição feita de RF-16 /
+  CA-3 ou "Inscrições encerradas"; para quem não vê o botão, RF-16 / CA-9, no mesmo lugar). Com
+  `false`, nem o selo nem a frase aparecem. A inscrição não é bloqueada (pergunta A). A faixa fixa
+  do topo ("Site de demonstração: as oportunidades são fictícias.") sai: nenhuma página a mostra.
+- **CA-5 (linha de site de teste; item 4 de
+  [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md), decisão do usuário em 2026-12-05):**
+  dado o backend com `DEMO_ATIVA=true`, quando `GET /api/indicadores` é pedido, então a resposta
+  traz `demonstracao` igual a `true`; com `DEMO_ATIVA` falsa ou ausente, `false`. Dada essa resposta
+  com `true`, quando qualquer página abre (no teste, `/`, `/oportunidades` e `/entrar`), então o
+  rodapé mostra a linha "Site de teste: as oportunidades são exemplos e as contas podem ser
+  apagadas. Não use seus dados verdadeiros.", e o aviso de privacidade do cadastro de cidadão
+  (RF-01) e do cadastro de organização (RF-03) mostra a mesma frase logo depois dele, fora do texto do aviso (RS-56, BA-2); a linha não tem botão
+  de fechar, não recebe o foco, não é região viva e não empurra o conteúdo do topo. Com `false`,
+  a linha não aparece em lugar nenhum. Quando essa chamada falha (rede, 5xx ou 20 s sem resposta),
+  nenhuma linha e nenhuma mensagem de erro aparecem por causa dela, e a chamada é feita de novo na
+  mudança de rota seguinte; depois da primeira resposta, não é feita mais (no teste: a 1ª chamada
+  falha, ao navegar a 2ª responde com `true` e a linha aparece, e navegar mais uma vez não faz uma
+  3ª chamada).
 
 ### RNF-09
 
@@ -3761,7 +3865,7 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   | Dia, Mês, Ano, Hora e Minuto do prazo e do início da oportunidade (CA-11; fatia 4) | `autocomplete="off"`, `inputmode="numeric"` |
   | Nome da organização | `autocomplete="organization"` |
   | Cidade (cadastro da organização) e UF | `autocomplete="address-level2"` e `"address-level1"` |
-  | Cidade da busca, que tem sugestões próprias (RF-15 / CA-8) | `autocomplete="off"`, para o preenchimento do navegador não cobrir a lista de sugestões |
+  | (Removido na busca ampliada, 2026-12-05: a cidade da busca, que saiu com as sugestões de RF-15 / CA-8) | — |
   | Link | `type="url"`, `inputmode="url"`, `autocomplete="url"` |
   | Vagas | `inputmode="numeric"` |
 
@@ -3817,8 +3921,10 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   (RF-01 / CA-15) e o aviso de mais de 72 caracteres (RF-01 / CA-9), sem mensagem extra ao sair. No
   teste: com "A" em "Nome", ao sair do campo a tela mostra "O nome deve ter de 2 a 120
   caracteres."; digitando até ficar "Ana", a mensagem some; focar "E-mail" e sair sem digitar não
-  mostra mensagem. O login, a busca, "Esqueci minha senha" e "Criar nova senha" ficam de fora e
-  validam só no envio. (Decisão do usuário em 2026-12-02, no PR 4.)
+  mostra mensagem. O login, "Esqueci minha senha" e "Criar nova senha" ficam de fora e validam só
+  no envio. (Decisão do usuário em 2026-12-02, no PR 4. Na busca ampliada, em 2026-12-05, o campo
+  "O que você procura?" passou a seguir este critério, com o foco no campo só no envio, RF-15 /
+  CA-15; antes, a busca ficava de fora.)
 - **CA-14 (fatia 2; decisão do usuário em 2026-12-03; vale para toda tela, existente e nova):**
   dada qualquer tela, quando é exibida, então o título da aba do navegador é "Nome da tela ·
   Tsugira", com o ponto médio (U+00B7) entre espaços e o nome da tela igual ao título principal,
@@ -4001,7 +4107,13 @@ teste ([`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md), se�
 usuário") acrescentaram RF-01 / CA-22, RF-03 / CA-15, RF-25 / CA-11 a CA-18 (com a introdução de
 RF-25 revista), RNF-08 / CA-2 a CA-4 e RNF-10 / CA-19. O pedido do usuário de 2026-12-05 sobre a
 busca revisou a introdução e a história de RF-15, RF-15 / CA-5 e CA-9 e RNF-10 / CA-17 e
-acrescentou RF-15 / CA-14 e CA-15. Não há pergunta em aberto.
+acrescentou RF-15 / CA-14 e CA-15. As decisões do usuário de 2026-12-05 sobre a busca ampliada
+([`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md), seção "Decisões do usuário": itens 1
+a 23 como recomendado, sem bloqueio da inscrição em oportunidade fictícia, sem volta a OU e sem
+"carente" e "pobre" no dicionário) revisaram a introdução, a história e os dados de RF-15, RF-15 /
+CA-2 a CA-5, CA-7 e CA-9 a CA-15, RNF-08 / CA-4 e RNF-10 / CA-13, removeram RF-15 / CA-8 (e a
+linha da cidade da busca em RNF-10 / CA-9) e acrescentaram RF-15 / CA-16 a CA-18, RF-16 / CA-16 e
+RNF-08 / CA-5. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|

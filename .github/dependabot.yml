@@ -1,24 +1,33 @@
 version: 2
+# Até a entrega (14/12/2026), sem PRs de atualização de versão: open-pull-requests-limit: 0 em todos
+# os ecossistemas. Os PRs de segurança das bibliotecas (npm, maven) têm limite próprio e continuam;
+# as imagens do Dockerfile não recebem PR de segurança e, com o ignore abaixo, a maven nenhum:
+# atualizadas à mão até lá (RS-53, ESTADO.md).
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: maven
     directory: /backend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: /backend
     schedule:
       interval: weekly
-    # ADR-003: a imagem fica no Java 21 LTS; versão principal nova só por decisão registrada
+    open-pull-requests-limit: 0
+    # ADR-003: Java 21 LTS. A tag da imagem maven embute o JDK (3.9.11-eclipse-temurin-21), e até
+    # uma versão secundária troca o JDK: nenhuma atualização automática dela. Do eclipse-temurin,
+    # só correções da linha 21.
     ignore:
-      - dependency-name: eclipse-temurin
-        update-types: ["version-update:semver-major"]
       - dependency-name: maven
-        update-types: ["version-update:semver-major"]
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

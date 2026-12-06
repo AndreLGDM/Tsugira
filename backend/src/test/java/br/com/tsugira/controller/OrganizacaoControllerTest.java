@@ -976,7 +976,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.status").value("REJEITADA"));
 
         mvc.perform(get("/api/oportunidades/{id}", oportunidade)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/oportunidades").param("cidade", "Recife"))
+        mvc.perform(get("/api/oportunidades"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conteudo").isEmpty());
         assertThat(jdbc.queryForObject("SELECT removida FROM oportunidade WHERE id = ?", Boolean.class, oportunidade)).isFalse();
@@ -2255,7 +2255,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
         consultarAnalise(admin, id).andExpect(status().isOk()).andExpect(jsonPath("$.organizacao.cnpj").value(CNPJ));
         String doDetalhe = mvc.perform(get("/api/oportunidades/{id}", oportunidade))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        String daBusca = mvc.perform(get("/api/oportunidades").param("cidade", "Recife"))
+        String daBusca = mvc.perform(get("/api/oportunidades"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(doDetalhe).doesNotContain(CNPJ, "\"cnpj\"");
         assertThat(daBusca).doesNotContain(CNPJ, "\"cnpj\"");

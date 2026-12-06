@@ -125,6 +125,10 @@ revisto em 2026-12-05; até então o contrato era o nono par, em qualquer ambien
 das lacunas acrescenta três pares, e a lista passa a ter **12**: `POST /api/auth/senha/pedido` e
 `POST /api/auth/senha/redefinicao` (fatia 6; o RS-09 já os lista) e
 `GET /api/oportunidades/cidades` (fatia 4), acrescentado ao RS-09 com os diagramas das lacunas.
+**Busca ampliada (2026-12-05):** esse último par **saiu**, com a operação
+([UC-10](UC-10-buscar-oportunidades.md)); a lista fica com **11 pares** no perfil padrão (15 no
+`dev`), e o caminho `/api/oportunidades/cidades` continua público só porque casa com
+`GET /api/oportunidades/{id}`, onde responde 400.
 Como são públicas, as duas operações da redefinição ignoram o cookie de sessão: uma sessão
 vencida ou cortada não impede ninguém de pedir nem de usar o link.
 

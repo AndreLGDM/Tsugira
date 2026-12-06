@@ -45,6 +45,15 @@ describe('DadosDaOportunidade (RF-12 / CA-3)', () => {
   });
 });
 
+// /gate da busca ampliada, rodada 1: o cartão passa a mostrar "Público" por último; o detalhe da oportunidade não muda
+describe('DadosDaOportunidade, ordem no detalhe (RF-16)', () => {
+  it('RF-16: sem semPublico (o detalhe), os rótulos seguem a ordem de sempre, com "Público" depois de "Categoria"', () => {
+    render(<DadosDaOportunidade oportunidade={oportunidade()} />);
+
+    expect(screen.getAllByRole('term').map((termo) => termo.textContent)).toEqual([...SEMPRE, ...SO_DA_DISPONIVEL]);
+  });
+});
+
 // fatia 6 (UC-11, ADR-039): o selo vem pronto do servidor em cnpjConferidoEm; a tela só o mostra
 describe('DadosDaOportunidade, selo "CNPJ verificado" (RF-16 / CA-14)', () => {
   it('RS-52, RF-16 / CA-14, RNF-02: o detalhe só mostra o selo quando a API diz que há, com ícone e texto, e nunca mostra o número', () => {
