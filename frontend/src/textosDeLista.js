@@ -9,6 +9,9 @@ export const PUBLICO_PRIORITARIO = {
   MORADORES_DE_PERIFERIA: 'Pessoas moradoras de periferia',
 };
 
+// RF-07 / CA-9, RF-12 / CA-7: o aviso do dado antigo, em um lugar só (junto do campo, no cartão e na análise do ADMIN)
+export const AVISO_DE_CIDADE = 'Cidade fora da lista do IBGE.';
+
 export const MODALIDADE = { PRESENCIAL: 'Presencial', ONLINE: 'Online', HIBRIDA: 'Híbrida' };
 
 export const STATUS_ORGANIZACAO = { PENDENTE: 'Pendente', APROVADA: 'Aprovada', REJEITADA: 'Rejeitada' };
