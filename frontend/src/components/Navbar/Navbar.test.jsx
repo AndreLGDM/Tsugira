@@ -808,6 +808,21 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Tsugira' })).toHaveAttribute('href', '/');
   });
 
+  // etapa acesso-e-ajuda (pedido 1 e item 14): o link perde a lupa e fica só com o texto, com a forma dos outros itens do topo (a borda e o alvo
+  // de 44 px são CSS, conferidos no navegador); onde ele aparece continua igual
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', usuario('CIDADAO')],
+  ])('RNF-10 / CA-17: em /como-funciona, o "Buscar oportunidades" de %s tem só o texto, sem svg nem img dentro do link', async (_caso, quem) => {
+    renderizarCom('/como-funciona', quem);
+
+    await within(principal()).findByRole(quem ? 'button' : 'link', { name: quem ? 'Minha conta' : 'Entrar' });
+    const buscar = within(principal()).getByRole('link', { name: 'Buscar oportunidades' });
+    expect(buscar).toHaveAttribute('href', '/oportunidades');
+    expect(buscar.querySelector('svg, img')).toBeNull();
+    expect(buscar.textContent.trim()).toBe('Buscar oportunidades');
+  });
+
   it('RNF-10 / CA-17: fora da página inicial, a ordem no topo do CIDADAO é "Buscar oportunidades", "Minha conta"', async () => {
     renderizarCom('/ajuda', usuario('CIDADAO'));
 

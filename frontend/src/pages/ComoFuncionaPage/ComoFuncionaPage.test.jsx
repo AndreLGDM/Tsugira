@@ -1,6 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
+
+// etapa acesso-e-ajuda (RF-30 / CA-6, UC-38): a página lê usuario e carregando de useSessao(); sem mudar nada, é o visitante
+const sessao = vi.hoisted(() => ({ usuario: null, carregando: false }));
+vi.mock('../../SessaoProvider', () => ({ default: ({ children }) => children, useSessao: () => sessao }));
+
 import ComoFuncionaPage from './ComoFuncionaPage';
 
 const TITULO = 'Como funciona';
@@ -63,6 +68,8 @@ function renderizar() {
 
 let fetchMock;
 beforeEach(() => {
+  sessao.usuario = null;
+  sessao.carregando = false;
   fetchMock = vi.fn(() => Promise.reject(new Error('a página Como funciona não deveria chamar a rede')));
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -131,5 +138,63 @@ describe('ComoFuncionaPage', () => {
 
     expect(document.title).toBe('Como funciona · Tsugira');
     expect(document.querySelectorAll('title')).toHaveLength(1);
+  });
+});
+
+// etapa acesso-e-ajuda, item 6 (RF-30 / CA-2, CA-5, CA-6): "Cadastrar uma organização" só para o visitante; para quem entrou, a frase no lugar
+describe('ComoFuncionaPage, link de cadastro só para o visitante (RF-30 / CA-6)', () => {
+  const FRASE = 'Para cadastrar uma organização, saia da sua conta e crie outra com outro e-mail.';
+  const CADASTRAR = 'Cadastrar uma organização';
+  const usuario = (perfil) => ({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: perfil === 'ADMIN' ? null : '1990-05-10', perfil });
+  const textoCompleto = (texto) => (_conteudo, elemento) =>
+    normalizar(elemento.textContent) === texto && ![...elemento.children].some((filho) => normalizar(filho.textContent) === texto);
+  // o resto da página (CA-1, CA-5): as três seções, os seus passos e os links "Buscar oportunidades" e "Ajuda"
+  function esperarRestoDaPagina() {
+    expect(screen.getByRole('heading', { level: 1, name: TITULO })).toBeInTheDocument();
+    expect(secoes().map((titulo) => titulo.textContent)).toEqual(SECOES.map(([nome]) => nome));
+    for (const [nome, passos] of SECOES) for (const passo of passos) expect(textoDaSecao(nome)).toContain(passo);
+    for (const [secao, nome, destino] of LINKS.filter(([, nome]) => nome !== CADASTRAR)) {
+      const link = screen.getByRole('link', { name: nome });
+      expect(link).toHaveAttribute('href', destino);
+      expect(secaoDe(link)).toBe(secao);
+    }
+  }
+
+  it.each(['CIDADAO', 'ORGANIZACAO', 'ADMIN'])(
+    'RF-30 / CA-6, CA-2: logado como %s, "Para organizações" mostra a frase exata, sem link, no lugar de "Cadastrar uma organização", e o resto da página é o mesmo',
+    (perfil) => {
+      sessao.usuario = usuario(perfil);
+      renderizar();
+
+      expect(screen.queryByRole('link', { name: CADASTRAR })).not.toBeInTheDocument();
+      expect(document.querySelector('a[href="/cadastro/organizacao"]')).toBeNull();
+      const frase = screen.getByText(textoCompleto(FRASE));
+      expect(secaoDe(frase)).toBe('Para organizações');
+      expect(frase.closest('a')).toBeNull();
+      expect(frase.querySelector('a')).toBeNull();
+      expect(screen.getAllByRole('link')).toHaveLength(2);
+      esperarRestoDaPagina();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('RF-30 / CA-6, CA-5: para o visitante, o link "Cadastrar uma organização" continua e a frase não aparece', () => {
+    renderizar();
+
+    const link = screen.getByRole('link', { name: CADASTRAR });
+    expect(link).toHaveAttribute('href', '/cadastro/organizacao');
+    expect(secaoDe(link)).toBe('Para organizações');
+    expect(screen.queryByText(textoCompleto(FRASE))).not.toBeInTheDocument();
+  });
+
+  it('RF-30 / CA-6: com a sessão ainda desconhecida, nem o link nem a frase aparecem, e o resto da página aparece completo', () => {
+    sessao.carregando = true;
+    renderizar();
+
+    expect(screen.queryByRole('link', { name: CADASTRAR })).not.toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(FRASE))).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    esperarRestoDaPagina();
   });
 });
