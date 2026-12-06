@@ -33,11 +33,25 @@
   font-size: var(--fonte-grande);
 }
 
+/* A área de inscrição: a frase de demonstração (quando há) e as ações ficam juntas. */
+.inscricao {
+  margin-top: var(--espaco-5);
+}
+
+.demonstracao {
+  margin: var(--espaco-2) 0 0;
+  color: var(--cor-texto-suave);
+  font-style: italic;
+}
+
+.inscricao > .demonstracao {
+  margin: 0 0 var(--espaco-3);
+}
+
 .acoes {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-3);
-  margin-top: var(--espaco-5);
 }
 
 .encerrada {

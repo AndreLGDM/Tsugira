@@ -171,7 +171,8 @@ export default function Navbar() {
   // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e fundo claro e translúcido, com cara de botão
   const buscar = (
     <li key="buscar">
-      <NavLink to="/oportunidades" state={IR_AO_TITULO} className={`${styles.link} ${styles.buscar}`}>
+      {/* RF-16 / CA-16: no detalhe (/oportunidades/:id) o link está ativo; "true" no lugar de "page", que diria à pessoa que ela está na página da busca */}
+      <NavLink to="/oportunidades" state={IR_AO_TITULO} aria-current="true" className={`${styles.link} ${styles.buscar}`}>
         <Lupa />
         Buscar oportunidades
       </NavLink>

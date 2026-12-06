@@ -1,0 +1,5 @@
+.linha {
+  max-width: 48rem;
+  margin: 0 0 var(--espaco-3);
+  font-weight: var(--peso-forte);
+}

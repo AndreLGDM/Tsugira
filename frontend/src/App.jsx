@@ -4,8 +4,8 @@ import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'rea
 import { RouterProvider } from 'react-router/dom';
 import SessaoProvider from './SessaoProvider';
 import { semConfirmacao } from './mensagens';
-import Alert from './components/Alert/Alert';
 import Footer from './components/Footer/Footer';
+import { DemonstracaoContext } from './components/LinhaDeSiteDeTeste/LinhaDeSiteDeTeste';
 import Navbar from './components/Navbar/Navbar';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AvisosContext } from './components/Toast/Toast';
@@ -56,7 +56,7 @@ function Layout() {
   const consulta = useRef('livre'); // livre | voando | respondeu
   const { key, pathname, state } = useLocation();
 
-  // RNF-08 / CA-4: o aviso de demonstração vem do campo `demonstracao` dos indicadores. A falha é silenciosa: o aviso é só informação,
+  // RNF-08 / CA-5: a linha de site de teste vem do campo `demonstracao` dos indicadores. A falha é silenciosa: a linha é só informação,
   // e a consulta se repete na próxima rota até a primeira resposta.
   useEffect(() => {
     if (consulta.current !== 'livre') return;
@@ -86,24 +86,18 @@ function Layout() {
     <SessaoProvider>
       <div className={styles.aplicacao}>
         <Navbar />
-        {demonstracao && (
-          <div className={styles.demonstracao}>
-            {/* sem foco: o aviso fixo é lido na ordem da página, sem tirar a pessoa de onde ela está */}
-            <Alert tipo="informativo" tabIndex={undefined}>
-              Site de demonstração: as oportunidades são fictícias.
-            </Alert>
-          </div>
-        )}
         {/* regra 12 de interface: os Toasts aparecem aqui, logo abaixo do cabeçalho, e não dentro da página */}
         <div ref={setAvisos} className={styles.avisos} />
         <main ref={principal} className={styles.principal}>
           <AvisosContext value={avisos}>
-            <Outlet />
+            <DemonstracaoContext value={demonstracao}>
+              <Outlet />
+            </DemonstracaoContext>
           </AvisosContext>
         </main>
         {/* RNF-10 / CA-4: tela nova abre no topo; voltar devolve a posição de antes */}
         <ScrollRestoration />
-        <Footer />
+        <Footer demonstracao={demonstracao} />
       </div>
     </SessaoProvider>
   );
