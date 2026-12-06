@@ -532,6 +532,35 @@ describe('LoginPage', () => {
     expect(authService.entrar).not.toHaveBeenCalled();
   });
 
+  // Fase 6 (RNF-10 / CA-21; 03-seguranca.md, RS-17): o login fica sem resumo de erros; a recusa do servidor é a resposta única do RS-03
+  it('RS-17, RS-03: Entrar não mostra resumo de erros', async () => {
+    const resumo = () => screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+    authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, '', '');
+
+    await waitFor(() => expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(/.+/));
+    expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/.+/);
+    expect(resumo()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Corrija \d+ campos?/)).not.toBeInTheDocument();
+    expect(authService.entrar).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/e-mail/i), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'errada123');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    const mensagem = await screen.findByRole('alert');
+    expect(mensagem).toHaveTextContent(CREDENCIAIS_INCORRETAS);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(resumo()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Corrija \d+ campos?/)).not.toBeInTheDocument();
+    // a resposta não diz qual dos dois campos está errado
+    expect(screen.getByLabelText(/e-mail/i)).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/^Senha/)).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('RS-17: o login não confere o formato do e-mail (RS-16)', async () => {
     authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
     const user = userEvent.setup();
