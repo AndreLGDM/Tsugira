@@ -25,7 +25,6 @@ vi.mock('./services/categoriaService', () => ({ default: categoriaService, ...ca
 // fatia 4: a busca, o detalhe, Minhas oportunidades e o formulário chamam o oportunidadeService (classes.md, UC-10, UC-11, UC-15 a UC-18)
 const oportunidadeService = vi.hoisted(() => ({
   buscar: vi.fn(),
-  sugerirCidades: vi.fn(),
   detalhar: vi.fn(),
   criar: vi.fn(),
   atualizar: vi.fn(),
@@ -1246,7 +1245,6 @@ describe('App, fatia 4: rotas das oportunidades', () => {
   beforeEach(() => {
     categoriaService.listar.mockResolvedValue([{ id: 4, nome: 'Inclusão digital' }]);
     oportunidadeService.buscar.mockResolvedValue(PAGINA_VAZIA);
-    oportunidadeService.sugerirCidades.mockResolvedValue([]);
     oportunidadeService.detalhar.mockResolvedValue(DETALHE);
     organizacaoService.buscarMinha.mockResolvedValue(APROVADA);
     organizacaoService.listarMinhasOportunidades.mockResolvedValue(PAGINA_VAZIA);
@@ -1261,7 +1259,8 @@ describe('App, fatia 4: rotas das oportunidades', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/oportunidades'));
     await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalled());
-    expect(screen.getByRole('combobox', { name: /^Cidade/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^O que você procura\?/ })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /^Cidade/ })).not.toBeInTheDocument();
   });
 
   it('RF-17 / CA-2: na página inicial, o atalho "Oportunidades para mulheres" abre a busca com o filtro MULHERES', async () => {
@@ -1739,65 +1738,99 @@ describe('App, ajustes de interface: abas do tipo de conta entre os dois cadastr
   });
 });
 
-// Publicação de teste (UC-12, diagrama 2; RNF-08 / CA-4): o Layout chama indicadorService.consultar() ao montar e, enquanto não
-// tiver uma resposta, a cada mudança de rota; com demonstracao verdadeiro, o aviso fixo aparece em toda tela.
-describe('App, publicação de teste: aviso de demonstração (RNF-08 / CA-4)', () => {
-  const AVISO = 'Site de demonstração: as oportunidades são fictícias.';
+// Busca ampliada (UC-12, diagrama 2; RNF-08 / CA-5, revisto em 2026-12-05, item 4 de cenarios/busca-ampliada.md): o Layout chama
+// indicadorService.consultar() ao montar e, enquanto não tiver uma resposta, a cada mudança de rota. Com demonstracao verdadeiro, a linha de
+// site de teste aparece no rodapé de toda tela e, nos dois cadastros, logo depois do aviso de privacidade. A faixa fixa do topo saiu (CA-4).
+describe('App, busca ampliada: linha de site de teste (RNF-08 / CA-4, CA-5; RS-56)', () => {
+  const LINHA = 'Site de teste: as oportunidades são exemplos e as contas podem ser apagadas. Não use seus dados verdadeiros.';
+  const FAIXA_ANTIGA = 'Site de demonstração: as oportunidades são fictícias.';
   const PAGINA_VAZIA = { conteudo: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 };
   const indicadores = (demonstracao) => ({ porCategoria: [], porPublicoPrioritario: [], demonstracao });
+  const rodape = () => screen.getByRole('contentinfo');
+  const segue = (antes, depois) => Boolean(antes.compareDocumentPosition(depois) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // a linha não é região viva nem recebe foco (RNF-08 / CA-5)
+  const semRegiaoVivaNemFoco = (linha) => {
+    expect(linha.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(linha.closest('[tabindex]')).toBeNull();
+    expect(linha.closest('button')).toBeNull();
+    expect(linha.contains(document.activeElement)).toBe(false);
+  };
   let consultar;
 
   beforeEach(() => {
     consultar = vi.spyOn(indicadorService, 'consultar');
     categoriaService.listar.mockResolvedValue([{ id: 4, nome: 'Inclusão digital' }]);
     oportunidadeService.buscar.mockResolvedValue(PAGINA_VAZIA);
-    oportunidadeService.sugerirCidades.mockResolvedValue([]);
   });
   afterEach(() => consultar.mockRestore());
 
-  it.each(['/', '/oportunidades', '/entrar'])('RNF-08 / CA-4: com demonstracao verdadeiro, %s mostra o aviso fixo, sem botão de fechar e sem receber o foco', async (caminho) => {
+  it.each(['/', '/oportunidades', '/entrar'])('RNF-08 / CA-5, RS-56: com demonstracao verdadeiro, %s mostra a linha só no rodapé, sem botão de fechar, sem foco e sem região viva', async (caminho) => {
     consultar.mockResolvedValue(indicadores(true));
     abrir(caminho);
 
-    const aviso = await screen.findByText(AVISO);
-    expect(screen.getAllByText(AVISO)).toHaveLength(1);
-    expect(aviso.closest('button')).toBeNull();
-    expect(within(aviso.parentElement).queryByRole('button')).not.toBeInTheDocument();
+    const linha = await within(rodape()).findByText(LINHA);
+    expect(screen.getAllByText(LINHA)).toHaveLength(1);
+    semRegiaoVivaNemFoco(linha);
+    expect(within(rodape()).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /fechar/i })).not.toBeInTheDocument();
-    expect(aviso.closest('[tabindex]')).toBeNull();
-    expect(aviso.contains(document.activeElement)).toBe(false);
     expect(consultar).toHaveBeenCalledOnce();
   });
 
-  it('RNF-08 / CA-4: o aviso continua ao navegar entre as telas, e a consulta não se repete depois da primeira resposta', async () => {
+  it.each(['/', '/oportunidades', '/entrar', '/cadastro'])('RNF-08 / CA-4: com demonstracao verdadeiro, %s não mostra mais a faixa fixa do topo', async (caminho) => {
+    consultar.mockResolvedValue(indicadores(true));
+    abrir(caminho);
+
+    await within(rodape()).findByText(LINHA);
+    expect(screen.queryByText(FAIXA_ANTIGA)).not.toBeInTheDocument();
+    // nada entre o cabeçalho e o conteúdo principal: a linha não empurra o topo
+    expect(segue(screen.getByRole('main'), screen.getAllByText(LINHA)[0])).toBe(true);
+  });
+
+  it.each([
+    ['cidadão', '/cadastro', 'Criar conta'],
+    ['organização', '/cadastro/organizacao', 'Cadastrar organização'],
+  ])('RNF-08 / CA-5, RS-56, RS-31: no cadastro de %s, a linha aparece logo depois do aviso de privacidade, fora do texto dele, e antes do aceite', async (_quem, caminho, titulo) => {
+    consultar.mockResolvedValue(indicadores(true));
+    abrir(caminho);
+    await screen.findByRole('heading', { level: 1, name: titulo });
+
+    await waitFor(() => expect(within(screen.getByRole('main')).getAllByText(LINHA)).toHaveLength(1));
+    const linha = within(screen.getByRole('main')).getByText(LINHA);
+    const aviso = screen.getByRole('heading', { name: 'Aviso de privacidade' }).parentElement;
+    expect(aviso).not.toContainElement(linha);
+    expect(segue(aviso, linha)).toBe(true);
+    expect(segue(linha, screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }))).toBe(true);
+    semRegiaoVivaNemFoco(linha);
+    expect(within(rodape()).getByText(LINHA)).toBeInTheDocument();
+  });
+
+  it('RNF-08 / CA-5: a linha continua ao navegar entre as telas, e a consulta não se repete depois da primeira resposta', async () => {
     consultar.mockResolvedValue(indicadores(true));
     abrir('/');
-    await screen.findByText(AVISO);
+    await within(rodape()).findByText(LINHA);
 
     navegarPara('/entrar');
     await screen.findByRole('heading', { level: 1, name: 'Entrar' });
-    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+    expect(within(rodape()).getByText(LINHA)).toBeInTheDocument();
 
     navegarPara('/oportunidades');
     await waitFor(() => expect(oportunidadeService.buscar).toHaveBeenCalled());
-    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+    expect(within(rodape()).getByText(LINHA)).toBeInTheDocument();
     expect(consultar).toHaveBeenCalledOnce();
   });
 
-  it('RNF-08 / CA-4: com demonstracao falso, nenhum aviso, e a consulta não se repete ao navegar', async () => {
+  it.each(['/', '/cadastro', '/cadastro/organizacao'])('RNF-08 / CA-5: com demonstracao falso, %s não mostra a linha em lugar nenhum', async (caminho) => {
     consultar.mockResolvedValue(indicadores(false));
-    abrir('/');
+    abrir(caminho);
     await waitFor(() => expect(consultar).toHaveBeenCalledOnce());
     await screen.findByRole('main');
+    await new Promise((r) => setTimeout(r, 50));
 
-    navegarPara('/entrar');
-    await screen.findByRole('heading', { level: 1, name: 'Entrar' });
-
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
-    expect(consultar).toHaveBeenCalledOnce();
+    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
+    expect(screen.queryByText(FAIXA_ANTIGA)).not.toBeInTheDocument();
   });
 
-  it('RNF-08 / CA-4: a 1ª chamada falha sem aviso nem mensagem; ao navegar, a 2ª responde com true e o aviso aparece; navegar mais uma vez não faz uma 3ª', async () => {
+  it('RNF-08 / CA-5: a 1ª chamada falha sem linha nem mensagem; ao navegar, a 2ª responde com true e a linha aparece; navegar mais uma vez não faz uma 3ª', async () => {
     consultar
       .mockRejectedValueOnce(Object.assign(new Error('O serviço não respondeu. Aguarde um minuto e tente de novo.'), { status: 503 }))
       .mockResolvedValueOnce(indicadores(true))
@@ -1806,17 +1839,17 @@ describe('App, publicação de teste: aviso de demonstração (RNF-08 / CA-4)', 
     await waitFor(() => expect(consultar).toHaveBeenCalledOnce());
     await screen.findByRole('main');
 
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
     expect(screen.queryByText(/O serviço não respondeu|Não foi possível|erro inesperado/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     navegarPara('/entrar');
     await waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText(AVISO)).toBeInTheDocument();
+    expect(await within(rodape()).findByText(LINHA)).toBeInTheDocument();
 
     navegarPara('/ajuda');
     await screen.findByRole('heading', { level: 1, name: 'Ajuda' });
-    expect(screen.getAllByText(AVISO)).toHaveLength(1);
+    expect(screen.getAllByText(LINHA)).toHaveLength(1);
     expect(consultar).toHaveBeenCalledTimes(2);
   });
 
@@ -1824,7 +1857,7 @@ describe('App, publicação de teste: aviso de demonstração (RNF-08 / CA-4)', 
   it.each([
     [404, 'Recurso não encontrado.'],
     [400, 'Um ou mais campos estão inválidos.'],
-  ])('RNF-08 / CA-4: a 1ª chamada falha com %i: nenhum aviso, e ao navegar a consulta não se repete', async (status, mensagem) => {
+  ])('RNF-08 / CA-5: a 1ª chamada falha com %i: nenhuma linha, e ao navegar a consulta não se repete', async (status, mensagem) => {
     consultar.mockRejectedValueOnce(erroApi(status, mensagem)).mockResolvedValue(indicadores(true));
     abrir('/');
     await waitFor(() => expect(consultar).toHaveBeenCalledOnce());
@@ -1836,15 +1869,62 @@ describe('App, publicação de teste: aviso de demonstração (RNF-08 / CA-4)', 
     await screen.findByRole('heading', { level: 1, name: 'Ajuda' });
 
     expect(consultar).toHaveBeenCalledOnce();
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
     expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
   });
 
-  it('RNF-08 / CA-4: o Layout só usa o campo demonstracao: a chamada é a do indicadorService, sem parâmetros', async () => {
+  it('RNF-08 / CA-5: o Layout só usa o campo demonstracao: a chamada é a do indicadorService, sem parâmetros', async () => {
     consultar.mockResolvedValue(indicadores(true));
     abrir('/entrar');
 
-    await screen.findByText(AVISO);
+    await within(rodape()).findByText(LINHA);
     expect(consultar).toHaveBeenCalledWith();
+  });
+});
+
+// Busca ampliada, item 16 de cenarios/busca-ampliada.md (RF-16 / CA-16): o detalhe aberto pelo título do cartão leva o foco ao h1.
+describe('App, busca ampliada: foco no detalhe aberto pela busca (RF-16 / CA-16)', () => {
+  const O2 = {
+    id: 2,
+    titulo: 'Oficina de empreendedorismo para mulheres',
+    descricao: 'Como formalizar o seu negócio, com horário flexível.',
+    link: null,
+    organizacaoNome: 'Coletivo Travessia',
+    organizacaoDescricao: 'Oficinas gratuitas de documentação e renda.',
+    categoriaId: 5,
+    categoriaNome: 'Empreendedorismo',
+    publicoPrioritario: 'MULHERES',
+    modalidade: 'ONLINE',
+    cidade: 'Recife',
+    uf: 'PE',
+    local: null,
+    inicio: '2027-01-05T14:00:00',
+    prazo: '2026-12-20',
+    vagas: 30,
+    aberta: true,
+    criadaEm: '2026-12-01T10:00:00',
+    editadaEm: null,
+    demonstracao: false,
+  };
+
+  beforeEach(() => {
+    categoriaService.listar.mockResolvedValue([]);
+    oportunidadeService.buscar.mockResolvedValue({ conteudo: [O2], pagina: 0, tamanho: 20, totalElementos: 1, totalPaginas: 1 });
+    oportunidadeService.detalhar.mockResolvedValue(O2);
+  });
+
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', CIDADAO],
+  ])('RF-16 / CA-16, RNF-02: %s abre o detalhe de O2 pelo título do cartão e o foco vai ao título principal', async (_quem, usuario) => {
+    if (usuario) usuarioService.buscarEu.mockResolvedValue(usuario);
+    const user = userEvent.setup();
+    abrir('/oportunidades');
+
+    await user.click(await screen.findByRole('link', { name: O2.titulo }));
+
+    const h1 = await screen.findByRole('heading', { level: 1, name: O2.titulo });
+    await waitFor(() => expect(h1).toHaveFocus());
+    expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Buscar oportunidades' })).toHaveAttribute('aria-current', 'true');
   });
 });
