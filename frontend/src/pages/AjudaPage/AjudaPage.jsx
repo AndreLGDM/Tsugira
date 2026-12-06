@@ -13,7 +13,7 @@ const VOCE_RESOLVE = [
   {
     titulo: 'Quero trocar minha senha',
     texto:
-      'Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use \'Esqueci minha senha\' na tela de entrar.',
+      'Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use "Esqueci minha senha" na tela de entrar.',
     perfis: LOGADOS,
     link: meusDados('Trocar senha', 'trocar-senha'),
   },
