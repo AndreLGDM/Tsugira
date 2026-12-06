@@ -54,3 +54,10 @@
   acessível (combobox) no cadastro de organização e na criação e edição de oportunidade; o backend
   confere que a cidade existe na UF (400 "Escolha uma cidade da lista.") e guarda o código IBGE;
   dados existentes que não baterem ficam sinalizados para correção, sem apagar.
+- **Pedido do usuário no meio da fatia (2026-12-05), só apresentação:** cartões da mesma linha da
+  grade com a mesma altura (pelo maior, conteúdo no topo), contando o selo novo e endereços que
+  quebram linha; selos ("Para mulheres" e "Exemplo fictício") numa faixa própria no topo de todos
+  os cartões, sempre na mesma posição; com o selo "Para mulheres", o cartão não repete
+  "Público: Mulheres" (fica o selo, que já diz o público; o detalhe não muda). Decidido pelo
+  orquestrador: a faixa vem depois do título no código, para o leitor de tela ouvir o título
+  primeiro (RS-56), e sobe ao topo só no visual; existe vazia nos cartões sem selo.
