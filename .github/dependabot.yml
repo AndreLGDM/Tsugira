@@ -1,18 +1,31 @@
 version: 2
+# Até a entrega (14/12/2026), sem PRs de atualização de versão: open-pull-requests-limit: 0 em todos
+# os ecossistemas. Os PRs de segurança têm limite próprio e continuam (docs do Dependabot).
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: maven
     directory: /backend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: /backend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
+    # ADR-003: Java 21 LTS. A tag da imagem maven embute o JDK (3.9.11-eclipse-temurin-21), e até
+    # uma versão secundária troca o JDK: nenhuma atualização automática dela. Do eclipse-temurin,
+    # só correções da linha 21.
+    ignore:
+      - dependency-name: maven
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

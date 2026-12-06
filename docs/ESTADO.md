@@ -134,6 +134,13 @@ Nenhum.
 
 ## Pendências técnicas conhecidas
 
+- **Dependabot pausado até a entrega (decisão do usuário, 2026-12-05):** `open-pull-requests-limit: 0`
+  em todos os ecossistemas de `.github/dependabot.yml`; os PRs de segurança continuam. **Depois de
+  14/12:** tirar as quatro linhas `open-pull-requests-limit: 0`, mantendo as regras do `docker`
+  (imagem `maven` sem nenhuma atualização automática, porque a tag embute o JDK; `eclipse-temurin`
+  só com correções da linha 21; ADR-003). O `ignore` vale também para os PRs de segurança: a imagem
+  `maven` (só do estágio de build) é atualizada à mão.
+
 - **Sugestões do `/gate` da fatia 2 que não foram feitas** (estão no corpo do PR #23):
   - a mensagem de saída é a mesma para falha de rede e erro 500, e diz "conexão" onde o resto da
     tela diz "internet";
