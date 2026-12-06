@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { lerDataColada, NAO_ENTENDEMOS, SO_ALGARISMOS } from '../../dataColada';
+import { lerDataColada, NAO_ENTENDEMOS, segueOCampo } from '../../dataColada';
 import Input, { IconeDoAviso } from '../Input/Input';
 import styles from './CampoDataDeNascimento.module.css';
 
@@ -38,7 +38,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
   const colar = (evento) => {
     const texto = evento.clipboardData.getData('text').trim();
     const data = lerDataColada(texto);
-    if (!data && (!texto || SO_ALGARISMOS.test(texto))) return;
+    if (!data && segueOCampo(texto)) return;
     evento.preventDefault();
     setRecusada(!data);
     if (data) aoMudar(data);

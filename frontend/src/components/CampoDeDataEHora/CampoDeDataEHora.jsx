@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { lerDataColada, NAO_ENTENDEMOS, SO_ALGARISMOS } from '../../dataColada';
+import { lerDataColada, NAO_ENTENDEMOS, segueOCampo } from '../../dataColada';
 import Input, { IconeDoAviso } from '../Input/Input';
 import styles from './CampoDeDataEHora.module.css';
 
@@ -50,7 +50,7 @@ export default function CampoDeDataEHora({ nome, legenda, dica, desativado = fal
     const data = lerDataColada(textoData);
     const hora = comHora ? HORA_INTEIRA.exec(textoHora ?? textoData) : null;
     const aceita = textoHora ? data && hora : data || hora;
-    if (!aceita && (!texto || SO_ALGARISMOS.test(texto))) return;
+    if (!aceita && segueOCampo(texto)) return;
     evento.preventDefault();
     setRecusada(!aceita);
     if (!aceita) return;
