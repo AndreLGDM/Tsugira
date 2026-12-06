@@ -7,6 +7,7 @@ import styles from './Toast.module.css';
 export const AvisosContext = createContext(null);
 
 const CONTROLES = 'button, a, input, select, textarea';
+const CONTROLES_E_TITULO = `${CONTROLES}, h1`; // abaixo de 768 px o aviso também não pode cobrir o título da tela
 
 // 2 s mais 1 s a cada 6 palavras, de 3 a 6 s (RNF-10 / CA-15); a barra usa o mesmo tempo.
 const segundosDe = (texto) => Math.min(6, Math.max(3, 2 + texto.split(/\s+/).filter(Boolean).length / 6));
@@ -60,7 +61,7 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   useLayoutEffect(() => {
     if (!destino || !texto) return;
     const aviso = caixa.current.getBoundingClientRect();
-    const cruza = [...document.querySelectorAll(window.matchMedia?.('(max-width: 767px)').matches ? `${CONTROLES}, h1` : CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
+    const cruza = [...document.querySelectorAll(window.matchMedia?.('(max-width: 767px)').matches ? CONTROLES_E_TITULO : CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
     if (!cruza) return;
     const folga = Number.parseFloat(getComputedStyle(caixa.current).marginBottom) || 0;
     destino.style.height = `${aviso.bottom - destino.getBoundingClientRect().top + folga}px`;
@@ -92,7 +93,7 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   };
 
   const aviso = (
-    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)} onPointerDown={() => setToque(true)}>
+    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)} onPointerDown={({ pointerType }) => (pointerType === 'touch' || pointerType === 'pen') && setToque(true)}>
       <div role="status" aria-live="polite" className={texto ? styles.mensagem : undefined}>
         {children}
       </div>
