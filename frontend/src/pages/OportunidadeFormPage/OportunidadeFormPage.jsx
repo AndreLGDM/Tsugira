@@ -80,7 +80,6 @@ export default function OportunidadeFormPage() {
   const [concluido, setConcluido] = useState(null); // { para, state }: o envio foi aceito e a tela vai à lista
   const formulario = useRef(null);
   const alerta = useRef(null);
-  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
   const h1 = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
@@ -185,6 +184,9 @@ export default function OportunidadeFormPage() {
     if (erro) setErros((atuais) => ({ ...atuais, [nome]: erro }));
   };
 
+  const validarTudo = () => validarOportunidade({ ...valores, naLista: cidadeMudou ? naLista : undefined }, new Date(), modo); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
+
   const focar = (comErro) => {
     if (anunciar(comErro)) return true; // dois ou mais erros: o foco vai ao resumo
     const primeiro = CAMPOS.find(([chave]) => comErro[chave]);
@@ -208,7 +210,7 @@ export default function OportunidadeFormPage() {
     setSemConfirmar(false);
     setMensagem('');
     campoDoLink.aoEnviar();
-    const invalidos = validarOportunidade({ ...valores, naLista: cidadeMudou ? naLista : undefined }, new Date(), modo);
+    const invalidos = validarTudo();
     setErros(invalidos);
     if (focar(invalidos)) return;
 

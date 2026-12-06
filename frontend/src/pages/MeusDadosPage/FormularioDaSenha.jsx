@@ -33,7 +33,12 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
   const botao = useRef(null);
   const alerta = useRef(null);
   const devolverFoco = useRef(false);
-  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
+  const validarTudo = () => ({
+    senhaAtual: validarSenhaAtual(valores.senhaAtual),
+    novaSenha: validarSenha(valores.novaSenha),
+    confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao),
+  }); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
   const dadosDoMedidor = useMemo(() => dadosPessoais(usuario.nome, usuario.email), [usuario.nome, usuario.email]);
 
   useEffect(() => {
@@ -56,11 +61,7 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
     evento.preventDefault();
     setFalha(null);
     setSucesso('');
-    const invalidos = {
-      senhaAtual: validarSenhaAtual(valores.senhaAtual),
-      novaSenha: validarSenha(valores.novaSenha),
-      confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao),
-    };
+    const invalidos = validarTudo();
     setErros(invalidos);
     if (anunciar(invalidos)) return undefined; // dois ou mais erros: o foco vai ao resumo
     const primeiro = CAMPOS.find(([chave]) => invalidos[chave]);

@@ -45,7 +45,8 @@ export default function NovaSenhaPage() {
   const titulo = useRef(null);
   const formulario = useRef(null);
   const alerta = useRef(null);
-  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
+  const validarTudo = () => ({ novaSenha: validarSenha(valores.novaSenha), confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao) }); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
 
   // RS-41, RS-37: o token sai da barra de endereço e do histórico (a entrada é trocada, não acrescentada)
   useEffect(() => {
@@ -85,7 +86,7 @@ export default function NovaSenhaPage() {
   async function enviar(evento) {
     evento.preventDefault();
     setFalha(null);
-    const invalidos = { novaSenha: validarSenha(valores.novaSenha), confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao) };
+    const invalidos = validarTudo();
     setErros(invalidos);
     if (anunciar(invalidos)) return undefined; // os dois campos com erro: o foco vai ao resumo
     const primeiro = CAMPOS.find(([chave]) => invalidos[chave]);

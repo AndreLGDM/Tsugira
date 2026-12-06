@@ -63,7 +63,8 @@ export default function CadastroOrganizacaoPage() {
   const navigate = useNavigate();
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
-  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
+  const validarTudo = () => ({ ...validar(), ...validarOrganizacao({ ...valores, naLista }) }); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
@@ -98,7 +99,7 @@ export default function CadastroOrganizacaoPage() {
     evento.preventDefault();
     setErroGeral('');
     campoDoLink.aoEnviar();
-    const invalidos = { ...validar(), ...validarOrganizacao({ ...valores, naLista }) };
+    const invalidos = validarTudo();
     setErros(invalidos);
     const focar = (erros) => {
       if (anunciar(erros)) return true; // dois ou mais erros: o foco vai ao resumo

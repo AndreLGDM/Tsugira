@@ -36,7 +36,7 @@ export default function CadastroCidadaoPage() {
   const destino = useLocation().state?.destino;
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
-  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validar);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(CONTA_INICIAL).some((chave) => valores[chave] !== CONTA_INICIAL[chave]);

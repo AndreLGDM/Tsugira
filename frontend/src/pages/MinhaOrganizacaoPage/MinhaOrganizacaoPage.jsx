@@ -67,7 +67,6 @@ export default function MinhaOrganizacaoPage() {
   const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
   const formulario = useRef(null);
   const alerta = useRef(null);
-  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
   const h1 = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
@@ -139,6 +138,9 @@ export default function MinhaOrganizacaoPage() {
   // só cidade ou UF mudadas são barradas pela lista
   const cidadeMudou = estado === 'pronto' && (chaveDeComparacao(valores.cidade) !== chaveDeComparacao(original.cidade) || valores.uf !== original.uf);
 
+  const validarTudo = () => validarOrganizacao({ ...valores, naLista: cidadeMudou ? naLista : undefined }); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
+
   async function salvar(evento) {
     evento.preventDefault();
     setErroGeral('');
@@ -146,7 +148,7 @@ export default function MinhaOrganizacaoPage() {
     setNovaAnalise(false);
     setSucesso('');
     campoDoLink.aoEnviar();
-    const invalidos = validarOrganizacao({ ...valores, naLista: cidadeMudou ? naLista : undefined });
+    const invalidos = validarTudo();
     setErros(invalidos);
     const focar = (erros) => {
       if (anunciar(erros)) return true; // dois ou mais erros: o foco vai ao resumo
