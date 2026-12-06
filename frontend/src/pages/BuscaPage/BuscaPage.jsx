@@ -226,11 +226,12 @@ export default function BuscaPage() {
         <div ref={anuncio} role="status" className={styles.anuncio}>
           {anunciar()}
         </div>
-        {/* RF-15 / CA-20: com um público escolhido e resultado, o link repete a busca sem ele (a mesma operação de busca, sem `pagina`); fora da região viva */}
+        {/* RF-15 / CA-20: com um público escolhido (que não é o geral) e resultado, o link repete a busca com o público geral (a mesma operação de busca, sem `pagina`); fora da região viva */}
         {estado === 'pronto' && lista.totalElementos > 0 && publicoPrioritario && publicoPrioritario !== 'GERAL' && (
           <Link
-            to={{ search: new URLSearchParams(Object.entries({ texto, categoriaId }).filter(([, valor]) => valor)).toString() }}
+            to={{ search: new URLSearchParams(Object.entries({ texto, categoriaId, publicoPrioritario: 'GERAL' }).filter(([, valor]) => valor)).toString() }}
             preventScrollReset
+            onClick={() => (voltarAoBuscar.current = true)} // o link some com a nova busca: o foco que ele tinha volta a "Buscar" com a resposta
             className={styles.dicaGeral}
           >
             {DICA_GERAL}
