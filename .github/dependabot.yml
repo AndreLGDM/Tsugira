@@ -16,3 +16,9 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    # ADR-003: a imagem fica no Java 21 LTS; versão principal nova só por decisão registrada
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+      - dependency-name: maven
+        update-types: ["version-update:semver-major"]
