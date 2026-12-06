@@ -8,55 +8,23 @@ div.pagina {
   max-width: calc(var(--largura-conteudo) + 2 * var(--espaco-4));
 }
 
-.oculto {
-  composes: oculto from '../../styles/efeitos.module.css';
-}
-
-/* Filtros: uma coluna no celular; a partir de 768 px, dois a dois; a partir de 1280 px, os quatro campos lado a lado, com os botões embaixo. */
+/* Filtros: uma coluna no celular; a partir de 768 px, o texto ocupa a linha e categoria e público ficam lado a lado; a partir de 1280 px, os três
+   campos lado a lado, com os botões embaixo. */
 .filtros {
   display: grid;
   gap: var(--espaco-4);
   margin-bottom: var(--espaco-5);
 }
 
+/* "Buscar" e "Limpar filtros" lado a lado também a 360 px (RF-15 / CA-9). */
 .botoes {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--espaco-3);
 }
 
-.cidade {
-  position: relative;
-}
-
-/* Sugestões sobrepostas logo abaixo do campo: não ocupam espaço, então nada sobe antes do clique soltar. */
-.sugestoes {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 10;
-  margin: 0;
-  padding: 0;
-  border: 2px solid var(--cor-borda-campo);
-  border-radius: var(--raio);
-  background: var(--cor-superficie);
-  box-shadow: var(--sombra);
-  list-style: none;
-}
-
-.sugestao {
-  display: flex;
-  align-items: center;
-  min-height: var(--alvo-toque);
-  padding: var(--espaco-2) var(--espaco-3);
-  cursor: pointer;
-}
-
-.sugestao:hover,
-.sugestao[aria-selected='true'] {
-  background: var(--cor-coral-suave);
-  font-weight: var(--peso-forte);
+.botoes > * {
+  flex: 1 1 8rem;
 }
 
 .anuncio {
@@ -72,15 +40,31 @@ div.pagina {
   list-style: none;
 }
 
+/* Cartões da mesma linha com a mesma altura (a grade os estica): o maior manda, e o conteúdo fica no topo. */
+.lista > li {
+  min-width: 0;
+}
+
+.lista > li > * {
+  height: 100%;
+}
+
 @media (min-width: 768px) {
   .filtros {
     grid-template-columns: 1fr 1fr;
     align-items: start;
   }
 
-  .botoes {
-    flex-direction: row;
+  .filtros > :first-child {
     grid-column: 1 / -1;
+  }
+
+  .botoes {
+    grid-column: 1 / -1;
+  }
+
+  .botoes > * {
+    flex: 0 0 auto;
   }
 
   .lista {
@@ -90,6 +74,10 @@ div.pagina {
 
 @media (min-width: 1280px) {
   .filtros {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+
+  .filtros > :first-child {
+    grid-column: auto;
   }
 }

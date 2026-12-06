@@ -1,3 +1,9 @@
+/* A faixa de selos vem depois do título no código (leitor de tela) e sobe ao topo só no visual (`order`). */
+.conteudo {
+  display: flex;
+  flex-direction: column;
+}
+
 .titulo {
   margin: 0 0 var(--espaco-3);
   overflow-wrap: anywhere; /* título longo quebra linha em 360 px, sem rolagem lateral */
@@ -12,22 +18,39 @@
   min-height: var(--alvo-toque);
 }
 
-.selo,
-.situacao {
-  display: inline-block;
-  margin: 0 var(--espaco-2) var(--espaco-3) 0;
-  padding: 0 var(--espaco-2);
-  border-radius: var(--raio);
-  font-weight: var(--peso-forte);
+/* Reserva a altura de uma linha de selo, mesmo vazia: os títulos de uma linha da grade começam na mesma altura. */
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  order: -1;
+  min-height: 1.75rem;
+  margin-bottom: var(--espaco-3);
 }
 
-/* O selo é sempre escrito; a cor só reforça. */
 .selo {
+  padding: 0 var(--espaco-2);
+  border: 1px solid transparent;
+  border-radius: var(--raio);
   background: var(--cor-coral-suave);
   color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+  line-height: 1.5rem;
+}
+
+/* "Exemplo fictício": contorno neutro, sem o coral do público, para não parecer filtro. Sempre escrito: a cor só reforça. */
+.selo.demonstracao {
+  border-color: var(--cor-texto-suave);
+  background: transparent;
+  color: var(--cor-texto-suave);
 }
 
 .situacao {
+  align-self: flex-start;
+  margin: 0 0 var(--espaco-3);
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio);
   background: var(--cor-fundo);
   color: var(--cor-texto);
+  font-weight: var(--peso-forte);
 }
