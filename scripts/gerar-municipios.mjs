@@ -24,11 +24,20 @@ const municipios = JSON.parse(bruto.toString('utf8')).map((m) => ({
   ufCodigo: m['UF-id'],
 }));
 
+// Código IBGE de cada UF, tabela fixa (a mesma do MunicipioRepositoryTest): a resposta do IBGE não é confiável para isso (RS-57).
+const CODIGO_DA_UF = {
+  RO: 11, AC: 12, AM: 13, RR: 14, PA: 15, AP: 16, TO: 17, MA: 21, PI: 22, CE: 23, RN: 24, PB: 25, PE: 26, AL: 27,
+  SE: 28, BA: 29, MG: 31, ES: 32, RJ: 33, SP: 35, PR: 41, SC: 42, RS: 43, MS: 50, MT: 51, GO: 52, DF: 53,
+};
+
 // Conferências mínimas; a conferência completa é o teste de estrutura do backend (RS-57).
 const chave = (nome) => nome.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
 const vistos = new Set();
 for (const m of municipios) {
-  if (!/^\d{7}$/.test(String(m.codigo)) || !String(m.codigo).startsWith(String(m.ufCodigo))) {
+  if (!Object.hasOwn(CODIGO_DA_UF, m.uf) || m.ufCodigo !== CODIGO_DA_UF[m.uf]) {
+    throw new Error(`UF ou código da UF fora da tabela fixa: ${m.codigo}`);
+  }
+  if (!/^\d{7}$/.test(String(m.codigo)) || !String(m.codigo).startsWith(String(CODIGO_DA_UF[m.uf]))) {
     throw new Error(`código fora do formato: ${m.codigo}`);
   }
   if (!/^[\p{L}' -]{2,80}$/u.test(m.nome)) throw new Error(`nome fora do formato: ${m.codigo}`);
