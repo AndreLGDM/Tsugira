@@ -54,12 +54,13 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   const destino = noLugar ? null : conteiner;
   const caixa = useRef(null);
 
-  // Regra 12: o contêiner sobrepõe o conteúdo sem altura; se o aviso cruzar um controle, passa a ocupar a altura dele enquanto está na tela.
+  // Regra 12: o contêiner sobrepõe o conteúdo sem altura; se o aviso cruzar um controle (e, abaixo de 768 px, o título da tela, RNF-10 / CA-15),
+  // passa a ocupar a altura dele enquanto está na tela.
   // shortcut: mede só ao aparecer, não ao girar ou redimensionar a tela, e olha os controles que já estão na página.
   useLayoutEffect(() => {
     if (!destino || !texto) return;
     const aviso = caixa.current.getBoundingClientRect();
-    const cruza = [...document.querySelectorAll(CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
+    const cruza = [...document.querySelectorAll(window.matchMedia?.('(max-width: 767px)').matches ? `${CONTROLES}, h1` : CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
     if (!cruza) return;
     const folga = Number.parseFloat(getComputedStyle(caixa.current).marginBottom) || 0;
     destino.style.height = `${aviso.bottom - destino.getBoundingClientRect().top + folga}px`;
