@@ -7,3 +7,6 @@ export const normalizarTexto = (texto) => texto.replace(ESPACOS, ' ').replace(IN
 
 // O servidor conta pontos de código ("𝐀", U+1D400, é um caractere, embora ocupe duas unidades no JavaScript).
 export const contarPontos = (texto) => [...texto].length;
+
+// Espelho de TextoNormalizado.chaveDeComparacao: sem acentos, em minúsculas, só letras e algarismos (expressões fixas, RS-20).
+export const chaveDeComparacao = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
