@@ -249,10 +249,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 256 |
-| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 86 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 272 |
+| Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 95 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **358** |
+| **Total** | | **32** | **383** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -262,7 +262,12 @@ fatia 6, menos RF-29 / CA-8, removido; a lista está em
 [Pontos decididos pelo usuário](#pontos-decididos-pelo-usuário). A publicação de teste, em
 2026-12-05, acrescentou 10: RF-01 / CA-22, RF-03 / CA-15 e RF-25 / CA-11 a CA-18; o pedido do
 usuário do mesmo dia sobre a busca acrescentou 2: RF-15 / CA-14 e CA-15; a busca ampliada, no
-mesmo dia, acrescentou 4, RF-15 / CA-16 a CA-18 e RF-16 / CA-16, e removeu RF-15 / CA-8.)
+mesmo dia, acrescentou 4, RF-15 / CA-16 a CA-18 e RF-16 / CA-16, e removeu RF-15 / CA-8. A
+etapa da cidade pelo IBGE, em 2026-12-06, acrescentou 13, que faltavam nesta tabela: 11 essenciais
+(RF-03 / CA-16 a CA-18, RF-08 / CA-40, RF-11 / CA-18 e CA-19, RF-12 / CA-7, RF-13 / CA-11 e CA-12,
+RF-15 / CA-19 e RF-16 / CA-17) e 2 importantes (RF-07 / CA-8 e CA-9). A etapa acesso-e-ajuda, no
+mesmo dia, acrescentou 12: 5 essenciais (RF-01 / CA-23, RF-03 / CA-19, RF-04 / CA-13 e CA-14 e
+RF-13 / CA-13) e 7 importantes (RF-29 / CA-15 a CA-17, RF-30 / CA-6 e RF-32 / CA-4 a CA-6).)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
 CA-4 e RF-15 / CA-8, em 2026-12-05) continua
@@ -623,6 +628,12 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   entrar e, se você pedir, para enviar o link de criar uma nova senha." (CA-6). A frase aparece em
   qualquer ambiente, sem depender de variável, e o resto do aviso não muda: continua sem "sua
   senha", "protegida" e "vazamento" (CA-6).
+- **CA-23 (etapa acesso-e-ajuda; itens 1, 4 e 5 de
+  [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06):**
+  dada Maria, `CIDADAO`, com a sessão ativa, quando ela chega a `/cadastro` pelo endereço ou pelo
+  botão voltar do navegador, então o formulário de cadastro não aparece em nenhum momento e a tela
+  vai para a página inicial, como em RF-04 / CA-13 e CA-14 (enquanto a sessão não é conhecida, só
+  "Carregando..."); com a sessão encerrada, o formulário aparece como em CA-6.
 
 #### RF-02
 
@@ -848,6 +859,14 @@ formulários de publicar e de editar oportunidade (RF-11 / CA-18).
   "Esta cidade não é de SP. Escolha uma cidade da lista." na troca de estado.) Para o
   preenchimento automático do navegador e o rascunho que volta depois da sessão expirada, vale a
   escolha ao sair do campo e, no envio, a conferência do servidor (itens 2 e 21).
+- **CA-19 (etapa acesso-e-ajuda; itens 1, 4, 5 e 6 de
+  [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06):**
+  dado o responsável pela organização "Coletivo Travessia", `ORGANIZACAO`, com a sessão ativa,
+  quando ele chega a `/cadastro/organizacao` pelo endereço ou pelo botão voltar do navegador (por
+  exemplo, voltando à aba "Para uma organização" de RNF-10 / CA-18 aberta antes de entrar), então
+  o formulário não aparece em nenhum momento e a tela vai para a página inicial, como em RF-04 /
+  CA-13 e CA-14. Para quem está logado, o caminho para cadastrar outra organização é a frase de
+  RF-30 / CA-6.
 
 #### RF-04
 
@@ -882,7 +901,10 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   CA-15), e abrir "Minhas inscrições" leva à tela de login. (Mensagem acrescentada no PR 4; aviso
   passageiro na fatia 2, decisão do usuário em 2026-12-03; "Saindo..." acrescentado na fatia 2,
   decisão do usuário em 2026-12-03, para a pessoa não ir embora achando que saiu.) Quando a saída
-  falha, vale o CA-12.
+  falha, vale o CA-12. **Exceção, só em `/nova-senha`** (etapa acesso-e-ajuda, item 2 de
+  [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06):
+  a saída confirmada pelo botão do aviso dessa tela não leva à página inicial; a tela continua com o link do e-mail
+  guardado e mostra o formulário de nova senha (RF-29 / CA-17).
 - **CA-6:** dado o usuário `maria@exemplo.com` com cinco tentativas de senha errada em menos de 15
   minutos (relógio fixo), quando tenta entrar pela sexta vez, mesmo com a senha correta
   `Tsugira#2026a`, então a API responde 429 e a tela mostra "Muitas tentativas. Aguarde 15 minutos e
@@ -896,7 +918,11 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   para a página inicial; o mesmo vale para o "Inscrever-se" do detalhe de uma oportunidade, que
   volta ao detalhe (RF-16 / CA-1). Quem entra direto pela tela de login vai para a página inicial; e
   um destino que não é endereço do próprio site (no teste, `https://exemplo.org`) é ignorado e
-  leva à página inicial.
+  leva à página inicial. Um destino que é tela de acesso (`/entrar`, `/cadastro`,
+  `/cadastro/organizacao`, `/esqueci-minha-senha` ou `/nova-senha`, com ou sem parâmetros depois
+  do caminho) também leva à página inicial, no login e no desvio de CA-13 (etapa acesso-e-ajuda,
+  item 3 de [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md); no teste, entrar com o
+  destino `/cadastro` vai para `/`).
 - **CA-9 (PR de senhas):** dada a tela de login, quando é exibida, então o campo "Senha" não tem a
   lista de regras de RF-01 / CA-15 nem o medidor de RF-01 / CA-18; quando a pessoa digita ou cola
   `Tsugirá#2026a` em "Senha", então a tela mostra na hora "A senha não pode ter acentos.", sem
@@ -947,6 +973,42 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   alterados na fatia 2, decisão do usuário em 2026-12-03, item 1 de
   [`cenarios/fatia-2.md`](cenarios/fatia-2.md): antes, "Não foi possível sair agora. Verifique sua
   conexão e tente de novo.", e navegar descartava o aviso.)
+
+Os critérios CA-13 e CA-14 vêm dos itens 1, 3, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decididos pelo usuário em 2026-12-06,
+e são construídos na etapa acesso-e-ajuda. Valem para as quatro telas de acesso: login (este
+requisito), cadastro de cidadão (RF-01 / CA-23), cadastro de organização (RF-03 / CA-19) e
+"Esqueci minha senha" (RF-29 / CA-15). `/nova-senha` tem regra própria (RF-29 / CA-16 e CA-17).
+
+- **CA-13 (telas de acesso com sessão ativa; itens 3 e 4):** dada Maria, `CIDADAO`, com a sessão
+  ativa, quando ela chega a `/entrar`, `/cadastro`, `/cadastro/organizacao` ou
+  `/esqueci-minha-senha`, uma de cada vez, pelo endereço, por um link ou pelo botão voltar do
+  navegador, então o formulário da tela não aparece e a tela vai para o destino de retorno guardado
+  no estado da navegação, conferido pela mesma regra do login (CA-8,
+  [RS-43](03-seguranca.md#rs-43)), ou para a página inicial quando não há destino; a ida troca a
+  entrada do histórico, sem acrescentar uma; o foco vai para o título principal do destino, como
+  depois do login (RNF-10 / CA-4); e nenhuma mensagem guardada para a tela de acesso aparece no
+  destino. No teste: `/entrar` sem destino vai para `/`; com o destino `/minhas-inscricoes`, para
+  "Minhas inscrições", com o foco no título dela; com o destino `//exemplo.com`, `https://exemplo.org`
+  ou uma tela de acesso (`/cadastro`, `/nova-senha`), para `/`, sem laço; o destino escrito no
+  endereço (`/entrar?destino=/minhas-inscricoes`) é ignorado e leva a `/`; `/entrar` com
+  "Conta criada. Entre para continuar." e o destino `/minhas-inscricoes` no estado abre "Minhas
+  inscrições" sem essa mensagem; com o histórico `/ajuda`, `/cadastro` e `/oportunidades` (a
+  atual), o primeiro "Voltar" do navegador mostra a página inicial, sem que o cadastro apareça, e o
+  segundo mostra `/ajuda`. O mesmo vale para `ORGANIZACAO` e `ADMIN`. A conferência usa a sessão
+  que a tela já conhece: a sessão vencida no servidor, ou encerrada em outra aba, sem que a tela
+  saiba ainda é risco residual registrado em [`03-seguranca.md`](03-seguranca.md) (item 13).
+- **CA-14 (sessão que acaba de mudar e sessão ainda desconhecida; itens 1 e 5):** dada Maria em
+  "Minhas inscrições" com a sessão vencida, quando a próxima requisição responde 401 (RF-06 /
+  CA-7), então a tela de login aparece com "Sua sessão terminou por inatividade. Entre de novo para
+  continuar." e não é desviada, nem no instante em que a tela ainda tem Maria como logada: o desvio
+  de CA-13 não age quando a navegação traz a marca de sessão expirada. Dado o visitante que chegou
+  ao login pelo "Inscrever-se" do detalhe de "Curso gratuito de informática básica" (CA-8), quando
+  entra com dados válidos, então volta ao detalhe, e não à página inicial: o desvio não se antecipa
+  à navegação do próprio login. Dada a consulta da sessão ainda sem resposta (RNF-10 / CA-2),
+  quando qualquer uma das quatro telas abre, então mostra só "Carregando...", anunciado por leitor
+  de tela, com a aba "Carregando · Tsugira" (RNF-10 / CA-14) e sem nenhum campo; quando a consulta
+  responde sem sessão, o formulário aparece; com sessão, vale CA-13.
 
 #### RF-05
 
@@ -2203,9 +2265,11 @@ também na edição RF-11 / CA-11, CA-18 e CA-19.
   quando tenta corrigir a cidade para "Recife", então responde 409 com a mensagem de CA-8 e nada
   muda: a trava continua valendo para dado antigo. Na tela de edição, a cidade abre com o texto
   gravado e nada é trocado sozinho (sair sem mexer não pergunta "Sair sem salvar?"); sem inscrição
-  `ACEITA`, aparece junto do campo, desde a abertura e ligado como descrição acessível, só "Cidade
-  fora da lista do IBGE."; com inscrição `ACEITA`, o campo abre desativado como em CA-8, e junto
-  do grupo aparece, além da mensagem da trava, "Cidade fora da lista do IBGE.". Na tela, a cidade
+  `ACEITA`, aparece junto do campo, desde a abertura e ligada como descrição acessível, a dica
+  neutra de CA-13; com inscrição `ACEITA`, o campo abre desativado como em CA-8, e junto do grupo
+  aparece, além da mensagem da trava, a dica de CA-13 para a trava. (Etapa acesso-e-ajuda,
+  2026-12-06: a dica passou a dizer o que fazer, CA-13; antes, só "Cidade fora da lista do
+  IBGE.", nos dois casos.) Na tela, a cidade
   é comparada com a carregada pela chave de comparação, como no servidor (CA-8): "Recif " ou
   "RECIF" com `PE` não é mudança e não passa pela lista; trocar a UF mantendo "Recif" mostra "Essa
   cidade não fica nesse estado. Escolha uma cidade da lista." (RF-03 / CA-18); quando cidade e UF
@@ -2219,6 +2283,24 @@ também na edição RF-11 / CA-11, CA-18 e CA-19.
   cidade, então responde 400 com "Informe a
   cidade." no campo `cidade` e nada muda. Com uma inscrição `ACEITA`, apagar a cidade é mudança e
   recebe o 409 de CA-8.
+
+O critério CA-13 vem do P4 do PR #39 e do item 7 de
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decididos pelo usuário em 2026-12-06,
+e é construído na etapa acesso-e-ajuda.
+
+- **CA-13 (o que fazer com a cidade fora da lista; P4 e item 7):** dada a oportunidade sinalizada
+  de CA-11 ("Recif", `PE`, sem código), sem inscrição `ACEITA`, quando a organização abre a edição,
+  então junto do campo "Cidade", desde a abertura e ligada como descrição acessível, aparece a dica
+  neutra (RNF-10 / CA-20) "Cidade fora da lista do IBGE. Escolha a cidade na lista para
+  atualizar.", sem ícone de alerta, sem a cor de erro e sem `aria-invalid` no campo (o texto não é
+  o erro "Escolha uma cidade da lista." de RF-03 / CA-18, e enviar "Recif" sem mexer continua
+  aceito, CA-11). Dada a mesma oportunidade com uma inscrição `ACEITA`, quando a organização abre a
+  edição, então o campo abre desativado (CA-8) e a dica neutra é "Cidade fora da lista do IBGE.
+  Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos."
+  (a segunda frase é a mesma do caso "Não consigo mudar o local ou a data de uma oportunidade" da
+  Ajuda, RF-32), sem "Escolha a cidade na lista para atualizar.", que mandaria mexer num campo
+  desativado; a consequência para quem já foi aceito continua na mensagem da trava de CA-8, junto
+  do grupo. Dada uma oportunidade com código, nenhuma das duas dicas aparece.
 
 #### RF-14
 
@@ -3546,6 +3628,47 @@ decididos pelo usuário em 2026-12-04, e são construídos na fatia 6.
   "entrar" como link para o login e "peça um novo link" como link para "Esqueci minha senha", e o
   aviso recebe o foco; os campos de senha ficam vazios.
 
+Os critérios CA-15 a CA-17 vêm dos itens 1, 2, 4 e 5 de
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decididos pelo usuário em 2026-12-06,
+e são construídos na etapa acesso-e-ajuda. A conta aberta no navegador pode ser de outra pessoa
+(telecentro, computador compartilhado): por isso as telas não dizem "você já está conectado" nem
+mostram dado dela ([RS-22](03-seguranca.md#rs-22), [RS-30](03-seguranca.md#rs-30)).
+
+- **CA-15 ("Esqueci minha senha" com sessão ativa; itens 1, 4 e 5):** dada Maria com a sessão
+  ativa, quando ela chega a `/esqueci-minha-senha` pelo endereço, com `maria@exemplo.com` no estado
+  da navegação (como o link de CA-9 leva), ou pelo botão voltar do navegador, então nem o
+  formulário nem a mensagem de CA-2 aparecem, a API não é chamada e a tela vai para a página
+  inicial, como em RF-04 / CA-13 e CA-14. Com sessão, a Ajuda não mostra o link "Esqueci minha
+  senha" (RF-32 / CA-4): o caminho de quem não lembra a senha atual é sair e usar "Esqueci minha
+  senha" na tela de entrar.
+- **CA-16 (link do e-mail com sessão ativa; itens 2 e 5):** dada uma sessão ativa, de qualquer
+  perfil, quando o link de CA-2 é aberto (`/nova-senha#token=...`), então o código sai da barra de
+  endereço já no primeiro desenho, como em CA-4, mesmo enquanto a sessão não é conhecida (quando a
+  tela mostra só "Carregando...", como em RF-04 / CA-14), e o voltar do navegador não o traz de
+  volta; conhecida a sessão, a tela mostra o título "Criar nova senha", um aviso informativo, que
+  não é de erro (sem o ícone de erro, como o de RF-06 / CA-7), com o texto exato "Há uma conta
+  aberta neste navegador. Para criar a nova senha, saia dessa conta." e o botão "Sair", única ação
+  da tela: sem os campos de senha, sem "Salvar nova senha" e sem "Voltar para entrar". O aviso não
+  mostra o nome, o e-mail nem o perfil da conta aberta, e abrir a tela não chama a API. Aberta sem
+  código no endereço e com sessão ativa, a tela mostra o mesmo aviso e o mesmo "Sair"; depois da
+  saída, vale a mensagem de CA-10 para a tela sem código.
+- **CA-17 ("Sair" na tela do link; item 2; exceção a RF-04 / CA-5):** dado o aviso de CA-16, quando
+  a pessoa aciona "Sair", então, enquanto a API não responde, o botão mostra "Saindo...", fica
+  desabilitado e indica carregamento (`aria-busy="true"`), como em RF-04 / CA-5, e o formulário não
+  aparece; quando a API confirma a saída, então a tela **continua** em `/nova-senha`, com o mesmo
+  código guardado na memória dela, o menu volta ao de visitante, o aviso passageiro "Você saiu da
+  sua conta." aparece (RNF-10 / CA-15), o aviso e o botão dão lugar ao formulário de CA-10 e CA-11
+  e o foco vai para o título "Criar nova senha"; no teste, enviando então `Travessia#2027` em "Nova
+  senha" e em "Confirmar nova senha", a redefinição segue CA-4 (200, e o login com "Senha alterada.
+  Entre com a nova senha."). O "Sair" do menu usado nesta tela segue RF-04 / CA-5 (vai à página
+  inicial): a exceção é só do botão do aviso, e quem saiu pelo menu reabre o link do e-mail, que
+  continua valendo até o primeiro uso ou 30 minutos (RS-37). Quando a saída pelo botão do aviso falha (falha de rede, resposta
+  500 ou sem resposta em 20 s, RNF-10 / CA-16), então "Saindo..." volta a "Sair", a conta continua
+  aberta, com o menu do perfil, o formulário não aparece e, junto do botão, um aviso fixo de erro,
+  que recebe o foco, mostra "Não foi possível sair. A conta continua aberta neste navegador. Tente
+  sair de novo.", no lugar do aviso de RF-04 / CA-12 (uma mensagem só); acionar "Sair" de novo e
+  dar certo segue o caso de sucesso. A falha do "Sair" do menu nesta tela segue RF-04 / CA-12.
+
 #### RF-30
 
 **Página "Como funciona".** Atores: visitante e todos os perfis. Prioridade: importante. Fatia 6.
@@ -3567,7 +3690,8 @@ passos abaixo são os que os testes conferem.
   rota muda para `/como-funciona` sem pedir login e a página mostra o título "Como funciona" e as
   três seções da tabela, com os seus passos.
 - **CA-2:** dada a API fora do ar, quando a página é aberta, então o conteúdo de CA-1 aparece
-  completo e nenhuma mensagem de erro é mostrada; logado em qualquer perfil, o conteúdo é o mesmo.
+  completo e nenhuma mensagem de erro é mostrada; logado em qualquer perfil, o conteúdo é o mesmo,
+  exceto o link "Cadastrar uma organização", que dá lugar à frase de CA-6 (etapa acesso-e-ajuda).
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
   religião nem se dirige a menores de 18 anos (RF-10).
 - **CA-4 (removido na fatia de ajustes de interface; decisão do usuário em 2026-12-05, escopo de
@@ -3582,7 +3706,19 @@ passos abaixo são os que os testes conferem.
   oportunidades", para `/oportunidades` (RF-15), em "Para quem procura uma oportunidade";
   "Cadastrar uma organização", para o cadastro de organização (RF-03), em "Para organizações"; e
   "Ajuda", para `/ajuda` (RF-32), dentro da última frase de "Cuidados". Os três levam ao destino
-  sem pedir login.
+  sem pedir login. "Cadastrar uma organização" aparece só para o visitante (CA-6).
+- **CA-6 (link de cadastro só para o visitante; etapa acesso-e-ajuda, item 6 de
+  [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em 2026-12-06):**
+  dada a página "Como funciona" com Maria, `CIDADAO`, logada (e, um de cada vez, a `ORGANIZACAO` e o
+  `ADMIN`), quando é exibida, então a seção "Para organizações" não tem o link "Cadastrar uma
+  organização" e mostra, no lugar dele, a frase exata "Para cadastrar uma organização, saia da sua
+  conta e crie outra com outro e-mail.", sem link; para o visitante, o link de CA-5 continua e a
+  frase não aparece; enquanto a sessão não é conhecida, nem o link nem a frase aparecem, e o resto
+  da página aparece completo. A regra vale para toda a interface: um link para `/entrar`,
+  `/cadastro`, `/cadastro/organizacao` ou `/esqueci-minha-senha` só aparece para o visitante (no
+  cabeçalho, RNF-10 / CA-17; no detalhe da oportunidade, RF-16 / CA-9; na Ajuda, RF-32 / CA-4);
+  os links dentro das próprias telas de acesso continuam, porque com sessão ativa essas telas não
+  aparecem (RF-04 / CA-13; RF-29 / CA-16).
 
 ### Moderação pela comunidade
 
@@ -3713,31 +3849,52 @@ decisão, quem decidiu e as datas permanecem (decisão do usuário em 2026-12-02
 
 #### RF-32
 
-**Página "Ajuda".** Atores: visitante e todos os perfis. Prioridade: importante. PR 4.
+**Página "Ajuda".** Atores: visitante e todos os perfis. Prioridade: importante. PR 4; por perfil
+desde a etapa acesso-e-ajuda.
 
 > Como pessoa que tem um problema que não consigo resolver sozinha no site, quero saber como falar
 > com a equipe do Tsugira, para pedir ajuda.
 
+> Como pessoa que entrou na conta, quero ver na Ajuda o que posso resolver sozinha no site, para
+> não esperar a resposta da equipe.
+
 A página (`/ajuda`) é pública, sem formulário e sem envio de e-mail pelo sistema: mostra o e-mail
-de contato da equipe como link `mailto:` e os casos em que a pessoa deve escrever. O e-mail vem da
+de contato da equipe como link `mailto:`, os casos em que a pessoa deve escrever e, para quem
+entrou, os casos que ela resolve no próprio site, conforme o perfil (etapa acesso-e-ajuda: pedido
+3 e itens 9 a 12 de [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisões do
+usuário em 2026-12-06). O e-mail vem da
 variável `CONTATO_EMAIL`, que o Vite coloca no frontend no build (só variáveis com o prefixo
 `CONTATO_` chegam ao código do navegador; a regra fica em [`03-seguranca.md`](03-seguranca.md));
-a página não chama a API. O e-mail é da equipe, não de uma pessoa (RNF-04). O atendimento dos
+a página não faz requisição própria à API: o perfil vem da sessão que o site já consulta ao abrir
+(RNF-10 / CA-2). O e-mail é da equipe, não de uma pessoa (RNF-04). O atendimento dos
 casos acontece fora do sistema. Decisão do usuário em 2026-12-02. Desde a fatia 6, o backend
 também lê `CONTATO_EMAIL`, só para recusar iniciar quando ele é o e-mail do `ADMIN` (e, fora do
 ambiente de desenvolvimento, quando falta); a regra é a IN-5 do
 [RS-29](03-seguranca.md#rs-29) (item 12 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
 decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da API.
 
-| Parte | Texto exato |
-|---|---|
-| Título | Ajuda |
-| Abertura | Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento. |
-| Contato | E-mail da equipe: seguido do e-mail configurado, como link `mailto:` |
-| Caso "Minha conta foi desativada" | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
-| Caso "Cadastrei o e-mail errado" | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
-| Caso "Minha organização foi rejeitada e eu discordo" | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. |
-| Caso "Não recebo o e-mail para criar uma nova senha" (fatia 6) | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. Seguido do link "Esqueci minha senha", para a tela de RF-29 / CA-1 |
+A página tem dois grupos, nesta ordem: "Você resolve aqui", com os casos que a pessoa resolve no
+site, cada um com o link para onde se resolve, e "Escreva para a equipe", com o e-mail logo abaixo
+do título do grupo. Um caso vai para "Escreva para a equipe" quando o último passo dele é escrever.
+A coluna "Quem vê" diz o perfil de cada parte; o efeito descrito em cada caso novo é o do
+requisito indicado.
+
+| Parte | Quem vê | Texto exato |
+|---|---|---|
+| Título | todos | Ajuda |
+| Grupo "Você resolve aqui" | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Título de seção "Você resolve aqui", seguido dos casos do perfil |
+| Caso "Quero trocar minha senha" (RF-05) | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use 'Esqueci minha senha' na tela de entrar. Seguido do link "Trocar senha", para `/meus-dados#trocar-senha` |
+| Caso "Quero cancelar uma inscrição" (RF-22) | `CIDADAO` | Em Minhas inscrições, escolha "Cancelar inscrição" e confirme. Se a inscrição já foi aceita, você perde a vaga. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo. Seguido do link "Minhas inscrições", para `/minhas-inscricoes` |
+| Caso "Quero excluir minha conta" (RF-27) | `CIDADAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados e todas as suas inscrições são apagados, inclusive as já aceitas, e não dá para desfazer. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
+| Caso "Não consigo mudar o local ou a data de uma oportunidade" (RF-13 / CA-8, [RS-48](03-seguranca.md#rs-48)) | `ORGANIZACAO` | Quando uma oportunidade já tem inscrições aceitas, local, cidade, UF, início e modalidade não podem mudar. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos. Ao remover, quem já tem inscrição aceita perde a vaga. Seguido do link "Minhas oportunidades", para `/minhas-oportunidades` |
+| Caso "Quero excluir a conta da organização" (RF-27 / CA-6 e CA-9) | `ORGANIZACAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados, a organização e todas as oportunidades dela saem do Tsugira, e não dá para desfazer. Quem se inscreveu passa a ver a oportunidade como indisponível. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
+| Grupo "Escreva para a equipe" | todos | Título de seção "Escreva para a equipe", seguido do contato e, menos para o `ADMIN`, da abertura e dos casos do perfil |
+| Contato | todos | E-mail da equipe: seguido do e-mail configurado, como link `mailto:`; quando não cabe na linha, o e-mail só quebra depois de "@" ou de "." |
+| Abertura | visitante, `CIDADAO`, `ORGANIZACAO` | Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento. |
+| Caso "Minha conta foi desativada" | visitante | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
+| Caso "Cadastrei o e-mail errado" | visitante, `CIDADAO`, `ORGANIZACAO` | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
+| Caso "Minha organização foi rejeitada e eu discordo" | visitante, `ORGANIZACAO` | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. Seguido do link "Minha organização", para `/minha-organizacao` (etapa acesso-e-ajuda) |
+| Caso "Não recebo o e-mail para criar uma nova senha" (fatia 6) | visitante | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. Seguido do link "Esqueci minha senha", para a tela de RF-29 / CA-1 |
 
 - **CA-1:** dado o frontend construído com `CONTATO_EMAIL=equipe@tsugira.exemplo`, quando um visitante sem
   login escolhe o link "Ajuda" no rodapé, então a rota muda para `/ajuda` sem pedir login e a página
@@ -3747,14 +3904,61 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
   minha senha", que abre a tela de RF-29 / CA-1 sem pedir login, acrescentado na 1ª rodada do portão de
   qualidade da fatia 6), e o link
   "equipe@tsugira.exemplo" com o destino `mailto:equipe@tsugira.exemplo`; a página não tem nenhum
-  campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição à API. Logado
-  em qualquer perfil, o conteúdo é o mesmo.
+  campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição própria à API.
+  Desde a etapa acesso-e-ajuda, o visitante vê só o grupo "Escreva para a equipe", com o contato,
+  a abertura e os quatro casos de visitante da tabela, e quem entrou vê os grupos de CA-4 (antes, o
+  conteúdo era o mesmo para todos os perfis, com a abertura antes do contato e sem grupos).
 - **CA-2:** dado o frontend construído sem `CONTATO_EMAIL` (ausente ou vazia), quando alguém abre
-  `/ajuda`, então a página mostra o título, a abertura e os casos de CA-1, e, no lugar do e-mail, "O
+  `/ajuda`, então a página mostra o que CA-1 e CA-4 mostram para o perfil, e, no lugar do e-mail
+  (também enquanto a sessão carrega, CA-6), "O
   e-mail da equipe ainda não está disponível. Enquanto isso, procure a organização ou o local onde
   você conheceu o Tsugira.", sem nenhum link `mailto:` e sem mensagem de erro.
 - **CA-3:** dado o texto da página, quando é conferido, então não trata de saúde, esporte nem
-  religião nem se dirige a menores de 18 anos (RF-10), e não pede senha nem documento.
+  religião nem se dirige a menores de 18 anos (RF-10), e não pede senha nem documento; vale também
+  para os casos de cada perfil (CA-4).
+
+Os critérios CA-4 a CA-6 vêm do pedido 3 e dos itens 5 e 9 a 12 de
+[`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decididos pelo usuário em 2026-12-06,
+e são construídos na etapa acesso-e-ajuda.
+
+- **CA-4 (Ajuda por perfil; pedido 3 e itens 9 a 12):** dado o frontend construído com
+  `CONTATO_EMAIL=equipe@tsugira.exemplo`, quando a página é aberta por cada perfil, então mostra,
+  nesta ordem, o grupo "Você resolve aqui" (só quando o perfil tem caso nele) e o grupo "Escreva
+  para a equipe", com "E-mail da equipe: equipe@tsugira.exemplo" logo abaixo do título do grupo, e
+  exatamente os casos da coluna "Quem vê", na ordem da tabela, com os textos e os links exatos dela:
+  - **visitante:** só "Escreva para a equipe", com a abertura e "Minha conta foi desativada",
+    "Cadastrei o e-mail errado", "Minha organização foi rejeitada e eu discordo" e "Não recebo o
+    e-mail para criar uma nova senha";
+  - **`CIDADAO`:** "Você resolve aqui" com "Quero trocar minha senha", "Quero cancelar uma
+    inscrição" e "Quero excluir minha conta"; "Escreva para a equipe" com a abertura e "Cadastrei
+    o e-mail errado";
+  - **`ORGANIZACAO`:** "Você resolve aqui" com "Quero trocar minha senha", "Não consigo mudar o
+    local ou a data de uma oportunidade" e "Quero excluir a conta da organização"; "Escreva para a
+    equipe" com a abertura, "Cadastrei o e-mail errado" e "Minha organização foi rejeitada e eu
+    discordo";
+  - **`ADMIN`:** "Você resolve aqui" só com "Quero trocar minha senha"; "Escreva para a equipe" só
+    com o contato, sem a abertura e sem casos (decisão do usuário, item 12; a Ajuda própria do
+    `ADMIN` fica para depois da entrega).
+
+  Nenhum perfil logado vê "Minha conta foi desativada", "Não recebo o e-mail para criar uma nova
+  senha" nem o link "Esqueci minha senha" (com sessão, ele levaria à página inicial, RF-04 /
+  CA-13); quem não lembra a senha atual tem o caminho na frase de "Quero trocar minha senha". Os
+  textos dos casos não citam a recusa das inscrições aceitas como forma de destravar a oportunidade
+  ([RS-48](03-seguranca.md#rs-48)). Conferido no navegador em 360 px: o e-mail da equipe quebra de
+  linha, quando precisa, só depois de "@" ou de ".".
+- **CA-5 (links dos casos; itens 9 e 10):** dada Maria, `CIDADAO`, na Ajuda, quando escolhe
+  "Minhas inscrições", então abre a lista dela, com o foco no título (RNF-10 / CA-4); quando escolhe
+  "Trocar senha" (ou "Excluir conta"), então abre "Meus dados" com a seção "Trocar senha" (ou
+  "Excluir conta") à vista e o foco no título dessa seção, conferido também no navegador em 360 e
+  1280 px. Dado o visitante, quando escolhe "Minha organização", então vai ao login com "Entre para
+  ver esta página." (RF-06 / CA-9) e, ao entrar como `ORGANIZACAO`, volta a "Minha organização"
+  (RF-04 / CA-8).
+- **CA-6 (sessão ainda desconhecida; item 5):** dada a consulta da sessão ainda sem resposta (RNF-10
+  / CA-2), quando a Ajuda abre, então mostra o título "Ajuda", o contato ("E-mail da equipe:
+  equipe@tsugira.exemplo", ou o texto de CA-2) e, no lugar dos grupos e dos casos, "Carregando...",
+  anunciado por leitor de tela; nenhum caso de visitante aparece antes de a sessão ser conhecida;
+  quando a consulta responde, os grupos de CA-4 aparecem para o perfil, sem mover o foco, e o
+  contato passa a ficar logo abaixo do título "Escreva para a equipe".
 
 ## Requisitos não funcionais
 
@@ -3769,11 +3973,13 @@ decisão do usuário em 2026-12-04), e o valor não sai em nenhuma resposta da A
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Testes de inicialização (CA-1 a CA-3), de API e de componente (CA-4 e CA-5) e roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-19; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-20; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste; CA-20 desde a etapa acesso-e-ajuda) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
 
-São 10 requisitos não funcionais. RNF-08 (5), RNF-09 (5) e RNF-10 (19) têm critérios de aceitação
-numerados, 29 ao todo; somados aos 358 dos requisitos funcionais (tabela de
-[Prioridades](#prioridades)), o documento tem 387 critérios de aceitação. (Contagem refeita na
+São 10 requisitos não funcionais. RNF-08 (5), RNF-09 (5) e RNF-10 (20) têm critérios de aceitação
+numerados, 30 ao todo; somados aos 383 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 413 critérios de aceitação. (A etapa da cidade pelo
+IBGE somou 13 critérios funcionais, e a etapa acesso-e-ajuda, 12 funcionais e RNF-10 / CA-20, todos
+em 2026-12-06. Contagem refeita na
 publicação de teste, em 2026-12-05: a anterior, de 322, não incluía RNF-08 / CA-1, RNF-10 / CA-18
 nem os critérios funcionais acrescentados desde a fatia 4. Depois dela, o pedido do usuário sobre
 a busca, no mesmo dia, somou RF-15 / CA-14 e CA-15, e a busca ampliada somou RF-15 / CA-16 a
@@ -4248,8 +4454,12 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   - **"Buscar oportunidades" (só visitante e `CIDADAO`):** link direto, em toda página menos a
     inicial e a própria busca (`/oportunidades`; pedido do usuário em 2026-12-05), onde sai do topo
     e também do botão "Menu" (o link do `main` de RF-17 / CA-4 continua); os outros itens mantêm a
-    ordem. Onde aparece, tem cara de botão, com fundo preenchido discreto, e não de campo de texto
-    (apresentação; pedido do usuário em 2026-12-05). Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
+    ordem. Onde aparece, é um link com a forma de botão discreto dos outros itens do topo: só o
+    texto, sem a lupa nem outro ícone, com borda visível, alvo de pelo menos 44 px de altura e o
+    mesmo contorno de foco dos outros itens, sem cara de campo de digitação (apresentação; pedidos
+    do usuário em 2026-12-05 e, sem a lupa, em 2026-12-06, pedido 1 e item 14 de
+    [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md); antes, fundo preenchido discreto e
+    a lupa). Para `ORGANIZACAO` e `ADMIN`, não aparece no topo nem no botão
     "Menu", em nenhuma página; a rota `/oportunidades` continua pública e abre para qualquer perfil.
     Também não aparece nas telas de acesso (`/entrar`, `/cadastro`, `/cadastro/organizacao`,
     `/esqueci-minha-senha` e `/nova-senha`; decisão do usuário, 2026-12-05); a marca continua
@@ -4290,7 +4500,8 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   foco volta a "Minha conta"; escolher "Organizações" leva à lista e o foco vai ao título dela; com
   o `CIDADAO` logado, "Administração" não existe na página; na página inicial e em
   `/oportunidades`, com o visitante e com o `CIDADAO`, nenhum link "Buscar oportunidades" aparece
-  no cabeçalho nem dentro do "Menu" (em `/como-funciona`, aparece); com o `ADMIN` ou a
+  no cabeçalho nem dentro do "Menu" (em `/como-funciona`, aparece, só com o texto, sem `svg` nem
+  `img` dentro do link); com o `ADMIN` ou a
   `ORGANIZACAO` logados em `/oportunidades`, em 1280 px e em 360 px com o "Menu" aberto, nenhum
   link "Buscar oportunidades" aparece no cabeçalho, e a lista de oportunidades abre normalmente.
 - **CA-18 (fatia de ajustes de interface; pedido 15 do usuário em 2026-12-05, antes do merge do
@@ -4324,6 +4535,31 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   mostrando o `detail` dele. Quando um caminho de `/api` responde 200 com HTML (o `index.html` da
   página única), a chamada é rejeitada com "Ocorreu um erro inesperado. Tente de novo mais tarde.",
   sem `SyntaxError` nem o corpo na tela; um 2xx com corpo vazio continua sendo aceito.
+- **CA-20 (dica neutra e aviso de erro junto do campo; etapa acesso-e-ajuda, P3 do PR #39 e item 8
+  de [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), decisão do usuário em
+  2026-12-06; vale para toda tela):** dado cada texto que aparece junto de um campo, quando é
+  exibido, então segue um de dois estilos, e a diferença entre eles não depende só da cor
+  ([RNF-02](#rnf-02); NBR 17225; [WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)):
+  - **Dica neutra**, para informação e dado antigo, que não barram o envio: texto na cor das dicas,
+    com contraste de pelo menos 4,5:1, sem ícone de alerta, sem a cor de erro, sem o prefixo oculto
+    "Erro:" e sem `aria-invalid` no campo. São dicas neutras: as da cidade fora da lista (RF-07 /
+    CA-9 e RF-13 / CA-11 e CA-13); o retorno "Nenhuma cidade com esse nome nesse estado. …"
+    durante a digitação (RF-03 / CA-18); e "Se você trocar o CNPJ, o selo "CNPJ verificado" sai das
+    suas oportunidades até a equipe conferir de novo.", junto do CNPJ da organização `APROVADA`
+    quando o número muda (RF-07 / CA-7).
+  - **Aviso de erro**, para o que barra o envio ou falhou: ícone de alerta e cor de erro, como hoje.
+    São avisos de erro: os avisos imediatos da senha (RF-01 / CA-9 e CA-16, RF-04 / CA-9, RF-27 /
+    CA-8 e RF-29 / CA-11), "As senhas ainda não são iguais." (RF-01 / CA-12), "Digite a senha de
+    novo para confirmar." (RNF-09 / CA-5), "Não foi possível carregar as cidades do estado. Confira
+    sua internet e tente de novo." (RF-03 / CA-17) e toda mensagem de erro de campo (validação ao
+    sair do campo ou no envio, e o 400 da API).
+
+  No teste: na edição da oportunidade sinalizada sem trava (RF-13 / CA-13), a dica não tem o ícone
+  de alerta nem a classe de erro, e o campo não tem `aria-invalid`; em "Minha organização"
+  `APROVADA`, trocar o CNPJ mostra a dica do selo sem o ícone de alerta; no cadastro de cidadão,
+  digitar `Tsugirá#2026a` em "Senha" mostra "A senha não pode ter acentos." com o ícone de alerta.
+  Uma mensagem nova junto de campo entra num dos dois estilos pelo mesmo critério: barra o envio ou
+  falhou, aviso de erro; senão, dica neutra.
 
 ## Fora do escopo
 
@@ -4371,7 +4607,16 @@ e 17 a 22 como recomendado, A a C como recomendado e D com a cidade opcional na 
 `ONLINE`) revisaram as linhas de `Organizacao` e `Oportunidade` do vocabulário (com a entidade
 `Municipio` nova), a regra "Cidade", RF-11 / CA-11, RF-13 / CA-8, RF-15 / CA-6 e a P-14, e
 acrescentaram RF-03 / CA-16 a CA-18, RF-07 / CA-8 e CA-9, RF-08 / CA-40, RF-11 / CA-18 e CA-19,
-RF-12 / CA-7, RF-13 / CA-11 e CA-12, RF-15 / CA-19 e RF-16 / CA-17. Não há pergunta em aberto.
+RF-12 / CA-7, RF-13 / CA-11 e CA-12, RF-15 / CA-19 e RF-16 / CA-17. As decisões do usuário de
+2026-12-06 sobre o acesso com sessão ativa e a Ajuda por perfil
+([`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md), seção "Decisões do usuário": itens 1 a
+12 e 14 como recomendado, com o 2 contrariando RF-04 / CA-5 só em `/nova-senha`, o 6 com a frase
+para cadastrar organização e o 12 com o `ADMIN` vendo só "Quero trocar minha senha" e o e-mail; o
+13 como risco residual em `03-seguranca.md`), junto com o P3 e o P4 do PR #39, revisaram RF-04 /
+CA-5 e CA-8, RF-13 / CA-11, RF-30 / CA-2 e CA-5, a introdução, a tabela e CA-1 a CA-3 de RF-32 e
+RNF-10 / CA-17, e acrescentaram RF-01 / CA-23, RF-03 / CA-19, RF-04 / CA-13 e CA-14, RF-13 /
+CA-13, RF-29 / CA-15 a CA-17, RF-30 / CA-6, RF-32 / CA-4 a CA-6 e RNF-10 / CA-20. Não há pergunta
+em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
