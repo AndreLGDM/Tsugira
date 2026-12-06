@@ -22,7 +22,7 @@ export default function SecaoDeExclusao({ usuario }) {
 
   return (
     <section aria-labelledby="excluir-conta" className={styles.exclusao}>
-      <h2 id="excluir-conta">Excluir conta</h2>
+      <h2 id="excluir-conta" tabIndex="-1">Excluir conta</h2>
       <p>Excluir a conta apaga os seus dados do Tsugira. Esta ação não pode ser desfeita.</p>
       <Button variant="danger" onClick={() => setAberta(true)}>
         Excluir minha conta

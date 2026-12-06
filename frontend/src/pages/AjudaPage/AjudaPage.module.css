@@ -1,7 +1,13 @@
 .contato {
   margin: var(--espaco-5) 0;
   font-weight: var(--peso-forte);
-  overflow-wrap: anywhere;
+}
+
+/* RF-32 / CA-4: o e-mail só quebra nos <wbr> (depois de "@" e "."); inline-flex impediria a quebra. */
+.contato a.link {
+  display: inline;
+  min-height: 0;
+  padding-block: var(--espaco-2); /* alvo de toque maior sem mexer na linha */
 }
 
 .link {
@@ -45,4 +51,12 @@ a.link {
 
 .acao {
   margin-top: var(--espaco-2);
+}
+
+.grupo {
+  margin-top: var(--espaco-6);
+}
+
+.grupo h2 {
+  margin: 0 0 var(--espaco-3);
 }
