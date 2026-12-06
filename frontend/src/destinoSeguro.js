@@ -6,7 +6,7 @@ export default function destinoSeguro(destino) {
   if (typeof destino !== 'string' || !destino.startsWith('/') || destino.startsWith('//')) return '/';
   // caractere de controle e barra invertida nunca entram num caminho interno
   if (/[\\\u0000-\u001f\u007f]/.test(destino)) return '/';
-  // o caminho, sem consulta, fragmento e barra final, é o que se compara
-  if (TELAS_DE_ACESSO.includes(destino.split(/[?#]/)[0].replace(/\/+$/, ''))) return '/';
+  // o caminho, sem consulta, fragmento e barra final e sem diferenciar maiúsculas (o roteador também não diferencia), é o que se compara
+  if (TELAS_DE_ACESSO.includes(destino.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase())) return '/';
   return destino;
 }
