@@ -8,8 +8,9 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** **Fase 6 — Integração, pronta para começar** (branch `feat/fase-6`). A
-  `acesso-e-ajuda` foi mesclada em 2026-12-06 (#40); a cidade pela lista do IBGE, no mesmo dia (#39).
+- **Etapa atual:** **Fase 6 — Integração, em PR** (branch `feat/fase-6`, `/gate` verde na 2ª
+  rodada em 2026-12-06), aguardando CI e o merge do usuário. Cenários e decisões em
+  `docs/cenarios/fase-6.md`. A `acesso-e-ajuda` foi mesclada em 2026-12-06 (#40).
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -18,7 +19,7 @@
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
 | 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 6 mescladas (a 6 em 5/12) |
-| 6 e 7 — Integração e Verificação | 10 e 11/12 | a fazer |
+| 6 e 7 — Integração e Verificação | 10 e 11/12 | Fase 6 em PR em 6/12; Fase 7 a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
 **Meta do usuário (2026-12-03):** fatias 4 a 6 prontas até **07/12** e publicação (Netlify +
@@ -46,9 +47,12 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Decisões do usuário
 
-- **Pedidos para a Fase 6 (2026-12-06, ao mesclar o #40):** os itens F6-1 a F6-6 do
-  [Próximo passo exato](#próximo-passo-exato). No dicionário de sinônimos, "pobre" e "carente" não
-  entram, e a lista acrescentada não precisa ser mostrada ao usuário.
+- **Fase 6 (2026-12-06):** os 12 riscos de `docs/cenarios/fase-6.md` como recomendado: F6-6
+  (campo de usuário oculto na `/nova-senha`) descartada por segurança; e-mail e data de nascimento
+  nunca são trocados pela equipe (excluir a conta e cadastrar de novo; para `ORGANIZACAO`, o texto
+  avisa que as oportunidades saem do ar). Sem "pobre" nem "carente" no dicionário. Teste do ADMIN
+  com `ADMIN_EMAIL`/`ADMIN_SENHA` de teste só no processo; a conta ADMIN local do usuário (id 13)
+  foi reativada ao subir de novo com o `.env` (conferido no log).
 - **Acesso com sessão ativa e Ajuda por perfil (2026-12-06):** os 14 riscos de
   `docs/cenarios/acesso-e-ajuda.md` como recomendado (o "Sair" do aviso da `/nova-senha` fica na
   tela, exceção ao RF-04 / CA-5 só nesse botão; ADMIN vê na Ajuda só "Quero trocar minha senha" e o
@@ -93,7 +97,6 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
   no painel.
 - Esqueci minha senha (fluxo completo), o RF-05 com confirmação e a página "Como funciona": fatia 6.
   Paginação e filtro de cidade: fatia 4. Próximo passo depois da inscrição: fatia 5.
-- Fase 6: S5 (colar uma data em outro formato), o resumo de erros no topo dos formulários e F6-1 a F6-6.
 - **Fase 7 (pedido do usuário, 2026-12-05):** no topo, a página atual é indicada só pela cor (WCAG
   1.4.1); avaliar um segundo sinal discreto, mantendo a marcação sem sublinhado.
 - **Respostas ao PR #23 (2026-12-03):** o aviso de privacidade da organização fala dos dados da
@@ -110,7 +113,7 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 1. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
    `DEMO_ATIVA=true` carrega a nova (`@example.com`) ao lado dela; apagar a antiga ou recriar o schema.
    Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
-2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), e as `acesso.cidadao.teste@example.com` e `acesso.organizacao.teste@example.com` (acesso-e-ajuda), com os scripts já
+2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), e as `acesso.cidadao.teste@example.com` e `acesso.organizacao.teste@example.com` (acesso-e-ajuda), as da Fase 6 (`fase6.persona.teste`, `fase6.org.aprovada`, `fase6.org.rejeitada` e o ADMIN de teste `fase6.admin.teste`, desativado; todas `@example.com`), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
 3. **Carga de demonstração local não sobe** (2026-12-06; a `DEMO_SENHA` já segue a política): o
    `DemoInicializador` usa as categorias 1 a 6 da V2 pelo id (`shortcut:`), e uma delas foi
@@ -125,30 +128,14 @@ Nesta ordem:
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
    roteiro: memória do serviço no painel e o percurso completo no navegador do site publicado
    (a busca, o selo e a frase de demonstração já conferidos lá em 2026-12-06).
-2. **Fase 6 — Integração (agora).** Começa pelo `/feature fase-6` (cenários com
-   `antecipar-cenarios` e uma aprovação). Itens, nesta ordem de prioridade:
-   - **F6-1 Lista de organizações do ADMIN** (`AdminOrganizacoesPage`, RF-10/RF-11): o motivo da
-     rejeição sai da lista (hoje aparece solto abaixo da tabela); a rejeitada mostra só o status
-     "Rejeitada", e data e motivo ficam apenas em "Ver histórico".
-   - **F6-2 Dicionário de sinônimos** (`SinonimosDaBusca`, RF-15 / CA-16 a CA-18): conferir se
-     "Pessoas de baixa renda" cobre "baixa renda", "renda baixa", "sem renda", "pouca renda",
-     "CadÚnico", "cadastro único", "Bolsa Família", "BPC", "auxílio", "vulnerável" e
-     "vulnerabilidade social", e acrescentar o que faltar (sem "pobre" nem "carente").
-   - **F6-3 Toast "Você saiu da sua conta."** não cobre o título em 360 px (regra do `Toast`, vale
-     para todos os toasts).
-   - **F6-4 Dicas de Meus dados** (RF-05 / CA-12): as do e-mail (inclusive para o ADMIN) e da data de
-     nascimento apontam para casos que a Ajuda não tem: acrescentar os casos na Ajuda (RF-32 /
-     UC-42) ou mudar a dica.
-   - **F6-5 Foco no título** ao chegar a `/entrar` pela `ProtectedRoute` (passar `focarTitulo`).
-   - **F6-6 Campo de usuário oculto** na `/nova-senha` para o gerenciador de senhas (WCAG 3.3.8).
-   - Já previstos: S5 (colar uma data em outro formato) e o resumo de erros no topo dos
-     formulários; depois, as pendências técnicas abaixo que couberem no prazo.
-   Precisa de: RF-05, RF-10, RF-11, RF-15, RF-29, RF-32 e RNF-10 em `02-requisitos.md`; sequências
-   UC-03 (ProtectedRoute), UC-37 (nova senha), UC-42 (Ajuda) e as da lista de organizações do ADMIN
-   e da busca, para conferir que nenhum método novo é preciso (se for, diagrama antes). F6-2 é
-   backend (testes do `SinonimosDaBusca`); o resto é frontend. Navegador em 360 e 1280 px como
-   visitante, `CIDADAO`, `ORGANIZACAO` e `ADMIN` (a Ajuda e a lista do ADMIN pedem conta de ADMIN
-   local e uma organização rejeitada).
+2. **Fase 6 — Integração: em PR** (`/gate` verde na 2ª rodada, 2026-12-06). Entraram F6-1 a
+   F6-5, S5 (colagem de data com faixas e `segueOCampo`), o resumo de erros nos 6 formulários de
+   RNF-10 / CA-21, a dica do público geral na busca e "Sem permissão" com saída; F6-6 descartada
+   (item 3 de `docs/cenarios/fase-6.md`). Ao "mergeado": rotina pós-merge e `feat/fase-7`.
+3. **Fase 7 — Verificação** (`/planejar fase-7` ou o roteiro de `docs/05-arquitetura.md`):
+   reextração dos documentos no grafo, percurso completo no site publicado (inclui buscar BPC,
+   Bolsa Família, auxílio e CadÚnico, item 11 dos cenários da Fase 6), segundo sinal da página atual
+   no topo e as pendências do PR da Fase 6.
 
 ## Bloqueios
 
