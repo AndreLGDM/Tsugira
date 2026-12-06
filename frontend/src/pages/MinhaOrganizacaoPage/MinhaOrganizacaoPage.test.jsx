@@ -1118,3 +1118,46 @@ describe('MinhaOrganizacaoPage, dado antigo sem mudança (RF-07 / CA-8, decisão
     expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
   });
 });
+
+// etapa acesso-e-ajuda (P3 do PR #39 e item 8): o que é informação ou dado antigo, junto do campo, é dica neutra (RNF-10 / CA-20): a do selo que
+// sai ao trocar o CNPJ (RF-07 / CA-7) e a da cidade fora da lista (RF-07 / CA-9). No Vitest o CSS Module vira "_nome_hash": as classes de alerta do
+// FormField são as de erro, aviso e balão.
+describe('MinhaOrganizacaoPage, dica neutra (RNF-10 / CA-20)', () => {
+  const SELO = 'Se você trocar o CNPJ, o selo "CNPJ verificado" sai das suas oportunidades até a equipe conferir de novo.';
+  const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
+  const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+  const temClasseDeAlerta = (elemento) => elemento.className.split(/\s+/).some((classe) => /^_(erro|aviso|balao)_/.test(classe));
+  // o elemento da descrição do campo (aria-describedby) que tem o texto
+  const descricaoCom = (elemento, texto) =>
+    (elemento.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id))
+      .find((parte) => parte?.textContent.includes(texto));
+  function esperarDicaNeutra(elemento, texto) {
+    const dica = descricaoCom(elemento, texto);
+    expect(dica, `"${texto}" não está na descrição do campo`).toBeTruthy();
+    expect(dica.querySelector('svg')).toBeNull();
+    expect(temClasseDeAlerta(dica)).toBe(false);
+    expect(dica).not.toHaveTextContent('Erro:');
+    expect(elemento).not.toHaveAttribute('aria-invalid', 'true');
+  }
+
+  it('RNF-10 / CA-20, RF-07 / CA-7: aprovada, trocar o CNPJ mostra junto do campo a dica do selo, neutra: sem o ícone de alerta, sem a classe de alerta e sem aria-invalid', async () => {
+    const user = userEvent.setup();
+    await aberta('APROVADA', { cnpj: '11222333000181' });
+
+    await user.clear(campoCnpj());
+    await user.type(campoCnpj(), '12.ABC.345/01DE-35');
+
+    await waitFor(() => expect(campoCnpj()).toHaveAccessibleDescription(contem(SELO)));
+    esperarDicaNeutra(campoCnpj(), SELO);
+  });
+
+  it('RNF-10 / CA-20, RF-07 / CA-9: com a cidade fora da lista, "Cidade fora da lista do IBGE." junto do campo é dica neutra', async () => {
+    await aberta('PENDENTE', { cidade: 'Recif', cidadeForaDaLista: true });
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(FORA_DA_LISTA)));
+    esperarDicaNeutra(campo.cidade(), FORA_DA_LISTA);
+  });
+});

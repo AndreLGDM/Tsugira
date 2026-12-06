@@ -280,6 +280,41 @@ describe('FormField', () => {
       expect(campo).toHaveAccessibleDescription(/A senha não pode ter acentos\..*Senha vazada\..*Aviso da tela\./);
     });
   });
+
+  // etapa acesso-e-ajuda (P3 do PR #39 e item 8): o FormField já tem as duas saídas, `dica` (neutra) e `aviso`/`erro` (alerta); as telas
+  // escolhem uma por uso. No Vitest o CSS Module vira "_nome_hash": as classes de alerta são as de erro, aviso e balão.
+  describe('dica neutra e aviso de erro (RNF-10 / CA-20)', () => {
+    const temClasseDeAlerta = (elemento) => elemento.className.split(/\s+/).some((classe) => /^_(erro|aviso|balao)_/.test(classe));
+
+    it('RNF-10 / CA-20: a dica neutra fica na descrição do campo, sem ícone de alerta, sem a classe de alerta, sem "Erro:" e sem aria-invalid', () => {
+      render(<FormField id="cidade" label="Cidade" dica="Cidade fora da lista do IBGE. Escolha a cidade na lista para atualizar." />);
+
+      const campo = screen.getByLabelText('Cidade');
+      const dica = document.getElementById('cidade-dica');
+      expect(campo).toHaveAccessibleDescription('Cidade fora da lista do IBGE. Escolha a cidade na lista para atualizar.');
+      expect(campo.getAttribute('aria-describedby').split(' ')).toContain('cidade-dica');
+      expect(dica.querySelector('svg')).toBeNull();
+      expect(temClasseDeAlerta(dica)).toBe(false);
+      expect(screen.queryByText('Erro:')).not.toBeInTheDocument();
+      expect(campo).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('RNF-10 / CA-20: o aviso e o erro continuam com o ícone de alerta e a classe de alerta, então a diferença para a dica não depende só da cor', () => {
+      render(
+        <>
+          <FormField id="senha" label="Senha" aviso="A senha não pode ter acentos." />
+          <FormField id="nome" label="Nome" erro="Informe o nome." />
+        </>,
+      );
+
+      for (const id of ['senha-aviso', 'nome-erro']) {
+        const regiao = document.getElementById(id);
+        expect(regiao.querySelector('svg[aria-hidden="true"]'), `${id} sem o ícone de alerta`).not.toBeNull();
+        expect(temClasseDeAlerta(regiao)).toBe(true);
+      }
+      expect(screen.getByLabelText('Nome')).toHaveAttribute('aria-invalid', 'true');
+    });
+  });
 });
 
 // `b` vem depois de `a` na ordem do documento (o que aparece abaixo, no fluxo da página)

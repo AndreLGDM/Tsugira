@@ -625,3 +625,53 @@ describe('CampoDeCidade, troca de estado com o dado antigo (RF-03 / CA-18; RF-07
     expect(cidade()).toHaveValue('Recif');
   });
 });
+
+// etapa acesso-e-ajuda (P3 do PR #39 e item 8): o retorno "Nenhuma cidade com esse nome nesse estado. …" durante a digitação é dica neutra; o que
+// barra o envio ou falhou continua aviso de erro, com ícone e cor. No Vitest o CSS Module vira "_nome_hash": as classes de alerta do FormField
+// são as de erro, aviso e balão.
+describe('CampoDeCidade, dica neutra e aviso de erro (RNF-10 / CA-20)', () => {
+  const temClasseDeAlerta = (elemento) => elemento.className.split(/\s+/).some((classe) => /^_(erro|aviso|balao)_/.test(classe));
+  // o elemento da descrição do campo (aria-describedby) que tem o texto
+  const descricaoCom = (texto) =>
+    (cidade().getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id))
+      .find((elemento) => elemento?.textContent.includes(texto));
+
+  it('RNF-10 / CA-20, RF-03 / CA-18: durante a digitação de "Capão Redondo", a mensagem de bairros e distritos é dica neutra: sem ícone de alerta, sem a classe de alerta, sem "Erro:" e sem aria-invalid', async () => {
+    const user = userEvent.setup();
+    await carregado('SP');
+
+    await user.type(cidade(), 'Capão Redondo');
+
+    await waitFor(() => expect(cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    const dica = descricaoCom(NENHUMA);
+    expect(dica.querySelector('svg')).toBeNull();
+    expect(temClasseDeAlerta(dica)).toBe(false);
+    expect(dica).not.toHaveTextContent('Erro:');
+    expect(cidade()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RNF-10 / CA-20, RF-03 / CA-18: ao sair do campo com "Capão Redondo", a mesma mensagem vira aviso de erro, com o ícone de alerta e a classe de alerta', async () => {
+    const user = userEvent.setup();
+    await carregado('SP');
+    await user.type(cidade(), 'Capão Redondo');
+
+    await user.tab();
+
+    await waitFor(() => expect(cidade()).toHaveAttribute('aria-invalid', 'true'));
+    const erro = descricaoCom(NENHUMA);
+    expect(erro.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(temClasseDeAlerta(erro)).toBe(true);
+  });
+
+  it('RNF-10 / CA-20, RF-03 / CA-17: a falha ao carregar as cidades do estado continua aviso de erro, com o ícone de alerta e a classe de alerta', async () => {
+    respostas.PE = FALHAS['erro de rede'];
+    render(<Formulario ufInicial="PE" />);
+
+    await waitFor(() => expect(cidade()).toHaveAccessibleDescription(contem(FALHA)));
+    const aviso = descricaoCom(FALHA);
+    expect(aviso.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(temClasseDeAlerta(aviso)).toBe(true);
+  });
+});
