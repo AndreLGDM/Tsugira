@@ -1,4 +1,4 @@
-import { contarPontos, normalizarTexto } from './normalizarTexto';
+import { chaveDeComparacao, contarPontos, normalizarTexto } from './normalizarTexto';
 
 // classes.md, "Frontend da fatia 4": normalizarNome e contarPontos saem de regrasDaCategoria.js e passam a morar aqui, sem cópia,
 // com o nome normalizarTexto. Só servem para a tela contar o tamanho e conferir a letra; quem normaliza de verdade é o servidor.
@@ -29,5 +29,36 @@ describe('contarPontos', () => {
   it('RS-17, RF-09 / CA-15: conta pontos de código, como o servidor: "𝐀" (U+1D400) é um caractere', () => {
     expect(contarPontos('𝐀bc')).toBe(3);
     expect(contarPontos('Recife')).toBe(6);
+  });
+});
+
+// cidade pela lista do IBGE (classes.md): chaveDeComparacao espelha TextoNormalizado.chaveDeComparacao do servidor: sem acentos, em
+// minúsculas, só letras e algarismos. O CampoDeCidade a usa nas sugestões e no naLista.
+describe('chaveDeComparacao', () => {
+  it.each([
+    ['Recife', 'recife'],
+    ['RECIFE ', 'recife'],
+    ['Récife', 'recife'],
+    ['São Paulo', 'saopaulo'],
+    ['sao  paulo', 'saopaulo'],
+    ['Embu-Guaçu', 'embuguacu'],
+    ['embu guacu', 'embuguacu'],
+    ["Santa Bárbara d'Oeste", 'santabarbaradoeste'],
+    ['santa barbara d’oeste', 'santabarbaradoeste'],
+  ])('RF-03 / CA-18, RS-17: "%s" tem a chave "%s"', (texto, chave) => {
+    expect(chaveDeComparacao(texto)).toBe(chave);
+  });
+
+  it('RF-03 / CA-16, RS-17: como no servidor, os algarismos ficam na chave: "Recife 2" não tem a chave de "Recife"', () => {
+    expect(chaveDeComparacao('Recife 2')).toBe('recife2');
+    expect(chaveDeComparacao('Recife 2')).not.toBe(chaveDeComparacao('Recife'));
+  });
+
+  it('RS-20: texto com cara de expressão regular ou de HTML vira só letras e algarismos, sem lançar erro', () => {
+    expect(chaveDeComparacao('.*')).toBe('');
+    expect(chaveDeComparacao('(a+)+$')).toBe('a');
+    expect(chaveDeComparacao('[')).toBe('');
+    expect(chaveDeComparacao('\\')).toBe('');
+    expect(chaveDeComparacao('<img src=x onerror=alert(1)>')).toBe('imgsrcxonerroralert1');
   });
 });

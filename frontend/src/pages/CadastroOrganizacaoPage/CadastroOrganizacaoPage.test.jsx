@@ -8,6 +8,18 @@ const organizacaoService = vi.hoisted(() => ({ cadastrar: vi.fn() }));
 vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...usuarioService }));
 vi.mock('../../services/authService', () => ({ default: authService, ...authService }));
 vi.mock('../../services/organizacaoService', () => ({ default: organizacaoService, ...organizacaoService }));
+// cidade pela lista do IBGE (UC-02): o CampoDeCidade pede a lista da UF a municipioService.listarPorUf; aqui, recortes das listas
+const municipioService = vi.hoisted(() => ({ listarPorUf: vi.fn() }));
+vi.mock('../../services/municipioService', () => ({ default: municipioService, ...municipioService }));
+const MUNICIPIOS = {
+  PE: [
+    { codigo: 2611606, nome: 'Recife' },
+    { codigo: 2609600, nome: 'Olinda' },
+    { codigo: 2602308, nome: 'Bonito' },
+  ],
+  SP: [{ codigo: 3550308, nome: 'São Paulo' }],
+  MS: [{ codigo: 5002209, nome: 'Bonito' }],
+};
 // o medidor de força é simulado como no cadastro de cidadão: nota 0 ("fraca"), salvo o que o teste puser em medidor.notas e
 // medidor.avisos; a senha que contém um dos dados pessoais recebidos tem nota 1 e o aviso userInputs
 const medidor = vi.hoisted(() => ({ notas: {}, avisos: {}, chamadas: [] }));
@@ -72,8 +84,9 @@ const campo = {
   ano: () => screen.getByLabelText('Ano'),
   nomeOrganizacao: () => screen.getByLabelText(/^Nome da organização/),
   descricao: () => screen.getByLabelText(/^Descrição/),
-  cidade: () => screen.getByLabelText(/^Cidade/),
-  uf: () => screen.getByLabelText(/^UF/),
+  // cidade pela lista do IBGE (RF-03 / CA-17): a cidade é um combobox, e a UF, o select "Estado (UF)", que vem antes dela
+  cidade: () => screen.getByRole('combobox', { name: /^Cidade/ }),
+  uf: () => screen.getByRole('combobox', { name: /^Estado \(UF\)/ }),
   link: () => screen.getByLabelText(/^Link/),
   aceite: () => screen.getByRole('checkbox', { name: ACEITE }),
   enviar: () => screen.getByRole('button', { name: 'Enviar cadastro' }),
@@ -170,8 +183,8 @@ async function preencher(user, dados = {}) {
   if (ano) await user.type(campo.ano(), ano);
   if (v.nomeOrganizacao) await user.type(campo.nomeOrganizacao(), v.nomeOrganizacao);
   if (v.descricao) await user.type(campo.descricao(), v.descricao);
-  if (v.cidade) await user.type(campo.cidade(), v.cidade);
   if (v.uf) await user.selectOptions(campo.uf(), v.uf);
+  if (v.cidade) await user.type(campo.cidade(), v.cidade);
   if (v.link) await user.type(campo.link(), v.link);
   if (v.aceite) await user.click(campo.aceite());
 }
@@ -188,6 +201,10 @@ beforeEach(() => {
   medidor.chamadas = [];
   usuarioService.buscarEu.mockRejectedValue(erroApi(401, 'Sessão inválida.'));
   authService.consultarVazamento.mockResolvedValue({ vazada: false });
+  municipioService.listarPorUf.mockImplementation(async (uf) => {
+    if (!MUNICIPIOS[uf]) throw erroApi(404, 'Ocorreu um erro inesperado. Tente de novo mais tarde.');
+    return MUNICIPIOS[uf];
+  });
 });
 
 describe('CadastroOrganizacaoPage', () => {
@@ -961,7 +978,6 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
     it.each([
       ['nomeOrganizacao', 'Nome da organização', 'X', 'a'],
       ['descricao', 'Descrição', 'curta', ' demais para a análise.'],
-      ['cidade', 'Cidade', 'R', 'e'],
     ])('RNF-10 / CA-13: "%s" (%s) com "%s" mostra a mensagem ao sair do campo; ficando válido enquanto digita, ela some', async (chave, _rotulo, invalido, complemento) => {
       const user = userEvent.setup();
       renderizar();
@@ -976,6 +992,25 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
 
       await waitFor(() => expect(campo[chave]()).not.toHaveAttribute('aria-invalid'));
       expect(campo[chave]()).not.toHaveAccessibleDescription(/Erro:/);
+      expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+    });
+
+    // cidade pela lista do IBGE: a cidade sai da tabela acima, porque agora é conferida com a lista da UF escolhida (RF-03 / CA-18)
+    it('RNF-10 / CA-13, RF-03 / CA-18: "Cidade" com "Reci", fora da lista de PE, mostra "Escolha uma cidade da lista." ao sair do campo; completando "Recife", ela some', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.selectOptions(campo.uf(), 'PE');
+      await user.type(campo.cidade(), 'Reci');
+
+      await user.tab();
+
+      await waitFor(() => expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true'));
+      expect(campo.cidade()).toHaveAccessibleDescription(contem('Escolha uma cidade da lista.'));
+
+      await user.type(campo.cidade(), 'fe');
+
+      await waitFor(() => expect(campo.cidade()).not.toHaveAttribute('aria-invalid'));
+      expect(campo.cidade()).not.toHaveAccessibleDescription(contem('Escolha uma cidade da lista.'));
       expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
     });
 
@@ -1061,10 +1096,12 @@ describe('CadastroOrganizacaoPage, portão da fatia 2', () => {
       expect(within(seusDados).getByLabelText(rotulo)).toBeInTheDocument();
       expect(within(daOrganizacao).queryByLabelText(rotulo)).not.toBeInTheDocument();
     }
-    for (const rotulo of [/^Nome da organização/, /^Descrição/, /^Cidade/, /^UF/, /^Link/]) {
+    for (const rotulo of [/^Nome da organização/, /^Descrição/, /^Estado \(UF\)/, /^Link/]) {
       expect(within(daOrganizacao).getByLabelText(rotulo)).toBeInTheDocument();
       expect(within(seusDados).queryByLabelText(rotulo)).not.toBeInTheDocument();
     }
+    expect(within(daOrganizacao).getByRole('combobox', { name: /^Cidade/ })).toBeInTheDocument();
+    expect(within(seusDados).queryByRole('combobox', { name: /^Cidade/ })).not.toBeInTheDocument();
     expect(depoisNoDocumento(seusDados, daOrganizacao)).toBe(true);
   });
 });
@@ -1325,5 +1362,113 @@ describe('CadastroOrganizacaoPage, ajustes de interface: abas do tipo de conta (
     expect(await screen.findByRole('heading', { name: 'Tela do cadastro de cidadão' })).toBeInTheDocument();
     expect(roteador.state.location.pathname).toBe('/cadastro');
     expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+});
+
+// cidade pela lista do IBGE (RF-03 / CA-16 a CA-18; RS-57; UC-02): a tela barra só o que sabe que não casa; sem lista, quem decide é o servidor
+describe('CadastroOrganizacaoPage, cidade pela lista do IBGE (RF-03 / CA-16 a CA-18; RS-57)', () => {
+  const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+  const SIGLAS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+
+  it('RF-03 / CA-17: "Estado (UF)" vem antes de "Cidade" e é um select nativo com as 27 UFs pelo nome e pela sigla, que envia a sigla', () => {
+    renderizar();
+
+    const uf = campo.uf();
+    expect(uf.tagName).toBe('SELECT');
+    expect(depoisNoDocumento(uf, campo.cidade())).toBe(true);
+    const opcoes = [...uf.options].filter((opcao) => opcao.value);
+    expect(opcoes.map((opcao) => opcao.value).sort()).toEqual([...SIGLAS].sort());
+    for (const opcao of opcoes) expect(opcao.textContent).toMatch(new RegExp(`^\S.* \(${opcao.value}\)$`));
+    expect(screen.getByRole('option', { name: 'Mato Grosso do Sul (MS)' })).toHaveValue('MS');
+    expect(screen.getByRole('option', { name: 'Mato Grosso (MT)' })).toHaveValue('MT');
+    expect(screen.getByRole('option', { name: 'Pernambuco (PE)' })).toHaveValue('PE');
+  });
+
+  it('RF-03 / CA-17: sem estado, "Cidade" continua focável com "Escolha primeiro o estado."; ao escolher "Pernambuco (PE)", pede a lista de PE, sem chamar a API do Tsugira', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    expect(campo.cidade()).toBeEnabled();
+    expect(campo.cidade()).toHaveAccessibleDescription(contem('Escolha primeiro o estado.'));
+    expect(municipioService.listarPorUf).not.toHaveBeenCalled();
+
+    await user.selectOptions(campo.uf(), 'Pernambuco (PE)');
+
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-18, RS-17: com a lista carregada, "Ceilândia" com PE mostra "Escolha uma cidade da lista." junto do campo no envio, e a API não é chamada', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { cidade: 'Ceilândia' });
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-16: cidade vazia mostra "Informe a cidade." junto do campo, e a API não é chamada', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { cidade: '' });
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem('Informe a cidade.')));
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-18, RS-12: "recife" vira "Recife" ao sair do campo, e o corpo leva só cidade e uf, sem código, marca nem naLista', async () => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { cidade: 'recife' });
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    const { organizacao } = organizacaoService.cadastrar.mock.calls[0][0];
+    expect(organizacao).toEqual(expect.objectContaining({ cidade: 'Recife', uf: 'PE' }));
+    for (const campoDeMais of ['codigoIbge', 'codigo_ibge', 'municipio', 'cidadeForaDaLista', 'naLista']) expect(organizacao).not.toHaveProperty(campoDeMais);
+  });
+
+  it('RS-57, RF-03 / CA-18: sem a lista (falha ao carregar), a tela envia o que foi digitado, e o 400 em campos["organizacao.cidade"] aparece junto do campo', async () => {
+    municipioService.listarPorUf.mockRejectedValue(erroApi(0, MSG_REDE));
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { 'organizacao.cidade': ESCOLHA_DA_LISTA }));
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { cidade: 'Recif' });
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    expect(organizacaoService.cadastrar.mock.calls[0][0].organizacao).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE' }));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('RF-03 / CA-18: com "Recife" em PE, trocar para "São Paulo (SP)" mantém o texto, mostra "Esta cidade não é de SP. Escolha uma cidade da lista." e o envio não chama a API', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencher(user);
+
+    await user.selectOptions(campo.uf(), 'SP');
+
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem('Esta cidade não é de SP. Escolha uma cidade da lista.')));
+    expect(campo.cidade()).toHaveValue('Recife');
+    await user.click(campo.enviar());
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RF-03 / CA-18: com "Bonito" em PE, trocar para "Mato Grosso do Sul (MS)" mantém "Bonito", e o envio leva a sigla MS', async () => {
+    organizacaoService.cadastrar.mockResolvedValue(CRIADA);
+    const user = userEvent.setup();
+    renderizar();
+    await preencher(user, { cidade: 'Bonito' });
+
+    await user.selectOptions(campo.uf(), 'Mato Grosso do Sul (MS)');
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('MS'));
+    await user.click(campo.enviar());
+
+    await waitFor(() => expect(organizacaoService.cadastrar).toHaveBeenCalledOnce());
+    expect(organizacaoService.cadastrar.mock.calls[0][0].organizacao).toEqual(expect.objectContaining({ cidade: 'Bonito', uf: 'MS' }));
   });
 });
