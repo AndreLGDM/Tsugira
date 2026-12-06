@@ -295,6 +295,24 @@ nem biblioteca nova. Os pontos que a decisão não dizia (BA-1 a BA-8) estão na
 deixa sem atualização nas imagens; RR-31 f, PT-14) e RS-56 (o campo `demonstracao` também nas
 respostas de criar e de editar; BA-8).
 
+**Cidade pela lista do IBGE (2026-12-06; decisões do usuário sobre
+[`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)).** O usuário aprovou os itens 1 a 22 (o 23
+e o 24 ficam para depois) e respondeu às perguntas A a D. Para a segurança, muda o seguinte: a
+cidade da organização e a da oportunidade deixam de ser texto livre e passam a ser um município
+da lista do IBGE, versionada no repositório, gerada uma vez de uma fonte única e nunca consultada
+em execução; o pedido continua só com `cidade` e `uf`, e o servidor resolve pela chave de
+comparação dentro da UF, grava código e nome da própria lista e ignora código vindo do corpo
+(itens 2, 4, 5, 9 e 20; RS-57, RS-16, RS-12); a edição do perfil da organização entra com a mesma
+conferência (item 10); a trava com inscrição aceita compara pelo código, a cidade antiga sem
+mudança é aceita e fica sinalizada, e o `ADMIN` vê "Cidade fora da lista do IBGE.", sem ação dele
+(itens 1 e 11, pergunta A; RS-48); a sinalizada segue na busca, sem prazo nesta etapa (pergunta
+B; RR-35); e na oportunidade `ONLINE` a cidade passa a opcional (pergunta D; RS-16). Entraram o
+[RS-57](#rs-57), o [ADR-045](decisoes/ADR-045-lista-de-municipios-do-ibge.md) e o risco RR-35;
+mudaram RS-16 e RS-48, os fluxos F3, F4 e F10 e o RR-25 (c), resolvido na parte da cidade da
+organização. **Nenhuma operação nova: a lista do RS-09 continua com 11 pares**, e não há
+biblioteca nem variável de ambiente nova; há migração nova. Os pontos que a decisão não dizia
+(IB-1 a IB-9) estão na [seção 8](#cidade-pela-lista-do-ibge-2026-12-06).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -370,6 +388,7 @@ respostas de criar e de editar; BA-8).
 | Lista de usuários do `ADMIN` (2026-12-05) | filtros por situação (padrão: ativas) e por perfil, busca por nome ou e-mail e paginação; o termo da busca viaja no corpo, nunca na URL, e não vai para o log; `%` e `_` são texto; a busca só olha campos que a resposta já mostra; o `ADMIN` não exclui conta de ninguém | RS-16, RS-18, RS-26, RS-33; [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação) |
 | Busca ampliada (2026-12-05) | o `texto` é aparado, conferido de 2 a 80 e só então separado em palavras, sem expressão regular além de `\p{M}`; palavras de ligação, de intenção e sigla de UF acompanhada são descartadas, e no máximo 5 chegam à consulta; cada palavra é comparada, pelo começo de palavra, só com título, descrição, cidade, nome da categoria e nome da organização, e o público entra por código, com `in`; escape num ponto só, só parâmetros, dentro do filtro de disponível e aberta; o dicionário de sinônimos não sai em resposta nem em log e não tem termo de saúde, religião, etnia nem orientação sexual; saem o parâmetro `cidade` e as sugestões de cidade, e a lista pública fica com 11 pares | RS-16, RS-18, RS-14, RS-33, RS-09; RR-3, RR-30, RR-34 |
 | Marca de demonstração (2026-12-05; revê a decisão 6) | a faixa fixa sai; a busca, o detalhe e as respostas de criar e de editar (BA-8) trazem `demonstracao`, calculado no servidor pela organização dona (responsável na lista fixa de e-mails da carga), nunca lido da requisição nem de `DEMO_ATIVA`; selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se"; a inscrição não é bloqueada; linha de site de teste no rodapé e no cadastro, enquanto `DEMO_ATIVA=true` | RS-56, RS-12, RS-22; RR-32 |
+| Cidade pela lista do IBGE (2026-12-06) | lista de municípios versionada no repositório, gerada uma vez por `scripts/gerar-municipios.mjs` e nunca consultada em execução; tabela `municipio` por migração Flyway e 27 arquivos estáticos por UF, iguais por teste; o pedido leva só `cidade` e `uf`, e o servidor resolve pela chave dentro da UF e grava código e nome da lista, com o mesmo 400 para a cidade que não existe e para a de outra UF; código e marca no corpo são ignorados; `cidadeForaDaLista` é calculada no servidor; a trava com inscrição aceita compara pelo código, e o dado antigo sem mudança é aceito e sinalizado; cidade opcional no `ONLINE`; nenhum endpoint novo | RS-57, RS-16, RS-48, RS-12, RS-09; ADR-045; RR-35 |
 
 ## 1. Ativos e atores
 
@@ -543,6 +562,10 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Marcação HTML na observação ou no motivo roda no navegador de quem lê o histórico | Baixo: quem escreve e quem lê é o `ADMIN` | RS-20 |
 | I | A fila de análise fica acessível a quem não é `ADMIN`, ou dados do responsável aparecem em página pública | Médio | RS-10, RS-22 |
 | D | Enxurrada de cadastros falsos entope a fila de análise | Médio | RS-26; o restante é aceito: RR-3 |
+| T | (Cidade do IBGE; itens 4 e 10.) A cidade chega direto à API com o código de um município e o nome de outro, com cidade de outra UF (há "Bom Jesus" em cinco UFs) ou com nome inventado; ou só o cadastro confere, e a edição do perfil continua em texto livre: o cartão e a janela do `ADMIN` mostram uma cidade que não é a do código, ou que não existe | Alto | RS-57 e RS-16 (o pedido leva só `cidade` e `uf`; o servidor resolve pela chave dentro da UF e grava código e nome da lista; a mesma conferência no cadastro e na edição do perfil, pelo `PUT` que já existe), RS-12 (código no corpo é ignorado) |
+| S | (Cidade do IBGE; item 11.) A cidade antiga, que ninguém conferiu, passa despercebida e o `ADMIN` aprova sem notar; ou a lista oficial é lida como "cidade verificada" | Médio | RS-48 ("Cidade fora da lista do IBGE." na lista e na janela do `ADMIN`, calculado no servidor; sem selo, sem "verificada" e sem ação do `ADMIN` sobre a cidade); o que fica: RR-35 |
+| D | (Cidade do IBGE; itens 9 e 20.) `cidade` com muitos KB, ou comparação aproximada com milhares de nomes, gasta CPU num cadastro que é público; um `GET` público de cidades vira alvo de rajada | Médio | RS-57 e RS-16 (teto no valor bruto antes de normalizar; comparação exata, só dentro da UF; nenhuma operação nova: a lista do navegador é arquivo estático, fora da API), RS-09; o volume é aceito: RR-3 |
+| T | (Cidade do IBGE; item 8.) O combobox de cidade destaca o trecho digitado com HTML, monta expressão regular com o que a pessoa digita ou traz biblioteca nova | Médio | RS-57 (sem biblioteca, opções como texto, filtro sem expressão regular), RS-20, RS-28 |
 
 ### F4 — Publicar, editar e remover oportunidade
 
@@ -567,6 +590,8 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | Campos de controle (`removida`, id, organização dona, `criadaEm`, `editadaEm`) enviados no corpo da edição | Alto | RS-12 |
 | T | A categoria é removida enquanto a oportunidade é publicada ou editada: a chave estrangeira recusa a gravação | Baixo: erro 500 no lugar da resposta que orienta | RS-23 (400 no campo `categoriaId`) |
 | I | A organização escreve na descrição ou no local o telefone ou o endereço de uma pessoa: o texto é público e continua no banco depois da remoção (ADR-014) | Médio | RS-30 (dica junto dos dois campos); o que fica: RR-25 |
+| T | (Cidade do IBGE; item 1.) A exigência da lista impede a oportunidade com cidade antiga e inscrição aceita de salvar vagas e prazo; ou, liberada a correção, a organização a usa para trocar de cidade depois de aceitar pessoas | Alto | RS-48 (a trava compara pelo código do IBGE, e pela chave do texto no dado antigo; sem mudança, a cidade antiga é aceita e continua sinalizada; a correção, com inscrição aceita, responde o 409 da trava), RS-16; o que fica: RR-35, RR-25 (b) |
+| T | (Cidade do IBGE; pergunta D.) Com a coluna da cidade anulável por causa do `ONLINE`, uma oportunidade presencial ou híbrida chega pela API sem cidade, ou a `ONLINE` leva uma cidade que não existe | Médio | RS-16 (a cidade é obrigatória fora do `ONLINE`, conferida no service; quando vem, passa pela lista em qualquer modalidade; a UF continua obrigatória) |
 
 ### F5 — Inscrever-se e cuidar das próprias inscrições
 
@@ -688,6 +713,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | Qualquer origem chama a API com as credenciais do navegador | Alto | RS-24, RS-08 |
 | I | Tráfego sem HTTPS fora da máquina local | Alto | [Condições de implantação](#condições-para-uma-implantação-pública) |
 | D | Banco parado ou credencial errada derruba a aplicação; ataque de volume contra a API | Médio | A falha de conexão é dita com clareza (ADR-002), sem expor a credencial (RS-23); o ataque de volume é aceito: RR-3 |
+| T | (Cidade do IBGE; itens 3 e 5.) A lista de municípios no repositório ganha uma linha (cidade inventada passa a valer), perde uma (uma cidade inteira não se cadastra) ou diverge entre o banco e o navegador (a pessoa escolhe da lista e recebe o erro); o arquivo gerado da migração, de milhares de linhas, traz um comando a mais, que roda com o usuário do banco; a migração dos dados antigos reescreve o que a organização digitou ou marca toda organização como editada; ou a aplicação passa a depender do IBGE no ar | Alto | RS-57 (fonte única, gerada uma vez, com origem, data e SHA-256 no ADR-045; teste de estrutura, teste da forma do arquivo da migração e teste de igualdade com os arquivos do frontend; checksum do Flyway; reconciliação que só preenche o que casa; nenhuma chamada em execução), RS-19 (sem `LOAD DATA`); o que fica: RR-35 |
 | R | Não se aplica ao sistema em execução: mudança de código, de configuração ou de CI só entra por PR, com autor identificado (regra de Git do projeto) | — | — |
 
 ### F11 — Redefinição de senha por e-mail
@@ -838,8 +864,10 @@ o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify 
 | [RS-54](#rs-54) | `netlify.toml`: cabeçalhos de segurança no HTML e `/api/*` antes do retorno para `index.html` | CORS e cabeçalhos | F13 |
 | [RS-55](#rs-55) | Só a conta do `ADMIN_EMAIL` atual é `ADMIN` ativa | Autorização | F7, F13 |
 | [RS-56](#rs-56) | Oportunidade de demonstração sai marcada como fictícia; a marca segue o dado, não a variável | Verificação | F9, F13 |
+| [RS-57](#rs-57) | A cidade só vem da lista de municípios do IBGE versionada no repositório; o servidor resolve pela chave dentro da UF e grava código e nome da lista | Validação | F3, F4, F10 |
 
-São 56 requisitos. O RS-56 entrou com a busca ampliada (2026-12-05). O RS-53, o RS-54 e o RS-55
+São 57 requisitos. O RS-57 entrou com a cidade pela lista do IBGE (2026-12-06). O RS-56 entrou
+com a busca ampliada (2026-12-05). O RS-53, o RS-54 e o RS-55
 entraram com a publicação de teste (2026-12-05);
 os dois primeiros só se aplicam à publicação. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
 os diagramas das lacunas, no mesmo dia; o RS-45, nas correções do portão de qualidade, no mesmo
@@ -2133,7 +2161,10 @@ número seja o seguinte ao último. O RS-15 cuida do registro da decisão; este 
 edição ou aprovação: são avisos para quem decide. Estendido na fatia 4 (2026-12-03, itens 6 e 7
 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md)): o aviso de nome repetido compara pela chave, a
 oportunidade também fica datada, e entra a única recusa deste requisito, a trava de local,
-início e modalidade com inscrição aceita.
+início e modalidade com inscrição aceita. Estendido na cidade pela lista do IBGE (2026-12-06,
+itens 1 e 11 e pergunta A de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)): a trava
+passa a comparar cidade e UF pelo código do IBGE, e o `ADMIN` ganha o aviso de cidade fora da
+lista (os dois últimos itens, abaixo).
 
 - **Consulta de análise.** A janela de aprovação é alimentada por uma operação protegida, só do
   `ADMIN`, que devolve **uma** organização por vez (rota e nomes vêm da Fase 3): os dados atuais
@@ -2221,7 +2252,9 @@ início e modalidade com inscrição aceita.
   depois de normalizado, RS-16), e os demais campos continuam editáveis. Inscrição `PENDENTE`
   ou `RECUSADA` não trava. A regra fica no service, que conta as aceitas no banco na hora da
   operação; a tela só a espelha. O Tsugira não envia notificação (RS-30): quem já foi aceito só
-  fica sabendo de uma mudança pelo aviso do item seguinte.
+  fica sabendo de uma mudança pelo aviso do item seguinte. **Revisto em 2026-12-06:** como
+  `cidade` e `uf` são comparadas com o gravado está no item "Trava de cidade e UF pelo código do
+  IBGE", abaixo; o 409, a mensagem e os demais campos da trava não mudam.
 - **Aviso de edição depois da inscrição** (fatia 5; decisão do usuário em 2026-12-04, item 3 de
   [`cenarios/fatia-5.md`](cenarios/fatia-5.md)). A trava é contornável por quem ela trava: a
   organização recusa os aceitos, edita o local ou o início e aceita de novo (RF-24 deixa trocar
@@ -2233,9 +2266,48 @@ início e modalidade com inscrição aceita.
   entra no diagrama do UC-22 antes do código, e o critério de tela fica em RF-20. Como toda
   edição aceita grava `editadaEm`, o aviso diz que houve edição, não o que mudou. Com a
   oportunidade indisponível ele não aparece: vale o texto de RF-20 / CA-3 (RS-22; IN-3).
+- **Trava de cidade e UF pelo código do IBGE** (cidade pela lista do IBGE; decisão do usuário em
+  2026-12-06, pergunta A e item 1 de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)). Na
+  trava com inscrição aceita, "`cidade` ou `uf` diferente do gravado" deixa de ser comparação de
+  texto exato. O service decide assim, **antes** da regra do campo e da conferência na lista
+  ([RS-16](#rs-16); IB-1):
+  - **oportunidade com código gravado:** a `cidade` e a `uf` do pedido são resolvidas na lista
+    ([RS-57](#rs-57)). O mesmo código não é alteração: com "Recife" e PE gravados, `recife`,
+    `RECIFE` e ` Recife `, com PE, são a cidade gravada. Outro código, ou cidade que não resolve
+    na UF enviada ("Olinda" com PE, "Recife" com PB, "Xyzópolis" com PE), é alteração;
+  - **oportunidade antiga, sem código** (cidade gravada antes desta etapa, que a migração não
+    casou): não é alteração quando a `uf` é a gravada e a chave de comparação (RS-16) da
+    `cidade` enviada é igual à da cidade gravada. Qualquer outra é alteração, inclusive a que
+    resolve na lista;
+  - **oportunidade `ONLINE` sem cidade** (RS-16): cidade ausente ou vazia, com a `uf` gravada,
+    não é alteração; cidade preenchida é.
+
+  A alteração responde o 409 da trava, com a mesma mensagem, e nada é gravado, nem `editadaEm`;
+  a regra do campo e o 400 da lista não chegam a rodar. Sem alteração, **nada da cidade é
+  gravado**: cidade, UF e código ficam como estavam, inclusive o texto antigo e o código nulo,
+  e o texto do pedido não substitui o gravado. Assim a oportunidade antiga com inscrição aceita
+  continua salvando vagas, prazo e descrição, e continua sinalizada (`cidadeForaDaLista`,
+  RS-57): é a decisão A. **A correção da cidade antiga é uma alteração como outra:** com
+  inscrição aceita, responde 409, e fica possível quando não houver mais aceitas (o contorno do
+  RR-25 b vale aqui também). Sem isso, a organização trocaria de cidade depois de aceitar
+  pessoas, dizendo que corrigia. O que a tela diz à organização nesse caso é critério de RF-13.
+- **Aviso de cidade fora da lista, para o `ADMIN`** (mesma data; item 11 e pergunta B). A lista
+  de organizações do `ADMIN` e a consulta de análise trazem `cidadeForaDaLista` da organização,
+  calculada no servidor a cada resposta (cidade preenchida e código nulo; RS-57), nunca lida do
+  pedido. Com ela verdadeira, a lista e a janela de aprovação mostram **"Cidade fora da lista do
+  IBGE."** junto da cidade, como texto (RS-20). É aviso, como os demais deste requisito: não
+  muda o status, não impede aprovar nem rejeitar e não é uma conferência da aprovação. **O
+  `ADMIN` não age sobre a cidade:** nenhuma operação dele recebe nem altera cidade, UF ou
+  código de organização ou de oportunidade (na aprovação, `cidade` e `uf` no corpo já são
+  ignorados: RS-15, RS-12); quem corrige é a organização, pela edição do perfil (RF-07). Com a
+  marca falsa, nada aparece: nem selo, nem "verificada", nem "cidade conferida". A lista diz
+  que o município existe, não que a organização está lá. A cópia guardada em cada decisão
+  (RS-15) continua com a cidade como estava gravada naquele momento, em texto, e a migração não
+  a reescreve (RS-57).
 
 Os limites destes avisos (o nome só "igual", o endereço do `ADMIN` exposto a quem ele escreve)
-estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no RR-25.
+estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no RR-25; os da
+cidade antiga e da lista de municípios, no RR-35.
 
 **Protege:** RF-07, RF-08, RF-13, RF-16, RF-20, RNF-04, RNF-05.
 
@@ -2309,9 +2381,37 @@ estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no
   - Componente — "RS-48: a lista do ADMIN avisa a edição feita depois da aprovação": organização
     `APROVADA` em 2026-12-01 e editada em 2026-12-02 mostra "Editada depois da aprovação em
     02/12/2026"; a nunca editada, a editada antes da aprovação e a `PENDENTE` editada não mostram.
+  - Service (cidade do IBGE) — "RS-48: com inscrição aceita, a mesma cidade em outra grafia não
+    é alteração, e outra cidade responde 409": com "Recife", PE e o código gravados e uma
+    inscrição `ACEITA`, a edição com `recife`, com `RECIFE` e com ` Recife `, todas com PE, e
+    outro número de vagas é aceita, e a cidade, a UF e o código gravados não mudam; com "Olinda"
+    e PE, com "Recife" e PB e com "Xyzópolis" e PE, lança o conflito, com a mensagem exata da
+    trava, e nada é gravado, nem `editadaEm`.
+  - Service (cidade do IBGE; pergunta A) — "RS-48: oportunidade antiga com inscrição aceita
+    salva sem mudar a cidade e continua sinalizada": com "Recife 2", PE e o código nulo gravados
+    e uma inscrição `ACEITA`, a edição que envia "Recife 2" e PE (e também `recife 2`, de mesma
+    chave) e muda as vagas é aceita; o texto gravado continua "Recife 2", o código continua
+    nulo e `cidadeForaDaLista` continua verdadeiro. A edição que envia "Recife" e PE, a
+    correção, lança o conflito da trava, e nada é gravado.
+  - Service (cidade do IBGE) — "RS-48: inscrição pendente ou recusada não trava a correção da
+    cidade antiga": a mesma oportunidade, só com inscrições `PENDENTE` e `RECUSADA`, aceita
+    "Recife" e PE e grava "Recife" com o código.
+  - Controller (cidade do IBGE) — "RS-48, RS-57: a lista do ADMIN e a consulta de análise trazem
+    cidadeForaDaLista, calculada no servidor": com uma organização gravada pelo repositório com
+    "Recife 2", PE e o código nulo e outra cadastrada pela API com "Recife" e PE, o item da
+    primeira em `GET /api/organizacoes` e a consulta de análise dela trazem `cidadeForaDaLista`
+    verdadeiro, e os da segunda, falso; a aprovação da primeira, com as conferências e a
+    `versao`, responde 200 (o aviso não impede a decisão).
+  - Componente (cidade do IBGE) — "RS-48: a lista e a janela do ADMIN avisam a cidade fora da
+    lista do IBGE": com `cidadeForaDaLista` verdadeiro, "Cidade fora da lista do IBGE." aparece
+    junto da cidade, na lista e na janela; com falso e com o campo ausente, não aparece; em
+    nenhum dos casos há "verificada" junto da cidade, nem campo ou botão que altere a cidade.
   - Revisão — o e-mail do responsável só existe no DTO de saída da consulta de análise; a lista,
     a aprovação, a rejeição e o histórico usam DTOs sem ele; o caminho da consulta de análise tem
-    regra de perfil na configuração de segurança.
+    regra de perfil na configuração de segurança. Na cidade pela lista do IBGE: a trava é
+    decidida antes da regra do campo e da conferência na lista; no caminho sem alteração, nenhum
+    campo de cidade é atribuído; nenhum DTO de entrada de operação do `ADMIN` tem cidade, UF nem
+    código.
 
 ### Entrada de dados e banco
 
@@ -2325,7 +2425,8 @@ estão no RR-23; os da oportunidade datada e da trava com inscrição aceita, no
   [vocabulário](02-requisitos.md#vocabulário-do-domínio), incluídos os que esta fase definiu e a
   PA-3 levou para lá: `email` com até 254 caracteres, só ASCII; `cidade` de 2 a 80 caracteres, no
   cadastro da organização e na oportunidade (o filtro `cidade` da busca e o `termo` das sugestões
-  de cidade saíram na busca ampliada, 2026-12-05); `link` com até 255
+  de cidade saíram na busca ampliada, 2026-12-05; desde 2026-12-06, a cidade é um município da
+  lista do IBGE, pelo bloco "Cidade pela lista do IBGE", abaixo); `link` com até 255
   caracteres; `senha` conforme o RS-02; na denúncia (RF-31), `motivo` da lista do vocabulário,
   `comentario` com até 500 caracteres e, na decisão, `situacao` só `ARQUIVADA` ou `RETIRADA`; na
   aprovação de organização (RF-08, fatia 2), `conferencias` com pelo menos um valor da lista
@@ -2460,7 +2561,9 @@ valer para mais quatro campos, e a descrição da oportunidade ganha uma regra p
   O `texto` que a pessoa digita recebe a mesma troca, sem ser gravado: depois da conferência do
   tamanho e antes da separação em palavras (passo 3 do item "Texto da busca pública", abaixo;
   RF-15). A cidade do cadastro da organização fica fora desta fatia, como pendência registrada
-  no PR (RR-25).
+  no PR (RR-25). **Revisto em 2026-12-06:** a pendência foi atendida, e a cidade passa a ser
+  conferida na lista de municípios, na organização e na oportunidade (bloco "Cidade pela lista
+  do IBGE", abaixo). A regra deste item continua, como passo anterior à lista.
 - **Descrição da oportunidade.** Só o passo 2: saem os caracteres de controle e de formato e os
   sem desenho da lista, entre eles as marcas de direção. **Tabulação, quebras de linha e espaços
   ficam como vieram**: os caracteres do passo 1 não são trocados, e o passo 3 não roda, para os
@@ -2590,11 +2693,75 @@ O que vale em todos os passos:
   mensagens do passo 2, é critério de RF-15 (RS-17). O texto vindo do endereço é exibido como
   texto, nunca como HTML (RS-20). O que fica no endereço está no RS-33.
 
+**Cidade pela lista do IBGE (2026-12-06; decisões do usuário sobre os itens 1, 2, 4, 10, 16 e 20
+e as perguntas A e D de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)).** A regra
+"Cidade" muda antes do código: a cidade deixa de ser texto livre e passa a ser um município da
+lista do [RS-57](#rs-57). Vale para a `cidade` da organização, no cadastro (RF-03) e na edição do
+perfil (RF-07, UC-14), e para a da oportunidade, ao publicar e ao editar (RF-11, RF-13). O pedido
+continua só com `cidade` e `uf`. O servidor trata a `cidade` **nesta ordem**, e nenhum passo roda
+antes do anterior:
+
+1. **Teto de 200 no valor bruto**, pelo Bean Validation do DTO: acima dele, a resposta é 400 no
+   campo `cidade`, e o valor não é normalizado nem levado à lista.
+2. **Normalização**, pela função de sempre: passos 1, 2 e 3 da tabela, e o apóstrofo tipográfico
+   vira o comum.
+3. **Trava e dado antigo, só na edição.** Com inscrição aceita, quem decide é a trava do
+   [RS-48](#rs-48): 409 ou cidade intocada, e os passos 4 e 5 não rodam. Sem ela, vale o item
+   "Dado antigo sem mudança", abaixo.
+4. **Regra do campo**, a do item "Cidade", acima: 2 a 80 caracteres, ao menos uma letra e só
+   letras, espaço, hífen e apóstrofo. Fora dela, 400 no campo `cidade`, sem consultar a lista.
+5. **Conferência na lista.** A chave de comparação do texto normalizado é procurada, por
+   igualdade, entre os municípios da `uf` enviada (RS-57). Achou: são gravados o código e o
+   **nome da lista**, não o texto digitado. Não achou: 400 no campo `cidade`, e nada é gravado.
+
+O que vale em todos os passos:
+
+- **A cidade da organização entra na regra** (item 10; RR-25 c). Até aqui só a cidade da
+  oportunidade era normalizada e conferida; a da organização aceitava número e símbolo. Ela
+  passa pelos mesmos cinco passos, pela mesma função, no cadastro e na edição do perfil, que
+  continua sendo o `PUT` de sempre: não existe operação só para corrigir a cidade, que escaparia
+  da `versao`, do `editadoEm` e da volta de `REJEITADA` a `PENDENTE` (RS-15, RS-48). Como no
+  nome (fatia 4), a normalização roda depois do teto, e não no construtor do DTO.
+- **O que se grava vem da lista** (itens 2 e 4). `cidade` e código saem sempre da mesma linha
+  da tabela `municipio`: `recife`, `RECIFE` e `Santa Barbara d’Oeste` são gravadas como "Recife"
+  e "Santa Bárbara d'Oeste". Acaba a cidade com uma grafia por organização, e a letra parecida
+  de outro alfabeto (RR-24) deixa de passar neste campo: a chave dela não está na lista. Um
+  ponto só faz a conferência, usado pelo service da organização e pelo da oportunidade.
+- **Mesmo 400 para a cidade que não existe e para a de outra UF** (item 4). "Xyzópolis" com PE
+  e "Salvador" com PE respondem o mesmo corpo: mesmo status, mesmo campo `cidade`, mesma
+  mensagem (o texto é critério de RF-03 e RF-11). O servidor procura só dentro da UF enviada:
+  não procura nas outras, não diz de que UF a cidade é e não sugere uma parecida. A mensagem é
+  fixa e não repete o valor enviado (RS-23).
+- **Dado antigo sem mudança** (pergunta A; item 1; IB-1 e IB-2). Organização ou oportunidade
+  gravada antes desta etapa, cuja cidade a migração não casou, tem a cidade em texto e o código
+  nulo (RS-57). Na edição de um registro assim, quando a `uf` enviada é a gravada e a chave da
+  `cidade` enviada é igual à chave da cidade gravada, a `cidade` não passa pelo passo 4 e
+  **nunca responde 400**: a lista é consultada pela chave, e, se o município existe, a cidade é
+  corrigida ali (código e nome da lista); se não existe, a edição é aceita, cidade, UF e código
+  ficam **como estavam**, o texto do pedido não substitui o gravado, e o registro continua
+  sinalizado. A organização não perde a edição de vagas, prazo ou descrição por causa de uma
+  cidade antiga. Cidade ou UF diferente da gravada segue os passos 4 e 5: resolve ou responde
+  400. O atalho só existe na edição e só com o código nulo; no cadastro, na publicação e em
+  registro que já tem código, a cidade resolve ou responde 400.
+- **Na oportunidade `ONLINE`, a cidade é opcional** (pergunta D; IB-6). Com a modalidade
+  `ONLINE`, `cidade` ausente, nula ou vazia depois de normalizada é gravada como nula, com o
+  código nulo, sem erro, como a mensagem vazia da inscrição; preenchida, passa pelos passos 4 e
+  5, como em qualquer modalidade. Em `PRESENCIAL` e `HIBRIDA` a cidade continua obrigatória:
+  sem ela, 400 no campo `cidade`, e nada é gravado. A regra fica no service, que conhece a
+  modalidade, como a do local (RF-11 / CA-7): a coluna anulável não é a regra. A `uf` continua
+  obrigatória em todas as modalidades, e a cidade da organização também.
+- **Custo com teto** (item 20). O teto de 200 vem antes de tudo; a normalização e a chave são
+  as funções que já existem, em tempo linear; a comparação é de igualdade, só com os municípios
+  de uma UF. Não há comparação aproximada, `LIKE`, expressão regular nem sugestão (RS-57).
+- **Na tela.** A lista do navegador e a escolha no combobox são conforto (RS-17): quem decide é
+  a API. Textos, ordem dos campos e mensagens são critério de RF-03, RF-07, RF-11 e RF-13.
+
 **Protege:** RF-01 (CA-3), RF-03 (CA-2), RF-07 (CA-4), RF-08 (CA-3), RF-09 (CA-3, CA-11, CA-14 a
   CA-16), RF-11 (CA-3, CA-4), RF-13 (CA-3), RF-15 (CA-7), RF-19 (CA-3), RF-21 (CA-3), RF-24
   (CA-5), RF-31 (CA-2, CA-11); na fatia 4, também RF-03 (CA-13), RF-07 (CA-6), RF-08 (CA-21),
   RF-11 (CA-10 a CA-13), RF-13 e RF-15 (CA-13). (O RF-15 / CA-8, das sugestões de cidade, saiu
-  desta lista na busca ampliada.)
+  desta lista na busca ampliada.) Na cidade pela lista do IBGE, também os critérios da cidade
+  de RF-03, RF-07, RF-11 e RF-13, a escrever em `02-requisitos.md`.
 
 **Verificação:**
 
@@ -2809,6 +2976,41 @@ O que vale em todos os passos:
     caractere por outro, sem expressão regular; nenhuma expressão regular além de `\p{M}` toca o
     texto, e nenhuma é montada com ele; as listas de descarte são comparadas por igualdade, e o
     dicionário, pelo começo do texto, sem padrão.
+  - Controller (cidade do IBGE) — a resolução pela lista, o mesmo 400 para a cidade que não
+    existe e para a de outra UF e a cidade de vários KB: os testes do RS-57 que levam "RS-16" no
+    nome.
+  - Controller (cidade do IBGE; RR-25 c) — "RS-16: a cidade da organização segue a regra da
+    cidade da oportunidade", parametrizado, no cadastro de organização e em
+    `PUT /api/organizacoes/minha`: "Recife 2", "Rec.", "81 99999-0000" e "PIX: Recife", com PE,
+    respondem 400 com o campo `cidade`, e nada é gravado; "Recife" seguido de 195 espaços (201
+    caracteres) responde 400 sem ser normalizada, e com 194 espaços (200) é aceita e gravada
+    como "Recife".
+  - Service (cidade do IBGE; pergunta D) — "RS-16: na oportunidade ONLINE a cidade é opcional, e
+    nas outras modalidades é obrigatória", parametrizado, ao publicar e ao editar: `ONLINE` com
+    `cidade` ausente, nula, `""`, só espaços e só U+200B grava a cidade e o código nulos, sem
+    erro; `ONLINE` com `recife` e PE grava "Recife" e o código; `ONLINE` com "Xyzópolis" e PE
+    responde 400 no campo `cidade`; `PRESENCIAL` e `HIBRIDA` sem cidade respondem 400 no campo
+    `cidade`, e nada é gravado.
+  - Controller (cidade do IBGE; pergunta D) — "RS-16: a UF continua obrigatória na oportunidade
+    ONLINE sem cidade": `POST /api/oportunidades` com `ONLINE`, sem `cidade` e sem `uf`,
+    responde 400 com o campo `uf`; com `uf`, 201, e a resposta e o detalhe trazem a cidade nula.
+  - Service (cidade do IBGE; pergunta A) — "RS-16: dado antigo sem mudança é aceito e continua
+    sinalizado", na edição do perfil e na da oportunidade sem inscrição aceita: com "Recife 2",
+    PE e o código nulo gravados, a edição que envia "Recife 2" e PE (e também `recife 2`, de
+    mesma chave) e muda a descrição é aceita; cidade, UF e código ficam como estavam, o texto
+    gravado continua "Recife 2", e `cidadeForaDaLista` continua verdadeiro.
+  - Service (cidade do IBGE; IB-2) — "RS-16: dado antigo é corrigido quando a cidade enviada
+    resolve, e recusado quando muda e não resolve": com "Recife 2", PE e o código nulo, "Recife"
+    e PE gravam "Recife" e o código; "Olinda 2" e PE e "Recife 2" e PB respondem 400 no campo
+    `cidade`, e nada é gravado; com "São  Paulo" (dois espaços), SP e o código nulo, enviar o
+    mesmo texto grava "São Paulo" e o código. Com "Recife", PE e o código já gravados, "Recife
+    2" e PE respondem 400: o atalho não vale para registro com código.
+  - Revisão (cidade do IBGE) — a ordem dos cinco passos; uma função só confere a cidade,
+    chamada num ponto do service da organização e num do da oportunidade; a normalização da
+    cidade da organização roda depois do teto, e não no construtor do DTO; a cidade obrigatória
+    por modalidade está no service; o atalho do dado antigo só existe na edição, só com o
+    código nulo, e nunca grava texto do pedido. Os casos de cidade dos testes da fatia 4 passam
+    a usar cidade real da UF enviada e modalidade que não seja `ONLINE` (item 22).
 
 #### RS-17
 
@@ -6060,6 +6262,218 @@ está no RR-32.
     não lê `DEMO_ATIVA`, parâmetro, cabeçalho nem corpo; a marca não é coluna nem campo de DTO
     de entrada; os textos da tela são os aprovados.
 
+### Cidade: lista de municípios do IBGE
+
+Entrou em 2026-12-06, com as decisões do usuário sobre
+[`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md) (itens 1 a 22 e perguntas A a D). A cidade
+da organização e a da oportunidade deixam de ser texto livre e passam a ser um município da
+lista oficial, com o código gravado. A ordem dos passos do campo `cidade`, o dado antigo e a
+cidade opcional no `ONLINE` estão no bloco "Cidade pela lista do IBGE" do [RS-16](#rs-16); a
+trava com inscrição aceita e o aviso ao `ADMIN`, no [RS-48](#rs-48); onde a lista mora e por
+quê, no [ADR-045](decisoes/ADR-045-lista-de-municipios-do-ibge.md). O RS-57 cuida da lista em
+si, de quem pode dizer qual é a cidade e da marca do dado antigo. O que nenhuma destas regras
+cobre está no RR-35.
+
+#### RS-57
+
+**A cidade só vem da lista de municípios do IBGE versionada no repositório; o servidor resolve
+pela chave dentro da UF e grava código e nome da lista.**
+
+- **Fonte única, baixada uma vez** (item 5). A lista vem da API de localidades do IBGE, baixada
+  **uma vez**, na máquina de quem desenvolve, por `scripts/gerar-municipios.mjs` (Node, sem
+  dependência: RS-28). Da mesma leitura o script gera as duas cópias: a migração Flyway que
+  cria e preenche a tabela `municipio` (código de 7 dígitos, UF e nome oficial) e os 27
+  arquivos `frontend/public/municipios/{UF}.json`. Nenhuma das duas é escrita à mão. O ADR-045
+  guarda o endereço de origem, a data do download, o SHA-256 do arquivo baixado e o total de
+  municípios.
+- **Nunca em execução.** Backend, navegador, testes e CI não chamam o IBGE nem outro serviço
+  para saber de cidade; só o script, quando alguém o roda. O cadastro não passa a depender de
+  terceiro, e nenhum texto digitado sai do Tsugira (RS-33). No site publicado, a política de
+  conteúdo do RS-54 (`connect-src 'self'`) já impediria a chamada pelo navegador.
+- **O script trata a resposta do IBGE como dado de fora.** O endereço é fixo no script, com
+  `https://`, sem parâmetro vindo de fora. Antes de escrever qualquer arquivo, ele confere cada
+  linha: 27 UFs, código de 7 dígitos com o prefixo da UF e nome dentro da regra da cidade do
+  RS-16 (letras, espaço, hífen e apóstrofo). Uma linha fora disso interrompe o script, sem
+  gerar nada. Na migração, cada município é uma linha de valores de forma fixa, com o
+  apóstrofo do nome dobrado (`d''Oeste`): nenhum outro texto da resposta entra no arquivo. O
+  script não altera nomes; se um nome oficial não estiver na forma que o RS-16 grava, quem
+  acusa é o teste de estrutura, e a decisão volta ao usuário.
+- **Tabela por migração, sem `LOAD DATA`** (item 3). São `INSERT` comuns, com os privilégios
+  que o `tsugira_app` já tem: nada de `LOAD DATA`, `local_infile` nem privilégio `FILE`, e
+  `db/criar-banco.sql` não muda (RS-19). O arquivo da lista só cria a tabela e insere.
+- **O checksum acusa edição posterior.** Onde a migração já foi aplicada (desenvolvimento e
+  publicação), mudar o arquivo impede a aplicação de iniciar, pela validação do Flyway na
+  subida, ligada por padrão; nenhum arquivo de propriedades do projeto a desliga. Mudar a
+  lista é migração nova, com os arquivos do frontend gerados de novo no mesmo commit e o
+  ADR-045 atualizado. No `tsugira_test` o schema é recriado antes da suíte: ali quem acusa é o
+  teste de estrutura.
+- **Estrutura conferida por teste.** Na tabela preenchida: 27 UFs, as da enumeração do
+  projeto; o total registrado no ADR-045; todo código com 7 dígitos, começando pelo código do
+  IBGE da UF da linha; **nenhuma chave de comparação repetida dentro da UF**, com a chave
+  calculada pela função da aplicação (RS-16); e **todo nome da lista, enviado com a UF dele,
+  resolve para o próprio código**, o que prova de uma vez que o nome oficial passa na regra do
+  campo, que normalizar não o altera e que quem escolhe da lista não recebe o erro. Como a
+  chave do município é obtida (coluna preenchida pela migração ou cálculo na aplicação) é da
+  Fase 3; se for coluna gerada pelo script, este teste a compara, linha a linha, com a da
+  função da aplicação: uma segunda função de chave não vale como fonte.
+- **As duas cópias são iguais, por teste.** Cada `{UF}.json` é uma lista de objetos
+  `{ "codigo", "nome" }` dos municípios daquela UF, ordenada pelo nome; o código vai no arquivo
+  só para a conferência, e o pedido continua sem ele (IB-3). Um teste compara os 27 arquivos com a
+  tabela: para cada UF, os mesmos códigos e nomes, caractere a caractere, sem sobra de um lado nem
+  do outro, e nenhum arquivo além dos 27.
+- **O pedido leva só `cidade` e `uf`; quem resolve é o servidor** (itens 2 e 4). No cadastro
+  de organização (RF-03), na edição do perfil (RF-07; `PUT /api/organizacoes/minha`), ao
+  publicar e ao editar oportunidade (RF-11, RF-13), o servidor calcula a chave de comparação da
+  cidade normalizada e procura, **só entre os municípios da UF enviada**, o de mesma chave.
+  Achou: grava o código e o nome **daquela linha da lista**. O texto digitado nunca é gravado.
+  A ordem completa dos passos está no RS-16.
+- **Código e marca no corpo são ignorados** (RS-12). `codigoIbge`, `codigo_ibge`, `municipio`
+  ou `cidadeForaDaLista` enviados no corpo não são lidos: o código de Olinda com `cidade`
+  "Recife" grava Recife. Nenhum DTO de entrada tem esses campos, e não há recusa de campo
+  desconhecido.
+- **Mesmo 400 para a cidade que não existe e para a de outra UF.** As duas respondem o mesmo
+  corpo, no campo `cidade`, e nada é gravado (RS-16). O homônimo é decidido pela UF: "Bom
+  Jesus", que existe em cinco UFs, grava o código da UF enviada.
+- **Custo com teto** (item 20). O teto do valor bruto vem antes de normalizar (RS-16). A
+  comparação é de igualdade entre chaves, com o valor como parâmetro (RS-18), no máximo uma
+  leitura da lista por pedido, restrita a uma UF. Não há `LIKE`, `REGEXP`, distância entre
+  textos nem "você quis dizer": comparação aproximada com milhares de nomes é o que o item 20
+  recusa.
+- **Marca `cidadeForaDaLista`** (item 11). Verdadeira quando o registro tem cidade preenchida
+  e código nulo; falsa nos demais casos, inclusive o da oportunidade `ONLINE` sem cidade.
+  Calculada no servidor a cada resposta, sem coluna própria e **nunca lida do pedido**. Sai nas
+  respostas que a própria organização lê (o perfil, "Minhas oportunidades" e as respostas de
+  criar e de editar) e nas do `ADMIN` (lista de organizações e consulta de análise, RS-48); se
+  sai também na busca e no detalhe públicos é do contrato (IB-4). O código do IBGE não sai em
+  resposta: nenhuma tela precisa dele (RS-22; IB-5). Nada é corrigido ao abrir: leitura não
+  grava (RS-08). Só registro antigo fica marcado; depois desta etapa, nenhuma gravação nova
+  deixa cidade sem código.
+- **A migração dos dados antigos só preenche o que casa** (item 3). `organizacao` e
+  `oportunidade` ganham `codigo_ibge`, anulável, com chave estrangeira para `municipio`, e
+  `oportunidade.cidade` passa a anulável (pergunta D). Nas linhas que já existem, a
+  reconciliação preenche o código, e troca a cidade pela grafia oficial, **só** quando a UF é a
+  mesma e o nome gravado é igual ao de um município dela, pela igualdade do próprio banco (o
+  agrupamento da coluna ignora maiúsculas e acentos, não espaço, hífen nem pontuação). O que
+  não casa fica como está, com o código nulo: o que a organização digitou é preservado e fica
+  sinalizado. A comparação do banco é mais estreita que a chave, e a sobra é resolvida pela
+  aplicação na gravação seguinte (RS-16; IB-2): erra para o lado do aviso. A reconciliação
+  **não toca** `editadoEm`, `editadaEm`, `versao` (das duas tabelas) nem linha ou coluna de
+  `decisao_organizacao`: nenhuma organização aparece "Editada depois da aprovação", o `ADMIN`
+  com a janela aberta não recebe "Os dados mudaram." por causa dela, e a cópia de cada decisão
+  (RS-15) continua como foi gravada. Consequência para quem implementa (IB-9): a reconciliação
+  fica num arquivo próprio, só com `UPDATE`, que pode ser rodado de novo sem efeito (só mexe em
+  linha de código nulo), separado do que cria tabela e colunas, para o teste rodar o mesmo SQL
+  sobre linhas preparadas. O PR traz a contagem de linhas casadas e sinalizadas de cada tabela.
+- **Nenhum endpoint novo** (item 9). A lista do navegador é arquivo estático, servido pelo
+  Netlify (e pelo Vite, em desenvolvimento), fora de `/api`: a lista de operações públicas do
+  [RS-09](#rs-09) continua com 11 pares (15 no perfil `dev`), e a API, com as 37 operações do
+  ADR-044. O arquivo é pedido por caminho relativo, na mesma origem (RS-24), ao escolher a UF,
+  com a sigla tirada da lista fechada de 27, nunca de texto livre. O cookie de sessão tem
+  `Path=/api` e não acompanha o pedido (RS-07). Só nomes de município estão ali: nada de
+  organização nem de pessoa.
+- **Arquivo que falha não vira lista vazia.** No Netlify, um caminho que não existe cai no
+  retorno para o `index.html` (RS-54) e pode chegar com status 200. O frontend só aceita como
+  lista uma resposta que seja uma lista de textos; erro de rede, outro status ou conteúdo de
+  outro formato é falha de carregamento, com o aviso e o "Tentar de novo" (item 9), e nunca
+  "essa cidade não existe".
+- **Combobox sem biblioteca, opções como texto** (item 8). O campo de cidade é componente do
+  projeto, sem dependência nova (RS-28). As opções e o texto digitado aparecem como texto:
+  nada de `dangerouslySetInnerHTML` nem `innerHTML` para destacar o trecho (RS-20). O filtro
+  compara textos, sem `RegExp` montada com o que a pessoa digita e sem comparação aproximada.
+  A escolha na tela é conforto: quem decide é a API (RS-17).
+
+**Protege:** RF-03, RF-07, RF-08, RF-11, RF-12, RF-13.
+
+**Verificação:**
+
+  - Repository (MySQL real, depois do Flyway) — "RS-57: a tabela de municípios tem as 27 UFs, o
+    total do ADR-045 e códigos de 7 dígitos com o prefixo da UF": as UFs distintas são as 27 da
+    enumeração; a contagem é o total registrado no ADR-045, escrito no teste como número fixo;
+    todo código tem 7 dígitos e começa pelo código do IBGE da UF da linha, tirado de uma tabela
+    fixa do próprio teste, e não da lista (RO 11, AC 12, AM 13, RR 14, PA 15, AP 16, TO 17, MA
+    21, PI 22, CE 23, RN 24, PB 25, PE 26, AL 27, SE 28, BA 29, MG 31, ES 32, RJ 33, SP 35, PR
+    41, SC 42, RS 43, MS 50, MT 51, GO 52, DF 53; a conferir na página de UFs do IBGE ao
+    escrever o teste); "Brasília" existe no DF, e "Recife", em PE.
+  - Repository (MySQL real; a função de conferência é chamada direto, com o repositório real) —
+    "RS-57: nenhuma chave de comparação se repete dentro da UF, e todo nome da lista resolve
+    para o próprio código": para cada UF, as chaves, calculadas pela função da aplicação, são
+    todas diferentes; para cada linha, a conferência da cidade com o nome e a UF dela devolve o
+    código dela, e o nome é igual ao seu próprio valor normalizado (sem U+2019 e sem espaço em
+    dobro).
+  - Repository (MySQL real; lê os arquivos do frontend como texto, como a camada Configuração) —
+    "RS-57: os 27 arquivos de municípios do frontend são iguais à tabela": existem exatamente
+    os 27 arquivos `frontend/public/municipios/{UF}.json`; cada um é uma lista de textos; para
+    cada UF, os nomes do arquivo e os da tabela são os mesmos, sem sobra de nenhum lado.
+  - Configuração — "RS-57: a migração da lista só cria a tabela e insere linhas de forma fixa":
+    lido como texto, o arquivo não tem `LOAD DATA`, `UPDATE`, `DELETE`, `DROP`, `ALTER` nem
+    `GRANT`; depois do `CREATE TABLE`, toda linha de valores tem a forma fixa (código de 7
+    dígitos, UF de duas letras maiúsculas e nome só com letras, espaço, hífen e apóstrofo
+    dobrado), e nenhuma outra instrução existe no arquivo. "RS-57: a reconciliação só tem UPDATE
+    em organizacao e oportunidade": o arquivo não cita as colunas de `editadoEm`, `editadaEm` e
+    `versao` nem a tabela `decisao_organizacao`.
+  - Repository (MySQL real) — "RS-57: a reconciliação preenche código e grafia só do que casa, e
+    não toca editadoEm, editadaEm, versao nem o histórico de decisões": com linhas preparadas de
+    código nulo (organização "recife" com PE, "São  Paulo" com dois espaços e SP, "Recife 2"
+    com PE e "Salvador" com PE; oportunidade "RECIFE" com PE e "Bom Jesus" com PI), cada uma com
+    data de edição e `versao` conhecidas, e uma decisão com a cópia "recife", o arquivo da
+    reconciliação é rodado como está no repositório: "recife" e "RECIFE" viram "Recife" com o
+    código; "Bom Jesus" ganha o código que começa por 22; "São  Paulo", "Recife 2" e "Salvador"
+    com PE ficam com o texto igual e o código nulo; `editadoEm`, `editadaEm` e `versao` de todas
+    as linhas são os de antes; a cópia da decisão continua "recife"; rodado de novo, nada muda.
+  - Controller — "RS-57, RS-16: a cidade é resolvida pela chave dentro da UF e gravada com o
+    nome e o código da lista", parametrizado pelas quatro operações (cadastro de organização,
+    `PUT /api/organizacoes/minha`, `POST /api/oportunidades` e `PUT /api/oportunidades/{id}`):
+    `recife`, `RECIFE` e `  Recife ` com PE são devolvidas como "Recife"; `Santa Barbara
+    d’Oeste` (sem acento e com U+2019) com SP, como "Santa Bárbara d'Oeste"; a linha gravada,
+    lida pelo repositório, tem o código do município, e `cidadeForaDaLista` é falso.
+  - Controller — "RS-57, RS-16: cidade que não existe e cidade de outra UF respondem o mesmo 400
+    no campo cidade", nas quatro operações: "Xyzópolis" com PE e "Salvador" com PE respondem
+    400 em `application/problem+json`, com `campos.cidade`, e os dois corpos são iguais, sem o
+    valor enviado e sem nome de outra UF; nada é gravado. "Bom Jesus" com PI grava um código que
+    começa por 22, e com RS, um que começa por 43.
+  - Controller — "RS-12, RS-57: código do município e cidadeForaDaLista no corpo são
+    ignorados", nas quatro operações: com `cidade` "Recife", `uf` PE e, a mais, `codigoIbge` e
+    `codigo_ibge` com o código de Olinda, `municipio` com "Olinda" e `cidadeForaDaLista`
+    verdadeiro, a resposta é a de sucesso, a linha gravada tem o código de Recife, e a marca
+    sai falsa.
+  - Controller — "RS-57, RS-16: cidade de vários KB responde 400 no campo, sem repetir o valor":
+    com `cidade` de 4 000 caracteres (BA-6), feita de nomes de cidade separados por espaço, a
+    resposta é 400 com `campos.cidade`, o corpo tem menos de 1 000 caracteres e não contém
+    nenhum dos nomes enviados; nada é gravado.
+  - Service — "RS-57: cidade fora da regra do campo não chega à consulta de municípios": com
+    "Recife 2" e com 81 letras, a recusa acontece sem nenhuma chamada ao repositório de
+    municípios (dublê); com `recife` e PE, ele é chamado uma vez, com PE.
+  - Service — "RS-57: cidadeForaDaLista é verdadeiro só com cidade preenchida e código nulo",
+    parametrizado, para organização e para oportunidade: "Recife" com código, falso; "Recife 2"
+    sem código, verdadeiro; oportunidade `ONLINE` sem cidade e sem código, falso.
+  - Controller — "RS-57: a marca sai nas respostas da própria organização, calculada no
+    servidor": com uma organização e uma oportunidade gravadas pelo repositório com "Recife 2",
+    PE e o código nulo, a leitura do próprio perfil e "Minhas oportunidades" trazem
+    `cidadeForaDaLista` verdadeiro; depois de a organização editar o perfil com "Recife" e PE, a
+    marca do perfil sai falsa; em nenhuma dessas respostas há o código do IBGE. As respostas do
+    `ADMIN` estão no teste do RS-48 que leva "RS-57" no nome.
+  - Controller — a lista de operações públicas: o teste do RS-09 que confere os 11 pares, sem
+    mudança; ele falha se uma operação de municípios for aberta.
+  - Componente — "RS-57, RS-20: o campo de cidade trata como texto o que a pessoa digita": com a
+    lista de PE carregada, digitar `.*`, `(a+)+$`, `[` e `\` não lança erro e não mostra
+    nenhuma opção; digitar `rec` mostra "Recife". "RS-57, RS-20: as opções são texto": com um
+    arquivo de teste que traz `<img src=x onerror=alert(1)>` como nome, a opção mostra esse
+    texto, e nenhum elemento `img` é criado.
+  - Componente — "RS-57: arquivo de municípios que falha não vira lista vazia": ao escolher PE,
+    o pedido vai para `/municipios/PE.json`; com erro de rede, com status 404 e com 200
+    trazendo HTML, o campo mostra a falha de carregamento com "Tentar de novo", e não a
+    mensagem de cidade não encontrada.
+  - Revisão — nenhuma dependência nova no `pom.xml` nem no `package.json`; `ibge.gov.br` só
+    aparece em `scripts/gerar-municipios.mjs` e no ADR-045; o script usa endereço fixo com
+    `https://`, só módulos do Node, e interrompe sem gerar arquivo quando uma linha foge da
+    forma; a consulta de municípios é método derivado ou tem parâmetros nomeados, sem `LIKE`
+    nem `REGEXP` (RS-18); nenhum DTO de entrada tem código ou marca; nenhuma propriedade desliga
+    a validação do Flyway; no componente, nenhum `RegExp`, `dangerouslySetInnerHTML` nem
+    `innerHTML`; o ADR-045 tem endereço, data, SHA-256 e total preenchidos, e o total é o
+    número do teste de estrutura; o PR traz a contagem de linhas casadas e sinalizadas.
+  - Roteiro — depois da publicação, a contagem de organizações e de oportunidades com código
+    nulo no banco publicado, registrada em `08-entrega.md`.
+
 ## 4. Rastreabilidade
 
 Em [`06-rastreabilidade.md`](06-rastreabilidade.md), escrito nas Fases 3 e 4, cada `RS-xx` tem
@@ -6076,7 +6490,7 @@ Cobertura dos temas mínimos de segurança definidos no início do planejamento:
 | Sessão | RS-07, RS-08, RS-40, RS-43; ADR-009, ADR-030 |
 | Autorização | RS-09, RS-10, RS-11, RS-12; conta `ADMIN` única: RS-55, ADR-042 |
 | Verificação | RS-13, RS-14, RS-15, RS-35, RS-48; na denúncia: RS-44, RS-45; no registro das ações do `ADMIN` em categorias: RS-49; no registro da remoção de oportunidade: RS-50; no registro da desativação de usuário: RS-51; no CNPJ e no selo de conferência: RS-52; na marca de oportunidade fictícia da demonstração: RS-56; ADR-036, ADR-039 |
-| Validação | RS-16, RS-17 |
+| Validação | RS-16, RS-17; na lista de municípios e na conferência da cidade: RS-57; ADR-045 |
 | Injeção | RS-18 |
 | Banco | RS-19 |
 | XSS | RS-20, RS-21; ADR-034 |
@@ -6148,6 +6562,15 @@ Onde cada requisito é comprovado:
 | RS-54 | Configuração, Roteiro |
 | RS-55 | Inicialização, Repository, Revisão |
 | RS-56 | Service, Controller, Componente, Página, Revisão |
+| RS-57 | Repository, Configuração, Service, Controller, Componente, Revisão, Roteiro |
+
+Na cidade pela lista do IBGE (2026-12-06) ganham testes novos: RS-16 (Controller, Service e
+Revisão: a cidade da organização na regra, a cidade opcional no `ONLINE`, o dado antigo sem
+mudança e a correção dele), RS-48 (Service, Controller, Componente e Revisão: a trava pelo
+código, a oportunidade antiga com inscrição aceita e o aviso ao `ADMIN`) e RS-12 (Controller:
+código e marca no corpo, no teste do RS-57). O RS-57 é novo. O teste dos 11 pares do RS-09 não
+muda, e é ele que prova que nenhuma operação foi aberta. Os casos de cidade dos testes da fatia
+4 passam a usar cidade real da UF enviada.
 
 Na busca ampliada (2026-12-05) ganham testes novos ou reescritos: RS-09 (Controller: a operação
 de sugestões retirada; saem os cinco testes dela), RS-12 (Controller: `demonstracao` no corpo),
@@ -6315,7 +6738,7 @@ esquecimento.
 | RR-22 | **Entrou em 2026-12-03, com o registro de auditoria da aprovação (AU-2, AU-3); aceito pelo usuário no mesmo dia, nas decisões dos cenários da fatia 2 ("RR-22 e AU-3: aprovados").** O registro da aprovação (RS-15) tem três limites: (a) as conferências e a observação são uma declaração do `ADMIN`: o sistema não comprova que o site foi aberto nem que o contato foi feito; (b) o histórico é "só inserção" pela aplicação, não pelo banco: o `tsugira_app` tem `UPDATE` e `DELETE` em todas as tabelas (RR-11), e quem tiver a credencial do banco altera ou apaga um registro sem deixar marca; (c) a observação é texto livre: o aviso do RS-30 pede para não escrever dado pessoal do responsável, mas nada impede, e o texto continua no histórico depois que a organização exclui a conta | (a) É o que uma análise humana permite registrar: o registro liga a decisão a uma conta autenticada, com data e hora, e passa a dizer o que ela declarou ter conferido. (b) Há uma única conta `ADMIN`, e o banco roda na máquina de quem avalia; tirar `UPDATE` e `DELETE` de uma tabela pediria um segundo usuário de banco, ou gatilhos, que o `tsugira_app` não tem privilégio para criar (ADR-002). (c) Só o `ADMIN` lê o histórico (RS-10, RS-22), e a observação não vai para o log nem para outra resposta (RS-33, RS-15) | Antes de uma implantação pública, ou se houver mais de um `ADMIN`: usuário de banco sem `UPDATE` nem `DELETE` nas tabelas do histórico, e uma forma de tirar da observação um dado pessoal escrito por engano |
 | RR-23 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 2; aceito pelo usuário em 2026-12-04 (CN-9 fechada), com uma condição: o `ADMIN` escreve às organizações a partir do `CONTATO_EMAIL`, a caixa da equipe, que é diferente do e-mail de login (`ADMIN_EMAIL`).** Limites do que foi decidido: (a) o `ADMIN` passa a ver o e-mail do responsável na análise (RS-48) e, ao escrever para ele, mostra o próprio endereço a quem pode ser uma organização falsa; se for o `ADMIN_EMAIL`, ela fica sabendo o e-mail de login da única conta `ADMIN` e pode travá-la errando a senha (RR-7) ou mirar nela um e-mail falso (RR-16); (b) **revisto em 2026-12-03 (cenários da fatia 4, item 6):** dizia que o aviso de nome repetido só pegava o nome igual, salvo maiúsculas e acentos; ele passa a comparar pela chave, que também ignora espaços, pontuação e caracteres invisíveis (RS-48, RS-16). Continua sem pegar a abreviação, a palavra trocada ou tirada ("Defensoria Publica - PE", sem o "de", passa sem aviso) e a letra parecida de outro alfabeto, e a conferência "Não se apresenta como órgão público" é declaração do `ADMIN`, como as outras (RR-22); (c) o nome do servidor em ASCII denuncia letra de outro alfabeto, mas não o domínio parecido feito só de letras comuns nem o encurtador, e o aviso não impede o `ADMIN` de digitar a senha em outro site; não há segundo fator; (d) a rejeição não leva versão: a cópia dela é a dos dados do momento da gravação, que podem ser diferentes dos que o `ADMIN` viu (CN-3); e aprovar de novo uma organização que já está `APROVADA` não muda o status, de modo que a versão pode continuar a mesma e o pedido repetido deixar dois registros iguais (**fechado em 2026-12-04, na fatia 6:** aprovar só vale para `PENDENTE`, e a `APROVADA` responde 409, sem registro, RS-15); (e) o histórico de organização que excluiu a conta responde 200, mas nenhuma tela leva a ele antes da fatia 6; e os dados da organização ficam guardados: se ela leva no nome o nome do responsável, o nome fica (ADR-036); (f) a saída que falha num computador compartilhado deixa a sessão aberta por até 30 minutos se a pessoa for embora sem ler o aviso (RF-04 / CA-12) | (a) Decisão do usuário, para "Contato confirmado" ter o que confirmar; o `ADMIN` já vê o e-mail de todo usuário (RF-25). **Condição do aceite (2026-12-04):** o `ADMIN` escreve pela caixa da equipe, o `CONTATO_EMAIL`, variável que já existe e já é pública na página "Ajuda" (RS-27), nunca pelo e-mail de login (`ADMIN_EMAIL`), e os dois endereços são diferentes; nenhuma variável nova. É regra de operação: o e-mail é escrito fora do sistema (RS-30), e, até a fatia 5, nenhum teste a conferia (IN-5); desde a fatia 6, a trava de inicialização do RS-29 confere que os dois endereços são diferentes, não que o `ADMIN` usa o certo. (b) e (c) São avisos para uma análise humana, não filtros: comparar nomes "parecidos" ou manter lista de domínios confiáveis daria falso alarme ou falsa segurança. (d) A rejeição não dá selo a ninguém, e a organização a desfaz corrigindo os dados (RF-07 / CA-3); o registro em dobro não muda status nem esconde nada, e a tela não oferece "Aprovar" a quem já está aprovada e bloqueia o pedido em andamento (RNF-09 / CA-2). (e) Dados da organização não são dados da pessoa (ADR-014), e é depois do golpe que o registro mais importa. (f) O token dura 30 minutos e não é renovado (RS-05), e as ações críticas pedem a senha (RS-32) | Na fatia 6: o filtro "Conta excluída" na lista do `ADMIN`. Antes de uma implantação pública: segundo fator para o `ADMIN`, limite de tentativas e de cadastros por IP (RR-3, RR-7) e `ADMIN_EMAIL` que não seja previsível nem o endereço usado para escrever às organizações. Na fatia 6 (IN-5, decidida pelo usuário em 2026-12-04): a conferência, na inicialização, de que `CONTATO_EMAIL` e `ADMIN_EMAIL` são diferentes, especificada no RS-29; ela não pega dois endereços da mesma caixa nem um `CONTATO_EMAIL` diferente no build do frontend, que continuam regra de operação |
 | RR-24 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 3. Respondido pelo usuário no mesmo dia, com os cenários da fatia 4 (CT-7): nada dele aguarda resposta.** As partes (a), (c) e (e) e a primeira metade de (d) vêm de decisões dele (itens 1, 13, 16, 17 e 18 dos cenários da fatia 3). As duas que faltava ele ver foram decididas, e não só aceitas: a segunda metade da (b), pelo item 6 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), e o fim da (d), pelo item 26, como está marcado em cada uma. Limites do que foi decidido para as categorias: (a) letra parecida de outro alfabeto não é tratada: "Inclusãо digital", com "о" cirílico, passa pela normalização, pela consulta de nome repetido e pela chave única, e o filtro público mostra duas opções iguais, com as oportunidades divididas entre elas; (b) a lista de caracteres invisíveis do RS-16 é fechada: um caractere fora dela que a fonte desenhe em branco passa; **a segunda metade foi fechada em 2026-12-03 (item 6 dos cenários da fatia 4):** dizia que a normalização valia só para o nome da categoria, e que nome de organização, título e descrição de oportunidade aceitavam caractere invisível e marca de direção; desde a fatia 4, o nome da organização e o título, o local e a cidade da oportunidade passam pela mesma normalização, e a descrição da oportunidade perde os caracteres invisíveis e as marcas de direção (RS-16); o que sobra disso está no RR-25 (c); (c) o histórico de categorias (RS-49) ainda não tem tela nem operação de leitura: só é lido no banco, por quem tem a credencial dele, e registro que ninguém lê audita pouco; o "só inserção" é garantido pela aplicação, não pelo banco, como no RR-22 (b); o motivo é uma declaração do `ADMIN`, que o sistema não confere (dez letras quaisquer passam), e a criação não pede motivo; (d) a categoria não tem versão: com duas abas, vale a última renomeação (item 16), e duas ações na mesma categoria que chegam ao mesmo tempo podem deixar dois registros com o mesmo nome anterior (isto é só da categoria: a oportunidade ganhou versão na rodada 1 do `/gate` da fatia 4, em 2026-12-04, e de duas remoções simultâneas dela fica um registro só, [RS-50](#rs-50)); **o fim desta parte foi fechado em 2026-12-03 (item 26 dos cenários da fatia 4):** dizia que a remoção que perde a corrida para uma oportunidade recém-vinculada era recusada pela chave estrangeira e respondia 500; passa a responder 409, com a mensagem de RF-09 / CA-7, e a publicação que perde a corrida para a remoção, 400 no campo `categoriaId` (RS-23); (e) não há teto para a quantidade de categorias (item 17), e as tentativas recusadas com 403 não deixam sinal (item 18) | (a) Decisão do usuário (item 13). Só o `ADMIN` cria e renomeia categoria (RS-10), e a gêmea criada assim fica registrada com autor, data e hora (RS-49); ele a renomeia ou remove. (b) A lista cobre os controles, os caracteres de formato e os que o Unicode marca como sem desenho, que é o que vem ao colar texto de outra página ou de um editor. O que a organização escreve passa pela análise humana (RS-15) e aparece sempre como texto (RS-20): a marca de direção muda a ordem na tela, não o que está gravado nem para onde um link leva (RS-21). (c) Decisão do usuário: a tela fica para depois. O registro existe desde a primeira ação, e a leitura que vier mostra tudo desde o começo; há uma única conta `ADMIN`, e o banco roda na máquina de quem avalia (RR-22). (d) Um `ADMIN` e um campo (decisão do usuário, item 16); cada registro tem data e hora, e a ordem deles reconstrói o que houve. O 500 da corrida deixou de existir na fatia 4 (RS-23). (e) Só o `ADMIN` cria categoria (decisões do usuário, itens 17 e 18) | (a) Se houver mais de um `ADMIN`, ou antes de uma implantação pública: restringir o nome ao alfabeto latino ou comparar pela forma sem letras confundíveis. (b) A normalização dos outros textos foi decidida na fatia 4 (item 6); a lista fechada de invisíveis, antes de uma implantação pública. (c) Quando a tela de leitura do histórico de categorias for construída; antes de uma implantação pública, junto com o RR-22. (d) A conversão em 409 da recusa da chave estrangeira foi feita na fatia 4 (item 26); com mais de um `ADMIN`: versão na categoria. (e) Na Fase 6, se sobrar prazo (teto); depois da entrega (sinal do 403) |
-| RR-25 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 4; aceito pelo usuário em 2026-12-04 (CO-9), com os dois acréscimos dos cenários da fatia 5 (itens 3 e 27 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md)), marcados em (b) e (h).** As partes vêm de decisões dele (itens 1, 7, 10, 20, 21, 23 e 24 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md)) ou do que elas deixam. Limites: (a) o registro da remoção (RS-50) é "só inserção" pela aplicação, não pelo banco, e o motivo é uma declaração do `ADMIN`, que o sistema não confere (como no RR-22 b e no RR-24 c); a dona remove sem motivo; nenhuma tela nem operação lista os registros: fora a data e o motivo que a dona vê, eles só são lidos no banco; a organização lê o motivo e fica sabendo o que chamou a atenção do `ADMIN`; e o motivo é texto livre mostrado a ela: se o `ADMIN` escrever ali o nome de quem reclamou, a organização vê e o registro guarda, porque a dica junto do campo (RS-30, RS-50) orienta, não impede, e o servidor não examina o conteúdo; (b) a edição da oportunidade guarda a data, não o que mudou (RS-48): quem publica algo legítimo, troca o texto e depois remove deixa as datas e o texto final, não o que esteve no ar; a trava de local, início e modalidade com inscrição aceita só existe a partir da fatia 5, não cobre link, descrição, título, cidade, prazo nem vagas, e quem já foi aceito não recebe notificação de mudança nenhuma; **acrescentado em 2026-12-04 (item 3 dos cenários da fatia 5):** a trava é contornável por quem ela trava: a organização recusa os aceitos, edita o local ou o início e aceita de novo (RF-24 deixa trocar um status pelo outro), e a pessoa continua "Aceita", agora com outro endereço. O contorno é aceito; o que o atenua é o aviso na inscrição, "A organização atualizou esta oportunidade em dd/mm/aaaa, depois da sua inscrição. Confira o início e o local." (RS-48), que a pessoa só lê se abrir "Minhas inscrições" e que diz que houve edição, não o que mudou; (c) a normalização herda a lista fechada de caracteres invisíveis e não trata letra parecida de outro alfabeto (RR-24 a e b): um título ou um nome de organização com "о" cirílico tem outra chave e escapa do 409 e do aviso de nome repetido; a descrição e a cidade do cadastro da organização ficam fora desta fatia (a cidade, como pendência registrada no PR): a cidade da organização continua aceitando número e símbolo, sem a normalização e sem a troca do apóstrofo; a descrição da oportunidade mantém espaços de qualquer tipo; e, com a organização `APROVADA`, o nome gravado antes da fatia 4 fica como está, mesmo com espaço a mais (RS-35); (d) o 409 de título repetido vale só entre as oportunidades disponíveis (abertas ou encerradas) da mesma organização e só para a mesma chave de comparação, que mantém os números (CO-7): uma letra ou um número trocado escapa ("Curso de informática 1", "2" e "3" são três oportunidades), de modo que ele barra o reenvio e a cópia idêntica, não quem quer ocupar a busca; não há teto de oportunidades por organização; e a oportunidade encerrada que não foi removida segura o título: para repeti-lo, a organização remove a antiga ou muda o título (o ano ou o número da turma bastam); (e) no detalhe, o nome do servidor em ASCII denuncia a letra de outro alfabeto, mas não o domínio parecido feito de letras comuns nem o encurtador, e a página para onde o link leva pode mudar sem o link mudar (RR-4, RR-23 c); (f) dentro do teto de 1 ano, a oportunidade com prazo distante continua aberta, recebendo inscrições, e o início já passado não é recusado na edição (P-15); (g) a dica dos campos "Descrição" e "Local" orienta, não impede: telefone ou endereço de uma pessoa escrito ali fica público e, pela remoção lógica, continua no banco depois da remoção e da exclusão da conta (ADR-014, RS-30). **Fechado como aceito em 2026-12-04 (cenários da fatia 6, item 26):** a exclusão da conta não apaga a descrição nem o local das oportunidades; eles ficam no banco, com o título, e nunca saem em resposta pública (RS-14); (h) depois de o `ADMIN` remover um golpe, a organização, ainda aprovada, publica de novo; reaprovar uma organização rejeitada devolve à busca tudo o que ela tinha, sem o `ADMIN` rever, e, **acrescentado em 2026-12-04 (item 27 dos cenários da fatia 5)**, devolve também as listas de inscritos: ela volta a ler nome, e-mail e mensagem de quem se inscreveu antes da rejeição, leitura que a rejeição tinha cortado (RS-13); não há lista de publicações para o `ADMIN`; e nenhum filtro confere se o conteúdo está dentro do edital | (a) Decisão do usuário (item 1): o registro existe desde a primeira remoção e liga o ato a uma conta autenticada e a um instante do servidor, e a tela de leitura fica para depois; a organização já lê o motivo da rejeição (RF-07 / CA-1), e saber por que a oportunidade saiu é o que permite a quem agiu de boa-fé corrigir. (b) Decisão do usuário (item 7): a cópia a cada edição ficou para depois; a linha da oportunidade removida continua no banco, com o texto final (ADR-014); a trava cobre o que leva a pessoa aceita ao lugar ou à hora errada. O contorno é decisão do usuário em 2026-12-04 (item 3 dos cenários da fatia 5): impedir a troca de status tiraria da organização a correção de um engano (RF-24), e o aviso manda a pessoa conferir o início e o local. (c) Como no RR-24: o que a organização escreve passa pela análise humana e aparece sempre como texto (RS-20); a trava do nome não grava nada, para não ficar mais fraca. (d) Decisão do usuário (item 21): o número do teto é regra de negócio; a tela trava o botão durante o envio, o 409 cobre o reenvio depois de a rede cair, e o banco decide os dois pedidos simultâneos (RS-16). Manter os números na chave é decisão da coordenação (CO-7), pelo critério 14 e pela regra "Chave de comparação" de `02-requisitos.md`: turmas numeradas e edições por ano são uso legítimo, e recusá-las empurraria a organização a inventar títulos. (e) É aviso para a pessoa decidir, não filtro, como no RR-23 (c). (f) Decisão do usuário (item 20) e P-15. (g) Decisão do usuário (item 23); o texto de oportunidade removida não sai em resposta pública (RS-14). Em 2026-12-04 (item 26 dos cenários da fatia 6) ele decidiu manter esses dados depois da exclusão da conta: são da organização, não da pessoa (ADR-014), e é depois do golpe que mais importam como prova (ADR-036). (h) Decisão do usuário (itens 10 e 24): moderação humana posterior (P-2); a janela de remoção lembra o `ADMIN` de rejeitar a organização que agiu de má-fé, e a rejeição tira tudo do ar na hora (RS-14); a reaprovação é uma decisão do `ADMIN`, com conferências e registro (RS-15), e é o status `APROVADA` que dá a leitura dos inscritos (RS-13; decisão do usuário em 2026-12-04, item 27 dos cenários da fatia 5) | (a) Quando a tela de leitura do histórico for construída; antes de uma implantação pública, junto com o RR-22. (b) Na fatia 5, ao construir a trava e o aviso de edição; depois da entrega, a cópia a cada edição e uma resposta ao contorno da trava. (c) Junto com o RR-24 (a); a cidade do cadastro da organização, quando a pendência do PR da fatia 4 for atendida. (d) Quando o usuário definir o teto por organização. (e) Junto com o RR-23. (g) Decidido na fatia 6 (2026-12-04): ficam. Antes de uma implantação pública: uma forma de tirar da descrição ou do local um dado pessoal de terceiro escrito por engano, como no RR-22. (h) Na Fase 6: a contagem de oportunidades que voltam à busca na janela de aprovação, com a de inscrições (item 24 dos cenários da fatia 5), e a decisão entre o RF-31 e uma lista de publicações recentes |
+| RR-25 | **Entrou em 2026-12-03, com as decisões dos cenários antecipados da fatia 4; aceito pelo usuário em 2026-12-04 (CO-9), com os dois acréscimos dos cenários da fatia 5 (itens 3 e 27 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md)), marcados em (b) e (h).** As partes vêm de decisões dele (itens 1, 7, 10, 20, 21, 23 e 24 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md)) ou do que elas deixam. Limites: (a) o registro da remoção (RS-50) é "só inserção" pela aplicação, não pelo banco, e o motivo é uma declaração do `ADMIN`, que o sistema não confere (como no RR-22 b e no RR-24 c); a dona remove sem motivo; nenhuma tela nem operação lista os registros: fora a data e o motivo que a dona vê, eles só são lidos no banco; a organização lê o motivo e fica sabendo o que chamou a atenção do `ADMIN`; e o motivo é texto livre mostrado a ela: se o `ADMIN` escrever ali o nome de quem reclamou, a organização vê e o registro guarda, porque a dica junto do campo (RS-30, RS-50) orienta, não impede, e o servidor não examina o conteúdo; (b) a edição da oportunidade guarda a data, não o que mudou (RS-48): quem publica algo legítimo, troca o texto e depois remove deixa as datas e o texto final, não o que esteve no ar; a trava de local, início e modalidade com inscrição aceita só existe a partir da fatia 5, não cobre link, descrição, título, cidade, prazo nem vagas, e quem já foi aceito não recebe notificação de mudança nenhuma; **acrescentado em 2026-12-04 (item 3 dos cenários da fatia 5):** a trava é contornável por quem ela trava: a organização recusa os aceitos, edita o local ou o início e aceita de novo (RF-24 deixa trocar um status pelo outro), e a pessoa continua "Aceita", agora com outro endereço. O contorno é aceito; o que o atenua é o aviso na inscrição, "A organização atualizou esta oportunidade em dd/mm/aaaa, depois da sua inscrição. Confira o início e o local." (RS-48), que a pessoa só lê se abrir "Minhas inscrições" e que diz que houve edição, não o que mudou; (c) a normalização herda a lista fechada de caracteres invisíveis e não trata letra parecida de outro alfabeto (RR-24 a e b): um título ou um nome de organização com "о" cirílico tem outra chave e escapa do 409 e do aviso de nome repetido; a descrição e a cidade do cadastro da organização ficam fora desta fatia (a cidade, como pendência registrada no PR): a cidade da organização continua aceitando número e símbolo, sem a normalização e sem a troca do apóstrofo. **Resolvido em 2026-12-06, na parte da cidade da organização (cidade pela lista do IBGE):** ela passa pela mesma normalização e pela mesma regra da cidade da oportunidade e só é gravada da lista de municípios, com o código, no cadastro e na edição do perfil ([RS-16](#rs-16), [RS-57](#rs-57)); o que foi gravado antes e não casou com a lista fica sinalizado (RR-35). O resto deste item continua; a descrição da oportunidade mantém espaços de qualquer tipo; e, com a organização `APROVADA`, o nome gravado antes da fatia 4 fica como está, mesmo com espaço a mais (RS-35); (d) o 409 de título repetido vale só entre as oportunidades disponíveis (abertas ou encerradas) da mesma organização e só para a mesma chave de comparação, que mantém os números (CO-7): uma letra ou um número trocado escapa ("Curso de informática 1", "2" e "3" são três oportunidades), de modo que ele barra o reenvio e a cópia idêntica, não quem quer ocupar a busca; não há teto de oportunidades por organização; e a oportunidade encerrada que não foi removida segura o título: para repeti-lo, a organização remove a antiga ou muda o título (o ano ou o número da turma bastam); (e) no detalhe, o nome do servidor em ASCII denuncia a letra de outro alfabeto, mas não o domínio parecido feito de letras comuns nem o encurtador, e a página para onde o link leva pode mudar sem o link mudar (RR-4, RR-23 c); (f) dentro do teto de 1 ano, a oportunidade com prazo distante continua aberta, recebendo inscrições, e o início já passado não é recusado na edição (P-15); (g) a dica dos campos "Descrição" e "Local" orienta, não impede: telefone ou endereço de uma pessoa escrito ali fica público e, pela remoção lógica, continua no banco depois da remoção e da exclusão da conta (ADR-014, RS-30). **Fechado como aceito em 2026-12-04 (cenários da fatia 6, item 26):** a exclusão da conta não apaga a descrição nem o local das oportunidades; eles ficam no banco, com o título, e nunca saem em resposta pública (RS-14); (h) depois de o `ADMIN` remover um golpe, a organização, ainda aprovada, publica de novo; reaprovar uma organização rejeitada devolve à busca tudo o que ela tinha, sem o `ADMIN` rever, e, **acrescentado em 2026-12-04 (item 27 dos cenários da fatia 5)**, devolve também as listas de inscritos: ela volta a ler nome, e-mail e mensagem de quem se inscreveu antes da rejeição, leitura que a rejeição tinha cortado (RS-13); não há lista de publicações para o `ADMIN`; e nenhum filtro confere se o conteúdo está dentro do edital | (a) Decisão do usuário (item 1): o registro existe desde a primeira remoção e liga o ato a uma conta autenticada e a um instante do servidor, e a tela de leitura fica para depois; a organização já lê o motivo da rejeição (RF-07 / CA-1), e saber por que a oportunidade saiu é o que permite a quem agiu de boa-fé corrigir. (b) Decisão do usuário (item 7): a cópia a cada edição ficou para depois; a linha da oportunidade removida continua no banco, com o texto final (ADR-014); a trava cobre o que leva a pessoa aceita ao lugar ou à hora errada. O contorno é decisão do usuário em 2026-12-04 (item 3 dos cenários da fatia 5): impedir a troca de status tiraria da organização a correção de um engano (RF-24), e o aviso manda a pessoa conferir o início e o local. (c) Como no RR-24: o que a organização escreve passa pela análise humana e aparece sempre como texto (RS-20); a trava do nome não grava nada, para não ficar mais fraca. (d) Decisão do usuário (item 21): o número do teto é regra de negócio; a tela trava o botão durante o envio, o 409 cobre o reenvio depois de a rede cair, e o banco decide os dois pedidos simultâneos (RS-16). Manter os números na chave é decisão da coordenação (CO-7), pelo critério 14 e pela regra "Chave de comparação" de `02-requisitos.md`: turmas numeradas e edições por ano são uso legítimo, e recusá-las empurraria a organização a inventar títulos. (e) É aviso para a pessoa decidir, não filtro, como no RR-23 (c). (f) Decisão do usuário (item 20) e P-15. (g) Decisão do usuário (item 23); o texto de oportunidade removida não sai em resposta pública (RS-14). Em 2026-12-04 (item 26 dos cenários da fatia 6) ele decidiu manter esses dados depois da exclusão da conta: são da organização, não da pessoa (ADR-014), e é depois do golpe que mais importam como prova (ADR-036). (h) Decisão do usuário (itens 10 e 24): moderação humana posterior (P-2); a janela de remoção lembra o `ADMIN` de rejeitar a organização que agiu de má-fé, e a rejeição tira tudo do ar na hora (RS-14); a reaprovação é uma decisão do `ADMIN`, com conferências e registro (RS-15), e é o status `APROVADA` que dá a leitura dos inscritos (RS-13; decisão do usuário em 2026-12-04, item 27 dos cenários da fatia 5) | (a) Quando a tela de leitura do histórico for construída; antes de uma implantação pública, junto com o RR-22. (b) Na fatia 5, ao construir a trava e o aviso de edição; depois da entrega, a cópia a cada edição e uma resposta ao contorno da trava. (c) Junto com o RR-24 (a); a cidade do cadastro da organização, quando a pendência do PR da fatia 4 for atendida (atendida em 2026-12-06, pelo RS-57). (d) Quando o usuário definir o teto por organização. (e) Junto com o RR-23. (g) Decidido na fatia 6 (2026-12-04): ficam. Antes de uma implantação pública: uma forma de tirar da descrição ou do local um dado pessoal de terceiro escrito por engano, como no RR-22. (h) Na Fase 6: a contagem de oportunidades que voltam à busca na janela de aprovação, com a de inscrições (item 24 dos cenários da fatia 5), e a decisão entre o RF-31 e uma lista de publicações recentes |
 | RR-26 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 5 (item 25 de [`cenarios/fatia-5.md`](cenarios/fatia-5.md): "Risco residual novo, sem código").** Cancelar remove a inscrição (RF-22, ADR-005): a pessoa `RECUSADA` cancela e se inscreve de novo, e a inscrição volta a `PENDENTE`, sem limite de vezes e sem a organização ver que já a tinha recusado. Uma conta insistente ocupa a lista de uma organização pequena e, a cada volta, pode mandar outra mensagem | Barrar exigiria guardar a inscrição cancelada, ou uma marca dela, o contrário do [ADR-005](decisoes/ADR-005-cancelar-inscricao-remove-registro.md), que apaga o registro para a organização não ficar com os dados de quem desistiu. Há no máximo uma inscrição por pessoa em cada oportunidade (RF-19 / CA-2); a mensagem tem 500 caracteres, aparece como texto e sem caracteres invisíveis (RS-20, RS-16); a organização recusa de novo; e o `ADMIN` desativa a conta que insiste (RF-25, fatia 6). Quem foi recusado por engano também volta a se inscrever, que é o uso legítimo | Na fatia 6, ao construir a desativação de usuário (RF-25); antes de uma implantação pública, junto com o RR-3 |
 | RR-27 | **Entrou em 2026-12-04, por decisão do usuário nos cenários antecipados da fatia 6 (item 25 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md): "Risco residual novo"); a parte (b), aceita pelo usuário em 2026-12-05.** (a) A organização rejeitada, ou que teve uma oportunidade removida por golpe, exclui a conta e se cadastra de novo, com outro nome e com o mesmo e-mail (que a exclusão deixa livre, RS-32) ou outro: volta à fila de análise como nova, e nada no sistema liga a conta nova à antiga. O mesmo vale para a cidadã: quem exclui a conta volta com o mesmo e-mail, sem as inscrições nem as recusas de antes (RR-26). (b) A corrida entre publicar e excluir a conta: uma oportunidade publicada em outra aba enquanto a exclusão está em andamento, gravada depois de a exclusão ler as oportunidades da organização, não é removida por ela (RS-50) e fica no ar, de uma organização sem responsável, até o `ADMIN` agir | (a) Guardar o e-mail, ou outro dado da pessoa, para reconhecer quem volta contraria a exclusão sem sobra de dado pessoal (RS-32, RF-27 / CA-6). O que fica é da organização: o histórico de decisões, legível pelo `ADMIN` (ADR-036); o aviso de nome igual na análise, que conta as organizações sem responsável (RS-48); o aviso de CNPJ igual ou da mesma raiz, se a organização nova informar o número de uma que ainda tem conta (a exclusão apaga o número desde 2026-12-05, RS-52); e o filtro "Conta excluída" da lista do `ADMIN`, com a data da saída, que os registros `REMOVIDA` da exclusão passam a dar (RS-50). Toda organização nova passa pela análise humana antes de publicar (RS-13). (b) Exige duas requisições simultâneas da mesma conta, com a senha atual conferida na exclusão; a oportunidade que fica aparece na busca, e a organização dela no filtro "Conta excluída" da lista do `ADMIN`, que a remove com registro (RS-50; aprovar e rejeitar organização sem responsável respondem 404, RS-15); travar a organização na publicação pediria trava pessimista e teste de concorrência, fora do escopo, como no RR-14 | Se houver confirmação do e-mail no cadastro (RR-1); (b) se uma organização passar a ter mais de um usuário |
 | RR-28 | **Entrou em 2026-12-04, com as regras finais do CNPJ ([ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), [RS-52](#rs-52)); aceito pelo usuário em 2026-12-05, com a decisão de apagar o CNPJ na exclusão da conta. Só vale se o CNPJ entrar na fatia 6.** Limites do selo "CNPJ verificado": (a) o CNPJ e o nome da entidade são públicos: uma organização falsa informa os de uma entidade real, e a conferência na Receita diz que o número existe, está ativo e combina com o nome, não que quem cadastrou representa a entidade; (b) a conferência é uma declaração do `ADMIN`, como as outras (RR-22 a); (c) a situação na Receita pode mudar depois da conferência (baixada, inapta), e o selo continua até a próxima decisão; (d) o dígito verificador confere o formato, não a existência: um número válido inventado é aceito no cadastro, só sem selo; (e) o CNPJ repetido é aceito sem aviso a quem cadastra: quem chega primeiro com o número de outra entidade não é barrado, e o aviso ao `ADMIN` só serve se ele o ler; (f) o CNPJ de MEI leva, pela consulta pública da Receita, ao nome civil e ao endereço de uma pessoa, e fica na linha da organização e na cópia de cada decisão enquanto a conta existe, lido só pelo `ADMIN` e pela própria organização. **Revisto em 2026-12-05 (decisão do usuário):** na exclusão da conta de qualquer organização, MEI ou não, o número sai da organização e da cópia de todas as decisões, na mesma transação; o histórico mantém `CNPJ_CONFERIDO` e a data, e a organização fica sem selo (RS-52) | (a) e (b) É o que uma análise humana permite: o selo diz "conferido na Receita em dd/mm/aaaa", não "organização oficial"; `CNPJ_CONFERIDO` sozinho não aprova (SG-8), e a página "Como funciona" diz que a análise não garante a oportunidade. (c) A data da conferência aparece junto do selo. (d) Só a conferência dá o selo. (e) Decisão do usuário (item 2 de `cnpj.md`): recusar revelaria quais números estão na base e deixaria quem chegou primeiro barrar a entidade verdadeira; a unicidade vale entre os conferidos (RS-52). (f) Decisão do usuário (MEI com selo; número nunca público): o número não sai em resposta pública, log nem URL (RS-52, RS-33); enquanto a conta existe, a cópia é o que sustenta o selo (some quando o número muda, ADR-039); na exclusão, sai de toda organização, para não depender de identificar MEI (decisão do usuário em 2026-12-05) | Quando a consulta pela BrasilAPI entrar, com ADR próprio (situação conferida de novo, sem conceder selo). (f) Decidido em 2026-12-05: o número sai da organização e do histórico na exclusão da conta, para toda organização |
@@ -6325,6 +6748,7 @@ esquecimento.
 | RR-32 | **Entrou em 2026-12-05 (decisões 5 e 6 do usuário); aceito pelo usuário em 2026-12-05; o site sai do ar na entrega (2026-12-14). Revisto no mesmo dia com as decisões da busca ampliada (itens 1 a 4 e pergunta A de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md)): mudaram (d) e (e), entrou (g), e a mitigação trocou a faixa fixa pela marca do [RS-56](#rs-56).** A demonstração fica ligada num site público, o contrário do que esta seção pedia: (a) as cinco contas têm e-mail fixo no código, público no repositório, e uma senha só; quem a tiver entra como organização aprovada, publica com o selo de verificada, lê os inscritos, troca a senha ou exclui a conta; (b) a senha é dividida com quem avalia: não dá para saber quem fez o quê com uma conta de demonstração; (c) o carregamento não se refaz sozinho (RS-29): depois de uma conta excluída ou de uma senha trocada, a demonstração fica quebrada até a restauração, que é manual, e as contas de demonstração não recuperam a senha por e-mail (ADR-041); (d) uma pessoa real pode se cadastrar e se inscrever numa oportunidade fictícia, com endereço que parece real: a inscrição não é bloqueada (pergunta A), e o nome, o e-mail e a mensagem dela ficam visíveis para uma conta de senha compartilhada; o selo e o aviso informam, não impedem; (e) **revisto na busca ampliada:** dizia "o aviso fixo depende de `DEMO_ATIVA=true`: desligar a variável tira o aviso e deixa os dados fictícios no banco". A faixa fixa saiu, e o selo e o aviso de cada oportunidade fictícia seguem o dado, com a variável ligada ou não (RS-56). O que ainda depende da variável é a linha de site de teste do rodapé e do cadastro: desligada com os dados no banco, as telas sem cartão (cadastro, login) deixam de dizer que o site é de teste; e a linha vem de uma consulta aos indicadores, cuja falha é silenciosa; (f) qualquer um bloqueia as contas de demonstração errando a senha (RR-30 d); (g) **acrescentado na busca ampliada:** a marca só sai na busca e no detalhe públicos e nas respostas de criar e de editar da própria organização (BA-8): "Minhas inscrições" e "Minhas oportunidades" não a mostram; e a oportunidade que sobra de uma organização de demonstração sem responsável, na corrida do RR-27 (b), fica no ar sem marca | Decisão do usuário: quem avalia precisa de um usuário de cada perfil sem cadastrar nada (RNF-08). `DEMO_SENHA` é forte, gerada para a publicação, vai só pelo formulário de entrega e é diferente da senha do `ADMIN`, por trava (RS-29); cada oportunidade fictícia sai marcada, pelo dado e não pela variável: selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se" (RS-56; até a busca ampliada, era o aviso fixo "Site de demonstração: as oportunidades são fictícias."); uma linha de site de teste aparece no rodapé e junto do aviso de privacidade do cadastro enquanto a demonstração está ligada (RS-56), e o aviso de privacidade diz onde os dados ficam (RS-31); não bloquear a inscrição é decisão do usuário (pergunta A): quem avalia percorre o fluxo inteiro, e o aviso fica junto do botão; a pessoa cancela a inscrição, que é apagada (ADR-005), e exclui a conta quando quiser (RS-32); o `ADMIN` rejeita a organização ou remove a oportunidade na hora (RS-14, RS-50); a restauração está escrita no roteiro; o site dura até a entrega | Na entrega (2026-12-14): tirar o site do ar, ou desligar a demonstração e apagar os dados dela (com os dados apagados, a marca deixa de ter o que marcar; só desligar a variável não basta: e). Antes de uso real: demonstração desligada e dados dela apagados, sem exceção |
 | RR-33 | **Entrou em 2026-12-05, com o [RS-55](#rs-55); aceito pelo usuário em 2026-12-05.** Limites da conta `ADMIN` única: (a) **revisto em 2026-12-05 (PT-8):** dizia que o `ADMIN` atual podia reativar pela tela uma conta `ADMIN` antiga (RF-25), que ficava ativa até a próxima subida; essa reativação passou a responder 409, sem gravar nada (RS-55). O que fica: a desativação das contas antigas roda só na inicialização, e trocar o `ADMIN_EMAIL` no painel só tira o acesso da conta anterior quando o backend reinicia; (b) a conta reativada pela inicialização volta com a senha que tinha: se foi desativada por estar comprometida e o `ADMIN_EMAIL` voltar a apontar para ela, a senha comprometida volta a valer; (c) o registro diz "sistema" e o motivo, não quem trocou a variável no painel (RR-31 d); (d) quem controla as variáveis controla quem é `ADMIN`: já podia criar uma conta nova, e agora também tira o acesso da atual; (e) a conta `ADMIN` antiga fica no banco, desativada: o `ADMIN` não exclui a própria conta (RS-10), e o e-mail dela não serve para outro cadastro; (f) se alguém se cadastrar como cidadão com o endereço que a equipe pretende usar como próximo `ADMIN_EMAIL` (o e-mail não é confirmado, RR-1), a troca não sobe até a equipe escolher outro endereço; (g) no `tsugira_dev`, cada teste no navegador do `/gate` com outro `ADMIN_EMAIL` desativa e depois reativa a conta real, e o histórico cresce | (a) A recusa é conferida no service, a cada pedido, e vale também para a chamada direta à API (RS-55); quem troca o `ADMIN_EMAIL` reinicia o serviço em seguida (a conferir: se a hospedagem reinicia sozinha ao salvar a variável), e essa subida desativa a conta anterior, com registro. (b) Decisão do usuário (caso c): voltar o `ADMIN_EMAIL` é um ato de quem configura, e a senha se troca por "Esqueci minha senha" (seção 5.3). (c) e (d) O painel já era a chave de tudo (RR-31 d): segundo fator nas contas. (e) A conta `ADMIN` não guarda dado pessoal além do e-mail: o nome é fixo, "Administração", e não há data de nascimento (ADR-017). (f) Não promover é o que impede a tomada da administração (RS-55); a dona da caixa recupera a conta pela redefinição de senha e a exclui. (g) Só local, e os registros dizem o que houve | Se houver mais de um `ADMIN`: a regra inteira muda, inclusive o 409 da reativação (a). (e) Antes de uso real: uma forma de excluir conta `ADMIN` antiga |
 | RR-34 | **Entrou em 2026-12-05, por decisão do usuário nos cenários da busca ampliada (item 17 de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md): "registrar como risco residual").** Com a busca procurando cada palavra também na descrição (RS-18), uma organização aprovada enche a descrição de nomes de cidade, de públicos e de palavras procuradas e põe a oportunidade em quase toda busca, na frente de quem procura outra coisa ou outro lugar. A edição guarda a data, não o que mudou (RR-25 b); a ordem dos resultados é fixa e não distingue o campo que casou (RS-26); e a resposta não diz por que a oportunidade veio (RS-33) | Só organização aprovada publica (RS-13), depois de análise humana (RS-15). A cidade e a UF da oportunidade aparecem sempre no cartão: a pessoa vê que a oportunidade é de outro lugar antes de abri-la, e encher a descrição não muda esses campos. A descrição tem teto de 2 000 caracteres (RS-16). O `ADMIN` remove a oportunidade com registro (RS-50) e rejeita a organização, o que tira tudo do ar na hora (RS-15, RS-14). O dano é perda de tempo e de confiança na busca, não exposição de dado | Depois da entrega: ordenar pelo campo que casou (título, cidade, categoria e público antes da descrição), o que muda a ordem fixa do RS-26, revisto antes. Se o RF-31 (desejável) for construído, a denúncia avisa o `ADMIN` mais cedo. Antes de uso real, junto com o RR-3 |
+| RR-35 | **Entrou em 2026-12-06, com as decisões do usuário sobre a cidade pela lista do IBGE (perguntas A e B e itens 5, 11 e 12 de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)).** (a) A cidade antiga que a migração não casou continua gravada como texto livre e **segue na busca pública, sem prazo para correção** (pergunta B): a organização de má-fé simplesmente não corrige, e quem busca não vê aviso nenhum; (b) a oportunidade antiga com inscrição aceita não pode ter a cidade corrigida enquanto houver aceitas (pergunta A), e a trava continua contornável por quem ela trava (RR-25 b); (c) a lista diz que o município existe, não que a organização ou a oportunidade está nele: escolher "Recife" não é conferido por ninguém, e o `ADMIN` não age sobre a cidade; (d) a lista é uma cópia datada: município criado ou renomeado depois do download não entra até alguém gerar a lista de novo, e até lá aquela cidade não se cadastra; bairro, distrito e região administrativa não são municípios (no Distrito Federal, só Brasília); (e) o teste de estrutura pega linha a mais, a menos ou fora da forma, mas não a troca de um nome por outro com o total igual: essa só aparece na revisão do PR e na comparação com um novo download (o SHA-256 do ADR-045 diz qual arquivo foi baixado, não que ele estava certo), e o checksum do Flyway só protege o banco onde a migração já foi aplicada; (f) entre a publicação do frontend e a do backend, se a lista mudar, os arquivos do navegador e a tabela ficam diferentes por alguns minutos, e a pessoa pode escolher uma cidade que o servidor ainda recusa | (a) Decisão do usuário (pergunta B): a etapa não piora o que já é público; a organização vê o aviso toda vez que abre o perfil ou a oportunidade, o `ADMIN` vê "Cidade fora da lista do IBGE." (RS-48) e pode rejeitar a organização ou remover a oportunidade, com efeito imediato (RS-15, RS-50, RS-14); e, desde esta etapa, nenhuma gravação nova deixa cidade sem código (RS-57). (b) Decisão do usuário (pergunta A): liberar a correção abriria a troca de cidade depois de aceitar pessoas; os demais campos continuam editáveis. (c) A organização passa por análise humana (RS-15), o detalhe mantém o aviso contra golpe (RF-16), e a tela não mostra selo nem "verificada". (d) A fonte é oficial e muda raramente; o bairro vai no campo "Local". (e) O arquivo gerado tem a forma conferida por teste, as duas cópias são iguais por teste, e a origem fica registrada. (f) Só acontece numa atualização da lista; quem decide é o servidor, e o erro aparece junto do campo | (a) Na Fase 6: o prazo para corrigir e o que acontece com a sinalizada depois dele (decisão B). (b) Junto com o RR-25 (b). (c) Junto com o RR-23. (d) e (e) Antes de uso real: rotina para gerar a lista de novo e comparar com a anterior. (f) Se a lista passar a mudar com frequência |
 
 ### Condições para uma implantação pública
 
@@ -6880,6 +7304,47 @@ construção.** Este documento não os edita.
   dados", `demonstracao` sem nada do responsável; na linha "LGPD", o dicionário fora de
   resposta e de log; e uma linha nova, "Demonstração", para o RS-56.
 
+**Cidade pela lista do IBGE (2026-12-06): o que pede a outros documentos e à construção.** Este
+documento não os edita.
+
+- `02-requisitos.md`: no vocabulário, a regra "Cidade" (município da lista do IBGE, com a regra
+  do campo como passo anterior); em RF-03, RF-07, RF-11 e RF-13, a mensagem do 400 da cidade que
+  não está na lista da UF (uma só, para a que não existe e para a de outra UF, sem repetir o
+  valor), a UF antes da cidade, como `select` com o nome do estado, e as mensagens do combobox;
+  em RF-11, RF-13, RF-15 e RF-16, a cidade opcional no `ONLINE` e "Online" no lugar de cidade e
+  UF; em RF-07, RF-12 e RF-13, o aviso do dado antigo para a organização e o que a tela diz
+  quando a correção está travada por inscrição aceita (o texto do 409 de RF-13 / CA-8 não
+  muda); em RF-08, "Cidade fora da lista do IBGE." na lista e na janela.
+- Diagramas, antes do código (regra 3): o ponto único de conferência da cidade nos casos de uso
+  de cadastro de organização, UC-14, publicar e editar oportunidade, com a ordem dos cinco
+  passos do RS-16 e a trava do RS-48 antes da lista; `cidadeForaDaLista` nas respostas da
+  organização e do `ADMIN`, e a decisão sobre as respostas públicas (IB-4); em `er.md`, a
+  tabela `municipio`, `codigo_ibge` anulável com chave estrangeira em `organizacao` e
+  `oportunidade`, `oportunidade.cidade` anulável e como a chave do município é obtida; o
+  formato dos arquivos `{UF}.json` (IB-3). Nenhuma operação nova: 37 operações e 11 pares
+  públicos.
+- `05-arquitetura.md` e `06-rastreabilidade.md`: a linha nova do RS-57 e os testes novos da
+  [seção 4](#4-rastreabilidade); o script `scripts/gerar-municipios.mjs` e os arquivos gerados.
+- Banco: a migração da lista, gerada pelo script; a das colunas; e a da reconciliação, em
+  arquivo próprio, só com `UPDATE`, que pode ser rodado de novo sem efeito (IB-9).
+  `db/criar-banco.sql` não muda.
+- Quem roda o script preenche, no ADR-045, endereço, data, SHA-256 e total, e põe o total no
+  teste de estrutura.
+- Código que muda: se a cidade ainda é aparada no construtor do `OrganizacaoRequest`, o aparo
+  sai de lá, como saiu o do nome; a cidade obrigatória da oportunidade sai do DTO e vai para o
+  service, por modalidade; a comparação de cidade e UF da trava, no `OportunidadeService`,
+  deixa de ser de texto exato. Os dados de demonstração e os dos testes usam cidades reais
+  (item 22).
+- A conferir no Context7, antes do código: o utilitário do Spring para rodar um arquivo SQL do
+  classpath num teste (IB-9) e a validação de checksum do Flyway na subida.
+- Nenhuma biblioteca, variável de ambiente nem operação pública nova. Há migração nova.
+- `.claude/skills/security-baseline/SKILL.md`, depois de aprovados estes requisitos: "RS-01 a
+  RS-57" na primeira linha e o ADR-045 na lista de ADRs; na linha "Validação", a cidade pela
+  lista (o pedido só com `cidade` e `uf`, o servidor resolve e grava código e nome da lista, o
+  mesmo 400, código e marca ignorados, cidade opcional no `ONLINE`) e, no frontend, o combobox
+  sem biblioteca, com opções como texto e sem `RegExp`; na linha "Verificação", a trava pelo
+  código e o aviso "Cidade fora da lista do IBGE.".
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -7400,7 +7865,9 @@ fica para a Fase 6. Para a segurança:
   PT-12 e a decisão 6, e entra o RS-56.
 - **Pedido novo, em PR próprio, logo depois deste.** Cidade pela lista oficial do IBGE, com o
   código gravado e a conferência no backend. Não está neste documento: quando entrar, a regra
-  "Cidade" do RS-16 muda antes do código.
+  "Cidade" do RS-16 muda antes do código. (Entrou em 2026-12-06: bloco "Cidade pela lista do
+  IBGE" do [RS-16](#rs-16), [RS-57](#rs-57) e a
+  [subseção seguinte](#cidade-pela-lista-do-ibge-2026-12-06).)
 
 Pontos que a decisão não dizia:
 
@@ -7417,3 +7884,46 @@ Pontos que a decisão não dizia:
 
 O risco RR-34 entrou por decisão do usuário (item 17). As partes novas do RR-3, do RR-30 (f) e
 do RR-32 (d, e, g) seguem as decisões dos itens 1 a 4 e 18 e da pergunta A.
+
+### Cidade pela lista do IBGE (2026-12-06)
+
+**Decidido pelo usuário em 2026-12-06**, sobre
+[`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md): os itens 1 a 22 entram agora, como
+recomendados; o 23 e o 24 ficam para depois. Para a segurança:
+
+- **Pergunta A (item 1): sim.** A oportunidade com cidade antiga e inscrição aceita salva sem
+  mudar a cidade e fica só sinalizada; a correção continua travada enquanto houver aceitas
+  ([RS-48](#rs-48), RS-16; RR-35 b).
+- **Pergunta B (item 12): sim.** A sinalizada segue na busca nesta etapa, sem aviso público; o
+  prazo para corrigir fica para a Fase 6 (RR-35 a).
+- **Pergunta C (item 15): sim.** A UF é `select` nativo com o nome do estado, e o combobox fica
+  só na cidade. Para a segurança nada muda: o valor enviado continua a sigla, validada no
+  servidor.
+- **Pergunta D (item 16): mudou a recomendação.** Na oportunidade `ONLINE` a cidade é opcional,
+  e o cartão e o detalhe mostram "Online" no lugar de cidade e UF ([RS-16](#rs-16)).
+- **Itens 2, 4, 5, 9 e 20.** O pedido só com `cidade` e `uf`; o servidor resolve pela chave
+  dentro da UF e grava código e nome da lista; lista versionada, de fonte única, com teste de
+  estrutura e de igualdade entre as cópias; arquivo estático por UF, sem endpoint; teto antes
+  de normalizar e comparação exata ([RS-57](#rs-57), ADR-045).
+- **Itens 3, 10 e 11.** Migração que só preenche o que casa e não toca datas, versão nem
+  histórico; edição do perfil com a mesma conferência, pelo `PUT` que já existe; marca
+  calculada no servidor e aviso ao `ADMIN`, sem ação dele (RS-57, RS-16, RS-48).
+- **Item 8.** Combobox sem biblioteca, opções como texto, filtro sem expressão regular (RS-57,
+  RS-20, RS-28).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| IB-1 | Ordem, na edição, entre a trava (409), a regra do campo (400) e a lista (400) | Teto e normalização primeiro. Com inscrição aceita, a trava decide antes: cidade alterada responde 409, e a igual não grava nada da cidade. Sem aceita, o dado antigo sem mudança nunca responde 400. Nos demais casos, a regra do campo e depois a lista | Decisão técnica deste documento, pela pergunta A: de outro modo a oportunidade travada com cidade antiga receberia 400 e não salvaria nada (item 1) | RS-16, RS-48 |
+| IB-2 | Dado antigo sem mudança cuja chave existe na lista (a migração compara pelo banco, mais estreito que a chave) | Sem inscrição aceita, é corrigido na gravação, com código e nome da lista. Com aceita, nada é gravado e o registro continua sinalizado | Decisão técnica deste documento: sem a correção, quem escolhesse na lista a cidade de mesma chave continuaria sinalizado para sempre; com aceita, vale a letra da decisão A | RS-16, RS-48 |
+| IB-3 | O que vai nos arquivos `{UF}.json` | Objetos `{ "codigo", "nome" }`, ordenados pelo nome; o pedido continua sem o código (RS-12) | Decisão do orquestrador ao gerar a lista (2026-12-06): o código é dado público, e com ele o teste de igualdade compara código e nome, o que pega um código trocado. MG, o maior, tem 35 KB | RS-57 |
+| IB-4 | Quais respostas levam `cidadeForaDaLista` | As que a própria organização lê (perfil, "Minhas oportunidades", criar e editar) e as do `ADMIN` (lista e consulta de análise). Na busca e no detalhe públicos, fica para o contrato: o valor é calculável por qualquer pessoa com a lista, que é pública, e a tela pública não mostra aviso nem selo | Decisão técnica deste documento; a tela pública sem aviso é a decisão B | RS-57, RS-48, RS-22 |
+| IB-5 | O código do IBGE sai em resposta? | Não: nenhuma tela precisa dele | Decisão técnica deste documento (RS-22). O código é dado público; a razão é não crescer o contrato | RS-57 |
+| IB-6 | Cidade vazia na oportunidade `ONLINE` | Ausente, nula ou vazia depois de normalizada vira nula, sem erro, como a mensagem da inscrição (IN-1). A UF continua obrigatória, pela decisão técnica registrada nos cenários | Decisão técnica deste documento, pela pergunta D | RS-16 |
+| IB-7 | A regra dos caracteres da cidade (RF-11 / CA-11) continua, agora que há a lista? | Continua, como passo anterior à lista, e passa a valer para a organização, mas responde a mesma mensagem da lista, "Escolha uma cidade da lista." (RF-11 / CA-11 revisto): uma mensagem por vez (item 17). A regra só limita o que chega à consulta | Decisão técnica deste documento, alinhada com `02-requisitos.md` | RS-16 |
+| IB-8 | Qual é o total de municípios do teste de estrutura | O que o script registrar no ADR-045 no dia do download (os cenários falam em 5.570) | Decisão técnica deste documento: o número não é escrito de memória | RS-57; ADR-045 |
+| IB-9 | Como testar a reconciliação, se o Flyway recria o schema de teste antes da suíte | A reconciliação fica num arquivo próprio, só com `UPDATE`, que pode ser rodado de novo sem efeito; o teste roda esse mesmo arquivo sobre linhas preparadas, no MySQL real | Decisão técnica deste documento: conferir só o texto do arquivo não prova que o que a organização digitou foi preservado. **A conferir no Context7** o utilitário de script; outro meio de rodar o SQL real da migração sobre linhas preparadas também serve | RS-57 |
+
+O risco RR-35 reúne o que as decisões A e B deixam e os limites da lista. O RR-25 (c) foi
+resolvido na parte da cidade da organização; o resto dele continua.
