@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { useSessao } from '../../SessaoProvider';
 import layout from '../../styles/pagina-formulario.module.css';
 import Alert from '../Alert/Alert';
@@ -12,7 +12,10 @@ function SemPermissao() {
     <div className={layout.pagina}>
       <title>Sem permissão · Tsugira</title>
       <h1 ref={titulo} tabIndex={-1}>Sem permissão</h1>
-      <Alert tipo="erro">Você não tem permissão para acessar esta página.</Alert>
+      <Alert tipo="erro">Esta página é de outro tipo de conta.</Alert>
+      <p>
+        <Link to="/">Ir para a página inicial</Link>
+      </p>
     </div>
   );
 }
