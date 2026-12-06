@@ -289,7 +289,11 @@ RS-26, RS-50 e RS-52 só perderam a menção às sugestões de cidade. O enuncia
 padrão (15 no perfil `dev`): o item 21 dos cenários diz "de 13 para 12", número que não
 desconta o contrato OpenAPI, fora da lista desde o mesmo dia (BA-1). Não há ADR novo de segurança
 nem biblioteca nova. Os pontos que a decisão não dizia (BA-1 a BA-8) estão na
-[seção 8](#busca-ampliada-2026-12-05).
+[seção 8](#busca-ampliada-2026-12-05). **Revisto no mesmo dia, na rodada 1 do `/gate`:** RS-16
+(o apóstrofo tipográfico do `texto` vira o comum depois da conferência do tamanho), RS-18
+(redação do item de revisão), RS-28 e RS-53 (pausa do Dependabot até a entrega e o que isso
+deixa sem atualização nas imagens; RR-31 f, PT-14) e RS-56 (o campo `demonstracao` também nas
+respostas de criar e de editar; BA-8).
 
 ## Como ler
 
@@ -365,7 +369,7 @@ nem biblioteca nova. Os pontos que a decisão não dizia (BA-1 a BA-8) estão na
 | Contrato OpenAPI fora da publicação (2026-12-05, depois da primeira subida) | o contrato (`/v3/api-docs`) e a interface do Swagger só existem no perfil `dev`; fora dele respondem 401, e a lista pública tem 12 pares (11 desde a busca ampliada); quem avalia vê o contrato no perfil `dev` local | [ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md) (revisto); RS-09; RR-12 |
 | Lista de usuários do `ADMIN` (2026-12-05) | filtros por situação (padrão: ativas) e por perfil, busca por nome ou e-mail e paginação; o termo da busca viaja no corpo, nunca na URL, e não vai para o log; `%` e `_` são texto; a busca só olha campos que a resposta já mostra; o `ADMIN` não exclui conta de ninguém | RS-16, RS-18, RS-26, RS-33; [seção dos usuários](#usuários-registro-da-desativação-e-da-reativação) |
 | Busca ampliada (2026-12-05) | o `texto` é aparado, conferido de 2 a 80 e só então separado em palavras, sem expressão regular além de `\p{M}`; palavras de ligação, de intenção e sigla de UF acompanhada são descartadas, e no máximo 5 chegam à consulta; cada palavra é comparada, pelo começo de palavra, só com título, descrição, cidade, nome da categoria e nome da organização, e o público entra por código, com `in`; escape num ponto só, só parâmetros, dentro do filtro de disponível e aberta; o dicionário de sinônimos não sai em resposta nem em log e não tem termo de saúde, religião, etnia nem orientação sexual; saem o parâmetro `cidade` e as sugestões de cidade, e a lista pública fica com 11 pares | RS-16, RS-18, RS-14, RS-33, RS-09; RR-3, RR-30, RR-34 |
-| Marca de demonstração (2026-12-05; revê a decisão 6) | a faixa fixa sai; a busca e o detalhe trazem `demonstracao`, calculado no servidor pela organização dona (responsável na lista fixa de e-mails da carga), nunca lido da requisição nem de `DEMO_ATIVA`; selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se"; a inscrição não é bloqueada; linha de site de teste no rodapé e no cadastro, enquanto `DEMO_ATIVA=true` | RS-56, RS-12, RS-22; RR-32 |
+| Marca de demonstração (2026-12-05; revê a decisão 6) | a faixa fixa sai; a busca, o detalhe e as respostas de criar e de editar (BA-8) trazem `demonstracao`, calculado no servidor pela organização dona (responsável na lista fixa de e-mails da carga), nunca lido da requisição nem de `DEMO_ATIVA`; selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se"; a inscrição não é bloqueada; linha de site de teste no rodapé e no cadastro, enquanto `DEMO_ATIVA=true` | RS-56, RS-12, RS-22; RR-32 |
 
 ## 1. Ativos e atores
 
@@ -2453,9 +2457,10 @@ valer para mais quatro campos, e a descrição da oportunidade ganha uma regra p
   porque descarta os dois. **Revisto na busca ampliada (2026-12-05):** as sugestões e o filtro
   `cidade` saíram (RS-09), e com eles a troca feita no valor do filtro; a troca no valor gravado
   continua, para ficar uma grafia só no banco, que é a que o `texto` da busca compara (RS-18).
-  Como o `texto` trata o apóstrofo que a pessoa digita é parte da separação em palavras (item
-  "Texto da busca pública", abaixo; RF-15). A cidade do cadastro da organização fica fora desta
-  fatia, como pendência registrada no PR (RR-25).
+  O `texto` que a pessoa digita recebe a mesma troca, sem ser gravado: depois da conferência do
+  tamanho e antes da separação em palavras (passo 3 do item "Texto da busca pública", abaixo;
+  RF-15). A cidade do cadastro da organização fica fora desta fatia, como pendência registrada
+  no PR (RR-25).
 - **Descrição da oportunidade.** Só o passo 2: saem os caracteres de controle e de formato e os
   sem desenho da lista, entre eles as marcas de direção. **Tabulação, quebras de linha e espaços
   ficam como vieram**: os caracteres do passo 1 não são trocados, e o passo 3 não roda, para os
@@ -2544,7 +2549,14 @@ servidor o trata **nesta ordem**, e nenhum passo roda antes do anterior:
    É este passo que limita o custo dos seguintes: um texto de vários KB para aqui (item 22).
 3. **Separar em palavras.** Só depois do passo 2, numa passada só, caractere a caractere, sem
    expressão regular: espaço e pontuação separam (o que conta como pontuação é critério de
-   RF-15). Com 80 caracteres, saem no máximo 40 palavras.
+   RF-15). Com 80 caracteres, saem no máximo 40 palavras. **Depois da conferência do tamanho e
+   antes de separar** (acrescentado em 2026-12-05, na rodada 1 do `/gate`), o apóstrofo
+   tipográfico (U+2019) do texto é trocado pelo comum (U+0027): a cidade é gravada só com o
+   comum (item "Cidade", acima), e sem a troca o `d’Oeste` que o teclado do celular escreve não
+   achava "Santa Bárbara d'Oeste". É a troca de um caractere por outro, sem expressão regular:
+   o tamanho não muda, e o texto recusado no passo 2 nunca passa por ela. Título, descrição e
+   nomes guardam o apóstrofo como veio; achar também o que foi gravado com o tipográfico é da
+   consulta (RS-18).
 4. **Descartar o que não é procurado** (itens 5 e 11). Palavras de ligação e de intenção ("de",
    "quero", "preciso", "procuro", "gratuito"...) e a sigla de UF, esta só quando há outra
    palavra. As listas são fixas, do servidor, e comparadas por igualdade; quais palavras elas
@@ -2682,8 +2694,10 @@ O que vale em todos os passos:
   - Controller (fatia 4) — "RS-16: o apóstrofo tipográfico da cidade é gravado como apóstrofo
     comum": publicar com "Santa Bárbara d’Oeste" (U+2019) responde 201, e a resposta e o detalhe
     trazem "Santa Bárbara d'Oeste" (U+0027); a busca com `texto=Santa Bárbara` encontra essa e
-    outra publicada com U+0027. O título com U+2019 é devolvido com U+2019. (Revisto na busca
-    ampliada: saíram do teste as sugestões de cidade e a busca com `cidade=`.)
+    outra publicada com U+0027, e a busca com `texto=Santa Bárbara d’Oeste` (U+2019) também
+    encontra as duas. O título com U+2019 é devolvido com U+2019. (Revisto na busca ampliada:
+    saíram do teste as sugestões de cidade e a busca com `cidade=`; na rodada 1 do `/gate`,
+    entrou a busca com U+2019.)
   - Unidade (fatia 4) — "RS-16: a chave de comparação mantém os dígitos, e a da categoria não":
     "Coletivo Travessia", "COLETIVO TRAVÉSSIA", "Coletivo-Travessia" e o nome com U+200B têm a
     mesma chave de comparação; "Turma 1" e "Turma 2" têm chaves de comparação diferentes e a
@@ -2764,6 +2778,14 @@ O que vale em todos os passos:
   - Service (busca ampliada) — "RS-16: texto fora de 2 a 80 não é separado nem consultado": com
     o texto de 4 000 caracteres e com o de 1, a recusa acontece sem nenhuma chamada ao
     dicionário nem ao repositório (dublês).
+  - Service (busca ampliada; rodada 1 do `/gate`) — "RS-16: o apóstrofo tipográfico do texto
+    chega ao dicionário e à consulta como o comum, a grafia gravada da cidade": com `Santa
+    Bárbara d’Oeste` (U+2019), o dicionário (dublê) recebe `Santa Bárbara d'Oeste` (U+0027), e
+    as palavras que saem para a consulta são `Santa`, `Bárbara` e `d'Oeste`.
+  - Repository (MySQL real; rodada 1 do `/gate`) — "RS-16: palavra com apóstrofo comum casa com
+    o texto gravado com o comum ou com o tipográfico": `d'arte` acha o título gravado como
+    "Oficina d’Arte para iniciantes" (U+2019), e `d'oeste`, a cidade gravada como "Santa
+    Bárbara d'Oeste" (U+0027).
   - Service (busca ampliada; item 18) — "RS-16: só as cinco primeiras palavras do texto chegam à
     consulta": com sete palavras que não são descartadas, o repositório (dublê) recebe as cinco
     primeiras, na ordem, e nenhuma outra, sem erro.
@@ -2783,7 +2805,8 @@ O que vale em todos os passos:
     responde 200 com a mesma lista de quando o parâmetro não é enviado: não há 400, e
     oportunidade de outra cidade continua na lista.
   - Revisão (busca ampliada) — a ordem dos cinco passos; a conferência do tamanho vem antes da
-    separação, do `\p{M}` e do dicionário; nenhuma expressão regular além de `\p{M}` toca o
+    troca do apóstrofo, da separação, do `\p{M}` e do dicionário; a troca do apóstrofo é de um
+    caractere por outro, sem expressão regular; nenhuma expressão regular além de `\p{M}` toca o
     texto, e nenhuma é montada com ele; as listas de descarte são comparadas por igualdade, e o
     dicionário, pelo começo do texto, sem padrão.
 
@@ -2857,7 +2880,11 @@ era comparado, como trecho, só com `titulo` e `descricao`; a regra passa a ser 
 - **Escape num ponto só.** `%`, `_` e o caractere de escape são escapados em **um único ponto**
   do código, por onde passa toda palavra antes de entrar na consulta, e a consulta declara o
   caractere de escape em cada `LIKE`. Vale para cada uma das até 5 palavras e para cada uma das
-  5 colunas de texto: nenhuma combinação fica de fora. O escape deixa de ser ligado à posição
+  5 colunas de texto: nenhuma combinação fica de fora. Se a consulta comparar a palavra também
+  na grafia com o apóstrofo tipográfico, para achar título, descrição e nomes gravados com ele
+  (RS-16, passo 3), o segundo padrão nasce no servidor, por troca fixa de um caractere, sai
+  deste mesmo ponto, com o mesmo escape, e entra como parâmetro; a lista de campos e o teto de
+  5 palavras não mudam. O escape deixa de ser ligado à posição
   do parâmetro na assinatura do método, como era (`[3]`): acrescentar ou tirar um parâmetro
   deslocava o escape para outro valor, sem erro nenhum (item 19). O recurso de escape do Spring
   Data, que a busca de usuários já usa, continua preferido a função própria (a conferir no
@@ -2866,7 +2893,10 @@ era comparado, como trecho, só com `titulo` e `descricao`; a regra passa a ser 
 - **Só parâmetros.** Com 1 ou com 5 palavras, a consulta é a mesma consulta fixa, com parâmetros
   nomeados, ou predicados da API de critérios: nunca um texto JPQL ou SQL montado conforme o
   número de palavras. Os códigos de público e as categorias do dicionário também entram como
-  parâmetro.
+  parâmetro. Com a API de critérios, que é a forma em uso, cada termo vira um grupo de
+  condições: **nenhum valor do cliente entra no texto da consulta, e a estrutura dela muda só
+  com o número de termos, até 5** (e com a presença de filtro e de código de público ou de
+  categoria em cada termo; nunca com o conteúdo de um valor).
 - **Dentro do filtro de disponível e aberta** (item 8). Todas as condições do texto ficam na
   consulta que já filtra organização `APROVADA`, oportunidade não removida e prazo de hoje em
   diante (RS-14), combinadas com esse filtro por E, com os parênteses que isso pede: nenhum
@@ -2921,8 +2951,9 @@ era comparado, como trecho, só com `titulo` e `descricao`; a regra passa a ser 
   - Revisão — um ponto só de escape, por onde passam todas as palavras; nenhum `LIKE` sem o
     caractere de escape declarado; na consulta da busca, nenhum parâmetro referido por posição;
     nenhum `REGEXP`; os campos comparados são os seis do requisito; todas as condições do texto
-    estão dentro do filtro de disponível e aberta; o número de palavras não muda o texto da
-    consulta.
+    estão dentro do filtro de disponível e aberta; nenhum valor do cliente no texto da consulta;
+    a estrutura muda só com o número de termos, até 5 (e com a presença de filtro e de código
+    em cada termo, nunca com o conteúdo de um valor).
 
 #### RS-19
 
@@ -3167,8 +3198,9 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
     `versao` (RS-48). Desde a fatia 4, o detalhe traz
     `criadaEm` e `editadaEm` da oportunidade (RS-48): são datas da oportunidade, não da
     organização nem de pessoa, e o `editadoEm` da organização continua fora;
-  - desde a busca ampliada (2026-12-05), cada item da busca pública e o detalhe trazem
-    `demonstracao`, verdadeiro ou falso ([RS-56](#rs-56)). É um fato sobre a oportunidade,
+  - desde a busca ampliada (2026-12-05), cada item da busca pública, o detalhe e as respostas
+    de criar e de editar da própria organização (que têm o formato do item da busca; BA-8)
+    trazem `demonstracao`, verdadeiro ou falso ([RS-56](#rs-56)). É um fato sobre a oportunidade,
     calculado no servidor a partir do responsável da organização dona, e só o verdadeiro ou
     falso sai: nem e-mail, nome ou id do responsável, nem a lista de e-mails da carga de
     demonstração. A resposta da busca também não diz qual campo nem qual sinônimo casou
@@ -3478,7 +3510,13 @@ job de testes.
 [ADR-011](decisoes/ADR-011-verificacao-de-dependencias-do-backend.md).
 
 - O Dependabot cobre `github-actions` (já ativo), `maven` em `/backend` e `npm` em `/frontend`,
-  estes dois a partir do PR que criar cada projeto.
+  estes dois a partir do PR que criar cada projeto, e, desde a publicação de teste, `docker` em
+  `/backend` (RS-53). **Pausa até a entrega** (decisão do usuário, 2026-12-05, registrada em
+  `ESTADO.md`): até 2026-12-14, `open-pull-requests-limit: 0` nos quatro ecossistemas suspende
+  os PRs de atualização de versão. Os PRs de segurança das bibliotecas `maven` e `npm` têm
+  limite próprio e continuam (a conferir nas configurações do repositório: atualizações de
+  segurança do Dependabot ligadas), e o job `seguranca`, abaixo, não muda. As imagens não têm
+  PR de segurança: RS-53 e RR-31 (f).
 - O job `seguranca` reprova o PR quando há vulnerabilidade conhecida: no frontend,
   `npm audit --audit-level=high` (já ativo); no backend, OSV-Scanner sobre `backend/pom.xml`,
   incluindo as dependências transitivas (as que o Spring Boot traz, não só as declaradas). A
@@ -5806,9 +5844,27 @@ Acrescentado em 2026-12-05 (itens 10 e 15 de
   JRE 21 e recebe só o `.jar`. A imagem final não tem Maven, JDK de compilação, código-fonte,
   `target/`, `.git` nem arquivo de teste.
 - **Versão fixa.** As duas imagens de base têm a versão completa na etiqueta, nunca `latest`
-  nem só o número principal. O Dependabot passa a vigiar também as imagens do `Dockerfile`
-  (RS-28; a conferir: o nome do ecossistema na configuração dele), para a versão fixa não
-  envelhecer com falha conhecida.
+  nem só o número principal.
+- **Atualização das imagens: o que o Dependabot faz e o que não faz** (revisto em 2026-12-05,
+  na rodada 1 do `/gate` da busca ampliada; dizia só "o Dependabot passa a vigiar também as
+  imagens do `Dockerfile`", o que prometia mais do que a configuração entrega). O ecossistema
+  `docker`, em `/backend`, está em `.github/dependabot.yml` (RS-28), com estes limites:
+  - **Não existe PR de segurança para imagem.** O Dependabot abre PR de segurança a partir do
+    banco de alertas do GitHub, que não cobre imagens: para o `Dockerfile` ele só propõe versão
+    nova, sem saber se a atual tem falha conhecida.
+  - **Imagem `maven`: nenhuma atualização automática.** A etiqueta embute o JDK
+    (`3.9.11-eclipse-temurin-21`), e até uma versão secundária trocaria o JDK (ADR-003): ela
+    tem `ignore` total, que vale para qualquer PR, também depois da pausa. É a imagem do
+    estágio que compila, não vai para a imagem que roda, e é atualizada à mão.
+  - **Imagem `eclipse-temurin`, a que roda: só correções da linha 21** (ADR-003). As versões
+    principal e secundária são ignoradas.
+  - **Pausa até a entrega** (decisão do usuário, 2026-12-05, registrada em `ESTADO.md`). Até
+    2026-12-14, `open-pull-requests-limit: 0` nos quatro ecossistemas suspende os PRs de
+    atualização de versão. Os PRs de segurança das bibliotecas `maven` e `npm` continuam
+    (RS-28); as imagens, que só teriam PR de versão, ficam **sem nenhuma atualização
+    automática** durante a pausa. A atualização é à mão: em 2026-12-05, o JRE foi à 21.0.13.1.
+    Depois de 2026-12-14, as quatro linhas saem e voltam os PRs de correção do
+    `eclipse-temurin`. É risco aceito até a entrega (RR-31 f; PT-14).
 - **Sem `root`.** A imagem define um usuário sem privilégio, e o processo da API roda com ele.
 - **Sem `.env` nem segredo.** O contexto de build é a pasta `backend/` (ADR-037), e o `.env` da
   raiz fica fora dele; mesmo assim, o `.dockerignore` exclui `.env*`, `target/` e `.git`. O
@@ -5822,7 +5878,8 @@ Acrescentado em 2026-12-05 (itens 10 e 15 de
   Northflank, a partir do mesmo `Dockerfile`: o CI confere a receita, não a imagem publicada.
 
 O que fica de fora: os pacotes do sistema da imagem de base não são varridos por ferramenta
-própria; isso pediria biblioteca nova e ADR (RR-31).
+própria; isso pediria biblioteca nova e ADR. E, até 2026-12-14, nenhuma atualização automática
+chega às imagens (RR-31 f).
 
 **Protege:** RNF-05, RNF-07.
 
@@ -5838,7 +5895,12 @@ própria; isso pediria biblioteca nova e ADR (RR-31).
     sem etiqueta; a última instrução `USER` não é `root` nem `0`; nenhum `ARG` ou `ENV` leva
     nome de segredo; e nenhuma linha ativa o perfil `dev`. "RS-53: o .dockerignore exclui .env,
     target e .git".
-  - Revisão — o passo do CI não envia a imagem; `.github/dependabot.yml` vigia o `Dockerfile`.
+  - Revisão — o passo do CI não envia a imagem; `.github/dependabot.yml` tem o ecossistema
+    `docker` em `/backend`, com `ignore` total da imagem `maven` e, do `eclipse-temurin`, das
+    versões principal e secundária; `open-pull-requests-limit: 0` só é aceito até 2026-12-14
+    (depois dessa data, a linha em qualquer ecossistema reprova); enquanto a pausa durar, a
+    etiqueta do `eclipse-temurin` no `Dockerfile` é conferida à mão, contra a última correção
+    da linha 21, em todo PR que tocar o `Dockerfile` e no PR da entrega.
 
 #### RS-54
 
@@ -5909,8 +5971,12 @@ está no RR-32.
 
 **Oportunidade de demonstração sai marcada como fictícia; a marca segue o dado, não a variável.**
 
-- **O campo.** Cada item de `GET /api/oportunidades` e a resposta de
-  `GET /api/oportunidades/{id}` trazem `demonstracao`, verdadeiro ou falso, sempre presente.
+- **O campo.** Cada item de `GET /api/oportunidades`, a resposta de
+  `GET /api/oportunidades/{id}` e as respostas de criar e de editar a oportunidade da própria
+  organização (`POST /api/oportunidades` e `PUT /api/oportunidades/{id}`, que têm o formato do
+  item da busca) trazem `demonstracao`, verdadeiro ou falso, sempre presente. Em nenhuma delas
+  o valor é lido da requisição (revisto em 2026-12-05, na rodada 1 do `/gate`: dizia só a
+  busca e o detalhe; BA-8).
 - **Como é calculado.** No servidor, a cada resposta: verdadeiro quando o responsável da
   organização dona da oportunidade é uma das contas da lista fixa de e-mails da carga de
   demonstração (RS-29); falso em qualquer outro caso, inclusive o da organização sem
@@ -5963,11 +6029,13 @@ está no RR-32.
     traz `demonstracao` falso.
   - Controller — "RS-56: a oportunidade publicada depois pela conta de demonstração também sai
     marcada": na sessão da organização de demonstração, `POST /api/oportunidades` responde 201,
-    e a oportunidade nova aparece na busca e no detalhe com `demonstracao` verdadeiro.
+    com `demonstracao` verdadeiro no corpo, e a oportunidade nova aparece na busca e no detalhe
+    com `demonstracao` verdadeiro.
   - Controller — "RS-12, RS-56: demonstracao no corpo de criar e de editar oportunidade é
     ignorado": a organização comum envia `demonstracao` verdadeiro em `POST /api/oportunidades`
-    e em `PUT /api/oportunidades/{id}`, a resposta é 201 e 200, e a busca a traz com falso; a
-    organização de demonstração envia falso, e a busca a traz com verdadeiro.
+    e em `PUT /api/oportunidades/{id}`, a resposta é 201 e 200, com `demonstracao` falso no
+    corpo das duas, e a busca a traz com falso; a organização de demonstração envia falso, o
+    201 traz verdadeiro, e a busca a traz com verdadeiro.
     `GET /api/oportunidades?demonstracao=false` não muda o valor de nenhum item.
   - Controller — "RS-22, RS-56: a marca de demonstração não traz nada do responsável": os corpos
     da busca e do detalhe de uma oportunidade de demonstração não contêm o e-mail, o nome nem o
@@ -6250,8 +6318,8 @@ esquecimento.
 | RR-28 | **Entrou em 2026-12-04, com as regras finais do CNPJ ([ADR-039](decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), [RS-52](#rs-52)); aceito pelo usuário em 2026-12-05, com a decisão de apagar o CNPJ na exclusão da conta. Só vale se o CNPJ entrar na fatia 6.** Limites do selo "CNPJ verificado": (a) o CNPJ e o nome da entidade são públicos: uma organização falsa informa os de uma entidade real, e a conferência na Receita diz que o número existe, está ativo e combina com o nome, não que quem cadastrou representa a entidade; (b) a conferência é uma declaração do `ADMIN`, como as outras (RR-22 a); (c) a situação na Receita pode mudar depois da conferência (baixada, inapta), e o selo continua até a próxima decisão; (d) o dígito verificador confere o formato, não a existência: um número válido inventado é aceito no cadastro, só sem selo; (e) o CNPJ repetido é aceito sem aviso a quem cadastra: quem chega primeiro com o número de outra entidade não é barrado, e o aviso ao `ADMIN` só serve se ele o ler; (f) o CNPJ de MEI leva, pela consulta pública da Receita, ao nome civil e ao endereço de uma pessoa, e fica na linha da organização e na cópia de cada decisão enquanto a conta existe, lido só pelo `ADMIN` e pela própria organização. **Revisto em 2026-12-05 (decisão do usuário):** na exclusão da conta de qualquer organização, MEI ou não, o número sai da organização e da cópia de todas as decisões, na mesma transação; o histórico mantém `CNPJ_CONFERIDO` e a data, e a organização fica sem selo (RS-52) | (a) e (b) É o que uma análise humana permite: o selo diz "conferido na Receita em dd/mm/aaaa", não "organização oficial"; `CNPJ_CONFERIDO` sozinho não aprova (SG-8), e a página "Como funciona" diz que a análise não garante a oportunidade. (c) A data da conferência aparece junto do selo. (d) Só a conferência dá o selo. (e) Decisão do usuário (item 2 de `cnpj.md`): recusar revelaria quais números estão na base e deixaria quem chegou primeiro barrar a entidade verdadeira; a unicidade vale entre os conferidos (RS-52). (f) Decisão do usuário (MEI com selo; número nunca público): o número não sai em resposta pública, log nem URL (RS-52, RS-33); enquanto a conta existe, a cópia é o que sustenta o selo (some quando o número muda, ADR-039); na exclusão, sai de toda organização, para não depender de identificar MEI (decisão do usuário em 2026-12-05) | Quando a consulta pela BrasilAPI entrar, com ADR próprio (situação conferida de novo, sem conceder selo). (f) Decidido em 2026-12-05: o número sai da organização e do histórico na exclusão da conta, para toda organização |
 | RR-29 | **Entrou em 2026-12-05, com a publicação de teste (decisão 8 do usuário sobre [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md)); aceito pelo usuário em 2026-12-05, com uma variação: a caixa de envio é a mesma do `CONTATO_EMAIL` (`tsugira.contato@gmail.com`), com segundo fator e senha de app, e "Enviados" é esvaziado depois dos testes e ao encerrar o site. Separar a conta de envio no futuro é opcional: basta trocar `SMTP_USER`, `SMTP_PASSWORD` e `EMAIL_REMETENTE` no painel.** O e-mail sai por uma caixa do Gmail: (a) o Gmail guarda em "Enviados" uma cópia de cada mensagem enviada por SMTP (a conferir), com o link e o token: quem lê a caixa nos 30 minutos seguintes a um pedido cria a senha daquela conta, inclusive a do `ADMIN`; (b) vencido o link, ficam na caixa os endereços de quem pediu nova senha, por tempo indeterminado, num serviço fora do Brasil; (c) a senha de app fica no painel da hospedagem: quem a lê envia e-mail em nome do Tsugira e, se a caixa aceitar leitura por outro protocolo (a conferir), lê os enviados; (d) a mensagem sai de um endereço do Gmail, sem domínio próprio: é fácil de imitar, e SPF e DKIM são os do Gmail, não os do projeto; (e) a caixa tem cota diária de envio (a conferir o número): uma enxurrada de pedidos a esgota, e ninguém recebe link até ela voltar (RR-17 b) | Caixa dedicada só ao envio, com segundo fator e senha de app, que ninguém abre no dia a dia; diferente do `ADMIN_EMAIL` por trava e do `CONTATO_EMAIL` por roteiro (RS-29); o link vale 30 minutos, uma única vez, e só o mais recente (RS-37); redefinir derruba as sessões, e a dona percebe (RS-40); a mensagem não leva dado da conta (RS-41); o roteiro manda esvaziar "Enviados" depois dos testes e ao encerrar a publicação. Um serviço de e-mail transacional pediria conta, domínio e ADR, fora do prazo | Antes de uso real: serviço de envio que não guarde o corpo da mensagem, com domínio próprio, SPF e DKIM. Ao encerrar a publicação de teste: apagar os enviados e revogar a senha de app |
 | RR-30 | **Entrou em 2026-12-05; aceito pelo usuário no mesmo dia (decisão 9), com data: vale para a publicação de teste, até a entrega de 2026-12-14, e é revisto nela.** Não há limite de taxa na borda, e a API roda com 0,2 vCPU: (a) cadastro, login e "senha atual" fazem um BCrypt de custo 12 por chamada, e poucas chamadas por segundo, de qualquer origem, deixam o site sem responder; (b) os limites que existem são por e-mail (RS-04, RS-38) e não seguram quem varia o e-mail; (c) a API também responde direto no endereço do Northflank, sem passar pelo Netlify: um limite posto só no Netlify seria contornado; (d) qualquer um bloqueia por 15 minutos, quantas vezes quiser, as contas de e-mail conhecido, entre elas a do `ADMIN` e as de demonstração (RR-7); (e) passam a valer na internet os volumes já aceitos em RR-3, RR-17, RR-18 e RR-20; (f) **acrescentado em 2026-12-05 (busca ampliada, item 18):** a busca pública, sem sessão, compara até 5 palavras com 5 colunas por `LIKE`, sem índice, e uma rajada de buscas de 80 caracteres ocupa o mesmo 0,2 vCPU e o banco | Decisão do usuário: é um site de teste, com dados fictícios, por poucos dias, para avaliação. O dano é indisponibilidade, não acesso nem exposição de dado. Para (f), os tetos do `texto` têm teste (80 caracteres antes de tudo, 5 palavras, público por código com `in`; RS-16, RS-18), e o catálogo de teste é pequeno. A resposta está no roteiro: pausar o serviço no painel (a conferir: como se pausa) e religar depois. O bloqueio de conta deixa uma linha no log (RS-04). Um contador próprio por IP foi descartado no ADR-040: atrás do proxy, todos chegam com o mesmo IP; se o plano gratuito oferece limite de taxa: a conferir | Na entrega (2026-12-14): tirar o site do ar, ou pôr limite de taxa na borda e fechar o acesso direto à API. Antes de uso real: obrigatório; para a busca (f), limite de taxa ou índice FULLTEXT, com ADR |
-| RR-31 | **Entrou em 2026-12-05, com a publicação de teste; aceito pelo usuário em 2026-12-05, com segundo fator nas contas (Netlify e Northflank entram pelo GitHub, que tem segundo fator).** A publicação depende de plataformas de terceiros, fora do Brasil: (a) o Netlify termina o HTTPS e vê todo o tráfego em claro, inclusive senhas e o cookie de sessão, antes de repassá-lo; o Northflank guarda o banco, que a aplicação não cifra (RR-11), e o log; (b) as duas plataformas guardam registros próprios de acesso (endereço IP, caminho, hora), que a aplicação não escreve e não controla; é por isso que nenhum dado pessoal viaja em URL (RS-33); (c) o log da aplicação fica na hospedagem, pelo tempo que ela decidir (a conferir): ele só tem ids e linhas fixas, mas uma mensagem de biblioteca que o projeto não previu pode levar um valor, como levava o "Duplicate entry"; (d) quem entra no painel de uma das plataformas, ou na conta do GitHub que publica, lê e troca todos os segredos, decide quem é `ADMIN` (RS-55) e publica outro código; (e) prévias de PR, se ligadas, servem um frontend não revisado com proxy para a API real; (f) a imagem de base da API não é varrida por ferramenta própria (RS-53); (g) o aviso de privacidade diz onde os dados ficam (RS-31), mas o projeto não avaliou a base legal da transferência para fora do país | (a) e (b) É o que uma hospedagem gratuita permite; os dados da publicação de teste são fictícios, e a marca de oportunidade fictícia, a linha de site de teste e o aviso de privacidade dizem isso a quem chegar (RS-56, RS-31, RR-32; até a busca ampliada, o aviso fixo). (c) O teste de log capturado cobre cadastro, login, inscrição, redefinição, desativação e busca (RS-33), e o roteiro confere o log depois da primeira subida. (d) Segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google; nenhuma captura de tela das variáveis; segredos gerados para a publicação (RS-27). (e) Roteiro: só a `main` publica (a conferir no painel), e o endereço oficial fica no README. (f) Versão fixa e Dependabot na imagem (RS-53); o OSV-Scanner cobre as bibliotecas (RS-28) | Antes de uso real: hospedagem no Brasil ou base legal avaliada, registro de atividade dos painéis conferido, varredura da imagem (com ADR) e retenção de log definida. Ao encerrar a publicação de teste: apagar o banco e os segredos do painel |
-| RR-32 | **Entrou em 2026-12-05 (decisões 5 e 6 do usuário); aceito pelo usuário em 2026-12-05; o site sai do ar na entrega (2026-12-14). Revisto no mesmo dia com as decisões da busca ampliada (itens 1 a 4 e pergunta A de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md)): mudaram (d) e (e), entrou (g), e a mitigação trocou a faixa fixa pela marca do [RS-56](#rs-56).** A demonstração fica ligada num site público, o contrário do que esta seção pedia: (a) as cinco contas têm e-mail fixo no código, público no repositório, e uma senha só; quem a tiver entra como organização aprovada, publica com o selo de verificada, lê os inscritos, troca a senha ou exclui a conta; (b) a senha é dividida com quem avalia: não dá para saber quem fez o quê com uma conta de demonstração; (c) o carregamento não se refaz sozinho (RS-29): depois de uma conta excluída ou de uma senha trocada, a demonstração fica quebrada até a restauração, que é manual, e as contas de demonstração não recuperam a senha por e-mail (ADR-041); (d) uma pessoa real pode se cadastrar e se inscrever numa oportunidade fictícia, com endereço que parece real: a inscrição não é bloqueada (pergunta A), e o nome, o e-mail e a mensagem dela ficam visíveis para uma conta de senha compartilhada; o selo e o aviso informam, não impedem; (e) **revisto na busca ampliada:** dizia "o aviso fixo depende de `DEMO_ATIVA=true`: desligar a variável tira o aviso e deixa os dados fictícios no banco". A faixa fixa saiu, e o selo e o aviso de cada oportunidade fictícia seguem o dado, com a variável ligada ou não (RS-56). O que ainda depende da variável é a linha de site de teste do rodapé e do cadastro: desligada com os dados no banco, as telas sem cartão (cadastro, login) deixam de dizer que o site é de teste; e a linha vem de uma consulta aos indicadores, cuja falha é silenciosa; (f) qualquer um bloqueia as contas de demonstração errando a senha (RR-30 d); (g) **acrescentado na busca ampliada:** a marca só sai na busca e no detalhe públicos: "Minhas inscrições" e "Minhas oportunidades" não a mostram; e a oportunidade que sobra de uma organização de demonstração sem responsável, na corrida do RR-27 (b), fica no ar sem marca | Decisão do usuário: quem avalia precisa de um usuário de cada perfil sem cadastrar nada (RNF-08). `DEMO_SENHA` é forte, gerada para a publicação, vai só pelo formulário de entrega e é diferente da senha do `ADMIN`, por trava (RS-29); cada oportunidade fictícia sai marcada, pelo dado e não pela variável: selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se" (RS-56; até a busca ampliada, era o aviso fixo "Site de demonstração: as oportunidades são fictícias."); uma linha de site de teste aparece no rodapé e junto do aviso de privacidade do cadastro enquanto a demonstração está ligada (RS-56), e o aviso de privacidade diz onde os dados ficam (RS-31); não bloquear a inscrição é decisão do usuário (pergunta A): quem avalia percorre o fluxo inteiro, e o aviso fica junto do botão; a pessoa cancela a inscrição, que é apagada (ADR-005), e exclui a conta quando quiser (RS-32); o `ADMIN` rejeita a organização ou remove a oportunidade na hora (RS-14, RS-50); a restauração está escrita no roteiro; o site dura até a entrega | Na entrega (2026-12-14): tirar o site do ar, ou desligar a demonstração e apagar os dados dela (com os dados apagados, a marca deixa de ter o que marcar; só desligar a variável não basta: e). Antes de uso real: demonstração desligada e dados dela apagados, sem exceção |
+| RR-31 | **Entrou em 2026-12-05, com a publicação de teste; aceito pelo usuário em 2026-12-05, com segundo fator nas contas (Netlify e Northflank entram pelo GitHub, que tem segundo fator).** A publicação depende de plataformas de terceiros, fora do Brasil: (a) o Netlify termina o HTTPS e vê todo o tráfego em claro, inclusive senhas e o cookie de sessão, antes de repassá-lo; o Northflank guarda o banco, que a aplicação não cifra (RR-11), e o log; (b) as duas plataformas guardam registros próprios de acesso (endereço IP, caminho, hora), que a aplicação não escreve e não controla; é por isso que nenhum dado pessoal viaja em URL (RS-33); (c) o log da aplicação fica na hospedagem, pelo tempo que ela decidir (a conferir): ele só tem ids e linhas fixas, mas uma mensagem de biblioteca que o projeto não previu pode levar um valor, como levava o "Duplicate entry"; (d) quem entra no painel de uma das plataformas, ou na conta do GitHub que publica, lê e troca todos os segredos, decide quem é `ADMIN` (RS-55) e publica outro código; (e) prévias de PR, se ligadas, servem um frontend não revisado com proxy para a API real; (f) a imagem de base da API não é varrida por ferramenta própria (RS-53); **revisto em 2026-12-05, com a pausa do Dependabot decidida pelo usuário até a entrega (`ESTADO.md`):** o Dependabot não abre PR de segurança para imagem (o banco de alertas do GitHub não cobre o ecossistema `docker`), e os PRs de versão, os únicos que ela teria, estão suspensos até 2026-12-14 (`open-pull-requests-limit: 0`): nesse período nenhuma atualização automática chega às imagens, e uma falha conhecida no JRE ou no sistema da imagem que roda só é corrigida se alguém trocar a etiqueta à mão; a imagem `maven`, do estágio de build, tem `ignore` total e não recebe PR nenhum, nem depois da pausa; (g) o aviso de privacidade diz onde os dados ficam (RS-31), mas o projeto não avaliou a base legal da transferência para fora do país | (a) e (b) É o que uma hospedagem gratuita permite; os dados da publicação de teste são fictícios, e a marca de oportunidade fictícia, a linha de site de teste e o aviso de privacidade dizem isso a quem chegar (RS-56, RS-31, RR-32; até a busca ampliada, o aviso fixo). (c) O teste de log capturado cobre cadastro, login, inscrição, redefinição, desativação e busca (RS-33), e o roteiro confere o log depois da primeira subida. (d) Segundo fator nas contas do GitHub, do Netlify, do Northflank e do Google; nenhuma captura de tela das variáveis; segredos gerados para a publicação (RS-27). (e) Roteiro: só a `main` publica (a conferir no painel), e o endereço oficial fica no README. (f) Versão fixa na etiqueta e atualização à mão (em 2026-12-05, o JRE foi à 21.0.13.1); a imagem `maven` só compila e não vai para a imagem que roda; depois de 2026-12-14 voltam os PRs de correção do `eclipse-temurin`, só da linha 21 (RS-53, ADR-003); o OSV-Scanner e os PRs de segurança do Dependabot continuam cobrindo as bibliotecas (RS-28); os dados da publicação são fictícios, e o site dura até a entrega. **A parte da pausa é risco aceito até a entrega (2026-12-14) e revisto nela** | Depois da entrega (2026-12-14): tirar as quatro linhas `open-pull-requests-limit: 0` de `.github/dependabot.yml` (f). Antes de uso real: hospedagem no Brasil ou base legal avaliada, registro de atividade dos painéis conferido, varredura da imagem (com ADR) e retenção de log definida. Ao encerrar a publicação de teste: apagar o banco e os segredos do painel |
+| RR-32 | **Entrou em 2026-12-05 (decisões 5 e 6 do usuário); aceito pelo usuário em 2026-12-05; o site sai do ar na entrega (2026-12-14). Revisto no mesmo dia com as decisões da busca ampliada (itens 1 a 4 e pergunta A de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md)): mudaram (d) e (e), entrou (g), e a mitigação trocou a faixa fixa pela marca do [RS-56](#rs-56).** A demonstração fica ligada num site público, o contrário do que esta seção pedia: (a) as cinco contas têm e-mail fixo no código, público no repositório, e uma senha só; quem a tiver entra como organização aprovada, publica com o selo de verificada, lê os inscritos, troca a senha ou exclui a conta; (b) a senha é dividida com quem avalia: não dá para saber quem fez o quê com uma conta de demonstração; (c) o carregamento não se refaz sozinho (RS-29): depois de uma conta excluída ou de uma senha trocada, a demonstração fica quebrada até a restauração, que é manual, e as contas de demonstração não recuperam a senha por e-mail (ADR-041); (d) uma pessoa real pode se cadastrar e se inscrever numa oportunidade fictícia, com endereço que parece real: a inscrição não é bloqueada (pergunta A), e o nome, o e-mail e a mensagem dela ficam visíveis para uma conta de senha compartilhada; o selo e o aviso informam, não impedem; (e) **revisto na busca ampliada:** dizia "o aviso fixo depende de `DEMO_ATIVA=true`: desligar a variável tira o aviso e deixa os dados fictícios no banco". A faixa fixa saiu, e o selo e o aviso de cada oportunidade fictícia seguem o dado, com a variável ligada ou não (RS-56). O que ainda depende da variável é a linha de site de teste do rodapé e do cadastro: desligada com os dados no banco, as telas sem cartão (cadastro, login) deixam de dizer que o site é de teste; e a linha vem de uma consulta aos indicadores, cuja falha é silenciosa; (f) qualquer um bloqueia as contas de demonstração errando a senha (RR-30 d); (g) **acrescentado na busca ampliada:** a marca só sai na busca e no detalhe públicos e nas respostas de criar e de editar da própria organização (BA-8): "Minhas inscrições" e "Minhas oportunidades" não a mostram; e a oportunidade que sobra de uma organização de demonstração sem responsável, na corrida do RR-27 (b), fica no ar sem marca | Decisão do usuário: quem avalia precisa de um usuário de cada perfil sem cadastrar nada (RNF-08). `DEMO_SENHA` é forte, gerada para a publicação, vai só pelo formulário de entrega e é diferente da senha do `ADMIN`, por trava (RS-29); cada oportunidade fictícia sai marcada, pelo dado e não pela variável: selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se" (RS-56; até a busca ampliada, era o aviso fixo "Site de demonstração: as oportunidades são fictícias."); uma linha de site de teste aparece no rodapé e junto do aviso de privacidade do cadastro enquanto a demonstração está ligada (RS-56), e o aviso de privacidade diz onde os dados ficam (RS-31); não bloquear a inscrição é decisão do usuário (pergunta A): quem avalia percorre o fluxo inteiro, e o aviso fica junto do botão; a pessoa cancela a inscrição, que é apagada (ADR-005), e exclui a conta quando quiser (RS-32); o `ADMIN` rejeita a organização ou remove a oportunidade na hora (RS-14, RS-50); a restauração está escrita no roteiro; o site dura até a entrega | Na entrega (2026-12-14): tirar o site do ar, ou desligar a demonstração e apagar os dados dela (com os dados apagados, a marca deixa de ter o que marcar; só desligar a variável não basta: e). Antes de uso real: demonstração desligada e dados dela apagados, sem exceção |
 | RR-33 | **Entrou em 2026-12-05, com o [RS-55](#rs-55); aceito pelo usuário em 2026-12-05.** Limites da conta `ADMIN` única: (a) **revisto em 2026-12-05 (PT-8):** dizia que o `ADMIN` atual podia reativar pela tela uma conta `ADMIN` antiga (RF-25), que ficava ativa até a próxima subida; essa reativação passou a responder 409, sem gravar nada (RS-55). O que fica: a desativação das contas antigas roda só na inicialização, e trocar o `ADMIN_EMAIL` no painel só tira o acesso da conta anterior quando o backend reinicia; (b) a conta reativada pela inicialização volta com a senha que tinha: se foi desativada por estar comprometida e o `ADMIN_EMAIL` voltar a apontar para ela, a senha comprometida volta a valer; (c) o registro diz "sistema" e o motivo, não quem trocou a variável no painel (RR-31 d); (d) quem controla as variáveis controla quem é `ADMIN`: já podia criar uma conta nova, e agora também tira o acesso da atual; (e) a conta `ADMIN` antiga fica no banco, desativada: o `ADMIN` não exclui a própria conta (RS-10), e o e-mail dela não serve para outro cadastro; (f) se alguém se cadastrar como cidadão com o endereço que a equipe pretende usar como próximo `ADMIN_EMAIL` (o e-mail não é confirmado, RR-1), a troca não sobe até a equipe escolher outro endereço; (g) no `tsugira_dev`, cada teste no navegador do `/gate` com outro `ADMIN_EMAIL` desativa e depois reativa a conta real, e o histórico cresce | (a) A recusa é conferida no service, a cada pedido, e vale também para a chamada direta à API (RS-55); quem troca o `ADMIN_EMAIL` reinicia o serviço em seguida (a conferir: se a hospedagem reinicia sozinha ao salvar a variável), e essa subida desativa a conta anterior, com registro. (b) Decisão do usuário (caso c): voltar o `ADMIN_EMAIL` é um ato de quem configura, e a senha se troca por "Esqueci minha senha" (seção 5.3). (c) e (d) O painel já era a chave de tudo (RR-31 d): segundo fator nas contas. (e) A conta `ADMIN` não guarda dado pessoal além do e-mail: o nome é fixo, "Administração", e não há data de nascimento (ADR-017). (f) Não promover é o que impede a tomada da administração (RS-55); a dona da caixa recupera a conta pela redefinição de senha e a exclui. (g) Só local, e os registros dizem o que houve | Se houver mais de um `ADMIN`: a regra inteira muda, inclusive o 409 da reativação (a). (e) Antes de uso real: uma forma de excluir conta `ADMIN` antiga |
 | RR-34 | **Entrou em 2026-12-05, por decisão do usuário nos cenários da busca ampliada (item 17 de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md): "registrar como risco residual").** Com a busca procurando cada palavra também na descrição (RS-18), uma organização aprovada enche a descrição de nomes de cidade, de públicos e de palavras procuradas e põe a oportunidade em quase toda busca, na frente de quem procura outra coisa ou outro lugar. A edição guarda a data, não o que mudou (RR-25 b); a ordem dos resultados é fixa e não distingue o campo que casou (RS-26); e a resposta não diz por que a oportunidade veio (RS-33) | Só organização aprovada publica (RS-13), depois de análise humana (RS-15). A cidade e a UF da oportunidade aparecem sempre no cartão: a pessoa vê que a oportunidade é de outro lugar antes de abri-la, e encher a descrição não muda esses campos. A descrição tem teto de 2 000 caracteres (RS-16). O `ADMIN` remove a oportunidade com registro (RS-50) e rejeita a organização, o que tira tudo do ar na hora (RS-15, RS-14). O dano é perda de tempo e de confiança na busca, não exposição de dado | Depois da entrega: ordenar pelo campo que casou (título, cidade, categoria e público antes da descrição), o que muda a ordem fixa do RS-26, revisto antes. Se o RF-31 (desejável) for construído, a denúncia avisa o `ADMIN` mais cedo. Antes de uso real, junto com o RR-3 |
 
@@ -6786,8 +6854,9 @@ construção.** Este documento não os edita.
   (RS-56); em RF-16 e RF-19, a frase junto do local e junto de "Inscrever-se".
 - Diagramas, antes do código (regra 3): UC-10 com os cinco passos do RS-16, o ponto único de
   escape e a consulta do RS-18, dentro do filtro de disponível e aberta; a saída da operação de
-  sugestões de cidade e do parâmetro `cidade`; `demonstracao` nas respostas da busca e do
-  detalhe, calculado pela organização dona (RS-56); a lista de pares públicos com **11** (15 no
+  sugestões de cidade e do parâmetro `cidade`; `demonstracao` nas respostas da busca, do
+  detalhe e de criar e editar, calculado pela organização dona (RS-56; BA-8); a lista de pares
+  públicos com **11** (15 no
   perfil `dev`), e não 12 (BA-1), em `04-uml/classes.md`, no trecho comum da cadeia de segurança
   e no `README.md` das sequências.
 - `05-arquitetura.md` e `06-rastreabilidade.md`: a tabela de rotas sem
@@ -7282,7 +7351,7 @@ Pontos que a decisão não dizia:
 | PT-11 | Texto da frase nova do aviso de privacidade | "No site publicado na internet, seus dados ficam guardados em servidores nos Estados Unidos, e o e-mail com o link de nova senha é enviado pelo Gmail, do Google.", nos dois cadastros, depois da frase do e-mail | Texto de tela decidido aqui, para constar no PR | RS-31 |
 | PT-12 | Como a tela sabe que a demonstração está ligada | Sem operação pública nova e sem variável de prefixo novo: um campo numa resposta pública que já existe; a forma é do contrato | Decisão técnica deste documento; se o contrato precisar de operação nova, o RS-09 muda antes. O contrato escolheu o campo `demonstracao` de `GET /api/indicadores`, que repete `DEMO_ATIVA`. **Revisto na busca ampliada (2026-12-05):** esse campo deixa de alimentar a faixa fixa e passa a alimentar só a linha de site de teste do rodapé e do cadastro. Saber se **uma oportunidade** é fictícia é outra pergunta, com outra resposta: o `demonstracao` de cada item da busca e do detalhe, calculado pela organização dona, sem ler a variável (RS-56). Os dois campos têm o mesmo nome e fontes diferentes | Seção 7; RS-09, RS-27, RS-56 |
 | PT-13 | A caixa de envio também não pode ser o `CONTATO_EMAIL` ("Gmail só para envio") | Fica por roteiro e revisão; a trava compara só com o `ADMIN_EMAIL`, que é o que a decisão 8 aprovou | Decisão técnica deste documento. Estender a trava ao `CONTATO_EMAIL` custa uma comparação, se o usuário quiser | RS-29; RR-29 |
-| PT-14 | Versão fixa na imagem de base envelhece | O Dependabot passa a vigiar o `Dockerfile` | Decisão técnica deste documento; é configuração, não biblioteca | RS-53, RS-28 |
+| PT-14 | Versão fixa na imagem de base envelhece | O Dependabot passa a vigiar o `Dockerfile` (ecossistema `docker`, em `/backend`). **Revisto em 2026-12-05 (rodada 1 do `/gate` da busca ampliada):** ele só propõe versão nova para imagem, nunca abre PR de segurança; a imagem `maven` tem `ignore` total, porque a etiqueta embute o JDK, e a `eclipse-temurin` só recebe correções da linha 21 (ADR-003); até 2026-12-14, `open-pull-requests-limit: 0` suspende os PRs de versão nos quatro ecossistemas, e as imagens ficam sem atualização automática: a troca da etiqueta é à mão (em 2026-12-05, o JRE foi à 21.0.13.1) | Decisão técnica deste documento; é configuração, não biblioteca. **A pausa é decisão do usuário (2026-12-05), registrada em `ESTADO.md` e em `.github/dependabot.yml`**; o que ela deixa sem cobertura é risco aceito até a entrega e revisto nela | RS-53, RS-28; RR-31 (f) |
 
 Os riscos RR-29, RR-31, RR-32 e RR-33 aguardam o aceite do usuário; o RR-30 foi aceito na
 decisão 9.
@@ -7341,7 +7410,7 @@ Pontos que a decisão não dizia:
 | BA-5 | Ordem entre descartar palavras e contar as 5 | Descarta primeiro; as 5 seguintes chegam à consulta. Quais palavras são descartadas é critério de RF-15 | Decisão técnica deste documento, pelo texto do `ESTADO.md` ("cada palavra, sem as de ligação, até 5"); para a segurança, o que importa é o teto do que chega à consulta | RS-16 |
 | BA-6 | Quanto é "vários KB" no teste do texto enorme | 4 000 caracteres: muito acima do teto de 80 e abaixo do limite da linha da requisição do servidor (a conferir o número) | Decisão técnica deste documento | RS-16 |
 | BA-7 | Achar o começo de palavra com expressão regular no banco | Não: só `LIKE`, com o padrão montado pela consulta; nenhuma expressão regular recebe valor de fora, no servidor ou no banco | Decisão técnica deste documento, pelo item 22 | RS-18, RS-16 |
-| BA-8 | Quais respostas levam `demonstracao` | Só a busca e o detalhe públicos, como aprovado; "Minhas inscrições" e "Minhas oportunidades" não | O que sobra está no RR-32 (g); estender é decisão do usuário | RS-56, RS-22 |
+| BA-8 | Quais respostas levam `demonstracao` | A busca e o detalhe públicos, como aprovado, e as respostas de criar e de editar da própria organização (`POST /api/oportunidades` e `PUT /api/oportunidades/{id}`), que têm o formato do item da busca; em nenhuma o valor é lido de requisição. "Minhas inscrições" e "Minhas oportunidades" não | **Revisto em 2026-12-05 (rodada 1 do `/gate`):** dizia "só a busca e o detalhe públicos", mas as respostas de criar e de editar já saíam com o campo, e os testes do RS-56 conferem o 201 e o 200. Quem as recebe é a dona, e o valor é o mesmo que a busca mostra a qualquer pessoa: nada novo é exposto (RS-22). O que sobra está no RR-32 (g); estender às duas listas é decisão do usuário | RS-56, RS-22 |
 
 O risco RR-34 entrou por decisão do usuário (item 17). As partes novas do RR-3, do RR-30 (f) e
 do RR-32 (d, e, g) seguem as decisões dos itens 1 a 4 e 18 e da pergunta A.

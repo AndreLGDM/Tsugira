@@ -48,7 +48,8 @@ tamanho é conferido antes de qualquer outro processamento:
 |---|---|---|---|
 | 1 | Aparar as pontas | `OportunidadeService.buscar`, com `UsuarioService.aparar(texto)` | `texto` ausente: sem filtro de texto, e nenhum passo roda. Presente: as pontas são aparadas (espaços e U+00A0), numa passada, sem expressão regular |
 | 2 | Conferir o tamanho | `OportunidadeService.buscar` | o aparado tem de ter de 2 a 80 caracteres; senão, `CampoInvalidoException` em `texto`, com "Digite pelo menos 2 letras ou apague o campo." (menos de 2) ou "Use no máximo 80 letras." (mais de 80), sem separar palavras, sem chamar o dicionário e sem consultar o banco. Vale para "a", " a ", só espaços, `texto=` vazio e um texto de vários KB |
-| 3 | Separar em palavras | `TextoNormalizado.palavras(texto)`, chamado por `SinonimosDaBusca.termos` | uma passada, ponto de código a ponto de código, **sem expressão regular**. Separam os espaços (os do passo 1 da normalização do RS-16, que a classe já reconhece) e os nove sinais `,` `.` `;` `:` `!` `?` `"` `(` `)`. Todo outro caractere fica **dentro** da palavra, inclusive hífen, barra, apóstrofo, `%` e `_`. As palavras saem **como foram digitadas**, na ordem: é assim que vão ao `LIKE` (RS-18). Para comparar com as listas e com o dicionário, o `SinonimosDaBusca` usa a **chave** de cada palavra, `TextoNormalizado.chaveDeComparacao(palavra)`, que já existe: sem acento, em minúsculas, só letras e dígitos. É o único ponto em que a expressão `\p{M}` toca o texto |
+| 2a | Trocar o apóstrofo tipográfico | `OportunidadeService.buscar` | no texto aceito, o apóstrofo tipográfico (`’`, U+2019) vira o comum (`'`, U+0027), a grafia com que a cidade é gravada ([UC-15](UC-15-criar-oportunidade.md); RF-11 / CA-11, CO-3). É um caractere por outro: o tamanho não muda, e por isso a troca vem depois da conferência. O texto trocado é o que vai a `SinonimosDaBusca.termos` |
+| 3 | Separar em palavras | `TextoNormalizado.palavras(texto)`, chamado por `SinonimosDaBusca.termos` | uma passada, ponto de código a ponto de código, **sem expressão regular**. Separam os espaços (os do passo 1 da normalização do RS-16, que a classe já reconhece) e os nove sinais `,` `.` `;` `:` `!` `?` `"` `(` `)`. Todo outro caractere fica **dentro** da palavra, inclusive hífen, barra, apóstrofo, `%` e `_`. As palavras saem **como foram digitadas** (só o apóstrofo chega já trocado, pelo passo 2a), na ordem: é assim que vão ao `LIKE` (RS-18). Para comparar com as listas e com o dicionário, o `SinonimosDaBusca` usa a **chave** de cada palavra, `TextoNormalizado.chaveDeComparacao(palavra)`, que já existe: sem acento, em minúsculas, só letras e dígitos. É o único ponto em que a expressão `\p{M}` toca o texto |
 | 4 | Descartar o que não é procurado | `SinonimosDaBusca.termos` | nesta ordem (RF-15 / CA-17), sempre por igualdade de chave: **(a)** palavras seguidas cujas chaves são as de uma expressão do dicionário viram **um** termo, a expressão mais longa primeiro, da esquerda para a direita; **(b)** sai a palavra da lista `LIGACAO` (ligação e intenção); texto com um termo só: ele fica, qualquer que seja; texto com dois ou mais, todos de ligação: nenhum termo; **(c)** sai a palavra igual a uma sigla de `Uf`, quando sobra termo que não é sigla |
 | 5 | Teto de 5 | `SinonimosDaBusca.termos` | ficam os 5 primeiros termos que restaram; do 6º em diante, ignorados, sem erro |
 
@@ -70,7 +71,10 @@ aberta e dos filtros `categoriaId` e `publicoPrioritario` (cada um ignorado quan
   começa com a palavra; contém um espaço seguido dela; ou contém uma quebra de linha seguida dela
   (RF-15 / CA-14). O `%`, o espaço e a quebra de linha dos padrões são fixos, do código. `%`, `_`
   e a barra invertida da palavra são escapados **num ponto só**, um método privado deste
-  repositório por onde passa toda palavra, com o recurso de escape do Spring Data
+  repositório por onde passa toda palavra. **Palavra com apóstrofo:** esse mesmo método monta os
+  três padrões nas duas grafias, com `'` (U+0027) e com `’` (U+2019), seis por coluna, porque na
+  oportunidade só a `cidade` troca o apóstrofo ao gravar, e os outros campos guardam a grafia
+  digitada (RF-11 / CA-11, CO-3); sem assinatura nova. O escape usa o recurso do Spring Data
   (`EscapeCharacter`, o mesmo da função `escape` que a busca de usuários usa); a palavra vai
   sempre como parâmetro, nunca concatenada na consulta, e nenhum parâmetro é referido por
   posição. A comparação usa o agrupamento das colunas (`utf8mb4_0900_ai_ci`): sem diferenciar
@@ -162,6 +166,7 @@ sequenceDiagram
                 C-->>A: 400 com campos.texto e "Use no máximo 80 letras."
             else texto ausente ou, depois de aparado, de 2 a 80 caracteres
                 opt texto presente
+                    Note over S: o apóstrofo tipográfico (U+2019) do texto vira o comum (U+0027), depois da conferência do tamanho e antes do dicionário (RF-11 / CA-11, CO-3)
                     S->>RC: findAllByOrderByNomeAsc()
                     RC->>DB: SELECT categoria ORDER BY nome
                     S->>SIN: termos(texto, categorias)
@@ -170,7 +175,7 @@ sequenceDiagram
                 end
                 Note over S: sem texto ou sem nenhum termo, a lista de termos vai vazia, e a consulta não tem filtro de texto
                 S->>ROP: buscarDisponiveisAbertas(categoriaId, publicoPrioritario, termos, hoje, pageable)
-                ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje, com a categoria e o público dos filtros e, para cada termo, com a palavra no começo de uma palavra de titulo, descricao, cidade, nome da categoria ou nome da organização (LIKE com ESCAPE), ou com publico_prioritario IN os códigos do termo, ou com categoria_id IN os ids do termo, ORDER BY prazo, id
+                ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje, com a categoria e o público dos filtros e, para cada termo, com a palavra no começo de uma palavra de titulo, descricao, cidade, nome da categoria ou nome da organização (LIKE com ESCAPE, nas duas grafias do apóstrofo quando a palavra tem um), ou com publico_prioritario IN os códigos do termo, ou com categoria_id IN os ids do termo, ORDER BY prazo, id
                 ROP-->>S: página de Oportunidade
                 Note over S: demonstracao de cada item é verdadeiro quando o e-mail do responsável pela organização dona está em DemoInicializador.EMAILS_DA_DEMONSTRACAO, sem consulta a mais (RS-56)
                 S-->>C: página de OportunidadeResponse, com demonstracao
@@ -205,15 +210,12 @@ sequenceDiagram
 | 400 `campos.texto` e "Digite pelo menos 2 letras ou apague o campo." | `texto` presente e, **depois de aparado**, com menos de 2 caracteres: "a", " a ", só espaços e `texto=` vazio. Conferido no service (`CampoInvalidoException`), sem consultar o banco; a resposta não repete o texto recebido | RF-15 / CA-14, RS-16, RS-23 |
 | 400 `campos.texto` e "Use no máximo 80 letras." | `texto` que, depois de aparado, tem mais de 80 caracteres, inclusive um texto de vários KB: recusado antes de separar palavras e sem consultar o banco. Com 80 caracteres, 200, também quando vêm com espaços nas pontas | RF-15 / CA-14, RS-16, RS-23 |
 
-As duas mensagens do 400 são as do [RS-16](../../03-seguranca.md#rs-16) (passo 2) e as da tela
-(RF-15 / CA-15); o RF-15 / CA-14, em `02-requisitos.md`, ainda cita a mensagem única anterior ("O
-texto da busca deve ter de 2 a 80 caracteres."): vale a deste diagrama, e o critério precisa ser
-acertado.
-
 `size` acima de 50 é atendido com 50; sem parâmetros, a página tem 20 itens; o `sort` do cliente
 é ignorado, e a ordem é sempre a do prazo, também com `texto` (RS-26). Aspas, comandos SQL, `%`,
 `_` e barra invertida no texto nunca mudam a consulta (RS-18): ficam dentro da palavra (passo 3)
-e chegam ao repositório como texto, pelo escape e como parâmetro. **Ordem dos 400:** o controller confere `categoriaId` e `publicoPrioritario` antes de
+e chegam ao repositório como texto, pelo escape e como parâmetro. O apóstrofo também é texto:
+`d’Oeste` (U+2019) acha a cidade gravada como `d'Oeste`, e as duas grafias vão como parâmetro
+(passo 2a). **Ordem dos 400:** o controller confere `categoriaId` e `publicoPrioritario` antes de
 chamar o service; com um deles inválido no mesmo pedido, a resposta traz só o campo dele, sem
 `campos.texto`. Os dois 400 do texto usam a `CampoInvalidoException` e o
 `ApiExceptionHandler.tratarCampoInvalido` que já existem: nenhum tratador novo. O `texto` não leva
@@ -256,7 +258,8 @@ de RF-15, em [`02-requisitos.md`](../../02-requisitos.md).
 O diagrama 2, "Sugestões de cidade", com `GET /api/oportunidades/cidades`, `sugerirCidades(termo)`
 nas três camadas, `get("/api/oportunidades/cidades", parametros)` e o participante
 `CampoDeCidade`, foi apagado na busca ampliada (item 21 dos cenários). Saíram com ele as regras
-da fatia 4 que só valiam para o filtro `cidade` e para o `termo`: a troca do apóstrofo
-tipográfico no filtro (a cidade continua gravada com o apóstrofo comum,
-[UC-15](UC-15-criar-oportunidade.md)), os 400 de `campos.cidade` e de `campos.termo` e a
-aplicação da cidade pela escolha de uma sugestão.
+da fatia 4 que só valiam para o filtro `cidade` e para o `termo`: os 400 de `campos.cidade` e de
+`campos.termo` e a aplicação da cidade pela escolha de uma sugestão. **A troca do apóstrofo
+tipográfico não saiu:** deixou o filtro `cidade` e o `termo`, que não existem mais, e vale para o
+`texto` (passo 2a de "O texto, passo a passo"), porque a cidade continua gravada com o apóstrofo
+comum ([UC-15](UC-15-criar-oportunidade.md)) e agora é procurada por esse campo.

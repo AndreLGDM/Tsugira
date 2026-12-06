@@ -129,6 +129,7 @@ sequenceDiagram
                     P->>A: get("/api/categorias")
                     P-->>U: a lista de categorias recarregada e a mensagem junto ao campo "Categoria"
                 else gravada
+                    Note over S: a resposta traz demonstracao, calculado pelo responsável da organização dona (RS-56, como no UC-10). O demonstracao enviado no corpo é ignorado (RS-12)
                     S-->>C: OportunidadeResponse
                     C-->>A: 201 OportunidadeResponse, com Location
                     A-->>P: oportunidade criada
@@ -148,7 +149,7 @@ chama sem a tela. A recarga das categorias depois do 400 em `campos.categoriaId`
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 201 | oportunidade criada para a organização da sessão, mesmo com outra dona, `removida`, `id`, `criadaEm` ou `editadaEm` no corpo; título, cidade e local gravados normalizados, e a descrição, sem caracteres invisíveis | RF-11 / CA-1, CA-5, CA-6, CA-10; RS-12, RS-16, RS-48 |
+| 201 | oportunidade criada para a organização da sessão, mesmo com outra dona, `removida`, `id`, `criadaEm` ou `editadaEm` no corpo; título, cidade e local gravados normalizados, e a descrição, sem caracteres invisíveis. A resposta traz `demonstracao`, calculado como no [UC-10](UC-10-buscar-oportunidades.md); o `demonstracao` do corpo é ignorado | RF-11 / CA-1, CA-5, CA-6, CA-10; RS-12, RS-16, RS-48, RS-56 |
 | 400 `campos` | campo obrigatório ausente; valor bruto acima do teto (título 200, cidade 200, local 400, descrição 2000); vagas, público, modalidade ou UF fora das regras | RF-11 / CA-4, RS-16 |
 | 400 `campos.titulo` | vazio depois de normalizado: "Informe o título."; fora de 5 a 120 caracteres depois de normalizado; sem letra: "Escreva o título com pelo menos uma letra." | RF-11 / CA-4, CA-10; RS-16 |
 | 400 `campos.descricao` | menos de 20 caracteres depois de tirados os invisíveis | RF-11 / CA-10, RS-16 |

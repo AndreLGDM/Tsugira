@@ -176,6 +176,7 @@ sequenceDiagram
                         S-->>C: CampoInvalidoException("categoriaId", "A categoria escolhida foi removida. Escolha outra.")
                         C-->>A: 400 com campos
                     else gravada
+                        Note over S: a resposta traz demonstracao, calculado pelo responsável da organização dona (RS-56, como no UC-10). O demonstracao enviado no corpo é ignorado (RS-12)
                         S-->>C: OportunidadeResponse
                         C-->>A: 200 OportunidadeResponse
                         A-->>P: oportunidade atualizada
@@ -194,7 +195,7 @@ chama sem a tela.
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | oportunidade própria atualizada; a busca pública mostra os novos valores; `editadaEm` gravado, `criadaEm` igual; `removida`, `id`, dona e datas do corpo ignorados | RF-13 / CA-1, CA-7, CA-9; RS-12, RS-48 |
+| 200 | oportunidade própria atualizada; a busca pública mostra os novos valores; `editadaEm` gravado, `criadaEm` igual; `removida`, `id`, dona e datas do corpo ignorados. A resposta traz `demonstracao`, calculado como no [UC-10](UC-10-buscar-oportunidades.md); o `demonstracao` do corpo é ignorado | RF-13 / CA-1, CA-7, CA-9; RS-12, RS-48, RS-56 |
 | 400 `campos` | 0 vagas, prazo no passado ou outro campo inválido, com as respostas e mensagens do [UC-15](UC-15-criar-oportunidade.md) para título, descrição, cidade, local, categoria e teto do valor bruto; nada muda | RF-13 / CA-3, RF-11 / CA-10, CA-11, CA-14; RS-16, RS-23 |
 | 400 `campos.link` | as duas mensagens do `LinkValidoValidator`, como no UC-15; nada muda | RF-13 (regra "Link"), RS-21 |
 | 400 `campos.prazo` | anterior a hoje: "O prazo deve ser hoje ou uma data futura."; posterior a hoje mais um ano: "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." | RF-13 / CA-3, RF-11 / CA-12 |
