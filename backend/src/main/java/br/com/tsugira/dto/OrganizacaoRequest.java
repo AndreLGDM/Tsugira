@@ -18,8 +18,8 @@ public record OrganizacaoRequest(
         @Size(min = 20, max = 1000, message = "A descrição deve ter de 20 a 1000 caracteres.")
         String descricao,
 
-        @NotBlank(message = "Informe a cidade.")
-        @Size(min = 2, max = 80, message = "A cidade deve ter de 2 a 80 caracteres.")
+        @NotNull(message = "Informe a cidade.")
+        @Size(max = 200, message = "Escolha uma cidade da lista.")
         String cidade,
 
         @ValorDeEnum(value = Uf.class, message = "Escolha o estado.")
@@ -32,9 +32,8 @@ public record OrganizacaoRequest(
         @CnpjValido
         String cnpj) {
 
-    // RS-16: apara antes da validação, para o tamanho mínimo valer para o que será gravado; o nome não, que o service normaliza
+    // RS-16: apara a descrição antes da validação, para o tamanho mínimo valer para o que será gravado; nome e cidade não, que o service normaliza
     public OrganizacaoRequest {
         descricao = descricao == null ? null : descricao.strip();
-        cidade = cidade == null ? null : cidade.strip();
     }
 }

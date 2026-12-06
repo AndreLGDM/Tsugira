@@ -35,8 +35,7 @@ public record OportunidadeRequest(
         @ValorDeEnum(value = Modalidade.class, message = "Escolha a modalidade.")
         String modalidade,
 
-        @NotNull(message = "Informe a cidade.")
-        @Size(max = 200, message = "A cidade deve ter de 2 a 80 caracteres.")
+        @Size(max = 200, message = "Escolha uma cidade da lista.")
         String cidade,
 
         @ValorDeEnum(value = Uf.class, message = "Escolha o estado.")

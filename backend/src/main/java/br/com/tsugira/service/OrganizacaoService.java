@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -28,6 +29,7 @@ import br.com.tsugira.exception.ConflitoException;
 import br.com.tsugira.exception.NaoEncontradoException;
 import br.com.tsugira.model.ConferenciaAprovacao;
 import br.com.tsugira.model.DecisaoOrganizacao;
+import br.com.tsugira.model.Municipio;
 import br.com.tsugira.model.Organizacao;
 import br.com.tsugira.model.Perfil;
 import br.com.tsugira.model.StatusOrganizacao;
@@ -49,15 +51,17 @@ public class OrganizacaoService {
     private final DecisaoOrganizacaoRepository decisaoOrganizacaoRepository;
     private final UsuarioRepository usuarioRepository;
     private final UsuarioService usuarioService;
+    private final MunicipioService municipioService;
     private final Clock clock;
 
     public OrganizacaoService(OrganizacaoRepository organizacaoRepository,
             DecisaoOrganizacaoRepository decisaoOrganizacaoRepository, UsuarioRepository usuarioRepository,
-            UsuarioService usuarioService, Clock clock) {
+            UsuarioService usuarioService, MunicipioService municipioService, Clock clock) {
         this.organizacaoRepository = organizacaoRepository;
         this.decisaoOrganizacaoRepository = decisaoOrganizacaoRepository;
         this.usuarioRepository = usuarioRepository;
         this.usuarioService = usuarioService;
+        this.municipioService = municipioService;
         this.clock = clock;
     }
 
@@ -66,6 +70,9 @@ public class OrganizacaoService {
     public OrganizacaoResponse cadastrar(CadastroOrganizacaoRequest request) {
         // RS-16: o nome é conferido depois de normalizado e antes de criar o usuário
         String nome = nomeValido(request.organizacao().nome(), "organizacao.nome");
+        Organizacao organizacao = new Organizacao();
+        // RS-57: a cidade é conferida na lista antes de criar o responsável
+        definirCidade(organizacao, request.organizacao(), "organizacao.");
         Usuario responsavel;
         try {
             // RS-12: o perfil do pedido nunca é lido
@@ -74,7 +81,6 @@ public class OrganizacaoService {
             // as chaves de campos seguem o corpo enviado
             throw new CampoInvalidoException("responsavel." + e.getCampo(), e.getMessage());
         }
-        Organizacao organizacao = new Organizacao();
         organizacao.setUsuario(responsavel);
         organizacao.setStatus(StatusOrganizacao.PENDENTE);
         organizacao.setCriadoEm(LocalDateTime.now(clock));
@@ -98,6 +104,7 @@ public class OrganizacaoService {
             }
             nome = organizacao.getNome();
         }
+        definirCidade(organizacao, request, "");
         preencher(organizacao, request, nome);
         // RS-48: toda edição aceita é datada, mesmo com valores iguais aos gravados
         organizacao.setEditadoEm(LocalDateTime.now(clock));
@@ -286,11 +293,39 @@ public class OrganizacaoService {
         return nome;
     }
 
+    /**
+     * RS-16, RS-57, IB-2: o ponto único da conferência da cidade (cadastro e edição); só grava na entidade depois de
+     * conferir. Dado antigo sem mudança passa por buscar e nunca responde 400; o resto, por resolver.
+     */
+    private void definirCidade(Organizacao organizacao, OrganizacaoRequest dados, String prefixoDoCampo) {
+        String cidade = TextoNormalizado.normalizar(dados.cidade());
+        if (cidade.isEmpty()) {
+            throw new CampoInvalidoException(prefixoDoCampo + "cidade", "Informe a cidade.");
+        }
+        Uf uf = Uf.valueOf(dados.uf());
+        Municipio municipio;
+        if (organizacao.getCodigoIbge() == null && uf == organizacao.getUf()
+                && TextoNormalizado.chaveDeComparacao(cidade).equals(TextoNormalizado.chaveDeComparacao(organizacao.getCidade()))) {
+            Optional<Municipio> achado = municipioService.buscar(uf, cidade);
+            if (achado.isEmpty()) {
+                return;
+            }
+            municipio = achado.get();
+        } else {
+            try {
+                municipio = municipioService.resolver(uf, cidade);
+            } catch (CampoInvalidoException e) {
+                throw new CampoInvalidoException(prefixoDoCampo + e.getCampo(), e.getMessage());
+            }
+        }
+        organizacao.setCidade(municipio.getNome());
+        organizacao.setUf(uf);
+        organizacao.setCodigoIbge(municipio.getCodigo());
+    }
+
     private static void preencher(Organizacao organizacao, OrganizacaoRequest dados, String nome) {
         organizacao.setNome(nome);
         organizacao.setDescricao(dados.descricao());
-        organizacao.setCidade(dados.cidade());
-        organizacao.setUf(Uf.valueOf(dados.uf()));
         // link vazio é o mesmo que sem link
         organizacao.setLink(dados.link() == null || dados.link().isEmpty() ? null : dados.link());
         // RS-52: repetido não é recusado nem revelado
