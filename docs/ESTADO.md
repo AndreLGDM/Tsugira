@@ -8,9 +8,9 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** `acesso-e-ajuda`, **pronta para começar** na branch `feat/acesso-e-ajuda` (PR
-  pequeno; pedido completo em `docs/cenarios/acesso-e-ajuda.md`). A cidade pela lista do IBGE foi
-  mesclada em 2026-12-06 (#39).
+- **Etapa atual:** `acesso-e-ajuda`, **PR aberto aguardando o merge do usuário** (branch
+  `feat/acesso-e-ajuda`; cenários e decisões em `docs/cenarios/acesso-e-ajuda.md`; `/gate` verde
+  na rodada 2). A cidade pela lista do IBGE foi mesclada em 2026-12-06 (#39).
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -47,6 +47,10 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Decisões do usuário
 
+- **Acesso com sessão ativa e Ajuda por perfil (2026-12-06):** os 14 riscos de
+  `docs/cenarios/acesso-e-ajuda.md` como recomendado (o "Sair" do aviso da `/nova-senha` fica na
+  tela, exceção ao RF-04 / CA-5 só nesse botão; ADMIN vê na Ajuda só "Quero trocar minha senha" e o
+  e-mail; RR-36 aceito). AS-5 e AS-6 decididos na construção (registrados no PR).
 - **`/gate`, teste alterado depois do código (2026-12-06):** o `code-reviewer` classifica cada
   alteração (acompanhou o contrato, corrigiu teste errado ou afrouxou); qualquer "afrouxou" bloqueia
   o PR até a verificação voltar a ser tão forte quanto antes (regra na skill `gate`).
@@ -104,7 +108,7 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 1. Demonstração antiga no `tsugira_dev` (e-mails `@exemplo.org`): a próxima subida com
    `DEMO_ATIVA=true` carrega a nova (`@example.com`) ao lado dela; apagar a antiga ou recriar o schema.
    Organizações que excluíram a conta antes da regra do RS-52 ainda têm o CNPJ (sem migração; só local).
-2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), com os scripts já
+2. Contas de teste no `tsugira_dev` das fatias anteriores e as `ajustes.cidada.teste@example.com` e `ajustes.retorno.teste@example.com` (ajustes de interface) (`ux-reviewer` e fatia 5), e as `acesso.cidadao.teste@example.com` e `acesso.organizacao.teste@example.com` (acesso-e-ajuda), com os scripts já
    entregues; avaliar a troca da senha do `tsugira_app` (item da fatia 2).
 3. **Carga de demonstração local não sobe** (2026-12-06; a `DEMO_SENHA` já segue a política): o
    `DemoInicializador` usa as categorias 1 a 6 da V2 pelo id (`shortcut:`), e uma delas foi
@@ -119,7 +123,7 @@ Nesta ordem:
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
    roteiro: memória do serviço no painel e o percurso completo no navegador do site publicado
    (a busca, o selo e a frase de demonstração já conferidos lá em 2026-12-06).
-2. **`acesso-e-ajuda`** (`/feature acesso-e-ajuda`): (a) "Buscar oportunidades" no topo sem a lupa;
+2. **`acesso-e-ajuda`: PR aberto, aguardando o merge.** Era: (a) "Buscar oportunidades" no topo sem a lupa;
    (b) com sessão ativa, `/entrar`, `/cadastro`, `/cadastro/organizacao` e `/esqueci-senha`
    redirecionam (também pelo botão voltar) e `/nova-senha` com sessão mostra aviso com "Sair";
    (c) Ajuda por perfil; (d) P3: dica neutra com visual neutro, vermelho só para erro, revisado no
@@ -191,8 +195,15 @@ Nenhum.
 - **Da cidade pela lista do IBGE** (lista completa no corpo do #39): P1 erro do envio esconde a
   falha de carregar a lista ao trocar a UF; P2 "Essa cidade não fica nesse estado" para texto que
   nunca foi cidade; `definirCidade` duplicado nos dois services; `ESCOLHA_DA_LISTA` repetido nos
-  validadores e no campo; imagens `docs/img/busca-ampliada-*` sem referência. (P3 e P4 entram na
-  `acesso-e-ajuda`.)
+  validadores e no campo; imagens `docs/img/busca-ampliada-*` sem referência. (P3 e P4 resolvidos
+  na `acesso-e-ajuda`.)
+- **Do acesso com sessão ativa e Ajuda por perfil** (lista completa no corpo do PR): visitante que
+  chega a `/entrar` pela `ProtectedRoute` fica com o foco no `body`; Toast "Você saiu da sua conta."
+  cobre o título em 360 px; `/nova-senha` sem campo de usuário oculto para o gerenciador de senhas;
+  desvio silencioso das telas de acesso; marca `sessaoExpirada` numa entrada antiga do histórico
+  (RR-36 d); dicas de Meus dados mandam o ADMIN e a data de nascimento à Ajuda, que não tem esses
+  casos; prazo de 20 s do "Sair" da `/nova-senha` sem teste; `RotaDeVisitante.test.jsx` repete casos
+  do `destinoSeguro.test.js`; auxiliar `avisoDoSelo` no teste de Minha organização.
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright

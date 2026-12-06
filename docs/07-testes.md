@@ -47,6 +47,7 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | Publicação de teste (RS-04, RS-24, RS-27, RS-29, RS-33, RS-41, RS-42, RS-53 a RS-55, RF-25 CA-11 a CA-18, RNF-08 CA-2 a CA-4, RNF-10 CA-14 e CA-19, RF-01 CA-22, RF-03 CA-15, RF-15 CA-14 e CA-15, RF-28 CA-1) | 1792 | 99,0 % (898/907) | 98,3 % (114/116) | 2150 (69 arquivos) | 98,83 % |
 | Busca ampliada (RF-15, RF-16 CA-16, RNF-08 CA-4 e CA-5, RS-09, RS-56; ADR-044) | 1886 | 98,8 % (service + controller) | (junto com service) | 2199 (69 arquivos) | 98,85 % |
 | Cidade pela lista do IBGE (RF-03 CA-17 e CA-18, RF-07 CA-8 e CA-9, RF-11 CA-19, RF-12 CA-7, RF-13 CA-11, RF-15 CA-6, RF-16 CA-17, RS-57; ADR-045) | 2095 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2338 (72 arquivos) | 98,92 % |
+| Acesso com sessão ativa e Ajuda por perfil (RF-01 CA-23, RF-03 CA-19, RF-04 CA-13 e CA-14, RF-13 CA-13, RF-29 CA-15 a CA-17, RF-30 CA-6, RF-32 CA-4 a CA-6, RNF-10 CA-17 e CA-20, RS-41, RS-43; só frontend) | 2093 (0 falhas; backend sem mudança) | 98,5 % (service + controller) | (junto com service) | 2497 (73 arquivos) | 98,90 % (2790/2821) |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
 
