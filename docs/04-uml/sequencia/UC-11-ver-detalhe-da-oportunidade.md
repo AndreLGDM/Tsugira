@@ -3,11 +3,30 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-16 (CA-1 a CA-15), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-10 (CA-5, CA-6, CA-14), só na tela |
-| Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52 |
+| Requisitos | RF-16 (CA-1 a CA-15), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-08 (CA-4: o aviso de oportunidade fictícia, busca ampliada); RNF-10 (CA-5, CA-6, CA-14), só na tela |
+| Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52, RS-56 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
 | Página | `OportunidadeDetalhePage`, com o componente `InscricaoNoDetalhe`, da pasta dela (a área de inscrição do `CIDADAO`); também `OportunidadeFormPage`, para carregar a edição |
+
+**Busca ampliada: oportunidade de demonstração (decisão do usuário em 2026-12-05, itens 1 e 2 de
+[`cenarios/busca-ampliada.md`](../../cenarios/busca-ampliada.md);
+[ADR-044](../../decisoes/ADR-044-busca-ampliada.md); RS-56, RNF-08).** O
+`OportunidadeDetalheResponse` ganha o booleano `demonstracao`, verdadeiro quando o e-mail da conta
+responsável pela organização dona está em `DemoInicializador.EMAILS_DA_DEMONSTRACAO`, a lista
+fixa dos e-mails da carga de demonstração ([UC-34](UC-34-carregar-dados-de-demonstracao.md)). É
+calculado pelo `OportunidadeService.detalhar` a cada leitura, do mesmo jeito que na busca
+([UC-10](UC-10-buscar-oportunidades.md)): nunca é lido da requisição nem gravado, não depende de
+`DEMO_ATIVA` e vale também para o que a conta de demonstração publicar depois da carga. Não custa
+consulta (`Organizacao.usuario` chega carregado com a organização), e a resposta continua sem
+nenhum dado do responsável: o e-mail só é comparado no servidor (RS-22). A chamada, o método e a
+consulta do detalhe não mudam. A inscrição em oportunidade de demonstração **não é bloqueada**
+(pergunta A dos cenários): a tela avisa.
+
+| Na tela (busca ampliada) | Como | Critério |
+|---|---|---|
+| Aviso de oportunidade fictícia | com `oportunidade.demonstracao` verdadeiro, "Oportunidade fictícia, criada para demonstração." aparece **duas vezes**: junto do local e junto da área de inscrição ("Inscrever-se", o texto de inscrição já feita ou "Inscrições encerradas"), para quem rola direto até o botão a 360 px. Com falso, nada aparece, e a inscrição não é bloqueada. É apresentação: nenhuma chamada nova | RNF-08 / CA-4, RS-56 |
+| Onde estou e foco | "Buscar oportunidades", no cabeçalho, leva `aria-current="true"` no detalhe (não `page`), e o foco vai para o `h1` ao abrir pelo cartão. Só apresentação, sem diagrama | RNF-10, RNF-02 |
 
 **Fatia 6: selo "CNPJ verificado"
 ([ADR-039](../../decisoes/ADR-039-cnpj-opcional-e-selo-de-conferencia.md), corte mínimo; RS-52;
@@ -106,9 +125,10 @@ sequenceDiagram
             RDG->>DB: SELECT decisao_organizacao, a mais recente da organização, com as conferências
             S->>S: confereCnpj(cnpj) da última decisão, e cnpjConferidoEm é a data dela ou nulo
         end
-        S-->>C: OportunidadeDetalheResponse, com cnpjConferidoEm e sem o número do CNPJ
+        Note over S: demonstracao é verdadeiro quando o e-mail do responsável pela organização dona está em DemoInicializador.EMAILS_DA_DEMONSTRACAO, sem consulta a mais e sem ler nada da requisição (RS-56)
+        S-->>C: OportunidadeDetalheResponse, com cnpjConferidoEm e demonstracao, sem o número do CNPJ e sem dado do responsável
         C-->>A: 200 OportunidadeDetalheResponse
-        A-->>P: oportunidade, com o selo "CNPJ verificado" junto do nome da organização quando cnpjConferidoEm vem preenchido
+        A-->>P: oportunidade, com o selo "CNPJ verificado" junto do nome da organização quando cnpjConferidoEm vem preenchido, e com "Oportunidade fictícia, criada para demonstração." junto do local e do botão quando demonstracao é verdadeiro
         opt quem está logado é CIDADAO, com a oportunidade aberta ou encerrada (fatia 5)
             P->>I: monta o componente, com oportunidade, usuario e focarBotao
             I-->>U: "Carregando..." na área do botão
@@ -125,8 +145,8 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | oportunidade disponível, aberta ou encerrada, com `criadaEm` e `editadaEm` | RF-16 / CA-1, CA-4, CA-10; RS-48 |
-| 400 | `id` que não é número: `campos.id` com "Valor inválido." | RS-16, RS-23 |
+| 200 | oportunidade disponível, aberta ou encerrada, com `criadaEm` e `editadaEm` e, desde a busca ampliada, com `demonstracao` | RF-16 / CA-1, CA-4, CA-10; RS-48, RS-56 |
+| 400 | `id` que não é número: `campos.id` com "Valor inválido.". Desde a busca ampliada, é também a resposta de `GET /api/oportunidades/cidades`, operação que deixou de existir ([UC-10](UC-10-buscar-oportunidades.md)): o caminho só casa com esta rota, e `cidades` não é número | RS-09, RS-16, RS-23 |
 | 404 | não existe, foi removida ou a organização deixou de estar aprovada | RF-16 / CA-5, RF-08 / CA-5, RF-14 / CA-1, RS-14 |
 
 O que a página mostra a partir da resposta e da sessão, sem outra regra no backend:

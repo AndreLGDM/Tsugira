@@ -75,7 +75,7 @@
 > `BuscaPage`, o `?texto=` no endereço (RF-15 / CA-14 e CA-15).
 
 Este documento diz **como o Tsugira é montado**: as camadas, onde fica cada classe, as versões
-exatas de cada tecnologia, as variáveis de configuração, os 38 endpoints das fatias (42 com os
+exatas de cada tecnologia, as variáveis de configuração, os 37 endpoints das fatias (41 com os
 quatro do RF-31, desejável) e a ordem em que o sistema será construído. Ele não repete o contrato do código: classes, assinaturas e rotas estão
 em [`04-uml/classes.md`](04-uml/classes.md), e o passo a passo de cada operação, em
 [`04-uml/sequencia/`](04-uml/sequencia/README.md). Os requisitos vêm de
@@ -347,7 +347,7 @@ leva a `/entrar`; com o perfil errado, mostra "Você não tem permissão para ac
 | Página | Caminho | Quem acessa |
 |---|---|---|
 | `HomePage` | `/` | todos |
-| `BuscaPage` | `/oportunidades`, com os filtros e a página na consulta (`?texto=&cidade=&categoriaId=&publicoPrioritario=&pagina=`, fatia 4; `texto`, desde a publicação de teste, RF-15 / CA-15) | todos |
+| `BuscaPage` | `/oportunidades`, com os filtros e a página na consulta (`?texto=&categoriaId=&publicoPrioritario=&pagina=`, fatia 4; `texto`, desde a publicação de teste; sem `cidade` desde a busca ampliada, ADR-044) | todos |
 | `OportunidadeDetalhePage` | `/oportunidades/:id` | todos |
 | `IndicadoresPage` | `/indicadores` | todos |
 | `SobreONomePage` | `/sobre-o-nome` | todos |
@@ -679,7 +679,7 @@ das lacunas e a treze com o teste do PR de senhas.
 
 ## Endpoints
 
-Os 38 endpoints das fatias e os 4 do RF-31 (desejável), copiados da tabela de rotas de
+Os 37 endpoints das fatias (o 35 saiu com a busca ampliada, ADR-044) e os 4 do RF-31 (desejável), copiados da tabela de rotas de
 [`classes.md`](04-uml/classes.md#controllers); nenhum foi acrescentado aqui. Os de número 33 a 39
 entraram no planejamento das lacunas (o 39 nas correções do portão de qualidade), o 40, depois
 do teste do PR de senhas pelo usuário, o 41, na fatia 2, com a aprovação com registro para
@@ -711,7 +711,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 18 | `POST /api/categorias` | `ADMIN` | `CategoriaController.criar` | UC-28 | RF-09, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 19 | `PUT /api/categorias/{id}` | `ADMIN` | `CategoriaController.atualizar` | UC-29 | RF-09, RF-10 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-23, RS-49 | 3 |
 | 20 | `POST /api/categorias/{id}/remocao` (fatia 3; antes, `DELETE /api/categorias/{id}`, que deixou de existir) | `ADMIN` | `CategoriaController.remover` | UC-30 | RF-09 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-20, RS-49 | 3 |
-| 21 | `GET /api/oportunidades?cidade=&categoriaId=&publicoPrioritario=&texto=` (`texto`, desde a publicação de teste: RF-15 / CA-14) | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
+| 21 | `GET /api/oportunidades?categoriaId=&publicoPrioritario=&texto=` (`texto` procura em seis campos desde a busca ampliada: RF-15, ADR-044) | público | `OportunidadeController.buscar` | UC-10 | RF-15, RF-17 | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26 | 4 |
 | 22 | `GET /api/oportunidades/{id}` | público | `OportunidadeController.detalhar` | UC-11 | RF-16, RF-17 | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52 (fatia 6: `cnpjConferidoEm`, nunca o número) | 4 |
 | 23 | `POST /api/oportunidades` | `ORGANIZACAO` | `OportunidadeController.criar` | UC-15 | RF-11, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido) | 4 |
 | 24 | `PUT /api/oportunidades/{id}` | `ORGANIZACAO` | `OportunidadeController.atualizar` | UC-17 | RF-13, RF-10, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-16, RS-21, RS-23, RS-48; responde também 409 (título repetido, vagas e, na fatia 5, a trava com inscrição aceita) | 4 |
@@ -725,7 +725,7 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 32 | `GET /api/indicadores` (desde a publicação de teste, a resposta traz também `demonstracao`) | público | `IndicadorController.consultar` | UC-12 | RF-26; RNF-08 (o aviso de demonstração) | RS-09, RS-14, RS-18, RS-22, RS-26, RS-27 | 6; o campo `demonstracao`, na publicação de teste |
 | 33 | `POST /api/auth/senha/pedido` | público | `AuthController.pedirRedefinicao` | UC-36 | RF-29 | RS-08, RS-09, RS-16, RS-17, RS-33, RS-36, RS-37, RS-38, RS-41, RS-42; o 429 só pelo e-mail, sem limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)) | 6 |
 | 34 | `POST /api/auth/senha/redefinicao` | público | `AuthController.redefinirSenha` | UC-37 | RF-29 | RS-01, RS-02, RS-04, RS-07, RS-08, RS-09, RS-16, RS-17, RS-33, RS-37, RS-38, RS-39, RS-40, RS-41, RS-47; desde o ADR-040, sem 429 nem contagem de tentativas por IP | 6 |
-| 35 | `GET /api/oportunidades/cidades?termo=` | público | `OportunidadeController.sugerirCidades` | UC-10 | RF-15 | RS-09, RS-14, RS-16, RS-18, RS-23, RS-26 | 4 |
+| 35 | ~~`GET /api/oportunidades/cidades?termo=`~~ | removido na busca ampliada (ADR-044); a rota cai no par do detalhe e responde 400 | — | — | — | RS-09 | — |
 | 36 | `POST /api/denuncias` | `CIDADAO` | `DenunciaController.criar` | UC-39 | RF-31, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-14, RS-16, RS-17, RS-22, RS-23, RS-30, RS-33, RS-44 | desejável, depois da 6 |
 | 37 | `GET /api/denuncias` | `ADMIN` | `DenunciaController.listar` | UC-40 | RF-31, RF-06 | RS-06, RS-09, RS-10, RS-20, RS-22, RS-26 | desejável, depois da 6 |
 | 38 | `PUT /api/denuncias/{id}/situacao` | `ADMIN` | `DenunciaController.decidir` | UC-41 | RF-31, RF-18, RF-06 | RS-06, RS-08, RS-09, RS-10, RS-12, RS-16, RS-23, RS-44, RS-45 | desejável, depois da 6 |
@@ -735,11 +735,11 @@ RS-05, RS-23, RS-24 e RS-25. A coluna "Fatia" aponta para o
 | 42 | `GET /api/organizacoes/{id}/analise` | `ADMIN` | `OrganizacaoController.consultarAnalise` | UC-44; chamada pela janela de aprovação do UC-26 | RF-08 (CA-20, CA-21, CA-23, CA-25; na fatia 6, CA-38) | RS-06, RS-09, RS-10, RS-15, RS-18, RS-20, RS-21, RS-22, RS-30, RS-33, RS-48, RS-52 (`cnpj` e `cnpjsRepetidos`) | 2 |
 | — | `GET /v3/api-docs` | público, só no perfil `dev`; fora dele, 401 | springdoc, sem controller próprio | — | RNF-06 | RS-09, ADR-023 | 1; só no perfil `dev` desde 2026-12-05 |
 
-São doze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34, 35 e 40): os doze
-pares do RS-09 no perfil padrão (o 35, `GET /api/oportunidades/cidades`, entrou no
+São onze operações públicas próprias (1, 2, 3, 10, 17, 21, 22, 32, 33, 34 e 40): os onze
+pares do RS-09 no perfil padrão (o 35, `GET /api/oportunidades/cidades`, saiu com a busca ampliada; tinha entrado no
 requisito com os diagramas das lacunas, antes do código da fatia 4; o 40,
 `POST /api/auth/senha/vazamento`, com a revisão de segurança do teste do PR de senhas). O contrato
-OpenAPI, que completava os treze pares, só é público no perfil `dev` desde 2026-12-05
+OpenAPI, que completava os doze pares (treze antes da busca ampliada), só é público no perfil `dev` desde 2026-12-05
 ([ADR-023](decisoes/ADR-023-openapi-so-o-documento-e-publico.md)). O RF-31
 não acrescenta operação pública. O 40 é o único endpoint que leva o backend a chamar um serviço
 externo, e não tem limite de uso próprio (RR-20). Responde 200 com o `VazamentoSenhaResponse`, 400
@@ -811,7 +811,7 @@ Chamadas do frontend acrescentadas, com a mesma grafia da
 | `authService.pedirRedefinicao(dados)` | `post("/api/auth/senha/pedido", dados)` | 33 | 6 |
 | `authService.redefinirSenha(dados)` | `post("/api/auth/senha/redefinicao", dados)` | 34 | 6 |
 | `authService.consultarVazamento(dados)` | `post("/api/auth/senha/vazamento", dados)`, com `dados` igual a `{ senha }`; chamada só pelo `useConsultaDeVazamento` (PS-16) | 40 | PR de senhas (o hook, na `CadastroCidadaoPage`); 2 e 6 (o mesmo hook nas outras telas) |
-| `oportunidadeService.sugerirCidades(termo)` | `get("/api/oportunidades/cidades", parametros)`, com `parametros` igual a `{ termo }` | 35 | 4 |
+| ~~`oportunidadeService.sugerirCidades(termo)`~~ | removida na busca ampliada (ADR-044) | 35 | 4 |
 | `oportunidadeService.remover(id, dados)` (fatia 4; antes, `remover(id)`, com `delete`) | `post("/api/oportunidades/{id}/remocao", dados)`, com `dados` igual a `{ motivo }` para o `ADMIN` e sem corpo para a organização dona | 25 | 4 |
 | `denunciaService.criar(dados)` | `post("/api/denuncias", dados)` | 36 | desejável |
 | `denunciaService.listar(parametros)` | `get("/api/denuncias", parametros)` | 37 | desejável |

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela; RNF-08 (CA-4: o aviso de demonstração, diagrama 2) |
-| Segurança | RS-09, RS-14, RS-18, RS-22, RS-26, RS-27 |
+| Requisitos | RF-26 (CA-1, CA-2; CA-3 a CA-5, só na tela); RNF-10 (CA-6, CA-8, CA-16), só na tela; RNF-08 (CA-5: a linha de site de teste, diagrama 2; até a busca ampliada, a faixa fixa do antigo CA-4) |
+| Segurança | RS-09, RS-14, RS-18, RS-22, RS-26, RS-27, RS-56 (a linha de site de teste) |
 | Endpoint | `GET /api/indicadores` |
 | Perfil | público |
 | Página | `IndicadoresPage`; desde a publicação de teste, também o `Layout` de `App.jsx` |
@@ -70,7 +70,7 @@ sequenceDiagram
 
 | Resposta | Quando | Critério |
 |---|---|---|
-| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade; desde a publicação de teste, também `demonstracao`, verdadeiro só quando `DEMO_ATIVA` é `true` no ambiente do backend | RF-26 / CA-1, CA-2; RNF-08 / CA-4 |
+| 200 | sempre: `porCategoria` e `porPublicoPrioritario`, com zero onde não há oportunidade; desde a publicação de teste, também `demonstracao`, verdadeiro só quando `DEMO_ATIVA` é `true` no ambiente do backend | RF-26 / CA-1, CA-2; RNF-08 / CA-5 |
 
 Não há fluxo 400, 401, 403, 404 nem 409: a operação é pública, só de leitura e sem parâmetros.
 No diagrama, `demonstracao` é o valor de `DEMO_ATIVA` que o `IndicadorController` recebe do
@@ -88,6 +88,21 @@ retorno `List<Object[]>` de uma `@Query` JPQL com `group by`.
 fixo "Site de demonstração: as oportunidades são fictícias.". O sinal chega à tela **sem operação
 pública nova e sem prefixo novo no build** (RS-09, RS-27): é o campo `demonstracao` desta mesma
 resposta, que o `Layout` de `App.jsx` lê ao carregar o site. `DEMO_ATIVA` não é segredo.
+
+**Busca ampliada (decisão do usuário em 2026-12-05, itens 1 e 4 de
+[`cenarios/busca-ampliada.md`](../../cenarios/busca-ampliada.md); revê a decisão 6 acima; RNF-08 /
+CA-5, [RS-56](../../03-seguranca.md#rs-56)).** A faixa fixa do topo **saiu**: empurrava o
+conteúdo. A chamada, o método e a resposta deste diagrama **não mudam**; muda só o que a tela faz
+com o campo. Com `demonstracao` verdadeiro, a linha de site de teste ("Site de teste: as
+oportunidades são exemplos e as contas podem ser apagadas. Não use seus dados verdadeiros.")
+aparece **no rodapé** de toda tela e **junto do aviso de privacidade dos dois cadastros**, sem
+empurrar conteúdo; o texto do aviso de privacidade (RS-31) não muda. O `Layout` continua sendo o
+único que chama a API: entrega o valor ao `Footer` e às páginas de cadastro, sem chamada nova
+([componentes](../classes.md#componentes-reutilizáveis)). Este `demonstracao` é o do **site**
+(`DEMO_ATIVA`); o de cada **oportunidade**, que marca o cartão e o detalhe, é outro campo, de
+`OportunidadeResponse` e de `OportunidadeDetalheResponse`, calculado pela organização dona e
+independente de `DEMO_ATIVA` ([UC-10](UC-10-buscar-oportunidades.md),
+[UC-11](UC-11-ver-detalhe-da-oportunidade.md); RS-56).
 
 ```mermaid
 sequenceDiagram
@@ -111,7 +126,7 @@ sequenceDiagram
         C-->>A: 200 IndicadoresResponse
         A-->>L: IndicadoresResponse
         alt demonstracao verdadeiro
-            L-->>U: "Site de demonstração: as oportunidades são fictícias." em toda tela, até o site ser recarregado
+            L-->>U: a linha de site de teste, no rodapé de toda tela e junto do aviso de privacidade dos dois cadastros, até o site ser recarregado
         else demonstracao falso
             L-->>U: nenhum aviso
         end
@@ -120,9 +135,9 @@ sequenceDiagram
 
 | Regra | Como | Origem |
 |---|---|---|
-| Uma resposta por carga do site | o `Layout` chama `indicadorService.consultar()` ao montar; enquanto não tiver uma resposta, chama de novo a cada mudança de rota; depois da primeira resposta, não chama mais. Assim a API que estava subindo na primeira tentativa não esconde o aviso pelo resto da visita | RNF-08 / CA-4 (decisão 6; item 12 dos cenários) |
-| Falha silenciosa | o erro desta chamada não vira mensagem: quem avisa a falha da API é a tela que a pessoa abriu. Um 401 não acontece, porque a operação é pública | RNF-08 / CA-4; RNF-10 |
-| O aviso | "Site de demonstração: as oportunidades são fictícias.", texto fixo, em toda tela, sem botão de fechar e sem receber o foco; elemento, posição e estilo são de tela | RNF-08 / CA-4 (decisão 6) |
+| Uma resposta por carga do site | o `Layout` chama `indicadorService.consultar()` ao montar; enquanto não tiver uma resposta, chama de novo a cada mudança de rota; depois da primeira resposta, não chama mais. Assim a API que estava subindo na primeira tentativa não esconde o aviso pelo resto da visita | RNF-08 / CA-5 (decisão 6; item 12 dos cenários da publicação de teste) |
+| Falha silenciosa | o erro desta chamada não vira mensagem: quem avisa a falha da API é a tela que a pessoa abriu. Um 401 não acontece, porque a operação é pública | RNF-08 / CA-5; RNF-10 |
+| A linha de site de teste (revisto na busca ampliada) | sai a faixa fixa "Site de demonstração: as oportunidades são fictícias." do topo. No lugar, a linha de RNF-08 / CA-5 no rodapé (`Footer`, que recebe `demonstracao` do `Layout`) e junto do aviso de privacidade da `CadastroCidadaoPage` e da `CadastroOrganizacaoPage`; sem botão de fechar, sem receber o foco e sem região viva. Elemento, posição e estilo são de tela | RNF-08 / CA-5 (item 4 dos cenários da busca ampliada); RS-56, RS-31 |
 | Só o campo `demonstracao` é lido | as contagens desta resposta não são usadas pelo `Layout`; a `IndicadoresPage` continua fazendo a própria chamada | — |
 
 Custo conhecido: uma chamada a mais por carga do site, com as três consultas do diagrama 1. Se
