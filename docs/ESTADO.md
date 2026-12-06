@@ -8,9 +8,8 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** `acesso-e-ajuda`, **PR aberto aguardando o merge do usuário** (branch
-  `feat/acesso-e-ajuda`; cenários e decisões em `docs/cenarios/acesso-e-ajuda.md`; `/gate` verde
-  na rodada 2). A cidade pela lista do IBGE foi mesclada em 2026-12-06 (#39).
+- **Etapa atual:** **Fase 6 — Integração, pronta para começar** (branch `feat/fase-6`). A
+  `acesso-e-ajuda` foi mesclada em 2026-12-06 (#40); a cidade pela lista do IBGE, no mesmo dia (#39).
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -47,6 +46,9 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
 
 ## Decisões do usuário
 
+- **Pedidos para a Fase 6 (2026-12-06, ao mesclar o #40):** os itens F6-1 a F6-6 do
+  [Próximo passo exato](#próximo-passo-exato). No dicionário de sinônimos, "pobre" e "carente" não
+  entram, e a lista acrescentada não precisa ser mostrada ao usuário.
 - **Acesso com sessão ativa e Ajuda por perfil (2026-12-06):** os 14 riscos de
   `docs/cenarios/acesso-e-ajuda.md` como recomendado (o "Sair" do aviso da `/nova-senha` fica na
   tela, exceção ao RF-04 / CA-5 só nesse botão; ADMIN vê na Ajuda só "Quero trocar minha senha" e o
@@ -91,7 +93,7 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
   no painel.
 - Esqueci minha senha (fluxo completo), o RF-05 com confirmação e a página "Como funciona": fatia 6.
   Paginação e filtro de cidade: fatia 4. Próximo passo depois da inscrição: fatia 5.
-- Fase 6: S5 (colar uma data em outro formato) e o resumo de erros no topo dos formulários.
+- Fase 6: S5 (colar uma data em outro formato), o resumo de erros no topo dos formulários e F6-1 a F6-6.
 - **Fase 7 (pedido do usuário, 2026-12-05):** no topo, a página atual é indicada só pela cor (WCAG
   1.4.1); avaliar um segundo sinal discreto, mantendo a marcação sem sublinhado.
 - **Respostas ao PR #23 (2026-12-03):** o aviso de privacidade da organização fala dos dados da
@@ -123,17 +125,30 @@ Nesta ordem:
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
    roteiro: memória do serviço no painel e o percurso completo no navegador do site publicado
    (a busca, o selo e a frase de demonstração já conferidos lá em 2026-12-06).
-2. **`acesso-e-ajuda`: PR aberto, aguardando o merge.** Era: (a) "Buscar oportunidades" no topo sem a lupa;
-   (b) com sessão ativa, `/entrar`, `/cadastro`, `/cadastro/organizacao` e `/esqueci-senha`
-   redirecionam (também pelo botão voltar) e `/nova-senha` com sessão mostra aviso com "Sair";
-   (c) Ajuda por perfil; (d) P3: dica neutra com visual neutro, vermelho só para erro, revisado no
-   projeto todo; (e) P4: na edição da oportunidade sinalizada, dizer junto do campo o que fazer.
-   Precisa de: cenários (`antecipar-cenarios`) e uma aprovação; RF-01/RF-02 (acesso), RF-03/RF-07/
-   RF-13 (cidade), a página Ajuda e o `Navbar`; sequências de login, cadastro e redefinição de senha
-   (UC-01 a UC-03 e as de senha da fatia 6) para conferir que nenhum método novo é preciso (se for,
-   diagrama antes). Testes de redirecionamento, botão voltar e Ajuda por perfil; navegador em 360 e
-   1280 px como visitante, `CIDADAO` e `ORGANIZACAO`.
-3. **Fase 6** (S5, resumo de erros no topo dos formulários, pendências abaixo).
+2. **Fase 6 — Integração (agora).** Começa pelo `/feature fase-6` (cenários com
+   `antecipar-cenarios` e uma aprovação). Itens, nesta ordem de prioridade:
+   - **F6-1 Lista de organizações do ADMIN** (`AdminOrganizacoesPage`, RF-10/RF-11): o motivo da
+     rejeição sai da lista (hoje aparece solto abaixo da tabela); a rejeitada mostra só o status
+     "Rejeitada", e data e motivo ficam apenas em "Ver histórico".
+   - **F6-2 Dicionário de sinônimos** (`SinonimosDaBusca`, RF-15 / CA-16 a CA-18): conferir se
+     "Pessoas de baixa renda" cobre "baixa renda", "renda baixa", "sem renda", "pouca renda",
+     "CadÚnico", "cadastro único", "Bolsa Família", "BPC", "auxílio", "vulnerável" e
+     "vulnerabilidade social", e acrescentar o que faltar (sem "pobre" nem "carente").
+   - **F6-3 Toast "Você saiu da sua conta."** não cobre o título em 360 px (regra do `Toast`, vale
+     para todos os toasts).
+   - **F6-4 Dicas de Meus dados** (RF-05 / CA-12): as do e-mail (inclusive para o ADMIN) e da data de
+     nascimento apontam para casos que a Ajuda não tem: acrescentar os casos na Ajuda (RF-32 /
+     UC-42) ou mudar a dica.
+   - **F6-5 Foco no título** ao chegar a `/entrar` pela `ProtectedRoute` (passar `focarTitulo`).
+   - **F6-6 Campo de usuário oculto** na `/nova-senha` para o gerenciador de senhas (WCAG 3.3.8).
+   - Já previstos: S5 (colar uma data em outro formato) e o resumo de erros no topo dos
+     formulários; depois, as pendências técnicas abaixo que couberem no prazo.
+   Precisa de: RF-05, RF-10, RF-11, RF-15, RF-29, RF-32 e RNF-10 em `02-requisitos.md`; sequências
+   UC-03 (ProtectedRoute), UC-37 (nova senha), UC-42 (Ajuda) e as da lista de organizações do ADMIN
+   e da busca, para conferir que nenhum método novo é preciso (se for, diagrama antes). F6-2 é
+   backend (testes do `SinonimosDaBusca`); o resto é frontend. Navegador em 360 e 1280 px como
+   visitante, `CIDADAO`, `ORGANIZACAO` e `ADMIN` (a Ajuda e a lista do ADMIN pedem conta de ADMIN
+   local e uma organização rejeitada).
 
 ## Bloqueios
 
@@ -197,13 +212,13 @@ Nenhum.
   nunca foi cidade; `definirCidade` duplicado nos dois services; `ESCOLHA_DA_LISTA` repetido nos
   validadores e no campo; imagens `docs/img/busca-ampliada-*` sem referência. (P3 e P4 resolvidos
   na `acesso-e-ajuda`.)
-- **Do acesso com sessão ativa e Ajuda por perfil** (lista completa no corpo do PR): visitante que
-  chega a `/entrar` pela `ProtectedRoute` fica com o foco no `body`; Toast "Você saiu da sua conta."
-  cobre o título em 360 px; `/nova-senha` sem campo de usuário oculto para o gerenciador de senhas;
-  desvio silencioso das telas de acesso; marca `sessaoExpirada` numa entrada antiga do histórico
-  (RR-36 d); dicas de Meus dados mandam o ADMIN e a data de nascimento à Ajuda, que não tem esses
-  casos; prazo de 20 s do "Sair" da `/nova-senha` sem teste; `RotaDeVisitante.test.jsx` repete casos
-  do `destinoSeguro.test.js`; auxiliar `avisoDoSelo` no teste de Minha organização.
+- **Do acesso com sessão ativa e Ajuda por perfil** (lista completa no corpo do #40; foco pela
+  `ProtectedRoute`, Toast em 360 px, campo de usuário oculto e dicas de Meus dados viraram F6-3 a
+  F6-6): desvio silencioso das telas de acesso; marca `sessaoExpirada` numa entrada antiga do
+  histórico (RR-36 d); prazo de 20 s do "Sair" da `/nova-senha` sem teste;
+  `RotaDeVisitante.test.jsx` repete casos do `destinoSeguro.test.js`; auxiliar `avisoDoSelo` no
+  teste de Minha organização; RF-30 / CA-6 sem o identificador em `Navbar.test.jsx` e
+  `OportunidadeDetalhePage.test.jsx`.
 - Deixados para a fatia que precisar: tratamento de `HandlerMethodValidationException` e a rota `*`.
 - Uma sessão antiga pode ter o PATH sem `gh` e sem `mysql`. Nesse caso, usar o caminho completo.
 - **`ux-reviewer` em todo `/gate`:** comparar com NBR 17225, NBR 17060, eMAG e gov.br, depois WCAG, depois NN/g e Baymard (sem GOV.UK; decisão de 2026-12-03) e preencher pelo Playwright
