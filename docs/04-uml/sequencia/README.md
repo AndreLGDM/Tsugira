@@ -57,6 +57,12 @@ As mensagens são os nomes reais dos métodos e das rotas.
   O mesmo vale para o `InscricaoNoDetalhe` (UC-11 e UC-21) e para o `InscricaoNaLista` (UC-23):
   quando quem chama o serviço é um componente da pasta da página, o participante que fala com o
   `apiClient` é ele. O `CampoDeCidade`, do antigo diagrama 2 do UC-10, saiu na busca ampliada.
+  Na cidade pela lista do IBGE, o nome volta com outro papel: é o componente comum dos
+  formulários de organização e de oportunidade (UC-02, UC-14, UC-15 e UC-17), que chama
+  `municipioService.listarPorUf(uf)`. A chamada dele ao `apiClient`, `get("/municipios/{UF}.json")`,
+  é a única fora de `/api`: não passa pelo `SecurityFilterChain` nem pelo backend, e chega ao
+  participante **Arquivos estáticos**, que é o próprio site (a hospedagem do frontend, ou o Vite
+  no desenvolvimento).
 - **`usuarioId`** é sempre o usuário da sessão, entregue pela cadeia de segurança, nunca um valor
   enviado pelo cliente (RS-06, RS-11).
 - **Fluxos alternativos** ficam em blocos `alt` e `else`, na ordem em que o sistema responde. A

@@ -3,11 +3,20 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-1, CA-6, CA-24, CA-25, CA-33; CA-10 a CA-12, CA-22, CA-27, CA-31, CA-32, CA-36, e a entrada de CA-17 e de CA-19, só na tela), RF-27 (CA-6); RNF-09 (CA-2) e RNF-10 (CA-5, CA-6, CA-8, CA-12, CA-16), só na tela |
-| Segurança | RS-06, RS-09, RS-10, RS-16, RS-20, RS-21, RS-22, RS-26, RS-48, RS-52 |
+| Requisitos | RF-08 (CA-1, CA-6, CA-24, CA-25, CA-33, CA-40; CA-10 a CA-12, CA-22, CA-27, CA-31, CA-32, CA-36, e a entrada de CA-17 e de CA-19, só na tela), RF-27 (CA-6); RNF-09 (CA-2) e RNF-10 (CA-5, CA-6, CA-8, CA-12, CA-16), só na tela |
+| Segurança | RS-06, RS-09, RS-10, RS-16, RS-20, RS-21, RS-22, RS-26, RS-48, RS-52, RS-57 |
 | Endpoint | `GET /api/organizacoes?status=&contaExcluida=&page=&size=` |
 | Perfil | `ADMIN` |
 | Página | `AdminOrganizacoesPage` |
+
+**Cidade pela lista do IBGE (2026-12-06; RS-48, RS-57; RF-08 / CA-40).** Cada
+`OrganizacaoResponse` da página traz `cidadeForaDaLista`, calculada no servidor por
+`Organizacao.cidadeForaDaLista()` (cidade preenchida e `codigoIbge` nulo), nunca lida do pedido;
+o código do IBGE não sai na resposta. Com a marca verdadeira, a linha (ou o cartão) mostra "Cidade
+fora da lista do IBGE." junto da cidade e da UF, como texto (RS-20). É aviso: não muda o status,
+não impede aprovar nem rejeitar, e nenhuma operação do `ADMIN` recebe ou altera cidade, UF ou
+código. Com a marca falsa, nada aparece: nem selo, nem "verificada". Nenhuma chamada, consulta nem
+assinatura muda.
 
 O `ADMIN` vê a fila de análise, com filtro opcional de status. A resposta traz só os dados da
 organização (nome, descrição, cidade, UF, link, status e data de cadastro), nenhum do
@@ -88,6 +97,7 @@ histórico ([UC-43](UC-43-consultar-historico-de-decisoes.md)).
 |---|---|---|
 | 200 | todas as organizações com responsável, ou só as do status pedido, cada uma com `editadoEm` (nulo se nunca foi editada) e `ultimaDecisao` (nula se nunca foi decidida); sem nenhuma, a página vem vazia, também com 200 | RF-08 / CA-1, CA-10, CA-11, CA-24, CA-25, RS-48 |
 | 200 | com `contaExcluida=true`: só as organizações cujo responsável excluiu a conta, de qualquer status, com os mesmos campos e nenhum dado do responsável; o `status` do pedido não filtra. Cada item traz `contaExcluidaEm` com a data e a hora da exclusão (rodada 1 do `/gate`), nulo só na organização que ficou sem responsável antes da `V4_1`; sem o filtro, `contaExcluidaEm` vem sempre nulo | RF-08 / CA-33, RF-27 / CA-6, RS-22, RS-32 |
+| 200 (cidade do IBGE) | a organização gravada com "Recif", `PE` e sem código vem com `cidadeForaDaLista: true`, e a que tem código, com `false`; nenhuma traz o código | RF-08 / CA-40, RS-22, RS-48, RS-57 |
 | 400 | `status` fora de `PENDENTE`, `APROVADA` e `REJEITADA`, ou `contaExcluida` que não é `true` nem `false` | RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO` | RF-08 / CA-6, RS-10 |

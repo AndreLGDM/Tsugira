@@ -3,11 +3,20 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-16 (CA-1 a CA-15), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-08 (CA-4: o aviso de oportunidade fictícia, busca ampliada); RNF-10 (CA-5, CA-6, CA-14), só na tela |
+| Requisitos | RF-16 (CA-1 a CA-15 e CA-17), RF-17 (CA-1), RF-08 (CA-5), RF-13 (CA-7), RF-14 (CA-1), RF-04 (CA-8), RF-19 (CA-10), RF-18 (CA-1, CA-2, CA-4: a ação do `ADMIN`), RF-31 (CA-1 a CA-3, desejável); RNF-08 (CA-4: o aviso de oportunidade fictícia, busca ampliada); RNF-10 (CA-5, CA-6, CA-14), só na tela |
 | Segurança | RS-09, RS-14, RS-20, RS-21, RS-22, RS-23, RS-48, RS-52, RS-56 |
 | Endpoint | `GET /api/oportunidades/{id}` |
 | Perfil | público |
 | Página | `OportunidadeDetalhePage`, com o componente `InscricaoNoDetalhe`, da pasta dela (a área de inscrição do `CIDADAO`); também `OportunidadeFormPage`, para carregar a edição |
+
+**Cidade pela lista do IBGE (2026-12-06; decisão D de
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md); RS-57; RF-16 / CA-17).** Nenhuma
+chamada, consulta nem assinatura muda. O `OportunidadeDetalheResponse` continua com os mesmos
+campos: **não** traz `cidadeForaDaLista` nem o código do IBGE, e `cidade` pode vir nula na
+oportunidade `ONLINE` sem cidade. Na tela, a `ONLINE` mostra "Online" no lugar de cidade e UF (só
+apresentação). A `OportunidadeFormPage`, que usa esta resposta para preencher a edição, lê a marca
+em outra chamada, só da dona ([UC-17](UC-17-editar-oportunidade.md),
+[UC-19](UC-19-listar-inscricoes-da-oportunidade.md)).
 
 **Busca ampliada: oportunidade de demonstração (decisão do usuário em 2026-12-05, itens 1 e 2 de
 [`cenarios/busca-ampliada.md`](../../cenarios/busca-ampliada.md);

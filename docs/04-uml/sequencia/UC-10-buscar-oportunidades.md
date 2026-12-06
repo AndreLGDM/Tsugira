@@ -3,11 +3,19 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-18; o CA-8, das sugestões de cidade, foi removido), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
-| Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26, RS-33, RS-56 |
+| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-19; o CA-8, das sugestões de cidade, foi removido), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
+| Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26, RS-33, RS-56, RS-57 |
 | Endpoint | `GET /api/oportunidades?texto=&categoriaId=&publicoPrioritario=&page=&size=` |
 | Perfil | público |
 | Página | `BuscaPage` |
+
+**Cidade pela lista do IBGE (2026-12-06; decisões B e D de
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md); RS-57; RF-15 / CA-6 e CA-19).**
+Nenhuma chamada, consulta nem assinatura muda. O `OportunidadeResponse` continua com os mesmos
+campos: **não** traz `cidadeForaDaLista` nem o código do IBGE (a marca é só da dona e do `ADMIN`),
+e `cidade` pode vir nula na oportunidade `ONLINE` sem cidade. A oportunidade com cidade fora da
+lista continua na busca, como as outras (decisão B). Na tela, o cartão da `ONLINE` mostra "Online"
+no lugar de cidade e UF, com ou sem cidade gravada (só apresentação).
 
 A busca mostra só oportunidades **disponíveis e abertas**: de organização `APROVADA`, não
 removidas e com prazo igual ou posterior à data do servidor. Esse filtro é feito na consulta ao

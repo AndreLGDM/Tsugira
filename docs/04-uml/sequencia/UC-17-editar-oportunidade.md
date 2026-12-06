@@ -3,11 +3,56 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-13 (CA-1 a CA-10), RF-11 (CA-7, CA-8 e CA-10 a CA-14 e CA-16, nas regras que valem na edição), RF-12 (CA-5), RF-10 (CA-2, CA-4), RF-06 (CA-4); RNF-10 (CA-7, CA-11, CA-13, CA-15, CA-16), só na tela |
-| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-14, RS-16, RS-17, RS-20, RS-21, RS-23, RS-48, RS-50 |
-| Endpoint | `PUT /api/oportunidades/{id}` |
+| Requisitos | RF-13 (CA-1 a CA-12), RF-11 (CA-7, CA-8, CA-10 a CA-14, CA-16, CA-18 e CA-19, nas regras que valem na edição), RF-12 (CA-5), RF-10 (CA-2, CA-4), RF-06 (CA-4); RF-03 (CA-17, CA-18) e RNF-10 (CA-7, CA-11, CA-13, CA-15, CA-16), só na tela |
+| Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-14, RS-16, RS-17, RS-20, RS-21, RS-23, RS-48, RS-50, RS-57 |
+| Endpoint | `PUT /api/oportunidades/{id}`. O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | `ORGANIZACAO`, dona do registro e com a organização `APROVADA` |
-| Página | `OportunidadeFormPage` |
+| Página | `OportunidadeFormPage`, com o `CampoDeCidade` |
+
+**Cidade pela lista do IBGE (2026-12-06; decisões do usuário sobre
+[`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md), item 1 e perguntas A e D;
+[ADR-045](../../decisoes/ADR-045-lista-de-municipios-do-ibge.md); RS-16, RS-48, RS-57; RF-13 /
+CA-8 revisto, CA-11 e CA-12).** Valem as regras da cidade do
+[UC-15](UC-15-criar-oportunidade.md) (teto de 200 no DTO, cidade opcional só no `ONLINE`,
+`MunicipioService.resolver`), com a ordem do IB-1: **a trava decide antes da regra do campo e da
+lista**. A cidade passa a ser a última conferência antes da gravação, depois da contagem das
+aceitas, das vagas e da trava; o percurso completo está no
+[diagrama 2](#diagrama-2-conferência-da-cidade-na-edição).
+
+- **Com inscrição `ACEITA`, a cidade nunca responde 400.** A trava compara `uf` pelo valor e
+  `cidade` assim: oportunidade **com código**, pelo código que `MunicipioService.buscar(uf,
+  cidade)` acha (o mesmo código não é alteração: "recife" para a "Recife" gravada. Outro código,
+  cidade que não resolve na UF enviada ou cidade vazia são alteração); oportunidade **antiga, sem
+  código**, pela chave do texto (`TextoNormalizado.chaveDeComparacao` da enviada e da gravada;
+  qualquer outra é alteração, inclusive a que existe na lista: a correção fica travada);
+  oportunidade **`ONLINE` sem cidade**, cidade enviada vazia não é alteração, e preenchida é. A
+  alteração responde o 409 da trava, com a mesma mensagem. **Sem alteração, `cidade`, `uf` e
+  `codigoIbge` não são atribuídos:** ficam como estavam, inclusive o texto antigo e o código nulo,
+  e a oportunidade antiga continua sinalizada (decisão A).
+- **Sem inscrição `ACEITA`.** Cidade vazia: `ONLINE` grava `cidade` e `codigoIbge` nulos, e
+  `PRESENCIAL` ou `HIBRIDA` responde 400 com "Informe a cidade.". **Dado antigo sem mudança**
+  (código nulo, `uf` igual e chave igual): `MunicipioService.buscar(uf, cidade)`; achou, corrige
+  com o nome e o código da lista (IB-2); não achou, a edição é aceita e a cidade fica como estava,
+  sem 400. Nos demais casos, `MunicipioService.resolver(uf, cidade)`: grava nome e código ou
+  responde 400 com "Escolha uma cidade da lista.".
+- **Resposta e marca.** O `OportunidadeResponse` não ganha `cidadeForaDaLista` (é o formato do
+  item da busca pública: RS-56, RF-15 / CA-19). A marca da oportunidade chega à dona por
+  "Minhas oportunidades" ([UC-16](UC-16-listar-minhas-oportunidades.md)) e, **na abertura da
+  edição**, pelo `InscricoesOportunidadeResponse` do
+  [UC-19](UC-19-listar-inscricoes-da-oportunidade.md), a chamada só da dona que esta tela já faz
+  para ler `vagasPreenchidas`. O detalhe público, que preenche o formulário, não a traz.
+
+| Resposta (cidade do IBGE) | Quando | Critério |
+|---|---|---|
+| 200 | sem `ACEITA`: "Recife" (`2611606`) trocada por "Olinda" grava "Olinda" e o código dela; dado antigo "Recif", `PE`, sem código, reenviado como estava, com as vagas mudadas: a cidade continua "Recif", sem código; o mesmo dado antigo com "Recife": grava "Recife" e `2611606`; `ONLINE` com a cidade apagada: `cidade` e `codigoIbge` nulos, com a UF mantida | RF-13 / CA-11, CA-12; RS-16, RS-57 |
+| 200 | com `ACEITA`: "recife", "RECIFE" ou " Recife " com `PE` para a "Recife" gravada, e o dado antigo "Recife 2" reenviado como "Recife 2" ou "recife 2": as vagas ou a descrição mudam, e `cidade`, `uf` e `codigoIbge` ficam como estavam | RF-13 / CA-8, CA-11; RS-48 |
+| 400 `campos.cidade` | sem `ACEITA`: `PRESENCIAL` ou `HIBRIDA` sem cidade, "Informe a cidade."; "Ceilândia", o dado antigo "Recif" com a UF `SP`, "Olinda 2" ou "Recife 2" numa oportunidade com código, "Escolha uma cidade da lista."; nada muda, nem `editadaEm` | RF-13 / CA-11, CA-12; RS-16, RS-57 |
+| 409 | com `ACEITA`: "Olinda" com `PE`, "Recife" com `PB`, "Xyzópolis" com `PE` ou a cidade apagada, numa oportunidade com código; "Recife" para o dado antigo "Recif" (a correção); cidade preenchida numa `ONLINE` sem cidade. A mensagem é a da trava, e nada é gravado | RF-13 / CA-8, CA-11, CA-12; RS-48 |
+
+| Na tela (cidade do IBGE) | Como | Critério |
+|---|---|---|
+| Estado e cidade | como no [UC-15](UC-15-criar-oportunidade.md): `select` de nomes e `CampoDeCidade`, que pede a lista da UF gravada ao abrir e a cada troca de estado; a cidade abre com o texto gravado, e nada é trocado sozinho (sair sem mexer não pergunta "Sair sem salvar?") | RF-13 / CA-11, RF-11 / CA-18 |
+| Aviso do dado antigo | com `cidadeForaDaLista` verdadeiro na resposta do UC-19: sem `ACEITA`, "Cidade fora da lista do IBGE. Escolha uma cidade da lista." junto do campo, desde a abertura (prop `aviso`); com `ACEITA`, o campo abre desativado, como os outros da trava, e junto do grupo aparece, além da mensagem da trava, "Cidade fora da lista do IBGE.". Se a chamada do UC-19 falha, nenhum aviso aparece, e quem decide é o servidor. É apresentação | RF-13 / CA-11 |
 
 CRUD 2, atualizar. Valem as validações do [UC-15](UC-15-criar-oportunidade.md), mais três: a
 oportunidade precisa existir e não estar removida; precisa ser da organização do usuário da
@@ -75,7 +120,9 @@ a versão, como na edição do perfil ([UC-14](UC-14-editar-perfil-da-organizaca
 sequenceDiagram
     actor U as Organização
     participant P as OportunidadeFormPage
+    participant CC as CampoDeCidade
     participant A as apiClient
+    participant EST as Arquivos estáticos
     participant SEG as SecurityFilterChain
     participant C as OportunidadeController
     participant S as OportunidadeService
@@ -87,13 +134,21 @@ sequenceDiagram
     par detalhe da oportunidade (UC-11)
         P->>A: get("/api/oportunidades/{id}")
         A-->>P: OportunidadeDetalheResponse (UC-11)
-    and vagas preenchidas (UC-19)
+    and vagas preenchidas e marca da cidade (UC-19)
         P->>A: get("/api/inscricoes", parametros)
-        A-->>P: InscricoesOportunidadeResponse, com vagasPreenchidas (UC-19)
+        A-->>P: InscricoesOportunidadeResponse, com vagasPreenchidas e cidadeForaDaLista (UC-19)
     end
-    Note over P: as duas chamadas partem juntas (Promise.all). Se a das inscrições falha, os cinco campos da trava ficam editáveis e vale o 409 do PUT
+    Note over P: as duas chamadas partem juntas (Promise.all). Se a das inscrições falha, os cinco campos da trava ficam editáveis, nenhum aviso de cidade aparece e vale o 409 do PUT
+    P->>CC: uf gravada, e de novo a cada troca de estado
+    CC->>A: get("/municipios/{UF}.json")
+    A->>EST: GET /municipios/{UF}.json
+    EST-->>A: 200 com a lista de codigo e nome, ou a falha de carregamento, como no UC-02
+    A-->>CC: lista de municípios
     opt vagasPreenchidas maior que zero (RF-13 / CA-8)
         P-->>U: local, cidade, UF, início e modalidade desativados, com a explicação da trava junto deles
+    end
+    opt cidadeForaDaLista verdadeiro (RF-13 / CA-11)
+        P-->>U: "Cidade fora da lista do IBGE. Escolha uma cidade da lista." junto do campo ou, com a trava, "Cidade fora da lista do IBGE." junto do grupo
     end
     U->>P: altera os dados e salva
     P->>P: completarLink(link), validarLink(link completado) e validarOportunidade(valores, hoje, modo)
@@ -125,7 +180,7 @@ sequenceDiagram
             else organização dona não está APROVADA (RS-13)
                 S-->>C: AcessoNegadoException
                 C-->>A: 403
-            else título, descrição, cidade ou local fora das regras depois de normalizados (RS-16)
+            else título, descrição ou local fora das regras depois de normalizados (RS-16)
                 Note over S: TextoNormalizado.normalizar em título, cidade e local,<br/>TextoNormalizado.semInvisiveis na descrição
                 S-->>C: CampoInvalidoException(campo, mensagem)
                 C-->>A: 400 com campos
@@ -154,12 +209,19 @@ sequenceDiagram
                     C-->>A: 409
                     A-->>P: erro 409
                     P-->>U: "O número de vagas não pode ser menor que o de inscrições aceitas."
-                else há inscrição ACEITA e o local, a cidade, a UF, o início ou a modalidade mudou (RF-13 / CA-8)
+                else há inscrição ACEITA e o local, a cidade, a UF, o início ou a modalidade mudou (RF-13 / CA-8, RS-48)
+                    Note over S: cidade e UF comparadas pelo código do IBGE ou, no dado antigo, pela chave (diagrama 2)
                     S-->>C: ConflitoException
                     C-->>A: 409
                     A-->>P: erro 409
                     P-->>U: a mensagem da trava, junto do botão de salvar
+                else sem inscrição ACEITA e cidade vazia fora do ONLINE, fora da regra do campo ou fora da lista da UF enviada (RS-16, RS-57, diagrama 2)
+                    S-->>C: CampoInvalidoException("cidade", mensagem)
+                    C-->>A: 400 com campos
+                    A-->>P: erro 400
+                    P-->>U: "Informe a cidade." ou "Escolha uma cidade da lista.", junto do campo "Cidade"
                 else pode gravar
+                    Note over S: cidade, uf e codigoIbge pela conferência da cidade (diagrama 2). Com inscrição ACEITA, os três não são atribuídos
                     Note over S: editadaEm = LocalDateTime.now(clock), criadaEm não muda, chaveTitulo = chave
                     S->>ROP: saveAndFlush(oportunidade)
                     ROP->>DB: UPDATE oportunidade SET dados, editada_em = agora, versao = versao + 1 WHERE id = ? AND versao = ?
@@ -193,6 +255,73 @@ O `else` da conferência na tela abre antes do envio e fecha no `end` final: tud
 os dois só acontece com os campos aceitos na tela. Os ramos da API continuam valendo para quem a
 chama sem a tela.
 
+### Diagrama 2: conferência da cidade na edição
+
+O que o `OportunidadeService.atualizar` faz com `cidade` e `uf`, depois da contagem das aceitas e
+do 409 das vagas e antes de `saveAndFlush(oportunidade)`. `buscar` nunca lança: é ele que serve à
+trava e ao dado antigo, os dois caminhos que não respondem 400. Há no máximo uma leitura da lista
+por pedido, só da UF enviada, e nenhuma quando a decisão sai da chave ou da cidade vazia (RS-57).
+
+```mermaid
+sequenceDiagram
+    participant S as OportunidadeService
+    participant SM as MunicipioService
+    participant RM as MunicipioRepository
+    participant DB as MySQL
+    Note over S: cidade = TextoNormalizado.normalizar(request.cidade), ou vazia se ausente
+    alt há inscrição ACEITA: a trava decide, sem 400 (RS-48, IB-1)
+        alt uf enviada diferente da gravada
+            Note over S: alteração, ConflitoException com a mensagem da trava
+        else oportunidade com codigoIbge e cidade enviada vazia
+            Note over S: alteração, ConflitoException
+        else oportunidade com codigoIbge e cidade enviada preenchida
+            S->>SM: buscar(uf, cidade)
+            opt cidade dentro da regra do campo
+                SM->>RM: findByUf(uf)
+                RM->>DB: SELECT municipio WHERE uf = ?
+            end
+            alt Optional vazio, ou Municipio com outro código
+                SM-->>S: Optional vazio ou outro Municipio
+                Note over S: alteração, ConflitoException
+            else o mesmo código gravado
+                SM-->>S: Optional com o Municipio gravado
+                Note over S: sem alteração, e cidade, uf e codigoIbge não são atribuídos
+            end
+        else oportunidade antiga, com cidade e sem codigoIbge
+            Note over S: chave da cidade enviada igual à da gravada, sem alteração e nada da cidade é atribuído. Chave diferente, alteração e ConflitoException, mesmo que a enviada exista na lista
+        else oportunidade ONLINE sem cidade gravada
+            Note over S: cidade enviada vazia, sem alteração. Preenchida, alteração e ConflitoException
+        end
+    else sem inscrição ACEITA e cidade vazia (RS-16)
+        Note over S: ONLINE grava cidade e codigoIbge nulos. PRESENCIAL ou HIBRIDA, CampoInvalidoException("cidade", "Informe a cidade.")
+    else sem inscrição ACEITA, dado antigo sem mudança: codigoIbge nulo, cidade gravada, uf igual e chave igual (RS-16, IB-2)
+        S->>SM: buscar(uf, cidade)
+        opt cidade dentro da regra do campo
+            SM->>RM: findByUf(uf)
+            RM->>DB: SELECT municipio WHERE uf = ?
+        end
+        alt Optional vazio
+            SM-->>S: Optional vazio
+            Note over S: cidade, uf e codigoIbge ficam como estavam, e o texto do pedido não substitui o gravado
+        else achou
+            SM-->>S: Optional com o Municipio
+            Note over S: cidade = nome do Municipio, codigoIbge = codigo do Municipio
+        end
+    else sem inscrição ACEITA, qualquer outro caso
+        S->>SM: resolver(uf, cidade)
+        opt cidade dentro da regra do campo
+            SM->>RM: findByUf(uf)
+            RM->>DB: SELECT municipio WHERE uf = ?
+        end
+        alt fora da regra do campo, ou nenhum município da UF enviada com a mesma chave (RS-16, RS-57)
+            SM-->>S: CampoInvalidoException("cidade", "Escolha uma cidade da lista.")
+        else achou
+            SM-->>S: Municipio
+            Note over S: cidade = nome do Municipio, uf = a enviada, codigoIbge = codigo do Municipio
+        end
+    end
+```
+
 | Resposta | Quando | Critério |
 |---|---|---|
 | 200 | oportunidade própria atualizada; a busca pública mostra os novos valores; `editadaEm` gravado, `criadaEm` igual; `removida`, `id`, dona e datas do corpo ignorados. A resposta traz `demonstracao`, calculado como no [UC-10](UC-10-buscar-oportunidades.md); o `demonstracao` do corpo é ignorado | RF-13 / CA-1, CA-7, CA-9; RS-12, RS-48, RS-56 |
@@ -212,15 +341,18 @@ chama sem a tela.
 | 409 | a gravação perdeu a corrida para outra gravação da mesma oportunidade (falha de versão): "Os dados da oportunidade mudaram. Confira de novo."; nada é gravado, nem `editadaEm`; se a outra gravação foi a remoção, a oportunidade **continua removida**, e a nova tentativa responde 404 | RS-50, RS-14, RS-23; RF-13 / CA-5 |
 
 **Ordem das conferências no service:** a oportunidade (404); a dona (403); o status da
-organização (403); os textos normalizados; o prazo; o início; a categoria; o título repetido; a
-contagem das aceitas, para as vagas e para a trava; a gravação, em que o banco confere a versão.
+organização (403); os textos normalizados (título, descrição e local; a cidade só é normalizada
+aqui); o prazo; o início; a categoria; o título repetido; a contagem das aceitas, para as vagas e
+para a trava; a cidade (diagrama 2; desde a cidade pela lista do IBGE, o 400 dela vem **depois**
+dos dois 409, e só sem inscrição aceita); a gravação, em que o banco confere a versão.
 
 **Título na edição.** Editar a própria oportunidade sem mudar a chave do título não é conflito:
 quando `findByOrganizacaoIdAndChaveTituloAndRemovidaFalse` devolve a própria oportunidade, a
 edição segue. Mudar só as maiúsculas, os acentos ou a pontuação do título é aceito e gravado.
 
 **Trava (fatia 5).** A mudança é conferida entre o valor gravado e o valor enviado **depois da
-normalização**: enviar o mesmo local ou a mesma cidade com espaços a mais não é mudança. Com
+normalização**: enviar o mesmo local com espaços a mais não é mudança (a cidade, desde a cidade
+pela lista do IBGE, é comparada pelo código ou pela chave: diagrama 2). Com
 `ONLINE`, o local enviado é descartado antes da comparação. Só conta inscrição `ACEITA`: com
 `PENDENTE` ou `RECUSADA`, local, cidade, UF, início e modalidade mudam (200). Descrição, prazo,
 link, título, categoria e público não são travados; as vagas seguem RF-13 / CA-4. A cidade e a
