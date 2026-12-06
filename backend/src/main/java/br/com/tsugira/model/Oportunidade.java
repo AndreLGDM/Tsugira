@@ -57,6 +57,9 @@ public class Oportunidade {
     @Column(length = 2)
     private Uf uf;
 
+    // código do município na lista do IBGE (RS-57); nulo no dado antigo e na ONLINE sem cidade
+    private Integer codigoIbge;
+
     // nulo com ONLINE (RF-11 / CA-7)
     private String local;
 
@@ -154,6 +157,19 @@ public class Oportunidade {
 
     public void setCidade(String cidade) {
         this.cidade = cidade;
+    }
+
+    public Integer getCodigoIbge() {
+        return codigoIbge;
+    }
+
+    public void setCodigoIbge(Integer codigoIbge) {
+        this.codigoIbge = codigoIbge;
+    }
+
+    /** RS-57: cidade preenchida sem código é dado antigo, que não está na lista do IBGE. */
+    public boolean cidadeForaDaLista() {
+        return cidade != null && codigoIbge == null;
     }
 
     public Uf getUf() {
