@@ -5,6 +5,7 @@ import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import CamposDeNovaSenha from '../../components/CamposDeNovaSenha/CamposDeNovaSenha';
 import Card from '../../components/Card/Card';
+import Toast from '../../components/Toast/Toast';
 import { semConfirmacao } from '../../mensagens';
 import { conferirConfirmacao, validarSenha } from '../../regraDaSenha';
 import authService from '../../services/authService';
@@ -12,6 +13,8 @@ import layout from '../../styles/pagina-formulario.module.css';
 
 const SEM_TOKEN = 'Abra de novo o link que enviamos para o seu e-mail ou peça um novo.';
 const LINK_VENCIDO = 'Este link não vale mais. Peça um novo.';
+const CONTA_ABERTA = 'Há uma conta aberta neste navegador. Para criar a nova senha, saia dessa conta.';
+const NAO_SAIU = 'Não foi possível sair. A conta continua aberta neste navegador. Tente sair de novo.';
 const SENHA_ALTERADA = 'Senha alterada. Entre com a nova senha.';
 const IGUAL_ANTERIOR = 'A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.';
 const INICIAL = { novaSenha: '', confirmacao: '' };
@@ -23,13 +26,16 @@ const tokenDoEndereco = (hash) => new URLSearchParams(hash.slice(1)).get('token'
 export default function NovaSenhaPage() {
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
-  const { esquecer } = useSessao();
+  const { usuario, carregando, esquecer } = useSessao();
   const [token] = useState(() => tokenDoEndereco(hash)); // fica só na memória desta tela
   const [valores, setValores] = useState(INICIAL);
   const [erros, setErros] = useState({});
   const [linkVencido, setLinkVencido] = useState(false);
   const [falha, setFalha] = useState(null); // { texto, semConfirmacao }: o objeto novo a cada falha leva o foco ao aviso de novo
   const [enviando, setEnviando] = useState(false);
+  const [saindo, setSaindo] = useState(false);
+  const [saiu, setSaiu] = useState(false); // "Você saiu da sua conta." no Toast, depois do 204
+  const titulo = useRef(null);
   const formulario = useRef(null);
   const alerta = useRef(null);
 
@@ -41,6 +47,27 @@ export default function NovaSenhaPage() {
   useEffect(() => {
     if (falha || linkVencido) alerta.current?.focus();
   }, [falha, linkVencido]);
+
+  // RF-29 / CA-17: depois da saída, o formulário aparece nesta mesma tela; o foco vai ao título, sem navegar
+  useEffect(() => {
+    if (saiu) titulo.current.focus();
+  }, [saiu]);
+
+  // RF-29 / CA-16, CA-17, RS-41: com uma conta aberta (que pode ser de outra pessoa) a senha não é trocada; o "Sair" chama a API direto
+  // e só esquece o usuário, sem navegar, para o token do link continuar em memória (UC-37)
+  async function sair() {
+    setFalha(null);
+    setSaindo(true);
+    try {
+      await authService.sair();
+      esquecer();
+      setSaiu(true);
+    } catch {
+      setFalha({ texto: NAO_SAIU });
+    } finally {
+      setSaindo(false);
+    }
+  }
 
   const alterar = ({ target }) => {
     setValores({ ...valores, [target.name]: target.value });
@@ -82,19 +109,34 @@ export default function NovaSenhaPage() {
   return (
     <div className={layout.pagina}>
       <title>Criar nova senha · Tsugira</title>
-      <h1>Criar nova senha</h1>
-      {!token && (
+      <h1 ref={titulo} tabIndex="-1">Criar nova senha</h1>
+      {saiu && <Toast aoFechar={() => setSaiu(false)}>Você saiu da sua conta.</Toast>}
+      {carregando && <p role="status">Carregando...</p>}
+      {!carregando && usuario && (
+        <div className={layout.formulario}>
+          <Alert tipo="informativo">{CONTA_ABERTA}</Alert>
+          {falha && (
+            <Alert tipo="erro" ref={alerta}>
+              {falha.texto}
+            </Alert>
+          )}
+          <Button carregando={saindo} onClick={sair}>
+            {saindo ? 'Saindo...' : 'Sair'}
+          </Button>
+        </div>
+      )}
+      {!carregando && !usuario && !token && (
         <>
           <Alert tipo="informativo">{SEM_TOKEN}</Alert>
           <p className={layout.alternativa}>{esqueci}</p>
         </>
       )}
-      {token && linkVencido && (
+      {!carregando && !usuario && token && linkVencido && (
         <Alert tipo="erro" ref={alerta}>
           {LINK_VENCIDO} {esqueci}
         </Alert>
       )}
-      {token && !linkVencido && (
+      {!carregando && !usuario && token && !linkVencido && (
         <Card>
           <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
             <CamposDeNovaSenha novaSenha={valores.novaSenha} confirmacao={valores.confirmacao} erros={erros} aoAlterar={alterar} />
@@ -115,9 +157,11 @@ export default function NovaSenhaPage() {
           </form>
         </Card>
       )}
-      <p className={layout.alternativa}>
-        <Link to="/entrar">Voltar para entrar</Link>
-      </p>
+      {!carregando && !usuario && (
+        <p className={layout.alternativa}>
+          <Link to="/entrar">Voltar para entrar</Link>
+        </p>
+      )}
     </div>
   );
 }
