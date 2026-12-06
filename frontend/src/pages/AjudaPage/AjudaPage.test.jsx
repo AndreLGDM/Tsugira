@@ -69,7 +69,11 @@ const CASO = {
     titulo: 'Cadastrei o e-mail ou a data de nascimento errados',
     texto:
       'O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise.',
-    link: ['Criar conta', '/cadastro'],
+    // acompanhou o contrato (correção do /gate da Fase 6, RF-32 revisto): o caso do visitante tem dois links, "Entrar" e depois "Criar conta"
+    links: [
+      ['Entrar', '/entrar'],
+      ['Criar conta', '/cadastro'],
+    ],
   },
   emailOuDataCidadao: {
     titulo: 'Cadastrei o e-mail ou a data de nascimento errados',
@@ -85,6 +89,8 @@ const CASO = {
   },
 };
 const TODOS_OS_CASOS = Object.values(CASO);
+// os links de um caso, na ordem da tela: `links` quando o caso tem mais de um, senão `link`
+const linksDe = (caso) => caso.links ?? (caso.link ? [caso.link] : []);
 
 const usuario = (perfil) => ({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: perfil === 'ADMIN' ? null : '1990-05-10', perfil });
 // RF-32 / CA-4: [perfil, usuário (null = visitante), casos de "Você resolve aqui", casos de "Escreva para a equipe", tem a abertura]
@@ -298,18 +304,25 @@ describe('AjudaPage, por perfil (RF-32 / CA-4 a CA-6)', () => {
     await renderizar('equipe@tsugira.exemplo');
 
     const visiveis = [...resolve, ...escreva];
-    const esperados = [...visiveis.filter((caso) => caso.link).map(({ link }) => link), ['equipe@tsugira.exemplo', 'mailto:equipe@tsugira.exemplo']];
+    const esperados = [...visiveis.flatMap(linksDe), ['equipe@tsugira.exemplo', 'mailto:equipe@tsugira.exemplo']];
     const links = screen.getAllByRole('link').map((link) => [link.textContent.trim(), link.getAttribute('href')]);
     expect(links.toSorted()).toEqual(esperados.toSorted());
 
     // acompanhou o contrato (Fase 6, item 4): CIDADAO e ORGANIZACAO passam a ter dois links "Excluir conta"; cada um é o do seu caso, na ordem
+    // acompanhou o contrato (correção do /gate da Fase 6): no caso com mais de um link, eles vêm na ordem do fixture
+    const anteriores = [];
     visiveis.forEach((caso, i) => {
-      if (!caso.link) return;
-      const mesmoNome = visiveis.slice(0, i).filter((anterior) => anterior.link?.[0] === caso.link[0]).length;
-      const link = screen.getAllByRole('link', { name: caso.link[0] })[mesmoNome];
-      expect(segue(screen.getByText(textoCompleto(caso.texto)), link), `o link "${caso.link[0]}" não vem depois do texto do caso`).toBe(true);
-      const proximo = visiveis[i + 1];
-      if (proximo) expect(segue(link, screen.getByText(textoCompleto(proximo.titulo))), `o link "${caso.link[0]}" passou do caso seguinte`).toBe(true);
+      let anterior = screen.getByText(textoCompleto(caso.texto));
+      for (const [nome, destino] of linksDe(caso)) {
+        const mesmoNome = anteriores.filter((outro) => outro === nome).length;
+        anteriores.push(nome);
+        const link = screen.getAllByRole('link', { name: nome })[mesmoNome];
+        expect(link).toHaveAttribute('href', destino);
+        expect(segue(anterior, link), `o link "${nome}" não vem depois do texto do caso (ou do link anterior dele)`).toBe(true);
+        const proximo = visiveis[i + 1];
+        if (proximo) expect(segue(link, screen.getByText(textoCompleto(proximo.titulo))), `o link "${nome}" passou do caso seguinte`).toBe(true);
+        anterior = link;
+      }
     });
   });
 
@@ -503,13 +516,15 @@ describe('AjudaPage, Fase 6: e-mail ou data de nascimento errados (RF-32 / CA-4,
       expect(grupoDe(titulo)).toBe(RESOLVE);
       const texto = screen.getByText(textoCompleto(caso.texto));
       expect(segue(titulo, texto)).toBe(true);
-      const link = screen.getAllByRole('link', { name: caso.link[0] }).find((candidato) => segue(texto, candidato));
-      expect(link).toHaveAttribute('href', caso.link[1]);
+      for (const [nome, destino] of linksDe(caso)) {
+        const link = screen.getAllByRole('link', { name: nome }).find((candidato) => segue(texto, candidato));
+        expect(link).toHaveAttribute('href', destino);
+      }
     },
   );
 
   // correção do /gate da Fase 6: o texto do visitante manda entrar na conta; o caso leva também o link "Entrar", além de "Criar conta"
-  it('RF-32: para o visitante, o caso de e-mail ou data errados tem também o link "Entrar", para /entrar', async () => {
+  it('RF-32: para o visitante, o caso de e-mail ou data errados tem exatamente os links "Entrar" (/entrar) e "Criar conta" (/cadastro), nessa ordem', async () => {
     comSessao(null);
     await renderizar('equipe@tsugira.exemplo');
 
@@ -519,8 +534,10 @@ describe('AjudaPage, Fase 6: e-mail ou data de nascimento errados (RF-32 / CA-4,
       return elemento;
     });
     const links = [...trechoDoCaso(titulo).cloneContents().querySelectorAll('a')].map((link) => [link.textContent.trim(), link.getAttribute('href')]);
-    expect(links).toContainEqual(['Entrar', '/entrar']);
-    expect(links).toContainEqual(CASO.emailOuDataVisitante.link);
+    expect(links).toEqual([
+      ['Entrar', '/entrar'],
+      ['Criar conta', '/cadastro'],
+    ]);
   });
 
   it('RF-32 / CA-4, RF-05 / CA-12: o ADMIN não vê o caso de e-mail ou data errados nem o id email-ou-data-errados', async () => {
