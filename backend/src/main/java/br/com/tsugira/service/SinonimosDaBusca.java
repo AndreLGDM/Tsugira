@@ -70,7 +70,7 @@ public class SinonimosDaBusca {
 
     private void carregar(String linha, int numero) {
         int igual = linha.indexOf('=');
-        String[] cabeca = igual < 0 ? new String[0] : linha.substring(0, igual).strip().split("\s+");
+        String[] cabeca = igual < 0 ? new String[0] : linha.substring(0, igual).strip().split("\\s+");
         String[] termos = igual < 0 ? new String[0] : linha.substring(igual + 1).split(",", -1);
         boolean valida = cabeca.length > 0 && Arrays.stream(termos).noneMatch(t -> t.isBlank());
         String tipo = cabeca.length > 0 ? cabeca[0] : "";
@@ -87,7 +87,10 @@ public class SinonimosDaBusca {
         for (String termo : termos) {
             List<String> chaves = chavesDe(termo);
             if (tipo.equals("LIGACAO")) {
-                ligacao.add(String.join("", chaves));
+                if (chaves.size() != 1) {
+                    throw new IllegalStateException("Dicionário da busca fora do formato na linha " + numero + ".");
+                }
+                ligacao.add(chaves.get(0));
             } else {
                 sinonimos.add(new Sinonimo(chaves, publico,
                         publico == null ? TextoNormalizado.chaveDeComparacao(cabeca[1]) : null));

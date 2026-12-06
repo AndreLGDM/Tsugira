@@ -110,7 +110,7 @@ public class OportunidadeService {
             if (aparado.length() > 80) {
                 throw new CampoInvalidoException("texto", "Use no máximo 80 letras.");
             }
-            termos = sinonimos.termos(aparado, categoriaRepository.findAllByOrderByNomeAsc());
+            termos = sinonimos.termos(comApostrofoComum(aparado), categoriaRepository.findAllByOrderByNomeAsc());
         }
         LocalDate hoje = LocalDate.now(clock);
         // RS-26: a ordem (prazo, id) está no repository; o sort do cliente não passa

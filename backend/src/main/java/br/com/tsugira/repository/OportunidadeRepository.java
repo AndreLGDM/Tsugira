@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -105,9 +106,11 @@ public interface OportunidadeRepository extends JpaRepository<Oportunidade, Long
         return findAll(consulta, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("prazo", "id")));
     }
 
-    // o único ponto que monta padrão de busca pública: começo do campo, depois de espaço, depois de quebra de linha
+    // o único ponto que monta padrão de busca pública: começo do campo, depois de espaço, depois de quebra de linha,
+    // com o apóstrofo nas duas grafias (comum e tipográfico), pois o texto gravado pode ter qualquer uma
     private static List<String> padroesDeComecoDePalavra(String palavra) {
-        String texto = EscapeCharacter.DEFAULT.escape(palavra);
-        return List.of(texto + "%", "% " + texto + "%", "%\n" + texto + "%");
+        String comum = palavra.replace('’', '\'');
+        return Stream.of(comum, comum.replace('\'', '’')).distinct().map(EscapeCharacter.DEFAULT::escape)
+                .flatMap(texto -> Stream.of(texto + "%", "% " + texto + "%", "%\n" + texto + "%")).toList();
     }
 }
