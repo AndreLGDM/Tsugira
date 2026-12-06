@@ -2461,4 +2461,422 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
 
         assertThat(saida.getAll()).doesNotContain(CNPJ, CNPJ_FORMATADO, "11222333000182");
     }
+
+    // ---------- cidade pela lista do IBGE (UC-02, UC-13, UC-14, UC-25, UC-44; RS-12, RS-16, RS-48, RS-57) ----------
+
+    private static final String CIDADE_FORA_DA_LISTA = "Escolha uma cidade da lista.";
+    private static final String SEM_CIDADE = "Informe a cidade.";
+
+    /** Organização gravada direto no banco com a cidade, a UF e o código dados (código nulo é o dado antigo). */
+    private long inserirOrganizacaoComCidade(Long usuarioId, String nome, String status, String cidade, String uf,
+            Integer codigo) {
+        jdbc.update("INSERT INTO organizacao (usuario_id, nome, descricao, cidade, uf, codigo_ibge, link, status, criado_em) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                usuarioId, nome, DESCRICAO_ANTIGA, cidade, uf, codigo, LINK_ANTIGO, status);
+        return jdbc.queryForObject("SELECT MAX(id) FROM organizacao", Long.class);
+    }
+
+    /** Oportunidade disponível e aberta, gravada direto no banco, com a cidade, a UF e o código dados. */
+    private long inserirOportunidadeComCidade(long organizacaoId, String cidade, String uf, Integer codigo) {
+        LocalDate prazo = hoje().plusDays(30);
+        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
+                + "cidade, uf, codigo_ibge, local, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) "
+                + "SELECT ?, id, 'Oficina de currículo', 'Oficina gratuita para montar o primeiro currículo.', 'GERAL', "
+                + "'PRESENCIAL', ?, ?, ?, 'Rua da Aurora, 100', ?, 30, NULL, false, ?, NOW(), 'oficinadecurriculo' "
+                + "FROM categoria WHERE nome = 'Inclusão digital'",
+                organizacaoId, cidade, uf, codigo, prazo, prazo.plusDays(5).atTime(14, 0));
+        return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
+    }
+
+    /** O campo da cidade nos erros: no cadastro, com o caminho completo do corpo (UC-02). */
+    private static String campoDaCidade(String operacao) {
+        return "cadastro".equals(operacao) ? "$.campos['organizacao.cidade']" : "$.campos.cidade";
+    }
+
+    /** O responsável da organização que edita o perfil nos testes da edição: "Olinda", PE, com o código. */
+    private long responsavelComOlinda() {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        inserirOrganizacaoComCidade(responsavel, "Coletivo Travessia", "PENDENTE", "Olinda", "PE", 2609600);
+        return responsavel;
+    }
+
+    private long organizacaoDe(long usuarioId) {
+        return jdbc.queryForObject("SELECT id FROM organizacao WHERE usuario_id = ?", Long.class, usuarioId);
+    }
+
+    /**
+     * Cadastro (UC-02) ou edição do perfil (UC-14) com a cidade e a UF dadas; corpo a mais entra na parte da organização.
+     * Na edição, a organização da sessão é a de responsavelComOlinda, criada antes.
+     */
+    private MvcResult enviarCidade(String operacao, Long responsavel, Object cidade, String uf, Map<String, Object> aMais)
+            throws Exception {
+        Map<String, Object> dados = dadosDaOrganizacao("Coletivo Travessia");
+        dados.put("cidade", cidade);
+        dados.put("uf", uf);
+        dados.putAll(aMais);
+        if ("cadastro".equals(operacao)) {
+            Map<String, Object> corpo = cadastroDaOrganizacao();
+            corpo.put("organizacao", dados);
+            return mvc.perform(pedidoDeCadastro(corpo)).andReturn();
+        }
+        return mvc.perform(atualizarMinha(sessaoDe(responsavel), dados)).andReturn();
+    }
+
+    private MvcResult enviarCidade(String operacao, Long responsavel, Object cidade, String uf) throws Exception {
+        return enviarCidade(operacao, responsavel, cidade, uf, Map.of());
+    }
+
+    /** O id da organização gravada pela operação: a do cadastro sai da resposta. */
+    private static long idDaResposta(MvcResult resultado) throws Exception {
+        return ((Number) JsonPath.read(resultado.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private static void semCodigoDoIbge(String corpo) {
+        assertThat(corpo).doesNotContain("codigoIbge", "codigo_ibge", "municipio", "2611606", "2609600", "3545803", "3515103",
+                "5002209", "2602308");
+    }
+
+    static Stream<Arguments> cidadesQueResolvem() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("cadastro", "perfil")) {
+            casos.add(Arguments.of(operacao, "recife", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "RECIFE", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "  Recife ", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "Récife", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "Santa Barbara d’Oeste", "SP", "Santa Bárbara d'Oeste", 3545803));
+            casos.add(Arguments.of(operacao, "embu guacu", "SP", "Embu-Guaçu", 3515103));
+            casos.add(Arguments.of(operacao, "Bonito", "MS", "Bonito", 5002209));
+            casos.add(Arguments.of(operacao, "Bonito", "PE", "Bonito", 2602308));
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0}: \"{1}\" com {2} vira \"{3}\"")
+    @MethodSource("cidadesQueResolvem")
+    @DisplayName("RS-57, RS-16: a cidade é resolvida pela chave dentro da UF e gravada com o nome e o código da lista (RF-03 / CA-16, RF-07 / CA-8)")
+    void cidade_deveSerResolvidaPelaChaveEGravadaComNomeECodigoDaLista(String operacao, String enviada, String uf,
+            String nomeDaLista, int codigo) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, enviada, uf);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo("cadastro".equals(operacao) ? 201 : 200);
+        String corpo = resultado.getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(corpo, "$.cidade")).isEqualTo(nomeDaLista);
+        assertThat((String) JsonPath.read(corpo, "$.uf")).isEqualTo(uf);
+        assertThat((Boolean) JsonPath.read(corpo, "$.cidadeForaDaLista")).isFalse();
+        semCodigoDoIbge(corpo);
+        long id = "cadastro".equals(operacao) ? idDaResposta(resultado) : organizacaoDe(responsavel);
+        assertThat(organizacaoNoBanco(id)).containsEntry("cidade", nomeDaLista).containsEntry("codigo_ibge", codigo);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cadastro", "perfil"})
+    @DisplayName("RS-57, RS-16: cidade que não existe e cidade de outra UF respondem o mesmo 400 no campo cidade (RF-03 / CA-16, RF-07 / CA-8)")
+    void cidade_deveResponderOMesmo400_quandoNaoExisteOuEDeOutraUf(String operacao) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+        Map<String, Object> antes = responsavel == null ? null : organizacaoNoBanco(organizacaoDe(responsavel));
+
+        MvcResult inexistente = enviarCidade(operacao, responsavel, "Xyzópolis", "PE");
+        MvcResult deOutraUf = enviarCidade(operacao, responsavel, "Salvador", "PE");
+
+        for (MvcResult resultado : List.of(inexistente, deOutraUf)) {
+            assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+            assertThat(resultado.getResponse().getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            assertThat((String) JsonPath.read(resultado.getResponse().getContentAsString(), campoDaCidade(operacao)))
+                    .isEqualTo(CIDADE_FORA_DA_LISTA);
+        }
+        String corpo = inexistente.getResponse().getContentAsString();
+        assertThat(deOutraUf.getResponse().getContentAsString()).isEqualTo(corpo);
+        assertThat(corpo).doesNotContain("Xyzópolis", "Salvador", "BA", "Bahia");
+        // RF-03 / CA-16: os outros casos de não encontrada recebem o mesmo corpo
+        for (String[] caso : List.of(new String[] {"Olinda", "SP"}, new String[] {"Cidade Inventada", "PE"},
+                new String[] {"Ceilândia", "DF"}, new String[] {"Recife 2", "PE"})) {
+            assertThat(enviarCidade(operacao, responsavel, caso[0], caso[1]).getResponse().getContentAsString())
+                    .as("%s com %s", caso[0], caso[1]).isEqualTo(corpo);
+        }
+        if (responsavel == null) {
+            assertThat(contarUsuarios()).isZero();
+            assertThat(contarOrganizacoes()).isZero();
+        } else {
+            assertThat(organizacaoNoBanco(organizacaoDe(responsavel))).isEqualTo(antes);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cadastro", "perfil"})
+    @DisplayName("RS-57, RS-16: o homônimo é decidido pela UF enviada: Bom Jesus com PI grava um código que começa por 22, e com RS, por 43")
+    void cidade_deveDecidirOHomonimoPelaUf(String operacao) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+
+        MvcResult comPiaui = enviarCidade(operacao, responsavel, "Bom Jesus", "PI");
+        long id = responsavel == null ? idDaResposta(comPiaui) : organizacaoDe(responsavel);
+        assertThat(String.valueOf(organizacaoNoBanco(id).get("codigo_ibge"))).startsWith("22");
+
+        MvcResult comRioGrandeDoSul;
+        if (responsavel == null) {
+            Map<String, Object> corpo = cadastroDaOrganizacao();
+            corpo.put("responsavel", corpoDeCadastro("Joana Lima", "joana@exemplo.com", SENHA, "1990-05-10"));
+            parte(corpo, "organizacao").put("cidade", "Bom Jesus");
+            parte(corpo, "organizacao").put("uf", "RS");
+            comRioGrandeDoSul = mvc.perform(pedidoDeCadastro(corpo)).andExpect(status().isCreated()).andReturn();
+            id = idDaResposta(comRioGrandeDoSul);
+        } else {
+            comRioGrandeDoSul = enviarCidade(operacao, responsavel, "Bom Jesus", "RS");
+            assertThat(comRioGrandeDoSul.getResponse().getStatus()).isEqualTo(200);
+        }
+        assertThat(String.valueOf(organizacaoNoBanco(id).get("codigo_ibge"))).startsWith("43");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cadastro", "perfil"})
+    @DisplayName("RS-12, RS-57: código do município e cidadeForaDaLista no corpo são ignorados (RF-03 / CA-16)")
+    void cidade_deveIgnorarCodigoEMarcaDoCorpo(String operacao) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+        Map<String, Object> aMais = new LinkedHashMap<>();
+        aMais.put("codigoIbge", 2609600);
+        aMais.put("codigo_ibge", 2609600);
+        aMais.put("municipio", "Olinda");
+        aMais.put("cidadeForaDaLista", true);
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, "Recife", "PE", aMais);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo("cadastro".equals(operacao) ? 201 : 200);
+        String corpo = resultado.getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(corpo, "$.cidade")).isEqualTo("Recife");
+        assertThat((Boolean) JsonPath.read(corpo, "$.cidadeForaDaLista")).isFalse();
+        long id = "cadastro".equals(operacao) ? idDaResposta(resultado) : organizacaoDe(responsavel);
+        assertThat(organizacaoNoBanco(id)).containsEntry("cidade", "Recife").containsEntry("codigo_ibge", 2611606);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cadastro", "perfil"})
+    @DisplayName("RS-57, RS-16: cidade de vários KB responde 400 no campo, sem repetir o valor (RF-03 / CA-16)")
+    void cidade_deveResponder400SemRepetirOValor_quandoVariosKb(String operacao) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+        Map<String, Object> antes = responsavel == null ? null : organizacaoNoBanco(organizacaoDe(responsavel));
+        List<String> nomes = List.of("Petrolina", "Garanhuns", "Caruaru", "Itamaracá", "Arcoverde");
+        StringBuilder enorme = new StringBuilder();
+        for (int i = 0; enorme.length() < 4000; i++) {
+            enorme.append(nomes.get(i % nomes.size())).append(' ');
+        }
+        String cidade = enorme.substring(0, 4000);
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, cidade, "PE");
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        String corpo = resultado.getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(corpo, campoDaCidade(operacao))).isNotBlank();
+        assertThat(corpo.length()).isLessThan(1000);
+        assertThat(corpo).doesNotContain(nomes.toArray(String[]::new));
+        if (responsavel == null) {
+            assertThat(contarUsuarios()).isZero();
+            assertThat(contarOrganizacoes()).isZero();
+        } else {
+            assertThat(organizacaoNoBanco(organizacaoDe(responsavel))).isEqualTo(antes);
+        }
+    }
+
+    static Stream<Arguments> cidadesForaDaRegraDoCampo() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("cadastro", "perfil")) {
+            for (String cidade : List.of("Recife 2", "Rec.", "81 99999-0000", "PIX: Recife", "Recife" + " ".repeat(195))) {
+                casos.add(Arguments.of(operacao, cidade));
+            }
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0}: \"{1}\"")
+    @MethodSource("cidadesForaDaRegraDoCampo")
+    @DisplayName("RS-16: a cidade da organização segue a regra da cidade da oportunidade (recusa; \"Recife\" e 195 espaços, 201 caracteres, responde 400 sem ser normalizada)")
+    void cidade_deveSeguirARegraDaCidadeDaOportunidade_recusa(String operacao, String cidade) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+        Map<String, Object> antes = responsavel == null ? null : organizacaoNoBanco(organizacaoDe(responsavel));
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, cidade, "PE");
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        assertThat((String) JsonPath.read(resultado.getResponse().getContentAsString(), campoDaCidade(operacao)))
+                .isEqualTo(CIDADE_FORA_DA_LISTA);
+        if (responsavel == null) {
+            assertThat(contarUsuarios()).isZero();
+            assertThat(contarOrganizacoes()).isZero();
+        } else {
+            assertThat(organizacaoNoBanco(organizacaoDe(responsavel))).isEqualTo(antes);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cadastro", "perfil"})
+    @DisplayName("RS-16: a cidade da organização segue a regra da cidade da oportunidade (\"Recife\" e 194 espaços, 200 caracteres, é aceita e gravada como \"Recife\")")
+    void cidade_deveSeguirARegraDaCidadeDaOportunidade_tetoDoValorBruto(String operacao) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, "Recife" + " ".repeat(194), "PE");
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo("cadastro".equals(operacao) ? 201 : 200);
+        long id = "cadastro".equals(operacao) ? idDaResposta(resultado) : organizacaoDe(responsavel);
+        assertThat(organizacaoNoBanco(id)).containsEntry("cidade", "Recife").containsEntry("codigo_ibge", 2611606);
+    }
+
+    static Stream<Arguments> cidadesVazias() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("cadastro", "perfil")) {
+            casos.add(Arguments.of(operacao, null));
+            casos.add(Arguments.of(operacao, ""));
+            casos.add(Arguments.of(operacao, "   "));
+            casos.add(Arguments.of(operacao, "​"));
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0}: [{1}]")
+    @MethodSource("cidadesVazias")
+    @DisplayName("RF-03 / CA-16, RF-07 / CA-8, RS-16: cidade ausente ou vazia depois de normalizada responde 400 com \"Informe a cidade.\" e nada é gravado")
+    void cidade_deveResponder400InformeACidade_quandoAusenteOuVazia(String operacao, String cidade) throws Exception {
+        Long responsavel = "perfil".equals(operacao) ? responsavelComOlinda() : null;
+        Map<String, Object> antes = responsavel == null ? null : organizacaoNoBanco(organizacaoDe(responsavel));
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, cidade, "PE");
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        assertThat((String) JsonPath.read(resultado.getResponse().getContentAsString(), campoDaCidade(operacao)))
+                .isEqualTo(SEM_CIDADE);
+        if (responsavel == null) {
+            assertThat(contarUsuarios()).isZero();
+            assertThat(contarOrganizacoes()).isZero();
+        } else {
+            assertThat(organizacaoNoBanco(organizacaoDe(responsavel))).isEqualTo(antes);
+        }
+    }
+
+    @Test
+    @DisplayName("RF-07 / CA-8, RS-57: com código, salvar com Olinda grava o nome e o código dela e a APROVADA continua APROVADA; Ceilândia e Recife com SP respondem 400 e nada muda")
+    void atualizarMinha_deveConferirACidadeNaLista_quandoOrganizacaoComCodigo() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacaoComCidade(responsavel, "Coletivo Travessia", "APROVADA", "Recife", "PE", 2611606);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCidade("Olinda", "PE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidade").value("Olinda"))
+                .andExpect(jsonPath("$.status").value("APROVADA"))
+                .andExpect(jsonPath("$.editadoEm").exists())
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(false));
+        assertThat(organizacaoNoBanco(id)).containsEntry("codigo_ibge", 2609600);
+        Map<String, Object> antes = organizacaoNoBanco(id);
+
+        for (Map<String, Object> dados : List.of(dadosComCidade("Ceilândia", "PE"), dadosComCidade("Olinda", "SP"))) {
+            mvc.perform(atualizarMinha(sessaoDe(responsavel), dados))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos.cidade").value(CIDADE_FORA_DA_LISTA));
+        }
+        assertThat(organizacaoNoBanco(id)).isEqualTo(antes);
+    }
+
+    private static Map<String, Object> dadosComCidade(String cidade, String uf) {
+        Map<String, Object> dados = dadosDaOrganizacao("Coletivo Travessia");
+        dados.put("cidade", cidade);
+        dados.put("uf", uf);
+        return dados;
+    }
+
+    @Test
+    @DisplayName("RF-07 / CA-8, RS-16: dado antigo sem mudança é aceito e continua sinalizado; com a cidade da lista é corrigido; com outra UF responde 400")
+    void atualizarMinha_deveTratarODadoAntigo() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long id = inserirOrganizacaoComCidade(responsavel, "Coletivo Travessia", "PENDENTE", "Recif", "PE", null);
+
+        for (String mesmaCidade : List.of("Recif", "RECIF")) {
+            mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCidade(mesmaCidade, "PE")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.cidade").value("Recif"))
+                    .andExpect(jsonPath("$.descricao").value(DESCRICAO))
+                    .andExpect(jsonPath("$.cidadeForaDaLista").value(true));
+            assertThat(organizacaoNoBanco(id)).containsEntry("cidade", "Recif").containsEntry("codigo_ibge", null);
+        }
+        Map<String, Object> antes = organizacaoNoBanco(id);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCidade("Recif", "SP")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.cidade").value(CIDADE_FORA_DA_LISTA));
+        assertThat(organizacaoNoBanco(id)).isEqualTo(antes);
+
+        mvc.perform(atualizarMinha(sessaoDe(responsavel), dadosComCidade("Recife", "PE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidade").value("Recife"))
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(false));
+        assertThat(organizacaoNoBanco(id)).containsEntry("cidade", "Recife").containsEntry("codigo_ibge", 2611606);
+    }
+
+    @Test
+    @DisplayName("RS-57: a marca sai nas respostas da própria organização, calculada no servidor (RF-07 / CA-9, RF-12 / CA-7, RF-13 / CA-11)")
+    void marca_deveSairNasRespostasDaPropriaOrganizacao() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long organizacao = inserirOrganizacaoComCidade(responsavel, "Coletivo Travessia", "APROVADA", "Recife 2", "PE", null);
+        long oportunidade = inserirOportunidadeComCidade(organizacao, "Recife 2", "PE", null);
+        Cookie sessao = sessaoDe(responsavel);
+
+        String perfil = mvc.perform(get("/api/organizacoes/minha").cookie(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidade").value("Recife 2"))
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String minhas = mvc.perform(get("/api/organizacoes/minha/oportunidades").cookie(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].id").value(oportunidade))
+                .andExpect(jsonPath("$.conteudo[0].cidadeForaDaLista").value(true))
+                .andReturn().getResponse().getContentAsString();
+        // a tela de edição sabe da marca pela lista de inscritos (UC-19), a chamada só da dona que ela já faz
+        String inscricoes = mvc.perform(get("/api/inscricoes").param("oportunidadeId", String.valueOf(oportunidade)).cookie(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(true))
+                .andReturn().getResponse().getContentAsString();
+
+        String editado = mvc.perform(atualizarMinha(sessao, dadosComCidade("Recife", "PE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(false))
+                .andReturn().getResponse().getContentAsString();
+        String perfilDepois = mvc.perform(get("/api/organizacoes/minha").cookie(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(false))
+                .andReturn().getResponse().getContentAsString();
+
+        for (String corpo : List.of(perfil, minhas, inscricoes, editado, perfilDepois)) {
+            semCodigoDoIbge(corpo);
+        }
+    }
+
+    @Test
+    @DisplayName("RS-48, RS-57: a lista do ADMIN e a consulta de análise trazem cidadeForaDaLista, calculada no servidor (RF-08 / CA-40)")
+    void marca_deveSairNaListaENaAnaliseDoAdmin() throws Exception {
+        long antiga = inserirOrganizacaoComCidade(inserirUsuario("joana@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora",
+                "PENDENTE", "Recife 2", "PE", null);
+        long cadastrada = idDaResposta(mvc.perform(pedidoDeCadastro(cadastroDaOrganizacao()))
+                .andExpect(status().isCreated()).andReturn());
+        Cookie admin = sessaoDoAdmin();
+
+        String lista = mvc.perform(get("/api/organizacoes").cookie(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Boolean> daAntiga = JsonPath.read(lista, "$.conteudo[?(@.id == " + antiga + ")].cidadeForaDaLista");
+        List<Boolean> daCadastrada = JsonPath.read(lista, "$.conteudo[?(@.id == " + cadastrada + ")].cidadeForaDaLista");
+        assertThat(daAntiga).containsExactly(true);
+        assertThat(daCadastrada).containsExactly(false);
+        String analiseDaAntiga = consultarAnalise(admin, antiga)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizacao.cidadeForaDaLista").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String analiseDaCadastrada = consultarAnalise(admin, cadastrada)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizacao.cidadeForaDaLista").value(false))
+                .andReturn().getResponse().getContentAsString();
+        for (String corpo : List.of(lista, analiseDaAntiga, analiseDaCadastrada)) {
+            semCodigoDoIbge(corpo);
+        }
+
+        // o aviso não impede a decisão, e a cópia do histórico guarda a cidade como estava
+        aprovarComAVersaoDaAnalise(admin, antiga, OBSERVACAO);
+        assertThat(ultimaDecisaoNoBanco(antiga)).containsEntry("cidade", "Recife 2");
+        assertThat(organizacaoNoBanco(antiga)).containsEntry("cidade", "Recife 2").containsEntry("codigo_ibge", null);
+    }
 }

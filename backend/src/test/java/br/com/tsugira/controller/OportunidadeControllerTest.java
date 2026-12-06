@@ -48,6 +48,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import br.com.tsugira.TesteDeIntegracao;
 import br.com.tsugira.config.DemoInicializador;
+import br.com.tsugira.repository.OportunidadeRepository;
 import br.com.tsugira.repository.UsuarioRepository;
 import br.com.tsugira.service.InscricaoService;
 import br.com.tsugira.service.OportunidadeService;
@@ -71,7 +72,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
     private static final String MENSAGEM_405 = "Método não permitido para este recurso.";
     private static final String MENSAGEM_NAO_APROVADA = "Sua organização ainda não foi aprovada para publicar.";
     private static final String MENSAGEM_CATEGORIA_REMOVIDA = "A categoria escolhida foi removida. Escolha outra.";
-    private static final String MENSAGEM_CIDADE = "O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.";
+    // cidade pela lista do IBGE (RF-11 / CA-11): a mensagem dos caracteres deixou de existir; vale a da lista
+    private static final String MENSAGEM_CIDADE_FORA_DA_LISTA = "Escolha uma cidade da lista.";
     private static final String MENSAGEM_VAGAS = "O número de vagas não pode ser menor que o de inscrições aceitas.";
     private static final String MENSAGEM_TRAVA = "Esta oportunidade já tem inscrições aceitas: local, cidade, UF, início e modalidade não "
             + "podem mudar. Se remover a oportunidade para publicar outra, quem já tem inscrição aceita perde a vaga.";
@@ -280,6 +282,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         Map<String, Object> corpo = corpoValido();
         corpo.put("titulo", "  Curso gratuito de  informática​ básica ");
         corpo.put("cidade", " Santa Bárbara d’Oeste ");
+        // cidade pela lista do IBGE: Santa Bárbara d'Oeste é de SP
+        corpo.put("uf", "SP");
         corpo.put("local", "\tRua da Aurora,  100 — Boa Vista‮");
         corpo.put("descricao", "Aulas gratuitas de computador.\nTraga um docu​mento com foto.");
 
@@ -322,7 +326,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
                 Arguments.of("título sem letra", "titulo", "12345", "titulo", "Escreva o título com pelo menos uma letra."),
                 Arguments.of("título com 4 caracteres depois de normalizar", "titulo", "  Abcd  ", "titulo", null),
                 Arguments.of("título bruto com 201 caracteres", "titulo", "a".repeat(201), "titulo", null),
-                Arguments.of("cidade com número", "cidade", "Recife 2", "cidade", MENSAGEM_CIDADE),
+                Arguments.of("cidade com número", "cidade", "Recife 2", "cidade", MENSAGEM_CIDADE_FORA_DA_LISTA),
                 Arguments.of("cidade só com invisíveis", "cidade", "​", "cidade", "Informe a cidade."),
                 Arguments.of("cidade bruta com 201 caracteres", "cidade", "a".repeat(201), "cidade", null),
                 Arguments.of("presencial sem local", "local", null, "local", "Informe o endereço onde a oportunidade acontece."),
@@ -1695,6 +1699,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         corpo.put("titulo", "  Curso​   de informática ");
         corpo.put("local", "  Rua da Aurora,​  100 ");
         corpo.put("cidade", " Santa​ Bárbara d’Oeste ");
+        // cidade pela lista do IBGE: Santa Bárbara d'Oeste é de SP
+        corpo.put("uf", "SP");
 
         mvc.perform(editar(sessaoDe(responsavel), id, corpo))
                 .andExpect(status().isOk())
@@ -1728,13 +1734,16 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
 
     @ParameterizedTest(name = "{0} \"{1}\": aceita {2}")
     @MethodSource("cidadesAoPublicarEAoEditar")
-    @DisplayName("RS-16: a cidade da oportunidade só aceita letras, espaço, hífen e apóstrofo (RF-11 / CA-11)")
+    @DisplayName("RF-11 / CA-11, RS-16: cidade com número ou símbolo responde 400 com \"Escolha uma cidade da lista.\", e as da lista com hífen e apóstrofo são aceitas com o nome oficial")
     void cidade_deveAceitarSoLetrasEspacoHifenEApostrofo(String operacao, String cidade, boolean aceita) throws Exception {
         long responsavel = dona();
         boolean editando = "editar".equals(operacao);
         long id = editando ? oportunidadeDe(responsavel) : 0L;
-        MockHttpServletRequestBuilder pedido = editando ? editar(sessaoDe(responsavel), id, corpoCom("cidade", cidade))
-                : publicar(sessaoDe(responsavel), corpoCom("cidade", cidade));
+        // cidade pela lista do IBGE: as três aceitas são de SP; as recusadas, com SP, também não estão na lista
+        Map<String, Object> corpo = corpoCom("cidade", cidade);
+        corpo.put("uf", "SP");
+        MockHttpServletRequestBuilder pedido = editando ? editar(sessaoDe(responsavel), id, corpo)
+                : publicar(sessaoDe(responsavel), corpo);
 
         if (aceita) {
             mvc.perform(pedido)
@@ -1743,7 +1752,7 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         } else {
             mvc.perform(pedido)
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_CIDADE));
+                    .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_CIDADE_FORA_DA_LISTA));
             if (editando) {
                 assertThat(linha(id).get("cidade")).isEqualTo("Recife");
                 assertThat(linha(id).get("editada_em")).isNull();
@@ -1760,6 +1769,8 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         long comApostrofoComum = inserirOportunidade(organizacaoDe(responsavel), "Oficina de curriculo", "oficinadecurriculo",
                 "Santa Bárbara d'Oeste", hoje.plusDays(10), false, LocalDateTime.of(2026, 11, 1, 9, 0));
         Map<String, Object> corpo = corpoCom("cidade", "Santa Bárbara d’Oeste");
+        // cidade pela lista do IBGE: Santa Bárbara d'Oeste é de SP
+        corpo.put("uf", "SP");
         corpo.put("titulo", "Oficina d’Arte para iniciantes");
 
         MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel), corpo))
@@ -1958,5 +1969,398 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         assertThat(linha(id).get("removida")).isEqualTo(true);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inscricao WHERE oportunidade_id = ?", Long.class, id)).isEqualTo(2L);
         assertThat(contarRegistros()).isEqualTo(1L);
+    }
+
+    // ---------- cidade pela lista do IBGE (UC-10, UC-11, UC-15, UC-17; RS-12, RS-16, RS-22, RS-48, RS-57) ----------
+
+    @Autowired
+    private OportunidadeRepository oportunidadeRepository;
+
+    /** Oportunidade disponível e aberta, gravada direto no banco, com a modalidade, a cidade e o código dados. */
+    private long inserirOportunidadeComCidade(long organizacaoId, String titulo, String modalidade, String cidade, String uf,
+            Integer codigo) {
+        jdbc.update("INSERT INTO oportunidade (organizacao_id, categoria_id, titulo, descricao, publico_prioritario, modalidade, "
+                + "cidade, uf, codigo_ibge, local, prazo, vagas, link, removida, inicio, criada_em, chave_titulo) "
+                + "VALUES (?, ?, ?, ?, 'MULHERES', ?, ?, ?, ?, ?, ?, 30, NULL, false, ?, ?, ?)",
+                organizacaoId, categoria, titulo, DESCRICAO, modalidade, cidade, uf, codigo,
+                "ONLINE".equals(modalidade) ? null : "Rua da Aurora, 100", hoje.plusDays(30), hoje.plusDays(35).atTime(14, 0),
+                LocalDateTime.of(2026, 11, 20, 9, 0), titulo.toLowerCase().replaceAll("[^a-z]", ""));
+        return jdbc.queryForObject("SELECT MAX(id) FROM oportunidade", Long.class);
+    }
+
+    /** A oportunidade de oportunidadeDe, com o código de Recife: o registro atual, gravado depois desta etapa. */
+    private long oportunidadeComCodigoDe(long responsavel) {
+        long id = oportunidadeDe(responsavel);
+        jdbc.update("UPDATE oportunidade SET codigo_ibge = 2611606 WHERE id = ?", id);
+        return id;
+    }
+
+    /** Publica (UC-15) ou edita (UC-17, sem inscrição aceita) com a cidade e a UF dadas; corpo a mais entra no pedido. */
+    private MvcResult enviarCidade(String operacao, long responsavel, long id, Object cidade, String uf,
+            Map<String, Object> aMais) throws Exception {
+        Map<String, Object> corpo = "editar".equals(operacao) ? corpoDaGravada() : corpoValido();
+        corpo.put("cidade", cidade);
+        corpo.put("uf", uf);
+        corpo.putAll(aMais);
+        return mvc.perform("editar".equals(operacao) ? editar(sessaoDe(responsavel), id, corpo) : publicar(sessaoDe(responsavel), corpo))
+                .andReturn();
+    }
+
+    private MvcResult enviarCidade(String operacao, long responsavel, long id, Object cidade, String uf) throws Exception {
+        return enviarCidade(operacao, responsavel, id, cidade, uf, Map.of());
+    }
+
+    /** O id da oportunidade da operação: a publicada sai da resposta. */
+    private static long idDe(String operacao, MvcResult resultado, long idDaEditada) throws Exception {
+        return "editar".equals(operacao) ? idDaEditada : ((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue();
+    }
+
+    /** RS-57 (IB-4): a marca da oportunidade não sai no OportunidadeResponse; é conferida na linha gravada. */
+    private boolean cidadeForaDaListaNaLinha(long id) {
+        return oportunidadeRepository.findById(id).orElseThrow().cidadeForaDaLista();
+    }
+
+    private static void semMarcaNemCodigo(String corpo) {
+        assertThat(corpo).doesNotContain("cidadeForaDaLista", "codigoIbge", "codigo_ibge", "municipio", "2611606", "2609600",
+                "3545803", "3515103", "5002209");
+    }
+
+    static Stream<Arguments> cidadesQueResolvemNasDuasOperacoes() {
+        Stream.Builder<Arguments> casos = Stream.builder();
+        for (String operacao : List.of("publicar", "editar")) {
+            casos.add(Arguments.of(operacao, "recife", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "RECIFE", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "  Recife ", "PE", "Recife", 2611606));
+            casos.add(Arguments.of(operacao, "Santa Barbara d’Oeste", "SP", "Santa Bárbara d'Oeste", 3545803));
+            casos.add(Arguments.of(operacao, "embu guacu", "SP", "Embu-Guaçu", 3515103));
+            casos.add(Arguments.of(operacao, "Bonito", "MS", "Bonito", 5002209));
+        }
+        return casos.build();
+    }
+
+    @ParameterizedTest(name = "{0}: \"{1}\" com {2} vira \"{3}\"")
+    @MethodSource("cidadesQueResolvemNasDuasOperacoes")
+    @DisplayName("RS-57, RS-16: a cidade é resolvida pela chave dentro da UF e gravada com o nome e o código da lista (RF-11 / CA-18, RF-13 / CA-8)")
+    void cidade_deveSerResolvidaPelaChaveEGravadaComNomeECodigoDaLista(String operacao, String enviada, String uf,
+            String nomeDaLista, int codigo) throws Exception {
+        long responsavel = dona();
+        long editada = "editar".equals(operacao) ? oportunidadeComCodigoDe(responsavel) : 0L;
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, editada, enviada, uf);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo("editar".equals(operacao) ? 200 : 201);
+        String corpo = corpoDe(resultado);
+        assertThat((String) JsonPath.read(corpo, "$.cidade")).isEqualTo(nomeDaLista);
+        semMarcaNemCodigo(corpo);
+        long id = idDe(operacao, resultado, editada);
+        assertThat(linha(id)).containsEntry("cidade", nomeDaLista).containsEntry("codigo_ibge", codigo).containsEntry("uf", uf);
+        assertThat(cidadeForaDaListaNaLinha(id)).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"publicar", "editar"})
+    @DisplayName("RS-57, RS-16: cidade que não existe e cidade de outra UF respondem o mesmo 400 no campo cidade (RF-11 / CA-18, RF-13 / CA-11)")
+    void cidade_deveResponderOMesmo400_quandoNaoExisteOuEDeOutraUf(String operacao) throws Exception {
+        long responsavel = dona();
+        long editada = "editar".equals(operacao) ? oportunidadeComCodigoDe(responsavel) : 0L;
+        Map<String, Object> antes = editada == 0L ? null : linha(editada);
+
+        MvcResult inexistente = enviarCidade(operacao, responsavel, editada, "Xyzópolis", "PE");
+        MvcResult deOutraUf = enviarCidade(operacao, responsavel, editada, "Salvador", "PE");
+
+        for (MvcResult resultado : List.of(inexistente, deOutraUf)) {
+            assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+            assertThat(resultado.getResponse().getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            assertThat((String) JsonPath.read(corpoDe(resultado), "$.campos.cidade")).isEqualTo(MENSAGEM_CIDADE_FORA_DA_LISTA);
+        }
+        String corpo = corpoDe(inexistente);
+        assertThat(corpoDe(deOutraUf)).isEqualTo(corpo);
+        assertThat(corpo).doesNotContain("Xyzópolis", "Salvador", "BA", "Bahia");
+        for (String[] caso : List.of(new String[] {"Olinda", "SP"}, new String[] {"Ceilândia", "DF"},
+                new String[] {"Recife 2", "PE"})) {
+            assertThat(corpoDe(enviarCidade(operacao, responsavel, editada, caso[0], caso[1])))
+                    .as("%s com %s", caso[0], caso[1]).isEqualTo(corpo);
+        }
+        if (editada == 0L) {
+            assertThat(contarOportunidades()).isZero();
+        } else {
+            assertThat(linha(editada)).isEqualTo(antes);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"publicar", "editar"})
+    @DisplayName("RS-57, RS-16: o homônimo é decidido pela UF enviada: Bom Jesus com PI grava um código que começa por 22, e com RS, por 43")
+    void cidade_deveDecidirOHomonimoPelaUf(String operacao) throws Exception {
+        long responsavel = dona();
+        long editada = "editar".equals(operacao) ? oportunidadeComCodigoDe(responsavel) : 0L;
+
+        long comPiaui = idDe(operacao, enviarCidade(operacao, responsavel, editada, "Bom Jesus", "PI"), editada);
+        assertThat(String.valueOf(linha(comPiaui).get("codigo_ibge"))).startsWith("22");
+
+        // ao publicar, outro título: o mesmo responderia o 409 do título repetido
+        long comRioGrandeDoSul = idDe(operacao, enviarCidade(operacao, responsavel, editada, "Bom Jesus", "RS",
+                "editar".equals(operacao) ? Map.of() : Map.of("titulo", "Oficina de currículo para iniciantes")), editada);
+        assertThat(String.valueOf(linha(comRioGrandeDoSul).get("codigo_ibge"))).startsWith("43");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"publicar", "editar"})
+    @DisplayName("RS-12, RS-57: código do município e cidadeForaDaLista no corpo são ignorados (RF-11 / CA-18)")
+    void cidade_deveIgnorarCodigoEMarcaDoCorpo(String operacao) throws Exception {
+        long responsavel = dona();
+        long editada = "editar".equals(operacao) ? oportunidadeComCodigoDe(responsavel) : 0L;
+        Map<String, Object> aMais = new LinkedHashMap<>();
+        aMais.put("codigoIbge", 2609600);
+        aMais.put("codigo_ibge", 2609600);
+        aMais.put("municipio", "Olinda");
+        aMais.put("cidadeForaDaLista", true);
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, editada, "Recife", "PE", aMais);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo("editar".equals(operacao) ? 200 : 201);
+        semMarcaNemCodigo(corpoDe(resultado));
+        long id = idDe(operacao, resultado, editada);
+        assertThat(linha(id)).containsEntry("cidade", "Recife").containsEntry("codigo_ibge", 2611606);
+        assertThat(cidadeForaDaListaNaLinha(id)).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"publicar", "editar"})
+    @DisplayName("RS-57, RS-16: cidade de vários KB responde 400 no campo, sem repetir o valor (RF-11 / CA-18)")
+    void cidade_deveResponder400SemRepetirOValor_quandoVariosKb(String operacao) throws Exception {
+        long responsavel = dona();
+        long editada = "editar".equals(operacao) ? oportunidadeComCodigoDe(responsavel) : 0L;
+        Map<String, Object> antes = editada == 0L ? null : linha(editada);
+        List<String> nomes = List.of("Petrolina", "Garanhuns", "Caruaru", "Itamaracá", "Arcoverde");
+        StringBuilder enorme = new StringBuilder();
+        for (int i = 0; enorme.length() < 4000; i++) {
+            enorme.append(nomes.get(i % nomes.size())).append(' ');
+        }
+
+        MvcResult resultado = enviarCidade(operacao, responsavel, editada, enorme.substring(0, 4000), "PE");
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
+        String corpo = corpoDe(resultado);
+        assertThat((String) JsonPath.read(corpo, "$.campos.cidade")).isNotBlank();
+        assertThat(corpo.length()).isLessThan(1000);
+        assertThat(corpo).doesNotContain(nomes.toArray(String[]::new));
+        if (editada == 0L) {
+            assertThat(contarOportunidades()).isZero();
+        } else {
+            assertThat(linha(editada)).isEqualTo(antes);
+        }
+    }
+
+    @Test
+    @DisplayName("RS-16: a UF continua obrigatória na oportunidade ONLINE sem cidade (RF-11 / CA-19)")
+    void criar_deveExigirAUf_quandoOnlineSemCidade() throws Exception {
+        long responsavel = dona();
+        Map<String, Object> corpo = corpoCom("modalidade", "ONLINE");
+        corpo.remove("cidade");
+        corpo.remove("uf");
+
+        mvc.perform(publicar(sessaoDe(responsavel), corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.uf").exists())
+                .andExpect(jsonPath("$.campos.cidade").doesNotExist());
+        assertThat(contarOportunidades()).isZero();
+
+        corpo.put("uf", "PE");
+        MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel), corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cidade").doesNotExist())
+                .andExpect(jsonPath("$.uf").value("PE"))
+                .andReturn();
+        long id = ((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue();
+        mvc.perform(get("/api/oportunidades/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidade").doesNotExist())
+                .andExpect(jsonPath("$.uf").value("PE"));
+        assertThat(linha(id)).containsEntry("cidade", null).containsEntry("codigo_ibge", null);
+    }
+
+    @Test
+    @DisplayName("RF-11 / CA-19, RS-16: na ONLINE a cidade é opcional, e a informada é sempre conferida; PRESENCIAL e HIBRIDA sem cidade respondem 400")
+    void criar_deveTratarACidadeDaOnline() throws Exception {
+        long responsavel = dona();
+        List<Long> semCidade = new ArrayList<>();
+        int publicacao = 0;
+        for (String vazia : new String[] {null, "   ", "​"}) {
+            Map<String, Object> corpo = corpoCom("modalidade", "ONLINE");
+            corpo.put("cidade", vazia);
+            corpo.remove("local");
+            corpo.put("titulo", "Curso online de informática, turma " + (char) ('A' + publicacao++));
+            MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel), corpo)).andExpect(status().isCreated()).andReturn();
+            semCidade.add(((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue());
+        }
+        for (long id : semCidade) {
+            assertThat(linha(id)).containsEntry("cidade", null).containsEntry("codigo_ibge", null);
+        }
+        // RF-15 / CA-19: a ONLINE sem cidade aparece na busca sem filtros
+        List<Number> naBusca = JsonPath.read(corpoDe(mvc.perform(get("/api/oportunidades")).andExpect(status().isOk()).andReturn()),
+                "$.conteudo[*].id");
+        assertThat(comoLong(naBusca)).containsAll(semCidade);
+
+        Map<String, Object> comRecife = corpoCom("modalidade", "ONLINE");
+        comRecife.put("cidade", "recife");
+        comRecife.put("titulo", "Curso online de informática com Recife");
+        MvcResult resultado = mvc.perform(publicar(sessaoDe(responsavel), comRecife))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.cidade").value("Recife")).andReturn();
+        assertThat(linha(((Number) JsonPath.read(corpoDe(resultado), "$.id")).longValue())).containsEntry("codigo_ibge", 2611606);
+        long antes = contarOportunidades();
+
+        Map<String, Object> comRecife2 = corpoCom("modalidade", "ONLINE");
+        comRecife2.put("cidade", "Recife 2");
+        comRecife2.put("titulo", "Curso online de informática com Recife 2");
+        mvc.perform(publicar(sessaoDe(responsavel), comRecife2))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_CIDADE_FORA_DA_LISTA));
+        for (String modalidade : List.of("PRESENCIAL", "HIBRIDA")) {
+            Map<String, Object> corpo = corpoCom("modalidade", modalidade);
+            corpo.remove("cidade");
+            corpo.put("titulo", "Curso de informática sem cidade " + modalidade.toLowerCase());
+            mvc.perform(publicar(sessaoDe(responsavel), corpo))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos.cidade").value("Informe a cidade."));
+        }
+        assertThat(contarOportunidades()).isEqualTo(antes);
+    }
+
+    @Test
+    @DisplayName("RF-15 / CA-19, RF-16 / CA-17, RS-22: a busca e o detalhe não trazem a marca nem o código; a sinalizada continua na busca, e a ONLINE sem cidade não é achada por \"recife\"")
+    void buscarEDetalhar_naoDevemTrazerMarcaNemCodigo() throws Exception {
+        long organizacao = organizacaoDe(dona());
+        long sinalizada = inserirOportunidadeComCidade(organizacao, "Oficina de currículo", "PRESENCIAL", "Recife", "PE", null);
+        long onlineSemCidade = inserirOportunidadeComCidade(organizacao, "Curso online de planilhas", "ONLINE", null, "PE", null);
+        long onlineEmRecife = inserirOportunidadeComCidade(organizacao, "Curso online de digitação", "ONLINE", "Recife", "PE",
+                2611606);
+
+        String porRecife = corpoDe(mvc.perform(get("/api/oportunidades").param("texto", "recife")).andExpect(status().isOk())
+                .andReturn());
+        assertThat(comoLong(JsonPath.read(porRecife, "$.conteudo[*].id"))).contains(sinalizada, onlineEmRecife)
+                .doesNotContain(onlineSemCidade);
+        String semFiltro = corpoDe(mvc.perform(get("/api/oportunidades")).andExpect(status().isOk()).andReturn());
+        assertThat(comoLong(JsonPath.read(semFiltro, "$.conteudo[*].id"))).contains(sinalizada, onlineSemCidade, onlineEmRecife);
+        semMarcaNemCodigo(porRecife);
+        semMarcaNemCodigo(semFiltro);
+        for (long id : List.of(sinalizada, onlineSemCidade, onlineEmRecife)) {
+            semMarcaNemCodigo(corpoDe(mvc.perform(get("/api/oportunidades/{id}", id)).andExpect(status().isOk()).andReturn()));
+        }
+        mvc.perform(get("/api/oportunidades/{id}", onlineSemCidade)).andExpect(jsonPath("$.cidade").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-11, RS-16, RS-48: dado antigo sem inscrição aceita: sem mudança salva e continua sinalizado; Recif com SP e Ceilândia respondem 400; Recife corrige")
+    void atualizar_deveTratarODadoAntigoSemAceita() throws Exception {
+        long responsavel = dona();
+        long id = inserirOportunidadeComCidade(organizacaoDe(responsavel), TITULO, "PRESENCIAL", "Recif", "PE", null);
+
+        Map<String, Object> mesmasVagas = corpoDaGravada();
+        mesmasVagas.put("cidade", "Recif");
+        mesmasVagas.put("vagas", 40);
+        mvc.perform(editar(sessaoDe(responsavel), id, mesmasVagas)).andExpect(status().isOk()).andExpect(jsonPath("$.vagas").value(40));
+        assertThat(linha(id)).containsEntry("cidade", "Recif").containsEntry("codigo_ibge", null);
+        assertThat(cidadeForaDaListaNaLinha(id)).isTrue();
+        Map<String, Object> antes = linha(id);
+
+        for (String[] caso : List.of(new String[] {"Recif", "SP"}, new String[] {"Ceilândia", "PE"})) {
+            mvc.perform(editar(sessaoDe(responsavel), id, corpoDaGravadaCom(caso[0], caso[1])))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos.cidade").value(MENSAGEM_CIDADE_FORA_DA_LISTA));
+        }
+        assertThat(linha(id)).isEqualTo(antes);
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpoDaGravadaCom("Recife", "PE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidade").value("Recife"));
+        assertThat(linha(id)).containsEntry("cidade", "Recife").containsEntry("codigo_ibge", 2611606);
+        assertThat(cidadeForaDaListaNaLinha(id)).isFalse();
+    }
+
+    private Map<String, Object> corpoDaGravadaCom(String cidade, String uf) {
+        Map<String, Object> corpo = corpoDaGravada();
+        corpo.put("cidade", cidade);
+        corpo.put("uf", uf);
+        return corpo;
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-11, RS-48: dado antigo com inscrição aceita: sem mudança salva e continua sinalizado; a correção para Recife responde 409 e nada muda")
+    void atualizar_deveTravarACorrecaoDoDadoAntigo_quandoHaAceita() throws Exception {
+        long responsavel = dona();
+        long id = inserirOportunidadeComCidade(organizacaoDe(responsavel), TITULO, "PRESENCIAL", "Recif", "PE", null);
+        inscrever("ana@exemplo.com", id, "ACEITA");
+
+        Map<String, Object> outraDescricao = corpoDaGravadaCom("RECIF", "PE");
+        outraDescricao.put("descricao", "Oficina gratuita para montar o primeiro currículo, com computador e impressão.");
+        mvc.perform(editar(sessaoDe(responsavel), id, outraDescricao)).andExpect(status().isOk());
+        assertThat(linha(id)).containsEntry("cidade", "Recif").containsEntry("codigo_ibge", null);
+        assertThat(cidadeForaDaListaNaLinha(id)).isTrue();
+        Map<String, Object> antes = linha(id);
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpoDaGravadaCom("Recife", "PE")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_TRAVA));
+        assertThat(linha(id)).isEqualTo(antes);
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-8, RS-48: com inscrição aceita, a mesma cidade em outra grafia salva, e outra cidade, outra UF, cidade que não existe ou apagada respondem 409, sem 400")
+    void atualizar_deveCompararACidadePeloCodigo_quandoHaAceita() throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeComCodigoDe(responsavel);
+        inscrever("ana@exemplo.com", id, "ACEITA");
+
+        for (String grafia : List.of("recife", "RECIFE", " Recife ")) {
+            Map<String, Object> corpo = corpoDaGravadaCom(grafia, "PE");
+            corpo.put("vagas", 40);
+            mvc.perform(editar(sessaoDe(responsavel), id, corpo)).andExpect(status().isOk());
+            assertThat(linha(id)).containsEntry("cidade", "Recife").containsEntry("codigo_ibge", 2611606);
+        }
+        Map<String, Object> antes = linha(id);
+
+        for (Object[] caso : List.of(new Object[] {"Olinda", "PE"}, new Object[] {"Recife", "PB"},
+                new Object[] {"Xyzópolis", "PE"}, new Object[] {"Recife 2", "PE"}, new Object[] {"", "PE"})) {
+            mvc.perform(editar(sessaoDe(responsavel), id, corpoDaGravadaCom((String) caso[0], (String) caso[1])))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value(MENSAGEM_TRAVA));
+        }
+        assertThat(linha(id)).isEqualTo(antes);
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-12, RS-16, RS-48: a ONLINE que apaga a cidade fica sem cidade e sem código, com a UF; PRESENCIAL sem cidade responde 400; com inscrição aceita, apagar é mudança e responde 409")
+    void atualizar_deveTratarACidadeDaOnline() throws Exception {
+        long responsavel = dona();
+        long id = inserirOportunidadeComCidade(organizacaoDe(responsavel), TITULO, "ONLINE", "Recife", "PE", 2611606);
+        Map<String, Object> semCidade = corpoDaGravadaCom("", "PE");
+        semCidade.put("modalidade", "ONLINE");
+        semCidade.remove("local");
+
+        mvc.perform(editar(sessaoDe(responsavel), id, semCidade)).andExpect(status().isOk());
+        assertThat(linha(id)).containsEntry("cidade", null).containsEntry("codigo_ibge", null).containsEntry("uf", "PE");
+        Map<String, Object> antes = linha(id);
+
+        Map<String, Object> presencialSemCidade = corpoDaGravadaCom(null, "PE");
+        presencialSemCidade.put("modalidade", "PRESENCIAL");
+        presencialSemCidade.put("local", "Rua da Aurora, 100 — Boa Vista");
+        mvc.perform(editar(sessaoDe(responsavel), id, presencialSemCidade))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.cidade").value("Informe a cidade."));
+        assertThat(linha(id)).isEqualTo(antes);
+
+        long comAceita = inserirOportunidadeComCidade(organizacaoDe(responsavel), "Curso online de planilhas", "ONLINE", "Recife",
+                "PE", 2611606);
+        inscrever("ana@exemplo.com", comAceita, "ACEITA");
+        Map<String, Object> apagando = corpoDaGravadaCom("", "PE");
+        apagando.put("titulo", "Curso online de planilhas");
+        apagando.put("modalidade", "ONLINE");
+        apagando.remove("local");
+        Map<String, Object> antesDaAceita = linha(comAceita);
+        mvc.perform(editar(sessaoDe(responsavel), comAceita, apagando))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(MENSAGEM_TRAVA));
+        assertThat(linha(comAceita)).isEqualTo(antesDaAceita);
     }
 }

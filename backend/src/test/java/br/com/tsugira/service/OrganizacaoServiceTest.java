@@ -8,8 +8,10 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -21,15 +23,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -98,11 +103,20 @@ class OrganizacaoServiceTest {
     @Mock
     private UsuarioService usuarioService;
 
+    // cidade pela lista do IBGE: o dublê responde como o MunicipioService do contrato, sobre uma lista curta e real
+    @Mock
+    private MunicipioService municipioService;
+
     @Spy
     private RelogioAjustavel relogio = RelogioAjustavel.em(AGORA);
 
     @InjectMocks
     private OrganizacaoService service;
+
+    @BeforeEach
+    void dubleDaListaDeMunicipios() {
+        MunicipiosDeTeste.imitarALista(municipioService);
+    }
 
     private static CadastroUsuarioRequest responsavel(LocalDate nascimento) {
         return new CadastroUsuarioRequest("Maria Souza", "maria@exemplo.com", "Tsugira#2026a", nascimento, true, null);
@@ -135,6 +149,8 @@ class OrganizacaoServiceTest {
         organizacao.setDescricao(DESCRICAO_ANTIGA);
         organizacao.setCidade("Olinda");
         organizacao.setUf(Uf.PE);
+        // cidade pela lista do IBGE: o registro atual tem o código de Olinda (o dado antigo, sem código, é montado no teste)
+        ReflectionTestUtils.setField(organizacao, "codigoIbge", 2609600);
         organizacao.setLink(LINK_ANTIGO);
         organizacao.setStatus(status);
         organizacao.setMotivoRejeicao(motivoRejeicao);
@@ -1445,5 +1461,212 @@ class OrganizacaoServiceTest {
         assertThat(analise.cnpjsRepetidos()).isEmpty();
         assertThat(analise.organizacao().cnpj()).isNull();
         verify(organizacaoRepository, never()).findByCnpjStartingWithAndIdNotOrderByIdAsc(any(), any());
+    }
+
+    // ---------- cidade pela lista do IBGE (UC-02; UC-14, diagrama 2; RS-16, RS-57) ----------
+
+    private static final String CIDADE_FORA_DA_LISTA = MunicipiosDeTeste.CIDADE_FORA_DA_LISTA;
+    private static final String SEM_CIDADE = "Informe a cidade.";
+
+    private static Object codigoIbge(Organizacao organizacao) {
+        return ReflectionTestUtils.getField(organizacao, "codigoIbge");
+    }
+
+    private static OrganizacaoRequest dadosComCidade(String cidade, String uf) {
+        return new OrganizacaoRequest("Coletivo Travessia", DESCRICAO, cidade, uf, "https://exemplo.org", null);
+    }
+
+    private static CadastroOrganizacaoRequest cadastroComCidade(String cidade, String uf) {
+        return new CadastroOrganizacaoRequest(responsavel(LocalDate.of(1990, 5, 10)), dadosComCidade(cidade, uf), null);
+    }
+
+    /** A organização da sessão, PENDENTE, com a cidade, a UF e o código dados (código nulo é o dado antigo). */
+    private Organizacao daSessaoCom(String cidade, Uf uf, Integer codigo) {
+        Organizacao organizacao = organizacao(StatusOrganizacao.PENDENTE, null);
+        organizacao.setCidade(cidade);
+        organizacao.setUf(uf);
+        ReflectionTestUtils.setField(organizacao, "codigoIbge", codigo);
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL)).thenReturn(Optional.of(organizacao));
+        return organizacao;
+    }
+
+    @Test
+    @DisplayName("RF-03 / CA-16, RS-57, RS-16: o cadastro normaliza a cidade, confere na lista da UF antes de criar o responsável e grava o nome e o código da lista")
+    void cadastrar_deveResolverACidadeAntesDoResponsavelEGravarNomeECodigoDaLista() {
+        CadastroOrganizacaoRequest pedido = cadastroComCidade("  embu​   guacu ", "SP");
+        when(usuarioService.criarUsuario(pedido.responsavel(), Perfil.ORGANIZACAO)).thenReturn(usuarioResponsavel());
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.cadastrar(pedido);
+
+        InOrder ordem = inOrder(municipioService, usuarioService);
+        ordem.verify(municipioService).resolver(Uf.SP, "embu guacu");
+        ordem.verify(usuarioService).criarUsuario(pedido.responsavel(), Perfil.ORGANIZACAO);
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getCidade()).isEqualTo("Embu-Guaçu");
+        assertThat(gravada.getUf()).isEqualTo(Uf.SP);
+        assertThat(codigoIbge(gravada)).isEqualTo(3515103);
+        assertThat(resposta.cidade()).isEqualTo("Embu-Guaçu");
+        assertThat(resposta.cidadeForaDaLista()).isFalse();
+    }
+
+    @ParameterizedTest(name = "\"{0}\" com {1}")
+    @CsvSource(delimiter = '|', value = {"Xyzópolis|PE", "Salvador|PE", "Recife 2|PE", "Olinda|SP", "Ceilândia|DF"})
+    @DisplayName("RF-03 / CA-16, RS-57: no cadastro, cidade fora da lista da UF sai em organizacao.cidade com a mensagem da lista, sem criar o responsável nem a organização")
+    void cadastrar_deveRepassarErroEmOrganizacaoCidade_quandoForaDaLista(String cidade, String uf) {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.cadastrar(cadastroComCidade(cidade, uf)));
+
+        assertThat(erro.getCampo()).isEqualTo("organizacao.cidade");
+        assertThat(erro.getMessage()).isEqualTo(CIDADE_FORA_DA_LISTA);
+        verifyNoInteractions(usuarioService);
+        verify(organizacaoRepository, never()).save(any());
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"", "   ", "​", " 　"})
+    @DisplayName("RF-03 / CA-16, RS-16: no cadastro, cidade vazia depois de normalizada sai em organizacao.cidade com \"Informe a cidade.\", sem consultar a lista")
+    void cadastrar_deveRecusarCidadeVazia(String cidade) {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.cadastrar(cadastroComCidade(cidade, "PE")));
+
+        assertThat(erro.getCampo()).isEqualTo("organizacao.cidade");
+        assertThat(erro.getMessage()).isEqualTo(SEM_CIDADE);
+        verifyNoInteractions(municipioService, usuarioService);
+        verify(organizacaoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RF-07 / CA-8, RS-57: a edição do perfil com código confere a cidade na lista e grava o nome e o código dela")
+    void atualizarMinha_deveResolverACidadeEGravarNomeECodigoDaLista() {
+        daSessaoCom("Recife", Uf.PE, 2611606);
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.atualizarMinha(dadosComCidade(" olinda ", "PE"), ID_DO_RESPONSAVEL);
+
+        verify(municipioService).resolver(Uf.PE, "olinda");
+        verify(municipioService, never()).buscar(any(), any());
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getCidade()).isEqualTo("Olinda");
+        assertThat(codigoIbge(gravada)).isEqualTo(2609600);
+        assertThat(resposta.cidadeForaDaLista()).isFalse();
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"", "   ", "​"})
+    @DisplayName("RF-07 / CA-8, RS-16: na edição do perfil, cidade vazia sai em cidade com \"Informe a cidade.\" e nada é gravado")
+    void atualizarMinha_deveRecusarCidadeVazia(String cidade) {
+        Organizacao gravada = daSessaoCom("Recife", Uf.PE, 2611606);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizarMinha(dadosComCidade(cidade, "PE"), ID_DO_RESPONSAVEL));
+
+        assertThat(erro.getCampo()).isEqualTo("cidade");
+        assertThat(erro.getMessage()).isEqualTo(SEM_CIDADE);
+        verifyNoInteractions(municipioService);
+        nadaGravadoNaOrganizacao();
+        assertThat(gravada.getCidade()).isEqualTo("Recife");
+    }
+
+    @Test
+    @DisplayName("RS-35, RS-16: na organização aprovada, o 400 do nome vem antes da conferência da cidade")
+    void atualizarMinha_deveRecusarONomeAntesDeConferirACidade() {
+        Organizacao aprovada = organizacao(StatusOrganizacao.APROVADA, null);
+        when(organizacaoRepository.findByUsuarioId(ID_DO_RESPONSAVEL)).thenReturn(Optional.of(aprovada));
+        OrganizacaoRequest pedido = new OrganizacaoRequest("Associação Nova Aurora", DESCRICAO, "Xyzópolis", "PE",
+                "https://exemplo.org", null);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizarMinha(pedido, ID_DO_RESPONSAVEL));
+
+        assertThat(erro.getCampo()).isEqualTo("nome");
+        verifyNoInteractions(municipioService);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"Recife 2", "recife 2", " RECIFE  2 "})
+    @DisplayName("RS-16: dado antigo sem mudança é aceito e continua sinalizado")
+    void atualizarMinha_deveAceitarDadoAntigoSemMudanca(String enviada) {
+        daSessaoCom("Recife 2", Uf.PE, null);
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.atualizarMinha(dadosComCidade(enviada, "PE"), ID_DO_RESPONSAVEL);
+
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getDescricao()).isEqualTo(DESCRICAO);
+        assertThat(gravada.getCidade()).isEqualTo("Recife 2");
+        assertThat(gravada.getUf()).isEqualTo(Uf.PE);
+        assertThat(codigoIbge(gravada)).isNull();
+        assertThat(gravada.cidadeForaDaLista()).isTrue();
+        assertThat(resposta.cidade()).isEqualTo("Recife 2");
+        assertThat(resposta.cidadeForaDaLista()).isTrue();
+        verify(municipioService, never()).resolver(any(), any());
+    }
+
+    @ParameterizedTest(name = "\"{0}\" ({1}) com \"{2}\" ({3}) grava \"{4}\"")
+    @CsvSource(delimiter = '|', value = {
+            "Recife 2|PE|Recife|PE|Recife|2611606",
+            "Recif|PE|Recife|PE|Recife|2611606",
+            "São  Paulo|SP|São  Paulo|SP|São Paulo|3550308",
+            "recife|PE|RECIFE|PE|Recife|2611606"})
+    @DisplayName("RS-16: dado antigo é corrigido quando a cidade enviada resolve, e recusado quando muda e não resolve (correção)")
+    void atualizarMinha_deveCorrigirDadoAntigo_quandoACidadeEnviadaResolve(String gravadaAntes, Uf ufGravada, String enviada,
+            String ufEnviada, String nomeDaLista, int codigo) {
+        daSessaoCom(gravadaAntes, ufGravada, null);
+        saveDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.atualizarMinha(dadosComCidade(enviada, ufEnviada), ID_DO_RESPONSAVEL);
+
+        Organizacao gravada = organizacaoGravada();
+        assertThat(gravada.getCidade()).isEqualTo(nomeDaLista);
+        assertThat(codigoIbge(gravada)).isEqualTo(codigo);
+        assertThat(gravada.cidadeForaDaLista()).isFalse();
+        assertThat(resposta.cidadeForaDaLista()).isFalse();
+    }
+
+    @ParameterizedTest(name = "\"{0}\" ({1}, código {2}) com \"{3}\" ({4})")
+    @CsvSource(delimiter = '|', nullValues = "nulo", value = {
+            "Recife 2|PE|nulo|Olinda 2|PE",
+            "Recife 2|PE|nulo|Recife 2|PB",
+            "Recif|PE|nulo|Recif|SP",
+            "Recif|PE|nulo|Ceilândia|PE",
+            "Recife|PE|2611606|Recife 2|PE",
+            "Recife|PE|2611606|Ceilândia|PE",
+            "Recife|PE|2611606|Recife|SP"})
+    @DisplayName("RS-16: dado antigo é corrigido quando a cidade enviada resolve, e recusado quando muda e não resolve (recusa); o atalho não vale para registro com código")
+    void atualizarMinha_deveRecusar_quandoACidadeMudaENaoResolve(String gravadaAntes, Uf ufGravada, Integer codigo,
+            String enviada, String ufEnviada) {
+        Organizacao organizacao = daSessaoCom(gravadaAntes, ufGravada, codigo);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizarMinha(dadosComCidade(enviada, ufEnviada), ID_DO_RESPONSAVEL));
+
+        assertThat(erro.getCampo()).isEqualTo("cidade");
+        assertThat(erro.getMessage()).isEqualTo(CIDADE_FORA_DA_LISTA);
+        nadaGravadoNaOrganizacao();
+        assertThat(organizacao.getCidade()).isEqualTo(gravadaAntes);
+        assertThat(organizacao.getUf()).isEqualTo(ufGravada);
+        assertThat(codigoIbge(organizacao)).isEqualTo(codigo);
+        assertThat(organizacao.getEditadoEm()).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-08 / CA-40, RS-48: aprovar a organização com cidade fora da lista não consulta a lista nem muda cidade, UF ou código, e a resposta traz a marca")
+    void aprovar_naoDeveTocarNaCidade_quandoCidadeForaDaLista() {
+        Organizacao pendente = organizacao(StatusOrganizacao.PENDENTE, null);
+        pendente.setCidade("Recif");
+        ReflectionTestUtils.setField(pendente, "codigoIbge", null);
+        when(organizacaoRepository.findByIdAndUsuarioIsNotNull(ID_DA_ORGANIZACAO)).thenReturn(Optional.of(pendente));
+        saveAndFlushDevolveOArgumento();
+
+        OrganizacaoResponse resposta = service.aprovar(ID_DA_ORGANIZACAO, aprovacaoValida(), ID_DO_ADMIN);
+
+        assertThat(resposta.status()).isEqualTo(StatusOrganizacao.APROVADA);
+        assertThat(resposta.cidadeForaDaLista()).isTrue();
+        Organizacao gravada = organizacaoGravadaNaDecisao();
+        assertThat(gravada.getCidade()).isEqualTo("Recif");
+        assertThat(gravada.getUf()).isEqualTo(Uf.PE);
+        assertThat(codigoIbge(gravada)).isNull();
+        verifyNoInteractions(municipioService);
     }
 }
