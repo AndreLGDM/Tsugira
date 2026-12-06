@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { lerDataColada, NAO_ENTENDEMOS, SO_ALGARISMOS } from '../../dataColada';
 import Input, { IconeDoAviso } from '../Input/Input';
 import styles from './CampoDataDeNascimento.module.css';
 
@@ -8,14 +10,13 @@ const CAMPOS = [
   ['ano', 'Ano', 'bday-year', 4, undefined, 'mes'],
 ];
 
-// dd/mm/aaaa com dia e mês de 1 ou 2 algarismos e separador /, -, . ou espaço, ou ddmmaaaa
-const DATA_INTEIRA = /^([0-9]{1,2})[./ -]([0-9]{1,2})[./ -]([0-9]{4})$|^([0-9]{2})([0-9]{2})([0-9]{4})$/;
-const doisDigitos = (n) => n.padStart(2, '0');
-
 // RF-01 / CA-13, RNF-10 / CA-9 e CA-10: dia, mês e ano em campos de texto com teclado numérico, sem calendário nativo.
 // Só algarismos, até o tamanho do campo, ao digitar e ao colar. Não valida nem monta a data: isso é de validarData e
 // montarData. A página recebe sempre os três valores em `aoMudar({ dia, mes, ano })` e, ao sair do grupo, `aoSairDoGrupo()`.
-export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDoGrupo, erro }) {
+export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDoGrupo, erro: erroDaPagina }) {
+  // colagem recusada (RS-34): mensagem local, que sai na próxima mudança e, enquanto está na tela, ocupa o lugar do erro da página
+  const [recusada, setRecusada] = useState(false);
+  const erro = recusada ? NAO_ENTENDEMOS : erroDaPagina;
   const valores = { dia, mes, ano };
   const descricao = ['data-nascimento-dica', erro && 'data-nascimento-erro'].filter(Boolean).join(' ');
   // com erro, o destaque vai só para os campos vazios; sem campo vazio, para os três
@@ -24,6 +25,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
 
   const alterar = (nome, limite, seguinte) => (evento) => {
     const limpo = evento.target.value.replace(/[^0-9]/g, '').slice(0, limite);
+    setRecusada(false);
     aoMudar({ ...valores, [nome]: limpo });
     // o foco só avança na passagem de menos de 2 algarismos para 2; o conteúdo do seguinte fica selecionado, e o que se digita o substitui
     if (seguinte && limpo.length === 2 && valores[nome].length < 2) {
@@ -32,12 +34,14 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
     }
   };
 
-  // dd/mm/aaaa ou ddmmaaaa, em qualquer campo, preenche os três; outro texto segue a regra do campo
+  // data inteira, em qualquer campo, preenche os três; só algarismos seguem a regra do campo; outro texto é recusado, sem preencher nada
   const colar = (evento) => {
-    const [d, m, a] = (DATA_INTEIRA.exec(evento.clipboardData.getData('text').trim()) ?? []).slice(1).filter(Boolean);
-    if (!a) return;
+    const texto = evento.clipboardData.getData('text').trim();
+    const data = lerDataColada(texto);
+    if (!data && (!texto || SO_ALGARISMOS.test(texto))) return;
     evento.preventDefault();
-    aoMudar({ dia: doisDigitos(d), mes: doisDigitos(m), ano: a });
+    setRecusada(!data);
+    if (data) aoMudar(data);
   };
 
   // Backspace em campo vazio volta ao anterior, sem apagar nada

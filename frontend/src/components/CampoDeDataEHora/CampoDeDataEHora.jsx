@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { lerDataColada, NAO_ENTENDEMOS, SO_ALGARISMOS } from '../../dataColada';
 import Input, { IconeDoAviso } from '../Input/Input';
 import styles from './CampoDeDataEHora.module.css';
 
@@ -10,16 +12,18 @@ const CAMPOS = [
   ['minuto', 'Minuto', 2],
 ];
 
-// dd/mm/aaaa com dia e mês de 1 ou 2 algarismos e separador /, -, . ou espaço, ou ddmmaaaa
-const DATA_INTEIRA = /^([0-9]{1,2})[./ -]([0-9]{1,2})[./ -]([0-9]{4})$|^([0-9]{2})([0-9]{2})([0-9]{4})$/;
-// hh:mm ou hhhmm ("14h30"), só com `comHora`
+// hh:mm ou hhhmm ("14h30"), só com `comHora`; DATA_E_HORA separa "data hh:mm"
 const HORA_INTEIRA = /^([0-9]{1,2})[:h]([0-9]{2})$/;
+const DATA_E_HORA = /^(.*\S)\s+([0-9]{1,2}[:h][0-9]{2})$/;
 const doisDigitos = (n) => n.padStart(2, '0');
 
 // RNF-10 / CA-11: data (e, com `comHora`, horário) em campos de texto com teclado numérico, sem calendário nativo, no padrão do
 // CampoDataDeNascimento. Só algarismos, ao digitar e ao colar. Não valida nem monta a data: quem faz isso é a página, que recebe
 // sempre o objeto inteiro em `aoMudar` e, ao sair do grupo, `aoSairDoGrupo()`. Os ids são `{nome}-dia`, `{nome}-mes`...
-export default function CampoDeDataEHora({ nome, legenda, dica, desativado = false, comHora = false, valores, aoMudar, aoSairDoGrupo, erro }) {
+export default function CampoDeDataEHora({ nome, legenda, dica, desativado = false, comHora = false, valores, aoMudar, aoSairDoGrupo, erro: erroDaPagina }) {
+  // colagem recusada (RS-34): mensagem local, que sai na próxima mudança e, enquanto está na tela, ocupa o lugar do erro da página
+  const [recusada, setRecusada] = useState(false);
+  const erro = recusada ? NAO_ENTENDEMOS : erroDaPagina;
   const campos = comHora ? CAMPOS : CAMPOS.slice(0, 3);
   const idDe = (campo) => `${nome}-${campo}`;
   const descricao = [dica && `${nome}-dica`, erro && `${nome}-erro`].filter(Boolean).join(' ') || undefined;
@@ -29,6 +33,7 @@ export default function CampoDeDataEHora({ nome, legenda, dica, desativado = fal
 
   const alterar = (campo, limite, seguinte) => (evento) => {
     const limpo = evento.target.value.replace(/[^0-9]/g, '').slice(0, limite);
+    setRecusada(false);
     aoMudar({ ...valores, [campo]: limpo });
     // o foco só avança quando o campo acaba de ficar cheio; o conteúdo do seguinte fica selecionado, e o que se digita o substitui
     if (seguinte && limpo.length === limite && valores[campo].length < limite) {
@@ -37,22 +42,20 @@ export default function CampoDeDataEHora({ nome, legenda, dica, desativado = fal
     }
   };
 
-  // dd/mm/aaaa ou ddmmaaaa, em qualquer campo, preenche dia, mês e ano (e, com hora, o foco segue para ela); hh:mm preenche hora e
-  // minuto; outro texto segue a regra do campo
+  // data inteira, em qualquer campo, preenche dia, mês e ano (e, com hora, o foco segue para ela); com hora, "data hh:mm" preenche os
+  // cinco, e hh:mm sozinho, hora e minuto; só algarismos seguem a regra do campo; outro texto é recusado, sem preencher nada
   const colar = (evento) => {
     const texto = evento.clipboardData.getData('text').trim();
-    const [d, m, a] = (DATA_INTEIRA.exec(texto) ?? []).slice(1).filter(Boolean);
-    if (a) {
-      evento.preventDefault();
-      aoMudar({ ...valores, dia: doisDigitos(d), mes: doisDigitos(m), ano: a });
-      if (comHora) focar('hora');
-      return;
-    }
-    const [h, min] = comHora ? (HORA_INTEIRA.exec(texto) ?? []).slice(1) : [];
-    if (min) {
-      evento.preventDefault();
-      aoMudar({ ...valores, hora: doisDigitos(h), minuto: min });
-    }
+    const [, textoData, textoHora] = (comHora && DATA_E_HORA.exec(texto)) || [null, texto];
+    const data = lerDataColada(textoData);
+    const hora = comHora ? HORA_INTEIRA.exec(textoHora ?? textoData) : null;
+    const aceita = textoHora ? data && hora : data || hora;
+    if (!aceita && (!texto || SO_ALGARISMOS.test(texto))) return;
+    evento.preventDefault();
+    setRecusada(!aceita);
+    if (!aceita) return;
+    aoMudar({ ...valores, ...data, ...(hora && { hora: doisDigitos(hora[1]), minuto: hora[2] }) });
+    if (data && !hora && comHora) focar('hora');
   };
 
   // Backspace em campo vazio volta ao anterior, sem apagar nada
