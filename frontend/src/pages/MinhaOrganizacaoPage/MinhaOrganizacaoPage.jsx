@@ -9,18 +9,27 @@ import Button from '../../components/Button/Button';
 import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
+import ResumoDeErros from '../../components/ResumoDeErros/ResumoDeErros';
 import Toast from '../../components/Toast/Toast';
 import { formatarCnpj, semPontuacao } from '../../cnpj';
 import { chaveDeComparacao } from '../../normalizarTexto';
 import { AVISO_DE_CIDADE, STATUS_ORGANIZACAO } from '../../textosDeLista';
 import useCampoDeLink from '../../useCampoDeLink';
+import useResumoDeErros from '../../useResumoDeErros';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './MinhaOrganizacaoPage.module.css';
 
-// Ordem da tela: o foco vai ao primeiro com erro.
-const CAMPOS = ['nomeOrganizacao', 'descricao', 'uf', 'cidade', 'link', 'cnpj'];
+// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro e do valor, id do campo, rótulo]
+const CAMPOS = [
+  ['nomeOrganizacao', 'nomeOrganizacao', 'Nome da organização'],
+  ['descricao', 'descricao', 'Descrição'],
+  ['uf', 'uf', 'Estado (UF)'],
+  ['cidade', 'cidade', 'Cidade'],
+  ['link', 'link', 'Link'],
+  ['cnpj', 'cnpj', 'CNPJ'],
+];
 const EM_ANALISE =
   'Sua organização está em análise. Você poderá publicar oportunidades depois que ela for aprovada. Acompanhe o resultado nesta página: não enviamos aviso por e-mail.';
 const NOVA_ANALISE = 'Dados enviados para nova análise. Você poderá publicar oportunidades depois da aprovação.';
@@ -58,6 +67,7 @@ export default function MinhaOrganizacaoPage() {
   const [guardado, setGuardado] = useState(false); // o rascunho está na sessão: sair da tela não perde o que foi preenchido
   const formulario = useRef(null);
   const alerta = useRef(null);
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
   const h1 = useRef(null);
   const refazendo = useRef(false); // "Tentar de novo" foi acionado e a resposta ainda não chegou
   const tentarDeNovo = useRef(null);
@@ -109,7 +119,7 @@ export default function MinhaOrganizacaoPage() {
 
   // RNF-10 / CA-7: qualquer campo diferente dos dados salvos é "alterado"
   const original = organizacao && daOrganizacao(organizacao);
-  const diferente = estado === 'pronto' && CAMPOS.some((chave) => valores[chave] !== original[chave]);
+  const diferente = estado === 'pronto' && CAMPOS.some(([chave]) => valores[chave] !== original[chave]);
   const alterado = diferente && !guardado;
 
   const alterar = ({ target }) => {
@@ -139,9 +149,10 @@ export default function MinhaOrganizacaoPage() {
     const invalidos = validarOrganizacao({ ...valores, naLista: cidadeMudou ? naLista : undefined });
     setErros(invalidos);
     const focar = (erros) => {
-      const primeiro = CAMPOS.find((chave) => erros[chave]);
+      if (anunciar(erros)) return true; // dois ou mais erros: o foco vai ao resumo
+      const primeiro = CAMPOS.find(([chave]) => erros[chave]);
       if (primeiro) {
-        formulario.current.elements[primeiro].focus();
+        formulario.current.elements[primeiro[1]].focus();
       }
       return Boolean(primeiro);
     };
@@ -207,6 +218,7 @@ export default function MinhaOrganizacaoPage() {
           )}
           <Card>
             <form ref={formulario} onSubmit={salvar} noValidate className={layout.formulario}>
+              <ResumoDeErros campos={resumo} ref={refDoResumo} />
               {mensagem && (
                 <Alert tipo="sucesso" ref={alerta}>
                   {mensagem}

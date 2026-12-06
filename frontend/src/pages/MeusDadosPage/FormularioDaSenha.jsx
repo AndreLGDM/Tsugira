@@ -3,16 +3,23 @@ import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import CampoDeSenhaAtual from '../../components/CampoDeSenhaAtual/CampoDeSenhaAtual';
 import CamposDeNovaSenha from '../../components/CamposDeNovaSenha/CamposDeNovaSenha';
+import ResumoDeErros from '../../components/ResumoDeErros/ResumoDeErros';
 import Toast from '../../components/Toast/Toast';
 import { semConfirmacao } from '../../mensagens';
 import { conferirConfirmacao, dadosPessoais, validarSenha, validarSenhaAtual } from '../../regraDaSenha';
 import usuarioService from '../../services/usuarioService';
+import useResumoDeErros from '../../useResumoDeErros';
 import styles from './MeusDadosPage.module.css';
 
 const IGUAL_ATUAL = 'A nova senha é igual à atual. Você pode mantê-la, mas é mais seguro escolher outra.';
 const SEM_CONFIRMACAO = 'Não sabemos se a senha foi alterada. Na próxima vez que entrar, tente primeiro a nova senha. Se não der certo, use a anterior.';
 const INICIAL = { senhaAtual: '', novaSenha: '', confirmacao: '' };
-const CAMPOS = ['senhaAtual', 'novaSenha', 'confirmacao'];
+// [chave do erro, id do campo, rótulo], na ordem da tela
+const CAMPOS = [
+  ['senhaAtual', 'senhaAtual', 'Senha atual'],
+  ['novaSenha', 'novaSenha', 'Nova senha'],
+  ['confirmacao', 'confirmacao', 'Confirmar nova senha'],
+];
 
 // UC-07, RF-05 / CA-3, CA-4, CA-7 a CA-11, CA-13: a troca de senha, em formulário próprio. `usuario` dá o nome e o e-mail ao medidor (RF-05 / CA-9).
 // `aoVencer` é chamado no 401 (a página guarda o rascunho do nome, nunca as senhas).
@@ -26,6 +33,7 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
   const botao = useRef(null);
   const alerta = useRef(null);
   const devolverFoco = useRef(false);
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS);
   const dadosDoMedidor = useMemo(() => dadosPessoais(usuario.nome, usuario.email), [usuario.nome, usuario.email]);
 
   useEffect(() => {
@@ -54,9 +62,10 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
       confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao),
     };
     setErros(invalidos);
-    const primeiro = CAMPOS.find((campo) => invalidos[campo]);
+    if (anunciar(invalidos)) return undefined; // dois ou mais erros: o foco vai ao resumo
+    const primeiro = CAMPOS.find(([chave]) => invalidos[chave]);
     if (primeiro) {
-      return formulario.current.elements[primeiro].focus();
+      return formulario.current.elements[primeiro[1]].focus();
     }
 
     setEnviando(true);
@@ -69,10 +78,10 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
     } catch (erro) {
       if (erro.status === 401) aoVencer();
       const campos = { senhaAtual: erro.campos?.senhaAtual, novaSenha: erro.campos?.novaSenha };
-      const primeiroDoServidor = CAMPOS.find((campo) => campos[campo]);
+      const primeiroDoServidor = CAMPOS.find(([chave]) => campos[chave]);
       if (primeiroDoServidor) {
         setErros(campos); // RS-17: a mensagem da API fica ao lado do campo
-        formulario.current.elements[primeiroDoServidor].focus();
+        if (!anunciar(campos)) formulario.current.elements[primeiroDoServidor[1]].focus();
       } else if (semConfirmacao(erro)) {
         // RF-05 / CA-13: a resposta pode ter se perdido depois de gravar; as senhas não ficam na tela
         setFalha({ texto: SEM_CONFIRMACAO });
@@ -87,6 +96,7 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
     <form ref={formulario} onSubmit={trocar} noValidate className={styles.formulario}>
       {/* RNF-10 / CA-9: o gerenciador de senhas liga a senha nova à conta pelo e-mail; fora da tela e do leitor de tela, sem rótulo */}
       <input type="text" name="username" autoComplete="username" value={usuario.email} readOnly tabIndex={-1} aria-hidden="true" className={styles.conta} />
+      <ResumoDeErros campos={resumo} ref={refDoResumo} />
       <CampoDeSenhaAtual id="senhaAtual" valor={valores.senhaAtual} erro={erros.senhaAtual} aoAlterar={alterar} />
       <CamposDeNovaSenha
         novaSenha={valores.novaSenha}
