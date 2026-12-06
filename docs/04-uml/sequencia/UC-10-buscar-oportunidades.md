@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-19; o CA-8, das sugestões de cidade, foi removido), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
+| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-19; o CA-8, das sugestões de cidade, foi removido; CA-20, só na tela), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
 | Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26, RS-33, RS-56, RS-57 |
 | Endpoint | `GET /api/oportunidades?texto=&categoriaId=&publicoPrioritario=&page=&size=` |
 | Perfil | público |
@@ -18,6 +18,22 @@ lista continua na busca, como as outras (decisão B). Na tela, o cartão da `ONL
 cidade gravada, não tem a linha "Local" nem a linha "Cidade" (nem cidade, nem UF), e "Online"
 aparece uma vez só, na linha "Modalidade" (só apresentação; decisão da rodada 1 do `/gate` desta
 etapa: antes, "Online" ficava no lugar do local, da cidade e da UF).
+
+**Fase 6 (itens 9 a 11 de [`cenarios/fase-6.md`](../../cenarios/fase-6.md), decisão do usuário em
+2026-12-06; RF-15 / CA-16 e CA-20).** Nenhuma chamada, parâmetro, consulta nem assinatura muda.
+(1) O dicionário (`busca/sinonimos.txt`) ganha termos na linha de `BAIXA_RENDA` ("cad unico",
+"bolsa-familia", "bpc", "beneficio de prestacao continuada", "auxilio", "auxilios", "vulneravel",
+"vulneraveis", "vulnerabilidade" e "pouca renda"): é dado, lido pelo `SinonimosDaBusca` no formato
+que já existe (a expressão com espaço casa inteira; "bolsa-familia" é uma palavra só, porque o
+hífen fica dentro da palavra, passo 3). (2) **Dica do público geral, só na tela:** com o filtro
+`publicoPrioritario` aplicado no endereço e diferente de `GERAL`, e pelo menos uma oportunidade no
+resultado, a `BuscaPage` mostra "Veja também as oportunidades para o público geral.", um link para
+o endereço da mesma busca **sem `publicoPrioritario`**, com o mesmo `texto` e o mesmo
+`categoriaId` e sem `pagina`. Escolher o link é a leitura normal do endereço: o mesmo
+`get("/api/oportunidades", parametros)`, sem `publicoPrioritario` em `parametros`. A dica depende
+só do filtro do endereço: quando o público vem do texto pelo dicionário ("bolsa familia" sem
+filtro), ela **não aparece**, porque a resposta não diz o que casou (RS-33) e isso exigiria um
+campo novo na resposta (pendência registrada em RF-15 / CA-20, fora desta fase).
 
 A busca mostra só oportunidades **disponíveis e abertas**: de organização `APROVADA`, não
 removidas e com prazo igual ou posterior à data do servidor. Esse filtro é feito na consulta ao
@@ -258,6 +274,7 @@ de RF-15, em [`02-requisitos.md`](../../02-requisitos.md).
 | Endereço da busca | "oficina" e "Buscar" levam à página 1 com `texto=oficina` no endereço; voltar do detalhe pelo navegador traz "oficina" de volta ao campo, com a mesma página e o mesmo resultado; o endereço em outra aba mostra a mesma busca | RF-15 / CA-10, RNF-10 / CA-12 |
 | Carregando e erro | "Carregando...", anunciado por leitor de tela, enquanto a API não responde; com erro de rede ou 5xx, "Não foi possível carregar. Verifique sua conexão e tente de novo." e o botão "Tentar de novo" | RNF-10 / CA-8 |
 | Anúncio do resultado | logo acima da lista, numa região `role="status"`: "2 oportunidades encontradas.", "1 oportunidade encontrada." (o total da busca, `totalElementos`, não o da página); com a lista vazia, a região anuncia a mensagem de lista vazia. Abaixo de 768 px, aplicar rola a página até essa linha, sem tirar o foco do controle | RF-15 / CA-12 |
+| Dica do público geral (Fase 6; só apresentação) | com `publicoPrioritario` aplicado no endereço e diferente de `GERAL` (por exemplo, pelo atalho "Oportunidades para mulheres", RF-17 / CA-2) e pelo menos uma oportunidade no resultado: logo abaixo da linha do resultado, fora da região `role="status"`, a frase "Veja também as oportunidades para o público geral.", inteira como link para o endereço da mesma busca sem `publicoPrioritario` (mesmo `texto` e mesmo `categoriaId`, sem `pagina`). Escolher o link vale como "Buscar": o seletor de público fica vazio, o endereço muda (o voltar do navegador traz a busca com o público), a chamada é a de sempre, sem `publicoPrioritario`, e a dica some. Não aparece com `GERAL` aplicado, sem público aplicado, com a lista vazia nem quando o público vem só do texto (`texto=bolsa familia` sem filtro): a tela não sabe que o texto casou com um público | RF-15 / CA-20, RF-17 / CA-2 |
 | Só a última resposta | com vários pedidos em andamento, a tela mostra só a resposta do último pedido feito, e descarta as que chegam depois dele fora de ordem | RF-15 / CA-11 |
 | Valor inválido no endereço | `publicoPrioritario` fora da lista, `categoriaId` que não é número, `pagina` inválida e `texto` com 1 caractere ou com mais de 80, contados sem os espaços das pontas, são ignorados ao ler o endereço: a busca é feita sem esse filtro, o campo ou o seletor fica vazio e nenhuma mensagem de erro aparece. `cidade`, de um endereço antigo, é ignorada | RF-15 / CA-13 |
 | Lista vazia com filtro | a mensagem de RF-15 ("Nenhuma oportunidade encontrada." e as palavras de exemplo, que um teste confere contra os dados de demonstração), **sem botão**; com categoria ou público aplicado, também "Ou limpe os filtros acima." | RF-15 / CA-5 |

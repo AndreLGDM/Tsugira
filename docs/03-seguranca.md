@@ -329,6 +329,27 @@ lista do RS-09 continua com 11 pares**; não há RS, ADR, biblioteca, variável 
 migração nova, e o backend não muda. Os pontos que a decisão não dizia (AS-1 a AS-6) estão na
 [seção 8](#acesso-com-sessão-ativa-e-ajuda-por-perfil-2026-12-06).
 
+**Fase 6: integração (2026-12-06; decisões do usuário sobre
+[`cenarios/fase-6.md`](cenarios/fase-6.md)).** O usuário aprovou os itens 1 a 12 como
+recomendados, inclusive o 3, que descarta um pedido dele. Para a segurança, muda o seguinte: na
+lista do `ADMIN`, a data e o motivo da rejeição saem da linha da `REJEITADA` e ficam só no
+histórico, e a `PENDENTE` em nova análise continua mostrando a rejeição anterior na linha e na
+janela de aprovação (item 1; RS-15); a colagem de data só aceita formato inteiro e sem
+ambiguidade, com ano de 4 algarismos e sem adivinhar a ordem (item 2; RS-34); o campo de usuário
+oculto da `/nova-senha` foi descartado, porque toda origem para o e-mail piora a segurança (item
+3; RS-41, RS-39, RS-09, RS-07); a equipe nunca troca e-mail nem data de nascimento à mão, nem
+pelo banco: o caminho é excluir a conta e cadastrar de novo, e a "Ajuda" e as dicas não dizem
+como o e-mail do `ADMIN` é definido (item 4; RS-32, RS-10); o resumo de erros no topo dos
+formulários não existe em Entrar nem em "Esqueci minha senha", nunca repete o valor digitado e
+não esconde a recusa do servidor (item 5; RS-17, com remissão em RS-03, RS-36 e RS-46); e os
+termos de benefício do dicionário da busca ficam como risco aceito, com conferência no site
+publicado na Fase 7 (item 11; RR-37). Entrou o risco RR-37; mudaram RS-03, RS-10, RS-15, RS-17,
+RS-32, RS-34, RS-36, RS-41 e RS-46 e os fluxos F1, F2, F3, F8, F9 e F11. **Nenhuma operação
+nova: a lista do RS-09 continua com 11 pares**; não há RS, ADR, biblioteca, variável de ambiente
+nem migração nova, e no backend só muda o arquivo do dicionário de sinônimos. Os itens 6 a 10 e
+12 não trazem regra de segurança. Os pontos que a decisão não dizia (FI-1 a FI-6) estão na
+[seção 8](#fase-6-integração-2026-12-06).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -406,6 +427,7 @@ migração nova, e o backend não muda. Os pontos que a decisão não dizia (AS-
 | Marca de demonstração (2026-12-05; revê a decisão 6) | a faixa fixa sai; a busca, o detalhe e as respostas de criar e de editar (BA-8) trazem `demonstracao`, calculado no servidor pela organização dona (responsável na lista fixa de e-mails da carga), nunca lido da requisição nem de `DEMO_ATIVA`; selo "Exemplo fictício" no cartão e "Oportunidade fictícia, criada para demonstração." no detalhe, junto do local e junto de "Inscrever-se"; a inscrição não é bloqueada; linha de site de teste no rodapé e no cadastro, enquanto `DEMO_ATIVA=true` | RS-56, RS-12, RS-22; RR-32 |
 | Cidade pela lista do IBGE (2026-12-06) | lista de municípios versionada no repositório, gerada uma vez por `scripts/gerar-municipios.mjs` e nunca consultada em execução; tabela `municipio` por migração Flyway e 27 arquivos estáticos por UF, iguais por teste; o pedido leva só `cidade` e `uf`, e o servidor resolve pela chave dentro da UF e grava código e nome da lista, com o mesmo 400 para a cidade que não existe e para a de outra UF; código e marca no corpo são ignorados; `cidadeForaDaLista` é calculada no servidor; a trava com inscrição aceita compara pelo código, e o dado antigo sem mudança é aceito e sinalizado; cidade opcional no `ONLINE`; nenhum endpoint novo | RS-57, RS-16, RS-48, RS-12, RS-09; ADR-045; RR-35 |
 | Acesso com sessão ativa e Ajuda por perfil (2026-12-06) | com sessão ativa, as quatro telas de acesso desviam por um único componente, que lê só o estado da navegação e usa o `destinoSeguro` do login; destino que é tela de acesso vira `/`; na `/nova-senha`, o token sai do endereço no primeiro desenho, o aviso de conta aberta não leva nome nem e-mail, e o "Sair" dali fica na tela, com o token só em memória e o formulário só depois do 204; a "Ajuda" por perfil é filtro de tela, com todos os textos no pacote público; o desvio confia no usuário em memória, e a API continua aceitando login, cadastro e pedido de link com sessão ativa | RS-43, RS-41, RS-10; RR-36 |
+| Fase 6: integração (2026-12-06) | na lista do `ADMIN`, data e motivo da rejeição só no histórico para a `REJEITADA`, e à vista, na linha e na janela de aprovação, para a `PENDENTE` em nova análise; colagem de data só em formato inteiro, com ano de 4 algarismos e sem adivinhar a ordem; a `/nova-senha` continua conhecendo só o token (campo de usuário oculto descartado); e-mail e data de nascimento nunca são trocados pela equipe, nem pelo banco: a pessoa exclui a conta e se cadastra de novo; resumo de erros no topo fora de Entrar e de "Esqueci minha senha", sem valor digitado e sem esconder a recusa do servidor; termos de benefício no dicionário da busca aceitos como risco | RS-15, RS-34, RS-41, RS-32, RS-10, RS-17; RR-37 |
 
 ## 1. Ativos e atores
 
@@ -529,6 +551,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | D | Senha com acento ou espaço: digitada em outro teclado ou aparelho, vira outros bytes, ou o espaço some ao colar, e a pessoa não entra mais | Médio: a conta fica presa até a redefinição | RS-02 (só caracteres do teclado ASCII, sem espaço) |
 | I | O 409 de e-mail repetido revela quem tem conta | Baixo a médio | Aceito: RR-2 |
 | D | Robô cria contas em massa ou envia corpos enormes | Médio: banco cheio, serviço lento | RS-16; o restante é aceito: RR-3 |
+| T | (Fase 6; item 2.) A pessoa cola a data de nascimento e a tela adivinha o formato: completa o ano de 2 algarismos, lê o mês como dia ou aproveita só um pedaço, em silêncio (colar `2000-05-10` deixava "20" em "Dia"). A data gravada não é a da pessoa, não muda depois do cadastro, e a leitura errada pode dar 18 anos a quem não tem | Alto: descumpre o edital | RS-34 (colagem só em formato inteiro e sem ambiguidade; o resto não preenche nada e avisa; a API confere a idade da data que recebe) |
 
 ### F2 — Login, sessão e saída
 
@@ -552,6 +575,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | D, R | (Publicação de teste.) Com o site público, qualquer um trava as contas de e-mail conhecido (o `ADMIN`, as de demonstração) errando a senha cinco vezes, de novo a cada 15 minutos, e nada fica registrado: quem opera não sabe que aconteceu | Médio | RS-04 (cada bloqueio escreve uma linha fixa no log, sem o e-mail); impedir o bloqueio pediria limite na borda: RR-30 |
 | E | Usuário desativado ou excluído continua agindo com um token que ainda não venceu | Alto: o `ADMIN` não consegue barrar um golpe na hora | RS-06 |
 | R | A pessoa nega uma ação feita na conta dela | Baixo | Aceito: RR-10 |
+| I | (Fase 6; item 5.) O resumo de erros no topo do formulário cria um segundo lugar para mensagens: no login e em "Esqueci minha senha", abre espaço para um texto que mude com o caso; em qualquer formulário, repete na tela do telecentro o e-mail, o nome ou a senha digitados, ou toma o lugar da recusa do servidor (bloqueio por tentativas, e-mail repetido), e a pessoa fica sem saber por que não passou | Médio | RS-17 (sem resumo nas duas telas de resposta única; só a contagem e o nome dos campos; a recusa do servidor continua à vista), RS-03, RS-36, RS-46 |
 
 ### F3 — Cadastro e aprovação de organização
 
@@ -585,6 +609,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S | (Cidade do IBGE; item 11.) A cidade antiga, que ninguém conferiu, passa despercebida e o `ADMIN` aprova sem notar; ou a lista oficial é lida como "cidade verificada" | Médio | RS-48 ("Cidade fora da lista do IBGE." na lista e na janela do `ADMIN`, calculado no servidor; sem selo, sem "verificada" e sem ação do `ADMIN` sobre a cidade); o que fica: RR-35 |
 | D | (Cidade do IBGE; itens 9 e 20.) `cidade` com muitos KB, ou comparação aproximada com milhares de nomes, gasta CPU num cadastro que é público; um `GET` público de cidades vira alvo de rajada | Médio | RS-57 e RS-16 (teto no valor bruto antes de normalizar; comparação exata, só dentro da UF; nenhuma operação nova: a lista do navegador é arquivo estático, fora da API), RS-09; o volume é aceito: RR-3 |
 | T | (Cidade do IBGE; item 8.) O combobox de cidade destaca o trecho digitado com HTML, monta expressão regular com o que a pessoa digita ou traz biblioteca nova | Médio | RS-57 (sem biblioteca, opções como texto, filtro sem expressão regular), RS-20, RS-28 |
+| S | (Fase 6; item 1.) Para arrumar a lista, a tela deixa de mostrar a rejeição anterior também na `PENDENTE` que voltou da rejeição: o `ADMIN` aprova, sem conferir, quem foi rejeitada por golpe e reenviou os dados | Alto | RS-15 (a data e o motivo saem só da linha da `REJEITADA`, que não recebe decisão; a `PENDENTE` em nova análise mostra "Rejeitada antes em… Motivo:" na linha e na janela de aprovação) |
 
 ### F4 — Publicar, editar e remover oportunidade
 
@@ -695,6 +720,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | R, T | (Fatia 6.) A organização exclui a conta para apagar o rastro: as oportunidades saem em lote, sem registro de quem as tirou nem de quando, e por cima da versão, de modo que uma edição simultânea devolve uma delas à busca, já sem dona | Alto | RS-50 (remoção uma a uma, com a conferência da versão e registro `REMOVIDA` de perfil `ORGANIZACAO`, na transação da exclusão); o que fica: RR-27 |
 | S | (Fatia 6.) Quem tem a senha da pessoa troca a senha ou exclui a conta, e a dona não fica sabendo | Alto | RS-32 (senha atual), RS-04, RS-40; não há aviso por e-mail: aceito, RR-16 |
 | R | (Fatia 6.) Quem foi rejeitado ou recusado exclui a conta e se cadastra de novo, sem passado | Médio | Aceito: RR-27; o aviso de nome igual e o histórico da organização antiga continuam com o `ADMIN` (RS-48, RS-15) |
+| S, T | (Fase 6; item 4.) Alguém escreve à equipe dizendo que cadastrou o e-mail errado e pede a troca: é o golpista, e "o cadastrado" é o da vítima; ou pede para corrigir a data de nascimento e passa da idade mínima sem a conferência. Atender seria mexer no banco à mão, sem registro. Ou a "Ajuda" explica como o e-mail do `ADMIN` é definido e publica o procedimento | Alto: tomada de conta; descumpre o edital | RS-32 (a equipe nunca troca e-mail nem data de nascimento, nem pelo banco; o caminho é excluir a conta e cadastrar de novo, com RS-16 e RS-34 conferindo outra vez), RS-12, RS-10 (nenhum texto da "Ajuda" ou das dicas diz como o e-mail do `ADMIN` é definido); o que fica: RR-1, RR-9 |
 
 ### F9 — Consulta pública: busca, detalhe, categorias e indicadores
 
@@ -718,6 +744,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | T | (Busca ampliada; item 14.) O `ADMIN` renomeia ou remove uma categoria, e o dicionário passa a apontar para um nome que não existe: o sinônimo some sem aviso, ou a busca quebra | Baixo | RS-16 (entrada órfã ignorada, sem erro; o nome da categoria continua procurado sempre), RS-33 (teste do dicionário contra as categorias da V2) |
 | S, T | (Busca ampliada; item 17.) Uma organização aprovada enche a descrição de cidades, públicos e palavras procuradas para aparecer em toda busca | Médio | Aceito por decisão do usuário: RR-34 (a cidade e a UF aparecem sempre no cartão; RS-50 e RS-15 para remover e rejeitar) |
 | S | (Busca ampliada.) Oportunidade fictícia da demonstração aparece na busca e no detalhe sem nada que a distinga de uma real | Alto | RS-56; o resto está no fluxo F13 |
+| S | (Fase 6; item 11.) "BPC", "Bolsa Família", "auxílio" e "CadÚnico", as iscas dos golpes mais comuns contra este público, entram no dicionário como sinônimos do público de baixa renda: quem os procura recebe toda oportunidade marcada "Pessoas de baixa renda", tenha ou não relação com o benefício, e a organização falsa só precisa marcar esse público | Médio | Aceito por decisão do usuário: RR-37 (só organização aprovada aparece, RS-14 e RS-15; o `ADMIN` vê a edição feita depois da aprovação, RS-48; a oportunidade fictícia sai marcada, RS-56; conferência no site publicado na Fase 7) |
 | R | Não se aplica: a consulta pública é anônima e só de leitura, não há ação que alguém possa negar | — | — |
 
 ### F10 — Base técnica: banco, segredos, dependências e CI
@@ -769,6 +796,7 @@ e-mail; a pessoa **abre o link**; e **cria a nova senha**. As ameaças estão na
 | E | Quem estava dentro da conta, porque sabia a senha antiga ou porque criou a conta com o e-mail de outra pessoa (RR-1), continua agindo depois que a dona redefine a senha | Alto | RS-40 (as sessões abertas caem); [ADR-030](decisoes/ADR-030-redefinicao-de-senha-encerra-sessoes.md) |
 | D | Depois de errar a senha cinco vezes e redefinir, a pessoa continua bloqueada no login | Baixo | RS-39 (a redefinição zera o contador do RS-04) |
 | R | A pessoa nega ter redefinido a senha | Baixo | A conta guarda o instante da última troca ou redefinição de senha (RS-40); o restante é aceito: RR-10 |
+| I, S | (Fase 6; item 3.) Para o gerenciador de senhas gravar o par certo, a `/nova-senha` ganha um campo de usuário oculto com o e-mail da conta: a API passaria a trocar o token pelo e-mail, entregando o identificador da conta a quem achou o link; ou o e-mail viria no link, e o golpista montaria um link do próprio site com o e-mail da vítima; ou ficaria guardado no navegador do telecentro | Alto | Descartado: RS-41 (a página só conhece o token e não tem campo de usuário nem e-mail), RS-39, RS-09, RS-07 |
 
 ### F12 — Denunciar oportunidade e decidir a denúncia
 
@@ -1063,6 +1091,9 @@ ganho é pequeno, e o custo também.
 - A senha só fica no estado do formulário e, para a consulta do RS-47, no mapa de resultados e na
   contagem de tentativas do hook, que vivem só na memória da tela montada: nada em `localStorage` nem
   `sessionStorage`, e o rascunho da sessão expirada não a leva (RS-07); nada em `console` (RS-33).
+- O resumo de erros no topo dos formulários ([RS-17](#rs-17)) nunca repete o valor de campo
+  nenhum, e o da senha menos ainda: leva só a contagem e o nome dos campos. (Alterado na Fase 6,
+  item 5 de [`docs/cenarios/fase-6.md`](cenarios/fase-6.md).)
 
 **Protege:** RF-01, RF-03, RF-04, RF-05, RF-27, RF-29, RNF-05.
 
@@ -1085,6 +1116,7 @@ ganho é pequeno, e o custo também.
     digita com menos de 500 ms entre as teclas; depois da pausa, ou ao sair de "Senha", com a senha
     dentro da regra, só a consulta do RS-47, à própria API, e nenhuma chamada a outro endereço até o
     envio. O mesmo teste nas outras telas onde a senha é definida, quando forem construídas.
+  - Página (Fase 6) — o teste do RS-17 que leva "RS-46" no nome.
   - Revisão — o medidor é importado só por `import()` dinâmico, nas telas onde a senha é definida;
     nenhum endereço externo no código dele; os quatro pacotes passam pelo `npm audit` (RS-28).
 
@@ -1346,6 +1378,9 @@ descumpriria este requisito.
   para conta antiga com hash de custo menor (RR-19).
 - Para conta desativada, o provedor recusa antes de conferir a senha: a mensagem e o status são os
   mesmos, mas a resposta sai mais rápida. Essa diferença de tempo é um risco aceito (RR-13).
+- A tela de login não tem resumo de erros no topo ([RS-17](#rs-17)): a recusa é a mensagem única
+  acima, e o erro de campo vazio fica junto do campo. (Alterado na Fase 6, item 5 de
+  [`docs/cenarios/fase-6.md`](cenarios/fase-6.md).)
 
 **Protege:** RF-04 (CA-2, CA-3, CA-4), RF-25 (CA-2).
 
@@ -1365,6 +1400,7 @@ descumpriria este requisito.
     entra com 200.
   - Service (`AuthServiceTest`) — "RS-03, RS-04: senha com caractere fora do conjunto conta como
     falha e não chega ao AuthenticationManager".
+  - Página (Fase 6) — o teste do RS-17 que leva "RS-03" no nome.
   - Revisão — o login usa o provedor padrão. O tempo de resposta não é testado.
 
 #### RS-04
@@ -1655,6 +1691,13 @@ API protege como sempre. O desvio das telas de acesso com sessão ativa ([RS-43]
 é conforto: a API não passa a recusar login, cadastro nem pedido de link de quem tem sessão
 (RR-36).
 
+"Procedimento interno" inclui o e-mail do `ADMIN`. (Alterado na Fase 6, item 4 de
+[`docs/cenarios/fase-6.md`](cenarios/fase-6.md); decisão do usuário em 2026-12-06.) A "Ajuda" e
+as dicas de "Meus dados" não dizem como ele é definido nem como se troca: a dica do `ADMIN` diz
+só "O e-mail do administrador é definido na instalação e não pode ser trocado aqui.", sem link e
+sem nome de variável, de arquivo nem de serviço de hospedagem. E nenhum texto promete que a
+equipe troca e-mail ou data de nascimento ([RS-32](#rs-32)).
+
 A regra não tem exceção. A exclusão da própria conta (`POST /api/usuarios/eu/exclusao`) só é
 permitida a `CIDADAO` e `ORGANIZACAO`: o `ADMIN` que a tenta recebe 403 por esta mesma regra de
 perfil, antes de a requisição chegar ao service (RF-27 / CA-7).
@@ -1710,6 +1753,10 @@ abaixo, e o teste da rota antiga está no RS-50.
     perfis: nenhum procedimento interno da equipe, nenhum contorno de regra e nenhum dado de
     conta; a escolha dos itens por perfil e o desvio das telas de acesso não substituem a regra
     de perfil de nenhuma operação, e nenhuma regra do backend muda nesta etapa.
+  - Página (Fase 6) — "RS-10, RS-32: a Ajuda e as dicas de Meus dados não dizem como o e-mail do
+    ADMIN é definido": com a "Ajuda" aberta como visitante e em cada perfil, e "Meus dados"
+    aberto como `ADMIN`, o texto da página não contém `ADMIN_EMAIL`, `ADMIN_SENHA`, `.env` nem
+    "variável de ambiente"; a dica do e-mail do `ADMIN` é o texto fixo acima, sem link.
 
 #### RS-11
 
@@ -1873,7 +1920,9 @@ com as decisões dele sobre os cenários antecipados da fatia 2: cópia dos dado
 versão na aprovação, quarta conferência e histórico legível depois da exclusão da conta
 ([CN-1 a CN-9](#cenários-antecipados-da-fatia-2-2026-12-03)). O que o `ADMIN` vê antes de decidir
 está no [RS-48](#rs-48). Revisto na fatia 6 (2026-12-04), com a decisão dele sobre o item 1 de
-[`cenarios/fatia-6.md`](cenarios/fatia-6.md): cada decisão só vale no status certo.
+[`cenarios/fatia-6.md`](cenarios/fatia-6.md): cada decisão só vale no status certo. Revisto na
+Fase 6 (2026-12-06), item 1 de [`cenarios/fase-6.md`](cenarios/fase-6.md): na lista, a rejeição
+anterior fica à vista onde há decisão a tomar, e só no histórico onde não há.
 
 - **Quem decide.** Só o `ADMIN` aprova e rejeita (RF-08). A única mudança de status fora dele é
   automática: a organização `REJEITADA` volta para `PENDENTE` quando o responsável corrige os
@@ -1909,11 +1958,21 @@ está no [RS-48](#rs-48). Revisto na fatia 6 (2026-12-04), com a decisão dele s
   reaprovação devolve sem o `ADMIN` rever está no RR-25 (h). É o único jeito de tirar um golpe
   do ar de uma vez: desativar a conta do responsável não tira as oportunidades
   ([RS-51](#rs-51)).
-- **A rejeição anterior fica à vista do `ADMIN`** (itens 13 e 14 dos cenários da fatia 6). Na
-  lista do `ADMIN`, a organização `REJEITADA` mostra a data e o motivo da rejeição, e a
-  `PENDENTE` que já foi rejeitada mostra "Rejeitada antes em dd/mm/aaaa. Motivo: ...". A data e
-  o motivo vêm do registro do histórico, que só o `ADMIN` lê (item "Leitura só pelo `ADMIN`"), e
-  o motivo aparece como texto (RS-20).
+- **A rejeição anterior fica à vista do `ADMIN` na hora de decidir** (itens 13 e 14 dos cenários
+  da fatia 6). (Alterado na Fase 6, item 1 de [`docs/cenarios/fase-6.md`](cenarios/fase-6.md);
+  decisão do usuário em 2026-12-06.) A `PENDENTE` que já foi rejeitada mostra "Rejeitada antes
+  em dd/mm/aaaa. Motivo: ...", na linha ou no cartão dela na lista do `ADMIN` **e** dentro da
+  janela de aprovação: é a única organização rejeitada que ele pode aprovar, e é ali que a
+  rejeição anterior precisa estar diante dele, sem depender de abrir o histórico. Essa frase não
+  sai da tela para arrumar a lista: sem ela, o `ADMIN` aprovaria, sem conferir, quem foi
+  rejeitada por golpe e reenviou os dados. A `REJEITADA` mostra na linha só o status: ela não
+  recebe decisão (tabela acima), e a data, o motivo e a frase de que ela volta para análise
+  ficam em "Ver histórico" (antes da Fase 6, a data e o motivo apareciam também na linha). A API
+  não muda: a lista continua trazendo a última decisão (`ultimaDecisao`) só ao `ADMIN` (RS-22),
+  e não mostrá-la na linha da `REJEITADA` é escolha de tela, não controle de acesso (RS-10). A
+  data e o motivo vêm do registro do histórico, que só o `ADMIN` lê (item "Leitura só pelo
+  `ADMIN`"), e o motivo aparece como texto (RS-20). A organização continua lendo o motivo da
+  própria rejeição (RF-07 / CA-1).
 - **Com o CNPJ (fatia 6; [RS-52](#rs-52)).** A lista `conferencias` aceita um quinto valor,
   `CNPJ_CONFERIDO`. Ele não conta para o mínimo de uma conferência, só é aceito quando a
   organização tem CNPJ gravado, e a aprovação que o traz guarda também a cópia do CNPJ.
@@ -2128,6 +2187,12 @@ leva (RR-4).
     desmarca as conferências": a janela continua aberta, com "Os dados da organização mudaram.
     Confira de novo." dentro dela, os dados e a `versao` da nova consulta e nenhuma caixa
     marcada; a observação digitada continua no campo.
+  - Página (Fase 6) — "RS-15: a PENDENTE que já foi rejeitada mostra a rejeição anterior na
+    linha e na janela de aprovação, e a REJEITADA mostra só o status": com as duas organizações
+    de RF-08 / CA-25 na lista, a `PENDENTE` tem "Rejeitada antes em 25/11/2026. Motivo: ..." na
+    linha e na janela de aprovação; a linha da `REJEITADA` não tem a data nem o motivo, que
+    aparecem depois de abrir "Ver histórico". Pode ser o mesmo teste de RF-08 / CA-25, com os
+    dois identificadores no nome.
   - Revisão — o repositório do histórico só grava registro novo e lê, e o único registro lido que é alterado é pelo
     `UsuarioService.excluirConta`, que põe a cópia do CNPJ em nulo (RS-52); nenhum service chama exclusão; nenhuma migração faz `UPDATE` ou `DELETE` em
     `decisao_organizacao` nem em `decisao_conferencia`, nem preenche a cópia de registro antigo;
@@ -3072,6 +3137,31 @@ e-mail obrigatório, como no login; RF-29 / CA-1) e a nova senha da redefiniçã
 e "Confirmar nova senha", que é conferência só da tela; RF-29 / CA-6). Com o RF-31 (desejável):
 a denúncia (motivo obrigatório e comentário até 500 caracteres; RF-31 / CA-2).
 
+**Resumo de erros no topo do formulário.** (Alterado na Fase 6, item 5 de
+[`docs/cenarios/fase-6.md`](cenarios/fase-6.md); decisão do usuário em 2026-12-06. O critério de
+tela é de RNF-10.) No envio com dois ou mais erros de campo, o formulário mostra, no aviso do
+próprio formulário, quantos campos corrigir ("Corrija 3 campos para continuar.") e um link para
+cada campo. A mensagem junto ao campo continua sendo a regra; o resumo tem três limites, que são
+de segurança:
+
+- **Não existe em Entrar nem em "Esqueci minha senha".** São as telas de resposta única
+  ([RS-03](#rs-03), [RS-36](#rs-36)): nelas o resumo não é montado, com qualquer número de
+  erros. O erro de campo vazio fica junto do campo, e a recusa do servidor continua sendo a
+  mensagem que cada tela já mostra (RS-03, RS-04, RS-36). Um segundo lugar para mensagens,
+  nessas telas, é onde acabaria aparecendo um texto que muda com o caso.
+- **Nunca repete o que foi digitado.** O resumo leva só a contagem e o nome de cada campo,
+  tirado da lista fixa de campos da tela. Não leva o valor de campo nenhum (e-mail, nome, data,
+  senha: [RS-46](#rs-46), RS-30), porque a tela fica à vista de quem está ao lado no
+  telecentro, nem a mensagem do erro, que fica só junto do campo. Dos erros que vêm no `campos`
+  da API (RS-23), o resumo usa só a chave, para achar o campo da tela: nem a chave nem o texto
+  recebido viram nome ou destino de link (RS-20), e chave sem campo correspondente na tela não
+  entra no resumo (FI-2).
+- **Não esconde a recusa do servidor.** A mensagem geral da API (401, 403, 409, 429, 500 e o
+  400 sem `campos`; RS-23) continua aparecendo no aviso do formulário: o resumo não a
+  substitui. Com `campos`, cada mensagem do servidor continua junto do seu campo, e o resumo só
+  conta e aponta; se nenhuma chave corresponder a campo da tela, vale a mensagem geral da
+  resposta. Uma recusa do servidor nunca fica sem mensagem na tela.
+
 **Protege:** RF-02 (CA-6), RNF-02, RNF-03.
 
 **Verificação:**
@@ -3081,6 +3171,21 @@ a denúncia (motivo obrigatório e comentário até 500 caracteres; RF-31 / CA-2
     (janelas de renomear e de remover). Na fatia 4, um para o formulário de oportunidade, com a
     cidade "Recife 2" e, em outro caso, o prazo a mais de 1 ano, e um para o motivo na janela de
     remoção do `ADMIN`.
+  - Página (Fase 6) — "RS-17, RS-03: Entrar não mostra resumo de erros": com e-mail e senha
+    vazios, o envio mostra os dois erros junto dos campos, nenhum resumo, e a API não é
+    chamada; depois de um 401, a única mensagem é a do RS-03.
+  - Página (Fase 6) — "RS-17, RS-36: Esqueci minha senha não mostra resumo de erros": com o
+    e-mail vazio, o erro aparece junto do campo, sem resumo, e a API não é chamada.
+  - Página (Fase 6; cadastro de cidadão) — "RS-17, RS-46: o resumo de erros leva só a contagem
+    e o nome dos campos": com nome, e-mail e senha preenchidos com valores inválidos, o resumo
+    mostra a contagem e um link por campo, e o texto dele não contém nenhum dos valores
+    digitados nem as mensagens dos campos.
+  - Página (Fase 6; cadastro de cidadão) — "RS-17, RS-23: o resumo não esconde a recusa do
+    servidor": com o `apiClient` simulado devolvendo um 409 sem `campos`, a mensagem da API
+    aparece no aviso do formulário; devolvendo um 400 com `campos` em dois campos da tela e
+    numa chave que não é campo dela, com marcação HTML no texto, cada mensagem aparece junto do
+    seu campo, o resumo lista os dois pelo nome da tela, e a terceira chave não vira link nem
+    nome no resumo.
 
 #### RS-18
 
@@ -4179,6 +4284,24 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
 - A troca de senha encerra as outras sessões da conta e mantém a que fez a troca, com um cookie
   novo (RS-40).
 - O `ADMIN` não exclui a própria conta: recebe 403 pela regra de perfil do RS-10 (RF-27 / CA-7).
+- **E-mail e data de nascimento errados: ninguém troca, nem a equipe.** (Alterado na Fase 6,
+  item 4 de [`docs/cenarios/fase-6.md`](cenarios/fase-6.md); decisão do usuário em 2026-12-06.)
+  O e-mail e a data de nascimento não mudam depois do cadastro (RF-05 / CA-5): nenhuma operação
+  da API os altera (RS-12, RS-34), e **a equipe também não os troca à mão**, para nenhum perfil:
+  nem por comando no banco, nem por script, nem por migração. Trocar o e-mail a pedido
+  entregaria a conta a quem pede: o e-mail não é confirmado (RR-1), a equipe não tem como saber
+  quem escreve, e "cadastrei o e-mail errado" é também a frase de quem quer a conta de outra
+  pessoa. Trocar a data de nascimento pularia a conferência da idade (RS-34). E a mudança feita
+  direto no banco não deixa registro de quem a fez nem por quê. O caminho é um só: a pessoa
+  exclui a própria conta, com a senha atual, e se cadastra de novo com o dado certo; no
+  cadastro novo, o e-mail é validado (RS-16) e a idade é conferida outra vez (RS-34). Para a
+  organização, a conta nova passa por nova análise (RS-15), e excluir a conta tira as
+  oportunidades do ar (RS-50): o texto da "Ajuda" avisa. Quem não consegue entrar cria outra
+  conta, e a antiga fica como está (RR-1, RR-9; FI-3). A "Ajuda" e as dicas de "Meus dados"
+  dizem isso, sem prometer a troca nem mandar escrever à equipe por causa desses dois dados;
+  para o `ADMIN`, a dica diz só que o e-mail do administrador é definido na instalação
+  ([RS-10](#rs-10)). O pedido de exclusão de conta desativada, atendido fora do sistema (RR-9),
+  não muda: esta regra trata de trocar, não de apagar (FI-4).
 
 **Protege:** RF-05, RF-27, RF-31 (CA-13), RNF-04.
 
@@ -4213,6 +4336,17 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     leva "RS-32" no nome; o CNPJ apagado na exclusão: o teste do RS-52 que leva "RS-32" no nome.
   - Controller — "RS-32: a exclusão apaga o cookie de sessão"; os testes de RF-27 / CA-1, CA-2 e
     CA-7.
+  - Página (Fase 6) — "RS-32: a Ajuda não promete troca de e-mail nem de data de nascimento":
+    no caso de e-mail ou data de nascimento errados, para `CIDADAO` e para `ORGANIZACAO`, o
+    texto diz que o dado não pode ser trocado e manda excluir a conta em "Meus dados" e
+    cadastrar de novo; o caso não tem link `mailto:` nem "Escreva para a equipe"; para
+    `ORGANIZACAO`, avisa que excluir a conta tira as oportunidades do ar. A dica do `ADMIN` é
+    conferida pelo teste do RS-10 que leva "RS-32" no nome.
+  - Controller — que a API não troca esses dados já é provado pelo teste de RF-05 / CA-5, que
+    leva "RS-12" no nome, e por "RS-34: a data de nascimento não muda depois do cadastro".
+  - Revisão (Fase 6) — nenhuma migração nem script do repositório altera o e-mail ou a data de
+    nascimento de conta que existe; nenhum documento de operação descreve troca manual desses
+    dados; os textos da "Ajuda" e das dicas não a prometem.
 
 #### RS-33
 
@@ -4351,6 +4485,21 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   teste a fixa, para que a recusa por idade nunca diga se o e-mail tem conta (RR-2).
 - A data de nascimento não muda depois do cadastro (RF-05 / CA-5).
 - A validação da tela é só um espelho (RS-17): os testes desta regra chamam a API direto.
+- **A colagem da data só aceita formato inteiro e sem ambiguidade.** (Alterado na Fase 6, item 2
+  de [`docs/cenarios/fase-6.md`](cenarios/fase-6.md); decisão do usuário em 2026-12-06.) A API
+  confere a idade da data que recebe: não tem como saber que a tela leu errado o que a pessoa
+  colou, e a data não muda depois do cadastro. Por isso, no campo de data de nascimento (e no
+  de data da oportunidade, que segue a mesma regra), o texto colado só preenche os campos quando
+  **o texto inteiro** fecha com um dos formatos de RF-01 / CA-13, conferidos por expressão
+  regular fixa, ancorada no começo e no fim. O ano tem sempre 4 algarismos, e o dia vem antes
+  do mês, salvo no formato que começa pelo ano (`aaaa-mm-dd`). A tela nunca completa ano de 2
+  algarismos (`10/05/00`), nunca lê o mês antes do dia e nunca usa `Date.parse`,
+  `new Date(texto)` nem outra leitura que adivinhe o formato: uma data adivinhada pode dar 18
+  anos a quem não tem. Texto colado com separador ou letra que não fecha uma data inteira não
+  preenche campo nenhum, nem um pedaço dele (antes, colar `2000-05-10` deixava "20" em "Dia"),
+  e a tela avisa junto do grupo: "Não entendemos a data colada. Digite o dia, o mês e o ano." A
+  data colada e aceita passa pelas mesmas validações da digitada, e quem decide continua sendo
+  a API (RS-16, RS-17).
 
 **Protege:** RF-02, RF-03, RF-05 (CA-5); checklist do edital, item 2.
 
@@ -4369,6 +4518,11 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     400, não 409": com os mesmos dados, a resposta é 400, `campos` traz só
     `responsavel.dataNascimento`, e nem usuário nem organização são criados.
   - Controller — "RS-34: a data de nascimento não muda depois do cadastro".
+  - Componente (Fase 6) — "RS-34: colar data com ano de 2 algarismos ou que não fecha uma data
+    inteira não preenche nada", parametrizado: `02/12/08`, `08-12-02`, `12/2008` e
+    `2 dez 2008`. Em todos, "Dia", "Mês" e "Ano" continuam vazios, e "Não entendemos a data
+    colada. Digite o dia, o mês e o ano." aparece junto do grupo. "RS-34: colar 2008-12-02 e
+    02/12/2008 dão a mesma data": nos dois, dia "02", mês "12" e ano "2008".
 
 ### Redefinição de senha por e-mail
 
@@ -4421,6 +4575,10 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
   mensagem, que repete o e-mail **digitado**, para a pessoa conferir (fatia 6, item 17 dos
   cenários): o texto vem do campo, não da API, aparece como texto (RS-20) e é o mesmo para
   e-mail com conta e sem conta.
+- **Sem resumo de erros no topo.** "Esqueci minha senha" não monta o resumo do
+  [RS-17](#rs-17): a tela tem uma mensagem só para todo e-mail, e o erro de campo vazio fica
+  junto do campo. (Alterado na Fase 6, item 5 de
+  [`docs/cenarios/fase-6.md`](cenarios/fase-6.md).)
 
 **Protege:** RF-29 (CA-2, CA-3), RF-25 (CA-2), RNF-04, RNF-05.
 
@@ -4448,6 +4606,7 @@ ela ativa ou desativada. A tela mostra a mesma mensagem em todos os casos (RF-29
   - Página (fatia 6) — "RS-36: depois do 202, a mensagem repete o e-mail digitado, como texto":
     com o `apiClient` simulado devolvendo o corpo fixo, a mensagem mostra o e-mail digitado no
     campo, inclusive um com marcação HTML, que aparece como texto.
+  - Página (Fase 6) — o teste do RS-17 que leva "RS-36" no nome.
   - Controller — "RS-36: o pedido não muda a senha": depois do pedido, o login com a senha atual
     responde 200.
   - Controller — "RS-36: a resposta do pedido não traz o link nem o token".
@@ -4760,6 +4919,28 @@ e-mail redefine a senha, a senha de quem criou deixa de valer e a sessão dele c
   O aviso pode aparecer sem necessidade: se o cookie já venceu e a tela ainda tem o usuário em
   memória, ela pede uma saída que já aconteceu. "Sair" é operação pública (RS-09, ADR-016) e
   responde 204 também sem sessão válida, de modo que o formulário aparece em um toque (RR-36).
+- **A página não sabe de quem é a conta: sem campo de usuário.** (Alterado na Fase 6, item 3 de
+  [`docs/cenarios/fase-6.md`](cenarios/fase-6.md); decisão do usuário em 2026-12-06.) Foi pedido
+  um campo de usuário oculto, com o e-mail da conta, para o gerenciador de senhas gravar o par
+  certo (WCAG 2.2, critério 3.3.8). **Descartado:** a página só conhece o token, e toda origem
+  para o e-mail piora a segurança.
+  - **A API devolver o e-mail em troca do token** entrega o identificador da conta a quem achou
+    o link (histórico do telecentro, mensagem encaminhada) e pede uma operação pública nova, ou
+    um campo novo nas respostas da redefinição, que hoje não levam dado nenhum da conta (RS-39,
+    RS-09, RS-22).
+  - **O e-mail dentro do link** contraria o item "Base fixa", que só deixa entrar a origem, o
+    caminho e o token, e põe dado pessoal num endereço que fica no histórico do navegador
+    (RS-33). E a página não tem como conferir o que vem no endereço: um golpista montaria um
+    link do próprio Tsugira com o e-mail da vítima, e o gerenciador gravaria o par que ele
+    escolheu.
+  - **Guardar o e-mail digitado em "Esqueci minha senha"** em `sessionStorage` ou `localStorage`
+    é proibido pelo RS-07 e não resolveria: o link costuma ser aberto em outra aba, outro
+    navegador ou outro aparelho, e o e-mail digitado nem sempre é o de uma conta (RS-36).
+  - **O campo vazio** não ajuda o gerenciador.
+
+  Fica como está: os dois campos têm `autocomplete="new-password"`, e colar é permitido em "Nova
+  senha" (RS-46), o que já atende o critério 3.3.8; o gerenciador grava o par na tela de login,
+  onde a pessoa digita o e-mail, porque a redefinição não abre sessão (RS-39).
 - **Para a API.** O token vai só no corpo do `POST` da redefinição (RS-33).
 - **O e-mail.** Texto puro, com assunto e corpo fixos, para um único destinatário, sem cópia. O
   destinatário é o e-mail gravado na conta (validado no cadastro, RS-16), nunca o texto digitado
@@ -4809,9 +4990,15 @@ esta mensagem: sua senha continua a mesma. O Tsugira nunca pede sua senha por e-
     campos de senha não aparecem, a sessão em memória continua, o aviso de que a conta continua
     aberta aparece junto do botão, sem o nome nem o e-mail da conta, e um novo "Sair" que recebe
     204 mostra o formulário com o mesmo token.
+  - Página (Fase 6) — "RS-41: a página de nova senha não tem campo de usuário e ignora e-mail
+    vindo no endereço": aberta com `?email=vitima@example.com` antes do `#token=`, a página tem
+    só os dois campos de senha, nenhum campo com `autocomplete="username"` nem de tipo e-mail,
+    visível ou oculto, e nem o texto nem o valor de campo algum contém esse e-mail; ao enviar,
+    o corpo leva só o token e a senha.
   - Revisão — nenhuma rota recebe o token em URL; nenhuma leitura de `Host` ou de cabeçalho
     encaminhado para montar endereço. Desde o acesso com sessão ativa: a limpeza do endereço em
     `/nova-senha` não depende do estado da sessão, e a rota não está entre as do desvio (RS-43).
+    Desde a Fase 6: nenhuma operação recebe o token e devolve dado da conta.
   - Inicialização (publicação de teste) — "RS-41: fora do perfil dev, FRONTEND_ORIGEM sem https,
     com caminho ou com barra final impede o início", parametrizado:
     `http://tsugira.exemplo.org`, `https://tsugira.exemplo.org/`,
@@ -6659,21 +6846,21 @@ Onde cada requisito é comprovado:
 |---|---|
 | RS-01 | Service, Controller |
 | RS-02 | Unidade, Controller, Página |
-| RS-03 | Controller, Service, Revisão |
+| RS-03 | Controller, Service, Revisão; na Fase 6, também Página |
 | RS-04 | Service, Controller, Página |
 | RS-05 | Service, Controller |
 | RS-06 | Controller |
 | RS-07 | Controller, Cliente HTTP, Página/Componente, Lint |
 | RS-08 | Controller, Cliente HTTP, Revisão |
 | RS-09 | Controller, Configuração, Roteiro, Revisão (o Repository saiu com as sugestões de cidade, na busca ampliada) |
-| RS-10 | Controller, Revisão |
+| RS-10 | Controller, Revisão; na Fase 6, também Página |
 | RS-11 | Service, Controller, Repository, Revisão |
 | RS-12 | Controller |
 | RS-13 | Service, Controller |
 | RS-14 | Repository, Controller |
-| RS-15 | Service, Repository, Controller, Componente, Revisão |
+| RS-15 | Service, Repository, Controller, Componente, Revisão; na Fase 6, também Página |
 | RS-16 | Controller, Repository; na fatia 3, também Unidade, Service e Revisão |
-| RS-17 | Componente |
+| RS-17 | Componente; na Fase 6, também Página |
 | RS-18 | Repository, Revisão |
 | RS-19 | Repository, Revisão |
 | RS-20 | Lint, Componente, Revisão |
@@ -6688,9 +6875,9 @@ Onde cada requisito é comprovado:
 | RS-29 | Inicialização, CI, Revisão |
 | RS-30 | Componente, Revisão |
 | RS-31 | Controller, Service, Componente |
-| RS-32 | Service, Repository, Controller |
+| RS-32 | Service, Repository, Controller; na Fase 6, também Página e Revisão |
 | RS-33 | Controller, Lint, Revisão; na busca ampliada, também Unidade |
-| RS-34 | Service, Controller |
+| RS-34 | Service, Controller; na Fase 6, também Componente |
 | RS-35 | Service, Controller, Componente |
 | RS-36 | Controller, Service, Inicialização, Página |
 | RS-37 | Service, Repository, Controller, Revisão |
@@ -6714,6 +6901,17 @@ Onde cada requisito é comprovado:
 | RS-55 | Inicialização, Repository, Revisão |
 | RS-56 | Service, Controller, Componente, Página, Revisão |
 | RS-57 | Repository, Configuração, Service, Controller, Componente, Revisão, Roteiro |
+
+Na Fase 6 (2026-12-06) ganham testes novos, todos no frontend: RS-15 (Página, camada nova para
+ele: a rejeição anterior na `PENDENTE`, na linha e na janela, e a `REJEITADA` só com o status),
+RS-17 (Página, camada nova para ele: sem resumo em Entrar e em "Esqueci minha senha", resumo só
+com a contagem e o nome dos campos, e a recusa do servidor à vista; os testes levam também
+RS-03, RS-36, RS-46 e RS-23 no nome), RS-34 (Componente, camada nova para ele: a colagem de
+data), RS-41 (Página: a nova senha sem campo de usuário nem e-mail), RS-32 e RS-10 (Página e
+Revisão: a "Ajuda" e as dicas de "Meus dados"). Nenhum RS é novo. No backend só muda o arquivo
+do dicionário de sinônimos: o teste de unidade do RS-33 continua valendo para as entradas
+novas, e o teste dos 11 pares do RS-09 continua provando que nenhuma operação foi aberta. O
+RR-37 não tem teste: é risco aceito, conferido no Roteiro da Fase 7.
 
 No acesso com sessão ativa e na Ajuda por perfil (2026-12-06) ganham testes novos, todos no
 frontend: RS-43 (Componente, camada nova para ele: a função `destinoSeguro` com as telas de
@@ -6911,6 +7109,7 @@ esquecimento.
 | RR-34 | **Entrou em 2026-12-05, por decisão do usuário nos cenários da busca ampliada (item 17 de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md): "registrar como risco residual").** Com a busca procurando cada palavra também na descrição (RS-18), uma organização aprovada enche a descrição de nomes de cidade, de públicos e de palavras procuradas e põe a oportunidade em quase toda busca, na frente de quem procura outra coisa ou outro lugar. A edição guarda a data, não o que mudou (RR-25 b); a ordem dos resultados é fixa e não distingue o campo que casou (RS-26); e a resposta não diz por que a oportunidade veio (RS-33) | Só organização aprovada publica (RS-13), depois de análise humana (RS-15). A cidade e a UF da oportunidade aparecem sempre no cartão: a pessoa vê que a oportunidade é de outro lugar antes de abri-la, e encher a descrição não muda esses campos. A descrição tem teto de 2 000 caracteres (RS-16). O `ADMIN` remove a oportunidade com registro (RS-50) e rejeita a organização, o que tira tudo do ar na hora (RS-15, RS-14). O dano é perda de tempo e de confiança na busca, não exposição de dado | Depois da entrega: ordenar pelo campo que casou (título, cidade, categoria e público antes da descrição), o que muda a ordem fixa do RS-26, revisto antes. Se o RF-31 (desejável) for construído, a denúncia avisa o `ADMIN` mais cedo. Antes de uso real, junto com o RR-3 |
 | RR-35 | **Entrou em 2026-12-06, com as decisões do usuário sobre a cidade pela lista do IBGE (perguntas A e B e itens 5, 11 e 12 de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)).** (a) A cidade antiga que a migração não casou continua gravada como texto livre e **segue na busca pública, sem prazo para correção** (pergunta B): a organização de má-fé simplesmente não corrige, e quem busca não vê aviso nenhum; (b) a oportunidade antiga com inscrição aceita não pode ter a cidade corrigida enquanto houver aceitas (pergunta A), e a trava continua contornável por quem ela trava (RR-25 b); (c) a lista diz que o município existe, não que a organização ou a oportunidade está nele: escolher "Recife" não é conferido por ninguém, e o `ADMIN` não age sobre a cidade; (d) a lista é uma cópia datada: município criado ou renomeado depois do download não entra até alguém gerar a lista de novo, e até lá aquela cidade não se cadastra; bairro, distrito e região administrativa não são municípios (no Distrito Federal, só Brasília); (e) o teste de estrutura pega linha a mais, a menos ou fora da forma, mas não a troca de um nome por outro com o total igual: essa só aparece na revisão do PR e na comparação com um novo download (o SHA-256 do ADR-045 diz qual arquivo foi baixado, não que ele estava certo), e o checksum do Flyway só protege o banco onde a migração já foi aplicada; (f) entre a publicação do frontend e a do backend, se a lista mudar, os arquivos do navegador e a tabela ficam diferentes por alguns minutos, e a pessoa pode escolher uma cidade que o servidor ainda recusa | (a) Decisão do usuário (pergunta B): a etapa não piora o que já é público; a organização vê o aviso toda vez que abre o perfil ou a oportunidade, o `ADMIN` vê "Cidade fora da lista do IBGE." (RS-48) e pode rejeitar a organização ou remover a oportunidade, com efeito imediato (RS-15, RS-50, RS-14); e, desde esta etapa, nenhuma gravação nova deixa cidade sem código (RS-57). (b) Decisão do usuário (pergunta A): liberar a correção abriria a troca de cidade depois de aceitar pessoas; os demais campos continuam editáveis. (c) A organização passa por análise humana (RS-15), o detalhe mantém o aviso contra golpe (RF-16), e a tela não mostra selo nem "verificada". (d) A fonte é oficial e muda raramente; o bairro vai no campo "Local". (e) O arquivo gerado tem a forma conferida por teste, as duas cópias são iguais por teste, e a origem fica registrada. (f) Só acontece numa atualização da lista; quem decide é o servidor, e o erro aparece junto do campo | (a) Na Fase 6: o prazo para corrigir e o que acontece com a sinalizada depois dele (decisão B). (b) Junto com o RR-25 (b). (c) Junto com o RR-23. (d) e (e) Antes de uso real: rotina para gerar a lista de novo e comparar com a anterior. (f) Se a lista passar a mudar com frequência |
 | RR-36 | **Entrou em 2026-12-06, por decisão do usuário nos cenários do acesso com sessão ativa (item 13 de [`cenarios/acesso-e-ajuda.md`](cenarios/acesso-e-ajuda.md): "o 13 vira risco residual em `docs/03-seguranca.md`, sem código"); a parte (d) foi anotada por este documento e aceita na construção (limite da regra aprovada no item 1, sem dano; registrado no PR) (AS-5).** O desvio das telas de acesso ([RS-43](#rs-43)) e o aviso da `/nova-senha` ([RS-41](#rs-41)) decidem pelo usuário que a tela tem em memória, sem perguntar ao servidor: (a) com o cookie vencido (30 minutos, RS-05) ou depois de sair em outra aba, esta aba ainda acha que há sessão: `/entrar` leva à página inicial em vez de mostrar o login, e a `/nova-senha` mostra o aviso de conta aberta quando ela já não está; (b) com duas abas e contas diferentes, o cookie é um só por navegador e vale a conta que entrou por último: a aba antiga continua mostrando o nome e o menu da outra conta e desvia como se fosse ela, e as respostas da API que chegam a essa aba são as da conta do cookie. Isso já era assim antes desta etapa; o desvio só passa a depender do mesmo estado; (c) a API continua aceitando login, cadastro e pedido de link com sessão ativa: as três são operações públicas, que ignoram o cookie (RS-09, ADR-016), e quem chama a API direto, ou usa outra aba, entra em outra conta por cima da atual, cria conta ou pede link como qualquer visitante; (d) a entrada do histórico de `/entrar` criada quando uma sessão venceu guarda `state.sessaoExpirada`: quem volta a ela pelo botão voltar, ou recarrega essa aba, já com sessão ativa, vê o formulário de login com "Sua sessão terminou por inatividade. Entre de novo para continuar.", porque o desvio não age com essa marca (item 1) | (a) Decisão do usuário (item 13): conferir a sessão no servidor a cada abertura dessas telas seria uma chamada nova. A tela nunca decide acesso (RS-10): a primeira ação protegida responde 401, apaga o cookie (RS-07) e leva ao login com o aviso de sessão terminada e a volta à tela de origem (RF-06 / CA-7, RS-43); o menu continua oferecendo "Sair", que responde 204 também sem sessão válida; na `/nova-senha`, o aviso a mais custa um toque em "Sair" (RS-41); e recarregar a página refaz a consulta da sessão (RF-05 / CA-1). (b) Quem decide é o cookie: cada resposta é a da conta que entrou por último neste navegador, com o usuário, o perfil e o dono conferidos no servidor (RS-06, RS-10, RS-11); nenhuma das duas contas ganha o que não tinha, e recarregar a aba mostra a conta certa. (c) Não há ganho de privilégio: entrar em outra conta pede a senha dela, com o limite de tentativas (RS-03, RS-04); o cadastro e o pedido de link não usam nada da sessão atual e respondem como a um visitante (no pedido de link, RS-36 e RS-38); outro site não consegue disparar essas operações no navegador da vítima, porque as três exigem o token CSRF (RS-08); e recusá-las a quem tem sessão obrigaria as operações públicas a ler o cookie, contra o ADR-016, sem proteger nada. (d) É o comportamento de antes desta etapa, só nesse caso: a tela mostra um formulário, não um dado; entrar por ele troca a conta em memória e descarta o rascunho de outra conta (RS-07) | (a), (b) e (d) Antes de uso real em computador compartilhado, junto com o RR-23 (a saída que falha): avisar as outras abas da saída e da troca de conta, ou conferir a sessão ao abrir essas telas (mecanismo novo, com ADR). (d) Também se o desenho do desvio passar a distinguir a ida forçada da sessão vencida da volta pelo histórico. (c) Se alguma operação pública passar a depender de quem está logado |
+| RR-37 | **Entrou em 2026-12-06, por decisão do usuário nos cenários da Fase 6 (item 11 de [`cenarios/fase-6.md`](cenarios/fase-6.md): "registrar o risco residual em `03-seguranca.md`").** O dicionário de sinônimos da busca passa a ligar "BPC", "Bolsa Família", "auxílio", "CadÚnico" e as variações deles ao público "Pessoas de baixa renda": (a) esses nomes são a isca dos golpes mais comuns contra este público, e quem os procura recebe **toda** oportunidade marcada com esse público, tenha ou não relação com o benefício. O público é escolhido pela organização ao publicar, ninguém o confere, e a resposta não diz por que a oportunidade veio (RS-33): a organização falsa só precisa marcar esse público para aparecer diante de quem procura o benefício, e a pessoa pode ler o resultado como "o Tsugira tem o Bolsa Família"; (b) quem digita um desses termos deixa no endereço da busca, no histórico do navegador e no registro de acesso da hospedagem uma palavra que sugere baixa renda e, no caso do BPC, idade ou deficiência (RR-31 b; FI-5) | (a) Decisão do usuário (item 11): são as palavras que este público usa para procurar ajuda, e sem elas a busca responde que nada foi encontrado a quem mais precisa. Só organização aprovada aparece, e sair de `APROVADA` tira tudo das respostas públicas na hora (RS-14); a aprovação é análise humana, com conferências e registro, e a `PENDENTE` que já foi rejeitada mostra a rejeição anterior a quem decide (RS-15); o `ADMIN` vê a edição feita depois da aprovação (RS-48) e remove a oportunidade com registro (RS-50); a oportunidade fictícia da demonstração sai marcada (RS-56); o detalhe mantém o aviso contra golpe (RF-16); e a tela mostra só o nome oficial do público, nunca o termo digitado como rótulo (RS-33): o Tsugira não concede, não cadastra nem consulta benefício. (b) Os termos não são de saúde, religião, etnia nem orientação sexual (RS-33); o texto já ficava no endereço com qualquer palavra, e a aplicação não o escreve em log (RS-33) | (a) Na Fase 7: buscar esses termos no site publicado e conferir cada resultado (Roteiro). Antes de uso real, junto com o RR-34: ordenar pelo campo que casou; se o RF-31 (desejável) for construído, a denúncia avisa o `ADMIN` mais cedo. (b) Junto com o RR-31 (b) |
 
 ### Condições para uma implantação pública
 
@@ -7529,6 +7728,28 @@ construção.** Este documento não os edita.
   os dois por `destinoSeguro`, e o token da `/nova-senha` fora do endereço com qualquer estado
   da sessão.
 
+**Fase 6: integração (2026-12-06): o que pede a outros documentos e à construção.** Este
+documento não os edita.
+
+- `02-requisitos.md`: em RF-08 / CA-25 e CA-27, a linha da `REJEITADA` só com o status e a
+  `PENDENTE` em nova análise com a rejeição anterior na linha e na janela de aprovação; em
+  RF-01 / CA-13 e no campo de data da oportunidade, os formatos de colagem aceitos e a mensagem
+  da colagem recusada; em RF-05 e RF-32, o caso de e-mail e data de nascimento errados sem
+  promessa de troca pela equipe, e a dica do `ADMIN` sem link nem nome de variável, de arquivo
+  ou de serviço; em RNF-10, o critério do resumo de erros, com os três limites do RS-17.
+- Diagramas: nenhum método, campo nem endpoint novo; o componente do resumo entra só na lista
+  de componentes de `classes.md`. O total de operações e os 11 pares públicos não mudam.
+- `06-rastreabilidade.md`: os testes novos de RS-15, RS-17 (que levam também RS-03, RS-36,
+  RS-46 e RS-23 no nome), RS-34, RS-41, RS-32 e RS-10 da [seção 4](#4-rastreabilidade).
+- Fase 7 (Roteiro): no site publicado, buscar "BPC", "Bolsa Família", "auxílio" e "CadÚnico" e
+  conferir cada resultado (RR-37).
+- Nenhuma biblioteca, variável de ambiente nem migração; no backend, só o arquivo do dicionário
+  de sinônimos e os testes dele.
+- `.claude/skills/security-baseline/SKILL.md`, depois de aprovados estes requisitos: na linha
+  "Validação", o resumo de erros (RS-17) e a colagem de data (RS-34); na linha "LGPD", e-mail e
+  data de nascimento nunca trocados à mão; na lista de quem revisa, campo de usuário ou e-mail
+  na `/nova-senha` e texto de tela com nome de variável de ambiente.
+
 ## 8. Perguntas decididas pelo usuário
 
 Perguntas que dependiam de escolha do usuário. Todas foram decididas em 2026-12-01, e o documento
@@ -8146,3 +8367,39 @@ Pontos que a decisão não dizia:
 
 O risco RR-36 reúne o que o item 13 deixa, o que a API continua aceitando com sessão ativa e o
 limite da marca `state.sessaoExpirada`.
+
+### Fase 6: integração (2026-12-06)
+
+**Decidido pelo usuário em 2026-12-06**, sobre [`cenarios/fase-6.md`](cenarios/fase-6.md): itens
+1 a 12 como recomendados, inclusive o 3, que descarta um pedido dele (F6-6), e o 4, que muda o
+texto de "Cadastrei o e-mail errado". Para a segurança:
+
+- **Item 1.** Na lista do `ADMIN`, a data e o motivo da rejeição saem da linha da `REJEITADA` e
+  ficam só no histórico; a `PENDENTE` em nova análise continua com "Rejeitada antes em… Motivo:"
+  na linha e na janela de aprovação. A API não muda ([RS-15](#rs-15), RS-22).
+- **Item 2.** A colagem de data só aceita formato inteiro e sem ambiguidade, com ano de 4
+  algarismos e sem adivinhar a ordem ([RS-34](#rs-34)).
+- **Item 3.** O campo de usuário oculto da `/nova-senha` foi descartado: a página continua
+  conhecendo só o token ([RS-41](#rs-41), RS-39, RS-09, RS-07).
+- **Item 4.** A equipe nunca troca e-mail nem data de nascimento à mão, nem pelo banco: a pessoa
+  exclui a conta e se cadastra de novo. A "Ajuda" e as dicas não dizem como o e-mail do `ADMIN` é
+  definido ([RS-32](#rs-32), [RS-10](#rs-10)).
+- **Item 5.** O resumo de erros no topo não existe em Entrar nem em "Esqueci minha senha", nunca
+  repete o valor digitado e não esconde a recusa do servidor ([RS-17](#rs-17), com remissão em
+  RS-03, RS-36 e RS-46).
+- **Item 11.** Os termos de benefício entram no dicionário da busca, e o que isso deixa é risco
+  aceito: RR-37, com conferência no site publicado na Fase 7.
+- **Itens 6 a 10 e 12.** Sem regra de segurança nova. No item 9, o dicionário continua sem
+  "pobre" nem "carente" (RS-33); no 12, a organização continua lendo o motivo da própria
+  rejeição (RF-07 / CA-1).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| FI-1 | Onde fica a regra do resumo de erros | No RS-17, sem RS novo; RS-03, RS-36 e RS-46 só remetem a ele | Decisão técnica deste documento: o resumo é o modo de mostrar a validação espelhada, e as três regras são limites dele; um RS novo repetiria o RS-17 | RS-17 |
+| FI-2 | O que o resumo faz com o `campos` da API | Usa só a chave, para achar o campo da tela; o nome no link vem da lista fixa da tela; chave sem campo correspondente não entra no resumo, e, se nenhuma corresponder, vale a mensagem geral da resposta | Decisão técnica deste documento, por RS-20 e RS-23: texto vindo da resposta não vira rótulo nem destino de link, e recusa do servidor nunca fica sem mensagem | RS-17 |
+| FI-3 | Quem cadastrou o e-mail errado e não consegue entrar | Cria outra conta; a antiga fica como está, sem ação da equipe | Decidido pelo usuário (item 4). O que este documento anota: a conta antiga guarda nome e data de nascimento sob um e-mail que pode ser de outra pessoa, que a assume pela redefinição de senha. Já era assim (RR-1, RR-9 b) | RS-32; RR-1, RR-9 |
+| FI-4 | O pedido de exclusão de conta desativada, atendido fora do sistema (RR-9 a) | Não muda: a regra nova proíbe **trocar** e-mail e data de nascimento à mão, não trata de apagar a conta a pedido da titular | Decisão técnica deste documento: apagar é direito da LGPD e não cria via de tomada de conta | RS-32; RR-9 |
+| FI-5 | Os termos de benefício diante da regra do dicionário (RS-33) | Entram: não são termo de saúde, religião, etnia nem orientação sexual. Fica anotado um limite: "BPC" no endereço da busca sugere baixa renda e, por tabela, idade ou deficiência | Decidido pelo usuário (item 11). O limite é anotado por este documento, no RR-37 (b), **para o usuário conferir** | RS-33; RR-37 |
+| FI-6 | Os critérios citados no item 1 dos cenários | O item cita "RF-11 / CA-25 e CA-27"; os critérios da lista do `ADMIN` são os de RF-08, e é a eles que o RS-15 remete | Correção de referência, sem mudança de regra | RS-15 |

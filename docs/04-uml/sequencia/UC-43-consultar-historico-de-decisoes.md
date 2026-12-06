@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Admin |
-| Requisitos | RF-08 (CA-17, CA-18, CA-24, CA-33; CA-32, só na tela), RF-27 (CA-6, a exceção do ADR-036); RNF-10 (CA-5, CA-6, CA-8, CA-14, CA-16), só na tela |
+| Requisitos | RF-08 (CA-17, CA-18, CA-24, CA-33; CA-25 e CA-32, só na tela), RF-27 (CA-6, a exceção do ADR-036); RNF-10 (CA-5, CA-6, CA-8, CA-14, CA-16), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-15, RS-20, RS-22, RS-26, RS-32, RS-33 |
 | Endpoint | `GET /api/organizacoes/{id}/decisoes` |
 | Perfil | `ADMIN` |
@@ -100,13 +100,15 @@ ao montar:
 
 | Regra | Como | Critério |
 |---|---|---|
-| Entrada | a ação "Ver histórico" de cada organização da lista ([UC-25](UC-25-listar-organizacoes.md)), no cartão e na linha da tabela: um `Link` para `/admin/organizacoes/{id}/historico`, que leva o nome da organização em `state.nome` | RF-08 / CA-17 |
+| Entrada | a ação "Ver histórico" de cada organização da lista ([UC-25](UC-25-listar-organizacoes.md)), no cartão e na linha da tabela: um `Link` para `/admin/organizacoes/{id}/historico`, que leva o nome da organização em `state.nome` e, desde a Fase 6, o `status` dela em `state.status` | RF-08 / CA-17, CA-25 |
 | Título e nome da organização | título "Histórico de decisões" e título da aba "Histórico de decisões · Tsugira". Com `state.nome` no estado da navegação, a página mostra o nome da organização abaixo do título, como texto; aberta pelo endereço ou em outra aba, sem `state.nome`, mostra só o título. Não há chamada nem endpoint para buscar o nome | RNF-10 / CA-14, RS-20 |
+| Organização rejeitada (Fase 6, item 1 de [`cenarios/fase-6.md`](../../cenarios/fase-6.md); só apresentação) | com `state.status` igual a `REJEITADA` no estado da navegação (posto só pelo "Ver histórico" da lista), a página mostra, logo abaixo do nome da organização, "Ela volta para análise se a organização corrigir os dados.", a frase que saiu da lista ([UC-25](UC-25-listar-organizacoes.md)). Com outro status, ou aberta pelo endereço ou em outra aba (sem `state.status`), a frase não aparece, e a rejeição continua na lista de decisões, com a data e o motivo. O valor só escolhe se a frase aparece: nunca é mostrado, não vai à API e não muda a chamada | RF-08 / CA-25 |
 | Cada decisão | uma lista ordenada (`<ol>`), na ordem da resposta, um item por decisão. Cada item tem um título no formato "Aprovada em 01/12/2026 às 10:30, por Carla Mendes" ou "Rejeitada em 25/11/2026 às 14:15, por Bruno Lima" (`STATUS_ORGANIZACAO`, `formatarData` e `autorNome`), as conferências numa lista (`<ul>`) com os textos de `CONFERENCIA_APROVACAO`, na ordem desse objeto, e a observação; na rejeição, o motivo. Tudo exibido como texto, nunca como HTML | RF-08 / CA-17, RNF-10 / CA-5, CA-6, RS-20 |
 | Dados analisados | em cada decisão que tem a cópia (`nome` não nulo), o bloco "Dados analisados": nome, descrição, cidade e UF e link, como estavam gravados na decisão. Tudo como texto, e **o link não é clicável**: é o registro do que foi analisado, e a página para onde ele leva pode ter mudado; sem link na cópia, "Sem link". No registro sem cópia, o bloco não aparece | RF-08 / CA-24, RS-15 (CN-2, CN-5), RS-20 |
 | Só leitura | a tela não tem ação de editar nem de remover registro; tem o link "Voltar para Organizações", para `/admin/organizacoes`. Voltar pelo botão do navegador reabre a lista com o filtro e a página em que estava, que ficam no endereço dela ([UC-25](UC-25-listar-organizacoes.md)) | RF-08 / CA-18, CA-32 |
 | Carregando, vazio e erro | "Carregando..."; lista vazia, "Nenhuma decisão registrada ainda."; erro de rede, 5xx ou falta de resposta em 20 s, "Não foi possível carregar. Verifique sua conexão e tente de novo." com "Tentar de novo", que refaz a chamada | RF-08 / CA-17, RNF-10 / CA-8, CA-16 |
 | Organização que não existe | com o 404 (ou o 400 do `id` que não é número), um `Alert` de erro com "Organização não encontrada." e o link "Voltar para Organizações", sem "Tentar de novo" | RF-08 / CA-17 |
 
-O nome da organização e o caminho da tela não são dado pessoal (RS-33). `state.nome` fica só no
-estado da navegação: não vai para o endereço nem para o armazenamento do navegador.
+O nome da organização, o status dela e o caminho da tela não são dado pessoal (RS-33). `state.nome`
+e `state.status` ficam só no estado da navegação: não vão para o endereço nem para o armazenamento
+do navegador.
