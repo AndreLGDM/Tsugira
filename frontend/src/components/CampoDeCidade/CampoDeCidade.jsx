@@ -7,30 +7,35 @@ import styles from './CampoDeCidade.module.css';
 
 const MAXIMO = 8;
 const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+const NAO_E_DO_ESTADO = `Essa cidade não fica nesse estado. ${ESCOLHA_DA_LISTA}`;
+const NENHUMA = 'Nenhuma cidade com esse nome nesse estado. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.';
+const CONTINUE = 'Continue digitando para ver menos.';
 
 // RF-03 / CA-17 e CA-18, RS-57: campo de cidade pela lista do IBGE, no padrão ARIA de caixa de combinação (APG), sem biblioteca. A lista da UF é
 // o arquivo estático /municipios/{UF}.json (municipioService). Quem usa guarda o texto (`valor`) e recebe `aoMudar(cidade, naLista)`: `naLista` é
 // true/false com a lista carregada e undefined sem ela. Não valida o envio nem chama a API. As opções e o texto são sempre texto, e as
-// comparações usam a chave (sem expressão regular montada com o que a pessoa digita: RS-20).
-export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opcional = false, desativado = false, onFocus, onBlur, ...rest }) {
+// comparações usam a chave (sem expressão regular montada com o que a pessoa digita: RS-20). `original` ({ cidade, uf }, o valor carregado da
+// edição): com a mesma UF e a mesma chave, o campo trata como "sem mudança" e não acusa erro (o dado antigo segue ao servidor, que decide).
+export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, original, opcional = false, desativado = false, ...rest }) {
   const idDaLista = useId();
   const raiz = useRef(null);
   const entrada = useRef(null);
   const [carga, setCarga] = useState({ uf: '', estado: 'sem', lista: null });
   const [tentativa, setTentativa] = useState(0);
   const [focado, setFocado] = useState(false);
-  const [fechada, setFechada] = useState(false); // Esc ou escolha: a lista só volta ao digitar ou com a seta para baixo
+  const [fechada, setFechada] = useState(true); // a lista só abre ao digitar ou com a seta para baixo, nunca só com o foco
   const [ativa, setAtiva] = useState(-1); // índice da sugestão marcada pelas setas
   const [saiu, setSaiu] = useState(false); // saiu do campo com texto: só então "Escolha uma cidade da lista."
-  const [outraUf, setOutraUf] = useState(false); // o texto era da lista de outra UF
+  const [outraUf, setOutraUf] = useState(false); // o texto é de outra UF: foi digitado, escolhido ou carregado com ela
 
-  // refs: o último texto, o que foi informado a quem usa e se o texto já foi da lista (a resposta do arquivo chega depois da renderização)
+  // refs: o último texto, o que foi informado a quem usa e a UF do texto (a resposta do arquivo chega depois da renderização)
   const valorAtual = useRef(valor);
   valorAtual.current = valor;
   const aoMudarAtual = useRef(aoMudar);
   aoMudarAtual.current = aoMudar;
   const informado = useRef(undefined);
-  const eraDaLista = useRef(false);
+  const ufDoTexto = useRef('');
+  const devolverFoco = useRef(false); // depois de "Tentar de novo", o botão some: o foco volta ao campo
   const digitou = useRef(false); // critério 3: sair do campo só confere o que a pessoa digitou; quem só passou por ele não leva mensagem
 
   const estado = !uf ? 'sem' : carga.uf === uf ? carga.estado : 'carregando';
@@ -49,7 +54,6 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
 
   const informar = (texto, naLista) => {
     informado.current = naLista;
-    if (naLista !== undefined) eraDaLista.current = naLista;
     aoMudarAtual.current(texto, naLista);
   };
   const naListaDe = (texto) => (lista ? indice.some(({ chave }) => chave === chaveDeComparacao(texto)) : undefined);
@@ -66,9 +70,9 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
         if (!vale) return;
         const chave = chaveDeComparacao(valorAtual.current);
         const naLista = recebida.some(({ nome }) => chaveDeComparacao(nome) === chave);
-        const veioDeOutra = eraDaLista.current;
+        ufDoTexto.current ||= uf;
         setCarga({ uf, estado: 'ok', lista: recebida });
-        setOutraUf((anterior) => !naLista && (veioDeOutra || anterior));
+        setOutraUf(!naLista && ufDoTexto.current !== uf);
         informar(valorAtual.current, naLista);
       })
       .catch(() => {
@@ -93,11 +97,24 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   const aberta = focado && !fechada && sugestoes.length > 0;
   const naLista = naListaDe(valor);
 
+  // a opção marcada pelas setas fica à vista na lista que rola
+  useEffect(() => {
+    if (aberta && ativa >= 0) document.getElementById(`${idDaLista}-${ativa}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [aberta, ativa, idDaLista]);
+
+  useEffect(() => {
+    if (devolverFoco.current && estado !== 'carregando') {
+      devolverFoco.current = false;
+      entrada.current?.focus();
+    }
+  }, [estado]);
+
   function escolher(nome) {
     setFechada(true);
     setAtiva(-1);
     setSaiu(false);
     setOutraUf(false);
+    ufDoTexto.current = uf;
     informar(nome, true);
   }
 
@@ -107,6 +124,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
     setFechada(false);
     setAtiva(-1);
     setOutraUf(false);
+    ufDoTexto.current = uf;
     informar(target.value, naListaDe(target.value));
   }
 
@@ -128,38 +146,48 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
     } else if (key === 'Enter' && aberta) {
       evento.preventDefault(); // com a lista aberta, Enter nunca envia o formulário
       if (ativa >= 0) escolher(sugestoes[ativa]);
+      else if (sugestoes.length === 1) escolher(sugestoes[0]);
     }
   }
 
-  function sair(evento) {
+  function sair() {
     setFocado(false);
+    setFechada(true);
     setAtiva(-1);
     if (digitou.current && valor.trim()) {
       setSaiu(true);
       const oficial = indice.find(({ chave }) => chave === chaveDoTexto)?.nome; // "sao paulo" vira "São Paulo"
       if (oficial && oficial !== valor) informar(oficial, true);
     }
-    onBlur?.(evento);
   }
 
-  function entrar(evento) {
+  function entrar() {
     setFocado(true);
     // celular (item 18 dos cenários): a lista abre abaixo do campo, então o campo sobe para o alto da área visível
     if (window.matchMedia?.('(max-width: 767px)').matches) raiz.current?.scrollIntoView?.({ block: 'start' });
-    onFocus?.(evento);
   }
 
-  // uma mensagem por vez, na ordem de importância (RF-03 / CA-18): de quem usa, a falha da lista, e só então as do próprio campo
+  // uma mensagem por vez, na ordem de importância (RF-03 / CA-18): de quem usa, a falha da lista, e só então as do próprio campo.
+  // Sem nenhuma sugestão, a mensagem de bairros e distritos é orientação enquanto a pessoa digita e erro ao sair e no envio; "Escolha uma
+  // cidade da lista." é só para o texto que tem sugestões não escolhidas. Cidade e UF como vieram (`original`) não são conferidas.
+  const semMudanca = Boolean(original) && uf === original.uf && chaveDoTexto === chaveDeComparacao(original.cidade);
+  const semSugestao = naLista === false && Boolean(valor.trim()) && todas.length === 0;
+  let propria; // o que o campo diz do texto
+  if (!semMudanca && valor.trim()) {
+    if (outraUf) propria = { erro: NAO_E_DO_ESTADO };
+    else if (naLista === false && saiu) propria = { erro: semSugestao ? NENHUMA : ESCOLHA_DA_LISTA };
+    else if (semSugestao) propria = { aviso: NENHUMA };
+  }
+  // o erro genérico do envio ("Escolha uma cidade da lista.") dá lugar à mensagem mais específica do campo
+  const generico = erro === ESCOLHA_DA_LISTA;
+  const especifica = propria?.erro ?? (semSugestao && digitou.current ? NENHUMA : undefined);
   let mensagem = {};
-  if (erro) mensagem = { erro };
+  if (erro && !(generico && semMudanca)) mensagem = { erro: generico && especifica ? especifica : erro };
   else if (desativado) mensagem = { aviso }; // campo travado: só valem o erro, o aviso e a explicação (`dica`) de quem usa
-  else if (estado === 'falha') mensagem = { aviso: `Não foi possível carregar as cidades de ${uf}. Confira sua internet e tente de novo.` };
-  else if (estado === 'carregando') mensagem = { dica: `Carregando as cidades de ${uf}.` };
+  else if (estado === 'falha') mensagem = { aviso: 'Não foi possível carregar as cidades do estado. Confira sua internet e tente de novo.' };
+  else if (estado === 'carregando') mensagem = { dica: 'Carregando as cidades do estado.' };
   else if (estado === 'sem') mensagem = { dica: 'Escolha primeiro o estado.' };
-  else if (outraUf) mensagem = { erro: `Esta cidade não é de ${uf}. ${ESCOLHA_DA_LISTA}` };
-  else if (naLista === false && saiu && valor.trim()) mensagem = { erro: ESCOLHA_DA_LISTA }; // ao sair, a mensagem de quem confere
-  else if (naLista === false && valor.trim() && todas.length === 0)
-    mensagem = { erro: `Nenhuma cidade de ${uf} com esse nome. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.` };
+  else if (propria) mensagem = propria;
   else if (aviso) mensagem = { aviso };
 
   return (
@@ -185,7 +213,14 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
         onBlur={sair}
       />
       {estado === 'falha' && !desativado && (
-        <Button variant="secondary" onClick={() => { setCarga({ uf, estado: 'carregando', lista: null }); setTentativa((n) => n + 1); }}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            devolverFoco.current = true;
+            setCarga({ uf, estado: 'carregando', lista: null });
+            setTentativa((n) => n + 1);
+          }}
+        >
           Tentar de novo
         </Button>
       )}
@@ -193,7 +228,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
           para a tela não ganhar uma segunda região de status */}
       {focado && (
         <div role="status" className={styles.oculto}>
-          {aberta && `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.`}
+          {aberta && `${sugestoes.length} ${sugestoes.length === 1 ? 'sugestão' : 'sugestões'}.${todas.length > MAXIMO ? ` ${CONTINUE}` : ''}`}
         </div>
       )}
       {aberta && (
@@ -207,7 +242,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
               </li>
             ))}
           </ul>
-          {todas.length > MAXIMO && <p className={styles.mais}>Continue digitando para ver menos.</p>}
+          {todas.length > MAXIMO && <p className={styles.mais}>{CONTINUE}</p>}
         </div>
       )}
     </div>
