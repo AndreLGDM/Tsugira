@@ -1368,6 +1368,10 @@ describe('CadastroOrganizacaoPage, ajustes de interface: abas do tipo de conta (
 // cidade pela lista do IBGE (RF-03 / CA-16 a CA-18; RS-57; UC-02): a tela barra só o que sabe que não casa; sem lista, quem decide é o servidor
 describe('CadastroOrganizacaoPage, cidade pela lista do IBGE (RF-03 / CA-16 a CA-18; RS-57)', () => {
   const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+  // /gate da cidade pelo IBGE, rodada 1: mensagens sem a sigla; sem sugestão, o erro é a mensagem de bairros e distritos
+  const NENHUMA =
+    'Nenhuma cidade com esse nome nesse estado. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.';
+  const NAO_E_DE = 'Essa cidade não fica nesse estado. Escolha uma cidade da lista.';
   const SIGLAS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
   it('RF-03 / CA-17: "Estado (UF)" vem antes de "Cidade" e é um select nativo com as 27 UFs pelo nome e pela sigla, que envia a sigla', () => {
@@ -1397,13 +1401,14 @@ describe('CadastroOrganizacaoPage, cidade pela lista do IBGE (RF-03 / CA-16 a CA
     expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
   });
 
-  it('RF-03 / CA-18, RS-17: com a lista carregada, "Ceilândia" com PE mostra "Escolha uma cidade da lista." junto do campo no envio, e a API não é chamada', async () => {
+  it('RF-03 / CA-18, RS-17: com a lista carregada, "Ceilândia" com PE, sem sugestão, mostra como erro a mensagem de bairros e distritos junto do campo no envio, e a API não é chamada', async () => {
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, { cidade: 'Ceilândia' });
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
     expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
   });
 
@@ -1444,14 +1449,14 @@ describe('CadastroOrganizacaoPage, cidade pela lista do IBGE (RF-03 / CA-16 a CA
     expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('RF-03 / CA-18: com "Recife" em PE, trocar para "São Paulo (SP)" mantém o texto, mostra "Esta cidade não é de SP. Escolha uma cidade da lista." e o envio não chama a API', async () => {
+  it('RF-03 / CA-18: com "Recife" em PE, trocar para "São Paulo (SP)" mantém o texto, mostra "Essa cidade não fica nesse estado. Escolha uma cidade da lista." e o envio não chama a API', async () => {
     const user = userEvent.setup();
     renderizar();
     await preencher(user);
 
     await user.selectOptions(campo.uf(), 'SP');
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem('Esta cidade não é de SP. Escolha uma cidade da lista.')));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NAO_E_DE)));
     expect(campo.cidade()).toHaveValue('Recife');
     await user.click(campo.enviar());
     await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));

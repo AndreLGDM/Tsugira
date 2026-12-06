@@ -2848,6 +2848,34 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RS-57: em Minhas oportunidades e na lista de inscritos, cidadeForaDaLista vale true no dado antigo e false na cidade com código (RF-12 / CA-7, RF-13 / CA-11)")
+    void marca_deveTerOValorDeCadaOportunidade() throws Exception {
+        long responsavel = inserirUsuario("maria@exemplo.com", "ORGANIZACAO");
+        long organizacao = inserirOrganizacaoComCidade(responsavel, "Coletivo Travessia", "APROVADA", "Recife", "PE", 2611606);
+        long antiga = inserirOportunidadeComCidade(organizacao, "Recif", "PE", null);
+        // o título é único por organização: a primeira ganha outro antes de a segunda entrar
+        jdbc.update("UPDATE oportunidade SET titulo = 'Plantão de documentação', chave_titulo = 'plantaodedocumentacao' WHERE id = ?", antiga);
+        long comCodigo = inserirOportunidadeComCidade(organizacao, "Recife", "PE", 2611606);
+        Cookie sessao = sessaoDe(responsavel);
+
+        String minhas = mvc.perform(get("/api/organizacoes/minha/oportunidades").cookie(sessao))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Boolean> daAntiga = JsonPath.read(minhas, "$.conteudo[?(@.id == " + antiga + ")].cidadeForaDaLista");
+        List<Boolean> daComCodigo = JsonPath.read(minhas, "$.conteudo[?(@.id == " + comCodigo + ")].cidadeForaDaLista");
+        assertThat(daAntiga).containsExactly(true);
+        assertThat(daComCodigo).containsExactly(false);
+
+        mvc.perform(get("/api/inscricoes").param("oportunidadeId", String.valueOf(antiga)).cookie(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(true));
+        mvc.perform(get("/api/inscricoes").param("oportunidadeId", String.valueOf(comCodigo)).cookie(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidadeForaDaLista").value(false));
+        semCodigoDoIbge(minhas);
+    }
+
+    @Test
     @DisplayName("RS-48, RS-57: a lista do ADMIN e a consulta de análise trazem cidadeForaDaLista, calculada no servidor (RF-08 / CA-40)")
     void marca_deveSairNaListaENaAnaliseDoAdmin() throws Exception {
         long antiga = inserirOrganizacaoComCidade(inserirUsuario("joana@exemplo.com", "ORGANIZACAO"), "Associação Nova Aurora",

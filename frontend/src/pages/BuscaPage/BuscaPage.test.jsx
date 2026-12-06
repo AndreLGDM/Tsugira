@@ -234,6 +234,9 @@ describe('BuscaPage, cartões (RF-15 / CA-6, RF-17, RNF-08 / CA-4)', () => {
     await aberta([O2]);
 
     expect(within(cartaoDe(O2.titulo)).getAllByText(contem('Online')).length).toBeGreaterThan(0);
+    // /gate, rodada 1: "Online" uma vez só no cartão, na linha "Modalidade", sem a linha "Local"
+    expect(cartaoDe(O2.titulo).textContent.match(/Online/g)).toHaveLength(1);
+    expect(within(cartaoDe(O2.titulo)).queryByText('Local')).not.toBeInTheDocument();
     expect(screen.queryByText(contem('Rua da Aurora'))).not.toBeInTheDocument();
     expect(screen.getByText(contem('1 vaga no total'))).toBeInTheDocument();
   });
@@ -1311,8 +1314,8 @@ describe('BuscaPage, ordem dos dados no cartão (RF-15 / CA-6; RF-17 / CA-1)', (
   it('RF-17 / CA-1: no cartão para mulheres, sem "Público", os demais rótulos vêm na mesma ordem do cartão GERAL', async () => {
     await aberta([O1, O2]);
 
-    // O2 é ONLINE: "Online" uma vez só, no lugar do local, da cidade e da UF, sem a linha "Cidade" (RF-15 / CA-6, RF-16 / CA-17)
-    expect(rotulos(O2.titulo)).toEqual(DEMAIS.filter((rotulo) => rotulo !== 'Cidade'));
+    // O2 é ONLINE: sem as linhas "Cidade" e "Local"; "Online" fica só na linha "Modalidade" (RF-15 / CA-6, RF-16 / CA-17; /gate, rodada 1)
+    expect(rotulos(O2.titulo)).toEqual(DEMAIS.filter((rotulo) => rotulo !== 'Cidade' && rotulo !== 'Local'));
     expect(rotulos(O1.titulo).slice(0, DEMAIS.length)).toEqual(DEMAIS);
   });
 });

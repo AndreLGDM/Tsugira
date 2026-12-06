@@ -69,6 +69,10 @@ const TITULO_SEM_LETRA = 'Escreva o título com pelo menos uma letra.';
 // RF-11 / CA-11 revisto na cidade pela lista do IBGE: a mensagem dos caracteres deixa de existir, e fica a da lista
 const CIDADE_SIMBOLOS = 'O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.';
 const ESCOLHA_DA_LISTA = 'Escolha uma cidade da lista.';
+// /gate da cidade pelo IBGE, rodada 1: sem nenhuma sugestão, o erro ao sair do campo e no envio é a mensagem de bairros e distritos
+const NENHUMA =
+  'Nenhuma cidade com esse nome nesse estado. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.';
+const NAO_E_DE = 'Essa cidade não fica nesse estado. Escolha uma cidade da lista.';
 const INFORME_LOCAL = 'Informe o endereço onde a oportunidade acontece.';
 const INICIO_PASSOU = 'Essa data já passou. Escolha uma data e um horário a partir de agora.';
 const INFORME_PRAZO = 'Informe o prazo de inscrição.';
@@ -429,8 +433,8 @@ describe('OportunidadeFormPage, publicar (UC-15; RF-11)', () => {
     expect(oportunidadeService.criar).not.toHaveBeenCalled();
   });
 
-  // revisto na cidade pela lista do IBGE (RF-11 / CA-11): a mensagem passa a ser "Escolha uma cidade da lista.", com a UF escolhida antes
-  it.each(['Recife 2', '81 99999-0000', 'PIX: Recife'])('RF-11 / CA-11: cidade "%s" com PE mostra "Escolha uma cidade da lista." ao sair do campo e no envio, sem a mensagem antiga, e não chama a API', async (cidade) => {
+  // revisto na cidade pela lista do IBGE (RF-11 / CA-11) e no /gate, rodada 1: sem sugestão, a mensagem é a de bairros e distritos, como erro
+  it.each(['Recife 2', '81 99999-0000', 'PIX: Recife'])('RF-11 / CA-11: cidade "%s" com PE, sem sugestão, mostra como erro a mensagem de bairros e distritos ao sair do campo e no envio, sem a mensagem antiga, e não chama a API', async (cidade) => {
     const user = userEvent.setup();
     await nova();
 
@@ -438,12 +442,14 @@ describe('OportunidadeFormPage, publicar (UC-15; RF-11)', () => {
     await escrever(user, campo.cidade(), cidade);
     await user.tab();
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
 
     await preencher(user, { cidade });
     await user.click(enviar());
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
     expect(campo.cidade()).not.toHaveAccessibleDescription(contem(CIDADE_SIMBOLOS));
     expect(oportunidadeService.criar).not.toHaveBeenCalled();
   });
@@ -1116,7 +1122,9 @@ describe('OportunidadeFormPage, trava com inscrição aceita (UC-17, UC-19; RF-1
 // cidade pela lista do IBGE (RF-11 / CA-18, CA-19; RF-13 / CA-11, CA-12; UC-15, UC-17, UC-19)
 describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19; RF-13 / CA-11, CA-12)', () => {
   const INFORME_CIDADE = 'Informe a cidade.';
-  const AVISO_CAMPO = 'Cidade fora da lista do IBGE. Escolha uma cidade da lista.';
+  // /gate, rodada 1: junto do campo, só o fato, com ou sem a trava; o texto longo não aparece mais
+  const AVISO_CAMPO = 'Cidade fora da lista do IBGE.';
+  const AVISO_LONGO = 'Cidade fora da lista do IBGE. Escolha uma cidade da lista.';
   const FORA_DA_LISTA = 'Cidade fora da lista do IBGE.';
   const cidadeOpcional = () => screen.getByRole('combobox', { name: 'Cidade (opcional)' });
   const semCidade = (dados) => expect(dados.cidade || null).toBeNull();
@@ -1147,14 +1155,15 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       for (const campoDeMais of ['codigoIbge', 'codigo_ibge', 'municipio', 'cidadeForaDaLista', 'naLista']) expect(dados).not.toHaveProperty(campoDeMais);
     });
 
-    it('RF-11 / CA-18, RS-17: "Ceilândia" com PE mostra "Escolha uma cidade da lista." junto do campo no envio, e a API não é chamada', async () => {
+    it('RF-11 / CA-18, RS-17: "Ceilândia" com PE mostra como erro a mensagem de bairros e distritos junto do campo no envio, e a API não é chamada', async () => {
       const user = userEvent.setup();
       await nova();
 
       await preencher(user, { cidade: 'Ceilândia' });
       await user.click(enviar());
 
-      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+      expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
       expect(oportunidadeService.criar).not.toHaveBeenCalled();
     });
 
@@ -1206,14 +1215,14 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       expect(dados.modalidade).toBe('ONLINE');
     });
 
-    it('RF-11 / CA-19: com "Online", a cidade informada continua conferida: "Recife 2" mostra "Escolha uma cidade da lista." e não chama a API', async () => {
+    it('RF-11 / CA-19: com "Online", a cidade informada continua conferida: "Recife 2" mostra o erro de bairros e distritos e não chama a API', async () => {
       const user = userEvent.setup();
       await nova();
 
       await preencher(user, { modalidade: 'Online', cidade: 'Recife 2' });
       await user.click(enviar());
 
-      await waitFor(() => expect(cidadeOpcional()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+      await waitFor(() => expect(cidadeOpcional()).toHaveAccessibleDescription(contem(NENHUMA)));
       expect(oportunidadeService.criar).not.toHaveBeenCalled();
     });
 
@@ -1227,14 +1236,29 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(INFORME_CIDADE)));
       expect(oportunidadeService.criar).not.toHaveBeenCalled();
     });
+
+    it('RF-11 / CA-19: depois de enviar sem cidade ("Informe a cidade."), escolher "Online" tira o erro da cidade na hora', async () => {
+      const user = userEvent.setup();
+      await nova();
+      await preencher(user, { modalidade: 'Presencial', cidade: '' });
+      await user.click(enviar());
+      await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(INFORME_CIDADE)));
+
+      await escolher(user, 'Modalidade', 'Online');
+
+      expect(cidadeOpcional()).not.toHaveAccessibleDescription(contem(INFORME_CIDADE));
+      expect(cidadeOpcional()).not.toHaveAttribute('aria-invalid', 'true');
+    });
   });
 
   describe('editar', () => {
-    it('RF-13 / CA-11: sinalizada e sem inscrição aceita, a cidade abre com o texto gravado e, desde a abertura, "Cidade fora da lista do IBGE. Escolha uma cidade da lista." junto do campo', async () => {
+    it('RF-13 / CA-11: sinalizada e sem inscrição aceita, a cidade abre com o texto gravado e, desde a abertura, só "Cidade fora da lista do IBGE." junto do campo', async () => {
       inscricaoService.listarPorOportunidade.mockResolvedValue({ ...inscricoesDa(0), cidadeForaDaLista: true });
       await edicao(ANTIGA);
 
       await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(AVISO_CAMPO)));
+      expect(campo.cidade()).not.toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA));
+      expect(document.body.textContent).not.toContain(AVISO_LONGO);
       expect(campo.cidade()).toHaveValue('Recif');
       expect(campo.cidade()).toBeEnabled();
     });
@@ -1260,7 +1284,7 @@ describe('OportunidadeFormPage, cidade pela lista do IBGE (RF-11 / CA-18, CA-19;
       await waitFor(() => expect(campo.cidade()).toBeDisabled());
 
       expect(screen.getAllByText(contem(FORA_DA_LISTA)).length).toBeGreaterThan(0);
-      expect(document.body.textContent).not.toContain(AVISO_CAMPO);
+      expect(document.body.textContent).not.toContain(AVISO_LONGO);
 
       await escrever(user, campo.descricao(), `${DESCRICAO} Traga um documento com foto.`);
       await user.click(enviar());
@@ -1336,7 +1360,7 @@ describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA
     await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
 
     await escrever(user, campo.descricao(), NOVA_DESCRICAO);
-    // o aviso do dado antigo (RF-13 / CA-11) também diz "Escolha uma cidade da lista."; o que não pode haver é erro no campo
+    // o aviso do dado antigo (RF-13 / CA-11) continua junto do campo; o que não pode haver é erro
     expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true');
     await user.click(enviar());
 
@@ -1345,7 +1369,7 @@ describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA
     expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ cidade: 'Recif', uf: 'PE', descricao: NOVA_DESCRICAO }));
   });
 
-  it('RF-13 / CA-11, RS-17: sinalizada e sem inscrição aceita, mudar a cidade para "Ceilândia" continua barrado com "Escolha uma cidade da lista.", sem chamar a API', async () => {
+  it('RF-13 / CA-11, RS-17: sinalizada e sem inscrição aceita, mudar a cidade para "Ceilândia" continua barrado com o erro de bairros e distritos, sem chamar a API', async () => {
     const user = userEvent.setup();
     await edicao(ANTIGA);
     await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
@@ -1353,7 +1377,44 @@ describe('OportunidadeFormPage, dado antigo sem mudança na edição (RF-13 / CA
     await escrever(user, campo.cidade(), 'Ceilândia');
     await user.click(enviar());
 
-    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(ESCOLHA_DA_LISTA)));
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NENHUMA)));
+    expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true');
     expect(oportunidadeService.atualizar).not.toHaveBeenCalled();
+  });
+
+  it('RF-13 / CA-11, RS-17: sinalizada, trocar a UF para SP mostra o erro da troca de estado e barra o envio; voltar para PE, o valor carregado, tira o erro do campo', async () => {
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await escolher(user, 'Estado \\(UF\\)', 'SP');
+    await waitFor(() => expect(campo.cidade()).toHaveAccessibleDescription(contem(NAO_E_DE)));
+    await user.click(enviar());
+    await waitFor(() => expect(campo.cidade()).toHaveAttribute('aria-invalid', 'true'));
+    expect(oportunidadeService.atualizar).not.toHaveBeenCalled();
+
+    await escolher(user, 'Estado \\(UF\\)', 'PE');
+
+    await waitFor(() => expect(campo.cidade()).not.toHaveAttribute('aria-invalid', 'true'));
+    expect(campo.cidade()).not.toHaveAccessibleDescription(contem(NAO_E_DE));
+    expect(campo.cidade()).toHaveValue('Recif');
+  });
+
+  // critério 14: "mudou" se compara pela chave (sem acento, maiúscula, espaço nem pontuação), como o servidor
+  it.each([
+    ['com espaço no fim', 'Recif '],
+    ['em maiúsculas', 'RECIF'],
+  ])('RF-13 / CA-11: sinalizada com "Recif"/PE, a cidade redigitada %s ("%s") tem a mesma chave: salva sem erro', async (_caso, texto) => {
+    oportunidadeService.atualizar.mockResolvedValue({ ...CRIADA, cidade: 'Recif' });
+    const user = userEvent.setup();
+    await edicao(ANTIGA);
+    await waitFor(() => expect(municipioService.listarPorUf).toHaveBeenCalledWith('PE'));
+
+    await user.clear(campo.cidade());
+    await user.type(campo.cidade(), texto);
+    await user.click(enviar());
+
+    await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
+    expect(dadosEnviados(oportunidadeService.atualizar)).toEqual(expect.objectContaining({ uf: 'PE' }));
   });
 });

@@ -780,6 +780,18 @@ describe('MinhasOportunidadesPage, cidade fora da lista do IBGE (RF-12 / CA-7)',
     expect(textoDe(cartao(MUTIRAO.titulo))).not.toContain(VEJA_EM_EDITAR);
   });
 
+  // /gate, rodada 1: o aviso fica junto do dado que ele explica, logo depois da linha "Cidade" (critério 1)
+  it('RF-12 / CA-7: no cartão, o aviso "Cidade fora da lista do IBGE." fica logo depois da linha "Cidade", antes da linha seguinte', async () => {
+    await aberta([ANTIGA, MUTIRAO]);
+
+    const doCartao = within(cartao(ANTIGA.titulo));
+    const aviso = doCartao.getByText(contem(FORA_DA_LISTA));
+    const termos = doCartao.getAllByRole('term');
+    const indiceDaCidade = termos.findIndex((termo) => termo.textContent === 'Cidade');
+    expect(segue(termos[indiceDaCidade], aviso)).toBe(true);
+    expect(segue(aviso, termos[indiceDaCidade + 1])).toBe(true);
+  });
+
   it.each(['PENDENTE', 'REJEITADA'])('RF-12 / CA-7: organização %s, sem "Editar" no cartão, vê o aviso sem "Veja os detalhes em Editar."', async (status) => {
     await aberta([ANTIGA], { status });
 

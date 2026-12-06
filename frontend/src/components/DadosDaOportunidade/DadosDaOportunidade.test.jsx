@@ -88,8 +88,8 @@ describe('DadosDaOportunidade, selo "CNPJ verificado" (RF-16 / CA-14)', () => {
   });
 });
 
-// cidade pela lista do IBGE (decisão D; RF-15 / CA-6, RF-16 / CA-17): na ONLINE, com ou sem cidade gravada, "Online" aparece uma vez só,
-// no lugar do local, da cidade e da UF; a cidade nula nunca vira texto. A linha "Modalidade" continua com o texto da modalidade.
+// cidade pela lista do IBGE (decisão D; RF-15 / CA-6, RF-16 / CA-17), revista no /gate, rodada 1: na ONLINE, com ou sem cidade gravada,
+// não há as linhas "Local" e "Cidade", e "Online" aparece uma vez só, na linha "Modalidade"; a cidade nula nunca vira texto.
 describe('DadosDaOportunidade, oportunidade online (RF-15 / CA-6, RF-16 / CA-17)', () => {
   const valoresForaDaModalidade = () =>
     screen
@@ -100,10 +100,15 @@ describe('DadosDaOportunidade, oportunidade online (RF-15 / CA-6, RF-16 / CA-17)
   it.each([
     ['sem cidade', { cidade: null }],
     ['com a cidade "Recife"', { cidade: 'Recife' }],
-  ])('RF-15 / CA-6, RF-16 / CA-17: a ONLINE %s mostra "Online" uma vez só no lugar do local, da cidade e da UF, sem "Recife", "PE" nem "null"', (_caso, extra) => {
+  ])('RF-15 / CA-6, RF-16 / CA-17: a ONLINE %s não tem as linhas "Local" nem "Cidade" e mostra "Online" uma vez só, na linha "Modalidade", sem "Recife", "PE" nem "null"', (_caso, extra) => {
     const { container } = render(<DadosDaOportunidade oportunidade={oportunidade({ modalidade: 'ONLINE', local: null, ...extra })} />);
 
-    expect(valoresForaDaModalidade().filter((valor) => valor === 'Online')).toHaveLength(1);
+    const rotulos = screen.getAllByRole('term').map((termo) => termo.textContent);
+    expect(rotulos).not.toContain('Local');
+    expect(rotulos).not.toContain('Cidade');
+    expect(container.textContent.match(/Online/g)).toHaveLength(1);
+    expect(screen.getByText('Modalidade').nextElementSibling).toHaveTextContent('Online');
+    expect(valoresForaDaModalidade()).not.toContain('Online');
     expect(container.textContent).not.toMatch(/Recife|\bPE\b|null|undefined/);
   });
 
