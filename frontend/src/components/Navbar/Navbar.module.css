@@ -221,11 +221,11 @@
   animation: girar 0.7s linear infinite;
 }
 
-/* "Buscar oportunidades": cara de botão, com fundo claro e translúcido preenchido e sem contorno (contorno com lupa parece campo de busca).
-   Texto branco sobre o vinho com 14% de branco: 11:1. Hover, foco e a página atual deixam o fundo mais claro. */
+/* "Buscar oportunidades": botão discreto, só com o texto: borda visível na cor do texto do menu e fundo claro e translúcido; alvo de 44 px
+   (o .link, com a borda dentro do box-sizing). Texto branco sobre o vinho com 14% de branco: 11:1. Hover, foco e a página atual deixam o fundo mais claro. */
 .link.buscar {
-  gap: var(--espaco-2);
   padding: 0 var(--espaco-4);
+  border: 1px solid var(--cor-nav);
   background-color: var(--fundo-nav-atual);
   color: var(--cor-nav-atual);
 }

@@ -1,9 +1,11 @@
 import { Link } from 'react-router';
+import { useSessao } from '../../SessaoProvider';
 import layout from '../../styles/pagina-formulario.module.css';
 import styles from './ComoFuncionaPage.module.css';
 
 // RF-30 / CA-1, CA-5: textos exatos do requisito; um só link por seção, para o próximo passo. UC-38: página estática, sem chamada à API.
 export default function ComoFuncionaPage() {
+  const { usuario, carregando } = useSessao(); // RF-30 / CA-6: o cadastro de organização é só do visitante; com a sessão desconhecida, nenhum dos dois
   return (
     <div className={layout.pagina}>
       <title>Como funciona · Tsugira</title>
@@ -26,9 +28,15 @@ export default function ComoFuncionaPage() {
           <li>Aguarde a análise da equipe.</li>
           <li>Publique oportunidades gratuitas e responda às inscrições.</li>
         </ol>
-        <Link to="/cadastro/organizacao" className={styles.link}>
-          Cadastrar uma organização
-        </Link>
+        {usuario ? (
+          <p>Para cadastrar uma organização, saia da sua conta e crie outra com outro e-mail.</p>
+        ) : (
+          !carregando && (
+            <Link to="/cadastro/organizacao" className={styles.link}>
+              Cadastrar uma organização
+            </Link>
+          )
+        )}
       </section>
       <section className={styles.secao}>
         <h2>Cuidados</h2>

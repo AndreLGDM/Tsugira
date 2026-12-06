@@ -38,12 +38,6 @@ const Icone = ({ children }) => (
     {children}
   </svg>
 );
-const Lupa = () => (
-  <Icone>
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5" />
-  </Icone>
-);
 const PortaComSeta = () => (
   <Icone>
     <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5" />
@@ -168,13 +162,12 @@ export default function Navbar() {
       </NavLink>
     </li>
   );
-  // "Buscar oportunidades" é ação, não grupo: lupa antes do texto e fundo claro e translúcido, com cara de botão
+  // "Buscar oportunidades" é ação, não grupo: só o texto, com borda e fundo claro e translúcido, com cara de botão discreto (RNF-10 / CA-17)
   const buscar = (
     <li key="buscar">
       {/* RF-16 / CA-16: só no detalhe (/oportunidades/:id) o link tem aria-current, "true" no lugar de "page", que diria à pessoa que ela está na página da busca;
           na própria busca (/oportunidades/ inclusive) não tem nenhum, por isso é Link e não NavLink (que poria "page") */}
       <Link to="/oportunidades" state={IR_AO_TITULO} aria-current={/^\/oportunidades\/[^/]/.test(pathname) ? 'true' : undefined} className={`${styles.link} ${styles.buscar}`}>
-        <Lupa />
         Buscar oportunidades
       </Link>
     </li>
