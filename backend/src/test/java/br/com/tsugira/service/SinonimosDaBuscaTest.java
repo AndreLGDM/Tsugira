@@ -228,6 +228,28 @@ class SinonimosDaBuscaTest {
                 .containsExactly("curso", "informática", "básica", "aulas", "computador");
     }
 
+    // ---------- arquivo fora do formato (ADR-044) ----------
+
+    static Stream<Arguments> dicionariosComErro() {
+        return Stream.of(
+                Arguments.of("linha sem '='", "busca/sinonimos-malformado.txt", 7, List.of("conteudosecretodalinha", "qualquer pessoa")),
+                Arguments.of("código que não é PublicoPrioritario", "busca/sinonimos-codigo-invalido.txt", 5,
+                        List.of("CODIGOSECRETOINEXISTENTE", "palavrasecretadalinha")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dicionariosComErro")
+    @DisplayName("ADR-044: linha fora do formato impede o início, com o número da linha e sem o conteúdo")
+    void construtor_deveRecusarDicionarioForaDoFormato(String caso, String recurso, int linha, List<String> conteudo) {
+        Throwable erro = org.assertj.core.api.Assertions.catchThrowable(() -> new SinonimosDaBusca(recurso));
+
+        assertThat(erro).isInstanceOf(IllegalStateException.class);
+        assertThat(erro.getMessage()).containsPattern("\\b" + linha + "\\b");
+        for (String trecho : conteudo) {
+            assertThat(erro.getMessage()).doesNotContain(trecho);
+        }
+    }
+
     // ---------- o arquivo do dicionário (RF-15 / CA-16; RS-33) ----------
 
     @Test

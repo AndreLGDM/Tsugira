@@ -1,0 +1,7 @@
+# Dicionario de teste do ADR-044: a linha 7 esta fora do formato (sem "=").
+
+PUBLICO MULHERES = mulheres, mulher
+CATEGORIA inclusaodigital = informatica, celular
+
+LIGACAO = de, para
+PUBLICO GERAL conteudosecretodalinha qualquer pessoa
