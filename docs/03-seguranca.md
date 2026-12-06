@@ -6040,15 +6040,17 @@ está no RR-32.
   - Controller — "RS-22, RS-56: a marca de demonstração não traz nada do responsável": os corpos
     da busca e do detalhe de uma oportunidade de demonstração não contêm o e-mail, o nome nem o
     id do responsável, nem `example.com`, em nenhum nível.
-  - Componente — "RS-56: o cartão mostra o selo Exemplo fictício só com demonstracao verdadeiro,
-    fora do link": com verdadeiro, o texto "Exemplo fictício" aparece no cartão e não está
+  - Página da busca (`BuscaPage.test.jsx`, onde o cartão é testado) — "RNF-08 / CA-4, RS-56: com
+    demonstracao verdadeiro, o cartão mostra "Exemplo fictício" logo depois do título, fora do
+    link…" e "…o selo é texto comum, sem role="status"…": com verdadeiro, o texto "Exemplo fictício" aparece no cartão e não está
     dentro do link do título; com falso e com o campo ausente, não aparece.
-  - Página — "RS-56: o detalhe mostra o aviso de oportunidade fictícia junto do local e junto de
-    Inscrever-se": com `demonstracao` verdadeiro, "Oportunidade fictícia, criada para
+  - Página (`OportunidadeDetalhePage.test.jsx`) — "RNF-08 / CA-4, RS-56: com demonstracao
+    verdadeiro, o visitante vê a frase duas vezes, junto do local e junto de "Inscrever-se"…": com `demonstracao` verdadeiro, "Oportunidade fictícia, criada para
     demonstração." aparece duas vezes, uma junto do local e outra junto de "Inscrever-se", e
     "Inscrever-se" continua disponível; com falso, não aparece.
-  - Página — "RS-56: com demonstracao verdadeiro nos indicadores, o rodapé e os dois cadastros
-    mostram a linha de site de teste, e a faixa do topo não existe": na página inicial, na
+  - Página (`App.test.jsx`, bloco da linha de site de teste, RNF-08 / CA-5) e componente
+    (`Footer.test.jsx`, "RNF-08 / CA-5, RS-56: com demonstracao, o rodapé mostra a linha de site
+    de teste…"): na página inicial, na
     busca e em "Entrar", a linha aparece no rodapé; nos cadastros de cidadão e de organização,
     também junto do aviso de privacidade, e o texto do aviso continua o do RS-31, exato; com
     `demonstracao` falso, nenhuma linha. Em nenhum caso há a faixa "Site de demonstração: as
