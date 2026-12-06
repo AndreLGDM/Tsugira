@@ -287,8 +287,9 @@ describe('App', () => {
 
 describe('App, PR 4 (base de usabilidade)', () => {
   const MSG_SESSAO_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
+  // Fase 6, item 4 (RF-01 / CA-14): a frase manda ao caso da Ajuda
   const CONFIRA_O_EMAIL =
-    'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
+    'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, veja o que fazer na Ajuda.';
 
   async function entrarComoMaria(user) {
     await user.type(await screen.findByLabelText(/^E-mail/), 'maria@exemplo.com');
@@ -390,14 +391,16 @@ describe('App, PR 4 (base de usabilidade)', () => {
   });
 
   // RF-32 / CA-4 (acesso-e-ajuda): o caso "Cadastrei o e-mail errado" é de CIDADAO e ORGANIZACAO; o ADMIN tem o caso próprio, abaixo
-  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-32 / CA-1, CA-4: logado como %s, /ajuda abre sem pedir login, com "Cadastrei o e-mail errado"', async (perfil) => {
+  // acompanhou o contrato (Fase 6, item 4; RF-32 / CA-4): "Cadastrei o e-mail errado" deu lugar a "Cadastrei o e-mail ou a data de nascimento errados"
+  it.each(['CIDADAO', 'ORGANIZACAO'])('RF-32 / CA-1, CA-4: logado como %s, /ajuda abre sem pedir login, com "Cadastrei o e-mail ou a data de nascimento errados"', async (perfil) => {
     usuarioService.buscarEu.mockResolvedValue({ ...CIDADAO, perfil });
     abrir('/ajuda');
 
     await screen.findByRole('button', { name: 'Minha conta' });
     expect(window.location.pathname).toBe('/ajuda');
     expect(screen.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
-    expect(await screen.findByText('Cadastrei o e-mail errado')).toBeInTheDocument();
+    expect(await screen.findByText('Cadastrei o e-mail ou a data de nascimento errados')).toBeInTheDocument();
+    expect(screen.queryByText('Cadastrei o e-mail errado')).not.toBeInTheDocument();
   });
 
   it('RF-32 / CA-1, CA-4: logado como ADMIN, /ajuda abre sem pedir login, só com "Quero trocar minha senha" e nenhum caso de quem escreve à equipe', async () => {
@@ -433,7 +436,8 @@ describe('App, PR 4 (base de usabilidade)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/cadastro'));
   });
 
-  it('RF-01 / CA-11, CA-14: do cadastro aceito ao login com a mensagem, o e-mail e o foco em "Senha"; "Ajuda" leva à AjudaPage; sem sessão aberta', async () => {
+  // acompanhou o contrato (Fase 6, item 4; RF-01 / CA-14): o link passou a "veja o que fazer na Ajuda", para o caso de e-mail ou data errados
+  it('RF-01 / CA-11, CA-14: do cadastro aceito ao login com a mensagem, o e-mail e o foco em "Senha"; "veja o que fazer na Ajuda" leva ao caso da Ajuda, com o foco no título dele; sem sessão aberta', async () => {
     usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
     const user = userEvent.setup();
     abrir('/cadastro');
@@ -456,10 +460,13 @@ describe('App, PR 4 (base de usabilidade)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText((_c, el) => el.textContent.replace(/\s+/g, ' ').trim() === CONFIRA_O_EMAIL && el.tagName !== 'MAIN' && !el.contains(screen.getByLabelText(/^Senha/)))).toBeInTheDocument();
 
-    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Ajuda' }));
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'veja o que fazer na Ajuda' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/ajuda'));
+    expect(window.location.hash).toBe('#email-ou-data-errados');
     expect(await screen.findByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('email-ou-data-errados')));
+    expect(document.activeElement.textContent).toMatch(/Cadastrei o e-mail ou a data de nascimento errados/);
 
     navegarPara('/minhas-inscricoes');
 
@@ -2159,5 +2166,75 @@ describe('App, acesso com sessão ativa (RF-04 / CA-13, CA-14; RF-01 / CA-23; RF
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
+  });
+});
+
+// Fase 6, item 7 de cenarios/fase-6.md (RF-06 / CA-6, CA-9; RNF-10 / CA-4): as três chegadas ao login e a tela "Sem permissão"
+describe('App, Fase 6: foco na chegada ao login e em "Sem permissão" (RF-06 / CA-6, CA-9; RNF-10 / CA-4)', () => {
+  const tituloDaTela = () => within(screen.getByRole('main')).getByRole('heading', { level: 1 });
+
+  it('RF-06 / CA-9, RNF-10 / CA-4: desviada de "Minhas inscrições", a chegada ao login põe o foco no h1 "Entrar", e "Entre para ver esta página." vem logo depois dele', async () => {
+    abrir('/minhas-inscricoes');
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    const aviso = await screen.findByText('Entre para ver esta página.');
+    await waitFor(() => expect(tituloDaTela()).toHaveFocus());
+    expect(tituloDaTela()).toHaveTextContent('Entrar');
+    expect(tituloDaTela().compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('RF-06 / CA-9, RF-01 / CA-11: depois do cadastro, a chegada ao login continua com o foco em "Senha", não no h1', async () => {
+    usuarioService.cadastrarCidadao.mockResolvedValue({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
+    const user = userEvent.setup();
+    abrir('/cadastro');
+
+    await user.type(await screen.findByLabelText(/nome/i), 'Maria Souza');
+    await user.type(screen.getByLabelText(/^E-mail/), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText(/^Confirmar senha/), 'Tsugira#2026a');
+    await user.type(screen.getByLabelText('Dia'), '10');
+    await user.type(screen.getByLabelText('Mês'), '5');
+    await user.type(screen.getByLabelText('Ano'), '1990');
+    await user.click(screen.getByRole('checkbox', { name: 'Li o aviso de privacidade e concordo com o uso dos meus dados.' }));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveFocus());
+    expect(tituloDaTela()).not.toHaveFocus();
+  });
+
+  it('RF-06 / CA-9, CA-7: por sessão expirada, a chegada ao login não põe o foco no h1', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/minhas-inscricoes');
+    await screen.findByRole('button', { name: 'Minha conta' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: 401, detail: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }),
+        ),
+      ),
+    );
+
+    await act(async () => {
+      await apiClient.get('/api/inscricoes/minhas').catch(() => {});
+    });
+
+    await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
+    expect(await screen.findByText('Sua sessão terminou por inatividade. Entre de novo para continuar.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/^E-mail/)).toHaveFocus());
+    expect(tituloDaTela()).not.toHaveFocus();
+  });
+
+  it('RF-06 / CA-6, RNF-10 / CA-4, CA-14: CIDADAO que abre uma página de administração vê o h1 "Sem permissão", com o foco, a mensagem logo abaixo e a aba "Sem permissão · Tsugira"', async () => {
+    usuarioService.buscarEu.mockResolvedValue(CIDADAO);
+    abrir('/admin/organizacoes');
+
+    const titulo = await within(await screen.findByRole('main')).findByRole('heading', { level: 1, name: 'Sem permissão' });
+    expect(titulo).toHaveAttribute('tabindex', '-1');
+    await waitFor(() => expect(titulo).toHaveFocus());
+    const mensagem = screen.getByText('Você não tem permissão para acessar esta página.');
+    expect(titulo.compareDocumentPosition(mensagem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(document.title).toBe('Sem permissão · Tsugira'));
   });
 });

@@ -1319,3 +1319,62 @@ describe('BuscaPage, ordem dos dados no cartão (RF-15 / CA-6; RF-17 / CA-1)', (
     expect(rotulos(O1.titulo).slice(0, DEMAIS.length)).toEqual(DEMAIS);
   });
 });
+
+// Fase 6, item 10 de cenarios/fase-6.md (RF-15 / CA-20; UC-10, linha "Dica do público geral"): com o público prioritário no endereço,
+// a dica leva à mesma busca sem ele, pela mesma operação de busca
+describe('BuscaPage, dica do público geral (RF-15 / CA-20)', () => {
+  const DICA_GERAL = 'Veja também as oportunidades para o público geral.';
+  const linkDaDica = () => screen.queryByRole('link', { name: DICA_GERAL });
+  const parametrosDoLink = (link) => new URL(link.getAttribute('href'), 'http://localhost').searchParams;
+
+  it('RF-15 / CA-20: com publicoPrioritario=MULHERES e resultado, mostra a dica como link para a mesma busca sem o público (mesmo texto e categoria, sem pagina), logo abaixo da linha do resultado e fora da região role="status"', async () => {
+    oportunidadeService.buscar.mockImplementation(paginada);
+    renderizar('/oportunidades?texto=oficina&categoriaId=5&publicoPrioritario=MULHERES&pagina=2');
+    await screen.findByText('22 oportunidades encontradas.');
+
+    const link = await screen.findByRole('link', { name: DICA_GERAL });
+    expect(link.tagName).toBe('A');
+    const parametros = parametrosDoLink(link);
+    expect(new URL(link.getAttribute('href'), 'http://localhost').pathname).toBe('/oportunidades');
+    expect(parametros.get('texto')).toBe('oficina');
+    expect(parametros.get('categoriaId')).toBe('5');
+    expect(parametros.has('publicoPrioritario')).toBe(false);
+    expect(parametros.has('pagina')).toBe(false);
+    expect(link.closest('[role="status"]')).toBeNull();
+    expect(ordem(anuncioDoResultado(), link)).toBe(true);
+    expect(ordem(link, screen.getAllByRole('heading', { level: 3 })[0])).toBe(true);
+  });
+
+  it('RF-15 / CA-20, RF-17 / CA-2: escolher a dica busca sem o público, como "Buscar": o seletor fica vazio, o endereço muda, a dica some e voltar traz a busca com MULHERES', async () => {
+    oportunidadeService.buscar.mockImplementation(async (parametros) => pagina(parametros?.publicoPrioritario === 'MULHERES' ? [O2] : [O1, O3, O2]));
+    const user = userEvent.setup();
+    renderizar('/oportunidades?publicoPrioritario=MULHERES');
+    await screen.findByText(O2.titulo);
+
+    await user.click(await screen.findByRole('link', { name: DICA_GERAL }));
+
+    await waitFor(() => expect(endereco().has('publicoPrioritario')).toBe(false));
+    await screen.findByText(O1.titulo);
+    expect(ultimaBusca().publicoPrioritario).toBeFalsy();
+    expect(paginaDaBusca(ultimaBusca())).toBe(0);
+    expect(publico()).toHaveValue('');
+    expect(linkDaDica()).not.toBeInTheDocument();
+
+    await act(async () => roteador.navigate(-1));
+
+    await waitFor(() => expect(endereco().get('publicoPrioritario')).toBe('MULHERES'));
+    await waitFor(() => expect(ultimaBusca().publicoPrioritario).toBe('MULHERES'));
+  });
+
+  it.each([
+    ['o público GERAL aplicado', [O1, O3, O2], '/oportunidades?publicoPrioritario=GERAL'],
+    ['nenhum público aplicado', [O1, O3, O2], '/oportunidades'],
+    ['o texto "bolsa familia" sem filtro de público', [O1, O3], '/oportunidades?texto=bolsa%20familia'],
+    ['a lista vazia com o público MULHERES', [], '/oportunidades?publicoPrioritario=MULHERES'],
+  ])('RF-15 / CA-20: com %s, a dica não aparece', async (_caso, conteudo, entrada) => {
+    await aberta(conteudo, entrada);
+
+    expect(linkDaDica()).not.toBeInTheDocument();
+    expect(screen.queryByText(DICA_GERAL)).not.toBeInTheDocument();
+  });
+});

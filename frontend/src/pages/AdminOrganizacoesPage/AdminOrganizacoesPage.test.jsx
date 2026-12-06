@@ -57,7 +57,6 @@ const AVISO_DE_SAIDA = 'Este link sai do Tsugira. O Tsugira nunca pede sua senha
 const DICA_MOTIVO = 'A organização vai ler este motivo. Diga o que ela precisa corrigir, em linguagem simples.';
 // fatia 6 (RF-08 / CA-25 revisto, CA-33 a CA-39; UC-25, UC-26, UC-27, UC-44)
 const MOTIVO_ESCOPO = 'Atuação fora do escopo da plataforma.';
-const REJEITADA_EM = 'Rejeitada em 25/11/2026. Motivo: Atuação fora do escopo da plataforma.';
 const VOLTA_PARA_ANALISE = 'Ela volta para análise se a organização corrigir os dados.';
 const REJEITADA_ANTES = 'Rejeitada antes em 25/11/2026. Motivo: Atuação fora do escopo da plataforma.';
 const JA_ANALISADA = 'Esta organização já foi analisada.';
@@ -127,6 +126,7 @@ function Historico() {
       <h1>Histórico de decisões</h1>
       <p>Histórico da organização {id}</p>
       <p>Nome no estado: {state?.nome ?? 'nenhum'}</p>
+      <p>Status no estado: {state?.status ?? 'nenhum'}</p>
     </>
   );
 }
@@ -960,7 +960,8 @@ describe('AdminOrganizacoesPage, janela de aprovação (RF-08 / CA-2, CA-13, CA-
     expect(organizacaoService.consultarAnalise).toHaveBeenCalledTimes(3);
   });
 
-  it('RF-08 / CA-27, CA-34, CA-25: a organização rejeitada não tem "Aprovar" nem "Rejeitar"; mostra a data, o motivo e que volta para análise', async () => {
+  // acompanhou o contrato (Fase 6, item 1; RF-08 / CA-25 e CA-27): antes, a REJEITADA mostrava a data, o motivo e "Ela volta para análise..."
+  it('RF-08 / CA-27, CA-34, CA-25: a organização rejeitada não tem "Aprovar" nem "Rejeitar"; mostra só o status "Rejeitada" e "Ver histórico", sem data, motivo nem frase', async () => {
     const REJEITADA = {
       ...TRAVESSIA,
       status: 'REJEITADA',
@@ -974,8 +975,11 @@ describe('AdminOrganizacoesPage, janela de aprovação (RF-08 / CA-2, CA-13, CA-
     expect(botoes('Aprovar')).toHaveLength(0);
     expect(botoes('Rejeitar')).toHaveLength(0);
     expect(historicos().length).toBeGreaterThan(0);
-    expect(textoDe(document.body)).toContain(REJEITADA_EM);
-    expect(textoDe(document.body)).toContain(VOLTA_PARA_ANALISE);
+    expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0);
+    expect(textoDe(document.body)).not.toContain('25/11/2026');
+    expect(textoDe(document.body)).not.toContain(MOTIVO_ESCOPO);
+    expect(textoDe(document.body)).not.toContain(VOLTA_PARA_ANALISE);
+    expect(textoDe(document.body)).not.toMatch(/Rejeitada (antes )?em/);
   });
 
   it('RF-08 / CA-2: aprovar pela janela envia as conferências e a observação e a organização passa a Aprovada', async () => {
@@ -2246,5 +2250,82 @@ describe('AdminOrganizacoesPage, cidade fora da lista do IBGE (RF-08 / CA-40; RS
     expect(botoes('Rejeitar').length).toBeGreaterThan(0);
     expect(screen.queryAllByRole('button', { name: /cidade/i })).toHaveLength(0);
     expect(screen.queryAllByRole('link', { name: /cidade/i })).toHaveLength(0);
+  });
+});
+
+// Fase 6, item 1 de cenarios/fase-6.md (RF-08 / CA-25 e CA-27 revistos, RS-15; UC-25 e UC-43): a REJEITADA só com o status e "Ver histórico";
+// a PENDENTE que voltou da rejeição mantém "Rejeitada antes em..."; "Ver histórico" leva state.status
+describe('AdminOrganizacoesPage, Fase 6 (RF-08 / CA-25, CA-27; RS-15)', () => {
+  const MOTIVO_AURORA = 'Documentos de outra entidade apresentados no cadastro.';
+  const DE_VOLTA = {
+    ...TRAVESSIA,
+    status: 'PENDENTE',
+    ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-25T14:15:00', motivo: MOTIVO_ESCOPO },
+  };
+  const AURORA_REJEITADA = {
+    ...AURORA,
+    status: 'REJEITADA',
+    motivoRejeicao: MOTIVO_AURORA,
+    ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-11-26T10:00:00', motivo: MOTIVO_AURORA },
+  };
+
+  it('RF-08 / CA-25, RS-15: a PENDENTE que já foi rejeitada mostra a rejeição anterior na linha e na janela de aprovação, e a REJEITADA mostra só o status', async () => {
+    organizacaoService.listar.mockResolvedValue(pagina([DE_VOLTA, AURORA_REJEITADA]));
+    organizacaoService.consultarAnalise.mockResolvedValue(analise(DE_VOLTA));
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+
+    await screen.findAllByText('Associação Nova Aurora');
+    // a PENDENTE em nova análise: a rejeição anterior à vista, para o ADMIN conferir antes de aprovar
+    expect(textoDe(document.body)).toContain(REJEITADA_ANTES);
+    // a REJEITADA: só o status e "Ver histórico"; a data e o motivo dela ficam só no histórico
+    expect(statusNaLista('Rejeitada').length).toBeGreaterThan(0);
+    expect(historicos('Associação Nova Aurora').length).toBeGreaterThan(0);
+    expect(textoDe(document.body)).not.toContain(MOTIVO_AURORA);
+    expect(textoDe(document.body)).not.toContain('26/11/2026');
+    expect(textoDe(document.body)).not.toContain(VOLTA_PARA_ANALISE);
+
+    const janela = await abrirAprovacao(user);
+    expect(textoDe(janela)).toContain(REJEITADA_ANTES);
+  });
+
+  it.each([
+    ['Associação Nova Aurora', 'REJEITADA', '8'],
+    ['Coletivo Travessia', 'PENDENTE', '7'],
+  ])('RF-08 / CA-25, CA-17: "Ver histórico" de %s leva o status (%s) no estado da navegação, junto do nome, e nada no endereço', async (nome, status, id) => {
+    organizacaoService.listar.mockResolvedValue(pagina([DE_VOLTA, AURORA_REJEITADA]));
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+    await screen.findAllByText(nome);
+
+    await user.click(historicos(nome).at(-1));
+
+    expect(await screen.findByText(`Histórico da organização ${id}`)).toBeInTheDocument();
+    expect(screen.getByText(`Nome no estado: ${nome}`)).toBeInTheDocument();
+    expect(screen.getByText(`Status no estado: ${status}`)).toBeInTheDocument();
+    expect(roteador.state.location.search).toBe('');
+  });
+
+  it('RF-08 / CA-25, CA-28: depois de rejeitar, a linha da organização não ganha data nem motivo; o aviso fica junto dela e o foco vai a "Ver histórico"', async () => {
+    const recemRejeitada = {
+      ...TRAVESSIA,
+      status: 'REJEITADA',
+      motivoRejeicao: MOTIVO,
+      ultimaDecisao: { decisao: 'REJEITADA', decididoEm: '2026-12-06T09:00:00', motivo: MOTIVO },
+    };
+    organizacaoService.listar.mockResolvedValueOnce(pagina([TRAVESSIA, AURORA])).mockResolvedValue(pagina([recemRejeitada, AURORA]));
+    organizacaoService.rejeitar.mockResolvedValue(recemRejeitada);
+    const user = userEvent.setup();
+    renderizar('/admin/organizacoes?status=TODOS');
+    await screen.findAllByText('Coletivo Travessia');
+
+    await rejeitarCom(user, MOTIVO);
+
+    const aviso = primeiro(await screen.findAllByText(REJEITADA_MSG));
+    expect(historicos().some((link) => segue(link, aviso))).toBe(true);
+    await waitFor(() => expect(historicos()).toContain(document.activeElement));
+    expect(textoDe(document.body)).not.toContain('06/12/2026');
+    expect(textoDe(document.body)).not.toMatch(/Rejeitada (antes )?em/);
+    expect(textoDe(document.body)).not.toContain(VOLTA_PARA_ANALISE);
   });
 });

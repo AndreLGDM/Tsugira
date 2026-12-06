@@ -120,6 +120,39 @@ describe('Toast', () => {
     expect(aoFechar).toHaveBeenCalledOnce();
   });
 
+  // Fase 6, item 8 (RNF-10 / CA-15, subitem "Celular"): o toque no aviso também pausa, e o toque fora dele retoma
+  it('RNF-10 / CA-15: a contagem pausa com o toque no aviso (pointerdown) e continua de onde parou com o toque fora dele', () => {
+    const { aoFechar } = renderizar();
+
+    passar(1000);
+    fireEvent.pointerDown(aviso());
+    passar(9000);
+    // aos 10 s, continua na tela
+    expect(aoFechar).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(MENSAGEM);
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Antes do aviso' }));
+    // faltavam 2 s dos 3 s quando a pessoa tocou no aviso
+    passar(1900);
+    expect(aoFechar).not.toHaveBeenCalled();
+    passar(100);
+    expect(aoFechar).toHaveBeenCalledOnce();
+  });
+
+  it('RNF-10 / CA-15: a contagem pausada pelo toque no aviso volta quando o foco sai dele', () => {
+    const { aoFechar } = renderizar();
+
+    passar(1000);
+    fireEvent.pointerDown(fechar());
+    act(() => fechar().focus());
+    passar(9000);
+    expect(aoFechar).not.toHaveBeenCalled();
+
+    act(() => screen.getByRole('button', { name: 'Antes do aviso' }).focus());
+    passar(2000);
+    expect(aoFechar).toHaveBeenCalledOnce();
+  });
+
   it('RNF-10 / CA-15: Fechar aviso chama aoFechar na hora', () => {
     const { aoFechar } = renderizar();
 
