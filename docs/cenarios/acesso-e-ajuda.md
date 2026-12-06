@@ -1,6 +1,7 @@
 # Cenários do acesso com sessão ativa e da Ajuda por perfil
 
-> Pedido do usuário de 2026-12-06, para um PR pequeno **depois** do PR da cidade pelo IBGE.
+> Pedido do usuário de 2026-12-06, para um PR pequeno **depois** do PR da cidade pelo IBGE
+> (itens 4 e 5 acrescentados no mesmo dia, depois do merge do #39).
 > Os cenários (skill `antecipar-cenarios`) e as decisões entram aqui quando a etapa começar.
 
 ## Pedido
@@ -31,6 +32,12 @@
        com inscrição aceita e o caminho de remover e publicar outra) e "Quero excluir a conta da
        organização" (link para Meus dados, avisando que as oportunidades saem do ar).
    - Textos em linguagem simples, cada um dizendo o que fazer.
+
+4. **P3 do #39:** dica neutra com visual neutro (não o vermelho de erro); vermelho só para erro de
+   verdade. Revisar o padrão no projeto todo (hoje `.aviso` e `.erro` do `FormField` têm o mesmo
+   estilo).
+5. **P4 do #39:** na edição da oportunidade com cidade sinalizada, dizer junto do campo o que fazer
+   ("Escolha a cidade na lista para atualizar." ou equivalente).
 
 Testes: redirecionamento, botão voltar e Ajuda por perfil. Teste no navegador em 360 e 1280 px
 como visitante, `CIDADAO` e `ORGANIZACAO`.
