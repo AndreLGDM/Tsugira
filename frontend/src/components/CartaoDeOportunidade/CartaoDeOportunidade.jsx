@@ -23,7 +23,7 @@ export default function CartaoDeOportunidade({ oportunidade, linkDoTitulo, situa
           {oportunidade.demonstracao && <span className={`${styles.selo} ${styles.demonstracao}`}>Exemplo fictício</span>}
         </div>
         {situacao && <p className={styles.situacao}>{situacao}</p>}
-        <DadosDaOportunidade oportunidade={oportunidade} semPublico={paraMulheres} />
+        <DadosDaOportunidade oportunidade={oportunidade} semPublico={paraMulheres} publicoPorUltimo />
         {children}
       </div>
     </Card>
