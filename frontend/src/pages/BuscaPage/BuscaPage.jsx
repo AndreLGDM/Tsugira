@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import categoriaService from '../../services/categoriaService';
 import oportunidadeService from '../../services/oportunidadeService';
 import Button from '../../components/Button/Button';
@@ -17,6 +17,7 @@ const SEM_OPORTUNIDADES = 'Ainda não há oportunidades abertas. Volte mais tard
 const DICA = 'Procure pelo tema, pela cidade, pelo público ou pelo nome da organização.';
 const TEXTO_CURTO = 'Digite pelo menos 2 letras ou apague o campo.'; // as mesmas mensagens da API (RF-15 / CA-14)
 const TEXTO_LONGO = 'Use no máximo 80 letras.';
+const DICA_GERAL = 'Veja também as oportunidades para o público geral.'; // RF-15 / CA-20
 
 // RF-15 / CA-15, RS-17: espelha o servidor; o campo vazio (ou só com espaços) vale e tira o filtro. Sem `maxLength`: o que passa de 80 vira o erro do campo.
 function validarTexto(valor) {
@@ -225,6 +226,16 @@ export default function BuscaPage() {
         <div ref={anuncio} role="status" className={styles.anuncio}>
           {anunciar()}
         </div>
+        {/* RF-15 / CA-20: com um público escolhido e resultado, o link repete a busca sem ele (a mesma operação de busca, sem `pagina`); fora da região viva */}
+        {estado === 'pronto' && lista.totalElementos > 0 && publicoPrioritario && publicoPrioritario !== 'GERAL' && (
+          <Link
+            to={{ search: new URLSearchParams(Object.entries({ texto, categoriaId }).filter(([, valor]) => valor)).toString() }}
+            preventScrollReset
+            className={styles.dicaGeral}
+          >
+            {DICA_GERAL}
+          </Link>
+        )}
         {estado === 'erro' && (
           <div ref={falha}>
             <ErroAoCarregar
