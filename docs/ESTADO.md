@@ -51,7 +51,11 @@ Situação em 5/12: adiantado. A Fase 5 terminou dois dias antes da meta de 7/12
   alteração (acompanhou o contrato, corrigiu teste errado ou afrouxou); qualquer "afrouxou" bloqueia
   o PR até a verificação voltar a ser tão forte quanto antes (regra na skill `gate`).
 - **Cidade pela lista do IBGE (2026-12-06, #39):** decisões A a D em `docs/cenarios/cidade-ibge.md`
-  e ADR-045.
+  e ADR-045. No site publicado, a V5 a V5_2 rodaram (log do Northflank) e o usuário conferiu a
+  cidade certa nas oportunidades de demonstração. A contagem de casadas e sinalizadas no banco
+  publicado fica para a Fase 7 (rodada de testes no site publicado).
+- **Banco publicado (2026-12-06):** a senha dele nunca passa por Claude; leitura do banco publicado
+  só pelo usuário. A CLI do Northflank não está mais autenticada nesta máquina.
 
 - **Publicação de teste (2026-12-05):** riscos e decisões em `docs/cenarios/publicacao-de-teste.md`
   (5, 6, 8 e 9 como recomendado; 7 com `ADMIN_EMAIL` dedicado e `ADMIN_SENHA` exclusiva; a caixa de
