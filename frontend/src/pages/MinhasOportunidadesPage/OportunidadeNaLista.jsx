@@ -1,4 +1,5 @@
 import Alert from '../../components/Alert/Alert';
+import AvisoDeCidade from '../../components/AvisoDeCidade/AvisoDeCidade';
 import Button from '../../components/Button/Button';
 import CartaoDeOportunidade from '../../components/CartaoDeOportunidade/CartaoDeOportunidade';
 import LinkComoBotao from '../../components/LinkComoBotao/LinkComoBotao';
@@ -23,6 +24,10 @@ export default function OportunidadeNaLista({ oportunidade, podeEditar, origem, 
         </Toast>
       )}
       <CartaoDeOportunidade oportunidade={oportunidade} situacao={removidaPeloAdmin ? 'Removida' : oportunidade.aberta ? 'Aberta' : 'Encerrada'}>
+        {/* RF-12 / CA-7: o dado antigo é avisado só a quem pode corrigi-lo; a removida pelo ADMIN não tem ação */}
+        {!removidaPeloAdmin && oportunidade.cidadeForaDaLista && (
+          <AvisoDeCidade>Cidade fora da lista do IBGE.{podeEditar && ' Veja os detalhes em Editar.'}</AvisoDeCidade>
+        )}
         {removidaPeloAdmin ? (
           <div className={styles.removida}>
             <Alert tipo="informativo">{avisoDaRemocao(oportunidade)}</Alert>

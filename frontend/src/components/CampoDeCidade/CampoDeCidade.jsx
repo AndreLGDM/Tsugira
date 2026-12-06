@@ -29,6 +29,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   aoMudarAtual.current = aoMudar;
   const informado = useRef(undefined);
   const eraDaLista = useRef(false);
+  const digitou = useRef(false); // critério 3: sair do campo só confere o que a pessoa digitou; quem só passou por ele não leva mensagem
 
   const estado = !uf ? 'sem' : carga.uf === uf ? carga.estado : 'carregando';
   const lista = estado === 'ok' ? carga.lista : null;
@@ -99,6 +100,8 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   }
 
   function digitar({ target }) {
+    digitou.current = true;
+    setSaiu(false);
     setFechada(false);
     setAtiva(-1);
     setOutraUf(false);
@@ -129,7 +132,7 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   function sair(evento) {
     setFocado(false);
     setAtiva(-1);
-    if (valor.trim()) {
+    if (digitou.current && valor.trim()) {
       setSaiu(true);
       const oficial = indice.find(({ chave }) => chave === chaveDoTexto)?.nome; // "sao paulo" vira "São Paulo"
       if (oficial && oficial !== valor) informar(oficial, true);
@@ -152,9 +155,9 @@ export default function CampoDeCidade({ uf, valor, aoMudar, erro, aviso, opciona
   else if (estado === 'carregando') mensagem = { dica: `Carregando as cidades de ${uf}.` };
   else if (estado === 'sem') mensagem = { dica: 'Escolha primeiro o estado.' };
   else if (outraUf) mensagem = { erro: `Esta cidade não é de ${uf}. ${ESCOLHA_DA_LISTA}` };
+  else if (naLista === false && saiu && valor.trim()) mensagem = { erro: ESCOLHA_DA_LISTA }; // ao sair, a mensagem de quem confere
   else if (naLista === false && valor.trim() && todas.length === 0)
     mensagem = { erro: `Nenhuma cidade de ${uf} com esse nome. Bairros e distritos não aparecem: escolha o município. No Distrito Federal, escolha Brasília.` };
-  else if (naLista === false && saiu && valor.trim()) mensagem = { erro: ESCOLHA_DA_LISTA };
   else if (aviso) mensagem = { aviso };
 
   return (

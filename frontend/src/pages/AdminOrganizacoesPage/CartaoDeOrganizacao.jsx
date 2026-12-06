@@ -1,3 +1,4 @@
+import AvisoDeCidade from '../../components/AvisoDeCidade/AvisoDeCidade';
 import LinkExterno from '../../components/LinkExterno/LinkExterno';
 import formatarData from '../../formatarData';
 import { Acoes, Complementos, Descricao, EditadaDepoisDaAprovacao, Status, UltimaDecisao } from './PecasDaOrganizacao';
@@ -16,6 +17,7 @@ export default function CartaoDeOrganizacao({ organizacao, controle }) {
       <p className={styles.campo}>
         <span className={styles.rotulo}>Local</span> {cidade}, {uf}
       </p>
+      {organizacao.cidadeForaDaLista && <AvisoDeCidade />}
       <p className={styles.campo}>
         <span className={styles.rotulo}>Status</span> <Status organizacao={organizacao} controle={controle} />
       </p>

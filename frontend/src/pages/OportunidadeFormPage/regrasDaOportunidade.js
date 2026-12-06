@@ -61,12 +61,11 @@ function validarTitulo(bruto) {
   return /\p{L}/u.test(titulo) ? undefined : 'Escreva o título com pelo menos uma letra.';
 }
 
-function validarCidade(bruta) {
-  const cidade = normalizarTexto(bruta);
-  if (!cidade) return 'Informe a cidade.';
-  if (!entre(contarPontos(cidade), 2, 80)) return 'A cidade deve ter de 2 a 80 caracteres.';
-  // RF-11 / CA-11: letras, espaço, hífen e apóstrofo (o comum e o tipográfico); como o servidor, não aceita marca combinante solta ("a" + U+0303)
-  return /^[\p{L} '’-]+$/u.test(cidade) ? undefined : 'O nome da cidade só pode ter letras, espaço, hífen e apóstrofo. Apague números e outros símbolos.';
+// RF-11 / CA-11, CA-19: vazia só é erro fora do ONLINE; quem diz se a cidade é da lista do IBGE é o CampoDeCidade (`naLista`, falso com a lista da UF
+// carregada e o texto fora dela) e, no fim, o servidor. Sem `naLista`, a tela deixa o servidor decidir.
+function validarCidade(bruta, modalidade, naLista) {
+  if (!normalizarTexto(bruta ?? '')) return modalidade === 'ONLINE' ? undefined : 'Informe a cidade.';
+  return naLista === false ? 'Escolha uma cidade da lista.' : undefined;
 }
 
 function validarLocal(bruto, modalidade) {
@@ -95,7 +94,7 @@ export function validarOportunidade(valores, hoje, modo) {
     categoriaId: valores.categoriaId ? undefined : 'Escolha a categoria.',
     publicoPrioritario: valores.publicoPrioritario ? undefined : 'Escolha o público prioritário.',
     modalidade: valores.modalidade ? undefined : 'Escolha a modalidade.',
-    cidade: validarCidade(valores.cidade),
+    cidade: validarCidade(valores.cidade, valores.modalidade, valores.naLista),
     uf: UFS.includes(valores.uf) ? undefined : 'Escolha o estado.',
     local: validarLocal(valores.local, valores.modalidade),
     prazo: validarPrazo(valores.prazo, hoje),
@@ -113,7 +112,7 @@ export const dadosDaOportunidade = (v) => ({
   categoriaId: Number(v.categoriaId),
   publicoPrioritario: v.publicoPrioritario,
   modalidade: v.modalidade,
-  cidade: v.cidade,
+  cidade: normalizarTexto(v.cidade) ? v.cidade : null, // ONLINE pode ir sem cidade
   uf: v.uf,
   local: v.modalidade === 'ONLINE' ? null : v.local,
   prazo: montarData(v.prazo.dia, v.prazo.mes, v.prazo.ano),
@@ -132,7 +131,7 @@ export function daOportunidade(o) {
     categoriaId: String(o.categoriaId),
     publicoPrioritario: o.publicoPrioritario,
     modalidade: o.modalidade,
-    cidade: o.cidade,
+    cidade: o.cidade ?? '', // ONLINE sem cidade vem nula
     uf: o.uf,
     local: o.local ?? '',
     link: o.link ?? '',

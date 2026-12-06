@@ -19,7 +19,7 @@ import CamposDaOportunidade from './CamposDaOportunidade';
 import { VAZIO_DATA, VAZIO_DATA_E_HORA, dadosDaOportunidade, daOportunidade, validarOportunidade } from './regrasDaOportunidade';
 
 // Ordem da tela: o foco vai ao primeiro campo com erro; as datas levam o foco ao "Dia" do grupo.
-const CAMPOS = ['titulo', 'descricao', 'categoriaId', 'publicoPrioritario', 'modalidade', 'cidade', 'uf', 'local', 'prazo', 'inicio', 'vagas', 'link'];
+const CAMPOS = ['titulo', 'descricao', 'categoriaId', 'publicoPrioritario', 'modalidade', 'uf', 'cidade', 'local', 'prazo', 'inicio', 'vagas', 'link'];
 const GRUPOS = ['prazo', 'inicio'];
 const INICIAL = {
   titulo: '',
@@ -53,6 +53,8 @@ export default function OportunidadeFormPage() {
   const [categorias, setCategorias] = useState([]);
   const [inicial, setInicial] = useState(INICIAL); // o que a tela abriu mostrando, para saber se algo mudou
   const [valores, setValores] = useState(INICIAL);
+  const [naLista, setNaLista] = useState(); // RF-11 / CA-18: dito pelo CampoDeCidade; indefinido sem a lista da UF, e então o servidor decide
+  const [foraDaLista, setForaDaLista] = useState(false); // RF-13 / CA-11: a marca do dado antigo, vinda da consulta das inscrições
   const [travados, setTravados] = useState(false); // RF-13 / CA-8: há inscrição aceita; local, início e modalidade não mudam
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
@@ -94,6 +96,7 @@ export default function OportunidadeFormPage() {
           if (!ativo) return;
           setCategorias(lista);
           setTravados((inscricoes?.vagasPreenchidas ?? 0) > 0);
+          setForaDaLista(inscricoes?.cidadeForaDaLista === true);
           const aberta = detalhe ? daOportunidade(detalhe) : INICIAL;
           // RF-06 / CA-8: depois de um 401 no envio, a tela volta preenchida, sem enviar nada
           const rascunho = retomarRascunho(pathname);
@@ -145,6 +148,14 @@ export default function OportunidadeFormPage() {
   };
 
   // RNF-10 / CA-11, CA-13: a data é conferida ao sair do grupo, só se algo foi digitado; com a mensagem na tela, a cada mudança
+  // RF-11 / CA-18: o CampoDeCidade chama a cada texto novo e quando a lista chega; só o texto diferente conta como alteração
+  const mudarCidade = (cidade, daLista) => {
+    setNaLista(daLista);
+    if (cidade !== valores.cidade) alterar({ target: { name: 'cidade', value: cidade } });
+  };
+  // decisão A (RF-13 / CA-11): o dado antigo sem mudança (cidade e UF como vieram) segue ao servidor, que decide; só cidade ou UF mudadas são barradas pela lista
+  const cidadeMudou = valores.cidade !== inicial.cidade || valores.uf !== inicial.uf;
+
   const mudarGrupo = (nome, novos) => {
     mudar(nome, novos);
     if (erros[nome]) setErros((atuais) => ({ ...atuais, [nome]: validarOportunidade({ ...valores, [nome]: novos }, new Date(), modo)[nome] }));
@@ -177,7 +188,7 @@ export default function OportunidadeFormPage() {
     setSemConfirmar(false);
     setMensagem('');
     campoDoLink.aoEnviar();
-    const invalidos = validarOportunidade(valores, new Date(), modo);
+    const invalidos = validarOportunidade({ ...valores, naLista: cidadeMudou ? naLista : undefined }, new Date(), modo);
     setErros(invalidos);
     if (focar(invalidos)) return;
 
@@ -277,6 +288,8 @@ export default function OportunidadeFormPage() {
                 aoMudarGrupo={mudarGrupo}
                 aoSairDoGrupo={sairDoGrupo}
                 aoSairDoLink={campoDoLink.aoSair}
+                aoMudarCidade={mudarCidade}
+                foraDaLista={foraDaLista && !cidadeMudou}
                 travados={travados}
               />
               {erroGeral && (
