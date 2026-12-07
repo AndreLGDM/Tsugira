@@ -2,65 +2,155 @@
 
 <p align="center"><strong>A reconstrução de uma sociedade mais justa.</strong></p>
 
-Mapa único de oportunidades gratuitas — emissão de documentos, orientação jurídica, qualificação
-profissional, inclusão digital, apoio para empreender — publicadas por organizações verificadas,
-para adultos em situação de vulnerabilidade social ou econômica. Alinhado à **ODS 10 (Redução das
-Desigualdades)** e, de forma secundária, à **ODS 5 (Igualdade de Gênero)**.
+**Tsugira** é um mapa único de oportunidades gratuitas (emissão de documentos, orientação jurídica,
+qualificação profissional, inclusão digital, apoio para empreender, emprego e renda), publicadas por
+organizações verificadas. Serve a adultos em situação de vulnerabilidade social ou econômica e
+foi feito como projeto final de curso.
 
-> **Situação:** em planejamento. Ainda não há código: o projeto é construído em fases, e nenhuma
-> linha de código de produção é escrita antes de requisitos, segurança, UML e arquitetura estarem
-> aprovados. O andamento está em [`docs/ESTADO.md`](docs/ESTADO.md). Este README é substituído
-> pela versão de entrega na Fase 8.
-
-## Site de demonstração
-
-> **Aviso:** o endereço abaixo é um **site de demonstração**, no ar só durante a avaliação. As
+> **Site de demonstração:** <https://tsugira.netlify.app>, no ar só durante a avaliação. As
 > oportunidades e as contas são fictícias; não cadastre dados reais. Os dados ficam em servidores
 > fora do Brasil (Netlify e Northflank) e o e-mail de nova senha sai por uma caixa do Google.
+> O roteiro para o avaliador está em [`docs/08-entrega.md`](docs/08-entrega.md).
 
-- **Endereço:** <https://tsugira.netlify.app>
-- **Contrato da API (OpenAPI):** [`docs/openapi.json`](docs/openapi.json), gerado a partir do código; um teste falha no CI se o arquivo ficar diferente do contrato (regenerar: `cd backend; mvn test "-Dtest=ContratoOpenApiExportadoTest" "-Dopenapi.gravar=true"`). No site publicado o contrato não é servido (ADR-023).
-- **Roteiro curto para o avaliador:** [`docs/08-entrega.md`](docs/08-entrega.md#roteiro-curto-para-o-avaliador).
-- **Contas de demonstração** (só os e-mails; as senhas e a conta `ADMIN` vão pelo formulário de
-  entrega, nunca no repositório): cidadã `marina.demo@example.com`; organizações
-  `responsavel.trilha.demo@example.com`, `responsavel.rede.demo@example.com`,
-  `responsavel.primeiropasso.demo@example.com` e `responsavel.novorumo.demo@example.com`.
+## Problema
 
-## Processo de desenvolvimento
+Adultos em situação de vulnerabilidade não sabem onde encontrar os serviços e as oportunidades
+gratuitas a que têm direito, porque a informação está espalhada em redes sociais, sites e boca a
+boca. Do outro lado, organizações pequenas, coletivos e órgãos públicos que oferecem esses
+serviços não alcançam quem mais precisa. As hipóteses e o que ainda falta validar estão em
+[`docs/01-visao.md`](docs/01-visao.md#problema).
 
-1. **Planejamento em fases antes do código:** visão, requisitos, segurança, UML e arquitetura são
-   escritos e aprovados primeiro. Os requisitos de segurança viram critérios de aceitação e testes.
-2. **Diagrama antes do método:** todo método público e toda chamada de API existe em um diagrama
-   de sequência antes de ser implementado.
-3. **TDD estrito:** o teste é escrito e visto falhar (commit `test:`, vermelho) antes do código de
-   produção (commit `feat:`).
-4. **Código mínimo:** só o que o requisito pede, sem cortar validação, segurança ou acessibilidade.
-5. **Portão de qualidade antes de cada PR:** testes e cobertura, conferência dos diagramas contra o
-   código, revisão de código, revisão de segurança por requisito (RS) e revisão de experiência
-   pelas heurísticas de Nielsen.
-6. **Uma branch e um PR por fase ou fatia**, com as decisões registradas em ADRs
-   ([`docs/decisoes/`](docs/decisoes/)).
+## ODS
 
-## Tecnologias previstas
+O Tsugira tem a **ODS 10 (Redução das Desigualdades)** como principal e a **ODS 5 (Igualdade de
+Gênero)** como secundária. Texto das metas e fontes oficiais da ONU em
+[`docs/01-visao.md`](docs/01-visao.md#ods-e-metas).
 
-Java + Spring Boot, Spring Data JPA, Flyway, MySQL 8, Spring Security com JWT · React + Vite,
-React Router, CSS Modules · JUnit 5, Mockito, Vitest, Testing Library ·
-GitHub Actions.
+- **Meta 10.2** (inclusão social, econômica e política de todos): reúne em um só lugar as
+  oportunidades gratuitas, com busca por cidade, categoria e público prioritário.
+- **Meta 10.3** (igualdade de oportunidades): dá a organizações pequenas o mesmo espaço de
+  divulgação das grandes e publica a contagem de oportunidades por categoria e por público.
+- **Meta 5.b** (tecnologias de informação para empoderar as mulheres): filtro e destaque para
+  oportunidades voltadas a mulheres.
+- A meta 5.a trata de reformas legais, que o Tsugira não faz. O sistema só contribui com o acesso
+  das mulheres a recursos econômicos por meio de oportunidades de geração de renda, sem cumprir a meta.
 
-## Próximos passos
+## Público-alvo
 
-Visão de produto para depois do curso. **Nada disto está implementado nem planejado nas fases
-atuais.**
+- **Pessoas atendidas** (`CIDADAO`): adultos, com 18 anos ou mais (validado no backend), que buscam
+  oportunidades e se inscrevem.
+- **Organizações** (`ORGANIZACAO`): sociedade civil, coletivos e órgãos públicos que publicam
+  oportunidades gratuitas depois de aprovados.
+- **Administração** (`ADMIN`): verifica as organizações e mantém as categorias.
 
-- **Cliente:** uma secretaria estadual ou municipal (assistência social, trabalho ou direitos
-  humanos), que usa o Tsugira para reunir e verificar as oportunidades da sua região.
-- **Vários administradores por secretaria:** um administrador principal cadastra e desativa os
-  demais. Hoje existe uma única conta `ADMIN`, criada na inicialização.
-- **Auditoria das decisões por funcionário:** cada aprovação e rejeição já fica registrada com
-  quem decidiu, quando, o que foi conferido e a observação (RF-08, RS-15). Com vários
-  administradores, esse registro passa a mostrar o trabalho de cada funcionário.
-- **Separação dos dados por secretaria ou região:** cada secretaria vê e analisa só as
-  organizações e oportunidades do seu território.
+O sistema não é voltado a menores de 18 anos e não trata de esporte, saúde nem religião.
+
+## Impacto esperado
+
+Mais pessoas chegando a serviços que já existem e são gratuitos; mais alcance para organizações
+pequenas, sem custo; mais segurança para um público vulnerável, porque só organizações aprovadas
+publicam; e transparência, com uma página pública de indicadores. É uma expectativa, não um
+resultado medido ([`docs/01-visao.md`](docs/01-visao.md#impacto-esperado)).
+
+## Funcionalidades
+
+- Busca pública por texto, cidade (lista de municípios do IBGE), categoria e público prioritário,
+  com detalhe da oportunidade, indicadores e a página "Ajuda", sem precisar de conta.
+- Cadastro de cidadão e de organização, login com sessão em cookie `HttpOnly`, troca e
+  redefinição de senha, exclusão da própria conta.
+- Inscrição em oportunidades, com acompanhamento e cancelamento.
+- Aprovação de organizações pelo `ADMIN`, com o que foi conferido e histórico das decisões.
+- **Três CRUDs completos, todos operáveis pela interface** (detalhes em
+  [`docs/02-requisitos.md`](docs/02-requisitos.md#os-cruds-exigidos-pelo-edital)):
+
+| CRUD | Quem opera | Onde |
+|---|---|---|
+| `Categoria` | `ADMIN` | tela de categorias da administração |
+| `Oportunidade` | organização aprovada, dona do registro | "Minhas oportunidades" e formulário |
+| `Inscricao` | cidadã cria, lista, edita a mensagem e cancela; a organização lista e muda o status | detalhe da oportunidade, "Minhas inscrições" e "Ver inscrições" |
+
+A API é documentada em [`docs/openapi.json`](docs/openapi.json), gerado do código.
+
+## Capturas de tela
+
+Site de demonstração, só com dados fictícios. Em cada linha, 360, 768 e 1280 px.
+
+| Tela | 360 px | 768 px | 1280 px |
+|---|---|---|---|
+| Página inicial | [![Início em 360 px](docs/img/entrega-inicio-360.png)](docs/img/entrega-inicio-360.png) | [![Início em 768 px](docs/img/entrega-inicio-768.png)](docs/img/entrega-inicio-768.png) | [![Início em 1280 px](docs/img/entrega-inicio-1280.png)](docs/img/entrega-inicio-1280.png) |
+| Busca (público "Mulheres") | [![Busca em 360 px](docs/img/entrega-busca-360.png)](docs/img/entrega-busca-360.png) | [![Busca em 768 px](docs/img/entrega-busca-768.png)](docs/img/entrega-busca-768.png) | [![Busca em 1280 px](docs/img/entrega-busca-1280.png)](docs/img/entrega-busca-1280.png) |
+| Detalhe da oportunidade | [![Detalhe em 360 px](docs/img/entrega-detalhe-360.png)](docs/img/entrega-detalhe-360.png) | [![Detalhe em 768 px](docs/img/entrega-detalhe-768.png)](docs/img/entrega-detalhe-768.png) | [![Detalhe em 1280 px](docs/img/entrega-detalhe-1280.png)](docs/img/entrega-detalhe-1280.png) |
+| Indicadores | [![Indicadores em 360 px](docs/img/entrega-indicadores-360.png)](docs/img/entrega-indicadores-360.png) | [![Indicadores em 768 px](docs/img/entrega-indicadores-768.png)](docs/img/entrega-indicadores-768.png) | [![Indicadores em 1280 px](docs/img/entrega-indicadores-1280.png)](docs/img/entrega-indicadores-1280.png) |
+| Ajuda | [![Ajuda em 360 px](docs/img/entrega-ajuda-360.png)](docs/img/entrega-ajuda-360.png) | [![Ajuda em 768 px](docs/img/entrega-ajuda-768.png)](docs/img/entrega-ajuda-768.png) | [![Ajuda em 1280 px](docs/img/entrega-ajuda-1280.png)](docs/img/entrega-ajuda-1280.png) |
+
+As telas de cada fatia, com cadastro, inscrição e administração, estão em [`docs/img/`](docs/img/).
+O vídeo do `ADMIN` operando categorias e verificando organizações está em
+[`docs/video/plano-b-admin.mp4`](docs/video/plano-b-admin.mp4).
+
+## Arquitetura
+
+O navegador roda o frontend React; ele fala só com a API Spring Boot, que é a única a tocar o
+banco. Detalhes, camadas, endpoints e versões em [`docs/05-arquitetura.md`](docs/05-arquitetura.md).
+
+```mermaid
+flowchart LR
+    nav["Navegador: React + Vite"] -- "HTTPS, JSON, cookie HttpOnly" --> api["API Spring Boot"]
+    subgraph api_["Backend"]
+        api --> seg["Spring Security: CORS, CSRF, JWT"]
+        seg --> ctl["controller"] --> svc["service"] --> repo["repository: Spring Data JPA"]
+    end
+    repo -- "Flyway + JDBC" --> db[("MySQL 8")]
+```
+
+## Tecnologias
+
+| Camada | Escolha |
+|---|---|
+| Backend | Java (nível de linguagem 21) e Spring Boot 4.2, Maven |
+| Persistência e banco | Spring Data JPA, Flyway e MySQL 8, sem Docker ([ADR-002](docs/decisoes/ADR-002-mysql-local-sem-docker.md)) |
+| Segurança | Spring Security, JWT em cookie `HttpOnly`, BCrypt, Bean Validation |
+| Frontend | React e Vite, JavaScript, React Router, CSS Modules, mobile-first |
+| Testes | JUnit 5, Mockito, MockMvc, JaCoCo; Vitest e Testing Library |
+| CI e publicação | GitHub Actions; Netlify (frontend) e Northflank (API e MySQL) |
+
+Versões exatas em [`docs/05-arquitetura.md`](docs/05-arquitetura.md#versões-fixadas).
+
+## Como rodar
+
+Requer JDK 21 ou superior, Maven, Node.js e MySQL 8 locais. Copie `.env.example` para `.env`
+e preencha (inclusive `DEMO_ATIVA=true` e `DEMO_SENHA`, para carregar os dados de demonstração).
+
+1. **Banco** (o próprio usuário executa; a senha de `root` nunca é guardada): `mysql -u root -p -e "source db/criar-banco.sql"`. O script mostra a senha de `tsugira_app`, para o `.env`.
+2. **Backend:** `cd backend; mvn spring-boot:run "-Dspring-boot.run.profiles=dev"` (porta 8080).
+3. **Frontend:** `cd frontend; npm install; npm run dev` (abre em <http://localhost:5173>).
+
+**Contas de demonstração** (só os e-mails; a senha é a `DEMO_SENHA` do `.env`): cidadã
+`marina.demo@example.com`; organizações `responsavel.trilha.demo@example.com`,
+`responsavel.rede.demo@example.com`, `responsavel.primeiropasso.demo@example.com` e
+`responsavel.novorumo.demo@example.com`. A conta `ADMIN` é a do `ADMIN_EMAIL` do `.env`. No site
+publicado, as senhas e a conta `ADMIN` chegam só pelo formulário de entrega, nunca por este
+repositório ([ADR-046](docs/decisoes/ADR-046-verificacao-no-site-publicado.md)).
+
+## Como testar
+
+| Para | Comando |
+|---|---|
+| Backend: testes e cobertura (falha abaixo de 80 %) | `cd backend; mvn verify` |
+| Frontend: testes | `cd frontend; npm test` |
+| Frontend: lint e cobertura (falha abaixo de 70 %) | `cd frontend; npm run lint; npm run coverage` |
+
+Os testes do backend usam o schema `tsugira_test`, recriado pelo Flyway. A estratégia está em
+[`docs/07-testes.md`](docs/07-testes.md). O CI roda três jobs (backend, frontend e segurança) em
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## Cobertura
+
+Números da Fase 8, copiados de [`docs/07-testes.md`](docs/07-testes.md):
+
+| Parte | Testes | Linhas cobertas | Mínimo |
+|---|---|---|---|
+| Backend (`service` e `controller`, JaCoCo) | 2469, 0 falhas | 98,5 % | 80 % |
+| Frontend (v8) | 2780 | 99,03 % | 70 % |
 
 ## Documentação
 
@@ -74,7 +164,34 @@ atuais.**
 | [`docs/05-arquitetura.md`](docs/05-arquitetura.md) | arquitetura, endpoints e backlog |
 | [`docs/06-rastreabilidade.md`](docs/06-rastreabilidade.md) | requisito → caso de uso → endpoint → testes |
 | [`docs/07-testes.md`](docs/07-testes.md) | estratégia de testes e cobertura |
-| [`docs/08-entrega.md`](docs/08-entrega.md) | roteiro de demonstração |
-| [`docs/09-publicacao.md`](docs/09-publicacao.md) | roteiro da publicação de teste (Netlify e Northflank) |
+| [`docs/08-entrega.md`](docs/08-entrega.md) | roteiros de demonstração e de apresentação |
+| [`docs/09-publicacao.md`](docs/09-publicacao.md) | publicação de teste (Netlify e Northflank) |
 | [`docs/openapi.json`](docs/openapi.json) | contrato OpenAPI da API, gerado e conferido por teste |
 | [`docs/decisoes/`](docs/decisoes/) | registros de decisão (ADRs) |
+
+## Como este projeto foi construído
+
+1. **Segurança antes do código:** os requisitos de segurança (RS-xx) viram critérios de aceitação
+   e testes.
+2. **UML como contrato:** todo método público e toda chamada de API existe em um diagrama de
+   sequência antes de ser implementado.
+3. **TDD estrito:** o teste é visto falhar (commit `test:`) antes do código de produção (`feat:`).
+4. **Código mínimo (ponytail):** só o que o requisito pede, sem cortar validação, segurança ou
+   acessibilidade.
+5. **Portão de qualidade antes de cada PR:** testes e cobertura, diagramas conferidos contra o
+   código, revisão de código, de segurança e de experiência.
+6. **Memória do projeto:** um grafo de conhecimento (graphify) e o `docs/ESTADO.md` guiam cada
+   sessão; agents especializados e orquestradores (`/feature`, `/gate`, `/entrega`) executam as
+   fases, com as decisões em ADRs ([`docs/decisoes/`](docs/decisoes/)).
+
+## Próximos passos
+
+Visão de produto para depois do curso. **Nada disto está implementado.**
+
+- **Cliente:** uma secretaria estadual ou municipal (assistência social, trabalho ou direitos
+  humanos), que usa o Tsugira para reunir e verificar as oportunidades da sua região.
+- **Vários administradores por secretaria:** um principal cadastra e desativa os demais. Hoje
+  existe uma única conta `ADMIN`.
+- **Auditoria por funcionário:** cada decisão já registra quem decidiu, quando, o que foi
+  conferido e a observação (RF-08, RS-15); com vários administradores, mostra o trabalho de cada um.
+- **Separação dos dados por secretaria ou região.**

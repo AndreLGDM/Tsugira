@@ -1,7 +1,9 @@
 # 08 — Entrega
 
-> **Situação:** esqueleto. Este documento é escrito na Fase 8 na etapa de documentação e entrega.
-> A parte abaixo, do site publicado, já vale.
+Este documento reúne o que o avaliador precisa para conhecer o Tsugira sem ajuda: o endereço do
+site de demonstração, os usuários de cada perfil, o roteiro de demonstração (cerca de 10 minutos),
+o roteiro de apresentação e o plano B da conta `ADMIN`. A visão geral do projeto está no
+[`README.md`](../README.md).
 
 ## Site de demonstração
 
@@ -30,7 +32,14 @@ entrega**, para ele operar o CRUD de categorias pela interface; ela nunca entra 
 o CRUD de categorias ([lista](img/fatia3-lista-360.png), [criada](img/fatia3-criada-1280.png),
 [janela de remoção](img/fatia3-remover-janela-1280.png)), a verificação de organizações
 ([lista](img/fatia6-admin-organizacoes-1280.png)) e a lista de usuários
-([lista](img/fatia6-admin-usuarios-1280.png)); o vídeo da demonstração entra nesta seção na Fase 8.
+([lista](img/fatia6-admin-usuarios-1280.png)), e o vídeo [`video/plano-b-admin.mp4`](video/plano-b-admin.mp4)
+(55 s, MP4). O vídeo foi gravado pelo Playwright no ambiente local, com um `ADMIN` de teste definido
+só no processo do backend e dados fictícios (`@example.com`). Ele mostra criar a categoria
+"Educação financeira", editá-la com motivo, removê-la com motivo, aprovar a organização "Coletivo
+Acesso Teste" (com o que foi conferido e uma observação), rejeitar "Grupo Exemplo Sem Contato" com
+motivo e o histórico de decisões das organizações. **Limite, dito com honestidade:** o histórico
+das alterações de categoria é só gravado; a consulta dele pela interface "fica para depois"
+(RF-09). A tela avisa "Fica no histórico das categorias", mas não há tela para ler esse histórico.
 **Depois da avaliação**, o responsável troca a senha do ADMIN pela tela "Meus dados" do site
 publicado: a variável `ADMIN_SENHA` só é lida quando a conta é criada, e trocá-la no Northflank
 não muda a senha de uma conta que já existe (FV-9 em [`03-seguranca.md`](03-seguranca.md)).
@@ -46,4 +55,52 @@ serve o contrato nem o Swagger ([ADR-023](decisoes/ADR-023-openapi-so-o-document
 revisto em 2026-12-05); localmente, `mvn spring-boot:run` com o perfil `dev` abre a interface em
 `/swagger-ui.html`.
 
-Vai conter, na Fase 8: roteiro de demonstração e de apresentação do projeto.
+## Roteiro de demonstração (cerca de 10 minutos)
+
+Use o site de demonstração ou a instalação local ([README](../README.md#como-rodar)). Todos os
+dados são fictícios. As senhas e a conta `ADMIN` chegam pelo formulário de entrega.
+
+1. **Visitante (2 min), sem conta.** Em "Início", abra "Oportunidades para mulheres". Na busca,
+   filtre por categoria e por público e digite uma cidade (a lista vem do IBGE). Abra um detalhe.
+   Veja "Indicadores" (oportunidades por categoria e por público), "Como funciona" e "Ajuda".
+2. **Cidadã (3 min), `marina.demo@example.com`.** Entre, abra uma oportunidade e inscreva-se com
+   uma mensagem. Em "Minhas inscrições", edite a mensagem e cancele a inscrição (CRUD de
+   `Inscricao`). Tente se inscrever de novo na mesma oportunidade e veja o aviso de repetição.
+   Em "Meus dados", veja a troca de senha e a exclusão da conta (não exclua a conta de demonstração).
+3. **Organização (3 min), `responsavel.trilha.demo@example.com`.** Em "Minhas oportunidades",
+   crie uma oportunidade, edite-a e remova-a (CRUD de `Oportunidade`). Em "Ver inscrições" de uma
+   oportunidade, aceite ou recuse uma inscrição. Em "Minha organização", veja o status da
+   aprovação. Para ver o fluxo de entrada, crie uma organização nova em "Criar conta" e note que
+   ela só publica depois de aprovada.
+4. **Administração (2 min), conta `ADMIN`.** Em "Categorias", crie, renomeie (com motivo) e
+   remova (com motivo) uma categoria (CRUD de `Categoria`); a remoção é recusada se a categoria
+   estiver em uso. Em "Organizações", aprove ou rejeite uma organização pendente e abra o
+   histórico de decisões. Em "Usuários", busque e desative uma conta de teste.
+5. **Segurança, rápido (opcional).** Sem sessão, abra `/admin/categorias`: a tela pede login. Com
+   a conta de cidadã, a mesma rota mostra "sem permissão". No cadastro, tente uma data de
+   nascimento de menor de 18 anos e uma senha fraca: as duas são recusadas.
+
+Quem não tiver a conta `ADMIN` segue o passo 4 pelo plano B (vídeo e capturas, acima).
+
+## Roteiro de apresentação
+
+Sequência sugerida, de 8 a 10 minutos, com o tempo de cada bloco.
+
+1. **Problema (1 min).** Quem precisa de documento, orientação jurídica, curso ou renda não sabe
+   onde achar o serviço gratuito, e as organizações pequenas não alcançam essas pessoas
+   ([`01-visao.md`](01-visao.md#problema)). Dizer que são hipóteses a validar, sem estatística
+   inventada.
+2. **ODS (1 min).** ODS 10, metas 10.2 e 10.3; ODS 5, meta 5.b. A meta 5.a só como contribuição
+   indireta ([`01-visao.md`](01-visao.md#ods-e-metas)).
+3. **Solução (2 min).** Catálogo único, busca pública, organizações verificadas, inscrição em
+   poucos passos, 18 anos ou mais, sem esporte, saúde nem religião. Os três perfis e os três CRUDs
+   ([README](../README.md#funcionalidades)).
+4. **Demonstração (3 min).** Um recorte do roteiro acima: visitante busca, cidadã se inscreve,
+   organização responde, `ADMIN` aprova uma organização (ao vivo ou pelo vídeo do plano B).
+5. **Qualidade e segurança (2 min).** Segurança planejada antes do código (RS-xx em
+   [`03-seguranca.md`](03-seguranca.md)); UML como contrato e TDD, com a rastreabilidade em
+   [`06-rastreabilidade.md`](06-rastreabilidade.md); cobertura de 98,5 % no backend e 99,03 % no
+   frontend ([`07-testes.md`](07-testes.md)); CI com três jobs.
+6. **Impacto (1 min).** Mais acesso, mais alcance para organizações pequenas, mais segurança e a
+   transparência dos indicadores; a expectativa não é resultado medido. Fechar com os próximos
+   passos do [README](../README.md#próximos-passos): uma secretaria como cliente.

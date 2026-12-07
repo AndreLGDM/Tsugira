@@ -13,6 +13,7 @@ import SessaoProvider, { useSessao } from '../../SessaoProvider';
 // o apiClient é o de verdade: o teste da sessão vencida pega a função que o SessaoProvider registra com aoReceber401
 import apiClient from '../../services/apiClient';
 import Navbar from './Navbar';
+import styles from './Navbar.module.css';
 
 const erroApi = (status, mensagem) => Object.assign(new Error(mensagem), { status, mensagem });
 const usuario = (perfil) => ({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: '1990-05-10', perfil });
@@ -1131,34 +1132,203 @@ describe('Navbar, página atual com o segundo sinal (Fase 7; RNF-10 / CA-22)', (
   const regrasQueTiramABarra = () => REGRAS.filter(({ seletor, corpo }) => ATUAL.test(seletor) && /box-shadow\s*:\s*none/.test(corpo)).map(({ seletor }) => seletor);
   const atuaisNoCabecalho = () => [...document.querySelectorAll('header [aria-current="page"]')];
 
-  it('RNF-10 / CA-22: em /entrar, Entrar tem aria-current e a barra, e Criar conta não', async () => {
-    renderizar('/entrar');
+  // Fase 8 (CA-22, exceção do visitante, 2026-12-07): "Entrar" e "Criar conta" não têm marca visual de página atual (nem barra, nem cor mais
+  // clara, nem a moldura do coral) e o "Menu" não ganha a barra por causa deles; continuam com aria-current="page". Para cada elemento, o
+  // seletor de cada regra (as de @media (min-width) entram conforme a largura) é testado no próprio DOM com element.matches, com os nomes
+  // das classes trocados pelos do CSS Module; :hover, :focus-visible e :active contam como aplicáveis, para valer também na interação.
+  const REGRAS_POR_LARGURA = (() => {
+    const regras = [];
+    let minimo = null;
+    for (const [, media, seletor, corpo] of CSS.matchAll(/@media\s*([^{]+)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
+      if (media !== undefined) {
+        const largura = /^\(min-width:\s*(\d+)px\)$/.exec(media.trim());
+        minimo = largura ? Number(largura[1]) : Infinity; // outras @media (como prefers-reduced-motion) ficam de fora
+      } else if (seletor !== undefined) regras.push({ seletor: seletor.trim(), corpo, minimo: minimo ?? 0 });
+      else minimo = null;
+    }
+    return regras;
+  })();
+  const INTERACAO = /:(hover|focus-visible|focus-within|focus|active)\b/g;
+  const partes = (seletor) => {
+    const lista = [''];
+    let nivel = 0;
+    for (const c of seletor) {
+      if (c === '(') nivel += 1;
+      if (c === ')') nivel -= 1;
+      if (c === ',' && nivel === 0) lista.push('');
+      else lista[lista.length - 1] += c;
+    }
+    return lista.map((parte) => parte.trim());
+  };
+  const paraODom = (parte) =>
+    parte
+      .replace(/::?(before|after)\b/g, '')
+      .replace(INTERACAO, '')
+      .replace(/\.([\w-]+)/g, (trecho, nome) => (styles[nome] ? `.${styles[nome].split(' ')[0]}` : trecho));
+  const alcanca = (elemento, parte) => {
+    try {
+      return elemento.matches(paraODom(parte));
+    } catch {
+      return false;
+    }
+  };
+  // os trechos de regra que chegam ao elemento na largura dada, em ordem de fonte: { parte, corpo }
+  const regrasDe = (elemento, largura) =>
+    REGRAS_POR_LARGURA.filter(({ minimo }) => minimo <= largura).flatMap(({ seletor, corpo }) =>
+      partes(seletor)
+        .filter((parte) => alcanca(elemento, parte))
+        .map((parte) => ({ parte, corpo })),
+    );
+  const MARCA = /inset|var\(--cor-ouro\)|var\(--cor-vinho-profundo\)|var\(--cor-nav-atual\)|var\(--cor-coral-claro\)|var\(--fundo-nav-atual\)/;
+  // as regras condicionadas à página atual que desenham alguma marca no elemento (barra, cor mais clara, fundo ou moldura)
+  const marcasDaPaginaAtual = (elemento, largura) =>
+    regrasDe(elemento, largura)
+      .filter(({ parte, corpo }) => ATUAL.test(parte) && MARCA.test(corpo))
+      .map(({ parte }) => parte);
+  const temBarraDourada = (elemento, largura) =>
+    regrasDe(elemento, largura).some(({ parte, corpo }) => ATUAL.test(parte) && /box-shadow\s*:[^;]*inset[^;]*var\(--cor-ouro\)/.test(corpo));
+  const temCorDePaginaAtual = (elemento, largura) =>
+    regrasDe(elemento, largura).some(({ parte, corpo }) => ATUAL.test(parte) && /(^|[;\s])color\s*:\s*var\(--cor-nav-atual\)/.test(corpo));
 
-    const entrar = await within(principal()).findByRole('link', { name: 'Entrar' });
-    expect(entrar).toHaveAttribute('aria-current', 'page');
-    expect(within(principal()).getByRole('link', { name: 'Criar conta' })).not.toHaveAttribute('aria-current');
-    expect(atuaisNoCabecalho()).toEqual([entrar]);
-    expect(temABarra('.link')).toBe(true);
-    expect(regrasQueTiramABarra()).toEqual([]);
-    // "Criar conta" também é item de primeiro nível; a barra dele, sobre o coral, é vinho profundo (teste abaixo)
+  it.each([
+    ['/entrar', 'Entrar', 'Criar conta'],
+    ['/cadastro', 'Criar conta', 'Entrar'],
+    ['/cadastro/organizacao', 'Criar conta', 'Entrar'],
+  ])('RNF-10 / CA-22: em %s, a 1280 px, "%s" tem aria-current="page" e nenhuma marca visual de página atual (visitante)', async (caminho, atual, outro) => {
+    renderizar(caminho);
+
+    const link = await within(principal()).findByRole('link', { name: atual });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(within(principal()).getByRole('link', { name: outro })).not.toHaveAttribute('aria-current');
+    expect(atuaisNoCabecalho()).toEqual([link]);
+    expect(marcasDaPaginaAtual(link, 1280), `regras que marcam "${atual}" como página atual`).toEqual([]);
   });
 
-  // 1ª rodada do /gate da Fase 7: o dourado some sobre o coral do "Criar conta"; ali a barra da página atual é o vinho profundo do tema,
-  // também no :hover (que, até aqui, trocava o box-shadow pela sombra e apagava a barra)
-  it('RNF-10 / CA-22: no botão coral Criar conta, a barra da página atual é var(--cor-vinho-profundo), não var(--cor-ouro), também no :hover', () => {
-    const regrasDoCta = (comHover) =>
-      REGRAS.flatMap(({ seletor, corpo }) =>
-        seletor
-          .split(',')
-          .map((parte) => parte.trim())
-          .filter((parte) => parte.includes('.cta') && ATUAL.test(parte) && parte.includes(':hover') === comHover)
-          .map(() => corpo),
-      );
-    const barraVinho = /box-shadow\s*:[^;]*inset[^;]*var\(--cor-vinho-profundo\)/;
+  it.each([
+    ['/entrar', 'Entrar'],
+    ['/cadastro', 'Criar conta'],
+    ['/cadastro/organizacao', 'Criar conta'],
+  ])('RNF-10 / CA-22: em %s, a 360 px, com o Menu aberto, "%s" tem aria-current="page", sem marca visual, e o botão Menu não tem a barra (visitante)', async (caminho, atual) => {
+    const user = userEvent.setup();
+    renderizar(caminho);
 
-    expect(regrasDoCta(false).some((corpo) => barraVinho.test(corpo)), 'nenhuma regra .cta[aria-current="page"] desenha a barra vinho profundo').toBe(true);
-    expect(regrasDoCta(true).some((corpo) => barraVinho.test(corpo)), 'nenhuma regra .cta[aria-current="page"]:hover mantém a barra vinho profundo').toBe(true);
-    expect([...regrasDoCta(false), ...regrasDoCta(true)].filter((corpo) => corpo.includes('var(--cor-ouro)'))).toEqual([]);
+    const menu = await within(principal()).findByRole('button', { name: 'Menu' });
+    await user.click(menu);
+    const link = within(principal()).getByRole('link', { name: atual });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(marcasDaPaginaAtual(link, 360), `regras que marcam "${atual}" como página atual`).toEqual([]);
+    expect(marcasDaPaginaAtual(menu, 360), 'regras que dão a barra ao botão Menu').toEqual([]);
+  });
+
+  it('RNF-10 / CA-22: o botão coral Criar conta, na própria página, não tem fundo mais claro nem moldura, também no :hover (visitante)', async () => {
+    renderizar('/cadastro');
+
+    const criar = await within(principal()).findByRole('link', { name: 'Criar conta' });
+    for (const largura of [360, 768, 1280]) {
+      // o :hover comum (.cta:hover, sem aria-current) continua: é o retorno de clicável (RNF-09 / CA-4), não marca de página atual
+      expect(marcasDaPaginaAtual(criar, largura), `largura ${largura}`).toEqual([]);
+    }
+  });
+
+  // espaço entre as caixas dos dois itens (o gap da lista mais as margens dos itens e dos links), como o navegador mostra no hover de "Entrar"
+  it.each([
+    [360, 'vertical, com o Menu aberto'],
+    [1280, 'horizontal'],
+  ])('RNF-10 / CA-22: a %s px (%s), o espaço entre Entrar e Criar conta é de 16 a 24 px (visitante)', async (largura) => {
+    const user = userEvent.setup();
+    renderizar('/');
+
+    const menu = await within(principal()).findByRole('button', { name: 'Menu' });
+    if (largura < 768) await user.click(menu);
+    const entrar = within(principal()).getByRole('link', { name: 'Entrar' });
+    const criar = within(principal()).getByRole('link', { name: 'Criar conta' });
+    const lista = entrar.closest('ul');
+    expect(criar.closest('ul')).toBe(lista);
+
+    const TOKENS = Object.fromEntries(
+      [...readFileSync('src/styles/variaveis.css', 'utf8').matchAll(/(--espaco-\d+)\s*:\s*([^;]+);/g)].map(([, nome, valor]) => [nome, valor.trim()]),
+    );
+    const px = (valor) => {
+      const v = valor.trim().replace(/^var\((--[\w-]+)\)$/, (_t, nome) => TOKENS[nome] ?? valor);
+      if (v === '0') return 0;
+      const medida = /^(-?[\d.]+)(px|rem)$/.exec(v);
+      if (!medida) throw new Error(`medida não reconhecida no teste de espaçamento: "${valor}"`);
+      return Number(medida[1]) * (medida[2] === 'rem' ? 16 : 1);
+    };
+    const valores = (valor) => valor.trim().split(/\s+(?![^(]*\))/);
+    // última declaração de cada propriedade, em ordem de fonte, no estado sem interação
+    // shortcut: ignora a especificidade (só a ordem de fonte); trocar por cascata completa se surgir regra mais específica antes de uma geral
+    const declaracoes = (elemento) => {
+      const final = {};
+      for (const { parte, corpo } of regrasDe(elemento, largura)) {
+        if (new RegExp(INTERACAO.source).test(parte)) continue;
+        for (const declaracao of corpo.split(';')) {
+          const [prop, ...resto] = declaracao.split(':');
+          if (resto.length) final[prop.trim()] = resto.join(':').trim();
+        }
+      }
+      return final;
+    };
+    const vertical = largura < 768;
+    const espacoDaLista = () => {
+      const d = declaracoes(lista);
+      let espaco = 0;
+      for (const [prop, valor] of Object.entries(d)) {
+        if (prop === 'gap') {
+          const [linha, coluna = linha] = valores(valor);
+          espaco = px(vertical ? linha : coluna);
+        }
+        if (prop === (vertical ? 'row-gap' : 'column-gap')) espaco = px(valor);
+      }
+      return espaco;
+    };
+    const margem = (elemento, lado) => {
+      const d = declaracoes(elemento);
+      let total = 0;
+      for (const [prop, valor] of Object.entries(d)) {
+        if (prop === 'margin') {
+          const [cima, direita = cima, baixo = cima, esquerda = direita] = valores(valor);
+          total = px({ cima, direita, baixo, esquerda }[lado]);
+        }
+        const longas = {
+          cima: ['margin-top', 'margin-block-start'],
+          baixo: ['margin-bottom', 'margin-block-end'],
+          esquerda: ['margin-left', 'margin-inline-start'],
+          direita: ['margin-right', 'margin-inline-end'],
+        };
+        if (longas[lado].includes(prop)) total = px(valor);
+      }
+      return total;
+    };
+    const [fimDoPrimeiro, inicioDoSegundo] = vertical ? ['baixo', 'cima'] : ['direita', 'esquerda'];
+    const espaco =
+      espacoDaLista() +
+      margem(entrar.closest('li'), fimDoPrimeiro) +
+      margem(entrar, fimDoPrimeiro) +
+      margem(criar.closest('li'), inicioDoSegundo) +
+      margem(criar, inicioDoSegundo);
+
+    expect(espaco, `espaço entre Entrar e Criar conta a ${largura} px`).toBeGreaterThanOrEqual(16);
+    expect(espaco, `espaço entre Entrar e Criar conta a ${largura} px`).toBeLessThanOrEqual(24);
+  });
+
+  it('RNF-10 / CA-22: quem está logado mantém a barra dourada no botão do grupo fechado e no Menu, e a barra e a cor de página atual no item do painel', async () => {
+    usuarioService.buscarEu.mockResolvedValue(usuario('CIDADAO'));
+    const user = userEvent.setup();
+    renderizar('/minhas-inscricoes');
+
+    const botao = await within(principal()).findByRole('button', { name: 'Minha conta' });
+    const menu = within(principal()).getByRole('button', { name: 'Menu' });
+    expect(temBarraDourada(botao, 1280)).toBe(true);
+    expect(temBarraDourada(menu, 360)).toBe(true);
+
+    const lista = await abrirMenu(user, 'Minha conta');
+    const item = within(lista).getByRole('link', { name: 'Minhas inscrições' });
+    expect(item).toHaveAttribute('aria-current', 'page');
+    expect(temBarraDourada(item, 1280)).toBe(true);
+    expect(temBarraDourada(item, 360)).toBe(true);
+    expect(temCorDePaginaAtual(item, 1280)).toBe(true);
+    expect(regrasQueTiramABarra()).toEqual([]);
   });
 
   it('RNF-10 / CA-22: em /minhas-inscricoes, o botão Minha conta fechado tem a barra, e, aberto, o link tem aria-current e a barra', async () => {

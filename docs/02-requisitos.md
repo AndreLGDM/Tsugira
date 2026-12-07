@@ -4966,19 +4966,23 @@ ambos decididos pelo usuário em 2026-12-06.
   [WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)):** dada uma página
   que está no menu do cabeçalho, quando o cabeçalho é exibido, então, além da cor, a página atual é
   marcada pela mesma barra vertical que marca o item atual dentro do grupo aberto (CA-17),
-  nestes três lugares: no item de primeiro nível que é a página atual ("Entrar"; "Criar conta",
-  nas duas abas de CA-18); no botão do grupo fechado ("Administração ▾" ou "Minha conta ▾") quando
+  nestes lugares: no botão do grupo fechado ("Administração ▾" ou "Minha conta ▾") quando
   a página atual é um item dele; e, abaixo de 768 px, no botão "Menu" (☰) quando a página atual é
-  um item dele. A largura da barra fica reservada também nos itens não marcados (marcar não
+  um item dele. **Exceção do visitante** (decisão do usuário, Fase 8, 2026-12-07): "Entrar" e
+  "Criar conta" (inclusive nas duas abas de CA-18) não têm nenhuma marca visual de página atual,
+  nem barra, nem cor mais clara, nem a moldura do botão coral, e o botão "Menu" não ganha a barra
+  por causa deles; continuam só com `aria-current="page"` para o leitor de tela. Sem indicação
+  visual, não há informação passada só pela cor (WCAG 1.4.1 não se aplica a eles). O espaço entre
+  "Entrar" e "Criar conta" é de 16 a 24 px em 360 e 1280 px. A largura da barra fica reservada também nos itens não marcados (marcar não
   desloca o texto), a barra tem contraste de pelo menos 3:1 com o fundo em que está
   ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)), continua
   visível no `:hover` e no foco, e nada é sublinhado (decisão de 2026-12-05, CA-17). A barra é
-  dourada onde o fundo é vinho (itens do cabeçalho, botões de grupo, "Menu" e itens do grupo
-  aberto); no botão coral "Criar conta", ela usa o vinho profundo do tema, porque o dourado sobre o
-  coral fica em 1,02:1. (Alterado na Fase 7, `/gate`, 2026-12-07: antes, o texto pedia "a mesma
-  barra dourada" em todos os lugares, o que não atinge 3:1 no botão coral.) O `aria-current="page"` continua só no link da página
-  (CA-17). No teste: com o visitante em `/entrar`, a 1280 px, "Entrar" tem `aria-current="page"` e
-  a barra, e "Criar conta" não tem nenhum dos dois; com o `CIDADAO` em `/minhas-inscricoes`, o botão
+  dourada (botões de grupo, "Menu" e itens do grupo aberto, todos sobre o vinho). (Alterado na
+  Fase 8, 2026-12-07: antes, "Entrar" e "Criar conta" tinham a barra, a dourada e, no botão coral,
+  a vinho profunda.) O `aria-current="page"` continua só no link da página
+  (CA-17). No teste: com o visitante em `/entrar` e em `/cadastro`, a 1280 px e a 360 px, "Entrar"
+  e "Criar conta" têm `aria-current="page"` na própria página, sem a barra, sem a cor de página
+  atual e sem a moldura, e o botão "Menu" não tem a barra; com o `CIDADAO` em `/minhas-inscricoes`, o botão
   "Minha conta ▾" fechado tem a barra, e, aberto, o link "Minhas inscrições" tem
   `aria-current="page"` e a barra; a 360 px, na mesma página, o botão "Menu" tem a barra; na
   página inicial, nenhum item nem botão do cabeçalho tem a barra. A aparência é conferida no
