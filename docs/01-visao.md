@@ -142,18 +142,17 @@ funcionando com dados de demonstração e a página de indicadores.
 
 ## Checklist do edital
 
-Requisitos inegociáveis. Nesta fase ainda não existe código: a evidência de cada item é o
-requisito que o cobre. A coluna "Atendido" só é marcada no portão final (Fase 7), quando a
-evidência passa a ser o código, os testes e as capturas de tela.
+Requisitos inegociáveis. Cada item só está marcado (☑) com evidência verificável no repositório:
+código, teste ou documento, com o caminho. Estado na Fase 7.
 
-| # | Requisito | Atendido | Evidência nesta fase | Evidência final |
-|---|---|---|---|---|
-| 1 | Alinhado a pelo menos uma destas ODS: 4, 5, 8 ou 10 | ☐ | Seção [ODS e metas](#ods-e-metas): ODS 10 (metas 10.2 e 10.3) e ODS 5 (metas 5.b e 5.a); [RF-15](02-requisitos.md#rf-15), [RF-17](02-requisitos.md#rf-17), [RF-26](02-requisitos.md#rf-26) | README e demonstração |
-| 2 | **Não** é voltado a menores de 18 anos (o cadastro valida idade mínima de 18) | ☐ | [RF-02](02-requisitos.md#rf-02) (validação no backend, em todo cadastro); [RF-10](02-requisitos.md#rf-10) (nenhum público prioritário de menores) | Testes de RF-02 na API |
-| 3 | **Não** trata de esporte, saúde ou religião | ☐ | [RF-10](02-requisitos.md#rf-10) (categorias iniciais e avisos); [RF-08](02-requisitos.md#rf-08) e [RF-18](02-requisitos.md#rf-18) (moderação) | Dados de demonstração conferidos na Fase 7 |
-| 4 | Banco de dados **MySQL** estruturado, com tabelas relacionadas | ☐ | [RNF-06](02-requisitos.md#rnf-06); entidades relacionadas em [Vocabulário](02-requisitos.md#vocabulário-do-domínio) | Diagrama ER (Fase 3) e migrações Flyway |
-| 5 | Backend: **API em Java**, funcional | ☐ | [RNF-06](02-requisitos.md#rnf-06) | Código, testes e contrato OpenAPI |
-| 6 | Pelo menos **3 CRUDs completos** (criar, listar, atualizar, remover), todos operáveis pela interface | ☐ | [Os CRUDs exigidos pelo edital](02-requisitos.md#os-cruds-exigidos-pelo-edital): `Categoria` (RF-09), `Oportunidade` (RF-11 a RF-14) e `Inscricao` (RF-19 a RF-24) | Roteiro de demonstração (Fase 8) |
-| 7 | Frontend em **ReactJS**, **componentizado** (nenhuma página monolítica) | ☐ | [RNF-06](02-requisitos.md#rnf-06) | Código do frontend e revisão |
-| 8 | A proposta deixa claro: problema, ODS, público-alvo e impacto esperado | ☐ | Seções [Problema](#problema), [ODS e metas](#ods-e-metas), [Público-alvo](#público-alvo) e [Impacto esperado](#impacto-esperado) deste documento | README de entrega |
-| 9 | Site **responsivo** | ☐ | [RNF-01](02-requisitos.md#rnf-01) (360, 768 e 1280 px) | Capturas de tela nas três larguras (Fase 6) |
+| # | Requisito | Atendido | Evidência |
+|---|---|---|---|
+| 1 | Alinhado a pelo menos uma destas ODS: 4, 5, 8 ou 10 | ☑ | Seção [ODS e metas](#ods-e-metas): ODS 10 (metas 10.2 e 10.3) e ODS 5 (metas 5.b e 5.a); [RF-15](02-requisitos.md#rf-15), [RF-17](02-requisitos.md#rf-17), [RF-26](02-requisitos.md#rf-26) |
+| 2 | **Não** é voltado a menores de 18 anos (o cadastro valida idade mínima de 18) | ☑ | Validação no backend em [`UsuarioService`](../backend/src/main/java/br/com/tsugira/service/UsuarioService.java) (RS-34, [RF-02](02-requisitos.md#rf-02)); testes em [`UsuarioServiceTest`](../backend/src/test/java/br/com/tsugira/service/UsuarioServiceTest.java) (aceita quem completa 18 hoje, recusa quem completa amanhã) e em [`OrganizacaoControllerTest`](../backend/src/test/java/br/com/tsugira/controller/OrganizacaoControllerTest.java); datas extremas em [`EntradaHostilTest`](../backend/src/test/java/br/com/tsugira/controller/EntradaHostilTest.java) |
+| 3 | **Não** trata de esporte, saúde ou religião | ☑ | As seis categorias iniciais em [`V2__inserir_categorias_iniciais.sql`](../backend/src/main/resources/db/migration/V2__inserir_categorias_iniciais.sql) não incluem nenhum desses temas; o aviso ao criar categoria está em [`JanelaDeCategoria.jsx`](../frontend/src/pages/AdminCategoriasPage/JanelaDeCategoria.jsx); a moderação que remove oportunidade fora do edital é [RF-08](02-requisitos.md#rf-08) e [RF-18](02-requisitos.md#rf-18) |
+| 4 | Banco de dados **MySQL** estruturado, com tabelas relacionadas | ☑ | Migrações Flyway em [`db/migration`](../backend/src/main/resources/db/migration) (`V1__criar_tabelas.sql` e seguintes); diagrama em [`04-uml/er.md`](04-uml/er.md); [RNF-06](02-requisitos.md#rnf-06) |
+| 5 | Backend: **API em Java**, funcional | ☑ | Código em [`backend/src/main/java`](../backend/src/main/java/br/com/tsugira); contrato em [`openapi.json`](openapi.json); testes e cobertura em [`07-testes.md`](07-testes.md); [RNF-06](02-requisitos.md#rnf-06) |
+| 6 | Pelo menos **3 CRUDs completos** (criar, listar, atualizar, remover), todos operáveis pela interface | ☑ | [Os CRUDs exigidos pelo edital](02-requisitos.md#os-cruds-exigidos-pelo-edital): `Categoria` ([`AdminCategoriasPage`](../frontend/src/pages/AdminCategoriasPage)), `Oportunidade` ([`MinhasOportunidadesPage`](../frontend/src/pages/MinhasOportunidadesPage) e [`OportunidadeFormPage`](../frontend/src/pages/OportunidadeFormPage)) e `Inscricao` ([`MinhasInscricoesPage`](../frontend/src/pages/MinhasInscricoesPage)); controllers e testes `CategoriaControllerTest`, `OportunidadeControllerTest` e `InscricaoControllerTest` em [`backend/src/test/.../controller`](../backend/src/test/java/br/com/tsugira/controller) |
+| 7 | Frontend em **ReactJS**, **componentizado** (nenhuma página monolítica) | ☑ | [`frontend/src/pages`](../frontend/src/pages) (uma pasta por página, com subcomponentes e teste) e [`frontend/src/components`](../frontend/src/components); lista de componentes em [`04-uml/classes.md`](04-uml/classes.md); [RNF-06](02-requisitos.md#rnf-06) |
+| 8 | A proposta deixa claro: problema, ODS, público-alvo e impacto esperado | ☑ | Seções [Problema](#problema), [ODS e metas](#ods-e-metas), [Público-alvo](#público-alvo) e [Impacto esperado](#impacto-esperado) deste documento |
+| 9 | Site **responsivo** | ☑ | [RNF-01](02-requisitos.md#rnf-01) (360, 768 e 1280 px); capturas nas três larguras, por exemplo [360](img/ajustes-cadastro-360.png), [768](img/ajustes-cadastro-768.png) e [1280](img/ajustes-cadastro-1280.png) |
