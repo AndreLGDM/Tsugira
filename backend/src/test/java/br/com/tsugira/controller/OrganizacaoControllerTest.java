@@ -67,6 +67,7 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     private static final String LINK_ANTIGO = "https://antigo.exemplo.org";
     private static final String MOTIVO = "Atuação fora do escopo da plataforma.";
     private static final String MENSAGEM_IDADE = "É preciso ter 18 anos ou mais para se cadastrar.";
+    private static final String MENSAGEM_IDADE_MAXIMA = "A data indica mais de 120 anos. Confira o ano de nascimento.";
     private static final String MENSAGEM_ACEITE = "Para criar a conta, marque que você leu o aviso de privacidade.";
     private static final String MENSAGEM_COMPOSICAO = "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo.";
     private static final String MENSAGEM_NOME_BLOQUEADO = "O nome não pode ser alterado depois da aprovação.";
@@ -479,6 +480,53 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.campos['responsavel.dataNascimento']").value(MENSAGEM_IDADE))
                 .andExpect(jsonPath("$.campos['responsavel.email']").doesNotExist());
 
+        assertThat(contarUsuarios()).isEqualTo(1);
+        assertThat(contarOrganizacoes()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-7, RS-34: responsável que completa 121 anos hoje recebe 400 em responsavel.dataNascimento e quem completa amanhã é aceito")
+    void cadastrar_deveRecusar121AnosEAceitar120_noResponsavel() throws Exception {
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "responsavel").put("dataNascimento", hoje().minusYears(121).toString());
+
+        mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos['responsavel.dataNascimento']").value(MENSAGEM_IDADE_MAXIMA));
+        assertThat(contarUsuarios()).isZero();
+        assertThat(contarOrganizacoes()).isZero();
+
+        parte(corpo, "responsavel").put("dataNascimento", hoje().minusYears(121).plusDays(1).toString());
+
+        mvc.perform(pedidoDeCadastro(corpo)).andExpect(status().isCreated());
+        assertThat(contarUsuarios()).isEqualTo(1);
+        assertThat(contarOrganizacoes()).isEqualTo(1);
+    }
+
+    static Stream<Arguments> datasExtremas() {
+        return Stream.of(
+                Arguments.of("+999999999-12-31", MENSAGEM_IDADE),
+                Arguments.of("-999999999-01-01", MENSAGEM_IDADE_MAXIMA),
+                Arguments.of("0999-12-31", MENSAGEM_IDADE_MAXIMA));
+    }
+
+    @ParameterizedTest(name = "nascimento {0}")
+    @MethodSource("datasExtremas")
+    @DisplayName("RF-02 / CA-8, RS-34: data de nascimento extrema responde 400, nunca 500, e nada é criado")
+    void cadastrar_deveResponder400NoCampo_quandoDataExtrema(String nascimento, String mensagem) throws Exception {
+        // e-mail já cadastrado: a idade vem antes e a recusa não diz que a conta existe (RR-2)
+        inserirUsuario("maria@exemplo.com", "CIDADAO");
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "responsavel").put("dataNascimento", nascimento);
+
+        MvcResult resultado = mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos['responsavel.dataNascimento']").value(mensagem))
+                .andReturn();
+
+        Map<String, Object> campos = JsonPath.read(resultado.getResponse().getContentAsString(StandardCharsets.UTF_8), "$.campos");
+        assertThat(campos).containsOnlyKeys("responsavel.dataNascimento");
         assertThat(contarUsuarios()).isEqualTo(1);
         assertThat(contarOrganizacoes()).isZero();
     }

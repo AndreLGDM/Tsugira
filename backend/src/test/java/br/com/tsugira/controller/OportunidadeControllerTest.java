@@ -579,6 +579,52 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         assertThat(linha(id).get("editada_em")).isNull();
     }
 
+    // ---------- Fase 7: piso do início e datas fora da faixa do banco (RF-13 / CA-14, RS-16, RS-23, F7-2) ----------
+
+    static Stream<Arguments> iniciosForaDaFaixaDoBanco() {
+        return Stream.of("publicar", "editar").flatMap(operacao -> Stream.of("-999999999-01-01T00:00", "0001-01-01T00:00",
+                "0999-12-31T23:59", "+999999999-12-31T23:59").map(inicio -> Arguments.of(operacao, inicio)));
+    }
+
+    @ParameterizedTest(name = "{0}, início {1}")
+    @MethodSource("iniciosForaDaFaixaDoBanco")
+    @DisplayName("RS-16, RS-23: início fora da faixa do banco responde 400 em inicio, nunca 500")
+    void inicioForaDaFaixaDoBanco_deveResponder400EmInicio(String operacao, String inicio) throws Exception {
+        long responsavel = dona();
+        long id = oportunidadeDe(responsavel);
+        Object inicioGravado = linha(id).get("inicio");
+        Map<String, Object> corpo = corpoCom("inicio", inicio);
+
+        MvcResult resultado = mvc.perform("publicar".equals(operacao) ? publicar(sessaoDe(responsavel), corpo)
+                : editar(sessaoDe(responsavel), id, corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.inicio").exists())
+                .andReturn();
+
+        semDetalheInterno(resultado);
+        assertThat(contarOportunidades()).isEqualTo(1);
+        assertThat(linha(id).get("inicio")).isEqualTo(inicioGravado);
+        assertThat(linha(id).get("editada_em")).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-14: o 400 do piso traz a data da publicação em dd/mm/aaaa")
+    void atualizar_deveResponder400ComADataDaPublicacao_quandoInicioAntesDoDiaDaPublicacao() throws Exception {
+        long responsavel = dona();
+        // publicada em 2026-11-20 às 09:00 (oportunidadeDe)
+        long id = oportunidadeDe(responsavel);
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpoCom("inicio", "2026-11-19T23:59:00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.inicio").value(
+                        "O início não pode ser antes da publicação da oportunidade, em 20/11/2026. Escolha uma data a partir desse dia."));
+        assertThat(linha(id).get("editada_em")).isNull();
+
+        mvc.perform(editar(sessaoDe(responsavel), id, corpoCom("inicio", "2026-11-20T00:00:00")))
+                .andExpect(status().isOk());
+    }
+
     // ---------- trava com inscrição aceita (UC-17, fatia 5; RF-13 / CA-8, RS-48) ----------
 
     /** O corpo com local, início e modalidade iguais aos gravados por oportunidadeDe. */

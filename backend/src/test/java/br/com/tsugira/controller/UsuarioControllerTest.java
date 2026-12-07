@@ -1,6 +1,7 @@
 package br.com.tsugira.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static br.com.tsugira.RelogioAjustavel.FUSO;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -36,6 +38,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.jayway.jsonpath.JsonPath;
+
 import br.com.tsugira.TesteDeIntegracao;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -43,6 +47,7 @@ class UsuarioControllerTest extends TesteDeIntegracao {
 
     private static final String SENHA = "Tsugira#2026a";
     private static final String MENSAGEM_IDADE = "É preciso ter 18 anos ou mais para se cadastrar.";
+    private static final String MENSAGEM_IDADE_MAXIMA = "A data indica mais de 120 anos. Confira o ano de nascimento.";
     private static final String MENSAGEM_MINIMO = "A senha deve ter pelo menos 8 caracteres.";
     private static final String MENSAGEM_MAXIMO = "A senha pode ter até 72 caracteres.";
     private static final String MENSAGEM_COMPOSICAO = "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo.";
@@ -445,6 +450,83 @@ class UsuarioControllerTest extends TesteDeIntegracao {
                         hoje().minusYears(121).plusDays(1).toString()))))
                 .andExpect(status().isCreated());
         assertThat(contarUsuarios()).isEqualTo(1);
+    }
+
+    // ---------- Fase 7: datas extremas, vetor e 29/02 (RF-02 / CA-8 e CA-9, RS-34, RS-16, F7-1, F7-23) ----------
+
+    static Stream<Arguments> datasExtremas() {
+        return Stream.of(
+                Arguments.of("+999999999-12-31", MENSAGEM_IDADE),
+                Arguments.of("-999999999-01-01", MENSAGEM_IDADE_MAXIMA),
+                Arguments.of("0999-12-31", MENSAGEM_IDADE_MAXIMA));
+    }
+
+    @ParameterizedTest(name = "nascimento {0}")
+    @MethodSource("datasExtremas")
+    @DisplayName("RF-02 / CA-8, RS-34: data de nascimento extrema responde 400, nunca 500, e nada é criado")
+    void cadastrarCidadao_deveResponder400NoCampo_quandoDataExtrema(String nascimento, String mensagem) throws Exception {
+        // e-mail já cadastrado: a idade vem antes e a recusa não diz que a conta existe (RR-2)
+        gravarUsuario("Maria Souza", "maria@exemplo.com", SENHA, "CIDADAO");
+
+        MvcResult resultado = mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA, nascimento))))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.campos.dataNascimento").value(mensagem))
+                .andReturn();
+
+        Map<String, Object> campos = JsonPath.read(resultado.getResponse().getContentAsString(StandardCharsets.UTF_8), "$.campos");
+        assertThat(campos).containsOnlyKeys("dataNascimento");
+        assertThat(contarUsuarios()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RS-16, RS-34: data em vetor passa pelas mesmas regras da data em texto")
+    void cadastrarCidadao_deveAplicarAsMesmasRegras_quandoDataEmVetor() throws Exception {
+        LocalDate amanhaDos18 = hoje().minusYears(18).plusDays(1);
+        LocalDate hojeDos18 = hoje().minusYears(18);
+        Map<String, Object> corpo = cadastroDaMaria();
+
+        corpo.put("dataNascimento", List.of(999999999, 12, 31));
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content(json(corpo)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.dataNascimento").value(MENSAGEM_IDADE));
+        corpo.put("dataNascimento", List.of(amanhaDos18.getYear(), amanhaDos18.getMonthValue(), amanhaDos18.getDayOfMonth()));
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content(json(corpo)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.dataNascimento").value(MENSAGEM_IDADE));
+        assertThat(contarUsuarios()).isZero();
+
+        corpo.put("dataNascimento", List.of(hojeDos18.getYear(), hojeDos18.getMonthValue(), hojeDos18.getDayOfMonth()));
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content(json(corpo)))
+                .andExpect(status().isCreated());
+        assertThat(contarUsuarios()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-9, RS-34: pela API, quem nasceu em 29/02 é recusado em 28/02 e aceito em 1º/03")
+    void cadastrarCidadao_deveRecusarEm28EAceitarEm1DeMarco_quandoNasceuEm29DeFevereiro() throws Exception {
+        Instant agoraDeVerdade = relogio.instant();
+        try {
+            relogio.avancar(Duration.between(relogio.instant(), LocalDateTime.of(2026, 2, 28, 10, 0).atZone(FUSO).toInstant()));
+            mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA, "2008-02-29"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos.dataNascimento").value(MENSAGEM_IDADE));
+            assertThat(contarUsuarios()).isZero();
+
+            relogio.avancar(Duration.ofDays(1));
+            mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA, "2008-02-29"))))
+                    .andExpect(status().isCreated());
+            assertThat(contarUsuarios()).isEqualTo(1);
+        } finally {
+            // o contexto é compartilhado: os outros testes partem do relógio de agora
+            relogio.avancar(Duration.between(relogio.instant(), agoraDeVerdade));
+        }
     }
 
     @Test

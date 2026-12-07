@@ -865,6 +865,54 @@ class OportunidadeServiceTest {
         assertThat(campo(oportunidadeGravada(), "inicio")).isEqualTo(LocalDateTime.of(2026, 11, 30, 9, 0));
     }
 
+    // ---------- Fase 7: piso do início na edição (RF-13 / CA-14, RS-16, F7-2, FV-2, FV-3) ----------
+
+    // a oportunidade de teste foi publicada (criadaEm) em 2026-11-20 às 09:00
+    private static final String MENSAGEM_PISO_DO_INICIO =
+            "O início não pode ser antes da publicação da oportunidade, em 20/11/2026. Escolha uma data a partir desse dia.";
+
+    static Stream<LocalDateTime> iniciosAntesDaPublicacao() {
+        return Stream.of(LocalDateTime.of(2026, 11, 19, 23, 59), LocalDate.MIN.atStartOfDay(),
+                LocalDateTime.of(999, 12, 31, 10, 0));
+    }
+
+    @ParameterizedTest(name = "início {0}")
+    @MethodSource("iniciosAntesDaPublicacao")
+    @DisplayName("RF-13 / CA-14, RS-16: na edição, início anterior ao dia da publicação responde 400 no campo")
+    void atualizar_deveRecusarInicioAnteriorAoDiaDaPublicacao(LocalDateTime inicio) {
+        Oportunidade existente = atualizarChegaAGravar();
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("inicio", inicio), ID_DA_RESPONSAVEL));
+
+        assertCampoInvalido(erro, "inicio", MENSAGEM_PISO_DO_INICIO);
+        verify(oportunidadeRepository, never()).saveAndFlush(any());
+        assertThat(campo(existente, "inicio")).isEqualTo(LocalDateTime.of(2027, 1, 5, 14, 0));
+    }
+
+    @Test
+    @DisplayName("RF-13 / CA-14, RS-16: na edição, o início no dia da publicação, às 00:00, é aceito (FV-2)")
+    void atualizar_deveAceitarInicioNoDiaDaPublicacao() {
+        atualizarChegaAGravar();
+
+        service.atualizar(ID_DA_OPORTUNIDADE, pedidoCom("inicio", LocalDateTime.of(2026, 11, 20, 0, 0)), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidadeGravada(), "inicio")).isEqualTo(LocalDateTime.of(2026, 11, 20, 0, 0));
+    }
+
+    @Test
+    @DisplayName("RS-16: o início igual ao gravado não passa pelo piso (FV-3)")
+    void atualizar_deveAceitarInicioIgualAoGravado_quandoAnteriorAPublicacao() {
+        Oportunidade existente = atualizarChegaAGravar();
+        // gravado antes desta fase, quando a P-15 deixava o início anterior à publicação
+        ReflectionTestUtils.setField(existente, "inicio", LocalDateTime.of(2026, 11, 1, 10, 0));
+
+        service.atualizar(ID_DA_OPORTUNIDADE, new Pedido().com("inicio", LocalDateTime.of(2026, 11, 1, 10, 0))
+                .com("vagas", 40).montar(), ID_DA_RESPONSAVEL);
+
+        assertThat(campo(oportunidadeGravada(), "vagas")).isEqualTo(40);
+    }
+
     @Test
     @DisplayName("RF-13 / CA-3: editar com prazo anterior a hoje lança erro no campo prazo e nada muda")
     void atualizar_deveRecusarPrazoNoPassado() {
