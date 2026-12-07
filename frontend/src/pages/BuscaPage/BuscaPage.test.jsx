@@ -1395,3 +1395,62 @@ describe('BuscaPage, dica do público geral (RF-15 / CA-20)', () => {
     expect(screen.queryByText(DICA_GERAL)).not.toBeInTheDocument();
   });
 });
+
+// Fase 7 (RF-15 / CA-21, F7-3; classes.md, BuscaPage): com o texto aplicado (o do endereço) que contém, sem diferença de maiúsculas e
+// acentos, "BPC", "auxílio" ou "CadÚnico" como palavra inteira, ou "Bolsa Família", o Alert informativo fixo, depois da linha do resultado
+// ou da lista vazia e antes do primeiro cartão, fora da região role="status" do resultado; decisão só da tela (a chamada não muda).
+// RNF-10 / CA-23: o ícone de informação, reconhecido pelo data-icone do svg do IconeDoAviso (classes.md, IconeDoAviso).
+describe('BuscaPage, aviso de benefício (Fase 7; RF-15 / CA-21)', () => {
+  const AVISO_BENEFICIO =
+    'O Tsugira não concede benefícios nem faz inscrição no CadÚnico. Para BPC, Bolsa Família ou CadÚnico, procure o CRAS da sua cidade. Para o BPC, também o Meu INSS ou o telefone 135.';
+  const avisos = () => screen.queryAllByText(textoInteiro(AVISO_BENEFICIO));
+
+  it.each(['BPC', 'bpc', 'bolsa familia', 'Bolsa Família', 'Auxílio Brasil', 'auxilio', 'cadunico'])(
+    'RF-15 / CA-21: BPC, bpc, bolsa familia, Bolsa Família, Auxílio Brasil, auxilio e cadunico mostram o aviso de informação, fora da região de status (%s)',
+    async (termo) => {
+      await aberta([O1], `/oportunidades?texto=${encodeURIComponent(termo)}`);
+
+      const aviso = await screen.findByText(textoInteiro(AVISO_BENEFICIO));
+      expect(avisos()).toHaveLength(1);
+      expect(anuncioDoResultado()).not.toContainElement(aviso);
+      expect(anuncioDoResultado()).not.toHaveTextContent('O Tsugira não concede');
+      // logo depois da linha do resultado e antes do primeiro cartão
+      expect(ordem(anuncioDoResultado(), aviso)).toBe(true);
+      expect(ordem(aviso, cartaoDe(O1.titulo))).toBe(true);
+      // fixo: sem botão de fechar
+      const caixa = aviso.closest('[tabindex="-1"]') ?? aviso.parentElement;
+      expect(within(caixa).queryByRole('button')).not.toBeInTheDocument();
+      expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'informativo');
+    },
+  );
+
+  it.each(['auxiliar de cozinha', 'bolsa de estudos', 'curso'])('RF-15 / CA-21: auxiliar de cozinha, bolsa de estudos e curso não mostram o aviso (%s)', async (termo) => {
+    await aberta([O1], `/oportunidades?texto=${encodeURIComponent(termo)}`);
+
+    expect(avisos()).toHaveLength(0);
+  });
+
+  it('RF-15 / CA-21: o aviso aparece uma vez, também com a lista vazia, e a busca seguinte sem os termos o tira', async () => {
+    await aberta([], '/oportunidades?texto=BPC');
+
+    const aviso = await screen.findByText(textoInteiro(AVISO_BENEFICIO));
+    expect(avisos()).toHaveLength(1);
+    expect(ordem(mensagemVisivel(VAZIA), aviso)).toBe(true);
+    expect(anuncioDoResultado()).not.toContainElement(aviso);
+
+    oportunidadeService.buscar.mockResolvedValue(pagina([O3]));
+    const user = userEvent.setup();
+    await user.clear(campoTexto());
+    await user.type(campoTexto(), 'curso');
+    await user.click(buscarBotao());
+
+    expect(await screen.findByText(O3.titulo)).toBeInTheDocument();
+    expect(avisos()).toHaveLength(0);
+  });
+
+  it('RF-15 / CA-21: sem texto aplicado, o aviso não aparece', async () => {
+    await aberta([O1, O3, O2]);
+
+    expect(avisos()).toHaveLength(0);
+  });
+});

@@ -964,6 +964,22 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     },
   );
 
+  // Fase 7 (RNF-10 / CA-23; classes.md, InscricaoNoDetalhe): o aviso passa de Alert tipo="erro" a tipo="alerta" (data-icone="alerta")
+  it('RNF-10 / CA-23: o aviso "Não sabemos se a inscrição foi enviada." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    inscricaoService.criar.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(enviarInscricao());
+
+    const aviso = await screen.findByText(contem('Não sabemos se a inscrição foi enviada.'));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
+  });
+
   it('RF-19 / CA-12: o 409 de inscrição repetida depois de um envio sem confirmação mostra o aviso de inscrição enviada, não um erro', async () => {
     inscricaoService.criar.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockRejectedValueOnce(erroApi(409, JA_INSCRITO_API));
     const user = userEvent.setup();

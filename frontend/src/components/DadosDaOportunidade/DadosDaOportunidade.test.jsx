@@ -129,3 +129,18 @@ describe('DadosDaOportunidade, cidade fora da lista no público (RF-15 / CA-19, 
     expect(container.textContent).not.toMatch(/fora da lista|IBGE/);
   });
 });
+
+// Fase 7 (RF-15 / CA-6 revisto, F7-26; classes.md, DadosDaOportunidade): no cartão e no detalhe, "Prazo para se inscrever" vem antes de
+// "Início", para quem lê de cima para baixo não tomar o início pelo prazo
+describe('DadosDaOportunidade, ordem do prazo (Fase 7)', () => {
+  it.each([
+    ['no detalhe', {}],
+    ['no cartão', { publicoPorUltimo: true }],
+  ])('RF-15 / CA-6: o prazo para se inscrever aparece antes do início (%s)', (_caso, props) => {
+    render(<DadosDaOportunidade oportunidade={oportunidade()} {...props} />);
+
+    const prazo = screen.getByText('Prazo para se inscrever');
+    const inicio = screen.getByText('Início');
+    expect(Boolean(prazo.compareDocumentPosition(inicio) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+});

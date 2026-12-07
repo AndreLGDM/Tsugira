@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import FormField from './FormField';
+import Alert from '../Alert/Alert';
 
 describe('FormField', () => {
   it('RNF-09 / CA-3: com obrigatorio, o rótulo mostra "(obrigatório)" e o campo é anunciado como obrigatório', () => {
@@ -181,15 +182,18 @@ describe('FormField', () => {
       expect(campo).not.toHaveAttribute('aria-invalid');
     });
 
-    it('RF-01 / CA-19: o ícone do balão é o mesmo ícone de alerta do aviso, decorativo', () => {
+    // Fase 7 (RNF-10 / CA-23): o balão é alerta (triângulo) e o aviso imediato da senha é erro (círculo com X); até a Fase 7, os dois
+    // tinham o mesmo ícone, e este teste afirmava isso
+    it('RF-01 / CA-19, RNF-10 / CA-23: o ícone do balão é o de alerta, decorativo, diferente do ícone de erro do aviso', () => {
       const { container: doAviso } = render(<FormField id="a" label="Campo A" aviso="A senha não pode ter acentos." />);
-      const iconeDoAlerta = doAviso.querySelector('svg[aria-hidden="true"]');
+      const iconeDoAviso = doAviso.querySelector('svg[aria-hidden="true"]');
 
       const { container } = render(<FormField id="b" label="Campo B" balao={BALAO} />);
 
       const icones = container.querySelector('#b-balao').querySelectorAll('svg[aria-hidden="true"]');
       expect(icones).toHaveLength(1);
-      expect(icones[0].isEqualNode(iconeDoAlerta)).toBe(true);
+      expect(icones[0]).toHaveAttribute('data-icone', 'alerta');
+      expect(icones[0].isEqualNode(iconeDoAviso)).toBe(false);
     });
 
     it('RF-01 / CA-19, RS-47: a região do balão existe sempre; sem texto, fica vazia e fora do aria-describedby; com texto, entra; tirando o texto, sai', () => {
@@ -325,3 +329,38 @@ function depois(a, b) {
 function contem(texto) {
   return new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 }
+
+// Fase 7 (RNF-10 / CA-23, CA-20; classes.md, IconeDoAviso e FormField): o erro de campo e os avisos imediatos (o `aviso` sem `sucesso`)
+// com o círculo com X (`erro`); o `aviso` com `sucesso`, o ✓; o balão de senha vazada, o triângulo (`alerta`). O desenho é reconhecido
+// pelo data-icone do svg do IconeDoAviso; a dica neutra continua sem ícone.
+describe('FormField, ícone por tipo (Fase 7; RNF-10 / CA-23)', () => {
+  const iconesEm = (id) => document.getElementById(id).querySelectorAll('svg');
+
+  it.each([
+    ['o erro de campo', { erro: 'Informe o nome.' }, 'campo-erro', 'erro'],
+    ['o aviso imediato da senha', { aviso: 'A senha não pode ter acentos.' }, 'campo-aviso', 'erro'],
+    ['o aviso com sucesso', { aviso: 'As senhas são iguais.', sucesso: true }, 'campo-aviso', 'sucesso'],
+    ['o balão de senha vazada', { balao: 'Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra.' }, 'campo-balao', 'alerta'],
+  ])('RNF-10 / CA-23: %s mostra um svg com aria-hidden e o ícone do tipo certo', (_caso, props, regiao, tipo) => {
+    render(<FormField id="campo" label="Campo" {...props} />);
+
+    const icones = iconesEm(regiao);
+    expect(icones).toHaveLength(1);
+    expect(icones[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(icones[0]).toHaveAttribute('data-icone', tipo);
+  });
+
+  it('RNF-10 / CA-23: o erro de campo e o resumo mostram o mesmo ícone do aviso de erro', () => {
+    render(<FormField id="campo" label="Campo" erro="Informe o nome." />);
+    const { container } = render(<Alert tipo="erro">Mensagem de erro.</Alert>);
+
+    expect(iconesEm('campo-erro')[0].isEqualNode(container.querySelector('svg'))).toBe(true);
+  });
+
+  it('RNF-10 / CA-23: nenhum "!" em texto como ícone, e a dica neutra continua sem ícone', () => {
+    render(<FormField id="campo" label="Campo" dica="Como está no seu documento." erro="Informe o nome." />);
+
+    expect(document.getElementById('campo-erro').textContent).toBe('Erro: Informe o nome.');
+    expect(document.getElementById('campo-dica').querySelector('svg')).toBeNull();
+  });
+});

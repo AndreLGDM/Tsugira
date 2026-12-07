@@ -1228,8 +1228,10 @@ describe('CadastroCidadaoPage', () => {
     await waitFor(() => expect(campo.enviar()).toBeDisabled());
   });
 
+  // Fase 7 (RF-01 / CA-24): o 500 deixou de mostrar a mensagem da API; o aviso "Não sabemos se a conta foi criada." está no describe da Fase 7.
+  // Um erro sem campo que não é 5xx continua com a mensagem devolvida pela API.
   it('erro inesperado: mostra a mensagem devolvida pela API', async () => {
-    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(500, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
+    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(404, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
     const user = userEvent.setup();
     renderizar();
 
@@ -1327,16 +1329,29 @@ describe('CadastroCidadaoPage', () => {
     });
   });
 
-  // o backend usa LocalDate.plusYears(18): 2008-02-29 + 18 anos = 2026-02-28 em ano não bissexto
-  describe('com a data de hoje fixada em 2026-02-28', () => {
-    beforeEach(() => {
+  // Fase 7 (RF-02 / CA-9, F7-23; Lei 810/1949, art. 3º): quem nasceu em 29/02 completa 18 anos em 1º/03 nos anos não bissextos.
+  // Antes, este teste afirmava o aceite em 2026-02-28 (a soma de anos da plataforma); o contrato mudou a regra.
+  describe('quem nasceu em 2008-02-29 (RF-02 / CA-9)', () => {
+    afterEach(() => vi.useRealTimers());
+    const hoje = (mes, dia) => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(2026, 1, 28, 12, 0, 0));
+      vi.setSystemTime(new Date(2026, mes - 1, dia, 12, 0, 0));
+    };
+
+    it('RF-02 / CA-9, RS-34: com o relógio em 2026-02-28, mostra a mensagem dos 18 anos e não chama a API', async () => {
+      hoje(2, 28);
+      const user = userEvent.setup();
+      renderizar();
+
+      usuarioService.cadastrarCidadao.mockReturnValue(new Promise(() => {}));
+      await preencherEEnviar(user, { dataNascimento: '2008-02-29' });
+
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_IDADE)));
     });
 
-    afterEach(() => vi.useRealTimers());
-
-    it('RS-34: quem nasceu em 2008-02-29 completa 18 anos em 2026-02-28, como no backend, e consegue enviar', async () => {
+    it('RF-02 / CA-9, RS-34: com o relógio em 2026-03-01, nenhuma mensagem, e o cadastro é enviado', async () => {
+      hoje(3, 1);
       usuarioService.cadastrarCidadao.mockResolvedValue({ id: 4, nome: 'Maria Souza', email: 'maria@exemplo.com', perfil: 'CIDADAO', ativo: true });
       const user = userEvent.setup();
       renderizar();
@@ -1758,10 +1773,11 @@ describe('CadastroCidadaoPage, PR 4', () => {
       expect(resumo()).not.toBeInTheDocument();
     });
 
+    // Fase 7 (RF-01 / CA-24): o 500 e a falha de rede saíram desta lista; o foco no aviso "Não sabemos se a conta foi criada." está no
+    // describe da Fase 7
     it.each([
       ['409', erroApi(409, 'Este e-mail já está cadastrado.')],
-      ['500', erroApi(500, MSG_INESPERADO)],
-      ['falha de rede', erroApi(0, MSG_REDE)],
+      ['404', erroApi(404, MSG_INESPERADO)],
     ])('RNF-10 / CA-4: o erro sem campo (%s) leva o foco à mensagem', async (_caso, erro) => {
       usuarioService.cadastrarCidadao.mockRejectedValue(erro);
       const user = userEvent.setup();
@@ -2427,5 +2443,124 @@ describe('CadastroCidadaoPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => 
     await waitFor(() => expect(resumo()).toHaveFocus());
     expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
     expect(linksDoResumo()).toEqual(['Nome completo', 'E-mail']);
+  });
+});
+
+// Fase 7 (classes.md, "O que a Fase 7 (verificação) acrescentou"; UC-01, tabela "Na tela"): os 120 anos e a comparação numérica na tela
+// (RF-02 / CA-10), a colagem com ano fora de 1900 a 2100 conferida na hora (RF-01 / CA-13) e o envio sem confirmação (RF-01 / CA-24), no
+// Alert de tipo alerta (RNF-10 / CA-23), reconhecido pelo ícone: o svg do IconeDoAviso leva data-icone com o tipo (classes.md, IconeDoAviso)
+describe('CadastroCidadaoPage, Fase 7', () => {
+  const MSG_120_ANOS = 'A data indica mais de 120 anos. Confira o ano de nascimento.';
+  const SEM_CONFIRMACAO = 'Não sabemos se a conta foi criada. Tente entrar com este e-mail antes de enviar de novo.';
+  const MSG_SERVICO = 'O serviço não respondeu. Aguarde um minuto e tente de novo.';
+  const sairDoGrupo = (user) => user.click(campo.nome());
+
+  describe('com a data de hoje fixada em 2026-12-01', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 0));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ['1/12/1905', { dia: '1', mes: '12', ano: '1905' }, MSG_120_ANOS],
+      ['10/5/1890', { dia: '10', mes: '5', ano: '1890' }, MSG_120_ANOS],
+      ['10/5/0001', { dia: '10', mes: '5', ano: '0001' }, MSG_120_ANOS],
+      ['10/5/9999 (comparação numérica)', { dia: '10', mes: '5', ano: '9999' }, MSG_IDADE],
+    ])('RF-02 / CA-10: ano de nascimento com mais de 120 anos mostra a mensagem junto da data e não chama a API (%s)', async (_caso, data, mensagem) => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), data.dia);
+      await user.type(campo.mes(), data.mes);
+      await user.type(campo.ano(), data.ano);
+      await sairDoGrupo(user);
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(mensagem)));
+      expect(within(campo.data()).getAllByText(mensagem)).toHaveLength(1);
+      for (const parte of [campo.dia(), campo.mes(), campo.ano()]) expect(parte).toHaveAttribute('aria-invalid', 'true');
+
+      await preencherEEnviar(user, { dataNascimento: '' });
+
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+
+    it('RF-02 / CA-10: com 2/12/1905 (120 anos), nenhuma mensagem da data ao sair do grupo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.type(campo.dia(), '2');
+      await user.type(campo.mes(), '12');
+      await user.type(campo.ano(), '1905');
+      await sairDoGrupo(user);
+
+      expect(screen.queryByText(MSG_120_ANOS)).not.toBeInTheDocument();
+      expect(screen.queryByText(MSG_IDADE)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['01/01/1890', MSG_120_ANOS, { dia: '01', mes: '01', ano: '1890' }],
+      ['20081202', MSG_120_ANOS, { dia: '20', mes: '08', ano: '1202' }],
+      ['01/01/2200', MSG_IDADE, { dia: '01', mes: '01', ano: '2200' }],
+    ])('RF-01 / CA-13, RF-02 / CA-10: colar 01/01/1890 mostra na hora a frase dos 120 anos, e 01/01/2200, a dos 18 (colado: %s)', async (colado, mensagem, esperado) => {
+      const user = userEvent.setup();
+      renderizar();
+
+      await user.click(campo.dia());
+      await user.paste(colado);
+
+      // na hora: sem sair do grupo, com o foco ainda em "Dia"
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(mensagem)));
+      expect(campo.dia()).toHaveFocus();
+      expect(campo.dia()).toHaveValue(esperado.dia);
+      expect(campo.mes()).toHaveValue(esperado.mes);
+      expect(campo.ano()).toHaveValue(esperado.ano);
+      expect(screen.queryByText('Não entendemos a data colada. Digite o dia, o mês e o ano.')).not.toBeInTheDocument();
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['sem resposta aos 20 s ou sem rede (status 0)', erroApi(0, MSG_REDE)],
+    ['500', erroApi(500, MSG_INESPERADO)],
+    ['503 em text/html', erroApi(503, MSG_SERVICO)],
+  ])(
+    'RF-01 / CA-24: sem resposta aos 20 s, com 500 ou com 503 em text/html, o aviso de alerta Não sabemos se a conta foi criada, com o link Entrar e o foco, no lugar das mensagens de rede (%s)',
+    async (_caso, erro) => {
+      usuarioService.cadastrarCidadao.mockRejectedValue(erro);
+      const user = userEvent.setup();
+      renderizar();
+
+      await preencherEEnviar(user, {});
+
+      const aviso = await screen.findByText(contem(SEM_CONFIRMACAO));
+      const caixa = aviso.closest('[role="alert"]');
+      expect(caixa).not.toBeNull();
+      expect(caixa).toHaveTextContent(SEM_CONFIRMACAO);
+      expect(within(caixa).getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar');
+      // RNF-10 / CA-23: o tipo alerta, com o triângulo (IconeDoAviso tipo="alerta")
+      expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
+      await waitFor(() => expect(caixa).toHaveFocus());
+      // junto do botão de envio, no mesmo formulário
+      expect(caixa.closest('form')).toContainElement(campo.enviar());
+      for (const mensagem of [MSG_REDE, MSG_INESPERADO, MSG_SERVICO]) expect(screen.queryByText(contem(mensagem))).not.toBeInTheDocument();
+      // o que foi preenchido continua, e o botão volta a ficar disponível
+      expect(campo.nome()).toHaveValue(MARIA.nome);
+      expect(campo.email()).toHaveValue(MARIA.email);
+      expect(campo.ano()).toHaveValue('1990');
+      expect(campo.enviar()).toBeEnabled();
+    },
+  );
+
+  it('RF-01 / CA-24: com 409, a mensagem de sempre, sem o aviso de alerta', async () => {
+    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(409, 'Este e-mail já está cadastrado.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, {});
+
+    expect(await screen.findByText('Este e-mail já está cadastrado.')).toBeInTheDocument();
+    expect(screen.queryByText(contem(SEM_CONFIRMACAO))).not.toBeInTheDocument();
   });
 });

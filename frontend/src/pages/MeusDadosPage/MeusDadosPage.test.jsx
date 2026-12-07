@@ -512,6 +512,20 @@ describe('MeusDadosPage: trocar a senha (UC-07)', () => {
     expect(botaoDaTroca()).toBeEnabled();
   });
 
+  // Fase 7 (RNF-10 / CA-23; classes.md, FormularioDaSenha): o aviso passa de Alert tipo="erro" a tipo="alerta" (data-icone="alerta")
+  it('RNF-10 / CA-23: o aviso "Não sabemos se a senha foi alterada." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    usuarioService.alterarSenha.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await aberta();
+
+    await trocarSenha(user);
+
+    const aviso = await screen.findByText(textoCompleto(TROCA_SEM_CONFIRMACAO));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
+  });
+
   it('RNF-09 / CA-2: enquanto a troca não responde, o botão fica desabilitado, com aria-busy, e um segundo clique não envia de novo', async () => {
     const resposta = adiada();
     usuarioService.alterarSenha.mockReturnValue(resposta.promise);
@@ -856,6 +870,22 @@ describe('MeusDadosPage: excluir a conta (UC-08)', () => {
     expect(senhaDaJanela(janela)).toHaveValue('');
     expect(textoDe(janela)).not.toContain(MSG_REDE);
     expect(screen.getByRole('dialog')).toBe(janela);
+  });
+
+  // Fase 7 (RNF-10 / CA-23; classes.md, JanelaDeExclusao): o aviso passa de Alert tipo="erro" a tipo="alerta" (data-icone="alerta")
+  it('RNF-10 / CA-23: o aviso "Não sabemos se a sua conta foi excluída." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    usuarioService.excluirConta.mockRejectedValue(erroApi(500, MSG_REDE));
+    const user = userEvent.setup();
+    await aberta();
+
+    const janela = await abrirExclusao(user);
+    await user.type(senhaDaJanela(janela), 'Tsugira#2026a');
+    await excluirNaJanela(user, janela);
+
+    const aviso = await within(janela).findByText(textoCompleto(EXCLUSAO_SEM_CONFIRMACAO));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
   });
 
   it('RNF-09 / CA-2: enquanto a exclusão não responde, "Excluir minha conta" fica desabilitado, com aria-busy, e um segundo clique não envia de novo', async () => {

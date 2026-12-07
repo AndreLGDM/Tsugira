@@ -2,6 +2,7 @@ import { createRef } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ResumoDeErros from './ResumoDeErros';
+import FormField from '../FormField/FormField';
 
 // classes.md, "Componentes reutilizáveis" e "O que a Fase 6 (integração) acrescentou": ResumoDeErros({ campos, ref }), dentro do
 // Alert de erro; `campos` é a lista, na ordem da tela, dos campos que ainda têm erro, cada um { id, rotulo }. Sem role="alert" nem
@@ -149,5 +150,26 @@ describe('ResumoDeErros', () => {
     rerender(<Formulario campos={[]} />);
     expect(resumo()).not.toBeInTheDocument();
     expect(document.getElementById('nome')).toHaveFocus();
+  });
+});
+
+// Fase 7 (RNF-10 / CA-23; classes.md, ResumoDeErros e IconeDoAviso): o resumo "Corrija N campos para continuar." é erro: o círculo com X,
+// pelo Alert de erro, o mesmo da mensagem de erro junto do campo. O desenho é reconhecido pelo data-icone do svg.
+describe('ResumoDeErros, ícone (Fase 7; RNF-10 / CA-23)', () => {
+  it('RNF-10 / CA-23: o erro de campo e o resumo mostram o mesmo ícone do aviso de erro', () => {
+    render(
+      <>
+        <ResumoDeErros campos={[NOME, EMAIL]} />
+        <FormField id="outro" label="Outro campo" erro="Informe o nome." />
+      </>,
+    );
+
+    const icones = resumo().querySelectorAll('svg');
+    expect(icones).toHaveLength(1);
+    expect(icones[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(icones[0]).toHaveAttribute('data-icone', 'erro');
+    expect(icones[0].isEqualNode(document.querySelector('#outro-erro svg'))).toBe(true);
+    // nenhum caractere como ícone: o nome do resumo é só o texto
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
   });
 });

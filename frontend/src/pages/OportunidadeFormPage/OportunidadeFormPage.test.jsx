@@ -790,6 +790,21 @@ describe('OportunidadeFormPage, editar (UC-17; RF-13)', () => {
     expect(enviar()).toBeEnabled();
   });
 
+  // Fase 7 (RNF-10 / CA-23; classes.md, OportunidadeFormPage): o aviso passa de Alert tipo="erro" a tipo="alerta" (data-icone="alerta")
+  it('RNF-10 / CA-23: o aviso "Não sabemos se as alterações foram salvas." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    const aviso = await screen.findByText(contem(SEM_CONFIRMACAO_EDITAR.split(' Minhas oportunidades')[0]));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
+  });
+
   it('RF-13 / CA-10: depois de salvar, volta à mesma página de Minhas oportunidades com Alterações salvas.', async () => {
     const editada = { ...DETALHE, id: 80, titulo: 'Oficina de currículo' };
     const vinte = Array.from({ length: 20 }, (_, i) => ({ ...CRIADA, id: 100 - i, titulo: `Oportunidade ${100 - i}`, removidaPeloAdminEm: null, motivoRemocao: null }));
