@@ -12,7 +12,7 @@ const CAMPOS = [
 
 // RF-01 / CA-13, RNF-10 / CA-9 e CA-10: dia, mês e ano em campos de texto com teclado numérico, sem calendário nativo.
 // Só algarismos, até o tamanho do campo, ao digitar e ao colar. Não valida nem monta a data: isso é de validarData e
-// montarData. A página recebe sempre os três valores em `aoMudar({ dia, mes, ano })` e, ao sair do grupo, `aoSairDoGrupo()`.
+// montarData. A página recebe sempre os três valores em `aoMudar({ dia, mes, ano }, colada)` (`colada` só na colagem) e, ao sair do grupo, `aoSairDoGrupo()`.
 export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDoGrupo, erro: erroDaPagina }) {
   // colagem recusada (RS-34): mensagem local, que sai na próxima mudança e, enquanto está na tela, ocupa o lugar do erro da página
   const [recusada, setRecusada] = useState(false);
@@ -41,7 +41,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
     if (!data && segueOCampo(texto)) return;
     evento.preventDefault();
     setRecusada(!data);
-    if (data) aoMudar(data);
+    if (data) aoMudar(data, true);
   };
 
   // Backspace em campo vazio volta ao anterior, sem apagar nada

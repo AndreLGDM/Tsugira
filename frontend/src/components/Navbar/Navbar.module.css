@@ -147,7 +147,6 @@
    fechado que a contém e, abaixo de 768 px, o botão "Menu". É sombra interna: não ocupa espaço, então nada pula; sem sublinhado. */
 .lista > li > .link[aria-current='page'],
 .painel .link[aria-current='page'],
-.cta[aria-current='page'],
 .grupo:has([aria-current='page']) > .botaoGrupo,
 .menu:has([aria-current='page']) > .botaoMenu {
   box-shadow: inset 3px 0 0 var(--cor-ouro);
@@ -273,9 +272,16 @@
   transform: translateY(1px);
 }
 
-/* "onde estou" no botão do visitante: o fundo mais claro (a barra vem da regra acima); o aria-current continua no link */
+/* "onde estou" no botão do visitante: o fundo mais claro e a barra em vinho profundo (o dourado some sobre o coral; 2,1:1 a 8,1:1); o aria-current continua no link */
 .cta[aria-current='page'] {
   background: var(--cor-coral-claro);
+  box-shadow: inset 3px 0 0 var(--cor-vinho-profundo);
+}
+
+.cta[aria-current='page']:hover {
+  box-shadow:
+    inset 3px 0 0 var(--cor-vinho-profundo),
+    0 6px 16px var(--sombra-cta);
 }
 
 /* RF-04 / CA-12: aviso de que a saída falhou, abaixo do conteúdo do cabeçalho; o contorno de foco fica fora do aviso,

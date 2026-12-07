@@ -14,10 +14,10 @@
   color: var(--cor-erro);
 }
 
-/* Atenção sem barrar ("Não sabemos se…"): a cor do aviso de campo; o triângulo é o sinal além da cor. */
+/* Atenção sem barrar ("Não sabemos se…"): amarelo do estado Alerta do gov.br, distinto do erro; o triângulo é o sinal além da cor. */
 .alerta {
-  background: var(--cor-coral-suave);
-  color: var(--cor-coral-texto);
+  background: var(--cor-alerta-fundo);
+  color: var(--cor-alerta);
 }
 
 .sucesso {

@@ -20,11 +20,11 @@ const TEXTO_CURTO = 'Digite pelo menos 2 letras ou apague o campo.'; // as mesma
 const TEXTO_LONGO = 'Use no máximo 80 letras.';
 const DICA_GERAL = 'Veja também as oportunidades para o público geral.'; // RF-15 / CA-20
 
-// RF-15 / CA-21: o texto aplicado fala de benefício (BPC, auxílio e CadÚnico como palavra inteira, ou "Bolsa Família"), sem diferença de
-// maiúsculas e acentos: a tela decide, a API não muda. "auxiliar" e "bolsa de estudos" não entram.
+// RF-15 / CA-21: o texto aplicado fala de benefício (BPC, LOAS, auxílio e CadÚnico como palavra inteira, também "Cad Único" e "Cadastro Único",
+// ou "Bolsa Família", com espaço, hífen ou junto), sem diferença de maiúsculas e acentos: a tela decide, a API não muda. "auxiliar" e "bolsa de estudos" não entram.
 const AVISO_BENEFICIO =
   'O Tsugira não concede benefícios nem faz inscrição no CadÚnico. Para BPC, Bolsa Família ou CadÚnico, procure o CRAS da sua cidade. Para o BPC, também o Meu INSS ou o telefone 135.';
-const FALA_DE_BENEFICIO = /\b(?:bpc|auxilio|cadunico)\b|bolsa\s+familia/;
+const FALA_DE_BENEFICIO = /\b(?:bpc|loas|auxilio|cad(?:astro)?\s*unico)\b|bolsa[\s-]?familia/;
 const falaDeBeneficio = (texto) => FALA_DE_BENEFICIO.test(texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
 
 // RF-15 / CA-15, RS-17: espelha o servidor; o campo vazio (ou só com espaços) vale e tira o filtro. Sem `maxLength`: o que passa de 80 vira o erro do campo.

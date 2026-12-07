@@ -19,12 +19,12 @@ function ultimoDiaDoMes(a, m) {
   return ultimo.getDate();
 }
 
-// RF-02 / CA-9, CA-10: hoje menos n anos como o servidor (LocalDate.minusYears: 29/02 vira 28/02 em ano comum), em número aaaammdd:
+// RF-02 / CA-9, CA-10: hoje menos n anos como o servidor (LocalDate.minusYears: 29/02 vira 28/02 em ano comum; como nenhuma data válida cai entre 28/02 e 29/02, o 29 serve de limite), em número aaaammdd:
 // a data de nascimento é comparada como número, nunca como texto (ano de 4 algarismos com zeros à esquerda ou acima de 9999 não enganam).
 function haAnos(n, hoje) {
   const a = hoje.getFullYear() - n;
   const m = hoje.getMonth() + 1;
-  return a * 10000 + m * 100 + Math.min(hoje.getDate(), ultimoDiaDoMes(a, m));
+  return a * 10000 + m * 100 + hoje.getDate();
 }
 
 // RF-01 / CA-13: aaaa-mm-dd quando dia, mês e ano são só algarismos, o ano tem 4 e a data existe no calendário; senão undefined.
