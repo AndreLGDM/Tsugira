@@ -35,7 +35,9 @@ export default function useFormularioDeConta(extras = {}) {
   // RF-01 / CA-13: a data guarda os três valores juntos; com mensagem na tela, ela é trocada pela da próxima validação (ou some, se a data vale)
   const alterarData = (data) => {
     setValores({ ...valores, ...data });
-    if (erros.dataNascimento) setErros({ ...erros, dataNascimento: validarData(data.dia, data.mes, data.ano) });
+    // RF-01 / CA-13: a data colada (mais de uma parte muda de uma vez) é conferida na hora, com a frase dos 120 anos ou a dos 18
+    const colou = ['dia', 'mes', 'ano'].filter((parte) => data[parte] !== valores[parte]).length > 1;
+    if (erros.dataNascimento || colou) setErros({ ...erros, dataNascimento: validarData(data.dia, data.mes, data.ano) });
   };
 
   // RF-01 / CA-13: a mesma validação do envio, ao sair do grupo; só se algo foi digitado (quem só passou pelo grupo não leva mensagem)

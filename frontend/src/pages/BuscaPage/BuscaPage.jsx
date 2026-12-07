@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import categoriaService from '../../services/categoriaService';
 import oportunidadeService from '../../services/oportunidadeService';
+import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import CartaoDeOportunidade from '../../components/CartaoDeOportunidade/CartaoDeOportunidade';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
@@ -18,6 +19,13 @@ const DICA = 'Procure pelo tema, pela cidade, pelo público ou pelo nome da orga
 const TEXTO_CURTO = 'Digite pelo menos 2 letras ou apague o campo.'; // as mesmas mensagens da API (RF-15 / CA-14)
 const TEXTO_LONGO = 'Use no máximo 80 letras.';
 const DICA_GERAL = 'Veja também as oportunidades para o público geral.'; // RF-15 / CA-20
+
+// RF-15 / CA-21: o texto aplicado fala de benefício (BPC, auxílio e CadÚnico como palavra inteira, ou "Bolsa Família"), sem diferença de
+// maiúsculas e acentos: a tela decide, a API não muda. "auxiliar" e "bolsa de estudos" não entram.
+const AVISO_BENEFICIO =
+  'O Tsugira não concede benefícios nem faz inscrição no CadÚnico. Para BPC, Bolsa Família ou CadÚnico, procure o CRAS da sua cidade. Para o BPC, também o Meu INSS ou o telefone 135.';
+const FALA_DE_BENEFICIO = /\b(?:bpc|auxilio|cadunico)\b|bolsa\s+familia/;
+const falaDeBeneficio = (texto) => FALA_DE_BENEFICIO.test(texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
 
 // RF-15 / CA-15, RS-17: espelha o servidor; o campo vazio (ou só com espaços) vale e tira o filtro. Sem `maxLength`: o que passa de 80 vira o erro do campo.
 function validarTexto(valor) {
@@ -226,6 +234,12 @@ export default function BuscaPage() {
         <div ref={anuncio} role="status" className={styles.anuncio}>
           {anunciar()}
         </div>
+        {/* RF-15 / CA-21: fixo e fora da região viva (a contagem acima já é anunciada); role="note" no lugar do "status" do Alert informativo */}
+        {estado === 'pronto' && falaDeBeneficio(texto) && (
+          <Alert tipo="informativo" role="note">
+            {AVISO_BENEFICIO}
+          </Alert>
+        )}
         {/* RF-15 / CA-20: com um público escolhido (que não é o geral) e resultado, o link repete a busca com o público geral (a mesma operação de busca, sem `pagina`); fora da região viva */}
         {estado === 'pronto' && lista.totalElementos > 0 && publicoPrioritario && publicoPrioritario !== 'GERAL' && (
           <Link

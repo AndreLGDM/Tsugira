@@ -60,8 +60,8 @@ export default function DadosDaOportunidade({ oportunidade: o, semPublico = fals
             </>,
           ],
         ]),
-    ['Início', formatarData(o.inicio)],
     ['Prazo para se inscrever', formatarData(o.prazo)],
+    ['Início', formatarData(o.inicio)],
     ['Vagas', `${o.vagas} ${o.vagas === 1 ? 'vaga' : 'vagas'} no total`],
   ];
   // RF-12 / CA-3: a removida pelo ADMIN já não aceita inscrição; prazo e vagas não fazem sentido

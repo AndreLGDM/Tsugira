@@ -16,6 +16,7 @@ import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta'
 import useResumoDeErros from '../../useResumoDeErros';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
+import { SEM_CONFIRMACAO_DA_CONTA, semConfirmacao } from '../../mensagens';
 import { montarData } from '../CadastroCidadaoPage/validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 
@@ -121,7 +122,7 @@ export default function CadastroOrganizacaoPage() {
     } catch (erro) {
       const campos = Object.fromEntries(Object.entries(erro.campos ?? {}).map(([caminho, mensagem]) => [chaveDaTela(caminho), mensagem]));
       setErros(campos); // RS-17: a mensagem da API fica ao lado de cada campo
-      if (!focar(campos)) setErroGeral(erro.message); // sem campo conhecido, a mensagem leva o foco
+      if (!focar(campos)) setErroGeral(semConfirmacao(erro) ? SEM_CONFIRMACAO_DA_CONTA : erro.message); // sem campo conhecido, a mensagem leva o foco
     } finally {
       setEnviando(false);
     }
@@ -137,8 +138,8 @@ export default function CadastroOrganizacaoPage() {
         <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
           <ResumoDeErros campos={resumo} ref={refDoResumo} />
           {erroGeral && (
-            <Alert tipo="erro" ref={alertaDoErro}>
-              {erroGeral}
+            <Alert tipo={erroGeral === SEM_CONFIRMACAO_DA_CONTA ? 'alerta' : 'erro'} ref={alertaDoErro}>
+              {erroGeral} {erroGeral === SEM_CONFIRMACAO_DA_CONTA && <Link to="/entrar">Entrar</Link>}
             </Alert>
           )}
           <CamposDaConta conta={conta} titulo="Seus dados" dicaDoEmail="Use um e-mail diferente do da sua conta de cidadão." avisoDePrivacidade={AVISO_DE_PRIVACIDADE}>
