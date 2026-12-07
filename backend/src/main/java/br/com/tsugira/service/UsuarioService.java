@@ -93,13 +93,13 @@ public class UsuarioService {
         if (nascimento == null) {
             throw new CampoInvalidoException("dataNascimento", "Informe a data de nascimento.");
         }
-        // RS-34: 18 anos completos até hoje, no fuso do relógio injetado
+        // RS-34: 18 anos completos até hoje, no fuso do relógio injetado; a conta é sobre hoje, nunca sobre a data recebida
         LocalDate hoje = LocalDate.now(clock);
-        if (nascimento.plusYears(18).isAfter(hoje)) {
+        if (nascimento.isAfter(hoje.minusYears(18))) {
             throw new CampoInvalidoException("dataNascimento", "É preciso ter 18 anos ou mais para se cadastrar.");
         }
         // RF-02 / CA-7: até 120 anos completos; quem completaria 121 até hoje é recusado
-        if (!nascimento.plusYears(121).isAfter(hoje)) {
+        if (!nascimento.isAfter(hoje.minusYears(121))) {
             throw new CampoInvalidoException("dataNascimento", "A data indica mais de 120 anos. Confira o ano de nascimento.");
         }
         String email = Usuario.normalizarEmail(request.email());

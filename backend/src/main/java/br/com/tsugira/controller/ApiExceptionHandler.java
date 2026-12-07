@@ -2,6 +2,10 @@ package br.com.tsugira.controller;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +17,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponse;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -20,7 +25,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 import br.com.tsugira.exception.AcessoNegadoException;
 import br.com.tsugira.exception.CampoInvalidoException;
@@ -80,9 +89,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ProblemDetail tratarErroInesperado(Exception ex) {
-        // só o tipo, nunca a mensagem nem o rastro: eles podem trazer dado pessoal (RS-33)
-        LOG.error("Erro inesperado: {}", ex.getClass().getName());
+    public ProblemDetail tratarErroInesperado(Exception ex, HttpServletRequest request) {
+        // só método, padrão da rota e tipo, nunca o caminho recebido, a mensagem nem o rastro: podem trazer dado pessoal (RS-33)
+        Object padrao = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        LOG.error("Erro inesperado: {} {}", padrao == null ? "sem rota" : request.getMethod() + " " + padrao,
+                ex.getClass().getName());
         return problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro inesperado",
                 "Ocorreu um erro inesperado. Tente de novo mais tarde.");
     }
@@ -93,6 +104,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         Map<String, String> campos = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(erro -> campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
         return ResponseEntity.badRequest().headers(headers).body(comCampos(campos));
+    }
+
+    // RS-23: valor que o leitor de JSON não converte; só o caminho do campo e um texto fixo, nunca o valor, o tipo nem a
+    // mensagem do Jackson. Sem caminho (JSON malformado), o 400 genérico.
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (ex.getCause() instanceof MismatchedInputException erro) {
+            String caminho = erro.getPath().stream().map(JacksonException.Reference::getPropertyName)
+                    .filter(Objects::nonNull).collect(Collectors.joining("."));
+            if (!caminho.isEmpty()) {
+                return ResponseEntity.badRequest().headers(headers).body(comCampos(Map.of(caminho, "Valor inválido.")));
+            }
+        }
+        return super.handleHttpMessageNotReadable(ex, headers, status, request);
     }
 
     // RS-16, RS-23: restrição de Bean Validation em parâmetro de consulta ou de caminho; a chave é o nome do parâmetro

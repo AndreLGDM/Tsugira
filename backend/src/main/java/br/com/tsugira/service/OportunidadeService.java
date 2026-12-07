@@ -175,7 +175,7 @@ public class OportunidadeService {
                 .orElseThrow(() -> new NaoEncontradoException(ORGANIZACAO_NAO_ENCONTRADA));
         exigirAprovada(organizacao);
         LocalDateTime agora = LocalDateTime.now(clock);
-        Textos textos = conferir(request, agora, true);
+        Textos textos = conferir(request, agora, null);
         Categoria categoria = categoria(request.categoriaId());
         String chave = TextoNormalizado.chaveDeComparacao(textos.titulo());
         exigirTituloLivre(organizacao.getId(), chave, null);
@@ -218,7 +218,7 @@ public class OportunidadeService {
         }
         exigirAprovada(oportunidade.getOrganizacao());
         LocalDateTime agora = LocalDateTime.now(clock);
-        Textos textos = conferir(request, agora, false);
+        Textos textos = conferir(request, agora, oportunidade);
         Categoria categoria = categoria(request.categoriaId());
         String chave = TextoNormalizado.chaveDeComparacao(textos.titulo());
         exigirTituloLivre(oportunidade.getOrganizacao().getId(), chave, id);
@@ -302,8 +302,8 @@ public class OportunidadeService {
         }
     }
 
-    /** RS-16: normaliza e confere os textos, depois o prazo e o início; o relógio é lido uma vez, por quem chama. */
-    private static Textos conferir(OportunidadeRequest request, LocalDateTime agora, boolean publicando) {
+    /** RS-16: normaliza e confere os textos, depois o prazo e o início; o relógio é lido uma vez, por quem chama; gravada é null ao publicar. */
+    private static Textos conferir(OportunidadeRequest request, LocalDateTime agora, Oportunidade gravada) {
         String titulo = TextoNormalizado.normalizar(request.titulo());
         if (titulo.isEmpty()) {
             throw new CampoInvalidoException("titulo", "Informe o título.");
@@ -338,9 +338,14 @@ public class OportunidadeService {
             throw new CampoInvalidoException("prazo",
                     "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até " + DATA_DA_TELA.format(teto) + ".");
         }
-        // na edição o início no passado é aceito (P-15)
-        if (publicando && request.inicio().isBefore(agora)) {
+        // na edição o início no passado é aceito (P-15), mas não antes do dia da publicação; o igual ao gravado não passa pelo piso (RS-16)
+        if (gravada == null && request.inicio().isBefore(agora)) {
             throw new CampoInvalidoException("inicio", "Essa data já passou. Escolha uma data e um horário a partir de agora.");
+        }
+        if (gravada != null && !request.inicio().equals(gravada.getInicio())
+                && request.inicio().toLocalDate().isBefore(gravada.getCriadaEm().toLocalDate())) {
+            throw new CampoInvalidoException("inicio", "O início não pode ser antes da publicação da oportunidade, em "
+                    + DATA_DA_TELA.format(gravada.getCriadaEm()) + ". Escolha uma data a partir desse dia.");
         }
         if (request.inicio().toLocalDate().isAfter(teto)) {
             throw new CampoInvalidoException("inicio",
