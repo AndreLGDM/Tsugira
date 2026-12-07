@@ -37,7 +37,7 @@ export default function CampoDataDeNascimento({ dia, mes, ano, aoMudar, aoSairDo
   // data inteira, em qualquer campo, preenche os três; só algarismos seguem a regra do campo; outro texto é recusado, sem preencher nada
   const colar = (evento) => {
     const texto = evento.clipboardData.getData('text').trim();
-    const data = lerDataColada(texto);
+    const data = lerDataColada(texto, [0, 9999]);
     if (!data && segueOCampo(texto)) return;
     evento.preventDefault();
     setRecusada(!data);
