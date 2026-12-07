@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-01 (CA-1 a CA-21; o CA-21, nome aparado, é a decisão (b) do PR 4; CA-23, o desvio com sessão ativa, na etapa acesso-e-ajuda), RF-02 (CA-1 a CA-4, CA-6), RF-04 (CA-13, CA-14: o desvio); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-13), só na tela |
+| Requisitos | RF-01 (CA-1 a CA-21; o CA-21, nome aparado, é a decisão (b) do PR 4; CA-23, o desvio com sessão ativa, na etapa acesso-e-ajuda), RF-02 (CA-1 a CA-4, CA-6, CA-7), RF-04 (CA-13, CA-14: o desvio); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-13), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-22, RS-30, RS-31, RS-33, RS-34, RS-43, RS-46, RS-47 |
 | Endpoint | `POST /api/usuarios` (diagrama 1); `POST /api/auth/senha/vazamento` (diagrama 3) |
 | Perfil | público (os dois) |

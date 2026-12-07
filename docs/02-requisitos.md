@@ -691,8 +691,8 @@ API diretamente, sem passar pela interface.
   pessoa tenta enviar, então a tela mostra "É preciso ter 18 anos ou mais para se cadastrar."
 - **CA-7:** dada a data atual 2026-12-01, quando o cadastro (de cidadão ou de organização) é
   enviado direto à API com a data de nascimento 1905-12-01 (a pessoa completa 121 anos hoje) ou
-  com uma data absurda como 1202-08-20, então a API responde 400 no campo `dataNascimento` com a
-  mensagem "A data indica mais de 120 anos. Confira o ano de nascimento." e nada é criado; com 1905-12-02 (120 anos, completa
+  com uma data absurda como 1202-08-20, então a API responde 400 no campo `dataNascimento` (no cadastro de organização,
+  `responsavel.dataNascimento`) com a mensagem "A data indica mais de 120 anos. Confira o ano de nascimento." e nada é criado; com 1905-12-02 (120 anos, completa
   121 amanhã), a idade é aceita. A idade máxima é 120 anos completos. (Novo na Fase 6, pedido do
   usuário em 2026-12-06, antes do merge do PR #41.)
 

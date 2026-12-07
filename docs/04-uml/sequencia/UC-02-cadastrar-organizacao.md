@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5, CA-7); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-43, RS-46, RS-47, RS-57 |
 | Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3). O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | público |
@@ -273,7 +273,7 @@ sequenceDiagram
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
 | 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
 | 400 `campos.responsavel.perfil` | o corpo traz `perfil` dentro de `responsavel`; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
-| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados | RF-02 / CA-5, RS-34 |
+| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados. Responsável com mais de 120 anos completos: "A data indica mais de 120 anos. Confira o ano de nascimento." | RF-02 / CA-5 e CA-7, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | e-mail já cadastrado, também quando a unicidade falha no banco; nenhuma organização é criada | RF-03 / CA-4, RS-23 |
 
