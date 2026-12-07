@@ -187,7 +187,7 @@ sequenceDiagram
             alt nome aparado com menos de 2 caracteres, inclusive o nome só de espaços não separáveis (RF-01 / CA-21)
                 S-->>C: CampoInvalidoException("nome")
                 C-->>A: 400 com campos.nome
-            else menos de 18 anos na data do servidor, ou data futura (RS-34)
+            else menos de 18 anos na data do servidor, data futura ou mais de 120 anos (RS-34; RF-02 / CA-7)
                 S-->>C: CampoInvalidoException("dataNascimento")
                 C-->>A: 400 com campos
             else e-mail normalizado já cadastrado
@@ -223,7 +223,7 @@ sequenceDiagram
 | 400 `campos.senha` | uma mensagem por vez, na ordem do RS-02: caractere fora do conjunto ("A senha não pode ter espaços nem acentos.", "A senha não pode ter espaços.", "A senha não pode ter acentos." ou "Use só letras sem acento, números e símbolos do teclado."); "A senha deve ter pelo menos 8 caracteres."; "A senha pode ter até 72 caracteres."; "A senha deve ter pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo." para `12345678`, `abcdefgh`, `abcdefg1`, `abcdef1!` (sem maiúscula), `ABCDEF1!` (sem minúscula), `Abcdefg!` (sem número) e `Abcdefg1` (sem símbolo) | RF-01 / CA-7, CA-17, RS-02 |
 | 400 `campos.perfil` | o corpo traz `perfil` | RF-01 / CA-4, RS-12 |
 | 400 `campos.aceitePrivacidade` | sem o aceite: "Para criar a conta, marque que você leu o aviso de privacidade." | RF-01 / CA-5, RS-31 |
-| 400 `campos.dataNascimento` | data ausente: "Informe a data de nascimento."; menor de 18 ou data futura: "É preciso ter 18 anos ou mais para se cadastrar." | RF-02 / CA-2 a CA-4, RS-34 |
+| 400 `campos.dataNascimento` | data ausente: "Informe a data de nascimento."; menor de 18 ou data futura: "É preciso ter 18 anos ou mais para se cadastrar."; mais de 120 anos: "A data indica mais de 120 anos. Confira o ano de nascimento." | RF-02 / CA-2 a CA-4 e CA-7, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | "Este e-mail já está cadastrado.", também quando a unicidade falha no banco | RF-01 / CA-2, RS-23 |
 

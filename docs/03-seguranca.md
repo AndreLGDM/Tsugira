@@ -4477,7 +4477,10 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
 - A idade é calculada no backend, com o relógio do servidor (injetado, no fuso de Brasília), e não
   com a data do aparelho. Quem completa 18 anos no dia do cadastro é aceito; quem completa no dia
   seguinte recebe 400 com "É preciso ter 18 anos ou mais para se cadastrar." Data ausente ou
-  futura recebe 400. Em todos os casos de recusa, nada é criado; no cadastro de organização, nem o
+  futura recebe 400. **Idade máxima de 120 anos completos** (RF-02 / CA-7, novo na Fase 6, pedido
+  do usuário em 2026-12-06): quem completaria 121 anos até hoje recebe 400 com
+  "A data indica mais de 120 anos. Confira o ano de nascimento." Assim uma data absurda enviada direto à API (como
+  1202-08-20, que a tela não monta mais pela colagem) também é recusada. Em todos os casos de recusa, nada é criado; no cadastro de organização, nem o
   usuário nem a organização.
 - A idade é conferida **antes** de o e-mail ser consultado: o cadastro de organização com
   responsável menor de 18 anos e e-mail já cadastrado recebe o 400 da idade, não o 409 do e-mail

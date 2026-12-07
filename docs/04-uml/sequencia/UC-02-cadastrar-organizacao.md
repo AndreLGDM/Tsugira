@@ -231,7 +231,7 @@ sequenceDiagram
             RM->>DB: SELECT municipio WHERE uf = ?
             SM-->>S: Municipio, com o código e o nome oficial
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
-            alt responsável com menos de 18 anos (RS-34)
+            alt responsável com menos de 18 ou mais de 120 anos (RS-34; RF-02 / CA-7)
                 SU-->>S: CampoInvalidoException("dataNascimento")
                 S-->>C: CampoInvalidoException("responsavel.dataNascimento")
                 C-->>A: 400 com campos
