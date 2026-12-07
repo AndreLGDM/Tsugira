@@ -6,37 +6,28 @@
 
 ## Onde estamos
 
-- **Fases 1 a 7:** mescladas (a Fase 7, verificação, em #42). Números em [`07-testes.md`](07-testes.md);
-  checklist do edital com evidência em [`01-visao.md`](01-visao.md).
-- **Fase 8 (entrega): PR aberto na branch `feat/fase-8`, aguardando a aprovação do usuário.** Entrega
-  em **2026-12-14**. **Repositório:** `AndreLGDM/Tsugira`.
+- **Fases 1 a 8:** mescladas (Fase 8 em #43; tag `v1.0.0`). Entrega em **2026-12-14**.
+  **Repositório:** `AndreLGDM/Tsugira`.
+- **PR #44** (capturas de entrega com o cabeçalho atual, F7-14): aberto, aguardando o usuário.
+- **Este PR (`fix/menu-360-painel`):** RNF-10 / CA-24, o painel do Menu abaixo de 768 px com fundo
+  próprio, borda dourada e sombra escura, distinto do bloco de abertura da página inicial.
 
-## O que a Fase 8 entregou
+## Próximos passos, na ordem do usuário (2026-12-07)
 
-- Meta 5.a só como contribuição indireta ([`01-visao.md`](01-visao.md#ods-e-metas) e README).
-- Percurso no site publicado (ADR-046): a requisição FV-11 deu 400 em `campos.dataNascimento`; as
-  buscas por BPC, Bolsa Família, auxílio e CadÚnico mostram o aviso fixo do F7-3; cadastro, entrada,
-  inscrição e exclusão de uma conta `@example.com` pela tela.
-- Cabeçalho do visitante: "Entrar" e "Criar conta" sem marca visual de página atual (só
-  `aria-current`) e 20 px entre os dois (CA-22 de RNF-10, decisão do usuário).
-- README de entrega, [`08-entrega.md`](08-entrega.md) com os roteiros e o vídeo do plano B do ADMIN
-  ([`video/plano-b-admin.mp4`](video/plano-b-admin.mp4)).
-- Grafo reextraído (5664 → 5725 nós). `02-requisitos.md`, `03-seguranca.md`, `classes.md` e
-  `06-rastreabilidade.md` são grandes demais para um extrator: mantêm os nós anteriores e voltam
-  no próximo `--update`. As capturas e o vídeo não foram reextraídos.
-
-## Depois do merge
-
-1. Tag `v1.0.0` e release, só com o CI verde em `main` (`docs-release`).
-2. O deploy leva o cabeçalho novo ao site; as capturas `entrega-*` do README são anteriores a ele.
+1. **PR da busca:** descrição no cartão de oportunidade, cortada em 2 linhas; as quatro descrições
+   das oportunidades de demonstração (mostrar as frases ao usuário antes de mudar e dizer como
+   aplicar em produção); decisão P- sobre o público prioritário não travar a inscrição. O selo
+   "Para mulheres" não muda.
+2. **PR do link do YouTube:** o vídeo final do caminho feliz está pronto fora do repositório; o
+   usuário publica como não listado e passa o link para o README e o `08-entrega.md`; o mesmo PR
+   remove `docs/video/demonstracao-caminho-feliz.mp4`, se ainda existir.
 
 ## Tarefas do usuário
 
-- **F7-14 continua aberto:** o Netlify injeta no site publicado o iframe "Powered by Netlify"
-  (`/.netlify/scripts/hud?variant=public`, `data-account-tier="free"`), que recebe o Tab depois do
-  último link do rodapé, sem foco visível. Decidir o que fazer ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
-- **Conta órfã no site publicado:** `percurso.fase8@example.com` (cidadã de teste, sem inscrição)
-  ficou sem a senha; desativá-la como ADMIN em "Usuários".
+- **F7-14:** o iframe "Powered by Netlify" no site publicado ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
+- **Conta órfã no site publicado:** `percurso.fase8@example.com`; desativá-la como ADMIN em "Usuários".
+- A categoria "Educação financeira" do site publicado virou "Finanças pessoais" no vídeo (decisão
+  do usuário); "Gestão financeira do negócio" continua.
 - Memória no Northflank; recriar o `tsugira_dev`; trocar a senha do ADMIN publicado depois da
   avaliação, por "Meus dados" (FV-9).
 
