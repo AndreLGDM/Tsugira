@@ -1139,7 +1139,8 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
                         MENSAGEM_TAMANHO_OBSERVACAO),
                 Arguments.of("versao ausente", aprovacaoCom("versao", AUSENTE), "versao", MENSAGEM_SEM_VERSAO),
                 Arguments.of("versao null", aprovacaoCom("versao", null), "versao", MENSAGEM_SEM_VERSAO),
-                Arguments.of("versao abc", aprovacaoCom("versao", "abc"), null, null));
+                // RNF-03 / CA-1 (Fase 7): valor ilegível no tipo do campo sai no campo, não no 400 genérico
+                Arguments.of("versao abc", aprovacaoCom("versao", "abc"), "versao", "Valor inválido."));
     }
 
     @ParameterizedTest(name = "{0}")
