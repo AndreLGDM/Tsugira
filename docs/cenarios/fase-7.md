@@ -69,6 +69,8 @@ alinhamento, `aria-hidden`, contraste AA, cor nunca como único sinal; padrão r
   iframe "Powered by Netlify" (216 × 92 px, fixo, `tabindex` 0) que o Netlify injeta pelo script
   `/.netlify/scripts/hud?variant=public` (`data-account-tier="free"`): o Tab depois do último link
   do rodapé cai nele, sem foco visível, porque a CSP bloqueia o conteúdo. A conferência visual não o
-  mostra. Decisão do usuário pendente.
+  mostra. **Resolvido (2026-12-07):** o usuário desmarcou "Show the badge on this project" no painel
+  do Netlify; numa sessão nova do Playwright, a página não tem mais iframe nem o script do `hud`, e o
+  Tab depois de "Ajuda" sai da página e volta ao primeiro link.
 - **Metas da ONU (F7-16) conferidas:** a 5.a fica só como contribuição indireta
   ([`01-visao.md`](../01-visao.md#ods-e-metas)).
