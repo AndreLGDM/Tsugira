@@ -1528,6 +1528,18 @@ describe('Navbar, página atual com o segundo sinal (Fase 7; RNF-10 / CA-22)', (
       expect(temSombraExterna(lista, 360), 'o painel aberto não tem sombra').toBe(true);
     });
 
+    it('RNF-10 / CA-24: a 360 px, a sombra externa do painel aberto escurece o vinho profundo do bloco de abertura (fica visível sobre ele)', async () => {
+      const lista = await abrirOMenu(null, '/');
+
+      const valor = substituir(declaracoes(lista, 360)['box-shadow'] ?? 'none', variaveisDe(lista, 360));
+      const compostas = partes(valor)
+        .filter((sombra) => sombra.trim() !== 'none' && !/\binset\b/.test(sombra))
+        .flatMap((sombra) => tokensDeCor(sombra.trim()).map((token) => sobre(cor(token), FUNDO_DO_BLOCO)));
+      expect(compostas.length, `o painel aberto não tem sombra externa com cor: "${valor}"`).toBeGreaterThan(0);
+      const visiveis = compostas.filter((c) => !mesmaCor(c, FUNDO_DO_BLOCO) && luminancia(c) < luminancia(FUNDO_DO_BLOCO));
+      expect(visiveis.length, `nenhuma sombra de "${valor}" composta sobre o bloco [${FUNDO_DO_BLOCO}] fica diferente e mais escura que ele`).toBeGreaterThan(0);
+    });
+
     it('RNF-10 / CA-24: a borda inferior do painel tem 3:1 ou mais sobre o vinho profundo do bloco de abertura', async () => {
       const lista = await abrirOMenu(null, '/');
 
