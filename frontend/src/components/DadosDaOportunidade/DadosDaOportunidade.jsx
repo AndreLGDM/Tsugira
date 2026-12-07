@@ -9,7 +9,7 @@ const SEM_INSCRICAO = ['Prazo para se inscrever', 'Vagas'];
 function SeloDoCnpj({ conferidoEm }) {
   return (
     <span className={styles.selo}>
-      <IconeDoAviso sucesso />
+      <IconeDoAviso tipo="sucesso" />
       <span className={styles.seloTitulo}>CNPJ verificado</span>
       <span>conferido na Receita em {formatarData(conferidoEm)}</span>
     </span>
@@ -60,8 +60,8 @@ export default function DadosDaOportunidade({ oportunidade: o, semPublico = fals
             </>,
           ],
         ]),
-    ['Início', formatarData(o.inicio)],
     ['Prazo para se inscrever', formatarData(o.prazo)],
+    ['Início', formatarData(o.inicio)],
     ['Vagas', `${o.vagas} ${o.vagas === 1 ? 'vaga' : 'vagas'} no total`],
   ];
   // RF-12 / CA-3: a removida pelo ADMIN já não aceita inscrição; prazo e vagas não fazem sentido

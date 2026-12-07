@@ -185,3 +185,54 @@ describe('validarData', () => {
     expect(validarCadastro({ ...VALIDOS, dia: '10', mes: '', ano: '1990' }).dataNascimento).toBe(validarData('10', '', '1990'));
   });
 });
+
+// Fase 7 (F7-12 e F7-23 de cenarios/fase-7.md; classes.md, "O que a Fase 7 (verificação) acrescentou", validarData): a data é comparada
+// como número com hoje menos 18 e menos 121 anos (dia levado ao último do mês quando não existe), com a mesma frase do servidor para os
+// 120 anos; quem nasceu em 29/02 completa os anos em 1º/03 (Lei 810/1949, art. 3º; FV-8 para os 121)
+describe('validarData, Fase 7 (RF-02 / CA-9, CA-10)', () => {
+  const MSG_120_ANOS = 'A data indica mais de 120 anos. Confira o ano de nascimento.';
+
+  afterEach(() => vi.useRealTimers());
+  const hoje = (ano, mes, dia) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(ano, mes - 1, dia, 12, 0, 0));
+  };
+
+  it.each([
+    ['1/12/1905 (completa 121 anos hoje)', '1', '12', '1905', MSG_120_ANOS],
+    ['10/5/1890', '10', '5', '1890', MSG_120_ANOS],
+    ['10/5/0001', '10', '5', '0001', MSG_120_ANOS],
+    ['2/12/1905 (120 anos)', '2', '12', '1905', undefined],
+    ['10/5/9999', '10', '5', '9999', MSG_IDADE],
+    ['10/5/9982', '10', '5', '9982', MSG_IDADE],
+  ])(
+    'RF-02 / CA-10: validarData devolve a frase dos 120 anos para 1/12/1905, 1890 e 0001, nenhuma para 2/12/1905, e a dos 18 anos para 9999 e 9982 (%s)',
+    (_caso, dia, mes, ano, mensagem) => {
+      hoje(2026, 12, 1);
+
+      expect(validarData(dia, mes, ano)).toBe(mensagem);
+    },
+  );
+
+  it('RF-02 / CA-9: com o relógio em 2026-02-28, 29/02/2008 recebe a mensagem dos 18 anos; em 2026-03-01, nenhuma', () => {
+    hoje(2026, 2, 28);
+    expect(validarData('29', '2', '2008')).toBe(MSG_IDADE);
+
+    hoje(2026, 3, 1);
+    expect(validarData('29', '2', '2008')).toBeUndefined();
+  });
+
+  it('RF-02 / CA-9, CA-10: quem nasceu em 29/02/1904 completa 121 anos em 1º/03/2025 (FV-8)', () => {
+    hoje(2025, 2, 28);
+    expect(validarData('29', '2', '1904')).toBeUndefined();
+
+    hoje(2025, 3, 1);
+    expect(validarData('29', '2', '1904')).toBe(MSG_120_ANOS);
+  });
+
+  it('RF-02 / CA-10: validarCadastro usa a frase dos 120 anos na chave dataNascimento', () => {
+    hoje(2026, 12, 1);
+
+    expect(validarCadastro({ ...VALIDOS, dia: '10', mes: '5', ano: '1890' }).dataNascimento).toBe(MSG_120_ANOS);
+  });
+});

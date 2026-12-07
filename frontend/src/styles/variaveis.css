@@ -35,6 +35,8 @@
   --cor-foco-escuro: #f2c868; /* anel de foco sobre o vinho profundo: 11,4:1 */
   --cor-erro: #b3261e; /* 5,7:1 sobre o fundo de erro */
   --cor-erro-fundo: #fdecea;
+  --cor-alerta: #4a3b00; /* texto e ícone do alerta (estado Alerta do gov.br): 10,6:1 sobre o fundo de alerta */
+  --cor-alerta-fundo: #fff4c2;
   --cor-sucesso: #1b6b3a; /* 5,8:1 sobre o fundo de sucesso */
   --cor-sucesso-fundo: #e8f5ec;
 

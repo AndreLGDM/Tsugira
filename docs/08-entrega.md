@@ -23,6 +23,18 @@ repositório. Os e-mails de demonstração, um por perfil:
 | Organização (4 contas) | `responsavel.trilha.demo@example.com`, `responsavel.rede.demo@example.com`, `responsavel.primeiropasso.demo@example.com`, `responsavel.novorumo.demo@example.com` | cadastro e edição de oportunidades da própria organização |
 | `ADMIN` | enviado pelo formulário | verificação de organizações, CRUD de categorias e lista de usuários |
 
+**Conta `ADMIN` do site publicado** (decisão 7 da publicação, mantida na Fase 7 / F7-4 de
+[`cenarios/fase-7.md`](cenarios/fase-7.md)): a credencial vai ao avaliador **só pelo formulário de
+entrega**, para ele operar o CRUD de categorias pela interface; ela nunca entra no repositório nem
+é compartilhada de outro jeito. **Plano B**, se o acesso falhar: as capturas do ADMIN operando
+o CRUD de categorias ([lista](img/fatia3-lista-360.png), [criada](img/fatia3-criada-1280.png),
+[janela de remoção](img/fatia3-remover-janela-1280.png)), a verificação de organizações
+([lista](img/fatia6-admin-organizacoes-1280.png)) e a lista de usuários
+([lista](img/fatia6-admin-usuarios-1280.png)); o vídeo da demonstração entra nesta seção na Fase 8.
+**Depois da avaliação**, o responsável troca a senha do ADMIN pela tela "Meus dados" do site
+publicado: a variável `ADMIN_SENHA` só é lida quando a conta é criada, e trocá-la no Northflank
+não muda a senha de uma conta que já existe (FV-9 em [`03-seguranca.md`](03-seguranca.md)).
+
 O envio de e-mail para `example.com` é descartado de propósito (ADR-041): o link de nova senha só
 chega a uma caixa real, cadastrada pelo próprio avaliador.
 

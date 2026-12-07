@@ -452,6 +452,26 @@ describe('CampoDataDeNascimento', () => {
       expect(recebidos).toEqual([{ dia: '10', mes: '05', ano: '1990' }]);
       expect(campos().ano).toHaveFocus();
     });
+
+    // 1ª rodada do /gate da Fase 7: a colagem chega marcada (segundo argumento true), para a página conferir na hora também quando
+    // só uma parte muda; o que se digita não leva a marca
+    it('RF-01 / CA-13, RF-02 / CA-10: com 15/05/1990, colar 15/05/1890 (só o ano muda) chama aoMudar(data, true); digitar não marca colagem', async () => {
+      const aoMudar = vi.fn();
+      const user = userEvent.setup();
+      render(<CampoDataDeNascimento dia="15" mes="05" ano="1990" aoMudar={aoMudar} aoSairDoGrupo={() => {}} />);
+
+      await user.click(campos().dia);
+      await user.paste('15/05/1890');
+
+      expect(aoMudar).toHaveBeenCalledOnce();
+      expect(aoMudar).toHaveBeenCalledWith({ dia: '15', mes: '05', ano: '1890' }, true);
+
+      aoMudar.mockClear();
+      await user.type(campos().ano, '1');
+
+      expect(aoMudar).toHaveBeenCalled();
+      aoMudar.mock.calls.forEach((chamada) => expect(chamada[1]).not.toBe(true));
+    });
   });
 
   // Fase 6 (item 2 de cenarios/fase-6.md; RF-01 / CA-13, RS-34): texto com outros caracteres que não fecha uma data inteira não
@@ -502,20 +522,16 @@ describe('CampoDataDeNascimento', () => {
       },
     );
 
-    // correção do /gate da Fase 6: a data colada só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100; "20081202" (ano 1202)
-    // e "20270105" (mês 27) eram lidos como ddmmaaaa
+    // correção do /gate da Fase 6: a data colada só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100; "20270105" (mês 27)
+    // era lido como ddmmaaaa. Fase 7 (RF-01 / CA-13 revisto, F7-12): na data de nascimento, dia e mês válidos com ano de 4 algarismos fora
+    // de 1900 a 2100 preenchem os três campos ("20081202", "10/05/1899" e "10/05/2101" saíram desta lista; ver o describe da Fase 7)
     it.each([
-      ['Dia', '20081202'],
-      ['Mês', '20081202'],
-      ['Ano', '20081202'],
       ['Dia', '20270105'],
       ['Ano', '20270105'],
       ['Dia', '32/01/2000'],
       ['Dia', '00/01/2000'],
       ['Mês', '10/13/2000'],
       ['Mês', '10/00/2000'],
-      ['Ano', '10/05/1899'],
-      ['Ano', '10/05/2101'],
     ])('RF-01 / CA-13, RS-34: colar em "%s" o texto "%s", fora da faixa (dia 1 a 31, mês 1 a 12, ano 1900 a 2100), não preenche nada e mostra a mensagem', async (rotulo, colado) => {
       const user = userEvent.setup();
       montar();
@@ -661,5 +677,64 @@ describe('CampoDataDeNascimento', () => {
 
       expect(saidas).toEqual([]);
     });
+  });
+});
+
+// Fase 7 (RF-01 / CA-13 revisto, RF-02 / CA-10; F7-12): na data de nascimento, dia e mês válidos com ano de 4 algarismos fora de 1900 a 2100
+// preenchem os três campos, para a página conferir na hora com validarData (a frase dos 120 anos ou a dos 18). Props sem mudança.
+describe('CampoDataDeNascimento, Fase 7', () => {
+  const NAO_ENTENDEMOS = 'Não entendemos a data colada. Digite o dia, o mês e o ano.';
+
+  it.each([
+    ['Dia', '01/01/1890', { dia: '01', mes: '01', ano: '1890' }],
+    ['Mês', '20081202', { dia: '20', mes: '08', ano: '1202' }],
+    ['Ano', '01/01/2200', { dia: '01', mes: '01', ano: '2200' }],
+    ['Ano', '10/05/1899', { dia: '10', mes: '05', ano: '1899' }],
+    ['Dia', '10/05/2101', { dia: '10', mes: '05', ano: '2101' }],
+  ])('RF-01 / CA-13: colar 01/01/1890, 20081202 ou 01/01/2200 preenche os três campos (em "%s", "%s")', async (rotulo, colado, esperado) => {
+    const user = userEvent.setup();
+    montar();
+    const alvo = screen.getByLabelText(rotulo);
+
+    await user.click(alvo);
+    await user.paste(colado);
+
+    expect(recebidos).toEqual([esperado]);
+    expect(campos().dia).toHaveValue(esperado.dia);
+    expect(campos().mes).toHaveValue(esperado.mes);
+    expect(campos().ano).toHaveValue(esperado.ano);
+    expect(alvo).toHaveFocus();
+    expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+  });
+
+  it('RF-01 / CA-13: colar 20270105 continua com a mensagem da colagem', async () => {
+    const user = userEvent.setup();
+    montar();
+
+    await user.click(campos().dia);
+    await user.paste('20270105');
+
+    expect(recebidos).toEqual([]);
+    for (const elemento of Object.values(campos())) expect(elemento).toHaveValue('');
+    expect(screen.getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+  });
+
+  // RNF-10 / CA-23 e CA-20: a mensagem junto da data é aviso de erro, com o círculo com X (IconeDoAviso tipo="erro", data-icone="erro")
+  it('RNF-10 / CA-23: a mensagem da data e a da colagem recusada mostram o ícone de erro, decorativo', async () => {
+    const { container, unmount } = renderizar({ dia: '31', mes: '2', ano: '1990', erro: 'Informe uma data válida.' });
+    const icones = container.querySelectorAll('#data-nascimento-erro svg');
+    expect(icones).toHaveLength(1);
+    expect(icones[0]).toHaveAttribute('data-icone', 'erro');
+    expect(icones[0]).toHaveAttribute('aria-hidden', 'true');
+    unmount();
+
+    const user = userEvent.setup();
+    montar();
+    await user.click(campos().dia);
+    await user.paste('10/05/00');
+
+    const regiao = document.getElementById('data-nascimento-erro');
+    expect(regiao).toHaveTextContent(NAO_ENTENDEMOS);
+    expect(regiao.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'erro');
   });
 });

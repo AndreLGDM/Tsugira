@@ -76,7 +76,8 @@ sequenceDiagram
                 C-->>A: 404
             else categoria encontrada
                 S->>S: TextoNormalizado.normalizar(nome)
-                alt nome normalizado vazio, fora de 3 a 60 caracteres ou sem letra, ou motivo com menos de 10 caracteres (RS-16, RS-49)
+                S->>S: TextoNormalizado.normalizar(motivo), só para conferir o vazio, depois do mínimo de 10 no valor bruto (o motivo é gravado como veio)
+                alt nome normalizado vazio, fora de 3 a 60 caracteres ou sem letra, ou motivo com menos de 10 caracteres no valor bruto, ou motivo normalizado vazio (RS-16, RS-23, RS-49, FV-10)
                     S-->>C: CampoInvalidoException
                     C-->>A: 400 com campos
                 else nome normalizado idêntico ao gravado (RF-09 / CA-18)
@@ -115,7 +116,8 @@ sequenceDiagram
 
 Ordem dentro de `CategoriaService.atualizar(id, request, usuarioId)`: `findById` (404); normaliza
 o nome; nome vazio; tamanho de 3 a 60; pelo menos uma letra; motivo com menos de 10 caracteres,
-contados no valor bruto; nome idêntico ao gravado (200 sem gravar); `TextoNormalizado.chaveDeCategoria(nome)`; nome repetido
+contados no valor bruto ("O motivo deve ter de 10 a 500 caracteres."); motivo vazio depois de
+`TextoNormalizado.normalizar` ("Informe o motivo."; Fase 7, `/gate`, FV-10 do RS-23); nome idêntico ao gravado (200 sem gravar); `TextoNormalizado.chaveDeCategoria(nome)`; nome repetido
 (`findByChave`: presente com id diferente, 409 com o nome da categoria gravada; presente com o
 próprio id, segue); `saveAndFlush`, com o nome e a chave (409 com a mensagem sem o nome, se o banco
 recusar); registro. Os 400 do service saem por
@@ -129,7 +131,7 @@ mesmo nome sem motivo válido também responde 400.
 | 200 `CategoriaResponse` | só a grafia mudou e a chave é a mesma ("inclusão digital" para "Inclusão digital"; "Inclusão digital" para "InclusaoDigital"): `findByChave` devolve a própria categoria, e o service grava e registra `RENOMEADA`, sem 409 | RF-09 / CA-18, CA-19 |
 | 200 `CategoriaResponse` | nome normalizado idêntico ao gravado ("Inclusão digital" ou " Inclusão  digital "), com motivo válido: a categoria como está; nada é gravado e o histórico não ganha registro | RF-09 / CA-18, RS-49 |
 | 400 `campos.nome` | `nome` ausente, ou vazio depois de normalizado: "Informe o nome da categoria."; mais de 200 caracteres no valor bruto, ou fora de 3 a 60 depois de normalizado: "O nome deve ter de 3 a 60 caracteres."; sem letra: "Escreva o nome com pelo menos uma letra." | RF-09 / CA-15, RS-16 |
-| 400 `campos.motivo` | `motivo` ausente, vazio ou só com espaços: "Informe o motivo."; com menos de 10 ou com mais de 500 caracteres no valor bruto ("Mudança"; 501 caracteres; "Nome mais claro." depois de 490 espaços): "O motivo deve ter de 10 a 500 caracteres."; com 10 e com 500, é aceito | RF-09 / CA-11, RS-16, RS-49 |
+| 400 `campos.motivo` | `motivo` ausente, vazio ou só com espaços: "Informe o motivo."; com menos de 10 ou com mais de 500 caracteres no valor bruto ("Mudança"; 501 caracteres; "Nome mais claro." depois de 490 espaços): "O motivo deve ter de 10 a 500 caracteres."; com 10 e com 500, é aceito. Só com U+00A0, que passa no `@NotBlank` (Fase 7, `/gate`; FV-10): de 1 a 9, "O motivo deve ter de 10 a 500 caracteres.", porque o mínimo é conferido antes do vazio; com 10 ou mais, "Informe o motivo."; só com espaços comuns, o `@NotBlank` barra antes, com "Informe o motivo." | RF-09 / CA-11, RS-16, RS-23, RS-49 |
 | 400 | requisição sem corpo ou com corpo malformado: formato padrão, sem `campos` | RS-23, RS-49 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-09 / CA-9, RS-10, RS-08 |

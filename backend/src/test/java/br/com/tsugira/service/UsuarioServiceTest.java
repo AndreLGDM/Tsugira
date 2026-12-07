@@ -310,6 +310,111 @@ class UsuarioServiceTest {
     }
 
     @Test
+    @DisplayName("RF-02 / CA-7, RS-34: a idade máxima é conferida antes do e-mail")
+    void criarUsuario_deveConferirOs120AnosAntesDoEmail() {
+        // o e-mail existe; se fosse conferido primeiro, o erro seria o conflito, e a recusa diria que a conta existe (RR-2)
+        lenient().when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(true);
+
+        for (Perfil perfil : List.of(Perfil.CIDADAO, Perfil.ORGANIZACAO)) {
+            CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                    () -> service.criarUsuario(cadastro("maria@exemplo.com", LocalDate.of(1905, 12, 1)), perfil));
+
+            assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+            assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE_MAXIMA);
+        }
+        verify(usuarioRepository, never()).existsByEmail(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    // ---------- Fase 7: datas extremas e 29/02 (RF-02 / CA-8 e CA-9, RS-34, F7-1, F7-23, FV-8) ----------
+
+    /** Leva o relógio ao dia, às 10:00 de Brasília; volta e avança, como o relógio de verdade não faria. */
+    private void relogioEm(LocalDate dia) {
+        relogio.avancar(Duration.between(relogio.instant(), dia.atTime(10, 0).atZone(RelogioAjustavel.FUSO).toInstant()));
+    }
+
+    static Stream<Arguments> datasExtremas() {
+        return Stream.of(Perfil.CIDADAO, Perfil.ORGANIZACAO).flatMap(perfil -> Stream.of(
+                Arguments.of(perfil, LocalDate.MAX, MENSAGEM_IDADE),
+                Arguments.of(perfil, LocalDate.MIN, MENSAGEM_IDADE_MAXIMA),
+                Arguments.of(perfil, LocalDate.of(999, 12, 31), MENSAGEM_IDADE_MAXIMA)));
+    }
+
+    @ParameterizedTest(name = "{0}, nascimento {1}")
+    @MethodSource("datasExtremas")
+    @DisplayName("RF-02 / CA-8, RS-34: data de nascimento extrema é recusada sem conta de anos sobre ela")
+    void criarUsuario_deveRecusarNoCampo_quandoDataExtrema(Perfil perfil, LocalDate nascimento, String mensagem) {
+        // o e-mail existe: a recusa da idade vem antes e não diz se a conta existe (RR-2)
+        lenient().when(usuarioRepository.existsByEmail("maria@exemplo.com")).thenReturn(true);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(cadastro("maria@exemplo.com", nascimento), perfil));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(mensagem);
+        verify(usuarioRepository, never()).existsByEmail(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    static Stream<Arguments> vesperasDos18Anos() {
+        return Stream.of(
+                Arguments.of(LocalDate.of(2008, 2, 29), LocalDate.of(2026, 2, 28)),
+                Arguments.of(LocalDate.of(2012, 2, 29), LocalDate.of(2030, 2, 28)));
+    }
+
+    static Stream<Arguments> diasDos18Anos() {
+        return Stream.of(
+                Arguments.of(LocalDate.of(2008, 2, 29), LocalDate.of(2026, 3, 1)),
+                Arguments.of(LocalDate.of(2012, 2, 29), LocalDate.of(2030, 3, 1)));
+    }
+
+    @ParameterizedTest(name = "nascimento {0}, recusado em {1}")
+    @MethodSource("vesperasDos18Anos")
+    @DisplayName("RF-02 / CA-9, RS-34: quem nasceu em 29/02 completa 18 anos em 1º/03 (em 28/02 ainda é recusado)")
+    void criarUsuario_deveRecusarEm28DeFevereiro_quandoNasceuEm29(LocalDate nascimento, LocalDate hoje) {
+        relogioEm(hoje);
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(cadastro("maria@exemplo.com", nascimento), Perfil.CIDADAO));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE);
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest(name = "nascimento {0}, aceito em {1}")
+    @MethodSource("diasDos18Anos")
+    @DisplayName("RF-02 / CA-9, RS-34: quem nasceu em 29/02 completa 18 anos em 1º/03 (aceito)")
+    void criarUsuario_deveAceitarEm1DeMarco_quandoNasceuEm29(LocalDate nascimento, LocalDate hoje) {
+        relogioEm(hoje);
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.criarUsuario(cadastro("maria@exemplo.com", nascimento), Perfil.CIDADAO);
+
+        assertThat(gravado().getDataNascimento()).isEqualTo(nascimento);
+    }
+
+    @Test
+    @DisplayName("RS-34: quem nasceu em 29/02 completa 121 anos em 1º/03 (FV-8)")
+    void criarUsuario_deveCompletar121AnosEm1DeMarco_quandoNasceuEm29() {
+        LocalDate nascimento = LocalDate.of(1908, 2, 29);
+        relogioEm(LocalDate.of(2029, 3, 1));
+
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.criarUsuario(cadastro("maria@exemplo.com", nascimento), Perfil.CIDADAO));
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE_MAXIMA);
+        verify(usuarioRepository, never()).saveAndFlush(any());
+
+        relogioEm(LocalDate.of(2029, 2, 28));
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.criarUsuario(cadastro("maria@exemplo.com", nascimento), Perfil.CIDADAO);
+
+        assertThat(gravado().getDataNascimento()).isEqualTo(nascimento);
+    }
+
+    @Test
     @DisplayName("RF-01 / CA-21: o nome é gravado e devolvido sem os espaços do início e do fim")
     void criarUsuario_deveGravarNomeAparado_quandoNomeTemEspacosNasPontas() {
         when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));

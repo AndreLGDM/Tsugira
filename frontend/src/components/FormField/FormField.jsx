@@ -71,7 +71,7 @@ export default function FormField({ id, label, dica, limite, contagem = (valor) 
       <p id={idAviso} className={`${styles.aviso} ${sucesso ? styles.sucesso : ''}`} aria-live="polite">
         {avisoVisivel && (
           <>
-            <IconeDoAviso sucesso={sucesso} />
+            <IconeDoAviso tipo={sucesso ? 'sucesso' : 'erro'} />
             {avisoVisivel}
           </>
         )}
@@ -88,7 +88,7 @@ export default function FormField({ id, label, dica, limite, contagem = (valor) 
       <p id={idBalao} className={styles.balao} aria-live="polite">
         {balao && (
           <>
-            <IconeDoAviso />
+            <IconeDoAviso tipo="alerta" />
             {balao}
           </>
         )}

@@ -423,3 +423,29 @@ describe('Toast, espaço aberto pelo aviso do topo', () => {
     expect(screen.getByTestId('avisos').style.height).toBe('');
   });
 });
+
+// Fase 7 (RNF-10 / CA-23; classes.md, Toast e IconeDoAviso): o sucesso passageiro mostra o IconeDoAviso de sucesso (o ✓, svg com
+// aria-hidden e data-icone="sucesso"), no lugar do caractere do CSS
+describe('Toast, ícone (Fase 7; RNF-10 / CA-23)', () => {
+  it('RNF-10 / CA-23: o aviso mostra o ícone de sucesso, decorativo, e o texto anunciado é só a mensagem', () => {
+    renderizar();
+
+    const icones = aviso().querySelectorAll('svg[data-icone]');
+    expect(icones).toHaveLength(1);
+    expect(icones[0]).toHaveAttribute('data-icone', 'sucesso');
+    expect(icones[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('status').textContent).toBe(MENSAGEM);
+  });
+
+  it('RNF-10 / CA-23: sem mensagem, não há ícone', () => {
+    const { container } = render(<Toast aoFechar={vi.fn()} />);
+
+    expect(container.querySelector('svg[data-icone]')).toBeNull();
+  });
+
+  it('RNF-10 / CA-23: o ícone não vem de caractere do CSS (content de ::before)', () => {
+    const css = readFileSync('src/components/Toast/Toast.module.css', 'utf8');
+
+    expect(css).not.toMatch(/content\s*:\s*['"][^'"]+['"]/);
+  });
+});

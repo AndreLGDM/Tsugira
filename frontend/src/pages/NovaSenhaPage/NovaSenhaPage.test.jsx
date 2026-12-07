@@ -341,6 +341,23 @@ describe('NovaSenhaPage', () => {
     expect(sessao.esquecer).not.toHaveBeenCalled();
   });
 
+  // Fase 7 (RNF-10 / CA-23; classes.md, "O que a Fase 7 acrescentou"): o aviso passa de Alert tipo="erro" a tipo="alerta" (triângulo,
+  // data-icone="alerta" no svg do IconeDoAviso); o texto e o foco não mudam
+  it('RNF-10 / CA-23: o aviso "Não sabemos se a senha foi alterada." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    authService.redefinirSenha.mockRejectedValue(erroApi(0, 'Não foi possível conectar. Verifique sua internet e tente de novo.'));
+    const user = userEvent.setup();
+    renderizar();
+
+    await screen.findByLabelText(/^Nova senha/);
+    await preencher(user);
+    await user.click(campo.salvar());
+
+    const aviso = await screen.findByText(textoCompleto(SEM_CONFIRMACAO));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
+  });
+
   // ADR-040: a redefinição não tem mais 429; se um chegar, é uma falha como outra, sem bloqueio nem texto próprio
   it('RF-29 / CA-8 removido: a tela não trata 429', async () => {
     const MENSAGEM_DA_API = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
@@ -396,7 +413,9 @@ describe('NovaSenhaPage', () => {
     await user.click(campo.salvar());
 
     const botao = screen.getByRole('button', { name: /Salvar nova senha|Salvando/ });
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
     expect(botao).toHaveAttribute('aria-busy', 'true');
     await user.click(botao);
     expect(authService.redefinirSenha).toHaveBeenCalledOnce();
@@ -609,7 +628,9 @@ describe('NovaSenhaPage, com sessão ativa', () => {
     await user.click(await screen.findByRole('button', { name: 'Sair' }));
 
     const botao = screen.getByRole('button', { name: 'Saindo...' });
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
     expect(botao).toHaveAttribute('aria-busy', 'true');
     await user.click(botao);
     expect(authService.sair).toHaveBeenCalledOnce();

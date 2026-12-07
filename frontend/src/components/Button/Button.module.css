@@ -24,7 +24,7 @@
   box-shadow: 0 3px 0 var(--cor-ouro);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--cor-primaria-escura);
   box-shadow:
     0 5px 0 var(--cor-ouro),
@@ -32,7 +32,7 @@
   transform: translateY(-2px);
 }
 
-.primary:active:not(:disabled) {
+.primary:active:not(:disabled):not([aria-disabled='true']) {
   box-shadow: 0 1px 0 var(--cor-ouro);
   transform: translateY(2px);
 }
@@ -42,18 +42,19 @@
   color: var(--cor-primaria);
 }
 
-.secondary:hover:not(:disabled) {
+.secondary:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--cor-coral-suave);
   transform: translateY(-1px);
 }
 
-.secondary:active:not(:disabled) {
+.secondary:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--cor-coral);
   color: var(--cor-sobre-coral);
   transform: translateY(1px);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -86,12 +87,12 @@
   color: var(--cor-sobre-primaria);
 }
 
-.danger:hover:not(:disabled) {
+.danger:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: color-mix(in srgb, var(--cor-erro) 80%, black);
   background: color-mix(in srgb, var(--cor-erro) 80%, black);
   transform: translateY(-1px);
 }
 
-.danger:active:not(:disabled) {
+.danger:active:not(:disabled):not([aria-disabled='true']) {
   transform: translateY(1px);
 }

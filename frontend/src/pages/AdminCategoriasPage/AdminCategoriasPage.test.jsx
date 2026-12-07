@@ -532,7 +532,10 @@ describe('AdminCategoriasPage, criar (UC-28)', () => {
     await user.dblClick(within(janela).getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(within(janela).getByRole('button', { name: 'Salvar' })).toHaveAttribute('aria-busy', 'true'));
-    expect(within(janela).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(within(janela).getByRole('button', { name: 'Salvar' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(janela).getByRole('button', { name: 'Salvar' })).not.toHaveAttribute('disabled');
+    await user.click(within(janela).getByRole('button', { name: 'Salvar' }));
     expect(categoriaService.criar).toHaveBeenCalledOnce();
     await act(async () => envio.resolver(EDUCACAO));
   });

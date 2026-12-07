@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
@@ -437,7 +438,9 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
     const tentar = screen.getByRole('button', { name: 'Tentar de novo' });
-    expect(tentar).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(tentar).toHaveAttribute('aria-disabled', 'true');
+    expect(tentar).not.toHaveAttribute('disabled');
     expect(tentar).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
     await user.click(tentar);
@@ -447,7 +450,7 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
 
     const aviso = screen.getByRole('alert');
     expect(aviso).toHaveTextContent(MSG_FALHA_AO_SAIR);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).not.toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).not.toHaveAttribute('aria-busy');
     await waitFor(() => expect(aviso).toHaveFocus());
     expect(screen.getByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
@@ -1110,5 +1113,91 @@ describe('Navbar, ajustes de interface: menus suspensos (RNF-10 / CA-17)', () =>
     expect(botao('Minha conta')).toHaveFocus();
     expect(botao('Administração')).toHaveAttribute('aria-expanded', 'false');
     expect(botao('Minha conta')).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// Fase 7 (RNF-10 / CA-22, F7-13; classes.md, Navbar): a barra vertical dourada de CA-17 marca também o item de primeiro nível da página
+// atual, o botão do grupo fechado que contém a página atual e, abaixo de 768 px, o botão "Menu"; aria-current="page" continua só no link.
+// O jsdom não aplica CSS nem media query: o DOM dá a condição (onde está o aria-current) e o texto do CSS dá a barra sobre ela, como
+// Toast.test.jsx faz com a animação. A aparência (contraste, largura reservada, sem sublinhado) é conferida no navegador.
+describe('Navbar, página atual com o segundo sinal (Fase 7; RNF-10 / CA-22)', () => {
+  const CSS = readFileSync('src/components/Navbar/Navbar.module.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // as regras mais internas (também as de dentro de @media): seletor e declarações
+  const REGRAS = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, seletor, corpo]) => ({ seletor: seletor.trim(), corpo }));
+  const ATUAL = /\[aria-current=['"]?page['"]?\]/;
+  // a barra dourada sobre a página atual: uma regra com o aria-current no seletor, o trecho dado e o dourado nas declarações
+  const temABarra = (trecho) => REGRAS.some(({ seletor, corpo }) => seletor.includes(trecho) && ATUAL.test(seletor) && corpo.includes('var(--cor-ouro)'));
+  // nenhuma regra apaga a barra da página atual (como fazia, até a Fase 7, o box-shadow: none do primeiro nível e da tela larga)
+  const regrasQueTiramABarra = () => REGRAS.filter(({ seletor, corpo }) => ATUAL.test(seletor) && /box-shadow\s*:\s*none/.test(corpo)).map(({ seletor }) => seletor);
+  const atuaisNoCabecalho = () => [...document.querySelectorAll('header [aria-current="page"]')];
+
+  it('RNF-10 / CA-22: em /entrar, Entrar tem aria-current e a barra, e Criar conta não', async () => {
+    renderizar('/entrar');
+
+    const entrar = await within(principal()).findByRole('link', { name: 'Entrar' });
+    expect(entrar).toHaveAttribute('aria-current', 'page');
+    expect(within(principal()).getByRole('link', { name: 'Criar conta' })).not.toHaveAttribute('aria-current');
+    expect(atuaisNoCabecalho()).toEqual([entrar]);
+    expect(temABarra('.link')).toBe(true);
+    expect(regrasQueTiramABarra()).toEqual([]);
+    // "Criar conta" também é item de primeiro nível; a barra dele, sobre o coral, é vinho profundo (teste abaixo)
+  });
+
+  // 1ª rodada do /gate da Fase 7: o dourado some sobre o coral do "Criar conta"; ali a barra da página atual é o vinho profundo do tema,
+  // também no :hover (que, até aqui, trocava o box-shadow pela sombra e apagava a barra)
+  it('RNF-10 / CA-22: no botão coral Criar conta, a barra da página atual é var(--cor-vinho-profundo), não var(--cor-ouro), também no :hover', () => {
+    const regrasDoCta = (comHover) =>
+      REGRAS.flatMap(({ seletor, corpo }) =>
+        seletor
+          .split(',')
+          .map((parte) => parte.trim())
+          .filter((parte) => parte.includes('.cta') && ATUAL.test(parte) && parte.includes(':hover') === comHover)
+          .map(() => corpo),
+      );
+    const barraVinho = /box-shadow\s*:[^;]*inset[^;]*var\(--cor-vinho-profundo\)/;
+
+    expect(regrasDoCta(false).some((corpo) => barraVinho.test(corpo)), 'nenhuma regra .cta[aria-current="page"] desenha a barra vinho profundo').toBe(true);
+    expect(regrasDoCta(true).some((corpo) => barraVinho.test(corpo)), 'nenhuma regra .cta[aria-current="page"]:hover mantém a barra vinho profundo').toBe(true);
+    expect([...regrasDoCta(false), ...regrasDoCta(true)].filter((corpo) => corpo.includes('var(--cor-ouro)'))).toEqual([]);
+  });
+
+  it('RNF-10 / CA-22: em /minhas-inscricoes, o botão Minha conta fechado tem a barra, e, aberto, o link tem aria-current e a barra', async () => {
+    usuarioService.buscarEu.mockResolvedValue(usuario('CIDADAO'));
+    const user = userEvent.setup();
+    renderizar('/minhas-inscricoes');
+
+    const botao = await within(principal()).findByRole('button', { name: 'Minha conta' });
+    expect(botao).toHaveAttribute('aria-expanded', 'false');
+    expect(botao).not.toHaveAttribute('aria-current');
+    // a condição da barra do botão: o grupo dele contém o link da página atual
+    expect(botao.closest('li').querySelector('[aria-current="page"]')).toHaveTextContent('Minhas inscrições');
+    expect(temABarra('.botaoGrupo')).toBe(true);
+
+    const lista = await abrirMenu(user, 'Minha conta');
+
+    expect(within(lista).getByRole('link', { name: 'Minhas inscrições' })).toHaveAttribute('aria-current', 'page');
+    expect(temABarra('.painel')).toBe(true);
+  });
+
+  it('RNF-10 / CA-22: a 360 px, o botão Menu tem a barra', async () => {
+    usuarioService.buscarEu.mockResolvedValue(usuario('CIDADAO'));
+    renderizar('/minhas-inscricoes');
+
+    const menu = await within(principal()).findByRole('button', { name: 'Menu' });
+    await waitFor(() => expect(principal().querySelector('[aria-current="page"]')).not.toBeNull());
+    expect(menu).not.toHaveAttribute('aria-current');
+    expect(temABarra('.botaoMenu')).toBe(true);
+  });
+
+  it.each([
+    ['visitante', null],
+    ['CIDADAO', 'CIDADAO'],
+    ['ADMIN', 'ADMIN'],
+  ])('RNF-10 / CA-22: na página inicial, nenhum item tem a barra (%s)', async (_caso, perfil) => {
+    if (perfil) usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+    renderizar('/');
+
+    await within(principal()).findByRole('button', { name: perfil ? 'Minha conta' : 'Menu' });
+    expect(atuaisNoCabecalho()).toEqual([]);
   });
 });

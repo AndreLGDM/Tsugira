@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-13 (CA-1 a CA-12), RF-11 (CA-7, CA-8, CA-10 a CA-14, CA-16, CA-18 e CA-19, nas regras que valem na edição), RF-12 (CA-5), RF-10 (CA-2, CA-4), RF-06 (CA-4); RF-03 (CA-17, CA-18) e RNF-10 (CA-7, CA-11, CA-13, CA-15, CA-16), só na tela |
+| Requisitos | RF-13 (CA-1 a CA-12; CA-14, o piso do início, na Fase 7), RF-11 (CA-7, CA-8, CA-10 a CA-14, CA-16, CA-18 e CA-19, nas regras que valem na edição), RF-12 (CA-5), RF-10 (CA-2, CA-4), RF-06 (CA-4); RNF-03 (CA-1, a data que o leitor de JSON não lê, no [trecho comum, seção 6](transversal-cadeia-de-seguranca.md#6-erros-de-toda-operação-corpo-ilegível-página-absurda-e-erro-inesperado)); RF-03 (CA-17, CA-18) e RNF-10 (CA-7, CA-11, CA-13, CA-15, CA-16), só na tela |
 | Segurança | RS-06, RS-08, RS-09, RS-10, RS-11, RS-12, RS-13, RS-14, RS-16, RS-17, RS-20, RS-21, RS-23, RS-48, RS-50, RS-57 |
 | Endpoint | `PUT /api/oportunidades/{id}`. O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | `ORGANIZACAO`, dona do registro e com a organização `APROVADA` |
@@ -117,6 +117,25 @@ não muda. Sem a versão, a edição gravava `removida` falso de volta. O client
 a versão, como na edição do perfil ([UC-14](UC-14-editar-perfil-da-organizacao.md)): `versao` não
 é campo do `OportunidadeRequest` nem das respostas, e a rota e a assinatura não mudaram.
 
+**Piso do início na edição (Fase 7, 2026-12-06; F7-2 de
+[`cenarios/fase-7.md`](../../cenarios/fase-7.md), decisão do usuário que ajusta a P-15; RF-13 /
+CA-14, [RS-16](../../03-seguranca.md#rs-16), FV-2 e FV-3).** Na edição, o início continua podendo
+estar no passado, mas não antes do **dia** de `criadaEm`, a data de publicação, que o servidor grava
+e nunca muda (RS-48). A conferência fica na conferência privada do `OportunidadeService` que já
+recebe o relógio (`conferir`), que passa a receber também a oportunidade gravada (nula na
+publicação): quando `request.inicio()` é **diferente** de `oportunidade.getInicio()` e
+`request.inicio().toLocalDate()` é anterior a `oportunidade.getCriadaEm().toLocalDate()`, lança
+`CampoInvalidoException("inicio", "O início não pode ser antes da publicação da oportunidade, em
+dd/mm/aaaa. Escolha uma data a partir desse dia.")`, com a data de `criadaEm` no formato da tela
+(`DATA_DA_TELA`). Vem no lugar da recusa do início no passado, que só vale na publicação: depois do
+prazo e antes do teto de um ano, e por isso antes da categoria, do título repetido, da contagem das
+aceitas e da trava do RS-48. O `inicio` igual ao gravado não passa pelo piso (FV-3): a oportunidade
+que já tinha início anterior à publicação, de antes desta fase, continua salvando vagas e prazo. A
+comparação é por dia, sem a hora (com `criadaEm` em 2026-12-01 às 10:00, 2026-12-01 às 08:00 é
+aceito e 2026-11-30 às 23:59 é recusado), e nada é somado nem subtraído do valor recebido. Assim,
+`-999999999-01-01T00:00` e `0999-12-31T10:00` respondem 400 em `inicio`, nunca 500 na gravação
+(o `DATETIME` do MySQL vai do ano 1000 ao 9999). Nenhum método público, campo ou rota novo.
+
 ```mermaid
 sequenceDiagram
     actor U as Organização
@@ -188,6 +207,12 @@ sequenceDiagram
             else prazo anterior a hoje ou posterior a hoje mais um ano (RF-13 / CA-3, RF-11 / CA-12)
                 S-->>C: CampoInvalidoException("prazo", mensagem)
                 C-->>A: 400 com campos
+            else início diferente do gravado e com a data anterior ao dia de criadaEm (Fase 7, RF-13 / CA-14, RS-16, FV-2, FV-3)
+                Note over S: igual ao gravado não passa pelo piso, e nada é somado ao valor recebido<br/>-999999999-01-01T00:00 e 0999-12-31T10:00 caem aqui, antes da gravação
+                S-->>C: CampoInvalidoException("inicio", "O início não pode ser antes da publicação da oportunidade, em dd/mm/aaaa. Escolha uma data a partir desse dia.")
+                C-->>A: 400 com campos.inicio, nada muda
+                A-->>P: erro 400
+                P-->>U: a mensagem junto do grupo "Início" (RNF-10 / CA-11), com o que foi preenchido mantido
             else início posterior ao fim do dia de hoje mais um ano (RF-11 / CA-12)
                 S-->>C: CampoInvalidoException("inicio", mensagem)
                 C-->>A: 400 com campos
@@ -329,7 +354,7 @@ sequenceDiagram
 | 400 `campos` | 0 vagas, prazo no passado ou outro campo inválido, com as respostas e mensagens do [UC-15](UC-15-criar-oportunidade.md) para título, descrição, cidade, local, categoria e teto do valor bruto; nada muda | RF-13 / CA-3, RF-11 / CA-10, CA-11, CA-14; RS-16, RS-23 |
 | 400 `campos.link` | as duas mensagens do `LinkValidoValidator`, como no UC-15; nada muda | RF-13 (regra "Link"), RS-21 |
 | 400 `campos.prazo` | anterior a hoje: "O prazo deve ser hoje ou uma data futura."; posterior a hoje mais um ano: "O prazo pode ser de até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." | RF-13 / CA-3, RF-11 / CA-12 |
-| 400 `campos.inicio` | sem início: "Informe a data e o horário de início."; posterior ao fim do dia de hoje mais um ano: "O início pode ser em até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." Início no passado **é aceito** na edição | RF-13, RF-11 / CA-8, CA-12; P-15 |
+| 400 `campos.inicio` | sem início: "Informe a data e o horário de início."; posterior ao fim do dia de hoje mais um ano: "O início pode ser em até um ano a partir de hoje. Escolha uma data até dd/mm/aaaa." Início no passado **é aceito** na edição, **desde a Fase 7, até o dia da publicação**: com `criadaEm` em 2026-12-01 às 10:00 e o relógio em 2026-12-10 às 09:00, o início 2026-11-30 às 09:00, `-999999999-01-01T00:00` ou `0999-12-31T10:00`, diferente do gravado, recebe "O início não pode ser antes da publicação da oportunidade, em 01/12/2026. Escolha uma data a partir desse dia.", nunca 500, e nada muda; 2026-12-01 às 08:00 e 2026-12-05 às 14:00 respondem 200; o início igual ao gravado, mesmo anterior à publicação, não é conferido pelo piso. O início que o leitor de JSON não lê (`2026-02-30T10:00`) recebe "Valor inválido." nesta chave, pelo `ApiExceptionHandler` ([trecho comum, seção 6](transversal-cadeia-de-seguranca.md#6-erros-de-toda-operação-corpo-ilegível-página-absurda-e-erro-inesperado)) | RF-13 / CA-14, RF-11 / CA-8, CA-12; RNF-03 / CA-1; P-15; RS-16, RS-23 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | sem o token CSRF | RS-08 |
 | 403 | perfil `CIDADAO` ou `ADMIN` | RS-10 |
@@ -343,7 +368,8 @@ sequenceDiagram
 
 **Ordem das conferências no service:** a oportunidade (404); a dona (403); o status da
 organização (403); os textos normalizados (título, descrição e local; a cidade só é normalizada
-aqui); o prazo; o início; a categoria; o título repetido; a contagem das aceitas, para as vagas e
+aqui); o prazo; o início (desde a Fase 7, o piso do dia de `criadaEm`, só com o início diferente do
+gravado, e depois o teto); a categoria; o título repetido; a contagem das aceitas, para as vagas e
 para a trava; a cidade (diagrama 2; desde a cidade pela lista do IBGE, o 400 dela vem **depois**
 dos dois 409, e só sem inscrição aceita); a gravação, em que o banco confere a versão.
 
@@ -371,7 +397,7 @@ testes de página):
 
 | Regra | Como | Critério |
 |---|---|---|
-| Início no passado | na edição, a tela não recusa o início que já passou; continua recusando o vazio e o que passa do teto | RF-13, P-15 |
+| Início no passado | na edição, a tela não recusa o início que já passou; continua recusando o vazio e o que passa do teto. **Fase 7:** o piso do dia da publicação é conferido só pelo servidor, e o 400 de `campos.inicio` aparece junto do grupo "Início", como os demais erros do campo | RF-13, RF-13 / CA-14, RNF-10 / CA-11, P-15 |
 | 409 | a mensagem que começa por "Sua organização já tem" aparece junto ao campo "Título"; as demais (vagas, trava e "Os dados da oportunidade mudaram. Confira de novo."), junto do botão de salvar, com o que foi preenchido mantido | RF-11 / CA-13, RF-13 / CA-4, CA-8; RS-50 |
 | Trava com inscrição aceita (fatia 5) | na edição, em paralelo com o detalhe (as duas chamadas e a das categorias partem juntas, num `Promise.all`, sem que uma espere a outra), a página chama `inscricaoService.listarPorOportunidade({ oportunidadeId, size: 1 })` e usa só `vagasPreenchidas` (a inscrição que vem na página não é mostrada nem guardada). Com `vagasPreenchidas` maior que zero, "Local", "Cidade", "UF", "Início" e "Modalidade" abrem desativados, com o texto do 409 da trava junto deles, ligado aos cinco como descrição acessível; com zero, ou se a chamada falhar, ficam ativos, o texto não aparece e nenhum erro é mostrado. Na publicação, a chamada não é feita. O `PUT` leva os cinco com os valores carregados (campo desativado não sai do corpo), e por isso não é mudança. Os demais campos continuam editáveis | RF-13 / CA-8 |
 | Envio sem confirmação | o `Alert` fixo é "Não sabemos se as alterações foram salvas. Confira em Minhas oportunidades antes de enviar de novo." | RF-11 / CA-16 |

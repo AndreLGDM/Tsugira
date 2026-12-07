@@ -165,6 +165,10 @@ public class OrganizacaoService {
     /** RF-08 / CA-34: só a PENDENTE ou a APROVADA é rejeitada. */
     @Transactional
     public OrganizacaoResponse rejeitar(Long id, RejeicaoRequest request, Long usuarioId) {
+        // RS-23: o motivo só com U+00A0 passa no @NotBlank; vale como vazio
+        if (TextoNormalizado.normalizar(request.motivo()).isEmpty()) {
+            throw new CampoInvalidoException("motivo", "Informe o motivo da rejeição.");
+        }
         Organizacao organizacao = comResponsavel(id);
         if (organizacao.getStatus() == StatusOrganizacao.REJEITADA) {
             throw new ConflitoException(JA_ANALISADA);

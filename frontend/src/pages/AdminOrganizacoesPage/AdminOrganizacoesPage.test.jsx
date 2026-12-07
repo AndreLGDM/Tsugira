@@ -1606,7 +1606,12 @@ describe('AdminOrganizacoesPage, cenários da fatia 2', () => {
 
     const daOrganizacao = screen.queryAllByRole('button', { name: /Coletivo Travessia/ });
     expect(daOrganizacao.length).toBeGreaterThan(0);
-    daOrganizacao.forEach((botao) => expect(botao).toBeDisabled());
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    daOrganizacao.forEach((botao) => expect(botao).toHaveAttribute('aria-disabled', 'true'));
+    daOrganizacao.forEach((botao) => expect(botao).not.toHaveAttribute('disabled'));
+    const janelasAntes = screen.queryAllByRole('dialog').length;
+    await user.click(daOrganizacao[0]);
+    expect(screen.queryAllByRole('dialog')).toHaveLength(janelasAntes);
     expect(screen.getAllByRole('button').some((botao) => botao.getAttribute('aria-busy') === 'true')).toBe(true);
 
     await act(async () => daTravessia.resolver({ ...TRAVESSIA, status: 'REJEITADA', motivoRejeicao: MOTIVO }));

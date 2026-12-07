@@ -251,23 +251,54 @@ describe('Input', () => {
 });
 
 // O ícone é decorativo (aria-hidden): não tem papel nem nome, então o SVG é lido direto.
+// Fase 7 (RNF-10 / CA-23; classes.md, IconeDoAviso): a prop booleana `sucesso` deu lugar a `tipo` (`erro`, `alerta`, `informativo` ou
+// `sucesso`, os nomes do Alert), com os quatro desenhos de um conjunto só, no mesmo tamanho; até a Fase 7, estes testes usavam
+// `<IconeDoAviso />` (círculo com "!") e `<IconeDoAviso sucesso />`. O desenho é reconhecido pelo atributo data-icone, com o valor do tipo.
 describe('IconeDoAviso', () => {
-  it('RF-01 / CA-20: o alerta é um círculo com "!" dentro, de 20 px, escondido do leitor de tela', () => {
-    const { container } = render(<IconeDoAviso />);
+  const TIPOS = ['erro', 'alerta', 'informativo', 'sucesso'];
+
+  it.each(TIPOS)('RNF-10 / CA-23: o tipo %s tem 20 px, data-icone com o tipo e fica escondido do leitor de tela, sem nome acessível', (tipo) => {
+    const { container } = render(<IconeDoAviso tipo={tipo} />);
     const svg = container.querySelector('svg');
 
     expect(svg).toHaveAttribute('width', '20');
     expect(svg).toHaveAttribute('height', '20');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
-    expect(svg.querySelector('circle')).not.toBeNull();
+    expect(svg).toHaveAttribute('data-icone', tipo);
+    expect(svg).not.toHaveAttribute('aria-label');
+    expect(svg.querySelector('title')).toBeNull();
   });
 
-  it('RF-01 / CA-20: com sucesso, a marca de confirmação tem 20 px e fica escondida do leitor de tela', () => {
-    const { container } = render(<IconeDoAviso sucesso />);
-    const svg = container.querySelector('svg');
+  it('RNF-10 / CA-23: os quatro desenhos são diferentes entre si; o erro e a informação são círculos, o alerta não', () => {
+    const desenho = (tipo) => render(<IconeDoAviso tipo={tipo} />).container.querySelector('svg');
+    const [erro, alerta, informativo, sucesso] = TIPOS.map(desenho);
 
-    expect(svg).toHaveAttribute('width', '20');
-    expect(svg).toHaveAttribute('height', '20');
-    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(new Set([erro, alerta, informativo, sucesso].map((svg) => [...svg.children].map((filho) => new XMLSerializer().serializeToString(filho)).join(''))).size).toBe(4);
+    expect(erro.querySelector('circle')).not.toBeNull();
+    expect(informativo.querySelector('circle')).not.toBeNull();
+    expect(alerta.querySelector('circle')).toBeNull();
+  });
+});
+
+// Fase 7 (RNF-10 / CA-23, CA-20): "Digite a senha de novo para confirmar." é aviso de erro, com o círculo com X
+describe('Input, ícone do aviso de colar (Fase 7)', () => {
+  it('RNF-10 / CA-23: o aviso do campo de confirmação mostra o ícone de erro', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <label htmlFor="confirmacao">Confirmar senha</label>
+        <Input id="confirmacao" type="password" confirmacao />
+      </>,
+    );
+
+    await user.click(screen.getByLabelText('Confirmar senha'));
+    await user.paste('Tsugira#2026a');
+
+    const regiao = container.querySelector('[aria-live="polite"]');
+    expect(regiao).toHaveTextContent('Digite a senha de novo para confirmar.');
+    const icones = regiao.querySelectorAll('svg');
+    expect(icones).toHaveLength(1);
+    expect(icones[0]).toHaveAttribute('data-icone', 'erro');
+    expect(icones[0]).toHaveAttribute('aria-hidden', 'true');
   });
 });

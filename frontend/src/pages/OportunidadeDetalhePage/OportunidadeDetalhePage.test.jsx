@@ -613,7 +613,10 @@ describe('OportunidadeDetalhePage, remoção pelo ADMIN (UC-18; RF-18)', () => {
     await user.dblClick(botaoRemover(janela));
 
     await waitFor(() => expect(botaoRemover(janela)).toHaveAttribute('aria-busy', 'true'));
-    expect(botaoRemover(janela)).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botaoRemover(janela)).toHaveAttribute('aria-disabled', 'true');
+    expect(botaoRemover(janela)).not.toHaveAttribute('disabled');
+    await user.click(botaoRemover(janela));
     expect(oportunidadeService.remover).toHaveBeenCalledOnce();
     await act(async () => envio.resolver(undefined));
   });
@@ -964,6 +967,22 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     },
   );
 
+  // Fase 7 (RNF-10 / CA-23; classes.md, InscricaoNoDetalhe): o aviso passa de Alert tipo="erro" a tipo="alerta" (data-icone="alerta")
+  it('RNF-10 / CA-23: o aviso "Não sabemos se a inscrição foi enviada." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    inscricaoService.criar.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await comoCidadao();
+
+    await abrirFormulario(user);
+    await user.type(campoMensagem(), MENSAGEM);
+    await user.click(enviarInscricao());
+
+    const aviso = await screen.findByText(contem('Não sabemos se a inscrição foi enviada.'));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
+  });
+
   it('RF-19 / CA-12: o 409 de inscrição repetida depois de um envio sem confirmação mostra o aviso de inscrição enviada, não um erro', async () => {
     inscricaoService.criar.mockRejectedValueOnce(erroApi(0, MSG_REDE)).mockRejectedValueOnce(erroApi(409, JA_INSCRITO_API));
     const user = userEvent.setup();
@@ -1024,7 +1043,10 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     await user.click(botao);
     await user.click(botao);
 
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
+    await user.click(botao);
     expect(botao).toHaveAttribute('aria-busy', 'true');
     expect(inscricaoService.criar).toHaveBeenCalledOnce();
     await act(async () => envio.resolver({ ...comInscricao.conteudo[0] }));

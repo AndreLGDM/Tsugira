@@ -72,33 +72,41 @@ sequenceDiagram
                 P-->>U: "Informe o motivo da rejeição."
             else DTO válido
                 C->>S: rejeitar(id, request, usuarioId)
-                S->>RO: findByIdAndUsuarioIsNotNull(id)
-                RO->>DB: SELECT organizacao WHERE id = ? AND usuario_id IS NOT NULL
-                alt não existe, ou o responsável excluiu a conta
-                    S-->>C: NaoEncontradoException
-                    C-->>A: 404
-                else status REJEITADA (RS-15, RF-08 / CA-34)
-                    S-->>C: ConflitoException
-                    C-->>A: 409 "Esta organização já foi analisada."
-                    A-->>P: erro 409
-                    P->>A: get("/api/organizacoes", parametros)
-                    A-->>P: a lista, com o mesmo filtro e a mesma página (UC-25)
-                    P-->>U: "Esta organização já foi analisada. A lista foi atualizada." junto da organização, com o foco (RF-08 / CA-36)
-                else sucesso
-                    S->>RO: saveAndFlush(organizacao)
-                    RO->>DB: UPDATE organizacao SET status = REJEITADA, motivo_rejeicao = ?, versao = versao + 1 WHERE id = ? AND versao = ?
-                    S->>RD: save(decisaoOrganizacao)
-                    RD->>DB: INSERT decisao_organizacao com REJEITADA, motivo, data e hora, id do ADMIN e a cópia de nome, descrição, cidade, UF, link e CNPJ
-                    alt outra gravação mudou a organização entre a leitura e a gravação (RS-15)
-                        S-->>C: ConflitoException, no lugar da OptimisticLockingFailureException, e a transação inteira é desfeita
+                S->>S: TextoNormalizado.normalizar(motivo)
+                alt motivo normalizado vazio, só com U+00A0 e afins, que passam no @NotBlank e, com 10 ou mais, no @Size (RS-23, RS-16, FV-10)
+                    S-->>C: CampoInvalidoException("motivo", "Informe o motivo da rejeição."), antes de ler a organização
+                    C-->>A: 400 com campos, também para id inexistente, e nada é gravado
+                    A-->>P: erro 400
+                    P-->>U: "Informe o motivo da rejeição." junto ao campo
+                else motivo com texto
+                    S->>RO: findByIdAndUsuarioIsNotNull(id)
+                    RO->>DB: SELECT organizacao WHERE id = ? AND usuario_id IS NOT NULL
+                    alt não existe, ou o responsável excluiu a conta
+                        S-->>C: NaoEncontradoException
+                        C-->>A: 404
+                    else status REJEITADA (RS-15, RF-08 / CA-34)
+                        S-->>C: ConflitoException
                         C-->>A: 409 "Esta organização já foi analisada."
-                    else gravado
-                        S-->>C: OrganizacaoResponse
-                        C-->>A: 200 OrganizacaoResponse
-                        A-->>P: organização rejeitada
+                        A-->>P: erro 409
                         P->>A: get("/api/organizacoes", parametros)
                         A-->>P: a lista, com o mesmo filtro e a mesma página (UC-25)
-                        P-->>U: um Toast mostra "Organização rejeitada." junto da organização, sem receber o foco, que vai para "Ver histórico" (RF-08 / CA-28, RNF-10 / CA-15)
+                        P-->>U: "Esta organização já foi analisada. A lista foi atualizada." junto da organização, com o foco (RF-08 / CA-36)
+                    else sucesso
+                        S->>RO: saveAndFlush(organizacao)
+                        RO->>DB: UPDATE organizacao SET status = REJEITADA, motivo_rejeicao = ?, versao = versao + 1 WHERE id = ? AND versao = ?
+                        S->>RD: save(decisaoOrganizacao)
+                        RD->>DB: INSERT decisao_organizacao com REJEITADA, motivo, data e hora, id do ADMIN e a cópia de nome, descrição, cidade, UF, link e CNPJ
+                        alt outra gravação mudou a organização entre a leitura e a gravação (RS-15)
+                            S-->>C: ConflitoException, no lugar da OptimisticLockingFailureException, e a transação inteira é desfeita
+                            C-->>A: 409 "Esta organização já foi analisada."
+                        else gravado
+                            S-->>C: OrganizacaoResponse
+                            C-->>A: 200 OrganizacaoResponse
+                            A-->>P: organização rejeitada
+                            P->>A: get("/api/organizacoes", parametros)
+                            A-->>P: a lista, com o mesmo filtro e a mesma página (UC-25)
+                            P-->>U: um Toast mostra "Organização rejeitada." junto da organização, sem receber o foco, que vai para "Ver histórico" (RF-08 / CA-28, RNF-10 / CA-15)
+                        end
                     end
                 end
             end
@@ -108,6 +116,13 @@ sequenceDiagram
 
 A janela só abre quando o status mostrado na lista é `APROVADA`; o nome entre aspas é o da
 organização escolhida. Ela é o `Modal` da regra 6 do RNF-09.
+
+Ordem dentro de `OrganizacaoService.rejeitar(id, request, usuarioId)` (Fase 7, `/gate`, FV-10 do
+RS-23, decisão F7-10): `TextoNormalizado.normalizar(motivo)` vazio (400, por
+`CampoInvalidoException`, campo `motivo`); `findByIdAndUsuarioIsNotNull` (404); status `REJEITADA`
+(409); `saveAndFlush` e registro. O `@NotBlank` não barra o motivo feito só de U+00A0, e por isso
+o service o confere como vazio; como a conferência vem antes da leitura, o id inexistente com 10
+ou mais U+00A0 no motivo responde 400.
 
 Na tela (`AdminOrganizacoesPage`, fatia 2; cenários da fatia 2, decisão do usuário em 2026-12-03):
 
@@ -128,6 +143,7 @@ Na tela (`AdminOrganizacoesPage`, fatia 2; cenários da fatia 2, decisão do usu
 | 200 | status `REJEITADA`, motivo gravado e um novo registro no histórico, com a cópia de nome, descrição, cidade, UF, link e, desde a fatia 6, CNPJ | RF-08 / CA-4, CA-8, CA-24, RS-15, RS-52 |
 | 200 | organização que estava `APROVADA`: as oportunidades dela saem da busca e o detalhe responde 404, sem serem apagadas; o selo some, porque a última decisão passa a ser a rejeição | RF-08 / CA-5, CA-35, RS-14, RS-52 |
 | 400 `campos.motivo` | sem motivo: "Informe o motivo da rejeição."; o status não muda | RF-08 / CA-3, RS-16 |
+| 400 `campos.motivo` | motivo só com U+00A0 (Fase 7, `/gate`; FV-10, decisão F7-10): de 1 a 9, o `@Size` do DTO responde "O motivo deve ter de 10 a 500 caracteres."; com 10 ou mais, o DTO aceita e o service, com o motivo normalizado vazio, responde "Informe o motivo da rejeição.", **antes** de `findByIdAndUsuarioIsNotNull`: com id inexistente, a resposta é 400, e não 404; nada é gravado | RS-23, RS-16 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-08 / CA-6, RS-10, RS-15, RS-08 |
 | 404 | identificador de organização que não existe | RF-08 / CA-7 |

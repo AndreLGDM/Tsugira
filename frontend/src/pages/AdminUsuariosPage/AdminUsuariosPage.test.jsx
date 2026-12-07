@@ -350,7 +350,9 @@ describe('AdminUsuariosPage: desativar (UC-32, JanelaDeDesativacao)', () => {
     await desativarConta(user, janela);
 
     const botao = within(janela).getByRole('button', { name: /Desativar conta|Desativando/ });
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
     expect(botao).toHaveAttribute('aria-busy', 'true');
     await user.click(botao);
     expect(usuarioService.alterarSituacao).toHaveBeenCalledOnce();

@@ -121,6 +121,10 @@ public class CategoriaService {
         if (motivo.length() < 10) {
             throw new CampoInvalidoException("motivo", "O motivo deve ter de 10 a 500 caracteres.");
         }
+        // RS-23: só com U+00A0 e afins passa no @NotBlank; vale como vazio
+        if (TextoNormalizado.normalizar(motivo).isEmpty()) {
+            throw new CampoInvalidoException("motivo", "Informe o motivo.");
+        }
     }
 
     private Categoria buscar(Long id) {

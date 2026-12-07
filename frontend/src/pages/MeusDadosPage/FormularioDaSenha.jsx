@@ -85,7 +85,7 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
         if (!anunciar(campos)) formulario.current.elements[primeiroDoServidor[1]].focus();
       } else if (semConfirmacao(erro)) {
         // RF-05 / CA-13: a resposta pode ter se perdido depois de gravar; as senhas não ficam na tela
-        setFalha({ texto: SEM_CONFIRMACAO });
+        setFalha({ texto: SEM_CONFIRMACAO, alerta: true });
         setValores(INICIAL);
       } else setFalha({ texto: erro.message }); // inclusive o 429 (RS-04), junto do botão
     } finally {
@@ -108,7 +108,7 @@ export default function FormularioDaSenha({ usuario, aoVencer }) {
         avisoExtra={valores.novaSenha && valores.novaSenha === valores.senhaAtual ? IGUAL_ATUAL : undefined}
       />
       {falha && (
-        <Alert tipo="erro" ref={alerta}>
+        <Alert tipo={falha.alerta ? 'alerta' : 'erro'} ref={alerta}>
           {falha.texto}
         </Alert>
       )}

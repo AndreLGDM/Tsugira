@@ -50,7 +50,9 @@ describe('DadosDaOportunidade, ordem no detalhe (RF-16)', () => {
   it('RF-16: sem semPublico (o detalhe), os rótulos seguem a ordem de sempre, com "Público" depois de "Categoria"', () => {
     render(<DadosDaOportunidade oportunidade={oportunidade()} />);
 
-    expect(screen.getAllByRole('term').map((termo) => termo.textContent)).toEqual([...SEMPRE, ...SO_DA_DISPONIVEL]);
+    // RF-15 / CA-6 (Fase 7): o prazo para se inscrever vem antes do início
+    expect(screen.getAllByRole('term').map((termo) => termo.textContent)).toEqual(
+      ['Organização', 'Categoria', 'Público', 'Modalidade', 'Cidade', 'Local', 'Prazo para se inscrever', 'Início', 'Vagas']);
   });
 });
 
@@ -127,5 +129,20 @@ describe('DadosDaOportunidade, cidade fora da lista no público (RF-15 / CA-19, 
 
     expect(screen.getByText('Recif, PE')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/fora da lista|IBGE/);
+  });
+});
+
+// Fase 7 (RF-15 / CA-6 revisto, F7-26; classes.md, DadosDaOportunidade): no cartão e no detalhe, "Prazo para se inscrever" vem antes de
+// "Início", para quem lê de cima para baixo não tomar o início pelo prazo
+describe('DadosDaOportunidade, ordem do prazo (Fase 7)', () => {
+  it.each([
+    ['no detalhe', {}],
+    ['no cartão', { publicoPorUltimo: true }],
+  ])('RF-15 / CA-6: o prazo para se inscrever aparece antes do início (%s)', (_caso, props) => {
+    render(<DadosDaOportunidade oportunidade={oportunidade()} {...props} />);
+
+    const prazo = screen.getByText('Prazo para se inscrever');
+    const inicio = screen.getByText('Início');
+    expect(Boolean(prazo.compareDocumentPosition(inicio) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 });

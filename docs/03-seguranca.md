@@ -350,6 +350,32 @@ nem migração nova, e no backend só muda o arquivo do dicionário de sinônimo
 12 não trazem regra de segurança. Os pontos que a decisão não dizia (FI-1 a FI-6) estão na
 [seção 8](#fase-6-integração-2026-12-06).
 
+**Fase 7: verificação (2026-12-06; decisões do usuário sobre
+[`cenarios/fase-7.md`](cenarios/fase-7.md)).** O usuário aprovou os 26 itens como recomendados,
+com dois ajustes (F7-3 e F7-4). Para a segurança, muda o seguinte: a idade é conferida comparando
+a data recebida com a data de hoje menos 18 e menos 121 anos, sem somar anos à data recebida, que
+estourava com ano extremo e dava 500 no cadastro público, e quem nasceu em 29/02 completa 18 anos
+em 1º/03 (F7-1, F7-23; RS-34); na edição de oportunidade, o início novo não pode ser anterior ao
+dia da publicação, e valor fora da faixa do banco nunca chega à gravação (F7-2; RS-16); o valor
+que o leitor de JSON não converte para o tipo do campo responde 400 no campo, com "Valor
+inválido." e nada da biblioteca, e número ou vetor em campo de data passa pelas mesmas regras
+(F7-8; RS-23, RS-16); `page` acima do teto responde 400 em `campos.page` (F7-9; RS-26); a linha
+de log do 500 ganha o método e o padrão da rota, e nada mais (F7-11; RS-33); um teste
+parametrizado "nunca 500" manda entrada hostil a cada operação com corpo e a cada listagem
+paginada (F7-10; RS-23); e, no site publicado, a credencial do `ADMIN` vai a quem avalia só pelo
+formulário de entrega e a senha da conta é trocada depois da avaliação, nenhuma senha entra no
+repositório nem na conversa com o assistente, a rodada adversarial roda só local, e lá só se faz
+o percurso feliz com contas de teste (F7-4, F7-5, F7-6; RS-55, RS-29,
+[ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md)). O HSTS e o redirecionamento de
+`http`, conferidos antes da decisão, viraram evidência do RS-54. **Nenhum RS novo: continuam
+57**; a rodada adversarial ficou no RS-23 (FV-1). Entrou o ADR-046; mudaram RS-16, RS-23, RS-26,
+RS-29, RS-33, RS-34, RS-54 e RS-55, os fluxos F1, F4, F9 e F13 e o roteiro da publicação.
+**Nenhuma operação nova: a lista do RS-09 continua com 11 pares**; não há biblioteca, variável de
+ambiente nem migração nova. Os demais itens não trazem regra de segurança nova: o aviso fixo da
+busca por termo de benefício (F7-3) é critério de `02-requisitos.md` e reduz o RR-37, e o F7-22
+é risco aceito pelo usuário, sem mudança. Os pontos que a decisão não dizia (FV-1 a FV-11) estão
+na [seção 8](#fase-7-verificação-2026-12-06).
+
 ## Como ler
 
 - **Identificadores estáveis.** Um `RS-xx` publicado não é renumerado. Requisito retirado continua
@@ -428,6 +454,7 @@ nem migração nova, e no backend só muda o arquivo do dicionário de sinônimo
 | Cidade pela lista do IBGE (2026-12-06) | lista de municípios versionada no repositório, gerada uma vez por `scripts/gerar-municipios.mjs` e nunca consultada em execução; tabela `municipio` por migração Flyway e 27 arquivos estáticos por UF, iguais por teste; o pedido leva só `cidade` e `uf`, e o servidor resolve pela chave dentro da UF e grava código e nome da lista, com o mesmo 400 para a cidade que não existe e para a de outra UF; código e marca no corpo são ignorados; `cidadeForaDaLista` é calculada no servidor; a trava com inscrição aceita compara pelo código, e o dado antigo sem mudança é aceito e sinalizado; cidade opcional no `ONLINE`; nenhum endpoint novo | RS-57, RS-16, RS-48, RS-12, RS-09; ADR-045; RR-35 |
 | Acesso com sessão ativa e Ajuda por perfil (2026-12-06) | com sessão ativa, as quatro telas de acesso desviam por um único componente, que lê só o estado da navegação e usa o `destinoSeguro` do login; destino que é tela de acesso vira `/`; na `/nova-senha`, o token sai do endereço no primeiro desenho, o aviso de conta aberta não leva nome nem e-mail, e o "Sair" dali fica na tela, com o token só em memória e o formulário só depois do 204; a "Ajuda" por perfil é filtro de tela, com todos os textos no pacote público; o desvio confia no usuário em memória, e a API continua aceitando login, cadastro e pedido de link com sessão ativa | RS-43, RS-41, RS-10; RR-36 |
 | Fase 6: integração (2026-12-06) | na lista do `ADMIN`, data e motivo da rejeição só no histórico para a `REJEITADA`, e à vista, na linha e na janela de aprovação, para a `PENDENTE` em nova análise; colagem de data só em formato inteiro, com ano de 4 algarismos e sem adivinhar a ordem; a `/nova-senha` continua conhecendo só o token (campo de usuário oculto descartado); e-mail e data de nascimento nunca são trocados pela equipe, nem pelo banco: a pessoa exclui a conta e se cadastra de novo; resumo de erros no topo fora de Entrar e de "Esqueci minha senha", sem valor digitado e sem esconder a recusa do servidor; termos de benefício no dicionário da busca aceitos como risco | RS-15, RS-34, RS-41, RS-32, RS-10, RS-17; RR-37 |
+| Fase 7: verificação (2026-12-06) | idade conferida comparando a data recebida com hoje menos 18 e menos 121 anos, sem somar anos à data recebida; quem nasceu em 29/02 completa 18 anos em 1º/03; na edição, início novo não anterior ao dia de `criadaEm`, e nada fora da faixa do banco chega à gravação; valor que o leitor de JSON não converte responde 400 em `campos.<caminho>` com "Valor inválido.", sem valor, tipo, classe nem mensagem da biblioteca, e JSON malformado continua no 400 genérico; `page` acima de 42 949 672 responde 400 em `campos.page`; a linha de log do 500 tem só método, padrão da rota e classe da exceção; teste parametrizado "nunca 500" por operação com corpo e por listagem paginada, só local; no site publicado, credencial do `ADMIN` só pelo formulário de entrega, senha da conta trocada depois da avaliação, nenhuma senha no repositório nem na conversa com o assistente, só o percurso feliz com contas `@example.com` e capturas só de telas públicas e de contas de teste; HSTS e `http` com 301 conferidos | RS-34, RS-16, RS-23, RS-26, RS-33, RS-29, RS-54, RS-55; [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md) |
 
 ## 1. Ativos e atores
 
@@ -552,6 +579,9 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | O 409 de e-mail repetido revela quem tem conta | Baixo a médio | Aceito: RR-2 |
 | D | Robô cria contas em massa ou envia corpos enormes | Médio: banco cheio, serviço lento | RS-16; o restante é aceito: RR-3 |
 | T | (Fase 6; item 2.) A pessoa cola a data de nascimento e a tela adivinha o formato: completa o ano de 2 algarismos, lê o mês como dia ou aproveita só um pedaço, em silêncio (colar `2000-05-10` deixava "20" em "Dia"). A data gravada não é a da pessoa, não muda depois do cadastro, e a leitura errada pode dar 18 anos a quem não tem | Alto: descumpre o edital | RS-34 (colagem só em formato inteiro e sem ambiguidade; o resto não preenche nada e avisa; a API confere a idade da data que recebe) |
+| D, I | (Fase 7; F7-1.) `dataNascimento` com ano extremo (`+999999999-12-31`) enviada direto à API, no cadastro de cidadão e no de organização (F3): a soma de 18 anos à data recebida estoura, e a operação pública responde 500 no lugar de 400; quem sonda descobre uma entrada que derruba a operação, e cada tentativa deixa uma linha de erro no log | Alto | RS-34 (a data recebida é comparada com hoje menos 18 e menos 121 anos; nada é somado a ela), RS-23 (teste "nunca 500" por operação) |
+| T | (Fase 7; F7-23.) Quem nasceu em 29/02 era aceito em 28/02 do ano em que faz 18 anos, um dia antes do que a lei conta | Baixo: descumpre o edital por um dia | RS-34 (18 anos completos em 1º/03 nos anos não bissextos; Lei 810/1949, art. 3º) |
+| I | (Fase 7; F7-8.) Data que o leitor de JSON não lê (`2026-02-30`, `31/12/2000`, `+1000000000-01-01`) cai no 400 genérico, sem o campo: a pessoa não sabe o que corrigir, e a correção fácil, repassar a mensagem da biblioteca, levaria à resposta o valor enviado, o tipo e o nome da classe | Médio | RS-23 (400 em `campos.<caminho>` com "Valor inválido.", sem nada da biblioteca), RS-16 (número e vetor em campo de data passam pelas mesmas regras) |
 
 ### F2 — Login, sessão e saída
 
@@ -636,6 +666,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | I | A organização escreve na descrição ou no local o telefone ou o endereço de uma pessoa: o texto é público e continua no banco depois da remoção (ADR-014) | Médio | RS-30 (dica junto dos dois campos); o que fica: RR-25 |
 | T | (Cidade do IBGE; item 1.) A exigência da lista impede a oportunidade com cidade antiga e inscrição aceita de salvar vagas e prazo; ou, liberada a correção, a organização a usa para trocar de cidade depois de aceitar pessoas | Alto | RS-48 (a trava compara pelo código do IBGE, e pela chave do texto no dado antigo; sem mudança, a cidade antiga é aceita e continua sinalizada; a correção, com inscrição aceita, responde o 409 da trava), RS-16; o que fica: RR-35, RR-25 (b) |
 | T | (Cidade do IBGE; pergunta D.) Com a coluna da cidade anulável por causa do `ONLINE`, uma oportunidade presencial ou híbrida chega pela API sem cidade, ou a `ONLINE` leva uma cidade que não existe | Médio | RS-16 (a cidade é obrigatória fora do `ONLINE`, conferida no service; quando vem, passa pela lista em qualquer modalidade; a UF continua obrigatória) |
+| T, D | (Fase 7; F7-2.) Na edição, o `inicio` no passado era aceito sem piso (P-15): `-999999999-01-01T00:00` passava pela validação e quebrava na gravação, com 500 (o `DATETIME` do MySQL vai do ano 1000 ao 9999); os anos 0001 a 0999 podiam ser gravados e aparecer na busca pública; e a organização podia levar o início para antes da própria publicação | Alto | RS-16 (o início novo não pode ser anterior ao dia de `criadaEm`; com o teto de 1 ano, só valor dentro da faixa chega ao banco), RS-23 |
 
 ### F5 — Inscrever-se e cuidar das próprias inscrições
 
@@ -745,6 +776,7 @@ Impacto **alto** é dano direto a uma pessoa, tomada de conta ou exposição de 
 | S, T | (Busca ampliada; item 17.) Uma organização aprovada enche a descrição de cidades, públicos e palavras procuradas para aparecer em toda busca | Médio | Aceito por decisão do usuário: RR-34 (a cidade e a UF aparecem sempre no cartão; RS-50 e RS-15 para remover e rejeitar) |
 | S | (Busca ampliada.) Oportunidade fictícia da demonstração aparece na busca e no detalhe sem nada que a distinga de uma real | Alto | RS-56; o resto está no fluxo F13 |
 | S | (Fase 6; item 11.) "BPC", "Bolsa Família", "auxílio" e "CadÚnico", as iscas dos golpes mais comuns contra este público, entram no dicionário como sinônimos do público de baixa renda: quem os procura recebe toda oportunidade marcada "Pessoas de baixa renda", tenha ou não relação com o benefício, e a organização falsa só precisa marcar esse público | Médio | Aceito por decisão do usuário: RR-37 (só organização aprovada aparece, RS-14 e RS-15; o `ADMIN` vê a edição feita depois da aprovação, RS-48; a oportunidade fictícia sai marcada, RS-56; conferência no site publicado na Fase 7) |
+| D | (Fase 7; F7-9.) `page=2147483647` numa listagem paginada: o deslocamento não cabe no inteiro da consulta, e a busca pública responde 500 a quem não tem sessão (levantado sem executar: o teste confirma) | Médio | RS-26 (`page` acima do teto responde 400 em `campos.page`, antes da consulta), RS-23 (teste "nunca 500" por listagem) |
 | R | Não se aplica: a consulta pública é anônima e só de leitura, não há ação que alguém possa negar | — | — |
 
 ### F10 — Base técnica: banco, segredos, dependências e CI
@@ -851,6 +883,9 @@ o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify 
 | S | Uma prévia de PR no Netlify roda o frontend do PR com proxy para a API real: uma tela de login falsa num endereço do projeto (item 19) | Médio | Roteiro: só a `main` publica, e o endereço oficial fica no README; o que sobra: RR-31 |
 | E | Trocar o `ADMIN_EMAIL` na publicação deixa a conta `ADMIN` antiga ativa | Alto | RS-55 (fluxo F7) |
 | R | Quem trocou uma variável, pausou o serviço ou fez um deploy pelo painel | Baixo | Registro de atividade da própria plataforma (a conferir) e segundo fator nas contas; o que sobra: RR-31, RR-33 |
+| D, I | (Fase 7; F7-6.) A verificação é feita contra o site publicado: sondagens bloqueiam contas por 15 minutos (RS-04) e enchem o log; contas e inscrições de teste ficam num banco que só o usuário lê; a senha do `ADMIN` ou da demonstração colada na conversa com o assistente fica no histórico dela; a captura das listas do `ADMIN` mostra nome e e-mail de quem se cadastrou | Alto | [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md), RS-29 e o [roteiro](#roteiro-o-que-só-o-usuário-confere) (rodada adversarial só local; no site, só o percurso feliz com contas `@example.com` criadas e excluídas pela tela e uma única requisição de data extrema; passos com senha secreta e de `ADMIN` feitos pelo usuário; capturas só de telas públicas e de contas de teste) |
+| S, E | (Fase 7; F7-4, F7-5.) A credencial do `ADMIN` publicado, entregue a quem avalia, continua valendo depois da avaliação; ou a senha da demonstração é posta no repositório para facilitar, e qualquer visitante troca a senha, exclui a conta ou publica oportunidade proibida pelo edital | Alto | RS-55 (credencial só pelo formulário de entrega; senha da conta trocada depois da avaliação), RS-29 (`DEMO_SENHA` nunca no repositório, só pelo canal da entrega) e o roteiro (catálogo conferido até a avaliação); o que sobra: RR-32, RR-33 |
+| I, R | (Fase 7; F7-11.) O 500 deixava no log só a classe da exceção: não dava para saber qual operação falhou nem separar sondagem de defeito; a correção fácil, escrever o endereço pedido, levaria ao log os valores do caminho e da consulta | Médio | RS-33 (método e padrão da rota do mapeamento, nunca o caminho recebido nem a consulta) |
 
 ## 3. Requisitos de segurança (RS-xx)
 
@@ -914,7 +949,9 @@ o que muda quando o sistema sai da máquina de quem avalia e vai para o Netlify 
 | [RS-56](#rs-56) | Oportunidade de demonstração sai marcada como fictícia; a marca segue o dado, não a variável | Verificação | F9, F13 |
 | [RS-57](#rs-57) | A cidade só vem da lista de municípios do IBGE versionada no repositório; o servidor resolve pela chave dentro da UF e grava código e nome da lista | Validação | F3, F4, F10 |
 
-São 57 requisitos. O RS-57 entrou com a cidade pela lista do IBGE (2026-12-06). O RS-56 entrou
+São 57 requisitos. A Fase 7 (2026-12-06) não acrescentou nenhum: a rodada adversarial ("nunca
+500") é verificação do RS-23 (FV-1), e mudaram RS-16, RS-23, RS-26, RS-29, RS-33, RS-34, RS-54 e
+RS-55. O RS-57 entrou com a cidade pela lista do IBGE (2026-12-06). O RS-56 entrou
 com a busca ampliada (2026-12-05). O RS-53, o RS-54 e o RS-55
 entraram com a publicação de teste (2026-12-05);
 os dois primeiros só se aplicam à publicação. RS-36 a RS-43 entraram no planejamento das lacunas (2026-12-02); o RS-44, com
@@ -2545,7 +2582,8 @@ cidade antiga e da lista de municípios, no RR-35.
   (`ｍaria@` encontraria `maria@`), o que daria contadores novos do RS-04 contra a mesma conta.
 - Entrada inválida responde 400, no formato de erro do RS-23 com a lista `campos`, e nada é
   gravado. Vale também para parâmetro de consulta inválido, como `texto` fora de 2 a 80
-  caracteres.
+  caracteres, e, desde a Fase 7 (2026-12-06, F7-8), para o valor do corpo que o leitor de JSON
+  não converte para o tipo do campo (a regra está no RS-23).
 
 **Nome da categoria (fatia 3; decisão do usuário em 2026-12-03, itens 2, 5 e 13 de
 [`cenarios/fatia-3.md`](cenarios/fatia-3.md)).** O nome é normalizado antes de ser validado e
@@ -2703,7 +2741,40 @@ valer para mais quatro campos, e a descrição da oportunidade ganha uma regra p
   2026-12-01 às 10:00, o prazo 2027-12-01 e o início 2027-12-01 às 23:59 são aceitos, e o prazo
   2027-12-02 e o início 2027-12-02 às 00:00 respondem 400 no campo (`prazo` ou `inicio`), com
   as mensagens de RF-11 / CA-12, e nada é gravado. Vale ao publicar e ao editar. Não muda a
-  P-15: a recusa de início no passado continua valendo só na publicação (RF-11 / CA-8).
+  P-15: a recusa de início no passado continua valendo só na publicação (RF-11 / CA-8). (A
+  P-15 foi ajustada na Fase 7 pelo piso da edição, no item seguinte.)
+- **Piso do início na edição** (Fase 7, 2026-12-06, F7-2; decisão do usuário, que ajusta a
+  P-15). Na edição, o início no passado continua aceito, para a organização poder corrigir a
+  data, mas deixa de não ter fundo: o `inicio` enviado não pode ser anterior ao dia de
+  `criadaEm`, a data da publicação, que o servidor grava e nunca muda (RS-48). A comparação é
+  por dia, como a do teto (FV-2): com `criadaEm` em 2026-12-01 às 10:00, o início 2026-12-01 às
+  00:00 é aceito, e o 2026-11-30 às 23:59 responde 400 no campo `inicio`, com a mensagem do
+  critério do piso em RF-11, e nada é gravado. A conferência fica no service, junto da do teto
+  e antes da trava com inscrição aceita (RS-48).
+  - **O `inicio` igual ao gravado não passa pelo piso** (FV-3). É dado que já está no banco,
+    não mudança. Sem isso, a oportunidade que já tem início anterior à publicação (possível até
+    aqui, pela P-15) e inscrição aceita não salvaria mais vagas nem prazo: o piso recusaria o
+    valor de sempre, e a trava recusaria qualquer outro. É o caso da cidade antiga, que o
+    usuário já decidiu assim (RS-57, pergunta A). Qualquer `inicio` diferente do gravado passa
+    pelo piso.
+  - **Nada fora da faixa do banco chega à gravação.** O `DATETIME` do MySQL vai do ano 1000 ao
+    9999. Antes, `-999999999-01-01T00:00` passava pela edição e quebrava na gravação, com 500,
+    e os anos 0001 a 0999 podiam ser gravados e aparecer na busca pública. Com o piso e o teto,
+    todo `inicio` novo fica entre o dia de `criadaEm` e hoje mais 1 ano, na edição, e entre
+    agora e hoje mais 1 ano, na publicação; o `prazo`, entre hoje e hoje mais 1 ano, nas duas.
+    `-999999999-01-01T00:00`, `0001-01-01T00:00`, `0999-12-31T23:59` e `+999999999-12-31T23:59`
+    respondem 400 no campo `inicio`, nunca 500. Nenhuma dessas conferências soma nem subtrai
+    sobre o valor recebido: os limites saem do relógio e de `criadaEm` (como no RS-34).
+- **Formatos alternativos em campo de data** (Fase 7, 2026-12-06, F7-8 e F7-10). O leitor de
+  JSON aceita, em campo de data, além do texto ISO (`"2008-12-02"`), um número e um vetor
+  (`[2008,12,2]`), e aceita ano fora do calendário comum (`"+999999999-12-31"`); levantado nos
+  casos de abuso da Fase 7. O Tsugira não proíbe esses formatos, o que pediria configuração
+  própria do leitor: a regra é que **a data lida, venha no formato que vier, passa pelas mesmas
+  conferências** da data em texto (idade, no RS-34; piso e teto de `prazo` e de `inicio`,
+  acima), que não dependem do formato. O que o leitor não consegue ler (`"2026-02-30"`,
+  `"31/12/2000"`, `"+1000000000-01-01"`) responde 400 no campo, pela regra do corpo ilegível do
+  RS-23. Em nenhum dos casos a resposta é 500, e nenhum formato dá a um menor de 18 anos uma
+  conta. A tela só envia o texto ISO.
 - **Parâmetro de consulta inválido responde 400 com `campos`** (item 22). O tratador global
   devolve a lista `campos`, com o nome do parâmetro, também quando o erro é de parâmetro de
   consulta ou de caminho: valor fora da regra (`texto` com 1 ou com 81 caracteres; até a busca
@@ -2711,7 +2782,8 @@ valer para mais quatro campos, e a descrição da oportunidade ganha uma regra p
   não converte para o tipo esperado (`publicoPrioritario=XYZ`, `categoriaId=abc`). A mensagem é
   fixa, em português, sem o texto da exceção, que traz nome de classe e de tipo (RS-23). A tela
   da busca ignora o valor inválido que vem do endereço, como já faz com `pagina=abc`; quem
-  decide é a API.
+  decide é a API. Desde a Fase 7 (F7-9), `page` acima do teto entra na mesma regra, com
+  `campos.page` (RS-26).
 
 **Mensagem da inscrição (fatia 5; decisão do usuário em 2026-12-04, item 14 de
 [`cenarios/fatia-5.md`](cenarios/fatia-5.md)).** A `mensagem` (RF-19, RF-21) é texto livre lido
@@ -2999,6 +3071,26 @@ O que vale em todos os passos:
     2027-12-01 é aceito e o 2027-12-02 é recusado no campo `prazo`; o início 2027-12-01 às 23:59
     é aceito e o 2027-12-02 às 00:00 é recusado no campo `inicio`; nada é gravado nos casos
     recusados.
+  - Service (Fase 7; F7-2) — "RS-16: na edição, início anterior ao dia da publicação responde
+    400 no campo" (relógio fixo; oportunidade com `criadaEm` em 2026-12-01 às 10:00 e início
+    gravado em 2026-12-10 às 14:00): editar com o início 2026-12-01 às 00:00 é aceito; com
+    2026-11-30 às 23:59, lança o erro de validação do campo `inicio`, e nada é gravado. "RS-16:
+    o início igual ao gravado não passa pelo piso" (FV-3): com o início gravado em 2026-11-20
+    às 10:00, anterior à publicação, a edição que envia o mesmo início e muda as vagas é
+    aceita, e a que envia 2026-11-21 às 10:00 é recusada no campo `inicio`.
+  - Controller (Fase 7; F7-2) — "RS-16, RS-23: início fora da faixa do banco responde 400 em
+    inicio, nunca 500", parametrizado, em `POST /api/oportunidades` e em
+    `PUT /api/oportunidades/{id}`: `-999999999-01-01T00:00`, `0001-01-01T00:00`,
+    `0999-12-31T23:59` e `+999999999-12-31T23:59` respondem 400 em `application/problem+json`,
+    com `campos.inicio`; nada é criado, e a oportunidade editada continua com o início que
+    tinha.
+  - Controller (Fase 7; F7-8, F7-10) — "RS-16, RS-34: data em vetor passa pelas mesmas regras
+    da data em texto": com o relógio em 2026-12-01, `POST /api/usuarios` com `dataNascimento`
+    igual a `[2008,12,2]` nunca cria conta (a resposta é 400), como com `"2008-12-02"`. Os
+    demais formatos (número, vetor fora do calendário) estão no teste "nunca 500" do RS-23.
+  - Revisão (Fase 7) — o piso usa `criadaEm` lido do banco, nunca valor do pedido (RS-12); a
+    exceção do piso compara o `inicio` enviado com o gravado, por igualdade; nenhuma
+    conferência de data soma ou subtrai sobre o valor recebido.
   - Controller (fatia 4) — "RS-16, RS-23: parâmetro de consulta inválido responde 400 com
     campos": `GET /api/oportunidades` com `publicoPrioritario=XYZ` e com `categoriaId=abc`
     responde 400 em `application/problem+json`, com `campos.publicoPrioritario` e
@@ -3640,6 +3732,78 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
   integridade que a operação não reconhece continua sendo o 500 genérico, sem detalhe.
 - Parâmetro de consulta ou de caminho inválido responde 400 com a lista `campos`, sem o texto da
   exceção de conversão (fatia 4, item 22 dos cenários; a regra está no RS-16).
+- **Corpo ilegível no tipo do campo responde 400 no campo** (Fase 7, 2026-12-06, F7-8). Até
+  aqui, o valor que o leitor de JSON não convertia para o tipo do campo (`"2026-02-30"`,
+  `"31/12/2000"` ou `"+1000000000-01-01"` numa data, por exemplo) caía no 400 genérico de corpo
+  malformado: "A requisição está inválida.", sem `campos`, e a tela mostraria o erro longe do
+  campo. Passa a valer: quando a leitura do corpo falha (`HttpMessageNotReadableException`) e a
+  causa é uma `tools.jackson.databind.exc.MismatchedInputException` (o que inclui a
+  `InvalidFormatException`) **com caminho**, a resposta é 400 no formato de `campos`, com uma
+  chave só, o caminho do campo, e a mensagem fixa "Valor inválido.", a mesma do parâmetro de
+  consulta que não converte (RS-16).
+  - **O caminho** são os nomes de propriedade (`getPropertyName()`) dos elementos de
+    `JacksonException.getPath()`, na ordem, unidos por ponto: `dataNascimento`,
+    `responsavel.dataNascimento`, `inicio`. Elemento sem nome de propriedade (a posição numa
+    lista) fica de fora: o erro num item de `conferencias` sai na chave `conferencias` (FV-4).
+    API conferida no jar do Jackson 3.1.8 e no Context7 em 2026-12-06.
+  - **Nada da biblioteca na resposta.** Nunca o valor enviado, o tipo esperado, o nome de
+    classe nem a mensagem do Jackson, que traz os três.
+  - **Sem caminho, o 400 genérico de sempre** (FV-5). JSON malformado (chave sem fechar, corpo
+    vazio, corpo que não é um objeto), causa de outro tipo ou caminho que fica vazio continuam
+    respondendo 400 com "A requisição está inválida.", sem `campos`. Nunca 500.
+  - **A chave só traz nome de campo declarado no DTO.** Campo desconhecido no corpo continua
+    ignorado (RS-12) e não entra em caminho nenhum; nenhum DTO de entrada tem campo do tipo
+    mapa nem coletor de campo desconhecido, que poriam texto do cliente na chave. A tela usa a
+    chave só para achar o campo dela (RS-17, FI-2).
+  - Nada é gravado: a leitura falha antes de o controller ser chamado. Vale para toda operação
+    com corpo.
+- **Nenhuma entrada gera 500: a rodada adversarial** (Fase 7, 2026-12-06, F7-10). Nenhum teste
+  mandava entrada hostil de verdade a cada operação, e foi assim que as datas extremas passaram
+  (F7-1, F7-2). Passa a existir um teste parametrizado por operação com corpo e por listagem
+  paginada, que fixa a regra: **entrada hostil recebe a resposta da regra que a recusa, sempre
+  4xx, e nunca 5xx.** Não é requisito novo (FV-1): é a verificação deste requisito aplicada a
+  todas as operações.
+  - **Em cada operação com corpo,** com a sessão do perfil permitido, o token CSRF (RS-08) e um
+    corpo válido, uma troca por vez:
+    1. cada campo de data com as datas extremas: `+999999999-12-31`, `-999999999-01-01` e
+       `0999-12-31` (com `T00:00` depois da data, no `inicio`);
+    2. cada campo de data com o que o leitor não lê: `+1000000000-01-01`, `2026-02-30` e
+       `31/12/2000`;
+    3. cada campo de data com número (`0`, `99999999999999` e `-99999999999999`) e com vetor
+       (`[2008,12,2]`, `[999999999,12,31]`, `[2026,2,30]` e `[]`);
+    4. cada campo de texto obrigatório só com U+00A0 (um e dez seguidos).
+  - **Em cada listagem paginada,** com a sessão do perfil permitido: `page=2147483647`,
+    `page=42949673`, `page=-1`, `page=99999999999`, `page=abc`, `size=2147483647` e `size=0`.
+  - **O que o teste exige.** Em todos os casos, o status nunca é 5xx; a resposta de erro sai em
+    `application/problem+json`, e o corpo não contém o valor enviado, `java.`, `org.`,
+    `tools.jackson`, `Exception` nem `SQL`. Nos itens 1 e 2, o status é 400 e `campos` traz o
+    caminho do campo trocado. No item 3, a resposta é 400 ou a de sucesso, conforme a data lida
+    cumpra ou não as regras do RS-16 e do RS-34. No item 4, a resposta é 4xx, e nada é criado
+    nem alterado: campo obrigatório feito só de espaços do Unicode conta como vazio (FV-10); no
+    pedido de redefinição, a resposta única do RS-36 também atende, porque não diz nada nem cria
+    nada. Em `page=2147483647` e `page=42949673`, 400 com `campos.page` (RS-26).
+  - **Operações com corpo que entram** (23, tiradas dos controllers em 2026-12-06; o RF-31 não
+    foi construído, e as operações de denúncia entram se ele for):
+    `POST /api/usuarios`, `POST /api/organizacoes`, `POST /api/auth/login`,
+    `POST /api/auth/senha/vazamento`, `POST /api/auth/senha/pedido` e
+    `POST /api/auth/senha/redefinicao` (as seis públicas); `PUT /api/usuarios/eu`,
+    `PUT /api/usuarios/eu/senha`, `POST /api/usuarios/eu/exclusao`, `POST /api/usuarios/busca`
+    e `PUT /api/usuarios/{id}/situacao`; `PUT /api/organizacoes/minha`,
+    `POST /api/organizacoes/{id}/aprovacao` e `POST /api/organizacoes/{id}/rejeicao`;
+    `POST /api/categorias`, `PUT /api/categorias/{id}` e `POST /api/categorias/{id}/remocao`;
+    `POST /api/oportunidades`, `PUT /api/oportunidades/{id}` e
+    `POST /api/oportunidades/{id}/remocao`; `POST /api/inscricoes`, `PUT /api/inscricoes/{id}`
+    e `PUT /api/inscricoes/{id}/status`.
+  - **Campos de data** (itens 1 a 3): `dataNascimento` em `POST /api/usuarios`;
+    `responsavel.dataNascimento` em `POST /api/organizacoes`; `inicio` e `prazo` em
+    `POST /api/oportunidades` e em `PUT /api/oportunidades/{id}`. Nas outras operações só cabe
+    o item 4.
+  - **Listagens paginadas que entram** (6, as do RS-26): `GET /api/oportunidades` (pública),
+    `GET /api/organizacoes/minha/oportunidades`, `GET /api/inscricoes/minhas`,
+    `GET /api/inscricoes?oportunidadeId=`, `GET /api/organizacoes` e `POST /api/usuarios/busca`.
+  - **Operação nova com corpo ou paginada entra na lista do teste no mesmo commit** (Revisão).
+  - **Só local e no CI,** contra o `tsugira_test`: a rodada adversarial nunca roda contra o
+    site publicado ([ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md)).
 
 **Protege:** RNF-03, RNF-05, RF-09 (CA-7, CA-20), RF-11 (CA-13, CA-14), RF-13, RF-15 (CA-7,
   CA-13).
@@ -3669,6 +3833,27 @@ o encurtador (RR-23). O mesmo limite vale para o destaque no detalhe da oportuni
     no nome.
   - Service (fatia 4) — a corrida pelo título da oportunidade: o teste do RS-16 que leva "RS-23"
     no nome.
+  - Controller (Fase 7; F7-8) — "RS-23: valor ilegível no tipo do campo responde 400 no campo":
+    `POST /api/usuarios` com `dataNascimento` igual a `"2026-02-30"` responde 400 em
+    `application/problem+json`, com `campos.dataNascimento` igual a "Valor inválido.";
+    `POST /api/organizacoes` com `responsavel.dataNascimento` igual a `"31/12/2000"`, com a chave
+    `responsavel.dataNascimento`; `PUT /api/oportunidades/{id}` com `inicio` igual a
+    `"+1000000000-01-01T00:00"`, com a chave `inicio`. Em todos, `campos` tem uma chave só, o
+    corpo não contém o valor enviado, `LocalDate`, `tools.jackson`, `java.` nem `Exception`, nada
+    é criado e a oportunidade continua como estava. "RS-23: o erro num item de lista sai na chave
+    da lista" (FV-4): a aprovação de organização com um item de `conferencias` que não é um dos
+    valores aceitos responde 400 com a chave `conferencias`, sem posição.
+  - Controller (Fase 7; FV-5) — "RS-23: JSON malformado continua no 400 genérico, sem campos":
+    `POST /api/usuarios` com chave sem fechar, com corpo vazio e com o corpo `[]` responde 400
+    com "A requisição está inválida.", sem `campos`.
+  - Controller (Fase 7; F7-10) — "RS-23: nenhuma entrada hostil gera 500", parametrizado pelas 23
+    operações com corpo e pelas 6 listagens paginadas da lista acima, com os casos e o critério
+    do item "Nenhuma entrada gera 500". Cada caso leva no nome do parâmetro a operação, o campo e
+    o valor trocado, para a falha dizer onde está.
+  - Revisão (Fase 7) — a lista de operações do teste "nunca 500" confere com os mapeamentos dos
+    controllers; operação nova com corpo ou paginada entra nela no mesmo commit; nenhum DTO de
+    entrada tem campo do tipo mapa nem coletor de campo desconhecido; o tratador nunca usa a
+    mensagem da exceção do Jackson.
 
 #### RS-24
 
@@ -3779,6 +3964,22 @@ listagem paginada e nunca chega à consulta. Sem isso, quem lista poderia ordena
 resposta não mostra, como o hash da senha ou a data de nascimento, e deduzir o valor pela ordem
 dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-uml/classes.md).
 
+**Página acima do teto responde 400** (Fase 7, 2026-12-06, F7-9). O número da página (`page`,
+que começa em 0) tem teto: **42 949 672**, o maior com que a página de 50 itens, o máximo, ainda
+começa numa posição que cabe no inteiro de 32 bits da posição inicial da consulta JPA
+(42 949 672 × 50 = 2 147 483 600). Acima dele, em toda listagem paginada (as seis da lista do
+teste "nunca 500" do RS-23), a resposta é 400 no formato do RS-23, com `campos.page` e a
+mensagem fixa "Valor inválido.", a do parâmetro que não converte (RS-16), e a consulta não é
+feita. O teto é o mesmo com qualquer `size` e é conferido num ponto só, antes de qualquer
+listagem (FV-6). Antes, `page=2147483647` levava a posição para fora do inteiro, e a busca
+pública, sem sessão, respondia 500 (levantado sem executar; o teste confirma).
+
+- Página dentro do teto e além do fim da lista continua respondendo 200, com a lista vazia.
+- O que a paginação do Spring Data já faz com `page` negativo, não numérico ou grande demais
+  para um inteiro (`page=-1`, `page=abc`, `page=99999999999`) não muda: o teste "nunca 500" do
+  RS-23 só exige que nada disso dê 5xx.
+- A tela não pede página acima do teto em nenhuma navegação; quem decide é a API (RS-17).
+
 **Protege:** RF-08, RF-12, RF-15, RF-20, RF-23, RF-25, RF-31 (CA-8), RNF-04, RNF-05.
 
 **Verificação:**
@@ -3794,6 +3995,15 @@ dos itens. A ordem de cada listagem é a definida em [`04-uml/classes.md`](04-um
     50 e ignora o sort do cliente": com situação, perfil e termo preenchidos e 60 contas que
     casam, `size=1000` devolve 50 itens; sem `size`, 20; e `sort` pelo hash da senha não muda a
     ordem nem dá 500.
+  - Controller (Fase 7; F7-9) — "RS-26: página acima do teto responde 400 em campos.page, antes
+    da consulta", parametrizado pelas seis listagens paginadas, com a sessão do perfil
+    permitido: `page=42949672` responde 200, com a lista vazia; `page=42949673` e
+    `page=2147483647` respondem 400 em `application/problem+json`, com `campos.page` igual a
+    "Valor inválido.", com `size=20` e com `size=50`, e o corpo não contém o valor enviado.
+    Na busca pública, sem sessão.
+  - Revisão (Fase 7; FV-6) — a conferência do teto fica num ponto só, antes de o controller
+    chamar o service, e vale para toda listagem paginada; nenhum controller nem service a
+    repete, e nenhuma listagem a contorna.
 
 ### Segredos e dependências
 
@@ -3972,6 +4182,21 @@ job de testes.
     pessoa o e-mail de login do `ADMIN` (RR-23 a). A trava pega o endereço igual, não dois
     endereços da mesma caixa, como a do `CONTATO_EMAIL`; e não compara com o `CONTATO_EMAIL`,
     que fica por roteiro (PT-13).
+- **Verificação no site publicado** (Fase 7, 2026-12-06; decisões do usuário sobre F7-4, F7-5 e
+  F7-6 de [`cenarios/fase-7.md`](cenarios/fase-7.md);
+  [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md)).
+  - **`DEMO_SENHA` publicada nunca no repositório.** Nem no README, em `08-entrega.md`, em PR,
+    issue ou captura, nem "para facilitar": com ela, qualquer visitante troca a senha ou exclui
+    uma conta de demonstração (o próximo avaliador não entra) e publica oportunidade proibida
+    pelo edital, que fica no ar até o `ADMIN` remover. Se quem avalia precisar dela, vai só pelo
+    canal da entrega, como a do `ADMIN`, e o usuário confere o catálogo publicado até a
+    avaliação (roteiro).
+  - **Nenhuma senha na conversa com o assistente.** A senha do `ADMIN`, a da demonstração e as do
+    painel nunca são coladas na conversa, nem para conferir: o histórico dela fica fora do
+    controle do projeto. Os logins com senha secreta e os passos de `ADMIN` no site publicado
+    são feitos pelo usuário.
+  - A credencial do `ADMIN` publicado e a troca da senha depois da avaliação estão no
+    [RS-55](#rs-55).
 
 **Protege:** RF-01 (CA-4), RNF-05, RNF-08.
 
@@ -4022,6 +4247,10 @@ job de testes.
   - CI e revisão (fatia 6) — o `.env.example` e o workflow do CI trazem `CONTATO_EMAIL` também
     para o backend, com valor diferente do de `ADMIN_EMAIL`; o roteiro de publicação manda usar
     o mesmo `CONTATO_EMAIL` no painel do frontend e no do backend.
+  - CI, revisão e roteiro (Fase 7) — gitleaks e o `/gate` sem senha de `ADMIN` nem de
+    demonstração em arquivo, PR ou captura; `08-entrega.md` diz que a credencial vai pelo
+    formulário de entrega, sem trazê-la; nenhum passo do roteiro pede que uma senha seja
+    colada na conversa com o assistente.
 
 ### LGPD e regra do edital
 
@@ -4379,7 +4608,23 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   aceito (`/gate` de 2026-12-05): o registrador silenciado, `org.hibernate.orm.jdbc.error`, cala
   todo erro de SQL do Hibernate, não só o de chave duplicada, e o diagnóstico de um erro de banco
   em produção fica só com o nome da classe da exceção, que o tratador global escreve no erro
-  inesperado (RS-23).
+  inesperado (RS-23), e, desde a Fase 7, com o método e o padrão da rota (item seguinte).
+- **A linha do erro inesperado** (Fase 7, 2026-12-06, F7-11). Até aqui, o 500 deixava no log só
+  a classe da exceção: não dava para saber qual operação falhou nem separar sondagem de defeito.
+  Passa a valer: para cada 500, o tratador global escreve **uma linha só, com o método HTTP, o
+  padrão da rota do mapeamento que atendeu a requisição, como declarado no controller
+  (`PUT /api/oportunidades/{id}`), e o nome da classe da exceção. Nada mais.**
+  - **Nunca o endereço recebido.** Nem o caminho com os valores (`/api/oportunidades/123`), nem a
+    consulta (`?texto=...`), nem cabeçalho, corpo, mensagem da exceção, causa ou rastro. O
+    padrão é texto do código; o caminho e a consulta são do cliente e podem levar dado pessoal
+    (o `texto` da busca, RR-31 b) ou uma quebra de linha forjada para falsificar linhas do log.
+  - **Sem mapeamento, sem método nem padrão** (FV-7). Quando o erro acontece antes de uma rota
+    ser escolhida (num filtro, por exemplo), a linha leva o texto fixo `sem rota` e a classe da
+    exceção. O método só é escrito junto do padrão: aí ele é um dos métodos aceitos pelo
+    mapeamento, e não texto livre do cliente.
+  - O padrão escolhido vem do atributo da requisição
+    `HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE` (conferido no `spring-webmvc` 7.1.0 em
+    2026-12-07).
 - **O termo da busca de usuários é dado pessoal** (2026-12-05). O `ADMIN` procura por nome ou
   por e-mail: o termo viaja só no corpo da requisição, nunca na consulta nem no caminho, e não
   vai para o log, nem inteiro nem em parte, nem quando é recusado. A tela não o põe no endereço
@@ -4468,6 +4713,18 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     orientação sexual, conferida a cada mudança do arquivo; nenhuma operação devolve o
     dicionário; nenhuma chamada de log recebe o texto, as palavras nem o resultado do
     dicionário.
+  - Controller (Fase 7; F7-11), com a saída do log capturada — "RS-33: a linha do 500 tem só o
+    método, o padrão da rota e a classe da exceção": com um erro inesperado forçado por um dublê
+    do service de oportunidades, cuja mensagem contém um e-mail, o pedido
+    `PUT /api/oportunidades/987654?texto=consulta-de-teste` responde o 500 do RS-23, e a saída
+    tem uma linha com `PUT`, `/api/oportunidades/{id}` e o nome da classe da exceção, e não
+    contém `987654`, `consulta-de-teste`, o e-mail, a mensagem da exceção nem linha de rastro.
+  - Unidade (Fase 7; FV-7), com a saída do log capturada — "RS-33: sem rota escolhida, a linha
+    do 500 diz sem rota": o tratador, chamado com uma requisição sem o padrão da rota e com
+    caminho e consulta preenchidos, escreve `sem rota` e a classe, sem o método, o caminho nem
+    a consulta.
+  - Revisão (Fase 7) — a linha do 500 não lê o endereço da requisição (caminho, consulta ou URL
+    completa) em nenhum ponto.
 
 #### RS-34
 
@@ -4482,6 +4739,36 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
   "A data indica mais de 120 anos. Confira o ano de nascimento." Assim uma data absurda enviada direto à API (como
   1202-08-20, que a tela não monta mais pela colagem) também é recusada. Em todos os casos de recusa, nada é criado; no cadastro de organização, nem o
   usuário nem a organização.
+- **Como a idade é conferida: a data recebida só é comparada** (Fase 7, 2026-12-06, F7-1;
+  RF-02 / CA-8). Os dois limites saem do relógio: `hoje.minusYears(18)` e
+  `hoje.minusYears(121)`. A idade é aceita quando a data recebida é igual ou anterior ao
+  primeiro (18 anos completos) e posterior ao segundo (menos de 121 anos completos). Nada é
+  somado nem subtraído da data recebida. Antes, somar 18 anos a `+999999999-12-31` estourava o
+  tipo de data, e o cadastro público respondia 500, também no site publicado. Com os limites
+  tirados de hoje, a data futura cai na regra dos 18 anos, com a mensagem dela (RF-02 / CA-4 e
+  CA-8), e a data muito antiga, na dos 120 anos:
+  - `+999999999-12-31` responde 400 no campo, com "É preciso ter 18 anos ou mais para se
+    cadastrar."; `-999999999-01-01` e `0999-12-31` respondem 400 no campo, com "A data indica
+    mais de 120 anos. Confira o ano de nascimento." O campo é `dataNascimento` no cadastro de
+    cidadão e `responsavel.dataNascimento` no de organização. Nunca 500, nada é criado e o
+    e-mail não é consultado (item seguinte; RR-2).
+  - Toda data aceita fica entre hoje menos 121 anos e hoje menos 18 anos: nenhuma data fora da
+    faixa do `DATE` do MySQL (ano 1000 a 9999) chega à gravação.
+  - A data em número ou em vetor passa pelas mesmas comparações (RS-16); a que o leitor de JSON
+    nem lê, como `+1000000000-01-01`, responde 400 pela regra do corpo ilegível (RS-23).
+- **Quem nasceu em 29 de fevereiro** (Fase 7, F7-23; decisão do usuário; RF-02 / CA-9). Completa
+  18 anos em 1º de março nos anos não bissextos: pela
+  [Lei nº 810/1949](https://www.planalto.gov.br/ccivil_03/leis/1930-1949/l810-49.htm), art. 3º,
+  quando no ano do vencimento não há o dia correspondente ao do início do prazo, ele termina no
+  primeiro dia seguinte. A comparação do item anterior já dá esse resultado, sem regra própria:
+  com o relógio em 2026-02-28, `hoje.minusYears(18)` é 2008-02-28, e 2008-02-29 vem depois
+  (recusa); em 2026-03-01, é 2008-03-01 (aceita). A soma de anos à data recebida dava o
+  contrário, porque leva 29/02 a 28/02, e aceitava a pessoa um dia antes. Pela mesma regra,
+  quem nasceu em 29/02 completa 121 anos em 1º de março (FV-8): nascida em 1908-02-29, é aceita
+  em 2029-02-28 e recusada em 2029-03-01. A tela segue a mesma regra (RS-17).
+- **A tela compara datas como números e confere os 120 anos** (Fase 7, F7-12; RF-02 / CA-10).
+  É espelho (RS-17): antes, a tela comparava datas como texto e aceitava os anos 9982 a 9999
+  como de maior de idade, e não conferia os 120 anos. Quem decide continua sendo a API.
 - A idade é conferida **antes** de o e-mail ser consultado: o cadastro de organização com
   responsável menor de 18 anos e e-mail já cadastrado recebe o 400 da idade, não o 409 do e-mail
   (item 31 dos cenários da fatia 2, 2026-12-03). O diagrama do UC-02 já desenha essa ordem; o
@@ -4526,6 +4813,32 @@ e-mail e mensagem. Esse aviso, decidido na PA-4 (item b), é critério de aceita
     `2 dez 2008`. Em todos, "Dia", "Mês" e "Ano" continuam vazios, e "Não entendemos a data
     colada. Digite o dia, o mês e o ano." aparece junto do grupo. "RS-34: colar 2008-12-02 e
     02/12/2008 dão a mesma data": nos dois, dia "02", mês "12" e ano "2008".
+  - Service (Fase 7; F7-1) — "RS-34: data de nascimento extrema é recusada sem conta de anos
+    sobre ela", parametrizado, no cadastro de cidadão e no de organização, com o relógio em
+    2026-12-01 e o e-mail de uma conta que existe: `+999999999-12-31` lança o erro de validação
+    do campo da data com a mensagem dos 18 anos; `-999999999-01-01` e `0999-12-31`, com a dos
+    120 anos. Nenhuma outra exceção, a consulta de e-mail (`existsByEmail`) não é chamada e nada
+    é gravado.
+  - Controller (Fase 7; F7-1) — "RS-34: data de nascimento extrema responde 400, nunca 500, e
+    nada é criado" (RF-02 / CA-8): `POST /api/usuarios` e `POST /api/organizacoes` com as três
+    datas e um e-mail já cadastrado respondem 400 em `application/problem+json`, com `campos`
+    só com o campo da data (`dataNascimento` ou `responsavel.dataNascimento`), e nem usuário
+    nem organização são criados.
+  - Service (Fase 7; F7-23) — "RS-34: quem nasceu em 29/02 completa 18 anos em 1º/03" (RF-02 /
+    CA-9), parametrizado: nascimento 2008-02-29, recusado com o relógio em 2026-02-28 e aceito
+    em 2026-03-01; nascimento 2012-02-29, recusado em 2030-02-28 e aceito em 2030-03-01. "RS-34:
+    quem nasceu em 29/02 completa 121 anos em 1º/03" (FV-8): nascimento 1908-02-29, aceito em
+    2029-02-28 e recusado em 2029-03-01 com a mensagem dos 120 anos.
+  - Controller (Fase 7; F7-23) — "RS-34: pela API, quem nasceu em 29/02 é recusado em 28/02 e
+    aceito em 1º/03" (RF-02 / CA-9), com o relógio fixo: nascimento 2008-02-29 responde 400 no
+    campo em 2026-02-28, e nada é criado, e 201 em 2026-03-01.
+  - Componente (Fase 7; F7-12, F7-23) — os casos de RF-02 / CA-9 e CA-10 no grupo da data: a
+    tela recusa o ano 9999 e os 121 anos completos, com a mesma frase da API, e recusa em
+    2026-02-28 quem nasceu em 2008-02-29, sem chamar a API. O teste do frontend que afirmava o
+    aceite em 28/02 muda junto.
+  - Revisão (Fase 7) — a data de nascimento recebida só aparece em comparação
+    (`isAfter`, `isBefore`, `compareTo`), nunca como base de `plusYears`, `minusYears`, `until`
+    nem outra conta; os dois limites saem do relógio injetado.
 
 ### Redefinição de senha por e-mail
 
@@ -6126,6 +6439,21 @@ a conta `ADMIN` foi comprometida, e a conta comprometida continuaria valendo.
   configuração deles recusa limpar qualquer schema que não seja o `tsugira_test` (RS-19). A
   conta `gate.admin@exemplo.com` do `tsugira_dev` não veio de teste automático, e sim do
   procedimento acima.
+- **Credencial do `ADMIN` publicado** (Fase 7, 2026-12-06; decisão do usuário sobre F7-4 de
+  [`cenarios/fase-7.md`](cenarios/fase-7.md), que mantém a decisão 7 da publicação de teste;
+  [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md)). Não há `ADMIN` compartilhado:
+  a credencial vai a quem avalia **só pelo formulário de entrega**, para ele operar o CRUD de
+  categorias pela interface (RS-29); capturas ou vídeo do `ADMIN` operando os três CRUDs, em
+  `08-entrega.md`, são o plano B.
+  - **Depois da avaliação, o usuário troca a senha da conta** (FV-9), entrando ele mesmo no site,
+    pela troca de senha de "Meus dados", com a senha atual (RS-32). Não pela variável:
+    `ADMIN_SENHA` só é lida na criação e já foi apagada do painel (RS-29), e trocá-la não muda
+    nada. Nem trocando o `ADMIN_EMAIL`: isso criaria outra conta e desativaria esta (casos
+    acima). A troca encerra as sessões abertas com a senha antiga, inclusive as de quem avaliou
+    (RS-40). A senha nova cumpre o RS-02, é exclusiva do site e diferente da `DEMO_SENHA`: a
+    trava do RS-29 que compara as duas só roda na subida, e por isso essa diferença fica por
+    roteiro.
+  - Até a troca, a credencial entregue continua valendo para quem a recebeu.
 
 O que a regra não impede (quem tem o painel trocar a variável, a conta antiga que fica no banco,
 a senha antiga que volta com a conta reativada na inicialização) está no RR-33.
@@ -6183,6 +6511,9 @@ a senha antiga que volta com a conta reativada na inicialização) está no RR-3
   - Revisão — as conferências que impedem o início vêm antes de qualquer gravação; nenhum outro
     ponto do código cria conta `ADMIN`, muda perfil ou grava registro sem autor; nenhum arquivo
     de `backend/src/test` lê `DB_URL`; a migração nova só muda a obrigação da coluna do autor.
+  - Roteiro (Fase 7; FV-9) — depois da avaliação, o usuário troca a senha do `ADMIN` publicado
+    por "Meus dados" e registra em `08-entrega.md` só a data da troca; uma sessão aberta antes
+    dela, com a senha antiga, recebe 401 na requisição seguinte (RS-40).
 
 ### CNPJ da organização e selo de conferência
 
@@ -6477,6 +6808,12 @@ chega às imagens (RR-31 f).
   respostas repassadas da API chegam com os cabeçalhos do Spring, com o `Set-Cookie` inteiro e
   com `Cache-Control: no-store` respeitado, sem cache no caminho (RS-25); e o site responde só
   por HTTPS.
+- **HTTPS conferido em 2026-12-06** (antes da decisão da Fase 7; `cenarios/fase-7.md`).
+  `curl -I https://tsugira.netlify.app` traz
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`, e
+  `http://tsugira.netlify.app` responde 301 para `https://`. O cabeçalho vem do próprio
+  Netlify, não do `netlify.toml`, que não o declara. Fica descartado o risco de a primeira
+  visita trafegar sem HTTPS.
 
 A política de conteúdo reduz o RR-6, não o encerra: um XSS que passe por ela ainda age dentro da
 sessão aberta. A defesa principal continua sendo não gerar HTML a partir de dados (RS-20).
@@ -6498,6 +6835,9 @@ sessão aberta. A defesa principal continua sendo não gerar HTML a partir de da
     login devolve o cookie de sessão com `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api`;
     e o navegador não acusa violação da política ao percorrer as telas (teste no navegador do
     `/gate`, contra o build de produção).
+  - Roteiro (conferido em 2026-12-06) — a evidência do HSTS e do 301 de `http`, acima. Na Fase 7
+    (F7-10), os `curl` do item 4 do roteiro são refeitos depois do último deploy, com o HSTS e o
+    301 entre eles.
 
 ### Demonstração: marca de oportunidade fictícia
 
@@ -6869,18 +7209,18 @@ Onde cada requisito é comprovado:
 | RS-20 | Lint, Componente, Revisão |
 | RS-21 | Controller, Componente |
 | RS-22 | Controller, Revisão; na fatia 5, também Service |
-| RS-23 | Controller, Service |
+| RS-23 | Controller, Service; na Fase 7, também Revisão |
 | RS-24 | Controller, Cliente HTTP, Revisão |
 | RS-25 | Controller, Revisão |
-| RS-26 | Controller |
+| RS-26 | Controller; na Fase 7, também Revisão |
 | RS-27 | CI, Inicialização, Revisão |
 | RS-28 | CI, Revisão (sem teste de código) |
-| RS-29 | Inicialização, CI, Revisão |
+| RS-29 | Inicialização, CI, Revisão; na Fase 7, também Roteiro |
 | RS-30 | Componente, Revisão |
 | RS-31 | Controller, Service, Componente |
 | RS-32 | Service, Repository, Controller; na Fase 6, também Página e Revisão |
 | RS-33 | Controller, Lint, Revisão; na busca ampliada, também Unidade |
-| RS-34 | Service, Controller; na Fase 6, também Componente |
+| RS-34 | Service, Controller; na Fase 6, também Componente; na Fase 7, também Revisão |
 | RS-35 | Service, Controller, Componente |
 | RS-36 | Controller, Service, Inicialização, Página |
 | RS-37 | Service, Repository, Controller, Revisão |
@@ -6901,7 +7241,7 @@ Onde cada requisito é comprovado:
 | RS-52 | Unidade, Service, Controller, Componente, Revisão |
 | RS-53 | CI, Configuração, Revisão |
 | RS-54 | Configuração, Roteiro |
-| RS-55 | Inicialização, Repository, Revisão |
+| RS-55 | Inicialização, Repository, Revisão; na Fase 7, também Roteiro |
 | RS-56 | Service, Controller, Componente, Página, Revisão |
 | RS-57 | Repository, Configuração, Service, Controller, Componente, Revisão, Roteiro |
 
@@ -6915,6 +7255,16 @@ Revisão: a "Ajuda" e as dicas de "Meus dados"). Nenhum RS é novo. No backend s
 do dicionário de sinônimos: o teste de unidade do RS-33 continua valendo para as entradas
 novas, e o teste dos 11 pares do RS-09 continua provando que nenhuma operação foi aberta. O
 RR-37 não tem teste: é risco aceito, conferido no Roteiro da Fase 7.
+
+Na Fase 7 (2026-12-06) ganham testes novos, quase todos no backend: RS-16 (Service e
+Controller: o piso do início na edição e a data em vetor; Revisão), RS-23 (Controller: o valor
+ilegível no campo, o JSON malformado e o teste parametrizado "nunca 500"; Revisão, camada nova
+para ele: a lista de operações do teste), RS-26 (Controller: a página acima do teto; Revisão,
+camada nova para ele), RS-33 (Controller e Unidade, com o log capturado: a linha do 500), RS-34
+(Service, Controller e Componente: datas extremas e 29/02; Revisão, camada nova para ele),
+RS-29 e RS-55 (Roteiro: senhas fora do repositório e da conversa com o assistente, e a troca
+da senha do `ADMIN` depois da avaliação) e RS-54 (Roteiro: HSTS e 301, já conferidos). Nenhum RS
+é novo, e o teste dos 11 pares do RS-09 continua provando que nenhuma operação foi aberta.
 
 No acesso com sessão ativa e na Ajuda por perfil (2026-12-06) ganham testes novos, todos no
 frontend: RS-43 (Componente, camada nova para ele: a função `destinoSeguro` com as telas de
@@ -7167,7 +7517,9 @@ de variável entra nesses arquivos.
 4. Cabeçalhos e cookie, com `curl -I`: os do RS-54 na página inicial e num caminho interno; os
    do RS-25 em `/api/categorias`; o cookie de sessão com `HttpOnly`, `Secure`,
    `SameSite=Strict` e `Path=/api`; `/v3/api-docs` e `/swagger-ui/index.html` respondendo 401 no
-   endereço da API (RS-09).
+   endereço da API (RS-09). Conferido em 2026-12-06: HSTS com `max-age=31536000;
+   includeSubDomains; preload` e `http://` com 301 para `https://` (RS-54). Na Fase 7, estes
+   `curl` são refeitos depois do último deploy (F7-10).
 5. Proxy e cache (a conferir): duas sessões diferentes recebem, cada uma, os próprios dados em
    `GET /api/usuarios/eu`, e a resposta chega com `Cache-Control: no-store`.
 6. Origem forjada: um `POST` direto ao endereço da API, com `Origin` e `X-Forwarded-Host` de
@@ -7179,6 +7531,28 @@ de variável entra nesses arquivos.
    (RR-32).
 10. Ao encerrar: tirar o site do ar, apagar o banco e os segredos do painel, revogar a senha de
     app e esvaziar "Enviados".
+11. **Verificação da Fase 7 no site publicado** (2026-12-06; F7-5 e F7-6;
+    [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md)).
+    - A rodada adversarial do RS-23 ("nunca 500") roda só local e no CI, contra o
+      `tsugira_test`; nunca contra o site.
+    - No site, só o percurso feliz, com contas `@example.com` criadas pela própria tela e
+      excluídas por ela no fim (o link de redefinição dessas contas nunca sai do backend, RS-42,
+      e as inscrições delas saem com a exclusão, RS-32); e, depois do deploy da Fase 7, uma
+      única requisição de data extrema (FV-11).
+    - Logins com senha secreta (`ADMIN`, demonstração) e todo passo de `ADMIN` são feitos pelo
+      usuário, que digita a senha só no site; nenhuma senha é colada na conversa com o
+      assistente (RS-29).
+    - Capturas só de telas públicas e das contas de teste; nunca das listas do `ADMIN`
+      (organizações, usuários) nem das inscrições, que mostram nome e e-mail de quem se
+      cadastrou.
+    - Até a avaliação, o usuário confere o catálogo publicado: nenhuma oportunidade proibida
+      pelo edital (esporte, saúde, religião) nem alterada por quem tem a `DEMO_SENHA` (RS-29,
+      RR-32); e a busca por "BPC", "Bolsa Família", "auxílio" e "CadÚnico", com o aviso fixo do
+      F7-3 (RR-37).
+12. **Depois da avaliação, antes do item 10:** o usuário troca a senha do `ADMIN` publicado por
+    "Meus dados", com uma senha nova exclusiva do site e diferente da `DEMO_SENHA`, e registra
+    em `08-entrega.md` só a data (RS-55, FV-9); se alguém trocou uma senha ou excluiu uma conta
+    da demonstração, ela é restaurada (item 9).
 
 #### O que a publicação muda nos riscos anteriores
 
@@ -7752,6 +8126,29 @@ documento não os edita.
   "Validação", o resumo de erros (RS-17) e a colagem de data (RS-34); na linha "LGPD", e-mail e
   data de nascimento nunca trocados à mão; na lista de quem revisa, campo de usuário ou e-mail
   na `/nova-senha` e texto de tela com nome de variável de ambiente.
+
+**Fase 7: verificação (2026-12-06): o que pede a outros documentos e à construção.** Este
+documento não os edita.
+
+- `02-requisitos.md`: RF-02 / CA-8 a CA-10 (datas extremas, 29/02, 120 anos e comparação
+  numérica na tela); em RF-11, o critério do piso do início na edição, que ajusta a P-15; o 400
+  no campo para o valor ilegível (RNF-03); e o aviso fixo da busca por termo de benefício
+  (F7-3).
+- Diagramas, antes do código (regra 3): no tratamento transversal de erros, o valor ilegível
+  com caminho (400 em `campos`), o sem caminho (400 genérico), o teto de `page` antes do service
+  e a linha do 500 com método e padrão da rota; na edição de oportunidade, o piso junto do teto
+  e antes da trava; nos dois cadastros, a idade comparada com os limites tirados do relógio,
+  antes da consulta de e-mail. Nenhuma operação nova: o total de operações e os 11 pares
+  públicos não mudam.
+- `06-rastreabilidade.md`: os testes novos de RS-16, RS-23, RS-26, RS-33 e RS-34 e os roteiros
+  de RS-29, RS-54 e RS-55 da [seção 4](#4-rastreabilidade).
+- `08-entrega.md`: as capturas ou o vídeo do `ADMIN` operando os três CRUDs (plano B do F7-4),
+  a frase de que a credencial vai pelo formulário de entrega, sem trazê-la, e a data da troca
+  da senha do `ADMIN` depois da avaliação.
+- Nenhuma biblioteca, variável de ambiente nem migração.
+- `.claude/skills/security-baseline/SKILL.md`: passa a resumir os 57 requisitos, e não só RS-01 a
+  RS-35 (F7-10), com as mudanças desta fase em RS-16, RS-23, RS-26, RS-29, RS-33, RS-34, RS-54 e
+  RS-55. Feito junto desta revisão.
 
 ## 8. Perguntas decididas pelo usuário
 
@@ -8406,3 +8803,55 @@ Pontos que a decisão não dizia:
 | FI-4 | O pedido de exclusão de conta desativada, atendido fora do sistema (RR-9 a) | Não muda: a regra nova proíbe **trocar** e-mail e data de nascimento à mão, não trata de apagar a conta a pedido da titular | Decisão técnica deste documento: apagar é direito da LGPD e não cria via de tomada de conta | RS-32; RR-9 |
 | FI-5 | Os termos de benefício diante da regra do dicionário (RS-33) | Entram: não são termo de saúde, religião, etnia nem orientação sexual. Fica anotado um limite: "BPC" no endereço da busca sugere baixa renda e, por tabela, idade ou deficiência | Decidido pelo usuário (item 11). O limite é anotado por este documento, no RR-37 (b), **para o usuário conferir** | RS-33; RR-37 |
 | FI-6 | Os critérios citados no item 1 dos cenários | O item cita "RF-11 / CA-25 e CA-27"; os critérios da lista do `ADMIN` são os de RF-08, e é a eles que o RS-15 remete | Correção de referência, sem mudança de regra | RS-15 |
+
+### Fase 7: verificação (2026-12-06)
+
+**Decidido pelo usuário em 2026-12-06**, sobre [`cenarios/fase-7.md`](cenarios/fase-7.md): os 26
+itens como recomendados, com dois ajustes (F7-3, no texto do aviso, e F7-4, na credencial do
+`ADMIN`). Para a segurança:
+
+- **F7-1 e F7-23.** A idade é conferida comparando a data recebida com hoje menos 18 e menos 121
+  anos, sem conta sobre ela; datas extremas respondem 400 no campo, antes da consulta de e-mail;
+  quem nasceu em 29/02 completa 18 anos em 1º/03 (Lei 810/1949, art. 3º) ([RS-34](#rs-34)).
+- **F7-2.** Na edição, o início novo não pode ser anterior ao dia de `criadaEm`; ajusta a P-15
+  ([RS-16](#rs-16)).
+- **F7-8.** O valor que o leitor de JSON não converte para o tipo do campo responde 400 em
+  `campos.<caminho>`, com "Valor inválido." e nada da biblioteca ([RS-23](#rs-23), RS-16).
+- **F7-9.** `page` acima do teto responde 400 em `campos.page`, antes da consulta
+  ([RS-26](#rs-26)).
+- **F7-10.** Teste parametrizado "nunca 500" por operação com corpo e por listagem paginada, só
+  local e no CI; a skill `security-baseline` passa a resumir os 57 RS ([RS-23](#rs-23)).
+- **F7-11.** A linha do 500 ganha o método e o padrão da rota, e nada mais ([RS-33](#rs-33)).
+- **F7-4, F7-5 e F7-6.** Credencial do `ADMIN` só pelo formulário de entrega, com a senha trocada
+  depois da avaliação; `DEMO_SENHA` nunca no repositório; nenhuma senha na conversa com o
+  assistente; rodada adversarial só local; no site, só o percurso feliz com contas de teste
+  ([RS-55](#rs-55), [RS-29](#rs-29),
+  [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md),
+  [roteiro](#roteiro-o-que-só-o-usuário-confere), itens 11 e 12).
+- **F7-3.** O aviso fixo da busca por termo de benefício é critério de `02-requisitos.md` e reduz
+  o RR-37; sem regra de segurança nova.
+- **F7-12.** É espelho do RS-34 na tela (RS-17): 120 anos, comparação numérica e 29/02.
+- **F7-18.** A auditoria só gera relatório; remoção em arquivo citado por um RS passa pelo
+  `security-reviewer`, em commit separado, e controle de segurança (nulo conferido depois do
+  `@NotNull`, o `@Null` do ADR-015) não é tratado como redundância.
+- **F7-22.** Risco aceito pelo usuário, sem mudança: a tela confere datas com o relógio do
+  navegador, e quem decide continua sendo o servidor (RS-17, RS-34).
+- **Demais itens** (F7-7, F7-13 a F7-17, F7-19 a F7-21, F7-24 a F7-26). Sem regra de segurança
+  nova. O HSTS e o 301 de `http`, conferidos antes da decisão, viraram evidência do
+  [RS-54](#rs-54).
+
+Pontos que a decisão não dizia:
+
+| # | Ponto | Decisão | Situação | Onde ficou |
+|---|---|---|---|---|
+| FV-1 | Onde fica a rodada adversarial ("nunca 500") | No RS-23, como verificação, sem RS novo; a lista de operações e de listagens do teste fica no próprio RS-23 | Decisão técnica deste documento: "entrada do cliente nunca recebe 500" já é o que o RS-23 pede; um RS novo repetiria o RS-23 | RS-23 |
+| FV-2 | Como o piso do início se compara com `criadaEm`, que tem hora | Por dia, no fuso de Brasília: vale o início a partir de 00:00 do dia da publicação | Decisão técnica deste documento: o teto já compara por dia, e a organização corrige a data no mesmo dia em que publicou sem esbarrar na hora | RS-16 |
+| FV-3 | O início gravado antes da publicação (possível até aqui, pela P-15), numa edição que não o muda | Não passa pelo piso; qualquer outro valor passa | Decisão técnica deste documento: com o piso e a trava do RS-48 juntos, a oportunidade com inscrição aceita ficaria sem edição possível; segue a decisão do usuário sobre a cidade antiga (RS-57, pergunta A) | RS-16, RS-48 |
+| FV-4 | O caminho do erro dentro de uma lista (um item de `conferencias`) | Só os nomes de propriedade, unidos por ponto; a posição na lista fica de fora, e o erro sai na chave da lista | Decisão técnica deste documento: a tela marca o campo, não o item (RS-17, FI-2), e a chave fica só com nomes declarados no DTO | RS-23 |
+| FV-5 | O que responde a leitura que falha sem caminho (JSON malformado, corpo vazio, corpo que não é objeto) | O 400 genérico de sempre, sem `campos`; nunca 500 | Decisão técnica deste documento: sem caminho não há campo a marcar, e inventar uma chave poria na resposta texto que não é do DTO | RS-23 |
+| FV-6 | O teto de `page`: valor, relação com `size`, mensagem e lugar | 42 949 672 com qualquer `size`; 400 em `campos.page` com "Valor inválido."; conferido num ponto só, antes do service, nas seis listagens paginadas | Decisão técnica deste documento: é o maior valor seguro com a página de 50, o máximo; um teto por `size` daria mais números para testar sem servir a ninguém, porque nenhuma lista chega perto; a mensagem é a do parâmetro que não converte | RS-26 |
+| FV-7 | A linha do 500 quando o erro acontece antes de a rota ser escolhida (num filtro) | Sem método nem padrão: o texto fixo `sem rota` e a classe da exceção | Decisão técnica deste documento: o método e o padrão só são escritos quando vêm do mapeamento; sem ele, o único texto disponível seria o do cliente | RS-33 |
+| FV-8 | Os 121 anos de quem nasceu em 29/02 | Completos em 1º/03 nos anos não bissextos, pela mesma regra dos 18 anos | Decisão técnica deste documento, pela decisão do F7-23: a comparação com hoje menos 121 anos dá esse resultado sem regra própria, e dois dias de corte diferentes para a mesma data seriam incoerentes | RS-34 |
+| FV-9 | Como o usuário troca a senha do `ADMIN` publicado depois da avaliação | Ele mesmo, pela troca de senha de "Meus dados", com a senha atual; nunca pela variável nem trocando o `ADMIN_EMAIL`; a senha nova cumpre o RS-02, é exclusiva do site e diferente da `DEMO_SENHA` | Decisão técnica deste documento, pela decisão do F7-4 ("troca a `ADMIN_SENHA`"): a variável só é lida na criação da conta e já foi apagada do painel (RS-29), e trocar o `ADMIN_EMAIL` criaria outra conta (RS-55); pela tela, as sessões de quem avaliou caem (RS-40); a trava do RS-29 contra a `DEMO_SENHA` só roda na subida, e por isso a diferença fica por roteiro | RS-55, RS-29, RS-32, RS-40 |
+| FV-10 | O que o teste "nunca 500" exige do campo de texto obrigatório só com U+00A0 | 4xx, e nada criado nem alterado: campo obrigatório feito só de espaços do Unicode conta como vazio; no pedido de redefinição, a resposta única do RS-36 também atende | Decisão técnica deste documento, pelo RS-16: o U+00A0 já é espaço na normalização da fatia 3; se o teste mostrar um campo que ainda o aceita como valor, a correção usa a mesma troca e o mesmo aparo, sem regra nova de conteúdo | RS-23, RS-16 |
+| FV-11 | Qual é a única requisição de data extrema no site publicado | Depois do deploy da Fase 7, um `POST /api/usuarios` com o token CSRF (RS-08), `dataNascimento` igual a `+999999999-12-31` e um e-mail `@example.com` sem conta: 400 em `campos.dataNascimento`, nunca 500. Uma só, sem repetir | Decisão técnica deste documento: comprova a correção onde o 500 apareceu (F7-1), no caso mais grave, sem sondar o site (ADR-046) | RS-34, RS-23 |

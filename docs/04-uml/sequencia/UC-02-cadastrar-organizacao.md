@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5, CA-7); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5, CA-7; CA-8 a CA-10, na Fase 7); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19; CA-24, o envio sem confirmação, na Fase 7); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-03 (CA-1, a data que o leitor de JSON não lê, no [trecho comum, seção 6](transversal-cadeia-de-seguranca.md#6-erros-de-toda-operação-corpo-ilegível-página-absurda-e-erro-inesperado)); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10, CA-23), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-43, RS-46, RS-47, RS-57 |
 | Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3). O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | público |
@@ -138,6 +138,22 @@ para cadastrar outra organização é a frase de RF-30 / CA-6
 ([UC-38](UC-38-consultar-como-funciona.md)). É conforto, não controle: a API continua aceitando o
 cadastro com sessão ativa (RS-10, RR-36).
 
+Fase 7 (verificação, 2026-12-06; F7-1, F7-12, F7-15 e F7-23 de
+[`cenarios/fase-7.md`](../../cenarios/fase-7.md); RF-02 / CA-8 a CA-10, RF-01 / CA-24, RS-34). O
+`UsuarioService.criarUsuario` é o mesmo do [UC-01](UC-01-cadastrar-cidadao.md), com a idade
+conferida por comparação com `hoje.minusYears(18)` e `hoje.minusYears(121)`, sem somar anos à data
+recebida, na ordem data ausente, 18 anos, 120 anos e só então o e-mail; o `OrganizacaoService`
+repassa o erro com o prefixo `responsavel.`, como antes. Em `+999999999-12-31`,
+`-999999999-01-01`, `0999-12-31` e em 29/02/2008 com o relógio em 2026-02-28, a resposta é 400 em
+`campos.responsavel.dataNascimento`, nunca 500, e nem usuário nem organização são criados. A data
+que o leitor de JSON não lê responde 400 com a chave `responsavel.dataNascimento` e "Valor
+inválido.", pelo `ApiExceptionHandler`
+([trecho comum, seção 6](transversal-cadeia-de-seguranca.md#6-erros-de-toda-operação-corpo-ilegível-página-absurda-e-erro-inesperado)).
+Na tela, a mesma `validarData` revista do UC-01 (120 anos, comparação numérica, 29/02) e a mesma
+colagem com ano fora da faixa; e o envio sem resposta ou com 5xx mostra "Não sabemos se a conta foi
+criada. Tente entrar com este e-mail antes de enviar de novo.", com o link "Entrar". Nenhuma
+chamada, método ou assinatura muda.
+
 ```mermaid
 sequenceDiagram
     actor U as Visitante
@@ -187,7 +203,7 @@ sequenceDiagram
     end
     U->>P: preenche os dados do responsável e da organização, confirma a senha, marca o aceite e envia
     P->>P: validarCadastro(valores do responsável), conferirConfirmacao(senha, confirmacao), completarLink(link), validarLink(link completado) e os demais campos da organização
-    alt formulário com erro, cidade fora da lista carregada, senha fora da regra, responsável menor de 18 anos ou aceite desmarcado (RS-02, RS-17, RS-31)
+    alt formulário com erro, cidade fora da lista carregada, senha fora da regra, responsável menor de 18 anos, com mais de 120 anos (Fase 7, RF-02 / CA-10, comparação numérica) ou aceite desmarcado (RS-02, RS-17, RS-31, RS-34)
         P-->>U: mensagem junto ao campo, sem chamar a API (na senha, a primeira regra que falha, como no UC-01)
     else "Confirmar senha" vazio ou diferente de "Senha" (RF-03 / CA-8, RF-01 / CA-12, P-17)
         P-->>U: "Confirme a senha." ou "As senhas ainda não são iguais.", como erro do campo, sem chamar a API
@@ -231,10 +247,11 @@ sequenceDiagram
             RM->>DB: SELECT municipio WHERE uf = ?
             SM-->>S: Municipio, com o código e o nome oficial
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
-            alt responsável com menos de 18 ou mais de 120 anos (RS-34; RF-02 / CA-7)
-                SU-->>S: CampoInvalidoException("dataNascimento")
-                S-->>C: CampoInvalidoException("responsavel.dataNascimento")
-                C-->>A: 400 com campos
+            Note over SU: Fase 7: limites hoje.minusYears(18) e hoje.minusYears(121), do relógio,<br/>sem somar anos ao nascimento recebido (RF-02 / CA-8, CA-9, RS-34)
+            alt data ausente, nascimento.isAfter(hoje.minusYears(18)) (menor de 18, data futura até +999999999-12-31, 29/02 antes de 1º/03) ou nascimento não é depois de hoje.minusYears(121) (mais de 120 anos, 0999-12-31, -999999999-01-01) (RS-34, RF-02 / CA-5, CA-7 a CA-9)
+                SU-->>S: CampoInvalidoException("dataNascimento", mensagem)
+                S-->>C: CampoInvalidoException("responsavel.dataNascimento", mensagem)
+                C-->>A: 400 com campos, sem consultar o e-mail
             else e-mail normalizado já cadastrado
                 SU->>RU: existsByEmail(email)
                 RU->>DB: SELECT usuario WHERE email = ?
@@ -258,6 +275,10 @@ sequenceDiagram
             end
             end
         end
+        opt a chamada rejeita sem confirmação: rede caída, 20 s sem resposta (status 0) ou qualquer 5xx, da API ou do proxy (Fase 7, RF-01 / CA-24)
+            A-->>P: erro com status 0 ou 5xx (semConfirmacao, de src/mensagens.js)
+            P-->>U: no lugar das mensagens de rede, o Alert fixo de alerta "Não sabemos se a conta foi criada. Tente entrar com este e-mail antes de enviar de novo.", com o link "Entrar" para /entrar e o foco, e o que foi preenchido continua nos campos
+        end
         Note over P: a resposta chegou, de sucesso ou de erro, e carregando volta a falso
     end
 ```
@@ -273,7 +294,7 @@ sequenceDiagram
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
 | 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
 | 400 `campos.responsavel.perfil` | o corpo traz `perfil` dentro de `responsavel`; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
-| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados. Responsável com mais de 120 anos completos: "A data indica mais de 120 anos. Confira o ano de nascimento." | RF-02 / CA-5 e CA-7, RS-34 |
+| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados. Responsável com mais de 120 anos completos: "A data indica mais de 120 anos. Confira o ano de nascimento." **Fase 7:** `+999999999-12-31` recebe a mensagem dos 18 anos, e `-999999999-01-01` e `0999-12-31`, a dos 120, nunca 500; 29/02/2008 com o relógio em 2026-02-28, a dos 18, e em 2026-03-01 é aceito; em todos, com o e-mail já cadastrado, este 400, sem consultar o e-mail. A data que nem pode ser lida recebe "Valor inválido." nesta chave, pelo `ApiExceptionHandler` | RF-02 / CA-5, CA-7 a CA-9, RNF-03 / CA-1, RS-23, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | e-mail já cadastrado, também quando a unicidade falha no banco; nenhuma organização é criada | RF-03 / CA-4, RS-23 |
 
@@ -297,7 +318,8 @@ mesmos componentes:
 | Envio sem clique duplo | o botão de envio é o `Button` com `carregando` do envio até a resposta | RNF-09 / CA-2 | fatia 2 |
 | Campos obrigatórios | todos os campos com `obrigatorio`, salvo o link da organização, que é opcional | RNF-09 / CA-3 | fatia 2 |
 | Confirmar senha | campo obrigatório "Confirmar senha", com `autocomplete="new-password"` e `confirmacao`; "As senhas ainda não são iguais." (ícone e cor de alerta) ou "As senhas são iguais." (ícone e cor de sucesso, prop `sucesso`) com a mesma conferência do UC-01 (`avisoDaConfirmacao`: nada enquanto ele tem o foco e é mais curto que a senha; a mensagem aparece ao sair do campo ou no mesmo tamanho, pela prop `aviso` do `FormField`, com `aria-live="polite"`); ao enviar, `conferirConfirmacao`: diferente, "As senhas ainda não são iguais." como erro do campo; vazio, "Confirme a senha."; a API não é chamada; o valor não entra em `dados` | RF-03 / CA-8, RF-01 / CA-12 | fatia 2 |
-| Data de nascimento | "Dia", "Mês" e "Ano", com `inputmode="numeric"`; data que não existe mostra "Informe uma data válida." e ano com dois dígitos mostra "Informe o ano com 4 números, como 1990.", sem chamar a API | RF-03 / CA-8, RF-01 / CA-13, RNF-10 / CA-9 | fatia 2 |
+| Data de nascimento | "Dia", "Mês" e "Ano", com `inputmode="numeric"`; data que não existe mostra "Informe uma data válida." e ano com dois dígitos mostra "Informe o ano com 4 números, como 1990.", sem chamar a API. **Fase 7:** a mesma `validarData` revista do UC-01 (mais de 120 anos, comparação numérica com hoje menos 18 e menos 121 anos, 29/02 em 1º/03) e a mesma colagem com ano de 4 algarismos fora de 1900 a 2100, que preenche os três campos e mostra a mensagem da idade | RF-03 / CA-8, RF-01 / CA-13, RF-02 / CA-9, CA-10, RNF-10 / CA-9 | fatia 2; a idade máxima, o 29/02 e a colagem, na Fase 7 |
+| Envio sem confirmação | como no UC-01: com status 0 (também os 20 s sem resposta) ou qualquer 5xx, o `Alert` fixo de tipo `alerta` "Não sabemos se a conta foi criada. Tente entrar com este e-mail antes de enviar de novo.", com o link "Entrar" e o foco, no lugar das mensagens de rede; os campos continuam preenchidos | RF-01 / CA-24 (vale para RF-03), RNF-10 / CA-23 | Fase 7 |
 | Senha sem dica e sem corte | "Senha" sem `dica`, como no UC-01; com 73 caracteres, o campo guarda os 73, e `avisoDaSenha` mostra "A senha pode ter até 72 caracteres." na hora; ao enviar, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-7, CA-9, RNF-10 / CA-10, RS-02, RS-17 | fatia 2 |
 | Lista de regras, medidor e motivo | o `RegrasDaSenha` logo abaixo de "Senha", com `dadosPessoais(nome, email)` do responsável e os mesmos itens, barra, textos de força e motivos do UC-01; o `import()` dos pacotes do medidor só acontece quando esta página abre | RF-03 / CA-8, RF-01 / CA-15, CA-18, CA-20, RS-46 | fatia 2 |
 | Aviso imediato | `aviso={avisoDaSenha(senha)}` no `FormField` "Senha", com as mesmas mensagens do UC-01, com ícone e cor de alerta, sem apagar nem cortar; ao enviar com ele, a mesma mensagem como erro do campo, sem chamar a API | RF-03 / CA-8, RF-01 / CA-9, CA-16, RS-02 | fatia 2 |

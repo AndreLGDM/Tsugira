@@ -322,7 +322,7 @@ export default function OportunidadeFormPage() {
                 </Alert>
               )}
               {semConfirmar && (
-                <Alert tipo="erro" ref={alerta}>
+                <Alert tipo="alerta" ref={alerta}>
                   {modo === 'criar' ? 'Não sabemos se a oportunidade foi publicada.' : 'Não sabemos se as alterações foram salvas.'} Confira em{' '}
                   <Link to="/minhas-oportunidades">Minhas oportunidades</Link> antes de enviar de novo.
                 </Alert>

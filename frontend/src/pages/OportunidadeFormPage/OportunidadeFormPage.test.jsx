@@ -662,7 +662,10 @@ describe('OportunidadeFormPage, publicar (UC-15; RF-11)', () => {
     await user.dblClick(botao);
 
     await waitFor(() => expect(botao).toHaveAttribute('aria-busy', 'true'));
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
+    await user.click(botao);
     expect(oportunidadeService.criar).toHaveBeenCalledOnce();
     await act(async () => envio.resolver(CRIADA));
   });
@@ -750,6 +753,21 @@ describe('OportunidadeFormPage, editar (UC-17; RF-13)', () => {
     expect(dadosEnviados(oportunidadeService.atualizar).inicio).toMatch(/^2026-11-20T09:00(:00)?$/);
   });
 
+  // 1ª rodada do /gate da Fase 7: o piso do início na edição é do servidor (a publicação); o 400 dele fica junto do grupo "Início"
+  it('RF-13 / CA-14: na edição, o 400 com campos.inicio (início antes da publicação) aparece junto do grupo Início', async () => {
+    const PISO = 'O início não pode ser antes da publicação da oportunidade, em 20/11/2026. Escolha uma data a partir desse dia.';
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { inicio: PISO }));
+    const user = userEvent.setup();
+    await edicao({ ...DETALHE, criadaEm: '2026-11-20T09:00:00', inicio: '2026-11-19T09:00:00' });
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    await waitFor(() => expect(parte('Início', 'Dia')).toHaveAccessibleDescription(contem(PISO)));
+    expect(within(grupo('Início')).getByText(contem(PISO))).toBeInTheDocument();
+    expect(oportunidadeService.atualizar).toHaveBeenCalledOnce();
+  });
+
   it('RF-11 / CA-13: na edição, o 409 que começa por "Sua organização já tem" aparece junto ao campo Título', async () => {
     oportunidadeService.atualizar.mockRejectedValue(erroApi(409, TITULO_REPETIDO('Oficina de currículo')));
     const user = userEvent.setup();
@@ -788,6 +806,21 @@ describe('OportunidadeFormPage, editar (UC-17; RF-13)', () => {
     expect(textoDe(aviso.closest('[role="alert"]'))).toContain(SEM_CONFIRMACAO_EDITAR);
     expect(campo.vagas()).toHaveValue('40');
     expect(enviar()).toBeEnabled();
+  });
+
+  // Fase 7 (RNF-10 / CA-23; classes.md, OportunidadeFormPage): o aviso passa de Alert tipo="erro" a tipo="alerta" (data-icone="alerta")
+  it('RNF-10 / CA-23: o aviso "Não sabemos se as alterações foram salvas." é do tipo alerta, com role alert e o ícone de alerta', async () => {
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    await edicao();
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    const aviso = await screen.findByText(contem(SEM_CONFIRMACAO_EDITAR.split(' Minhas oportunidades')[0]));
+    const caixa = aviso.closest('[role="alert"]');
+    expect(caixa).not.toBeNull();
+    expect(caixa.querySelector('svg[aria-hidden="true"]')).toHaveAttribute('data-icone', 'alerta');
   });
 
   it('RF-13 / CA-10: depois de salvar, volta à mesma página de Minhas oportunidades com Alterações salvas.', async () => {

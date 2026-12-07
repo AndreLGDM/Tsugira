@@ -16,6 +16,7 @@ import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta'
 import useResumoDeErros from '../../useResumoDeErros';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
+import { SEM_CONFIRMACAO_DA_CONTA, semConfirmacao } from '../../mensagens';
 import { montarData } from '../CadastroCidadaoPage/validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 
@@ -67,7 +68,8 @@ export default function CadastroOrganizacaoPage() {
   const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
-  const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
+  // RF-01 / CA-24: com o aviso "Não sabemos se…" na tela, o link Entrar dele não pede "Sair sem salvar?" (shortcut: a saída por outro caminho também não pergunta, até o próximo envio)
+  const alterado = emailCriado === null && erroGeral !== SEM_CONFIRMACAO_DA_CONTA && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
 
   // RNF-10 / CA-4: o erro que não é de um campo leva o foco à mensagem
   useEffect(() => {
@@ -121,7 +123,7 @@ export default function CadastroOrganizacaoPage() {
     } catch (erro) {
       const campos = Object.fromEntries(Object.entries(erro.campos ?? {}).map(([caminho, mensagem]) => [chaveDaTela(caminho), mensagem]));
       setErros(campos); // RS-17: a mensagem da API fica ao lado de cada campo
-      if (!focar(campos)) setErroGeral(erro.message); // sem campo conhecido, a mensagem leva o foco
+      if (!focar(campos)) setErroGeral(semConfirmacao(erro) ? SEM_CONFIRMACAO_DA_CONTA : erro.message); // sem campo conhecido, a mensagem leva o foco
     } finally {
       setEnviando(false);
     }
@@ -136,16 +138,16 @@ export default function CadastroOrganizacaoPage() {
         <TipoDeConta />
         <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
           <ResumoDeErros campos={resumo} ref={refDoResumo} />
-          {erroGeral && (
-            <Alert tipo="erro" ref={alertaDoErro}>
-              {erroGeral}
-            </Alert>
-          )}
           <CamposDaConta conta={conta} titulo="Seus dados" dicaDoEmail="Use um e-mail diferente do da sua conta de cidadão." avisoDePrivacidade={AVISO_DE_PRIVACIDADE}>
             <Secao titulo="Dados da organização">
               <CamposDaOrganizacao valores={valores} erros={erros} aoAlterar={alterarCampo} aoSair={aoSair.aoSair} aoSairDoLink={campoDoLink.aoSair} aoMudarCidade={mudarCidade} />
             </Secao>
           </CamposDaConta>
+          {erroGeral && (
+            <Alert tipo={erroGeral === SEM_CONFIRMACAO_DA_CONTA ? 'alerta' : 'erro'} ref={alertaDoErro}>
+              {erroGeral} {erroGeral === SEM_CONFIRMACAO_DA_CONTA && <Link to="/entrar">Entrar</Link>}
+            </Alert>
+          )}
           <div className={layout.acoes}>
             <Button type="submit" carregando={enviando}>
               Enviar cadastro
