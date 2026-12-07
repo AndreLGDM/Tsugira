@@ -82,6 +82,7 @@ class UsuarioServiceTest {
 
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 12, 1, 10, 0);
     private static final String MENSAGEM_IDADE = "É preciso ter 18 anos ou mais para se cadastrar.";
+    private static final String MENSAGEM_IDADE_MAXIMA = "A data indica mais de 120 anos. Confira o ano de nascimento.";
 
     @Mock
     private UsuarioRepository usuarioRepository;
@@ -249,6 +250,38 @@ class UsuarioServiceTest {
 
         assertThat(erro.getCampo()).isEqualTo("dataNascimento");
         verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-7, RS-34: recusa quem completa 121 anos hoje, no campo dataNascimento, e nada é gravado")
+    void cadastrarCidadao_deveRecusar_quandoCompleta121AnosHoje() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1905, 12, 1))));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE_MAXIMA);
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-7, RS-34: recusa data absurda (1202-08-20) com a mensagem da idade máxima e nada é gravado")
+    void cadastrarCidadao_deveRecusar_quandoDataAbsurda() {
+        CampoInvalidoException erro = assertThrows(CampoInvalidoException.class,
+                () -> service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1202, 8, 20))));
+
+        assertThat(erro.getCampo()).isEqualTo("dataNascimento");
+        assertThat(erro.getMessage()).isEqualTo(MENSAGEM_IDADE_MAXIMA);
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-7, RS-34: aceita quem tem 120 anos e completa 121 amanhã")
+    void cadastrarCidadao_deveAceitar_quandoTem120Anos() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocacao -> invocacao.getArgument(0));
+
+        service.cadastrarCidadao(cadastro("maria@exemplo.com", LocalDate.of(1905, 12, 2)));
+
+        assertThat(gravado().getDataNascimento()).isEqualTo(LocalDate.of(1905, 12, 2));
     }
 
     @Test

@@ -418,6 +418,36 @@ class UsuarioControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RF-02 / CA-7, RS-34: data absurda (1202-08-20) enviada direto à API responde 400 em dataNascimento e nada é criado")
+    void cadastrarCidadao_deveResponder400_quandoDataAbsurda() throws Exception {
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA, "1202-08-20"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.dataNascimento").value("A data indica mais de 120 anos. Confira o ano de nascimento."));
+
+        assertThat(contarUsuarios()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-02 / CA-7, RS-34: quem completa 121 anos hoje recebe 400 e quem completa amanhã é aceito com 201")
+    void cadastrarCidadao_deveRecusar121AnosEAceitar120() throws Exception {
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA, hoje().minusYears(121).toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.dataNascimento").value("A data indica mais de 120 anos. Confira o ano de nascimento."));
+        assertThat(contarUsuarios()).isZero();
+
+        mvc.perform(post("/api/usuarios").with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(corpoDeCadastro("Maria Souza", "maria@exemplo.com", SENHA,
+                        hoje().minusYears(121).plusDays(1).toString()))))
+                .andExpect(status().isCreated());
+        assertThat(contarUsuarios()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("RS-33: cadastro aceito e cadastro recusado não escrevem dados pessoais no log")
     void cadastrarCidadao_naoDeveEscreverDadosPessoaisNoLog(CapturedOutput saida) throws Exception {
         postarCadastro(corpoDeCadastro("Zuleica Registro", "zuleica.registro@exemplo.com", "Log#senha2026x", "1987-03-14"));
