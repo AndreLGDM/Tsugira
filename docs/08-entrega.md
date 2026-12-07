@@ -2,7 +2,7 @@
 
 Este documento reúne o que o avaliador precisa para conhecer o Tsugira sem ajuda: o endereço do
 site de demonstração, os usuários de cada perfil, o roteiro de demonstração (cerca de 10 minutos),
-o roteiro de apresentação e o plano B da conta `ADMIN`. A visão geral do projeto está no
+o roteiro de apresentação, o plano B da conta `ADMIN` e o vídeo de demonstração do caminho feliz. A visão geral do projeto está no
 [`README.md`](../README.md).
 
 ## Site de demonstração
@@ -69,10 +69,13 @@ MP4, 1280 px) mostra o caminho feliz de ponta a ponta, com legendas do perfil e 
 5. **Cidadã:** cria a conta, busca, se inscreve e vê "Minhas inscrições".
 6. **Organização:** vê os inscritos e aceita a inscrição; a cidadã vê o aceite.
 
-Foi gravado pelo Playwright no ambiente local, com um `ADMIN` de teste definido só no processo do
-backend e todos os dados criados pela própria interface: nomes fictícios, e-mails `@example.com` e
-`contato@example.com` como e-mail público da equipe. As senhas aparecem só como pontinhos, e nada do
-`.env` vai à tela.
+Foi gravado pelo Playwright no ambiente local (schema `tsugira_test`), com um `ADMIN` de teste e um
+e-mail de contato fictício definidos só no processo do backend. Partiu dos dados de demonstração
+(UC-34: as oportunidades das buscas e a organização pendente "Coletivo Primeiro Passo") e das seis
+categorias iniciais; a organização, a categoria, a oportunidade, a cidadã e a inscrição foram
+criadas pela própria interface, com nomes fictícios e e-mails `@example.com`. A oportunidade do
+"Coletivo Fio da Meada" não leva o selo "Exemplo fictício" porque o selo acompanha as organizações
+da carga de demonstração (RS-56). As senhas aparecem só como pontinhos, e nada do `.env` vai à tela.
 
 ## Roteiro de demonstração (cerca de 10 minutos)
 

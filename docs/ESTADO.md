@@ -20,9 +20,10 @@
   visitante, cadastro e análise da organização, aprovação e categoria pelo `ADMIN`, publicação,
   inscrição da cidadã e aceite. Gravado no ambiente local, com o `ADMIN` de teste só no processo e
   no schema `tsugira_test`; citado no README e no [`08-entrega.md`](08-entrega.md#vídeo-de-demonstração).
-- As 15 capturas `img/entrega-*` do site publicado, já com o cabeçalho da Fase 8.
-- F7-14 resolvido: o selo do Netlify foi desligado no painel e sumiu do site
-  ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
+- 13 capturas `img/entrega-*` refeitas no site publicado com o cabeçalho da Fase 8; as de Ajuda e
+  Indicadores em 360 px saíram iguais às anteriores (nessa largura o cabeçalho é o botão "Menu").
+- F7-14 resolvido: o selo do Netlify foi desligado no painel e sumiu do site; a conta órfã
+  `percurso.fase8@example.com` foi desativada pelo usuário ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
 
 ## Tarefas do usuário
 

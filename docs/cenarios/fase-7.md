@@ -72,5 +72,7 @@ alinhamento, `aria-hidden`, contraste AA, cor nunca como único sinal; padrão r
   mostra. **Resolvido (2026-12-07):** o usuário desmarcou "Show the badge on this project" no painel
   do Netlify; numa sessão nova do Playwright, a página não tem mais iframe nem o script do `hud`, e o
   Tab depois de "Ajuda" sai da página e volta ao primeiro link.
+- **Conta órfã do percurso da Fase 8 (2026-12-07):** `percurso.fase8@example.com`, cidadã de teste sem
+  inscrição que ficou sem a senha, foi desativada pelo usuário como `ADMIN` no site publicado.
 - **Metas da ONU (F7-16) conferidas:** a 5.a fica só como contribuição indireta
   ([`01-visao.md`](../01-visao.md#ods-e-metas)).
