@@ -275,12 +275,16 @@
 /* "onde estou" no botão do visitante: o fundo mais claro e a barra em vinho profundo (o dourado some sobre o coral; 2,1:1 a 8,1:1); o aria-current continua no link */
 .cta[aria-current='page'] {
   background: var(--cor-coral-claro);
-  box-shadow: inset 3px 0 0 var(--cor-vinho-profundo);
+  /* a barra fica a 6 px da borda, com coral dos dois lados: encostada, ela some no vinho do cabeçalho */
+  box-shadow:
+    inset 6px 0 0 var(--cor-coral-claro),
+    inset 9px 0 0 var(--cor-vinho-profundo);
 }
 
 .cta[aria-current='page']:hover {
   box-shadow:
-    inset 3px 0 0 var(--cor-vinho-profundo),
+    inset 6px 0 0 var(--cor-coral-claro),
+    inset 9px 0 0 var(--cor-vinho-profundo),
     0 6px 16px var(--sombra-cta);
 }
 
