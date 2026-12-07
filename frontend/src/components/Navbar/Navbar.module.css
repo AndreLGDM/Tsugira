@@ -113,7 +113,11 @@
   align-items: stretch;
   gap: var(--espaco-1);
   padding: var(--espaco-3) var(--espaco-4) var(--espaco-5);
-  background: var(--cor-vinho-profundo);
+  /* RNF-10 / CA-24: painel distinto do bloco de abertura (vinho profundo): fundo em vinho mais claro (texto 11,6:1), borda dourada
+     (8,1:1 sobre o vinho profundo) e sombra; foco dourado 8,6:1 e barra da página atual sobre ele passam de 3:1. */
+  border-bottom: 3px solid var(--cor-ouro);
+  background: var(--cor-primaria-escura);
+  box-shadow: var(--sombra);
 }
 
 /* Link do menu: fundo claro na linha inteira no hover e no foco (além do contorno de foco global); sem sublinhado. */
@@ -316,7 +320,9 @@
     align-items: center;
     gap: var(--espaco-1) var(--espaco-2);
     padding: 0;
+    border-bottom: none;
     background: none;
+    box-shadow: none;
   }
 
   .grupo {
