@@ -1,7 +1,7 @@
 /* Cabeçalho escuro (vinho profundo): sobre ele o foco e o dourado em texto passam no contraste. */
 .cabecalho {
   --cor-foco: var(--cor-foco-escuro);
-  /* navegação: o texto comum é um pouco mais apagado que o atual; os dois passam de 10:1 sobre o vinho.
+  /* navegação: o texto comum é um pouco mais apagado que o atual; passa de 10:1 sobre o vinho profundo (10,5:1, a partir de 768 px) e de 7:1 sobre o painel do celular (#5a0f27, 7,9:1).
      O dourado fica para a identidade (fio, título) e o foco; "onde estou" e o hover usam barra e fundo claros. */
   --cor-nav: color-mix(in srgb, var(--cor-sobre-escuro) 82%, var(--cor-vinho-profundo));
   --cor-nav-atual: var(--cor-sobre-primaria);
@@ -113,11 +113,11 @@
   align-items: stretch;
   gap: var(--espaco-1);
   padding: var(--espaco-3) var(--espaco-4) var(--espaco-5);
-  /* RNF-10 / CA-24: painel distinto do bloco de abertura (vinho profundo): fundo em vinho mais claro (texto 11,6:1), borda dourada
-     (8,1:1 sobre o vinho profundo) e sombra; foco dourado 8,6:1 e barra da página atual sobre ele passam de 3:1. */
+  /* RNF-10 / CA-24: painel distinto do bloco de abertura (vinho profundo): fundo em vinho mais claro (texto --cor-nav 7,9:1), borda dourada
+     (8,1:1 sobre o vinho profundo) e sombra escura própria, visível sobre o vinho profundo; foco dourado 8,6:1 e barra da página atual sobre ele passam de 3:1. */
   border-bottom: 3px solid var(--cor-ouro);
   background: var(--cor-primaria-escura);
-  box-shadow: var(--sombra);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 0.35);
 }
 
 /* Link do menu: fundo claro na linha inteira no hover e no foco (além do contorno de foco global); sem sublinhado. */
@@ -234,7 +234,7 @@
 }
 
 /* "Buscar oportunidades": botão discreto, só com o texto: borda visível na cor do texto do menu e fundo claro e translúcido; alvo de 44 px
-   (o .link, com a borda dentro do box-sizing). Texto branco sobre o vinho com 14% de branco: 11:1. Hover, foco e a página atual deixam o fundo mais claro. */
+   (o .link, com a borda dentro do box-sizing). Texto branco sobre o painel do celular (#5a0f27) com 14% de branco: 9,4:1 (12,5:1 sobre o vinho profundo, a partir de 768 px). Hover, foco e a página atual deixam o fundo mais claro. */
 .link.buscar {
   width: fit-content; /* no menu do celular não vira uma caixa da largura toda, que parece campo preenchido */
   padding: 0 var(--espaco-4);
