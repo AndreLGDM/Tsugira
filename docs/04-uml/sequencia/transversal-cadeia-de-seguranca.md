@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Vale para | todos os casos de uso com endpoint |
-| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (CA-19: a resposta que não vem da API, seção 4); RF-01 (CA-23), RF-03 (CA-19) e RF-29 (CA-15), pelo desvio das telas de acesso da seção 5 |
-| Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-40, RS-43 |
-| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) e `RotaDeVisitante` (etapa acesso-e-ajuda) |
+| Requisitos | RF-04, RF-05 (CA-8), RF-06; RNF-10 (CA-19: a resposta que não vem da API, seção 4); RF-01 (CA-23), RF-03 (CA-19) e RF-29 (CA-15), pelo desvio das telas de acesso da seção 5; RNF-03 (CA-1 e CA-2: o corpo ilegível e a página absurda, seção 6, Fase 7) |
+| Segurança | RS-05, RS-06, RS-07, RS-08, RS-09, RS-10, RS-23, RS-24, RS-25, RS-26, RS-33, RS-40, RS-43 |
+| Classes | `SecurityConfig`, `CsrfCookieFilter`, `CookieTokenResolver`, `UsuarioJwtConverter`, `TokenService`, `UsuarioRepository`; `PaginaInterceptor` e `ApiExceptionHandler` (seção 6, Fase 7); no frontend, `apiClient`, `SessaoProvider`, `ProtectedRoute`, `LoginPage`, `destinoSeguro`, `AvisoDeSaida` e `Layout` (PR 4) e `RotaDeVisitante` (etapa acesso-e-ajuda) |
 
 Este arquivo não é um caso de uso: é o que o participante `SecurityFilterChain` dos outros
 diagramas faz antes de o controller ser chamado. Fica separado para não ser redesenhado em cada
@@ -27,6 +27,11 @@ Acesso com sessão ativa (2026-12-06). A seção 5 é nova: o que as telas de ac
 abertas por quem já tem sessão (itens 1, 3, 4 e 5 de
 [`cenarios/acesso-e-ajuda.md`](../../cenarios/acesso-e-ajuda.md)). Só frontend, sem endpoint, sem
 chamada à API e sem método de backend novo.
+
+Fase 7 (2026-12-06). A seção 6 é nova: o que vale para toda operação depois da cadeia de
+segurança, no `DispatcherServlet` e no `ApiExceptionHandler` (itens F7-8, F7-9 e F7-11 de
+[`cenarios/fase-7.md`](../../cenarios/fase-7.md)). Entra uma classe, o `PaginaInterceptor`; o
+`ApiExceptionHandler` ganha uma sobrescrita e muda a assinatura de `tratarErroInesperado`.
 
 ## 1. Da requisição ao controller
 
@@ -502,3 +507,128 @@ service, repository nem `MySQL`. Os contratos da `RotaDeVisitante` e de `destino
 aparece no começo dos diagramas de [UC-01](UC-01-cadastrar-cidadao.md),
 [UC-02](UC-02-cadastrar-organizacao.md), [UC-03](UC-03-entrar.md) e
 [UC-36](UC-36-pedir-redefinicao-de-senha.md).
+
+## 6. Erros de toda operação: corpo ilegível, página absurda e erro inesperado
+
+Fase 7 (2026-12-06; F7-8, F7-9 e F7-11 de [`cenarios/fase-7.md`](../../cenarios/fase-7.md),
+decisões do usuário; RNF-03 / CA-1 e CA-2; [RS-23](../../03-seguranca.md#rs-23),
+[RS-26](../../03-seguranca.md#rs-26), [RS-33](../../03-seguranca.md#rs-33), FV-4 e FV-5). O que
+acontece com a requisição que já passou pelo diagrama 1 (CSRF, sessão e perfil) e é recusada antes
+do controller ou escapa dele. Vale para toda operação; os casos de uso não o redesenham.
+
+**Página absurda (RNF-03 / CA-2, RS-26).** O deslocamento da consulta paginada é `page × size`, e o
+Spring Data JPA o entrega à consulta como `int`: com `size` no máximo de 50, a maior página cujo
+deslocamento cabe em `Integer.MAX_VALUE` (2 147 483 647) é **42 949 672** (× 50 = 2 147 483 600).
+Hoje, `page=2147483647` presumivelmente falha ao montar a consulta (a conversão do deslocamento para
+`int`, por `Math.toIntExact` ou pela recusa de deslocamento acima de `Integer.MAX_VALUE` do próprio
+Spring Data JPA) e cai em `tratarErroInesperado`: 500, também na busca pública sem sessão. O 500 é
+presumido, não executado: o primeiro teste (vermelho) o confirma antes da correção. O teto de
+`size` já é aplicado num ponto só, a propriedade `spring.data.web.pageable.max-page-size=50`, lida
+pelo resolvedor de `Pageable` do Spring Data, mas o resolvedor não tem teto para `page` (ele aceita
+até `Integer.MAX_VALUE`). Por isso o teto de `page` também fica num ponto só, sem repetir código
+nos seis métodos de listagem dos quatro controllers: a classe nova `PaginaInterceptor`, do pacote
+`config`, um `HandlerInterceptor` que se registra sozinho (implementa também `WebMvcConfigurer`, com
+`addInterceptors(registry)`, e é um `@Component`). O `preHandle(request, response, handler)` roda no
+`DispatcherServlet`, **depois** da cadeia de segurança (401 e 403 continuam vindo antes) e **antes**
+da leitura do corpo, da conversão dos parâmetros e do controller: nenhuma consulta é feita. Só age
+quando o `handler` é um `HandlerMethod` com um parâmetro do tipo `Pageable` (as seis listagens
+paginadas: `GET /api/oportunidades`, `GET /api/organizacoes/minha/oportunidades`,
+`GET /api/inscricoes/minhas`, `GET /api/inscricoes?oportunidadeId=`, `GET /api/organizacoes` e
+`POST /api/usuarios/busca`; a operação nova paginada entra sozinha) e o parâmetro `page` da consulta
+é lido como `int` (`Integer.parseInt`) e é maior que 42 949 672. Aí lança
+`CampoInvalidoException("page", "Valor inválido.")`, que o `tratarCampoInvalido` que já existe
+transforma em 400 com `campos.page`. `page=1000` continua 200 com a lista vazia (página além do fim
+não é erro), e o que não é lido como `int` (`page=-1` é lido, mas não passa do teto; `page=abc` e
+`page=99999999999`, grande demais para um inteiro, não são lidos) segue para o resolvedor do Spring
+Data, sem mudança: o RS-26 manda não mexer nesse comportamento, e o teste "nunca 500" do RS-23
+exige só que nada disso dê 5xx. O
+histórico de decisões (`GET /api/organizacoes/{id}/decisoes`), que não é paginado e ignora `page`
+(RS-26), não é afetado: o método dele não recebe `Pageable`.
+
+**Corpo ilegível (RNF-03 / CA-1, RS-23, FV-4, FV-5).** Quando o Jackson não converte um valor do
+corpo para o tipo do campo (`"2026-02-30"`, `"31/12/2000"` ou `"+1000000000-01-01"` numa data,
+`"trinta"` em `vagas`), o Spring lança `HttpMessageNotReadableException` antes do controller. O
+`ApiExceptionHandler` passa a sobrescrever `handleHttpMessageNotReadable(ex, headers, status,
+request)`, de `ResponseEntityExceptionHandler`: se a causa (`ex.getCause()`) é uma
+`tools.jackson.databind.exc.MismatchedInputException` (o que inclui a `InvalidFormatException`), o
+caminho é o `getPropertyName()` de cada elemento de `JacksonException.getPath()`, na ordem, sem os
+nulos (a posição numa lista não tem nome: o erro num item de `conferencias` sai na chave
+`conferencias`), unidos por "."; com o caminho não vazio, a resposta é o mesmo 400 dos erros de
+campo ("Dados inválidos", "Um ou mais campos estão inválidos.") com uma chave só em `campos`, o
+caminho, e a mensagem fixa "Valor inválido.", sem o valor enviado, o tipo, o nome de classe nem a
+mensagem do Jackson. Sem caminho (JSON malformado, corpo vazio, corpo que não é objeto), com causa
+de outro tipo ou com o caminho vazio, chama a implementação herdada, que segue para o
+`handleExceptionInternal` de sempre: 400 "A requisição está inválida.", sem `campos`. Nada é gravado,
+porque o controller não chega a ser chamado. A API do Jackson 3.1.8 consta como conferida no jar e
+no Context7 em 2026-12-06 no [RS-23](../../03-seguranca.md#rs-23); este contrato não a conferiu de
+novo.
+
+**Erro inesperado (RS-23, RS-33).** `tratarErroInesperado` passa a receber a requisição:
+`tratarErroInesperado(Exception ex, HttpServletRequest request)`. A linha de log continua uma só,
+agora com o método HTTP (`request.getMethod()`), o **padrão** da rota do mapeamento, lido do
+atributo `HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE` da requisição
+(`/api/oportunidades/{id}`, nunca `/api/oportunidades/42`), e o nome da classe da exceção. Sem o
+atributo (a exceção veio antes de a rota ser escolhida, FV-7), a linha leva o texto fixo `sem rota`
+e a classe, **sem o método**: o método só é escrito junto do padrão, quando é um dos aceitos pelo
+mapeamento. Nunca o caminho recebido (`getRequestURI()`), a consulta (`getQueryString()`),
+parâmetro, cabeçalho, corpo, a mensagem, a causa nem o rastro da exceção. A resposta não muda: 500
+"Ocorreu um erro inesperado. Tente de novo mais tarde." O atributo consta como conferido no
+`spring-webmvc` 7.1.0 em 2026-12-07 no [RS-33](../../03-seguranca.md#rs-33).
+
+```mermaid
+sequenceDiagram
+    participant A as apiClient
+    participant SEG as SecurityFilterChain
+    participant DS as DispatcherServlet
+    participant PI as PaginaInterceptor
+    participant C as Controller
+    participant H as ApiExceptionHandler
+    A->>SEG: requisição a /api
+    Note over SEG: CSRF, sessão e perfil conferidos (diagrama 1): o 401 e o 403 vêm antes de tudo abaixo
+    SEG->>DS: requisição aceita pela cadeia
+    DS->>PI: preHandle(request, response, handler)
+    alt handler com parâmetro Pageable e page lido como int acima de 42949672 (RNF-03 / CA-2, RS-26)
+        PI-->>DS: CampoInvalidoException("page", "Valor inválido.")
+        DS->>H: tratarCampoInvalido(ex)
+        H-->>A: 400 "Dados inválidos" com campos.page igual a "Valor inválido.", sem chegar ao controller nem ao banco
+    else demais casos, inclusive page=1000, page=-1, page=abc e page=99999999999
+        PI-->>DS: true
+        Note over DS: o Jackson lê o corpo e o Spring converte os parâmetros, antes do método do controller
+        alt valor do corpo que o Jackson não lê no tipo do campo, com caminho (RNF-03 / CA-1, RS-23, FV-4)
+            DS->>H: handleHttpMessageNotReadable(ex, headers, status, request), com a causa MismatchedInputException
+            H->>H: caminho com os getPropertyName() de getPath(), sem os nulos, unidos por ponto
+            H-->>A: 400 "Dados inválidos", "Um ou mais campos estão inválidos." e campos com a chave do caminho e "Valor inválido.", sem o valor nem o tipo
+        else JSON malformado, corpo vazio, causa de outro tipo ou caminho vazio (FV-5)
+            DS->>H: handleHttpMessageNotReadable(ex, headers, status, request)
+            H->>H: chama a implementação herdada, que segue para handleExceptionInternal
+            H-->>A: 400 "A requisição está inválida.", sem campos
+        else corpo e parâmetros lidos
+            DS->>C: o método do controller
+            opt exceção que nenhum outro tratador reconhece (RS-23, RS-33)
+                C-->>DS: Exception
+                DS->>H: tratarErroInesperado(ex, request)
+                H->>H: uma linha de log com request.getMethod(), o padrão de HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE e o nome da classe da exceção, ou, sem o padrão, "sem rota" e a classe (FV-7)
+                H-->>A: 500 "Ocorreu um erro inesperado. Tente de novo mais tarde."
+            end
+        end
+    end
+```
+
+| Requisição | Resposta | Requisito |
+|---|---|---|
+| `GET /api/oportunidades?page=2147483647`, sem sessão; as outras cinco listagens com a sessão do perfil que tem acesso; também `page=42949673`, com `size=20` e com `size=50` | 400 com `campos.page` igual a "Valor inválido.", sem o valor enviado no corpo, nunca 500; o controller e o banco não são chamados | RNF-03 / CA-2, RS-26 |
+| a mesma listagem com `page=42949672` ou `page=1000` | 200, com a lista vazia quando a página passa do fim | RNF-03 / CA-2, RS-26 |
+| `page=-1`, `page=abc` ou `page=99999999999` | como hoje, pelo resolvedor do Spring Data; nunca 5xx | RS-26, RS-23 (nunca 500) |
+| `POST /api/usuarios` com `"dataNascimento": "2026-02-30"`, `"31/12/2000"` ou `"+1000000000-01-01"` | 400, `campos.dataNascimento` igual a "Valor inválido.", nada criado | RNF-03 / CA-1, RS-23 |
+| `POST /api/organizacoes` com a mesma data em `responsavel.dataNascimento` | 400, `campos` com a chave `responsavel.dataNascimento` | RNF-03 / CA-1, RS-23 |
+| `POST /api/oportunidades` com `"inicio": "2026-02-30T10:00"`, ou com `"vagas": "trinta"` | 400, `campos.inicio` ou `campos.vagas` | RNF-03 / CA-1, RS-23 |
+| `POST /api/organizacoes/{id}/aprovacao` com um item de `conferencias` que não é um dos valores aceitos | 400, chave `conferencias` (a posição na lista fica de fora) | RS-23, FV-4 |
+| JSON malformado (chave sem fechar), corpo vazio ou que não é objeto | 400 "A requisição está inválida.", sem `campos` | RS-23, FV-5 |
+| exceção sem tratador próprio (no teste, um service simulado que lança `IllegalStateException` com um e-mail na mensagem, numa rota com `{id}` e consulta) | 500 com o texto fixo; o log tem uma linha com o método, o padrão da rota (`/api/oportunidades/{id}`) e a classe, sem o id, a consulta, o e-mail, a mensagem nem o rastro | RS-23, RS-33 |
+| o tratador chamado com uma requisição sem o padrão da rota, com caminho e consulta preenchidos | a linha leva `sem rota` e a classe, sem o método, o caminho nem a consulta | RS-33, FV-7 |
+
+Nenhum endpoint, operação pública nem chamada do frontend muda: a tela já mostra o erro de
+`campos` junto do campo pela chave, e o `campos.page` não tem campo na tela (a página vem do
+endereço, e a tela pede `pagina - 1`). Os contratos estão em
+[`../classes.md`](../classes.md#segurança-inicialização-e-erros) e no
+[resumo da Fase 7](../classes.md#o-que-a-fase-7-verificação-acrescentou).

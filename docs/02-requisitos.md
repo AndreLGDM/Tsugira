@@ -177,7 +177,8 @@ Regras que valem em vários requisitos:
   momento atual até o fim do dia um ano depois de hoje (com a data atual 2026-12-01, até
   2027-12-01). O teto vale na publicação e na edição e é conferido pelo servidor com o relógio
   dele (RF-11 / CA-12; item 20 de [`cenarios/fatia-4.md`](cenarios/fatia-4.md), decisão do
-  usuário em 2026-12-03). A recusa de início no passado vale só na publicação (P-15). Na tela, os
+  usuário em 2026-12-03). A recusa de início no passado vale só na publicação (P-15); na edição,
+  o piso é a data de publicação da oportunidade (RF-13 / CA-14, Fase 7). Na tela, os
   dois campos seguem o padrão da data de nascimento (RNF-10 / CA-11).
 - **Local.** É o endereço onde a oportunidade acontece, informado pela organização; nunca é
   endereço de uma pessoa (RNF-04). É obrigatório nas modalidades `PRESENCIAL` e `HIBRIDA`. Na
@@ -249,10 +250,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 273 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 280 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 95 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **384** |
+| **Total** | | **32** | **391** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -268,8 +269,10 @@ etapa da cidade pelo IBGE, em 2026-12-06, acrescentou 13, que faltavam nesta tab
 RF-15 / CA-19 e RF-16 / CA-17) e 2 importantes (RF-07 / CA-8 e CA-9). A etapa acesso-e-ajuda, no
 mesmo dia, acrescentou 12: 5 essenciais (RF-01 / CA-23, RF-03 / CA-19, RF-04 / CA-13 e CA-14 e
 RF-13 / CA-13) e 7 importantes (RF-29 / CA-15 a CA-17, RF-30 / CA-6 e RF-32 / CA-4 a CA-6). A
-Fase 6, em 2026-12-06, acrescentou 1 essencial, RF-15 / CA-20; o resumo de erros, RNF-10 /
-CA-21, é não funcional e não entra nesta tabela.)
+Fase 6, em 2026-12-06, acrescentou 2 essenciais, RF-15 / CA-20 e RF-02 / CA-7 (este faltava
+nesta tabela até a Fase 7); o resumo de erros, RNF-10 / CA-21, é não funcional e não entra nesta
+tabela. A Fase 7, em 2026-12-06, acrescentou 6 essenciais: RF-01 / CA-24, RF-02 / CA-8 a CA-10,
+RF-13 / CA-14 e RF-15 / CA-21; RNF-03 / CA-1 e CA-2 e RNF-10 / CA-22 e CA-23 são não funcionais.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
 CA-4 e RF-15 / CA-8, em 2026-12-05) continua
@@ -403,11 +406,17 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   (RNF-10 / CA-20), "Não entendemos a data colada. Digite o dia, o mês e o ano."; essa mensagem
   sai na próxima mudança em qualquer dos três campos, quando volta a valer a regra abaixo. Em
   qualquer formato, a colagem só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100;
-  fora disso, nada é preenchido e aparece a mesma mensagem. No teste, `20081202` (que seria dia 20,
-  mês 08 e ano 1202) e `20270105` (que seria dia 20, mês 27 e ano 0105) não preenchem nada e
-  mostram "Não entendemos a data colada. Digite o dia, o mês e o ano." (Alterado na Fase 6,
+  fora disso, nada é preenchido e aparece a mesma mensagem, com uma exceção na data de nascimento:
+  dia e mês dentro da faixa com ano de 4 algarismos fora dela preenchem os três campos e recebem
+  na hora a conferência de RF-02 / CA-10. No teste, `20270105` (que seria dia 20, mês 27 e ano
+  0105) não preenche nada e mostra "Não entendemos a data colada. Digite o dia, o mês e o ano.";
+  `20081202` (dia 20, mês 08 e ano 1202) preenche 20, 08 e 1202 e mostra "A data indica mais de
+  120 anos. Confira o ano de nascimento." (Alterado na Fase 6,
   `/gate`: faixas acrescentadas; sem elas, o texto `aaaammdd` colado era lido como `ddmmaaaa` e preenchia uma data
-  absurda em silêncio.) Nenhuma
+  absurda em silêncio. Alterado na Fase 7, F7-12 de [`cenarios/fase-7.md`](cenarios/fase-7.md),
+  decisão do usuário em 2026-12-06: antes, `20081202` e `01/01/1890` não preenchiam nada e
+  mostravam "Não entendemos a data colada. Digite o dia, o mês e o ano.", uma frase diferente da
+  que o servidor daria para a mesma data.) Nenhuma
   data é adivinhada (mês antes do dia, ano de 2 algarismos ou leitura livre do texto). (Alterado
   na Fase 6, item 2 de [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em
   2026-12-06: colar `2000-05-10` deixava "20" em "Dia" em silêncio, e `10/05/00` deixava só "10";
@@ -421,9 +430,10 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   ano."; "Mês" e "Ano" vazios, "Informe o mês e o ano."; os três vazios, "Informe a data de
   nascimento."; com o ano "90", "Informe o ano com 4
   números, como 1990."; com dia 31 e mês 2, "Informe uma data válida."; com menos de 18 anos, "É
-  preciso ter 18 anos ou mais para se cadastrar." (RF-02). Nas mensagens de campo vazio, só os
-  campos vazios ficam destacados (borda de erro e `aria-invalid="true"`); nas outras três, os três
-  campos. Focar o grupo e sair sem digitar não mostra mensagem. Com a mensagem na tela, ela é
+  preciso ter 18 anos ou mais para se cadastrar." (RF-02); com mais de 120 anos, "A data indica
+  mais de 120 anos. Confira o ano de nascimento." (RF-02 / CA-10, Fase 7). Nas mensagens de campo
+  vazio, só os campos vazios ficam destacados (borda de erro e `aria-invalid="true"`); nas outras,
+  os três campos. Focar o grupo e sair sem digitar não mostra mensagem. Com a mensagem na tela, ela é
   recalculada a cada mudança, sem esperar sair de novo do grupo: mostra a próxima que se aplicar
   (no teste, com só "Mês" e "Ano" vazios, "Informe o mês e o ano."; digitando o mês 5,
   "Informe o ano.") e some quando a data fica válida. O envio continua validando como acima.
@@ -661,6 +671,19 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   botão voltar do navegador, então o formulário de cadastro não aparece em nenhum momento e a tela
   vai para a página inicial, como em RF-04 / CA-13 e CA-14 (enquanto a sessão não é conhecida, só
   "Carregando..."); com a sessão encerrada, o formulário aparece como em CA-6.
+- **CA-24 (envio sem confirmação; F7-15 de [`cenarios/fase-7.md`](cenarios/fase-7.md), decisão
+  do usuário em 2026-12-06; vale também para o cadastro de organização, RF-03):** dado o
+  formulário de CA-1 (ou o de RF-03 / CA-1) enviado, com o botão travado durante o envio (RNF-09 /
+  CA-2), quando a rede cai, a API não responde em 20 s (RNF-10 / CA-16) ou responde com qualquer
+  status 5xx (no teste: sem resposta, aos 20 s; 500; e 503 em `text/html`), então o botão volta a
+  ficar disponível, o que foi preenchido continua nos campos e, junto do botão de envio, no lugar
+  das mensagens de RNF-10 / CA-16 ("Não foi possível conectar. …") e de RNF-10 / CA-19 ("O serviço
+  não respondeu. …"), que não aparecem, fica o aviso fixo de alerta (RNF-10 / CA-23) "Não sabemos
+  se a conta foi criada. Tente entrar com este e-mail antes de enviar de novo.", seguido do link
+  "Entrar", para `/entrar`, e o aviso recebe o foco (RNF-10 / CA-4), como em RF-11 / CA-16. As
+  respostas 400 e 409 continuam com as mensagens delas (no 409, "Este e-mail já está
+  cadastrado."). (Antes, o status 0 e o 5xx mostravam "Não foi possível conectar. …" mesmo com a
+  conta já criada.)
 
 #### RF-02
 
@@ -695,6 +718,42 @@ API diretamente, sem passar pela interface.
   `responsavel.dataNascimento`) com a mensagem "A data indica mais de 120 anos. Confira o ano de nascimento." e nada é criado; com 1905-12-02 (120 anos, completa
   121 amanhã), a idade é aceita. A idade máxima é 120 anos completos. (Novo na Fase 6, pedido do
   usuário em 2026-12-06, antes do merge do PR #41.)
+
+Os critérios CA-8 a CA-10 vêm dos itens F7-1, F7-12 e F7-23 de
+[`cenarios/fase-7.md`](cenarios/fase-7.md), decididos pelo usuário em 2026-12-06 (Fase 7).
+
+- **CA-8 (data extrema; F7-1):** dada a data atual 2026-12-01, quando o cadastro de cidadão ou o
+  de organização é enviado direto à API com a data de nascimento `+999999999-12-31` (futura, no
+  limite do tipo de data), então a API responde 400 no campo `dataNascimento` (no cadastro de
+  organização, `responsavel.dataNascimento`) com "É preciso ter 18 anos ou mais para se
+  cadastrar.", como em CA-4; com `-999999999-01-01` ou `0999-12-31`, responde 400 no mesmo campo
+  com a mensagem de CA-7. Em nenhum dos casos a API responde 500, nenhum usuário nem organização é
+  criado e o e-mail não é consultado: com um e-mail já cadastrado, a resposta é o mesmo 400, como
+  em CA-5. A regra de idade não muda; a data futura é recusada antes de qualquer conta de anos.
+  Data que nem chega a ser lida, como `+1000000000-01-01`, segue RNF-03 / CA-1.
+- **CA-9 (quem nasceu em 29 de fevereiro; F7-23):** dada a data de nascimento 2008-02-29, quando o
+  cadastro de cidadão ou o de organização é enviado direto à API com o relógio fixo em 2026-02-28,
+  então a API responde 400 no campo `dataNascimento` (ou `responsavel.dataNascimento`) com "É
+  preciso ter 18 anos ou mais para se cadastrar." e nada é criado; com o relógio em 2026-03-01, a
+  API responde 201. A tela segue a mesma regra, ao sair do grupo da data e no envio: em 2026-02-28
+  mostra essa mensagem e não chama a API; em 2026-03-01, nenhuma mensagem. Base legal: pela
+  [Lei nº 810/1949](https://www.planalto.gov.br/ccivil_03/leis/1930-1949/l810-49.htm), art. 3º,
+  quando no ano do vencimento não houver o dia correspondente ao do início do prazo, ele termina
+  no primeiro dia seguinte: quem nasceu em 29/02 completa 18 anos em 1º/03 nos anos não
+  bissextos. (Mudança da Fase 7: antes, a API e a tela aceitavam em 28/02, como faz a soma de anos
+  da plataforma, e um teste do frontend afirmava isso; nenhum critério anterior fixava o dia.)
+- **CA-10 (120 anos e comparação numérica na tela; F7-12):** dada a data atual 2026-12-01, no
+  cadastro de cidadão e no de organização (grupo da data de RF-01 / CA-13), quando o foco sai do
+  grupo com dia 1, mês 12 e ano 1905 (completa 121 anos hoje), com o ano 1890 ou com o ano 0001,
+  então a tela mostra junto à data, como aviso de erro (RNF-10 / CA-20), a mesma frase do
+  servidor, "A data indica mais de 120 anos. Confira o ano de nascimento.", os três campos ficam
+  destacados e, no envio, a API não é chamada; com dia 2, mês 12 e ano 1905, nenhuma mensagem.
+  Com o ano 9999 (ou 9982), a tela mostra "É preciso ter 18 anos ou mais para se cadastrar." e não
+  chama a API: a idade é comparada como número, não como texto. Colar `01/01/1890` ou `20081202`
+  (lido como 20/08/1202) preenche os três campos e mostra a frase dos 120 anos (RF-01 / CA-13),
+  em vez de "Não entendemos a data colada. Digite o dia, o mês e o ano."; colar `01/01/2200`
+  preenche os três campos e mostra a frase dos 18 anos. (Antes, a tela não conferia os 120 anos,
+  e de 9982 a 9999 aceitava a pessoa como maior de idade.)
 
 #### RF-03
 
@@ -2280,7 +2339,8 @@ essencial.
 > sempre certa.
 
 Valem as mesmas validações de RF-11, inclusive a do local (CA-7, fatia 4) e a do início
-obrigatório; a recusa de início no passado vale na publicação (RF-11 / CA-8, P-15).
+obrigatório; a recusa de início no passado vale na publicação (RF-11 / CA-8, P-15). Na edição, o
+início pode estar no passado, mas não antes da data de publicação (CA-14, Fase 7).
 
 - **CA-1:** dada uma oportunidade própria com 30 vagas e prazo 2026-12-31, quando a organização
   muda para 40 vagas e prazo 2027-01-15, então a API responde 200 e a busca pública mostra os
@@ -2396,6 +2456,22 @@ e é construído na etapa acesso-e-ajuda.
   (gate da etapa, sugestão de leitura): "Cidade fora da lista do IBGE. Não pode mudar: esta
   oportunidade já tem inscrição aceita. Para mudar, remova a oportunidade em Minhas oportunidades e
   publique outra com os dados certos." Dada uma oportunidade com código, nenhuma das duas dicas aparece.
+
+O critério CA-14 vem do item F7-2 de [`cenarios/fase-7.md`](cenarios/fase-7.md), decidido pelo
+usuário em 2026-12-06 (Fase 7), e ajusta a P-15.
+
+- **CA-14 (piso do início na edição; F7-2):** dada a oportunidade de RF-11 / CA-1 publicada com a
+  criação em 2026-12-01 às 10:00 (CA-7), sem inscrição `ACEITA`, e o relógio em 2026-12-10 às
+  09:00, quando a organização edita o início para 2026-11-30 às 09:00, ou envia direto à API o
+  início `-999999999-01-01T00:00` ou `0999-12-31T10:00`, então a API responde 400 no campo
+  `inicio` com "O início não pode ser antes da publicação da oportunidade, em 01/12/2026. Escolha
+  uma data a partir desse dia.", nunca 500, e nada muda; a tela mostra essa mensagem junto do grupo
+  "Início" (RNF-10 / CA-11). Com o início 2026-12-01 às 08:00 (dia da publicação, antes da hora
+  dela) ou 2026-12-05 às 14:00 (já passou, mas depois da publicação), a API responde 200: na
+  edição, o início continua podendo estar no passado (P-15). A comparação é pela data, sem a hora;
+  a data da mensagem é a da criação, em dd/mm/aaaa, no fuso do servidor. (Antes, a edição aceitava
+  qualquer início no passado, sem piso: `-999999999-01-01T00:00` quebrava na gravação com 500, e
+  anos de 0001 a 0999 podiam ser gravados e aparecer na busca pública.)
 
 #### RF-14
 
@@ -2514,8 +2590,11 @@ Dados usados nos critérios (todas de organizações `APROVADA`, salvo O5):
   palavras de exemplo acham algo nos dados de demonstração (CA-18).
 - **CA-6:** dado o resultado de CA-1, quando a tela é exibida, então cada oportunidade aparece em
   um cartão com título, nome da organização, categoria, público prioritário, modalidade, cidade e
-  UF, local (ou "Online"), início, prazo e vagas, com os textos de tela de RNF-10 / CA-6 e as
-  datas em dd/mm/aaaa (RNF-10 / CA-5). (Local e início acrescentados na fatia 4.) As vagas
+  UF, local (ou "Online"), prazo, início e vagas, com os textos de tela de RNF-10 / CA-6 e as
+  datas em dd/mm/aaaa (RNF-10 / CA-5). (Local e início acrescentados na fatia 4.) O prazo para se
+  inscrever aparece antes do início (F7-26 de [`cenarios/fase-7.md`](cenarios/fase-7.md), decisão
+  do usuário em 2026-12-06: antes, o início vinha primeiro, e quem lê de cima para baixo o tomava
+  pelo prazo; só apresentação, sem mudar a P-15). As vagas
   aparecem como total, "30 vagas no total" (com 1, "1 vaga no total"), no cartão e no detalhe
   (fatia 4; item 30); as vagas restantes ficam para depois. (Etapa cidade-ibge, decisão D de
   [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md), 2026-12-06:) na oportunidade `ONLINE`, com
@@ -2728,6 +2807,19 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   da Fase 6. Alterado na Fase 6, `/gate`: o link levava à busca sem `publicoPrioritario`, que
   mostra todos os públicos e não só o geral; passou a `publicoPrioritario=GERAL`, para o destino
   bater com o texto.)
+- **CA-21 (busca por benefício; F7-3 de [`cenarios/fase-7.md`](cenarios/fase-7.md), decisão do
+  usuário em 2026-12-06; completa a F6-2):** dado o texto aplicado na busca que, sem diferença de
+  maiúsculas, minúsculas e acentos, contém como palavra inteira "BPC", "auxílio" ou "CadÚnico", ou
+  a sequência "Bolsa Família", quando o resultado chega, com oportunidades ou com a lista vazia,
+  então logo depois da linha do resultado (CA-12) ou da mensagem de lista vazia (CA-5), e antes da
+  dica de CA-20 e do primeiro cartão, aparece o aviso fixo de informação (RNF-10 / CA-23), sem
+  botão de fechar, com o texto exato "O Tsugira não concede benefícios nem faz inscrição no
+  CadÚnico. Para BPC, Bolsa Família ou CadÚnico, procure o CRAS da sua cidade. Para o BPC, também
+  o Meu INSS ou o telefone 135." O aviso fica fora da região `role="status"` de CA-12 (o anúncio da
+  contagem continua curto), e quem decide mostrá-lo é só a tela, pelo texto aplicado: sem
+  parâmetro, endpoint nem campo novo na API. No teste: "BPC", "bpc", "bolsa familia", "Bolsa Família", "Auxílio Brasil",
+  "auxilio" e "cadunico" mostram o aviso; "auxiliar de cozinha", "bolsa de estudos" e "curso" não
+  mostram; o aviso aparece uma vez só, e a busca seguinte sem esses termos o tira.
 
 #### RF-16
 
@@ -4114,18 +4206,21 @@ e são construídos na etapa acesso-e-ajuda.
 |---|---|---|
 | [RNF-01](#rnf-01) | Responsividade | Capturas de tela em 360, 768 e 1280 px (Fase 6) |
 | [RNF-02](#rnf-02) | Acessibilidade básica | Testes de componente e conferência manual (Fase 6) |
-| [RNF-03](#rnf-03) | Linguagem simples e mensagens de erro úteis | Testes de componente e de API |
+| [RNF-03](#rnf-03) | Linguagem simples e mensagens de erro úteis | Testes de componente e de API (CA-1 e CA-2 desde a Fase 7) |
 | [RNF-04](#rnf-04) | Privacidade e coleta mínima de dados | Testes de API; detalhamento na Fase 2 |
 | [RNF-05](#rnf-05) | Segurança | `RS-xx` da Fase 2 |
 | [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Testes de inicialização (CA-1 a CA-3), de API e de componente (CA-4 e CA-5) e roteiro de demonstração (Fase 8) |
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
-| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-20; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste; CA-20 desde a etapa acesso-e-ajuda) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6) |
+| [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-23; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste; CA-20 desde a etapa acesso-e-ajuda; CA-21 desde a Fase 6; CA-22 e CA-23 desde a Fase 7) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6; a barra de CA-22 e os ícones de CA-23 no navegador, Fase 7) |
 
-São 10 requisitos não funcionais. RNF-08 (5), RNF-09 (5) e RNF-10 (20) têm critérios de aceitação
-numerados, 30 ao todo; somados aos 383 dos requisitos funcionais (tabela de
-[Prioridades](#prioridades)), o documento tem 413 critérios de aceitação. (A etapa da cidade pelo
+São 10 requisitos não funcionais. RNF-03 (2), RNF-08 (5), RNF-09 (5) e RNF-10 (23) têm critérios
+de aceitação numerados, 35 ao todo; somados aos 391 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 426 critérios de aceitação. (Na Fase 7, em
+2026-12-06, os números foram conferidos contra o texto: antes dela, eram 385 funcionais, e não
+383 nem 384, e 31 não funcionais, com RNF-10 / CA-21; a Fase 7 somou 6 funcionais, RNF-03 / CA-1
+e CA-2 e RNF-10 / CA-22 e CA-23. A etapa da cidade pelo
 IBGE somou 13 critérios funcionais, e a etapa acesso-e-ajuda, 12 funcionais e RNF-10 / CA-20, todos
 em 2026-12-06. Contagem refeita na
 publicação de teste, em 2026-12-05: a anterior, de 322, não incluía RNF-08 / CA-1, RNF-10 / CA-18
@@ -4173,6 +4268,31 @@ de largura.
 curtas e sem jargão técnico. Toda mensagem de erro diz o que aconteceu e o que a pessoa pode
 fazer. A API devolve mensagens em português e nunca expõe detalhes internos (rastro de erro,
 nomes de tabelas).
+
+Os critérios CA-1 e CA-2 vêm dos itens F7-8 e F7-9 de [`cenarios/fase-7.md`](cenarios/fase-7.md),
+decididos pelo usuário em 2026-12-06 (Fase 7), e valem para toda a API.
+
+- **CA-1 (valor que não pode ser lido no tipo do campo; F7-8; [RS-23](03-seguranca.md#rs-23)):**
+  dado um `POST` ou `PUT` cujo corpo traz, num campo, um valor que não pode ser lido no tipo dele
+  (data fora do alcance, `+1000000000-01-01`; data que não existe, `2026-02-30`; data em outro
+  formato, `31/12/2000`; ou tipo trocado, `"vagas": "trinta"`), quando é enviado, então a API
+  responde 400 com o título "Dados inválidos", o detalhe "Um ou mais campos estão inválidos." e,
+  em `campos`, o caminho do campo com o texto fixo "Valor inválido.", e nada é criado nem
+  alterado. No teste: no cadastro de cidadão, `campos.dataNascimento`; no cadastro de organização,
+  `campos` com a chave `responsavel.dataNascimento`; ao publicar oportunidade com o início
+  `2026-02-30T10:00`, `campos.inicio`; com `"vagas": "trinta"`, `campos.vagas`. A resposta não traz
+  o valor enviado, o nome do tipo (`LocalDate`, `Integer`) nem texto em inglês (`Bad Request`).
+  Corpo que não é JSON válido, em que nenhum campo pode ser apontado, continua com o 400 "A
+  requisição está inválida.", sem `campos`. (Antes, o valor ilegível também recebia esse 400
+  genérico, com o título "Bad Request", e a tela não tinha campo onde mostrar o erro.)
+- **CA-2 (página absurda nas listagens; F7-9; [RS-26](03-seguranca.md#rs-26)):** dada cada
+  listagem paginada (a busca pública, "Minhas oportunidades", "Minhas inscrições", as inscrições de
+  uma oportunidade e as listas de organizações e de usuários do `ADMIN`), quando é pedida com
+  `page=2147483647` (a busca sem sessão; as outras com a sessão do perfil que tem acesso a ela),
+  então a API responde 400 com `campos.page` igual a "Valor inválido.", nunca 500; com `page=1000`,
+  responde 200 com a lista vazia, porque página além do fim não é erro. O limite exato entre os
+  dois casos (a página cujo deslocamento não cabe na consulta) fica no diagrama de sequência
+  transversal.
 
 ### RNF-04
 
@@ -4674,8 +4794,10 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
 "Indicadores" e "Ajuda").
   Quando a página atual é um item de um grupo fechado, o botão do grupo aparece destacado só no
   visual, e `aria-current="page"` fica no link do item. Apresentação (2026-12-05): uma só marcação
-  de "onde estou", discreta e sem sublinhado (o botão do grupo fechado só em negrito ou cor mais
-  clara; o item atual dentro do menu com uma barra vertical dourada à esquerda); no cabeçalho, o
+  de "onde estou", discreta e sem sublinhado (o item atual dentro do menu com uma barra vertical
+  dourada à esquerda; desde a Fase 7, a mesma barra marca também o item de primeiro nível, o botão
+  do grupo fechado e o botão "Menu", CA-22; antes, o botão do grupo fechado só em negrito ou cor
+  mais clara); no cabeçalho, o
   dourado fica só na identidade (borda ondulada, traço do título) e no foco de teclado, sem
   sublinhado dourado na navegação; passar o mouse ou focar um item clareia levemente o fundo da
   linha inteira (com o contorno no foco por teclado); e "Sair" não tem divisória, só um
@@ -4735,7 +4857,8 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
     durante a digitação (RF-03 / CA-18); e "Se você trocar o CNPJ, o selo "CNPJ verificado" sai das
     suas oportunidades até a equipe conferir de novo.", junto do CNPJ da organização `APROVADA`
     quando o número muda (RF-07 / CA-7).
-  - **Aviso de erro**, para o que barra o envio ou falhou: ícone de alerta e cor de erro, como hoje.
+  - **Aviso de erro**, para o que barra o envio ou falhou: ícone de erro e cor de erro (desde a
+    Fase 7, o ícone é o círculo com X de CA-23; antes, o ícone de alerta).
     São avisos de erro: os avisos imediatos da senha (RF-01 / CA-9 e CA-16, RF-04 / CA-9, RF-27 /
     CA-8 e RF-29 / CA-11), "As senhas ainda não são iguais." (RF-01 / CA-12), "Digite a senha de
     novo para confirmar." (RNF-09 / CA-5), "Não foi possível carregar as cidades do estado. Confira
@@ -4745,7 +4868,8 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   No teste: na edição da oportunidade sinalizada sem trava (RF-13 / CA-13), a dica não tem o ícone
   de alerta nem a classe de erro, e o campo não tem `aria-invalid`; em "Minha organização"
   `APROVADA`, trocar o CNPJ mostra a dica do selo sem o ícone de alerta; no cadastro de cidadão,
-  digitar `Tsugirá#2026a` em "Senha" mostra "A senha não pode ter acentos." com o ícone de alerta.
+  digitar `Tsugirá#2026a` em "Senha" mostra "A senha não pode ter acentos." com o ícone de erro
+  (CA-23).
   Uma mensagem nova junto de campo entra num dos dois estilos pelo mesmo critério: barra o envio ou
   falhou, aviso de erro; senão, dica neutra.
 - **CA-21 (resumo de erros no envio; item 5 de [`cenarios/fase-6.md`](cenarios/fase-6.md),
@@ -4805,6 +4929,53 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   "E-mail". Em "Meus dados", enviar a troca de senha com os três campos vazios mostra o aviso
   dentro da seção "Trocar senha", e a seção dos dados não mostra aviso. O login enviado com
   "E-mail" e "Senha" vazios não mostra resumo.
+
+Os critérios CA-22 e CA-23 são da Fase 7: o CA-22 vem do item F7-13 de
+[`cenarios/fase-7.md`](cenarios/fase-7.md), e o CA-23, do pedido do usuário incluído na fase,
+ambos decididos pelo usuário em 2026-12-06.
+
+- **CA-22 (página atual com um segundo sinal além da cor; F7-13; NBR 17225, eMAG 4.2 e
+  [WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)):** dada uma página
+  que está no menu do cabeçalho, quando o cabeçalho é exibido, então, além da cor, a página atual é
+  marcada pela mesma barra vertical dourada que marca o item atual dentro do grupo aberto (CA-17),
+  nestes três lugares: no item de primeiro nível que é a página atual ("Entrar"; "Criar conta",
+  nas duas abas de CA-18); no botão do grupo fechado ("Administração ▾" ou "Minha conta ▾") quando
+  a página atual é um item dele; e, abaixo de 768 px, no botão "Menu" (☰) quando a página atual é
+  um item dele. A largura da barra fica reservada também nos itens não marcados (marcar não
+  desloca o texto), a barra tem contraste de pelo menos 3:1 com o fundo
+  ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)) e nada é
+  sublinhado (decisão de 2026-12-05, CA-17). O `aria-current="page"` continua só no link da página
+  (CA-17). No teste: com o visitante em `/entrar`, a 1280 px, "Entrar" tem `aria-current="page"` e
+  a barra, e "Criar conta" não tem nenhum dos dois; com o `CIDADAO` em `/minhas-inscricoes`, o botão
+  "Minha conta ▾" fechado tem a barra, e, aberto, o link "Minhas inscrições" tem
+  `aria-current="page"` e a barra; a 360 px, na mesma página, o botão "Menu" tem a barra; na
+  página inicial, nenhum item nem botão do cabeçalho tem a barra. A aparência é conferida no
+  navegador em 360, 768 e 1280 px.
+- **CA-23 (ícones das mensagens; pedido do usuário incluído na Fase 7, padrão do componente
+  Mensagem do Design System do gov.br):** dado cada aviso com ícone (aviso fixo `Alert`, aviso
+  passageiro `Toast`, mensagem de erro junto de campo e o resumo de CA-21), quando é exibido,
+  então o ícone segue o tipo da mensagem:
+  - **erro** (barra o envio ou falhou, inclusive toda mensagem de erro de campo de CA-20 e o
+    resumo "Corrija N campos para continuar."): círculo com X;
+  - **alerta** (pede atenção, mas não barra nem diz que algo falhou; por exemplo, o balão de senha
+    vazada de RF-01 / CA-19 e os avisos de envio sem confirmação, "Não sabemos se …", como RF-01 /
+    CA-24 e RF-11 / CA-16): triângulo com ponto de exclamação;
+  - **informação** (orienta o próximo passo; por exemplo, "Sua sessão terminou por inatividade. …"
+    da P-11 e o aviso de RF-15 / CA-21): círculo com "i";
+  - **sucesso** (por exemplo, "Conta criada. Entre para continuar." e "Alterações salvas."): o ✓
+    simples atual.
+
+  Os quatro ícones são SVG de um único conjunto, com o mesmo tamanho e o mesmo alinhamento com a
+  primeira linha do texto, têm `aria-hidden="true"` (o tipo é dito pelo texto e, no erro de campo,
+  pelo prefixo oculto "Erro:" de RNF-02) e contraste de pelo menos 3:1 com o fundo
+  ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)), com o texto
+  em 4,5:1 (RNF-02); a cor nunca é o único sinal, porque o formato muda com o tipo. A dica neutra
+  de CA-20 continua sem ícone. Onde um critério anterior fala em "ícone de alerta" para uma
+  mensagem de erro (por exemplo, os avisos imediatos da senha de RF-01 / CA-9 e CA-16 e "As senhas
+  ainda não são iguais." de RF-01 / CA-12, da P-23), vale o círculo com X. No teste: um aviso de
+  cada tipo mostra um `svg` com `aria-hidden="true"`, diferente dos outros três; a mensagem de erro
+  de campo e o resumo de CA-21 mostram o mesmo ícone do aviso de erro; nenhum `svg` desses avisos
+  tem nome acessível.
 
 ## Fora do escopo
 
@@ -4871,7 +5042,14 @@ segurança (API devolvendo o e-mail a quem tem o link, e-mail no link, armazenam
 navegador); os campos já têm `autocomplete="new-password"` e aceitam colar, o que atende a
 [WCAG 3.3.8](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html),
 e o motivo fica em [`03-seguranca.md`](03-seguranca.md). Nenhum requisito citava esse campo, e
-nenhum critério muda por isso. Não há pergunta em aberto.
+nenhum critério muda por isso. As decisões do usuário de 2026-12-06 sobre a Fase 7
+([`cenarios/fase-7.md`](cenarios/fase-7.md), seção "Decisões do usuário": todos os itens como
+recomendado, com o texto da F7-3 ajustado e a F7-2 ajustando a P-15) e o pedido dos ícones de
+mensagem incluído na fase revisaram o vocabulário (regra "Prazo e início"), a introdução de RF-13,
+RF-01 / CA-13, RF-15 / CA-6, RNF-10 / CA-17 e CA-20 e a P-15, e acrescentaram RF-01 / CA-24,
+RF-02 / CA-8 a CA-10, RF-13 / CA-14, RF-15 / CA-21, RNF-03 / CA-1 e CA-2 e RNF-10 / CA-22 e CA-23.
+A F7-23 mudou o dia em que quem nasceu em 29/02 completa 18 anos (de 28/02 para 1º/03, RF-02 /
+CA-9). Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
@@ -4889,7 +5067,7 @@ nenhum critério muda por isso. Não há pergunta em aberto.
 | P-12 | A oportunidade informa onde e quando acontece? | Sim: local (endereço ou "Online") e data e horário de início | RF-11, RF-13, RF-15, RF-16, RF-20 | Decidida pelo usuário em 2026-12-02 |
 | P-13 | Há denúncia de oportunidade? | Sim, como desejável, depois da fatia 6 e se houver tempo | RF-31 | Decidida pelo usuário em 2026-12-02 |
 | P-14 | Como a oportunidade `ONLINE` informa o local? | Pela modalidade: sem endereço, e a tela mostra "Online"; endereço obrigatório em `PRESENCIAL` e `HIBRIDA`. Desde a etapa cidade-ibge, a cidade também é opcional no `ONLINE` (a UF continua obrigatória), e o cartão e o detalhe mostram "Online" no lugar do local, da cidade e da UF (RF-11 / CA-19, RF-15 / CA-6, RF-16 / CA-17) | RF-11, RF-13, RF-15, RF-16 | Decidida pelo usuário em 2026-12-02; cidade opcional decidida pelo usuário em 2026-12-06 (decisão D de [`cenarios/cidade-ibge.md`](cenarios/cidade-ibge.md)) |
-| P-15 | Que regra vale para o início? | Na publicação, o início não pode estar no passado (RF-11 / CA-8); não tem relação com o prazo de inscrição | RF-11, RF-13 | Decidida pelo usuário em 2026-12-02 |
+| P-15 | Que regra vale para o início? | Na publicação, o início não pode estar no passado (RF-11 / CA-8); não tem relação com o prazo de inscrição. Na edição, pode estar no passado, mas não antes da data de publicação da oportunidade (RF-13 / CA-14; antes da Fase 7, sem piso) | RF-11, RF-13 | Decidida pelo usuário em 2026-12-02; ajustada pelo usuário em 2026-12-06 (F7-2 de [`cenarios/fase-7.md`](cenarios/fase-7.md)) |
 | P-16 | Quem denuncia, com que dados, e o que o `ADMIN` faz? | Só `CIDADAO` logado, uma vez por oportunidade, escolhendo o motivo em uma lista ("Pede pagamento", "Parece golpe", "Informação falsa", "Outro") com comentário opcional de até 500 caracteres; o `ADMIN` lista as denúncias e decide cada uma uma única vez entre arquivar e retirar a oportunidade do ar (efeito de RF-18), com a decisão, quem decidiu e a data registrados (revisto pelo usuário em 2026-12-02; antes, o `ADMIN` descartava a denúncia). Quando o cidadão exclui a conta, as denúncias dele ficam anonimizadas: sem o vínculo com ele e sem o comentário, mantidos o motivo e a decisão (revisto pelo usuário em 2026-12-02; antes, eram apagadas) | RF-31, RF-27, RF-06 | Decidida pelo usuário em 2026-12-02 |
 | P-17 | A API também confere "Confirmar senha"? | Não: a conferência é da tela, e a API recebe só a senha | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-18 | O `ADMIN` também pode usar "Esqueci minha senha"? | Sim, como qualquer conta ativa | RF-29 | Decidida pelo usuário em 2026-12-02 |

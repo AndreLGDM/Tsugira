@@ -101,8 +101,9 @@ As mensagens são os nomes reais dos métodos e das rotas.
 | Envio de formulário à API, do acionamento até a resposta | o botão de envio é o `Button` com `carregando` (`disabled` e `aria-busy="true"`): um segundo acionamento não faz outra chamada. Quando a resposta chega, de sucesso ou de erro, `carregando` volta a falso. Está desenhado em UC-01 e UC-03 e vale para os demais formulários | RNF-09 / CA-2 |
 | Campo de senha, em qualquer formulário | `Input` com `type="password"`, que traz o botão "Mostrar senha" e "Ocultar senha"; acioná-lo não envia o formulário nem chama a API. O mesmo `Input` cancela copiar e recortar, com a senha oculta ou à mostra, e deixa colar, salvo nos campos de confirmação, que recebem `confirmacao` e cancelam colar com o aviso "Digite a senha de novo para confirmar." (PR de senhas, revisto no teste do usuário). O aviso imediato (`avisoDaSenha`: caractere fora do conjunto ou mais de 72 caracteres) vale em todo campo de senha; a lista de regras, o medidor e o motivo, só onde a senha é definida ([UC-01](UC-01-cadastrar-cidadao.md), diagrama 2), com a consulta de senha vazada do `useConsultaDeVazamento`, na pausa de 500 ms e ao sair do campo, e o balão do `FormField` (diagrama 3) | RNF-09 / CA-1, CA-5; RS-02, RS-46, RS-47 |
 | Campo obrigatório, em qualquer formulário | `FormField` com `obrigatorio`; campo opcional, como o `link` da organização, não leva a indicação | RNF-09 / CA-3 |
-| Corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 no formato padrão | RS-23 |
-| Erro inesperado | 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde." | RS-23 |
+| Corpo malformado, parâmetro de tipo errado ou parâmetro obrigatório ausente | 400 no formato padrão. **Fase 7:** o valor do corpo que o leitor de JSON não converte no tipo do campo, quando ele diz o caminho (`"2026-02-30"` numa data, `"trinta"` em `vagas`), responde 400 com `campos` na chave do caminho (`dataNascimento`, `responsavel.dataNascimento`, `inicio`, `vagas`) e "Valor inválido."; sem caminho, o formato padrão de sempre ([trecho comum, seção 6](transversal-cadeia-de-seguranca.md#6-erros-de-toda-operação-corpo-ilegível-página-absurda-e-erro-inesperado)) | RS-23; RNF-03 / CA-1 |
+| `page` acima de 42 949 672 em qualquer listagem paginada (Fase 7) | 400 com `campos.page` e "Valor inválido.", pelo `PaginaInterceptor`, depois da cadeia de segurança e antes do controller e do banco; `page=1000` continua 200 com a lista vazia ([trecho comum, seção 6](transversal-cadeia-de-seguranca.md#6-erros-de-toda-operação-corpo-ilegível-página-absurda-e-erro-inesperado)) | RNF-03 / CA-2; RS-26 |
+| Erro inesperado | 500 com "Ocorreu um erro inesperado. Tente de novo mais tarde." **Fase 7:** a linha de log tem a classe da exceção, o método e o padrão da rota, nunca o caminho recebido nem a consulta | RS-23, RS-33 |
 | Toda resposta | `application/problem+json` nos erros; cabeçalhos de segurança padrão | RS-23, RS-25 |
 
 Nos casos de uso protegidos, os fluxos 401 e 403 de perfil são desenhados mesmo assim, porque
@@ -543,3 +544,25 @@ dos componentes está em [`classes.md`](../classes.md#o-que-a-fase-6-integraçã
 | [`UC-42`](UC-42-consultar-ajuda.md), [`UC-06`](UC-06-editar-proprios-dados.md), [`UC-01`](UC-01-cadastrar-cidadao.md), [`UC-02`](UC-02-cadastrar-organizacao.md), [`UC-03`](UC-03-entrar.md) | o caso "Cadastrei o e-mail ou a data de nascimento errados", em "Você resolve aqui", no lugar de "Cadastrei o e-mail errado" (o do visitante, com os links "Entrar" e "Criar conta"; o "Entrar" entrou no `/gate`); a chegada por `/ajuda#email-ou-data-errados`, com o foco no título do caso; as dicas de "Meus dados" e a frase do e-mail conferido do login com o link "veja o que fazer na Ajuda"; dicas próprias do `ADMIN`, sem link | RF-32 / CA-1, CA-4; RF-05 / CA-12; RF-01 / CA-14; RF-03 / CA-10 | Fase 6 |
 | [`UC-10`](UC-10-buscar-oportunidades.md) | a dica "Veja também as oportunidades para o público geral.", com o link para a mesma busca com `publicoPrioritario=GERAL` (no `/gate`; antes, sem `publicoPrioritario`); os termos novos do dicionário, só dado | RF-15 / CA-16, CA-20 | Fase 6 |
 | [`UC-01`](UC-01-cadastrar-cidadao.md), [`UC-02`](UC-02-cadastrar-organizacao.md) | a colagem da data inteira mantém os formatos do PR 4 e ganha `aaaa-mm-dd`, com "Não entendemos a data colada. Digite o dia, o mês e o ano." para o texto com outros caracteres que não fecha data e, desde o `/gate`, para a data fora das faixas (dia de 1 a 31, mês de 1 a 12, ano de 1900 a 2100); com dois ou mais campos com erro no envio, o foco vai ao `ResumoDeErros`. Vale para os demais formulários de RNF-10 / CA-21 sem redesenho (linha "Depois de um erro ou de um sucesso", acima) | RF-01 / CA-13; RNF-10 / CA-11, CA-21 | Fase 6 |
+
+### Fase 7 — verificação
+
+Em 2026-12-06, com as decisões do usuário sobre
+[`docs/cenarios/fase-7.md`](../../cenarios/fase-7.md). Nenhum caso de uso novo (44) e nenhum
+endpoint novo (37 próprios). No backend, **uma classe nova**, o `PaginaInterceptor`, **uma
+sobrescrita nova** do `ApiExceptionHandler` (`handleHttpMessageNotReadable`) e **uma assinatura
+mudada** (`tratarErroInesperado(Exception ex, HttpServletRequest request)`), no trecho comum; nos
+casos de uso, só regra dentro de métodos que já existem. No frontend, regra de tela e apresentação,
+sem chamada nova ([`classes.md`](../classes.md#o-que-a-fase-7-verificação-acrescentou)).
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`transversal`](transversal-cadeia-de-seguranca.md) | seção 6, nova: o teto de `page` (42 949 672) no `PaginaInterceptor`, para as seis listagens paginadas; o valor ilegível do corpo com caminho vira `campos` com "Valor inválido.", e sem caminho continua o 400 genérico; o log do 500 com o método e o padrão da rota | RNF-03 / CA-1, CA-2; RS-23, RS-26, RS-33 | Fase 7 |
+| [`UC-01`](UC-01-cadastrar-cidadao.md), [`UC-02`](UC-02-cadastrar-organizacao.md) | a idade comparada com `hoje.minusYears(18)` e `hoje.minusYears(121)`, sem somar anos à data recebida (os anos extremos dão 400, nunca 500); 29/02 completa 18 anos em 1º/03; com a data recusada, o e-mail não é consultado; na tela, a idade máxima em `validarData`, a comparação numérica e a colagem com ano fora de 1900 a 2100; o aviso "Não sabemos se a conta foi criada. …" no envio sem confirmação | RF-02 / CA-8 a CA-10; RF-01 / CA-13, CA-24; RS-34 | Fase 7 |
+| [`UC-17`](UC-17-editar-oportunidade.md) | o piso do início na edição: diferente do gravado e antes do dia de `criadaEm`, 400 em `inicio`, antes da trava do RS-48; o igual ao gravado não é conferido | RF-13 / CA-14; RS-16 | Fase 7 |
+
+O aviso de benefício da busca (RF-15 / CA-21), a barra do cabeçalho (RNF-10 / CA-22), os ícones
+por tipo de mensagem e o `Alert` de tipo `alerta` (RNF-10 / CA-23) e o prazo antes do início no
+cartão e no detalhe (RF-15 / CA-6) são só apresentação ou decisão da tela, sem chamada à API: ficam
+na lista de componentes de [`classes.md`](../classes.md#o-que-a-fase-7-verificação-acrescentou),
+sem redesenho de [UC-10](UC-10-buscar-oportunidades.md) nem de [UC-11](UC-11-ver-detalhe-da-oportunidade.md).
