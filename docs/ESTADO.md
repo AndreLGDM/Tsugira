@@ -8,9 +8,9 @@
 
 - **Fase atual:** 5 — Construção **concluída**: fatias 1 a 6 mescladas (#15, #23, #24, #25, #26,
   #27), com os PRs de senhas (#21), 4 (#22) e de ajustes de interface (#28). Os três CRUDs do edital estão operáveis pela interface.
-- **Etapa atual:** **Fase 6 — Integração, em PR** (branch `feat/fase-6`, `/gate` verde na 2ª
-  rodada em 2026-12-06), aguardando CI e o merge do usuário. Cenários e decisões em
-  `docs/cenarios/fase-6.md`. A `acesso-e-ajuda` foi mesclada em 2026-12-06 (#40).
+- **Etapa atual:** **Fase 7 — Verificação, pronta para começar** (branch `feat/fase-7`). A Fase 6
+  (integração) foi mesclada em 2026-12-06 (#41), com a idade máxima de 120 anos no cadastro
+  (RF-02 / CA-7) acrescentada antes do merge.
 - **Repositório:** `AndreLGDM/Tsugira` (o GitHub redireciona o nome antigo em minúsculas). A cópia local `backup/fatia-2-gate9` pode ser apagada.
 
 ## Calendário (entrega em 2026-12-14)
@@ -19,7 +19,7 @@
 |---|---|---|
 | 1 a 4 — Planejamento | até 3/12 | entregues e mescladas em 1/12 |
 | 5 — Construção | 4 a 9/12 (meta: 7/12) | fatias 1 a 6 mescladas (a 6 em 5/12) |
-| 6 e 7 — Integração e Verificação | 10 e 11/12 | Fase 6 em PR em 6/12; Fase 7 a fazer |
+| 6 e 7 — Integração e Verificação | 10 e 11/12 | Fase 6 mesclada em 6/12 (#41); Fase 7 a fazer |
 | 8 — Entrega, e folga | 12 e 13/12 | a fazer |
 
 **Meta do usuário (2026-12-03):** fatias 4 a 6 prontas até **07/12** e publicação (Netlify +
@@ -128,14 +128,26 @@ Nesta ordem:
    `ADMIN_SENHA` apagada, `SHOW GRANTS` sem privilégio global, "Enviados" esvaziado. Restam no
    roteiro: memória do serviço no painel e o percurso completo no navegador do site publicado
    (a busca, o selo e a frase de demonstração já conferidos lá em 2026-12-06).
-2. **Fase 6 — Integração: em PR** (`/gate` verde na 2ª rodada, 2026-12-06). Entraram F6-1 a
-   F6-5, S5 (colagem de data com faixas e `segueOCampo`), o resumo de erros nos 6 formulários de
-   RNF-10 / CA-21, a dica do público geral na busca e "Sem permissão" com saída; F6-6 descartada
-   (item 3 de `docs/cenarios/fase-6.md`). Ao "mergeado": rotina pós-merge e `feat/fase-7`.
-3. **Fase 7 — Verificação** (`/planejar fase-7` ou o roteiro de `docs/05-arquitetura.md`):
-   reextração dos documentos no grafo, percurso completo no site publicado (inclui buscar BPC,
-   Bolsa Família, auxílio e CadÚnico, item 11 dos cenários da Fase 6), segundo sinal da página atual
-   no topo e as pendências do PR da Fase 6.
+2. **Fase 7 — Verificação (agora).** Começa pelo `/feature fase-7` (cenários com
+   `antecipar-cenarios` e uma aprovação). Roteiro (`PROMPT_CLAUDE_CODE.md`, Fase 7):
+   `/ponytail-audit`, revisão de segurança contra cada RS-xx (rodada adversarial), relatório de
+   cobertura e checklist do edital (`docs/01-visao.md`); `/graphify . --update` (reextração dos
+   documentos). **Pedidos do usuário (2026-12-06, ao mesclar o #41), obrigatórios:**
+   - **Data extrema não gera 500:** `+999999999-12-31`, `-999999999-01-01` e similares, em todo
+     endpoint que recebe data (cadastro de cidadão e de organização, oportunidade: prazo, início,
+     filtros de data, se houver), respondem 400 no campo. Hoje `plusYears(18)` em
+     `UsuarioService.criarUsuario` pode lançar `DateTimeException` (500 pelo tratador genérico,
+     `ApiExceptionHandler`). Teste pela API em cada endpoint.
+   - **Os dois testes que faltaram do RF-02 / CA-7:** ordem "120 anos antes do e-mail" com e-mail
+     repetido (`existsByEmail` nunca chamado; RR-2) e os limites exatos (hoje menos 121 anos:
+     400; mais um dia: aceito) no cadastro de organização.
+   - **Navegador:** a mensagem "A data indica mais de 120 anos. Confira o ano de nascimento."
+     aparece junto do campo de data nos dois cadastros (360 e 1280 px).
+   - Também: o segundo sinal da página atual no topo (pedido de 2026-12-05), o percurso completo no
+     site publicado (inclui buscar BPC, Bolsa Família, auxílio e CadÚnico, item 11 de
+     `docs/cenarios/fase-6.md`) e as pendências do PR #41 que couberem no prazo.
+   Precisa de: RF-02, RF-11 e RS-34 em `02-requisitos.md` e `03-seguranca.md`; sequências UC-01,
+   UC-02 e as de oportunidade; `docs/01-visao.md` (checklist do edital).
 
 ## Bloqueios
 
