@@ -579,7 +579,9 @@ describe('LoginPage', () => {
 
     await entrarCom(user, 'maria@exemplo.com', 'Tsugira#2026a');
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled());
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getByRole('button', { name: 'Entrar' })).not.toHaveAttribute('disabled');
   });
 
   it('RNF-09 / CA-1: "Mostrar senha" deixa a senha legível sem enviar; "Ocultar senha" volta a ocultar', async () => {
@@ -613,7 +615,10 @@ describe('LoginPage', () => {
 
     const botao = screen.getByRole('button', { name: 'Entrar' });
     await waitFor(() => expect(botao).toHaveAttribute('aria-busy', 'true'));
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
+    await user.click(botao);
     expect(authService.entrar).toHaveBeenCalledOnce();
 
     resposta.resolve(RESUMO);

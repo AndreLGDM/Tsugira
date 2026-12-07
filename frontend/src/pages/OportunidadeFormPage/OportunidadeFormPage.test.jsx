@@ -662,7 +662,10 @@ describe('OportunidadeFormPage, publicar (UC-15; RF-11)', () => {
     await user.dblClick(botao);
 
     await waitFor(() => expect(botao).toHaveAttribute('aria-busy', 'true'));
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
+    await user.click(botao);
     expect(oportunidadeService.criar).toHaveBeenCalledOnce();
     await act(async () => envio.resolver(CRIADA));
   });
@@ -748,6 +751,21 @@ describe('OportunidadeFormPage, editar (UC-17; RF-13)', () => {
     await waitFor(() => expect(oportunidadeService.atualizar).toHaveBeenCalledOnce());
     expect(screen.queryByText(INICIO_PASSOU)).not.toBeInTheDocument();
     expect(dadosEnviados(oportunidadeService.atualizar).inicio).toMatch(/^2026-11-20T09:00(:00)?$/);
+  });
+
+  // 1ª rodada do /gate da Fase 7: o piso do início na edição é do servidor (a publicação); o 400 dele fica junto do grupo "Início"
+  it('RF-13 / CA-14: na edição, o 400 com campos.inicio (início antes da publicação) aparece junto do grupo Início', async () => {
+    const PISO = 'O início não pode ser antes da publicação da oportunidade, em 20/11/2026. Escolha uma data a partir desse dia.';
+    oportunidadeService.atualizar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', { inicio: PISO }));
+    const user = userEvent.setup();
+    await edicao({ ...DETALHE, criadaEm: '2026-11-20T09:00:00', inicio: '2026-11-19T09:00:00' });
+
+    await escrever(user, campo.vagas(), '40');
+    await user.click(enviar());
+
+    await waitFor(() => expect(parte('Início', 'Dia')).toHaveAccessibleDescription(contem(PISO)));
+    expect(within(grupo('Início')).getByText(contem(PISO))).toBeInTheDocument();
+    expect(oportunidadeService.atualizar).toHaveBeenCalledOnce();
   });
 
   it('RF-11 / CA-13: na edição, o 409 que começa por "Sua organização já tem" aparece junto ao campo Título', async () => {

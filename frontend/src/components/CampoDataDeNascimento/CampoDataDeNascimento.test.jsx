@@ -452,6 +452,26 @@ describe('CampoDataDeNascimento', () => {
       expect(recebidos).toEqual([{ dia: '10', mes: '05', ano: '1990' }]);
       expect(campos().ano).toHaveFocus();
     });
+
+    // 1ª rodada do /gate da Fase 7: a colagem chega marcada (segundo argumento true), para a página conferir na hora também quando
+    // só uma parte muda; o que se digita não leva a marca
+    it('RF-01 / CA-13, RF-02 / CA-10: com 15/05/1990, colar 15/05/1890 (só o ano muda) chama aoMudar(data, true); digitar não marca colagem', async () => {
+      const aoMudar = vi.fn();
+      const user = userEvent.setup();
+      render(<CampoDataDeNascimento dia="15" mes="05" ano="1990" aoMudar={aoMudar} aoSairDoGrupo={() => {}} />);
+
+      await user.click(campos().dia);
+      await user.paste('15/05/1890');
+
+      expect(aoMudar).toHaveBeenCalledOnce();
+      expect(aoMudar).toHaveBeenCalledWith({ dia: '15', mes: '05', ano: '1890' }, true);
+
+      aoMudar.mockClear();
+      await user.type(campos().ano, '1');
+
+      expect(aoMudar).toHaveBeenCalled();
+      aoMudar.mock.calls.forEach((chamada) => expect(chamada[1]).not.toBe(true));
+    });
   });
 
   // Fase 6 (item 2 de cenarios/fase-6.md; RF-01 / CA-13, RS-34): texto com outros caracteres que não fecha uma data inteira não

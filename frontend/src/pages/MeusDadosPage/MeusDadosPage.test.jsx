@@ -534,7 +534,9 @@ describe('MeusDadosPage: trocar a senha (UC-07)', () => {
 
     await trocarSenha(user);
 
-    expect(botaoDaTroca()).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botaoDaTroca()).toHaveAttribute('aria-disabled', 'true');
+    expect(botaoDaTroca()).not.toHaveAttribute('disabled');
     expect(botaoDaTroca()).toHaveAttribute('aria-busy', 'true');
     await user.click(botaoDaTroca());
     expect(usuarioService.alterarSenha).toHaveBeenCalledOnce();
@@ -899,7 +901,9 @@ describe('MeusDadosPage: excluir a conta (UC-08)', () => {
     await excluirNaJanela(user, janela);
 
     const botao = within(janela).getByRole('button', { name: /Excluir minha conta|Excluindo/ });
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
     expect(botao).toHaveAttribute('aria-busy', 'true');
     await user.click(botao);
     expect(usuarioService.excluirConta).toHaveBeenCalledOnce();

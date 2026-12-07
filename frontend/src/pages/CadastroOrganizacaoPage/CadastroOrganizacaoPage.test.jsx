@@ -434,13 +434,13 @@ describe('CadastroOrganizacaoPage', () => {
   // Fase 7 (RF-01 / CA-24, vale para RF-03): o 500 deixou de mostrar a mensagem da API (ver o describe da Fase 7); o erro sem campo que
   // não é 5xx continua com ela
   it('erro inesperado: mostra a mensagem devolvida pela API', async () => {
-    organizacaoService.cadastrar.mockRejectedValue(erroApi(404, MSG_INESPERADO));
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(404, 'Recurso não encontrado.'));
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user);
 
-    expect(await screen.findByText(MSG_INESPERADO)).toBeInTheDocument();
+    expect(await screen.findByText('Recurso não encontrado.')).toBeInTheDocument();
   });
 
   it('RF-03 / CA-7: tem o link "Já tem conta? Entrar", que leva ao login sem enviar nada', async () => {
@@ -817,7 +817,10 @@ describe('CadastroOrganizacaoPage', () => {
     await user.dblClick(campo.enviar());
 
     await waitFor(() => expect(campo.enviar()).toHaveAttribute('aria-busy', 'true'));
-    expect(campo.enviar()).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): focável no carregando; o clique repetido continua recusado
+    expect(campo.enviar()).toHaveAttribute('aria-disabled', 'true');
+    expect(campo.enviar()).not.toHaveAttribute('disabled');
+    await user.click(campo.enviar());
     expect(organizacaoService.cadastrar).toHaveBeenCalledOnce();
 
     await act(async () => rejeitar(erroApi(409, 'Este e-mail já está cadastrado.')));
@@ -1636,6 +1639,31 @@ describe('CadastroOrganizacaoPage, Fase 7', () => {
       expect(campo.enviar()).toBeEnabled();
     },
   );
+
+  // 1ª rodada do /gate da Fase 7: o aviso fica junto do botão de envio, logo antes dele ou da área que o contém, como no FormularioDaSenha
+  it('RF-01 / CA-24: o aviso Não sabemos se a conta foi criada vem no DOM imediatamente antes do botão de envio (ou da área do botão)', async () => {
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(500, MSG_INESPERADO));
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user);
+
+    const caixa = (await screen.findByText(contem(SEM_CONFIRMACAO))).closest('[role="alert"]');
+    expect(caixa.nextElementSibling?.contains(campo.enviar()), 'o elemento logo depois do aviso não é o botão de envio nem a área dele').toBe(true);
+  });
+
+  it('RF-01 / CA-24: o link Entrar do aviso leva a /entrar sem abrir "Sair sem salvar?"', async () => {
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user);
+    const caixa = (await screen.findByText(contem(SEM_CONFIRMACAO))).closest('[role="alert"]');
+
+    await user.click(within(caixa).getByRole('link', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Sair sem salvar\?/ })).not.toBeInTheDocument();
+  });
 
   it('RF-01 / CA-24: com 409, a mensagem de sempre, sem o aviso de alerta', async () => {
     organizacaoService.cadastrar.mockRejectedValue(erroApi(409, 'Este e-mail já está cadastrado.'));

@@ -92,4 +92,49 @@ describe('Alert, ícone por tipo (Fase 7; RNF-10 / CA-23)', () => {
 
     expect(css).not.toMatch(/content\s*:\s*['"][^'"]+['"]/);
   });
+
+  // 1ª rodada do /gate da Fase 7 (gov.br, WCAG 1.4.3): o alerta tem cores próprias, superfície amarela e texto escuro, para não ser lido
+  // como erro; o triângulo continua sendo o sinal além da cor. O jsdom não aplica CSS: lê o texto, como Toast.test.jsx.
+  it('RNF-10 / CA-23: a classe alerta usa --cor-alerta-fundo (amarelo claro) e --cor-alerta (escuro, 4,5:1 ou mais), diferentes das do erro', () => {
+    const semComentarios = (texto) => texto.replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = semComentarios(readFileSync('src/components/Alert/Alert.module.css', 'utf8'));
+    const variaveis = semComentarios(readFileSync('src/styles/variaveis.css', 'utf8'));
+    const corpoDe = (classe) => css.match(new RegExp(`\\.${classe}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    const valor = (nome) => variaveis.match(new RegExp(`${nome}\\s*:\\s*(#[0-9a-fA-F]{6})\\s*;`))?.[1];
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const luminancia = (hex) => {
+      const [r, g, b] = rgb(hex).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contraste = (a, b) => {
+      const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+      return (claro + 0.05) / (escuro + 0.05);
+    };
+    const matiz = (hex) => {
+      const [r, g, b] = rgb(hex);
+      const max = Math.max(r, g, b);
+      const delta = max - Math.min(r, g, b);
+      if (delta === 0) return 0;
+      const h = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      return (h * 60 + 360) % 360;
+    };
+
+    const alerta = corpoDe('alerta');
+    expect(alerta).toMatch(/background(-color)?\s*:\s*var\(--cor-alerta-fundo\)/);
+    expect(alerta).toMatch(/(^|[;\s])color\s*:\s*var\(--cor-alerta\)/);
+    const fundo = valor('--cor-alerta-fundo');
+    const texto = valor('--cor-alerta');
+    expect(fundo, 'variaveis.css não define --cor-alerta-fundo em #rrggbb').toBeDefined();
+    expect(texto, 'variaveis.css não define --cor-alerta em #rrggbb').toBeDefined();
+    // amarelo: matiz entre 40° e 65°, e claro (superfície)
+    expect(matiz(fundo)).toBeGreaterThanOrEqual(40);
+    expect(matiz(fundo)).toBeLessThanOrEqual(65);
+    expect(luminancia(fundo)).toBeGreaterThan(0.75);
+    // texto escuro, legível sobre a superfície amarela
+    expect(luminancia(texto)).toBeLessThan(0.1);
+    expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+    // não é o par do erro
+    expect(fundo.toLowerCase()).not.toBe(valor('--cor-erro-fundo').toLowerCase());
+    expect(texto.toLowerCase()).not.toBe(valor('--cor-erro').toLowerCase());
+  });
 });

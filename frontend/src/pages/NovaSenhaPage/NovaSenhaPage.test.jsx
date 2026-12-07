@@ -413,7 +413,9 @@ describe('NovaSenhaPage', () => {
     await user.click(campo.salvar());
 
     const botao = screen.getByRole('button', { name: /Salvar nova senha|Salvando/ });
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
     expect(botao).toHaveAttribute('aria-busy', 'true');
     await user.click(botao);
     expect(authService.redefinirSenha).toHaveBeenCalledOnce();
@@ -626,7 +628,9 @@ describe('NovaSenhaPage, com sessão ativa', () => {
     await user.click(await screen.findByRole('button', { name: 'Sair' }));
 
     const botao = screen.getByRole('button', { name: 'Saindo...' });
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
     expect(botao).toHaveAttribute('aria-busy', 'true');
     await user.click(botao);
     expect(authService.sair).toHaveBeenCalledOnce();

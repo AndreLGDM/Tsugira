@@ -320,7 +320,10 @@ describe('MinhaOrganizacaoPage', () => {
     await user.dblClick(campo.salvar());
 
     await waitFor(() => expect(campo.salvar()).toHaveAttribute('aria-busy', 'true'));
-    expect(campo.salvar()).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(campo.salvar()).toHaveAttribute('aria-disabled', 'true');
+    expect(campo.salvar()).not.toHaveAttribute('disabled');
+    await user.click(campo.salvar());
     expect(organizacaoService.atualizarMinha).toHaveBeenCalledOnce();
   });
 

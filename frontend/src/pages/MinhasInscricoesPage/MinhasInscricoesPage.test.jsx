@@ -499,7 +499,10 @@ describe('MinhasInscricoesPage, cancelar (UC-24; RF-22)', () => {
     await user.click(botao);
     await user.click(botao);
 
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
+    await user.click(botao);
     expect(botao).toHaveAttribute('aria-busy', 'true');
     expect(inscricaoService.cancelar).toHaveBeenCalledOnce();
     inscricaoService.listarMinhas.mockResolvedValue(pagina([]));

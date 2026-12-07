@@ -438,7 +438,9 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
     const tentar = screen.getByRole('button', { name: 'Tentar de novo' });
-    expect(tentar).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(tentar).toHaveAttribute('aria-disabled', 'true');
+    expect(tentar).not.toHaveAttribute('disabled');
     expect(tentar).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent(MSG_FALHA_AO_SAIR);
     await user.click(tentar);
@@ -448,7 +450,7 @@ describe('Navbar, saída que falha (RF-04 / CA-12)', () => {
 
     const aviso = screen.getByRole('alert');
     expect(aviso).toHaveTextContent(MSG_FALHA_AO_SAIR);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar de novo' })).not.toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).not.toHaveAttribute('aria-busy');
     await waitFor(() => expect(aviso).toHaveFocus());
     expect(screen.getByRole('button', { name: 'Minha conta' })).toBeInTheDocument();
@@ -1138,8 +1140,25 @@ describe('Navbar, página atual com o segundo sinal (Fase 7; RNF-10 / CA-22)', (
     expect(atuaisNoCabecalho()).toEqual([entrar]);
     expect(temABarra('.link')).toBe(true);
     expect(regrasQueTiramABarra()).toEqual([]);
-    // "Criar conta", nas abas do cadastro, também é item de primeiro nível
-    expect(temABarra('.cta')).toBe(true);
+    // "Criar conta" também é item de primeiro nível; a barra dele, sobre o coral, é vinho profundo (teste abaixo)
+  });
+
+  // 1ª rodada do /gate da Fase 7: o dourado some sobre o coral do "Criar conta"; ali a barra da página atual é o vinho profundo do tema,
+  // também no :hover (que, até aqui, trocava o box-shadow pela sombra e apagava a barra)
+  it('RNF-10 / CA-22: no botão coral Criar conta, a barra da página atual é var(--cor-vinho-profundo), não var(--cor-ouro), também no :hover', () => {
+    const regrasDoCta = (comHover) =>
+      REGRAS.flatMap(({ seletor, corpo }) =>
+        seletor
+          .split(',')
+          .map((parte) => parte.trim())
+          .filter((parte) => parte.includes('.cta') && ATUAL.test(parte) && parte.includes(':hover') === comHover)
+          .map(() => corpo),
+      );
+    const barraVinho = /box-shadow\s*:[^;]*inset[^;]*var\(--cor-vinho-profundo\)/;
+
+    expect(regrasDoCta(false).some((corpo) => barraVinho.test(corpo)), 'nenhuma regra .cta[aria-current="page"] desenha a barra vinho profundo').toBe(true);
+    expect(regrasDoCta(true).some((corpo) => barraVinho.test(corpo)), 'nenhuma regra .cta[aria-current="page"]:hover mantém a barra vinho profundo').toBe(true);
+    expect([...regrasDoCta(false), ...regrasDoCta(true)].filter((corpo) => corpo.includes('var(--cor-ouro)'))).toEqual([]);
   });
 
   it('RNF-10 / CA-22: em /minhas-inscricoes, o botão Minha conta fechado tem a barra, e, aberto, o link tem aria-current e a barra', async () => {

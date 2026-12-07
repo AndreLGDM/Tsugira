@@ -613,7 +613,10 @@ describe('OportunidadeDetalhePage, remoção pelo ADMIN (UC-18; RF-18)', () => {
     await user.dblClick(botaoRemover(janela));
 
     await waitFor(() => expect(botaoRemover(janela)).toHaveAttribute('aria-busy', 'true'));
-    expect(botaoRemover(janela)).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botaoRemover(janela)).toHaveAttribute('aria-disabled', 'true');
+    expect(botaoRemover(janela)).not.toHaveAttribute('disabled');
+    await user.click(botaoRemover(janela));
     expect(oportunidadeService.remover).toHaveBeenCalledOnce();
     await act(async () => envio.resolver(undefined));
   });
@@ -1040,7 +1043,10 @@ describe('OportunidadeDetalhePage, inscrição do CIDADAO (UC-11, UC-21, UC-22; 
     await user.click(botao);
     await user.click(botao);
 
-    expect(botao).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): o Button no carregando continua focável: aria-disabled no lugar do atributo disabled
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toHaveAttribute('disabled');
+    await user.click(botao);
     expect(botao).toHaveAttribute('aria-busy', 'true');
     expect(inscricaoService.criar).toHaveBeenCalledOnce();
     await act(async () => envio.resolver({ ...comInscricao.conteudo[0] }));

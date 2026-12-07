@@ -1177,8 +1177,6 @@ describe('BuscaPage, foco depois de "Buscar" pelo teclado (RF-15 / CA-12; RNF-10
     for (let i = 0; i < 6 && document.activeElement !== buscarBotao(); i++) await user.tab();
     expect(buscarBotao()).toHaveFocus();
   }
-  // o jsdom não faz o "focus fixup" do navegador (o elemento focado que fica desabilitado perde o foco): o teste o reproduz
-  const navegadorTiraOFocoDoDesabilitado = () => act(() => document.activeElement.blur());
 
   it.each([
     ['Enter', 'com a lista', '{Enter}', (nova) => nova.resolver(pagina([O3])), () => screen.findByText(O3.titulo)],
@@ -1195,8 +1193,13 @@ describe('BuscaPage, foco depois de "Buscar" pelo teclado (RF-15 / CA-12; RNF-10
 
     await focarBuscarPeloTab(user);
     await user.keyboard(tecla);
-    expect(await screen.findByRole('button', { name: 'Buscando...' })).toBeDisabled();
-    await navegadorTiraOFocoDoDesabilitado();
+    // Fase 7 (RNF-09, F7-17): no carregando o botão continua focável (aria-disabled, sem disabled), então o foco fica nele
+    const buscando = await screen.findByRole('button', { name: 'Buscando...' });
+    expect(buscando).toHaveAttribute('aria-disabled', 'true');
+    expect(buscando).not.toHaveAttribute('disabled');
+    expect(buscando).toHaveFocus();
+    await user.keyboard(tecla);
+    expect(oportunidadeService.buscar).toHaveBeenCalledTimes(2);
     await act(async () => responder(nova));
 
     await esperarResposta();
@@ -1425,7 +1428,19 @@ describe('BuscaPage, aviso de benefício (Fase 7; RF-15 / CA-21)', () => {
     },
   );
 
-  it.each(['auxiliar de cozinha', 'bolsa de estudos', 'curso'])('RF-15 / CA-21: auxiliar de cozinha, bolsa de estudos e curso não mostram o aviso (%s)', async (termo) => {
+  // 1ª rodada do /gate da Fase 7: as grafias comuns do CadÚnico, do Bolsa Família e do BPC (LOAS) também mostram o aviso
+  it.each(['Cad Único', 'cad unico', 'Cadastro Único', 'bolsa-familia', 'bolsafamilia', 'LOAS'])(
+    'RF-15 / CA-21: Cad Único, cad unico, Cadastro Único, bolsa-familia, bolsafamilia e LOAS também mostram o aviso de informação (%s)',
+    async (termo) => {
+      await aberta([O1], `/oportunidades?texto=${encodeURIComponent(termo)}`);
+
+      const aviso = await screen.findByText(textoInteiro(AVISO_BENEFICIO));
+      expect(avisos()).toHaveLength(1);
+      expect(anuncioDoResultado()).not.toContainElement(aviso);
+    },
+  );
+
+  it.each(['auxiliar', 'auxiliar de cozinha', 'bolsa de estudos', 'curso'])('RF-15 / CA-21: auxiliar de cozinha, bolsa de estudos e curso não mostram o aviso (%s)', async (termo) => {
     await aberta([O1], `/oportunidades?texto=${encodeURIComponent(termo)}`);
 
     expect(avisos()).toHaveLength(0);

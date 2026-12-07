@@ -1218,26 +1218,28 @@ describe('CadastroCidadaoPage', () => {
     expect(container.querySelectorAll('input, select, textarea')).toHaveLength(8);
   });
 
-  it('carregando: o botão de envio fica desabilitado enquanto espera a resposta', async () => {
+  // Fase 7 (RNF-09, F7-17): no carregando o botão continua focável: aria-disabled="true" no lugar do atributo disabled
+  it('RNF-09: carregando, o botão de envio fica com aria-disabled="true", sem o atributo disabled, enquanto espera a resposta', async () => {
     usuarioService.cadastrarCidadao.mockReturnValue(new Promise(() => {}));
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, {});
 
-    await waitFor(() => expect(campo.enviar()).toBeDisabled());
+    await waitFor(() => expect(campo.enviar()).toHaveAttribute('aria-disabled', 'true'));
+    expect(campo.enviar()).not.toHaveAttribute('disabled');
   });
 
   // Fase 7 (RF-01 / CA-24): o 500 deixou de mostrar a mensagem da API; o aviso "Não sabemos se a conta foi criada." está no describe da Fase 7.
   // Um erro sem campo que não é 5xx continua com a mensagem devolvida pela API.
   it('erro inesperado: mostra a mensagem devolvida pela API', async () => {
-    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(404, 'Ocorreu um erro inesperado. Tente de novo mais tarde.'));
+    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(404, 'Recurso não encontrado.'));
     const user = userEvent.setup();
     renderizar();
 
     await preencherEEnviar(user, {});
 
-    expect(await screen.findByText('Ocorreu um erro inesperado. Tente de novo mais tarde.')).toBeInTheDocument();
+    expect(await screen.findByText('Recurso não encontrado.')).toBeInTheDocument();
   });
 
   it('RNF-09 / CA-1: "Mostrar senha" deixa a senha legível sem enviar; "Ocultar senha" volta a ocultar', async () => {
@@ -1275,7 +1277,10 @@ describe('CadastroCidadaoPage', () => {
     await user.dblClick(campo.enviar());
 
     await waitFor(() => expect(campo.enviar()).toHaveAttribute('aria-busy', 'true'));
-    expect(campo.enviar()).toBeDisabled();
+    // Fase 7 (RNF-09, F7-17): focável no carregando; o clique repetido continua recusado
+    expect(campo.enviar()).toHaveAttribute('aria-disabled', 'true');
+    expect(campo.enviar()).not.toHaveAttribute('disabled');
+    await user.click(campo.enviar());
     expect(usuarioService.cadastrarCidadao).toHaveBeenCalledOnce();
 
     rejeitar(erroApi(409, 'Este e-mail já está cadastrado.'));
@@ -1777,7 +1782,7 @@ describe('CadastroCidadaoPage, PR 4', () => {
     // describe da Fase 7
     it.each([
       ['409', erroApi(409, 'Este e-mail já está cadastrado.')],
-      ['404', erroApi(404, MSG_INESPERADO)],
+      ['404', erroApi(404, 'Recurso não encontrado.')],
     ])('RNF-10 / CA-4: o erro sem campo (%s) leva o foco à mensagem', async (_caso, erro) => {
       usuarioService.cadastrarCidadao.mockRejectedValue(erro);
       const user = userEvent.setup();
@@ -2519,6 +2524,26 @@ describe('CadastroCidadaoPage, Fase 7', () => {
       expect(screen.queryByText('Não entendemos a data colada. Digite o dia, o mês e o ano.')).not.toBeInTheDocument();
       expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
     });
+
+    // 1ª rodada do /gate da Fase 7: colar uma data que muda só uma parte (o ano) também é colagem, conferida na hora
+    it('RF-01 / CA-13, RF-02 / CA-10: com 15/05/1990 digitada, colar 15/05/1890 (só o ano muda) mostra na hora a frase dos 120 anos, sem sair do grupo', async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await user.type(campo.dia(), '15');
+      await user.type(campo.mes(), '05');
+      await user.type(campo.ano(), '1990');
+      expect(screen.queryByText(MSG_120_ANOS)).not.toBeInTheDocument();
+
+      await user.click(campo.dia());
+      await user.paste('15/05/1890');
+
+      await waitFor(() => expect(campo.dia()).toHaveAccessibleDescription(contem(MSG_120_ANOS)));
+      expect(campo.dia()).toHaveFocus();
+      expect(campo.dia()).toHaveValue('15');
+      expect(campo.mes()).toHaveValue('05');
+      expect(campo.ano()).toHaveValue('1890');
+      expect(usuarioService.cadastrarCidadao).not.toHaveBeenCalled();
+    });
   });
 
   it.each([
@@ -2552,6 +2577,32 @@ describe('CadastroCidadaoPage, Fase 7', () => {
       expect(campo.enviar()).toBeEnabled();
     },
   );
+
+  // 1ª rodada do /gate da Fase 7: o aviso fica junto do botão de envio, logo antes dele ou da área que o contém, como no FormularioDaSenha
+  it('RF-01 / CA-24: o aviso Não sabemos se a conta foi criada vem no DOM imediatamente antes do botão de envio (ou da área do botão)', async () => {
+    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(500, MSG_INESPERADO));
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, {});
+
+    const caixa = (await screen.findByText(contem(SEM_CONFIRMACAO))).closest('[role="alert"]');
+    expect(caixa.nextElementSibling?.contains(campo.enviar()), 'o elemento logo depois do aviso não é o botão de envio nem a área dele').toBe(true);
+  });
+
+  it('RF-01 / CA-24: o link Entrar do aviso leva a /entrar sem abrir "Sair sem salvar?"', async () => {
+    usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(0, MSG_REDE));
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, {});
+    const caixa = (await screen.findByText(contem(SEM_CONFIRMACAO))).closest('[role="alert"]');
+
+    await user.click(within(caixa).getByRole('link', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tela de login' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/entrar');
+    expect(screen.queryByRole('dialog', { name: 'Sair sem salvar?' })).not.toBeInTheDocument();
+  });
 
   it('RF-01 / CA-24: com 409, a mensagem de sempre, sem o aviso de alerta', async () => {
     usuarioService.cadastrarCidadao.mockRejectedValue(erroApi(409, 'Este e-mail já está cadastrado.'));
