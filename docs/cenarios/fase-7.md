@@ -65,3 +65,7 @@ alinhamento, `aria-hidden`, contraste AA, cor nunca como único sinal; padrão r
 - Tarefas do usuário, em paralelo: desligar o selo do Netlify (F7-14), conferir a memória no
   Northflank (F7-7), recriar o `tsugira_dev` (F7-20; passo a passo quando chegar a hora) e
   conferir as metas da ONU (F7-16).
+- **F7-14 resolvido (2026-12-07):** o usuário conferiu o site publicado em janela anônima e o foco
+  por teclado não passa por elemento estranho; era a barra de pré-lançamento do Netlify, que some
+  quando o projeto fica público. Metas da ONU (F7-16) conferidas: a 5.a fica só como contribuição
+  indireta ([`01-visao.md`](../01-visao.md#ods-e-metas)).
