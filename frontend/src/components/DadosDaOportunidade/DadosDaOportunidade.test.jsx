@@ -50,7 +50,9 @@ describe('DadosDaOportunidade, ordem no detalhe (RF-16)', () => {
   it('RF-16: sem semPublico (o detalhe), os rótulos seguem a ordem de sempre, com "Público" depois de "Categoria"', () => {
     render(<DadosDaOportunidade oportunidade={oportunidade()} />);
 
-    expect(screen.getAllByRole('term').map((termo) => termo.textContent)).toEqual([...SEMPRE, ...SO_DA_DISPONIVEL]);
+    // RF-15 / CA-6 (Fase 7): o prazo para se inscrever vem antes do início
+    expect(screen.getAllByRole('term').map((termo) => termo.textContent)).toEqual(
+      ['Organização', 'Categoria', 'Público', 'Modalidade', 'Cidade', 'Local', 'Prazo para se inscrever', 'Início', 'Vagas']);
   });
 });
 

@@ -1302,7 +1302,8 @@ describe('BuscaPage, o clique que sai do campo inválido não se perde (RF-15 / 
 // pedido do usuário (apresentação, /gate da busca ampliada, rodada 1): no cartão, "Público" é a última linha dos dados, para que a falta dela
 // (com o selo "Para mulheres") não troque os outros campos de lado na grade de duas colunas. O detalhe não muda (DadosDaOportunidade.test.jsx).
 describe('BuscaPage, ordem dos dados no cartão (RF-15 / CA-6; RF-17 / CA-1)', () => {
-  const DEMAIS = ['Organização', 'Categoria', 'Modalidade', 'Cidade', 'Local', 'Início', 'Prazo para se inscrever', 'Vagas'];
+  // RF-15 / CA-6 (Fase 7): o prazo para se inscrever vem antes do início
+  const DEMAIS = ['Organização', 'Categoria', 'Modalidade', 'Cidade', 'Local', 'Prazo para se inscrever', 'Início', 'Vagas'];
   const rotulos = (titulo) => within(cartaoDe(titulo)).getAllByRole('term').map((termo) => normal(termo.textContent));
 
   it('RF-15 / CA-6: no cartão de público GERAL, "Público" é o último rótulo dos dados', async () => {
