@@ -67,7 +67,7 @@ resultado medido ([`docs/01-visao.md`](docs/01-visao.md#impacto-esperado)).
 |---|---|---|
 | `Categoria` | `ADMIN` | tela de categorias da administração |
 | `Oportunidade` | organização aprovada, dona do registro | "Minhas oportunidades" e formulário |
-| `Inscricao` | cidadã cria, lista, edita a mensagem e cancela; a organização lista e muda o status | detalhe da oportunidade, "Minhas inscrições" e "Inscritos" |
+| `Inscricao` | cidadã cria, lista, edita a mensagem e cancela; a organização lista e muda o status | detalhe da oportunidade, "Minhas inscrições" e "Ver inscrições" |
 
 A API é documentada em [`docs/openapi.json`](docs/openapi.json), gerado do código.
 
