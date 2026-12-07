@@ -10,20 +10,18 @@
   commit `cefb91c`, com o CI verde em `main`. Números em [`07-testes.md`](07-testes.md); checklist do
   edital com evidência em [`01-visao.md`](01-visao.md). Entrega em **2026-12-14**.
   **Repositório:** `AndreLGDM/Tsugira`.
-- **Branch `docs/video-demonstracao`: PR aberto, aguardando a aprovação do usuário.** Leva o vídeo de
-  demonstração do caminho feliz, as capturas `entrega-*` refeitas com o cabeçalho atual e o F7-14
-  resolvido. Não muda código.
+- **Branch `docs/video-demonstracao`: PR aberto, aguardando a aprovação do usuário.** Leva as capturas
+  `entrega-*` refeitas com o cabeçalho atual e o F7-14 resolvido. Não muda código.
+- **Vídeo de demonstração:** o gravado no ambiente local não foi aprovado e saiu do PR; o novo é
+  gravado no site publicado e só entra no repositório depois de o usuário assistir e aprovar.
+  O [`video/plano-b-admin.mp4`](video/plano-b-admin.mp4) fica como reserva.
 
 ## O que este PR entrega
 
-- [`video/demonstracao-caminho-feliz.mp4`](video/demonstracao-caminho-feliz.mp4) (3 min, 1280 px):
-  visitante, cadastro e análise da organização, aprovação e categoria pelo `ADMIN`, publicação,
-  inscrição da cidadã e aceite. Gravado no ambiente local, com o `ADMIN` de teste só no processo e
-  no schema `tsugira_test`; citado no README e no [`08-entrega.md`](08-entrega.md#vídeo-de-demonstração).
 - 13 capturas `img/entrega-*` refeitas no site publicado com o cabeçalho da Fase 8; as de Ajuda e
   Indicadores em 360 px saíram iguais às anteriores (nessa largura o cabeçalho é o botão "Menu").
-- F7-14 resolvido: o selo do Netlify foi desligado no painel e sumiu do site; a conta órfã
-  `percurso.fase8@example.com` foi desativada pelo usuário ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
+- F7-14 resolvido: o selo do Netlify foi desligado no painel e sumiu do site.
+- Conta órfã `percurso.fase8@example.com` desativada pelo usuário ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
 
 ## Tarefas do usuário
 
