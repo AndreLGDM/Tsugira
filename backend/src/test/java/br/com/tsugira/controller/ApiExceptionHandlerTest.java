@@ -34,6 +34,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
@@ -331,6 +333,28 @@ class ApiExceptionHandlerTest extends TesteDeIntegracao {
                 .as("uma linha do 500, com o método, o padrão e a classe")
                 .singleElement().satisfies(linha -> assertThat(linha).contains("PUT", "/api/oportunidades/{id}"));
         assertThat(log).doesNotContain("987654", "consulta-de-teste", "rita.alves@exemplo.com", "falha ao gravar", "\tat ");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("RS-33: sem rota escolhida, a linha do 500 diz sem rota (FV-7)")
+    void erroInesperadoSemRota_deveEscreverSemRotaEAClasse(CapturedOutput saida) {
+        // requisição sem o atributo do padrão da rota: o erro veio antes de o mapeamento ser escolhido (num filtro)
+        MockHttpServletRequest requisicao = new MockHttpServletRequest("DELETE", "/api/oportunidades/987654");
+        requisicao.setQueryString("texto=consulta-de-teste");
+        int marca = saida.getAll().length();
+
+        ProblemDetail resposta = new ApiExceptionHandler().tratarErroInesperado(
+                new IllegalStateException("falha ao gravar para rita.alves@exemplo.com"), requisicao);
+
+        assertThat(resposta.getStatus()).isEqualTo(500);
+        assertThat(resposta.getDetail()).isEqualTo("Ocorreu um erro inesperado. Tente de novo mais tarde.");
+        String log = saida.getAll().substring(marca);
+        assertThat(log.lines().filter(linha -> linha.contains("IllegalStateException")))
+                .as("uma linha do 500, com sem rota e a classe")
+                .singleElement().satisfies(linha -> assertThat(linha).contains("sem rota").doesNotContain("DELETE"));
+        assertThat(log).doesNotContain("987654", "/api/oportunidades", "consulta-de-teste", "rita.alves@exemplo.com",
+                "falha ao gravar", "\tat ");
     }
 
 }
