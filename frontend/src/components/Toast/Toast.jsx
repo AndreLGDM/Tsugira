@@ -1,5 +1,6 @@
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { IconeDoAviso } from '../Input/Input';
 import styles from './Toast.module.css';
 
 // Contêiner de avisos do Layout, logo abaixo do cabeçalho (regra 12 de interface): o Toast de navegação entra nele por portal.
@@ -95,6 +96,7 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   const aviso = (
     <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)} onPointerDown={({ pointerType }) => (pointerType === 'touch' || pointerType === 'pen') && setToque(true)}>
       <div role="status" aria-live="polite" className={texto ? styles.mensagem : undefined}>
+        {texto && <IconeDoAviso tipo="sucesso" />}
         {children}
       </div>
       {texto && (

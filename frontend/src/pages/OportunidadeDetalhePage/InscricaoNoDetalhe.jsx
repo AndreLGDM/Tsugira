@@ -171,7 +171,7 @@ export default function InscricaoNoDetalhe({ oportunidade, usuario, focarBotao }
           <CampoDeMensagem id="mensagem" ref={campo} label="Mensagem (opcional)" valor={mensagem} erro={erro} aoMudar={setMensagem} aoErro={setErro} />
           <p className={styles.texto}>A organização verá seu nome, seu e-mail e esta mensagem.</p>
           {aviso?.tipo === 'incerta' && (
-            <Alert tipo="erro" ref={alerta}>
+            <Alert tipo="alerta" ref={alerta}>
               Não sabemos se a inscrição foi enviada. Confira em {minhasInscricoes}.
             </Alert>
           )}

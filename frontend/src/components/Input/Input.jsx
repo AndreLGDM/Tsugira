@@ -1,17 +1,34 @@
 import { useState } from 'react';
 import styles from './Input.module.css';
 
-// Ícones do aviso (alerta: círculo com "!"; sucesso: marca), de 20 px como os da lista de regras, decorativos: o estado também vem no texto. Usados pelo FormField e pelas páginas.
-export function IconeDoAviso({ sucesso = false }) {
+// RNF-10 / CA-23: o ícone de toda mensagem (desenhos do Design System do gov.br, de traço), de 20 px como os da lista de regras, decorativos:
+// o sentido vem no texto. `tipo` usa os nomes do Alert; o `data-icone` é como os testes reconhecem o desenho.
+const DESENHOS = {
+  erro: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9 9l6 6M15 9l-6 6" />
+    </>
+  ),
+  alerta: (
+    <>
+      <path d="M12 3.5l9.5 16.5h-19z" />
+      <path d="M12 10v4.5M12 17.5v.01" />
+    </>
+  ),
+  informativo: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5v.01" />
+    </>
+  ),
+  sucesso: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+};
+
+export function IconeDoAviso({ tipo = 'erro' }) {
   return (
-    <svg className={styles.iconeAviso} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {sucesso ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7.5v5.5" />
-          <path d="M12 16.5v.01" />
-        </>
-      )}
+    <svg className={styles.iconeAviso} data-icone={tipo} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {DESENHOS[tipo]}
     </svg>
   );
 }

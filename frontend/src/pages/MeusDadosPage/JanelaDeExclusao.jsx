@@ -65,7 +65,7 @@ export default function JanelaDeExclusao({ usuario, aoExcluir, aoFechar }) {
         setErro(resposta.campos?.senhaAtual ?? resposta.message); // 400 e 429 ficam junto do campo, sem fechar (RS-04)
         campo.current.focus();
       } else if (semConfirmacao(resposta)) {
-        setFalha({ texto: SEM_CONFIRMACAO }); // RF-27 / CA-12: a resposta pode ter se perdido depois de excluir
+        setFalha({ texto: SEM_CONFIRMACAO, alerta: true }); // RF-27 / CA-12: a resposta pode ter se perdido depois de excluir
         setSenha('');
       } else setFalha({ texto: resposta.message });
     } finally {
@@ -88,7 +88,7 @@ export default function JanelaDeExclusao({ usuario, aoExcluir, aoFechar }) {
           }}
         />
         {falha && (
-          <Alert tipo="erro" ref={alerta}>
+          <Alert tipo={falha.alerta ? 'alerta' : 'erro'} ref={alerta}>
             {falha.texto}
           </Alert>
         )}

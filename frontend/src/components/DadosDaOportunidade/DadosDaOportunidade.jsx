@@ -9,7 +9,7 @@ const SEM_INSCRICAO = ['Prazo para se inscrever', 'Vagas'];
 function SeloDoCnpj({ conferidoEm }) {
   return (
     <span className={styles.selo}>
-      <IconeDoAviso sucesso />
+      <IconeDoAviso tipo="sucesso" />
       <span className={styles.seloTitulo}>CNPJ verificado</span>
       <span>conferido na Receita em {formatarData(conferidoEm)}</span>
     </span>

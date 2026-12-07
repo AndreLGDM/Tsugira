@@ -6,7 +6,7 @@ import styles from './AvisoDeCidade.module.css';
 export default function AvisoDeCidade({ children = AVISO_DE_CIDADE }) {
   return (
     <p className={styles.aviso}>
-      <IconeDoAviso />
+      <IconeDoAviso tipo="alerta" />
       {children}
     </p>
   );

@@ -152,7 +152,7 @@ export default function NovaSenhaPage() {
             <ResumoDeErros campos={resumo} ref={refDoResumo} />
             <CamposDeNovaSenha novaSenha={valores.novaSenha} confirmacao={valores.confirmacao} erros={erros} aoAlterar={alterar} />
             {falha && (
-              <Alert tipo="erro" ref={alerta}>
+              <Alert tipo={falha.semConfirmacao ? 'alerta' : 'erro'} ref={alerta}>
                 {falha.semConfirmacao ? (
                   <>
                     Não sabemos se a senha foi alterada. Tente <Link to="/entrar">entrar</Link> com a nova senha. Se não der certo, <Link to="/esqueci-minha-senha">peça um novo link</Link>.
