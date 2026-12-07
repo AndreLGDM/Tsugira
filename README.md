@@ -145,12 +145,12 @@ Os testes do backend usam o schema `tsugira_test`, recriado pelo Flyway. A estra
 
 ## Cobertura
 
-Números da Fase 7, copiados de [`docs/07-testes.md`](docs/07-testes.md):
+Números da Fase 8, copiados de [`docs/07-testes.md`](docs/07-testes.md):
 
 | Parte | Testes | Linhas cobertas | Mínimo |
 |---|---|---|---|
 | Backend (`service` e `controller`, JaCoCo) | 2469, 0 falhas | 98,5 % | 80 % |
-| Frontend (v8) | 2772 | 99,03 % | 70 % |
+| Frontend (v8) | 2780 | 99,03 % | 70 % |
 
 ## Documentação
 
