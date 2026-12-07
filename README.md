@@ -84,7 +84,9 @@ Site de demonstração, só com dados fictícios. Em cada linha, 360, 768 e 1280
 | Ajuda | [![Ajuda em 360 px](docs/img/entrega-ajuda-360.png)](docs/img/entrega-ajuda-360.png) | [![Ajuda em 768 px](docs/img/entrega-ajuda-768.png)](docs/img/entrega-ajuda-768.png) | [![Ajuda em 1280 px](docs/img/entrega-ajuda-1280.png)](docs/img/entrega-ajuda-1280.png) |
 
 As telas de cada fatia, com cadastro, inscrição e administração, estão em [`docs/img/`](docs/img/).
-O vídeo do `ADMIN` operando categorias e verificando organizações está em
+O vídeo de demonstração do caminho feliz (cerca de 3 minutos), do visitante à inscrição aceita,
+está em [`docs/video/demonstracao-caminho-feliz.mp4`](docs/video/demonstracao-caminho-feliz.mp4);
+o do `ADMIN` operando categorias e verificando organizações, em
 [`docs/video/plano-b-admin.mp4`](docs/video/plano-b-admin.mp4).
 
 ## Arquitetura

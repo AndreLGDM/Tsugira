@@ -55,6 +55,25 @@ serve o contrato nem o Swagger ([ADR-023](decisoes/ADR-023-openapi-so-o-document
 revisto em 2026-12-05); localmente, `mvn spring-boot:run` com o perfil `dev` abre a interface em
 `/swagger-ui.html`.
 
+## Vídeo de demonstração
+
+[`video/demonstracao-caminho-feliz.mp4`](video/demonstracao-caminho-feliz.mp4) (cerca de 3 minutos,
+MP4, 1280 px) mostra o caminho feliz de ponta a ponta, com legendas do perfil e da etapa:
+
+1. **Visitante:** página inicial, busca por "curso" e por "mulheres", detalhe de uma oportunidade.
+2. **Organização:** cadastro do "Coletivo Fio da Meada" (com CNPJ fictício válido) e o aviso de que
+   a organização está em análise.
+3. **`ADMIN`:** aprova a organização, marcando o que conferiu (inclusive o CNPJ), e cria a categoria
+   "Educação financeira".
+4. **Organização:** publica uma oportunidade, com a cidade escolhida na lista do IBGE.
+5. **Cidadã:** cria a conta, busca, se inscreve e vê "Minhas inscrições".
+6. **Organização:** vê os inscritos e aceita a inscrição; a cidadã vê o aceite.
+
+Foi gravado pelo Playwright no ambiente local, com um `ADMIN` de teste definido só no processo do
+backend e todos os dados criados pela própria interface: nomes fictícios, e-mails `@example.com` e
+`contato@example.com` como e-mail público da equipe. As senhas aparecem só como pontinhos, e nada do
+`.env` vai à tela.
+
 ## Roteiro de demonstração (cerca de 10 minutos)
 
 Use o site de demonstração ou a instalação local ([README](../README.md#como-rodar)). Todos os
