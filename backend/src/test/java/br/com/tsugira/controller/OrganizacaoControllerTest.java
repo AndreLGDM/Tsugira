@@ -454,6 +454,20 @@ class OrganizacaoControllerTest extends TesteDeIntegracao {
     }
 
     @Test
+    @DisplayName("RF-02 / CA-7, RS-34: responsável com data absurda (1202-08-20) recebe 400 em responsavel.dataNascimento e não são criados nem o usuário nem a organização")
+    void cadastrar_deveResponder400_quandoResponsavelComDataAbsurda() throws Exception {
+        Map<String, Object> corpo = cadastroDaOrganizacao();
+        parte(corpo, "responsavel").put("dataNascimento", "1202-08-20");
+
+        mvc.perform(pedidoDeCadastro(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos['responsavel.dataNascimento']").value("A data indica mais de 120 anos. Confira o ano de nascimento."));
+
+        assertThat(contarUsuarios()).isZero();
+        assertThat(contarOrganizacoes()).isZero();
+    }
+
+    @Test
     @DisplayName("RF-02 / CA-5, RS-34: cadastro de organização de menor de 18 com e-mail já cadastrado responde 400, não 409")
     void cadastrar_deveResponder400NaIdade_quandoMenorDe18ComEmailJaCadastrado() throws Exception {
         inserirUsuario("maria@exemplo.com", "CIDADAO");

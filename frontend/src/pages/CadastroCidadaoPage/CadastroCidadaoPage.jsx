@@ -7,19 +7,21 @@ import BotaoCancelar from '../../components/BotaoCancelar/BotaoCancelar';
 import Button from '../../components/Button/Button';
 import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import Card from '../../components/Card/Card';
+import ResumoDeErros from '../../components/ResumoDeErros/ResumoDeErros';
 import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
+import useResumoDeErros from '../../useResumoDeErros';
 import { montarData } from './validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 
-// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco]: o erro da data vai para "Dia".
+// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco, rótulo]: o erro da data vai para "Dia".
 const CAMPOS = [
-  ['nome', 'nome'],
-  ['email', 'email'],
-  ['senha', 'senha'],
-  ['confirmacao', 'confirmacao'],
-  ['dataNascimento', 'dia'],
-  ['aceitePrivacidade', 'aceitePrivacidade'],
+  ['nome', 'nome', 'Nome completo'],
+  ['email', 'email', 'E-mail'],
+  ['senha', 'senha', 'Senha'],
+  ['confirmacao', 'confirmacao', 'Confirmar senha'],
+  ['dataNascimento', 'dia', 'Data de nascimento'],
+  ['aceitePrivacidade', 'aceitePrivacidade', 'Aviso de privacidade'],
 ];
 const MENSAGEM_DE_CONTA_CRIADA = 'Conta criada. Entre para continuar.';
 
@@ -34,6 +36,7 @@ export default function CadastroCidadaoPage() {
   const destino = useLocation().state?.destino;
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validar);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(CONTA_INICIAL).some((chave) => valores[chave] !== CONTA_INICIAL[chave]);
@@ -54,6 +57,7 @@ export default function CadastroCidadaoPage() {
     const invalidos = validar();
     setErros(invalidos);
     const focar = (erros) => {
+      if (anunciar(erros)) return true; // dois ou mais erros: o foco vai ao resumo
       const primeiro = CAMPOS.find(([chave]) => erros[chave]);
       if (primeiro) {
         formulario.current.elements[primeiro[1]].focus();
@@ -86,6 +90,7 @@ export default function CadastroCidadaoPage() {
       <Card>
         <TipoDeConta />
         <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
+          <ResumoDeErros campos={resumo} ref={refDoResumo} />
           {erroGeral && (
             <Alert tipo="erro" ref={alertaDoErro}>
               {erroGeral}

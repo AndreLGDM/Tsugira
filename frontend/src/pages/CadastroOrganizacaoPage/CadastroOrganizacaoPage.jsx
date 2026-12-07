@@ -9,28 +9,30 @@ import CamposDaConta from '../../components/CamposDaConta/CamposDaConta';
 import CamposDaOrganizacao from '../../components/CamposDaOrganizacao/CamposDaOrganizacao';
 import Card from '../../components/Card/Card';
 import Secao from '../../components/Secao/Secao';
+import ResumoDeErros from '../../components/ResumoDeErros/ResumoDeErros';
 import TipoDeConta from '../../components/TipoDeConta/TipoDeConta';
 import useCampoDeLink from '../../useCampoDeLink';
 import useFormularioDeConta, { CONTA_INICIAL } from '../../useFormularioDeConta';
+import useResumoDeErros from '../../useResumoDeErros';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import validarOrganizacao, { dadosDaOrganizacao } from '../../validarOrganizacao';
 import { montarData } from '../CadastroCidadaoPage/validacao';
 import layout from '../../styles/pagina-formulario.module.css';
 
-// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco]: o erro da data vai para "Dia".
+// Ordem da tela: o foco vai ao primeiro com erro. [chave do erro, id do campo que recebe o foco, rótulo]: o erro da data vai para "Dia".
 const CAMPOS = [
-  ['nome', 'nome'],
-  ['email', 'email'],
-  ['senha', 'senha'],
-  ['confirmacao', 'confirmacao'],
-  ['dataNascimento', 'dia'],
-  ['nomeOrganizacao', 'nomeOrganizacao'],
-  ['descricao', 'descricao'],
-  ['uf', 'uf'],
-  ['cidade', 'cidade'],
-  ['link', 'link'],
-  ['cnpj', 'cnpj'],
-  ['aceitePrivacidade', 'aceitePrivacidade'],
+  ['nome', 'nome', 'Nome completo'],
+  ['email', 'email', 'E-mail'],
+  ['senha', 'senha', 'Senha'],
+  ['confirmacao', 'confirmacao', 'Confirmar senha'],
+  ['dataNascimento', 'dia', 'Data de nascimento'],
+  ['nomeOrganizacao', 'nomeOrganizacao', 'Nome da organização'],
+  ['descricao', 'descricao', 'Descrição'],
+  ['uf', 'uf', 'Estado (UF)'],
+  ['cidade', 'cidade', 'Cidade'],
+  ['link', 'link', 'Link'],
+  ['cnpj', 'cnpj', 'CNPJ'],
+  ['aceitePrivacidade', 'aceitePrivacidade', 'Aviso de privacidade'],
 ];
 const ORGANIZACAO_INICIAL = { nomeOrganizacao: '', descricao: '', cidade: '', uf: '', link: '', cnpj: '' };
 const INICIAL = { ...CONTA_INICIAL, ...ORGANIZACAO_INICIAL };
@@ -61,6 +63,8 @@ export default function CadastroOrganizacaoPage() {
   const navigate = useNavigate();
   const formulario = useRef(null);
   const alertaDoErro = useRef(null);
+  const validarTudo = () => ({ ...validar(), ...validarOrganizacao({ ...valores, naLista }) }); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
 
   // RNF-10 / CA-7: qualquer campo diferente do inicial é "alterado"; depois do 201 não há mais o que perder
   const alterado = emailCriado === null && Object.keys(INICIAL).some((chave) => valores[chave] !== INICIAL[chave]);
@@ -95,9 +99,10 @@ export default function CadastroOrganizacaoPage() {
     evento.preventDefault();
     setErroGeral('');
     campoDoLink.aoEnviar();
-    const invalidos = { ...validar(), ...validarOrganizacao({ ...valores, naLista }) };
+    const invalidos = validarTudo();
     setErros(invalidos);
     const focar = (erros) => {
+      if (anunciar(erros)) return true; // dois ou mais erros: o foco vai ao resumo
       const primeiro = CAMPOS.find(([chave]) => erros[chave]);
       if (primeiro) {
         formulario.current.elements[primeiro[1]].focus();
@@ -130,6 +135,7 @@ export default function CadastroOrganizacaoPage() {
       <Card>
         <TipoDeConta />
         <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
+          <ResumoDeErros campos={resumo} ref={refDoResumo} />
           {erroGeral && (
             <Alert tipo="erro" ref={alertaDoErro}>
               {erroGeral}

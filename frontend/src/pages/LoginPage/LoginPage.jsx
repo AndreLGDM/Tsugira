@@ -21,7 +21,7 @@ export default function LoginPage() {
   const [erroGeral, setErroGeral] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [bloqueado, setBloqueado] = useState(false); // RF-04 / CA-6: o 429; o link "Esqueci minha senha" passa para dentro da mensagem
-  const [recusado, setRecusado] = useState(false); // RF-04 / CA-11: a API ou a rede recusou o envio
+  const [recusado, setRecusado] = useState(false); // RF-04 / CA-11: a tela, a API ou a rede recusou o envio; os avisos de chegada saem e não voltam
 
   // RF-01 / CA-11: vindo do cadastro, a pessoa só precisa digitar a senha.
   useEffect(() => {
@@ -59,6 +59,7 @@ export default function LoginPage() {
     setErros(invalidos);
     const primeiro = Object.keys(invalidos)[0];
     if (primeiro) {
+      setRecusado(true);
       return evento.currentTarget.elements[primeiro].focus();
     }
 
@@ -87,7 +88,7 @@ export default function LoginPage() {
     <div className={layout.pagina}>
       <title>Entrar · Tsugira</title>
       <h1>Entrar</h1>
-      {sessaoExpirada && (
+      {sessaoExpirada && !recusado && (
         <div className={layout.avisoDeSessao}>
           <Alert tipo="informativo" id="aviso-de-sessao">
             {temRascunho
@@ -107,8 +108,8 @@ export default function LoginPage() {
             E-mail cadastrado: <strong>{email}</strong>
           </p>
           <p>
-            Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página{' '}
-            <Link to="/ajuda">Ajuda</Link>.
+            Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado,{' '}
+            <Link to="/ajuda#email-ou-data-errados">veja o que fazer na Ajuda</Link>.
           </p>
         </div>
       )}
@@ -129,7 +130,7 @@ export default function LoginPage() {
             value={valores.email}
             onChange={alterar}
             erro={erros.email}
-            aria-describedby={sessaoExpirada ? 'aviso-de-sessao' : undefined} // o foco vai direto ao E-mail: o aviso é lido junto com ele
+            aria-describedby={sessaoExpirada && !recusado ? 'aviso-de-sessao' : undefined} // o foco vai direto ao E-mail: o aviso é lido junto com ele
           />
           <FormField
             id="senha"

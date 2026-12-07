@@ -214,10 +214,12 @@ describe('CampoDataDeNascimento', () => {
       soAlgarismosNoTamanho();
     });
 
+    // Fase 6 (item 2 de cenarios/fase-6.md): texto colado com outros caracteres que não fecha uma data não preenche nada (ver
+    // "colagem recusada"); só algarismos seguem a regra do campo, cortados no tamanho dele
     it.each([
-      ['1a€ 😀0', '10'],
-      ['1a2b3', '12'],
-    ])('RF-01 / CA-13: colar "%s" em "Dia" deixa "%s"', async (colado, esperado) => {
+      ['10', '10'],
+      ['123', '12'],
+    ])('RF-01 / CA-13: colar "%s", só algarismos, em "Dia" deixa "%s"', async (colado, esperado) => {
       const user = userEvent.setup();
       montar();
 
@@ -244,9 +246,9 @@ describe('CampoDataDeNascimento', () => {
     });
 
     it.each([
-      ['19a90x5', '1990'],
+      ['199005', '1990'],
       ['  2000 ', '2000'],
-    ])('RF-01 / CA-13: colar "%s" em "Ano" deixa "%s"', async (colado, esperado) => {
+    ])('RF-01 / CA-13: colar "%s", só algarismos, em "Ano" deixa "%s"', async (colado, esperado) => {
       const user = userEvent.setup();
       montar();
 
@@ -257,12 +259,13 @@ describe('CampoDataDeNascimento', () => {
       soAlgarismosNoTamanho();
     });
 
-    it('RF-01 / CA-13: colar "05 de maio" em "Mês" deixa "05"', async () => {
+    // Fase 6: o exemplo do requisito passou a ser "05"; "05 de maio" é recusado (ver "colagem recusada")
+    it('RF-01 / CA-13: colar "05" em "Mês" deixa "05"', async () => {
       const user = userEvent.setup();
       montar();
 
       await user.click(campos().mes);
-      await user.paste('05 de maio');
+      await user.paste('05');
 
       expect(campos().mes).toHaveValue('05');
       soAlgarismosNoTamanho();
@@ -394,6 +397,10 @@ describe('CampoDataDeNascimento', () => {
       ['Mês', '07-12-2000'],
       ['Ano', '07.12.2000'],
       ['Dia', '07 12 2000'],
+      // Fase 6 (item 2 de cenarios/fase-6.md): aaaa-mm-dd, com mês e dia de 2 algarismos
+      ['Dia', '2000-12-07'],
+      ['Mês', '2000-12-07'],
+      ['Ano', '2000-12-07'],
     ])('RF-01 / CA-13: colar em "%s" o texto "%s" preenche os três numa só chamada de aoMudar, com o foco onde estava', async (rotulo, colado) => {
       const user = userEvent.setup();
       montar();
@@ -434,20 +441,178 @@ describe('CampoDataDeNascimento', () => {
       expect(recebidos).toEqual([{ dia: '07', mes: '12', ano: '2000' }]);
     });
 
+    // Fase 6: "1990-05-10" deixou de seguir a regra do campo (dava só "1990" em "Ano") e passou a preencher os três
+    it('RF-01 / CA-13: colar "1990-05-10" em "Ano" preenche dia "10", mês "05" e ano "1990", numa só chamada de aoMudar', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().ano);
+      await user.paste('1990-05-10');
+
+      expect(recebidos).toEqual([{ dia: '10', mes: '05', ano: '1990' }]);
+      expect(campos().ano).toHaveFocus();
+    });
+  });
+
+  // Fase 6 (item 2 de cenarios/fase-6.md; RF-01 / CA-13, RS-34): texto com outros caracteres que não fecha uma data inteira não
+  // preenche nada, nem o campo em que se colou, e mostra junto do grupo a mensagem, que sai na próxima mudança em qualquer campo
+  describe('colagem recusada (Fase 6, RS-34)', () => {
+    const NAO_ENTENDEMOS = 'Não entendemos a data colada. Digite o dia, o mês e o ano.';
+    const grupo = () => screen.getByRole('group', { name: /Data de nascimento/ });
+
     it.each([
-      ['Dia', '10/05/19', { dia: '10', mes: '', ano: '' }],
-      ['Dia', '7/12/20', { dia: '71', mes: '', ano: '' }],
-      ['Dia', '123/12/2000', { dia: '12', mes: '', ano: '' }],
-      ['Ano', '1990-05-10', { dia: '', mes: '', ano: '1990' }],
-    ])('RF-01 / CA-13: colar em "%s" o texto "%s", que não é dd/mm/aaaa nem ddmmaaaa, segue a regra do campo', async (rotulo, colado, esperado) => {
+      ['Dia', '10/05/00'],
+      ['Mês', '2000-5-10'],
+      ['Ano', '2000/12/07'],
+      ['Dia', '10 de maio de 2000'],
+      // antes da Fase 6, estes seguiam a regra do campo
+      ['Dia', '10/05/19'],
+      ['Dia', '7/12/20'],
+      ['Dia', '123/12/2000'],
+      ['Dia', '1a€ 😀0'],
+      ['Dia', '1a2b3'],
+      ['Ano', '19a90x5'],
+      ['Mês', '05 de maio'],
+    ])('RF-01 / CA-13: colar em "%s" o texto "%s" não preenche nenhum campo e mostra a mensagem junto da data', async (rotulo, colado) => {
       const user = userEvent.setup();
       montar();
 
       await user.click(screen.getByLabelText(rotulo));
       await user.paste(colado);
 
-      expect(recebidos.at(-1)).toEqual(esperado);
-      soAlgarismosNoTamanho();
+      expect(recebidos).toEqual([]);
+      expect(campos().dia).toHaveValue('');
+      expect(campos().mes).toHaveValue('');
+      expect(campos().ano).toHaveValue('');
+      expect(within(grupo()).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+    });
+
+    it.each([['02/12/08'], ['08-12-02'], ['12/2008'], ['2 dez 2008']])(
+      'RS-34: colar data com ano de 2 algarismos ou que não fecha uma data inteira não preenche nada (%s)',
+      async (colado) => {
+        const user = userEvent.setup();
+        montar();
+
+        await user.click(campos().dia);
+        await user.paste(colado);
+
+        expect(recebidos).toEqual([]);
+        for (const elemento of Object.values(campos())) expect(elemento).toHaveValue('');
+        expect(within(grupo()).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+      },
+    );
+
+    // correção do /gate da Fase 6: a data colada só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100; "20081202" (ano 1202)
+    // e "20270105" (mês 27) eram lidos como ddmmaaaa
+    it.each([
+      ['Dia', '20081202'],
+      ['Mês', '20081202'],
+      ['Ano', '20081202'],
+      ['Dia', '20270105'],
+      ['Ano', '20270105'],
+      ['Dia', '32/01/2000'],
+      ['Dia', '00/01/2000'],
+      ['Mês', '10/13/2000'],
+      ['Mês', '10/00/2000'],
+      ['Ano', '10/05/1899'],
+      ['Ano', '10/05/2101'],
+    ])('RF-01 / CA-13, RS-34: colar em "%s" o texto "%s", fora da faixa (dia 1 a 31, mês 1 a 12, ano 1900 a 2100), não preenche nada e mostra a mensagem', async (rotulo, colado) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(screen.getByLabelText(rotulo));
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([]);
+      for (const elemento of Object.values(campos())) expect(elemento).toHaveValue('');
+      expect(within(grupo()).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['01/01/1900', { dia: '01', mes: '01', ano: '1900' }],
+      ['31/12/2100', { dia: '31', mes: '12', ano: '2100' }],
+      ['31122000', { dia: '31', mes: '12', ano: '2000' }],
+    ])('RF-01 / CA-13, RS-34: colar "%s", nos limites da faixa, preenche os três', async (colado, esperado) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.paste(colado);
+
+      expect(recebidos).toEqual([esperado]);
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
+    it('RS-34: colar 2008-12-02 e 02/12/2008 dão a mesma data', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.paste('2008-12-02');
+      await user.click(campos().mes);
+      await user.paste('02/12/2008');
+
+      expect(recebidos).toEqual([
+        { dia: '02', mes: '12', ano: '2008' },
+        { dia: '02', mes: '12', ano: '2008' },
+      ]);
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-13: a colagem recusada não apaga o que já estava nos campos', async () => {
+      const user = userEvent.setup();
+      montar({ dia: '10', mes: '05', ano: '' });
+
+      await user.click(campos().ano);
+      await user.paste('10/05/00');
+
+      expect(recebidos).toEqual([]);
+      expect(campos().dia).toHaveValue('10');
+      expect(campos().mes).toHaveValue('05');
+      expect(campos().ano).toHaveValue('');
+      expect(within(grupo()).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+    });
+
+    it.each([['Dia'], ['Mês'], ['Ano']])('RF-01 / CA-13: a mensagem sai na próxima mudança em "%s"', async (rotulo) => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.paste('10 de maio de 2000');
+      expect(within(grupo()).getByText(NAO_ENTENDEMOS)).toBeInTheDocument();
+
+      await user.type(screen.getByLabelText(rotulo), '1');
+
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-13: uma colagem aceita depois da recusada tira a mensagem e preenche os três', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().dia);
+      await user.paste('10/05/00');
+      await user.paste('10/05/2000');
+
+      expect(recebidos).toEqual([{ dia: '10', mes: '05', ano: '2000' }]);
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-13: colar só algarismos que não formam uma data não mostra a mensagem', async () => {
+      const user = userEvent.setup();
+      montar();
+
+      await user.click(campos().mes);
+      await user.paste('05');
+
+      expect(campos().mes).toHaveValue('05');
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
+    });
+
+    it('RF-01 / CA-13: sem colagem recusada, a mensagem não aparece (nem com a prop erro de outra mensagem)', () => {
+      renderizar({ erro: 'Informe o mês.' });
+
+      expect(screen.queryByText(NAO_ENTENDEMOS)).not.toBeInTheDocument();
     });
   });
 

@@ -11,17 +11,31 @@ import BotaoCancelar from '../../components/BotaoCancelar/BotaoCancelar';
 import Button from '../../components/Button/Button';
 import Card from '../../components/Card/Card';
 import ErroAoCarregar from '../../components/ErroAoCarregar/ErroAoCarregar';
+import ResumoDeErros from '../../components/ResumoDeErros/ResumoDeErros';
 import { semConfirmacao } from '../../mensagens';
 import { chaveDeComparacao } from '../../normalizarTexto';
 import useCampoDeLink from '../../useCampoDeLink';
+import useResumoDeErros from '../../useResumoDeErros';
 import useValidacaoAoSair from '../../useValidacaoAoSair';
 import layout from '../../styles/pagina-formulario.module.css';
 import CamposDaOportunidade from './CamposDaOportunidade';
 import { VAZIO_DATA, VAZIO_DATA_E_HORA, dadosDaOportunidade, daOportunidade, validarOportunidade } from './regrasDaOportunidade';
 
-// Ordem da tela: o foco vai ao primeiro campo com erro; as datas levam o foco ao "Dia" do grupo.
-const CAMPOS = ['titulo', 'descricao', 'categoriaId', 'publicoPrioritario', 'modalidade', 'uf', 'cidade', 'local', 'prazo', 'inicio', 'vagas', 'link'];
-const GRUPOS = ['prazo', 'inicio'];
+// Ordem da tela: o foco vai ao primeiro campo com erro; as datas levam o foco ao "Dia" do grupo. [chave do erro, id do elemento que recebe o foco, rótulo]
+const CAMPOS = [
+  ['titulo', 'titulo', 'Título'],
+  ['descricao', 'descricao', 'Descrição'],
+  ['categoriaId', 'categoriaId', 'Categoria'],
+  ['publicoPrioritario', 'publicoPrioritario', 'Público prioritário'],
+  ['modalidade', 'modalidade', 'Modalidade'],
+  ['uf', 'uf', 'Estado (UF)'],
+  ['cidade', 'cidade', 'Cidade'],
+  ['local', 'local', 'Local'],
+  ['prazo', 'prazo-dia', 'Prazo para se inscrever'],
+  ['inicio', 'inicio-dia', 'Início'],
+  ['vagas', 'vagas', 'Vagas'],
+  ['link', 'link', 'Link'],
+];
 const INICIAL = {
   titulo: '',
   descricao: '',
@@ -170,10 +184,14 @@ export default function OportunidadeFormPage() {
     if (erro) setErros((atuais) => ({ ...atuais, [nome]: erro }));
   };
 
+  const validarTudo = () => validarOportunidade({ ...valores, naLista: cidadeMudou ? naLista : undefined }, new Date(), modo); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
+
   const focar = (comErro) => {
-    const primeiro = CAMPOS.find((chave) => comErro[chave]);
+    if (anunciar(comErro)) return true; // dois ou mais erros: o foco vai ao resumo
+    const primeiro = CAMPOS.find(([chave]) => comErro[chave]);
     if (primeiro) {
-      document.getElementById(GRUPOS.includes(primeiro) ? `${primeiro}-dia` : primeiro)?.focus();
+      document.getElementById(primeiro[1])?.focus();
     }
     return Boolean(primeiro);
   };
@@ -192,7 +210,7 @@ export default function OportunidadeFormPage() {
     setSemConfirmar(false);
     setMensagem('');
     campoDoLink.aoEnviar();
-    const invalidos = validarOportunidade({ ...valores, naLista: cidadeMudou ? naLista : undefined }, new Date(), modo);
+    const invalidos = validarTudo();
     setErros(invalidos);
     if (focar(invalidos)) return;
 
@@ -278,6 +296,7 @@ export default function OportunidadeFormPage() {
           <Card>
             <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
               <Alert tipo="informativo">{AVISO_EDITAL}</Alert>
+              <ResumoDeErros campos={resumo} ref={refDoResumo} />
               {mensagem && (
                 <Alert tipo="sucesso" ref={alerta}>
                   {mensagem}

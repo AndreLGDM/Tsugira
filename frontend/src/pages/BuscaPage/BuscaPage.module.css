@@ -33,6 +33,14 @@ div.pagina {
   font-weight: var(--peso-forte);
 }
 
+/* RF-15 / CA-20: link logo abaixo da linha do resultado; alvo de toque de 44 px */
+.dicaGeral {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  margin-bottom: var(--espaco-4);
+}
+
 .lista {
   display: grid;
   gap: var(--espaco-5);

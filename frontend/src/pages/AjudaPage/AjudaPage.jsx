@@ -1,4 +1,5 @@
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
 import { IR_AO_TITULO } from '../../components/Navbar/Navbar';
 import { useSessao } from '../../SessaoProvider';
 import layout from '../../styles/pagina-formulario.module.css';
@@ -7,6 +8,9 @@ import styles from './AjudaPage.module.css';
 // RF-32 / CA-4: casos na ordem da tabela do requisito, com os perfis que os veem.
 // RS-10: escolher os casos pelo perfil é conforto; os links levam a telas que a API protege como sempre.
 const LOGADOS = ['CIDADAO', 'ORGANIZACAO', 'ADMIN'];
+const ID_EMAIL_OU_DATA = 'email-ou-data-errados'; // RF-05 / CA-12: o cadastro e o login levam a este caso pelo fragmento
+const TITULO_EMAIL_OU_DATA = 'Cadastrei o e-mail ou a data de nascimento errados';
+const NAO_TROCA = 'O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe.';
 const meusDados = (rotulo, ancora) => ({ rotulo, para: `/meus-dados#${ancora}` }); // sem state.focarTitulo: o foco vai ao título da seção
 const irPara = (rotulo, para) => ({ rotulo, para, state: IR_AO_TITULO });
 const VOCE_RESOLVE = [
@@ -45,17 +49,34 @@ const VOCE_RESOLVE = [
     perfis: ['ORGANIZACAO'],
     link: meusDados('Excluir conta', 'excluir-conta'),
   },
+  // RF-32 / CA-4, RS-32: o mesmo título nos três perfis, cada um com o seu texto e o seu link; a equipe não troca e-mail nem data
+  {
+    id: ID_EMAIL_OU_DATA,
+    titulo: TITULO_EMAIL_OU_DATA,
+    texto: `${NAO_TROCA} Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise.`,
+    perfis: ['VISITANTE'],
+    link: [irPara('Entrar', '/entrar'), irPara('Criar conta', '/cadastro')], // o texto manda entrar na conta; sem ela, criar outra
+  },
+  {
+    id: ID_EMAIL_OU_DATA,
+    titulo: TITULO_EMAIL_OU_DATA,
+    texto: `${NAO_TROCA} Exclua a conta em Meus dados e cadastre-se de novo com os dados certos. Ao excluir, suas inscrições também são apagadas.`,
+    perfis: ['CIDADAO'],
+    link: meusDados('Excluir conta', 'excluir-conta'),
+  },
+  {
+    id: ID_EMAIL_OU_DATA,
+    titulo: TITULO_EMAIL_OU_DATA,
+    texto: `${NAO_TROCA} Exclua a conta em Meus dados e cadastre a organização de novo com os dados certos. Atenção: excluir a conta tira do ar todas as oportunidades da organização, e a nova conta passa por uma nova análise antes de publicar.`,
+    perfis: ['ORGANIZACAO'],
+    link: meusDados('Excluir conta', 'excluir-conta'),
+  },
 ];
 const ESCREVA = [
   {
     titulo: 'Minha conta foi desativada',
     texto: 'Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu.',
     perfis: ['VISITANTE'],
-  },
-  {
-    titulo: 'Cadastrei o e-mail errado',
-    texto: 'O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo.',
-    perfis: ['VISITANTE', 'CIDADAO', 'ORGANIZACAO'],
   },
   {
     titulo: 'Minha organização foi rejeitada e eu discordo',
@@ -80,22 +101,21 @@ const CONTATO = import.meta.env.CONTATO_EMAIL;
 // RF-32 / CA-4: o e-mail só quebra de linha depois de "@" ou de "."
 const comQuebras = (email) => email.split(/(?<=[@.])/).flatMap((parte, i) => (i ? [<wbr key={i} />, parte] : [parte]));
 
-function Casos({ casos, perfil }) {
-  const visiveis = casos.filter(({ perfis }) => perfis.includes(perfil));
-  if (!visiveis.length) return null; // RF-32 / CA-4: nenhuma lista sem itens (o ADMIN não tem casos em "Escreva para a equipe")
+function Casos({ casos }) {
+  if (!casos.length) return null; // RF-32 / CA-4: nenhuma lista sem itens (o ADMIN e o CIDADAO não têm casos em "Escreva para a equipe")
   return (
     <dl className={styles.casos}>
-      {visiveis.map(({ titulo, texto, link }) => (
+      {casos.map(({ id, titulo, texto, link }) => (
         <div key={titulo} className={styles.caso}>
-          <dt>{titulo}</dt>
+          <dt id={id} tabIndex={id ? -1 : undefined}>{titulo}</dt>
           <dd>{texto}</dd>
-          {link && (
-            <dd className={styles.acao}>
-              <Link to={link.para} state={link.state} className={styles.link}>
-                {link.rotulo}
+          {[link ?? []].flat().map(({ rotulo, para, state }) => (
+            <dd key={para} className={styles.acao}>
+              <Link to={para} state={state} className={styles.link}>
+                {rotulo}
               </Link>
             </dd>
-          )}
+          ))}
         </div>
       ))}
     </dl>
@@ -106,6 +126,16 @@ function Casos({ casos, perfil }) {
 export default function AjudaPage() {
   const { usuario, carregando } = useSessao();
   const perfil = usuario?.perfil ?? 'VISITANTE';
+  const { hash } = useLocation();
+  const casosDoPerfil = (casos) => casos.filter(({ perfis }) => perfis.includes(perfil));
+  const resolve = casosDoPerfil(VOCE_RESOLVE);
+  const escreva = casosDoPerfil(ESCREVA);
+
+  // RF-05 / CA-12, RF-01 / CA-14: aberta pelo fragmento do caso, o foco vai ao título dele quando ele aparece (depois da sessão)
+  useEffect(() => {
+    if (hash === `#${ID_EMAIL_OU_DATA}`) document.getElementById(ID_EMAIL_OU_DATA)?.focus();
+  }, [hash, carregando, perfil]);
+
   const contato = CONTATO ? (
     <p className={styles.contato}>
       E-mail da equipe: <a href={`mailto:${CONTATO}`} className={styles.link}>{comQuebras(CONTATO)}</a>
@@ -120,10 +150,10 @@ export default function AjudaPage() {
     <div className={layout.pagina}>
       <title>Ajuda · Tsugira</title>
       <h1>Ajuda</h1>
-      {!carregando && perfil !== 'VISITANTE' && (
+      {!carregando && resolve.length > 0 && (
         <section className={styles.grupo}>
           <h2>Você resolve aqui</h2>
-          <Casos casos={VOCE_RESOLVE} perfil={perfil} />
+          <Casos casos={resolve} />
         </section>
       )}
       {/* RF-32 / CA-6: o contato fica no mesmo lugar da árvore com a sessão desconhecida e depois dela, para o link (e o foco nele) não ser recriado */}
@@ -134,8 +164,8 @@ export default function AjudaPage() {
           <p role="status">Carregando...</p>
         ) : (
           <>
-            {perfil !== 'ADMIN' && <p>{ABERTURA}</p>}
-            <Casos casos={ESCREVA} perfil={perfil} />
+            {escreva.length > 0 && <p>{ABERTURA}</p>}
+            <Casos casos={escreva} />
           </>
         )}
       </section>

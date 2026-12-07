@@ -249,10 +249,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 272 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 273 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 95 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **383** |
+| **Total** | | **32** | **384** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -267,7 +267,9 @@ etapa da cidade pelo IBGE, em 2026-12-06, acrescentou 13, que faltavam nesta tab
 (RF-03 / CA-16 a CA-18, RF-08 / CA-40, RF-11 / CA-18 e CA-19, RF-12 / CA-7, RF-13 / CA-11 e CA-12,
 RF-15 / CA-19 e RF-16 / CA-17) e 2 importantes (RF-07 / CA-8 e CA-9). A etapa acesso-e-ajuda, no
 mesmo dia, acrescentou 12: 5 essenciais (RF-01 / CA-23, RF-03 / CA-19, RF-04 / CA-13 e CA-14 e
-RF-13 / CA-13) e 7 importantes (RF-29 / CA-15 a CA-17, RF-30 / CA-6 e RF-32 / CA-4 a CA-6).)
+RF-13 / CA-13) e 7 importantes (RF-29 / CA-15 a CA-17, RF-30 / CA-6 e RF-32 / CA-4 a CA-6). A
+Fase 6, em 2026-12-06, acrescentou 1 essencial, RF-15 / CA-20; o resumo de erros, RNF-10 /
+CA-21, é não funcional e não entra nesta tabela.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
 CA-4 e RF-15 / CA-8, em 2026-12-05) continua
@@ -387,11 +389,31 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   se digita o substitui (com "02" em "Mês", completar "Dia" com "10" leva o foco a "Mês" com "02"
   selecionado, e digitar "05" deixa "05"); `Backspace` num campo vazio leva o foco ao campo
   anterior (de "Ano" para "Mês", de "Mês" para "Dia"). Colar uma data inteira em qualquer dos três
-  campos preenche os três: dia e mês com 1 ou 2 algarismos, separados por `/`, `-`, `.` ou espaço,
-  ou os 8 algarismos juntos; `7/12/2000`, `07/12/2000`, `07-12-2000`, `07.12.2000`, `07 12 2000` e
-  `07122000` dão dia "07", mês "12" e ano "2000" (dia e mês de 1 algarismo ganham zero à
-  esquerda); outro texto colado segue a regra do campo (só algarismos, até 2, 2 e 4, no próprio
-  campo). Quando o foco sai do grupo dos três campos (não a cada tecla, nem ao passar de um campo
+  campos preenche os três, com o texto colado inteiro (sem nada antes nem depois, além de espaços
+  nas pontas), nestes formatos: dia, mês e ano, nessa ordem, com dia e mês de 1 ou 2 algarismos e
+  o ano de 4, separados por `/`, `-`, `.` ou espaço; os 8 algarismos juntos (`ddmmaaaa`); e
+  `aaaa-mm-dd`, com o ano primeiro, mês e dia de 2 algarismos e hífen. `7/12/2000`, `07/12/2000`,
+  `07-12-2000`, `07.12.2000`, `07 12 2000`, `07122000` e `2000-12-07` dão dia "07", mês "12" e ano
+  "2000" (dia e mês de 1 algarismo ganham zero à esquerda). Fora do `aaaa-mm-dd`, o dia vem sempre
+  antes do mês, e o ano tem sempre 4 algarismos. Texto colado só com algarismos que não forma uma
+  data inteira segue a regra do campo (só algarismos, até 2, 2 e 4, no próprio campo; no teste,
+  colar `05` em "Mês" deixa "05"). Texto colado com outros caracteres que não forma uma data em
+  nenhum desses formatos (no teste, `10/05/00`, `2000-5-10`, `2000/12/07` e `10 de maio de 2000`)
+  não preenche nada, nem o campo em que se colou, e mostra junto à data, no estilo de aviso de erro
+  (RNF-10 / CA-20), "Não entendemos a data colada. Digite o dia, o mês e o ano."; essa mensagem
+  sai na próxima mudança em qualquer dos três campos, quando volta a valer a regra abaixo. Em
+  qualquer formato, a colagem só é aceita com dia de 1 a 31, mês de 1 a 12 e ano de 1900 a 2100;
+  fora disso, nada é preenchido e aparece a mesma mensagem. No teste, `20081202` (que seria dia 20,
+  mês 08 e ano 1202) e `20270105` (que seria dia 20, mês 27 e ano 0105) não preenchem nada e
+  mostram "Não entendemos a data colada. Digite o dia, o mês e o ano." (Alterado na Fase 6,
+  `/gate`: faixas acrescentadas; sem elas, o texto `aaaammdd` colado era lido como `ddmmaaaa` e preenchia uma data
+  absurda em silêncio.) Nenhuma
+  data é adivinhada (mês antes do dia, ano de 2 algarismos ou leitura livre do texto). (Alterado
+  na Fase 6, item 2 de [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em
+  2026-12-06: colar `2000-05-10` deixava "20" em "Dia" em silêncio, e `10/05/00` deixava só "10";
+  os formatos do PR 4 continuam, `aaaa-mm-dd` foi acrescentado e o texto com outros caracteres que
+  não fecha data passou a mostrar a mensagem. Antes, esse texto seguia a regra do campo.) Quando
+  o foco sai do grupo dos três campos (não a cada tecla, nem ao passar de um campo
   do grupo para outro) e algo foi digitado em algum deles, a tela mostra junto à data, com o mesmo
   ícone e estilo dos avisos dos outros campos, a primeira mensagem que se aplicar, nesta ordem:
   só "Dia" vazio, "Informe o dia."; só "Mês" vazio, "Informe o mês."; só "Ano" vazio, "Informe o
@@ -414,9 +436,14 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
 - **CA-14 (PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-11),
   então, junto da mensagem "Conta criada. Entre para continuar.", mostra o e-mail cadastrado,
   `maria@exemplo.com`, e a frase exata "Confira se o e-mail está certo: é para ele que enviaremos o
-  link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda." (PL-8 de
+  link se você esquecer a senha. Se estiver errado, veja o que fazer na Ajuda." (PL-8 de
   [`03-seguranca.md`](03-seguranca.md); segunda frase decidida pelo usuário em 2026-12-02), com
-  "Ajuda" como link para a página de RF-32.
+  "veja o que fazer na Ajuda" como link para `/ajuda#email-ou-data-errados`, o caso "Cadastrei o
+  e-mail ou a data de nascimento errados" de RF-32, com o foco no título dele ao chegar, como em
+  RF-05 / CA-12. (Alterado na Fase 6, item 4 de [`cenarios/fase-6.md`](cenarios/fase-6.md),
+  decisão do usuário em 2026-12-06: a equipe não troca o e-mail, e a saída é excluir a conta e
+  cadastrar de novo; antes, "Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda"
+  como link para `/ajuda`.)
 - **CA-15 (PR de senhas):** dado o formulário de cadastro, quando é exibido, então logo abaixo do
   campo "Senha", antes de qualquer digitação, aparece a lista "Pelo menos 8 caracteres", "Uma
   letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços",
@@ -662,6 +689,12 @@ API diretamente, sem passar pela interface.
   [`cenarios/fatia-2.md`](cenarios/fatia-2.md), decisão do usuário em 2026-12-03.)
 - **CA-6:** dado o formulário de cadastro na tela com a data de nascimento 2008-12-02, quando a
   pessoa tenta enviar, então a tela mostra "É preciso ter 18 anos ou mais para se cadastrar."
+- **CA-7:** dada a data atual 2026-12-01, quando o cadastro (de cidadão ou de organização) é
+  enviado direto à API com a data de nascimento 1905-12-01 (a pessoa completa 121 anos hoje) ou
+  com uma data absurda como 1202-08-20, então a API responde 400 no campo `dataNascimento` (no cadastro de organização,
+  `responsavel.dataNascimento`) com a mensagem "A data indica mais de 120 anos. Confira o ano de nascimento." e nada é criado; com 1905-12-02 (120 anos, completa
+  121 amanhã), a idade é aceita. A idade máxima é 120 anos completos. (Novo na Fase 6, pedido do
+  usuário em 2026-12-06, antes do merge do PR #41.)
 
 #### RF-03
 
@@ -733,8 +766,10 @@ as mesmas regras de RF-01, inclusive o aceite do aviso de privacidade
 - **CA-10 (fatia 2, como RF-01 / CA-14, que passou ao PR 4; antes, fatia 6, junto com o RF-29; decisão do usuário em 2026-12-02):** dado o cadastro de CA-1 aceito pela API, quando a tela de login abre (CA-9),
   então, junto da mensagem de CA-1, mostra o e-mail cadastrado do responsável e a frase exata
   "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se
-  estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link, como em RF-01 /
-  CA-14.
+  estiver errado, veja o que fazer na Ajuda.", com "veja o que fazer na Ajuda" como link para
+  `/ajuda#email-ou-data-errados`, como em RF-01 / CA-14. (Alterado na Fase 6, item 4 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em 2026-12-06; antes, "Se estiver
+  errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link.)
 - **CA-11 (fatia 2; decisão do usuário em 2026-12-03):** dado o campo "Descrição" da organização,
   no cadastro e na edição do perfil (RF-07), quando é exibido vazio, então mostra junto dele o
   contador "0 de 1000 caracteres (mínimo 20)", ligado ao campo como descrição acessível
@@ -951,9 +986,20 @@ falha ([ADR-010](decisoes/ADR-010-limite-de-tentativas-de-login.md),
   entrar com a senha `errada123` e a API responde 401, então a mensagem de cadastro some e a tela
   mostra o erro de CA-2, "E-mail ou senha incorretos. Confira os dados e tente de novo.", com o
   campo "E-mail" ainda preenchido. O mesmo vale para toda recusa do envio pela API ou pela rede
-  (429, 5xx, falha de rede); a recusa feita só na tela, sem chamar a API, não tira a mensagem. O
-  bloco de conferência do e-mail (RF-01 / CA-14, RF-03 / CA-10) continua, porque ajuda a notar um
-  e-mail digitado errado no cadastro.
+  (429, 5xx, falha de rede) e para a recusa feita só na tela, sem chamar a API: no teste, com
+  "Conta criada. Entre para continuar." na tela, enviar com "Senha" vazia mostra o erro junto do
+  campo e tira a mensagem de cadastro; com "Entre para ver esta página." (RF-06 / CA-9), enviar
+  com "E-mail" vazio ou com `Tsugirá#2026a` em "Senha" (CA-9) tira essa mensagem do mesmo jeito;
+  com "Sua sessão terminou por inatividade. Entre de novo para continuar." (ou a variante "...
+  para continuar de onde parou.", RF-06 / CA-7), qualquer recusa, da tela ou do servidor, também
+  tira o aviso. Uma mensagem de chegada que saiu não volta enquanto a tela estiver aberta; o que
+  foi preenchido e guardado antes da sessão vencer (RF-06 / CA-8) continua guardado e volta depois
+  de entrar. O bloco de
+  conferência do e-mail (RF-01 / CA-14, RF-03 / CA-10) continua, porque ajuda a notar um e-mail
+  digitado errado no cadastro. (Alterado na Fase 6, item 6 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em 2026-12-06, pelo critério 2
+  da skill `criterios-do-andre`; antes, a recusa feita só na tela não tirava a mensagem, e o
+  critério não citava "Entre para ver esta página." nem o aviso de sessão expirada.)
 - **CA-12 (fatia 2; decisão do usuário em 2026-12-03):** dado um usuário que entrou, quando escolhe
   "Sair" e a requisição de saída falha (no teste, falha de rede e, em outro caso, resposta 500 da
   API e, num terceiro, sem resposta em 20 s, RNF-10 / CA-16), então "Saindo..." volta a "Sair",
@@ -1108,13 +1154,29 @@ construídos na fatia 6.
   junto do botão da troca; o erro de envio, junto do mesmo botão; o erro de campo (400), junto do
   campo. Nenhuma mensagem de um formulário aparece no outro. Depois da troca aceita (CA-3), "Senha
   atual", "Nova senha" e "Confirmar nova senha" ficam vazios.
-- **CA-12 (e-mail somente leitura; item 29):** dado o campo "E-mail" de "Meus dados", somente
-  leitura (CA-5), quando é exibido, então tem a dica "O e-mail não pode ser trocado. Se estiver
-  errado, veja a página Ajuda.", com "Ajuda" como link para `/ajuda` (RF-32), ligada ao campo por
-  `aria-describedby`. Do mesmo modo, a "Data de nascimento", somente leitura (CA-5), tem a dica "A
-  data de nascimento não pode ser trocada. Se estiver errada, veja a página Ajuda.", com "Ajuda"
-  como link para `/ajuda`, ligada ao campo por `aria-describedby`. (Dica da data de nascimento
-  acrescentada na 1ª rodada do portão de qualidade da fatia 6.)
+- **CA-12 (e-mail somente leitura; item 29; alterado na Fase 6, item 4 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md)):** dado o campo "E-mail" de "Meus dados", somente
+  leitura (CA-5), quando é exibido para `CIDADAO` ou `ORGANIZACAO`, então tem a dica "O e-mail não
+  pode ser trocado. Se estiver errado, veja o que fazer na Ajuda.", com "veja o que fazer na Ajuda"
+  como link para `/ajuda#email-ou-data-errados`, o caso "Cadastrei o e-mail ou a data de
+  nascimento errados" de RF-32, ligada ao campo por `aria-describedby`. Do mesmo modo, a "Data de
+  nascimento", somente leitura (CA-5), tem a dica "A data de nascimento não pode ser trocada. Se
+  estiver errada, veja o que fazer na Ajuda.", com o mesmo link, ligada ao campo por
+  `aria-describedby`. Quando a pessoa escolhe o link, a Ajuda abre com esse caso à vista e o foco
+  no título dele (`tabindex="-1"`, sem contorno, critério 15 da skill `criterios-do-andre`), também
+  quando a sessão ainda está sendo consultada e o caso só aparece depois (RF-32 / CA-6): o foco vai
+  ao título quando ele aparece. Para o `ADMIN`, as duas dicas não têm link e não citam a Ajuda, que
+  não tem esse caso para ele: "O e-mail do administrador é definido na instalação e não pode ser
+  trocado aqui." e "A data de nascimento do administrador é definida na instalação e não pode ser
+  trocada aqui.". No teste: com `CIDADAO`, escolher o link da dica do e-mail abre `/ajuda`, e o
+  elemento com o foco é o título "Cadastrei o e-mail ou a data de nascimento errados"; com o
+  `ADMIN`, a dica do e-mail tem o texto acima e nenhum link. (Dica da data de nascimento
+  acrescentada na 1ª rodada do portão de qualidade da fatia 6. Na Fase 6, decisão do usuário em
+  2026-12-06, as dicas passaram a levar direto ao caso, porque o link para o topo da Ajuda
+  deixava a pessoa procurar numa página longa, e o `ADMIN` ganhou dicas próprias; antes, "O e-mail
+  não pode ser trocado. Se estiver errado, veja a página Ajuda." e "A data de nascimento não pode
+  ser trocada. Se estiver errada, veja a página Ajuda.", com "Ajuda" como link para `/ajuda`, para
+  todos os perfis.)
 - **CA-13 (troca sem confirmação; item 6):** dada a troca de CA-3 enviada, quando a rede cai ou a
   API não responde em 20 s (RNF-10 / CA-16), então, no lugar da falha de rede de RNF-10 / CA-16,
   aparece junto do botão da troca o aviso fixo "Não sabemos se a senha foi alterada. Na próxima vez
@@ -1162,7 +1224,15 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   de João, então a API responde 403 e a inscrição não muda.
 - **CA-6:** dado um `CIDADAO` que entrou, quando olha o menu, então não vê "Minhas oportunidades"
   nem "Administração"; e, quando abre diretamente o endereço de uma página de administração,
-  então a tela mostra "Você não tem permissão para acessar esta página."
+  então a tela mostra o título principal (`h1`) "Sem permissão", que recebe o foco
+  (`tabindex="-1"`, sem contorno, RNF-10 / CA-4), e logo abaixo "Esta página é de outro tipo de
+  conta." seguido do link "Ir para a página inicial", que leva a `/`; a aba continua "Sem
+  permissão · Tsugira" (RNF-10 / CA-14). (Título e foco acrescentados na Fase 6, item 7 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em 2026-12-06: sem `h1`, o foco
+  ficava no `body` e o leitor de tela não anunciava a tela; antes, só o texto. Alterado na Fase 6,
+  `/gate`: o texto "Você não tem permissão para acessar esta página." repetia o título e não
+  dizia o que fazer; passou a "Esta página é de outro tipo de conta." com o link para a página
+  inicial.)
 - **CA-7 (PR 4):** dado um `CIDADAO` que entrou e está em uma tela protegida (por exemplo, "Minhas
   inscrições") com a sessão vencida, quando a próxima requisição à API responde 401, então a tela
   vai para o login com a mensagem "Sua sessão terminou por inatividade. Entre de novo para
@@ -1175,6 +1245,9 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   informativo, não de erro: `role="status"`, sem o "!" de erro, fixo (não some sozinho) e no
   próprio espaço acima do cartão de login, sem sobrepor nada; troca o texto anterior "Sua sessão
   expirou. Entre de novo." (e a variante "... Entre de novo para continuar de onde parou.").
+  Qualquer recusa do login, da tela ou do servidor, tira esse aviso, como os outros avisos de
+  chegada (RF-04 / CA-11; alterado na Fase 6, item 6 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md); antes, o aviso ficava junto dos erros).
 - **CA-8 (PR 4; o mecanismo nasce no PR 4 e cada formulário que exige login o segue na sua
   fatia):** dada Maria, logada, em "Meus dados" com o nome alterado para "Maria Souza Lima" e
   `Tsugira#2026a` digitada em "Senha atual" da troca de senha, e a sessão vencida, quando ela salva
@@ -1191,7 +1264,15 @@ registros do próprio usuário. O detalhamento técnico é da Fase 2.
   login (RF-04 / CA-8), quando a tela de login é exibida, então mostra a mensagem exata "Entre para
   ver esta página."; dado quem abre a tela de login diretamente (pelo menu "Entrar" ou pelo
   endereço), então essa mensagem não aparece. A ida ao login por sessão expirada (CA-7) mostra só a
-  mensagem de CA-7, não esta.
+  mensagem de CA-7, não esta. (Fase 6, item 7 de [`cenarios/fase-6.md`](cenarios/fase-6.md),
+  decisão do usuário em 2026-12-06:) na chegada ao login desviada da tela protegida, o foco vai
+  para o título principal da tela de login (`tabindex="-1"`, sem contorno, RNF-10 / CA-4), e a
+  mensagem "Entre para ver esta página." vem logo depois dele na leitura. Só esse desvio muda: a
+  chegada depois do cadastro continua com o foco em "Senha" (RF-01 / CA-11), e a chegada por
+  sessão expirada (CA-7) continua como está. No teste, as três chegadas são conferidas: desviada
+  de "Minhas inscrições", o elemento com o foco é o `h1` da tela de login; depois do cadastro, é
+  o campo "Senha"; por sessão expirada, não é o `h1`. (Antes, nesse desvio, o foco ficava no
+  `body`.)
 
 ### Organizações
 
@@ -1558,13 +1639,23 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
   `ADMIN` abre a lista com o filtro "Pendente" e depois a janela de aprovação dela, então a linha
   ou o cartão e a janela mostram "Rejeitada antes em 25/11/2026. Motivo: Atuação fora do escopo da
   plataforma.", lida do histórico (CA-17). Dada a "Associação Nova Aurora" `REJEITADA` em
-  2026-11-25 com o mesmo motivo, a linha ou o cartão dela mostra "Rejeitada em 25/11/2026. Motivo:
-  Atuação fora do escopo da plataforma." e, logo abaixo, "Ela volta para análise se a organização
-  corrigir os dados.", no lugar dos botões "Aprovar" e "Rejeitar" (CA-27). Uma organização sem
-  decisões, ou cuja última decisão é uma aprovação, não mostra a linha. (Textos alterados na fatia
-  6, itens 13 e 14 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em
-  2026-12-04; antes, nos dois casos, "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do
-  escopo da plataforma.")
+  2026-11-25 com o mesmo motivo, a linha ou o cartão dela mostra só o status "Rejeitada" (RNF-10 /
+  CA-6) e o botão "Ver histórico" (CA-27), sem data, sem motivo e sem frase no lugar de "Aprovar"
+  e "Rejeitar"; a data e o motivo aparecem só em "Ver histórico", na decisão de rejeição (CA-17),
+  e a frase "Ela volta para análise se a organização corrigir os dados." aparece logo abaixo do
+  nome da organização, no topo do histórico, quando ele é aberto pelo "Ver histórico" de uma
+  organização `REJEITADA` (o status vai no estado da navegação, como o nome já vai; aberto direto
+  pelo endereço, a frase não aparece, e a rejeição continua na lista de decisões). A responsável
+  pela organização continua vendo o motivo em "Minha organização" (RF-07 / CA-1; RF-11 / CA-9).
+  Uma organização sem decisões, ou cuja última decisão é uma aprovação, não mostra a linha.
+  (Alterado na Fase 6, item 1 de [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário
+  em 2026-12-06: a `REJEITADA` não tem ação na lista, e a linha repetia o que o histórico mostra;
+  a `PENDENTE` em nova análise mantém "Rejeitada antes em…", para o `ADMIN` não aprovar sem
+  conferir quem já foi rejeitada. Na fatia 6, a linha da `REJEITADA` mostrava "Rejeitada em
+  25/11/2026. Motivo: Atuação fora do escopo da plataforma." e, logo abaixo, "Ela volta para
+  análise se a organização corrigir os dados." Textos alterados na fatia 6, itens 13 e 14 de
+  [`cenarios/fatia-6.md`](cenarios/fatia-6.md), decisão do usuário em 2026-12-04; antes, nos dois
+  casos, "Última decisão: Rejeitada em 25/11/2026 — Atuação fora do escopo da plataforma.")
 - **CA-26 (fatia 2; decisão do usuário em 2026-12-03; itens 13 e 23):** dado o campo do motivo da
   rejeição, quando é exibido, então tem a dica "A organização vai ler este motivo. Diga o que ela
   precisa corrigir, em linguagem simples." e o contador "0 de 500 caracteres (mínimo 10)", com o
@@ -1578,8 +1669,9 @@ decididos pelo usuário em 2026-12-03; entre parênteses, o número do item de l
 - **CA-27 (fatia 2; decisão do usuário em 2026-12-03; itens 20 e 27):** dada a lista com o filtro
   "Todos" e as organizações "Coletivo Travessia" `APROVADA`, "Associação Nova Aurora" `REJEITADA`
   e "Grupo Mulheres em Rede" `PENDENTE`, quando é exibida, então a primeira tem "Rejeitar" e "Ver
-  histórico", sem "Aprovar"; a segunda tem só "Ver histórico", com os textos de CA-25 no lugar de
-  "Aprovar" e "Rejeitar"; a terceira tem os três. O nome acessível de cada botão começa pelo
+  histórico", sem "Aprovar"; a segunda tem só "Ver histórico", sem texto no lugar de "Aprovar" e
+  "Rejeitar" (CA-25; alterado na Fase 6, item 1 de [`cenarios/fase-6.md`](cenarios/fase-6.md);
+  antes, com os textos de CA-25 nesse lugar); a terceira tem os três. O nome acessível de cada botão começa pelo
   rótulo visível e traz o nome da organização: "Aprovar Grupo Mulheres em Rede", "Rejeitar
   Coletivo Travessia", "Ver histórico de Associação Nova Aurora". A API segue a mesma regra
   (CA-34). (Alterado na fatia 6, itens 1 e 13 de [`cenarios/fatia-6.md`](cenarios/fatia-6.md),
@@ -2563,7 +2655,25 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   que cada rótulo de público está no dicionário do seu código. O dicionário não tem termo de saúde,
   religião, etnia ou orientação sexual nem termo pejorativo ("carente" e "pobre" ficam fora,
   pergunta C); não é devolvido pela API nem escrito em log, e a tela continua mostrando só o nome
-  oficial da categoria e o rótulo do público.
+  oficial da categoria e o rótulo do público. (Fase 6, itens 9 e 11 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md), pedido F6-2 e decisão do usuário em 2026-12-06:) a
+  linha de `BAIXA_RENDA` ("Pessoas de baixa renda") passa a ter também as expressões "baixa
+  renda", "renda baixa", "sem renda", "pouca renda", "cad unico", "cadastro unico", "bolsa
+  familia", "beneficio de prestacao continuada" e "vulnerabilidade social" e as palavras
+  "cadunico", "bolsa-familia", "bpc", "auxilio", "auxilios", "vulneravel", "vulneraveis" e
+  "vulnerabilidade" (comparadas sem acentos nem maiúsculas: "CadÚnico", "Bolsa Família",
+  "cadastro único", "auxílio" e "vulnerável" casam do mesmo jeito; "bolsa-familia" é uma palavra
+  só, porque o hífen fica dentro da palavra, CA-14). Dada a oportunidade disponível e aberta O6,
+  com o público `BAIXA_RENDA` e nenhum desses termos no título, na descrição, na cidade, na
+  categoria nem no nome da organização, quando a busca é feita com cada um destes textos, um de
+  cada vez (um caso de teste por variação), então o resultado contém O6: "baixa renda", "renda
+  baixa", "sem renda", "pouca renda", "CadÚnico", "cad unico", "cadastro único", "Bolsa Família",
+  "bolsa-familia", "BPC", "beneficio de prestacao continuada", "auxílio", "auxilios",
+  "vulnerável", "vulneraveis", "vulnerabilidade" e "vulnerabilidade social"; com "pobre" ou
+  "carente", O6 não aparece. A lista não aparece na tela. O risco de a palavra de um benefício
+  levar a qualquer oportunidade marcada "baixa renda", inclusive de organização falsa, fica
+  registrado em [`03-seguranca.md`](03-seguranca.md) (item 11). (Alterado na Fase 6; antes, a
+  linha de `BAIXA_RENDA` não tinha esses termos.)
 - **CA-17 (várias palavras; itens 5 e 11 e pergunta B):** dado o texto de busca, depois de
   conferido o tamanho e separado em palavras (CA-14), então, nesta ordem: (1) as expressões do
   dicionário são reconhecidas primeiro, cada uma valendo uma palavra; (2) as palavras de ligação e
@@ -2596,6 +2706,28 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   com a UF `PE`, então ela aparece na busca sem filtros e com a categoria dela, e o texto "recife"
   não a encontra; dada uma `ONLINE` com a cidade "Recife", "recife" a encontra, e o cartão mostra
   "Online" (CA-6).
+- **CA-20 (dica do público geral; item 10 de [`cenarios/fase-6.md`](cenarios/fase-6.md), item 24
+  de [`cenarios/busca-ampliada.md`](cenarios/busca-ampliada.md), decisão do usuário em
+  2026-12-06):** o público entra na busca de dois jeitos: pelo filtro de público prioritário,
+  que fica no endereço (`publicoPrioritario`, CA-10), e pelo texto, através do dicionário (CA-16),
+  sem que a resposta diga o que casou (CA-14). A tela só sabe do primeiro sem mudar a API, e a
+  dica usa só ele. Dada a busca aplicada com o público prioritário `MULHERES` (no teste, pelo
+  atalho de RF-17 / CA-2, resultado O2), quando o resultado chega com pelo menos uma
+  oportunidade, então logo abaixo da linha do resultado (CA-12), fora da região `role="status"`,
+  aparece "Veja também as oportunidades para o público geral.", com essa frase inteira como link
+  (`<a>`) para o endereço da mesma busca com `publicoPrioritario=GERAL`: o mesmo `texto` e a mesma
+  `categoriaId` aplicados, sem `pagina` (página 1), pela mesma operação de busca, sem endpoint nem
+  parâmetro novo. Escolher o link faz a busca como o botão "Buscar" (CA-11): o seletor de público
+  passa a "Público geral", o endereço muda (voltar do navegador traz a busca com `MULHERES`), o
+  resultado é só O1 e a dica some. Com o público `GERAL` aplicado, sem público aplicado ou com a lista vazia
+  (em que vale "Ou limpe os filtros acima.", CA-5), a dica não aparece. Com o texto
+  "bolsa familia" aplicado sem filtro de público, a dica não aparece, porque a tela não sabe que o
+  texto casou com um público. **Pendência (depois da entrega):** mostrar a dica também quando o
+  público vem do texto pelo dicionário exige um campo novo na resposta da busca, dizendo que o
+  texto casou com um público, e fica de fora desta fase (decisão de 2026-12-06). (Critério novo
+  da Fase 6. Alterado na Fase 6, `/gate`: o link levava à busca sem `publicoPrioritario`, que
+  mostra todos os públicos e não só o geral; passou a `publicoPrioritario=GERAL`, para o destino
+  bater com o texto.)
 
 #### RF-16
 
@@ -3885,17 +4017,20 @@ requisito indicado.
 | Parte | Quem vê | Texto exato |
 |---|---|---|
 | Título | todos | Ajuda |
-| Grupo "Você resolve aqui" | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Título de seção "Você resolve aqui", seguido dos casos do perfil |
+| Grupo "Você resolve aqui" | visitante (desde a Fase 6), `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Título de seção "Você resolve aqui", seguido dos casos do perfil |
 | Caso "Quero trocar minha senha" (RF-05) | `CIDADAO`, `ORGANIZACAO`, `ADMIN` | Em Meus dados, preencha "Trocar senha" com a senha atual e a nova. Se não lembra a senha atual, ou esta conta não é sua, saia e use "Esqueci minha senha" na tela de entrar. Seguido do link "Trocar senha", para `/meus-dados#trocar-senha` |
 | Caso "Quero cancelar uma inscrição" (RF-22) | `CIDADAO` | Em Minhas inscrições, escolha "Cancelar inscrição" e confirme. Se a inscrição já foi aceita, você perde a vaga. Enquanto as inscrições estiverem abertas, você pode se inscrever de novo. Seguido do link "Minhas inscrições", para `/minhas-inscricoes` |
 | Caso "Quero excluir minha conta" (RF-27) | `CIDADAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados e todas as suas inscrições são apagados, inclusive as já aceitas, e não dá para desfazer. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
 | Caso "Não consigo mudar o local ou a data de uma oportunidade" (RF-13 / CA-8, [RS-48](03-seguranca.md#rs-48)) | `ORGANIZACAO` | Quando uma oportunidade já tem inscrições aceitas, local, cidade, UF, início e modalidade não podem mudar. Para mudar, remova a oportunidade em Minhas oportunidades e publique outra com os dados certos. Ao remover, quem já tem inscrição aceita perde a vaga. Seguido do link "Minhas oportunidades", para `/minhas-oportunidades` |
 | Caso "Quero excluir a conta da organização" (RF-27 / CA-6 e CA-9) | `ORGANIZACAO` | Em Meus dados, escolha "Excluir minha conta" e confirme com a sua senha. Seus dados, a organização e todas as oportunidades dela saem do Tsugira, e não dá para desfazer. Quem se inscreveu passa a ver a oportunidade como indisponível. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
-| Grupo "Escreva para a equipe" | todos | Título de seção "Escreva para a equipe", seguido do contato e, menos para o `ADMIN`, da abertura e dos casos do perfil |
+| Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27; Fase 6) | visitante | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise. Seguido dos links "Entrar", para `/entrar`, e "Criar conta", para `/cadastro` (link "Entrar" alterado na Fase 6, `/gate`: o primeiro passo é entrar e excluir a conta, e antes só havia "Criar conta") |
+| Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27 / CA-1; Fase 6) | `CIDADAO` | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Exclua a conta em Meus dados e cadastre-se de novo com os dados certos. Ao excluir, suas inscrições também são apagadas. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
+| Caso "Cadastrei o e-mail ou a data de nascimento errados" (RF-05 / CA-5 e CA-12, RF-27 / CA-6 e CA-9; Fase 6) | `ORGANIZACAO` | O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Exclua a conta em Meus dados e cadastre a organização de novo com os dados certos. Atenção: excluir a conta tira do ar todas as oportunidades da organização, e a nova conta passa por uma nova análise antes de publicar. Seguido do link "Excluir conta", para `/meus-dados#excluir-conta` |
+| Grupo "Escreva para a equipe" | todos | Título de seção "Escreva para a equipe", seguido do contato e, quando o perfil tem caso neste grupo (visitante e `ORGANIZACAO`; desde a Fase 6, não `CIDADAO` nem `ADMIN`), da abertura e dos casos do perfil |
 | Contato | todos | E-mail da equipe: seguido do e-mail configurado, como link `mailto:`; quando não cabe na linha, o e-mail só quebra depois de "@" ou de "." |
-| Abertura | visitante, `CIDADAO`, `ORGANIZACAO` | Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento. |
+| Abertura | visitante, `ORGANIZACAO` (o `CIDADAO`, até a Fase 6) | Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento. |
 | Caso "Minha conta foi desativada" | visitante | Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu. |
-| Caso "Cadastrei o e-mail errado" | visitante, `CIDADAO`, `ORGANIZACAO` | O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. |
+| Caso "Cadastrei o e-mail errado" (substituído na Fase 6 pelo caso "Cadastrei o e-mail ou a data de nascimento errados", do grupo "Você resolve aqui"; item 4 de [`cenarios/fase-6.md`](cenarios/fase-6.md)) | ninguém | Era: O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo. A equipe não troca e-mail nem data de nascimento à mão: seria mexer no banco sem registro, e um golpista poderia tomar a conta de outra pessoa ([`03-seguranca.md`](03-seguranca.md)) |
 | Caso "Minha organização foi rejeitada e eu discordo" | visitante, `ORGANIZACAO` | Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê. Seguido do link "Minha organização", para `/minha-organizacao` (etapa acesso-e-ajuda) |
 | Caso "Não recebo o e-mail para criar uma nova senha" (fatia 6) | visitante | Confira se digitou o e-mail certo e olhe a caixa de spam. Se pediu mais de uma vez, use só o e-mail mais recente. Se depois de alguns minutos o e-mail ainda não chegou, escreva informando o e-mail da sua conta. Seguido do link "Esqueci minha senha", para a tela de RF-29 / CA-1 |
 
@@ -3908,9 +4043,11 @@ requisito indicado.
   qualidade da fatia 6), e o link
   "equipe@tsugira.exemplo" com o destino `mailto:equipe@tsugira.exemplo`; a página não tem nenhum
   campo de formulário nem botão de envio, e abrir a página não faz nenhuma requisição própria à API.
-  Desde a etapa acesso-e-ajuda, o visitante vê só o grupo "Escreva para a equipe", com o contato,
-  a abertura e os quatro casos de visitante da tabela, e quem entrou vê os grupos de CA-4 (antes, o
-  conteúdo era o mesmo para todos os perfis, com a abertura antes do contato e sem grupos).
+  Desde a etapa acesso-e-ajuda, cada perfil, inclusive o visitante, vê os grupos e os casos de
+  CA-4 (antes, o conteúdo era o mesmo para todos os perfis, com a abertura antes do contato e sem
+  grupos). (Alterado na Fase 6, item 4 de [`cenarios/fase-6.md`](cenarios/fase-6.md): na etapa
+  acesso-e-ajuda, o visitante via só o grupo "Escreva para a equipe", com os quatro casos de
+  visitante, e "Cadastrei o e-mail errado" era um deles.)
 - **CA-2:** dado o frontend construído sem `CONTATO_EMAIL` (ausente ou vazia), quando alguém abre
   `/ajuda`, então a página mostra o que CA-1 e CA-4 mostram para o perfil, e, no lugar do e-mail
   (também enquanto a sessão carrega, CA-6), "O
@@ -3929,16 +4066,18 @@ e são construídos na etapa acesso-e-ajuda.
   nesta ordem, o grupo "Você resolve aqui" (só quando o perfil tem caso nele) e o grupo "Escreva
   para a equipe", com "E-mail da equipe: equipe@tsugira.exemplo" logo abaixo do título do grupo, e
   exatamente os casos da coluna "Quem vê", na ordem da tabela, com os textos e os links exatos dela:
-  - **visitante:** só "Escreva para a equipe", com a abertura e "Minha conta foi desativada",
-    "Cadastrei o e-mail errado", "Minha organização foi rejeitada e eu discordo" e "Não recebo o
-    e-mail para criar uma nova senha";
+  - **visitante:** "Você resolve aqui" só com "Cadastrei o e-mail ou a data de nascimento
+    errados"; "Escreva para a equipe" com a abertura e "Minha conta foi desativada", "Minha
+    organização foi rejeitada e eu discordo" e "Não recebo o e-mail para criar uma nova senha";
   - **`CIDADAO`:** "Você resolve aqui" com "Quero trocar minha senha", "Quero cancelar uma
-    inscrição" e "Quero excluir minha conta"; "Escreva para a equipe" com a abertura e "Cadastrei
-    o e-mail errado";
+    inscrição", "Quero excluir minha conta" e "Cadastrei o e-mail ou a data de nascimento
+    errados"; "Escreva para a equipe" só com o contato, sem a abertura, que fala das "situações
+    abaixo", e sem casos, como o `ADMIN` (Fase 6: o único caso de escrever do `CIDADAO` passou ao
+    outro grupo);
   - **`ORGANIZACAO`:** "Você resolve aqui" com "Quero trocar minha senha", "Não consigo mudar o
-    local ou a data de uma oportunidade" e "Quero excluir a conta da organização"; "Escreva para a
-    equipe" com a abertura, "Cadastrei o e-mail errado" e "Minha organização foi rejeitada e eu
-    discordo";
+    local ou a data de uma oportunidade", "Quero excluir a conta da organização" e "Cadastrei o
+    e-mail ou a data de nascimento errados"; "Escreva para a equipe" com a abertura e "Minha
+    organização foi rejeitada e eu discordo";
   - **`ADMIN`:** "Você resolve aqui" só com "Quero trocar minha senha"; "Escreva para a equipe" só
     com o contato, sem a abertura e sem casos (decisão do usuário, item 12; a Ajuda própria do
     `ADMIN` fica para depois da entrega).
@@ -3948,7 +4087,13 @@ e são construídos na etapa acesso-e-ajuda.
   CA-13); quem não lembra a senha atual tem o caminho na frase de "Quero trocar minha senha". Os
   textos dos casos não citam a recusa das inscrições aceitas como forma de destravar a oportunidade
   ([RS-48](03-seguranca.md#rs-48)). Conferido no navegador em 360 px: o e-mail da equipe quebra de
-  linha, quando precisa, só depois de "@" ou de ".".
+  linha, quando precisa, só depois de "@" ou de ".". (Fase 6, item 4 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md):) o caso "Cadastrei o e-mail ou a data de nascimento
+  errados" tem o identificador `email-ou-data-errados` no título, destino das dicas de RF-05 /
+  CA-12, e o texto de cada perfil é o da sua linha na tabela; nenhum texto da Ajuda diz que a
+  equipe troca o e-mail ou a data de nascimento. O `ADMIN` não vê esse caso. (Alterado na Fase 6;
+  antes, visitante, `CIDADAO` e `ORGANIZACAO` viam "Cadastrei o e-mail errado" em "Escreva para a
+  equipe", e o `CIDADAO` via a abertura.)
 - **CA-5 (links dos casos; itens 9 e 10):** dada Maria, `CIDADAO`, na Ajuda, quando escolhe
   "Minhas inscrições", então abre a lista dela, com o foco no título (RNF-10 / CA-4); quando escolhe
   "Trocar senha" (ou "Excluir conta"), então abre "Meus dados" com a seção "Trocar senha" (ou
@@ -4268,7 +4413,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   que leva a `/`.
 - **CA-4 (PR 4):** dado o cadastro de cidadão enviado com nome vazio e e-mail `maria@` (RF-01 /
   CA-3), quando a validação falha, na tela ou na API, então o foco vai para o primeiro campo com
-  erro ("Nome"); quando o erro não é de um campo (por exemplo, o 401 de RF-04 / CA-2), o foco vai
+  erro ("Nome"), quando há um só campo com erro; com dois ou mais, nos formulários de CA-21, o foco
+  vai para o resumo de erros de CA-21 (alterado na Fase 6, item 5 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md); antes, sempre para o primeiro campo); quando o erro não é de um campo (por exemplo, o 401 de RF-04 / CA-2), o foco vai
   para a mensagem de erro. Dado um envio com sucesso, quando a tela muda, então o foco vai para o
   título principal da nova tela (exceção: o campo "Senha" de RF-01 / CA-11); quando a tela não
   muda (por exemplo, "Dados atualizados.", RF-05 / CA-2), o foco vai para a mensagem de sucesso,
@@ -4343,8 +4490,25 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   e sem o seletor nativo do navegador, com o comportamento da data de nascimento (RF-01 / CA-13):
   avanço automático ao completar 2 algarismos em "Dia" e em "Mês" (no início, também ao completar
   4 em "Ano" e 2 em "Hora"), conteúdo selecionado no campo que recebe o foco, `Backspace` em campo
-  vazio volta ao anterior, colagem da data inteira nos formatos de RF-01 / CA-13 (no início, o foco vai então para "Hora"), colagem do horário em "Hora" ("14:30" ou "14h30" preenche hora e minuto) e validação do
-  grupo ao sair dele, só se algo foi digitado (RNF-10 / CA-13). Com dia 31, mês 12 e ano 2026 no
+  vazio volta ao anterior, colagem da data inteira nos formatos de RF-01 / CA-13 (os do PR 4 e
+  `aaaa-mm-dd`; no início, o foco vai então para "Hora"), colagem do horário em "Hora" ("14:30" ou
+  "14h30" preenche hora e minuto) e validação do grupo ao sair dele, só se algo foi digitado
+  (RNF-10 / CA-13). No início, colar em qualquer um dos cinco campos ("Dia", "Mês", "Ano", "Hora"
+  ou "Minuto") também aceita a data e o horário juntos, `dd/mm/aaaa hh:mm` (dia e mês com 1 ou 2
+  algarismos, como na data; hora com 1 ou 2; minuto sempre com 2): `05/01/2027 14:30` e
+  `5/1/2027 14:30` preenchem os cinco campos com 05, 01, 2027, 14 e 30, `5/1/2027 9:30` colado em
+  "Minuto" preenche 05, 01, 2027, 09 e 30, e o foco fica no campo em que se colou; no prazo, que
+  não tem horário, esse formato não é aceito. As faixas de RF-01 / CA-13 (dia de 1 a 31, mês de 1
+  a 12, ano de 1900 a 2100) valem para toda colagem de data, no prazo e no início. (Alterado na
+  Fase 6, `/gate`: antes, a data com horário só era aceita em "Dia", "Mês" ou "Ano" e com hora de
+  2 algarismos.)
+  Texto colado com outros caracteres que não forma uma data em nenhum desses formatos (no teste,
+  `05/01/27`, `2027-1-5` e `05/01/2027 às 14:30` no "Dia" do início) não preenche nada e mostra
+  junto ao grupo a mensagem de RF-01 / CA-13, "Não entendemos a data colada. Digite o dia, o mês e
+  o ano.", que sai na próxima mudança em qualquer campo do grupo. (Alterado na Fase 6, item 2 de
+  [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário em 2026-12-06: acrescentados
+  `aaaa-mm-dd`, a data com horário no início e a mensagem; antes, nenhum formato com data e
+  horário juntos, e o texto que não fechava data seguia a regra do campo.) Com dia 31, mês 12 e ano 2026 no
   prazo, a API recebe 2026-12-31; com dia 5, mês 1, ano 2027, hora 14 e minuto 0 no início, a API
   recebe 2027-01-05 14:00. As mensagens de parte da data vazia, de ano com 2 números (no exemplo,
   "Informe o ano com 4 números, como 2027.") e de data que não existe são as de RF-01 / CA-13; com
@@ -4391,7 +4555,9 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
   Tsugira", com o ponto médio (U+00B7) entre espaços e o nome da tela igual ao título principal,
   sem ponto final (no teste, o cadastro de cidadão tem "Criar conta · Tsugira" e a tela de
   `/pagina-que-nao-existe`, "Página não encontrada · Tsugira"); as telas sem título principal usam
-  "Carregando · Tsugira", "Sem permissão · Tsugira" e "Em breve · Tsugira"; a página inicial mantém
+  "Carregando · Tsugira" e "Em breve · Tsugira"; a tela "Sem permissão", que ganhou o título
+  principal "Sem permissão" na Fase 6 (RF-06 / CA-6), continua com "Sem permissão · Tsugira",
+  agora pela regra geral; a página inicial mantém
   o título de RF-28 / CA-1 ([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html)).
   No detalhe da oportunidade (RF-16; /gate da fatia 4, 2026-12-03), a aba mostra "Carregando ·
   Tsugira" enquanto a API não responde, "<título da oportunidade> · Tsugira" com o detalhe
@@ -4430,6 +4596,25 @@ marca no cabeçalho (RF-28 / CA-6) e a página "Ajuda" (RF-32).
     lista ou de um formulário (aprovar, rejeitar, salvar) aparece junto da ação: logo abaixo da
     linha ou do cartão (RF-08 / CA-28) ou do botão de salvar. A posição é conferida manualmente
     nas três larguras na Fase 6 (RNF-07).
+  - **Celular (Fase 6, item 8 de [`cenarios/fase-6.md`](cenarios/fase-6.md), decisão do usuário
+    em 2026-12-06):** abaixo de 768 px, o aviso do topo (o resultado de navegação, como "Você saiu
+    da sua conta." e "Sua conta foi excluída.") nunca cobre o título principal da tela nem um
+    controle: quando, logo abaixo do cabeçalho, ele cruzaria o título ou um controle, a página abre
+    espaço para ele, e o espaço sai quando o aviso fecha. Em qualquer largura, a contagem do tempo
+    de qualquer aviso passageiro também pausa quando a pessoa toca no aviso com o dedo ou a caneta
+    (`pointerdown` com `pointerType` `touch` ou `pen`) e volta quando ela toca fora dele ou quando
+    o foco sai dele; o clique do mouse não pausa por esse caminho (o mouse já pausa ao passar por
+    cima). O espaço aberto para o aviso do topo vale só abaixo de 768 px. Os avisos junto do item
+    da lista ou do botão de salvar (RF-08 / CA-28, RF-05 / CA-11) não mudam de posição. No teste no
+    navegador, a 360 px, depois de "Sair": a caixa do aviso não se sobrepõe à do `h1` da página
+    inicial nem à de nenhum controle. No teste do componente, com relógio simulado, um
+    `pointerdown` de toque no aviso a 1 s o mantém na tela aos 10 s, e um `pointerdown` de toque
+    fora dele retoma a contagem; um `pointerdown` de mouse no aviso, sem o evento de o mouse
+    entrar nele, não pausa (o aviso de 3 s some aos 3 s). (Antes, o espaço
+    era aberto só quando o aviso cobriria um controle, e ele cobria o título a 360 px; a pausa era
+    só com o mouse ou o foco. Alterado na Fase 6, `/gate`: a pausa pelo toque valia só abaixo de
+    768 px e para qualquer `pointerdown`; passou a valer em qualquer largura, só para toque e
+    caneta, porque um tablet de 1024 px também não tem mouse.)
   - **Fixos:** erros (por exemplo, "Sua conta continua aberta neste computador…", RF-04 / CA-12),
     avisos que exigem ação e as mensagens que orientam o próximo passo ("Conta criada. Entre para
     continuar.", "Cadastro recebido…", "Dados enviados para nova análise…", RF-01 / CA-11, RF-03 /
@@ -4563,6 +4748,63 @@ mesmo vale para a marca no cabeçalho e para os links do rodapé ("Sobre o nome"
   digitar `Tsugirá#2026a` em "Senha" mostra "A senha não pode ter acentos." com o ícone de alerta.
   Uma mensagem nova junto de campo entra num dos dois estilos pelo mesmo critério: barra o envio ou
   falhou, aviso de erro; senão, dica neutra.
+- **CA-21 (resumo de erros no envio; item 5 de [`cenarios/fase-6.md`](cenarios/fase-6.md),
+  decisão do usuário em 2026-12-06):** vale exatamente para estes formulários: cadastro de
+  cidadão, cadastro de organização, "Minha organização", oportunidade (publicar e editar), "Trocar
+  senha" em "Meus dados" e "Criar nova senha" (RF-29 / CA-10). Ficam sem resumo a categoria, a
+  inscrição e a denúncia (janela ou campo único), os dados de "Meus dados" (um só campo editável),
+  o login e "Esqueci minha senha" (a resposta de RF-04 / CA-2 e de RF-29 / CA-2 é única,
+  [RS-03](03-seguranca.md#rs-03) e [RS-36](03-seguranca.md#rs-36)), a busca (um campo de texto) e
+  as janelas (`Modal`), em que todos os campos ficam à vista juntos (por exemplo, a aprovação de
+  RF-08 / CA-19 continua levando o foco à primeira caixa). (Lista alterada na Fase 6, `/gate`:
+  antes, incluía a categoria, a inscrição, a denúncia e os dados de "Meus dados".)
+  - **Quando:** só no envio, e só quando há dois ou mais campos com erro, somando os erros achados
+    pela tela e os do `campos` de um 400 da API. Com um só, não há resumo e o foco vai para o
+    campo (CA-4). Sair de um campo (CA-13) nunca cria o resumo.
+  - **Onde e como:** dentro de um aviso fixo de erro (`Alert`) no início do próprio formulário,
+    antes do primeiro campo; em "Meus dados", só no início da seção "Trocar senha", e nunca na
+    seção dos dados (RF-05 / CA-11). O aviso recebe
+    o foco no lugar do primeiro campo, com o contorno de foco visível (critério 15 da skill
+    `criterios-do-andre`), e mostra o texto "Corrija N campos para continuar.", com N em
+    algarismos e igual ao número de campos com erro, seguido de uma lista (`<ul>`)
+    com um link por campo com erro, na ordem dos campos na tela, cujo texto é só o rótulo do campo
+    ("Nome", "E-mail", "Data de nascimento"). O aviso não tem `aria-live` nem `role="alert"`: o
+    leitor de tela o anuncia ao receber o foco, com o texto "Corrija N campos para continuar." como
+    nome acessível. A mensagem específica de cada erro fica só junto do campo; o resumo nunca a
+    repete e nunca mostra o valor digitado.
+  - **Links:** escolher um link leva o foco ao campo; num grupo de data, ao "Dia" (o do prazo ou o
+    do início, conforme o link); num grupo de caixas de seleção, à primeira caixa.
+  - **Contagem depois do envio:** enquanto o resumo está na tela, ele lista todo campo para o qual
+    a validação do envio falha agora (inclusive o erro que aparece ao sair de um campo, a senha com
+    regra pendente e a confirmação diferente), mais os erros do servidor ainda não corrigidos, na
+    ordem dos campos na tela, com N igual a essa quantidade; a lista e o N mudam a cada alteração,
+    sem mover o foco. Um campo que passa a falhar entra na lista; um que fica válido (ou cuja
+    mensagem do servidor saiu) sai dela. Com um só, o texto é "Corrija 1 campo para continuar." (o
+    resumo só aparece com dois ou mais no envio, mas pode cair para um depois). Quando N chega a 0,
+    o aviso some e só volta no próximo envio: sair de um campo nunca o cria de novo. Um novo envio
+    refaz o resumo: com dois ou mais erros, um resumo novo, com o N novo, que recebe o foco; com
+    um, nenhum resumo e o foco no campo; com nenhum, nenhum resumo. (Alterado na Fase 6, `/gate`:
+    antes, a lista só perdia itens, conforme cada mensagem sumia, e um campo que passava a falhar
+    depois do envio não entrava nela.)
+
+  No teste: o cadastro de cidadão enviado com "Nome" vazio, `maria@` em "E-mail" e a data de
+  nascimento vazia não chama a API e mostra, no início do formulário, "Corrija 3 campos para
+  continuar." com os links "Nome", "E-mail" e "Data de nascimento", nessa ordem, e o foco no
+  aviso; o texto do aviso não contém `maria@` nem as mensagens que aparecem junto de "Nome", de
+  "E-mail" e da data; escolher "Data de nascimento" leva o foco ao "Dia"; digitar "Ana" em "Nome"
+  tira o link "Nome", o texto passa a "Corrija 2 campos para continuar." e o foco fica em "Nome";
+  corrigir o e-mail deixa "Corrija 1 campo para continuar." só com o link "Data de nascimento";
+  corrigir a data tira o aviso; depois disso, apagar o "Nome" e sair dele mostra a mensagem junto
+  ao campo, mas não traz o aviso de volta, que só reaparece no próximo envio. No mesmo cadastro
+  enviado com "Nome" vazio e `maria@` em "E-mail" (os outros campos válidos), o aviso mostra
+  "Corrija 2 campos para continuar."; digitar em "Confirmar senha" um valor diferente de "Senha"
+  e sair dele faz o aviso passar a "Corrija 3 campos para continuar.", com o link "Confirmar
+  senha" depois de "E-mail" (na ordem da tela), e o foco continua em "Confirmar senha". Enviado só com "Nome"
+  vazio, não há aviso e o foco vai para "Nome". Dado o cadastro válido na tela e um 400 da API com
+  `campos` para `nome` e `email`, o aviso mostra "Corrija 2 campos para continuar." com "Nome" e
+  "E-mail". Em "Meus dados", enviar a troca de senha com os três campos vazios mostra o aviso
+  dentro da seção "Trocar senha", e a seção dos dados não mostra aviso. O login enviado com
+  "E-mail" e "Senha" vazios não mostra resumo.
 
 ## Fora do escopo
 
@@ -4618,8 +4860,18 @@ para cadastrar organização e o 12 com o `ADMIN` vendo só "Quero trocar minha 
 13 como risco residual em `03-seguranca.md`), junto com o P3 e o P4 do PR #39, revisaram RF-04 /
 CA-5 e CA-8, RF-13 / CA-11, RF-30 / CA-2 e CA-5, a introdução, a tabela e CA-1 a CA-3 de RF-32 e
 RNF-10 / CA-17, e acrescentaram RF-01 / CA-23, RF-03 / CA-19, RF-04 / CA-13 e CA-14, RF-13 /
-CA-13, RF-29 / CA-15 a CA-17, RF-30 / CA-6, RF-32 / CA-4 a CA-6 e RNF-10 / CA-20. Não há pergunta
-em aberto.
+CA-13, RF-29 / CA-15 a CA-17, RF-30 / CA-6, RF-32 / CA-4 a CA-6 e RNF-10 / CA-20. As decisões
+do usuário de 2026-12-06 sobre a Fase 6 ([`cenarios/fase-6.md`](cenarios/fase-6.md), seção
+"Decisões do usuário": itens 1 a 12 como recomendado) revisaram RF-01 / CA-13 e CA-14, RF-03 / CA-10, RF-04 / CA-11, RF-05 / CA-12, RF-06 / CA-6,
+CA-7 e CA-9, RF-08 / CA-25 e CA-27, RF-15 / CA-16, a tabela e CA-1 e
+CA-4 de RF-32 e RNF-10 / CA-4, CA-11, CA-14 e CA-15, e acrescentaram RF-15 / CA-20 e RNF-10 /
+CA-21. O item 3 descartou o pedido F6-6 (campo de usuário oculto em "Criar nova senha", para o
+gerenciador de senhas): a tela só conhece o token, e toda origem para o e-mail enfraquece a
+segurança (API devolvendo o e-mail a quem tem o link, e-mail no link, armazenamento do
+navegador); os campos já têm `autocomplete="new-password"` e aceitam colar, o que atende a
+[WCAG 3.3.8](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html),
+e o motivo fica em [`03-seguranca.md`](03-seguranca.md). Nenhum requisito citava esse campo, e
+nenhum critério muda por isso. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|

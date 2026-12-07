@@ -7,6 +7,7 @@ import styles from './Toast.module.css';
 export const AvisosContext = createContext(null);
 
 const CONTROLES = 'button, a, input, select, textarea';
+const CONTROLES_E_TITULO = `${CONTROLES}, h1`; // abaixo de 768 px o aviso também não pode cobrir o título da tela
 
 // 2 s mais 1 s a cada 6 palavras, de 3 a 6 s (RNF-10 / CA-15); a barra usa o mesmo tempo.
 const segundosDe = (texto) => Math.min(6, Math.max(3, 2 + texto.split(/\s+/).filter(Boolean).length / 6));
@@ -40,24 +41,27 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   const texto = Children.toArray(children).join('');
   const [mouse, setMouse] = useState(false);
   const [foco, setFoco] = useState(false);
+  const [toque, setToque] = useState(false); // RNF-10 / CA-15: no celular não há hover; o toque no aviso pausa até o toque fora dele ou a saída do foco
   const [textoAnterior, setTextoAnterior] = useState(texto);
   if (textoAnterior !== texto) {
     // o aviso pode sumir com o mouse ou o foco em cima, sem mouseleave nem blur: a próxima mensagem começa livre
     setTextoAnterior(texto);
     setMouse(false);
     setFoco(false);
+    setToque(false);
   }
 
   const conteiner = useContext(AvisosContext);
   const destino = noLugar ? null : conteiner;
   const caixa = useRef(null);
 
-  // Regra 12: o contêiner sobrepõe o conteúdo sem altura; se o aviso cruzar um controle, passa a ocupar a altura dele enquanto está na tela.
+  // Regra 12: o contêiner sobrepõe o conteúdo sem altura; se o aviso cruzar um controle (e, abaixo de 768 px, o título da tela, RNF-10 / CA-15),
+  // passa a ocupar a altura dele enquanto está na tela.
   // shortcut: mede só ao aparecer, não ao girar ou redimensionar a tela, e olha os controles que já estão na página.
   useLayoutEffect(() => {
     if (!destino || !texto) return;
     const aviso = caixa.current.getBoundingClientRect();
-    const cruza = [...document.querySelectorAll(CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
+    const cruza = [...document.querySelectorAll(window.matchMedia?.('(max-width: 767px)').matches ? CONTROLES_E_TITULO : CONTROLES)].some((c) => !caixa.current.contains(c) && seCruzam(c.getBoundingClientRect(), aviso));
     if (!cruza) return;
     const folga = Number.parseFloat(getComputedStyle(caixa.current).marginBottom) || 0;
     destino.style.height = `${aviso.bottom - destino.getBoundingClientRect().top + folga}px`;
@@ -65,6 +69,15 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
       destino.style.height = '';
     };
   }, [destino, texto]);
+
+  useEffect(() => {
+    if (!toque) return;
+    const fora = (evento) => {
+      if (!caixa.current?.contains(evento.target)) setToque(false);
+    };
+    document.addEventListener('pointerdown', fora);
+    return () => document.removeEventListener('pointerdown', fora);
+  }, [toque]);
 
   // critério 1: o aviso de uma ação entra na área visível, mesmo no celular (o jsdom não tem scrollIntoView)
   useEffect(() => {
@@ -80,17 +93,20 @@ export default function Toast({ aoFechar, noLugar = false, children }) {
   };
 
   const aviso = (
-    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)}>
+    <div ref={caixa} className={texto ? styles.aviso : undefined} onMouseEnter={() => setMouse(true)} onMouseLeave={() => setMouse(false)} onPointerDown={({ pointerType }) => (pointerType === 'touch' || pointerType === 'pen') && setToque(true)}>
       <div role="status" aria-live="polite" className={texto ? styles.mensagem : undefined}>
         {children}
       </div>
       {texto && (
         <>
-          <button type="button" aria-label="Fechar aviso" className={styles.fechar} onClick={fechar} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}>
+          <button type="button" aria-label="Fechar aviso" className={styles.fechar} onClick={fechar} onFocus={() => setFoco(true)} onBlur={() => {
+              setFoco(false);
+              setToque(false);
+            }}>
             <span aria-hidden="true">×</span>
           </button>
-          <div className={styles.barra} style={{ animationDuration: `${segundosDe(texto)}s` }} aria-hidden="true" />
-          <Contagem key={texto} ms={segundosDe(texto) * 1000} pausado={mouse || foco} aoFechar={aoFechar} />
+          <div className={styles.barra} style={{ animationDuration: `${segundosDe(texto)}s`, ...(toque && { animationPlayState: 'paused' }) }} aria-hidden="true" />
+          <Contagem key={texto} ms={segundosDe(texto) * 1000} pausado={mouse || foco || toque} aoFechar={aoFechar} />
         </>
       )}
     </div>

@@ -1,0 +1,27 @@
+.titulo {
+  display: block;
+}
+
+.lista {
+  margin: var(--espaco-2) 0 0;
+  padding-left: var(--espaco-5);
+  font-weight: var(--peso-normal);
+}
+
+/* alvo de toque de 44 px; cor do aviso e sublinhado, para não depender só da cor */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-thickness: 0.15em;
+}
+
+.link:active {
+  opacity: 0.8;
+}

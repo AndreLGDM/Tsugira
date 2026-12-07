@@ -37,9 +37,15 @@ vi.mock('@zxcvbn-ts/language-pt-br', () => ({ dictionary: {}, translations: {} }
 import MeusDadosPage from './MeusDadosPage';
 
 const CARREGAR_FALHOU = 'Não foi possível carregar. Verifique sua conexão e tente de novo.';
-const DICA_EMAIL = 'O e-mail não pode ser trocado. Se estiver errado, veja a página Ajuda.';
-// RF-05 / CA-12 (1ª rodada do /gate da fatia 6)
-const DICA_NASCIMENTO = 'A data de nascimento não pode ser trocada. Se estiver errada, veja a página Ajuda.';
+// RF-05 / CA-12 (alterado na Fase 6, item 4 de cenarios/fase-6.md): para CIDADAO e ORGANIZACAO, o link leva direto ao caso da Ajuda
+const DICA_EMAIL = 'O e-mail não pode ser trocado. Se estiver errado, veja o que fazer na Ajuda.';
+// RF-05 / CA-12 (1ª rodada do /gate da fatia 6; alterada na Fase 6)
+const DICA_NASCIMENTO = 'A data de nascimento não pode ser trocada. Se estiver errada, veja o que fazer na Ajuda.';
+const LINK_DA_DICA = 'veja o que fazer na Ajuda';
+const CASO_DA_AJUDA = '/ajuda#email-ou-data-errados';
+// RF-05 / CA-12 (Fase 6): o ADMIN tem dicas próprias, sem link
+const DICA_EMAIL_ADMIN = 'O e-mail do administrador é definido na instalação e não pode ser trocado aqui.';
+const DICA_NASCIMENTO_ADMIN = 'A data de nascimento do administrador é definida na instalação e não pode ser trocada aqui.';
 const ATUALIZADOS = 'Dados atualizados.';
 const SENHA_ALTERADA = 'Senha alterada.';
 const SENHA_INCORRETA = 'Senha atual incorreta.';
@@ -201,20 +207,21 @@ describe('MeusDadosPage: carregar (UC-05)', () => {
     expect(campo.nome()).not.toHaveAttribute('readonly');
   });
 
-  it('RF-05 / CA-12: o e-mail tem a dica com o link "Ajuda", ligada ao campo por aria-describedby', async () => {
+  // Fase 6 (RF-05 / CA-12 alterado): o link deixou de ser "Ajuda" para /ajuda e passou a "veja o que fazer na Ajuda", para o caso
+  it('RF-05 / CA-12: o e-mail tem a dica com o link "veja o que fazer na Ajuda" para o caso da Ajuda, ligada ao campo por aria-describedby', async () => {
     await aberta();
 
     expect(campo.email()).toHaveAccessibleDescription(expect.stringContaining(DICA_EMAIL));
     const dica = screen.getByText(textoCompleto(DICA_EMAIL));
-    expect(within(dica).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+    expect(within(dica).getByRole('link', { name: LINK_DA_DICA })).toHaveAttribute('href', CASO_DA_AJUDA);
   });
 
-  it('RF-05 / CA-12: a data de nascimento tem a dica com o link "Ajuda", ligada ao campo por aria-describedby', async () => {
+  it('RF-05 / CA-12: a data de nascimento tem a dica com o link "veja o que fazer na Ajuda" para o caso da Ajuda, ligada ao campo por aria-describedby', async () => {
     await aberta();
 
     expect(campo.nascimento()).toHaveAccessibleDescription(expect.stringContaining(DICA_NASCIMENTO));
     const dica = screen.getByText(textoCompleto(DICA_NASCIMENTO));
-    expect(within(dica).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+    expect(within(dica).getByRole('link', { name: LINK_DA_DICA })).toHaveAttribute('href', CASO_DA_AJUDA);
   });
 
   it('RF-05 / CA-11: os dados, a troca de senha e, separada no fim, a seção "Excluir conta", nesta ordem', async () => {
@@ -920,5 +927,139 @@ describe('MeusDadosPage: foco na seção pelo fragmento (RF-32 / CA-5)', () => {
     await act(() => new Promise((resolver) => setTimeout(resolver, 0)));
 
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+// Fase 6 (item 4 de cenarios/fase-6.md): dicas de e-mail e de data de nascimento por perfil (RF-05 / CA-12; RS-10, RS-32; UC-06)
+describe('MeusDadosPage, dicas do e-mail e da data de nascimento por perfil (Fase 6; RF-05 / CA-12)', () => {
+  const CARLA_COM_DATA = { ...CARLA, dataNascimento: '1980-01-15' };
+
+  it.each([
+    ['CIDADAO', MARIA],
+    ['ORGANIZACAO', ANA],
+  ])('RF-05 / CA-12: para %s, as duas dicas levam ao caso "email-ou-data-errados" da Ajuda', async (_perfil, usuario) => {
+    await aberta(usuario);
+
+    for (const [elemento, texto] of [
+      [campo.email(), DICA_EMAIL],
+      [campo.nascimento(), DICA_NASCIMENTO],
+    ]) {
+      expect(elemento).toHaveAccessibleDescription(expect.stringContaining(texto));
+      const dica = screen.getByText(textoCompleto(texto));
+      expect(within(dica).getByRole('link', { name: LINK_DA_DICA })).toHaveAttribute('href', CASO_DA_AJUDA);
+      expect(dica.textContent).toMatch(/\.\s*$/);
+    }
+  });
+
+  it('RF-05 / CA-12, RS-32: com CIDADAO, escolher o link da dica do e-mail abre /ajuda no caso "email-ou-data-errados", sem state.focarTitulo', async () => {
+    const user = userEvent.setup();
+    await aberta(MARIA);
+
+    await user.click(within(screen.getByText(textoCompleto(DICA_EMAIL))).getByRole('link', { name: LINK_DA_DICA }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ajuda' })).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/ajuda');
+    expect(roteador.state.location.hash).toBe('#email-ou-data-errados');
+    expect(roteador.state.location.state?.focarTitulo).toBeUndefined();
+  });
+
+  it('RF-05 / CA-12: para o ADMIN, a dica do e-mail é a do administrador, sem link e sem citar a Ajuda', async () => {
+    await aberta(CARLA);
+
+    expect(campo.email()).toHaveAccessibleDescription(expect.stringContaining(DICA_EMAIL_ADMIN));
+    const dica = screen.getByText(textoCompleto(DICA_EMAIL_ADMIN));
+    expect(within(dica).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(DICA_EMAIL))).not.toBeInTheDocument();
+  });
+
+  it('RF-05 / CA-12: para o ADMIN com data de nascimento, a dica da data é a do administrador, sem link', async () => {
+    await aberta(CARLA_COM_DATA);
+
+    expect(campo.nascimento()).toHaveAccessibleDescription(expect.stringContaining(DICA_NASCIMENTO_ADMIN));
+    const dica = screen.getByText(textoCompleto(DICA_NASCIMENTO_ADMIN));
+    expect(within(dica).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(textoCompleto(DICA_NASCIMENTO))).not.toBeInTheDocument();
+  });
+
+  it('RS-10, RS-32: a Ajuda e as dicas de Meus dados não dizem como o e-mail do ADMIN é definido (Meus dados)', async () => {
+    await aberta(CARLA_COM_DATA);
+
+    const texto = document.body.textContent;
+    for (const proibido of ['ADMIN_EMAIL', 'ADMIN_SENHA', '.env', 'variável de ambiente']) expect(texto).not.toContain(proibido);
+    expect(screen.getByText(textoCompleto(DICA_EMAIL_ADMIN))).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: LINK_DA_DICA })).not.toBeInTheDocument();
+  });
+});
+
+// Fase 6 (item 5 de cenarios/fase-6.md): resumo de erros um por formulário, dentro da própria seção (RNF-10 / CA-21; RF-05 / CA-11)
+describe('MeusDadosPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => {
+  const resumos = () => screen.queryAllByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+
+  it('RNF-10 / CA-21, RF-05 / CA-11: a troca de senha com os três campos vazios mostra o resumo dentro da seção "Trocar senha", com o foco, e a seção dos dados não mostra aviso', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.click(botaoDaTroca());
+
+    await waitFor(() => expect(resumos()).toHaveLength(1));
+    const [resumo] = resumos();
+    await waitFor(() => expect(resumo).toHaveFocus());
+    expect(resumo).toHaveAccessibleName('Corrija 3 campos para continuar.');
+    expect(within(resumo).getAllByRole('link').map((link) => link.textContent.trim())).toEqual(['Senha atual', 'Nova senha', 'Confirmar nova senha']);
+    expect(formDaSenha()).toContainElement(resumo);
+    expect(screen.getByRole('region', { name: 'Trocar senha' })).toContainElement(resumo);
+    expect(formDosDados()).not.toContainElement(resumo);
+    expect(depois(resumo, campo.senhaAtual())).toBe(true);
+    expect(usuarioService.alterarSenha).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-21: escolher "Confirmar nova senha" no resumo leva o foco ao campo', async () => {
+    const user = userEvent.setup();
+    await aberta();
+    await user.click(botaoDaTroca());
+    await waitFor(() => expect(resumos()).toHaveLength(1));
+
+    await user.click(within(resumos()[0]).getByRole('link', { name: 'Confirmar nova senha' }));
+
+    expect(campo.confirmacao()).toHaveFocus();
+    expect(roteador.state.location.pathname).toBe('/meus-dados');
+  });
+
+  it('RNF-10 / CA-21: na troca, com um só campo com erro, não há resumo e o foco vai para o campo', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await trocarSenha(user, { atual: '' });
+
+    await waitFor(() => expect(campo.senhaAtual()).toHaveFocus());
+    expect(resumos()).toHaveLength(0);
+  });
+
+  it('RNF-10 / CA-21, RS-17: o 400 da troca com campos em senhaAtual e novaSenha entra no resumo da seção da senha', async () => {
+    usuarioService.alterarSenha.mockRejectedValue(
+      erroApi(400, 'Um ou mais campos estão inválidos.', { senhaAtual: 'Mensagem do servidor sobre a senha atual.', novaSenha: 'Mensagem do servidor sobre a nova senha.' }),
+    );
+    const user = userEvent.setup();
+    await aberta();
+
+    await trocarSenha(user);
+
+    await waitFor(() => expect(resumos()).toHaveLength(1));
+    const [resumo] = resumos();
+    await waitFor(() => expect(resumo).toHaveFocus());
+    expect(resumo).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(within(resumo).getAllByRole('link').map((link) => link.textContent.trim())).toEqual(['Senha atual', 'Nova senha']);
+    expect(formDaSenha()).toContainElement(resumo);
+  });
+
+  it('RNF-10 / CA-21: nos dados, o nome vazio (um só campo) leva o foco a "Nome" e nenhuma seção mostra resumo', async () => {
+    const user = userEvent.setup();
+    await aberta();
+
+    await user.clear(campo.nome());
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.nome()).toHaveFocus());
+    expect(resumos()).toHaveLength(0);
   });
 });

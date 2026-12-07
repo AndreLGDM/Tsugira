@@ -73,6 +73,8 @@ export default function HistoricoOrganizacaoPage() {
         Histórico de decisões
       </h1>
       {state?.nome && <p className={styles.nome}>{state.nome}</p>}
+      {/* RF-08 / CA-25: o status vem no estado da navegação, como o nome (RS-33); a lista só mostra "Rejeitada" e "Ver histórico" */}
+      {state?.status === 'REJEITADA' && <p>Ela volta para análise se a organização corrigir os dados.</p>}
       {/* W3C ARIA22: a região viva já está na página quando o texto entra */}
       <div role="status">{estado === 'carregando' && 'Carregando...'}</div>
       {estado === 'erro' && (

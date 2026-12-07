@@ -5,10 +5,12 @@ import Alert from '../../components/Alert/Alert';
 import Button from '../../components/Button/Button';
 import CamposDeNovaSenha from '../../components/CamposDeNovaSenha/CamposDeNovaSenha';
 import Card from '../../components/Card/Card';
+import ResumoDeErros from '../../components/ResumoDeErros/ResumoDeErros';
 import Toast from '../../components/Toast/Toast';
 import { semConfirmacao } from '../../mensagens';
 import { conferirConfirmacao, validarSenha } from '../../regraDaSenha';
 import authService from '../../services/authService';
+import useResumoDeErros from '../../useResumoDeErros';
 import layout from '../../styles/pagina-formulario.module.css';
 
 const SEM_TOKEN = 'Abra de novo o link que enviamos para o seu e-mail ou peça um novo.';
@@ -18,6 +20,11 @@ const NAO_SAIU = 'Não foi possível sair. A conta continua aberta neste navegad
 const SENHA_ALTERADA = 'Senha alterada. Entre com a nova senha.';
 const IGUAL_ANTERIOR = 'A nova senha é igual à anterior. Você pode mantê-la, mas é mais seguro escolher outra.';
 const INICIAL = { novaSenha: '', confirmacao: '' };
+// [chave do erro, id do campo, rótulo], na ordem da tela
+const CAMPOS = [
+  ['novaSenha', 'novaSenha', 'Nova senha'],
+  ['confirmacao', 'confirmacao', 'Confirmar nova senha'],
+];
 
 // RS-41: o link do e-mail traz o token no fragmento (#token=...), que o navegador nunca envia ao servidor.
 const tokenDoEndereco = (hash) => new URLSearchParams(hash.slice(1)).get('token');
@@ -38,6 +45,8 @@ export default function NovaSenhaPage() {
   const titulo = useRef(null);
   const formulario = useRef(null);
   const alerta = useRef(null);
+  const validarTudo = () => ({ novaSenha: validarSenha(valores.novaSenha), confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao) }); // a do envio, também a do resumo
+  const { ref: refDoResumo, resumo, anunciar } = useResumoDeErros(erros, CAMPOS, validarTudo);
 
   // RS-41, RS-37: o token sai da barra de endereço e do histórico (a entrada é trocada, não acrescentada)
   useEffect(() => {
@@ -77,11 +86,12 @@ export default function NovaSenhaPage() {
   async function enviar(evento) {
     evento.preventDefault();
     setFalha(null);
-    const invalidos = { novaSenha: validarSenha(valores.novaSenha), confirmacao: conferirConfirmacao(valores.novaSenha, valores.confirmacao) };
+    const invalidos = validarTudo();
     setErros(invalidos);
-    const primeiro = ['novaSenha', 'confirmacao'].find((campo) => invalidos[campo]);
+    if (anunciar(invalidos)) return undefined; // os dois campos com erro: o foco vai ao resumo
+    const primeiro = CAMPOS.find(([chave]) => invalidos[chave]);
     if (primeiro) {
-      return formulario.current.elements[primeiro].focus();
+      return formulario.current.elements[primeiro[1]].focus();
     }
 
     setEnviando(true);
@@ -139,6 +149,7 @@ export default function NovaSenhaPage() {
       {!carregando && !usuario && token && !linkVencido && (
         <Card>
           <form ref={formulario} onSubmit={enviar} noValidate className={layout.formulario}>
+            <ResumoDeErros campos={resumo} ref={refDoResumo} />
             <CamposDeNovaSenha novaSenha={valores.novaSenha} confirmacao={valores.confirmacao} erros={erros} aoAlterar={alterar} />
             {falha && (
               <Alert tipo="erro" ref={alerta}>

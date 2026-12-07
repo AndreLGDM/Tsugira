@@ -39,26 +39,16 @@ export function Status({ organizacao: { status, contaExcluidaEm }, controle }) {
   );
 }
 
-// RF-08 / CA-25: a rejeição, com a data (sem a hora) e o motivo. A REJEITADA só consulta e diz como volta para análise (CA-34); a PENDENTE
-// que já foi rejeitada mostra "Rejeitada antes", do histórico.
-export const temUltimaDecisao = ({ status, ultimaDecisao }) => ultimaDecisao?.decisao === 'REJEITADA' && (status === 'REJEITADA' || status === 'PENDENTE');
+// RF-08 / CA-25: só a PENDENTE que já foi rejeitada mostra "Rejeitada antes", com a data (sem a hora) e o motivo, para o ADMIN conferir antes de aprovar.
+// A REJEITADA mostra só o status e "Ver histórico": a data, o motivo e como ela volta para análise ficam no histórico (CA-34).
+export const temUltimaDecisao = ({ status, ultimaDecisao }) => ultimaDecisao?.decisao === 'REJEITADA' && status === 'PENDENTE';
 
 export function UltimaDecisao({ organizacao }) {
   if (!temUltimaDecisao(organizacao)) return null;
-  const { status, ultimaDecisao } = organizacao;
-  const data = formatarData(ultimaDecisao.decididoEm.slice(0, 10));
-  if (status === 'REJEITADA')
-    return (
-      <>
-        <p className={styles.campo}>
-          Rejeitada em {data}. Motivo: {ultimaDecisao.motivo}
-        </p>
-        <p className={styles.campo}>Ela volta para análise se a organização corrigir os dados.</p>
-      </>
-    );
+  const { ultimaDecisao } = organizacao;
   return (
     <p className={styles.campo}>
-      Rejeitada antes em {data}. Motivo: {ultimaDecisao.motivo}
+      Rejeitada antes em {formatarData(ultimaDecisao.decididoEm.slice(0, 10))}. Motivo: {ultimaDecisao.motivo}
     </p>
   );
 }
@@ -86,7 +76,7 @@ export function Acoes({ organizacao, controle, variante }) {
           Rejeitar
         </Button>
       )}
-      <Link id={`historico-${id}-${variante}`} to={`/admin/organizacoes/${id}/historico`} state={{ nome }} aria-label={`Ver histórico de ${nome}`} className={styles.historico}>
+      <Link id={`historico-${id}-${variante}`} to={`/admin/organizacoes/${id}/historico`} state={{ nome, status }} aria-label={`Ver histórico de ${nome}`} className={styles.historico}>
         Ver histórico
       </Link>
     </div>

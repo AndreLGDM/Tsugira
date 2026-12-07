@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Visitante |
-| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
+| Requisitos | RF-03 (CA-1 a CA-10, CA-14 e CA-16; CA-11, CA-12, CA-17, CA-18 e CA-19, só na tela), RF-02 (CA-5, CA-7); RF-01 (CA-7, CA-9, CA-12, CA-13, CA-15 a CA-18, CA-20, pelo RF-03 / CA-8; CA-19); RF-04 (CA-13, CA-14: o desvio com sessão ativa, etapa acesso-e-ajuda); RNF-09 (CA-1 a CA-3, CA-5) e RNF-10 (CA-4, CA-7, CA-9, CA-10), só na tela |
 | Segurança | RS-01, RS-02, RS-08, RS-09, RS-12, RS-16, RS-17, RS-20, RS-21, RS-22, RS-23, RS-30, RS-31, RS-33, RS-34, RS-43, RS-46, RS-47, RS-57 |
 | Endpoint | `POST /api/organizacoes`; `POST /api/auth/senha/vazamento` (a consulta de senha vazada do [UC-01](UC-01-cadastrar-cidadao.md), diagrama 3). O arquivo estático `/municipios/{UF}.json` não é endpoint da API |
 | Perfil | público |
@@ -231,7 +231,7 @@ sequenceDiagram
             RM->>DB: SELECT municipio WHERE uf = ?
             SM-->>S: Municipio, com o código e o nome oficial
             S->>SU: criarUsuario(request.responsavel, Perfil.ORGANIZACAO)
-            alt responsável com menos de 18 anos (RS-34)
+            alt responsável com menos de 18 ou mais de 120 anos (RS-34; RF-02 / CA-7)
                 SU-->>S: CampoInvalidoException("dataNascimento")
                 S-->>C: CampoInvalidoException("responsavel.dataNascimento")
                 C-->>A: 400 com campos
@@ -273,7 +273,7 @@ sequenceDiagram
 | 400 `campos.responsavel.aceitePrivacidade` | sem o aceite | RF-03 / CA-5, RS-31 |
 | 400 `campos.perfil` | o corpo traz `perfil` no nível de cima; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
 | 400 `campos.responsavel.perfil` | o corpo traz `perfil` dentro de `responsavel`; nem usuário nem organização são criados | RF-03 / CA-6, RS-12 |
-| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados | RF-02 / CA-5, RS-34 |
+| 400 `campos.responsavel.dataNascimento` | responsável menor de 18 anos, **também quando o e-mail dele já está cadastrado**: a idade é conferida antes do e-mail, `campos` traz só `responsavel.dataNascimento`, e a resposta não é o 409; nem usuário nem organização são criados. Responsável com mais de 120 anos completos: "A data indica mais de 120 anos. Confira o ano de nascimento." | RF-02 / CA-5 e CA-7, RS-34 |
 | 403 | sem o token CSRF | RS-08 |
 | 409 | e-mail já cadastrado, também quando a unicidade falha no banco; nenhuma organização é criada | RF-03 / CA-4, RS-23 |
 
@@ -308,5 +308,5 @@ mesmos componentes:
 | Depois do 201 | navega para `/entrar` com `state.mensagem` "Cadastro recebido. Sua organização será analisada antes de poder publicar. Acompanhe o resultado em Minha organização, depois de entrar.", `state.email` com o e-mail do responsável e `state.destino` igual a `/minha-organizacao`; a `LoginPage` preenche "E-mail", deixa "Senha" vazia e com o foco e, depois do login, leva a "Minha organização" por `destinoSeguro(destino)` ([UC-03](UC-03-entrar.md)); nenhuma sessão é aberta. A navegação não leva `state.telaProtegida`: "Entre para ver esta página." não aparece | RF-03 / CA-1, CA-9, RS-33, RS-43 | fatia 2 (última frase e destino, cenários da fatia 2) |
 | Contador da descrição | junto do campo "Descrição", "0 de 1000 caracteres (mínimo 20)", ligado ao campo por `aria-describedby` e sem `aria-live`; com "Coletivo de costura", "19 de 1000 caracteres (mínimo 20)"; não impede digitar além de 1000. É o mesmo contador da observação da aprovação e do motivo da rejeição, nos `CamposDaOrganizacao`, que o perfil reusa ([UC-14](UC-14-editar-perfil-da-organizacao.md)). Só apresentação | RF-03 / CA-11 | fatia 2 (cenários da fatia 2) |
 | Dica do link | "Pode ser o site ou a página da organização numa rede social, como instagram.com/suaorganizacao. Se não tiver, deixe em branco."; o campo continua opcional, e `instagram.com/suaorganizacao` vira `https://instagram.com/suaorganizacao` ao sair do campo, pela regra da linha "Link completado". Só apresentação | RF-03 / CA-12, RNF-09 / CA-3 | fatia 2 (cenários da fatia 2) |
-| Foco e alterações não salvas | foco no primeiro campo com erro; "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7 | fatia 2 |
-| E-mail conferido | na `LoginPage`, junto da mensagem, o e-mail do responsável e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda` ([UC-42](UC-42-consultar-ajuda.md)) | RF-03 / CA-10 | fatia 2 (era 6; a `LoginPage` mostra o texto com `state.email` desde o PR 4) |
+| Foco e alterações não salvas | foco no primeiro campo com erro ou, desde a Fase 6, com dois ou mais campos com erro no envio, no `ResumoDeErros` do início do formulário (RNF-10 / CA-21; [UC-01](UC-01-cadastrar-cidadao.md)); "Sair sem salvar? O que você preencheu será perdido." com campo alterado | RNF-10 / CA-4, CA-7, CA-21 | fatia 2; o resumo, na Fase 6 |
+| E-mail conferido | na `LoginPage`, junto da mensagem, o e-mail do responsável e "Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, veja o que fazer na Ajuda.", com "veja o que fazer na Ajuda" como link para `/ajuda#email-ou-data-errados` ([UC-42](UC-42-consultar-ajuda.md)). (Fase 6: antes, "Se estiver errado, fale com a equipe pela página Ajuda.", com "Ajuda" como link para `/ajuda`) | RF-03 / CA-10 | fatia 2 (era 6; a `LoginPage` mostra o texto com `state.email` desde o PR 4); o texto e o destino do link, na Fase 6 |

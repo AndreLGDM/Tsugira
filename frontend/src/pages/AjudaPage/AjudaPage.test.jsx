@@ -10,14 +10,16 @@ vi.mock('../../services/usuarioService', () => ({ default: usuarioService, ...us
 const TITULO = 'Ajuda';
 const ABERTURA =
   'Se alguma das situações abaixo aconteceu com você, escreva para a equipe do Tsugira. Conte o que aconteceu e informe o e-mail da sua conta. Não envie senha nem foto de documento.';
+// Fase 6 (item 4 de cenarios/fase-6.md): "Cadastrei o e-mail errado" saiu da lista de casos de escrever do PR 4
 const CASOS = [
   ['Minha conta foi desativada', 'Se você não consegue entrar e acha que sua conta foi desativada, escreva contando o que aconteceu.'],
-  ['Cadastrei o e-mail errado', 'O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo.'],
   [
     'Minha organização foi rejeitada e eu discordo',
     'Primeiro, veja o motivo em Minha organização: você pode corrigir os dados e salvar para pedir uma nova análise. Se ainda discordar, escreva explicando por quê.',
   ],
 ];
+// o caso que saiu na Fase 6 (RF-32 / CA-4 revisto): não aparece para ninguém
+const EMAIL_ERRADO_SAIU = ['Cadastrei o e-mail errado', 'O e-mail não pode ser trocado depois do cadastro. Escreva contando qual e-mail foi cadastrado e qual é o certo.'];
 // o quarto caso entra na fatia 6, com o RF-29 (UC-42)
 const QUARTO_CASO = 'Não recebo o e-mail para criar uma nova senha';
 const TEXTO_DO_QUARTO_CASO =
@@ -60,18 +62,44 @@ const CASO = {
     link: ['Excluir conta', '/meus-dados#excluir-conta'],
   },
   desativada: { titulo: CASOS[0][0], texto: CASOS[0][1] },
-  emailErrado: { titulo: CASOS[1][0], texto: CASOS[1][1] },
-  rejeitada: { titulo: CASOS[2][0], texto: CASOS[2][1], link: ['Minha organização', '/minha-organizacao'] },
+  rejeitada: { titulo: CASOS[1][0], texto: CASOS[1][1], link: ['Minha organização', '/minha-organizacao'] },
   semEmail: { titulo: QUARTO_CASO, texto: TEXTO_DO_QUARTO_CASO, link: ['Esqueci minha senha', '/esqueci-minha-senha'] },
+  // Fase 6 (RF-32, tabela revista; UC-42): o mesmo título, com o texto e o link de cada perfil
+  emailOuDataVisitante: {
+    titulo: 'Cadastrei o e-mail ou a data de nascimento errados',
+    texto:
+      'O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Entre na conta, exclua-a em Meus dados e cadastre-se de novo com os dados certos. Se não consegue entrar, crie outra conta com o e-mail certo. Se a conta é de uma organização, excluí-la tira do ar todas as oportunidades dela, e a nova conta passa por uma nova análise.',
+    // acompanhou o contrato (correção do /gate da Fase 6, RF-32 revisto): o caso do visitante tem dois links, "Entrar" e depois "Criar conta"
+    links: [
+      ['Entrar', '/entrar'],
+      ['Criar conta', '/cadastro'],
+    ],
+  },
+  emailOuDataCidadao: {
+    titulo: 'Cadastrei o e-mail ou a data de nascimento errados',
+    texto:
+      'O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Exclua a conta em Meus dados e cadastre-se de novo com os dados certos. Ao excluir, suas inscrições também são apagadas.',
+    link: ['Excluir conta', '/meus-dados#excluir-conta'],
+  },
+  emailOuDataOrganizacao: {
+    titulo: 'Cadastrei o e-mail ou a data de nascimento errados',
+    texto:
+      'O e-mail e a data de nascimento não podem ser trocados depois do cadastro, nem pela equipe. Exclua a conta em Meus dados e cadastre a organização de novo com os dados certos. Atenção: excluir a conta tira do ar todas as oportunidades da organização, e a nova conta passa por uma nova análise antes de publicar.',
+    link: ['Excluir conta', '/meus-dados#excluir-conta'],
+  },
 };
 const TODOS_OS_CASOS = Object.values(CASO);
+// os links de um caso, na ordem da tela: `links` quando o caso tem mais de um, senão `link`
+const linksDe = (caso) => caso.links ?? (caso.link ? [caso.link] : []);
 
 const usuario = (perfil) => ({ id: 1, nome: 'Maria Souza', email: 'maria@exemplo.com', dataNascimento: perfil === 'ADMIN' ? null : '1990-05-10', perfil });
 // RF-32 / CA-4: [perfil, usuário (null = visitante), casos de "Você resolve aqui", casos de "Escreva para a equipe", tem a abertura]
+// acompanhou o contrato (Fase 6, item 4; RF-32 / CA-4): o caso de e-mail ou data errados passa a "Você resolve aqui" para visitante, CIDADAO
+// e ORGANIZACAO; o visitante ganha os dois grupos; o CIDADAO perde a abertura e fica sem casos em "Escreva para a equipe"
 const PERFIS = [
-  ['visitante', null, [], [CASO.desativada, CASO.emailErrado, CASO.rejeitada, CASO.semEmail], true],
-  ['CIDADAO', usuario('CIDADAO'), [CASO.trocarSenha, CASO.cancelarInscricao, CASO.excluirConta], [CASO.emailErrado], true],
-  ['ORGANIZACAO', usuario('ORGANIZACAO'), [CASO.trocarSenha, CASO.mudarLocal, CASO.excluirOrganizacao], [CASO.emailErrado, CASO.rejeitada], true],
+  ['visitante', null, [CASO.emailOuDataVisitante], [CASO.desativada, CASO.rejeitada, CASO.semEmail], true],
+  ['CIDADAO', usuario('CIDADAO'), [CASO.trocarSenha, CASO.cancelarInscricao, CASO.excluirConta, CASO.emailOuDataCidadao], [], false],
+  ['ORGANIZACAO', usuario('ORGANIZACAO'), [CASO.trocarSenha, CASO.mudarLocal, CASO.excluirOrganizacao, CASO.emailOuDataOrganizacao], [CASO.rejeitada], true],
   ['ADMIN', usuario('ADMIN'), [CASO.trocarSenha], [], false],
 ];
 const LOGADOS = PERFIS.filter(([, quem]) => quem);
@@ -104,7 +132,7 @@ const navegacao = () => JSON.parse(screen.getByLabelText('Navegação').textCont
 
 // CONTATO_EMAIL é fixado no build (import.meta.env): o valor é trocado antes de a página ser importada (vi.stubEnv)
 let roteador;
-async function renderizar(contato, { esperarSessao = true } = {}) {
+async function renderizar(contato, { esperarSessao = true, entrada = '/ajuda' } = {}) {
   vi.stubEnv('CONTATO_EMAIL', contato);
   vi.resetModules();
   const { default: SessaoProvider } = await import('../../SessaoProvider');
@@ -123,7 +151,7 @@ async function renderizar(contato, { esperarSessao = true } = {}) {
         ],
       },
     ],
-    { initialEntries: ['/ajuda'] },
+    { initialEntries: [entrada] },
   );
   const resultado = render(<RouterProvider router={roteador} />);
   if (esperarSessao) {
@@ -151,7 +179,8 @@ afterEach(() => {
 // Os testes deste bloco são do PR 4 e da fatia 6. Na etapa acesso-e-ajuda, só a montagem mudou: a página passou a ler a sessão (RF-32 / CA-1
 // revisto, UC-42), então ela é desenhada dentro do SessaoProvider, como visitante (a consulta de sessão responde 401).
 describe('AjudaPage', () => {
-  it('RF-32 / CA-1: mostra o título, a abertura e os três casos do PR 4 com os textos exatos', async () => {
+  // acompanhou o contrato (Fase 6, item 4; RF-32 / CA-1): dos três casos do PR 4, "Cadastrei o e-mail errado" saiu
+  it('RF-32 / CA-1: mostra o título, a abertura e os casos de escrever do PR 4 que continuam, com os textos exatos, sem "Cadastrei o e-mail errado"', async () => {
     await renderizar('equipe@tsugira.exemplo');
 
     expect(screen.getByRole('heading', { level: 1, name: TITULO })).toBeInTheDocument();
@@ -160,6 +189,7 @@ describe('AjudaPage', () => {
       expect(screen.getByText(textoCompleto(caso))).toBeInTheDocument();
       expect(screen.getByText(textoCompleto(texto))).toBeInTheDocument();
     }
+    expect(screen.queryByText(textoCompleto(EMAIL_ERRADO_SAIU[0]))).not.toBeInTheDocument();
   });
 
   it('RF-32 / CA-1, RF-29: o quarto caso, "Não recebo o e-mail para criar uma nova senha", aparece com o texto exato (fatia 6)', async () => {
@@ -195,6 +225,7 @@ describe('AjudaPage', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // acompanhou o contrato (Fase 6, item 4; RF-32 / CA-1): a lista CASOS não tem mais "Cadastrei o e-mail errado"
   it.each([
     ['ausente', undefined],
     ['vazia', ''],
@@ -252,7 +283,8 @@ describe('AjudaPage, por perfil (RF-32 / CA-4 a CA-6)', () => {
         expect(segue(elementoDoTitulo, elementoDoTexto), `o texto de "${titulo}" não vem depois do título`).toBe(true);
         anterior = elementoDoTexto;
       }
-      for (const { titulo } of TODOS_OS_CASOS.filter((caso) => !visiveis.some(([visivel]) => visivel === caso))) {
+      // o caso de e-mail ou data errados tem o mesmo título nos três perfis: a ausência é conferida pelo título
+      for (const { titulo } of TODOS_OS_CASOS.filter((caso) => !visiveis.some(([visivel]) => visivel.titulo === caso.titulo))) {
         expect(screen.queryByText(textoCompleto(titulo)), `"${titulo}" não é caso deste perfil`).not.toBeInTheDocument();
       }
 
@@ -272,16 +304,25 @@ describe('AjudaPage, por perfil (RF-32 / CA-4 a CA-6)', () => {
     await renderizar('equipe@tsugira.exemplo');
 
     const visiveis = [...resolve, ...escreva];
-    const esperados = [...visiveis.filter((caso) => caso.link).map(({ link }) => link), ['equipe@tsugira.exemplo', 'mailto:equipe@tsugira.exemplo']];
+    const esperados = [...visiveis.flatMap(linksDe), ['equipe@tsugira.exemplo', 'mailto:equipe@tsugira.exemplo']];
     const links = screen.getAllByRole('link').map((link) => [link.textContent.trim(), link.getAttribute('href')]);
     expect(links.toSorted()).toEqual(esperados.toSorted());
 
+    // acompanhou o contrato (Fase 6, item 4): CIDADAO e ORGANIZACAO passam a ter dois links "Excluir conta"; cada um é o do seu caso, na ordem
+    // acompanhou o contrato (correção do /gate da Fase 6): no caso com mais de um link, eles vêm na ordem do fixture
+    const anteriores = [];
     visiveis.forEach((caso, i) => {
-      if (!caso.link) return;
-      const link = screen.getByRole('link', { name: caso.link[0] });
-      expect(segue(screen.getByText(textoCompleto(caso.texto)), link), `o link "${caso.link[0]}" não vem depois do texto do caso`).toBe(true);
-      const proximo = visiveis[i + 1];
-      if (proximo) expect(segue(link, screen.getByText(textoCompleto(proximo.titulo))), `o link "${caso.link[0]}" passou do caso seguinte`).toBe(true);
+      let anterior = screen.getByText(textoCompleto(caso.texto));
+      for (const [nome, destino] of linksDe(caso)) {
+        const mesmoNome = anteriores.filter((outro) => outro === nome).length;
+        anteriores.push(nome);
+        const link = screen.getAllByRole('link', { name: nome })[mesmoNome];
+        expect(link).toHaveAttribute('href', destino);
+        expect(segue(anterior, link), `o link "${nome}" não vem depois do texto do caso (ou do link anterior dele)`).toBe(true);
+        const proximo = visiveis[i + 1];
+        if (proximo) expect(segue(link, screen.getByText(textoCompleto(proximo.titulo))), `o link "${nome}" passou do caso seguinte`).toBe(true);
+        anterior = link;
+      }
     });
   });
 
@@ -362,7 +403,8 @@ describe('AjudaPage, por perfil (RF-32 / CA-4 a CA-6)', () => {
     const user = userEvent.setup();
     await renderizar('equipe@tsugira.exemplo');
 
-    await user.click(screen.getByRole('link', { name: nome }));
+    // acompanhou o contrato (Fase 6, item 4): "Excluir conta" aparece também no caso de e-mail ou data errados; o primeiro é o do caso de excluir
+    await user.click(screen.getAllByRole('link', { name: nome })[0]);
 
     const { pathname, hash, state } = navegacao();
     expect(pathname).toBe(caminho);
@@ -436,5 +478,148 @@ describe('AjudaPage, gate da etapa (RF-32 / CA-4, CA-6)', () => {
     await screen.findByRole('heading', { level: 2, name: ESCREVA });
     expect(screen.getByRole('link', { name: 'equipe@tsugira.exemplo' })).toBe(link);
     expect(link).toHaveFocus();
+  });
+});
+
+// Fase 6, item 4 de cenarios/fase-6.md (RF-32 / CA-4 revisto, RF-05 / CA-12, RS-10, RS-32; UC-42): o caso de e-mail ou data errados
+const ID_DO_CASO = 'email-ou-data-errados';
+const TITULO_DO_CASO = 'Cadastrei o e-mail ou a data de nascimento errados';
+const COM_O_CASO = [
+  ['visitante', null, CASO.emailOuDataVisitante],
+  ['CIDADAO', usuario('CIDADAO'), CASO.emailOuDataCidadao],
+  ['ORGANIZACAO', usuario('ORGANIZACAO'), CASO.emailOuDataOrganizacao],
+];
+// o trecho da página que vai do título do caso até o título seguinte (ou o fim da página)
+function trechoDoCaso(titulo) {
+  const seguintes = [...document.querySelectorAll('h2, h3, dt')].filter((el) => segue(titulo, el) && !titulo.contains(el));
+  const trecho = document.createRange();
+  trecho.setStartBefore(titulo);
+  if (seguintes.length) trecho.setEndBefore(seguintes[0]);
+  else trecho.setEndAfter(document.body.lastChild);
+  return trecho;
+}
+
+describe('AjudaPage, Fase 6: e-mail ou data de nascimento errados (RF-32 / CA-4, RF-05 / CA-12, RS-10, RS-32)', () => {
+  it.each(COM_O_CASO)(
+    'RF-32 / CA-4, RF-05 / CA-12: para %s, o caso "Cadastrei o e-mail ou a data de nascimento errados" fica em "Você resolve aqui", com o id email-ou-data-errados e tabindex -1 no título, o texto do perfil e o link',
+    async (_perfil, quem, caso) => {
+      comSessao(quem);
+      await renderizar('equipe@tsugira.exemplo');
+
+      const titulo = await waitFor(() => {
+        const elemento = document.getElementById(ID_DO_CASO);
+        expect(elemento, 'o título do caso tem o id email-ou-data-errados').not.toBeNull();
+        return elemento;
+      });
+      expect(titulo.textContent.replace(/\s+/g, ' ').trim()).toBe(TITULO_DO_CASO);
+      expect(titulo).toHaveAttribute('tabindex', '-1');
+      expect(grupoDe(titulo)).toBe(RESOLVE);
+      const texto = screen.getByText(textoCompleto(caso.texto));
+      expect(segue(titulo, texto)).toBe(true);
+      for (const [nome, destino] of linksDe(caso)) {
+        const link = screen.getAllByRole('link', { name: nome }).find((candidato) => segue(texto, candidato));
+        expect(link).toHaveAttribute('href', destino);
+      }
+    },
+  );
+
+  // correção do /gate da Fase 6: o texto do visitante manda entrar na conta; o caso leva também o link "Entrar", além de "Criar conta"
+  it('RF-32: para o visitante, o caso de e-mail ou data errados tem exatamente os links "Entrar" (/entrar) e "Criar conta" (/cadastro), nessa ordem', async () => {
+    comSessao(null);
+    await renderizar('equipe@tsugira.exemplo');
+
+    const titulo = await waitFor(() => {
+      const elemento = document.getElementById(ID_DO_CASO);
+      expect(elemento, 'o título do caso tem o id email-ou-data-errados').not.toBeNull();
+      return elemento;
+    });
+    const links = [...trechoDoCaso(titulo).cloneContents().querySelectorAll('a')].map((link) => [link.textContent.trim(), link.getAttribute('href')]);
+    expect(links).toEqual([
+      ['Entrar', '/entrar'],
+      ['Criar conta', '/cadastro'],
+    ]);
+  });
+
+  it('RF-32 / CA-4, RF-05 / CA-12: o ADMIN não vê o caso de e-mail ou data errados nem o id email-ou-data-errados', async () => {
+    comSessao(usuario('ADMIN'));
+    await renderizar('equipe@tsugira.exemplo');
+
+    await screen.findByRole('heading', { level: 2, name: RESOLVE });
+    expect(screen.queryByText(textoCompleto(TITULO_DO_CASO))).not.toBeInTheDocument();
+    expect(document.getElementById(ID_DO_CASO)).toBeNull();
+  });
+
+  it.each(PERFIS)('RF-32 / CA-4: "Cadastrei o e-mail errado", que mandava escrever à equipe, não aparece para %s', async (_perfil, quem) => {
+    comSessao(quem);
+    const { container } = await renderizar('equipe@tsugira.exemplo');
+
+    await screen.findByRole('heading', { level: 2, name: ESCREVA });
+    expect(screen.queryByText(textoCompleto(EMAIL_ERRADO_SAIU[0]))).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain(EMAIL_ERRADO_SAIU[1]);
+  });
+
+  it.each(COM_O_CASO.slice(1))(
+    'RS-32: a Ajuda não promete troca de e-mail nem de data de nascimento (%s): manda excluir a conta em Meus dados e cadastrar de novo, sem mailto nem "Escreva para a equipe" no caso',
+    async (perfil, quem, caso) => {
+      comSessao(quem);
+      const { container } = await renderizar('equipe@tsugira.exemplo');
+
+      const titulo = await screen.findByText(textoCompleto(TITULO_DO_CASO));
+      expect(caso.texto).toMatch(/não podem ser trocados depois do cadastro, nem pela equipe\./);
+      expect(caso.texto).toMatch(/Exclua a conta em Meus dados e cadastre/);
+      expect(screen.getByText(textoCompleto(caso.texto))).toBeInTheDocument();
+      expect(grupoDe(titulo)).toBe(RESOLVE);
+      // nada no caso leva a escrever para a equipe
+      const fragmento = trechoDoCaso(titulo).cloneContents();
+      expect(fragmento.querySelector('a[href^="mailto:"]')).toBeNull();
+      expect(fragmento.textContent).not.toMatch(/Escreva para a equipe|escreva/i);
+      // nenhum texto da página diz que a equipe troca ou corrige o e-mail ou a data
+      expect(container.textContent).not.toMatch(/equipe (pode )?(troca|trocar|corrige|corrigir|altera|alterar)/i);
+      if (perfil === 'ORGANIZACAO') expect(caso.texto).toMatch(/excluir a conta tira do ar todas as oportunidades da organização/);
+    },
+  );
+
+  it.each(PERFIS)('RS-10, RS-32: a Ajuda de %s não diz como o e-mail do ADMIN é definido', async (_perfil, quem) => {
+    comSessao(quem);
+    const { container } = await renderizar('equipe@tsugira.exemplo');
+
+    await screen.findByRole('heading', { level: 2, name: ESCREVA });
+    for (const proibido of ['ADMIN_EMAIL', 'ADMIN_SENHA', '.env']) expect(container.textContent).not.toContain(proibido);
+    expect(container.textContent).not.toMatch(/variável de ambiente/i);
+  });
+
+  it.each(COM_O_CASO)('RF-05 / CA-12, RF-01 / CA-14: aberta em /ajuda#email-ou-data-errados por %s, o foco vai ao título do caso', async (_perfil, quem) => {
+    comSessao(quem);
+    await renderizar('equipe@tsugira.exemplo', { entrada: `/ajuda#${ID_DO_CASO}` });
+
+    const titulo = await screen.findByText(textoCompleto(TITULO_DO_CASO));
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById(ID_DO_CASO)));
+    expect(titulo.closest(`#${ID_DO_CASO}`) ?? titulo).toBe(document.getElementById(ID_DO_CASO));
+  });
+
+  it('RF-05 / CA-12, RF-32 / CA-6: aberta em /ajuda#email-ou-data-errados com a sessão ainda desconhecida, o foco vai ao título do caso quando ele aparece', async () => {
+    let responder;
+    usuarioService.buscarEu.mockReturnValue(new Promise((resolver) => (responder = resolver)));
+    await renderizar('equipe@tsugira.exemplo', { esperarSessao: false, entrada: `/ajuda#${ID_DO_CASO}` });
+    expect(screen.getByText('Carregando...')).toBeInTheDocument();
+    expect(document.getElementById(ID_DO_CASO)).toBeNull();
+
+    await act(async () => responder(usuario('CIDADAO')));
+
+    await screen.findByText(textoCompleto(TITULO_DO_CASO));
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById(ID_DO_CASO)));
+  });
+
+  it.each([
+    ['o ADMIN, que não tem o caso', usuario('ADMIN'), `/ajuda#${ID_DO_CASO}`],
+    ['outro fragmento', usuario('CIDADAO'), '/ajuda#outro-caso'],
+    ['sem fragmento', usuario('CIDADAO'), '/ajuda'],
+  ])('RF-05 / CA-12: com %s, o foco não se move e nenhum erro aparece', async (_caso, quem, entrada) => {
+    comSessao(quem);
+    await renderizar('equipe@tsugira.exemplo', { entrada });
+
+    await screen.findByRole('heading', { level: 2, name: RESOLVE });
+    expect(document.activeElement).toBe(document.body);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

@@ -248,7 +248,14 @@ função não faz nada: o 401 do próprio login, o 401 da recuperação da sess�
 sem chamar a API, com o mesmo `state.destino` e sem a mensagem de sessão expirada (RF-04 / CA-8).
 Desde a fatia 2 (decisão do usuário em 2026-12-03), o `ProtectedRoute` põe também
 `state.telaProtegida` verdadeiro, e a `LoginPage` mostra "Entre para ver esta página."
-(RF-06 / CA-9); a ida por sessão expirada não leva essa chave e mostra só a mensagem dela.
+(RF-06 / CA-9); a ida por sessão expirada não leva essa chave e mostra só a mensagem dela. Desde
+a Fase 6 (item 7 de [`cenarios/fase-6.md`](../../cenarios/fase-6.md)), o mesmo estado do
+`ProtectedRoute` leva `state.focarTitulo` verdadeiro, e o `Layout` põe o foco no título principal
+da tela de login; a ida por sessão expirada não leva essa chave. Com perfil sem permissão, o
+`ProtectedRoute` mostra o título principal "Sem permissão", que recebe o foco, e, logo abaixo,
+"Esta página é de outro tipo de conta." seguido do link "Ir para a página inicial", que leva a `/`
+(RF-06 / CA-6; texto revisto no `/gate` da Fase 6: antes, "Você não tem permissão para acessar
+esta página.").
 
 **O que estava preenchido não se perde** (RF-06 / CA-8; PR 4, e cada formulário que exige login o
 segue na sua fatia). Quando o 401 chega no envio de um formulário de RNF-10 / CA-7 (por exemplo,
@@ -302,8 +309,8 @@ sequenceDiagram
         end
     else visitante abre uma tela protegida (RF-04 / CA-8, RF-06 / CA-9)
         U->>PR: abre "/minhas-inscricoes" sem sessão
-        PR->>L: Navigate para "/entrar" com replace, state.destino igual a "/minhas-inscricoes" (pathname, search e hash) e, desde a fatia 2, state.telaProtegida verdadeiro
-        L-->>U: tela de login com "Entre para ver esta página." (fatia 2), sem mensagem de sessão expirada (o estado não tem sessaoExpirada)
+        PR->>L: Navigate para "/entrar" com replace, state.destino igual a "/minhas-inscricoes" (pathname, search e hash), desde a fatia 2, state.telaProtegida verdadeiro e, desde a Fase 6, state.focarTitulo verdadeiro
+        L-->>U: tela de login com "Entre para ver esta página." (fatia 2), sem mensagem de sessão expirada (o estado não tem sessaoExpirada) e, desde a Fase 6, com o foco no título principal dela
     else 401 sem usuário em memória
         PG->>A: login com senha errada, ou a recuperação da sessão
         A->>SEG: a requisição
@@ -342,7 +349,7 @@ sequenceDiagram
 | depois de entrar de novo | a pessoa volta à tela em que estava, com caminho, consulta e fragmento | RF-06 / CA-7, RF-04 / CA-8 |
 | 401 do próprio login | só "E-mail ou senha incorretos. Confira os dados e tente de novo."; sem a mensagem de sessão expirada | RF-06 / CA-7, RF-04 / CA-2 |
 | 401 da recuperação da sessão, ao abrir a aplicação | menu de visitante, sem mensagem e sem ir ao login | RF-06 / CA-7, RF-04 / CA-6 |
-| visitante abre tela protegida | login com "Entre para ver esta página." (fatia 2, pelo `state.telaProtegida` do `ProtectedRoute`; antes, sem mensagem); depois de entrar, a tela pedida | RF-04 / CA-8, RF-06 / CA-9 |
+| visitante abre tela protegida | login com "Entre para ver esta página." (fatia 2, pelo `state.telaProtegida` do `ProtectedRoute`; antes, sem mensagem) e, desde a Fase 6, com o foco no título principal da tela de login (pelo `state.focarTitulo` do mesmo estado; antes, o foco ficava no `body`); depois de entrar, a tela pedida | RF-04 / CA-8, RF-06 / CA-9 |
 | destino que não é caminho interno (`https://exemplo.org`, `//exemplo.org`, `javascript:alert(1)`) | ignorado: a pessoa vai para `/`, sem mensagem de erro, e a página nunca sai da própria origem | RF-04 / CA-8, RS-43 |
 | quem saiu por "Sair" ou redefiniu a senha | `sair()` e `esquecer()` não navegam com `state.sessaoExpirada`: a mensagem não aparece; e descartam o rascunho | RF-06 / CA-7, RF-04 / CA-5 |
 | volta ao login por outro caminho depois de uma sessão vencida (menu, link ou endereço digitado) | sem `state.sessaoExpirada` na navegação, a `LoginPage` não mostra a mensagem de sessão expirada (achado do portão de qualidade do PR 4) | RF-06 / CA-7 |

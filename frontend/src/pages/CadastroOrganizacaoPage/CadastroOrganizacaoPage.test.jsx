@@ -1477,3 +1477,94 @@ describe('CadastroOrganizacaoPage, cidade pela lista do IBGE (RF-03 / CA-16 a CA
     expect(organizacaoService.cadastrar.mock.calls[0][0].organizacao).toEqual(expect.objectContaining({ cidade: 'Bonito', uf: 'MS' }));
   });
 });
+
+// Fase 6 (item 5 de cenarios/fase-6.md): resumo de erros no envio (RNF-10 / CA-21, CA-4; RS-17, RS-23; UC-02)
+describe('CadastroOrganizacaoPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => {
+  const resumo = () => screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+  const linksDoResumo = () => within(resumo()).getAllByRole('link').map((link) => link.textContent.trim());
+  const depois = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('RNF-10 / CA-21: nome da organização e descrição vazios não chamam a API e mostram "Corrija 2 campos para continuar.", com o foco no aviso', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { nomeOrganizacao: '', descricao: '' });
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nome da organização', 'Descrição']);
+    expect(campo.enviar().closest('form')).toContainElement(resumo());
+    expect(depois(resumo(), campo.nome())).toBe(true);
+    expect(campo.nomeOrganizacao()).toHaveAccessibleDescription(/.+/);
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+
+  it('RNF-10 / CA-21: escolher "Descrição" no resumo leva o foco ao campo, sem "Sair sem salvar?"', async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { nomeOrganizacao: '', descricao: '' });
+    await waitFor(() => expect(resumo()).toHaveFocus());
+
+    await user.click(within(resumo()).getByRole('link', { name: 'Descrição' }));
+
+    expect(campo.descricao()).toHaveFocus();
+    expect(roteador.state.location.pathname).toBe('/cadastro/organizacao');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-21, CA-4: com um só campo com erro, não há resumo e o foco vai para o campo', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user, { nomeOrganizacao: '' });
+
+    await waitFor(() => expect(campo.nomeOrganizacao()).toHaveFocus());
+    expect(resumo()).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-21, RS-17, RS-23: os erros do campos da API entram no resumo pelo nome da tela; a chave sem campo na tela fica de fora', async () => {
+    const campos = {
+      'responsavel.email': 'Mensagem do servidor sobre o e-mail.',
+      'organizacao.descricao': 'Mensagem do servidor sobre a descrição.',
+      'organizacao.status': 'Mensagem do servidor sobre um campo que a tela não tem.',
+    };
+    organizacaoService.cadastrar.mockRejectedValue(erroApi(400, 'Um ou mais campos estão inválidos.', campos));
+    const user = userEvent.setup();
+    renderizar();
+
+    await preencherEEnviar(user);
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['E-mail', 'Descrição']);
+    expect(campo.email()).toHaveAccessibleDescription(contem(campos['responsavel.email']));
+    expect(campo.descricao()).toHaveAccessibleDescription(contem(campos['organizacao.descricao']));
+    for (const proibido of ['status', campos['organizacao.status'], campos['responsavel.email']]) expect(resumo().textContent).not.toContain(proibido);
+  });
+
+  // correção do /gate da Fase 6 (RNF-10 / CA-21, CA-13): enquanto o resumo está na tela, o erro mostrado ao sair de um campo entra nele
+  it('RNF-10 / CA-21, CA-13: com o resumo na tela, "ftp://x" no Link e "123" no CNPJ entram no resumo ao sair de cada campo, na ordem da tela, e a contagem sobe sem mover o foco', async () => {
+    const campoCnpj = () => screen.getByLabelText(/^CNPJ/);
+    const user = userEvent.setup();
+    renderizar();
+    await preencherEEnviar(user, { nomeOrganizacao: '', descricao: '' });
+    await waitFor(() => expect(resumo()).toHaveFocus());
+
+    await user.type(campo.link(), 'ftp://x');
+    await user.click(campoCnpj());
+
+    await waitFor(() => expect(campo.link()).toHaveAccessibleDescription(contem(MSG_LINK_INVALIDO)));
+    expect(resumo(), 'o resumo continua na tela').not.toBeNull();
+    expect(resumo()).toHaveAccessibleName('Corrija 3 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nome da organização', 'Descrição', 'Link']);
+    expect(campoCnpj()).toHaveFocus();
+
+    await user.type(campoCnpj(), '123');
+    await user.click(campo.nomeOrganizacao());
+
+    await waitFor(() => expect(resumo()).toHaveAccessibleName('Corrija 4 campos para continuar.'));
+    expect(linksDoResumo()).toEqual(['Nome da organização', 'Descrição', 'Link', 'CNPJ']);
+    expect(campo.nomeOrganizacao()).toHaveFocus();
+    expect(organizacaoService.cadastrar).not.toHaveBeenCalled();
+  });
+});

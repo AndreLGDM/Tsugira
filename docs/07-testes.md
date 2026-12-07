@@ -48,6 +48,7 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | Busca ampliada (RF-15, RF-16 CA-16, RNF-08 CA-4 e CA-5, RS-09, RS-56; ADR-044) | 1886 | 98,8 % (service + controller) | (junto com service) | 2199 (69 arquivos) | 98,85 % |
 | Cidade pela lista do IBGE (RF-03 CA-17 e CA-18, RF-07 CA-8 e CA-9, RF-11 CA-19, RF-12 CA-7, RF-13 CA-11, RF-15 CA-6, RF-16 CA-17, RS-57; ADR-045) | 2095 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2338 (72 arquivos) | 98,92 % |
 | Acesso com sessão ativa e Ajuda por perfil (RF-01 CA-23, RF-03 CA-19, RF-04 CA-13 e CA-14, RF-13 CA-13, RF-29 CA-15 a CA-17, RF-30 CA-6, RF-32 CA-4 a CA-6, RNF-10 CA-17 e CA-20, RS-41, RS-43; só frontend) | 2093 (0 falhas; backend sem mudança) | 98,5 % (service + controller) | (junto com service) | 2497 (73 arquivos) | 98,90 % (2790/2821) |
+| Fase 6, integração (RF-01 CA-13 e CA-14, RF-02 CA-7, RF-03 CA-10, RF-04 CA-11, RF-05 CA-12, RF-06 CA-6, CA-7 e CA-9, RF-08 CA-25 e CA-27, RF-15 CA-16 e CA-20, RF-32 CA-1 e CA-4, RNF-10 CA-4, CA-11, CA-14, CA-15 e CA-21, RS-03, RS-10, RS-15, RS-17, RS-32, RS-34, RS-36, RS-41, RS-46) | 2141 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2681 (74 arquivos) | 99,03 % (2876/2904) |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
 

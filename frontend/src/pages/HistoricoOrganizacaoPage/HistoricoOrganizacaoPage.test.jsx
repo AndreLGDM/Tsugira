@@ -61,13 +61,13 @@ const SEM_COPIA = {
 };
 
 let roteador;
-function renderizar({ id = '7', state } = {}) {
+function renderizar({ id = '7', state, search = '' } = {}) {
   roteador = createMemoryRouter(
     [
       { path: '/admin/organizacoes/:id/historico', element: <HistoricoOrganizacaoPage /> },
       { path: '/admin/organizacoes', element: <h1>Lista de organizações</h1> },
     ],
-    { initialEntries: [{ pathname: `/admin/organizacoes/${id}/historico`, state }] },
+    { initialEntries: [{ pathname: `/admin/organizacoes/${id}/historico`, search, state }] },
   );
   return render(<RouterProvider router={roteador} />);
 }
@@ -237,5 +237,52 @@ describe('HistoricoOrganizacaoPage', () => {
     expect(screen.getByText('<i>Coletivo</i> Travessia')).toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(document.querySelector('b, i, script')).toBeNull();
+  });
+});
+
+// Fase 6, item 1 de cenarios/fase-6.md (RF-08 / CA-25 revisto; UC-43): a frase da REJEITADA saiu da lista e vai ao topo do histórico,
+// com o status que vem no estado da navegação, como o nome
+describe('HistoricoOrganizacaoPage, Fase 6 (RF-08 / CA-25)', () => {
+  const VOLTA_PARA_ANALISE = 'Ela volta para análise se a organização corrigir os dados.';
+
+  it('RF-08 / CA-25: com state.status REJEITADA, mostra "Ela volta para análise se a organização corrigir os dados." logo abaixo do nome, fora das decisões', async () => {
+    organizacaoService.listarDecisoes.mockResolvedValue([REJEICAO, APROVACAO]);
+    renderizar({ state: { nome: 'Coletivo Travessia', status: 'REJEITADA' } });
+
+    await decisoes();
+    const frase = await screen.findByText(VOLTA_PARA_ANALISE);
+    expect(frase.closest('li'), 'a frase fica no topo, fora da lista de decisões').toBeNull();
+    const nome = screen.getAllByText('Coletivo Travessia').find((el) => !el.closest('li'));
+    expect(nome.compareDocumentPosition(frase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(frase.compareDocumentPosition(document.querySelector('ol')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // a rejeição continua na lista, com a data e o motivo (CA-17)
+    expect(screen.getByRole('heading', { name: 'Rejeitada em 25/11/2026 às 14:15, por Bruno Lima' })).toBeInTheDocument();
+    expect(screen.getByText(MOTIVO)).toBeInTheDocument();
+    // o status não vai para o endereço (RS-33)
+    expect(roteador.state.location.search).toBe('');
+  });
+
+  it.each([
+    ['aberta pelo endereço, sem estado', undefined],
+    ['com state.status PENDENTE', { nome: 'Coletivo Travessia', status: 'PENDENTE' }],
+    ['com state.status APROVADA', { nome: 'Coletivo Travessia', status: 'APROVADA' }],
+    ['só com state.nome', { nome: 'Coletivo Travessia' }],
+  ])('RF-08 / CA-25: %s, não mostra a frase, e a rejeição continua na lista', async (_caso, state) => {
+    organizacaoService.listarDecisoes.mockResolvedValue([REJEICAO]);
+    renderizar({ state });
+
+    await decisoes();
+    expect(screen.getByRole('heading', { name: 'Rejeitada em 25/11/2026 às 14:15, por Bruno Lima' })).toBeInTheDocument();
+    expect(screen.queryByText(VOLTA_PARA_ANALISE)).not.toBeInTheDocument();
+  });
+
+  // correção do /gate da Fase 6 (RS-15, RS-33): o status só vale vindo do estado da navegação; o endereço não o fornece
+  it('RS-15, RF-08 / CA-25: aberta com ?status=REJEITADA no endereço e sem estado, não mostra a frase', async () => {
+    organizacaoService.listarDecisoes.mockResolvedValue([REJEICAO]);
+    renderizar({ search: '?status=REJEITADA' });
+
+    await decisoes();
+    expect(roteador.state.location.search).toBe('?status=REJEITADA');
+    expect(screen.queryByText(VOLTA_PARA_ANALISE)).not.toBeInTheDocument();
   });
 });

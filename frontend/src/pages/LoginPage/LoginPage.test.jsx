@@ -20,8 +20,11 @@ const CREDENCIAIS_INCORRETAS = 'E-mail ou senha incorretos. Confira os dados e t
 const MUITAS_TENTATIVAS = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
 const MSG_REDE = 'Não foi possível conectar. Verifique sua internet e tente de novo.';
 const CONTA_CRIADA = 'Conta criada. Entre para continuar.';
+// Fase 6, item 4 (RF-01 / CA-14, RF-03 / CA-10): a frase manda ao caso da Ajuda, pelo link "veja o que fazer na Ajuda"
 const CONFIRA_O_EMAIL =
-  'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, fale com a equipe pela página Ajuda.';
+  'Confira se o e-mail está certo: é para ele que enviaremos o link se você esquecer a senha. Se estiver errado, veja o que fazer na Ajuda.';
+const LINK_AJUDA = 'veja o que fazer na Ajuda';
+const DESTINO_AJUDA = '/ajuda#email-ou-data-errados';
 const SESSAO_EXPIRADA = 'Sua sessão terminou por inatividade. Entre de novo para continuar.';
 const SESSAO_EXPIRADA_COM_RASCUNHO = 'Sua sessão terminou por inatividade. Entre de novo para continuar de onde parou.';
 
@@ -198,25 +201,30 @@ describe('LoginPage', () => {
     focar.mockRestore();
   });
 
-  it('RF-01 / CA-14: vindo do cadastro, mostra o e-mail cadastrado e a frase exata, com "Ajuda" como link para /ajuda', async () => {
+  // acompanhou o contrato (Fase 6, item 4; RF-01 / CA-14): antes, "fale com a equipe pela página Ajuda.", com "Ajuda" como link para /ajuda
+  it('RF-01 / CA-14: vindo do cadastro, mostra o e-mail cadastrado e a frase exata, com "veja o que fazer na Ajuda" como link para /ajuda#email-ou-data-errados, sem state.focarTitulo', async () => {
     const user = userEvent.setup();
     renderizar({ pathname: '/entrar', state: { mensagem: CONTA_CRIADA, email: 'maria@exemplo.com' } });
 
     expect(screen.getByText(/maria@exemplo\.com/)).toBeInTheDocument();
     const frase = screen.getByText(textoCompleto(CONFIRA_O_EMAIL));
-    const ajuda = within(frase).getByRole('link', { name: 'Ajuda' });
-    expect(ajuda).toHaveAttribute('href', '/ajuda');
+    const ajuda = within(frase).getByRole('link', { name: LINK_AJUDA });
+    expect(ajuda).toHaveAttribute('href', DESTINO_AJUDA);
 
     await user.click(ajuda);
 
-    expect(await screen.findByText('Local: /ajuda')).toBeInTheDocument();
+    expect(await screen.findByText(`Local: ${DESTINO_AJUDA}`)).toBeInTheDocument();
+    // o foco vai ao título do caso, pela leitura do fragmento na Ajuda, e não ao título da página (UC-42)
+    expect(screen.getByText('Focar título: não')).toBeInTheDocument();
   });
 
-  it('RF-01 / CA-14: aberta direto, sem state.email, não mostra o e-mail conferido, a frase nem o link "Ajuda"', () => {
+  // acompanhou o contrato (Fase 6, item 4; RF-01 / CA-14): o nome do link mudou
+  it('RF-01 / CA-14: aberta direto, sem state.email, não mostra o e-mail conferido, a frase nem o link da Ajuda', () => {
     renderizar();
 
     expect(screen.queryByText(textoCompleto(CONFIRA_O_EMAIL))).not.toBeInTheDocument();
     expect(screen.queryByText(/Confira se o e-mail está certo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: LINK_AJUDA })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Ajuda' })).not.toBeInTheDocument();
     expect(screen.queryByText(CONTA_CRIADA)).not.toBeInTheDocument();
   });
@@ -420,7 +428,8 @@ describe('LoginPage', () => {
       expect(screen.getByLabelText(/^E-mail/)).toHaveAccessibleDescription(SESSAO_EXPIRADA_COM_RASCUNHO);
     });
 
-    it('RF-06 / CA-7, RNF-10 / CA-4: com o aviso de sessão e o e-mail em branco, o "E-mail" é descrito pelo erro e pelo aviso', async () => {
+    // acompanhou o contrato (Fase 6, item 6; RF-06 / CA-7): antes, o aviso ficava junto do erro, e o "E-mail" era descrito pelos dois
+    it('RF-06 / CA-7, RNF-10 / CA-4: com o aviso de sessão e o e-mail em branco, o aviso sai e o "E-mail" passa a ser descrito só pelo erro', async () => {
       const user = userEvent.setup();
       renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
       await screen.findByText(SESSAO_EXPIRADA);
@@ -429,8 +438,45 @@ describe('LoginPage', () => {
 
       const email = screen.getByLabelText(/^E-mail/);
       await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'));
-      expect(email.getAttribute('aria-describedby').split(' ')).toEqual(['email-erro', 'aviso-de-sessao']);
-      expect(email).toHaveAccessibleDescription(new RegExp(`^Erro: .+ ${SESSAO_EXPIRADA.replace(/\./g, '\\.')}$`));
+      await waitFor(() => expect(screen.queryByText(SESSAO_EXPIRADA)).not.toBeInTheDocument());
+      expect(email.getAttribute('aria-describedby').split(' ')).toEqual(['email-erro']);
+      expect(email).toHaveAccessibleDescription(/^Erro: .+/);
+      expect(document.getElementById('aviso-de-sessao')).toBeNull();
+      expect(authService.entrar).not.toHaveBeenCalled();
+    });
+
+    // Fase 6, item 6 (RF-06 / CA-7, RF-04 / CA-11): qualquer recusa, da tela ou do servidor, tira o aviso de sessão expirada, que não volta
+    it.each([
+      ['recusa na tela (e-mail em branco)', null, '', 'Tsugira#2026a'],
+      ['recusa na tela (senha em branco)', null, 'maria@exemplo.com', ''],
+      ['401 do login', erroApi(401, CREDENCIAIS_INCORRETAS), 'maria@exemplo.com', 'errada123'],
+      ['429 do login', erroApi(429, MUITAS_TENTATIVAS), 'maria@exemplo.com', 'Tsugira#2026a'],
+      ['falha de rede', erroApi(0, MSG_REDE), 'maria@exemplo.com', 'Tsugira#2026a'],
+    ])('RF-06 / CA-7, RF-04 / CA-11: %s tira o aviso de sessão expirada, que não volta enquanto a tela está aberta', async (_caso, erro, email, senha) => {
+      if (erro) authService.entrar.mockRejectedValue(erro);
+      const user = userEvent.setup();
+      renderizar({ pathname: '/entrar', state: { destino: '/minhas-inscricoes', sessaoExpirada: true } });
+      await screen.findByText(SESSAO_EXPIRADA);
+
+      await entrarCom(user, email, senha);
+
+      if (erro) expect(await screen.findByText(erro.mensagem)).toBeInTheDocument();
+      else expect(authService.entrar).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument());
+
+      await user.type(screen.getByLabelText(/^Senha/), 'x');
+      expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument();
+    });
+
+    it('RF-06 / CA-7, CA-8, RF-04 / CA-11: com rascunho, a recusa na tela tira o aviso "de onde parou", e o rascunho continua guardado', async () => {
+      const user = userEvent.setup();
+      await sessaoVencida();
+      await user.click(screen.getByRole('button', { name: 'Simular rascunho da página' }));
+      await screen.findByText(SESSAO_EXPIRADA_COM_RASCUNHO);
+
+      await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+      await waitFor(() => expect(screen.queryByText(/Sua sessão terminou/)).not.toBeInTheDocument());
       expect(authService.entrar).not.toHaveBeenCalled();
     });
 
@@ -484,6 +530,35 @@ describe('LoginPage', () => {
     await waitFor(() => expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(/.+/));
     expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/.+/);
     expect(authService.entrar).not.toHaveBeenCalled();
+  });
+
+  // Fase 6 (RNF-10 / CA-21; 03-seguranca.md, RS-17): o login fica sem resumo de erros; a recusa do servidor é a resposta única do RS-03
+  it('RS-17, RS-03: Entrar não mostra resumo de erros', async () => {
+    const resumo = () => screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+    authService.entrar.mockRejectedValue(erroApi(401, CREDENCIAIS_INCORRETAS));
+    const user = userEvent.setup();
+    renderizar();
+
+    await entrarCom(user, '', '');
+
+    await waitFor(() => expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(/.+/));
+    expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/.+/);
+    expect(resumo()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Corrija \d+ campos?/)).not.toBeInTheDocument();
+    expect(authService.entrar).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/e-mail/i), 'maria@exemplo.com');
+    await user.type(screen.getByLabelText(/^Senha/), 'errada123');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    const mensagem = await screen.findByRole('alert');
+    expect(mensagem).toHaveTextContent(CREDENCIAIS_INCORRETAS);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(resumo()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Corrija \d+ campos?/)).not.toBeInTheDocument();
+    // a resposta não diz qual dos dois campos está errado
+    expect(screen.getByLabelText(/e-mail/i)).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/^Senha/)).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('RS-17: o login não confere o formato do e-mail (RS-16)', async () => {
@@ -759,7 +834,8 @@ describe('LoginPage, fatia 2', () => {
     expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
   });
 
-  it('RF-03 / CA-9, CA-10: vindo do cadastro de organização, mostra "Cadastro recebido...", o e-mail preenchido, o foco em "Senha" e o e-mail conferido com "Ajuda"', async () => {
+  // acompanhou o contrato (Fase 6, item 4; RF-03 / CA-10): a frase e o link do e-mail conferido mudaram
+  it('RF-03 / CA-9, CA-10: vindo do cadastro de organização, mostra "Cadastro recebido...", o e-mail preenchido, o foco em "Senha" e o e-mail conferido com o link para o caso da Ajuda', async () => {
     renderizar({ pathname: '/entrar', state: { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com' } });
 
     expect(screen.getByText(CADASTRO_RECEBIDO)).toBeInTheDocument();
@@ -767,7 +843,7 @@ describe('LoginPage, fatia 2', () => {
     expect(screen.getByLabelText(/^Senha/)).toHaveValue('');
     await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveFocus());
     const frase = screen.getByText(textoCompleto(CONFIRA_O_EMAIL));
-    expect(within(frase).getByRole('link', { name: 'Ajuda' })).toHaveAttribute('href', '/ajuda');
+    expect(within(frase).getByRole('link', { name: LINK_AJUDA })).toHaveAttribute('href', DESTINO_AJUDA);
     expect(authService.entrar).not.toHaveBeenCalled();
   });
 
@@ -823,15 +899,26 @@ describe('LoginPage, fatia 2', () => {
     expect(screen.getByText(textoCompleto(CONFIRA_O_EMAIL))).toBeInTheDocument();
   });
 
-  it('RF-04 / CA-11: envio recusado na tela, com a senha em branco, não tira a mensagem do cadastro', async () => {
+  // acompanhou o contrato (Fase 6, item 6; RF-04 / CA-11): antes, a recusa feita só na tela não tirava a mensagem do cadastro
+  it.each([
+    [CONTA_CRIADA, 'cadastro de cidadão'],
+    [CADASTRO_RECEBIDO, 'cadastro de organização'],
+  ])('RF-04 / CA-11: envio recusado na tela, com a senha em branco, tira a mensagem do cadastro, que não volta; o e-mail conferido continua ("%s", %s)', async (mensagem) => {
     const user = userEvent.setup();
-    renderizar({ pathname: '/entrar', state: { mensagem: CADASTRO_RECEBIDO, email: 'maria@exemplo.com' } });
+    renderizar({ pathname: '/entrar', state: { mensagem, email: 'maria@exemplo.com' } });
+    expect(screen.getByText(mensagem)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
     await waitFor(() => expect(screen.getByLabelText(/^Senha/)).toHaveAccessibleDescription(/.+/));
     expect(authService.entrar).not.toHaveBeenCalled();
-    expect(screen.getByText(CADASTRO_RECEBIDO)).toBeInTheDocument();
+    expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveValue('maria@exemplo.com');
+    expect(screen.getByText(textoCompleto(CONFIRA_O_EMAIL))).toBeInTheDocument();
+
+    // corrigir o campo não traz a mensagem de volta
+    await user.type(screen.getByLabelText(/^Senha/), 'Tsugira#2026a');
+    expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
   });
 
   it('RF-06 / CA-9: com state.telaProtegida, mostra Entre para ver esta página', () => {
@@ -875,14 +962,22 @@ describe('LoginPage, fatia 2', () => {
     expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument();
   });
 
-  it('RF-06 / CA-9: com state.telaProtegida, a recusa só na tela (e-mail em branco) não tira a mensagem', async () => {
+  // acompanhou o contrato (Fase 6, item 6; RF-04 / CA-11, RF-06 / CA-9): antes, a recusa só na tela não tirava "Entre para ver esta página."
+  it.each([
+    ['e-mail em branco', '', 'Tsugira#2026a'],
+    ['senha com caractere fora do conjunto (Tsugirá#2026a)', 'maria@exemplo.com', 'Tsugirá#2026a'],
+  ])('RF-04 / CA-11, RF-06 / CA-9: com state.telaProtegida, a recusa só na tela (%s) tira "Entre para ver esta página.", que não volta', async (_caso, email, senha) => {
     const user = userEvent.setup();
     renderizar({ pathname: '/entrar', state: { destino: '/minha-organizacao', telaProtegida: true } });
-
-    await user.click(screen.getByRole('button', { name: 'Entrar' }));
-
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveAccessibleDescription(/.+/));
     expect(screen.getByText(TELA_PROTEGIDA)).toBeInTheDocument();
+
+    await entrarCom(user, email, senha);
+
+    await waitFor(() => expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument());
+    expect(authService.entrar).not.toHaveBeenCalled();
+
+    await user.type(screen.getByRole('textbox', { name: 'E-mail' }), 'x');
+    expect(screen.queryByText(TELA_PROTEGIDA)).not.toBeInTheDocument();
   });
 
   describe('título da aba (RNF-10 / CA-14)', () => {

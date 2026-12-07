@@ -1185,3 +1185,76 @@ describe('MinhaOrganizacaoPage, dica do selo anunciada (RNF-10 / CA-20, RF-07 / 
     expect(campoCnpj()).not.toHaveAttribute('aria-invalid', 'true');
   });
 });
+
+// Fase 6 (item 5 de cenarios/fase-6.md): resumo de erros no envio (RNF-10 / CA-21, CA-4; RS-17; UC-14)
+describe('MinhaOrganizacaoPage, resumo de erros (Fase 6; RNF-10 / CA-21)', () => {
+  const resumo = () => screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ });
+  const linksDoResumo = () => within(resumo()).getAllByRole('link').map((link) => link.textContent.trim());
+
+  it('RNF-10 / CA-21: em análise, nome e descrição vazios não chamam a API e mostram "Corrija 2 campos para continuar.", com o foco no aviso', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.clear(campo.nome());
+    await user.clear(campo.descricao());
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Nome da organização', 'Descrição']);
+    expect(campo.salvar().closest('form')).toContainElement(resumo());
+    expect(depois(resumo(), campo.nome())).toBe(true);
+    expect(organizacaoService.atualizarMinha).not.toHaveBeenCalled();
+
+    await user.click(within(resumo()).getByRole('link', { name: 'Descrição' }));
+    expect(campo.descricao()).toHaveFocus();
+    expect(roteador.state.location.pathname).toBe('/minha-organizacao');
+  });
+
+  it('RNF-10 / CA-21: ao corrigir um dos dois, o texto cai para "Corrija 1 campo para continuar." sem mover o foco', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+    await user.clear(campo.nome());
+    await user.clear(campo.descricao());
+    await user.click(campo.salvar());
+    await waitFor(() => expect(resumo()).toHaveFocus());
+
+    await user.type(campo.nome(), 'Coletivo Travessia');
+
+    await waitFor(() => expect(resumo()).toHaveAccessibleName('Corrija 1 campo para continuar.'));
+    expect(linksDoResumo()).toEqual(['Descrição']);
+    expect(campo.nome()).toHaveFocus();
+  });
+
+  it('RNF-10 / CA-21, CA-4: com um só campo com erro, não há resumo e o foco vai para o campo', async () => {
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.clear(campo.descricao());
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(campo.descricao()).toHaveFocus());
+    expect(resumo()).not.toBeInTheDocument();
+  });
+
+  it('RNF-10 / CA-21, RS-17: o 400 da API com campos em descrição e UF entra no resumo; a chave sem campo na tela fica de fora', async () => {
+    organizacaoService.atualizarMinha.mockRejectedValue(
+      erroApi(400, 'Um ou mais campos estão inválidos.', {
+        descricao: 'Mensagem do servidor sobre a descrição.',
+        uf: 'Mensagem do servidor sobre a UF.',
+        status: 'Mensagem do servidor sobre um campo que a tela não tem.',
+      }),
+    );
+    const user = userEvent.setup();
+    await aberta('PENDENTE');
+
+    await user.clear(campo.descricao());
+    await user.type(campo.descricao(), 'Oficinas gratuitas de documentação, renda e leitura.');
+    await user.click(campo.salvar());
+
+    await waitFor(() => expect(resumo()).toHaveFocus());
+    expect(resumo()).toHaveAccessibleName('Corrija 2 campos para continuar.');
+    expect(linksDoResumo()).toEqual(['Descrição', 'Estado (UF)']);
+    expect(resumo().textContent).not.toContain('status');
+  });
+});

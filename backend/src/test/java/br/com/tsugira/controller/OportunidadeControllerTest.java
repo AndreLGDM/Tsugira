@@ -1024,6 +1024,43 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         deveTrazer(buscarTexto("mundo"), o3);
     }
 
+    /**
+     * O6 de RF-15 / CA-16 (Fase 6): disponível e aberta, com o público BAIXA_RENDA e nenhum termo de baixa renda ou de
+     * benefício no título, na descrição, na cidade, na categoria nem no nome da organização.
+     */
+    private long dadosDoRf15ComO6() {
+        dadosDoRf15();
+        long girassol = organizacaoDe(responsavelDe("lucia@exemplo.com", "Rede Girassol", "APROVADA"));
+        return inserirOportunidadeCom(girassol, "Oficina de costura criativa", "Aulas práticas com máquinas da associação.",
+                "Qualificação profissional", "BAIXA_RENDA", "Olinda", "PE", hoje.plusDays(12));
+    }
+
+    private List<Long> idsDaBusca(String texto) throws Exception {
+        String corpo = corpoDe(mvc.perform(buscarTexto(texto)).andExpect(status().isOk()).andReturn());
+        List<Number> encontrados = JsonPath.read(corpo, "$.conteudo[*].id");
+        return encontrados.stream().map(Number::longValue).toList();
+    }
+
+    @ParameterizedTest(name = "RF-15 / CA-16: \"{0}\" traz O6, de público baixa renda")
+    @ValueSource(strings = {"baixa renda", "renda baixa", "sem renda", "pouca renda", "CadÚnico", "cad unico", "cadastro único",
+            "Bolsa Família", "bolsa-familia", "BPC", "beneficio de prestacao continuada", "auxílio", "auxilios", "vulnerável",
+            "vulneraveis", "vulnerabilidade", "vulnerabilidade social"})
+    @DisplayName("RF-15 / CA-16: cada variação de baixa renda e de benefício traz O6 só pelo público BAIXA_RENDA")
+    void buscar_deveTrazerO6_quandoVariacaoDeBaixaRendaOuBeneficio(String texto) throws Exception {
+        long o6 = dadosDoRf15ComO6();
+
+        assertThat(idsDaBusca(texto)).as("busca por \"%s\"", texto).contains(o6);
+    }
+
+    @ParameterizedTest(name = "RF-15 / CA-16: \"{0}\" não traz O6")
+    @ValueSource(strings = {"pobre", "carente"})
+    @DisplayName("RF-15 / CA-16: \"pobre\" e \"carente\" não trazem O6 (pergunta C)")
+    void buscar_naoDeveTrazerO6_quandoTermoPejorativo(String texto) throws Exception {
+        long o6 = dadosDoRf15ComO6();
+
+        assertThat(idsDaBusca(texto)).doesNotContain(o6);
+    }
+
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     @DisplayName("RS-33: a busca pública não escreve o texto no log nem diz qual sinônimo casou")

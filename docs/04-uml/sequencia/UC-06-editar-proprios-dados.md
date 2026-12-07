@@ -15,9 +15,20 @@ nesta ordem: o formulário dos dados, o de troca de senha ([UC-07](UC-07-trocar-
 fim, a seção "Excluir conta" ([UC-08](UC-08-excluir-conta.md)), que o `ADMIN` não vê. Cada
 resultado aparece junto do botão do próprio formulário: "Dados atualizados." num `Toast` junto de
 "Salvar", o erro de envio junto do mesmo botão e o erro de campo junto do campo; nenhuma mensagem
-de um formulário aparece no outro (RF-05 / CA-11). O campo "E-mail", somente leitura, tem a dica
-"O e-mail não pode ser trocado. Se estiver errado, veja a página Ajuda.", com "Ajuda" como link
-para `/ajuda`, ligada ao campo por `aria-describedby` (RF-05 / CA-12).
+de um formulário aparece no outro (RF-05 / CA-11). Os campos "E-mail" e "Data de nascimento",
+somente leitura, têm cada um a sua dica, ligada ao campo por `aria-describedby` (RF-05 / CA-12).
+
+**Fase 6 (item 4 de [`cenarios/fase-6.md`](../../cenarios/fase-6.md), decisão do usuário em
+2026-12-06; só apresentação, sem chamada nova).** Para `CIDADAO` e `ORGANIZACAO`, as dicas são "O
+e-mail não pode ser trocado. Se estiver errado, veja o que fazer na Ajuda." e "A data de
+nascimento não pode ser trocada. Se estiver errada, veja o que fazer na Ajuda.", com "veja o que
+fazer na Ajuda" como link para `/ajuda#email-ou-data-errados`, o caso "Cadastrei o e-mail ou a
+data de nascimento errados" ([UC-42](UC-42-consultar-ajuda.md)), que abre com o foco no título
+dele. Para o `ADMIN`, que não tem esse caso na Ajuda, as dicas não têm link: "O e-mail do
+administrador é definido na instalação e não pode ser trocado aqui." e "A data de nascimento do
+administrador é definida na instalação e não pode ser trocada aqui.". A página escolhe o texto por
+`usuario.perfil`, que já tem. (Antes: "O e-mail não pode ser trocado. Se estiver errado, veja a
+página Ajuda.", e o mesmo para a data, com "Ajuda" como link para `/ajuda`, para todos os perfis.)
 
 Só o nome é editável. O `UsuarioRequest` tem apenas `nome`: se o corpo trouxer `email`,
 `dataNascimento` ou `perfil`, esses campos são ignorados e os valores gravados continuam os mesmos

@@ -91,5 +91,5 @@ Na tela (`AdminDenunciasPage`):
 | Lista vazia, carregando e erro | "Nenhuma denúncia por enquanto."; "Carregando..." e "Tentar de novo" do RNF-10 / CA-8 | RF-31 / CA-8, RNF-10 / CA-8 |
 | Paginação | o `Pagination`, com 20 por página ("Página 1 de 2"); a página fica no endereço (`/admin/denuncias?pagina=2`), e voltar do navegador a restaura (regra comum das listas paginadas, [UC-10](UC-10-buscar-oportunidades.md)) | RF-31 / CA-8, RNF-10 / CA-12 |
 | Texto vindo de dados | título, nome da organização e comentário exibidos como texto, nunca como HTML | RS-20 |
-| Acesso | `CIDADAO` e `ORGANIZACAO` que abrem `/admin/denuncias` veem "Você não tem permissão para acessar esta página." (`ProtectedRoute`) | RF-31 / CA-12, RF-06 / CA-6 |
+| Acesso | `CIDADAO` e `ORGANIZACAO` que abrem `/admin/denuncias` veem a tela "Sem permissão" do `ProtectedRoute`: o título "Sem permissão", "Esta página é de outro tipo de conta." e o link "Ir para a página inicial" (desde a Fase 6; antes, "Você não tem permissão para acessar esta página.") | RF-31 / CA-12, RF-06 / CA-6 |
 | Menu | "Denúncias" dentro de "Administração", só para o `ADMIN` | RNF-10 / CA-1 |

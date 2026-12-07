@@ -39,6 +39,7 @@ a.link {
 }
 
 .caso dt {
+  scroll-margin-top: var(--espaco-6); /* o caso aberto pelo fragmento não fica colado no topo; o foco (com contorno) vem do :focus-visible global */
   margin-bottom: var(--espaco-2);
   font-family: var(--fonte-titulo);
   font-size: var(--fonte-grande);

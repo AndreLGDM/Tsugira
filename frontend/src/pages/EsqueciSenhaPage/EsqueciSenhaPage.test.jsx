@@ -124,6 +124,19 @@ describe('EsqueciSenhaPage', () => {
     expect(authService.pedirRedefinicao).not.toHaveBeenCalled();
   });
 
+  // Fase 6 (RNF-10 / CA-21; 03-seguranca.md, RS-17): "Esqueci minha senha" fica sem resumo de erros (resposta única do RS-36)
+  it('RS-17, RS-36: Esqueci minha senha não mostra resumo de erros', async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(enviar());
+
+    await waitFor(() => expect(campoEmail()).toHaveAccessibleDescription(expect.stringContaining(INFORME_EMAIL)));
+    expect(screen.queryByRole('group', { name: /^Corrija \d+ campos? para continuar\.$/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Corrija \d+ campos?/)).not.toBeInTheDocument();
+    expect(authService.pedirRedefinicao).not.toHaveBeenCalled();
+  });
+
   it('RF-29 / CA-2, RS-36: depois do 202, o campo e o botão dão lugar à mensagem com o e-mail digitado, que recebe o foco', async () => {
     // o corpo da resposta não muda (RS-36): a tela não usa nada dele
     authService.pedirRedefinicao.mockResolvedValue({ email: 'outro@exemplo.com' });
