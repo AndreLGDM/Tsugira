@@ -69,7 +69,7 @@ sequenceDiagram
                     C-->>A: 404
                     A-->>P: erro 404
                     P-->>U: "A categoria 'Educação financeira' não existe mais. Ela pode ter sido removida há pouco."
-                else motivo com menos de 10 caracteres (RS-16, RS-49)
+                else motivo com menos de 10 caracteres no valor bruto, ou, depois de TextoNormalizado.normalizar(motivo), vazio (RS-16, RS-23, RS-49, FV-10)
                     S-->>C: CampoInvalidoException
                     C-->>A: 400 com campos
                 else categoria encontrada e motivo válido
@@ -107,7 +107,9 @@ sequenceDiagram
 
 Ordem dentro de `CategoriaService.remover(id, request, usuarioId)`: `findById` (404); motivo com
 menos de 10 caracteres, contados no valor bruto (400, por `CampoInvalidoException`, campo
-`motivo`); `OportunidadeRepository.existsByCategoriaId` (409); `delete` e `flush`; registro.
+`motivo`, "O motivo deve ter de 10 a 500 caracteres."); motivo vazio depois de
+`TextoNormalizado.normalizar` (400, campo `motivo`, "Informe o motivo."; Fase 7, `/gate`, FV-10 do
+RS-23); `OportunidadeRepository.existsByCategoriaId` (409); `delete` e `flush`; registro.
 
 **Fatia 4 (RF-09 / CA-20, RS-23; item 26 de [`cenarios/fatia-4.md`](../../cenarios/fatia-4.md)).**
 Desde que as organizações publicam, uma oportunidade pode nascer na categoria entre o
@@ -123,7 +125,7 @@ apareceria no fim da transação, fora do service, e sairia como 500. O lado da 
 | Resposta | Quando | Critério |
 |---|---|---|
 | 204 | categoria sem oportunidades e motivo válido: a linha é apagada e o histórico ganha um registro `REMOVIDA`; sem corpo; `GET /api/categorias` deixa de trazê-la | RF-09 / CA-6, CA-10, RS-49 |
-| 400 `campos.motivo` | `motivo` ausente, vazio ou só com espaços: "Informe o motivo."; com menos de 10 ou com mais de 500 caracteres no valor bruto: "O motivo deve ter de 10 a 500 caracteres."; com 10 e com 500, é aceito | RF-09 / CA-11, RS-16, RS-49 |
+| 400 `campos.motivo` | `motivo` ausente, vazio ou só com espaços: "Informe o motivo."; com menos de 10 ou com mais de 500 caracteres no valor bruto: "O motivo deve ter de 10 a 500 caracteres."; com 10 e com 500, é aceito. Só com U+00A0, que passa no `@NotBlank` (Fase 7, `/gate`; FV-10): de 1 a 9, "O motivo deve ter de 10 a 500 caracteres.", porque o mínimo é conferido antes do vazio; com 10 ou mais, "Informe o motivo."; só com espaços comuns, o `@NotBlank` barra antes, com "Informe o motivo." | RF-09 / CA-11, RS-16, RS-23, RS-49 |
 | 400 | requisição sem corpo ou com corpo malformado: formato padrão, sem `campos` | RS-23, RS-49 |
 | 401 | sem sessão ou sessão inválida | RS-06, RS-09 |
 | 403 | perfil `CIDADAO` ou `ORGANIZACAO`; ou sem o token CSRF | RF-09 / CA-9, RS-10, RS-08 |

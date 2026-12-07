@@ -411,7 +411,12 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   na hora a conferência de RF-02 / CA-10. No teste, `20270105` (que seria dia 20, mês 27 e ano
   0105) não preenche nada e mostra "Não entendemos a data colada. Digite o dia, o mês e o ano.";
   `20081202` (dia 20, mês 08 e ano 1202) preenche 20, 08 e 1202 e mostra "A data indica mais de
-  120 anos. Confira o ano de nascimento." (Alterado na Fase 6,
+  120 anos. Confira o ano de nascimento." A colagem é reconhecida pelo campo de data, que avisa a
+  página de que houve uma colagem, e não pela quantidade de partes que mudaram: colar uma data que
+  muda só uma das partes também recebe a conferência na hora (no teste, com 20, 08 e 2000 já
+  preenchidos, colar `20/08/1202` deixa 20, 08 e 1202 e mostra a frase dos 120 anos sem o foco
+  sair do grupo). (Fase 7, `/gate`, 2026-12-07: antes, só a colagem que mudava mais de uma parte
+  era conferida na hora.) (Alterado na Fase 6,
   `/gate`: faixas acrescentadas; sem elas, o texto `aaaammdd` colado era lido como `ddmmaaaa` e preenchia uma data
   absurda em silêncio. Alterado na Fase 7, F7-12 de [`cenarios/fase-7.md`](cenarios/fase-7.md),
   decisão do usuário em 2026-12-06: antes, `20081202` e `01/01/1890` não preenchiam nada e
@@ -676,14 +681,18 @@ de privacidade. A conta guarda a data em que foi criada, que é a data do aceite
   formulário de CA-1 (ou o de RF-03 / CA-1) enviado, com o botão travado durante o envio (RNF-09 /
   CA-2), quando a rede cai, a API não responde em 20 s (RNF-10 / CA-16) ou responde com qualquer
   status 5xx (no teste: sem resposta, aos 20 s; 500; e 503 em `text/html`), então o botão volta a
-  ficar disponível, o que foi preenchido continua nos campos e, junto do botão de envio, no lugar
+  ficar disponível, o que foi preenchido continua nos campos e, junto do botão de envio (logo
+  acima dele, como o aviso da troca de senha no `FormularioDaSenha`, RF-05 / CA-13), no lugar
   das mensagens de RNF-10 / CA-16 ("Não foi possível conectar. …") e de RNF-10 / CA-19 ("O serviço
   não respondeu. …"), que não aparecem, fica o aviso fixo de alerta (RNF-10 / CA-23) "Não sabemos
   se a conta foi criada. Tente entrar com este e-mail antes de enviar de novo.", seguido do link
-  "Entrar", para `/entrar`, e o aviso recebe o foco (RNF-10 / CA-4), como em RF-11 / CA-16. As
+  "Entrar", para `/entrar`, e o aviso recebe o foco (RNF-10 / CA-4), como em RF-11 / CA-16. O
+  link "Entrar" do aviso navega para `/entrar` sem abrir "Sair sem salvar?" (RNF-10 / CA-7): com o
+  aviso na tela, os dados podem já ter chegado ao servidor, e não há perda a avisar. As
   respostas 400 e 409 continuam com as mensagens delas (no 409, "Este e-mail já está
   cadastrado."). (Antes, o status 0 e o 5xx mostravam "Não foi possível conectar. …" mesmo com a
-  conta já criada.)
+  conta já criada. Posição do aviso e link sem confirmação explicitados na Fase 7, `/gate`,
+  2026-12-07.)
 
 #### RF-02
 
@@ -752,7 +761,10 @@ Os critérios CA-8 a CA-10 vêm dos itens F7-1, F7-12 e F7-23 de
   chama a API: a idade é comparada como número, não como texto. Colar `01/01/1890` ou `20081202`
   (lido como 20/08/1202) preenche os três campos e mostra a frase dos 120 anos (RF-01 / CA-13),
   em vez de "Não entendemos a data colada. Digite o dia, o mês e o ano."; colar `01/01/2200`
-  preenche os três campos e mostra a frase dos 18 anos. (Antes, a tela não conferia os 120 anos,
+  preenche os três campos e mostra a frase dos 18 anos. Vale também quando a colagem muda só uma
+  das partes (com 01, 01 e 2000 preenchidos, colar `01/01/1890` mostra a frase dos 120 anos na
+  hora): quem reconhece a colagem é o campo de data, não a quantidade de partes alteradas (Fase 7,
+  `/gate`, 2026-12-07). (Antes, a tela não conferia os 120 anos,
   e de 9982 a 9999 aceitava a pessoa como maior de idade.)
 
 #### RF-03
@@ -2809,8 +2821,9 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   bater com o texto.)
 - **CA-21 (busca por benefício; F7-3 de [`cenarios/fase-7.md`](cenarios/fase-7.md), decisão do
   usuário em 2026-12-06; completa a F6-2):** dado o texto aplicado na busca que, sem diferença de
-  maiúsculas, minúsculas e acentos, contém como palavra inteira "BPC", "auxílio" ou "CadÚnico", ou
-  a sequência "Bolsa Família", quando o resultado chega, com oportunidades ou com a lista vazia,
+  maiúsculas, minúsculas e acentos, contém como palavra inteira "BPC", "LOAS" (a lei do BPC),
+  "auxílio" ou "CadÚnico", ou as sequências "Cad Único", "Cadastro Único", "Bolsa Família",
+  "bolsa-familia" ou "bolsafamilia", quando o resultado chega, com oportunidades ou com a lista vazia,
   então logo depois da linha do resultado (CA-12) ou da mensagem de lista vazia (CA-5), e antes da
   dica de CA-20 e do primeiro cartão, aparece o aviso fixo de informação (RNF-10 / CA-23), sem
   botão de fechar, com o texto exato "O Tsugira não concede benefícios nem faz inscrição no
@@ -2818,8 +2831,12 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   o Meu INSS ou o telefone 135." O aviso fica fora da região `role="status"` de CA-12 (o anúncio da
   contagem continua curto), e quem decide mostrá-lo é só a tela, pelo texto aplicado: sem
   parâmetro, endpoint nem campo novo na API. No teste: "BPC", "bpc", "bolsa familia", "Bolsa Família", "Auxílio Brasil",
-  "auxilio" e "cadunico" mostram o aviso; "auxiliar de cozinha", "bolsa de estudos" e "curso" não
-  mostram; o aviso aparece uma vez só, e a busca seguinte sem esses termos o tira.
+  "auxilio", "cadunico", "Cad Único", "cad unico", "Cadastro Único", "bolsa-familia",
+  "bolsafamilia" e "LOAS" mostram o aviso; "auxiliar de cozinha", "bolsa de estudos" e "curso" não
+  mostram; o aviso aparece uma vez só, e a busca seguinte sem esses termos o tira. O texto do aviso
+  não muda (decisão do usuário). (Alterado na Fase 7, `/gate`, 2026-12-07: grafias de "Cad Único",
+  "Cadastro Único" e "Bolsa Família" e o termo "LOAS" acrescentados; antes, só as quatro formas
+  iniciais mostravam o aviso.)
 
 #### RF-16
 
@@ -4212,12 +4229,13 @@ e são construídos na etapa acesso-e-ajuda.
 | [RNF-06](#rnf-06) | Tecnologias exigidas pelo edital | Diagramas (Fase 3), arquitetura (Fase 4) e revisão de código |
 | [RNF-07](#rnf-07) | Qualidade verificável | Integração contínua |
 | [RNF-08](#rnf-08) | Dados de demonstração | Testes de inicialização (CA-1 a CA-3), de API e de componente (CA-4 e CA-5) e roteiro de demonstração (Fase 8) |
-| [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3 e CA-5) e conferência manual (CA-4, Fase 6) |
+| [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3, CA-5 e, desde a Fase 7, CA-6) e conferência manual (CA-4, Fase 6) |
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-23; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste; CA-20 desde a etapa acesso-e-ajuda; CA-21 desde a Fase 6; CA-22 e CA-23 desde a Fase 7) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6; a barra de CA-22 e os ícones de CA-23 no navegador, Fase 7) |
 
-São 10 requisitos não funcionais. RNF-03 (2), RNF-08 (5), RNF-09 (5) e RNF-10 (23) têm critérios
-de aceitação numerados, 35 ao todo; somados aos 391 dos requisitos funcionais (tabela de
-[Prioridades](#prioridades)), o documento tem 426 critérios de aceitação. (Na Fase 7, em
+São 10 requisitos não funcionais. RNF-03 (2), RNF-08 (5), RNF-09 (6) e RNF-10 (23) têm critérios
+de aceitação numerados, 36 ao todo; somados aos 391 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 427 critérios de aceitação. (O `/gate` da Fase 7,
+em 2026-12-07, somou RNF-09 / CA-6. Na Fase 7, em
 2026-12-06, os números foram conferidos contra o texto: antes dela, eram 385 funcionais, e não
 383 nem 384, e 31 não funcionais, com RNF-10 / CA-21; a Fase 7 somou 6 funcionais, RNF-03 / CA-1
 e CA-2 e RNF-10 / CA-22 e CA-23. A etapa da cidade pelo
@@ -4442,7 +4460,7 @@ abaixo dela.
 |---|---|---|
 | 1 | Campo de senha com botão de mostrar e ocultar | CA-1 |
 | 2 | Todo clicável com cursor de ponteiro e retorno visual em hover, foco e clique; foco pelo teclado bem visível | CA-4; foco visível também em [RNF-02](#rnf-02) |
-| 3 | Botão de envio com estado de carregando, bloqueado contra clique duplo | CA-2 |
+| 3 | Botão de envio com estado de carregando, bloqueado contra clique duplo e focável durante o envio | CA-2 e CA-6 |
 | 4 | Mensagem de erro ao lado do campo, em linguagem simples; campos obrigatórios indicados | Erro ligado ao campo: [RNF-02](#rnf-02), RF-01 / CA-3 e RF-02 / CA-6; linguagem: [RNF-03](#rnf-03); obrigatórios: CA-3 |
 | 5 | Área de toque de pelo menos 44 por 44 px no celular | [RNF-01](#rnf-01) |
 | 6 | Confirmação antes de ação destrutiva | RF-22 / CA-1 e CA-6 (cancelar inscrição); RF-27 / CA-1 e CA-5 (excluir conta); também RF-09 / CA-6 e CA-8, RF-14 / CA-1 e CA-4, RF-18 / CA-1 e CA-6, RF-08 / CA-9 (rejeitar organização aprovada, fatia 2), RF-25 / CA-7 (desativar usuário, fatia 6) e RF-31 / CA-10 (retirar do ar a oportunidade denunciada). "Sair" (RF-04 / CA-5) não é destrutivo e não pede confirmação; sair de um formulário com alterações segue RNF-10 / CA-7 |
@@ -4491,6 +4509,16 @@ abaixo dela.
   os de RF-01 / CA-16, e anunciado sem interromper (`aria-live="polite"`); quando a pessoa digita
   no campo, o aviso dá lugar à conferência de RF-01 / CA-12. (PR de senhas, revisto após o teste
   do usuário em 2026-12-02: antes, colar era permitido em todos os campos.)
+- **CA-6 (botão focável durante o envio; F7-17 de [`cenarios/fase-7.md`](cenarios/fase-7.md),
+  decisão do usuário "como recomendado"; Fase 7, `/gate`, 2026-12-07):** dado o formulário de login
+  com e-mail e senha válidos e a API ainda sem responder, quando a pessoa aciona "Entrar" pelo
+  teclado (`Enter` com o foco no botão), então, enquanto o envio dura, o botão tem
+  `aria-disabled="true"` e `aria-busy="true"`, não tem o atributo `disabled`, continua com o foco
+  (`document.activeElement` é o botão, e não o `body`) e um novo clique ou `Enter` nele é ignorado
+  (a API recebe uma única requisição, como em CA-2); quando a resposta chega, o `aria-disabled` e o
+  `aria-busy` saem. Onde um critério deste documento diz que o botão de envio "fica desabilitado"
+  enquanto envia (CA-2, RF-04 / CA-5 e os demais), vale esta forma. (Antes, o botão recebia
+  `disabled`, e o foco caía no `body` durante o envio.)
 
 ### RNF-10
 
@@ -4937,14 +4965,18 @@ ambos decididos pelo usuário em 2026-12-06.
 - **CA-22 (página atual com um segundo sinal além da cor; F7-13; NBR 17225, eMAG 4.2 e
   [WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)):** dada uma página
   que está no menu do cabeçalho, quando o cabeçalho é exibido, então, além da cor, a página atual é
-  marcada pela mesma barra vertical dourada que marca o item atual dentro do grupo aberto (CA-17),
+  marcada pela mesma barra vertical que marca o item atual dentro do grupo aberto (CA-17),
   nestes três lugares: no item de primeiro nível que é a página atual ("Entrar"; "Criar conta",
   nas duas abas de CA-18); no botão do grupo fechado ("Administração ▾" ou "Minha conta ▾") quando
   a página atual é um item dele; e, abaixo de 768 px, no botão "Menu" (☰) quando a página atual é
   um item dele. A largura da barra fica reservada também nos itens não marcados (marcar não
-  desloca o texto), a barra tem contraste de pelo menos 3:1 com o fundo
-  ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)) e nada é
-  sublinhado (decisão de 2026-12-05, CA-17). O `aria-current="page"` continua só no link da página
+  desloca o texto), a barra tem contraste de pelo menos 3:1 com o fundo em que está
+  ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)), continua
+  visível no `:hover` e no foco, e nada é sublinhado (decisão de 2026-12-05, CA-17). A barra é
+  dourada onde o fundo é vinho (itens do cabeçalho, botões de grupo, "Menu" e itens do grupo
+  aberto); no botão coral "Criar conta", ela usa o vinho profundo do tema, porque o dourado sobre o
+  coral fica em 1,02:1. (Alterado na Fase 7, `/gate`, 2026-12-07: antes, o texto pedia "a mesma
+  barra dourada" em todos os lugares, o que não atinge 3:1 no botão coral.) O `aria-current="page"` continua só no link da página
   (CA-17). No teste: com o visitante em `/entrar`, a 1280 px, "Entrar" tem `aria-current="page"` e
   a barra, e "Criar conta" não tem nenhum dos dois; com o `CIDADAO` em `/minhas-inscricoes`, o botão
   "Minha conta ▾" fechado tem a barra, e, aberto, o link "Minhas inscrições" tem
@@ -4959,7 +4991,10 @@ ambos decididos pelo usuário em 2026-12-06.
     resumo "Corrija N campos para continuar."): círculo com X;
   - **alerta** (pede atenção, mas não barra nem diz que algo falhou; por exemplo, o balão de senha
     vazada de RF-01 / CA-19 e os avisos de envio sem confirmação, "Não sabemos se …", como RF-01 /
-    CA-24 e RF-11 / CA-16): triângulo com ponto de exclamação;
+    CA-24 e RF-11 / CA-16): triângulo com ponto de exclamação; no aviso fixo e no passageiro, o
+    alerta usa a superfície amarela com texto e ícone escuros do estado "Alerta" do padrão de
+    mensagens do gov.br, para não ser confundido com o erro (vermelho), com o texto em 4,5:1 e o
+    ícone em 3:1 sobre o amarelo (Fase 7, `/gate`, 2026-12-07);
   - **informação** (orienta o próximo passo; por exemplo, "Sua sessão terminou por inatividade. …"
     da P-11 e o aviso de RF-15 / CA-21): círculo com "i";
   - **sucesso** (por exemplo, "Conta criada. Entre para continuar." e "Alterações salvas."): o ✓
@@ -5049,7 +5084,10 @@ mensagem incluído na fase revisaram o vocabulário (regra "Prazo e início"), a
 RF-01 / CA-13, RF-15 / CA-6, RNF-10 / CA-17 e CA-20 e a P-15, e acrescentaram RF-01 / CA-24,
 RF-02 / CA-8 a CA-10, RF-13 / CA-14, RF-15 / CA-21, RNF-03 / CA-1 e CA-2 e RNF-10 / CA-22 e CA-23.
 A F7-23 mudou o dia em que quem nasceu em 29/02 completa 18 anos (de 28/02 para 1º/03, RF-02 /
-CA-9). Não há pergunta em aberto.
+CA-9). Os ajustes da 1ª rodada do `/gate` da Fase 7, em 2026-12-07, decididos pelo orquestrador
+com base nos padrões do gov.br e da WCAG e nas decisões do usuário em
+[`cenarios/fase-7.md`](cenarios/fase-7.md), revisaram RF-01 / CA-13 e CA-24, RF-02 / CA-10,
+RF-15 / CA-21 e RNF-10 / CA-22 e CA-23, e acrescentaram RNF-09 / CA-6. Não há pergunta em aberto.
 
 | # | Pergunta | Adotado neste documento | Requisitos afetados | Situação |
 |---|---|---|---|---|
