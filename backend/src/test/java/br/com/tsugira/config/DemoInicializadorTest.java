@@ -102,6 +102,26 @@ class DemoInicializadorTest {
     }
 
     @Test
+    @DisplayName("RNF-08: as quatro oportunidades de demonstração nascem com as descrições novas (descrição no cartão)")
+    void run_deveCriarAsOportunidadesComAsDescricoesNovas() {
+        try (ConfigurableApplicationContext app = Inicializacao.iniciar(demoLigada())) {
+            Map<String, String> descricaoPorTitulo = new HashMap<>();
+            app.getBean(JdbcTemplate.class).queryForList("SELECT titulo, descricao FROM oportunidade")
+                    .forEach(linha -> descricaoPorTitulo.put((String) linha.get("titulo"), (String) linha.get("descricao")));
+
+            assertThat(descricaoPorTitulo).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "Informática básica para adultos",
+                    "Curso de computador e internet, do zero, em turmas pequenas e com material emprestado.",
+                    "Segurança na internet e golpes digitais",
+                    "Oficina para usar o celular com segurança, reconhecer golpes no WhatsApp e no PIX e proteger contas e senhas.",
+                    "Costura e geração de renda para mulheres",
+                    "Curso de corte e costura para iniciantes, com orientação para vender o que produz e ganhar uma renda extra.",
+                    "Orientação para primeiro emprego formal",
+                    "Encontro para montar o currículo, treinar para a entrevista e conseguir o primeiro trabalho com carteira assinada."));
+        }
+    }
+
+    @Test
     @DisplayName("RNF-08: não carrega duas vezes")
     void run_naoDeveCarregarDuasVezes() throws Exception {
         try (ConfigurableApplicationContext app = Inicializacao.iniciar(demoLigada())) {
