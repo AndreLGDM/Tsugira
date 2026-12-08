@@ -119,16 +119,16 @@ public class DemoInicializador implements ApplicationRunner {
         organizacaoService.rejeitar(novoRumo, new RejeicaoRequest("Não foi possível confirmar os dados da organização."), adminId);
 
         Long cursoDeInformatica = oportunidade(EMAIL_TRILHA, "Informática básica para adultos",
-                "Aulas de computador e internet, do zero, em turmas pequenas e com material emprestado.",
+                "Curso de computador e internet, do zero, em turmas pequenas e com material emprestado.",
                 4L, "GERAL", "Recife", "PE", "Rua da Aurora, 100", 120);
         oportunidade(EMAIL_TRILHA, "Segurança na internet e golpes digitais",
-                "Oficina para aprender a identificar golpes e proteger contas e senhas no celular.",
+                "Oficina para usar o celular com segurança, reconhecer golpes no WhatsApp e no PIX e proteger contas e senhas.",
                 4L, "BAIXA_RENDA", "Olinda", "PE", "Avenida Presidente Kennedy, 45", 130);
         oportunidade(EMAIL_REDE, "Costura e geração de renda para mulheres",
-                "Curso de corte e costura com orientação para vender o que se produz.",
+                "Curso de corte e costura para iniciantes, com orientação para vender o que produz e ganhar uma renda extra.",
                 5L, "MULHERES", "Salvador", "BA", "Rua Chile, 22", 125);
         oportunidade(EMAIL_REDE, "Orientação para primeiro emprego formal",
-                "Encontro para montar currículo e se preparar para entrevistas de emprego.",
+                "Encontro para montar o currículo, treinar para a entrevista e conseguir o primeiro trabalho com carteira assinada.",
                 6L, "MULHERES", "Salvador", "BA", "Rua Chile, 22", 135);
 
         inscricaoService.criar(new InscricaoRequest(cursoDeInformatica, "Quero aprender a usar o computador para procurar emprego."), cidadaId);
