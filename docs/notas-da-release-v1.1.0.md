@@ -30,7 +30,7 @@ avaliação (dados fictícios; não cadastre dados reais). **Vídeo de demonstra
 
 | Parte | Testes | Cobertura de linhas |
 |---|---|---|
-| Backend | 2491 | 98,5 % em `service` e `controller` |
+| Backend | 2489 | 98,5 % em `service` e `controller` |
 | Frontend | 2795 | 99,03 % |
 
 ## Documentos
