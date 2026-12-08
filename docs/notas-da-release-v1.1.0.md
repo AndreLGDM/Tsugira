@@ -8,8 +8,8 @@ IBGE já estavam na `v1.0.0`.
 
 **Tsugira v1.1.0**
 
-Versão de encerramento da entrega. **Site de demonstração:** <https://tsugira.netlify.app> (dados
-fictícios; não cadastre dados reais). **Vídeo de demonstração:** <https://youtu.be/k5H6Dt8d4wc>.
+Versão de encerramento da entrega. **Site de demonstração:** <https://tsugira.netlify.app>, no ar durante a
+avaliação (dados fictícios; não cadastre dados reais). **Vídeo de demonstração:** <https://youtu.be/k5H6Dt8d4wc>.
 
 ## O que mudou desde a v1.0.0
 
@@ -20,7 +20,7 @@ fictícios; não cadastre dados reais). **Vídeo de demonstração:** <https://y
 - **Descrições da demonstração** (#47): a migração `V6` trocou as descrições das quatro
   oportunidades de demonstração por frases com as palavras que as pessoas buscam, só onde o texto
   era exatamente o antigo e sem marcar as oportunidades como atualizadas.
-- **Menu no celular** (#45): em 360 px, o painel do Menu fica visualmente separado do bloco de
+- **Menu no celular** (#45): abaixo de 768 px, o painel do Menu fica visualmente separado do bloco de
   abertura da página (RNF-10 / CA-24).
 - **Documentação** (#44, #46 e #47): capturas de entrega com o cabeçalho atual, link do vídeo de
   demonstração no README e no roteiro de entrega, e a decisão P-26 (quem não pertence ao público

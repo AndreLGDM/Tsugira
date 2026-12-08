@@ -16,9 +16,7 @@
   - #46: link do vídeo de demonstração no README e no [`08-entrega.md`](08-entrega.md);
   - #47: resumo da descrição no cartão, migração `V6` com as descrições novas da demonstração e
     P-26 ([cenários](cenarios/descricao-no-cartao.md)).
-- **A `V6` já rodou no site publicado.** Conferido em 2026-12-08 pelo Playwright: o detalhe das
-  quatro oportunidades mostra as frases novas, sem "Atualizada em", e a busca por "curso" traz as
-  duas que são cursos, com o resumo no cartão.
+- **A `V6` já rodou no site publicado** (conferido em 2026-12-08 pelo Playwright).
 - **Congelamento de código em 2026-12-11:** depois dessa data, só documentação.
 - **Última fatia: encerramento da entrega** (branch `docs/encerramento`, só documentação). Inclui
   este estado e as notas da release `v1.1.0` em
@@ -42,13 +40,14 @@
 ## Depois de 14/12
 
 - **Site e banco:** tirar do ar ou manter o site publicado (Netlify) e o banco (Northflank). A
-  decisão é do usuário, na época.
-- **Segredos:** apagar o secret group `tsugira-api` do Northflank (banco, `JWT_SECRET`,
-  `ADMIN_SENHA`, `DEMO_SENHA` e SMTP) junto com o serviço; se o site continuar no ar, trocar os
-  valores em vez de apagar, porque o backend não sobe sem eles.
+  decisão é do usuário, na época; mantido, o README ("no ar só durante a avaliação") e o RR-31 de
+  `03-seguranca.md` precisam ser revistos.
+- **Segredos:** com o site fora do ar, apagar o secret group `tsugira-api` do Northflank, revogar a senha de app do Gmail e
+  esvaziar "Enviados", pelo roteiro "Ao encerrar a avaliação" de
+  [`09-publicacao.md`](09-publicacao.md#ao-encerrar-a-avaliação).
 - **Dependabot:** reativar: tirar o `open-pull-requests-limit: 0` de
-  [`.github/dependabot.yml`](../.github/dependabot.yml) e religar os PRs automáticos de segurança no
-  repositório.
+  [`.github/dependabot.yml`](../.github/dependabot.yml) e atualizar o comentário do arquivo. Os PRs
+  automáticos de segurança continuam desligados (a correção entra à mão, `03-seguranca.md`).
 - **Senha do ADMIN publicado:** trocar por "Meus dados" (FV-9), depois da avaliação.
 - **`tsugira_dev`:** recriar com a demonstração (`DEMO_ATIVA=true`).
 - **Música do vídeo:** se o detentor mudar a política no YouTube, trocar a faixa só no áudio, sem
@@ -57,8 +56,7 @@
 ## Decisões e pendências
 
 - Decisões da Fase 7: [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md) e o corpo do #42.
-- Pendências da descrição no cartão: no corpo do #47 (itens 4, 10 e 11 dos cenários, termo buscado
-  fora do trecho visível, "…" duplicado, `V6` sem filtro pelas contas da demonstração).
+- Pendências da descrição no cartão: no corpo do #47.
 - Histórico das categorias: só gravado, sem tela de consulta (registrado no `08-entrega.md`).
 - Pasta local `music/` (faixa do vídeo) não rastreada; não entra no repositório.
 - `02-requisitos.md`, `03-seguranca.md`, `classes.md` e `06-rastreabilidade.md` mantêm no grafo os
