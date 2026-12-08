@@ -13,7 +13,7 @@
 - **Depois da tag:** #45 (RNF-10 / CA-24, painel do Menu no celular distinto do bloco de abertura) e
   #44 (capturas `entrega-*` com o cabeçalho atual, F7-14 resolvido; mesclado por squash, sem o vídeo
   local reprovado no histórico).
-- **Branch `docs/link-video`: PR aberto, aguardando a aprovação do usuário.** Cita o vídeo de
+- **Branch `docs/link-video`: PR #46 aberto, aguardando a aprovação do usuário.** Cita o vídeo de
   demonstração no README e no [`08-entrega.md`](08-entrega.md). Não muda código.
 
 ## Vídeo de demonstração
