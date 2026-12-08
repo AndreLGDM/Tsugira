@@ -90,11 +90,11 @@ public class Oportunidade {
      * no fim da última palavra inteira que cabe em 139, tira a pontuação do fim e acrescenta "…" (U+2026).
      */
     public String resumoDaDescricao() {
-        String texto = descricao.replaceAll("\\s+", " ").strip();
+        String texto = descricao.replaceAll("(?U)\\s+", " ").strip(); // (?U): mesmo conjunto de espaços do RS-16
         if (texto.length() <= 140) {
             return texto;
         }
-        int fim = texto.charAt(139) == ' ' ? 139 : texto.lastIndexOf(' ', 139);
+        int fim = texto.lastIndexOf(' ', 139);
         if (fim < 0) { // palavra única maior que o limite: corte duro, sem partir par substituto
             fim = Character.isHighSurrogate(texto.charAt(138)) ? 138 : 139;
         }
