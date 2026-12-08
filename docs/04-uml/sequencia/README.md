@@ -566,3 +566,17 @@ por tipo de mensagem e o `Alert` de tipo `alerta` (RNF-10 / CA-23) e o prazo ant
 cartão e no detalhe (RF-15 / CA-6) são só apresentação ou decisão da tela, sem chamada à API: ficam
 na lista de componentes de [`classes.md`](../classes.md#o-que-a-fase-7-verificação-acrescentou),
 sem redesenho de [UC-10](UC-10-buscar-oportunidades.md) nem de [UC-11](UC-11-ver-detalhe-da-oportunidade.md).
+
+### Descrição no cartão
+
+Em 2026-12-08, com as decisões do usuário sobre
+[`docs/cenarios/descricao-no-cartao.md`](../../cenarios/descricao-no-cartao.md). Nenhum caso de uso
+novo (44), nenhum endpoint novo (37 próprios) e nenhuma assinatura mudada. Um campo novo em dois
+DTOs de resposta, um método novo de entidade e a migração `V6`, que só muda dados de demonstração
+([`classes.md`](../classes.md#o-que-a-descrição-no-cartão-acrescentou)). Desenhado pelo
+orquestrador, sem o `uml-architect` (sem cota do modelo até 12/12).
+
+| Arquivo | O que mudou | Requisito | Onde |
+|---|---|---|---|
+| [`UC-10`](UC-10-buscar-oportunidades.md) | `resumo` em cada `OportunidadeResponse`, de `Oportunidade.resumoDaDescricao()`, sem consulta a mais; na tela, o resumo logo abaixo do título, em até 2 linhas | RF-15 / CA-22; RS-20, RS-22 | descrição no cartão |
+| [`UC-16`](UC-16-listar-minhas-oportunidades.md) | `resumo` em cada `MinhaOportunidadeResponse`, pela mesma regra | RF-12 / CA-8; RS-20, RS-22 | descrição no cartão |

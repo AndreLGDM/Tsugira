@@ -2264,6 +2264,27 @@ foi lida em `dataColada.js`; `aoMudar(data, colou)`, o `aria-disabled` do `Butto
 conferidos no `/gate`. Os blocos Mermaid de UC-27, UC-29 e UC-30 foram conferidos só pela leitura da
 sintaxe (sem ponto e vírgula nas mensagens), sem renderizar.
 
+#### Descrição no cartão
+
+Em 2026-12-08, com as decisões do usuário sobre
+[`cenarios/descricao-no-cartao.md`](cenarios/descricao-no-cartao.md). Diagrama e matriz feitos pelo
+orquestrador, sem o `uml-architect`, que estava sem cota do modelo. Nenhum caso de uso novo (44),
+nenhum endpoint novo (37 próprios) e nenhuma assinatura mudada. No backend, **um método novo**,
+`Oportunidade.resumoDaDescricao() String`, e **um campo novo**, `String resumo`, em
+`OportunidadeResponse` e em `MinhaOportunidadeResponse`; a migração `V6__descricoes_da_demonstracao.sql`
+só muda dados. No frontend, nenhuma chamada nova: o `CartaoDeOportunidade` mostra o campo. Em
+[`02-requisitos.md`](02-requisitos.md), 2 critérios novos (RF-12 / CA-8 e RF-15 / CA-22) e a P-26:
+o documento conta **430 critérios**, 393 de RF e 37 de RNF. Os nomes de teste com "RS-" são os do
+`03-seguranca.md`; os demais são sugestões para o `test-writer`, conferidas no `/gate`.
+
+| Requisito | UC e sequência | Endpoint | Testes |
+|---|---|---|---|
+| RF-15 / CA-22: o resumo da descrição | UC-10 (a nota do `resumo` antes da resposta); `Oportunidade.resumoDaDescricao()` e `OportunidadeResponse` em [`classes.md`](04-uml/classes.md#o-que-a-descrição-no-cartão-acrescentou) | `GET /api/oportunidades` (e o corpo de `POST` e `PUT /api/oportunidades`, que usam o mesmo DTO) | `OportunidadeTest` (os casos de 140, 199 e 200 caracteres, a vírgula do fim, os espaços e quebras de linha, o emoji no corte); `OportunidadeControllerTest` ("RF-15 / CA-22: a busca traz resumo e não traz descricao"); `CartaoDeOportunidade.test.jsx` ou `BuscaPage.test.jsx` ("RF-15 / CA-22: o resumo vem depois dos selos e fora do link do título") |
+| RF-12 / CA-8: o resumo em "Minhas oportunidades" | UC-16 (a nota do `resumo`); `MinhaOportunidadeResponse` em `classes.md` | `GET /api/organizacoes/minha/oportunidades` | `OrganizacaoControllerTest` ("RF-12 / CA-8: cada item traz resumo"); `MinhasOportunidadesPage.test.jsx` ("RF-12 / CA-8: o cartão mostra o resumo, também na removida") |
+| RS-20: o resumo com marcação sai como texto | UC-10 e UC-16 (a tela) | os dois acima | `BuscaPage.test.jsx` e `MinhasOportunidadesPage.test.jsx`: os testes "RS-20" do cartão passam a pôr a marcação também no resumo |
+| RNF-08: as descrições novas da demonstração | `DemoInicializador` e migração `V6` em `classes.md` | nenhum | `DemoInicializadorTest` (as quatro frases novas); `MigracaoV6Test` (integração, `tsugira_test`): troca só o texto antigo exato, não muda o texto diferente nem o que difere só em acento ou maiúscula, mantém `editada_em` e incrementa `versao` |
+| P-26: inscrição fora do público prioritário | só documentação; nenhuma regra nova (o backend já não confere o público na inscrição) | `POST /api/inscricoes` (sem mudança) | nenhum novo |
+
 ## Conferência de consistência
 
 Fase 3, em 2026-12-01:
