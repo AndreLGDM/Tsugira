@@ -11,6 +11,10 @@ foi feito como projeto final de curso.
 > oportunidades e as contas são fictícias; não cadastre dados reais. Os dados ficam em servidores
 > fora do Brasil (Netlify e Northflank) e o e-mail de nova senha sai por uma caixa do Google.
 > O roteiro para o avaliador está em [`docs/08-entrega.md`](docs/08-entrega.md).
+>
+> **Vídeo de demonstração:** <https://youtu.be/k5H6Dt8d4wc> (4 min 36 s, não listado no YouTube),
+> gravado no site publicado. Ele mostra o caminho feliz inteiro: visitante, organização, `ADMIN` e
+> cidadã.
 
 ## Problema
 

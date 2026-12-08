@@ -13,6 +13,23 @@ o roteiro de apresentação e o plano B da conta `ADMIN`. A visão geral do proj
 fictícias e não se deve cadastrar dado real. O passo a passo da publicação está em
 [`09-publicacao.md`](09-publicacao.md).
 
+### Vídeo de demonstração
+
+**<https://youtu.be/k5H6Dt8d4wc>** (4 min 36 s, 4K a 60 fps, não listado no YouTube). Foi gravado
+no site publicado, com pessoas e CNPJ fictícios; as contas usadas foram excluídas pela tela depois
+da gravação. O vídeo mostra, na ordem:
+
+1. **Visitante:** página inicial, busca por "curso" e por "mulheres" e detalhe de uma oportunidade.
+2. **Organização:** cadastro, cadastro recebido e aviso de que está em análise.
+3. **`ADMIN`:** entra, aprova a organização conferindo o CNPJ e renomeia uma categoria com motivo.
+4. **Organização:** publica uma oportunidade.
+5. **Cidadã:** cria a conta, busca, se inscreve e acompanha em "Minhas inscrições".
+6. **Organização:** vê os inscritos e aceita a inscrição.
+7. **Cidadã:** vê o aceite.
+
+O e-mail do `ADMIN` e o número do CNPJ aparecem desfocados, e as senhas só como pontinhos. O
+arquivo do vídeo não entra no repositório.
+
 ### Roteiro curto para o avaliador
 
 As senhas e a credencial da conta `ADMIN` chegam pelo formulário de entrega, nunca por este
