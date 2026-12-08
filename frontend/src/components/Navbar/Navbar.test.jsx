@@ -1370,4 +1370,227 @@ describe('Navbar, página atual com o segundo sinal (Fase 7; RNF-10 / CA-22)', (
     await within(principal()).findByRole('button', { name: perfil ? 'Minha conta' : 'Menu' });
     expect(atuaisNoCabecalho()).toEqual([]);
   });
+
+  // Fase 8 (RNF-10 / CA-24, decisão do usuário em 2026-12-07): abaixo de 768 px o painel do Menu aberto tem fundo próprio, num vinho
+  // diferente do vinho profundo do bloco de abertura da página inicial, borda inferior dourada e sombra; a partir de 768 px nada muda.
+  // O jsdom não aplica CSS: as declarações vêm do texto do CSS sobre o DOM (regrasDe, acima) e as cores são resolvidas aqui (variáveis
+  // de :root e as declaradas nos ancestrais, color-mix em srgb, transparência composta sobre o fundo de baixo) para calcular o contraste.
+  // A aparência é conferida no navegador a 360 px, na página inicial e em outra página.
+  describe('painel do menu no celular distinto do bloco de abertura (Fase 8; RNF-10 / CA-24)', () => {
+    const semComentarios = (texto) => texto.replace(/\/\*[\s\S]*?\*\//g, '');
+    const RAIZ = Object.fromEntries(
+      [...semComentarios(readFileSync('src/styles/variaveis.css', 'utf8')).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, nome, valor]) => [nome, valor.trim()]),
+    );
+    const substituir = (valor, vars) => {
+      let texto = valor;
+      for (let i = 0; i < 10 && texto.includes('var('); i += 1)
+        texto = texto.replace(/var\((--[\w-]+)(?:\s*,\s*([^()]*))?\)/g, (trecho, nome, padrao) => vars[nome] ?? padrao ?? trecho);
+      return texto;
+    };
+    // última declaração de cada propriedade no estado sem interação (sem :hover, :focus, ::before e ::after)
+    // shortcut: ignora a especificidade (só a ordem de fonte), como o teste de espaçamento acima; trocar por cascata completa se precisar
+    const declaracoes = (elemento, largura) => {
+      const final = {};
+      for (const { parte, corpo } of regrasDe(elemento, largura)) {
+        if (new RegExp(INTERACAO.source).test(parte) || /::?(before|after)\b/.test(parte)) continue;
+        for (const declaracao of corpo.split(';')) {
+          const [prop, ...resto] = declaracao.split(':');
+          if (resto.length) final[prop.trim()] = resto.join(':').trim();
+        }
+      }
+      return final;
+    };
+    // as propriedades personalizadas que chegam ao elemento: as de :root e as declaradas nele e nos ancestrais, já substituídas
+    const variaveisDe = (elemento, largura) => {
+      const cadeia = [];
+      for (let e = elemento; e; e = e.parentElement) cadeia.unshift(e);
+      const vars = { ...RAIZ };
+      for (const e of cadeia)
+        for (const [prop, valor] of Object.entries(declaracoes(e, largura))) if (prop.startsWith('--')) vars[prop] = substituir(valor, vars);
+      return vars;
+    };
+    // cor em [r, g, b, alfa] (0 a 255; alfa de 0 a 1)
+    const NOMES = { white: [255, 255, 255, 1], black: [0, 0, 0, 1], transparent: [0, 0, 0, 0] };
+    const cor = (texto) => {
+      const t = texto.trim();
+      if (NOMES[t]) return NOMES[t];
+      let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(t);
+      if (m) {
+        const hex = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+        return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(1);
+      }
+      m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)$/.exec(t);
+      if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+      m = /^color-mix\(\s*in\s+srgb\s*,(.*)\)$/.exec(t);
+      if (m) {
+        const [a, b] = partes(m[1]).map((parte) => {
+          const pct = /\s+([\d.]+)%$/.exec(parte);
+          return { c: cor(pct ? parte.slice(0, pct.index) : parte), p: pct ? Number(pct[1]) / 100 : null };
+        });
+        const pa = a.p ?? (b.p === null ? 0.5 : 1 - b.p);
+        const pb = b.p ?? 1 - pa;
+        const [wa, wb] = [pa / (pa + pb), pb / (pa + pb)];
+        const alfa = a.c[3] * wa + b.c[3] * wb;
+        const rgb = [0, 1, 2].map((i) => (alfa === 0 ? 0 : (a.c[i] * a.c[3] * wa + b.c[i] * b.c[3] * wb) / alfa));
+        return [...rgb, alfa * Math.min(pa + pb, 1)];
+      }
+      throw new Error(`cor não reconhecida no teste de contraste: "${texto}"`);
+    };
+    const sobre = ([r, g, b, a], [r2, g2, b2]) => [r * a + r2 * (1 - a), g * a + g2 * (1 - a), b * a + b2 * (1 - a), 1];
+    const luminancia = (c) => {
+      const [r, g, b] = c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contraste = (a, b) => {
+      const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+      return (claro + 0.05) / (escuro + 0.05);
+    };
+    const matiz = ([r, g, b]) => {
+      const max = Math.max(r, g, b);
+      const delta = max - Math.min(r, g, b);
+      if (delta === 0) return 0;
+      const h = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      return (h * 60 + 360) % 360;
+    };
+    const mesmaCor = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.5);
+    // a camada de cor de baixo do background (gradientes e none não contam)
+    const corDoFundo = (valor) => {
+      const camada = partes(valor).at(-1);
+      return camada === 'none' || /gradient\(/.test(camada) ? NOMES.transparent : cor(camada);
+    };
+    // o bloco de abertura da página inicial: a cor de baixo do background do .hero
+    const HERO = semComentarios(readFileSync('src/pages/HomePage/HomePage.module.css', 'utf8')).match(/\.hero\s*\{([^}]*)\}/)[1];
+    const FUNDO_DO_BLOCO = corDoFundo(substituir(/background\s*:\s*([^;]+);/.exec(HERO)[1], RAIZ));
+    const OURO = [cor(RAIZ['--cor-ouro']), cor(RAIZ['--cor-ouro-claro'])];
+
+    const fundoDeclarado = (elemento, largura) => {
+      const d = declaracoes(elemento, largura);
+      const valor = d['background-color'] ?? d.background;
+      return valor === undefined ? NOMES.transparent : corDoFundo(substituir(valor, variaveisDe(elemento, largura)));
+    };
+    // o painel cobre o bloco de abertura: os fundos do painel até o elemento, compostos sobre o vinho profundo do bloco
+    const fundoEfetivo = (elemento, lista, largura) => {
+      const camadas = [];
+      for (let e = elemento; e; e = e.parentElement) {
+        camadas.unshift(e);
+        if (e === lista) break;
+      }
+      return camadas.reduce((base, e) => sobre(fundoDeclarado(e, largura), base), FUNDO_DO_BLOCO);
+    };
+    const corDoTexto = (elemento, largura) => {
+      for (let e = elemento; e; e = e.parentElement) {
+        const valor = declaracoes(e, largura).color;
+        if (valor !== undefined) return cor(substituir(valor, variaveisDe(e, largura)));
+      }
+      throw new Error(`sem cor de texto declarada para "${elemento.textContent.trim()}"`);
+    };
+    const oculto = (elemento, lista, largura) => {
+      for (let e = elemento; e && e !== lista.parentElement; e = e.parentElement) if (declaracoes(e, largura).display === 'none') return true;
+      return false;
+    };
+    const tokensDeCor = (valor) => valor.split(/\s+(?![^(]*\))/).filter((token) => /^(var\(|#|rgba?\(|color-mix\(|white$|black$)/.test(token));
+    const bordaInferior = (lista, largura) => {
+      const d = declaracoes(lista, largura);
+      const valor = d['border-bottom'] ?? d['border-block-end'] ?? d.border;
+      if (!valor || /(^|\s)(none|0)(\s|$)/.test(valor)) return null;
+      const corDaBorda = d['border-bottom-color'] ?? tokensDeCor(valor)[0];
+      return corDaBorda ? cor(substituir(corDaBorda, variaveisDe(lista, largura))) : null;
+    };
+    const temSombraExterna = (lista, largura) => {
+      const valor = declaracoes(lista, largura)['box-shadow'];
+      return Boolean(valor) && valor !== 'none' && partes(valor).some((sombra) => !/\binset\b/.test(sombra));
+    };
+
+    async function abrirOMenu(perfil, caminho) {
+      if (perfil) usuarioService.buscarEu.mockResolvedValue(usuario(perfil));
+      const user = userEvent.setup();
+      renderizar(caminho);
+      if (perfil) await within(principal()).findByRole('button', { name: 'Minha conta' });
+      return abrirMenu(user, 'Menu');
+    }
+
+    it('RNF-10 / CA-24: a 360 px, o painel aberto tem fundo próprio, num vinho diferente do vinho profundo do bloco de abertura', async () => {
+      const lista = await abrirOMenu(null, '/');
+
+      const fundo = fundoDeclarado(lista, 360);
+      expect(fundo[3], 'o fundo do painel é opaco (não depende do que está por baixo)').toBe(1);
+      expect(mesmaCor(fundo, FUNDO_DO_BLOCO), `fundo do painel [${fundo}] igual ao do bloco de abertura [${FUNDO_DO_BLOCO}]`).toBe(false);
+      const h = matiz(fundo);
+      expect(h >= 300 || h <= 20, `matiz ${h.toFixed(0)}° fora da faixa do vinho`).toBe(true);
+    });
+
+    it('RNF-10 / CA-24: a 360 px, o painel aberto tem borda inferior dourada e sombra', async () => {
+      const lista = await abrirOMenu(null, '/');
+
+      const borda = bordaInferior(lista, 360);
+      expect(borda, 'o painel aberto não tem borda inferior').not.toBeNull();
+      expect(OURO.some((ouro) => mesmaCor(borda, ouro)), `a borda inferior [${borda}] não é dourada`).toBe(true);
+      expect(temSombraExterna(lista, 360), 'o painel aberto não tem sombra').toBe(true);
+    });
+
+    it('RNF-10 / CA-24: a 360 px, a sombra externa do painel aberto escurece o vinho profundo do bloco de abertura (fica visível sobre ele)', async () => {
+      const lista = await abrirOMenu(null, '/');
+
+      const valor = substituir(declaracoes(lista, 360)['box-shadow'] ?? 'none', variaveisDe(lista, 360));
+      const compostas = partes(valor)
+        .filter((sombra) => sombra.trim() !== 'none' && !/\binset\b/.test(sombra))
+        .flatMap((sombra) => tokensDeCor(sombra.trim()).map((token) => sobre(cor(token), FUNDO_DO_BLOCO)));
+      expect(compostas.length, `o painel aberto não tem sombra externa com cor: "${valor}"`).toBeGreaterThan(0);
+      const visiveis = compostas.filter((c) => !mesmaCor(c, FUNDO_DO_BLOCO) && luminancia(c) < luminancia(FUNDO_DO_BLOCO));
+      expect(visiveis.length, `nenhuma sombra de "${valor}" composta sobre o bloco [${FUNDO_DO_BLOCO}] fica diferente e mais escura que ele`).toBeGreaterThan(0);
+    });
+
+    it('RNF-10 / CA-24: a borda inferior do painel tem 3:1 ou mais sobre o vinho profundo do bloco de abertura', async () => {
+      const lista = await abrirOMenu(null, '/');
+
+      const borda = bordaInferior(lista, 360);
+      expect(borda, 'o painel aberto não tem borda inferior').not.toBeNull();
+      expect(contraste(sobre(borda, FUNDO_DO_BLOCO), FUNDO_DO_BLOCO)).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each([
+      ['visitante', null, '/'],
+      ['CIDADAO', 'CIDADAO', '/minhas-inscricoes'],
+      ['ADMIN', 'ADMIN', '/'],
+    ])('RNF-10 / CA-24: a 360 px, o texto de cada item do painel tem 4,5:1 ou mais sobre o fundo (%s)', async (_caso, perfil, caminho) => {
+      const lista = await abrirOMenu(perfil, caminho);
+
+      const comTexto = [...lista.querySelectorAll('*')].filter(
+        (e) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()) && !oculto(e, lista, 360),
+      );
+      expect(comTexto.length).toBeGreaterThan(0);
+      const abaixo = comTexto
+        .map((e) => ({ texto: e.textContent.trim(), razao: contraste(corDoTexto(e, 360), fundoEfetivo(e, lista, 360)) }))
+        .filter(({ razao }) => razao < 4.5)
+        .map(({ texto, razao }) => `${texto}: ${razao.toFixed(2)}:1`);
+      expect(abaixo).toEqual([]);
+    });
+
+    it('RNF-10 / CA-24: a 360 px, o foco dourado e a barra de página atual (CA-22) têm 3:1 ou mais sobre o fundo do painel', async () => {
+      const lista = await abrirOMenu('CIDADAO', '/minhas-inscricoes');
+
+      const item = within(lista).getByRole('link', { name: 'Minhas inscrições' });
+      expect(item).toHaveAttribute('aria-current', 'page');
+      const fundo = fundoEfetivo(item, lista, 360);
+      const foco = cor(substituir('var(--cor-foco)', variaveisDe(item, 360)));
+      expect(contraste(foco, fundo), 'foco sobre o fundo do painel').toBeGreaterThanOrEqual(3);
+
+      const sombra = partes(declaracoes(item, 360)['box-shadow'] ?? '').find((s) => /\binset\b/.test(s));
+      expect(sombra, 'o item da página atual não tem a barra').toBeDefined();
+      const barra = cor(substituir(tokensDeCor(sombra).at(-1), variaveisDe(item, 360)));
+      expect(contraste(barra, fundo), 'barra de página atual sobre o fundo do painel').toBeGreaterThanOrEqual(3);
+      // e o fundo é o do painel novo, não o vinho profundo de antes
+      expect(mesmaCor(fundoDeclarado(lista, 360), FUNDO_DO_BLOCO)).toBe(false);
+    });
+
+    it('RNF-10 / CA-24: a partir de 768 px nada muda: a lista fica sem fundo, sem borda e sem sombra, e o painel do grupo segue no vinho profundo', async () => {
+      const lista = await abrirOMenu('CIDADAO', '/');
+
+      expect(fundoDeclarado(lista, 1280)[3]).toBe(0);
+      expect(bordaInferior(lista, 1280)).toBeNull();
+      expect(temSombraExterna(lista, 1280)).toBe(false);
+      const painel = await abrirMenu(userEvent.setup(), 'Minha conta');
+      expect(mesmaCor(fundoDeclarado(painel, 1280), cor(RAIZ['--cor-vinho-profundo']))).toBe(true);
+    });
+  });
 });

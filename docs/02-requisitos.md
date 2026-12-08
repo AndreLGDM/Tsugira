@@ -5015,6 +5015,18 @@ ambos decididos pelo usuário em 2026-12-06.
   cada tipo mostra um `svg` com `aria-hidden="true"`, diferente dos outros três; a mensagem de erro
   de campo e o resumo de CA-21 mostram o mesmo ícone do aviso de erro; nenhum `svg` desses avisos
   tem nome acessível.
+- **CA-24 (painel do menu no celular; decisão do usuário, Fase 8, 2026-12-07, a partir da sugestão
+  do `ux-reviewer`):** dado o menu aberto abaixo de 768 px (a lista sob o botão "Menu"), quando
+  aparece sobre a página inicial, cujo bloco de abertura tem o mesmo vinho profundo, então o painel
+  se distingue dele: tem fundo próprio, num tom de vinho diferente do vinho profundo, e uma borda
+  dourada embaixo, com sombra. O texto dos itens fica em pelo menos 4,5:1 sobre o novo fundo
+  ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)), a borda em
+  pelo menos 3:1 sobre o vinho profundo do bloco abaixo
+  ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)), e o foco
+  dourado e a barra de página atual (CA-22) continuam com pelo menos 3:1 sobre o novo fundo. A
+  partir de 768 px nada muda. No teste: a 360 px, o painel aberto usa um fundo diferente do fundo
+  do bloco de abertura e tem borda inferior dourada; os contrastes acima são calculados sobre as
+  cores usadas. A aparência é conferida no navegador em 360 px, na página inicial e em outra página.
 
 ## Fora do escopo
 
