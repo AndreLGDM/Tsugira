@@ -13,7 +13,9 @@
 - **#45 mesclado:** RNF-10 / CA-24, o painel do Menu abaixo de 768 px com fundo próprio, borda
   dourada e sombra escura, distinto do bloco de abertura da página inicial.
 - **Branch `docs/video-demonstracao`: PR #44 aberto, aguardando a aprovação do usuário.** Leva as
-  capturas `entrega-*` refeitas com o cabeçalho atual e o F7-14 resolvido. Não muda código.
+  capturas `entrega-*` refeitas com o cabeçalho atual e o F7-14 resolvido. Não muda código. Mesclar
+  com **Squash and merge**: um commit antigo da branch adicionou e outro apagou o vídeo local não
+  aprovado, e o squash impede que ele chegue ao histórico da `main`.
 - **Vídeo de demonstração:** o gravado no ambiente local não foi aprovado e saiu do PR. O vídeo
   final, gravado no site publicado, fica fora do repositório. O
   [`video/plano-b-admin.mp4`](video/plano-b-admin.mp4) fica como reserva.
@@ -28,7 +30,7 @@
 ## Próximos passos, na ordem do usuário (2026-12-07)
 
 1. **PR do link do YouTube:** o vídeo final do caminho feliz vai para o README e o `08-entrega.md`;
-   o mesmo PR remove `docs/video/demonstracao-caminho-feliz.mp4`, se ainda existir.
+   a cópia local `docs/video/demonstracao-caminho-feliz.mp4` (não rastreada) é apagada.
 2. **PR da busca:** descrição no cartão de oportunidade, cortada em 2 linhas; as quatro descrições
    das oportunidades de demonstração (mostrar as frases ao usuário antes de mudar e dizer como
    aplicar em produção); decisão P- sobre o público prioritário não travar a inscrição. O selo
