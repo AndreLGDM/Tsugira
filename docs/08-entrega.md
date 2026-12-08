@@ -1,9 +1,9 @@
 # 08 — Entrega
 
 Este documento reúne o que o avaliador precisa para conhecer o Tsugira sem ajuda: o endereço do
-site de demonstração, os usuários de cada perfil, o roteiro de demonstração (cerca de 10 minutos),
-o roteiro de apresentação e o plano B da conta `ADMIN`. A visão geral do projeto está no
-[`README.md`](../README.md).
+site de demonstração, o vídeo de demonstração, os usuários de cada perfil, o roteiro de
+demonstração (cerca de 10 minutos), o roteiro de apresentação e o plano B da conta `ADMIN`. A visão
+geral do projeto está no [`README.md`](../README.md).
 
 ## Site de demonstração
 
@@ -12,6 +12,23 @@ o roteiro de apresentação e o plano B da conta `ADMIN`. A visão geral do proj
 É um **site de demonstração**, no ar só durante a avaliação: as oportunidades e as contas são
 fictícias e não se deve cadastrar dado real. O passo a passo da publicação está em
 [`09-publicacao.md`](09-publicacao.md).
+
+### Vídeo de demonstração
+
+**<https://youtu.be/k5H6Dt8d4wc>** (4 min 36 s, 4K a 60 fps, não listado no YouTube). Foi gravado
+no site publicado, com pessoas e CNPJ fictícios; as contas usadas foram excluídas pela tela depois
+da gravação. O vídeo mostra, na ordem:
+
+1. **Visitante:** página inicial, busca por "curso" e por "mulheres" e detalhe de uma oportunidade.
+2. **Organização:** cadastro, cadastro recebido e aviso de que está em análise.
+3. **`ADMIN`:** entra, aprova a organização conferindo o CNPJ e renomeia uma categoria com motivo.
+4. **Organização:** publica uma oportunidade.
+5. **Cidadã:** cria a conta, busca, se inscreve e acompanha em "Minhas inscrições".
+6. **Organização:** vê os inscritos e aceita a inscrição.
+7. **Cidadã:** vê o aceite.
+
+O e-mail do `ADMIN` e o número do CNPJ aparecem desfocados, e as senhas só como pontinhos. O
+arquivo do vídeo não entra no repositório.
 
 ### Roteiro curto para o avaliador
 
@@ -80,7 +97,8 @@ dados são fictícios. As senhas e a conta `ADMIN` chegam pelo formulário de en
    a conta de cidadã, a mesma rota mostra "sem permissão". No cadastro, tente uma data de
    nascimento de menor de 18 anos e uma senha fraca: as duas são recusadas.
 
-Quem não tiver a conta `ADMIN` segue o passo 4 pelo plano B (vídeo e capturas, acima).
+Quem não tiver a conta `ADMIN` segue o passo 4 pelo plano B (o vídeo `plano-b-admin.mp4` e as
+capturas, acima).
 
 ## Roteiro de apresentação
 
@@ -96,7 +114,8 @@ Sequência sugerida, de 8 a 10 minutos, com o tempo de cada bloco.
    poucos passos, 18 anos ou mais, sem esporte, saúde nem religião. Os três perfis e os três CRUDs
    ([README](../README.md#funcionalidades)).
 4. **Demonstração (3 min).** Um recorte do roteiro acima: visitante busca, cidadã se inscreve,
-   organização responde, `ADMIN` aprova uma organização (ao vivo ou pelo vídeo do plano B).
+   organização responde, `ADMIN` aprova uma organização (ao vivo, pelo vídeo de demonstração ou
+   pelo do plano B).
 5. **Qualidade e segurança (2 min).** Segurança planejada antes do código (RS-xx em
    [`03-seguranca.md`](03-seguranca.md)); UML como contrato e TDD, com a rastreabilidade em
    [`06-rastreabilidade.md`](06-rastreabilidade.md); cobertura de 98,5 % no backend e 99,03 % no
