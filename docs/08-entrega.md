@@ -1,9 +1,9 @@
 # 08 — Entrega
 
 Este documento reúne o que o avaliador precisa para conhecer o Tsugira sem ajuda: o endereço do
-site de demonstração, os usuários de cada perfil, o roteiro de demonstração (cerca de 10 minutos),
-o roteiro de apresentação e o plano B da conta `ADMIN`. A visão geral do projeto está no
-[`README.md`](../README.md).
+site de demonstração, o vídeo de demonstração, os usuários de cada perfil, o roteiro de
+demonstração (cerca de 10 minutos), o roteiro de apresentação e o plano B da conta `ADMIN`. A visão
+geral do projeto está no [`README.md`](../README.md).
 
 ## Site de demonstração
 
@@ -97,7 +97,8 @@ dados são fictícios. As senhas e a conta `ADMIN` chegam pelo formulário de en
    a conta de cidadã, a mesma rota mostra "sem permissão". No cadastro, tente uma data de
    nascimento de menor de 18 anos e uma senha fraca: as duas são recusadas.
 
-Quem não tiver a conta `ADMIN` segue o passo 4 pelo plano B (vídeo e capturas, acima).
+Quem não tiver a conta `ADMIN` segue o passo 4 pelo plano B (o vídeo `plano-b-admin.mp4` e as
+capturas, acima).
 
 ## Roteiro de apresentação
 
@@ -113,7 +114,8 @@ Sequência sugerida, de 8 a 10 minutos, com o tempo de cada bloco.
    poucos passos, 18 anos ou mais, sem esporte, saúde nem religião. Os três perfis e os três CRUDs
    ([README](../README.md#funcionalidades)).
 4. **Demonstração (3 min).** Um recorte do roteiro acima: visitante busca, cidadã se inscreve,
-   organização responde, `ADMIN` aprova uma organização (ao vivo ou pelo vídeo do plano B).
+   organização responde, `ADMIN` aprova uma organização (ao vivo, pelo vídeo de demonstração ou
+   pelo do plano B).
 5. **Qualidade e segurança (2 min).** Segurança planejada antes do código (RS-xx em
    [`03-seguranca.md`](03-seguranca.md)); UML como contrato e TDD, com a rastreabilidade em
    [`06-rastreabilidade.md`](06-rastreabilidade.md); cobertura de 98,5 % no backend e 99,03 % no

@@ -1,3 +1,6 @@
+# Faixa de áudio local do vídeo de demonstração (direitos autorais): fora do repositório
+music/
+
 # Segredos — nunca commitar
 .env
 .env.*
