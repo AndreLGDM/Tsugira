@@ -410,6 +410,7 @@ classDiagram
         +estaAberta(LocalDate hoje) boolean
         +pertenceA(Long usuarioId) boolean
         +cidadeForaDaLista() boolean
+        +resumoDaDescricao() String
     }
     class AcaoOportunidade {
         <<enumeration>>
@@ -476,6 +477,7 @@ Métodos das entidades (os únicos além de getters e setters):
 | `DecisaoOrganizacao.confereCnpj(String cnpj) boolean` (fatia 6) | verdadeiro só quando `decisao` é `APROVADA`, `conferencias` tem `CNPJ_CONFERIDO`, a cópia `this.cnpj` não é nula e é igual a `cnpj` (o CNPJ gravado agora na organização). É a regra única do selo: chamada sobre a **última** decisão da organização, no detalhe da oportunidade (UC-11) e na unicidade entre conferidos (UC-26) (RS-52) |
 | `Organizacao.cidadeForaDaLista() boolean` (cidade pela lista do IBGE) | verdadeiro quando `cidade` não é nula e `codigoIbge` é nulo: a cidade é dado antigo, que não está na lista do IBGE. É a regra única da marca da organização: as fábricas de `OrganizacaoResponse` chamam este método (RS-57, IB-4) |
 | `Oportunidade.cidadeForaDaLista() boolean` (cidade pela lista do IBGE) | verdadeiro quando `cidade` não é nula e `codigoIbge` é nulo; falso na `ONLINE` sem cidade (os dois nulos). Regra única da marca da oportunidade: `MinhaOportunidadeResponse.de` e `InscricoesOportunidadeResponse.de` chamam este método (RS-57, IB-4) |
+| `Oportunidade.resumoDaDescricao() String` (descrição no cartão) | a `descricao` com cada sequência de espaços (inclusive quebra de linha e tabulação) trocada por um espaço só e sem espaço nas pontas; até 140 caracteres (tamanho do `String`), inteira e sem reticências; mais que isso, os primeiros 139 caracteres cortados no fim da última palavra inteira que cabe, sem espaço nem `, ; : . ! ? -` no fim, mais "…" (U+2026), com no máximo 140 caracteres; uma palavra única maior que o limite é cortada nos 139 caracteres, sem partir um par substituto (emoji). Regra única do trecho: `OportunidadeResponse.de` e `MinhaOportunidadeResponse.de` chamam este método (RF-15 / CA-22, RF-12 / CA-8) |
 
 **Cidade pela lista do IBGE (RS-57, [ADR-045](../decisoes/ADR-045-lista-de-municipios-do-ibge.md)).**
 `Municipio` é a tabela `municipio`, criada e preenchida pela migração `V5`: `codigo` é o código
@@ -872,6 +874,7 @@ classDiagram
         <<record>>
         +Long id
         +String titulo
+        +String resumo
         +String organizacaoNome
         +String categoriaNome
         +PublicoPrioritario publicoPrioritario
@@ -915,6 +918,7 @@ classDiagram
         <<record>>
         +Long id
         +String titulo
+        +String resumo
         +String organizacaoNome
         +String categoriaNome
         +PublicoPrioritario publicoPrioritario
@@ -3231,6 +3235,27 @@ e a ordem entre o `preHandle` e a cadeia do Spring Security. O atributo
 `HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE` (no `spring-webmvc` 7.1.0, RS-33) e a causa
 `MismatchedInputException` com `JacksonException.getPath()` (no Jackson 3.1.8, RS-23) constam como
 conferidos no `03-seguranca.md`.
+
+## O que a descrição no cartão acrescentou
+
+Fatia pedida pelo usuário em 2026-12-07 e planejada em 2026-12-08
+([cenários](../cenarios/descricao-no-cartao.md)). Diagrama e matriz feitos pelo orquestrador, sem o
+`uml-architect`, que estava sem cota do modelo. Nenhum endpoint, parâmetro, consulta nem
+assinatura muda.
+
+| Elemento | O quê | Requisito |
+|---|---|---|
+| `Oportunidade.resumoDaDescricao() String` | método novo da entidade, sem coluna nova ([regra](#enumerações-e-entidades)) | RF-15 / CA-22, RF-12 / CA-8 |
+| `resumo` em `OportunidadeResponse` | vem logo depois de `titulo`; preenchido por `OportunidadeResponse.de` com `resumoDaDescricao()`. Vale para toda resposta que usa o DTO: a busca pública ([UC-10](sequencia/UC-10-buscar-oportunidades.md)), a criação e a edição. A descrição inteira continua só em `OportunidadeDetalheResponse` (RF-16) | RF-15 / CA-22; RS-20, RS-22 |
+| `resumo` em `MinhaOportunidadeResponse` | o mesmo trecho, por `MinhaOportunidadeResponse.de` ([UC-16](sequencia/UC-16-listar-minhas-oportunidades.md)) | RF-12 / CA-8; RS-20, RS-22 |
+| Migração `V6__descricoes_da_demonstracao.sql` | `UPDATE` da `descricao` das quatro oportunidades de demonstração, cada uma pelo `titulo` e pela descrição antiga, comparadas com `COLLATE utf8mb4_bin` (o agrupamento da tabela ignora acento e maiúscula). Onde o texto é outro, não muda nada. Não toca em `editada_em` (sem o aviso de RF-20 / CA-7) e incrementa `versao`, para que um formulário aberto antes receba o conflito. Sem `INSERT` nem `DELETE` | RNF-08; RS-16 (textos de 20 a 2000 caracteres, sem caractere de controle) |
+| `DemoInicializador` | as mesmas quatro frases novas na criação, para o banco novo já nascer com elas | RNF-08 |
+
+**Frontend.** O `CartaoDeOportunidade` mostra `oportunidade.resumo` num parágrafo depois da faixa de
+selos e antes da situação, fora do `<h3>` e do link do título. A ordem para o leitor de tela fica
+título, selos, resumo. No CSS: no máximo 2 linhas (`line-clamp`), `overflow-wrap: anywhere`, como no
+título, e, a partir de 768 px, altura reservada de 2 linhas, como a faixa de selos. O cartão é o
+mesmo na `BuscaPage` e em `OportunidadeNaLista`; nenhuma chamada à API muda.
 
 ## Mecanismos do Spring confirmados na Fase 4
 

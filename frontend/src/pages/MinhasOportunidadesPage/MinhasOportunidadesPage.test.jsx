@@ -64,10 +64,11 @@ const minha = (id, extra = {}) => ({
   motivoRemocao: null,
   ...extra,
 });
-const CURSO = minha(11, { titulo: 'Curso gratuito de informática básica' });
-const OFICINA = minha(12, { titulo: 'Oficina de currículo', categoriaNome: 'Emprego e renda', prazo: '2026-11-30', aberta: false, vagas: 15 });
+const CURSO = minha(11, { titulo: 'Curso gratuito de informática básica', resumo: 'Aulas de computador para iniciantes.' });
+const OFICINA = minha(12, { titulo: 'Oficina de currículo', resumo: 'Montagem de currículo e simulação de entrevista.', categoriaNome: 'Emprego e renda', prazo: '2026-11-30', aberta: false, vagas: 15 });
 const REMOVIDA_PELO_ADMIN = minha(13, {
   titulo: 'Plantão de saúde',
+  resumo: 'Atendimento de saúde gratuito no bairro.',
   removidaPeloAdminEm: '2026-12-01T10:30:00',
   motivoRemocao: 'Oferece atendimento de saúde, o que o edital não permite',
 });
@@ -218,13 +219,28 @@ describe('MinhasOportunidadesPage, cartões (RF-12)', () => {
     expect(texto).not.toContain('saúde..');
   });
 
-  it('RS-20: texto com marcação HTML aparece como texto (título e motivo da remoção)', async () => {
+  it('RS-20: texto com marcação HTML aparece como texto (título, resumo e motivo da remoção)', async () => {
     const titulo = '<img src=x onerror=alert(1)>Plantão';
-    await aberta([{ ...REMOVIDA_PELO_ADMIN, titulo, motivoRemocao: '<b>Saúde</b> não é permitida pelo edital' }]);
+    const resumo = '<img src=x onerror=alert(1)>Atendimento no bairro';
+    await aberta([{ ...REMOVIDA_PELO_ADMIN, titulo, resumo, motivoRemocao: '<b>Saúde</b> não é permitida pelo edital' }]);
 
     expect(screen.getByText(titulo)).toBeInTheDocument();
+    expect(screen.getByText(resumo)).toBeInTheDocument();
     expect(screen.getByText(contem('<b>Saúde</b> não é permitida pelo edital'))).toBeInTheDocument();
     expect(document.body.querySelector('img[src="x"], b')).toBeNull();
+  });
+
+  it('RF-12 / CA-8: o cartão mostra o resumo, também na removida', async () => {
+    const longo = `${Array(14).fill('abcdefghi').join(' ')}…`;
+    const comResumoLongo = minha(14, { titulo: 'Oficina de leitura', resumo: longo });
+    await aberta([OFICINA, REMOVIDA_PELO_ADMIN, comResumoLongo]);
+
+    for (const dados of [OFICINA, REMOVIDA_PELO_ADMIN, comResumoLongo]) {
+      const item = cartao(dados.titulo);
+      const resumo = within(item).getByText(dados.resumo);
+      expect(segue(within(item).getByText(dados.titulo), resumo)).toBe(true);
+    }
+    expect(textoDe(cartao(OFICINA.titulo))).not.toContain('entrevista.…');
   });
 
   it('RF-12 / CA-6: organização aprovada não vê o aviso, e os cartões têm "Editar" e "Remover"', async () => {

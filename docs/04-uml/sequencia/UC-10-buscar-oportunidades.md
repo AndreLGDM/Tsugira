@@ -3,11 +3,19 @@
 | | |
 |---|---|
 | Ator | Visitante e todos os perfis |
-| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-19; o CA-8, das sugestões de cidade, foi removido; CA-20, só na tela), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
+| Requisitos | RF-15 (CA-1 a CA-7 e CA-9 a CA-19; o CA-8, das sugestões de cidade, foi removido; CA-20, só na tela), RF-17 (CA-1 a CA-4); RNF-08 (CA-4: o selo de demonstração no cartão); RF-15 / CA-22 (o resumo da descrição no cartão); RNF-10 (CA-5, CA-6, CA-8, CA-9, CA-12), só na tela |
 | Segurança | RS-09, RS-14, RS-16, RS-18, RS-20, RS-22, RS-23, RS-26, RS-33, RS-56, RS-57 |
 | Endpoint | `GET /api/oportunidades?texto=&categoriaId=&publicoPrioritario=&page=&size=` |
 | Perfil | público |
 | Página | `BuscaPage` |
+
+**Descrição no cartão (2026-12-08; [`cenarios/descricao-no-cartao.md`](../../cenarios/descricao-no-cartao.md);
+RF-15 / CA-22).** Nenhuma chamada, parâmetro, consulta nem assinatura muda. Cada `OportunidadeResponse`
+ganha `resumo`, o trecho da descrição feito por `Oportunidade.resumoDaDescricao()` (até 140
+caracteres, cortado no fim de uma palavra e terminado em "…"; [regra](../classes.md#enumerações-e-entidades)),
+sem consulta a mais. A descrição inteira continua só no detalhe (UC-11). Na tela, o cartão mostra o
+resumo logo abaixo do título, em no máximo 2 linhas, e o leitor de tela ouve título, selos e resumo,
+nessa ordem.
 
 **Cidade pela lista do IBGE (2026-12-06; decisões B e D de
 [`cenarios/cidade-ibge.md`](../../cenarios/cidade-ibge.md); RS-57; RF-15 / CA-6 e CA-19).**
@@ -207,7 +215,8 @@ sequenceDiagram
                 ROP->>DB: SELECT oportunidade de organização APROVADA, não removida, com prazo a partir de hoje, com a categoria e o público dos filtros e, para cada termo, com a palavra no começo de uma palavra de titulo, descricao, cidade, nome da categoria ou nome da organização (LIKE com ESCAPE, nas duas grafias do apóstrofo quando a palavra tem um), ou com publico_prioritario IN os códigos do termo, ou com categoria_id IN os ids do termo, ORDER BY prazo, id
                 ROP-->>S: página de Oportunidade
                 Note over S: demonstracao de cada item é verdadeiro quando o e-mail do responsável pela organização dona está em DemoInicializador.EMAILS_DA_DEMONSTRACAO, sem consulta a mais (RS-56)
-                S-->>C: página de OportunidadeResponse, com demonstracao
+                Note over S: resumo de cada item vem de Oportunidade.resumoDaDescricao(), sem consulta a mais (RF-15 / CA-22)
+                S-->>C: página de OportunidadeResponse, com demonstracao e resumo
                 C-->>A: 200 página de OportunidadeResponse
                 A-->>P: página de oportunidades
                 alt pagina além da última: pagina maior que totalPaginas, e totalPaginas de pelo menos 1 (RNF-10 / CA-12)

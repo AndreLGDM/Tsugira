@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Ator | Organização |
-| Requisitos | RF-12 (CA-1 a CA-7); RF-11 (CA-17), RF-13 (CA-10) e RF-14 (CA-7), a volta à lista; RNF-10 (CA-5, CA-8, CA-12, CA-15), só na tela |
+| Requisitos | RF-12 (CA-1 a CA-7; RF-12 / CA-8, o resumo da descrição no cartão); RF-11 (CA-17), RF-13 (CA-10) e RF-14 (CA-7), a volta à lista; RNF-10 (CA-5, CA-8, CA-12, CA-15), só na tela |
 | Segurança | RS-06, RS-09, RS-10, RS-11, RS-13, RS-20, RS-22, RS-26, RS-50, RS-57 |
 | Endpoint | `GET /api/organizacoes/minha/oportunidades?page=&size=` |
 | Perfil | `ORGANIZACAO`, em qualquer status |
@@ -22,6 +22,11 @@ removida **pelo `ADMIN`** passa a aparecer, com a data e o motivo da remoção, 
 de `decisao_oportunidade` ([RS-50](../../03-seguranca.md#rs-50)), e sem a identidade de quem
 removeu (RS-22). A ordem é a da criação, a mais recente primeiro (RF-12 / CA-5). O item da lista
 passa a ser `MinhaOportunidadeResponse`.
+
+**Descrição no cartão (2026-12-08; [`cenarios/descricao-no-cartao.md`](../../cenarios/descricao-no-cartao.md);
+RF-12 / CA-8).** Nenhuma chamada, consulta nem assinatura muda. O `MinhaOportunidadeResponse` ganha
+`resumo`, pela mesma regra da busca: `Oportunidade.resumoDaDescricao()`
+([regra](../classes.md#enumerações-e-entidades)). O cartão mostra o resumo logo abaixo do título.
 
 **Cidade pela lista do IBGE (2026-12-06; RS-57, RF-12 / CA-7).** O `MinhaOportunidadeResponse`
 ganha `cidadeForaDaLista`, calculada no servidor por `Oportunidade.cidadeForaDaLista()`:
@@ -61,7 +66,8 @@ sequenceDiagram
             S->>RDO: findByOportunidadeIdInAndAutorPerfil(oportunidadeIds, Perfil.ADMIN)
             RDO->>DB: SELECT decisao_oportunidade WHERE oportunidade_id IN (?) AND autor_perfil = ?
         end
-        S-->>C: página de MinhaOportunidadeResponse
+        Note over S: resumo de cada item vem de Oportunidade.resumoDaDescricao() (RF-12 / CA-8)
+        S-->>C: página de MinhaOportunidadeResponse, com resumo
         C-->>A: 200 página de MinhaOportunidadeResponse
         A-->>P: página de oportunidades
         alt lista vazia

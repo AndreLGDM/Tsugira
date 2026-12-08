@@ -20,6 +20,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -914,6 +915,33 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
         deveTrazer(get("/api/oportunidades"), o1, o3, o2);
     }
 
+    // ---------- resumo da descrição no cartão (RF-15 / CA-22, RF-12 / CA-8) ----------
+
+    /** "abcdefghi" repetido 20 vezes, separado por um espaço: 199 caracteres (RF-15 / CA-22). */
+    private static final String DESCRICAO_DE_199 = String.join(" ", Collections.nCopies(20, "abcdefghi"));
+    /** O resumo dela: "abcdefghi" repetido 14 vezes e "…", 140 caracteres. */
+    private static final String RESUMO_DE_199 = String.join(" ", Collections.nCopies(14, "abcdefghi")) + (char) 0x2026;
+
+    @Test
+    @DisplayName("RF-15 / CA-22: a busca traz resumo e não traz descricao")
+    void buscar_deveTrazerResumoESemDescricao() throws Exception {
+        dadosDoRf15();
+        long longa = inserirOportunidadeCom(organizacaoDe(responsavelDe("rita@exemplo.com", "Grupo Girassol", "APROVADA")),
+                "Oficina de leitura", DESCRICAO_DE_199, "Inclusão digital", "GERAL", "Recife", "PE", hoje.plusDays(40));
+
+        String corpo = corpoDe(mvc.perform(get("/api/oportunidades")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[*].id").value(org.hamcrest.Matchers.contains((int) o1, (int) o3, (int) o2,
+                        (int) longa)))
+                .andExpect(jsonPath("$.conteudo[0].resumo").value("Emissão gratuita de RG, CPF e segunda via de certidão de nascimento."))
+                .andExpect(jsonPath("$.conteudo[1].resumo").value("Aulas de computador para iniciantes."))
+                .andExpect(jsonPath("$.conteudo[3].resumo").value(RESUMO_DE_199))
+                .andReturn());
+
+        List<Object> descricoes = JsonPath.read(corpo, "$.conteudo[*].descricao");
+        assertThat(descricoes).as("a descrição inteira só no detalhe (RF-16)").isEmpty();
+        assertThat(corpo).doesNotContain(DESCRICAO_DE_199);
+    }
+
     static Stream<Arguments> textosForaDoTamanho() {
         return Stream.of(
                 Arguments.of("um caractere", "~", MENSAGEM_TEXTO_CURTO),
@@ -1550,6 +1578,36 @@ class OportunidadeControllerTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.conteudo[1].removidaPeloAdminEm").value(org.hamcrest.Matchers.startsWith("2026-11-28T10:30")))
                 .andExpect(jsonPath("$.conteudo[1].motivoRemocao").value(MOTIVO_DO_ADMIN))
                 .andExpect(jsonPath("$.conteudo[2].aberta").value(false));
+    }
+
+    @Test
+    @DisplayName("RF-12 / CA-8: cada item de Minhas oportunidades traz resumo, também a removida pelo ADMIN")
+    void listarMinhasOportunidades_deveTrazerOResumoEmCadaItem() throws Exception {
+        long responsavel = responsavelDe("maria@exemplo.com", "Coletivo Travessia", "APROVADA");
+        long organizacao = organizacaoDe(responsavel);
+        long admin = inserirUsuario("carla.admin@exemplo.com", "ADMIN");
+        long curriculo = inserirParaBusca(organizacao, "Oficina de currículo", "Montagem de currículo e simulação de entrevista.",
+                "Emprego e renda", "DESEMPREGADOS", "Recife", hoje.plusDays(10), false);
+        long longa = inserirParaBusca(organizacao, "Oficina de leitura", DESCRICAO_DE_199, "Inclusão digital", "GERAL", "Recife",
+                hoje.plusDays(10), false);
+        long removida = inserirParaBusca(organizacao, "Mutirão de documentos", "Emissão gratuita de RG e CPF,\n\ncom   hora marcada.",
+                "Documentação e cidadania", "GERAL", "Recife", hoje.plusDays(10), true);
+        jdbc.update("INSERT INTO decisao_oportunidade (oportunidade_id, acao, autor_id, autor_perfil, decidido_em, titulo, motivo) "
+                + "VALUES (?, 'REMOVIDA', ?, 'ADMIN', '2026-11-28 10:30:00', 'Mutirão de documentos', ?)",
+                removida, admin, MOTIVO_DO_ADMIN);
+
+        // a lista própria vem da criada por último para a primeira (UC-16)
+        String corpo = corpoDe(mvc.perform(get("/api/organizacoes/minha/oportunidades").cookie(sessaoDe(responsavel)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[*].id").value(org.hamcrest.Matchers.contains((int) removida, (int) longa,
+                        (int) curriculo)))
+                .andExpect(jsonPath("$.conteudo[0].resumo").value("Emissão gratuita de RG e CPF, com hora marcada."))
+                .andExpect(jsonPath("$.conteudo[0].motivoRemocao").value(MOTIVO_DO_ADMIN))
+                .andExpect(jsonPath("$.conteudo[1].resumo").value(RESUMO_DE_199))
+                .andExpect(jsonPath("$.conteudo[2].resumo").value("Montagem de currículo e simulação de entrevista."))
+                .andReturn());
+
+        assertThat(corpo).doesNotContain(DESCRICAO_DE_199);
     }
 
     @ParameterizedTest(name = "{0}")

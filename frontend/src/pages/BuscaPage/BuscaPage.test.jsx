@@ -77,10 +77,11 @@ const oportunidade = (id, extra = {}) => ({
   demonstracao: false,
   ...extra,
 });
-const O1 = oportunidade(1, { titulo: 'Mutirão de emissão de documentos', categoriaNome: 'Documentação e cidadania', cidade: 'São Paulo', uf: 'SP', prazo: '2026-12-10' });
-const O3 = oportunidade(3, { titulo: 'Curso gratuito de informática básica', publicoPrioritario: 'PESSOAS_50_MAIS', prazo: '2026-12-15' });
+const O1 = oportunidade(1, { titulo: 'Mutirão de emissão de documentos', resumo: 'Emissão gratuita de RG, CPF e segunda via de certidão de nascimento.', categoriaNome: 'Documentação e cidadania', cidade: 'São Paulo', uf: 'SP', prazo: '2026-12-10' });
+const O3 = oportunidade(3, { titulo: 'Curso gratuito de informática básica', resumo: 'Aulas de computador para iniciantes.', publicoPrioritario: 'PESSOAS_50_MAIS', prazo: '2026-12-15' });
 const O2 = oportunidade(2, {
   titulo: 'Oficina de empreendedorismo para mulheres',
+  resumo: 'Como formalizar o seu negócio, com horário flexível.',
   categoriaNome: 'Empreendedorismo',
   publicoPrioritario: 'MULHERES',
   modalidade: 'ONLINE',
@@ -259,14 +260,29 @@ describe('BuscaPage, cartões (RF-15 / CA-6, RF-17, RNF-08 / CA-4)', () => {
     expect(await screen.findByRole('heading', { name: 'Detalhe da oportunidade 3' })).toBeInTheDocument();
   });
 
-  it('RS-20: título, organização e local com marcação HTML aparecem como texto', async () => {
+  it('RS-20: título, resumo, organização e local com marcação HTML aparecem como texto', async () => {
     const titulo = '<img src=x onerror=alert(1)>Curso';
-    await aberta([oportunidade(9, { titulo, organizacaoNome: '<b>Coletivo</b>', local: '<i>Rua</i> 1' })]);
+    const resumo = '<img src=x onerror=alert(1)>Aulas de computador';
+    await aberta([oportunidade(9, { titulo, resumo, organizacaoNome: '<b>Coletivo</b>', local: '<i>Rua</i> 1' })]);
 
     expect(screen.getByText(titulo)).toBeInTheDocument();
+    expect(screen.getByText(resumo)).toBeInTheDocument();
     expect(screen.getByText(contem('<b>Coletivo</b>'))).toBeInTheDocument();
     expect(screen.getByText(contem('<i>Rua</i> 1'))).toBeInTheDocument();
     expect(document.body.querySelector('img[src="x"], b, i')).toBeNull();
+  });
+
+  it('RF-15 / CA-22: cada cartão da busca mostra o resumo da descrição, logo depois dos selos', async () => {
+    await aberta([O1, O3, O2]);
+
+    for (const dados of [O1, O3, O2]) {
+      const resumo = within(cartaoDe(dados.titulo)).getByText(dados.resumo);
+      const faixa = screen.getByRole('heading', { level: 3, name: dados.titulo }).nextElementSibling;
+      expect(ordem(faixa, resumo)).toBe(true);
+      expect(resumo.closest('a, h3')).toBeNull();
+    }
+    expect(screen.getByText('Aulas de computador para iniciantes.')).toBeInTheDocument();
+    expect(screen.queryByText(/iniciantes\.…/)).not.toBeInTheDocument();
   });
 
   it('RNF-10 / CA-6: o seletor de público mostra os textos de tela, nunca os códigos', async () => {

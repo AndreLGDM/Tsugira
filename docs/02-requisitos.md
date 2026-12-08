@@ -250,10 +250,10 @@ depois da fatia 6, se houver tempo.
 
 | Prioridade | Requisitos | Quantidade | Critérios de aceitação |
 |---|---|---|---|
-| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 280 |
+| Essencial | RF-01 a RF-04, RF-06, RF-08 a RF-16, RF-19 a RF-24 | 20 | 282 |
 | Importante | RF-05, RF-07, RF-17, RF-18, RF-25, RF-27 a RF-30, RF-32 | 10 | 95 |
 | Desejável | RF-26, RF-31 | 2 | 16 |
-| **Total** | | **32** | **391** |
+| **Total** | | **32** | **393** |
 
 (Na fatia 4, entraram 29 critérios: RF-03 / CA-13, RF-09 / CA-20, RF-11 / CA-10 a CA-17, RF-12 /
 CA-5 e CA-6, RF-13 / CA-7 a CA-10, RF-14 / CA-6 e CA-7, RF-15 / CA-12 e CA-13, RF-16 / CA-7 a
@@ -272,7 +272,9 @@ RF-13 / CA-13) e 7 importantes (RF-29 / CA-15 a CA-17, RF-30 / CA-6 e RF-32 / CA
 Fase 6, em 2026-12-06, acrescentou 2 essenciais, RF-15 / CA-20 e RF-02 / CA-7 (este faltava
 nesta tabela até a Fase 7); o resumo de erros, RNF-10 / CA-21, é não funcional e não entra nesta
 tabela. A Fase 7, em 2026-12-06, acrescentou 6 essenciais: RF-01 / CA-24, RF-02 / CA-8 a CA-10,
-RF-13 / CA-14 e RF-15 / CA-21; RNF-03 / CA-1 e CA-2 e RNF-10 / CA-22 e CA-23 são não funcionais.)
+RF-13 / CA-14 e RF-15 / CA-21; RNF-03 / CA-1 e CA-2 e RNF-10 / CA-22 e CA-23 são não funcionais.
+A fatia da descrição no cartão, em 2026-12-08, acrescentou 2 essenciais: RF-12 / CA-8 e RF-15 /
+CA-22.)
 
 Critério marcado como "substituído" (RF-31 / CA-4 a CA-6) ou "removido" (RF-29 / CA-8; RF-30 /
 CA-4 e RF-15 / CA-8, em 2026-12-05) continua
@@ -2341,6 +2343,17 @@ e da decisão D do usuário, de 2026-12-06, e valem também na edição (RF-13).
   travada por inscrição aceita, RF-13 / CA-11); o cartão do
   mutirão não mostra aviso. Cartão de oportunidade removida pelo `ADMIN` (CA-3) não mostra o
   aviso. A marca nunca aparece na busca nem no detalhe públicos (RF-15 / CA-19).
+- **CA-8 (resumo da descrição no cartão; item 1 de
+  [`cenarios/descricao-no-cartao.md`](cenarios/descricao-no-cartao.md), decisão do usuário em
+  2026-12-08):** dada a organização A com a oportunidade "Oficina de currículo", de descrição
+  "Montagem de currículo e simulação de entrevista.", quando A abre "Minhas oportunidades", então a
+  resposta traz o campo `resumo` e o cartão mostra, abaixo do título, "Montagem de currículo e
+  simulação de entrevista.", sem "…"; com a descrição de 199 caracteres de RF-15 / CA-22
+  ("abcdefghi" repetido 20 vezes, separado por um espaço), o cartão mostra o mesmo resumo de 140
+  caracteres terminado em "…". O resumo segue a mesma regra de RF-15 / CA-22 (espaços, limite de 140
+  caracteres contando o "…", corte no fim da palavra, sinais tirados do fim e no máximo 2 linhas na
+  tela). O cartão da oportunidade removida pelo `ADMIN` (CA-3) também mostra o resumo, porque o
+  cartão é o mesmo.
 
 #### RF-13
 
@@ -2837,6 +2850,32 @@ usuário em 2026-12-05, e são construídos na busca ampliada.
   não muda (decisão do usuário). (Alterado na Fase 7, `/gate`, 2026-12-07: grafias de "Cad Único",
   "Cadastro Único" e "Bolsa Família" e o termo "LOAS" acrescentados; antes, só as quatro formas
   iniciais mostravam o aviso.)
+- **CA-22 (resumo da descrição no cartão; itens 1 e 6 de
+  [`cenarios/descricao-no-cartao.md`](cenarios/descricao-no-cartao.md), decisão do usuário em
+  2026-12-08):** cada cartão da busca mostra, logo abaixo do título, o resumo da descrição. A
+  resposta da busca traz só o resumo, no campo `resumo`, e não a descrição inteira, que continua só
+  no detalhe (RF-16). Regra do resumo: toda sequência de espaços na descrição, inclusive quebras de
+  linha e tabulações, vira um espaço só; com até 140 caracteres, o resumo é a descrição inteira, sem
+  "…"; com mais, é cortado no fim da última palavra que cabe, tira-se do fim todo espaço e todo sinal
+  `,` `;` `:` `.` `!` `?` `-` que sobrar ali, e termina em "…", com no máximo 140 caracteres contando
+  o "…"; uma palavra única maior que o limite é cortada no limite. No teste:
+  - O3 ("Aulas de computador para iniciantes.") mostra exatamente "Aulas de computador para
+    iniciantes.", sem "…"; a mesma descrição escrita com dois espaços entre "Aulas" e "de", uma
+    quebra de linha entre "de" e "computador", duas entre "computador" e "para" e três espaços
+    entre "para" e "iniciantes." dá o mesmo resumo;
+  - a descrição de exatamente 140 caracteres, "abcdefghi" repetido 14 vezes, separado por um
+    espaço, e terminada em ".", aparece inteira, sem "…";
+  - a descrição de 199 caracteres, "abcdefghi" repetido 20 vezes, separado por um espaço, dá
+    "abcdefghi" repetido 14 vezes, separado por um espaço, seguido de "…": 140 caracteres;
+  - a descrição de 199 caracteres, "abcdefgh," repetido 20 vezes, separado por um espaço, dá
+    "abcdefgh," repetido 13 vezes e "abcdefgh", separados por um espaço, seguidos de "…" (a vírgula
+    do fim sai): 139 caracteres;
+  - a descrição de 200 letras "a", sem espaço, dá 139 letras "a" seguidas de "…": 140 caracteres.
+
+  Na tela, o resumo ocupa no máximo 2 linhas na largura do cartão; se passar disso, a segunda linha
+  termina em reticências (conferido no navegador em 360 e 1280 px). No código do cartão, a ordem é
+  título, selos e resumo, e o leitor de tela ouve nessa ordem; o resumo fica fora do link do título
+  (no teste, o elemento do resumo vem depois dos selos e não está dentro do `<a>` do título).
 
 #### RF-16
 
@@ -4232,9 +4271,11 @@ e são construídos na etapa acesso-e-ajuda.
 | [RNF-09](#rnf-09) | Regras de interface em todas as telas | Testes de componente (CA-1 a CA-3, CA-5 e, desde a Fase 7, CA-6) e conferência manual (CA-4, Fase 6) |
 | [RNF-10](#rnf-10) | Base de usabilidade | Testes de componente (CA-1 a CA-23; CA-11 desde a fatia 4; CA-17 e CA-18 desde os ajustes de interface; CA-19 desde a publicação de teste; CA-20 desde a etapa acesso-e-ajuda; CA-21 desde a Fase 6; CA-22 e CA-23 desde a Fase 7) e conferência manual (as larguras de CA-1 e a posição do aviso de CA-15, Fase 6; a barra de CA-22 e os ícones de CA-23 no navegador, Fase 7) |
 
-São 10 requisitos não funcionais. RNF-03 (2), RNF-08 (5), RNF-09 (6) e RNF-10 (23) têm critérios
-de aceitação numerados, 36 ao todo; somados aos 391 dos requisitos funcionais (tabela de
-[Prioridades](#prioridades)), o documento tem 427 critérios de aceitação. (O `/gate` da Fase 7,
+São 10 requisitos não funcionais. RNF-03 (2), RNF-08 (5), RNF-09 (6) e RNF-10 (24) têm critérios
+de aceitação numerados, 37 ao todo; somados aos 393 dos requisitos funcionais (tabela de
+[Prioridades](#prioridades)), o documento tem 430 critérios de aceitação. (A fatia da descrição no
+cartão, em 2026-12-08, somou RF-12 / CA-8 e RF-15 / CA-22 e corrigiu a contagem, que não incluía
+RNF-10 / CA-24, da Fase 8. O `/gate` da Fase 7,
 em 2026-12-07, somou RNF-09 / CA-6. Na Fase 7, em
 2026-12-06, os números foram conferidos contra o texto: antes dela, eram 385 funcionais, e não
 383 nem 384, e 31 não funcionais, com RNF-10 / CA-21; a Fase 7 somou 6 funcionais, RNF-03 / CA-1
@@ -5042,7 +5083,7 @@ P-9 a P-20 foram decididos pelo usuário em 2026-12-02, no planejamento das lacu
 são os detalhes dessas decisões, confirmados por ele, com ajustes em P-15 e P-16; P-19 e P-20 vêm
 da revisão de usabilidade do mesmo planejamento). P-21 a P-25 foram decididos pelo usuário em
 2026-12-02 para o PR de senhas, e P-23 a P-25 foram revistos por ele no mesmo dia, depois de
-testar esse PR. Os cenários da fatia 5, decididos pelo usuário em 2026-12-04
+testar esse PR. A P-26 foi decidida pelo usuário em 2026-12-07, para a fatia da descrição no cartão. Os cenários da fatia 5, decididos pelo usuário em 2026-12-04
 ([`cenarios/fatia-5.md`](cenarios/fatia-5.md), coluna "Decisão"), revisaram RF-13 / CA-8, RF-19 /
 CA-8, RF-20 / CA-3, CA-5 e CA-6, RF-22 / CA-1 e CA-6 e RNF-10 / CA-12, e acrescentaram RF-16 /
 CA-11 a CA-13, RF-19 / CA-11 a CA-13, RF-20 / CA-7 a CA-9, RF-21 / CA-7, RF-22 / CA-7 e CA-8,
@@ -5132,3 +5173,4 @@ RF-15 / CA-21 e RNF-10 / CA-22 e CA-23, e acrescentaram RNF-09 / CA-6. Não há 
 | P-23 | Como a tela ajuda a criar a senha? | Lista "Pelo menos 8 caracteres", "Uma letra maiúscula", "Uma letra minúscula", "Um número", "Um símbolo" e "Só letras sem acento, números e símbolos, sem espaços" visível desde o início e marcada em tempo real (ícone e texto; seis itens desde 2026-12-02, antes três), sem dica em texto no campo "Senha"; medidor de força com `zxcvbn-ts`, em barra de 3 segmentos com "Força da senha: fraca/média/forte" desde o primeiro caractere (notas 0 a 2 → fraca, 3 → média, 4 → forte; no máximo "fraca" com item da lista pendente), com os dicionários comum, inglês, português do Brasil e português sem acento, penalizando o nome e o e-mail digitados no formulário, carregado só nas telas que definem senha; abaixo do medidor, o motivo da força não "forte", com textos próprios, que não aparece junto com o balão de senha vazada (RF-01 / CA-20); senha acima de 72 caracteres sem corte no campo e com aviso imediato ("A senha pode ter até 72 caracteres.") que bloqueia o envio, também no login; "Confirmar senha" com "As senhas são iguais." (ícone e cor de sucesso) e "As senhas ainda não são iguais." (ícone e cor de alerta, como os avisos de caractere e de senha longa) em tempo real. Na troca de senha e em "Criar nova senha", o conjunto completo do cadastro (lista, avisos imediatos, medidor, motivo e confirmação). Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes: senha longa só como erro no envio, medidor só em texto com nota 2 média e 3 forte, só o dicionário em português, dica em texto e avisos sem ícone). No login e nos campos que só conferem a senha existente ("Senha atual" da troca e senha da exclusão de conta), sem lista e sem medidor, só os avisos imediatos de caracteres e de senha acima de 72 caracteres; no medidor da troca, o nome e o e-mail da conta, da sessão; em "Criar nova senha", sem dados pessoais, porque a tela não os tem; pela tela, a API não é chamada (pela API direto, o login responde o 401 genérico e conta falha, RF-04 / CA-9) | RF-01, RF-03, RF-04, RF-05, RF-27, RF-29 | Decidida pelo usuário em 2026-12-02 |
 | P-24 | A senha pode ser copiada ou colada? | Copiar e recortar ficam bloqueados em todo campo de senha, também com a senha visível. Colar é bloqueado só nos campos de confirmação ("Confirmar senha" e "Confirmar nova senha"), com o aviso "Digite a senha de novo para confirmar."; no campo "Senha", nos demais campos de senha e no login, colar continua permitido. Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes, colar era permitido em todos) | RNF-09, RF-01, RF-04 | Decidida pelo usuário em 2026-12-02 |
 | P-25 | O que acontece com senha vazada ou repetida? | Critério exato: "Senha vazada/comum (HIBP por k-anonymity) e reuso da própria senha geram AVISO, não bloqueio." Consulta ao Pwned Passwords por k-anonimato, feita pelo backend, no cadastro, na troca e em "Criar nova senha", com o aviso "Esta senha já apareceu em vazamentos de dados. Recomendamos escolher outra."; sem resposta do serviço, segue sem aviso; na troca, aviso quando a nova senha é igual à atual; na redefinição, aviso quando a nova senha é igual à anterior, conferida contra o hash gravado. No cadastro de cidadão, construído no PR de senhas: a consulta é feita só com a senha dentro da regra, 500 ms depois da última alteração do campo "Senha" ou, na hora, ao sair do campo; cada senha é consultada no máximo uma vez enquanto a tela está aberta, inclusive se a consulta falhou, e voltar a uma senha já consultada mostra o resultado guardado; o aviso é um balão fixo logo abaixo do campo, com seta para ele, acima da lista de regras, ligado ao campo por `aria-describedby` e no fluxo da página, e com ele o motivo do medidor não aparece (RF-01 / CA-19 e CA-20); no responsável do cadastro de organização, na fatia 2; na troca e na redefinição, com o mesmo comportamento, na fatia 6. Revisto pelo usuário em 2026-12-02, depois de testar o PR de senhas (antes, tudo na fatia 6, com o texto "Esta senha aparece em vazamentos de dados conhecidos. Você pode usá-la, mas é mais seguro escolher outra."); momento da consulta, balão e motivo oculto revistos por ele no mesmo dia, depois de novo teste (antes, consulta só ao sair do campo, sem guardar o resultado, e aviso abaixo do medidor) | RF-01, RF-03, RF-05, RF-29 | Decidida pelo usuário em 2026-12-02 |
+| P-26 | Uma pessoa que não pertence ao público prioritário pode se inscrever? | Sim. O público prioritário indica para quem a oportunidade foi pensada e orienta a busca e o destaque (RF-17), mas não trava a inscrição: o sistema não coleta gênero e, por isso, não tem dado para conferir. A organização analisa essa inscrição como qualquer outra (Aceitar ou Recusar). | RF-17, RF-19, RF-24 | Decidida pelo usuário em 2026-12-07 |

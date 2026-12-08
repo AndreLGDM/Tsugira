@@ -54,3 +54,20 @@
   color: var(--cor-texto);
   font-weight: var(--peso-forte);
 }
+
+/* Resumo em até 2 linhas; a partir de 768 px reserva as 2 (2 x --altura-linha), para os cartões da grade ficarem alinhados. */
+.resumo {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0 0 var(--espaco-3);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .resumo {
+    min-height: calc(2 * var(--altura-linha) * 1em);
+  }
+}

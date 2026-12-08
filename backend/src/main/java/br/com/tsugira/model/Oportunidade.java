@@ -85,6 +85,22 @@ public class Oportunidade {
         return !prazo.isBefore(hoje);
     }
 
+    /**
+     * RF-15 / CA-22: resumo do cartão, calculado e não gravado. Junta os espaços; acima de 140 caracteres corta
+     * no fim da última palavra inteira que cabe em 139, tira a pontuação do fim e acrescenta "…" (U+2026).
+     */
+    public String resumoDaDescricao() {
+        String texto = descricao.replaceAll("(?U)\\s+", " ").strip(); // (?U): mesmo conjunto de espaços do RS-16
+        if (texto.length() <= 140) {
+            return texto;
+        }
+        int fim = texto.lastIndexOf(' ', 139);
+        if (fim < 0) { // palavra única maior que o limite: corte duro, sem partir par substituto
+            fim = Character.isHighSurrogate(texto.charAt(138)) ? 138 : 139;
+        }
+        return texto.substring(0, fim).replaceAll("[\\s,;:.!?-]+$", "") + "…";
+    }
+
     /** RS-14: removida ou de organização não aprovada não existe para o público. */
     public boolean estaDisponivel() {
         return !removida && organizacao.getStatus() == StatusOrganizacao.APROVADA;

@@ -2,7 +2,7 @@
 
 > Arquivo curto e sempre reescrito (não é um diário). Ao retomar o trabalho, leia este arquivo primeiro.
 
-**Atualizado em:** 2026-12-07
+**Atualizado em:** 2026-12-08
 
 ## Onde estamos
 
@@ -10,11 +10,11 @@
   commit `cefb91c`, com o CI verde em `main`. Números em [`07-testes.md`](07-testes.md); checklist do
   edital com evidência em [`01-visao.md`](01-visao.md). Entrega em **2026-12-14**.
   **Repositório:** `AndreLGDM/Tsugira`.
-- **Depois da tag:** #45 (RNF-10 / CA-24, painel do Menu no celular distinto do bloco de abertura) e
+- **Depois da tag:** #45 (RNF-10 / CA-24, painel do Menu no celular distinto do bloco de abertura),
   #44 (capturas `entrega-*` com o cabeçalho atual, F7-14 resolvido; mesclado por squash, sem o vídeo
-  local reprovado no histórico).
-- **Branch `docs/link-video`: PR #46 aberto, aguardando a aprovação do usuário.** Cita o vídeo de
-  demonstração no README e no [`08-entrega.md`](08-entrega.md). Não muda código.
+  local reprovado no histórico) e #46 (link do vídeo de demonstração no README e no
+  [`08-entrega.md`](08-entrega.md); `music/` no `.gitignore`).
+- **Branch `feat/descricao-no-cartao`: PR aberto (#47), aguardando o CI e o merge do usuário.**
 
 ## Vídeo de demonstração
 
@@ -25,14 +25,19 @@
   no vídeo. Se o detentor mudar a política, a faixa pode ser trocada só no áudio, sem mexer na
   imagem.
 
-## Próximo passo, na ordem do usuário (2026-12-07)
+## Fatia da descrição no cartão (PR #47)
 
-**PR da busca:** descrição no cartão de oportunidade, cortada em 2 linhas com reticências, abaixo do
-título (busca, "Minhas oportunidades" e onde mais o cartão aparece; conferir em 360 px, zoom de 200%
-e ordem de leitura); as quatro descrições das oportunidades de demonstração no `DemoInicializador`
-(mostrar as frases ao usuário antes de mudar e dizer como aplicar em produção); decisão P- em
-`02-requisitos.md` e na rastreabilidade: o público prioritário orienta a busca e o destaque (RF-17),
-mas não trava a inscrição. O selo "Para mulheres" não muda.
+- **Entrou:** campo `resumo` (até 140 caracteres, `Oportunidade.resumoDaDescricao()`) na busca e em
+  "Minhas oportunidades"; o cartão o mostra em até 2 linhas, abaixo do título; migração `V6` com as
+  quatro descrições novas da demonstração (só onde o texto é exatamente o antigo, sem `editada_em`);
+  P-26 (inscrição fora do público prioritário). Decisões em
+  [`cenarios/descricao-no-cartao.md`](cenarios/descricao-no-cartao.md).
+- **No site publicado:** a `V6` roda sozinha na próxima implantação; não há passo manual.
+- **Pendências no corpo do PR:** itens 4, 10 e 11 dos cenários; termo buscado fora do trecho
+  visível; texto só de pontuação vira "…"; "…" duplicado no corte; a `V6` sem filtro pelas contas
+  da demonstração.
+- Diagrama e matriz feitos pelo orquestrador: o `uml-architect` e o `security-architect` (Fable)
+  estão sem cota até 12/12.
 
 ## Tarefas do usuário
 
