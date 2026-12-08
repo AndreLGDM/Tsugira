@@ -14,7 +14,7 @@
   #44 (capturas `entrega-*` com o cabeçalho atual, F7-14 resolvido; mesclado por squash, sem o vídeo
   local reprovado no histórico) e #46 (link do vídeo de demonstração no README e no
   [`08-entrega.md`](08-entrega.md); `music/` no `.gitignore`).
-- **Branch `feat/descricao-no-cartao`: pronta para começar** (próximo passo abaixo).
+- **Branch `feat/descricao-no-cartao`: PR aberto (#PR), aguardando o CI e o merge do usuário.**
 
 ## Vídeo de demonstração
 
@@ -25,27 +25,19 @@
   no vídeo. Se o detentor mudar a política, a faixa pode ser trocada só no áudio, sem mexer na
   imagem.
 
-## Próximo passo: PR da busca (branch `feat/descricao-no-cartao`, plano do usuário de 2026-12-07)
+## Fatia da descrição no cartão (PR #PR)
 
-Sessão nova: `/retomar` chama `/feature` desta fatia. Escopo, sem nada além:
-
-- **a. Descrição no cartão de oportunidade:** cortada em 2 linhas com reticências, logo abaixo do
-  título, em todo lugar onde o cartão aparece (busca, "Minhas oportunidades" e outros). A descrição
-  inteira continua no detalhe. Conferir em 360 px e no zoom de 200%, e que o leitor de tela lê o
-  título antes da descrição. Mudança de apresentação: sem diagrama nem matriz, se o campo
-  `descricao` já vier na resposta da busca (conferir; se não vier, é contrato e precisa de diagrama).
-- **b. Descrições das quatro oportunidades de demonstração** no `DemoInicializador`, com as palavras
-  que as pessoas buscam. Exemplo do usuário: "Informática básica para adultos" → "Curso de
-  computador e internet, do zero, em turmas pequenas e com material emprestado." **Mostrar as
-  quatro frases ao usuário antes de mudar** e dizer como aplicar no site publicado (o inicializador
-  só cria o que não existe).
-- **c.** O selo "Para mulheres" não muda.
-- **d. Só documentação:** decisão na tabela de `02-requisitos.md` (próximo número P-, data
-  2026-12-07) e na rastreabilidade. Pergunta: "Uma pessoa que não pertence ao público prioritário
-  pode se inscrever?" Resposta: "Sim. O público prioritário indica para quem a oportunidade foi
-  pensada e orienta a busca e o destaque (RF-17), mas não trava a inscrição: o sistema não coleta
-  gênero". O texto do usuário chegou cortado nesse ponto; completar com o sentido evidente (não há
-  dado para conferir) e mostrar a frase final no resumo do plano.
+- **Entrou:** campo `resumo` (até 140 caracteres, `Oportunidade.resumoDaDescricao()`) na busca e em
+  "Minhas oportunidades"; o cartão o mostra em até 2 linhas, abaixo do título; migração `V6` com as
+  quatro descrições novas da demonstração (só onde o texto é exatamente o antigo, sem `editada_em`);
+  P-26 (inscrição fora do público prioritário). Decisões em
+  [`cenarios/descricao-no-cartao.md`](cenarios/descricao-no-cartao.md).
+- **No site publicado:** a `V6` roda sozinha na próxima implantação; não há passo manual.
+- **Pendências no corpo do PR:** itens 4, 10 e 11 dos cenários; termo buscado fora do trecho
+  visível; texto só de pontuação vira "…"; "…" duplicado no corte; a `V6` sem filtro pelas contas
+  da demonstração.
+- Diagrama e matriz feitos pelo orquestrador: o `uml-architect` e o `security-architect` (Fable)
+  estão sem cota até 12/12.
 
 ## Tarefas do usuário
 

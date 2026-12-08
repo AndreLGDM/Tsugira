@@ -51,6 +51,7 @@ O Flyway limpa e recria o `tsugira_test` antes da suíte e se recusa a limpar ou
 | Fase 6, integração (RF-01 CA-13 e CA-14, RF-02 CA-7, RF-03 CA-10, RF-04 CA-11, RF-05 CA-12, RF-06 CA-6, CA-7 e CA-9, RF-08 CA-25 e CA-27, RF-15 CA-16 e CA-20, RF-32 CA-1 e CA-4, RNF-10 CA-4, CA-11, CA-14, CA-15 e CA-21, RS-03, RS-10, RS-15, RS-17, RS-32, RS-34, RS-36, RS-41, RS-46) | 2141 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2681 (74 arquivos) | 99,03 % (2876/2904) |
 | Fase 7, verificação (RF-01 CA-13 e CA-24, RF-02 CA-9 e CA-10, RF-13 CA-14, RF-15 CA-6 e CA-21, RNF-03 CA-1 e CA-2, RNF-09 CA-6, RNF-10 CA-22 e CA-23, RS-16, RS-23, RS-26, RS-33, RS-34; ADR-046) | 2469 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2772 | 99,03 % |
 | Fase 8, entrega (RNF-10 CA-22, exceção do visitante; só frontend) | 2469 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2780 | 99,03 % |
+| Descrição no cartão (RF-15 CA-22, RF-12 CA-8, RNF-08, RS-16, RS-20; migração V6) | 2491 (0 falhas) | 98,5 % (service + controller) | (junto com service) | 2795 (75 arquivos) | 99,03 % (2885/2913) |
 
 Mínimos: 80 % de linhas em `service` e `controller` (JaCoCo) e 70 % de linhas no frontend (v8).
 
