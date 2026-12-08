@@ -10,21 +10,34 @@
   commit `cefb91c`, com o CI verde em `main`. Números em [`07-testes.md`](07-testes.md); checklist do
   edital com evidência em [`01-visao.md`](01-visao.md). Entrega em **2026-12-14**.
   **Repositório:** `AndreLGDM/Tsugira`.
-- **Branch `docs/video-demonstracao`: PR aberto, aguardando a aprovação do usuário.** Leva as capturas
-  `entrega-*` refeitas com o cabeçalho atual e o F7-14 resolvido. Não muda código.
-- **Vídeo de demonstração:** o gravado no ambiente local não foi aprovado e saiu do PR; o novo é
-  gravado no site publicado e só entra no repositório depois de o usuário assistir e aprovar.
-  O [`video/plano-b-admin.mp4`](video/plano-b-admin.mp4) fica como reserva.
+- **#45 mesclado:** RNF-10 / CA-24, o painel do Menu abaixo de 768 px com fundo próprio, borda
+  dourada e sombra escura, distinto do bloco de abertura da página inicial.
+- **Branch `docs/video-demonstracao`: PR #44 aberto, aguardando a aprovação do usuário.** Leva as
+  capturas `entrega-*` refeitas com o cabeçalho atual e o F7-14 resolvido. Não muda código.
+- **Vídeo de demonstração:** o gravado no ambiente local não foi aprovado e saiu do PR. O vídeo
+  final, gravado no site publicado, fica fora do repositório. O
+  [`video/plano-b-admin.mp4`](video/plano-b-admin.mp4) fica como reserva.
 
-## O que este PR entrega
+## O que o PR #44 entrega
 
 - 13 capturas `img/entrega-*` refeitas no site publicado com o cabeçalho da Fase 8; as de Ajuda e
   Indicadores em 360 px saíram iguais às anteriores (nessa largura o cabeçalho é o botão "Menu").
 - F7-14 resolvido: o selo do Netlify foi desligado no painel e sumiu do site.
 - Conta órfã `percurso.fase8@example.com` desativada pelo usuário ([`cenarios/fase-7.md`](cenarios/fase-7.md)).
 
+## Próximos passos, na ordem do usuário (2026-12-07)
+
+1. **PR do link do YouTube:** o vídeo final do caminho feliz vai para o README e o `08-entrega.md`;
+   o mesmo PR remove `docs/video/demonstracao-caminho-feliz.mp4`, se ainda existir.
+2. **PR da busca:** descrição no cartão de oportunidade, cortada em 2 linhas; as quatro descrições
+   das oportunidades de demonstração (mostrar as frases ao usuário antes de mudar e dizer como
+   aplicar em produção); decisão P- sobre o público prioritário não travar a inscrição. O selo
+   "Para mulheres" não muda.
+
 ## Tarefas do usuário
 
+- A categoria "Educação financeira" do site publicado virou "Finanças pessoais" no vídeo (decisão
+  do usuário); "Gestão financeira do negócio" continua.
 - Memória no Northflank; recriar o `tsugira_dev`; trocar a senha do ADMIN publicado depois da
   avaliação, por "Meus dados" (FV-9).
 
