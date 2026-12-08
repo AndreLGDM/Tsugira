@@ -10,45 +10,55 @@
   commit `cefb91c`, com o CI verde em `main`. Números em [`07-testes.md`](07-testes.md); checklist do
   edital com evidência em [`01-visao.md`](01-visao.md). Entrega em **2026-12-14**.
   **Repositório:** `AndreLGDM/Tsugira`.
-- **Depois da tag:** #45 (RNF-10 / CA-24, painel do Menu no celular distinto do bloco de abertura),
-  #44 (capturas `entrega-*` com o cabeçalho atual, F7-14 resolvido; mesclado por squash, sem o vídeo
-  local reprovado no histórico) e #46 (link do vídeo de demonstração no README e no
-  [`08-entrega.md`](08-entrega.md); `music/` no `.gitignore`).
-- **Branch `feat/descricao-no-cartao`: PR aberto (#47), aguardando o CI e o merge do usuário.**
+- **Depois da tag, todos mesclados:**
+  - #44: capturas `entrega-*` com o cabeçalho atual e F7-14 resolvido;
+  - #45: painel do Menu no celular distinto do bloco de abertura (RNF-10 / CA-24);
+  - #46: link do vídeo de demonstração no README e no [`08-entrega.md`](08-entrega.md);
+  - #47: resumo da descrição no cartão, migração `V6` com as descrições novas da demonstração e
+    P-26 ([cenários](cenarios/descricao-no-cartao.md)).
+- **A `V6` já rodou no site publicado.** Conferido em 2026-12-08 pelo Playwright: o detalhe das
+  quatro oportunidades mostra as frases novas, sem "Atualizada em", e a busca por "curso" traz as
+  duas que são cursos, com o resumo no cartão.
+- **Congelamento de código em 2026-12-11:** depois dessa data, só documentação.
+- **Última fatia: encerramento da entrega** (branch `docs/encerramento`, só documentação). Inclui
+  este estado e as notas da release `v1.1.0` em
+  [`notas-da-release-v1.1.0.md`](notas-da-release-v1.1.0.md). Quem publica a release é o usuário.
 
 ## Vídeo de demonstração
 
-- **Link:** <https://youtu.be/k5H6Dt8d4wc>, não listado, 4 min 36 s, 4K a 60 fps, gravado no site
-  publicado. O arquivo fica fora do repositório; o
+- **Link:** <https://youtu.be/k5H6Dt8d4wc>, publicado como não listado, com 4 min 36 s, em 4K a
+  60 fps, gravado no site publicado. O arquivo fica fora do repositório; o
   [`video/plano-b-admin.mp4`](video/plano-b-admin.mp4) continua como plano B do `ADMIN`.
-- **Música de fundo:** é uma faixa com reivindicação de direitos autorais no YouTube, sem impacto
-  no vídeo. Se o detentor mudar a política, a faixa pode ser trocada só no áudio, sem mexer na
-  imagem.
+- **Música de fundo:** a faixa tem reivindicação de direitos autorais no YouTube, sem impacto no
+  vídeo hoje.
 
-## Fatia da descrição no cartão (PR #47)
-
-- **Entrou:** campo `resumo` (até 140 caracteres, `Oportunidade.resumoDaDescricao()`) na busca e em
-  "Minhas oportunidades"; o cartão o mostra em até 2 linhas, abaixo do título; migração `V6` com as
-  quatro descrições novas da demonstração (só onde o texto é exatamente o antigo, sem `editada_em`);
-  P-26 (inscrição fora do público prioritário). Decisões em
-  [`cenarios/descricao-no-cartao.md`](cenarios/descricao-no-cartao.md).
-- **No site publicado:** a `V6` roda sozinha na próxima implantação; não há passo manual.
-- **Pendências no corpo do PR:** itens 4, 10 e 11 dos cenários; termo buscado fora do trecho
-  visível; texto só de pontuação vira "…"; "…" duplicado no corte; a `V6` sem filtro pelas contas
-  da demonstração.
-- Diagrama e matriz feitos pelo orquestrador: o `uml-architect` e o `security-architect` (Fable)
-  estão sem cota até 12/12.
-
-## Tarefas do usuário
+## Tarefas do usuário até 14/12
 
 - A categoria "Educação financeira" do site publicado virou "Finanças pessoais" no vídeo (decisão
   do usuário); "Gestão financeira do negócio" continua.
-- Memória no Northflank; recriar o `tsugira_dev`; trocar a senha do ADMIN publicado depois da
-  avaliação, por "Meus dados" (FV-9).
+- Memória no Northflank.
+- Publicar a release `v1.1.0` com as notas revisadas.
+
+## Depois de 14/12
+
+- **Site e banco:** tirar do ar ou manter o site publicado (Netlify) e o banco (Northflank). A
+  decisão é do usuário, na época.
+- **Segredos:** apagar o secret group `tsugira-api` do Northflank (banco, `JWT_SECRET`,
+  `ADMIN_SENHA`, `DEMO_SENHA` e SMTP) junto com o serviço; se o site continuar no ar, trocar os
+  valores em vez de apagar, porque o backend não sobe sem eles.
+- **Dependabot:** reativar: tirar o `open-pull-requests-limit: 0` de
+  [`.github/dependabot.yml`](../.github/dependabot.yml) e religar os PRs automáticos de segurança no
+  repositório.
+- **Senha do ADMIN publicado:** trocar por "Meus dados" (FV-9), depois da avaliação.
+- **`tsugira_dev`:** recriar com a demonstração (`DEMO_ATIVA=true`).
+- **Música do vídeo:** se o detentor mudar a política no YouTube, trocar a faixa só no áudio, sem
+  mexer na imagem.
 
 ## Decisões e pendências
 
 - Decisões da Fase 7: [ADR-046](decisoes/ADR-046-verificacao-no-site-publicado.md) e o corpo do #42.
+- Pendências da descrição no cartão: no corpo do #47 (itens 4, 10 e 11 dos cenários, termo buscado
+  fora do trecho visível, "…" duplicado, `V6` sem filtro pelas contas da demonstração).
 - Histórico das categorias: só gravado, sem tela de consulta (registrado no `08-entrega.md`).
 - Pasta local `music/` (faixa do vídeo) não rastreada; não entra no repositório.
 - `02-requisitos.md`, `03-seguranca.md`, `classes.md` e `06-rastreabilidade.md` mantêm no grafo os
