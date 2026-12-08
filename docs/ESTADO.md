@@ -14,7 +14,7 @@
   #44 (capturas `entrega-*` com o cabeçalho atual, F7-14 resolvido; mesclado por squash, sem o vídeo
   local reprovado no histórico) e #46 (link do vídeo de demonstração no README e no
   [`08-entrega.md`](08-entrega.md); `music/` no `.gitignore`).
-- **Branch `feat/descricao-no-cartao`: PR aberto (#PR), aguardando o CI e o merge do usuário.**
+- **Branch `feat/descricao-no-cartao`: PR aberto (#47), aguardando o CI e o merge do usuário.**
 
 ## Vídeo de demonstração
 
@@ -25,7 +25,7 @@
   no vídeo. Se o detentor mudar a política, a faixa pode ser trocada só no áudio, sem mexer na
   imagem.
 
-## Fatia da descrição no cartão (PR #PR)
+## Fatia da descrição no cartão (PR #47)
 
 - **Entrou:** campo `resumo` (até 140 caracteres, `Oportunidade.resumoDaDescricao()`) na busca e em
   "Minhas oportunidades"; o cartão o mostra em até 2 linhas, abaixo do título; migração `V6` com as
