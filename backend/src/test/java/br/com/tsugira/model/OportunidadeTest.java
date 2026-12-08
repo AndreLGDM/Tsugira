@@ -78,8 +78,23 @@ class OportunidadeTest {
                 Arguments.of("a palavra que passa do limite fica de fora; o corte é no fim da última inteira",
                         treze + " abc " + "x".repeat(30), treze + " abc" + RETICENCIAS),
                 Arguments.of("200 letras sem espaço: corte duro em 139 e reticências, 140 caracteres",
-                        "a".repeat(200), "a".repeat(139) + RETICENCIAS));
+                        "a".repeat(200), "a".repeat(139) + RETICENCIAS),
+                Arguments.of("RS-16: espaços Unicode (U+00A0, U+3000, U+2028, U+0085), sozinhos, em sequência e nas pontas, viram um espaço só",
+                        NBSP + IDEOGRAFICO + "Aulas" + NBSP + "de" + IDEOGRAFICO + SEPARADOR_DE_LINHA + "computador"
+                                + PROXIMA_LINHA + "para" + NBSP + NBSP + " " + PROXIMA_LINHA + "iniciantes." + SEPARADOR_DE_LINHA + NBSP,
+                        "Aulas de computador para iniciantes."),
+                // 197 caracteres; o índice 139 cai no meio da 16ª palavra, então o corte duro partiria a palavra
+                Arguments.of("RS-16: 197 caracteres separados por U+00A0: corte no fim da palavra, como com espaço comum",
+                        repetida("abcdefgh", 22).replace(" ", NBSP), repetida("abcdefgh", 15) + RETICENCIAS),
+                Arguments.of("palavra que termina no 140º caractere (índice 139) não cabe em 139 e fica de fora",
+                        treze + " abcdefghij " + "x".repeat(30), treze + RETICENCIAS));
     }
+
+    // espaços que o RS-16 trata como espaço (TextoNormalizado.ehEspaco) e o \s do Java não cobre
+    private static final String NBSP = String.valueOf((char) 0x00A0);
+    private static final String IDEOGRAFICO = String.valueOf((char) 0x3000);
+    private static final String SEPARADOR_DE_LINHA = String.valueOf((char) 0x2028);
+    private static final String PROXIMA_LINHA = String.valueOf((char) 0x0085);
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("descricoesEResumos")
