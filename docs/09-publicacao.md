@@ -21,7 +21,7 @@ A ordem real foi Netlify primeiro (o nome do site define o `FRONTEND_ORIGEM` que
 - **Banco sem copiar senha:** o addon foi ligado ao secret group só com `USERNAME` (alias `DB_USER`) e `PASSWORD` (alias `DB_PASSWORD`); nenhum `*_ADMIN`. O `MYSQL_JDBC_URI` do addon não é usado porque leva usuário e senha no endereço (RS-27); o `DB_URL` foi digitado como `jdbc:mysql://<HOST>:<PORT>/tsugira?sslMode=REQUIRED`. `REQUIRED` cifra a conexão sem conferir o certificado (o certificado interno do Northflank não está na imagem); a rede é privada.
 - **Permissão do Flyway:** conferida pela primeira subida (as migrações rodaram e `/api/categorias` respondeu 200). `SHOW GRANTS` pelo `northflank forward addon --skipHostnames`: `USAGE ON *.*` e `ALL PRIVILEGES ON tsugira.*`, sem privilégio global (ADR-043, RS-19).
 - **E-mail:** a caixa de envio é a mesma do `CONTATO_EMAIL` (RR-29 aceito com essa variação). Se a saída SMTP 587 estiver bloqueada no plano gratuito (não confirmado na documentação), o pedido de nova senha registra o erro após 10 s; nesse caso, apagar `SMTP_HOST` e seguir sem e-mail.
-- **`ADMIN_EMAIL`:** um e-mail já existente do usuário (muda a decisão 7, que pedia caixa dedicada); continua diferente do `CONTATO_EMAIL` e da caixa de envio.
+- **`ADMIN_EMAIL`:** uma caixa real, com a decisão 7 revista pelo usuário; diferente do `CONTATO_EMAIL` e da caixa de envio.
 
 ## 1. Northflank: projeto e banco
 
