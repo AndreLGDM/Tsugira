@@ -421,7 +421,7 @@ endpoint a mais (38; 42 com os do RF-31): a remoção **troca** de rota, de
 | [`UC-41`](UC-41-decidir-denuncia.md) | só a frase da data de remoção, que agora fica no registro (CO-4) | RS-50 | desejável |
 | [`UC-44`](UC-44-consultar-analise-da-organizacao.md) | `findByIdNotOrderByIdAsc(id)` no lugar de `findByNomeAndIdNotOrderByIdAsc(nome, id)`; a chave calculada dos dois lados, no service | RF-08 / CA-21, RS-48 | fatia 4 |
 
-[`UC-09`](UC-09-listar-categorias.md), [`UC-12`](UC-12-consultar-indicadores.md) e
+[`UC-09`](UC-09-listar-categorias.md), [`UC-12`](UC-12-ver-indicadores.md) e
 [`UC-13`](UC-13-consultar-perfil-da-organizacao.md) não mudaram; o UC-13 passa a ser chamado
 também pela `MinhasOportunidadesPage`. Janelas, textos, foco, `Toast` e os campos de data são
 apresentação: ficam nas tabelas "Na tela" e em

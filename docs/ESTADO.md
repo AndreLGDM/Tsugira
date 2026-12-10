@@ -44,7 +44,7 @@
 ## Depois de 14/12
 
 - **Site e banco:** tirar do ar ou manter o site publicado (Netlify) e o banco (Northflank). A
-  decisão é do usuário, na época; mantido, o README ("no ar só durante a avaliação") e o RR-31 de
+  decisão é do usuário, na época; mantido, o README ("no ar durante a avaliação") e o RR-31 de
   `03-seguranca.md` precisam ser revistos.
 - **Segredos:** com o site fora do ar, apagar o secret group `tsugira-api` do Northflank, revogar a senha de app do Gmail e
   esvaziar "Enviados", pelo roteiro "Ao encerrar a avaliação" de
@@ -52,9 +52,9 @@
 - **Dependabot:** reativar: tirar o `open-pull-requests-limit: 0` de
   [`.github/dependabot.yml`](../.github/dependabot.yml) e atualizar o comentário do arquivo. Os PRs
   automáticos de segurança continuam desligados (a correção entra à mão, `03-seguranca.md`).
-- **Conta ADMIN publicada:** trocar o e-mail (`ADMIN_EMAIL` no painel, pelo roteiro de
-  [`09-publicacao.md`](09-publicacao.md#5-apagar-admin_senha)) e a senha (FV-9), juntos, depois da
-  avaliação.
+- **Conta ADMIN publicada:** trocar a senha e o e-mail juntos, depois da avaliação: primeiro a
+  senha por "Meus dados" (FV-9), depois o `ADMIN_EMAIL`, pelo
+  [passo 5 do roteiro](09-publicacao.md#5-apagar-admin_senha).
 - **`tsugira_dev`:** recriar com a demonstração (`DEMO_ATIVA=true`).
 - **Música do vídeo:** se o detentor mudar a política no YouTube, trocar a faixa só no áudio, sem
   mexer na imagem.

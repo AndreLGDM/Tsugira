@@ -8,7 +8,7 @@ No relato, diga o que é afetado, como reproduzir e qual o impacto. Não inclua 
 pessoas. Só a versão mais recente da `main` recebe correções.
 
 O site <https://tsugira.netlify.app> é uma demonstração: não faça nele testes de carga nem de
-força bruta, e não acesse contas de outras pessoas. Para testar, rode o projeto na sua máquina
+força bruta, não provoque bloqueio de contas nem pedidos repetidos de nova senha, e não acesse contas de outras pessoas. Para testar, rode o projeto na sua máquina
 ([como rodar](README.md#como-rodar-localmente)).
 
 O modelo de ameaças e os requisitos de segurança estão em

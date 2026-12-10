@@ -10,7 +10,8 @@ o projeto final do **Programa Transforma Futuros**.
 > **Site de demonstração:** <https://tsugira.netlify.app>, no ar durante a avaliação do projeto.
 > **Todos os dados são fictícios: não cadastre dados reais nem conte com as vagas mostradas.** Os
 > dados ficam em servidores fora do Brasil (Netlify e Northflank) e o e-mail de nova senha sai por
-> uma caixa do Google.
+> uma caixa do Google. Para avaliar o projeto, siga o roteiro de
+> [`docs/08-entrega.md`](docs/08-entrega.md).
 >
 > **Vídeo de demonstração:** <https://youtu.be/k5H6Dt8d4wc> (4 min 36 s, não listado no YouTube),
 > gravado no site publicado. Ele mostra o uso completo: visitante, organização, administração
@@ -132,7 +133,7 @@ scripts/    utilitários de desenvolvimento
 
 ## Como rodar localmente
 
-Requer JDK 21 ou superior, Maven, Node.js e MySQL 8 locais. Clone o repositório
+Requer JDK 21 ou superior, Maven, Node.js 24 e MySQL 8 locais. Clone o repositório
 (`git clone https://github.com/AndreLGDM/Tsugira.git`), copie `.env.example` para `.env`
 e preencha (inclusive `DEMO_ATIVA=true` e `DEMO_SENHA`, para carregar os dados de demonstração).
 
@@ -144,7 +145,7 @@ e preencha (inclusive `DEMO_ATIVA=true` e `DEMO_SENHA`, para carregar os dados d
 `marina.demo@example.com`; organizações `responsavel.trilha.demo@example.com`,
 `responsavel.rede.demo@example.com`, `responsavel.primeiropasso.demo@example.com` e
 `responsavel.novorumo.demo@example.com`. A conta `ADMIN` é a que você definir no `ADMIN_EMAIL` do `.env`.
-Essas contas valem na sua máquina; as senhas do site publicado não são públicas.
+No site publicado, as senhas dessas contas não são públicas.
 
 ## Como rodar os testes
 
@@ -171,7 +172,6 @@ Números da versão `v1.1.0`, copiados de [`docs/07-testes.md`](docs/07-testes.m
 
 | Documento | Conteúdo |
 |---|---|
-| [`docs/ESTADO.md`](docs/ESTADO.md) | onde o projeto está e o próximo passo |
 | [`docs/01-visao.md`](docs/01-visao.md) | problema, ODS, público-alvo, impacto e checklist do edital |
 | [`docs/02-requisitos.md`](docs/02-requisitos.md) | requisitos, histórias e critérios de aceitação |
 | [`docs/03-seguranca.md`](docs/03-seguranca.md) | modelo de ameaças e requisitos de segurança |
@@ -186,6 +186,7 @@ Números da versão `v1.1.0`, copiados de [`docs/07-testes.md`](docs/07-testes.m
 | [`docs/cenarios/`](docs/cenarios/) | riscos antecipados antes de cada parte do sistema |
 | [`docs/auditoria-fase-7.md`](docs/auditoria-fase-7.md) | verificação final antes da entrega |
 | [`docs/notas-da-release-v1.1.0.md`](docs/notas-da-release-v1.1.0.md) | o que mudou na `v1.1.0` |
+| [`docs/ESTADO.md`](docs/ESTADO.md) | acompanhamento interno do projeto |
 
 ## Como este projeto foi construído
 
@@ -225,8 +226,8 @@ O código está sob a **GNU Affero General Public License v3.0** (`AGPL-3.0-only
 está em [`LICENSE`](LICENSE). Quem oferecer uma versão modificada como serviço na internet também
 precisa disponibilizar o código dela.
 
-**Nome e marca reservados:** o nome "Tsugira" e a marca (o logotipo do T com o traço dourado) não
-estão incluídos na licença. Quem distribuir uma versão modificada deve usar outro nome e outra
+**Nome e marca reservados:** o nome "Tsugira" e a marca (o logotipo do T com o traço dourado e o nome
+TSUGI/RA com o fio dourado) não estão incluídos na licença. Quem distribuir uma versão modificada deve usar outro nome e outra
 marca.
 
 As fontes em [`frontend/public/fonts/`](frontend/public/fonts/) têm licença própria (OFL), no

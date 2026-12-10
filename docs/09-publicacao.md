@@ -7,7 +7,7 @@ Checklist para colocar o Tsugira no ar, por poucos dias, só para a avaliação:
 ## Antes de começar
 
 - [x] **Usuário.** Segundo fator ligado no GitHub, Netlify, Northflank e Google (RS-29).
-- [x] **Usuário.** Três endereços de e-mail diferentes: `ADMIN_EMAIL` (caixa dedicada ao projeto, não a pessoal), `CONTATO_EMAIL` (caixa da equipe, pública na página "Ajuda") e a conta Gmail de envio (`SMTP_USER`), usada só para enviar.
+- [x] **Usuário.** Três endereços de e-mail diferentes: `ADMIN_EMAIL` (caixa real), `CONTATO_EMAIL` (caixa da equipe, pública na página "Ajuda") e a conta Gmail de envio (`SMTP_USER`), usada só para enviar.
 - [x] **Usuário.** Na conta Gmail de envio: verificação em duas etapas e uma **senha de app** (será o `SMTP_PASSWORD`). A conferir no painel do Google.
 - [x] **Usuário.** Gerar valores novos, nunca os do `.env` local: `JWT_SECRET` (32 bytes ou mais; comando no [`.env.example`](../.env.example)), `ADMIN_SENHA` (exclusiva do site publicado) e `DEMO_SENHA` (forte, só para o avaliador).
 - [x] **Usuário.** O PR da publicação de teste está mesclado na `main` com o CI verde (o Dockerfile e o `netlify.toml` precisam estar nela).
@@ -21,7 +21,7 @@ A ordem real foi Netlify primeiro (o nome do site define o `FRONTEND_ORIGEM` que
 - **Banco sem copiar senha:** o addon foi ligado ao secret group só com `USERNAME` (alias `DB_USER`) e `PASSWORD` (alias `DB_PASSWORD`); nenhum `*_ADMIN`. O `MYSQL_JDBC_URI` do addon não é usado porque leva usuário e senha no endereço (RS-27); o `DB_URL` foi digitado como `jdbc:mysql://<HOST>:<PORT>/tsugira?sslMode=REQUIRED`. `REQUIRED` cifra a conexão sem conferir o certificado (o certificado interno do Northflank não está na imagem); a rede é privada.
 - **Permissão do Flyway:** conferida pela primeira subida (as migrações rodaram e `/api/categorias` respondeu 200). `SHOW GRANTS` pelo `northflank forward addon --skipHostnames`: `USAGE ON *.*` e `ALL PRIVILEGES ON tsugira.*`, sem privilégio global (ADR-043, RS-19).
 - **E-mail:** a caixa de envio é a mesma do `CONTATO_EMAIL` (RR-29 aceito com essa variação). Se a saída SMTP 587 estiver bloqueada no plano gratuito (não confirmado na documentação), o pedido de nova senha registra o erro após 10 s; nesse caso, apagar `SMTP_HOST` e seguir sem e-mail.
-- **`ADMIN_EMAIL`:** uma caixa real, com a decisão 7 revista pelo usuário; diferente do `CONTATO_EMAIL` e da caixa de envio.
+- **`ADMIN_EMAIL`:** uma caixa real, diferente do `CONTATO_EMAIL` e da caixa de envio.
 
 ## 1. Northflank: projeto e banco
 
@@ -44,7 +44,7 @@ Todas as variáveis que o backend lê (código em `application.properties`, `Adm
 | `DB_PASSWORD` | senha do usuário acima | segredo; obrigatória |
 | `JWT_SECRET` | texto aleatório novo, 32 bytes ou mais | segredo; nunca o do `.env` local |
 | `FRONTEND_ORIGEM` | `https://<site>.netlify.app`, **sem barra no fim** | base do link de redefinição e única origem do CORS; com `http://`, barra ou caminho o backend não inicia (RS-41); nunca a URL do Northflank |
-| `ADMIN_EMAIL` | caixa real dedicada ao projeto | diferente de `CONTATO_EMAIL`, de `SMTP_USER` e do endereço de `EMAIL_REMETENTE` (UC-33) |
+| `ADMIN_EMAIL` | caixa real | diferente de `CONTATO_EMAIL`, de `SMTP_USER` e do endereço de `EMAIL_REMETENTE` (UC-33) |
 | `ADMIN_SENHA` | senha exclusiva do site publicado | só cria a conta na 1ª subida; **apagar do painel depois** (passo 5) |
 | `DEMO_ATIVA` | `true` | decisão do usuário (RR-32); carrega as cinco contas de demonstração |
 | `DEMO_SENHA` | senha forte, só para o avaliador | segredo; diferente de `ADMIN_SENHA`; só lida com `DEMO_ATIVA=true` |
@@ -75,7 +75,7 @@ Não definir `SPRING_PROFILES_ACTIVE`: o perfil `dev` escreve os links de redefi
 ## 5. Apagar `ADMIN_SENHA`
 
 - [x] **Usuário.** Com a conta `ADMIN` criada e o login conferido (passo 9), **apagar `ADMIN_SENHA` do painel** e reiniciar o serviço (RS-29). As subidas seguintes mantêm a conta do `ADMIN_EMAIL` como a única `ADMIN` ativa (RS-55). Com `DEMO_ATIVA=true` a carga já foi feita; a `DEMO_SENHA` pode ficar.
-- [ ] **Usuário.** Se um dia trocar o `ADMIN_EMAIL` no painel, **reinicie o serviço** logo em seguida: a conta anterior só é desativada na inicialização (RS-55, RR-33 a).
+- [ ] **Usuário.** Para trocar o `ADMIN_EMAIL` (depois da avaliação): (1) troque a senha da conta atual por "Meus dados", para a entregue aos avaliadores deixar de valer (FV-9); (2) no painel, defina juntos o `ADMIN_EMAIL` novo e uma `ADMIN_SENHA` nova, porque sem ela o backend não inicia; (3) **reinicie o serviço** logo em seguida: a conta anterior só é desativada na inicialização (RS-55, RR-33 a); (4) confira o login e apague a `ADMIN_SENHA` de novo.
 
 ## 6. Pegar o endereço da API
 
