@@ -75,7 +75,7 @@ Não definir `SPRING_PROFILES_ACTIVE`: o perfil `dev` escreve os links de redefi
 ## 5. Apagar `ADMIN_SENHA`
 
 - [x] **Usuário.** Com a conta `ADMIN` criada e o login conferido (passo 9), **apagar `ADMIN_SENHA` do painel** e reiniciar o serviço (RS-29). As subidas seguintes mantêm a conta do `ADMIN_EMAIL` como a única `ADMIN` ativa (RS-55). Com `DEMO_ATIVA=true` a carga já foi feita; a `DEMO_SENHA` pode ficar.
-- [ ] **Usuário.** Para trocar o `ADMIN_EMAIL` (depois da avaliação): (1) troque a senha da conta atual por "Meus dados", para a entregue aos avaliadores deixar de valer (FV-9); (2) no painel, defina juntos o `ADMIN_EMAIL` novo e uma `ADMIN_SENHA` nova, porque sem ela o backend não inicia; (3) **reinicie o serviço** logo em seguida: a conta anterior só é desativada na inicialização (RS-55, RR-33 a); (4) confira o login e apague a `ADMIN_SENHA` de novo.
+- [ ] **Usuário.** Para trocar o `ADMIN_EMAIL` (depois da avaliação): (1) troque a senha da conta atual por "Meus dados", para a entregue aos avaliadores deixar de valer (FV-9); (2) no painel, defina juntos o `ADMIN_EMAIL` novo e uma `ADMIN_SENHA` nova, diferente da `DEMO_SENHA`, porque sem ela o backend não inicia; (3) **reinicie o serviço** logo em seguida: a conta anterior só é desativada na inicialização (RS-55, RR-33 a); (4) confira o login, apague a `ADMIN_SENHA` de novo e reinicie.
 
 ## 6. Pegar o endereço da API
 
