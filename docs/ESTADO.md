@@ -2,7 +2,7 @@
 
 > Arquivo curto e sempre reescrito (não é um diário). Ao retomar o trabalho, leia este arquivo primeiro.
 
-**Atualizado em:** 2026-12-08
+**Atualizado em:** 2026-12-10
 
 ## Onde estamos
 
@@ -18,9 +18,12 @@
     P-26 ([cenários](cenarios/descricao-no-cartao.md)).
 - **A `V6` já rodou no site publicado** (conferido em 2026-12-08 pelo Playwright).
 - **Congelamento de código em 2026-12-11:** depois dessa data, só documentação.
-- **Última fatia: encerramento da entrega** (branch `docs/encerramento`, só documentação). Inclui
-  este estado e as notas da release `v1.1.0` em
-  [`notas-da-release-v1.1.0.md`](notas-da-release-v1.1.0.md). Quem publica a release é o usuário.
+- **Release `v1.1.0` publicada em 2026-12-10**, com as notas de
+  [`notas-da-release-v1.1.0.md`](notas-da-release-v1.1.0.md); #48 (encerramento) mesclado.
+- **Fatia atual: repositório público** (branch `docs/repositorio-publico`; pedido dos professores,
+  autorizada no congelamento). Só documentação e metadados: licença AGPL-3.0 (`LICENSE`,
+  `package.json`, `pom.xml`), README para o público, `SECURITY.md` e uma captura trocada. A
+  auditoria do histórico, com gitleaks, não achou segredo.
 
 ## Vídeo de demonstração
 
@@ -35,12 +38,13 @@
 - A categoria "Educação financeira" do site publicado virou "Finanças pessoais" no vídeo (decisão
   do usuário); "Gestão financeira do negócio" continua.
 - Memória no Northflank.
-- Publicar a release `v1.1.0` com as notas revisadas.
+- Depois do merge, tornar o repositório público e, em Settings, conferir secret scanning e push
+  protection e ativar o private vulnerability reporting (o `SECURITY.md` depende dele).
 
 ## Depois de 14/12
 
 - **Site e banco:** tirar do ar ou manter o site publicado (Netlify) e o banco (Northflank). A
-  decisão é do usuário, na época; mantido, o README ("no ar só durante a avaliação") e o RR-31 de
+  decisão é do usuário, na época; mantido, o README ("no ar durante a avaliação") e o RR-31 de
   `03-seguranca.md` precisam ser revistos.
 - **Segredos:** com o site fora do ar, apagar o secret group `tsugira-api` do Northflank, revogar a senha de app do Gmail e
   esvaziar "Enviados", pelo roteiro "Ao encerrar a avaliação" de
@@ -48,7 +52,9 @@
 - **Dependabot:** reativar: tirar o `open-pull-requests-limit: 0` de
   [`.github/dependabot.yml`](../.github/dependabot.yml) e atualizar o comentário do arquivo. Os PRs
   automáticos de segurança continuam desligados (a correção entra à mão, `03-seguranca.md`).
-- **Senha do ADMIN publicado:** trocar por "Meus dados" (FV-9), depois da avaliação.
+- **Conta ADMIN publicada:** trocar a senha e o e-mail juntos, depois da avaliação: primeiro a
+  senha por "Meus dados" (FV-9), depois o `ADMIN_EMAIL`, pelo
+  [passo 5 do roteiro](09-publicacao.md#5-apagar-admin_senha).
 - **`tsugira_dev`:** recriar com a demonstração (`DEMO_ATIVA=true`).
 - **Música do vídeo:** se o detentor mudar a política no YouTube, trocar a faixa só no áudio, sem
   mexer na imagem.

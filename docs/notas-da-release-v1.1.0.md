@@ -1,6 +1,6 @@
 # Notas da release v1.1.0
 
-Texto da release `v1.1.0`, para o usuário publicar no GitHub. Cobre o que entrou depois da
+Texto da release `v1.1.0`, publicada no GitHub em 2026-12-10. Cobre o que entrou depois da
 `v1.0.0` (commit `cefb91c`, 2026-12-07): os PRs #44 a #47. A busca ampliada e a cidade pela lista do
 IBGE já estavam na `v1.0.0`.
 

@@ -2,7 +2,7 @@
 
 - **Situação:** Aceito (Fase 2, 2026-12-01).
 - **Contexto.** O job `seguranca` do CI já varre segredos (gitleaks) e as dependências do frontend
-  (`npm audit`); faltava o backend. O repositório é privado e não pode haver ferramenta paga.
+  (`npm audit`); faltava o backend. O repositório era privado até a ADR-047 e não pode haver ferramenta paga.
 - **Decisão.** OSV-Scanner (código aberto, mantido pelo Google, com a base pública OSV.dev) no job
   `seguranca`, executado por contêiner como o gitleaks, lendo `backend/pom.xml` com resolução das
   dependências transitivas. Vulnerabilidade conhecida reprova o PR; exceção só com registro no

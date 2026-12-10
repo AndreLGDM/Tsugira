@@ -4146,8 +4146,8 @@ job de testes.
 - **Publicação de teste: contas do ambiente** (decisões 5, 7 e 8 do usuário em 2026-12-05, sobre
   [`cenarios/publicacao-de-teste.md`](cenarios/publicacao-de-teste.md);
   [ADR-043](decisoes/ADR-043-publicacao-de-teste-decisoes-de-seguranca.md)).
-  - **`ADMIN` para quem avalia.** `ADMIN_EMAIL` é uma caixa real dedicada ao projeto, não o
-    e-mail pessoal de ninguém, com segundo fator no provedor; `ADMIN_SENHA` é exclusiva do site
+  - **`ADMIN` para quem avalia.** `ADMIN_EMAIL` é uma caixa real,
+    com segundo fator no provedor; `ADMIN_SENHA` é exclusiva do site
     publicado: não é a do `.env` local nem a de outro serviço. A credencial chega a quem avalia
     só pelo formulário de entrega: nunca pelo repositório, pelo README, por `08-entrega.md`, por
     PR, issue ou captura de tela. Criada a conta, a variável `ADMIN_SENHA` é apagada do painel:
@@ -6448,8 +6448,9 @@ a conta `ADMIN` foi comprometida, e a conta comprometida continuaria valendo.
   - **Depois da avaliação, o usuário troca a senha da conta** (FV-9), entrando ele mesmo no site,
     pela troca de senha de "Meus dados", com a senha atual (RS-32). Não pela variável:
     `ADMIN_SENHA` só é lida na criação e já foi apagada do painel (RS-29), e trocá-la não muda
-    nada. Nem trocando o `ADMIN_EMAIL`: isso criaria outra conta e desativaria esta (casos
-    acima). A troca encerra as sessões abertas com a senha antiga, inclusive as de quem avaliou
+    nada. Nem só trocando o `ADMIN_EMAIL`: isso criaria outra conta e desativaria esta (casos
+    acima). **Revisto em 2026-12-10 (decisão do usuário):** depois da troca da senha, o e-mail
+    também será trocado, pelo passo 5 de [`09-publicacao.md`](09-publicacao.md#5-apagar-admin_senha). A troca encerra as sessões abertas com a senha antiga, inclusive as de quem avaliou
     (RS-40). A senha nova cumpre o RS-02, é exclusiva do site e diferente da `DEMO_SENHA`: a
     trava do RS-29 que compara as duas só roda na subida, e por isso essa diferença fica por
     roteiro.
@@ -7488,7 +7489,7 @@ As decisões de segurança da publicação estão no
 | 7 | Limite de taxa na borda | **Não atende**: aceito pelo usuário com data, até a entrega; a resposta a um abuso é pausar o serviço | RR-30 (RR-3, RR-17, RR-20) |
 | 8 | Nunca o perfil `dev`: nele os links de redefinição vão para o console, e o contrato OpenAPI e a interface do Swagger ficam públicos | **Atende**: a imagem não ativa perfil, e o perfil `dev` com origem que não é local impede o início; fora dele, desde 2026-12-05, `/v3/api-docs` e a interface respondem 401 | RS-42, RS-53, RS-09; ADR-023 |
 | 9 | E-mail: credencial própria do ambiente, `FRONTEND_ORIGEM` com `https`, SPF e DKIM no domínio do remetente | **Atende em parte**: senha de app de uma caixa do Gmail usada só para enviar, com prazo de 10 s e trava de formato da origem. SPF e DKIM são os do Gmail, não de domínio próprio (a conferir), e a caixa guarda os enviados | RS-29, RS-41, RS-42; RR-29 |
-| 10 | `ADMIN_EMAIL` como caixa real, da equipe, com segundo fator | **Atende, por roteiro**: caixa dedicada ao projeto, diferente do `CONTATO_EMAIL` e da caixa de envio | RS-29 |
+| 10 | `ADMIN_EMAIL` como caixa real, da equipe, com segundo fator | **Atende, por roteiro**: caixa real, diferente do `CONTATO_EMAIL` e da caixa de envio | RS-29 |
 | 11 | Conta `ADMIN` com segundo fator no Tsugira, `ADMIN_EMAIL` que não seja previsível e limite de taxa também no login | **Não atende**: o Tsugira não tem segundo fator, e não há limite na borda. O que há: uma só conta `ADMIN` ativa, senha exclusiva do site, linha no log a cada bloqueio | RS-55, RS-29, RS-04; RR-23, RR-30 (d) |
 | 12 | Atrás de um proxy, nenhum limite por IP dentro da aplicação; se voltar, o IP vem só do proxy de confiança | **Atende**: não há limite por IP ([ADR-040](decisoes/ADR-040-limite-de-redefinicao-por-email-sem-ip.md)), e nenhum cabeçalho encaminhado é lido | RS-24, RS-38 |
 | 13 | (Nova.) A pessoa sabe que o site é de demonstração e onde os dados ficam | **Atende** (revisto na busca ampliada, sem a faixa fixa): selo e aviso em cada oportunidade fictícia, na busca, no detalhe e junto de "Inscrever-se", que seguem o dado; linha de site de teste no rodapé de toda tela e junto do aviso de privacidade dos dois cadastros, enquanto `DEMO_ATIVA=true`; e a frase do aviso de privacidade sobre o lugar dos dados | RS-56, RS-31; RR-32 (d, e, g) |
@@ -8852,6 +8853,6 @@ Pontos que a decisão não dizia:
 | FV-6 | O teto de `page`: valor, relação com `size`, mensagem e lugar | 42 949 672 com qualquer `size`; 400 em `campos.page` com "Valor inválido."; conferido num ponto só, antes do service, nas seis listagens paginadas | Decisão técnica deste documento: é o maior valor seguro com a página de 50, o máximo; um teto por `size` daria mais números para testar sem servir a ninguém, porque nenhuma lista chega perto; a mensagem é a do parâmetro que não converte | RS-26 |
 | FV-7 | A linha do 500 quando o erro acontece antes de a rota ser escolhida (num filtro) | Sem método nem padrão: o texto fixo `sem rota` e a classe da exceção | Decisão técnica deste documento: o método e o padrão só são escritos quando vêm do mapeamento; sem ele, o único texto disponível seria o do cliente | RS-33 |
 | FV-8 | Os 121 anos de quem nasceu em 29/02 | Completos em 1º/03 nos anos não bissextos, pela mesma regra dos 18 anos | Decisão técnica deste documento, pela decisão do F7-23: a comparação com hoje menos 121 anos dá esse resultado sem regra própria, e dois dias de corte diferentes para a mesma data seriam incoerentes | RS-34 |
-| FV-9 | Como o usuário troca a senha do `ADMIN` publicado depois da avaliação | Ele mesmo, pela troca de senha de "Meus dados", com a senha atual; nunca pela variável nem trocando o `ADMIN_EMAIL`; a senha nova cumpre o RS-02, é exclusiva do site e diferente da `DEMO_SENHA` | Decisão técnica deste documento, pela decisão do F7-4 ("troca a `ADMIN_SENHA`"): a variável só é lida na criação da conta e já foi apagada do painel (RS-29), e trocar o `ADMIN_EMAIL` criaria outra conta (RS-55); pela tela, as sessões de quem avaliou caem (RS-40); a trava do RS-29 contra a `DEMO_SENHA` só roda na subida, e por isso a diferença fica por roteiro | RS-55, RS-29, RS-32, RS-40 |
+| FV-9 | Como o usuário troca a senha do `ADMIN` publicado depois da avaliação | Ele mesmo, pela troca de senha de "Meus dados", com a senha atual; nunca pela variável nem só trocando o `ADMIN_EMAIL` (revisto em 2026-12-10: o e-mail também será trocado, depois da senha); a senha nova cumpre o RS-02, é exclusiva do site e diferente da `DEMO_SENHA` | Decisão técnica deste documento, pela decisão do F7-4 ("troca a `ADMIN_SENHA`"): a variável só é lida na criação da conta e já foi apagada do painel (RS-29), e trocar o `ADMIN_EMAIL` criaria outra conta (RS-55); pela tela, as sessões de quem avaliou caem (RS-40); a trava do RS-29 contra a `DEMO_SENHA` só roda na subida, e por isso a diferença fica por roteiro | RS-55, RS-29, RS-32, RS-40 |
 | FV-10 | O que o teste "nunca 500" exige do campo de texto obrigatório só com U+00A0 | 4xx, e nada criado nem alterado: campo obrigatório feito só de espaços do Unicode conta como vazio; no pedido de redefinição, a resposta única do RS-36 também atende | Decisão técnica deste documento, pelo RS-16: o U+00A0 já é espaço na normalização da fatia 3; se o teste mostrar um campo que ainda o aceita como valor, a correção usa a mesma troca e o mesmo aparo, sem regra nova de conteúdo | RS-23, RS-16 |
 | FV-11 | Qual é a única requisição de data extrema no site publicado | Depois do deploy da Fase 7, um `POST /api/usuarios` com o token CSRF (RS-08), `dataNascimento` igual a `+999999999-12-31` e um e-mail `@example.com` sem conta: 400 em `campos.dataNascimento`, nunca 500. Uma só, sem repetir | Decisão técnica deste documento: comprova a correção onde o 500 apareceu (F7-1), no caso mais grave, sem sondar o site (ADR-046) | RS-34, RS-23 |

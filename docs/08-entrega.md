@@ -74,7 +74,7 @@ revisto em 2026-12-05); localmente, `mvn spring-boot:run` com o perfil `dev` abr
 
 ## Roteiro de demonstração (cerca de 10 minutos)
 
-Use o site de demonstração ou a instalação local ([README](../README.md#como-rodar)). Todos os
+Use o site de demonstração ou a instalação local ([README](../README.md#como-rodar-localmente)). Todos os
 dados são fictícios. As senhas e a conta `ADMIN` chegam pelo formulário de entrega.
 
 1. **Visitante (2 min), sem conta.** Em "Início", abra "Oportunidades para mulheres". Na busca,
